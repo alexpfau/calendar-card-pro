@@ -538,7 +538,7 @@ day_separator_width: 1px
 | `first_day_of_week`            | string  | `system`                                             | `monday`, `sunday`, or `system` to follow Home Assistant                                                        |
 | `show_week_numbers`            | string  | `null`                                               | [Week numbers](/features/layout-appearance#week-numbers-visual-separators): `iso`, `simple`, or `null` for none |
 | `show_current_week_number`     | boolean | `true`                                               | Show the number of the first week in view                                                                       |
-| `week_number_font_size`        | string  | `12px`                                               | Their size. `13.5px` in Month                                                                                   |
+| `week_number_font_size`        | string  | `12px`                                               | Their size in the days. `13.5px` in Month. In an opened day's heading the number is always `12px`               |
 | `week_number_color`            | string  | inherits the tile's shade of `today_indicator_color` | Their color                                                                                                     |
 | `week_number_background_color` | string  | inherits the date tile's wash                        | Their background. Month draws none                                                                              |
 | `day_separator_width`          | string  | unset                                                | Width of the line between days. `1px` in Grid; elsewhere none, but a quiet one where lanes are drawn            |

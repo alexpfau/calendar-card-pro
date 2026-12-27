@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { FROZEN_NOW } from './fixtures';
+import { noticeOf, withPopovers } from './helpers/popover-api';
 import type { PopoverRequest } from './popover-spy';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { forgetMoves, moveEvent } from '../src/interaction/event-moves';
 import * as Times from '../src/interaction/event-times';
 import { measureEdges } from '../src/rendering/edge-fade';
+import type { NoticeHost } from '../src/rendering/notice';
 import { clearPageStore } from '../src/utils/events';
 import '../src/calendar-card-pro';
 
@@ -367,7 +369,7 @@ describe('moving an event in a grid by drag', () => {
       {
         message: 'Moved to 11:00',
         action: { text: 'Undo', action: expect.any(Function) },
-        duration: Constants.TIMING.MOVE_UNDO_TOAST,
+        duration: Constants.TIMING.NOTICE_WITH_BUTTON,
       },
     ]);
 
@@ -389,6 +391,224 @@ describe('moving an event in a grid by drag', () => {
     expect(drawn(card)).toEqual([]);
     expect(all(card, '[data-move-origin]')).toEqual([]);
     expect(toasts).toHaveLength(1);
+  });
+
+  describe('in a message of the card’s own', () => {
+    // A modal dialog, as full size is, leaves everything outside it inert: Home Assistant's
+    // notification was seen over it, and its Undo couldn't be pressed (backlog item 993).
+    it('offers Undo inside the dialog that holds the card, where it can be pressed', async () => {
+      withPopovers();
+      const { card, writes, toasts } = await mount(DETAILS);
+      const dialog = document.body.appendChild(document.createElement('dialog'));
+      dialog.append(card);
+      await settle();
+      holdFetches(card, [DENTIST]);
+      drag(block(card, 'Dentist'), [X(0), Y(14, 30)], [X(0), Y(11, 30)]);
+      await settle();
+      const said = noticeOf(card)!;
+      expect(said).toMatchObject({ title: 'Dentist', text: 'Moved to 11:00', failed: false });
+      expect(toasts).toEqual([]);
+      const within = (node: Node | null): boolean =>
+        node !== null &&
+        (node === dialog || within(node.parentNode ?? (node as ShadowRoot).host ?? null));
+      expect(within(said.button)).toBe(true);
+      const moved = {
+        ...DENTIST,
+        start: { dateTime: '2026-06-17T11:00:00Z' },
+        end: { dateTime: '2026-06-17T12:00:00Z' },
+      };
+      holdFetches(card, [DENTIST], [moved]);
+      said.button!.click();
+      await settle();
+      expect(writes().map(({ event }) => (event as { dtstart: string }).dtstart)).toEqual([
+        '2026-06-17T11:00:00Z',
+        '2026-06-17T14:00:00Z',
+      ]);
+    });
+
+    it('knows where the event stands, dropped and once the refresh has drawn it there', async () => {
+      withPopovers();
+      const { card } = await mount(DETAILS);
+      const moved = {
+        ...DENTIST,
+        start: { dateTime: '2026-06-18T11:00:00Z' },
+        end: { dateTime: '2026-06-18T12:00:00Z' },
+      };
+      const refresh = holdFetches(card, [moved]);
+      drag(block(card, 'Dentist'), [X(0), Y(14, 30)], [X(1), Y(11, 30)]);
+      await settle();
+      const area = { left: 0, top: 0, width: 400, height: 300 };
+      placeAt(card.shadowRoot!.querySelector('.content-container')!, area);
+      const notice = card.shadowRoot!.querySelector('calendar-card-pro-dev-notice');
+      const { box } = (notice as unknown as { _host: NoticeHost })._host;
+      const at = { left: 150, top: 280, width: 100, height: 60 };
+      placeAt(all(card, '.grid-new-event .grid-event')[0], at);
+      // As far as the events area shows it.
+      expect(box!()).toEqual({ left: 150, top: 280, right: 250, bottom: 300 });
+
+      await refresh();
+      await card.updateComplete;
+      placeAt(block(card, 'Dentist'), { ...at, top: 200 });
+      expect(box!()).toEqual({ left: 150, top: 200, right: 250, bottom: 260 });
+      placeAt(block(card, 'Dentist'), { ...at, top: 900 });
+      expect(box!()).toBeUndefined();
+    });
+
+    const MOVED = {
+      ...DENTIST,
+      start: { dateTime: '2026-06-17T11:00:00Z' },
+      end: { dateTime: '2026-06-17T12:00:00Z' },
+    };
+    const move = (card: Card) => drag(block(card, 'Dentist'), [X(0), Y(14, 30)], [X(0), Y(11, 30)]);
+    const hostOf = (card: Card) =>
+      (
+        card.shadowRoot!.querySelector('calendar-card-pro-dev-notice') as unknown as {
+          _host: NoticeHost;
+        }
+      )._host;
+
+    it('looks for the event in the card that says it on, once full size has closed', async () => {
+      withPopovers();
+      const { card: opener } = await mount(DETAILS);
+      const { card: full } = await mount(DETAILS);
+      const tell = vi.fn((notice, left) =>
+        (opener as unknown as { _notify(...all: unknown[]): void })._notify(notice, left),
+      );
+      Object.assign(full, { overlayFrame: { close: vi.fn(), hidden: [], tell } });
+      const refresh = holdFetches(full, [MOVED]);
+      move(full);
+      await settle();
+      await refresh();
+      expect(noticeOf(full)).toBeDefined();
+      full.remove();
+      await settle();
+      expect(tell).toHaveBeenCalledOnce();
+      expect(noticeOf(opener)).toMatchObject({ title: 'Dentist' });
+      placeAt(opener.shadowRoot!.querySelector('.content-container')!, {
+        left: 0,
+        top: 0,
+        width: 400,
+        height: 900,
+      });
+      placeAt(block(opener, 'Dentist'), { left: 50, top: 320, width: 100, height: 60 });
+      expect(hostOf(opener).box!()).toEqual({ left: 50, top: 320, right: 150, bottom: 380 });
+    });
+
+    it('knows where the event stands when it offers Retry, too', async () => {
+      withPopovers();
+      const { card } = await mount(DETAILS);
+      const refresh = holdFetches(card, [MOVED]);
+      move(card);
+      await settle();
+      await refresh();
+      vi.mocked(card.hass.callApi).mockRejectedValue(new Error('offline'));
+      noticeOf(card)!.button!.click();
+      await settle();
+      expect(noticeOf(card)?.button?.textContent?.trim()).toBe('Retry');
+      const area = { left: 0, top: 0, width: 400, height: 900 };
+      placeAt(card.shadowRoot!.querySelector('.content-container')!, area);
+      const at = { left: 50, top: 320, width: 100, height: 60 };
+      placeAt(block(card, 'Dentist'), at);
+      expect(hostOf(card).box!()).toEqual({ left: 50, top: 320, right: 150, bottom: 380 });
+    });
+
+    it.each<[string, Record<string, unknown>]>([
+      ['private', { entities: [{ entity: ANNA, private: true }] }],
+      ['no longer the card’s to change', { allow_event_edit: false }],
+      ['no longer on the card', { entities: [READ_ONLY] }],
+    ])('goes once its calendar is %s, or is never said', async (_what, more) => {
+      withPopovers();
+      const { card } = await mount(DETAILS);
+      const config = (card as unknown as { given: { config: Record<string, unknown> } }).given
+        .config;
+      move(card);
+      await settle();
+      expect(noticeOf(card)?.title).toBe('Dentist');
+      card.setConfig({ ...config, ...more });
+      await vi.waitFor(() => expect(noticeOf(card)).toBeUndefined());
+
+      let answer: () => void = () => undefined;
+      const { card: slow, writes } = await mount(
+        DETAILS,
+        [DENTIST],
+        () => new Promise<undefined>((resolve) => (answer = () => resolve(undefined))),
+      );
+      move(slow);
+      await settle();
+      expect(writes()).toHaveLength(1);
+      slow.setConfig({ ...config, ...more });
+      answer();
+      await settle();
+      expect(noticeOf(slow)).toBeUndefined();
+    });
+
+    it.each([
+      ['while it stands', false],
+      ['before the answer', true],
+    ])('goes where the filter hides its calendar %s', async (_when, waits) => {
+      withPopovers();
+      let answer: () => void = () => undefined;
+      const config = {
+        ...DETAILS,
+        entities: [ANNA, READ_ONLY],
+        toolbar: { show: true, legend: 'chips' },
+      };
+      const { card } = await mount(config, [DENTIST], () =>
+        waits ? new Promise<void>((resolve) => (answer = resolve)) : Promise.resolve(),
+      );
+      move(card);
+      await settle();
+      expect(noticeOf(card)?.title).toBe(waits ? undefined : 'Dentist');
+      all(card, '.legend-chip')[0].click();
+      answer();
+      await vi.advanceTimersByTimeAsync(300);
+      expect(noticeOf(card)).toBeUndefined();
+    });
+
+    it('stays where another entry of its calendar became private', async () => {
+      withPopovers();
+      const { card } = await mount(DETAILS);
+      const { config } = (card as unknown as { given: { config: Record<string, unknown> } }).given;
+      move(card);
+      await settle();
+      const entities = [
+        { entity: ANNA, private: true, allowlist: 'Doctor' },
+        { entity: ANNA, blocklist: 'Doctor' },
+      ];
+      card.setConfig({ ...config, entities });
+      await settle();
+      await settle();
+      expect(noticeOf(card)?.title).toBe('Dentist');
+    });
+  });
+
+  it('undoes it however long the message was held', async () => {
+    const { card, writes, toasts } = await mount(DETAILS);
+    drag(block(card, 'Dentist'), [X(0), Y(14, 30)], [X(0), Y(11, 30)]);
+    await settle();
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now + 10 * 60_000);
+    // Another event, whose move lets go of what isn't needed of the first.
+    await moveEvent(card.hass, {
+      entityId: ANNA,
+      uid: 'uid-other',
+      from: Times.timesFromEntry('2026-06-17T09:00:00Z', '2026-06-17T10:00:00Z')!,
+      to: Times.timesFromEntry('2026-06-17T10:00:00Z', '2026-06-17T11:00:00Z')!,
+      began: 0,
+    });
+    vi.mocked(card.hass.callApi).mockImplementation(async () => [
+      {
+        ...DENTIST,
+        start: { dateTime: '2026-06-17T11:00:00Z' },
+        end: { dateTime: '2026-06-17T12:00:00Z' },
+      },
+    ]);
+    toasts[0].action!.action();
+    await settle();
+    expect(writes().map(({ event }) => (event as { dtstart: string }).dtstart)).toEqual([
+      '2026-06-17T11:00:00Z',
+      '2026-06-17T14:00:00Z',
+    ]);
   });
 
   it('names the day in what it says where the move took the event to another day', async () => {
@@ -514,6 +734,175 @@ describe('moving an event in a grid by drag', () => {
         expect(dialogs.map(({ dialogParams }) => dialogParams.entry?.summary)).toEqual(['Dentist']);
       },
     );
+  });
+
+  describe('off the card', () => {
+    const onCard = async (events?: unknown[]) => {
+      const made = await mount(DETAILS, events);
+      placeAt(made.card.shadowRoot!.querySelector('ha-card')!, {
+        left: 40,
+        top: 0,
+        width: 320,
+        height: 990,
+      });
+      return made;
+    };
+    const lift = (element: Element, type: string, x: number, y: number) => {
+      pointer(element, 'pointerdown', x, y, type);
+      if (type !== 'mouse') hold();
+      pointer(element, 'pointermove', x, y + 60, type);
+    };
+
+    it.each([
+      ['mouse', 'a single event', DENTIST, X(0), Y(14, 30), 0, 'Dentist\n14:00 - 15:00'],
+      ['touch', 'a single event', DENTIST, X(0), Y(14, 30), 0, 'Dentist\n14:00 - 15:00'],
+      ['mouse', 'a repeating event', SWIM, X(1), Y(9, 30), 1, 'Swim\n9:00 - 10:00'],
+    ])(
+      'puts back, with a %s, %s let go there',
+      async (type, _name, event, x, y, column, atStart) => {
+        const { card, dialogs, notes, writes } = await onCard([event]);
+        const element = block(card, event.summary);
+        lift(element, type, x, y);
+        pointer(element, 'pointermove', X(2), Y(17), type);
+        expect(drawn(card)).toEqual([bodies(card)[2]]);
+
+        // It shows that it goes back before it is let go.
+        pointer(element, 'pointermove', 385, Y(17), type);
+        expect(drawn(card)).toEqual([bodies(card)[column]]);
+        expect(label(card)).toBe(atStart);
+
+        pointer(element, 'pointerup', 385, Y(17), type);
+        element.dispatchEvent(
+          new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }),
+        );
+        await settle();
+        expect(drawn(card)).toEqual([]);
+        expect(origin(card, event.summary)).toBeNull();
+        expect([writes(), dialogs, notes]).toEqual([[], [], []]);
+      },
+    );
+
+    /** Has the page scroll the card and its days up, as a wheel does under a pointer that rests. */
+    const scrolls = (card: Card) => {
+      const page = document.documentElement;
+      onTestFinished(() => {
+        page.scrollTop = 0;
+      });
+      const boxes = [card, card.shadowRoot!.querySelector('ha-card')!, ...bodies(card)].map(
+        (element) => {
+          const { left, top, width, height } = element.getBoundingClientRect();
+          return { element, left, top, width, height };
+        },
+      );
+      return (to: number) => {
+        page.scrollTop = to;
+        for (const { element, top, ...box } of boxes) placeAt(element, { ...box, top: top - to });
+        document.dispatchEvent(new Event('scroll'));
+      };
+    };
+
+    it('puts it back where only the release is off the card, and moves it where only that is on it', async () => {
+      const out = await onCard();
+      const first = block(out.card, 'Dentist');
+      lift(first, 'mouse', X(0), Y(14, 30));
+      pointer(first, 'pointerup', 500, Y(16, 30));
+      await settle();
+      expect([out.writes(), drawn(out.card)]).toEqual([[], []]);
+      out.card.remove();
+
+      const { card, writes } = await onCard();
+      const dentist = block(card, 'Dentist');
+      lift(dentist, 'mouse', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', 500, Y(16, 30));
+      pointer(dentist, 'pointerup', X(1), Y(16, 30));
+      await settle();
+      expect(writes()).toEqual([dentistMovedTo('2026-06-18T16:00:00Z', '2026-06-18T17:00:00Z')]);
+    });
+
+    it('goes by where a scroll takes the card under a pointer that rests', async () => {
+      const { card, writes } = await onCard();
+      const scrollTo = scrolls(card);
+      const dentist = block(card, 'Dentist');
+      lift(dentist, 'mouse', X(0), Y(14, 30));
+      expect(label(card)).toBe('Dentist\n15:00 - 16:00');
+      scrollTo(60);
+      expect(label(card), 'it stays under the pointer').toBe('Dentist\n16:00 - 17:00');
+      scrollTo(900);
+      expect(label(card), 'the card has gone from under it').toBe('Dentist\n14:00 - 15:00');
+      scrollTo(120);
+      expect(label(card)).toBe('Dentist\n17:00 - 18:00');
+      pointer(dentist, 'pointerup', X(0), Y(15, 30));
+      await settle();
+      expect(writes()).toEqual([dentistMovedTo('2026-06-17T17:00:00Z', '2026-06-17T18:00:00Z')]);
+    });
+
+    it('writes nothing once a scroll has taken the card away', async () => {
+      const { card, writes, dialogs } = await onCard();
+      const scrollTo = scrolls(card);
+      const dentist = block(card, 'Dentist');
+      lift(dentist, 'mouse', X(0), Y(14, 30));
+      scrollTo(900);
+      pointer(dentist, 'pointerup', X(0), Y(15, 30));
+      await settle();
+      expect([writes(), dialogs, drawn(card)]).toEqual([[], [], []]);
+    });
+
+    it('leaves a hold that stays put the tap it is, whatever scrolls by under it', async () => {
+      const { card, writes, dialogs } = await onCard();
+      const scrollTo = scrolls(card);
+      const dentist = block(card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30), 'touch');
+      hold();
+      scrollTo(60);
+      expect(label(card)).toBe('Dentist\n14:00 - 15:00');
+      pointer(dentist, 'pointerup', X(0) + 3, Y(14, 30) + 3, 'touch');
+      await settle();
+      expect(writes()).toEqual([]);
+      expect(dialogs.map(({ dialogParams }) => dialogParams.entry?.summary)).toEqual(['Dentist']);
+    });
+
+    it('puts it back over the to-do sidebar beside the days', async () => {
+      const { card, writes } = await onCard();
+      const dock = document.createElement('div');
+      dock.className = 'todo-dock';
+      dock.innerHTML = '<aside class="todo-sidebar"></aside>';
+      card.shadowRoot!.querySelector('ha-card')!.append(dock);
+      placeAt(dock.firstElementChild!, { left: 250, top: 60, width: 110, height: 920 });
+      const dentist = block(card, 'Dentist');
+      lift(dentist, 'mouse', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', 262, Y(16, 30));
+      expect(drawn(card)).toEqual([bodies(card)[2]]);
+      pointer(dentist, 'pointermove', 263, Y(16, 30));
+      expect(drawn(card)).toEqual([bodies(card)[0]]);
+      pointer(dentist, 'pointerup', 263, Y(16, 30));
+      await settle();
+      expect(writes()).toEqual([]);
+    });
+
+    it('follows the pointer again once it is back on the card', async () => {
+      const { card, writes } = await onCard();
+      const dentist = block(card, 'Dentist');
+      lift(dentist, 'mouse', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', 500, Y(16, 30));
+      pointer(dentist, 'pointermove', X(1), Y(16, 30));
+      expect(drawn(card)).toEqual([bodies(card)[1]]);
+      pointer(dentist, 'pointerup', X(1), Y(16, 30));
+      await settle();
+      expect(writes()).toEqual([dentistMovedTo('2026-06-18T16:00:00Z', '2026-06-18T17:00:00Z')]);
+    });
+
+    it.each([
+      ['mouse', 1002],
+      ['touch', 1014],
+    ])('keeps a %s’s drop at the last hour that slips just past the edge', async (type, y) => {
+      const { card, writes } = await onCard();
+      const dentist = block(card, 'Dentist');
+      lift(dentist, type, X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', X(0), y, type);
+      pointer(dentist, 'pointerup', X(0), y, type);
+      await settle();
+      expect(writes()).toEqual([dentistMovedTo('2026-06-17T21:30:00Z', '2026-06-17T22:30:00Z')]);
+    });
   });
 
   it('draws no fade over the events while a drag holds one, and the fade again after', async () => {
@@ -1531,7 +1920,7 @@ describe('moving an event in a grid by drag', () => {
       expect(writes()).toHaveLength(1);
       expect(notes).toEqual(['Moved to 11:00', UNCHECKED]);
       held.there = () => [{ ...DENTIST, ...at(17, 11) }];
-      expect(toasts[1].action?.text).toBe('Undo');
+      expect(toasts[1].action?.text).toBe('Retry');
       toasts[1].action!.action();
       await settle();
       toasts[1].action!.action();

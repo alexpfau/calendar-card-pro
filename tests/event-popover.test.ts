@@ -865,15 +865,20 @@ describe('saving and closing', () => {
     ['DMY', '7/3/2026'],
     ['MDY', '3/7/2026'],
     ['YMD', '2026/3/7'],
+    ['custom', '2026-03-07', 'YYYY-MM-DD'],
+    ['custom', '7.3.26', 'D.M.YY'],
+    ['custom', '3/7/2026', 'YYYY-MMM-DD'],
+    ['custom', '3/7/2026', undefined],
+    ['DMY', '7/3/2026', 'YYYY-MM-DD'],
   ])(
-    'uses the HA numeric date setting %s only on the date buttons',
-    async (date_format, expected) => {
+    'uses the HA numeric date setting %s only on the date buttons, as %s',
+    async (date_format, expected, date_format_custom?: string) => {
       const { root, press } = await open(
         {
           cardLanguage: 'de',
           entry: { ...SWIM, dtstart: '2026-03-07T12:00:00Z', dtend: '2026-03-07T13:00:00Z' },
         },
-        { locale: { language: 'en-US', date_format } },
+        { locale: { language: 'en-US', date_format, date_format_custom } },
       );
       const before = root.querySelector('.when')?.textContent;
       await press(root.querySelector('button.time')!);
@@ -2976,6 +2981,33 @@ describe('its fields, in a to-do’s order', () => {
     document.body.innerHTML = '';
     const weekly = await open({ entry: WEEKLY });
     expect(weekly.root.querySelector('button.cell.time .sub')!.textContent!.trim()).not.toBe('');
+  });
+
+  describe('run in their words’ own direction', () => {
+    const dirs = (root: ShadowRoot) =>
+      ['.cell.title', '.cell.notes > .lines, textarea.notes', '.with-pin > :is(.text, .plain)'].map(
+        (selector) => root.querySelector(selector)!.getAttribute('dir'),
+      );
+
+    it.each([true, false])('with something in them, where canEdit is %s', async (canEdit) => {
+      const entry = { ...SWIM, location: 'Pool', description: 'Towel' };
+      const { root } = await open({ entry, canEdit });
+      expect(dirs(root)).toEqual(['auto', 'auto', 'auto']);
+    });
+
+    it('from the first letter, and in the panel’s while they are empty', async () => {
+      const entry = { ...SWIM, summary: '', location: '', description: '' };
+      const display = { title: '', location: '', description: '' };
+      const { root, type, press } = await open({ entry, display });
+      expect(dirs(root)).toEqual([null, null, null]);
+      await press(root.querySelector('.cell.notes')!);
+      expect(dirs(root)[1]).toBeNull();
+      await type('textarea.notes', 'Towel');
+      expect(dirs(root)).toEqual([null, 'auto', null]);
+      await type('textarea.title', 'Swimming');
+      await type('input.plain', 'Pool');
+      expect(dirs(root)).toEqual(['auto', 'auto', 'auto']);
+    });
   });
 
   it('insets a tentative event’s badge in its tile on the side its words start, in either direction', async () => {

@@ -229,11 +229,6 @@ export class YearController {
     return this._view?.everything(filtered) ?? [];
   }
 
-  /** Whether all that a day's list can hold is in. */
-  get yearComplete(): boolean {
-    return this._view?.complete === true;
-  }
-
   /** The cell of a day in a year drawn as a grid, where focus comes back to. */
   yearCell(day: Date): HTMLElement | undefined {
     return this._view?.cellOf(day);
@@ -435,6 +430,11 @@ export class YearController {
   /** The calendars the year is missing. */
   get yearFailures(): ReadonlyArray<string> {
     return this._view?.failed ?? [];
+  }
+
+  /** What may be said of a day that lists nothing, by its own year's calendars; undefined before the file is here. */
+  yearDayAnswers(day: Date): ReturnType<InstanceType<Year['YearView']>['dayAnswers']> | undefined {
+    return this._view?.dayAnswers(day);
   }
 
   retryYear(): void {
