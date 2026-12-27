@@ -3,6 +3,7 @@
 import { css } from 'lit';
 
 import { todayTileFill, todayTileInk } from '../rendering/month-marks';
+import { PINNED_GROUND } from '../rendering/styles/pinned';
 import { EVENT_WASH_HOVER, WASH_GROUND } from '../rendering/styles/wash';
 
 export const columnsStyles = css`
@@ -116,16 +117,21 @@ export const columnsStyles = css`
     height: var(--columns-head);
     padding-inline-start: calc(8px * var(--year-scale));
     overflow: hidden;
-    background: var(--calendar-card-background-color, var(--card-background-color));
+    ${PINNED_GROUND}
     font-size: calc(14px * var(--year-scale));
     line-height: var(--columns-head);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  /* A little further down, into the clear end of the fade there (styles/pinned.ts). */
+  /* On one opaque color while days are under them, and a little further down, into the clear end of
+     the fade there (styles/pinned.ts). */
   .columns-down[data-scrolled-under] .columns-name {
-    box-shadow: 0 2px var(--calendar-card-background-color, var(--card-background-color));
+    --calendar-card-pinned-ground: var(
+      --calendar-card-ground,
+      var(--calendar-card-background-color, var(--card-background-color))
+    );
+    box-shadow: 0 2px var(--calendar-card-pinned-ground);
   }
 
   .columns-name > b {

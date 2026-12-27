@@ -323,6 +323,13 @@ describe('the rows pinned in the other layouts (backlog item 402)', () => {
     observer.fire();
     expect(pinned(names)).toBe('');
     expect(margin(card)).toBe('26px');
+
+    // The rule the names draw under themselves stays with them: the fade begins past it.
+    const month = areaOf(card);
+    Object.defineProperty(month, 'clientWidth', { configurable: true, value: 900 });
+    month.scrollTop = 60;
+    measureEdges(month);
+    expect(month.style.getPropertyValue('mask-image')).toContain('#000 27px, #0000 27px');
   });
 
   it('pins nothing in a narrow month or a list, which scroll as they are', async () => {

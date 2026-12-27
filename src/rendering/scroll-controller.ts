@@ -50,6 +50,9 @@ interface HeadPinParts {
   readonly area: HTMLElement;
 }
 
+/** The rule under a wide month's pinned weekday names, in CSS pixels. */
+const MONTH_RULE = 1;
+
 /** The room List's lanes leave before their dates and their band, in CSS pixels. */
 const LANE_START = 8;
 
@@ -625,7 +628,9 @@ export class ScrollController {
   readonly areaPins = (area: HTMLElement): FadePins => {
     const columns = this._host.listColumnsPins();
     if (columns) return columns;
-    const top = computedPx(area.style.getPropertyValue(HeadPin.PINNED_HEAD_HEIGHT_PROPERTY));
+    const pinned = computedPx(area.style.getPropertyValue(HeadPin.PINNED_HEAD_HEIGHT_PROPERTY));
+    // A month draws the rule under its weekdays past their row (styles/month.ts), and it stays too.
+    const top = pinned > 0 && this._headPinWatched?.kind === 'month' ? pinned + MONTH_RULE : pinned;
     const dates = this._host.laneDatesEnd(area);
     // The room before the dates and the band draws nothing once the lanes have scrolled, so a
     // day's rule under the dates never shows before the band's rounded start.
