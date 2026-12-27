@@ -419,7 +419,17 @@ describe('the start of a motion', () => {
   it('plays without a frame where the page gets none, rather than stay half faded', () => {
     const { motion } = clock();
     fromFirstFrame(motion as unknown as Animation);
-    vi.advanceTimersByTime(TIMING.FIRST_FRAME_WAIT);
+    vi.advanceTimersByTime(2 * TIMING.FIRST_FRAME_WAIT);
     expect(motion.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for a page that was only busy, whose first frame comes after the timer', () => {
+    const { motion, at, frame } = clock();
+    fromFirstFrame(motion as unknown as Animation);
+    vi.advanceTimersByTime(TIMING.FIRST_FRAME_WAIT);
+    frame(900);
+    expect(motion.play).not.toHaveBeenCalled();
+    frame(300);
+    expect(at.now - motion.startTime!).toBe(TIMING.FRAME);
   });
 });

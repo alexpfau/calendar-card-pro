@@ -119,9 +119,9 @@ the configuration.
   opacity transition (`.page-pending`), which Chromium and WebKit otherwise ran on after the dim's
   class had gone, so the days flashed dim as the arrival ended. Keyboard paging slides nothing.
 - **From the first painted frame.** Every arrival, and a day's step, is held at its first frame until
-  that has been painted and counts from there (`switch-motion.ts` › `fromFirstFrame`). WebKit starts a
-  motion's clock as it is made, so a view that took 130 ms to lay out used up most of its 220 ms unseen,
-  and a slower one appeared at rest. Give a new motion over a fresh draw the same start.
+  that has been painted and counts from there (`switch-motion.ts` › `fromFirstFrame`). In WebKit a
+  motion's clock runs while its view is still laid out and painted, so a view that takes 130 ms for that
+  spent most of its 220 ms unseen, and a slower one appeared at rest. Give a new motion over a fresh draw the same start.
 - **A view switch carries the date in view** (`PagesController.dateInView`, `PagesController.openOnDate` in `SwitcherController.chooseLayout`): a
   month's selected day, else its own (today where it holds today, else its 1st), or the other
   views' page's first day, in time order even for a list read latest first, so those three switch

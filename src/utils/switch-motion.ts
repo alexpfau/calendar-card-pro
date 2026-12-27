@@ -19,10 +19,10 @@ const staysStill = (element: HTMLElement): boolean =>
 /**
  * Holds a motion at its first frame until that frame has been painted, and counts from there.
  *
- * WebKit starts a motion's clock as it is made, before the card's draw is laid out and painted, so a
- * view that takes 130 ms to draw arrived with 90 of its 220 ms left, and a slower one at rest. The
- * second frame starts the clock, at most one frame in: what lies between the two is what the first
- * took to paint.
+ * In WebKit a motion's clock runs while the view it moves is still laid out and painted. A month beside
+ * the to-do lists takes 130 ms for that, so it was seen for 6 frames of its 14, and on a slower page
+ * for none. The second frame starts the clock, at most one frame in: what lies between the two is what
+ * the first took.
  *
  * @param motion - A motion just made
  */
@@ -40,8 +40,11 @@ export function fromFirstFrame(motion: Animation): void {
     if (first === null || typeof at !== 'number') motion.play();
     else motion.startTime = Math.max(first, at - TIMING.FRAME);
   };
-  // A page that gets no frame, as in a window that is covered, must not keep a view half faded.
-  late = setTimeout(start, TIMING.FIRST_FRAME_WAIT);
+  // A page that gets no frame, as in a window that is covered, must not keep a view half faded. Asked
+  // twice, since a page that was only busy that long gets its frame in between.
+  late = setTimeout(() => {
+    late = setTimeout(start, TIMING.FIRST_FRAME_WAIT);
+  }, TIMING.FIRST_FRAME_WAIT);
   requestAnimationFrame(() => {
     first = now() ?? null;
     requestAnimationFrame(start);
