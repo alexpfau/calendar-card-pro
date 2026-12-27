@@ -110,6 +110,7 @@
   "eventSeriesUnchecked": "Ezin izan da serie hau egiaztatu, beraz, ez da ezer gorde. Saiatu berriro.",
   "eventSeriesBound": "Data honetatik aurrerako gertaerak aldatzeak beste data batzuk ken ditzake. Aukeratu «{choice}».",
   "eventSeriesMoveBound": "Etorkizuneko gertaerak mugitzeak data bat bikoiztu edo aldaketa bat gal dezake. Aukeratu «{choice}».",
+  "eventSeriesReturns": "Serie honetatik ezabatutako datak berriro agertuko dira.",
   "eventGone": "Gertaera hau beste leku batean aldatu edo ezabatu da. Aldaketa hau ez da gorde.",
   "eventUnchecked": "Ezin izan da gertaera hau egiaztatu. Aldaketa hau ez da gorde. Saiatu berriro.",
   "eventBothChanged": "Beste leku batean ere aldatuta: {fields}.",

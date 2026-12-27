@@ -102,6 +102,7 @@
   "eventSeriesUnchecked": "Denne serien kunne ikke kontrolleres, så ingenting ble lagret. Prøv igjen.",
   "eventSeriesBound": "Hvis du endrer fremtidige hendelser fra denne datoen, kan andre datoer bli fjernet. Velg «{choice}».",
   "eventSeriesMoveBound": "Hvis du flytter fremtidige hendelser, kan en dato bli doblet eller en endring gå tapt. Velg «{choice}».",
+  "eventSeriesReturns": "Datoer du har slettet fra denne serien, kommer tilbake.",
   "eventGone": "Denne hendelsen ble endret eller slettet et annet sted. Denne endringen ble ikke lagret.",
   "eventUnchecked": "Denne hendelsen kunne ikke kontrolleres. Denne endringen ble ikke lagret. Prøv igjen.",
   "eventBothChanged": "Også endret et annet sted: {fields}.",

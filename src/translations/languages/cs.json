@@ -102,6 +102,7 @@
   "eventSeriesUnchecked": "Tuto řadu se nepodařilo ověřit, proto nebylo nic uloženo. Zkuste to znovu.",
   "eventSeriesBound": "Změna budoucích událostí od tohoto data by mohla odstranit jiná data. Vyberte „{choice}“.",
   "eventSeriesMoveBound": "Přesun budoucích událostí by mohl zdvojit datum nebo ztratit změnu. Vyberte „{choice}“.",
+  "eventSeriesReturns": "Data smazaná z této řady se znovu objeví.",
   "eventGone": "Tato událost byla změněna nebo smazána jinde. Tato změna nebyla uložena.",
   "eventUnchecked": "Tuto událost se nepodařilo ověřit. Tato změna nebyla uložena. Zkuste to znovu.",
   "eventBothChanged": "Změněno i jinde: {fields}.",

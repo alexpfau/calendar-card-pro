@@ -102,6 +102,7 @@
   "eventSeriesUnchecked": "Denne serie kunne ikke kontrolleres, så intet blev gemt. Prøv igen.",
   "eventSeriesBound": "Hvis du ændrer fremtidige begivenheder fra denne dato, kan andre datoer blive fjernet. Vælg “{choice}”.",
   "eventSeriesMoveBound": "Hvis du flytter fremtidige begivenheder, kan en dato blive fordoblet eller en ændring gå tabt. Vælg “{choice}”.",
+  "eventSeriesReturns": "Datoer, du har slettet fra denne serie, kommer tilbage.",
   "eventGone": "Denne begivenhed blev ændret eller slettet et andet sted. Denne ændring blev ikke gemt.",
   "eventUnchecked": "Denne begivenhed kunne ikke kontrolleres. Denne ændring blev ikke gemt. Prøv igen.",
   "eventBothChanged": "Også ændret et andet sted: {fields}.",

@@ -1,7 +1,8 @@
 /**
  * What the editor says of the card's two starts, a wide card's and a narrow one's, and of what the
- * switcher offers beside each: on the layouts' rows, on Start & Layout Switcher's row and page, and in
- * search. Each has to say what a card of that width then does.
+ * switcher offers beside each: on Start & Layout Switcher, on the layouts' own pages, on Full-Size
+ * Settings, and in search. Each has to say what a card of that width then does. The overview's rows say
+ * none of it (`editor-landing-rows.test.ts`).
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -38,10 +39,6 @@ const card = (rest: Record<string, unknown>, lists = false) => ({
 
 const clean = (element: Element | null | undefined) =>
   element?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-const facts = (editor: EditorElement, focus: string) =>
-  clean(editor.shadowRoot!.querySelector(`[data-focus="${focus}"] .layout-facts`)).split(' · ');
-const summary = (editor: EditorElement) =>
-  clean(editor.shadowRoot!.querySelector('[data-focus="nav:start"]'));
 const notes = (editor: EditorElement) => clean(editor.shadowRoot!.querySelector('.page'));
 
 afterEach(() => document.body.replaceChildren());
@@ -55,10 +52,6 @@ describe('the two starts, in words', () => {
         time_grid: { days_to_show: 1 },
       }),
     );
-    expect(facts(editor, 'layout:grid')).toEqual(
-      expect.arrayContaining(['Opens in Day', 'Narrow cards start here']),
-    );
-    expect(summary(editor)).toContain('narrow cards in Grid (Day)');
     await goPage(editor, 'start');
     expect(notes(editor)).toContain('Under 600 px: Grid (Day).');
   });
@@ -67,61 +60,29 @@ describe('the two starts, in words', () => {
     const editor = await mountEditor(
       card({ view: 'year', year: { mode: 'planner' }, narrow: { view: 'year', mode: 'dates' } }),
     );
-    expect(facts(editor, 'nav:year')).toContain('Narrow cards start here, in Dates');
-    expect(summary(editor)).toContain('Opens in Year (Planner), narrow cards in Year (Dates)');
+    await goPage(editor, 'start');
+    expect(notes(editor)).toContain('Under 600 px: Year (Dates). From 600 px: Year (Planner).');
   });
 
   it('says nothing of a narrow start that is the wide one', async () => {
     const editor = await mountEditor(card({ view: 'month', narrow: { view: 'month' } }));
-    expect(facts(editor, 'layout:month')).toEqual([
-      'Opens in Full Month',
-      'Viewers can also pick Weeks or Day List',
-      'The card starts here',
-    ]);
-    expect(summary(editor)).not.toContain('narrow');
     await goPage(editor, 'start');
     expect(editor.shadowRoot!.querySelector('.start-widths')).toBeNull();
   });
 
   it('says on which cards the switcher offers a layout, where the two differ', async () => {
-    const both = await mountEditor(
-      card({ view: 'month', views: ['agenda', 'month'], narrow: { view: 'time_grid' } }),
-    );
-    expect(facts(both, 'layout:grid')).toContain('In the layout switcher on narrow cards only');
-    expect(facts(both, 'nav:year')).toContain('Not in the layout switcher');
-    expect(summary(both)).toContain('2 layouts in the switcher, 3 on narrow cards');
-
     const wide = await mountEditor(
       card({ view: 'month', views: ['agenda', 'year'], narrow: { view: 'agenda' } }),
     );
-    expect(facts(wide, 'layout:month')).toContain('In the layout switcher on wide cards only');
     await goPage(wide, 'start');
     expect(notes(wide)).toContain('Only a wide card offers Month, since it opens there.');
 
     const alone = await mountEditor(
       card({ view: 'month', views: ['month'], narrow: { view: 'time_grid' } }),
     );
-    expect(summary(alone)).toContain('2 layouts in the switcher on narrow cards');
     await goPage(alone, 'start');
     expect(notes(alone)).toContain('A wide card draws no switcher until a second layout');
     expect(notes(alone)).toContain('A narrow card offers Grid too');
-  });
-
-  it('names the modes viewers can pick on a layout’s row, where they can', async () => {
-    const said = async (rest: Record<string, unknown>) =>
-      facts(await mountEditor(card(rest)), 'layout:month').filter((fact) => /pick/.test(fact));
-    expect(await said({ month: { modes: ['full_month', 'weeks'] } })).toEqual([
-      'Viewers can also pick Weeks',
-    ]);
-    for (const none of [
-      { month: { modes: ['full_month'] } },
-      { toolbar: { show: true, view_switcher: true, mode_button: false } },
-      { toolbar: { show: false } },
-      // Nobody gets to the layout.
-      { view: 'agenda', views: ['agenda', 'time_grid'] },
-    ]) {
-      expect([none, await said(none)]).toEqual([none, []]);
-    }
   });
 
   describe('the line of Same as the Layout at full size', () => {
@@ -180,33 +141,25 @@ describe('the two starts, in words', () => {
       ...card({ tap_action: { action: 'overlay' } }),
       profiles: [{ id: 'anna', todo_lists: ['todo.home'] }],
     });
-    const row = editor.shadowRoot!.querySelector('[data-focus="nav:full_size"] .nav-summary');
-    expect(clean(row)).toBe('Opens in To-do');
     await goPage(editor, 'taps_refresh');
     expect(notes(editor)).toContain('Opens full size in To-do:');
     expect(notes(editor)).not.toContain('Grid');
   });
 
-  it('speaks of a switcher, and of modes to pick, only where viewers get to the layout', async () => {
-    const year = async (rest: Record<string, unknown>) => {
+  it('says the switcher leaves a layout out only where the card draws one', async () => {
+    const leftOut = async (rest: Record<string, unknown>) => {
       const editor = await mountEditor(card(rest));
-      const picks = facts(editor, 'nav:year').some((fact) =>
-        fact.includes('Viewers can also pick'),
-      );
       await goPage(editor, 'year');
-      return [picks, notes(editor).includes('leaves Year out')];
+      return notes(editor).includes('leaves Year out');
     };
     // One layout, with modes to switch between or none, draws no switcher; nor does one turned off.
-    expect(await year({ views: ['agenda'] })).toEqual([false, false]);
-    expect(await year({ views: ['agenda'], agenda: { modes: ['list'] } })).toEqual([false, false]);
+    expect(await leftOut({ views: ['agenda'] })).toBe(false);
+    expect(await leftOut({ views: ['agenda'], agenda: { modes: ['list'] } })).toBe(false);
     const off = { show: true, view_switcher: false, mode_button: true };
-    expect(await year({ toolbar: off })).toEqual([false, false]);
-    // The card opens in it, wide or narrow, so its modes are there without a switcher.
-    expect(await year({ view: 'year', toolbar: off })).toEqual([true, false]);
-    expect(await year({ narrow: { view: 'year' }, toolbar: off })).toEqual([true, false]);
+    expect(await leftOut({ toolbar: off })).toBe(false);
     // Two layouts draw one.
-    expect(await year({ views: ['agenda', 'month'] })).toEqual([false, true]);
-    expect(await year({ views: ['agenda', 'year'] })).toEqual([true, false]);
+    expect(await leftOut({ views: ['agenda', 'month'] })).toBe(true);
+    expect(await leftOut({ views: ['agenda', 'year'] })).toBe(false);
   });
 
   it('says a narrow card draws Dates where its Planner has no room', async () => {
@@ -217,18 +170,14 @@ describe('the two starts, in words', () => {
           narrow: { view: 'year', mode: 'planner', ...(below && { below }) },
         }),
       );
-      const row = facts(editor, 'nav:year').find((fact) => fact.startsWith('Narrow cards'));
-      const start = summary(editor);
       await goPage(editor, 'year');
       const link = editor.shadowRoot!.querySelector('[data-focus="xlink:other-start:start"]');
       const line = clean(link?.closest('.page-line'));
       await goPage(editor, 'start');
-      return [row, start, line, notes(editor)];
+      return [line, notes(editor)];
     };
     const both = 'Planner, or Dates where it doesn’t fit';
-    const [row, start, link, page] = await at();
-    expect(row).toBe(`Narrow cards start here, in ${both}`);
-    expect(start).toContain(`narrow cards in Year (${both})`);
+    const [link, page] = await at();
     expect(link).toContain(`Narrow cards open Year in ${both}:`);
     expect(page).toContain(`Under 600 px: Year (${both}).`);
     // Called narrow from a width that has the room, it is Planner.
@@ -345,44 +294,27 @@ describe('the two starts, in words', () => {
       true,
       false,
     ]);
-    await goOverview(editor);
-    expect(facts(editor, 'nav:todos')).toEqual([
-      'Narrow cards start here',
-      'Full size starts here (from a narrow card)',
-      'In the layout switcher on narrow cards only',
-    ]);
   });
 
-  it('says full size starts on To-do where it does, not in the layout To-dos leads back to', async () => {
-    const config = { view: 'todos', views: ['month', 'todos'], overlay: { view: 'year' } };
-    const editor = await mountEditor(card(config, true));
-    expect(facts(editor, 'nav:todos')).toContain('Full size starts here');
-    expect(facts(editor, 'nav:year')).not.toContain('Full size starts here');
-    const without = await mountEditor(
-      card({ ...config, overlay: { view: 'year', views: ['month', 'year'] } }, true),
-    );
-    expect(facts(without, 'nav:year')).toContain('Full size starts here');
-  });
-
-  it('says from which width full size starts on To-do, where one card alone does', async () => {
-    const overlay = { view: 'year' };
-    const narrow = await mountEditor(
-      card({ view: 'month', narrow: { view: 'todos' }, overlay }, true),
-    );
-    expect(facts(narrow, 'nav:todos')).toContain('Full size starts here (from a narrow card)');
-    expect(facts(narrow, 'nav:year')).toContain('Full size starts here (from a wide card)');
-    const wide = await mountEditor(
-      card({ view: 'todos', narrow: { view: 'month' }, overlay }, true),
-    );
-    expect(facts(wide, 'nav:todos')).toContain('Full size starts here (from a wide card)');
-    expect(facts(wide, 'nav:year')).toContain('Full size starts here (from a narrow card)');
-    const without = await mountEditor(
-      card(
-        { view: 'month', narrow: { view: 'todos' }, overlay: { ...overlay, views: ['year'] } },
-        true,
-      ),
-    );
-    expect(facts(without, 'nav:year')).toContain('Full size starts here');
+  it('says on Full-Size Settings that a card showing To-do opens it there, where it can', async () => {
+    const said = async (rest: Record<string, unknown>, lists = true) => {
+      const editor = await mountEditor(card({ overlay: { view: 'year' }, ...rest }, lists));
+      await goPage(editor, 'full_size');
+      return notes(editor).includes('When the card shows To-do, full size opens there too.');
+    };
+    const without = { view: 'year', views: ['month', 'year'] };
+    // Wherever the card starts: what it shows as full size opens is what counts.
+    for (const start of [
+      { view: 'todos' },
+      { view: 'month' },
+      { view: 'month', narrow: { view: 'todos' } },
+    ]) {
+      expect([start, await said(start)]).toEqual([start, true]);
+      expect([start, await said({ ...start, overlay: without })]).toEqual([start, false]);
+    }
+    // With no list there is no To-do, and with lists alone nothing else to open in.
+    expect(await said({ view: 'month' }, false)).toBe(false);
+    expect(await said({ profiles: [{ id: 'anna', todo_lists: ['todo.home'] }] })).toBe(false);
   });
 
   it('names both in the line that leads to Full-Size Settings', async () => {

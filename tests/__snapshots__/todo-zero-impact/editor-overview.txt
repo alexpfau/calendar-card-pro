@@ -5,7 +5,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 81349 19c7103909a7334c
+      #adopted 81296 0e78a43181d75b63
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -433,7 +433,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #comment "?lit$#$"
                   <span class="nav-summary" id="nav-nav-start-summary">
                     #comment "?lit$#$"
-                    #text "Opens in Agenda (List) · 4 layouts in the switcher"
+                    #text "What the card opens in, and the layouts people can switch to"
                   #text "\n    "
                 #text "\n    "
                 #comment "?lit$#$"
@@ -461,7 +461,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #comment "?lit$#$"
                   <span class="nav-summary" id="nav-nav-full_size-summary">
                     #comment "?lit$#$"
-                    #text "Opens in Grid (Several Days) · 7 days · 4 layouts in the switcher"
+                    #text "How the card looks and works at full size"
                   #text "\n    "
                 #text "\n    "
                 #comment "?lit$#$"
@@ -489,7 +489,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #text "\n    "
               #comment "?lit$#$"
               #comment ""
-              <button type="button" class="layout-open" data-focus="layout:agenda" aria-label="Agenda Settings" aria-describedby="row-layout-agenda-line row-layout-agenda-facts">
+              <button type="button" class="layout-open" data-focus="layout:agenda" aria-label="Agenda Settings" aria-describedby="row-layout-agenda-line">
                 #text "\n        "
                 #comment "?lit$#$"
                 <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%223%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2212.5%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2212.5%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2222%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2222%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
@@ -503,12 +503,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #comment "?lit$#$"
                   <span class="display-description" id="row-layout-agenda-line">
                     #comment "?lit$#$"
-                    #text "Your days in order: a list, a summary or side by side"
-                  #text "\n          "
-                  #comment "?lit$#$"
-                  <span class="layout-facts" id="row-layout-agenda-facts">
-                    #comment "?lit$#$"
-                    #text "Opens in List · Viewers can also pick Day Cards or Summary · The card starts here"
+                    #text "Your days in order: a list, side by side or a summary"
                   #text "\n        "
                 #text "\n        "
                 #comment "?lit$#$"
@@ -519,7 +514,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #text "\n      "
               #comment ""
               #comment ""
-              <button type="button" class="layout-open" data-focus="layout:grid" aria-label="Grid Settings" aria-describedby="row-layout-grid-line row-layout-grid-facts">
+              <button type="button" class="layout-open" data-focus="layout:grid" aria-label="Grid Settings" aria-describedby="row-layout-grid-line">
                 #text "\n        "
                 #comment "?lit$#$"
                 <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%229%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2235%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%229%22%20width%3D%2224%22%20height%3D%223%22%20rx%3D%221.5%22%20opacity%3D%22.55%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2215.5%22%20width%3D%225%22%20height%3D%221.5%22%20rx%3D%22.75%22%20opacity%3D%22.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2221%22%20width%3D%225%22%20height%3D%221.5%22%20rx%3D%22.75%22%20opacity%3D%22.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2226.5%22%20width%3D%225%22%20height%3D%221.5%22%20rx%3D%22.75%22%20opacity%3D%22.5%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%2214.5%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%2223%22%20width%3D%2211%22%20height%3D%225%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%2214.5%22%20width%3D%2211%22%20height%3D%2213.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2235%22%20y%3D%2219%22%20width%3D%2211%22%20height%3D%227%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
@@ -534,11 +529,6 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   <span class="display-description" id="row-layout-grid-line">
                     #comment "?lit$#$"
                     #text "Days side by side on an hour axis"
-                  #text "\n          "
-                  #comment "?lit$#$"
-                  <span class="layout-facts" id="row-layout-grid-facts">
-                    #comment "?lit$#$"
-                    #text "Opens in Several Days · Viewers can also pick Day"
                   #text "\n        "
                 #text "\n        "
                 #comment "?lit$#$"
@@ -549,7 +539,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #text "\n      "
               #comment ""
               #comment ""
-              <button type="button" class="layout-open" data-focus="layout:month" aria-label="Month Settings" aria-describedby="row-layout-month-line row-layout-month-facts">
+              <button type="button" class="layout-open" data-focus="layout:month" aria-label="Month Settings" aria-describedby="row-layout-month-line">
                 #text "\n        "
                 #comment "?lit$#$"
                 <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2244%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2221.5%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%2215%22%20width%3D%2218%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.55%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2221.5%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2221.5%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
@@ -564,11 +554,6 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   <span class="display-description" id="row-layout-month-line">
                     #comment "?lit$#$"
                     #text "A whole month, a row per week"
-                  #text "\n          "
-                  #comment "?lit$#$"
-                  <span class="layout-facts" id="row-layout-month-facts">
-                    #comment "?lit$#$"
-                    #text "Opens in Full Month · Viewers can also pick Weeks or Day List"
                   #text "\n        "
                 #text "\n        "
                 #comment "?lit$#$"
@@ -579,7 +564,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #text "\n      "
               #comment ""
               #comment ""
-              <button type="button" class="layout-open" data-focus="nav:year" aria-label="Year Settings" aria-describedby="row-nav-year-line row-nav-year-facts">
+              <button type="button" class="layout-open" data-focus="nav:year" aria-label="Year Settings" aria-describedby="row-nav-year-line">
                 #text "\n        "
                 #comment "?lit$#$"
                 <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2213.5%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2236.5%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2213.5%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2236.5%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2213.5%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2236.5%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
@@ -594,11 +579,6 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   <span class="display-description" id="row-nav-year-line">
                     #comment "?lit$#$"
                     #text "Twelve months at once, or a list of the year’s dates"
-                  #text "\n          "
-                  #comment "?lit$#$"
-                  <span class="layout-facts" id="row-nav-year-facts">
-                    #comment "?lit$#$"
-                    #text "Opens in Planner · Viewers can also pick Month Columns"
                   #text "\n        "
                 #text "\n        "
                 #comment "?lit$#$"

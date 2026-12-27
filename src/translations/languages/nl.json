@@ -110,6 +110,7 @@
   "eventSeriesUnchecked": "Deze reeks kon niet worden gecontroleerd, dus er is niets opgeslagen. Probeer het opnieuw.",
   "eventSeriesBound": "Als je toekomstige afspraken vanaf deze datum wijzigt, kunnen andere datums verdwijnen. Kies ‘{choice}’.",
   "eventSeriesMoveBound": "Als je toekomstige afspraken verplaatst, kan een datum dubbel voorkomen of een wijziging verloren gaan. Kies ‘{choice}’.",
+  "eventSeriesReturns": "Datums die je uit deze reeks hebt verwijderd, komen terug.",
   "eventGone": "Deze afspraak is elders gewijzigd of verwijderd. Deze wijziging is niet opgeslagen.",
   "eventUnchecked": "Deze afspraak kon niet worden gecontroleerd. Deze wijziging is niet opgeslagen. Probeer het opnieuw.",
   "eventBothChanged": "Ook elders gewijzigd: {fields}.",

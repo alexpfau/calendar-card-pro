@@ -110,6 +110,7 @@
   "eventSeriesUnchecked": "Diese Serie konnte nicht geprüft werden, daher wurde nichts gespeichert. Bitte erneut versuchen.",
   "eventSeriesBound": "Eine Änderung der zukünftigen Termine ab diesem Datum könnte andere Termine entfernen. Wähle „{choice}“.",
   "eventSeriesMoveBound": "Beim Verschieben der zukünftigen Termine könnte ein Termin doppelt erscheinen oder eine Änderung verloren gehen. Wähle „{choice}“.",
+  "eventSeriesReturns": "Termine, die du aus dieser Serie gelöscht hast, erscheinen wieder.",
   "eventGone": "Dieser Termin wurde anderswo geändert oder gelöscht. Diese Änderung wurde nicht gespeichert.",
   "eventUnchecked": "Dieser Termin konnte nicht geprüft werden. Diese Änderung wurde nicht gespeichert. Bitte erneut versuchen.",
   "eventBothChanged": "Auch anderswo geändert: {fields}.",

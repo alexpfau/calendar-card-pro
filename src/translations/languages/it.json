@@ -102,6 +102,7 @@
   "eventSeriesUnchecked": "Non è stato possibile verificare questa serie, quindi non è stato salvato nulla. Riprova.",
   "eventSeriesBound": "Modificare gli eventi futuri da questa data potrebbe rimuovere altre date. Scegli «{choice}».",
   "eventSeriesMoveBound": "Spostare gli eventi futuri potrebbe duplicare una data o perdere una modifica. Scegli «{choice}».",
+  "eventSeriesReturns": "Eventuali date che hai eliminato da questa serie riappariranno.",
   "eventGone": "Questo evento è stato modificato o eliminato altrove. Questa modifica non è stata salvata.",
   "eventUnchecked": "Non è stato possibile verificare questo evento. Questa modifica non è stata salvata. Riprova.",
   "eventBothChanged": "Modificato anche altrove: {fields}.",
