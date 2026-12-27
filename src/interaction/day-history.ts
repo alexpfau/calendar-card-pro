@@ -259,6 +259,9 @@ export class DayHistory {
   /** What the entry last arrived at says of days. */
   private _mark: Mark | undefined;
 
+  /** The entries another page was navigated to from, with nothing between: no frame's step (`_routed`). */
+  private readonly _next = new Set<string>();
+
   /** The search of the entry being stepped back from, as it was when that was asked for. */
   private _search: string | undefined;
 
@@ -588,7 +591,7 @@ export class DayHistory {
     if (!isOurs(mark?.id)) return;
     const day = this._entries.get(mark!.id!)?.day.deref();
     // One that closed as the page went back to it, too, is not to be gone on from.
-    if (!day) this._pass(forward && to === undefined);
+    if (!day) this._pass(forward && to === undefined, this._isNext(mark!.id!, before));
     else if (!day.isConnected()) this._lookAgain(DRAWN_AFTER);
   }
 
@@ -673,6 +676,12 @@ export class DayHistory {
    * @param replaced - Whether the page took the place of the dialog's entry, rather than follow it
    */
   private _routed(replaced: boolean): void {
+    const { id, at, path } = this._mark ?? {};
+    const isAway = path !== undefined && path !== location.pathname;
+    if (id !== undefined && at !== undefined && isAway && !replaced) {
+      if (history.length === at + 1) this._next.add(id);
+      else this._next.delete(id);
+    }
     for (const [entry, day] of this._openLevels()) {
       if (!day.modal || entry.path === location.pathname) continue;
       if (day.hide('route') !== false) {
@@ -690,11 +699,25 @@ export class DayHistory {
       if (!replaced) this._go(-1, entry.id);
       return;
     }
+    if (isAway) this._arrived();
   }
 
-  /** Steps over the entry of a day that is gone, once it is proven to be the card's own step. */
-  private _pass(forward: boolean): void {
-    if (this._isProven()) void this._stepOver(forward);
+  /**
+   * Whether the browser came one entry on or back to one that another page follows with nothing between.
+   * It is on the entry itself then, not on a step a frame took over it, whatever the page now draws.
+   */
+  private _isNext(id: string, before = NaN): boolean {
+    return this._next.has(id) && Math.abs(before - (this._index ?? NaN)) === 1;
+  }
+
+  /**
+   * Steps over the entry of a day that is gone, once it is proven to be the card's own step.
+   *
+   * @param forward - Whether the browser came to it going forward
+   * @param isOn - Whether it is known to be on that entry itself
+   */
+  private _pass(forward: boolean, isOn: boolean): void {
+    if (isOn || this._isProven()) void this._stepOver(forward);
     // Not as the file has just loaded: what a frame did before that the page can't say.
     else if (this._page!.since !== this._loaded) this._lookAgain(DRAWN_AFTER, forward);
   }

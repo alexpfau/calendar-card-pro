@@ -637,6 +637,32 @@ describe('an opened day in the browser’s history', () => {
       },
     );
 
+    it.each([
+      ['steps over its own at once where nothing lay between', 0, 1],
+      ['but not over a step a frame had taken', 1, 3],
+    ])('coming back from the page navigated to, %s', async (_what, framed, index) => {
+      vi.stubGlobal('navigator', { userAgent: 'Version/26.0 Safari/605.1.15' });
+      document.body.append(document.createElement('iframe'));
+      const page = await load();
+      const modal = new Modal(page.of);
+      await modal.press();
+      if (framed) history.frameGoesOn();
+      history.pushState({}, '', '/next');
+      window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
+      expect(modal.open).toBe(false);
+      await vi.advanceTimersByTimeAsync(100);
+      await back();
+      await arrive();
+      expect(history.index).toBe(index);
+      if (framed) return;
+      // And on from the page before, past it to the one after.
+      await back();
+      await back(1);
+      expect(history.path).toBe('/home');
+      await back(1);
+      expect(history.path).toBe('/next');
+    });
+
     it('leaves such an entry after a reload too, or where the browser names none', async () => {
       history = fakeHistory({ from: '/before' }, false);
       const page = await load();

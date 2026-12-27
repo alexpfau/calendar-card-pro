@@ -202,7 +202,9 @@ like a day's; what differs for it is [below](#a-dialog-the-browsers-back).
   proof holds, only a drawn page without a frame will do. In doubt the entry stays, and one Back does
   nothing. Dialogs are held to the same: no frame is pressed under one, but a script may take it a step
   on. WebKit gives the old length for a few milliseconds where a script asks for it as an entry is
-  added, so there the place is noted a moment later (`_notePlace`). A frame inside a closed shadow root can't be seen.
+  added, so there the place is noted a moment later (`_notePlace`). Where another page was navigated to
+  right after an entry (`_next`), coming back to it from that page needs no more proof: the browser is
+  on the entry itself then. A frame inside a closed shadow root can't be seen.
 - **At most eleven entries for days on top of each other** (`MOST_UNDER`), since a browser drops a
   page's oldest entries for new ones. Past that the top entry stands for the day opened last, and
   the day it stood for has none.
@@ -245,7 +247,9 @@ Day Panel under it, a day of the card in full size, full size, a day opened on t
 - **A page navigated to asks first** (`location-changed`), as Home Assistant asks its own dialogs, of
   which it knows none here. Where one stays, the address is put back before anything is drawn.
 - **Pressed again before the page is on that entry,** the browser lands further back. That is the next
-  Back, which has one thing to close, not two (`_landed`).
+  Back, which has one thing to close, not two (`_landed`). Chromium may drop a Back pressed while its own
+  step forward is slow, on an overloaded device say. The page hears nothing of it, and the dialog is
+  open on its entry still.
 - **Over a dialog of Home Assistant's own** the card's has the manager's entry, since Home Assistant steps
   back from the entry of any dialog it comes to. It is only watched for another page. Home Assistant's
   dialog over the card's needs nothing: it has an entry over theirs.
