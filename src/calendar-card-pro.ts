@@ -98,6 +98,7 @@ import * as Menu from './rendering/menu';
 import { ModesController, type ModesHost } from './rendering/modes-controller';
 import * as MonthRender from './rendering/month';
 import { MonthController, type MonthHost } from './rendering/month-controller';
+import type { Notice, NoticeHost } from './rendering/notice';
 import { type NowNextContent, nowNextTakesPresses, renderNowNext } from './rendering/now-next';
 import { NowNextController } from './rendering/now-next-controller';
 import { OpenedDayController, type OpenedDayHost } from './rendering/opened-day';
@@ -171,6 +172,7 @@ import * as Logger from './utils/logger';
 import { mediaMatches, prefersReducedMotion } from './utils/media';
 import * as MonthDay from './utils/month-day';
 import * as MonthLineFit from './utils/month-line-fit';
+import { noticeTime } from './utils/notice-time';
 import { isOnNow, nowAndNext } from './utils/now-next';
 import { isNoted } from './utils/open-dialogs';
 import * as Paging from './utils/paging';
@@ -1603,7 +1605,7 @@ class CalendarCardPro extends LitElement {
         settled();
         dropped();
         const { loadFailed } = Localize.getTranslations(this.effectiveLanguage);
-        this._notify(`${loadFailed} ${DialogsLoader.DIALOGS_FILE}`);
+        this._notify({ text: `${loadFailed} ${DialogsLoader.DIALOGS_FILE}`, failed: true });
       },
     });
     if (!letGo) return false;
@@ -2328,6 +2330,7 @@ class CalendarCardPro extends LitElement {
       headScrollsAway: () => this._scroll.headScrollsAway,
       emptyDays: () => this._emptyDays,
       laneFailures: () => this._laneFailures(),
+      showsEvent: (event) => this._eventShown(event),
       entryHidden: (entry) =>
         Profiles.entryFiltered(entry, this._hiddenNow) ||
         Visibility.configEntryHidden(entry, this._visibility),
@@ -2573,7 +2576,7 @@ class CalendarCardPro extends LitElement {
       modeMenuOpen: () => Menu.hasOpenMenu(this.renderRoot, 'mode'),
       newLane: (shown) => this._lanes.newLane(shown),
       noteView: (view, mode) => this._modes.noteView(view, mode),
-      notifyUser: (message, action) => this._notify(message, action),
+      notifyUser: (notice) => this._notify(notice),
       openPageDatePicker: (button, pressed) => {
         // WebKit can aim the click of a finger on a day's heading at the picker over it, where no
         // press began (`pressPageDatePicker`). A longer touch than a tap's derives none.
@@ -8123,7 +8126,7 @@ class CalendarCardPro extends LitElement {
     if (!this.isUpdatePending) this._day.settleBack();
     this._pages.datesWereDrawn(!this.isUpdatePending);
     const leftToLists = this.isUpdatePending ? undefined : this._modes.modeLeftToLists();
-    if (leftToLists) this._notify(leftToLists);
+    if (leftToLists) this._notify({ text: leftToLists });
     // The fold plan is the calendar body's, which the To-dos body reuses unchanged (spec §7.10).
     if (calendarShown) this._syncStartFoldFit();
     // After the fit check, which may fold the row again and bring the menu back.
@@ -9441,20 +9444,43 @@ class CalendarCardPro extends LitElement {
   };
 
   /**
-   * Shows a message in Home Assistant's own notification, at the foot of the screen: through the
-   * card that opened full size where this one has left the page with it.
+   * Says something: the one way every message of the card's goes (`rendering/notice.ts`).
    *
-   * @param message - What to say
-   * @param action - A button beside it, and what pressing it does
+   * It is drawn in the card, or in the one that opened full size where this one has left the page
+   * with it. Home Assistant's own notification stands in while the dialogs' file, which draws it, is
+   * missing or not there yet, in a browser that can't draw it, and for a card that has left the page.
+   *
+   * @param notice - What to say
+   * @param left - What is left of its time, for one that was said already
    */
-  private _notify(message: string, action?: { text: string; action: () => void }): void {
-    const tell = this.isConnected ? undefined : this.overlayFrame?.tell;
-    if (tell) return tell(message, action);
+  private _notify(notice: Notice, left?: number): void {
+    if (!this.isConnected && this.overlayFrame?.tell) {
+      return this.overlayFrame.tell(notice, left);
+    }
+    const { text, action, event, moved } = notice;
+    // An event is named, and its Undo offered, for as long as the card would.
+    const allows = () => !moved || !(event || action) || this._edits.offersMove(moved.event);
+    if (!allows()) return;
+    const host: NoticeHost = {
+      card: this,
+      dark: this._panelsDark(),
+      language: this.effectiveLanguage,
+      allows,
+      box: moved && this._edits.whereabouts(moved.key),
+      tell: (again, rest) => this._notify(again, rest),
+      takeFocus: () => this._takeFocusBack(),
+    };
+    const time = left ?? noticeTime(notice);
+    if (this.isConnected && DialogsLoader.dialogsNow()?.showNotice(host, notice, time)) return;
     const notification = new Event('hass-notification', { bubbles: true, composed: true });
-    (notification as Event & { detail?: unknown }).detail = action
-      ? { message, action, duration: Constants.TIMING.MOVE_UNDO_TOAST }
-      : { message };
-    this.dispatchEvent(notification);
+    (notification as Event & { detail?: unknown }).detail = {
+      message: text,
+      ...(action && { action: { text: action.text, action: () => allows() && action.run() } }),
+      // Home Assistant's own time is the shortest it takes.
+      ...(time > Constants.TIMING.NOTICE_SHORTEST && { duration: time }),
+    };
+    const here = this.isConnected ? this : document.querySelector('home-assistant');
+    (here ?? this).dispatchEvent(notification);
   }
 
   /**
@@ -9790,7 +9816,7 @@ class CalendarCardPro extends LitElement {
     if (move && moved && move.left) {
       // Let go where it was taken from, it stays; anywhere else it is moved there.
       if (move.blocked) {
-        this._notify(Writes.invalidDurationMessage(this.safeHass));
+        this._notify({ text: Writes.invalidDurationMessage(this.safeHass), failed: true });
       } else if (!GridDraft.sameSpan(moved.times, move.times)) {
         this._releasePressFocus();
         this._edits.dropMove(move, moved, ev);
@@ -11407,7 +11433,7 @@ class CalendarCardPro extends LitElement {
       lifted: this._edits.lifting === 'touch' || this._edits.lifting === 'pen',
       // Who has a lane is one choice for both, which full size may have changed.
       closed: () => this._takeKeptLanes(),
-      tell: (message, action) => this._notify(message, action),
+      tell: (notice, left) => this._notify(notice, left),
     };
     this._edits.refuseLiftingTouch();
     // A press that waited for the dialogs opens what the filter shows by then, as another tab may
@@ -14276,6 +14302,12 @@ class CalendarCardPro extends LitElement {
     const root = this.renderRoot;
     const active = this._focusedInCard();
     if (active !== null && active !== root.querySelector('ha-card')) return;
+    this._takeFocusBack();
+  }
+
+  /** Focuses the refresh button, else the toolbar's first control, else the card. */
+  private _takeFocusBack(): void {
+    const root = this.renderRoot;
     const target =
       root.querySelector<HTMLElement>('.refresh-button') ??
       root.querySelector<HTMLElement>('.card-toolbar button') ??
