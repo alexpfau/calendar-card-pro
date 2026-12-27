@@ -217,6 +217,12 @@ function fitHeight(box: HTMLTextAreaElement | null): void {
 }
 
 /**
+ * The `dir` of a field someone writes in: its text's own, as a to-do's fields have it; an empty one
+ * holds the card's own words, which run as the panel does.
+ */
+const ownDirection = (text: string) => (text ? 'auto' : nothing);
+
+/**
  * The title's words on one line, as Home Assistant keeps an event's summary: a line break pasted
  * in becomes a space, in the field too, with the caret after what was put in; the field then grows
  * to fit.
@@ -2503,11 +2509,11 @@ export class EventPopover extends Shell.PopoverShell {
       if (who) {
         return html`<div class="popover-title-row">
             ${who}
-            <div class="cell title">${this._lock('title')}${text}</div>
+            <div class="cell title" dir="auto">${this._lock('title')}${text}</div>
           </div>
           ${tentative}`;
       }
-      return html`<div class="cell title">${this._lock('title')}${text}</div>
+      return html`<div class="cell title" dir="auto">${this._lock('title')}${text}</div>
         ${tentative}`;
     }
     const field = this._renderTitleField(text);
@@ -2536,6 +2542,7 @@ export class EventPopover extends Shell.PopoverShell {
     // hiding its end, as a to-do's title does; it still holds one line of words (`oneLine`).
     return html`<textarea
       class="cell title"
+      dir=${ownDirection(text)}
       rows="1"
       ?autofocus=${this._titleFirst}
       .value=${text}
@@ -2958,7 +2965,7 @@ export class EventPopover extends Shell.PopoverShell {
     if (!this._editable) {
       return text
         ? html`<div class="cell with-pin field">
-            ${fieldIcon(mdiMapMarkerOutline)}<span class="text"
+            ${fieldIcon(mdiMapMarkerOutline)}<span class="text" dir="auto"
               >${this._lock('location')}${this._linked(text)}</span
             >${pin}
           </div>`
@@ -2967,6 +2974,7 @@ export class EventPopover extends Shell.PopoverShell {
     return html`<div class="cell with-pin field">
       ${fieldIcon(mdiMapMarkerOutline)}<input
         class="plain"
+        dir=${ownDirection(text)}
         .value=${text}
         placeholder=${this._t('location')}
         aria-label=${this._t('location')}
@@ -3128,14 +3136,19 @@ export class EventPopover extends Shell.PopoverShell {
             >
               ${this._t('edit')}
             </button>
-            <span class="lines">${text ? this._pieces(pieces) : this._card('eventNotes')}</span>
+            <span class="lines" dir=${ownDirection(text)}
+              >${text ? this._pieces(pieces) : this._card('eventNotes')}</span
+            >
           </div>`
         : html`<div class="cell notes">
-            <span class="lines">${this._lock('description')}${this._pieces(pieces)}</span>
+            <span class="lines" dir="auto"
+              >${this._lock('description')}${this._pieces(pieces)}</span
+            >
           </div>`;
     }
     return html`<textarea
       class="cell notes"
+      dir=${ownDirection(text)}
       rows="3"
       aria-label=${this._card('eventNotes')}
       .value=${text}
@@ -3817,7 +3830,9 @@ export class EventPopover extends Shell.PopoverShell {
       margin-inline-start: 14px;
       border-block-start: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
     }
+    /* A box of its own, so notes in the other direction start at their own side. */
     .lines {
+      display: block;
       white-space: pre-line;
     }
     a {

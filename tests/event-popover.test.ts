@@ -2983,6 +2983,33 @@ describe('its fields, in a to-do’s order', () => {
     expect(weekly.root.querySelector('button.cell.time .sub')!.textContent!.trim()).not.toBe('');
   });
 
+  describe('run in their words’ own direction', () => {
+    const dirs = (root: ShadowRoot) =>
+      ['.cell.title', '.cell.notes > .lines, textarea.notes', '.with-pin > :is(.text, .plain)'].map(
+        (selector) => root.querySelector(selector)!.getAttribute('dir'),
+      );
+
+    it.each([true, false])('with something in them, where canEdit is %s', async (canEdit) => {
+      const entry = { ...SWIM, location: 'Pool', description: 'Towel' };
+      const { root } = await open({ entry, canEdit });
+      expect(dirs(root)).toEqual(['auto', 'auto', 'auto']);
+    });
+
+    it('from the first letter, and in the panel’s while they are empty', async () => {
+      const entry = { ...SWIM, summary: '', location: '', description: '' };
+      const display = { title: '', location: '', description: '' };
+      const { root, type, press } = await open({ entry, display });
+      expect(dirs(root)).toEqual([null, null, null]);
+      await press(root.querySelector('.cell.notes')!);
+      expect(dirs(root)[1]).toBeNull();
+      await type('textarea.notes', 'Towel');
+      expect(dirs(root)).toEqual([null, 'auto', null]);
+      await type('textarea.title', 'Swimming');
+      await type('input.plain', 'Pool');
+      expect(dirs(root)).toEqual(['auto', 'auto', 'auto']);
+    });
+  });
+
   it('insets a tentative event’s badge in its tile on the side its words start, in either direction', async () => {
     const { root } = await open({
       canEdit: false,

@@ -534,6 +534,8 @@ standing in for it is named as a day's button is (`_tapControl`).
   form started a time itself because the list requires one (`requireTime`), so nobody's to-do is
   added at a time they never saw. An open one folds from its foot (`button.done`), a due only once it
   can be saved. The words keep the card language's direction between its marks (`languageMark`). The popover redraws at midnight, when Today and Tomorrow move on.
+- **What people write.** A title, notes and a place run in their own direction (`dir="auto"`), an event's as a
+  to-do's; an empty field holds the card's words and runs as the panel does.
 - **The mode.** Event the first time; after that, the mode of this device's last successful Add
   (the to-do choice's `add`), remembered only where the form opened in the remembered mode with the
   switch drawn. A press in Grid opens on Event and remembers nothing, since a pressed hour is where
