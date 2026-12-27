@@ -81,7 +81,15 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
 - **Moving.** Where the popover could change an event (`GridEditsController.movesEvents`, `GridEditsController.moveFrom`), a timed grid
   block on one day moves by mouse drag at once, or by finger after the hold. A single event is
   written on release (`GridEditsController._writeMove`); a repeating one opens the popover to ask which occurrences
-  move (`GridEditsController.dropMove`). Escape puts it back. Lifted and let go before it left its span
+  move (`GridEditsController.dropMove`). Escape puts it back. Off the calendar by more than a slip
+  (`GridMove.isOffCalendar`: 12px for a mouse, 24px for a finger or a pen), past the card's edges or over the docked
+  to-do sidebar, its block is drawn where it was taken from, and letting go there writes nothing. A new event's block goes
+  there, and letting go throws it away. What a release writes is what was
+  shown (`GridEditsController.follow`): the pointer is read again only where it moved or the card did, and a scroll under a
+  dragging pointer moves the block along as it happens. Only the pointer's own movement makes a drag, so a hold that stays
+  put is the hold it was, whatever scrolls by, and carried off the calendar it ends in nothing. Hours are read
+  without the room the drawing's own banner takes while it is drawn (`_hoursOf`), or it would push its own end; a scroll by
+  which the browser takes that push back is the banner's too (`_takeAnchored`). Lifted and let go before it left its span
   (`heldMove.left`), the press runs the event's hold, else the card's, else the tap, as on an event
   that cannot move (`liftedForNothing`). Its derived click is owed by `clickOwner`, the event a
   touch was handed to where it was read from under the finger.
@@ -532,6 +540,8 @@ standing in for it is named as a day's button is (`_tapControl`).
   form started a time itself because the list requires one (`requireTime`), so nobody's to-do is
   added at a time they never saw. An open one folds from its foot (`button.done`), a due only once it
   can be saved. The words keep the card language's direction between its marks (`languageMark`). The popover redraws at midnight, when Today and Tomorrow move on.
+- **What people write.** A title, notes and a place run in their own direction (`dir="auto"`), an event's as a
+  to-do's; an empty field holds the card's words and runs as the panel does.
 - **The mode.** Event the first time; after that, the mode of this device's last successful Add
   (the to-do choice's `add`), remembered only where the form opened in the remembered mode with the
   switch drawn. A press in Grid opens on Event and remembers nothing, since a pressed hour is where
