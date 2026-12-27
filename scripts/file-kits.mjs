@@ -78,6 +78,7 @@ export const YEAR = {
     'src/year/planner-fit.ts',
     'src/year/reading.ts',
     'src/year/rows.ts',
+    'src/year/sideways.ts',
     'src/year/styles.ts',
     'src/year/targets.ts',
     'src/year/track-form.ts',
