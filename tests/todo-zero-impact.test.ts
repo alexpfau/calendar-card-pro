@@ -262,6 +262,8 @@
  * stylesheet fingerprint in `event-popover-open`.
  * The size a repeating event's choices state for iOS (backlog item 929) changes only that
  * fingerprint again.
+ * The line saying that a moved series brings back its deleted dates (backlog item 985) changes only
+ * that fingerprint again.
  *
  * An event's time row says its day as a to-do's due does (backlog item 932): on purpose, for every
  * card. `event-popover-open` alone moves: the row reads "Today," and "15:00 – 16:00" where it read
@@ -413,6 +415,11 @@
  * Text a device draws larger than asked then moves the stylesheet's fingerprint: List's column of
  * dates is as wide as its number is drawn, and a small month's weekdays go to fewer letters.
  * `month-narrow-day-list` watches the weekdays' row, one observer more.
+ *
+ * The overview's rows then say what each is for and no longer what is set (backlog item 1001), which
+ * moves editor records alone. `editor-overview` loses the line under each layout and has what the pages
+ * hold in the rows of Start & Layout Switcher and Full-Size Settings. The rest moved by the editor's
+ * stylesheet.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

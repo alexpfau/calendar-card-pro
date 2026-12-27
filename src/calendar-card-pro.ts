@@ -9750,8 +9750,8 @@ class CalendarCardPro extends LitElement {
       this._runDayPress('add', dayHit ?? undefined, origin);
     } else if (draft && drawn) {
       // The new event drawn: the popover opens on it, beside its piece under the pointer, and
-      // the block stays while it is open. A hold let go where it began drew no length, and adds
-      // what a tap there would, a to-do too; a length drawn is an event's.
+      // the block stays while it is open. It adds what a tap there would, a to-do too, due where
+      // the length drawn starts: in a list's own lane, on that lane's lists.
       Logger.debug('Adding the event drawn');
       const box = draft.under ? this._edits.draftBoxOn(draft.under) : undefined;
       this._releasePressFocus();
@@ -9760,7 +9760,12 @@ class CalendarCardPro extends LitElement {
         { x: ev.clientX, y: ev.clientY, pointerType: ev.pointerType, rect: box },
         true,
         drawn.lane,
-        draft.moved ? undefined : this._sharedAdd(drawn.times.start, draft.anchor.allDay !== true),
+        this._sharedAdd(
+          drawn.times.start,
+          draft.anchor.allDay !== true,
+          'press',
+          this._lanes.laneTodoLists(dayHit),
+        ),
       );
       ranOffEvents = true;
     } else if (this._holdTriggered && !liftedForNothing) {
@@ -13241,9 +13246,9 @@ class CalendarCardPro extends LitElement {
    * form shared with a to-do (spec §10.3, `_sharedAdd`): the to-do half due on a pressed day, at
    * the quarter hour pressed in a grid's time area, and undated with no day (backlog item 844), on
    * the list the press adds to, and the Event | To-do switch where the card can add both; where it
-   * can add to-dos alone, the to-do form. A toolbar button of the author's own that runs
-   * `add-event` adds events only, as it is named, and so does a length drawn in a grid. A press in
-   * a list's own lane adds a to-do there (`_addTodoInLane`).
+   * can add to-dos alone, the to-do form. A length drawn in a grid opens it too, the to-do due
+   * where the length starts. A toolbar button of the author's own that runs `add-event` adds events
+   * only, as it is named. A press in a list's own lane adds a to-do there (`_addTodoInLane`).
    *
    * @param hit - The day the press landed on, if any
    * @param origin - Where the press was, for the popover to open beside
@@ -13291,12 +13296,15 @@ class CalendarCardPro extends LitElement {
    * @param day - The pressed day, at the time pressed; undefined for a press on no day
    * @param timed - Whether the press named that time, which dates the to-do to the quarter hour
    * @param form - What opened it
+   * @param lists - The lane's lists, where a length was drawn in a list's own lane, which the to-do
+   *   half opens on
    * @returns The to-do half and the switch, or undefined where the form adds events alone
    */
   private _sharedAdd(
     day: Date | undefined,
     timed: boolean,
     form: AddForm = 'press',
+    lists?: ReadonlyArray<string>,
   ): PopoverModel.SharedAdd | undefined {
     if (this._isBeingEdited || !this._listsTakeTodos) return undefined;
     return this._todos?.sharedAdd?.(this._todoHost, {
@@ -13304,6 +13312,7 @@ class CalendarCardPro extends LitElement {
       seeded: day !== undefined,
       events: this._canAddEvents,
       ...(timed && { timed }),
+      ...(lists && { lists }),
       ...(form === 'press' && this.effectiveView === 'grid' && { mode: 'event' as const }),
     });
   }
