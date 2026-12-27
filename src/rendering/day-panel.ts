@@ -597,6 +597,11 @@ export class DayPanel extends Shell.PopoverShell {
     return true;
   }
 
+  /** A Back turns the page on top back, as Escape does, before one closes the panel. */
+  protected override _closeInside(): boolean {
+    return super._closeInside() || this._turnBack();
+  }
+
   /** Lets go of every page, last first, as the panel closes or opens afresh. */
   private _dropPages(): void {
     const pages = this._pages;

@@ -11,7 +11,7 @@ import { FakeHistory, fakeHistory } from './helpers/fake-history';
 import type * as Types from '../src/config/types';
 import { type HistoryDay, dayHistory } from '../src/interaction/day-history';
 import type { PopoverParams } from '../src/interaction/popover-model';
-import type { DayPanelParams, DayPanelSource } from '../src/rendering/day-panel';
+import type { DayPanelHandle, DayPanelParams, DayPanelSource } from '../src/rendering/day-panel';
 import {
   DATE_PICKER_TAG,
   DAY_PANEL_TAG,
@@ -107,12 +107,16 @@ async function expectNothingLeft(dialogs: Dialog[]): Promise<void> {
   expect(browser.state).not.toHaveProperty('dialog');
 }
 
-/** What the Day Panel draws, its one row named. */
+let panelHandle: DayPanelHandle;
+/** What the Day Panel draws, a day or a page over it, its one row named. */
 const source = (row: string): DayPanelSource => ({
   rows: () => html`<div class="row">${row}</div>`,
   titleFit: () => ({ cutLines: 1, capped: false, oneLine: false }),
   styles: () => ({}),
-  attach: () => () => undefined,
+  attach: (panel) => {
+    panelHandle = panel;
+    return () => undefined;
+  },
   activate: () => undefined,
 });
 
@@ -401,6 +405,36 @@ describe('the browser’s Back and an open dialog', () => {
     await settle();
     expect(browser.index).toBe(1);
     await expectNothingLeft([overlay]);
+  });
+
+  it('turns the Day Panel’s pages back one by one before it closes, but not to navigate', async () => {
+    const on = page();
+    const { overlay } = await on.fullSize();
+    const panel = await on.dayPanel();
+    const turn = async (to: string): Promise<void> => {
+      panelHandle.open(source(to), { label: 'Tuesday', refocus: () => null });
+      await settle();
+    };
+    await turn('Overdue');
+    await turn('Older');
+    const steps: unknown[] = [];
+    for (let times = 0; times < 4; times += 1) {
+      steps.push([panel.shadowRoot!.querySelector('.row')?.textContent, isOpen(overlay)]);
+      await back();
+    }
+    expect(steps).toEqual([
+      ['Older', true],
+      ['Overdue', true],
+      ['Dentist', true],
+      [undefined, true],
+    ]);
+    await expectNothingLeft([panel, overlay]);
+
+    await on.dayPanel();
+    await turn('Overdue');
+    on.manager.navigate('/calendar');
+    await settle();
+    expect([isOpen(panel), browser.path]).toEqual([false, '/calendar']);
   });
 
   it('closes a menu of the card in full size before full size', async () => {

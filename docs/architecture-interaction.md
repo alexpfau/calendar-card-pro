@@ -223,7 +223,7 @@ The shell every dialog shares (`popover-shell.ts`) hands each opening of one to 
 Day Panel under it, a day of the card in full size, full size, a day opened on the page.
 
 - **A dialog may stay as it is asked,** having closed something inside it: a question, a save that waits
-  for the calendar, a field's date picker, a menu, or nothing while a write is under way. The page then
+  for the calendar, a field's date picker, a menu, a page of the Day Panel, or nothing while a write is under way. The page then
   goes forward onto the entry just left (`_closeAbove`). None is added, and none of the browser's own
   functions is replaced.
 - **A level is an opening, not an element.** Home Assistant keeps one element per kind of dialog, and
@@ -242,7 +242,7 @@ Day Panel under it, a day of the card in full size, full size, a day opened on t
   dialog over the card's needs nothing: it has an entry over theirs.
 
 What asks which (`Asked`): a Back closes what is open inside first (`_closeInside`), a page navigated to
-doesn't wait for a menu, and a page already gone closes everything. `tests/dialog-back.test.ts` holds
+doesn't wait for a menu or a turned page, and a page already gone closes everything. `tests/dialog-back.test.ts` holds
 this with the real dialogs against a stand-in for Home Assistant's dialog manager
 (`tests/helpers/fake-dialog-manager.ts`).
 
