@@ -90,7 +90,8 @@ profiles:
 
 ### A Lane for Everybody Else
 
-`lane: others` puts a profile into one lane at the end, **Others**. Each event there has its profile's avatar:
+`lane: others` puts a profile into one lane at the end, **Others**, under a gray icon of several people. Each event there has
+its profile's avatar:
 
 ```yaml
 lanes: true

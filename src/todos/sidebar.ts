@@ -524,13 +524,14 @@ export function createSidebar(
    * @returns What its fade leaves alone
    */
   const pins = (scroll: HTMLElement): FadePins => {
-    const height = (selector: string) =>
-      scroll.querySelector<HTMLElement>(selector)?.offsetHeight ?? 0;
+    // To the fraction, as laid out: rounded, the fade would start off the edge of what stays.
+    const height = (selector: string, within: HTMLElement = scroll) => {
+      const box = within.querySelector(selector);
+      return (box && parseFloat(getComputedStyle(box).blockSize)) || 0;
+    };
     const ahead = scroll.parentElement?.hasAttribute('data-ahead');
     return {
-      top: topTile?.isConnected
-        ? topTile.querySelector<HTMLElement>(':scope > .todo-sb-tile')?.offsetHeight
-        : 0,
+      top: topTile?.isConnected ? height(':scope > .todo-sb-tile', topTile) : 0,
       clearTop: height(':scope > [data-tile] > .todo-sb-tile'),
       bottom: ahead ? height(':scope > .todo-sb-ahead') : 0,
       footSays: ahead,

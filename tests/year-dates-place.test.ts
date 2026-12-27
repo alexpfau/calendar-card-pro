@@ -96,7 +96,12 @@ beforeEach(() => {
     if (this === area) return new DOMRect(0, 0, 300, 200);
     const all = boxes();
     const at = all.indexOf(this);
-    return new DOMRect(0, heights(all.slice(0, Math.max(0, at))) - area.scrollTop, 300, 40);
+    return new DOMRect(
+      0,
+      heights(all.slice(0, Math.max(0, at))) - area.scrollTop,
+      300,
+      heightOf(this),
+    );
   });
   Object.defineProperties(area, {
     clientHeight: { get: () => 200 },

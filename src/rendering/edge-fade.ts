@@ -196,8 +196,8 @@ function drawsLines(): boolean {
   return lines?.matches ?? false;
 }
 
-/** A length as CSS, to a tenth of a pixel. */
-const px = (length: number): string => `${Math.round(length * 10) / 10}px`;
+/** A length as CSS, to a hundredth of a pixel: a pinned row's height keeps its fraction. */
+const px = (length: number): string => `${Math.round(length * 100) / 100}px`;
 
 /**
  * One axis's fade as a gradient: from its first side to its last, clear where something stays in
