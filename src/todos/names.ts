@@ -7,7 +7,7 @@
 const fold = (name: string): string => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 
 /** A character that continues a word. */
-const IN_WORD = /[\p{L}\p{N}\p{M}]/u;
+const inWord = (character: string): boolean => /[\p{L}\p{N}\p{M}]/u.test(character);
 
 /** An entity's id, which stands for a calendar or a list Home Assistant has no name for. */
 const ENTITY_ID = /^[a-z_]+\.[a-z0-9_]+$/;
@@ -39,7 +39,7 @@ export function saysName(words: string, name: string): boolean {
   for (let at = text.indexOf(sought); at >= 0; at = text.indexOf(sought, at + 1)) {
     const before = Array.from(text.slice(0, at)).pop() ?? '';
     const after = Array.from(text.slice(at + sought.length))[0] ?? '';
-    if (!IN_WORD.test(before) && !IN_WORD.test(after)) return true;
+    if (!inWord(before) && !inWord(after)) return true;
   }
   return false;
 }

@@ -329,7 +329,7 @@ export const TITLE_UNHYPHENATED = 'data-title-unhyphenated';
 const HYPHEN_SLACK = 0.2;
 
 /** A letter or a mark on one, or a soft hyphen: what a word breaks between. */
-const WORD_CHARACTER = /[\p{L}\p{M}\u00AD]/u;
+const inWord = (character: string): boolean => /[\p{L}\p{M}\u00AD]/u.test(character);
 
 /**
  * The first of a title, its summary and its row that clamps its lines and hides some, if any.
@@ -400,7 +400,7 @@ function cutInsideWord(summary: HTMLElement, canvas: CanvasRenderingContext2D | 
   if (hidden <= 0) return false;
   const before = characters[hidden - 1].text;
   const after = characters[hidden].text;
-  if (!WORD_CHARACTER.test(before) || !WORD_CHARACTER.test(after)) return false;
+  if (!inWord(before) || !inWord(after)) return false;
 
   // The hyphen stays only where the clamp's "…" fits after it. Where it does not, the browser
   // shortens the line and takes the hyphen with it ("association me…"), and the title is left

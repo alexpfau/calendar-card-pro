@@ -502,20 +502,45 @@ function keepLaneWidth(at: Block, now: Raw): void {
   writeFor(at, 'grid', 'min_lane_width', V7_LAYOUT_DEFAULTS.grid.min_lane_width);
 }
 
+/** Where lines for a layout stand, in either shape. */
+const LAYOUT_BLOCKS = [...new Set([...LAYOUT_NAMES, ...VIEWS.map((view) => OLD_BLOCKS[view].key)])];
+
+/**
+ * Every key some configurations say anything of: at the root, in a layout's block or in a mode's. An
+ * option missing here has no line on either side, so nothing about it can differ.
+ */
+function keysSaid(...configs: ReadonlyArray<Raw>): ReadonlySet<string> {
+  const said = new Set<string>();
+  const add = (from: unknown) => {
+    for (const key of Object.keys(block(from))) said.add(key);
+  };
+  for (const config of configs) {
+    add(config);
+    for (const key of LAYOUT_BLOCKS) {
+      add(config[key]);
+      Object.values(block(config[key])).forEach(add);
+    }
+  }
+  return said;
+}
+
 /**
  * Writes what the old card, or a new line, resolves to wherever v8 would read something else.
  *
  * @param at - Where to write: the card, or its `overlay`
  * @param now - The configuration v8 reads for the surface, as it stands
+ * @param said - The keys any configuration `wanted` asks says something of ({@link keysSaid})
  * @param wanted - What an option is to resolve to, given the line v8 finds for it
  */
 function settle(
   at: Block,
   now: Raw,
+  said: ReadonlySet<string>,
   wanted: (view: Types.BlockView, key: string, place: Place, line: Written | undefined) => OldLine,
 ): void {
   for (const view of VIEWS) {
     for (const key of comparedOptions(view)) {
+      if (!said.has(key)) continue;
       const place = placeFor(now, view, key);
       const line = nearest(now, place, key);
       const want = wanted(view, key, place, line);
@@ -615,6 +640,8 @@ const namesEntity = (config: Raw) => !!(block(config.weather).entity || config.w
  * @param read - The composed configuration as it stands
  * @param added - The new line that decides a layout's forecast, if any
  * @param oldFull - Full size as v7 composed it
+ * @param said - The keys the card and full size say anything of, old and new ({@link keysSaid}): with
+ *   no word on a forecast, every layout draws the built-in one on both sides
  */
 function settleWeather(
   overlay: Block,
@@ -622,6 +649,7 @@ function settleWeather(
   read: () => Raw,
   added: (view: Types.BlockView, place: Place) => Written | undefined,
   oldFull: Raw,
+  said: ReadonlySet<string>,
 ): void {
   let now = read();
   // The card's entity stands for full size as well, so only where neither has one is there none.
@@ -634,6 +662,7 @@ function settleWeather(
     overlay.weather_entity = entity;
     now = read();
   }
+  if (!said.has('weather')) return;
   for (const view of VIEWS) {
     const line = added(view, placeOf(now, view));
     const each = line ? drawnBy(now, view, line.value) : was(view);
@@ -893,10 +922,11 @@ export function upgrade(input: Raw): Upgrade {
   const on = oldCard(old, kind);
   const oldFull = overlayConfig(old);
   const full = oldFullSize(old, oldFull, kind, on);
+  const oldAsWritten = old;
   const settled = newOrder ? { config: old, day: false } : settleOneDay(old, full.under);
   old = settled.config;
   /** Full size with the days it is to show, which is all that differs from what v7 composes. */
-  const settledFull = overlayConfig(old);
+  const settledFull = settled.config === oldAsWritten ? oldFull : overlayConfig(old);
 
   const written = block(old.overlay);
   const addedFull = block(added.overlay);
@@ -920,7 +950,7 @@ export function upgrade(input: Raw): Upgrade {
   writeCardStarts(card, old, on, kind);
   yieldTo(added, card);
   layOver(card, added);
-  settle(card, card, (view, key, place) => {
+  settle(card, card, keysSaid(card, old, added), (view, key, place) => {
     const line = newLine(added, place, key);
     return line ? { by: 'line', value: line.value } : oldLine(old, view, key, newOrder);
   });
@@ -964,7 +994,8 @@ export function upgrade(input: Raw): Upgrade {
     VIEW_BLOCKS[view]!.onlyDefaults[key];
   const now = composed();
   const outside = without(now, LAYOUT_NAMES);
-  settle(overlay, now, (view, key, place, found) => {
+  const said = keysSaid(now, oldFull, settledFull, newFull);
+  settle(overlay, now, said, (view, key, place, found) => {
     const line = newInFull(view, place, key);
     if (line) return { by: 'line', value: line.value };
     const was = oldLine(key === DAYS ? settledFull : oldFull, view, key, newOrder);
@@ -994,6 +1025,7 @@ export function upgrade(input: Raw): Upgrade {
     composed,
     (view, place) => newInFull(view, place, 'weather'),
     oldFull,
+    said,
   );
   if (!newOrder) keepLaneWidth(overlay, composed());
   // An empty line takes the card's own for the same place away, so it stays where it was put.

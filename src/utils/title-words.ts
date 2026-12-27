@@ -22,6 +22,9 @@ export interface TitleSegment {
   text: string;
 }
 
+// The patterns only some titles need stand in functions, as a browser reads one with `\p{…}` when it
+// first meets it, and a card without such a title need not wait for that.
+
 /**
  * Breaking whitespace only. The no-break spaces (U+00A0, U+2007, U+202F) stay inside their
  * word, because `Dr. Smith` written with one says not to break there, and a word boundary
@@ -34,10 +37,12 @@ const BREAKING_SPACE = /([^\S\u00A0\u2007\u202F]+)/u;
  * the browser, because a run mixing them with Latin text ("会議Room") still has nowhere
  * else to wrap. The rest of the same title is still split into words, so a Latin word
  * beside it is cut with an ellipsis like any other. The one exception is the first word of
- * a title opening in Thai or a neighbor of it (`DICTIONARY_SCRIPT`).
+ * a title opening in Thai or a neighbor of it (`inDictionaryScript`).
  */
-const NO_SPACE_SCRIPT =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Bopomofo}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+const inNoSpaceScript = (text: string): boolean =>
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Bopomofo}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u.test(
+    text,
+  );
 
 /**
  * Scripts written right to left. A title containing any of them is not split into words,
@@ -69,7 +74,8 @@ const RIGHT_TO_LEFT_SCRIPT =
 /** A letter in any script: what makes a piece of a title a word rather than a time or a mark. */
 const LETTER = /\p{L}/u;
 
-const DICTIONARY_SCRIPT = /[\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+const inDictionaryScript = (text: string): boolean =>
+  /[\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u.test(text);
 
 const Segmenter = (
   Intl as typeof Intl & {
@@ -102,7 +108,7 @@ function leadingRun(run: string): TitleSegment[] {
   for (const { segment } of WORDS ? WORDS.segment(run) : []) {
     word += segment;
     if (!LETTER.test(segment)) continue;
-    if (!DICTIONARY_SCRIPT.test(segment)) break;
+    if (!inDictionaryScript(segment)) break;
     const rest = run.slice(word.length);
     return rest
       ? [
@@ -123,7 +129,8 @@ function leadingRun(run: string): TitleSegment[] {
  * Matched, not split on a lookbehind, which Safari cannot parse before 16.4: one such literal
  * anywhere in the bundle is a syntax error there, and the whole card fails to load (#735).
  */
-const HYPHENATED_PART = /[\s\S]*?[\p{L}\p{N}][-\u2010\u2013\u2014](?=[\p{L}\p{N}])|[\s\S]+/gu;
+const hyphenatedParts = (word: string): string[] =>
+  word.match(/[\s\S]*?[\p{L}\p{N}][-\u2010\u2013\u2014](?=[\p{L}\p{N}])|[\s\S]+/gu) ?? [word];
 
 /**
  * The direction a title reads in, from its first letter or direction mark, as `dir="auto"`
@@ -190,7 +197,7 @@ export function splitTitleWords(title: string): TitleSegment[] {
             ? []
             : index % 2 === 1
               ? [{ kind: 'space', text: piece }]
-              : (piece.match(HYPHENATED_PART) ?? [piece]).map((text) => ({ kind: 'word', text })),
+              : hyphenatedParts(piece).map((text) => ({ kind: 'word', text })),
         ),
       ...(after.length && after[0] ? [{ kind: 'space' as const, text: after[0] }] : []),
       ...(rest ? [{ kind: 'text' as const, text: rest }] : []),
@@ -200,9 +207,9 @@ export function splitTitleWords(title: string): TitleSegment[] {
   return pieces.flatMap((piece, index): TitleSegment[] => {
     if (piece === '') return [];
     if (index % 2 === 1) return [{ kind: 'space', text: piece }];
-    if (NO_SPACE_SCRIPT.test(piece)) {
+    if (inNoSpaceScript(piece)) {
       return index === lead ? leadingRun(piece) : [{ kind: 'text', text: piece }];
     }
-    return (piece.match(HYPHENATED_PART) ?? [piece]).map((text) => ({ kind: 'word', text }));
+    return hyphenatedParts(piece).map((text) => ({ kind: 'word', text }));
   });
 }

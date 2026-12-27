@@ -249,6 +249,21 @@ export function yearOptions(config: Raw, mode: Mode = placeOf(config, 'year').mo
 }
 
 /**
+ * A view's block as {@link toRuntime} hands it on.
+ *
+ * @param config - A configuration in v8's shape
+ * @param view - The view
+ * @returns The block, or what stands in its place where nothing is written for the view
+ */
+export function writtenBlock(config: Raw, view: Types.BlockView): unknown {
+  const block = viewBlock(config, view);
+  if (Object.keys(block).length > 0) return block;
+  const { key } = OLD_BLOCKS[view];
+  const isLayout = (LAYOUT_NAMES as ReadonlyArray<string>).includes(key);
+  return isLayout && isConfigBlock(config[key]) ? undefined : config[key];
+}
+
+/**
  * A configuration in v8's shape in the form `setConfig` has always read.
  *
  * @param config - A configuration in v8's shape: the card's, or full size's (`composeFullSize`)

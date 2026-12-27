@@ -40,7 +40,8 @@ const TOKEN =
   /\\(?:[pPu]\{[^}]*\}|k<[^>]*>|[\s\S])|\[(?:\\[\s\S]|[^\\\]])*\]|[^\\[()|]\uFE0F?|[\s\S]/gu;
 
 /** A token that is a literal character other than a letter, mark or digit, such as `#` or `\.`. */
-const LITERAL_MARK = /^(?:\\[^\p{L}\p{M}\p{N}]|[^\p{L}\p{M}\p{N}\\.*+?^$()[\]{}|]\uFE0F?)$/u;
+const isLiteralMark = (token: string): boolean =>
+  /^(?:\\[^\p{L}\p{M}\p{N}]|[^\p{L}\p{M}\p{N}\\.*+?^$()[\]{}|]\uFE0F?)$/u.test(token);
 
 /**
  * The mode a stored `filter_match` reads as: anything but `whole_words` or `start` matches
@@ -87,8 +88,8 @@ export function wordPattern(pattern: string, match: unknown): RegExp {
     const [first = '', next = ''] = tokens;
     return {
       text: `(?:${tokens.join('')})`,
-      lead: mode === 'start' || !LITERAL_MARK.test(first) || /^[?*+{]/.test(next),
-      tail: !LITERAL_MARK.test(tokens[tokens.length - 1] ?? ''),
+      lead: mode === 'start' || !isLiteralMark(first) || /^[?*+{]/.test(next),
+      tail: !isLiteralMark(tokens[tokens.length - 1] ?? ''),
     };
   });
   // No alternative begins or ends in punctuation: the whole list takes both boundaries
