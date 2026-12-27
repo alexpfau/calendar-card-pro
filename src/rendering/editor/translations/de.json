@@ -1999,6 +1999,7 @@
   "heading.switching": "Layout-Umschalter",
   "heading.switching.toolbar": "Ob der Umschalter zu sehen ist:",
   "overview.opening": "Öffnen & Umschalten",
+  "modes.planner_or_dates": "{planner}, unter {width} px {dates}",
   "modes.on_narrow": "Schmale Karten öffnen {layout} in {mode}:",
   "modes.at_full_size": "Die Großansicht öffnet {layout} in {mode}:",
   "modes.line.list": "Termine der Reihe nach",

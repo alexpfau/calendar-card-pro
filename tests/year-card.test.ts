@@ -1412,6 +1412,102 @@ describe('the Planner on a narrow card', () => {
     expect(year.one('ha-card')!.classList.contains('swipe-paging')).toBe(false);
   });
 
+  it.each([
+    ['its author opens in months side by side', { year: { mode: 'month_columns' } }, 'dates'],
+    ['`narrow` names the Planner', { narrow: { view: 'year', mode: 'planner' } }, 'dates'],
+  ])('is left for Dates for good, where %s', async (_where, config, left) => {
+    widthPx = 390;
+    const year = await mount({ toolbar, ...config });
+    await pick(year, 'planner');
+    await pick(year, 'dates');
+    expect(form(year)).toBe(left);
+    year.card.remove();
+    const again = await mount({ toolbar, ...config });
+    expect([form(again), menu(again).label]).toEqual([left, 'Dates']);
+    // A wide card has its author's mode still.
+    again.card.remove();
+    widthPx = 1000;
+    const wide = await mount({ toolbar, ...config });
+    expect(form(wide)).not.toBe('dates');
+  });
+
+  /** Has the Planner be as wide as the card, and its days as much of it as the names leave. */
+  const inWidths = () => {
+    const isOf = (each: HTMLElement, name: string) => each.classList.contains(name);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return isOf(this, 'year-planner') ? widthPx - 32 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return isOf(this, 'year-across') ? widthPx - 78 : widthPx - 32;
+    });
+  };
+  const PHONE = { toolbar, narrow: { view: 'year', mode: 'planner' } };
+  const scrolled = (scroll: string) => ({ ...PHONE, year: { planner: { scroll } } });
+  const focusedIn = ({ card }: Mounted) =>
+    card.shadowRoot.activeElement?.getAttribute('aria-label');
+
+  it.each(['auto', 'off'])(
+    'keeps focus on a day and on a month’s name as its days begin to scroll and cease to, scroll %s',
+    async (scroll) => {
+      inWidths();
+      widthPx = 580;
+      const year = await mount(scrolled(scroll));
+      const root: ShadowRoot = year.card.shadowRoot;
+      for (const selector of [
+        '.year-day[tabindex="0"]',
+        '.year-month-name[aria-label^="December 2026"]',
+      ]) {
+        root.querySelector<HTMLElement>(selector)!.focus();
+        const held = focusedIn(year);
+        expect(held).toMatch(/December/);
+        for (const [px, as] of [
+          [480, 'planner, sideways'],
+          [580, 'planner'],
+        ] as const) {
+          await resize(year, px);
+          expect([form(year), focusedIn(year)]).toEqual([as, held]);
+        }
+      }
+      // Not where it went elsewhere.
+      const button = year.one('.date-navigation button')!;
+      button.focus();
+      await resize(year, 480);
+      expect(root.activeElement).toBe(button);
+    },
+  );
+
+  it.each(['auto', 'off'])(
+    'moves focus to a day in sight once its days were scrolled away from it, scroll %s',
+    async (scroll) => {
+      inWidths();
+      widthPx = 390;
+      const year = await mount(scrolled(scroll));
+      const root: ShadowRoot = year.card.shadowRoot;
+      root.querySelector<HTMLElement>('.year-day[tabindex="0"]')!.focus();
+      expect(focusedIn(year)).toMatch(/December 9/);
+      const days = root.querySelector('.year-across')!;
+      days.scrollLeft = 314;
+      days.dispatchEvent(new Event('scroll'));
+      await vi.advanceTimersByTimeAsync(300);
+      await year.settle();
+      expect([focusedIn(year)?.match(/December \d+/)?.[0], days.scrollLeft]).toEqual([
+        'December 18',
+        314,
+      ]);
+      // Focus elsewhere is nobody's to move.
+      const button = year.one('.date-navigation button')!;
+      button.focus();
+      days.scrollLeft = 0;
+      days.dispatchEvent(new Event('scroll'));
+      await vi.advanceTimersByTimeAsync(300);
+      expect(root.activeElement).toBe(button);
+    },
+  );
+
   it('has the title of a long trip go along inside it, clear of its arrows, and no other', async () => {
     widthPx = 390;
     const long = {

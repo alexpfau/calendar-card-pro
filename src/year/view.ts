@@ -28,6 +28,7 @@ import { Reading } from './reading';
 import { YearRows } from './rows';
 import { Sideways } from './sideways';
 import { yearStyles } from './styles';
+import { REST } from './track-form';
 import { entryFiltered } from '../config/profiles';
 import type { CalendarEventData, Config, Hass } from '../config/types';
 import type { YearOptions } from '../config/v8/runtime';
@@ -129,11 +130,17 @@ const endOf = ({ end, _source }: CalendarEventData): string | undefined => {
   return own.dateTime ?? own.date;
 };
 
+/** Whether nothing has focus. */
+const isNowhere = (): boolean => {
+  const now = deepActiveElement();
+  return now === null || now === document.body;
+};
+
 /** One card's Year. */
 export class YearView {
   constructor(private readonly _host: YearHost) {
     this._dates = new YearDates(_host);
-    this._sideways = new Sideways(_host);
+    this._sideways = new Sideways(_host, () => this._keepSoon(), false);
     const track: ColumnsHost = {
       config: () => _host.config(),
       language: () => _host.language(),
@@ -173,6 +180,8 @@ export class YearView {
   private readonly _dates: YearDates;
   private readonly _columns: YearColumns;
   private readonly _rows: YearRows;
+  /** What had focus in the grid as it was last drawn, until it is there again. */
+  private _had: Held | undefined;
   /** What of each year the months of a track draw, by how many on from today's it is. */
   private readonly _plans = new Map<number, Last<ReadonlyArray<MonthPlan>>>();
   /** The same during a draw, whose months all ask for it: reading a full year's events takes a while. */
@@ -205,7 +214,11 @@ export class YearView {
       this._sideways.bring(to);
       return to;
     },
+    sight: () => this._sideways.sight,
+    came: () => this._keepSoon(),
   });
+  /** What a year alone waits for before focus goes to a day in sight: that nothing scrolls its days. */
+  private _keeps: ReturnType<typeof setTimeout> | undefined;
   private readonly _columnsFocus = this._focusOn(() => this._columns, true);
   private readonly _rowsFocus = this._focusOn(() => this._rows, false);
   /**
@@ -594,8 +607,7 @@ export class YearView {
   /** What has focus in a grid, or is to have it once it is drawn. */
   private _heldInGrid(was: YearForm): Held | undefined {
     const focus = this._focusOf(was);
-    const now = deepActiveElement();
-    return focus.held ?? (now === null || now === document.body ? focus.awaited : undefined);
+    return focus.held ?? (isNowhere() ? focus.awaited : undefined);
   }
 
   /** What a grid gave focus to a row for, while that row has it still, else the day of the one that has. */
@@ -708,6 +720,7 @@ export class YearView {
     this._forgetTurns();
     this._reading.forget();
     this._sideways.leave();
+    clearTimeout(this._keeps);
     this._dates.leave();
     this._columns.leave();
     this._rows.leave();
@@ -911,6 +924,8 @@ export class YearView {
     const width = this._host.widthPx();
     const as = this._as;
     this._changeForm(as);
+    this._had =
+      as === 'dates' ? undefined : (this._focus.held ?? (isNowhere() ? this._had : undefined));
     if (this._filtered) {
       // What isn't drawn is neither asked for nor said to have failed.
       this.leave();
@@ -918,7 +933,7 @@ export class YearView {
     }
 
     const months = this._months();
-    this._tracked?.hold(this._focus.held);
+    this._tracked?.hold(this._had);
     const track = this._tracked;
     const { shown, ahead, passing } = track?.years ?? HERE;
     const ofYear = (by: number) => (track ? this._months(by) : months);
@@ -1195,6 +1210,7 @@ export class YearView {
     if (area && track) {
       this._pinned(area, 0);
       if (track.updated(area)) {
+        this._giveBack();
         this._focus.settle();
         this._focus.keep();
         this._turnOn(track);
@@ -1235,7 +1251,10 @@ export class YearView {
     // A row that had focus as the Planner came gives it to the heading.
     this._dates.keepFocus();
     const planner = area?.querySelector<HTMLElement>('.year-planner');
-    if (!area || !planner || planner.offsetWidth <= 0) return;
+    if (!area || !planner || planner.offsetWidth <= 0) {
+      this._had = undefined;
+      return;
+    }
     showIcons(planner);
     const look = (this._measured = measure(area, planner, this._host.fills()));
     const was = this._look;
@@ -1247,7 +1266,8 @@ export class YearView {
     const { dates, scrolls } = this._heights!;
     this._pinned(area, scrolls ? dates : 0);
     this._reading.place(area, this._months(), dates);
-    const { held } = this._focus;
+    const held = this._had;
+    this._giveBack();
     this._sideways.place(
       planner,
       this._across,
@@ -1255,6 +1275,24 @@ export class YearView {
     );
     this._focus.settle();
     if (this.complete) this._count(this._holds, this._months());
+  }
+
+  /**
+   * Gives focus back to a day or a month's name that was drawn anew under it, as its row is where the
+   * days begin to scroll sideways or cease to, unless it went elsewhere.
+   */
+  private _giveBack(): void {
+    const had = this._had;
+    this._had = undefined;
+    if (had && !this._focus.awaited && isNowhere()) this._focus.go(new Date(had.at), had.onName);
+  }
+
+  /** Has focus stay on what is in sight of a year alone once its days have come to rest. */
+  private _keepSoon(): void {
+    clearTimeout(this._keeps);
+    this._keeps = setTimeout(() => {
+      if (this._drawnAs === 'planner') this._focus.keep();
+    }, REST);
   }
 
   /** Says how much of the events area what stays at its top takes. */

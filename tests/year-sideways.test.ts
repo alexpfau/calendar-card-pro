@@ -56,7 +56,8 @@ describe('where the days are scrolled', () => {
     Object.defineProperty(days, 'clientWidth', { get: () => clientWidth });
     return { whole, days, dates: whole.querySelector<HTMLElement>('.year-strip')! };
   };
-  const at = (rightToLeft = false) => new Sideways({ rightToLeft: () => rightToLeft });
+  const at = (rightToLeft = false) =>
+    new Sideways({ rightToLeft: () => rightToLeft }, () => {}, true);
   const scroll = (sideways: Sideways, days: HTMLElement, left: number) => {
     days.scrollLeft = left;
     sideways.scrolled();
@@ -158,7 +159,8 @@ describe('where the days are scrolled', () => {
     sideways.place(whole, across);
     scroll(sideways, days, 90);
     vi.advanceTimersByTime(200);
-    expect(sideways.sight).toEqual([7, 17]);
+    // The 18th ends 4 px before the fade, which lies on the last 32 of the scroller.
+    expect(sideways.sight).toEqual([7, 18]);
   });
 
   it('has every day in sight where all of them are in view', () => {

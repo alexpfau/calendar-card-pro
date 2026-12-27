@@ -1996,6 +1996,7 @@
   "heading.switching": "Selettore di layout",
   "heading.switching.toolbar": "Se il selettore è visibile:",
   "overview.opening": "Apertura e cambio",
+  "modes.planner_or_dates": "{planner}, o {dates} sotto {width} px",
   "modes.on_narrow": "Le schede strette aprono {layout} in {mode}:",
   "modes.at_full_size": "A dimensione intera {layout} si apre in {mode}:",
   "modes.line.list": "Eventi in ordine",

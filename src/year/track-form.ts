@@ -16,7 +16,7 @@ const YEAR = 12;
 const LEAD = 3;
 
 /** How long nothing may have moved before it is at rest. */
-const REST = 200;
+export const REST = 200;
 
 /** What a form with a track asks of the card, and of the view it is in. */
 export interface TrackFormHost {

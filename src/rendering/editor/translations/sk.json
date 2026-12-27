@@ -1999,6 +1999,7 @@
   "heading.switching": "Prepínač rozloženia",
   "heading.switching.toolbar": "Či je prepínač viditeľný:",
   "overview.opening": "Otváranie a prepínanie",
+  "modes.planner_or_dates": "{planner} alebo {dates} pod {width} px",
   "modes.on_narrow": "Úzke karty otvárajú „{layout}“ v režime „{mode}“:",
   "modes.at_full_size": "V plnej veľkosti sa „{layout}“ otvára v režime „{mode}“:",
   "modes.line.list": "Udalosti po poradí",

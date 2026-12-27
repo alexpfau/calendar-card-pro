@@ -1998,6 +1998,7 @@
   "heading.switching": "Išdėstymo perjungiklis",
   "heading.switching.toolbar": "Ar perjungiklis rodomas:",
   "overview.opening": "Atidarymas ir perjungimas",
+  "modes.planner_or_dates": "{planner}, o iki {width} px – {dates}",
   "modes.on_narrow": "Siauros kortelės „{layout}“ atidaro režimu „{mode}“:",
   "modes.at_full_size": "Visu dydžiu „{layout}“ atidaroma režimu „{mode}“:",
   "modes.line.list": "Įvykiai iš eilės",

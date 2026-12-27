@@ -839,7 +839,8 @@ function narrowLines(working: Raw): unknown {
 
 /**
  * The mode a narrow card opens a layout in where nothing names one for it: the layout's own, but Year's
- * Dates in place of its Planner. A card called narrow at more than the usual width keeps that.
+ * Dates in place of its Planner. Of cards called narrow at more than the usual width, the wider ones keep
+ * that (`starts.ts` › `StartsIn.orDates`).
  *
  * @param config - The working form, as stored
  * @param own - The mode the layout opens in

@@ -1997,6 +1997,7 @@
   "heading.switching": "Przełącznik układu",
   "heading.switching.toolbar": "Czy przełącznik jest widoczny:",
   "overview.opening": "Otwieranie i przełączanie",
+  "modes.planner_or_dates": "{planner} lub {dates} poniżej {width} px",
   "modes.on_narrow": "Wąskie karty otwierają „{layout}” w trybie „{mode}”:",
   "modes.at_full_size": "W pełnym rozmiarze „{layout}” otwiera się w trybie „{mode}”:",
   "modes.line.list": "Wydarzenia po kolei",

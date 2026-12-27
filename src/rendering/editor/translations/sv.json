@@ -1998,6 +1998,7 @@
   "heading.switching": "Layoutväljare",
   "heading.switching.toolbar": "Om väljaren visas:",
   "overview.opening": "Öppning och växling",
+  "modes.planner_or_dates": "{planner}, eller {dates} under {width} px",
   "modes.on_narrow": "Smala kort öppnar {layout} i {mode}:",
   "modes.at_full_size": "Full storlek öppnar {layout} i {mode}:",
   "modes.line.list": "Händelser i ordning",

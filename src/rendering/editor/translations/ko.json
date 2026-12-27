@@ -1998,6 +1998,7 @@
   "heading.switching": "레이아웃 전환기",
   "heading.switching.toolbar": "전환기 표시 여부:",
   "overview.opening": "열기 및 전환",
+  "modes.planner_or_dates": "{planner}({width}px 미만에서는 {dates})",
   "modes.on_narrow": "좁은 카드는 {layout}을(를) {mode}(으)로 엽니다:",
   "modes.at_full_size": "크게 보기는 {layout}을(를) {mode}(으)로 엽니다:",
   "modes.line.list": "일정을 순서대로",

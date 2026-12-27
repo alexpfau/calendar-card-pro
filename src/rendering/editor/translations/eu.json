@@ -1996,6 +1996,7 @@
   "heading.switching": "Antolamendu-hautatzailea",
   "heading.switching.toolbar": "Hautatzailea erakusten den ala ez:",
   "overview.opening": "Irekitzea eta aldatzea",
+  "modes.planner_or_dates": "{planner}, edo {dates} {width} px baino gutxiagotan",
   "modes.on_narrow": "Txartel estuek {layout} honela irekitzen dute: {mode}:",
   "modes.at_full_size": "Tamaina osoan {layout} honela irekitzen da: {mode}:",
   "modes.line.list": "Gertaerak ordenan",

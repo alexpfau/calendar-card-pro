@@ -191,7 +191,9 @@ const TABLE = {
   mode: ({ config }, about, value) => {
     if (!isLayout(about)) return undefined;
     const { opens, offered } = layoutModes(config, about);
-    return offered.includes(value as Mode)
+    // A narrow card has Dates beside Year's Planner, whether or not its author offers them.
+    const addsDates = about === 'year' && value === 'dates' && offered.includes('planner');
+    return addsDates || offered.includes(value as Mode)
       ? says(`${about}.mode`, opens, block(config[about]).mode)
       : undefined;
   },

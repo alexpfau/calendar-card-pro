@@ -1998,6 +1998,7 @@
   "heading.switching": "Paigutuse vahetaja",
   "heading.switching.toolbar": "Kas vahetaja on nähtav:",
   "overview.opening": "Avamine ja vahetamine",
+  "modes.planner_or_dates": "{planner}, alla {width} px {dates}",
   "modes.on_narrow": "Kitsad kaardid avavad paigutuse {layout} režiimis {mode}:",
   "modes.at_full_size": "Täissuuruses vaade avab paigutuse {layout} režiimis {mode}:",
   "modes.line.list": "Sündmused järjest",

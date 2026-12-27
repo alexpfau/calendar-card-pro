@@ -98,7 +98,7 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
   /** How far the months were scrolled as that was last heard. */
   private _at = 0;
   /** Where their days are, on a card too narrow for all 31. */
-  private readonly _sideways = new Sideways(this._host, () => this.restSoon());
+  private readonly _sideways = new Sideways(this._host, () => this.restSoon(), true);
 
   //---------------------------------------------------------------------------
   // HOW TALL THE MONTHS ARE

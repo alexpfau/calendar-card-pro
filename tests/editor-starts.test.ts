@@ -184,9 +184,16 @@ describe('the two starts, in words', () => {
     expect(same[0]).toContain('Narrow cards open Year in Dates:');
     expect(same[1]).toContain('Under 600 px: Year (Dates).');
     expect(same[1]).toContain('Now Dates');
-    // Called narrow from a width where a card is a wide one, it keeps the Planner.
+    // Called narrow from a width where a card is a wide one, it is either by the card's width.
+    const both = 'Planner, or Dates under 594 px';
     const wide = await at({ below: 800 }, 'planner');
-    expect(wide[1]).toContain('Now Planner, as set for Year');
+    expect(wide[0]).toContain(`Narrow cards open Year in ${both}:`);
+    expect(wide[1]).toContain(`Under 800 px: Year (${both}). From 800 px: Agenda`);
+    expect(wide[1]).toContain(`Now ${both}, as set for Year`);
+    // Named, it is the Planner on every one of them.
+    const named = await at({ below: 800, mode: 'planner' }, 'planner');
+    expect(named[0]).toBe('');
+    expect(named[1]).toContain('Under 800 px: Year (Planner). From 800 px: Agenda');
   });
 
   it('says under a layout’s Modes who opens it in another, and leads there', async () => {

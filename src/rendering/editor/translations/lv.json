@@ -1998,6 +1998,7 @@
   "heading.switching": "Izkārtojuma pārslēdzējs",
   "heading.switching.toolbar": "Vai pārslēdzējs ir redzams:",
   "overview.opening": "Atvēršana un pārslēgšana",
+  "modes.planner_or_dates": "{planner} vai {dates} zem {width} px",
   "modes.on_narrow": "Šauras kartes „{layout}“ atver režīmā „{mode}“:",
   "modes.at_full_size": "Pilnā izmērā „{layout}“ atveras režīmā „{mode}“:",
   "modes.line.list": "Notikumi pēc kārtas",

@@ -33,10 +33,12 @@ export class Sideways {
   /**
    * @param _host - The view
    * @param _moved - Hears that the days were scrolled
+   * @param _brings - Whether a day a key goes to is brought into view by {@link bring}, not as focus comes
    */
   constructor(
     private readonly _host: SidewaysHost,
-    private readonly _moved?: () => void,
+    private readonly _moved: () => void,
+    private readonly _brings: boolean,
   ) {}
 
   /** The day still to be brought into view, and whether only as far as it takes. */
@@ -61,7 +63,8 @@ export class Sideways {
   private _across: Across | undefined;
 
   /** What fades the days' edges, and the dates' with them. */
-  readonly fades = () => fadeEdges({ axis: 'x', pins: () => ({ lead: LEAD }), follows: true });
+  readonly fades = () =>
+    fadeEdges({ axis: 'x', pins: () => ({ lead: LEAD }), follows: this._brings });
 
   /**
    * Has a day in view at the next draw.
@@ -134,7 +137,7 @@ export class Sideways {
   /** The days were scrolled: the dates go along, and where somebody went is taken in. */
   readonly scrolled = (): void => {
     this._follow();
-    this._moved?.();
+    this._moved();
     const element = this._element;
     // What a browser moves as the room changes says nothing of a reader.
     if (!element || !this._across || this._to || this._roomOf(element) !== this._room) return;
@@ -161,8 +164,9 @@ export class Sideways {
     const view = this._view(element);
     const left = Math.max(0, DATES * across.day - view - at);
     const first = Math.ceil((at + Math.min(at, LEAD) - 1) / across.day) + 1;
-    const last = Math.floor((at + view - Math.min(left, FADE) + 1) / across.day);
-    return [first, Math.max(first, last)];
+    // What follows the 31st fades like a day, so the fade is measured from where the scroller ends.
+    const last = Math.floor((at + element.clientWidth - Math.min(left, FADE) + 1) / across.day);
+    return [first, Math.max(first, Math.min(DATES, last))];
   }
 
   /** Lets go, as the card shows something else; the place is kept for the way back. */

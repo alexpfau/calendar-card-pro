@@ -8000,14 +8000,26 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /** A start in words: "Agenda (Day Cards)", or "To-do". */
-  private _startWords({ entry, place }: StartsIn, ctx: SchemaCtx): string {
+  private _startWords({ entry, place, orDates }: StartsIn, ctx: SchemaCtx): string {
     const layout = this._string(ctx, `view.option.${entry}.label`);
     return place === undefined
       ? layout
       : this._string(ctx, 'start.layout_mode', {
           layout,
-          mode: this._modeName(place, ctx),
+          mode: this._startMode(place, ctx, orDates),
         });
+  }
+
+  /** The mode a start opens in, by name: both of Year's, where only some narrow cards draw its Planner. */
+  private _startMode(place: Place, ctx: SchemaCtx, orDates = false): string {
+    const mode = this._modeName(place, ctx);
+    if (!orDates) return mode;
+    const dates = this._modeName({ layout: 'year', mode: 'dates' }, ctx);
+    return this._string(ctx, 'modes.planner_or_dates', {
+      planner: mode,
+      dates,
+      width: Constants.UI.WIDE_LINE_HOLD,
+    });
   }
 
   /**
@@ -8149,7 +8161,7 @@ export class CalendarCardProEditor extends LitElement {
       return PageView.crossLinkLine({
         text: this._string(ctx, textKey, {
           layout: this._string(ctx, `view.option.${entry}.label`),
-          mode: this._modeName({ layout, mode }, ctx),
+          mode: this._startMode({ layout, mode }, ctx, to === 'start' && narrow?.orDates),
         }),
         label: this._pageTitle(
           PAGES.find((each) => each.id === to)!,
@@ -8165,7 +8177,7 @@ export class CalendarCardProEditor extends LitElement {
       ? FullSize.fullSizeModeOf(this._rawConfig, layout)
       : undefined;
     const lines = [
-      ...(onNarrow === undefined || onNarrow === opens
+      ...(onNarrow === undefined || (onNarrow === opens && !narrow?.orDates)
         ? []
         : [line('modes.on_narrow', onNarrow, 'start', 'heading.narrow_cards')]),
       ...(atFullSize === undefined || atFullSize === opens
@@ -8268,17 +8280,7 @@ export class CalendarCardProEditor extends LitElement {
       field.id === 'card:narrow.view'
         ? this._string(ctx, 'start.same_layout', { start: this._startWords(wide, ctx) })
         : field.id === NARROW_MODE
-          ? narrow?.place &&
-            this._sameModeLine(
-              {
-                ...narrow.place,
-                mode: LayoutLines.unnamedNarrowMode(
-                  this._rawConfig,
-                  this._opensIn({ layout: narrow.place.layout }),
-                ),
-              },
-              ctx,
-            )
+          ? narrow?.place && this._sameNarrowLine(narrow.place.layout, ctx)
           : field.id === 'actions:overlay.mode'
             ? this._sameModeLine(FullSize.fullSizeSamePlace(this._rawConfig), ctx)
             : undefined;
@@ -8344,11 +8346,12 @@ export class CalendarCardProEditor extends LitElement {
    *
    * @param place - Where it opens with that choice
    * @param ctx - Schema context
+   * @param orDates - Whether some of the cards it is for open in Dates ({@link StartsIn.orDates})
    * @returns The line
    */
-  private _sameModeLine(place: Place, ctx: SchemaCtx): string {
+  private _sameModeLine(place: Place, ctx: SchemaCtx, orDates = false): string {
     const { layout } = place;
-    const mode = this._modeName(place, ctx);
+    const mode = this._startMode(place, ctx, orDates);
     return place.mode === this._opensIn({ layout })
       ? this._string(ctx, 'start.same_mode', {
           mode,
@@ -8358,6 +8361,12 @@ export class CalendarCardProEditor extends LitElement {
           ),
         })
       : this._string(ctx, 'start.same_layout', { start: mode });
+  }
+
+  /** The same on a narrow card, for the mode a layout has there where none is named. */
+  private _sameNarrowLine(layout: Place['layout'], ctx: SchemaCtx): string {
+    const mode = LayoutLines.unnamedNarrowMode(this._rawConfig, this._opensIn({ layout }));
+    return this._sameModeLine({ layout, mode }, ctx, mode === 'planner');
   }
 
   /**

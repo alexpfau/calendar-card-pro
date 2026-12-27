@@ -268,6 +268,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'modes.line.planner': 'A row per month',
   'modes.line.month_columns': 'Months side by side',
   'modes.line.dates': 'A list of dates',
+  // The mode of a narrow card where that is Planner for the wider ones alone, in place of the mode's name
+  // in any line: "Narrow cards open Year in Planner, or Dates under 594 px:".
+  'modes.planner_or_dates': '{planner}, or {dates} under {width} px',
   // Under a layout's Modes, each with a link to where that is set.
   'modes.on_narrow': 'Narrow cards open {layout} in {mode}:',
   'modes.at_full_size': 'Full size opens {layout} in {mode}:',

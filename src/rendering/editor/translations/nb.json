@@ -1999,6 +1999,7 @@
   "heading.switching": "Layoutvelger",
   "heading.switching.toolbar": "Om velgeren vises:",
   "overview.opening": "Åpning og bytte",
+  "modes.planner_or_dates": "{planner}, eller {dates} under {width} px",
   "modes.on_narrow": "Smale kort åpner {layout} i {mode}:",
   "modes.at_full_size": "Full størrelse åpner {layout} i {mode}:",
   "modes.line.list": "Hendelser i rekkefølge",

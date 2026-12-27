@@ -2003,6 +2003,7 @@
   "heading.switching": "レイアウト切り替え",
   "heading.switching.toolbar": "切り替えを表示するかどうか：",
   "overview.opening": "最初の表示と切り替え",
+  "modes.planner_or_dates": "{planner}（{width} px未満では{dates}）",
   "modes.on_narrow": "幅の狭いカードでは{layout}を{mode}で開きます：",
   "modes.at_full_size": "拡大表示では{layout}を{mode}で開きます：",
   "modes.line.list": "予定を順番に表示",

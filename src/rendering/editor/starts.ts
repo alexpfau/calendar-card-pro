@@ -23,6 +23,11 @@ import { memoizeLast } from '../../utils/helpers';
 export interface StartsIn {
   readonly entry: SwitcherChoice;
   readonly place?: Place;
+  /**
+   * Whether that is Year's Planner only for the wider of the cards it is for, the others opening in Dates:
+   * where cards are called narrow from more than the usual width on, and no mode is named for them.
+   */
+  readonly orDates?: boolean;
 }
 
 /** One of the two starts, with what the switcher offers beside it. */
@@ -90,11 +95,14 @@ export const cardStarts = memoizeLast((raw: Record<string, unknown>): CardStarts
   if (own === raw || todoOnly(own as unknown as Types.Config)) return { wide, differs: false };
   const start = startOf(own, raw);
   const isNamed = (raw.narrow as { mode?: unknown } | undefined)?.mode === start.place?.mode;
-  const narrow =
-    start.place && !isNamed
-      ? { ...start, place: { ...start.place, mode: unnamedNarrowMode(raw, start.place.mode) } }
-      : start;
-  const differs = narrow.entry !== wide.entry || narrow.place?.mode !== wide.place?.mode;
+  const mode = start.place && !isNamed && unnamedNarrowMode(raw, start.place.mode);
+  const narrow: CardStart = mode
+    ? { ...start, place: { ...start.place!, mode }, orDates: mode === 'planner' }
+    : start;
+  const differs =
+    narrow.entry !== wide.entry ||
+    narrow.place?.mode !== wide.place?.mode ||
+    narrow.orDates === true;
   return { wide, narrow, differs };
 });
 
