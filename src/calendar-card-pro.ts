@@ -2558,7 +2558,7 @@ class CalendarCardPro extends LitElement {
       columnsAlonePx: () => this.offsetWidth,
       listColumnsFitAlone: () => this._listColumns?.fitsAlone ?? isWideAt(this.offsetWidth, false),
       listsYield: () => this._drawsSidebar && this._drawsTodosButton && !this._isBeingEdited,
-      closeLists: () => this._closeLists(),
+      closeLists: (keyed) => this._closeLists(keyed),
       authoredConfig: () => this._modes.authored ?? this.config,
       listConfig: () => this._modes.listConfig,
       listColumnsPins: () => this._listColumns?.pins,
@@ -4793,11 +4793,13 @@ class CalendarCardPro extends LitElement {
   /**
    * Closes the lists beside the calendar as a press on `◧` does, for a mode picked that they leave no
    * room. Whoever draws that mode decides the dock again.
+   *
+   * @param keyed - Whether a key picked it, whose focus rings where it goes
    */
-  private _closeLists(): void {
+  private _closeLists(keyed: boolean): void {
     this._todos?.slideLeft?.(this._todoHost);
     this._listsGaveWay = true;
-    this._pickRings = this._focusedInCard()?.matches(':focus-visible') === true;
+    this._pickRings = keyed;
     this._sidebarShown = this._storedSidebar = false;
     this._storeTodoChoice({ sidebarOpen: false });
   }

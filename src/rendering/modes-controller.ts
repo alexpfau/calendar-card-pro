@@ -81,8 +81,8 @@ export interface ModesHost {
   listColumnsLow(): boolean;
   /** Whether to-do lists are open beside the calendar that this viewer can close. */
   listsYield(): boolean;
-  /** Closes them, to be drawn with what is drawn next. */
-  closeLists(): void;
+  /** Closes them, to be drawn with what is drawn next, for a pick a key made or a press. */
+  closeLists(keyed: boolean): void;
   /** Asks anew whether they fit, which nothing watches while they can't be drawn at once. */
   judgeListColumns(): void;
   /**
@@ -612,10 +612,10 @@ export class ModesController {
    *
    * @param shown - What was pressed
    */
-  private _pick(shown: MenuChoice): void {
+  private _pick(shown: MenuChoice, keyed: boolean): void {
     // Lists that leave it no room beside them close with the same press.
     const closes = shown !== this._drawnChoice && !this._draws(shown) && this._drawsAlone(shown);
-    const change = closes ? () => this._host.closeLists() : undefined;
+    const change = closes ? () => this._host.closeLists(keyed) : undefined;
     if (shown === 'list' || shown === 'list_columns') {
       this._pickList(shown === 'list_columns', change);
       return;
@@ -752,7 +752,7 @@ export class ModesController {
   }
 
   /** Turns the lanes of the mode on screen on or off, for this mode alone. */
-  private _toggleLanes(mode: LaneMode): void {
+  private _toggleLanes(mode: LaneMode, keyed: boolean): void {
     const on = !this._host.lanesDrawnIn(viewOf({ layout: modeRow(mode).layout, mode })!);
     const { lanes: chosen, ...rest } = this._activePicks;
     const others = { ...chosen };
@@ -766,7 +766,7 @@ export class ModesController {
     this._draw(
       mode === 'list' ? this._besideLanes(picks, on) : picks,
       { fade: true },
-      closes ? () => this._host.closeLists() : undefined,
+      closes ? () => this._host.closeLists(keyed) : undefined,
     );
   }
 
@@ -1495,11 +1495,11 @@ export class ModesController {
       ...(needs.length > 0 && { missing: needs }),
       said: open && this._said ? this.sayRange(this._pages.rangeShown()) : '',
       onOpen: () => this._host.judgeListColumns(),
-      onPick: (choice) => this._pick(choice as MenuChoice),
+      onPick: (choice, keyed) => this._pick(choice as MenuChoice, keyed),
       onStep: (by) => this._askFor(drawn, this._numberOf(drawn) + by),
       onAuto: () => this._askFor(drawn, undefined),
-      onLanes: () => {
-        if (isLaneMode(drawn)) this._toggleLanes(drawn);
+      onLanes: (keyed) => {
+        if (isLaneMode(drawn)) this._toggleLanes(drawn, keyed);
       },
     };
   }

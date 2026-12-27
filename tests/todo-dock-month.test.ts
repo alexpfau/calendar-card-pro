@@ -845,17 +845,14 @@ describe('lists that leave a mode no room (backlog item 763)', () => {
       const card = await mount(closed({ view: 'month' }), home());
       await widen([card], 800);
       await toggle(card);
-      const { matches } = Element.prototype;
-      vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
-        this: Element,
-        selector: string,
-      ) {
-        return selector === ':focus-visible' ? keyed : matches.call(this, selector);
-      } as typeof matches);
-      $(card, '.mode-menu [data-mode="full_month"]')!.focus();
+      const row = $(card, '.mode-menu [data-mode="full_month"]')!;
+      row.focus();
       const was = $(card, '.mode-button');
       const focus = vi.spyOn(HTMLElement.prototype, 'focus');
-      await pickMode(card, 'full_month');
+      // A click a key makes counts no presses.
+      const click = { bubbles: true, composed: true, detail: keyed ? 0 : 1 };
+      row.dispatchEvent(new MouseEvent('click', click));
+      await settle([card]);
       await settle([card]);
       const button = $(card, '.mode-button')!;
       expect(button).not.toBe(was);
