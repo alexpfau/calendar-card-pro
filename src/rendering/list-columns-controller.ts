@@ -7,9 +7,9 @@
  * any column as in another, so the days are drawn once, measured where they stand, and drawn again
  * only where that puts a day in another place. All of it happens before the browser paints.
  *
- * A card without `agenda.list.columns`, whose viewer has not switched the columns on, draws none of
- * this. Where its menu could offer the switch, all it asks is whether they would fit
- * (`columns-fit.ts`); any other card makes no controller.
+ * A card without `agenda.list.columns`, whose viewer has not picked List in Columns, draws none of
+ * this. Where its menu could offer them, all it asks is whether they would fit (`columns-fit.ts`);
+ * any other card makes no controller.
  */
 
 import { ColumnsFit, type ColumnsFitHost, PANEL_HEIGHT, columnsSize } from './columns-fit';
@@ -23,7 +23,6 @@ import {
   dayRowIdentity,
   dayRowKey,
 } from './list-columns';
-import { keepsListColumns } from '../config/beside-lists';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
@@ -53,6 +52,8 @@ const NEAREST = { block: 'nearest' } as const;
 
 /** What List's columns ask of the card. */
 export interface ListColumnsHost extends ColumnsFitHost {
+  /** The calendar's width, a docked sidebar already off it. */
+  calendarPx(): number;
   cardRightToLeft(): boolean;
   dayIsOpen(): boolean;
   /** Whether the filter or a visibility condition keeps all of an entry's events off the card. */
@@ -64,9 +65,10 @@ export interface ListColumnsHost extends ColumnsFitHost {
   closeModeMenu(): boolean;
   isBeingEdited(): boolean;
   isConnected(): boolean;
+  modeMenuOpen(): boolean;
+  /** Whether the menu has List in Columns, or says what it waits for. */
+  offersColumns(): boolean;
   listLaneMode(): ViewConfig.ListLaneMode | null;
-  /** The card's own width. */
-  cardPx(): number;
   /** Whether a calendar of the page shown has still to answer. */
   pagePartial(): boolean;
   pageRequested(): string | null;
@@ -213,8 +215,7 @@ export class ListColumnsController {
 
   /** Whether List is drawn, without lanes, which keep one column, and not as Agenda's Summary. */
   private get _isPlainList(): boolean {
-    if (this._host.effectiveView() !== 'list') return false;
-    if (ViewConfig.summaryLines(this._host.config()) !== undefined) return false;
+    if (this._elsewhere) return false;
     const lanes = this._host.listLaneMode();
     return lanes === null || lanes === 'list';
   }
@@ -232,9 +233,33 @@ export class ListColumnsController {
     return this._isPlainList && this.most > 1;
   }
 
-  /** Whether two columns have the room, on or off (`ColumnsFit`). */
+  /** Whether two columns have the room, drawn or not (`ColumnsFit`). */
   get fits(): boolean {
-    return this._possible && this._fitting.fits;
+    return this._fitting.fits;
+  }
+
+  /** Whether nothing but the height keeps them out. */
+  get low(): boolean {
+    return this._fitting.low;
+  }
+
+  /**
+   * Whether they would fit, while List can't have them at once. In lanes the menu's button may be
+   * there for the answer; another of Agenda's modes needs it no sooner than the menu is open.
+   */
+  look(open = this._host.modeMenuOpen()): void {
+    const elsewhere = this._elsewhere;
+    if (this._possible || !this._host.isConnected() || !this._host.offersColumns()) return;
+    if (elsewhere && !open) this._fitting.forget();
+    else this._fitting.judge(false, elsewhere);
+  }
+
+  /** Whether Agenda draws Day Cards or its Summary. */
+  private get _elsewhere(): boolean {
+    return (
+      this._host.effectiveView() !== 'list' ||
+      ViewConfig.summaryLines(this._host.config()) !== undefined
+    );
   }
 
   /** Whether the columns stand side by side now. */
@@ -256,18 +281,6 @@ export class ListColumnsController {
   /** Whether more columns wait than are in view, so that they scroll sideways. */
   get scrolls(): boolean {
     return this.beside && this._layout!.plan.scrolls && this._mostScrolled > 0;
-  }
-
-  /**
-   * Whether the calendar keeps its columns beside a sidebar, which opens by itself only where it
-   * leaves them. Asked afresh, so that the answer doesn't depend on whether it is open.
-   *
-   * @param besidePx - The calendar's width beside it
-   * @returns True where it has columns there, or none to lose
-   */
-  keepsAt(besidePx: number): boolean {
-    const columns = this.most > 1 && !this._off;
-    return keepsListColumns(columns, this._host.config(), this._host.cardPx(), besidePx);
   }
 
   //---------------------------------------------------------------------------
@@ -372,7 +385,8 @@ export class ListColumnsController {
     this._passes = this._again ? this._passes + 1 : 0;
     this._again = false;
     if (!this._possible || !this._host.isConnected()) {
-      this.release();
+      this.release(this._host.isConnected() && this._host.offersColumns());
+      this.look();
       return;
     }
     // Never switched on, all there is to know is whether they would fit.
@@ -388,6 +402,7 @@ export class ListColumnsController {
 
   /** Fits the days again after something changed size without an update: the card, a font, a row. */
   refit(): void {
+    this.look();
     if (!this._possible || !this._host.isConnected()) return;
     if (!this.active) this._fitting.judge(false);
     if (!this.active || !this._drawn) return;
@@ -395,20 +410,24 @@ export class ListColumnsController {
     if (!this._fit()) this._settle();
   }
 
-  /** Lets go of what it watches while the to-dos stand in the list's place, which it keeps. */
-  rest(): void {
-    this._fitting.release();
+  /**
+   * Lets go of what it watches while the to-dos stand in the list's place, which it keeps.
+   *
+   * @param fitting - Whether it goes on asking if they fit
+   */
+  rest(fitting = false): void {
+    if (!fitting) this._fitting.release();
     this._watch?.disconnect();
     this._watch = null;
     this._watched.clear();
     this._bind(null);
   }
 
-  /** Lets go of everything it watches and holds, as the list or the card goes. */
-  release(): void {
+  /** The same with everything it holds, as the list or the card goes. */
+  release(fitting = false): void {
     // What is drawn there next starts at its start.
     if (this._layout && this._area) this._area.scrollLeft = 0;
-    this.rest();
+    this.rest(fitting);
     this._unguard?.();
     this._unguard = undefined;
     this._left = this._kept = null;
@@ -905,7 +924,7 @@ export class ListColumnsController {
     const closed = verticalScrollerOf(row) !== this._area && this._host.closeModeMenu();
     scrollBehind(row, by);
     if (!closed) return;
-    // A second tap meant for the switch would land on whatever came up under it.
+    // A second tap meant for the menu would land on whatever came up under it.
     this._unguard?.();
     this._unguard = guardPress(this._host.renderRoot());
     // The row itself where nothing in it can be pressed.

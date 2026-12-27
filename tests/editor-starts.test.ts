@@ -358,7 +358,7 @@ describe('the two starts, in words', () => {
 
 describe('where something opens, as a list of radios', () => {
   const OPENS: ReadonlyArray<readonly [string, FieldId, ReadonlyArray<string>]> = [
-    ['Agenda', 'layout:list.start', ['list', 'summary', 'day_cards']],
+    ['Agenda', 'layout:list.start', ['list', 'day_cards', 'summary']],
     ['Grid', 'layout:time_grid.start', ['day', 'days']],
     ['Month', 'layout:month.start', ['month', 'week', 'day_list']],
     ['Year', 'card:year.start', ['planner', 'month_columns', 'dates']],
