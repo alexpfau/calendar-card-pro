@@ -434,6 +434,11 @@ export class YearController {
     return this._view?.failed ?? [];
   }
 
+  /** Whether no calendar a day of the year lists has loaded. */
+  get noneOfYearLoaded(): boolean {
+    return this._view?.noneLoaded() ?? false;
+  }
+
   retryYear(): void {
     this._view?.retry();
   }

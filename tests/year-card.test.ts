@@ -437,6 +437,30 @@ describe('what a year says of its calendars', () => {
     expect([year.one('.fetch-error'), year.one('.year-says')]).toEqual([null, null]);
   });
 
+  it.each(['planner', 'month_rows', 'month_columns', 'dates'])(
+    'is nothing once every calendar failed, which the notice says, in %s',
+    async (mode) => {
+      answers = () => [];
+      const year = await mount({ year: { mode }, toolbar: { show: true, refresh: true } });
+      const says = '.year-says, .columns-says, .year-dates-says';
+      expect(year.text(says)).toBe('No all-day or multi-day events from these calendars');
+      answers = () => new Error('gone');
+      await year.press('.refresh-button');
+      await vi.advanceTimersByTimeAsync(3000);
+      await year.settle();
+      expect(year.text('.fetch-error-text')).toBe("Couldn't load: Anna, Ben");
+      expect(year.text('.content-container')).not.toMatch(/No |Loading/);
+      expect(year.one(says)).toBeNull();
+    },
+  );
+
+  it('is nothing where those the year is for failed, whatever else loaded', async () => {
+    answers = (id) => (id === 'calendar.anna' ? new Error('gone') : []);
+    const year = await mount({ year: { sources: ['anna'] } });
+    expect(year.text('.fetch-error-text')).toBe("Couldn't load: Anna");
+    expect(year.one('.year-says')).toBeNull();
+  });
+
   it('is that the filter hides them, with a button that shows them', async () => {
     const year = await mount({
       profiles: PROFILES.map((profile) => ({ ...profile, hidden_by_default: true })),
@@ -1684,6 +1708,11 @@ describe('a press in the Planner', () => {
     answers = (id) => (id === 'calendar.anna' ? new Error('gone') : [TRIP]);
     const year = await mount();
     expect(await list(year, 'February 3')).toMatch(/: No events from the calendars that loaded$/);
+    // Where none loaded, the list says which, as the card's own notice does.
+    answers = () => new Error('gone');
+    EventUtils.clearPageStore();
+    const none = await mount();
+    expect(await list(none, 'February 3')).toMatch(/: Couldn't load: Anna, Ben$/);
     answers = (id) => (id === 'calendar.anna' ? YEAR : [TRIP]);
     EventUtils.clearPageStore();
     const hidden = await mount();

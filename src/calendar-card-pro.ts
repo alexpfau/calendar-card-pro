@@ -7027,14 +7027,22 @@ class CalendarCardPro extends LitElement {
     );
   }
 
+  /** What the calendars that failed are called. */
+  private _failedNames(ids: ReadonlyArray<string>): string[] {
+    return ids.map((id) => CalendarNames.failedCalendarName(id, this.config, this.hass));
+  }
+
   /** What the list of a day says where a year holds nothing on it, or can't say so yet. */
   private _yearDayEmpty(): TemplateResult {
     const words = Localize.getTranslations(this.effectiveLanguage);
+    const failed = this._shownFailures;
     const text = !this._year.yearComplete
       ? words.loading
-      : this._year.yearFailures.length > 0
-        ? words.noEventsLoaded
-        : words.noEvents;
+      : this._year.noneOfYearLoaded
+        ? `${words.loadFailed} ${this._failedNames(failed).join(', ')}`
+        : failed.length > 0
+          ? words.noEventsLoaded
+          : words.noEvents;
     return html`<div class="month-day-list-empty">
       ${TextDirection.inLanguageDirection(
         text,
@@ -13057,9 +13065,7 @@ class CalendarCardPro extends LitElement {
       !this._showsTodos;
     let notice: TemplateResult | typeof nothing = nothing;
     if (failed.length > 0 || todosUnsaid) {
-      const names = failed.map((entityId) =>
-        CalendarNames.failedCalendarName(entityId, this.config, this.hass),
-      );
+      const names = this._failedNames(failed);
       const together = this._everyCalendarFailed;
       const retry = (): void => this._retryFailed();
       const rows: Render.FetchErrorRow[] =

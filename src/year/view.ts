@@ -645,6 +645,36 @@ export class YearView {
   }
 
   /**
+   * The calendars this viewer is shown.
+   *
+   * @param drawn - Whether only those the year draws, where a day's list holds them all
+   */
+  private _calendars(drawn: boolean): string[] {
+    const { hidden, visibility } = this._host.viewer();
+    const { sources } = this._host.options();
+    return this._host.config().entities.flatMap((entry) => {
+      const id = typeof entry === 'string' ? entry : entry.entity;
+      const isShown =
+        (!drawn || isSource(entry, sources)) &&
+        !configEntryHidden(entry, visibility) &&
+        !entryFiltered(entry, hidden, id);
+      return isShown ? [id] : [];
+    });
+  }
+
+  /**
+   * Whether every calendar this viewer is shown failed, so that nothing may be said of what the year,
+   * or a day of it, holds: the card's notice says what couldn't be loaded.
+   *
+   * @param drawn - Whether of those the year draws, or of those a day's list holds
+   */
+  noneLoaded(drawn = false): boolean {
+    const { failed } = this;
+    const calendars = this._calendars(drawn);
+    return calendars.length > 0 && calendars.every((id) => failed.includes(id));
+  }
+
+  /**
    * Everything the year holds, for the list of a day.
    *
    * @param filtered - Whether without what the calendar filter hides
@@ -815,20 +845,9 @@ export class YearView {
    * its days list may still wait for others.
    */
   private _readOf(turned: number): YearRead | undefined {
-    const { hidden, visibility } = this._host.viewer();
-    const { sources } = this._host.options();
     const { key } = this._windowOf(this._months(turned));
-    return this._events.readOf(key, (id) =>
-      this._host
-        .config()
-        .entities.some(
-          (entry) =>
-            (typeof entry === 'string' ? entry : entry.entity) === id &&
-            isSource(entry, sources) &&
-            !configEntryHidden(entry, visibility) &&
-            !entryFiltered(entry, hidden, id),
-        ),
-    );
+    const drawn = this._calendars(true);
+    return this._events.readOf(key, (id) => drawn.includes(id));
   }
 
   /** Counts what each day of a year holds, unless that is known. */
@@ -986,7 +1005,7 @@ export class YearView {
           loading: loading || !asked,
           failed,
           says: said(false),
-          empty: says(failed ? words.noEventsLoaded : words.yearEmpty),
+          empty: this._emptyWords(words, says),
         })}
       </div>`;
     }
@@ -1117,9 +1136,18 @@ export class YearView {
     words: ReturnType<typeof getTranslations>,
     says: (text: string) => string,
   ): string | undefined {
-    if (empty) return says(this.failed.length > 0 ? words.noEventsLoaded : words.yearEmpty);
+    if (empty) return this._emptyWords(words, says);
     if (!loading || this._host.headed()) return undefined;
     return says(`${this.heading.range} · ${words.loading}`);
+  }
+
+  /** What a year without events says, or undefined where no calendar of it loaded. */
+  private _emptyWords(
+    words: ReturnType<typeof getTranslations>,
+    says: (text: string) => string,
+  ): string | undefined {
+    if (this.noneLoaded(true)) return undefined;
+    return says(this.failed.length > 0 ? words.noEventsLoaded : words.yearEmpty);
   }
 
   /** What a first draw goes by, before anything of it can be measured. */
