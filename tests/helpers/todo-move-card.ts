@@ -251,6 +251,11 @@ export async function details(
     await draw();
   };
   const type = async (selector: string, value: string) => {
+    // Notes that are read become their field once pressed.
+    if (selector === 'textarea.notes' && !root.querySelector(selector)) {
+      root.querySelector<HTMLElement>('.todo-notes-read')!.click();
+      await draw();
+    }
     const field = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)!;
     field.value = value;
     field.dispatchEvent(
@@ -275,6 +280,12 @@ export async function details(
 
 /** What the card handed the last popover it asked for. */
 export const lastPopoverParams = (): unknown => requests[requests.length - 1].dialogParams;
+
+/** The details' notes, whether read as text or edited in their field; undefined where none show. */
+export const notesIn = (root: ShadowRoot): string | undefined =>
+  root.querySelector<HTMLTextAreaElement>('textarea.notes')?.value ??
+  root.querySelector('.cell.notes .lines')?.textContent ??
+  undefined;
 
 /** The lines under the List row. */
 export const lines = (root: ShadowRoot) => text(root.querySelector('.todo-move-line'));
