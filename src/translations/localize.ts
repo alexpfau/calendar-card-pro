@@ -36,6 +36,8 @@ export type CardTranslations = Types.Translations &
     eventSeriesBound: string;
     /** Said in place of moving them to another calendar, where that would double a date changed alone. */
     eventSeriesMoveBound: string;
+    /** Said before a series moves to another calendar. True for one nobody deleted a date from as well: "Dates you deleted", never "The dates". */
+    eventSeriesReturns: string;
     /** Said in place of saving an event its calendar no longer holds as it was opened. */
     eventGone: string;
     /** Said in place of writing an event whose calendar gave no answer that could be relied on. */
