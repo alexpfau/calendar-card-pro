@@ -174,7 +174,11 @@ export class ModesController {
   private _lanesListed = false;
 
   /** What a press in the menu came to, for the page it was made on. */
-  private _said: { readonly text: string; readonly page: string | null } | null = null;
+  private _said: {
+    readonly choice: MenuChoice;
+    readonly text: string;
+    readonly page: string | null;
+  } | null = null;
 
   /** The mode the lists were opened beside, and its name then, until the card has drawn itself again. */
   private _besideLists: { readonly choice: MenuChoice; readonly name: string } | null = null;
@@ -453,6 +457,16 @@ export class ModesController {
   /** The author's configuration in the form the views read, the same object whatever is picked. */
   get authored(): Types.Config | null {
     return this._startCard;
+  }
+
+  /** The configuration List is drawn from once it is picked, whatever Agenda draws now. */
+  get listConfig(): Types.Config {
+    const card = this._startCard;
+    if (!card) return this._host.config();
+    return this._askedFor(
+      card,
+      this._made('list', (picks) => this._withMode('agenda', 'list', picks)),
+    );
   }
 
   /** Whether anything is chosen that a reset undoes. */
@@ -858,7 +872,7 @@ export class ModesController {
     this._pages.sayDates();
     const choice = this._drawnChoice;
     if (choice !== undefined)
-      this._said = { text: this._spoken(choice), page: this._pages.pageRequested };
+      this._said = { choice, text: this._spoken(choice), page: this._pages.pageRequested };
   }
 
   /**
@@ -871,7 +885,12 @@ export class ModesController {
   sayRange(range: string): string {
     const said = this._said;
     if (!said || said.page !== this._pages.pageRequested) return range;
-    return `${said.text}${this._words.separator}${range}`;
+    // Only List itself can measure whether its columns have the room, which may leave it in one.
+    const text =
+      said.choice === 'list_columns' && this._drawnChoice === 'list'
+        ? this._spoken('list')
+        : said.text;
+    return `${text}${this._words.separator}${range}`;
   }
 
   /** Notes what is drawn as somebody opens the lists, or forgets it as they close them. */

@@ -664,6 +664,59 @@ describe('a card without the line', () => {
       expect(await drawn(650)).toEqual({ inTwo: [true, 'full'], inOne: [true, 'full'] });
     });
 
+    /** What the menu says of columns on a card that opens in a mode, and what a pick of them draws. */
+    const answer = async (mode: string, list: object, more: object) => {
+      const card = await mount(undefined, { days_to_show: 4, agenda: { mode, list }, ...more });
+      await openMenu(card);
+      const offered = $(card, '[data-mode="list_columns"]') !== null;
+      const named = missing(card).some((note) => note!.includes('List in Columns'));
+      if (offered) await pick(card, 'list_columns');
+      const drawn = inColumns(card);
+      card.remove();
+      return { offered, named, drawn };
+    };
+    const YES = { offered: true, named: false, drawn: true };
+    const NO = { offered: false, named: true, drawn: false };
+
+    it.each<[limit: Record<string, string>, expected: typeof YES]>([
+      [{}, YES],
+      [{ max_height: '250px' }, NO],
+      [{ height: '250px' }, NO],
+      [{ max_height: '360px' }, YES],
+      [{ height: '360px' }, YES],
+      [{ max_height: '15em' }, NO],
+      [{ height: '15em' }, NO],
+      [{ max_height: '30em' }, YES],
+    ])('is offered from every mode as List has it, with %j', async (limit, expected) => {
+      Object.assign(size, { width: 1200 });
+      for (const mode of ['list', 'day_cards', 'summary']) {
+        for (const [where, list, more] of [
+          ['on List', limit, {}],
+          ['on the card', {}, limit],
+        ] as const) {
+          expect([mode, where, await answer(mode, list, more)]).toEqual([mode, where, expected]);
+        }
+      }
+    });
+
+    it('goes by List’s own lines from another mode, not by that mode’s', async () => {
+      const summary = { max_height: '200px' };
+      const card = await mount(undefined, { agenda: { mode: 'summary', summary } });
+      await openMenu(card);
+      expect(rows(card)).toEqual(['list', 'list_columns']);
+    });
+
+    it('says what was drawn, where a pick comes to one column after all', async () => {
+      const card = await mount({}, { agenda: { mode: 'summary' } });
+      await openMenu(card);
+      expect(rows(card)).toEqual(['list', 'list_columns']);
+      // The room goes with the pick, as a rule from outside can have it.
+      Object.assign(size, { height: 300, screen: 300 });
+      await pick(card, 'list_columns');
+      expect(inColumns(card)).toBe(false);
+      expect($(card, '.toolbar-range-text')!.textContent).toMatch(/^List, /);
+    });
+
     it('says apart what waits for a wider card and what for a taller one', async () => {
       Object.assign(size, { width: 700, height: 390, screen: 390 });
       const card = await mount({}, { agenda: { day_cards: { min_day_width: 800 } } });

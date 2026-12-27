@@ -17,7 +17,7 @@ import { asksForToolbar } from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
-import { roomHeight } from '../utils/events-room';
+import { lengthIn, roomHeight } from '../utils/events-room';
 import { WideForm, isWideAt } from '../utils/wide-line';
 
 /** A panel view's height, for a card that wrote none: the screen's under the dashboard's header. */
@@ -30,6 +30,8 @@ export interface ColumnsFitHost {
   /** The calendar's width once List draws columns, a sidebar that stays beside them already off it. */
   columnsPx(): number;
   config(): Types.Config;
+  /** The configuration as List would be drawn from it, whatever Agenda draws now. */
+  listConfig(): Types.Config;
   holdsSectionsSlot(): boolean;
   /** Whether a dashboard's panel gives the card the screen. */
   inPanelView(): boolean;
@@ -42,8 +44,10 @@ export interface ColumnsFitHost {
 }
 
 /** The card's height and cap while it draws columns. */
-export function columnsSize(host: ColumnsFitHost): ViewConfig.CardSize {
-  const config = host.config();
+export function columnsSize(
+  host: ColumnsFitHost,
+  config: Types.Config = host.config(),
+): ViewConfig.CardSize {
   return host.isExpanded()
     ? ViewConfig.resolveCardSize(config, 'list')
     : ViewConfig.resolveCompactCardSize(config);
@@ -131,10 +135,10 @@ export class ColumnsFit {
 
   /** What the events area could take, whatever form the card has now. */
   private _available(card: HTMLElement, area: HTMLElement, elsewhere: boolean) {
-    const size = columnsSize(this._host);
+    const config = elsewhere ? this._host.listConfig() : this._host.config();
+    const size = columnsSize(this._host, config);
     const given = this._host.holdsSectionsSlot();
     const panel = this._host.inPanelView() && size.height === 'auto';
-    const config = this._host.config();
     let roomPx = this._room.read(
       card,
       area,
@@ -147,10 +151,17 @@ export class ColumnsFit {
     // The area's own height and most (`height`, `max_height`), which size its content. A height of
     // the card's sets the first aside.
     const fixed = given || panel || size.height !== 'auto';
-    if (elsewhere) return { roomPx, fixed };
-    const { height: own = 'auto' } = ViewConfig.resolveEffectiveConfig(config, 'list');
-    const drawn = getComputedStyle(area);
+    const list = ViewConfig.resolveEffectiveConfig(config, 'list');
+    const { height: own = 'auto' } = list;
     const keeps = !fixed && own !== 'auto';
+    if (elsewhere) {
+      // As List's area would be drawn, since the one on the card is another mode's.
+      for (const length of [keeps ? own : 'auto', list.max_height ?? 'none']) {
+        roomPx = Math.min(roomPx, lengthIn(length, area) ?? Infinity);
+      }
+      return { roomPx, fixed: fixed || keeps };
+    }
+    const drawn = getComputedStyle(area);
     if (keeps) roomPx = Math.min(roomPx, computedPx(drawn.height));
     if (drawn.maxHeight.endsWith('px')) roomPx = Math.min(roomPx, computedPx(drawn.maxHeight));
     return { roomPx, fixed: fixed || keeps };

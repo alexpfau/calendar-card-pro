@@ -217,7 +217,9 @@ How a layout is drawn, how many days or weeks of it, and its lanes, chosen besid
   (`_besideLanes`).
 - **Whether it fits** is asked of List as it would be with columns, a sidebar that opens by itself
   already out of their way (`CalendarCardPro._columnsWidth`). While Agenda draws another mode the
-  height is judged only as the menu opens (`ListColumnsController.look`).
+  height is judged only as the menu opens (`ListColumnsController.look`), by List's own `height` and
+  `max_height` rather than that mode's (`lengthIn`), so every mode's menu says the same. Whatever is
+  drawn in the end is what is said aloud (`ModesController.sayRange`).
 - **Its name yields to the filter's chips.** It is twice as long as List's, whose place it takes, so
   the chips are measured beside its pictogram, and the name is said where they leave it the room
   (`FilterController.modeForm`).
