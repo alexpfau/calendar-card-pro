@@ -2506,12 +2506,21 @@ exist, and they are one option each, never two:
   box after the layouts, which v8's `views` lists like any other: unchecking it leaves full size
   alone, so Offered On then reads Full Size Only, and checking it takes that back.
 
+### The overview's rows explain, they don't report
+
+A row's line says what its page is for, the same whatever the card stores: never a value, a count, or
+where something opens. It comes from the page registry (`pages.ts` › `PageDef.descriptionKey`, drawn by
+`element.ts` › `_pageRow`), so a fact worth knowing goes on the page the row leads to, once. A
+profile's row names the calendars and lists it holds, which are the user's own rather than a state.
+`tests/editor-landing-rows.test.ts` compares every row, over the gate corpus, with the same card
+without a setting.
+
 ### Where the card opens has a page of its own
 
 Start & Layout Switcher (`pages.ts` › `START_PAGES`) holds every answer to what the card opens in, so
-the overview picks nothing: a layout's row is one button, and its facts say what the card does with it
-(`element.ts` › `_layoutFacts`). Every start is one control, native radios with a picture and a line
-(`views/overview.ts` › `startList`), a layout's Opens In and full size's two as well (`START_FIELDS`).
+the overview picks nothing: a layout's row is one button that opens its page. Every start is one
+control, native radios with a picture and a line (`views/overview.ts` › `startList`), a layout's Opens
+In and full size's two as well (`START_FIELDS`).
 The choices come from `schemas/layout.ts`: `startOptions` for layouts, and `modeOptions` for modes, whose
 pictures and lines are the card's own mode menu's (`config/v8/modes.ts`). A new mode brings its line under
 `modes.line.*`; `tests/editor-starts.test.ts` holds it to the card's words.

@@ -7903,8 +7903,8 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Layouts, a frame as Calendars is: a row per layout, which opens its settings and says what the card
-   * does with it, then Layout Defaults. A card with lists alone has the To-dos view and no layout.
+   * Layouts, a frame as Calendars is: a row per layout, which says what the layout is and opens
+   * its settings, then Layout Defaults. A card with lists alone has the To-dos view and no layout.
    *
    * @param ctx - Schema context
    * @returns The block
@@ -7917,17 +7917,7 @@ export class CalendarCardProEditor extends LitElement {
       return html`<section class="page-group layout-block" data-heading="layouts">
         <h3 class="heading" tabindex="-1">${t('overview.layouts')}</h3>
         <p class="hint">${t('overview.layouts_todo_only')}</p>
-        <div class="rows layout-defaults">
-          ${Overview.navRow(
-            {
-              key: 'nav:todos',
-              iconPath: page.iconPath,
-              title: this._pageTitle(page, ctx),
-              summary: t(page.descriptionKey),
-            },
-            openTodos,
-          )}
-        </div>
+        <div class="rows layout-defaults">${this._pageRow(page, ctx)}</div>
       </section>`;
     }
     const mixed = Todos.todosMixed(this._config!);
@@ -7938,7 +7928,6 @@ export class CalendarCardProEditor extends LitElement {
         label: option.label,
         image: option.image as string,
         description: option.description,
-        facts: this._layoutFacts(value, ctx).join(Summary.SUMMARY_SEPARATOR),
         settingsName: t('layouts.settings_named').replace('{layout}', option.label),
         focus: own ? `nav:${value}` : `layout:${value}`,
         onOpen:
@@ -7965,125 +7954,6 @@ export class CalendarCardProEditor extends LitElement {
         )}
       </div>
     </section>`;
-  }
-
-  /**
-   * What the card does with a layout, as its row says it: the mode it opens in, whether the card, a
-   * narrow card or full size starts in it, and whether the switcher leaves it out.
-   *
-   * @param entry - The layout, or To-dos
-   * @param ctx - Schema context
-   * @returns The facts, each a phrase
-   */
-  private _layoutFacts(entry: StartEntry, ctx: SchemaCtx): string[] {
-    const t = this._t(ctx);
-    const layout = layoutOf(entry);
-    const modeOf = (start: StartsIn, isNarrow = false): string | undefined =>
-      start.place === undefined || start.place.mode === this._opensIn(start.place)
-        ? undefined
-        : this._startMode(start.place, ctx, isNarrow);
-    const facts: string[] = [];
-    if (layout !== undefined) {
-      const mode = this._modeName({ layout, mode: this._opensIn({ layout }) }, ctx);
-      facts.push(t('layouts.opens_in').replace('{mode}', mode));
-      const others = this._otherModes(layout, entry, ctx);
-      if (others !== undefined) facts.push(others);
-    }
-    const { wide, narrow, differs } = this._starts();
-    if (wide.entry === entry) facts.push(differs ? t('layouts.starts_wide') : t('layouts.starts'));
-    if (differs && narrow?.entry === entry) {
-      const mode = modeOf(narrow, true);
-      facts.push(
-        mode === undefined
-          ? t('layouts.starts_narrow')
-          : t('layouts.starts_narrow_in').replace('{mode}', mode),
-      );
-    }
-    if (QuickSetup.opensFullSize(this._rawConfig)) {
-      // From a card that starts on To-dos full size opens on it, where it offers it.
-      const [fromWide, fromNarrow] = [wide.full, (narrow ?? wide).full].map(
-        (full) => full.entry === entry,
-      );
-      if (fromWide || fromNarrow) {
-        const mode = modeOf((fromWide ? wide : narrow!).full);
-        const starts =
-          mode === undefined
-            ? t('layouts.starts_full')
-            : t('layouts.starts_full_in').replace('{mode}', mode);
-        facts.push(
-          fromWide && fromNarrow
-            ? starts
-            : (fromWide ? t('layouts.from_wide') : t('layouts.from_narrow')).replace(
-                '{fact}',
-                starts,
-              ),
-        );
-      }
-    }
-    const offers = this._offersOf(entry, t);
-    if (offers !== undefined) facts.push(offers);
-    return facts;
-  }
-
-  /**
-   * The modes viewers can pick beside the one a layout opens in, where they get the mode button and get
-   * to the layout: the card opens in it, or its switcher offers it.
-   *
-   * @param layout - The layout
-   * @param entry - The same by the editor's name
-   * @param ctx - Schema context
-   * @returns What its row says, or undefined where nobody can pick another
-   */
-  private _otherModes(
-    layout: LayoutLines.ModePage,
-    entry: StartEntry,
-    ctx: SchemaCtx,
-  ): string | undefined {
-    const { show, modeButton } = Config.resolveToolbar(this._config!);
-    const { wide, narrow = wide } = this._starts();
-    const isReached = [wide, narrow].some(
-      (start) =>
-        start.entry === entry || (Starts.isDrawn(start.offered) && start.offered.includes(entry)),
-    );
-    if (!show || !modeButton || !isReached) return undefined;
-    const opens = this._opensIn({ layout });
-    const others = LayoutLines.offeredIn(layout, this._rawConfig).filter((mode) => mode !== opens);
-    if (others.length === 0) return undefined;
-    return this._string(ctx, 'layouts.viewers_pick', {
-      modes: EditorLocalize.formatList(
-        ctx.language,
-        others.map((mode) => this._modeName({ layout, mode }, ctx)),
-        'disjunction',
-      ),
-    });
-  }
-
-  /**
-   * Which switcher of the card's leaves a layout or To-dos out, a wide card's, a narrow one's or both,
-   * where it is drawn: a start is always offered where it is one, so the two can differ.
-   *
-   * @param entry - The layout, or To-dos
-   * @param t - The editor's strings
-   * @returns What its row says, or undefined where it is offered wherever a switcher is drawn
-   */
-  private _offersOf(entry: StartEntry, t: (key: string) => string): string | undefined {
-    const { wide, narrow = wide } = this._starts();
-    const holds = ({ offered }: Starts.CardStart) =>
-      Starts.isDrawn(offered) && offered.includes(entry);
-    if (holds(wide) !== holds(narrow)) {
-      return holds(narrow) ? t('layouts.offered_narrow') : t('layouts.offered_wide');
-    }
-    if (holds(wide)) return undefined;
-    if (entry === 'todos') {
-      return viewFullSizeOnly(this._config!) && narrow.entry !== 'todos'
-        ? t('layouts.todos_full_size_only')
-        : undefined;
-    }
-    const lists = [wide, narrow].map(({ offered }) => offered);
-    return lists.some((offered) => offered.length > 0) &&
-      !lists.some((offered) => offered.includes(entry))
-      ? t('layouts.not_offered')
-      : undefined;
   }
 
   /**
@@ -8164,83 +8034,74 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * Opening & Switching, between Whole Card and Layouts: what the card opens in and what viewers can
-   * switch to, then the card opened full size. Each a row saying what is set.
+   * switch to, then the card opened full size. Each row says what its page holds, never what is set.
    *
    * @param ctx - Schema context
    * @returns The section
    */
   private _renderOpening(ctx: SchemaCtx): TemplateResult {
-    const row = (page: PageDef, summary: string) =>
-      Overview.navRow(
-        {
-          key: `nav:${page.id}`,
-          iconPath: page.iconPath,
-          title: this._pageTitle(page, ctx),
-          summary,
-        },
-        () => this._open({ kind: 'page', page: page.id }, `nav:${page.id}`),
-      );
-    const start = PAGES.find((each) => START_PAGES.has(each.id))!;
-    const full = PAGES.find((each) => FULL_SIZE_PAGES.has(each.id))!;
-    return Overview.rowGroup(this._string(ctx, 'overview.opening'), [
-      row(start, this._startSummary(ctx)),
-      row(full, this._fullSizeSummary(ctx)),
-    ]);
+    return Overview.rowGroup(
+      this._string(ctx, 'overview.opening'),
+      [START_PAGES, FULL_SIZE_PAGES].map((pages) =>
+        this._pageRow(
+          PAGES.find((each) => pages.has(each.id))!,
+          ctx,
+        ),
+      ),
+    );
   }
 
   /**
-   * What Full-Size Settings' row says: where full size opens, from a wide card and a narrow one where
-   * that differs, the days it shows there, and how many layouts it offers. With lists alone it is
-   * To-do, whatever `overlay` says of layouts.
+   * A page's row on the overview: its title, and the line saying what it holds, the same whatever the
+   * card stores.
    *
+   * @param page - The page
    * @param ctx - Schema context
-   * @returns The line
+   * @returns The row
    */
-  private _fullSizeSummary(ctx: SchemaCtx): string {
-    const { wide, narrow = wide } = this._starts();
-    const [start, onNarrow] = [wide, narrow].map(({ full }) => this._startWords(full, ctx));
-    const words =
-      start === onNarrow
-        ? [this._string(ctx, 'overview.start.opens', { start })]
-        : [this._string(ctx, 'overview.start.opens_narrow', { start, narrow: onNarrow })];
-    const { place, days } = FullSize.fullSizeSummary(this._rawConfig);
-    const isCounted = place.layout === 'agenda' || (place.layout === 'time_grid' && days > 1);
-    if (isCounted && [wide, narrow].some(({ full }) => full.entry !== 'todos')) {
-      words.push(
-        days === 1
-          ? this._string(ctx, 'full_size.days_one')
-          : this._string(ctx, 'full_size.days', { count: days }),
-      );
-    }
-    const count = FullSize.fullSizeOffers(this._rawConfig);
-    if (count > 0) words.push(this._string(ctx, 'overview.start.offers', { count }));
-    return words.join(Summary.SUMMARY_SEPARATOR);
+  private _pageRow(page: PageDef, ctx: SchemaCtx): TemplateResult {
+    const key = `nav:${page.id}`;
+    return Overview.navRow(
+      {
+        key,
+        iconPath: page.iconPath,
+        title: this._pageTitle(page, ctx),
+        summary: this._string(ctx, page.descriptionKey),
+      },
+      () => this._open({ kind: 'page', page: page.id }, key),
+    );
   }
 
-  /** What Start & Layout Switcher's row says: where the card opens, and how many layouts it offers. */
-  private _startSummary(ctx: SchemaCtx): string {
-    if (Todos.todoOnly(this._config!)) return this._string(ctx, 'overview.start.todo_only');
-    const { wide, narrow = wide, differs } = this._starts();
-    const start = this._startWords(wide, ctx);
-    const opens = differs
-      ? this._string(ctx, 'overview.start.opens_narrow', {
-          start,
-          narrow: this._startWords(narrow, ctx, true),
-        })
-      : this._string(ctx, 'overview.start.opens', { start });
-    const [onWide, onNarrow] = [wide, narrow].map(({ offered }) =>
-      Starts.isDrawn(offered) ? offered.length : 0,
-    );
-    if (onWide === 0 && onNarrow === 0) return opens;
-    const offers =
-      onWide === onNarrow
-        ? this._string(ctx, 'overview.start.offers', { count: onWide })
-        : onNarrow === 0
-          ? this._string(ctx, 'overview.start.offers_wide', { count: onWide })
-          : onWide === 0
-            ? this._string(ctx, 'overview.start.offers_narrow', { count: onNarrow })
-            : this._string(ctx, 'overview.start.offers_each', { wide: onWide, narrow: onNarrow });
-    return [opens, offers].join(Summary.SUMMARY_SEPARATOR);
+  /**
+   * The line Full-Size Settings leads with where the card starts in To-do: full size then opens there as
+   * well, whatever Layout says below. Its link opens the start it follows.
+   *
+   * @param ctx - Schema context
+   * @returns The line, or nothing where full size opens in the layout chosen for it
+   */
+  private _renderFullSizeTodos(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    if (Todos.todoOnly(this._config!)) return nothing;
+    const { wide, narrow = wide } = this._starts();
+    const [onWide, onNarrow] = [wide, narrow].map(({ full }) => full.entry === 'todos');
+    if (!onWide && !onNarrow) return nothing;
+    const todos = this._string(ctx, 'view.option.todos.label');
+    const key = 'xlink:start:full_size';
+    return PageView.crossLinkLine({
+      text: !onNarrow
+        ? this._string(ctx, 'full_size.todos_wide', { todos })
+        : !onWide
+          ? this._string(ctx, 'full_size.todos_narrow', { todos })
+          : this._string(ctx, 'full_size.todos', { todos }),
+      label: this._string(ctx, 'page.start'),
+      key,
+      onOpen: () =>
+        this._open(
+          { kind: 'page', page: 'start' },
+          key,
+          'cross-link',
+          onWide ? 'heading.wide_cards' : 'heading.narrow_cards',
+        ),
+    });
   }
 
   /**
@@ -8980,17 +8841,7 @@ export class CalendarCardProEditor extends LitElement {
     }
     // Calendars, then what the whole card shares, then the layouts, each a page of its own. Each
     // row says what its page holds, not the values it holds.
-    const wholeRows = wholeCardPages().map((page) =>
-      Overview.navRow(
-        {
-          key: `nav:${page.id}`,
-          iconPath: page.iconPath,
-          title: this._pageTitle(page, ctx),
-          summary: this._string(ctx, page.descriptionKey),
-        },
-        () => this._open({ kind: 'page', page: page.id }, `nav:${page.id}`),
-      ),
-    );
+    const wholeRows = wholeCardPages().map((page) => this._pageRow(page, ctx));
     // Calendars & Lists first: every calendar and list, under the profile it is in (DESIGN §8).
     return html`${this._renderProfiles(ctx)}
     ${Overview.rowGroup(
@@ -11092,7 +10943,7 @@ export class CalendarCardProEditor extends LitElement {
         ? modeBar()
         : html`${leftOut} ${modeBar()}`
       : fullSize
-        ? nothing
+        ? this._renderFullSizeTodos(ctx)
         : whole
           ? PageView.pageLine(this._string(ctx, 'value_source.card'))
           : modal

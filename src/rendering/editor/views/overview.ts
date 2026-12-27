@@ -95,16 +95,14 @@ export interface LayoutRow {
   readonly label: string;
   readonly image?: string;
   readonly description?: string;
-  /** What the card does with it: "Opens in Day Cards", "The card starts here". */
-  readonly facts: string;
   /** Its accessible name: "Grid Settings". */
   readonly settingsName: string;
   readonly onOpen: () => void;
 }
 
 /**
- * Layouts: a row per layout, one button that opens the layout's page: its picture, its name, what it is
- * and what the card does with it, and a chevron. A row changes nothing: what the card opens in is Start &
+ * Layouts: a row per layout, one button that opens the layout's page: its picture, its name, what it
+ * is, and a chevron. A row changes nothing and says nothing that is set: what the card opens in is Start &
  * Layout Switcher's.
  *
  * @param rows - The layouts
@@ -119,10 +117,7 @@ export function layoutRows(rows: ReadonlyArray<LayoutRow>): TemplateResult {
         class="layout-open"
         data-focus=${row.focus}
         aria-label=${row.settingsName}
-        aria-describedby=${
-          [row.description && `${id}-line`, row.facts && `${id}-facts`].filter(Boolean).join(' ') ||
-          nothing
-        }
+        aria-describedby=${row.description ? `${id}-line` : nothing}
         @click=${row.onOpen}
       >
         ${row.image ? renderPicture(row.image, { className: 'display-image', alt: '' }) : nothing}
@@ -131,11 +126,6 @@ export function layoutRows(rows: ReadonlyArray<LayoutRow>): TemplateResult {
           ${
             row.description
               ? html`<span class="display-description" id=${`${id}-line`}>${row.description}</span>`
-              : nothing
-          }
-          ${
-            row.facts
-              ? html`<span class="layout-facts" id=${`${id}-facts`}>${row.facts}</span>`
               : nothing
           }
         </span>

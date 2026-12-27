@@ -18,6 +18,8 @@ Home Assistant's **Save**, and then **Done** to leave the dashboard's edit mode.
 | **Layouts**             | Agenda, Grid, Month and Year, [a page for each](#options-for-the-selected-view), and **Layout Defaults** for all of them                |
 | **More**                | [**Stored Settings**](#stored-settings), and **Start From an Example**                                                                  |
 
+Each row says what its page is for. What is set shows on the page itself.
+
 **Three ways to find a setting:** [search](#search) for it, [point at it](#pick-from-preview) in the preview, or open its
 page. **Undo** takes back anything.
 
@@ -40,7 +42,8 @@ What has one value for the whole card: **Start Date**, **Event Type**, **Hide Th
 What the card opens with [over the whole dashboard](/features/actions#opening-the-card-full-size): its layout and mode, its
 days, what a tap on a day does, its size and its toolbar. The preview shows it while you are there. **Full-Size Default** and **From the Card** say
 where a value comes from that you haven't set. **Days To Show** is for Agenda and Grid alone, from two days up, and says so
-where full size opens in another layout. For one day, open Grid in **Day**.
+where full size opens in another layout. For one day, open Grid in **Day**. A card that starts in To-do opens full size
+there too, unless full size leaves To-do out; the page says so at the top.
 
 ### Return to Start
 

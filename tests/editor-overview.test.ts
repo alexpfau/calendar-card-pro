@@ -81,44 +81,25 @@ describe('Layouts and the preview', () => {
     expect($(editor, 'input[name="scope"]')).toBeNull();
   });
 
-  it('says on each layout’s row what the card does with it, and opens its page', async () => {
-    const rows = async (config: Record<string, unknown>) => {
-      const editor = await mountEditor({ ...THREE, ...config });
-      const found = [...editor.shadowRoot!.querySelectorAll('.layout-open')].map((row) => [
-        row.getAttribute('aria-label'),
-        text(row.querySelector('.display-label')),
-        text(row.querySelector('.layout-facts')),
-      ]);
-      return { editor, found };
-    };
-    const { editor, found } = await rows({});
-    expect(found).toEqual([
-      // One row for Agenda, whose page has List, Summary and Day Cards.
-      ['Agenda Settings', 'Agenda', 'Opens in List · Viewers can also pick Summary'],
-      ['Grid Settings', 'Grid', 'Opens in Several Days · Viewers can also pick Day'],
-      [
-        'Month Settings',
-        'Month',
-        'Opens in Full Month · Viewers can also pick Weeks or Day List · The card starts here',
-      ],
-      ['Year Settings', 'Year', 'Opens in Planner · Not in the layout switcher'],
+  it('says on each layout’s row what the layout is, and opens its page', async () => {
+    const editor = await mountEditor(THREE);
+    const found = [...editor.shadowRoot!.querySelectorAll('.layout-open')].map((row) => [
+      row.getAttribute('aria-label'),
+      text(row),
+      text($(editor, `[id="${row.getAttribute('aria-describedby')}"]`)),
     ]);
+    const lines = {
+      // One row for Agenda, whose page has List, Summary and Day Cards.
+      Agenda: 'Your days in order: a list, a summary or side by side',
+      Grid: 'Days side by side on an hour axis',
+      Month: 'A whole month, a row per week',
+      Year: 'Twelve months at once, or a list of the year’s dates',
+    };
+    expect(found).toEqual(
+      Object.entries(lines).map(([name, line]) => [`${name} Settings`, `${name} ${line}`, line]),
+    );
     // Nothing on the row picks: where the card opens is on a page of its own.
     expect($(editor, '.overview input[type="radio"]')).toBeNull();
-    const { found: narrow } = await rows({
-      config_version: 8,
-      entities: undefined,
-      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
-      toolbar: { show: true, overlay: true },
-      narrow: { view: 'agenda', mode: 'summary' },
-      overlay: { view: 'time_grid', time_grid: { mode: 'day' } },
-    });
-    expect(narrow.map(([, , facts]) => facts)).toEqual([
-      'Opens in List · Viewers can also pick Summary or Day Cards · Narrow cards start here, in Summary',
-      'Opens in Several Days · Viewers can also pick Day · Full size starts here, in Day',
-      'Opens in Full Month · Viewers can also pick Weeks or Day List · Wide cards start here',
-      'Opens in Planner · Viewers can also pick Month Columns',
-    ]);
     // Opening a layout changes nothing on the card.
     await press(editor, 'layout:grid');
     expect($(editor, '.page[data-layout="grid"]')).not.toBeNull();
@@ -772,7 +753,7 @@ describe('section row descriptions', () => {
     for (const page of PAGES) expect(EDITOR_STRINGS[page.descriptionKey], page.id).toBeTruthy();
   });
 
-  it('says what each page holds, whatever the card stores but where it opens', async () => {
+  it('says what each page holds, whatever the card stores', async () => {
     const plain = await mountEditor(LIST_CARD);
     const busy = await mountEditor({
       ...LIST_CARD,
@@ -783,22 +764,14 @@ describe('section row descriptions', () => {
       list: { show_past_events: true },
       overlay: { view: 'month', toolbar: { show: false }, title: 'Big' },
     });
-    // Opening & Switching's two rows say what is set.
-    const start = ([key]: string[]) => key === 'nav:start' || key === 'nav:full_size';
-    expect(rows(busy).filter((row) => !start(row))).toEqual(
-      rows(plain).filter((row) => !start(row)),
-    );
-    expect(rows(busy).find(start)).toEqual([
-      'nav:start',
-      'Opens in Agenda (List) · 4 layouts in the switcher',
-    ]);
+    expect(rows(busy)).toEqual(rows(plain));
     expect(rows(plain)).toEqual([
       ['all-sources', 'Search, reorder, move and copy every calendar and list'],
       ['nav:card_header', 'Title, colors and toolbar controls'],
       ['nav:events_weather_language', 'Start date, week start and time format'],
       ['nav:taps_refresh', 'Tap and hold actions, editing, return to start and refresh'],
-      ['nav:start', 'Opens in Agenda (List)'],
-      ['nav:full_size', 'Opens in Grid (Several Days) · 7 days · 4 layouts in the switcher'],
+      ['nav:start', 'What the card opens in, and the layouts people can switch to'],
+      ['nav:full_size', 'Layout, days and toolbar for the full-size view'],
       ['layout:shared', 'What a layout uses where it has no value of its own'],
       ['more:audit', 'What is set, grouped by where it lives'],
       ['more:example', 'Quick Setup: an example card and a few questions'],

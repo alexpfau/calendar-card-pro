@@ -413,6 +413,11 @@
  * Text a device draws larger than asked then moves the stylesheet's fingerprint: List's column of
  * dates is as wide as its number is drawn, and a small month's weekdays go to fewer letters.
  * `month-narrow-day-list` watches the weekdays' row, one observer more.
+ *
+ * The overview's rows then say what each is for and no longer what is set (backlog item 1001), which
+ * moves editor records alone. `editor-overview` loses the line under each layout and has what the pages
+ * hold in the rows of Start & Layout Switcher and Full-Size Settings. The rest moved by the editor's
+ * stylesheet.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

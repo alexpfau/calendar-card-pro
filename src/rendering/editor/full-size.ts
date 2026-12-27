@@ -461,18 +461,6 @@ export function fullSizeModeOf(
 }
 
 /**
- * How many layouts full size's Layout Switcher offers, To-dos among them.
- *
- * @param raw - The configuration as stored
- * @returns The number, none where there is nothing to switch to, as on a card with lists alone
- */
-export function fullSizeOffers(raw: Readonly<Record<string, unknown>>): number {
-  if (resolveTodoSetup({}, raw as unknown as Types.Config).kind === 'todo-only') return 0;
-  const { length } = fullSizeEntries(raw, composeFullSize(toNested(raw)));
-  return length > 1 ? length : 0;
-}
-
-/**
  * A line of `overlay` for the mode a layout opens in, or those viewers can pick there, in words:
  * "Viewers Can Pick in Month", "Weeks, Day List".
  *
