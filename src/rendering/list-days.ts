@@ -2,15 +2,14 @@
  * The days a List that scrolls on without an end is filled from: the card's page, and on either side
  * as many more as the reader needs, in loads that lie end to end (`months-held.ts`).
  *
- * What is known are the days that any of them holds, and what a calendar has on a day is what any load
- * says that heard from it. So an event is there once, whichever loads hold it, and is left out by none
- * whose calendar failed; and a day is empty only once every calendar shown said so.
+ * What is known are the days that any of them holds, and what a calendar has on a day is what the load
+ * says that heard from it last. So an event is there once, whichever loads hold it, and is left out by
+ * none whose calendar failed or is older; and a day is empty only once every calendar shown said so.
  */
 
 import { type HeldSpan, MonthsHeld, type MonthsHeldHost } from './months-held';
 import type * as Types from '../config/types';
 import { addDays, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
-import { eventKey } from '../utils/event-key';
 import * as EventUtils from '../utils/events';
 import * as Paging from '../utils/paging';
 import * as Zone from '../utils/zone';
@@ -54,9 +53,10 @@ export interface LoadedDays {
   readonly first: Date;
   readonly days: number;
   readonly events: Types.CalendarEventData[];
-  /** The calendars that failed, and those of them that never answered: the others' events are older. */
+  /** The calendars that failed. */
   readonly failed: ReadonlyArray<string>;
-  readonly missing: ReadonlyArray<string>;
+  /** When each calendar last answered, before one that failed too, whose events are from then. */
+  readonly loadedAt: Readonly<Record<string, number>>;
 }
 
 /** What lies past the days known: more, on the way or not; nothing within a year; or a calendar that failed. */
@@ -165,15 +165,46 @@ export class ListDays {
     const known = all.some((load) => load.first <= at && untilOf(load) > at);
     if (!known) [first, end] = [at, at];
     this._loads = known ? all.filter((load) => load.first < end && untilOf(load) > first) : [];
-    const days = known ? this._group(first, end) : [];
+    const grouped = known ? this._group(first, end) : [];
+    const [before, last] = [this._lastBefore(-1, grouped, at), this._lastBefore(1, grouped, at)];
+    const from = this._quietFrom(-1, before, first);
+    const until = this._quietFrom(1, last, end);
     this._known = {
-      days,
-      first,
-      end,
-      before: this._edgeOf(-1, days, first, end, page),
-      after: this._edgeOf(1, days, first, end, page),
+      days: grouped.filter(({ timestamp }) => timestamp >= +from && timestamp < +until),
+      first: from,
+      end: until,
+      before: this._edgeOf(-1, before, from, first, page),
+      after: this._edgeOf(1, last, until, end, page),
     };
     return this._known;
+  }
+
+  /**
+   * The last day with something on one side of a day, before nothing comes for longer than a search goes
+   * on for. Where the card opens and where the reader was put count as one, so that no gap is longer seen
+   * from the other end. It goes by the dates alone, never by how far a load happened to reach.
+   */
+  private _lastBefore(direction: -1 | 1, days: ReadonlyArray<Types.EventsByDay>, at: Date): Date {
+    const eventful = days.filter((day) => !isEmpty(day) || day.todos !== undefined);
+    const stops = [
+      ...eventful.map(({ timestamp }) => Paging.pageStart(getLocalDateKey(new Date(timestamp)))),
+      this._startDay,
+      this._host.homeWindowStart(new Date()),
+    ].sort((one, other) => direction * (+one - +other));
+    let last = at;
+    for (const day of stops) {
+      if (direction * (+day - +last) <= 0) continue;
+      if (Math.abs(getCalendarDayDiff(last, day)) > RUN_LOADS.quiet) break;
+      last = day;
+    }
+    return last;
+  }
+
+  /** The end of the days on one side: as far as is known, or as a search goes past the last one. */
+  private _quietFrom(direction: -1 | 1, last: Date, end: Date): Date {
+    if (this._host.daysConfig().show_empty_days) return end;
+    const most = addDays(last, direction * RUN_LOADS.quiet + (direction > 0 ? 1 : 0));
+    return direction * (+end - +most) > 0 ? most : end;
   }
 
   /** The load of some days, the page where that has them all, or undefined until they are there. */
@@ -191,9 +222,10 @@ export class ListDays {
   private readonly _was = new WeakMap<Span, LoadedDays>();
 
   /** Whether any calendar shown said something of a load's days, then or before. */
-  private _answered({ missing }: LoadedDays): boolean {
+  private _answered({ failed, loadedAt }: LoadedDays): boolean {
     const shown = this._host.calendarsShown();
-    return shown.length === 0 || shown.some((id) => !missing.includes(id));
+    const has = (id: string) => !failed.includes(id) || loadedAt[id] !== undefined;
+    return shown.length === 0 || shown.some(has);
   }
 
   private _spanOf(span: Span): HeldSpan {
@@ -215,32 +247,33 @@ export class ListDays {
     });
   }
 
-  /** What lies past the days known on one side. */
+  /**
+   * What lies past the days on one side.
+   *
+   * @param last - The last day with something there
+   * @param end - Where the days end
+   * @param known - Where what is known does
+   */
   private _edgeOf(
     direction: -1 | 1,
-    days: ReadonlyArray<Types.EventsByDay>,
-    first: Date,
+    last: Date,
     end: Date,
+    known: Date,
     page: LoadedDays | null,
   ): RunEdge {
+    const shown = this._host.calendarsShown();
+    if (+end !== +known) {
+      const failed = direction < 0 ? this._unheard(end, last) : this._unheard(last, end);
+      return { edge: failed.length > 0 ? 'failed' : 'ended', failed };
+    }
     const next = this._spans.find((span) =>
       direction < 0
-        ? startOf(span) < first && endOf(span) >= first
+        ? startOf(span) < end && endOf(span) >= end
         : startOf(span) <= end && endOf(span) > end,
     );
     const load = next && this._loadOf(next, page);
-    if (load && !this._answered(load)) {
-      const shown = this._host.calendarsShown();
-      return { edge: 'failed', failed: load.failed.filter((id) => shown.includes(id)) };
-    }
-    if (first >= end || this._host.daysConfig().show_empty_days) return MORE;
-    const eventful = days.filter((day) => !isEmpty(day) || day.todos !== undefined);
-    const last = eventful[direction < 0 ? 0 : eventful.length - 1];
-    const from = last ? new Date(last.timestamp) : this._startDay;
-    const quiet = direction < 0 ? getCalendarDayDiff(first, from) : getCalendarDayDiff(from, end);
-    if (quiet <= RUN_LOADS.quiet) return MORE;
-    const failed = direction < 0 ? this._unheard(first, from) : this._unheard(from, end);
-    return { edge: failed.length > 0 ? 'failed' : 'ended', failed };
+    if (!load || this._answered(load)) return MORE;
+    return { edge: 'failed', failed: load.failed.filter((id) => shown.includes(id)) };
   }
 
   private get _startDay(): Date {
@@ -291,26 +324,24 @@ export class ListDays {
   }
 
   /**
-   * The events shown of the loads known, each once: from the first load that heard from its calendar and
-   * holds it, else as the first that still has it from an answer before.
+   * The events shown of the loads known, each once: from the load that heard from its calendar last among
+   * those it falls in, the first of them where two did at once. So one that was moved or taken away since
+   * is gone, though a load from before still has it.
    */
   private _eventsOnce(): Types.CalendarEventData[] {
-    const windows = this._loads.map((load) => ({
-      start: load.first.getTime(),
-      end: untilOf(load).getTime(),
-      heard: (id: string) => !load.failed.includes(id),
+    const windows = this._loads.map(({ first, days, failed, loadedAt }) => ({
+      start: first.getTime(),
+      end: addDays(first, days).getTime(),
+      heardAt: (id: string) => loadedAt[id] ?? (failed.includes(id) ? -Infinity : 0),
     }));
-    const kept = new Map<string, number>();
     return this._loads.flatMap((load, at) =>
       this._host.shownOf(load.events).filter((event) => {
         const id = event._entityId ?? '';
-        const isHeard = windows[at].heard(id);
-        const others = isHeard ? windows.slice(0, at) : windows;
-        if (others.some((each) => each.heard(id) && EventUtils.fallsIn(event, each))) return false;
-        if (isHeard) return true;
-        const key = eventKey(event);
-        if (!kept.has(key)) kept.set(key, at);
-        return kept.get(key) === at;
+        const own = windows[at].heardAt(id);
+        return !windows.some((each, other) => {
+          const heard = each.heardAt(id);
+          return (heard > own || (heard === own && other < at)) && EventUtils.fallsIn(event, each);
+        });
       }),
     );
   }
