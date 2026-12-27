@@ -110,6 +110,7 @@
   "eventSeriesBound": "Mainot turpmākos notikumus no šī datuma, var tikt noņemti citi datumi. Izvēlieties “{choice}”.",
   "eventSeriesMoveBound": "Pārvietojot turpmākos notikumus, datums var dubultoties vai izmaiņa pazust. Izvēlieties “{choice}”.",
   "eventGone": "Šis notikums tika mainīts vai dzēsts citur. Šīs izmaiņas netika saglabātas.",
+  "eventUnchecked": "Šo notikumu neizdevās pārbaudīt. Šīs izmaiņas netika saglabātas. Mēģiniet vēlreiz.",
   "eventBothChanged": "Mainīts arī citur: {fields}.",
   "eventSaveMine": "Saglabāt manu versiju",
   "eventDateTime": "Datums un laiks",

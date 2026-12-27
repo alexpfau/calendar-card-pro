@@ -30,85 +30,89 @@ export function eventWindow(times: Times.EventTimes): { start: Date; end: Date }
   };
 }
 
-/** What a calendar said before a write to one of its events (`readEvents`). */
+type Rows = readonly Types.CalendarEventData[];
+
+/** What came of reading a calendar before a write to one of its events (`readEvents`). */
 export interface CalendarAnswer {
-  /** Its events, or undefined where it didn't answer in time. */
-  rows?: Types.CalendarEventData[];
-  /** What arrived last meanwhile for the days the event was on, of it alone: none, where it left. */
-  heard?: Types.CalendarEventData[];
+  /** Its events; undefined where it didn't answer in time, or where what it said isn't settled. */
+  rows?: Rows;
+  /** Whether it did answer, but not in agreement with what arrived meanwhile. */
+  unsettled?: boolean;
+  /** Everything that was said of the event's identifier meanwhile, by any answer or push. */
+  said: Rows;
 }
 
-/** The event's own rows, every date of a series, among those of its calendar. */
-const rowsOf = (rows: readonly Types.CalendarEventData[], uid: string) =>
-  rows.filter((row) => buildDetailEntry(row)?.uid === uid);
-
-/** Whether an event is on any of some days. */
-function isIn(times: Times.EventTimes, from: number, until: number): boolean {
-  const end = times.allDay ? addDaysKeepingTime(times.end, 1) : times.end;
-  return times.start.getTime() < until && end.getTime() > from;
-}
-
-/** Whether two answers say the same of an event, in the days both were asked for. */
-function agree(uid: string, a: Arrival, b: Arrival): boolean {
-  const from = Math.max(a.window.start.getTime(), b.window.start.getTime());
-  const until = Math.min(a.window.end.getTime(), b.window.end.getTime());
-  const said = ({ events }: Arrival) =>
-    fingerprintEvents(
-      rowsOf(events, uid).filter((row) => {
-        const entry = buildDetailEntry(row);
-        const times = entry && Times.timesFromEntry(entry.dtstart, entry.dtend);
-        return times !== undefined && isIn(times, from, until);
-      }),
-    );
-  return said(a) === said(b);
+/** Whether what arrived says of an event what an answer says: all it has, and all it would have. */
+function agrees(
+  { window, events }: Arrival,
+  rows: Rows,
+  isIt: (row: Types.CalendarEventData) => boolean,
+): boolean {
+  const says = (row: Types.CalendarEventData) => fingerprintEvents([row]);
+  const there = new Set(events.filter(isIt).map(says));
+  const here = rows.filter(isIt);
+  const known = new Set(here.map(says));
+  const covered = here.filter((row) => {
+    const entry = buildDetailEntry(row);
+    const times = entry && Times.timesFromEntry(entry.dtstart, entry.dtend);
+    if (!times) return false;
+    const end = times.allDay ? addDaysKeepingTime(times.end, 1) : times.end;
+    return times.start < window.end && end > window.start;
+  });
+  return (
+    [...there].every((each) => known.has(each)) && covered.every((row) => there.has(says(row)))
+  );
 }
 
 /**
  * Read a calendar's events, before a write to one of them that depends on what it holds now.
  *
  * Its answer may be older than what arrives while it is on its way, a push or another card's load,
- * and which of the two was read first can't be told. So where they disagree about the event, the
- * calendar is read again, for as long as the wait lasts.
+ * or newer; which can't be told. So where the two differ about the event, the calendar is read once
+ * more: that read began after both. What arrives is a reason to read again, and never an answer.
  *
  * @param hass - Home Assistant instance
  * @param entityId - The calendar
  * @param span - The time to read
  * @param wait - How long to wait for its answer, in milliseconds
- * @param uid - The event's identifier
- * @param at - Its times when it was last read
- * @returns What it said
+ * @param event - The event's identifiers
+ * @param cut - Whether it may answer for fewer days than it is asked: an answer without the event
+ *   then says nothing of it, and isn't read again
+ * @returns What came of it
  */
 export async function readEvents(
   hass: Types.Hass,
   entityId: string,
   span: { start: Date; end: Date },
   wait: number,
-  uid: string,
-  at: Times.EventTimes,
+  { uid, recurrence_id: slot }: Pick<DetailEntry, 'uid' | 'recurrence_id'>,
+  cut = false,
 ): Promise<CalendarAnswer> {
   const until = Date.now() + wait;
-  const keyOf = ({ start, end }: Arrival['window']) => `${start.getTime()} ${end.getTime()}`;
-  let heard: Types.CalendarEventData[] | undefined;
-  do {
-    // By window: a later answer for the same days takes the place of an earlier one.
-    const arrived = new Map<string, Arrival>();
-    const deaf = overhear(entityId, (arrival) => {
-      const key = keyOf(arrival.window);
-      arrived.delete(key);
-      arrived.set(key, arrival);
-    });
-    const rows = await readOnce(hass, entityId, span, until - Date.now()).finally(deaf);
-    // This read's own answer is told as any other is.
-    arrived.delete(keyOf(span));
-    const others = [...arrived.values()];
-    for (const { window, events } of others) {
-      if (isIn(at, window.start.getTime(), window.end.getTime())) heard = rowsOf(events, uid);
-    }
-    if (!rows || others.every((other) => agree(uid, other, { window: span, events: rows }))) {
-      return { rows, heard };
-    }
-  } while (Date.now() < until);
-  return { heard };
+  const isIt = (row: Types.CalendarEventData) =>
+    row?.uid === uid && (!slot || row.recurrence_id === slot);
+  // This read's own answer too, which agrees with itself.
+  const arrived: Arrival[] = [];
+  const deaf = overhear(entityId, (arrival) => arrived.push(arrival));
+  const said = () => arrived.flatMap(({ events }) => events.filter((row) => row?.uid === uid));
+  try {
+    let unsettled = false;
+    do {
+      const before = arrived.length;
+      const rows = await readOnce(hass, entityId, span, until - Date.now());
+      if (!rows) break;
+      if (
+        (cut && !rows.some(isIt)) ||
+        arrived.slice(before).every((arrival) => agrees(arrival, rows, isIt))
+      ) {
+        return { rows, said: said() };
+      }
+      unsettled = true;
+    } while (Date.now() < until);
+    return { unsettled, said: said() };
+  } finally {
+    deaf();
+  }
 }
 
 /** One read of a calendar's events (`readEvents`), or undefined where it doesn't answer in time. */
@@ -154,10 +158,10 @@ export function findEvent(
   // By what each says, since two answers may hold one row twice.
   const named = new Map<string, FoundEvent>();
   for (const row of rows) {
+    // Another event's row may be anything.
+    if (row.uid !== event?.uid) continue;
     const entry = buildDetailEntry(row);
-    const same =
-      entry?.uid === event?.uid &&
-      (entry?.recurrence_id || undefined) === (event?.recurrence_id || undefined);
+    const same = (entry?.recurrence_id || undefined) === (event?.recurrence_id || undefined);
     const times = entry && same && Times.timesFromEntry(entry.dtstart, entry.dtend);
     if (!times) continue;
     const { summary, description, location, rrule } = entry;

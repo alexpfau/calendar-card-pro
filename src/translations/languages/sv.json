@@ -102,6 +102,7 @@
   "eventSeriesBound": "Om du ändrar framtida händelser från det här datumet kan andra datum försvinna. Välj ”{choice}”.",
   "eventSeriesMoveBound": "Om du flyttar framtida händelser kan ett datum dubbleras eller en ändring försvinna. Välj ”{choice}”.",
   "eventGone": "Den här händelsen ändrades eller togs bort på ett annat ställe. Den här ändringen sparades inte.",
+  "eventUnchecked": "Den här händelsen kunde inte kontrolleras. Den här ändringen sparades inte. Försök igen.",
   "eventBothChanged": "Även ändrat på ett annat ställe: {fields}.",
   "eventSaveMine": "Spara min version",
   "eventDateTime": "Datum och tid",

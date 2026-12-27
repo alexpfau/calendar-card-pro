@@ -97,6 +97,7 @@ async function open(
 
 const CHANGED = 'This series was changed elsewhere. This change wasn’t saved.';
 const UNCHECKED = 'This series couldn’t be checked, so nothing was saved. Please try again.';
+const UNCHECKED_ONE = 'This event couldn’t be checked. This change wasn’t saved. Please try again.';
 const BOUND =
   'Changing future events from this date could remove other dates. Choose Only this event.';
 // Changed there from a later day on: the series ends its rule before that day.
@@ -793,7 +794,10 @@ describe('an event changed elsewhere while its details are open', () => {
   });
 
   describe('where the card hears of it while the calendar is read', () => {
-    const DAY = { start: new Date('2026-11-03T00:00:00Z'), end: new Date('2026-11-04T00:00:00Z') };
+    const days = (from: string, until: string) => ({ start: new Date(from), end: new Date(until) });
+    const DAY = days('2026-11-03T00:00:00Z', '2026-11-04T00:00:00Z');
+    const LATER = days('2026-12-20T00:00:00Z', '2026-12-21T00:00:00Z');
+    const LATER_WEEKS = days('2026-11-01T00:00:00Z', '2026-12-01T00:00:00Z');
     /** What a card showing that day is pushed: the event as it is now, or none there any more. */
     const pushed = (over: object | null) =>
       over
@@ -841,38 +845,91 @@ describe('an event changed elsewhere while its details are open', () => {
       },
     );
 
-    it('goes by what was pushed where it is silent from then on', async () => {
-      const popover = await saveWhilePushed({ summary: 'Polo' }, () => {
-        throw new Error('offline');
+    it.each([
+      ['has another title', { summary: 'Polo' }],
+      ['repeats', { rrule: 'FREQ=DAILY' }],
+      ['is gone', null],
+    ])('writes nothing where it %s and the second read fails, and saves later', async (_, over) => {
+      let answers = false;
+      const popover = await saveWhilePushed(over, () => {
+        if (!answers) throw new Error('offline');
+        return [stored({ summary: 'Polo' })];
       });
+      await vi.waitFor(() => expect(popover.said()).toBe(UNCHECKED_ONE));
+      expect(popover.writes()).toEqual([]);
+      expect(popover.el._draft.location).toBe('Lake');
+      answers = true;
+      await popover.save(undefined, { summary: 'Swim', location: 'Lake' });
       await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
-      expect(popover.writes()[0].event).toMatchObject({
-        ...OPENED,
-        summary: 'Polo',
-        location: 'Lake',
-      });
+      expect(popover.writes()[0].event).toMatchObject({ summary: 'Polo', location: 'Lake' });
     });
 
     it.each([
-      ['repeats by then', { rrule: 'FREQ=DAILY' }, true],
-      ['repeats by then, and is silent', { rrule: 'FREQ=DAILY' }, false],
-      ['is gone by then', null, true],
-      ['is gone by then, and is silent', null, false],
-    ])('writes nothing where it %s', async (_, over, answered) => {
-      const popover = await saveWhilePushed(over, () => {
-        if (!answered) throw new Error('offline');
-        return over ? [stored(over)] : [];
-      });
+      ['repeats by then', { rrule: 'FREQ=DAILY' }],
+      ['is gone by then', null],
+    ])('writes nothing where it %s', async (_, over) => {
+      const popover = await saveWhilePushed(over, () => (over ? [stored(over)] : []));
       await vi.waitFor(() => expect(popover.said()).toContain('changed or deleted elsewhere'));
       expect(popover.writes()).toEqual([]);
     });
 
+    /** Has a card load or be pushed what is given, for some days or those of the read under way. */
+    const hears = (events: object[], window: string | typeof DAY = DAY) => {
+      const query = typeof window === 'string' && new URLSearchParams(window.split('?')[1]);
+      Live.announceArrival(BEN.id, {
+        window: query
+          ? { start: new Date(query.get('start')!), end: new Date(query.get('end')!) }
+          : (window as typeof DAY),
+        events: events as Types.CalendarEventData[],
+      });
+    };
+    const POLO = stored({ summary: 'Polo' });
+
+    it.each<[string, (path: string) => void]>([
+      [
+        "an older load of another card's after a push",
+        () => [[POLO], [stored()]].forEach((e) => hears(e)),
+      ],
+      ['the same days as the read', (path) => hears([POLO], path)],
+      ['other days it was moved to', () => hears([stored(at('12-20', 9))], LATER)],
+    ])('minds %s', async (_, meanwhile) => {
+      let reads = 0;
+      const popover = await open((path) => {
+        if (++reads > 1) return [POLO];
+        meanwhile(path);
+        return [stored()];
+      }, SINGLE);
+      await popover.save(undefined, { summary: 'Swim', location: 'Lake' });
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(reads).toBe(2);
+      expect(popover.writes()[0].event).toMatchObject({ summary: 'Polo', location: 'Lake' });
+    });
+
+    it.each([
+      ['answers', true],
+      ['fails', false],
+    ])(
+      'never moves a series as one event after an older load, whose second read %s',
+      async (_, ok) => {
+        const daily = [3, 4, 5].map((day) => row(`2026-11-0${day}`, 'FREQ=DAILY;COUNT=3'));
+        let reads = 0;
+        const popover = await open(() => {
+          if (++reads > 1 && !ok) throw new Error('offline');
+          if (reads === 1) hears([stored()]);
+          return daily;
+        }, SINGLE);
+        await popover.save(undefined, { summary: 'Swim', calendarId: ANNA.id });
+        await vi.waitFor(() =>
+          expect(popover.said()).toMatch(/couldn’t be checked|changed or deleted/),
+        );
+        expect(popover.writes()).toEqual([]);
+      },
+    );
+
     it("hears of it from another card's load as well", async () => {
-      const newer = [stored({ summary: 'Polo' })];
       let reads = 0;
       const popover = await open(async (path) => {
-        if (path.includes('start=2026-11-03')) return newer;
-        if (++reads > 1) return newer;
+        if (path.includes('start=2026-11-03') || ++reads > 1) return [POLO];
         await fetchEvents(popover.el.hass!, [{ entity: BEN.id }], DAY);
         return [stored()];
       }, SINGLE);
@@ -882,21 +939,84 @@ describe('an event changed elsewhere while its details are open', () => {
       expect(popover.writes()[0].event).toMatchObject({ summary: 'Polo', location: 'Lake' });
     });
 
-    it('takes other days of a silent calendar for no answer about the day saved', async () => {
-      const [, entry, range] = kinds[1];
-      const popover = await open(async () => {
-        Live.announceArrival(BEN.id, {
-          window: {
-            start: new Date('2026-11-09T00:00:00Z'),
-            end: new Date('2026-11-16T00:00:00Z'),
-          },
-          events: [row('2026-11-10')],
-        });
+    it('takes a calendar silent throughout for no answer, whatever else arrives', async () => {
+      const popover = await open(() => {
+        hears([POLO]);
         throw new Error('offline');
+      }, SINGLE);
+      await popover.save(undefined, { summary: 'Swim', location: 'Lake' });
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(popover.writes()[0].event).toMatchObject({ ...OPENED, location: 'Lake' });
+    });
+
+    it("minds only the occurrence saved, not its series' other days", async () => {
+      const [, entry, range] = kinds[1];
+      const popover = await open(() => {
+        hears([stored({}, entry), row('2026-11-10', null)], LATER_WEEKS);
+        return [stored({}, entry), row('2026-11-10')];
       }, entry);
       await popover.save(range, { summary: 'Swim', location: 'Lake' });
       await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
-      expect(popover.writes()[0].event).toMatchObject({ ...OPENED, location: 'Lake' });
+      expect(popover.callApi).toHaveBeenCalledTimes(1);
+    });
+
+    /** Answers a long read for its first 400 days alone, as some integrations do. */
+    const capped = (path: string, rows: ReturnType<typeof row>[]) => {
+      const query = new URLSearchParams(path.split('?')[1]);
+      const [from, until] = ['start', 'end'].map((name) => Date.parse(query.get(name)!));
+      const last = Math.min(until, from + 400 * 86400000);
+      return rows.filter(({ start }) => {
+        const time = Date.parse(start.dateTime);
+        return time >= from && time < last;
+      });
+    };
+
+    it('reads a long answer without the event only once, and then the short one', async () => {
+      const popover = await open((path) => {
+        hears([row('2026-11-03')]);
+        return capped(path, [row('2026-11-03'), row('2026-11-10')]);
+      });
+      await popover.save();
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(popover.callApi).toHaveBeenCalledTimes(2);
+      expect(popover.writes()).toHaveLength(1);
+    });
+
+    it.each([
+      ['a long answer without the event', true],
+      ['an answer that disagrees, read again', false],
+    ])('moves no series with a day only heard of as changed alone, during %s', async (_, short) => {
+      const days = ['2026-11-03', '2026-11-10', '2026-11-17', '2026-11-24'].map((day) => row(day));
+      let reads = 0;
+      const popover = await open((path) => {
+        if (++reads === 1) {
+          const now = short ? days[0] : { ...days[0], location: 'Hall' };
+          hears([now, { ...row('2026-11-24', null), summary: 'Coffee' }], LATER_WEEKS);
+        }
+        return short ? capped(path, days) : days;
+      });
+      await popover.save('THISANDFUTURE', { summary: 'Swim', calendarId: ANNA.id });
+      await vi.waitFor(() => expect(popover.said()).toContain('could double a date'));
+      expect(reads).toBe(2);
+      expect(popover.writes()).toEqual([]);
+    });
+
+    it("isn't held up by another event's row that says nothing", async () => {
+      const junk = { uid: 'junk', summary: 'Missing start' };
+      const popover = await open(() => {
+        hears([junk, stored()]);
+        return [junk, stored()];
+      }, SINGLE);
+      await popover.save(undefined, { summary: 'Swim', location: 'Lake' });
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(popover.writes()).toHaveLength(1);
+    });
+
+    it('stays usable where its own row says nothing', async () => {
+      const popover = await open(() => [{ uid: WEEKLY.uid, summary: 'Missing start' }], SINGLE);
+      await popover.save(undefined, { summary: 'Swim', location: 'Lake' });
+      await vi.waitFor(() => expect(popover.said()).toBe(UNCHECKED_ONE));
+      expect(popover.writes()).toEqual([]);
     });
 
     it('reads it once where what is pushed says the same', async () => {
