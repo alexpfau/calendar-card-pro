@@ -573,10 +573,9 @@ describe('saving and closing', () => {
     );
     await type('textarea.title', 'Swim lesson');
     expect(save(el)).toBe(false);
-    expect(el.closeDialog()).toBe(false);
-    expect(closed).not.toHaveBeenCalled();
     await asked();
     expect(el.closeDialog()).toBe(false);
+    expect(closed).not.toHaveBeenCalled();
     answer();
     await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
     expect(writes()).toHaveLength(1);
@@ -3535,6 +3534,10 @@ describe('while Home Assistant is saving', () => {
     await type('textarea.title', 'First');
     expect(save(el)).toBe(false);
     await el.updateComplete;
+    // While it asks the calendar only what can be pressed to stop it is left; then nothing is.
+    expect(root.querySelector('textarea.title')?.closest('[inert]')).not.toBeNull();
+    expect(root.querySelector('.panel')?.hasAttribute('inert')).toBe(false);
+    await asked();
     expect(root.querySelector('.panel')?.hasAttribute('inert')).toBe(true);
 
     const title = root.querySelector<HTMLTextAreaElement>('textarea.title')!;
@@ -3571,7 +3574,7 @@ describe('while Home Assistant is saving', () => {
     const { el, root, type, closed } = await open({}, { write });
     await type('textarea.title', 'Swim lesson');
     save(el);
-    await el.updateComplete;
+    await asked();
     const dialog = root.querySelector('dialog')!;
     dialog.close();
     await vi.waitFor(() => expect(dialog.open).toBe(true));
@@ -3853,6 +3856,7 @@ describe('the keyboard', () => {
     if (from !== 'Save') await chooseScope(from);
     button('Save').focus();
     await press(button('Save'));
+    await asked();
     expect(root.querySelector('.panel')?.hasAttribute('inert')).toBe(true);
 
     await settle({ message: 'Calendar is read-only' });

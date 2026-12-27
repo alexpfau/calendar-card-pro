@@ -69,6 +69,7 @@ function lacks(answer: Arrival, other: Arrival, isIt: (row: Rows[number]) => boo
  * @param series - Where the write is for more than this date, so that every date of its series
  *   counts: `cut` where the calendar may answer for fewer days than it is asked. An answer without
  *   the event then says nothing of it, and isn't read again
+ * @param stop - Ends the read at once, which then reads no further and has no answer
  * @returns What it says
  */
 export async function readEvents(
@@ -78,6 +79,7 @@ export async function readEvents(
   wait: number,
   { uid, recurrence_id: slot }: Pick<DetailEntry, 'uid' | 'recurrence_id'>,
   series?: 'whole' | 'cut',
+  stop?: AbortSignal,
 ): Promise<CalendarAnswer> {
   const until = Date.now() + wait;
   const isAny = (row: Rows[number]) => row?.uid === uid && Boolean(row.start);
@@ -90,7 +92,7 @@ export async function readEvents(
   try {
     do {
       const before = arrived.length;
-      const events = await readOnce(hass, entityId, span, until - Date.now());
+      const events = await readOnce(hass, entityId, span, until - Date.now(), stop);
       if (!events) break;
       // One date counts wherever it is said to be, a series in the days that were read.
       const answer = { window: series ? span : ALWAYS, events };
@@ -104,16 +106,17 @@ export async function readEvents(
   return { rows, said: arrived.flatMap(({ events }) => events.filter(isAny)) };
 }
 
-/** One read of a calendar's events (`readEvents`), or undefined where it doesn't answer in time. */
+/** One read of a calendar's events (`readEvents`), or undefined without an answer in time. */
 async function readOnce(
   hass: Types.Hass,
   entityId: string,
   span: { start: Date; end: Date },
   wait: number,
+  stop?: AbortSignal,
 ): Promise<Types.CalendarEventData[] | undefined> {
   let timer: number | undefined;
   const answer = await Promise.race([
-    fetchEvents(hass, [{ entity: entityId }], span),
+    fetchEvents(hass, [{ entity: entityId }], span, undefined, false, stop),
     new Promise<undefined>((resolve) => {
       timer = window.setTimeout(resolve, wait);
     }),
