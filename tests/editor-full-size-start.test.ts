@@ -184,6 +184,7 @@ describe('Viewers Can Pick', () => {
     const editor = await page(config);
     expect(boxes(editor)).toEqual([
       ['list', true],
+      ['column_list', false],
       ['day_cards', false],
       ['summary', true],
     ]);

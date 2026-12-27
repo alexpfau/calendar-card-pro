@@ -1543,7 +1543,13 @@ export const viewsOf = ({ layout, mode }: Edited): ReadonlyArray<Types.BlockView
 const OF_LAYOUT: ReadonlyArray<string> = ['mode', 'modes', 'start'];
 
 /** What a block seen for all of a layout holds that no block of the YAML's reads for it. */
-const OF_BLOCK: ReadonlyArray<string> = [...OF_LAYOUT, ...LIST_ONLY, 'lines', LANES_SWITCH];
+const OF_BLOCK: ReadonlyArray<string> = [
+  ...OF_LAYOUT,
+  ...LIST_ONLY,
+  ...COLUMN_LIST,
+  'lines',
+  LANES_SWITCH,
+];
 
 /** Weeks' count has the name Month's page keeps for it, there and nowhere else. */
 const COUNT = { yaml: 'count', page: 'weeks' } as const;

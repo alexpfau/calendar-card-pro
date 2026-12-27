@@ -182,6 +182,7 @@ describe('one mode of a layout, edited by itself', () => {
   it('is every mode a view draws', () => {
     expect(MODES_TO_EDIT.map(name)).toEqual([
       'agenda.list',
+      'agenda.column_list',
       'agenda.day_cards',
       'agenda.summary',
       'time_grid.day',
@@ -436,6 +437,10 @@ describe('one mode of a layout, edited by itself', () => {
     expect(held.length).toBeGreaterThan(200);
     // What full size takes from nowhere, or a mode from its own block alone.
     expect(left.sort()).toEqual([
+      'agenda.column_list.column_width',
+      'agenda.column_list.height',
+      'agenda.column_list.max_height',
+      'agenda.column_list.scroll',
       'agenda.day_cards.arrange',
       'agenda.day_cards.day_header_gap',
       'agenda.day_cards.day_header_separator_color',
@@ -444,10 +449,8 @@ describe('one mode of a layout, edited by itself', () => {
       'agenda.day_cards.max_height',
       'agenda.day_cards.min_day_width',
       'agenda.day_cards.min_days_to_show',
-      'agenda.list.columns',
       'agenda.list.height',
       'agenda.list.max_height',
-      'agenda.list.scroll',
       'agenda.summary.height',
       'agenda.summary.lines',
       'agenda.summary.max_height',
@@ -547,7 +550,7 @@ describe('one mode of a layout, edited by itself', () => {
         { weather: { position: 'event' } },
       ]);
     }
-    expect(checked).toBe(7);
+    expect(checked).toBe(8);
   });
 
   it('inherits from its layout before the card, and says where a line stands', () => {
