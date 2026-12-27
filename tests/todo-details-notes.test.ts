@@ -12,10 +12,12 @@ import {
   CHORE_ITEMS,
   details,
   home,
+  lastPopoverParams,
   notesIn,
   text,
   useMoveCard,
 } from './helpers/todo-move-card';
+import { measureEdges } from '../src/rendering/edge-fade';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
@@ -34,16 +36,28 @@ const BLANK = pushed('f2', 'Paint the shed');
 const MARKUP = pushed('f3', 'Sweep the porch', { description: '<br>' });
 const SPACED = `  Before you start\n\n\n  - see ${MAP} first \n`;
 const LIST = pushed('f4', 'Clear the gutter', { description: SPACED });
-const ITEMS = [...CHORE_ITEMS, FENCE, BLANK, MARKUP, LIST];
+const DATED = pushed('f5', 'Rake the leaves', { due: '2026-11-22', description: NOTES });
+const ITEMS = [...CHORE_ITEMS, FENCE, BLANK, MARKUP, LIST, DATED];
 
 const updates = (at: ReturnType<typeof home>) =>
   at.fake.calls
     .filter((call) => call.message.service === 'update_item')
     .map((call) => call.message.service_data);
 
-/** The details of a to-do, with ways to press, focus and leave its notes. */
-async function open(uid = 'f1') {
-  const opened = await details(uid, { chores: ITEMS });
+/**
+ * The details of a to-do, with ways to press, focus and leave its notes.
+ *
+ * @param uid - The to-do
+ * @param pointerType - What opened them, where it was a finger or a pen
+ */
+async function open(uid = 'f1', pointerType?: string) {
+  const opened = await details(uid, {
+    chores: ITEMS,
+    beforeShow: () => {
+      if (pointerType)
+        Object.assign(lastPopoverParams() as object, { anchor: { x: 9, y: 9, pointerType } });
+    },
+  });
   const { root, draw } = opened;
   const field = () => root.querySelector<HTMLTextAreaElement>('textarea.notes');
   const click = async (target: Element, detail = 1) => {
@@ -202,5 +216,68 @@ describe('a to-do’s notes in its details', () => {
     await draw();
     expect(root.activeElement).toBe(box);
     expect(field()).toBe(box);
+  });
+
+  it('fades where more of them waits, as a group of their name, and not once they fit', async () => {
+    const { root } = await open();
+    const read = root.querySelector<HTMLElement>('.todo-notes-read')!;
+    const laidOut = { clientWidth: 300, clientHeight: 210, scrollHeight: 400 };
+    for (const [name, value] of Object.entries(laidOut)) {
+      Object.defineProperty(read, name, { value, configurable: true });
+    }
+    const mask = () => read.style.getPropertyValue('mask-image');
+    measureEdges(read);
+    expect(mask()).toBe(
+      'linear-gradient(to bottom, #000 calc(100% - 32px), #0000 100%, #000 100%)',
+    );
+    expect(read.getAttribute('aria-description')).toBe('More below');
+    expect([read.getAttribute('role'), read.getAttribute('aria-label')]).toEqual([
+      'group',
+      'Notes',
+    ]);
+    read.scrollTop = 190;
+    read.dispatchEvent(new Event('scroll'));
+    expect(mask()).toBe('linear-gradient(to bottom, #000 0px, #0000 0px, #000 32px)');
+    Object.defineProperty(read, 'scrollHeight', { value: 210, configurable: true });
+    measureEdges(read);
+    expect(mask()).toBe('');
+    expect(read.hasAttribute('role')).toBe(false);
+  });
+});
+
+/**
+ * A screen reader's press has no pointer, so its click counts none. Where a touch opened a popover,
+ * the popover refuses what that touch still owes for a moment, and the focus it brings; the card
+ * names no touch for a to-do's details today, so this hands them one.
+ */
+describe('a press without a pointer, right after a touch that opened a to-do’s details', () => {
+  it('edits the notes at once, with the focus in their field', async () => {
+    const { root, field, click } = await open('f1', 'touch');
+    await click(root.querySelector('.todo-notes-read button.reveal')!, 0);
+    expect(field()).not.toBeNull();
+    expect(root.activeElement).toBe(field());
+  });
+
+  it('opens the due at once, with the focus in it, and still refuses what the touch owes', async () => {
+    const { root, click } = await open('f5', 'touch');
+    const title = root.querySelector<HTMLTextAreaElement>('textarea.title')!;
+    title.focus();
+    expect(root.activeElement).toBe(root.querySelector('#popover-title'));
+    await click(root.querySelector('button.todo-due-summary')!, 0);
+    const due = root.querySelector('.todo-due.open input');
+    expect(due).not.toBeNull();
+    expect(root.activeElement).toBe(due);
+    // The touch's own events may still come, on whatever is there now.
+    const down = new MouseEvent('mousedown', {
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+      detail: 1,
+    });
+    title.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
+    await click(root.querySelector('.todo-notes-read .lines')!);
+    expect(root.querySelector('textarea.notes')).toBeNull();
+    expect(root.activeElement).toBe(due);
   });
 });

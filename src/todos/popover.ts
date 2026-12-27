@@ -1708,6 +1708,7 @@ export function itemSession(
                     ? html`<div
                         class="cell notes todo-notes-read"
                         dir="auto"
+                        ${session.kit.fade.edges({ axis: 'y', name: strings.notes })}
                         @click=${(ev: MouseEvent) => editNotes(ev, shown.description ?? '')}
                       >
                         <button
