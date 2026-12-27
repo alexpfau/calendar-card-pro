@@ -13,6 +13,7 @@ import { buildConfig } from './fixtures';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
 import * as CardSize from '../src/rendering/card-size';
+import { toViews } from '../src/rendering/editor/layout-lines';
 import * as Routing from '../src/rendering/editor/routing';
 import { fitSummary, layoutExtras, monthWidthTable } from '../src/rendering/editor/schemas/layout';
 import * as Sections from '../src/utils/sections';
@@ -248,6 +249,11 @@ describe('Month’s widths', () => {
       { kind: 'width-note', note: expect.stringContaining('calendar’s, not the card’s') },
     ]);
     expect(note({})).toEqual([]);
+    // What stands above the tables counts the sidebar itself.
+    expect(note({ view: 'column', todo_lists: ['todo.chores'] })).toHaveLength(1);
+    const config = buildConfig({ view: 'month', todo_lists: ['todo.chores'] });
+    const shared = layoutExtras({ view: 'list', workspace: 'shared', config, language: 'en' });
+    expect(shared.map(({ kind }) => kind)).toEqual(['fit-summary']);
   });
 
   it('says where the list stands on a card that opens in Day List', () => {
@@ -305,6 +311,52 @@ describe('the fit summary', () => {
       { width: '768 px', cells: ['3 days', '4 days', 'Wide'] },
       { width: '1,280 px', cells: ['3 days', '7 days', 'Wide'] },
     ]);
+  });
+
+  it('counts the to-do sidebar where the card opens it, layout by layout', () => {
+    const cells = (todos?: Types.TodosConfig, rest: Partial<Types.Config> = {}) =>
+      summary({
+        view: 'month',
+        days_to_show: 7,
+        toolbar: { show: true, view_switcher: true, view_switcher_layouts: ['month', 'grid'] },
+        ...(todos && { todos, todo_lists: ['todo.chores'] }),
+        ...rest,
+      } as Partial<Types.Config>);
+    const without = cells();
+    expect(without?.layouts).toEqual(['Grid', 'Month']);
+    expect(without?.rows.map((row) => row.cells[1])).toEqual(['Narrow', 'Narrow', 'Wide', 'Wide']);
+    expect(without?.note).toBeUndefined();
+    // A portrait tablet's month is narrow beside a sidebar that starts open there.
+    const open = cells({ sidebar: 'open' });
+    expect(open?.rows.map((row) => row.cells[1])).toEqual(['Narrow', 'Narrow', 'Narrow', 'Wide']);
+    expect(open?.note).toContain('Counts the to-do sidebar');
+    // By itself it opens beside a month from 1,000 px, and beside a Grid that keeps three days.
+    const auto = cells({});
+    expect(auto?.rows.map((row) => row.cells[1])).toEqual(['Narrow', 'Narrow', 'Wide', 'Wide']);
+    expect(without?.rows[2].cells[0]).toBe('6 days');
+    expect(auto?.rows[2].cells[0]).toBe('3 days');
+    expect(cells({ sidebar: 'closed' })).toEqual(without);
+  });
+
+  it('says what Year draws, where the card can show it', () => {
+    const year = (block: Record<string, unknown>, rest: Record<string, unknown> = {}) =>
+      summary({
+        ...{ view: 'list', toolbar: { show: true, view_switcher: true } },
+        ...(toViews({ year: block, narrow: rest.narrow }) as Partial<Types.Config>),
+        ...rest,
+      } as Partial<Types.Config>)?.rows.map((row) => row.cells[row.cells.length - 1]);
+    expect(year({})).toEqual(['Dates', 'Dates', 'Planner', 'Planner']);
+    expect(year({ mode: 'dates' })).toEqual(['Dates', 'Dates', 'Dates', 'Dates']);
+    const columns = { mode: 'month_columns' };
+    // How many months goes by the text and the height too, which no width tells.
+    for (const block of [columns, { ...columns, month_columns: { months: 12 } }]) {
+      expect(new Set(year(block))).toEqual(new Set(['Month Columns']));
+    }
+    // A narrow card can start in another of its modes.
+    const narrow = { narrow: { view: 'year', mode: 'month_columns' } };
+    expect(year({}, narrow)?.slice(0, 3)).toEqual(['Month Columns', 'Month Columns', 'Planner']);
+    const alone = summary({ view: 'year' as Types.EffectiveView, toolbar: { show: false } });
+    expect(alone?.layouts).toEqual(['Year']);
   });
 
   it('names the list a layout falls back to, and days that scroll sideways', () => {

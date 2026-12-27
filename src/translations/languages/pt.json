@@ -70,6 +70,7 @@
   "widerCard": "Precisa de um cartão mais largo: {modes}",
   "tallerCard": "Precisa de um cartão mais alto: {modes}",
   "modeNow": "Modo: {mode}",
+  "listsOver": "Listas abertas · Feche as listas para voltar ao modo {mode}",
   "openFullSize": "Abrir em tamanho completo",
   "openDay": "Abrir o dia",
   "moreEvents": "+{count} a mais",

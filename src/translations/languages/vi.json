@@ -62,6 +62,7 @@
   "widerCard": "Cần thẻ rộng hơn: {modes}",
   "tallerCard": "Cần thẻ cao hơn: {modes}",
   "modeNow": "Chế độ: {mode}",
+  "listsOver": "Danh sách đang mở · Đóng danh sách để quay lại {mode}",
   "openFullSize": "Mở kích thước đầy đủ",
   "openDay": "Mở ngày",
   "moreEvents": "+{count} nữa",

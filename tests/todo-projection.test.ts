@@ -5314,7 +5314,10 @@ describe('what the to-do stylesheet keeps', () => {
       ['font-size: var(--calendar-card-font-size-month)', 'font-weight: 1000', 'white-space: pre'],
     ]);
     expect(of('.todo-mark-room-day')).toEqual([
-      ['inline-size: 1.45em', 'font-size: var(--calendar-card-font-size-day)'],
+      [
+        'inline-size: calc(1.45 * var(--calendar-card-text-em, 1em))',
+        'font-size: var(--calendar-card-font-size-day)',
+      ],
     ]);
     // Short of room, the overdue entry keeps its glyph and target and wraps its number away.
     expect(of('.todo-mark-overdue')[0]).toEqual(
@@ -5326,7 +5329,7 @@ describe('what the to-do stylesheet keeps', () => {
         'font-size: var(--calendar-card-font-size-time, 0.8em)',
       ]),
     );
-    expect(of('.todo-mark-overdue-n')).toEqual([['line-height: max(24px, 1.1em)']]);
+    expect(of('.todo-mark-overdue-n')).toEqual([['line-height: 1']]);
   });
 
   it('holds the overdue entry’s kept place, in Month and in Grid’s mark, unseen and taking no press', () => {

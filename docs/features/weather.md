@@ -16,8 +16,8 @@ agenda:
     position: both
 ```
 
-Name the weather entity once, and give each layout that should show it a `weather` of its own. In the visual editor, each
-layout has a **Weather** page.
+Name the weather entity once, and give each layout that should show it a `weather` of its own. In the visual editor,
+Agenda, Grid and Month each have a **Weather** page.
 
 ## 🗺️ Weather Per Layout
 
@@ -90,7 +90,7 @@ The forecast can stand in two places, or in both.
 
 - **Beside a date** is the forecast for the day.
 - **Beside an event** is the one for the hour it begins, or the nearest hour of that day the forecast has. An all-day event has the day's, and an event that is over has none.
-- **A moon** stands for an hour of the night, 18:00 to 6:00 unless your weather service says so itself. A day's forecast never has a moon.
+- **A moon** stands for an hour of the night, 18:00 to 6:00 unless your weather service says so itself. A day's forecast has one only if your weather service sends it.
 
 ::: info How Far Forecasts Reach
 Most weather services know the hours of about two days and the days of about a week. Later events in that week have the day's
@@ -112,7 +112,8 @@ agenda:
 
 ## 🧭 Weather in the Column Layout
 
-In Day Cards and Grid, an event's forecast is always on a line of its own: "21° · UV4 · Partly cloudy".
+In Day Cards and Grid, an event's forecast is always on a line of its own: "21° · UV4 · Partly cloudy". In Grid, all-day
+events have none.
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_column_weather.png" alt="Weather on both the day header and each event in column view"><br>
 
@@ -158,7 +159,7 @@ follows the one listed first.
 
 ## 🔄 When the Forecast Stops Updating
 
-The card dims an hourly forecast after 2 hours without an update, and a daily one after 48. If it is still missing half an
+The card dims its forecasts after 2 hours without an update of the hours, or 48 without one of the days. If a forecast is still missing half an
 hour after Home Assistant started, load the dashboard again.
 
 **→ [Weather in the configuration reference](/reference/configuration#weather)**

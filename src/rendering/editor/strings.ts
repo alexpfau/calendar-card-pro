@@ -47,7 +47,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'page.full_size.aliases':
     'overlay, open full size, fullscreen, full screen, expand, enlarge, maximize, popup',
   'page.full_size.note':
-    'What the card opens with when Open Full Size opens it over the dashboard. The rest comes from the card but its height, its day count and its compact limits, since it fills the overlay. There a tap on an event or a day opens it, unless the card’s own tap on an event or a day runs something else.',
+    'What the card opens with when Open Full Size opens it over the dashboard. The rest comes from the card but its height, its day count and its compact limits, since it fills the overlay. There a tap on an event opens it, unless the card’s own tap on an event runs something else.',
   // The page of what a narrow card opens in, opened by a row under Layouts.
   'page.start': 'Start & Layout Switcher',
   'page.start.aliases':
@@ -204,6 +204,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // A link to the heading on another page that answers the neighboring question.
   'nav.crumb': '{page} › {heading}',
   'nav.cross_link.past_days': 'Dates of past days:',
+  // On a layout's page, before what Day Tap Action is set to, which leads there: "Pressing a day: Open
+  // Day".
+  'nav.day_tap': 'Pressing a day:',
   'nav.cross_link.past_events': 'Whether past events show:',
   // Layout Defaults' page line.
   'settings_for.help_shared':
@@ -233,6 +236,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // the card opens full size with.
   'full_size.days': '{count} days',
   'full_size.days_one': '1 day',
+  // Under Full Size's Days To Show while it holds a 1: `{layout}` and `{opens}` name the two settings
+  // over it, `{grid}` and `{day}` what to choose in them.
+  'full_size.one_day':
+    '1 is not saved, since every layout would show one day. For one day, choose {grid} under {layout} and {day} under {opens}.',
+  // The same for anything else that is no count of days there: 0, -1, 1.5.
+  'full_size.days_held': 'Not a number of days the card can use, so it stays {value}.',
   'full_size.link': 'Opens full size in {layout}, {days}:',
   'full_size.link_month': 'Opens full size in {layout}:',
   // Where only a wide or only a narrow card starts on To-do, which full size then opens on.
@@ -256,6 +265,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Offered full size and on narrow cards only, so a wide card cannot open in it',
   // Under a layout's name on its row: what the card does with it, each a phrase of its own.
   'layouts.opens_in': 'Opens in {mode}',
+  'layouts.viewers_pick': 'Viewers can also pick {modes}',
   'layouts.starts': 'The card starts here',
   'layouts.starts_wide': 'Wide cards start here',
   'layouts.starts_narrow': 'Narrow cards start here',
@@ -265,6 +275,27 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'layouts.from_wide': '{fact} (from a wide card)',
   'layouts.from_narrow': '{fact} (from a narrow card)',
   'layouts.not_offered': 'Not in the layout switcher',
+  // A line about each mode where something can open in it, in the words of the card's own mode menu.
+  'modes.line.list': 'Events in order',
+  'modes.line.summary': 'Each day in short lines',
+  'modes.line.day_cards': 'A column per day',
+  'modes.line.day': 'One day, hour by hour',
+  'modes.line.days': 'Days side by side',
+  'modes.line.weeks': 'The coming weeks',
+  'modes.line.day_list': 'A small month and its days',
+  'modes.line.planner': 'A row per month',
+  'modes.line.month_columns': 'Months side by side',
+  'modes.line.dates': 'A list of dates',
+  // A narrow card's mode where that is Planner and the card may be too narrow for it, in place of the
+  // mode's name in any line: "Narrow cards open Year in Planner, or Dates where it doesn’t fit:".
+  'modes.planner_narrow': '{planner}, or {dates} where it doesn’t fit',
+  // Under a layout's Modes, each with a link to where that is set.
+  'modes.on_narrow': 'Narrow cards open {layout} in {mode}:',
+  'modes.at_full_size': 'Full size opens {layout} in {mode}:',
+  // The line a layout's page leads with there, and its link, which opens Layouts in Switcher.
+  'layouts.left_out':
+    'The card’s layout switcher leaves {layout} out, so nobody can switch to it there:',
+  'layouts.offer': 'Offer {layout}',
   'layouts.offered_narrow': 'In the layout switcher on narrow cards only',
   'layouts.offered_wide': 'In the layout switcher on wide cards only',
   // Start & Layout Switcher. A start in a sentence: "Agenda (Day Cards)".
@@ -304,6 +335,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Under it for Full Month and Weeks, which give way to the small month on a narrow card.
   'modes.narrow_form':
     'A card too narrow for {mode} draws the Day List instead, with the Day List’s settings.',
+  // The same for Year's Planner, which gives way to Dates.
+  'modes.narrow_form_year':
+    'A card too narrow for {mode} draws Dates instead, with the settings of Dates.',
   'modes.now': 'Editing {name}.',
   // Hides what the mode takes from its layout, and what it says where the mode sets nothing. The
   // number the bar gives the mode follows it: "Show Only What's Set Here (2)".
@@ -577,7 +611,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.events_limit': 'Compact Mode limits the events',
   'gate.when.calendar_filter': 'the toolbar shows a calendar filter',
   'gate.when.narrow_start': 'narrow cards open in a layout of their own',
-  'gate.when.narrow_mode': 'narrow cards open in Agenda, Grid or Month',
+  'gate.when.narrow_mode': 'narrow cards open in Agenda, Grid, Month or Year',
   'gate.when.planner': 'viewers can pick Planner',
   'gate.when.month_columns': 'viewers can pick Month Columns',
   'gate.when.full_size_days':
@@ -609,7 +643,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.needs.events_limit': 'an Events limit under Compact Mode',
   'gate.needs.calendar_filter': 'a calendar filter in the toolbar',
   'gate.needs.narrow_start': 'a layout for narrow cards',
-  'gate.needs.narrow_mode': 'Agenda, Grid or Month for narrow cards',
+  'gate.needs.narrow_mode': 'Agenda, Grid, Month or Year for narrow cards',
   'gate.needs.planner': 'Planner among the modes viewers can pick',
   'gate.needs.month_columns': 'Month Columns among the modes viewers can pick',
   'gate.needs.full_size_days': 'Agenda or Grid at full size',
@@ -807,7 +841,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'For a screen several people use, such as a tablet on the kitchen wall. For a card of your own, just go on.',
   'quick_setup.say_now_next': 'Say What Is On Now',
   'quick_setup.say_now_next.helper':
-    'Two lines above the days, large enough to read across the room: what is on now, and what comes next.',
+    'Above the days, large enough to read across the room: what is on now, and what comes next.',
   'quick_setup.lock_lanes': 'Prevent Viewers From Changing Lanes',
   'quick_setup.lock_lanes.helper':
     'No layout’s menu then lets them turn lanes on or off, or choose who has one.',
@@ -926,6 +960,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'width_table.month_beside_hysteresis':
     'Once under the month, the list comes back beside it only from {width} px, on a card tall enough for it.',
   // Under both tables, on a card with a calendar and to-do lists.
+  // On Agenda's and Grid's pages, while the preview's card has fewer days than it is asked for and no
+  // date navigation. The ways out follow as links, named as here.
+  'hint.days_left_out':
+    'At this width ({width} px), the preview draws {count} of {total} days, and the card can’t page to the rest. Turn on {navigation}, choose a layout that shows every day, or lower {days}:',
   'width_table.sidebar':
     'Beside an open to-do sidebar, read these widths as the calendar’s, not the card’s.',
 
@@ -945,6 +983,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'fit_summary.list_one': 'List, 1 day',
   'fit_summary.month_wide': 'Wide',
   'fit_summary.month_narrow': 'Narrow',
+  // Under it, where a to-do sidebar takes its width off a calendar's.
+  'fit_summary.sidebar':
+    'Counts the to-do sidebar where this card opens it for somebody who sees its lists.',
   // A list whose lanes no longer fit side by side: {layout} is one of the cells above.
   'fit_summary.lanes_scroll': '{layout}, lanes scroll',
 
@@ -2166,6 +2207,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   lanes: 'Calendar Lanes',
   'lanes.helper':
     'Each calendar keeps its own place in every day; calendars given the same Lane share one.',
+  // Under Calendar Lanes while several profiles that are no person's have lanes apart, before a link to
+  // Profiles.
+  'hint.lane_spaces':
+    'Not everything needs a lane. What isn’t a person, such as trash collection, can go in a shared space like Household, or two can share a lane:',
   'lanes.aliases':
     'people, person, column per person, side by side, family, swimlanes, fixed position',
   min_lane_width: 'Minimum Lane Width',
@@ -2318,6 +2363,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'overlay.days_to_show': 'Days To Show',
   'overlay.days_to_show.helper':
     'In Agenda and Grid. Where fewer fit, Day Cards and Grid show as many as fit.',
+  'overlay.day_tap_action': 'Day Tap Action',
+  'overlay.day_tap_action.helper':
+    'What a tap on a day does at full size. With Add Event, its date still opens the day.',
   // What a narrow card opens in. The layouts' names are Starting Layout's.
   'narrow.view': 'Narrow Cards Open In',
   'narrow.view.aliases': 'starting layout, phone layout',
@@ -2326,7 +2374,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'narrow.view.option.same.label': 'Same as Wide Cards',
   'narrow.mode': 'Mode on Narrow Cards',
   'narrow.mode.helper':
-    'In Grid, Day shows one day and Several Days as many as fit. A narrow Month shows the chosen day’s list under its weeks.',
+    'In Grid, Day shows one day and Several Days as many as fit. A narrow Month shows the chosen day’s list under its weeks. A year too narrow for its Planner shows Dates.',
   'narrow.mode.option.same.label': 'Same as the Layout',
   'narrow.mode.option.list.label': 'List',
   'narrow.mode.option.summary.label': 'Summary',
@@ -2336,6 +2384,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'narrow.mode.option.full_month.label': 'Full Month',
   'narrow.mode.option.weeks.label': 'Weeks',
   'narrow.mode.option.day_list.label': 'Day List',
+  'narrow.mode.option.planner.label': 'Planner',
+  'narrow.mode.option.month_columns.label': 'Month Columns',
+  'narrow.mode.option.dates.label': 'Dates',
   'narrow.below': 'Narrower Than',
   'narrow.below.aliases': 'breakpoint, width',
   'narrow.below.helper':

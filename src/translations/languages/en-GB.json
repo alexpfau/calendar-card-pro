@@ -62,6 +62,7 @@
   "widerCard": "Needs a wider card: {modes}",
   "tallerCard": "Needs a taller card: {modes}",
   "modeNow": "Mode: {mode}",
+  "listsOver": "Lists open · Close lists to return to {mode}",
   "openFullSize": "Open full size",
   "openDay": "Open Day",
   "moreEvents": "+{count} more",

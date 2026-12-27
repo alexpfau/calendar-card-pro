@@ -12,9 +12,19 @@
 
 import { type IndexedField, parseFieldId } from './field-index';
 import * as LayoutLines from './layout-lines';
-import { type Edited, LANES_SWITCH, pageViewOf, readAlone, wordOf } from './layout-lines';
+import {
+  type Edited,
+  LANES_SWITCH,
+  YEAR_KEY,
+  pageViewOf,
+  readAlone,
+  wordOf,
+  yearReaders,
+} from './layout-lines';
+import { YEAR_PAGES } from './pages';
+import type { PageId } from './pages';
 import { destination } from './routing';
-import { LAYOUT_GROUPS, type Scope } from './workspace';
+import { type EditorWorkspace, LAYOUT_GROUPS, type Scope } from './workspace';
 import { LAYOUTS, OLD_BLOCKS, type Place, appliesToMode, modesOf } from '../../config/v8/layouts';
 import type { Layout, Mode } from '../../config/v8/types';
 
@@ -58,13 +68,20 @@ export const saysOf = (key: string, place: Place | undefined): boolean =>
 
 /**
  * Whether a card too narrow for a mode draws another in its place, by that one's settings: Full
- * Month and Weeks give way to the Day List (`config/v8/runtime.ts` › `viewBlock`).
+ * Month and Weeks give way to the Day List (`config/v8/runtime.ts` › `viewBlock`), Year's Planner to
+ * its Dates.
  *
  * @param place - The mode
  * @returns `true` where it does
  */
 export const hasNarrowForm = ({ layout, mode }: Place): boolean =>
-  layout === 'month' && mode !== 'day_list';
+  (layout === 'month' && mode !== 'day_list') || (layout === 'year' && mode === 'planner');
+
+/** Whether a mode is the one drawn in another's place on a card too narrow for that one. */
+export const isNarrowFormOf = (drawn: Place, place: Place): boolean =>
+  hasNarrowForm(place) &&
+  drawn.layout === place.layout &&
+  drawn.mode === (place.layout === 'year' ? 'dates' : 'day_list');
 
 /** What a layout's page holds of the layout alone, whatever mode is edited. */
 const OF_LAYOUT: ReadonlySet<string> = new Set(['start', 'modes', 'mode', LANES_SWITCH]);
@@ -85,7 +102,20 @@ export const placesIn = (scope: Scope | undefined): ReadonlyArray<Place> =>
  * @returns The modes, in the mode menu's order
  */
 export const placesOf = (layout: Layout): ReadonlyArray<Place> =>
-  MODE_SCOPES.flatMap(placesIn).filter((place) => place.layout === layout);
+  layout === 'year'
+    ? YEAR_PLACES
+    : MODE_SCOPES.flatMap(placesIn).filter((place) => place.layout === layout);
+
+/**
+ * The modes a page can edit by themselves: those of the layout it is open in, or Year's on its own page,
+ * which is in none.
+ *
+ * @param page - The page
+ * @param scope - The layout it is open in
+ * @returns The modes, none for a page without the bar
+ */
+export const placesOn = (page: PageId, scope: Scope | undefined): ReadonlyArray<Place> =>
+  YEAR_PAGES.has(page) ? YEAR_PLACES : placesIn(scope);
 
 /** One object per mode, and one for all of a layout: what a page is built from is compared by it. */
 const PLACES: ReadonlyMap<Scope, ReadonlyArray<Place>> = new Map(
@@ -95,6 +125,8 @@ const PLACES: ReadonlyMap<Scope, ReadonlyArray<Place>> = new Map(
   ]),
 );
 const NONE: ReadonlyArray<Place> = [];
+const YEAR_PLACES: ReadonlyArray<Place> = modesOf('year').map((mode) => ({ layout: 'year', mode }));
+
 /**
  * The layouts whose page of all modes is seen as such (`one-mode.ts`), by the lines the modes share.
  * Month's block holds those already.
@@ -126,6 +158,28 @@ export const editedIn = (scope: Scope | undefined, mode: Mode | undefined): Edit
   placeIn(scope, mode) ?? (scope && SEEN_TOGETHER[scope]);
 
 /**
+ * The one mode a page is open in, by its name.
+ *
+ * @param route - The page, the layout it is open in and the mode's name
+ * @returns The mode, or undefined for the page of all of them
+ */
+export const placeOn = (route: {
+  readonly page: PageId;
+  readonly scope?: Scope;
+  readonly mode?: Mode;
+}): Place | undefined =>
+  placesOn(route.page, route.scope).find((place) => place.mode === route.mode);
+
+/**
+ * The workspace a mode's settings are built in: the view's that draws it, and for Year, which has none,
+ * the one the whole card's pages have.
+ *
+ * @param place - The mode
+ * @returns The workspace
+ */
+export const workspaceOf = (place: Place): EditorWorkspace => pageViewOf(place) ?? 'shared';
+
+/**
  * A mode's name in the editor's strings, the one the card's own menu has: "Day List".
  *
  * @param place - The mode
@@ -143,7 +197,8 @@ function linesOf(
   field: Pick<IndexedField, 'id' | 'node' | 'dataPath' | 'configKeys'>,
   place: Place,
 ): ReadonlyArray<string> {
-  const view = pageViewOf(place)!;
+  const view = pageViewOf(place);
+  if (view === undefined) return [];
   const { scope } = parseFieldId(field.id);
   if (scope === 'calendar' || scope === 'button') return [];
   const [group] = field.dataPath;
@@ -167,6 +222,9 @@ export function readsField(
   field: Pick<IndexedField, 'id' | 'node' | 'dataPath' | 'configKeys'>,
   place: Place,
 ): boolean {
+  if (place.layout === 'year') {
+    return field.dataPath[0] === YEAR_KEY && yearReaders(field.node.name).includes(place.mode);
+  }
   const lines = linesOf(field, place);
   const ofAll = place.layout === 'time_grid' && lines.some((key) => READ_BY_ALL.includes(key));
   return !ofAll && lines.some((key) => readsLine(key, place));
@@ -204,6 +262,7 @@ export function isOnlyOf(
   field: Pick<IndexedField, 'id' | 'node' | 'dataPath' | 'configKeys'>,
   place: Place,
 ): boolean {
+  if (place.layout === 'year') return yearReaders(field.node.name).length === 1;
   const { own } = LAYOUTS[place.layout].modes[place.mode];
   const alone = readAlone(place);
   const lines = linesOf(field, place);

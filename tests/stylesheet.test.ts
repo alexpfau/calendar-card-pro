@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import { declarations } from './helpers/css-declarations';
+import { atUsualSize } from './helpers/text-em';
 import * as Config from '../src/config/config';
 import * as Constants from '../src/config/constants';
 import { TIME_GRID_DEFAULT_OVERRIDES } from '../src/config/view';
@@ -4447,7 +4448,7 @@ describe('the pulse today indicator', () => {
 
 describe('the today tile', () => {
   const em = (value: string) => {
-    const match = /^(\d*\.?\d+)em$/.exec(value);
+    const match = /^(\d*\.?\d+)em$/.exec(atUsualSize(value));
     expect(match, `${value} is not in em`).not.toBeNull();
     return Number(match![1]);
   };

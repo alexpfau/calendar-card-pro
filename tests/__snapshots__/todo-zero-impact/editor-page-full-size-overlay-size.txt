@@ -86,7 +86,7 @@
           <p class="page-line">
             <span>
               #comment "?lit$#$"
-              #text "What the card opens with when Open Full Size opens it over the dashboard. The rest comes from the card but its height, its day count and its compact limits, since it fills the overlay. There a tap on an event or a day opens it, unless the card’s own tap on an event or a day runs something else."
+              #text "What the card opens with when Open Full Size opens it over the dashboard. The rest comes from the card but its height, its day count and its compact limits, since it fills the overlay. There a tap on an event opens it, unless the card’s own tap on an event runs something else."
           #text "\n      "
           #comment "?lit$#$"
           #text " "
@@ -162,19 +162,115 @@
                 #text "\n  "
               #text "\n              "
               #comment "?lit$#$"
-              <div class="field" tabindex="-1" role="group" data-field="actions:overlay.view" aria-label="Layout, Full-Size Default" aria-describedby="help-actions_overlay_view">
-                #text "\n      "
-                #comment "?lit$#$"
-                <ha-form class="field-form" data-hass="steady">
-                  @schema [{"type":"grid","name":"overlay","column_min_width":"100%","schema":[{"name":"view","selector":{"select":{"mode":"dropdown","options":[{"value":"agenda","label":"Agenda"},{"value":"grid","label":"Grid"},{"value":"month","label":"Month"},{"value":"year","label":"Year"}]}},"titleKey":"overlay.view"}]}]
-                  @data {"overlay":{"view":"grid"}}
-                #text "\n      "
-                #comment "?lit$#$"
-                #text "\n      "
-                #comment "?lit$#$"
-                #text " "
-                #comment "?lit$#$"
+              <fieldset class="displays" data-composed="chips" tabindex="-1" data-field="actions:overlay.view" aria-describedby="help-actions_overlay_view">
                 #text "\n    "
+                <legend class="visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Layout, Full-Size Default"
+                #text "\n    "
+                <div class="display-choices">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #comment ""
+                  <label class="display-choice">
+                    #text "\n            "
+                    <input type="radio" name="start-actions-overlay-view" value="agenda" data-focus="actions:overlay.view:agenda" aria-label="Agenda" aria-describedby="start-actions-overlay-view-agenda-line">
+                      @checked false
+                      @value "agenda"
+                      @indeterminate false
+                    #text "\n            "
+                    #comment "?lit$#$"
+                    <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%223%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2212.5%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2212.5%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2222%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2222%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
+                    #text "\n            "
+                    <span class="display-text">
+                      #text "\n              "
+                      <span class="display-label">
+                        #comment "?lit$#$"
+                        #text "Agenda"
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      <span class="display-description" id="start-actions-overlay-view-agenda-line">
+                        #comment "?lit$#$"
+                        #text "Your days in order: a list, a summary or side by side"
+                      #text "\n            "
+                    #text "\n          "
+                  #comment ""
+                  #comment ""
+                  <label class="display-choice">
+                    #text "\n            "
+                    <input type="radio" name="start-actions-overlay-view" value="grid" data-focus="actions:overlay.view:grid" aria-label="Grid" aria-describedby="start-actions-overlay-view-grid-line">
+                      @checked true
+                      @value "grid"
+                      @indeterminate false
+                    #text "\n            "
+                    #comment "?lit$#$"
+                    <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%229%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2235%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%229%22%20width%3D%2224%22%20height%3D%223%22%20rx%3D%221.5%22%20opacity%3D%22.55%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2215.5%22%20width%3D%225%22%20height%3D%221.5%22%20rx%3D%22.75%22%20opacity%3D%22.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2221%22%20width%3D%225%22%20height%3D%221.5%22%20rx%3D%22.75%22%20opacity%3D%22.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2226.5%22%20width%3D%225%22%20height%3D%221.5%22%20rx%3D%22.75%22%20opacity%3D%22.5%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%2214.5%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%2223%22%20width%3D%2211%22%20height%3D%225%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%2214.5%22%20width%3D%2211%22%20height%3D%2213.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2235%22%20y%3D%2219%22%20width%3D%2211%22%20height%3D%227%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
+                    #text "\n            "
+                    <span class="display-text">
+                      #text "\n              "
+                      <span class="display-label">
+                        #comment "?lit$#$"
+                        #text "Grid"
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      <span class="display-description" id="start-actions-overlay-view-grid-line">
+                        #comment "?lit$#$"
+                        #text "Days side by side on an hour axis"
+                      #text "\n            "
+                    #text "\n          "
+                  #comment ""
+                  #comment ""
+                  <label class="display-choice">
+                    #text "\n            "
+                    <input type="radio" name="start-actions-overlay-view" value="month" data-focus="actions:overlay.view:month" aria-label="Month" aria-describedby="start-actions-overlay-view-month-line">
+                      @checked false
+                      @value "month"
+                      @indeterminate false
+                    #text "\n            "
+                    #comment "?lit$#$"
+                    <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2244%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2221.5%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%2215%22%20width%3D%2218%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.55%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2221.5%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2221.5%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
+                    #text "\n            "
+                    <span class="display-text">
+                      #text "\n              "
+                      <span class="display-label">
+                        #comment "?lit$#$"
+                        #text "Month"
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      <span class="display-description" id="start-actions-overlay-view-month-line">
+                        #comment "?lit$#$"
+                        #text "A whole month, a row per week"
+                      #text "\n            "
+                    #text "\n          "
+                  #comment ""
+                  #comment ""
+                  <label class="display-choice">
+                    #text "\n            "
+                    <input type="radio" name="start-actions-overlay-view" value="year" data-focus="actions:overlay.view:year" aria-label="Year" aria-describedby="start-actions-overlay-view-year-line">
+                      @checked false
+                      @value "year"
+                      @indeterminate false
+                    #text "\n            "
+                    #comment "?lit$#$"
+                    <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2213.5%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2236.5%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2213.5%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2236.5%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2213.5%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2236.5%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
+                    #text "\n            "
+                    <span class="display-text">
+                      #text "\n              "
+                      <span class="display-label">
+                        #comment "?lit$#$"
+                        #text "Year"
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      <span class="display-description" id="start-actions-overlay-view-year-line">
+                        #comment "?lit$#$"
+                        #text "Twelve months at once, or a list of the year’s dates"
+                      #text "\n            "
+                    #text "\n          "
+                  #comment ""
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n  "
               #text "\n              "
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-actions_overlay_view" hidden="">
@@ -237,19 +333,90 @@
                 #text "\n  "
               #text "\n              "
               #comment "?lit$#$"
-              <div class="field" tabindex="-1" role="group" data-field="actions:overlay.mode" aria-label="Opens In, From the Card" aria-describedby="help-actions_overlay_mode">
-                #text "\n      "
-                #comment "?lit$#$"
-                <ha-form class="field-form" data-hass="steady">
-                  @schema [{"type":"grid","name":"overlay","column_min_width":"100%","schema":[{"name":"mode","selector":{"select":{"mode":"dropdown","options":[{"value":"same","label":"Same as on the Card"},{"value":"day","label":"Day"},{"value":"days","label":"Several Days"}]}},"titleKey":"overlay.mode"}]}]
-                  @data {"overlay":{"mode":"same"}}
-                #text "\n      "
-                #comment "?lit$#$"
-                #text "\n      "
-                #comment "?lit$#$"
-                #text " "
-                #comment "?lit$#$"
+              <fieldset class="displays" data-composed="chips" tabindex="-1" data-field="actions:overlay.mode" aria-describedby="help-actions_overlay_mode">
                 #text "\n    "
+                <legend class="visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Opens In, From the Card"
+                #text "\n    "
+                <div class="display-choices">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #comment ""
+                  <label class="display-choice">
+                    #text "\n            "
+                    <input type="radio" name="start-actions-overlay-mode" value="same" data-focus="actions:overlay.mode:same" aria-label="Same as on the Card" aria-describedby="start-actions-overlay-mode-same-line">
+                      @checked true
+                      @value "same"
+                      @indeterminate false
+                    #text "\n            "
+                    #comment "?lit$#$"
+                    #text "\n            "
+                    <span class="display-text">
+                      #text "\n              "
+                      <span class="display-label">
+                        #comment "?lit$#$"
+                        #text "Same as on the Card"
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      <span class="display-description" id="start-actions-overlay-mode-same-line">
+                        #comment "?lit$#$"
+                        #text "Now Several Days, as set for Grid"
+                      #text "\n            "
+                    #text "\n          "
+                  #comment ""
+                  #comment ""
+                  <label class="display-choice">
+                    #text "\n            "
+                    <input type="radio" name="start-actions-overlay-mode" value="day" data-focus="actions:overlay.mode:day" aria-label="Day" aria-describedby="start-actions-overlay-mode-day-line">
+                      @checked false
+                      @value "day"
+                      @indeterminate false
+                    #text "\n            "
+                    #comment "?lit$#$"
+                    <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2244%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2210%22%20width%3D%2244%22%20height%3D%228%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2222%22%20width%3D%2244%22%20height%3D%227%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
+                    #text "\n            "
+                    <span class="display-text">
+                      #text "\n              "
+                      <span class="display-label">
+                        #comment "?lit$#$"
+                        #text "Day"
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      <span class="display-description" id="start-actions-overlay-mode-day-line">
+                        #comment "?lit$#$"
+                        #text "One day, hour by hour"
+                      #text "\n            "
+                    #text "\n          "
+                  #comment ""
+                  #comment ""
+                  <label class="display-choice">
+                    #text "\n            "
+                    <input type="radio" name="start-actions-overlay-mode" value="days" data-focus="actions:overlay.mode:days" aria-label="Several Days" aria-describedby="start-actions-overlay-mode-days-line">
+                      @checked false
+                      @value "days"
+                      @indeterminate false
+                    #text "\n            "
+                    #comment "?lit$#$"
+                    <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2244%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2210%22%20width%3D%227.5%22%20height%3D%227%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2211%22%20y%3D%2215%22%20width%3D%227.5%22%20height%3D%229%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2220.25%22%20y%3D%2210%22%20width%3D%227.5%22%20height%3D%225%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2220.25%22%20y%3D%2221%22%20width%3D%227.5%22%20height%3D%228%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2229.5%22%20y%3D%2217%22%20width%3D%227.5%22%20height%3D%227%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2238.5%22%20y%3D%2211%22%20width%3D%227.5%22%20height%3D%2212%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
+                    #text "\n            "
+                    <span class="display-text">
+                      #text "\n              "
+                      <span class="display-label">
+                        #comment "?lit$#$"
+                        #text "Several Days"
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      <span class="display-description" id="start-actions-overlay-mode-days-line">
+                        #comment "?lit$#$"
+                        #text "Days side by side"
+                      #text "\n            "
+                    #text "\n          "
+                  #comment ""
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n  "
               #text "\n              "
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-actions_overlay_mode" hidden="">
@@ -425,7 +592,7 @@
                 #text "\n      "
                 #comment "?lit$#$"
                 <ha-form class="field-form" data-hass="steady">
-                  @schema [{"type":"grid","name":"overlay","column_min_width":"100%","schema":[{"name":"days_to_show","selector":{"number":{"min":1,"unit_of_measurement":"«undefined»"}},"titleKey":"overlay.days_to_show"}]}]
+                  @schema [{"type":"grid","name":"overlay","column_min_width":"100%","schema":[{"name":"days_to_show","selector":{"number":{"min":2,"unit_of_measurement":"«undefined»"}},"titleKey":"overlay.days_to_show"}]}]
                   @data {"overlay":{"days_to_show":7}}
                 #text "\n      "
                 #comment "?lit$#$"
@@ -439,6 +606,81 @@
               <p class="hint setting-help" id="help-actions_overlay_days_to_show" hidden="">
                 #comment "?lit$#$"
                 #text "In Agenda and Grid. Where fewer fit, Day Cards and Grid show as many as fit."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting open" data-setting="actions:overlay.day_tap_action">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-text">
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Day Tap Action"
+                  #comment "?lit$#$"
+                  #comment "?"
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-actions_overlay_day_tap_action" aria-label="About Day Tap Action">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-source setting-state">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M19,15L13,21L11.58,19.58L15.17,16H4V4H6V14H15.17L11.58,10.42L13,9L19,15Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Full-Size Default"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="field" tabindex="-1" role="group" data-field="actions:overlay.day_tap_action" aria-label="Day Tap Action, Full-Size Default" aria-describedby="help-actions_overlay_day_tap_action">
+                #text "\n      "
+                #comment "?lit$#$"
+                <ha-form class="field-form" data-hass="live">
+                  @schema [{"type":"grid","name":"overlay","column_min_width":"100%","schema":[{"name":"day_tap_action","selector":{"ui_action":{"actions":["open-day","day-panel","add-event","more-info","navigate","url","perform-action","assist","none"]}},"titleKey":"overlay.day_tap_action"}]}]
+                  @data {"overlay":{"day_tap_action":{"action":"open-day"}}}
+                #text "\n      "
+                #comment "?lit$#$"
+                #text "\n      "
+                #comment "?lit$#$"
+                #text " "
+                #comment "?lit$#$"
+                #text "\n    "
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-actions_overlay_day_tap_action" hidden="">
+                #comment "?lit$#$"
+                #text "What a tap on a day does at full size. With Add Event, its date still opens the day."
               #text "\n            "
             #comment ""
             #comment ""

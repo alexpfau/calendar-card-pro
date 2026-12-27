@@ -239,7 +239,7 @@ export const columnStyles: CSSResult = css`
   .column-date-content.with-today-tile::before {
     display: flex;
     align-items: center;
-    min-height: 1.2em;
+    min-height: calc(1.2 * var(--calendar-card-text-em, 1em));
   }
 
   .column-date-content.with-today-tile::after {
@@ -248,7 +248,7 @@ export const columnStyles: CSSResult = css`
     display: flex;
     align-items: center;
     box-sizing: border-box;
-    height: 1.2em;
+    height: calc(1.2 * var(--calendar-card-text-em, 1em));
     margin: 0;
   }
 
@@ -288,7 +288,7 @@ export const columnStyles: CSSResult = css`
   .column-date-content.with-today-tile .day:not(.today-tile) {
     display: flex;
     align-items: center;
-    min-height: 1.2em;
+    min-height: calc(1.2 * var(--calendar-card-text-em, 1em));
   }
 
   .column-date-content .day.today-tile {

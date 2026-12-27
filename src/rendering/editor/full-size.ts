@@ -9,7 +9,14 @@
  * are `audit.ts` › `fullSizeLines`, since Stored Settings already walks a card-shaped block.
  */
 
-import { HELD, fromAgenda, inheritedLayouts, modeNameKey, wordOf } from './layout-lines';
+import {
+  HELD,
+  fromAgenda,
+  inheritedLayouts,
+  modeNameKey,
+  withoutLines,
+  wordOf,
+} from './layout-lines';
 import { toNested, toWorking } from './profiles';
 import { interpolate } from './strings';
 import { SWITCHER_LAYOUTS, type SwitcherLayout, switcherLayout } from './workspace';
@@ -19,8 +26,9 @@ import { resolveTodoSetup } from '../../config/todo-config';
 import type * as Types from '../../config/types';
 import { LAYOUT_NAMES, type Place, VIEW_NAMES, modesOf, viewOf } from '../../config/v8/layouts';
 import { composeFullSize } from '../../config/v8/overlay';
-import { layoutModes, nearest, readStarts } from '../../config/v8/resolve';
+import { kindOf, layoutModes, nearest, readStarts } from '../../config/v8/resolve';
 import { openingView, placeOf } from '../../config/v8/runtime';
+import type { Layout, Mode, View } from '../../config/v8/types';
 import { routeForKey, viewBlockFor } from '../../config/view';
 import { VIEWS } from '../../config/views';
 import { isConfigBlock, memoizeLast } from '../../utils/helpers';
@@ -62,6 +70,7 @@ export const FULL_SIZE_PATHS: ReadonlyArray<ReadonlyArray<string>> = [
   ['mode'],
   ['modes'],
   ['days_to_show'],
+  ['day_tap_action'],
   ['size'],
   ...FULL_SIZE_TOOLBAR_KEYS.map((key) => ['toolbar', key]),
 ];
@@ -327,6 +336,8 @@ export function fullSizeSource(
 ): FullSizeSource {
   const own = atPath(raw[FULL_SIZE_KEY], path);
   if (own !== undefined && own !== null && own !== '') return 'set';
+  // A day's tap written as nothing does nothing there.
+  if (own === null && path.join() === 'day_tap_action') return 'set';
   // How large the overlay is drawn is its own, never the card's (`overlaySize`).
   if (path.length === 1 && path[0] === 'size') return 'default';
   const held = atPath(raw, path);
@@ -400,6 +411,65 @@ export function fullSizeSummary(raw: Readonly<Record<string, unknown>>): FullSiz
     // One day is a mode of Grid's, whatever the count for every layout says.
     days: place.mode === 'day' ? 1 : Math.floor(days),
   };
+}
+
+/**
+ * Where full size opens with no mode of its own for the layout it opens in: what Same as the Layout
+ * comes to there. The modes full size offers and its days have their say, so it need not be the mode
+ * the layout opens in on the card.
+ *
+ * @param raw - The configuration as stored
+ * @returns The layout and that mode
+ */
+export function fullSizeSamePlace(raw: Readonly<Record<string, unknown>>): Place {
+  const { layout } = fullSizeSummary(raw).place;
+  return fullSizeSummary(withoutLines(raw, [[FULL_SIZE_KEY, layout, 'mode']])).place;
+}
+
+/**
+ * The layouts full size can show, and To-dos: the one it opens in, and those its Layout Switcher offers
+ * where it draws one.
+ *
+ * @param raw - The configuration as stored
+ * @param full - The card opened full size, as the card composes it
+ * @returns The entries, by their names in the YAML
+ */
+function fullSizeEntries(
+  raw: Readonly<Record<string, unknown>>,
+  full: Readonly<Record<string, unknown>>,
+): ReadonlyArray<View> {
+  const { show, viewSwitcher } = resolveToolbar(
+    fullSizeToolbarConfig(raw as unknown as Types.Config),
+  );
+  const { under, offered } = readStarts(full, kindOf(full));
+  return show && viewSwitcher ? offered : [under];
+}
+
+/**
+ * The mode full size draws a layout in, however it gets there.
+ *
+ * @param raw - The configuration as stored
+ * @param layout - The layout
+ * @returns The mode, or undefined where full size never shows the layout
+ */
+export function fullSizeModeOf(
+  raw: Readonly<Record<string, unknown>>,
+  layout: Layout,
+): Mode | undefined {
+  const full = composeFullSize(toNested(raw));
+  return fullSizeEntries(raw, full).includes(layout) ? layoutModes(full, layout).opens : undefined;
+}
+
+/**
+ * How many layouts full size's Layout Switcher offers, To-dos among them.
+ *
+ * @param raw - The configuration as stored
+ * @returns The number, none where there is nothing to switch to, as on a card with lists alone
+ */
+export function fullSizeOffers(raw: Readonly<Record<string, unknown>>): number {
+  if (resolveTodoSetup({}, raw as unknown as Types.Config).kind === 'todo-only') return 0;
+  const { length } = fullSizeEntries(raw, composeFullSize(toNested(raw)));
+  return length > 1 ? length : 0;
 }
 
 /**

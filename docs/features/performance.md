@@ -39,15 +39,15 @@ refresh_on_navigate: true # load again when the card appears
 
 In your browser, on this device:
 
-- the events it loaded last, for up to 24 hours;
+- the events and to-dos it loaded last, for up to 24 hours;
 - the layout and the calendars [chosen on the toolbar](/features/header-toolbar#what-each-device-remembers).
 
 What you page to, and the two years that search reads, are kept only while the dashboard is open.
 
 ### How Search Loads
 
-The first search loads two years of every calendar, which can take a while with CalDAV. After that it answers at once. Google
-Calendar gives Home Assistant only about 90 days of the past, so older events that don't repeat may be missing.
+The first search loads two years of every calendar, which can take a while with CalDAV. After that it answers at once,
+until an event changes or `refresh_interval` has passed; the next search then loads them again. Google Calendar gives Home Assistant only about 90 days of the past, so older events that don't repeat may be missing.
 
 ## 🖥️ Redrawing
 
@@ -56,19 +56,20 @@ of the day keep themselves up to date.
 
 ## ⚠️ When a Calendar Fails to Load
 
-The card names it at its foot, such as "Couldn't load: Ben", with a **Retry** button. In a List and Day Cards with
-[lanes](/features/lanes), the calendar's own lane says so instead.
+The card names it at its foot, such as "Couldn't load: Ben", with a **Retry** button. With [lanes](/features/lanes), the
+calendar's own lane says so instead, in Grid only where none of its events are known.
 
 - **Its last events stay,** for up to 24 hours. They can't be changed or deleted meanwhile.
 - **An empty day** says "No events from the calendars that loaded", so that no day looks free by mistake.
-- **The card tries again** after a minute, then after two, four and so on, up to `refresh_interval`.
+- **The card tries again** after a minute, then after two, four and so on, up to `refresh_interval`. Year
+  doesn't: press **Retry** there.
 - **A to-do list** says so where its to-dos would be, in the sidebar and the To-do view, with a **Retry** of its own.
 
 ### What to Check
 
 Go through these in order:
 
-1. **Is the name right?** An entity ID in parentheses, as in "Ben (calendar.bne)", means Home Assistant doesn't know such a
+1. **Is the name right?** An entity ID, as in "calendar.bne" or "Ben (calendar.bne)", means Home Assistant doesn't know such a
    calendar. Correct it under `profiles`.
 2. **Does the calendar work in Home Assistant?** Check its integration under **Settings → Devices & services**, and
    **Settings → System → Logs** for an error.

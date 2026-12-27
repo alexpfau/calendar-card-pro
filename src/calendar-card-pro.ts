@@ -26,6 +26,7 @@ import { customElement, property } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
+import * as BesideLists from './config/beside-lists';
 import * as Config from './config/config';
 import * as Constants from './config/constants';
 import * as DayLine from './config/day-line';
@@ -4076,13 +4077,13 @@ class CalendarCardPro extends LitElement {
   private _sizeSeen?: string;
 
   /**
-   * Has List's dates take the width their numbers do in text a device enlarges by itself.
+   * Has the boxes that hold a line of text, and List's dates, grow with text a device enlarges by itself.
    *
    * @param anew - Whether the text's size may be another by now
    */
   private _syncTextZoom(anew = false): void {
     if (anew) forgetTextZoom();
-    if (this.effectiveView === 'list') syncTextZoom(this.renderRoot.querySelector('ha-card'));
+    syncTextZoom(this.renderRoot.querySelector('ha-card'));
   }
 
   /** After every update: measures those sizes where the card can draw Grid with one. */
@@ -4762,6 +4763,8 @@ class CalendarCardPro extends LitElement {
     if (this._isBeingEdited) return;
     // Measured before it changes, so it slides from where it is (backlog item 459).
     this._todos?.slideLeft?.(this._todoHost);
+    // Before it changes too, since a year tells its form from the width it is left.
+    this._modes.listsPressed(this._docked && !this._sidebarShown && !this._showsTodos);
     this._sidebarShown = this._storedSidebar = !this._sidebarShown;
     this._storeTodoChoice({ sidebarOpen: this._sidebarShown });
     this._reconcileLeft();
@@ -4887,42 +4890,17 @@ class CalendarCardPro extends LitElement {
     return this._isBeingEdited ? this._previewLayout : this.requestedView;
   }
 
-  private _sidebarWidthLimit(
-    cardPx: number,
-    view: Types.EffectiveView | 'todos',
-    dockMargin = 0,
-  ): number {
-    return TodoConfig.sidebarWidthLimit(
-      cardPx,
-      view,
-      view === 'column' || view === 'grid'
-        ? (calendarPx) => {
-            const px = calendarPx - dockMargin;
-            const fit = ViewConfig.resolveColumnFit(view, this._widthConfig, px, null);
-            return (
-              fit.view === view &&
-              !ViewConfig.cramsBesideLists(view, this._widthConfig, px, { view, columns: 0 })
-            );
-          }
-        : undefined,
-    );
-  }
-
   /** No local preference enters this calculation, including while a drag is in flight. */
   private _configuredSidebarWidth(
     cardPx: number,
     view: Types.EffectiveView | 'todos',
   ): number | undefined {
-    const width = this._todoSetup.sidebarWidth;
-    // Clamping exactly to the fit boundary would leave no entry margin for a fresh dock.
-    return width === undefined
-      ? undefined
-      : Math.min(width, this._sidebarWidthLimit(cardPx, view, TodoConfig.DOCK_HYSTERESIS));
+    return BesideLists.authoredWidth(this._todoSetup, view, this._widthConfig, cardPx);
   }
 
   private _sidebarWidthAt(cardPx: number, view: Types.EffectiveView | 'todos') {
     const configured = this._configuredSidebarWidth(cardPx, view);
-    const max = this._sidebarWidthLimit(cardPx, view);
+    const max = BesideLists.widestSidebar(view, this._widthConfig, cardPx);
     const baseline = configured ?? TodoConfig.sidebarWidth(cardPx);
     const chosen = this._isBeingEdited
       ? undefined
@@ -5047,22 +5025,14 @@ class CalendarCardPro extends LitElement {
 
   /** From which card a month opens the sidebar by itself: later where a list stands beside its weeks. */
   private get _monthOpensSidebarFrom(): number {
-    return ViewConfig.monthMode(this.config) === 'day_list' || this._month.monthTooLow
-      ? 1200
-      : 1000;
+    return BesideLists.monthOpensFrom(
+      ViewConfig.monthMode(this.config) === 'day_list' || this._month.monthTooLow,
+    );
   }
 
   /**
-   * Whether a layout keeps its form at a calendar column this wide (spec §6.2): a list's room, and
-   * for Columns and Grid their own form, fitted at the calendar column's width as the card fits
-   * its own width. They may draw fewer days there, as a narrower card does, but docking never sends
-   * either into its fallback: not to List, and not into days that scroll sideways under
-   * `min_days_fallback: cramp`; one day of Grid keeps two of its lanes in view and scrolls to the
-   * rest. Asked of the layout the card asks for, never of a fallback it
-   * is drawing: a Columns card drawn as a list beside the sidebar would otherwise read as a list
-   * that fits there, and keep the sidebar that made it one. A month keeps it at any width from the
-   * dock's, in the form the calendar column gives it: narrow beside the sidebar where a wide one
-   * would not fit there, wide again once `◧` closes it (backlog item 607).
+   * Whether a layout keeps its form at a calendar column this wide (`config/beside-lists.ts` ›
+   * `keepsForm`), from how the card draws it now.
    *
    * @param view - The layout asked for (`requestedView`), or the configured one while the card is
    *   being edited
@@ -5070,61 +5040,34 @@ class CalendarCardPro extends LitElement {
    * @returns Whether it keeps its form
    */
   private _layoutKeeps(view: Types.EffectiveView, calendarPx: number): boolean {
-    if (view === 'list') return calendarPx >= 400;
-    if (view === 'month') return true;
     // What `_handleWidthMeasured` fits (`_fitAt`); while the card is being edited and draws its
     // configured layout in place of a pick, that layout fitted afresh (`_shownColumnCount`).
     // Day Cards the height is too low for are fitted as though drawn: a sidebar that went by the
     // height could move it.
     const low = view === 'column' && this._dayCards.low;
-    const fit = (px: number): ViewConfig.ColumnFit =>
-      low
-        ? ViewConfig.resolveColumnFitIfPicked(view, this._widthConfig, px)
-        : view === this.requestedView
-          ? this._fitAt(px)
-          : ViewConfig.resolveColumnFit(view, this._widthConfig, px, null);
-    // Keeping its form, a layout keeps a day at least (`resolveMinDaysToShow`). Crammed is asked
-    // as `_swipe.swipeAvailable` asks it of the layout once drawn there.
-    const docked = fit(calendarPx);
-    return (
-      docked.view === view &&
-      !ViewConfig.cramsBesideLists(view, this._widthConfig, calendarPx, docked)
-    );
+    const fit = low
+      ? (px: number) => ViewConfig.resolveColumnFitIfPicked(view, this._widthConfig, px)
+      : view === this.requestedView
+        ? (px: number) => this._fitAt(px)
+        : undefined;
+    return BesideLists.keepsForm(view, this._widthConfig, calendarPx, fit);
   }
 
   /**
-   * Whether Columns or Grid keeps {@link TodoConfig.AUTO_DOCK_MIN_DAYS} days at a calendar column
-   * this wide, or every day where it shows fewer: where the sidebar's `auto` opens it beside
-   * them (`TodoConfig.sidebarOpens`). A layout that falls back or crams there keeps none.
-   *
-   * Fitted afresh, as a card first opened at that width fits, never with the margin the layout on
-   * screen keeps: undocked, that layout holds more days than it would beside the sidebar, and its
-   * margin let a second measurement at the same width open the sidebar the first kept closed.
-   * `sidebarOpens` holds the line with the dock's own hysteresis instead.
-   *
-   * A list keeps its columns, where it has any: a sidebar that opens by itself does not take them.
+   * Whether a layout keeps enough at a calendar column this wide for the sidebar's `auto` to open it
+   * beside it: Day Cards and Grid their days (`config/beside-lists.ts` › `keepsDays`), and a list its
+   * columns, where it has any.
    *
    * @param view - The layout asked for, or the configured one while the card is being edited
    * @param calendarPx - The calendar column's width
-   * @returns Whether it keeps that many days
+   * @returns Whether it does
    */
   private _layoutRoomy(view: Types.EffectiveView, calendarPx: number): boolean {
     if (view === 'list') {
       return this._todoSetup.kind !== 'mixed' || (this._listColumns?.keepsAt(calendarPx) ?? true);
     }
     if (view !== 'column' && view !== 'grid') return true;
-    const fit = ViewConfig.resolveColumnFit(view, this._widthConfig, calendarPx, null);
-    const least = Math.min(
-      TodoConfig.AUTO_DOCK_MIN_DAYS,
-      ViewConfig.layoutDays(this._widthConfig, view),
-    );
-    // Crammed is asked afresh too: under `cramp` a fresh fit reports its floor, and asking with
-    // that as the layout on screen would grant it the band a cramp already drawn keeps.
-    return (
-      fit.view === view &&
-      fit.columns >= least &&
-      !ViewConfig.cramsBesideLists(view, this._widthConfig, calendarPx, { view, columns: 0 }, true)
-    );
+    return BesideLists.keepsDays(view, this._widthConfig, calendarPx);
   }
 
   /**
@@ -8136,6 +8079,8 @@ class CalendarCardPro extends LitElement {
     // Where that move is still to come, focus waits for it, and goes there once.
     if (!this.isUpdatePending) this._day.settleBack();
     this._pages.datesWereDrawn(!this.isUpdatePending);
+    const leftToLists = this.isUpdatePending ? undefined : this._modes.modeLeftToLists();
+    if (leftToLists) this._notify(leftToLists);
     // The fold plan is the calendar body's, which the To-dos body reuses unchanged (spec §7.10).
     if (calendarShown) this._syncStartFoldFit();
     // After the fit check, which may fold the row again and bring the menu back.

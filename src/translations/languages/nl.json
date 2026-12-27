@@ -70,6 +70,7 @@
   "widerCard": "Heeft een bredere kaart nodig: {modes}",
   "tallerCard": "Heeft een hogere kaart nodig: {modes}",
   "modeNow": "Modus: {mode}",
+  "listsOver": "Lijsten open · Sluit de lijsten om terug te gaan naar {mode}",
   "openFullSize": "Openen op volledige grootte",
   "openDay": "Dag openen",
   "moreEvents": "+{count} meer",

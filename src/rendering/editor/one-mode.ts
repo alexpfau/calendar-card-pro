@@ -10,11 +10,15 @@
  * the lines the modes share, `agenda.event_gap`, and a change to either is one of those. So does all of
  * Grid, whose block holds what draws the mode it opens in, that mode's own lines among it.
  *
+ * Year's one page goes this way for one of its modes, though no view has a block for it: the form's own
+ * `year` holds that mode's lines.
+ *
  * DOM-free.
  */
 
 import {
   type Edited,
+  YEAR_KEY,
   lineBlocks,
   oneMode,
   pageViewOf,
@@ -24,14 +28,14 @@ import {
   writesForAll,
 } from './layout-lines';
 import { SEEN_TOGETHER } from './modes';
-import { storedBlock } from './value';
+import { storedBlock, storedYear } from './value';
 import type { WriteState } from './write-frames';
 import { DEFAULT_CONFIG } from '../../config/config';
 import { LINE_DEFAULT_KEYS, rootDefaults } from '../../config/day-line';
 import type * as Types from '../../config/types';
 import { LAYOUT_NAMES, OLD_BLOCKS, type Place, modesOf } from '../../config/v8/layouts';
 
-/** Every mode a page of the editor can edit by itself: those a view with a block of its own draws. */
+/** Every mode a layout's topics can edit by itself: those a view with a block of its own draws. */
 export const MODES_TO_EDIT: ReadonlyArray<Place> = LAYOUT_NAMES.flatMap((layout) =>
   modesOf(layout)
     .map((mode): Place => ({ layout, mode }))
@@ -56,6 +60,12 @@ function renamedText(
       .map(([key, text]) => [to + key.slice(from.length), text]),
   );
 }
+
+/** The block of the working form that holds a mode's lines while it is edited by itself. */
+const blockKeyOf = (place: Place): string => {
+  const view = pageViewOf(place);
+  return view === undefined ? YEAR_KEY : OLD_BLOCKS[view].key;
+};
 
 type Raw = Record<string, unknown>;
 const asRaw = (config: Types.Config) => config as unknown as Raw;
@@ -95,7 +105,7 @@ export function stateIn<S extends Pick<WriteState, 'config' | 'pending'>>(
   const place = oneMode(edited);
   // The text held on the page of all modes is under the views' blocks, as it always was.
   if (place === undefined) return { ...state, config };
-  const block = `${OLD_BLOCKS[pageViewOf(place)!].key}.`;
+  const block = `${blockKeyOf(place)}.`;
   return {
     ...state,
     config,
@@ -127,16 +137,19 @@ export function inMode<S extends Pick<WriteState, 'config' | 'pending'>>(
 ): S {
   const seen = stateIn(state, edited);
   const written = write(seen);
-  const blocks = viewsOf(edited).map((view) => {
+  const blocks = viewsOf(edited).map((view): [string, unknown] => {
     const { key } = OLD_BLOCKS[view];
-    return [key, storedBlock(written.config, view, asRaw(seen.config)[key])] as const;
+    return [key, storedBlock(written.config, view, asRaw(seen.config)[key])];
   });
+  if (edited.layout === 'year') {
+    blocks.push([YEAR_KEY, storedYear(written.config, asRaw(seen.config)[YEAR_KEY])]);
+  }
   const card = asRaw(state.config);
   const ofCard = Object.fromEntries(LINE_DEFAULT_KEYS.map((each) => [each, card[each]]));
   const config = seenOut({ ...written.config, ...ofCard, ...Object.fromEntries(blocks) });
   const place = oneMode(edited);
   if (place === undefined) return { ...written, config };
-  const text = `${blocks[0][0]}.`;
+  const text = `${blockKeyOf(place)}.`;
   return {
     ...written,
     config,

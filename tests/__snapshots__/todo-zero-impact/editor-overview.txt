@@ -461,7 +461,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #comment "?lit$#$"
                   <span class="nav-summary" id="nav-nav-full_size-summary">
                     #comment "?lit$#$"
-                    #text "Layout, days and toolbar for the full-size view"
+                    #text "Opens in Grid (Several Days) · 7 days · 4 layouts in the switcher"
                   #text "\n    "
                 #text "\n    "
                 #comment "?lit$#$"
@@ -508,7 +508,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #comment "?lit$#$"
                   <span class="layout-facts" id="row-layout-agenda-facts">
                     #comment "?lit$#$"
-                    #text "Opens in List · The card starts here"
+                    #text "Opens in List · Viewers can also pick Summary or Day Cards · The card starts here"
                   #text "\n        "
                 #text "\n        "
                 #comment "?lit$#$"
@@ -538,7 +538,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #comment "?lit$#$"
                   <span class="layout-facts" id="row-layout-grid-facts">
                     #comment "?lit$#$"
-                    #text "Opens in Several Days"
+                    #text "Opens in Several Days · Viewers can also pick Day"
                   #text "\n        "
                 #text "\n        "
                 #comment "?lit$#$"
@@ -568,7 +568,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #comment "?lit$#$"
                   <span class="layout-facts" id="row-layout-month-facts">
                     #comment "?lit$#$"
-                    #text "Opens in Full Month"
+                    #text "Opens in Full Month · Viewers can also pick Weeks or Day List"
                   #text "\n        "
                 #text "\n        "
                 #comment "?lit$#$"
@@ -598,7 +598,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #comment "?lit$#$"
                   <span class="layout-facts" id="row-nav-year-facts">
                     #comment "?lit$#$"
-                    #text "Opens in Planner"
+                    #text "Opens in Planner · Viewers can also pick Month Columns"
                   #text "\n        "
                 #text "\n        "
                 #comment "?lit$#$"

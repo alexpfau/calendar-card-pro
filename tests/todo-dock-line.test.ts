@@ -17,7 +17,9 @@ import '../src/calendar-card-pro';
 import { declarations } from './helpers/css-declarations';
 import { fakeTodoHass } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
+import { freshCalendarWidth } from '../src/config/beside-lists';
 import * as Constants from '../src/config/constants';
+import { resolveTodoSetup } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { cardStyles } from '../src/rendering/styles';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
@@ -113,6 +115,46 @@ async function corners(card: Card, radius: string): Promise<HTMLElement> {
   await settle([card]);
   return $(card, 'ha-card > .todo-dock')!;
 }
+
+describe('what the editor says of a card first opened at a width', () => {
+  it.each<[string, Record<string, unknown>]>([
+    ['auto', {}],
+    ['open', { sidebar: 'open' }],
+    ['open and wide', { sidebar: 'open', sidebar_width: 420 }],
+    ['closed', { sidebar: 'closed' }],
+  ])(
+    'is where the card opens its sidebar, and how wide: %s',
+    async (_, todos) => {
+      // With date navigation, so days shed; without it seven Day Cards can end inside the band a card on
+      // screen keeps, where the first measurement and the second differ.
+      const toolbar = { show: true, navigation: true, todos: true };
+      for (const view of ['list', 'column', 'grid', 'month'] as const) {
+        for (const width of [700, 768, 1000, 1280]) {
+          const card = await mount(
+            {
+              view,
+              toolbar,
+              days_to_show: 7,
+              todo_lists: [CHORES],
+              todos,
+              list: { columns: 'auto' },
+            },
+            width,
+          );
+          const setup = resolveTodoSetup({}, card.config);
+          const drawn = (card as unknown as { _layoutWidth(px: number): number })._layoutWidth(
+            width,
+          );
+          expect(freshCalendarWidth(setup, view, card.config, width), `${view} ${width}`).toBe(
+            drawn,
+          );
+          card.remove();
+        }
+      }
+    },
+    60_000,
+  );
+});
 
 describe('the docked sidebar beside the calendar', () => {
   it('writes the blocks’ corners on the dock, and nothing that moves the sidebar or the calendar', async () => {

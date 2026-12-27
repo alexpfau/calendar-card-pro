@@ -760,6 +760,7 @@ const APPROVED_MAP: ReadonlyArray<
       'actions:overlay.mode E',
       'actions:overlay.modes A',
       'actions:overlay.days_to_show E',
+      'actions:overlay.day_tap_action E',
       'actions:overlay.size A',
     ],
   ],
@@ -934,8 +935,9 @@ describe('the page registry places every built field exactly once', () => {
     // two with Viewers Can Turn Lanes On & Off (764).
     // Then Starting Layout, which stood on the overview until it had a page (764).
     // Then whether Year's Planner scrolls (978).
-    expect(BUILT.size).toBe(346);
-    expect(PLACED).toHaveLength(346);
+    // Then what a tap on a day does at full size (764).
+    expect(BUILT.size).toBe(347);
+    expect(PLACED).toHaveLength(347);
   });
 
   it('has no field built but unplaced', () => {
@@ -1256,11 +1258,15 @@ describe('the page registry is consistent with itself', () => {
     }
   });
 
-  it('draws each extra once, the own buttons over their own rows', () => {
+  it('draws each extra where it belongs, the own buttons over their own rows', () => {
     const extras = HEADINGS.flatMap((heading) => heading.extras ?? []);
     expect(extras.sort()).toEqual([
       'full-size-lines',
       'full-size-link',
+      'lane-spaces',
+      // Under Modes on How It Opens, and on Year's one page.
+      'other-starts',
+      'other-starts',
       'own-buttons',
       'rules',
       'split',

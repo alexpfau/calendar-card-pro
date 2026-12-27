@@ -506,6 +506,8 @@ function probeConfigs(defaults, views) {
     // A narrow card's modes, which only the layout picked for it brings.
     { narrow: { view: 'grid' } },
     { narrow: { view: 'month' } },
+    // Planner is a choice for a card called narrow at more than the usual width.
+    { narrow: { view: 'year', below: 900 } },
     // Weather is drawn per layout, from blocks no sweep reaches: the position opens the date
     // and event groups, and each UV switch its threshold.
     weatherInEveryLayout({ position: 'both' }, { position: 'event' }),
@@ -1503,6 +1505,19 @@ const IDENTICAL_TO_ENGLISH_OK = new Set([
   'pl:overlay.size.option.panel.label',
   'sk:overlay.size.option.panel.label',
   'sv:overlay.size.option.panel.label',
+  // Colors whose names are the same words there, as Home Assistant has them.
+  'de:color.name.indigo',
+  'de:color.name.cyan',
+  'de:color.name.orange',
+  'lt:color.name.indigo',
+  'lv:color.name.indigo',
+  'nb:color.name.indigo',
+  'nb:color.name.cyan',
+  'sk:color.name.indigo',
+  'sv:color.name.orange',
+  // "in" is the same word there.
+  'de:modes.own_named',
+  'it:modes.own_named',
   // What a team is called there.
   'de:quick_setup.people.space.team',
   'it:quick_setup.people.space.team',
@@ -1537,6 +1552,7 @@ const IDENTICAL_TO_ENGLISH_OK = new Set([
   // Countdown is the German word too, and Planner what an Italian wall planner is called.
   'de:heading.year_countdown',
   'it:year.start.option.planner.label',
+  'it:narrow.mode.option.planner.label',
   // Match "Home-Assistant-Template" in the German title helper.
   'de:color.template',
   // Start, the heading of what a narrow card opens in, a word of these languages too.
