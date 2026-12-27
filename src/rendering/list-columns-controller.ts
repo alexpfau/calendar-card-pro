@@ -44,6 +44,7 @@ import { prefersReducedMotion } from '../utils/media';
 import { scrollBehind, verticalScrollerOf } from '../utils/page-scroll';
 import * as Paging from '../utils/paging';
 import { focusOn, guardPress } from '../utils/press-focus';
+import { TEXT_ZOOM } from '../utils/text-zoom';
 
 /** The card's own padding beside the events area, which the columns run into, in CSS pixels. */
 const PAD = { start: 8, end: 16 } as const;
@@ -756,11 +757,12 @@ export class ListColumnsController {
 
   /** How wide a column is: as the author says, in step with the text, and never wider than its box. */
   private _columnPx(area: HTMLElement, box: Columns.ColumnsBox): number {
-    const written = ViewConfig.columnListWidth(this._host.config());
-    const px = [written, ViewConfig.COLUMN_LIST_WIDTH]
-      .map((width) => lengthIn(`calc((${width}) * var(--calendar-card-text-zoom, 1))`, area, null))
-      .find((width) => width !== null && width > 0);
-    return Math.min(Math.round(px ?? 0) || Infinity, box.width - box.start - box.end);
+    const pxOf = (width: string) =>
+      /^[\d.]+px$/.test(width) ? parseFloat(width) : lengthIn(width, area, null);
+    const px =
+      pxOf(ViewConfig.columnListWidth(this._host.config())) || pxOf(ViewConfig.COLUMN_LIST_WIDTH)!;
+    const zoom = parseFloat(getComputedStyle(area).getPropertyValue(TEXT_ZOOM)) || 1;
+    return Math.min(Math.round(px * zoom), box.width - box.start - box.end);
   }
 
   /** Measures the days at the width they have, and puts each where it goes. */

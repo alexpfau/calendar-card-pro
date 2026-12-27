@@ -44,36 +44,25 @@ describe('the option', () => {
 });
 
 describe('how many columns', () => {
-  const count = (width: number, scrolls = false, most = Infinity, held = 0) =>
-    Columns.fitColumns(box(width), scrolls, most, held);
+  const whole = (width: number, column = 260, held = 0) =>
+    Columns.columnsIn(box(width), column, held);
 
-  it('is two from the wide line on, and one more once they would pass 400px', () => {
-    expect(count(592)).toEqual({ count: 2, width: 276 });
-    // Two of 400px need 8 + 400 + 16 + 400 + 16.
-    expect(count(840)).toEqual({ count: 2, width: 400 });
-    expect(count(841)).toEqual({ count: 3, width: 261 });
-    expect(count(1256).count).toBe(3);
-    expect(count(1257).count).toBe(4);
-    expect(count(1700).count).toBe(5);
+  it('is those that stand whole, each as wide as the others', () => {
+    // Two of 260px need 8 + 260 + 16 + 260.
+    expect([whole(543), whole(544)]).toEqual([1, 2]);
+    expect([whole(558), whole(828), whole(1278)]).toEqual([2, 3, 4]);
+    expect(whole(828, 400)).toBe(2);
   });
 
-  it('never leaves a third column under 260px', () => {
-    // Where they scroll, two pass 400px at 889px, where three would be 261px.
-    expect(count(888, true)).toEqual({ count: 2, width: 400 });
-    expect(count(889, true)).toEqual({ count: 3, width: 261 });
-  });
-
-  it('stops at what the author allows', () => {
-    expect(count(1700, false, 2)).toEqual({ count: 2, width: 400 });
-    // Scrolling ones share all the room, so that the next one shows no more than it should.
-    expect(count(1700, true, 2)).toEqual({ count: 2, width: 806 });
+  it('is one at least, however wide it is asked to be', () => {
+    expect([whole(378), whole(378, 900)]).toEqual([1, 1]);
   });
 
   it('keeps a count within 16px under the width it came in at', () => {
-    expect(count(841 - 16, false, Infinity, 3).count).toBe(3);
-    expect(count(841 - 17, false, Infinity, 3).count).toBe(2);
+    expect(whole(544 - 16, 260, 2)).toBe(2);
+    expect(whole(544 - 17, 260, 2)).toBe(1);
     // Never more than are drawn.
-    expect(count(841 - 16, false, Infinity, 2).count).toBe(2);
+    expect(whole(544 - 16, 260, 1)).toBe(1);
   });
 });
 
