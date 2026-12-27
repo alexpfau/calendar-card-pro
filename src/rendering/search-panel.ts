@@ -372,16 +372,6 @@ export class SearchPanel extends Shell.PopoverShell {
     this.requestUpdate();
   }
 
-  /**
-   * Closes the panel for Home Assistant's Back.
-   *
-   * @returns Always true: there is nothing to keep it open for
-   */
-  public closeDialog(): boolean {
-    this._close();
-    return true;
-  }
-
   /** Closes the panel, once, playing its way out. */
   private _close(): void {
     if (this._closing || !this._params) return;

@@ -33,6 +33,7 @@ import {
 } from './pointer-feedback';
 import { TIMING } from '../config/constants';
 import * as Types from '../config/types';
+import { leftByBack, noteBack, takeBack } from '../interaction/dialog-back';
 import type * as Model from '../interaction/popover-model';
 import { deepActiveElement } from '../utils/focus';
 import { followKey } from '../utils/held-key';
@@ -1356,6 +1357,9 @@ export abstract class PopoverShell extends LitElement {
   /** Takes the panel out of those open on the page (`open-dialogs.ts`). */
   private _forget?: () => void;
 
+  /** Takes it out of those a Back is asked of (`dialog-back.ts`). */
+  private _forgetBack?: () => void;
+
   /**
    * Tells a card that waits for it, to return to its start, that the panel is open.
    *
@@ -1530,6 +1534,12 @@ export abstract class PopoverShell extends LitElement {
       this._forget?.();
       const opener = this._opener;
       if (opener) this._noteOpen(dialog, opener);
+      this._forgetBack?.();
+      // One inside another panel, a field's date picker, is that panel's to close.
+      const root = this.getRootNode();
+      if (!(root instanceof ShadowRoot && root.host instanceof PopoverShell)) {
+        this._forgetBack = noteBack(this);
+      }
       this._guardScroll(dialog.open);
       this._position();
       // The modal opens hidden until it is placed, and a hidden control cannot take focus, so
@@ -1548,6 +1558,7 @@ export abstract class PopoverShell extends LitElement {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this._forget?.();
+    this._forgetBack?.();
     this._endDrag(false);
     this._guardScroll(false);
     this._watchRoom(false);
@@ -1561,6 +1572,48 @@ export abstract class PopoverShell extends LitElement {
    */
   protected _holdsOpen(): boolean {
     return false;
+  }
+
+  /**
+   * Home Assistant asks the panel to close, for the browser's Back or as it navigates. A Back closes
+   * one thing at a time, and the next one is the panel's again while it stays open, or the one's
+   * under it (`dialog-back.ts`).
+   *
+   * @param state - The entry the browser arrived on, where that is one of the dialog's levels
+   * @returns Whether it closes
+   */
+  public closeDialog(state?: unknown): boolean {
+    const left = this._closing ? undefined : leftByBack(this);
+    const answer = (): boolean => !(left && this._closeMenu()) && this._answerBack(state);
+    if (left === 'over') {
+      takeBack(this, answer);
+      return false;
+    }
+    const closes = answer();
+    if (left && !closes) takeBack(this);
+    return closes;
+  }
+
+  /**
+   * Closes the panel, or what is open inside it, for `closeDialog`.
+   *
+   * @param state - What Home Assistant handed over
+   * @returns Whether the panel closes
+   */
+  protected _answerBack(_state?: unknown): boolean {
+    return this._dismiss();
+  }
+
+  /** Closes a menu open above the panel as Escape does, focus back on its button. */
+  private _closeMenu(): boolean {
+    const menu = this._openMenu;
+    menu?.close();
+    return !!menu;
+  }
+
+  /** The menu open above the panel. */
+  protected get _openMenu(): HTMLDialogElement | null | undefined {
+    return this._dialog?.querySelector('dialog[open]');
   }
 
   /**
@@ -2257,6 +2310,7 @@ export abstract class PopoverShell extends LitElement {
 
   /** Tells whoever opened the panel, and Home Assistant's dialog manager, that it has closed. */
   protected _fireClosed(): void {
+    this._forgetBack?.();
     const closed = this._onClosed;
     this._onClosed = undefined;
     closed?.();

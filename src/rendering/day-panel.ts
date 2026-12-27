@@ -555,21 +555,6 @@ export class DayPanel extends Shell.PopoverShell {
     this.requestUpdate();
   }
 
-  /**
-   * Closes the panel, pages and all, for Home Assistant's Back or as it navigates.
-   *
-   * Back turns no page back (backlog item 944). It has taken the panel's one history entry by then,
-   * so a panel that stayed open would need another: one added as a Back is answered is skipped by the
-   * browser, whose next Back then leaves the dashboard, and one added as the page is turned outlives a
-   * reload, after which Home Assistant opens no dialog until something takes it away.
-   *
-   * @returns True, as the panel closes
-   */
-  public closeDialog(): boolean {
-    this._close();
-    return true;
-  }
-
   //---------------------------------------------------------------------------
   // PAGES
   //---------------------------------------------------------------------------
@@ -645,6 +630,7 @@ export class DayPanel extends Shell.PopoverShell {
     this._finish();
   }
 
+  /** Closes it, pages and all, for a Back too: Escape and the page's own button turn one back. */
   protected override _dismiss(): boolean {
     this._close();
     return true;

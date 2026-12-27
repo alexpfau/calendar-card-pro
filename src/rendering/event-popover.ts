@@ -643,7 +643,7 @@ export class EventPopover extends Shell.PopoverShell {
    * @returns True once the popover is gone. False keeps it open: backed out of a question or a
    *   save to the event, or while a write is under way, which closes it when done
    */
-  public closeDialog(): boolean {
+  protected override _answerBack(): boolean {
     if (this._fieldPicker) {
       this._fieldPicker.picker.closeDialog();
       return false;

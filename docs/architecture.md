@@ -56,6 +56,7 @@ src/
 │   ├── calendar-writes.ts        # Feature bits; the create, update and delete commands
 │   ├── event-action-kind.ts      # What an event action amounts to, for card and editor
 │   ├── day-history.ts            # The browser's Back and an opened day: its entry in the history
+│   ├── dialog-back.ts            # The browser's Back while a dialog stays open
 │   ├── event-actions.ts          # Event actions: the event's fields, filling them in
 │   ├── event-details.ts          # An event's popover entry, display text and permissions
 │   ├── event-map.ts              # Zone and place lookup, map tiles under a location

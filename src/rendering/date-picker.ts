@@ -103,7 +103,7 @@ export class DatePicker extends Shell.PopoverShell {
   }
 
   /** The dialog manager's Back action cancels without picking a day. */
-  public closeDialog(): boolean {
+  protected override _answerBack(): boolean {
     return this._closing || this._finish();
   }
 

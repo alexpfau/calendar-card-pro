@@ -255,11 +255,16 @@ export class CardOverlay extends Shell.PopoverShell {
    * @param state - The entry the browser arrived on, where that is one of the dialog's levels
    * @returns Whether it closes
    */
-  public closeDialog(state?: unknown): boolean {
+  protected override _answerBack(state?: unknown): boolean {
     const day = this._card?.dayInHistory;
     if (day && !this._closing && dayHistory.frameKeepsOpen(day, state)) return false;
     this._close();
     return true;
+  }
+
+  /** One of the card's own, such as its calendar filter's. */
+  protected override get _openMenu(): HTMLDialogElement | null | undefined {
+    return this._card?.shadowRoot?.querySelector<HTMLDialogElement>('dialog[open]');
   }
 
   /** Closes the overlay, once, playing its way out. */
