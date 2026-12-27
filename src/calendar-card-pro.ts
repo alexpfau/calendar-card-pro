@@ -9595,11 +9595,11 @@ class CalendarCardPro extends LitElement {
   private _handlePointerMove(ev: PointerEvent) {
     if (ev.pointerId !== this._activePointerId || !this._pointerStart) return;
     if (this._edits.heldDraft) {
-      this._edits.dragDraft(ev.clientX, ev.clientY);
+      this._edits.dragDraft(ev);
       return;
     }
     if (this._edits.heldMove?.started) {
-      this._edits.followMove(ev.clientX, ev.clientY);
+      this._edits.followMove(ev);
       return;
     }
     if (this._holdTriggered) return;
@@ -9620,7 +9620,7 @@ class CalendarCardPro extends LitElement {
         }
         this._pointerMoved = true;
         this._edits.startMove();
-        this._edits.followMove(ev.clientX, ev.clientY);
+        this._edits.followMove(ev);
         return;
       }
 
@@ -9634,7 +9634,7 @@ class CalendarCardPro extends LitElement {
         this._holdTriggered = true;
         this._washDay(undefined);
         this._edits.startDraft();
-        this._edits.dragDraft(ev.clientX, ev.clientY);
+        this._edits.dragDraft(ev);
         return;
       }
 
@@ -9720,8 +9720,8 @@ class CalendarCardPro extends LitElement {
     const scrolled = this._edits.dragScrollLeft;
     this._edits.dragScrollLeft = null;
     if (scrolled !== null && (this._edits.daysArea()?.scrollLeft ?? scrolled) !== scrolled) {
-      if (this._edits.heldMove?.started) this._edits.followMove(ev.clientX, ev.clientY);
-      else if (this._edits.heldDraft) this._edits.dragDraft(ev.clientX, ev.clientY);
+      if (this._edits.heldMove?.started) this._edits.followMove(ev);
+      else if (this._edits.heldDraft) this._edits.dragDraft(ev);
     }
     // Thrown away, here or by the lines above, it runs nothing else: it was never a tap.
     if (drew && !this._edits.draftStillShown()) return;
@@ -9729,6 +9729,11 @@ class CalendarCardPro extends LitElement {
     const moved = move ? this._edits.newShown : null;
     const draft = this._edits.heldDraft;
     const drawn = draft ? this._edits.newShown : null;
+    // Let go off the card, what was drawn is thrown away, as by Escape.
+    if (drawn?.aside) {
+      this._dropPress();
+      return;
+    }
     // Lifted by the hold and let go where it was, on an event whose hold runs nothing: the hold
     // was only there to lift it, so the press ends as a tap, as the same press does in every
     // other layout and on an event a drag may not move.

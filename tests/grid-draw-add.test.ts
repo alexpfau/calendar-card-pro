@@ -397,6 +397,50 @@ describe('drawing a new event in a grid', () => {
     expect(adds(dialogs)).toEqual([]);
   });
 
+  it.each([
+    ['an hour', 'touch', (card: Card) => plane(card, 1), Y(10)],
+    ['an hour', 'mouse', (card: Card) => plane(card, 1), Y(10)],
+    ['the all-day row', 'touch', (card: Card) => all(card, '.grid-allday-band')[0], 60],
+  ])(
+    'takes the drawing from %s away off the card, by %s, and brings it back with the pointer',
+    async (_name, type, from, y) => {
+      const { card, dialogs, hassActions } = await mount({
+        ...ADD,
+        tap_action: { action: 'more-info' },
+        hold_action: { action: 'more-info' },
+      });
+      placeAt(card.shadowRoot!.querySelector('ha-card')!, {
+        left: 40,
+        top: 0,
+        width: 320,
+        height: 990,
+      });
+      const press = async (letGo: boolean) => {
+        pointer(from(card), 'pointerdown', X(1), y, type);
+        if (type !== 'mouse') hold();
+        pointer(from(card), 'pointermove', X(2), y, type);
+        // The all-day row opens in a render of its own.
+        await card.updateComplete;
+        expect(drawn(card)).not.toEqual([]);
+        pointer(from(card), 'pointermove', 385, y, type);
+        expect(drawn(card)).toEqual([]);
+        await card.updateComplete;
+        if (!letGo) pointer(from(card), 'pointermove', X(2), y, type);
+        pointer(from(card), 'pointerup', letGo ? 385 : X(2), y, type);
+      };
+      await press(true);
+      await settle();
+      await card.updateComplete;
+      expect(drawn(card)).toEqual([]);
+      expect([adds(dialogs), hassActions]).toEqual([[], []]);
+
+      await press(false);
+      await settle();
+      expect(drawn(card)).not.toEqual([]);
+      expect(adds(dialogs)).toHaveLength(1);
+    },
+  );
+
   it('throws the drawing away for a second finger on a toolbar control, which keeps its press', async () => {
     const { card, dialogs } = await mount({
       ...ADD,

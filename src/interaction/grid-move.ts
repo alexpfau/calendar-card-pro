@@ -48,6 +48,28 @@ export function preciseMinuteAt(
 }
 
 /**
+ * Whether a drag is off the card, past its edges by more than a slip (`DROP_SLIP`), where letting
+ * go changes nothing.
+ *
+ * @param card - The card's client rect; one without a size, as before it is laid out, has no outside
+ * @param at - The pointer
+ * @returns True off the card
+ */
+export function isOffCard(
+  card: Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>,
+  at: Pick<PointerEvent, 'clientX' | 'clientY' | 'pointerType'>,
+): boolean {
+  if (!(card.right > card.left) || !(card.bottom > card.top)) return false;
+  const slip = at.pointerType === 'mouse' ? Constants.UI.DROP_SLIP : Constants.UI.DROP_SLIP_TOUCH;
+  return (
+    at.clientX < card.left - slip ||
+    at.clientX > card.right + slip ||
+    at.clientY < card.top - slip ||
+    at.clientY > card.bottom + slip
+  );
+}
+
+/**
  * An event's times, where a drag may move it: a timed event that starts and ends on one day,
  * an end at the following midnight included. An all-day event, one that runs over several days
  * and one whose times cannot be read move by the popover only.

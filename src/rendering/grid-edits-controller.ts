@@ -79,7 +79,10 @@ export interface NewShown {
    * see.
    */
   context: string;
-  /** Whether the form it is added in shows its to-do half, while the block is off the grid. */
+  /**
+   * Whether the block is off the grid for now: while the form it is added in shows its to-do half,
+   * or while the press drawing it is off the card (`dragDraft`).
+   */
   aside?: boolean;
   /** Whether the add popover is open on it, which it outlives the press that drew it for. */
   inPopover: boolean;
@@ -523,16 +526,26 @@ export class GridEditsController {
   /**
    * Follows the pointer while a new event is drawn: the slot under it in the time area of the
    * day whose column is nearest, or that day in the all-day band, which may be another day
-   * than the one the press began on.
+   * than the one the press began on. Off the card there is no new event: its block goes, and
+   * comes back with the pointer.
    *
-   * @param x - The pointer's viewport x
-   * @param y - The pointer's viewport y
+   * @param at - The pointer
    */
-  dragDraft(x: number, y: number): void {
+  dragDraft(at: PointerEvent): void {
     if (!this.draftStillShown()) return;
     const draft = this.heldDraft;
     const shown = this.newShown;
     if (!draft || !shown) return;
+    const { clientX: x, clientY: y } = at;
+    const wasOff = shown.aside === true;
+    shown.aside = this._offCard(at);
+    if (shown.aside) {
+      if (wasOff) return;
+      draft.moved = true;
+      this.paintNew();
+      if (this._ground) this._ground = this._groundNow();
+      return;
+    }
     const anchor = draft.anchor;
     const before = shown.times;
     if (anchor.allDay) {
@@ -566,7 +579,7 @@ export class GridEditsController {
       draft.under = day.element;
     }
     // A pointer moves many times within one quarter hour; only a new span is drawn again.
-    if (GridDraft.sameSpan(before, shown.times)) return;
+    if (!wasOff && GridDraft.sameSpan(before, shown.times)) return;
     this.paintNew();
     // A day or longer, it is a banner, whose own row moves the hours.
     if (this._ground) this._ground = this._groundNow();
@@ -1193,24 +1206,42 @@ export class GridEditsController {
   }
 
   /**
-   * Follows the pointer with the event a press moves: the time area of the day whose column is
-   * nearest, and as many quarter hours up or down as the pointer went (`movedTimes`).
-   *
-   * @param x - The pointer's viewport x
-   * @param y - The pointer's viewport y
+   * Whether the pointer of a press that draws or moves is off the card, where letting go changes
+   * nothing (`GridMove.isOffCard`).
    */
-  followMove(x: number, y: number): void {
+  private _offCard(at: PointerEvent): boolean {
+    const card = this._host.renderRoot().querySelector('ha-card');
+    return card !== null && GridMove.isOffCard(card.getBoundingClientRect(), at);
+  }
+
+  /**
+   * Follows the pointer with the event a press moves: the time area of the day whose column is
+   * nearest, and as many quarter hours up or down as the pointer went (`movedTimes`). Off the card
+   * it is back where it was taken from, which is where letting go there leaves it.
+   *
+   * @param at - The pointer
+   */
+  followMove(at: PointerEvent): void {
     if (!this.draftStillShown()) return;
     const move = this.heldMove;
     const shown = this.newShown;
     if (!move || !shown) return;
+    if (this._offCard(at)) {
+      move.left = true;
+      move.blocked = false;
+      if (GridDraft.sameSpan(shown.times, move.times)) return;
+      shown.times = move.times;
+      this.paintNew();
+      return;
+    }
+    const { clientX: x, clientY: y } = at;
     const day = Activation.nearestDayAt(
       this._host.renderRoot().querySelectorAll('.grid-day-body'),
       x,
       this._gridDaysInView(),
     );
     if (!day?.band) return;
-    const at = {
+    const point = {
       timestamp: day.timestamp,
       minute: GridMove.preciseMinuteAt(
         day.element.getBoundingClientRect(),
@@ -1219,7 +1250,7 @@ export class GridEditsController {
         day.band.endMin,
       ),
     };
-    const times = GridMove.movedTimes(move.times, move.grab, at);
+    const times = GridMove.movedTimes(move.times, move.grab, point);
     move.under = day.element;
     move.blocked = times === undefined;
     if (!times) {
