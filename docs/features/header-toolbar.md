@@ -130,8 +130,9 @@ toolbar:
   mode_button: true
 ```
 
-What needs more room is named at the foot of the menu, such as "Needs a wider card: List in Columns". Where the filter's
-chips leave no room for a name as long as List in Columns, the button shows its pictogram.
+What needs more room is named at the foot of the menu, such as "Needs a wider card: List in Columns". On a narrow card
+the filter's chips give way first: they scroll, then fold into the filter's button. Only then does the button shorten its
+name to a pictogram.
 
 There is no button where there is nothing to choose, as on a card too narrow for a second mode. Where lanes would be the only choice, it is there only on a
 v8 card with a `lanes` line.

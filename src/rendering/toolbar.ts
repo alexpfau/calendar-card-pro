@@ -392,11 +392,8 @@ export interface HeaderToolbar {
   navigation?: DateNavigation;
   /** The mode button before them, where the layout on screen has something to choose. */
   modes?: ModeMenu;
-  /**
-   * The way back from what was opened inside the card, before both; `nothing` where it stands over the
-   * heading for want of room, so that its coming and going leaves the buttons after it as they are.
-   */
-  wayBack?: TemplateResult | typeof nothing;
+  /** The way back from what was opened inside the card, before both. */
+  wayBack?: TemplateResult;
   /**
    * The calendar filter: chips in the middle of the heading row, or, folded, a button leading the
    * action row.
@@ -2026,17 +2023,19 @@ export function toolbarRows(
  * @param title - The title block
  * @param switcher - The minimal switcher, or none
  * @param close - The overlay's Close, or none
+ * @param wayBack - The way back from what was opened inside the card, before both, or none
  * @returns The row
  */
 export function renderTitleRow(
   title: TemplateResult,
   switcher: ViewSwitcher | undefined,
   close?: CloseButton,
+  wayBack?: TemplateResult,
 ): TemplateResult {
   return html`<div class="todo-title-row">
     ${title}
     <div class="todo-title-end card-toolbar">
-      ${switcher ? renderViewSwitcher(switcher, false) : nothing}${close ? renderCloseButton(close) : nothing}
+      ${wayBack ?? nothing}${switcher ? renderViewSwitcher(switcher, false) : nothing}${close ? renderCloseButton(close) : nothing}
     </div>
   </div>`;
 }

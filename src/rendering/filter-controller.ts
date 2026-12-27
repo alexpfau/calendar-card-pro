@@ -30,6 +30,7 @@ import { computedPx } from '../utils/content-box';
 import * as DeviceChoices from '../utils/device-choices';
 import * as EntityColors from '../utils/entity-colors';
 import * as EventUtils from '../utils/events';
+import { probeWidth } from '../utils/heading-fit';
 import * as Helpers from '../utils/helpers';
 import * as Logger from '../utils/logger';
 import * as RowFit from '../utils/row-fit';
@@ -73,7 +74,6 @@ export interface FilterHost {
   /** What the mode button beside the chips says, or '' where there is none. */
   modeWord(): string;
   /** Whether it says it only where the chips keep their room beside it. */
-  modeYields(): boolean;
   overlayFrame(): Overlay.OverlayFrame | undefined;
   renderRoot(): HTMLElement | DocumentFragment;
   requestUpdate(): void;
@@ -92,11 +92,8 @@ export interface FilterHost {
   watchToolbarFonts(): void;
 }
 
-/** How wide the mode button in the chips' row is in one of its forms, drawn so or not. */
-function modeButtonPx(lane: HTMLElement, form: string, widthOf: (part: Element) => number): number {
-  const button = lane.parentElement?.querySelector(`.mode-measure > [data-form="${form}"]`);
-  return button ? widthOf(button) : 0;
-}
+/** The gap before each of what an opened day says beside its date (`styles/opened-day.ts`). */
+const DAY_FACTS_GAP = 10;
 
 /**
  * One card's calendar filter. The card makes it once, tells it when its configuration, its width or
@@ -125,14 +122,14 @@ export class FilterController {
    */
   legendFold: { signature: string; unfoldAtPx: number } | null = null;
 
+  /** The most an opened day said beside its date so far, in pixels. */
+  private _factsPx = 0;
+
   /**
    * Set while the legend's chips scroll in a strip rather than fit or fold: what they were drawn
    * with, as `legendFold` keeps it. See `syncLegendFit`.
    */
   private _legendStrip: string | null = null;
-
-  /** What the chips were drawn with that leave the mode button its pictogram, or null. */
-  private _pictogramFor: string | null = null;
 
   /** The strip's listeners, handed to the legend while its chips scroll (`chip-strip.ts`). */
   private readonly _chipStrip = new ChipStrip.ChipStrip();
@@ -1251,21 +1248,6 @@ export class FilterController {
     ].join('\u0000');
   }
 
-  /** How the mode button is drawn beside the chips, as far as they were measured. */
-  get modeForm(): 'full' | 'icon' {
-    const pictogram =
-      this._host.modeYields() &&
-      this._pictogramFor !== null &&
-      this._pictogramFor === this._chipsSignature;
-    return pictogram ? 'icon' : 'full';
-  }
-
-  /** What the chips drawn now are measured for. */
-  private get _chipsSignature(): string | null {
-    const legend = this.filterLegend();
-    return legend ? this.legendSignature(Legend.legendItems(legend)) : null;
-  }
-
   /**
    * Whether the legend's chips are folded into a button now.
    *
@@ -1584,7 +1566,6 @@ export class FilterController {
     if (needed <= 0 || available === null) {
       return;
     }
-    this._judgeModeName(lane, widthOf, needed, available);
     // A strip's room is read off the strip, whose gaps are wider; the plan reasons from the room
     // chips that fit have, so it reads the same whichever form is drawn.
     const scrolling = lane.classList.contains('scrolls');
@@ -1638,36 +1619,10 @@ export class FilterController {
   }
 
   /**
-   * Leaves a mode button whose name yields its pictogram, where all the chips need the room its name
-   * would take.
-   *
-   * @param lane - The chips' box
-   * @param widthOf - Reads a width in the card's own pixels
-   * @param needed - What the chips take
-   * @param available - What they have beside the pictogram, whichever is drawn
-   */
-  private _judgeModeName(
-    lane: HTMLElement,
-    widthOf: (part: Element) => number,
-    needed: number,
-    available: number,
-  ): void {
-    if (!this._host.modeYields()) return;
-    const more = modeButtonPx(lane, 'full', widthOf) - modeButtonPx(lane, 'icon', widthOf);
-    const room = lane.classList.contains('scrolls')
-      ? ToolbarFold.fitRoomFromStrip(available)
-      : available;
-    const tight = needed > room - more + 0.5 ? this._chipsSignature : null;
-    if (tight === this._pictogramFor) return;
-    this._pictogramFor = tight;
-    this._host.requestUpdate();
-  }
-
-  /**
    * The room the heading row leaves the legend's chips, in CSS pixels, in the form drawn: the row
    * less every month in full, which the month keeps the room of while the chips show, the mode
-   * button, drawn in full beside them or, where its name yields to them, as its pictogram, the way
-   * back before it, and the arrows, with a gap on either side of the chips, and less the chips' box's own padding, which
+   * button, drawn in full beside them, the way back before it, what an opened day says beside its
+   * date and the arrows, with a gap on either side of the chips, and less the chips' box's own padding, which
    * its negative margins give back, all of it but a strip's end gutter. Read from the month's hidden copy and the arrows' group rather than from
    * the chips' box, which never shrinks below nothing: a month and arrows that already overflow
    * the row would otherwise read as no room at all, and say nothing about how much wider the card
@@ -1681,10 +1636,11 @@ export class FilterController {
     const row = lane.parentElement;
     const probes = row?.querySelectorAll<HTMLElement>('.toolbar-month-probe') ?? [];
     // An opened day's name takes its short form before they fold.
-    const probe = probes[this._host.dayIsOpen() ? probes.length - 1 : 0];
+    const day = this._host.dayIsOpen();
+    const probe = probes[day ? probes.length - 1 : 0];
     if (!row || !probe) return null;
     const rowWidth = widthOf(row);
-    const month = widthOf(probe);
+    const month = probeWidth(probe, widthOf, day);
     if (rowWidth <= 0 || month <= 0) return null;
 
     const rowStyle = getComputedStyle(row);
@@ -1692,6 +1648,11 @@ export class FilterController {
     const modes = row.querySelector<HTMLElement>('.mode-button');
     const navigation = row.querySelector<HTMLElement>('.date-navigation');
     const back = row.querySelector<HTMLElement>('.toolbar-heading-end > .day-way-back');
+    // What a day says beside its date, at the most it said since it was opened: a day without a
+    // forecast between two with one folds and unfolds nothing.
+    const facts = [...(row.querySelector('.day-facts')?.children ?? [])];
+    const factsPx = facts.reduce((sum, fact) => sum + widthOf(fact) + DAY_FACTS_GAP, 0);
+    this._factsPx = day ? Math.max(this._factsPx, factsPx) : 0;
     // The month's own margin pulls it back over the row's padding, as drawn.
     const monthBox = row.querySelector<HTMLElement>('.toolbar-month');
     const monthMargin = monthBox ? computedPx(getComputedStyle(monthBox).marginInlineStart) : 0;
@@ -1700,11 +1661,9 @@ export class FilterController {
       computedPx(rowStyle.paddingLeft) -
       computedPx(rowStyle.paddingRight) -
       (month + monthMargin) -
+      this._factsPx -
       (navigation ? widthOf(navigation) : 0) -
-      (modes
-        ? (this._host.modeYields() ? modeButtonPx(lane, 'icon', widthOf) : widthOf(modes)) +
-          (navigation ? 8 : 0)
-        : 0) -
+      (modes ? widthOf(modes) + (navigation ? 8 : 0) : 0) -
       (back ? widthOf(back) + computedPx(getComputedStyle(back).marginInlineEnd) : 0) -
       2 * computedPx(rowStyle.columnGap) -
       computedPx(laneStyle.paddingLeft) -

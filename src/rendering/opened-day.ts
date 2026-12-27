@@ -26,7 +26,14 @@ import * as MonthRender from './month';
 import type { MonthController } from './month-controller';
 import type { PagesController } from './pages-controller';
 import * as Toolbar from './toolbar';
-import { type Opened, hearEscape, ignoreEscape, leaveOnEscape, renderWayBack } from './way-back';
+import {
+  type Opened,
+  type WayBackForm,
+  hearEscape,
+  ignoreEscape,
+  leaveOnEscape,
+  renderWayBack,
+} from './way-back';
 import { TIMING, UI } from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -793,19 +800,21 @@ export class OpenedDayController {
     if (!day) return undefined;
     const now = new Date();
     const language = this._host.effectiveLanguage();
-    const shortest = Paging.dayHeadings(language, 'short', now, day);
+    const form = step && step.month !== 'long' ? step.month : short ? 'short' : 'long';
     const range = MonthRender.monthDayTitle(day, language);
     const said = this._opening ? this._openedWords(day, language) : range;
     return {
-      text: Paging.dayHeadingParts(day, language, short ? 'short' : 'long', now),
-      ...(short && {
+      text: Paging.dayHeadingParts(day, language, form, now),
+      ...(form !== 'long' && {
         spoken: Paging.monthHeadingText(Paging.dayHeadingParts(day, language, 'long', now)),
       }),
       reserve: [],
       full: Paging.dayHeadings(language, 'long', now, day),
-      short,
-      // A day has no shorter form than the short one.
-      shorter: [shortest, shortest],
+      short: form !== 'long',
+      shorter: [
+        Paging.dayHeadings(language, 'short', now, day),
+        Paging.dayHeadings(language, 'bare', now, day),
+      ],
       ...(step && { wraps: step.wraps, tight: step.tight }),
       range,
       said,
@@ -898,18 +907,17 @@ export class OpenedDayController {
   /**
    * The way back.
    *
-   * @param inRow - Where it stands (`renderWayBack`)
-   * @param alone - Whether that is in the mode button's place
-   * @param headed - Whether a heading over it says the day
+   * @param form - How it is drawn (`renderWayBack`)
+   * @param headed - Whether a heading beside it says the day
    * @returns The button, or undefined while no day is open
    */
-  wayBack(inRow: boolean, alone = false, headed = true): TemplateResult | undefined {
+  wayBack(form: WayBackForm, headed: boolean): TemplateResult | undefined {
     if (!this.dayIsOpen) return undefined;
     const back = this._host.haString('ui.common.back');
     // It has focus as the day opens, and says it; one turned to since the heading says, where drawn.
     const day = this._opening || !headed ? this.dayAsked : null;
     const says = day ? this._openedWords(day, this._host.effectiveLanguage()) : undefined;
-    return renderWayBack(this._opened, this._host.layoutName(), inRow, back, alone, says);
+    return renderWayBack(this._opened, this._host.layoutName(), form, back, says);
   }
 
   /**

@@ -1417,8 +1417,6 @@ export class ModesController {
       ),
       inert: this._host.isBeingEdited() && !this._host.previewCanSwitch(),
       alone: true,
-      // Twice as long as List's, whose place it takes: chips that stand beside that one would fold.
-      ...(shown === 'list_columns' && { yields: true }),
       rows: drawable.length < 2 ? [] : drawable.map((each) => this._row(each, each === shown)),
       ...(count && { count }),
       ...(lanes && { lanes }),

@@ -179,7 +179,7 @@ export interface TodoStructure {
    * over the calendar (spec §7.2); undefined where the toolbar draws no heading row.
    */
   view?: (heading?: TemplateResult) => TemplateResult;
-  titleRow?: (title: TemplateResult) => TemplateResult;
+  titleRow?: (title: TemplateResult, wayBack?: TemplateResult) => TemplateResult;
   /**
    * The To-dos view's type, the card's own sizes rather than the layout's, as the sidebar's
    * region carries them too.
@@ -327,8 +327,6 @@ export function releaseCardItself(card: HTMLElement | null): void {
  * @param unknownEmptyDays Whether to hide empty-day notices while keeping their space
  * @param areaPins Reads what stays in place over the events area while it scrolls, which never
  * fades (`edge-fade.ts`)
- * @param wayBack The way back from an opened day (`opened-day.ts`), which stands in the title's
- * place over the heading, or under the title where the card draws no heading
  * @param listColumns Whether List's days stand in columns (`list-in-columns`), or in more of them
  * than are in view, which the events area scrolls sideways (`columns-scroll`)
  * @param nowNext Now & Next above the days (`now-next.ts`), null where the page on screen has
@@ -386,7 +384,6 @@ export function renderMainCardStructure(
   areaName?: string,
   unknownEmptyDays: boolean = false,
   areaPins?: FadeOptions['pins'],
-  wayBack?: TemplateResult,
   listColumns?: 'beside' | 'scroll',
   nowNext?: TemplateResult | typeof nothing | null,
   holdControl?: Leaves.KeyControl,
@@ -428,11 +425,9 @@ export function renderMainCardStructure(
   const ownTitle = hasTitle
     ? html`<h1 class="card-header">${title}</h1>`
     : html`<div class="card-header-placeholder"></div>`;
-  const titleBlock = !wayBack
-    ? ownTitle
-    : Toolbar.drawsToolbar(toolbar)
-      ? wayBack
-      : html`${ownTitle}${wayBack}`;
+  // On a card that draws no toolbar the way back stands at the end of the title's line.
+  const wayBack = Toolbar.drawsToolbar(toolbar) ? undefined : toolbar.wayBack;
+  const titleBlock = wayBack ? html`${ownTitle}${wayBack}` : ownTitle;
   // The header toolbar rule:
   // - no control: no toolbar, and the header exactly as it was before there was one. Hence
   //   a single binding below; a second, even one rendering nothing, adds a marker and a
@@ -501,9 +496,7 @@ export function renderMainCardStructure(
     // place in the header in every body, so a press on a control there keeps its element and
     // focus across a switch.
     const rows = Toolbar.toolbarRows(toolbar, titleBlock);
-    const titleRow = rows ? undefined : todo.titleRow?.(ownTitle);
-    const header =
-      rows?.[0] ?? (titleRow ? (wayBack ? html`${titleRow}${wayBack}` : titleRow) : titleBlock);
+    const header = rows?.[0] ?? todo.titleRow?.(ownTitle, wayBack) ?? titleBlock;
     const beside = Boolean(todo.sidebar || todo.view);
     const heading = beside ? nothing : above(rows?.[1] ?? nothing);
     // The days sit flush inside the area, with no text node either side, as a card without lists

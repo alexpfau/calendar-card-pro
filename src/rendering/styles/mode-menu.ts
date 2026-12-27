@@ -23,8 +23,6 @@ export const modeMenuStyles = css`
   .mode-button {
     gap: 0;
     width: auto;
-    height: auto;
-    min-height: 24px;
     padding-inline: 11px 3px;
   }
 
@@ -41,9 +39,6 @@ export const modeMenuStyles = css`
   }
 
   .large-controls .mode-button {
-    width: auto;
-    height: auto;
-    min-height: 32px;
     padding-inline: 15px 6px;
   }
 
@@ -115,6 +110,7 @@ export const modeMenuStyles = css`
 
   .toolbar-heading.wraps > .toolbar-heading-end {
     margin-block-end: 0;
+    margin-inline-start: auto;
   }
 
   /* ===== THE MODE MENU ===== */

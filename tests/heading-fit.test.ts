@@ -1,8 +1,15 @@
 /** How the heading row shares its width between the date and the mode button (`utils/heading-fit.ts`). */
 import { describe, expect, it } from 'vitest';
 
-import { HEADING_STEPS, fitsNaming, headingFits, headingStep } from '../src/utils/heading-fit';
-import { monthHeadingText, monthHeadings } from '../src/utils/paging';
+import {
+  HEADING_STEPS,
+  fitsNaming,
+  headingFits,
+  headingStep,
+  openedStep,
+  probeWidth,
+} from '../src/utils/heading-fit';
+import { dayHeadings, monthHeadingText, monthHeadings } from '../src/utils/paging';
 
 describe('the heading row', () => {
   const fits = headingFits({
@@ -64,5 +71,69 @@ describe('the heading row', () => {
     ]);
     // Languages that count the month in their short form write its name.
     expect(['bg', 'lt', 'sk'].map(december)).toEqual(['Дек', 'Grd', 'Dec']);
+  });
+});
+
+describe('the row of an opened month', () => {
+  const row = {
+    months: { long: 200, short: 120, bare: 60 },
+    mode: 70,
+    rest: 100,
+    nav: 80,
+    chips: 0,
+    tight: 20,
+  };
+  const back = { lined: 110, words: 90, arrow: 44 };
+  const at = (width: number, over = {}) => {
+    const step = openedStep(width, { ...row, ...over }, back, false, true);
+    const flags = (['alone', 'brief', 'tight', 'wraps'] as const).filter((each) => step[each]);
+    return [step.month, ...flags].join(' ');
+  };
+
+  it('keeps its year until the way back is an arrow, and stands under it last', () => {
+    expect(
+      [480, 479, 400, 399, 310, 309, 290, 289, 264, 263, 244, 243, 184, 183].map((w) => at(w)),
+    ).toEqual([
+      'long',
+      'short',
+      'short',
+      'long alone',
+      'short alone',
+      'short alone tight',
+      'short alone tight',
+      'short alone brief',
+      'short alone brief',
+      'short alone brief tight',
+      'short alone brief tight',
+      'bare alone brief tight',
+      'bare alone brief tight',
+      'short alone brief wraps',
+    ]);
+  });
+
+  it('is named in full beside the filter’s chips, which take what is left', () => {
+    expect([700, 480, 479, 390].map((width) => at(width, { chips: 200 }))).toEqual([
+      'long',
+      'long',
+      'long alone',
+      'long alone',
+    ]);
+  });
+});
+
+describe('the widest day there can be', () => {
+  it('adds the widest weekday to the widest month, which no measured day has together', () => {
+    const set = document.createElement('div');
+    const width = new Map<Element, number>();
+    for (const words of dayHeadings('en', 'short', new Date(2026, 0, 1)).map(monthHeadingText)) {
+      const span = set.appendChild(document.createElement('span'));
+      span.textContent = words;
+      width.set(span, 100 + (words.startsWith('Wed') ? 7 : 0) + (words.includes('May') ? 6 : 0));
+    }
+    width.set(set, 107 + 36);
+    const read = (part: Element) => width.get(part)!;
+    expect([...set.children].some((each) => read(each) === 113)).toBe(false);
+    expect(probeWidth(set, read, true)).toBe(113 + 36);
+    expect(probeWidth(set, read, false)).toBe(107 + 36);
   });
 });

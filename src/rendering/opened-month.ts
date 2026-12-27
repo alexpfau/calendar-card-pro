@@ -13,7 +13,14 @@ import type { TemplateResult } from 'lit';
 import type { MonthController } from './month-controller';
 import type { PagesController } from './pages-controller';
 import type { SwitcherController } from './switcher-controller';
-import { type Opened, hearEscape, ignoreEscape, leaveOnEscape, renderWayBack } from './way-back';
+import {
+  type Opened,
+  type WayBackForm,
+  hearEscape,
+  ignoreEscape,
+  leaveOnEscape,
+  renderWayBack,
+} from './way-back';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { type HistoryDay, dayHistory } from '../interaction/day-history';
@@ -252,14 +259,13 @@ export class OpenedMonthController {
   /**
    * The way back.
    *
-   * @param inRow - Where it stands (`renderWayBack`)
-   * @param alone - Whether that is in the mode button's place
+   * @param form - How it is drawn (`renderWayBack`)
    * @returns The button, or undefined while no month is visited
    */
-  wayBack(inRow: boolean, alone = false): TemplateResult | undefined {
+  wayBack(form: WayBackForm): TemplateResult | undefined {
     if (!this._behind) return undefined;
     const back = this._host.haString('ui.common.back');
-    return renderWayBack(this._opened, this._host.yearName(), inRow, back, alone);
+    return renderWayBack(this._opened, this._host.yearName(), form, back);
   }
 
   /**
