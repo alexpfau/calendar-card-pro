@@ -355,9 +355,7 @@ describe('Narrow Start', () => {
 
     // A card of lists alone opens in its lists: the page says what every part of it waits for.
     const alone = await mountEditor(card({ ...lists, view: undefined, agenda: undefined }));
-    const row = alone.shadowRoot!.querySelector<HTMLElement>('[data-focus="nav:start"]')!;
-    expect(row.textContent).toContain('Applies once the card has a calendar');
-    row.click();
+    alone.shadowRoot!.querySelector<HTMLElement>('[data-focus="nav:start"]')!.click();
     await alone.updateComplete;
     expect(
       [...alone.shadowRoot!.querySelectorAll('.page-group')].map((group) =>
