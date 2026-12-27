@@ -263,7 +263,9 @@ export const openedDayStyles: CSSResult = css`
     --mdc-icon-size: 1.3em;
   }
 
+  /* Its pill is 1.5em tall and no taller than this line, whatever size the weeks have in the days. */
   .day-facts > .week-number {
+    font-size: min(var(--calendar-card-week-number-font-size), 16px);
     line-height: 1;
   }
 

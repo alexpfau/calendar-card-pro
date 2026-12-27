@@ -2217,7 +2217,7 @@ describe('card stylesheet', () => {
         '.content-container[data-scrolled-under] ' +
         '.month-container:not(.month-narrow) > .month-weekdays[data-pinned]';
       expect(flat(declared(month, 'box-shadow')!)).toBe(
-        '0 1px 0 var(--calendar-card-month-header-rule), ' + `0 2px 0 ${GROUND}`,
+        '0 1px 0 var(--calendar-card-month-header-rule), ' + `0 3px 0 ${GROUND}`,
       );
       expect(
         declared(
@@ -2238,6 +2238,14 @@ describe('card stylesheet', () => {
       expect(declared('.day-facts::before', 'content')).toBe("''");
       expect(declared('.day-facts::before', 'width')).toBe('0');
       expect(declared('.day-facts::before', 'margin-inline-end')).toBe('-10px');
+    });
+
+    it('keep the week number’s pill within the line, whatever size the weeks have', () => {
+      // 1.5em tall, it was cut at its foot from 17px on.
+      expect(declared('.day-facts > .week-number', 'font-size')).toBe(
+        'min(var(--calendar-card-week-number-font-size), 16px)',
+      );
+      expect(declared('.week-number', 'height')).toBe('1.5em');
     });
   });
 

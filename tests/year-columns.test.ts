@@ -73,6 +73,19 @@ describe('the ring of a day with focus', () => {
   });
 });
 
+describe('the months’ names', () => {
+  it('stand on one opaque color while days pass under them, and on none at rest', () => {
+    const css = columnsStyles.cssText.replace(/\/\*[^]*?\*\//g, '').replace(/\s+/g, ' ');
+    const rule = (selector: string) => css.split(`${selector} {`)[1].split('}')[0];
+    expect(rule(' .columns-name')).toContain(
+      'background-color: var(--calendar-card-pinned-ground, transparent)',
+    );
+    const under = rule('.columns-track[data-scrolled-under] .columns-name');
+    expect(under).toMatch(/--calendar-card-pinned-ground: var\( --calendar-card-ground,/);
+    expect(under).toContain('box-shadow: 0 2px var(--calendar-card-pinned-ground)');
+  });
+});
+
 describe('the track', () => {
   /** December 2026, with eight months in view of 100 px. */
   const DECEMBER = 2026 * 12 + 11;
