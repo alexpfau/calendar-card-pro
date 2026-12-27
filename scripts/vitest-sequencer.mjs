@@ -176,6 +176,7 @@ export const WEIGHTS = {
   'tests/editor-saves-v8.test.ts': 20,
   'tests/editor-layout-lines.test.ts': 19,
   'tests/month-modes.test.ts': 18,
+  'tests/grid-release.test.ts': 30,
   'tests/grid-overflow-strip-sweep-1.test.ts': 18,
   'tests/grid-overflow-strip-sweep-2.test.ts': 18,
   'tests/grid-overflow-strip-sweep-3.test.ts': 18,

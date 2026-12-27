@@ -87,6 +87,9 @@ export interface PagesHost {
   updateEvents(mode: 'network' | 'page'): void;
 }
 
+/** How many pages' configurations are kept, for a reader who turns on and on: more than are held at once. */
+const MOST_PAGES = 64;
+
 /**
  * One card's pages. A page is named by its first day, and home, the window the configuration asks for,
  * by null. The card loads a page's events and says here once they are drawn.
@@ -323,8 +326,14 @@ export class PagesController {
     if (this._loadConfigs?.config !== this._host.config() || this._loadConfigs.key !== key) {
       this._loadConfigs = { config: this._host.config(), key, pages: new Map() };
     }
-    const cached = this._loadConfigs.pages.get(page ?? '');
-    if (cached) return cached;
+    const { pages } = this._loadConfigs;
+    const cached = pages.get(page ?? '');
+    if (cached) {
+      // Last again, so that what is still held stays the object it is.
+      pages.delete(page ?? '');
+      pages.set(page ?? '', cached);
+      return cached;
+    }
 
     let load = ViewConfig.loadConfig(
       this.configForPage(page),
@@ -340,7 +349,8 @@ export class PagesController {
     ) {
       load = { ...load, days_to_show: through.days };
     }
-    this._loadConfigs.pages.set(page ?? '', load);
+    pages.set(page ?? '', load);
+    for (const [oldest] of [...pages].slice(0, -MOST_PAGES)) pages.delete(oldest);
     return load;
   }
 

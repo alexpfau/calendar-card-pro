@@ -133,7 +133,7 @@ async function settle(card: Card, ms = 0): Promise<void> {
   await settle(card);
 }
 
-async function mount(list: object = {}, more: object = {}): Promise<Card> {
+async function mount(list: object = {}, more: object = {}, given: object = hass()): Promise<Card> {
   const card = document.createElement('calendar-card-pro-dev') as unknown as Card;
   card.setConfig({
     type: 'custom:calendar-card-pro-dev',
@@ -146,7 +146,7 @@ async function mount(list: object = {}, more: object = {}): Promise<Card> {
     agenda: { list: { columns: 2, ...list } },
     ...more,
   });
-  card.hass = hass();
+  card.hass = given;
   document.body.append(card);
   // The columns around those in view are drawn once the browser has painted.
   await settle(card, 5);
@@ -580,8 +580,6 @@ describe('a card that keeps to pages', () => {
 /** Two calendars, Anna's and Ben's. */
 const BOTH = { profiles: [{ calendars: ['calendar.anna'] }, { calendars: ['calendar.ben'] }] };
 const said = (card: Card) => [...track(card).values()].join(' ');
-const days = (count: number, from = NOW) =>
-  keyOf(new Date(from.getFullYear(), from.getMonth(), from.getDate() + count));
 
 describe('where the card opens', () => {
   /** An event a month before, and one two months on, whose loads come in one order or the other. */
@@ -710,6 +708,73 @@ describe('a calendar that failed', () => {
   });
 });
 
+describe('what a calendar says last', () => {
+  /** A connection that pushes what each window holds now to whoever subscribed to it. */
+  const live = () => {
+    const open = new Set<{ from: Date; to: Date; push: () => void }>();
+    const subscribeMessage = async (
+      heard: (message: unknown) => void,
+      { type, start, end, entity_id: id }: Record<string, string>,
+    ) => {
+      if (type !== 'calendar/event/subscribe') throw { code: 'unknown_command' };
+      const [from, to] = [new Date(start), new Date(end)];
+      const whose = id.replace('calendar.', '');
+      const flat = (edge: { dateTime?: string; date?: string }) => edge.dateTime ?? edge.date;
+      const push = () =>
+        heard({
+          events: answer(from, to, whose).map((event) => ({
+            ...event,
+            start: flat(event.start),
+            end: flat(event.end),
+          })),
+        });
+      const its = { from, to, push };
+      open.add(its);
+      setTimeout(push, 0);
+      return () => open.delete(its);
+    };
+    const own = hass();
+    return { open, hass: { ...own, connection: { ...own.connection, subscribeMessage } } };
+  };
+  const titles = (card: Card) =>
+    [...area(card).querySelectorAll('.list-part:not([aria-hidden]) .event-title')].map((title) =>
+      title.textContent!.trim(),
+    );
+
+  it('goes on being heard for every day in view after a refresh', async () => {
+    onDay = (date) => [`Old ${date}`, `Old ${date}`, `Old ${date}`, `Old ${date}`];
+    const { open, hass: given } = live();
+    const card = await mount({}, { days_to_show: 1 }, given);
+    await settle(card, 50);
+    await card.refreshEvents();
+    await settle(card, 50);
+    onDay = (date) => [`New ${date}`, `New ${date}`, `New ${date}`, `New ${date}`];
+    for (const { push } of open) push();
+    await settle(card, 50);
+    expect(titles(card).length).toBeGreaterThanOrEqual(16);
+    expect(titles(card).filter((title) => title.startsWith('Old'))).toEqual([]);
+  });
+
+  it('counts over a page read before, whether it has an event more or none', async () => {
+    onDay = (date) => (date === '2026-06-17' ? ['Gone'] : each(4)());
+    const card = await mount({}, { days_to_show: 1 });
+    const { _host: host } = (
+      card as unknown as { _listColumns: { _host: { loadedPage(): object } } }
+    )._listColumns;
+    // The page as it was read an hour ago, and the days around it since.
+    const page = host.loadedPage() as { loadedAt: Record<string, number> };
+    const early = { ...page, loadedAt: { 'calendar.anna': Date.now() - 3_600_000 } };
+    onDay = each(4);
+    await card.refreshEvents();
+    await settle(card, 250);
+    host.loadedPage = () => early;
+    card.requestUpdate();
+    await settle(card, 20);
+    expect(said(card)).toContain('17Jun:4');
+    expect(titles(card)).not.toContain('Gone');
+  });
+});
+
 describe('a long way', () => {
   it('holds a few loads and days around the reader, however far it went', async () => {
     onDay = () => ['Item @100'];
@@ -804,20 +869,28 @@ describe('the months of days far apart', () => {
 });
 
 describe('the days a page has', () => {
-  it('have no say in how far the search goes', async () => {
+  /** Ten days on end, by which the loads after them are sized. */
+  const ten = Array.from({ length: 10 }, (_day, at) => `2026-10-${12 + at}`);
+
+  it.each([
+    ['a gap longer than a year', [...ten, '2027-12-19'], 10],
+    ['a year between two', ['2026-10-12', '2027-10-12', '2028-10-12'], 3],
+    ['nothing at all', [], 0],
+  ])('have no say in where the search ends: %s', async (_case, dates, found) => {
+    onDay = (date) => (dates.includes(date) ? ['One'] : []);
     const until = async (count: number) => {
-      const far = days(491);
-      onDay = (date) => (date === far ? ['One'] : []);
       const card = await mount({}, { days_to_show: count });
-      const found = said(card);
+      const columns = said(card);
       document.body.replaceChildren();
       localStorage.clear();
       EventUtils.clearPageStore();
-      return found;
+      return columns;
     };
     const week = await until(7);
-    expect(week).toMatch(/\d+Oct:1/);
+    expect(week).toMatch(/No events found until \w+ 20/);
+    expect(week.match(/:1/g)?.length ?? 0).toBe(found);
     expect(await until(365)).toBe(week);
+    expect(await until(30)).toBe(week);
   });
 
   it('keep the columns to pages under any limit written, as many as a page has too', async () => {

@@ -2519,6 +2519,8 @@ export interface Hass {
     time_format?: string;
     /** Home Assistant's numeric date-format preference. */
     date_format?: string;
+    /** The pattern behind `date_format: custom`, such as `YYYY-MM-DD` (Home Assistant 2027.1). */
+    date_format_custom?: string;
     /** Home Assistant's first-weekday profile setting: a weekday name, or 'language'. */
     first_weekday?: string;
     /**

@@ -173,11 +173,14 @@ export const TIMING = {
   DERIVED_CLICK_WINDOW: 1000,
 
   /**
-   * How long Home Assistant shows the notification a drag's move leaves, with its Undo. Longer
-   * than its own default of three seconds, which is short for reading the time and reaching the
-   * button.
+   * How long a message of the card's stands (`utils/notice-time.ts`): one with a button, for reading
+   * it and reaching the button, and one without, by its length. The shortest is Home Assistant's own
+   * time for a notification, which takes no shorter one.
    */
-  MOVE_UNDO_TOAST: 8000,
+  NOTICE_WITH_BUTTON: 8000,
+  NOTICE_SHORTEST: 4000,
+  NOTICE_LONGEST: 8000,
+  NOTICE_PER_LETTER: 70,
 
   HOLD_INDICATOR_TRANSITION: 200,
 
@@ -336,6 +339,15 @@ export const UI = {
    * On the clock, from midnight, whatever the band's own start.
    */
   ADD_SLOT_MINUTES: 15,
+
+  /**
+   * How far past the card's edges, or over the to-do sidebar beside its days, in CSS pixels, an event
+   * drawn or dragged in a grid is still let go on the calendar, so that a drop at its first or last hour that slips over the edge counts: half
+   * a target's size for a finger or a pen (`DROP_SLIP_TOUCH`), and half of that for a mouse, whose
+   * point is on screen. Further out, letting go changes nothing.
+   */
+  DROP_SLIP: 12,
+  DROP_SLIP_TOUCH: 24,
 
   /**
    * Horizontal travel, in CSS pixels, from which a touch or pen gesture that lifts pages the
