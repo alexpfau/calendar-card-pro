@@ -21,6 +21,8 @@ import {
 } from '../src/rendering/dialog-names';
 import type { OverlayParams } from '../src/rendering/overlay';
 import type { SearchPanelParams } from '../src/rendering/search-panel';
+import * as Zone from '../src/utils/zone';
+import { createZoneEngine } from '../src/zone/engine';
 import '../src/dialogs/index';
 import '../src/rendering/date-picker';
 
@@ -735,6 +737,26 @@ describe('a dialog and the page under it', () => {
     await step(-1);
     await on.answer({ message: 'Read-only' });
     expect([on.writes(), told]).toEqual([1, ['Read-only']]);
+  });
+
+  it('writes nothing left behind once its times would mean others, and says so', async () => {
+    const told: string[] = [];
+    const hear = (ev: Event) => told.push((ev as CustomEvent<{ message: string }>).detail.message);
+    window.addEventListener('hass-notification', hear);
+    onTestFinished(() => window.removeEventListener('hass-notification', hear));
+    const on = page();
+    const popover = await on.details();
+    popover._update({ summary: 'Swim lesson' });
+    on.hold();
+    popover._requestClose('save');
+    await settle(0);
+    await step(-2);
+    // The card reads another time zone by the time the calendar answers.
+    Zone.use(createZoneEngine('Pacific/Honolulu')!);
+    onTestFinished(() => Zone.use(undefined));
+    await on.answer();
+    expect(on.writes()).toBe(0);
+    expect(told).toEqual([expect.stringContaining('This change wasn’t saved.')]);
   });
 
   it('names a calendar that never answered an add left behind', async () => {
