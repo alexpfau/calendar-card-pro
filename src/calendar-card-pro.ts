@@ -12715,11 +12715,16 @@ class CalendarCardPro extends LitElement {
     if (!window) return null;
     const { events, _failedEntities: failed } = this;
     const was = this._loadedOnce;
-    if (was?.events === events && was.window === window && was.page.failed === failed) {
+    if (
+      was?.events === events &&
+      was.window === window &&
+      was.page.failed === failed &&
+      was.page.loadedAt === this._drawnLoadedAt
+    ) {
       return was.page;
     }
-    const missing = failed.filter((id) => this._drawnLoadedAt[id] === undefined);
-    const page = { first: window.start, days: window.days, events, failed, missing };
+    const loadedAt = this._drawnLoadedAt;
+    const page = { first: window.start, days: window.days, events, failed, loadedAt };
     this._loadedOnce = { events, window, page };
     return page;
   }

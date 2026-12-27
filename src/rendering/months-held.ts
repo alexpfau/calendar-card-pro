@@ -359,10 +359,19 @@ export class MonthsHeld {
 
   private _answer(month: HeldMonth, result: Types.EventFetchResult): void {
     month.result = result;
+    this._follow(month);
+  }
+
+  /** Follows its calendars live, those anew whose subscription a refresh or a write closed. */
+  private _follow(month: HeldMonth): void {
     const hass = this._host.hass();
-    if (!hass || month.releases.length > 0) return;
+    if (!hass) return;
     const { entityIds, window } = EventUtils.liveScope(hass, month.load.config);
+    const isOpen = (id: string) => LiveCalendars.peek(hass, id, window) !== undefined;
+    if (month.releases.length > 0 && entityIds.every(isOpen)) return;
+    const was = month.releases;
     month.releases = entityIds.flatMap((id) => LiveCalendars.hold(hass, id, window) ?? []);
+    for (const release of was) release(LiveCalendars.DISCONNECT_LINGER);
   }
 
   /**
@@ -437,9 +446,8 @@ export class MonthsHeld {
     if (!month || !result) return undefined;
     if (month.loaded?.from !== result) {
       const { first, days } = month;
-      const { events, failedEntities: failed = [], lastSuccess = {} } = result;
-      const missing = failed.filter((id) => lastSuccess[id] === undefined);
-      month.loaded = { from: result, load: { first, days, events, failed, missing } };
+      const { events, failedEntities: failed = [], lastSuccess: loadedAt = {} } = result;
+      month.loaded = { from: result, load: { first, days, events, failed, loadedAt } };
     }
     return month.loaded.load;
   }
@@ -495,6 +503,7 @@ export class MonthsHeld {
     for (const month of this._months.values()) {
       const { result, waits } = month;
       if (!result?.raw || waits) continue;
+      this._follow(month);
       const failed = result.failedEntities ?? [];
       const drift = EventUtils.liveDrift(hass, month.load.config, result.raw, failed).join();
       if (!drift || drift === month.drift) continue;
