@@ -15,8 +15,9 @@
  *
  * **Only what is certain is changed.** Everything else goes as the draft writes it: where the dates
  * read don't make up the count, whether one was deleted or the answer was short; a series kept in
- * another time zone than Home Assistant's; a rule the popover can't show, moved to another day; and
- * an end or a count chosen anew. A wrong guess here would delete dates.
+ * another time zone than Home Assistant's; a rule with more than one time a day; one the popover
+ * can't show, moved to another day; one with a count, changed the day after another of its dates;
+ * and an end or a count chosen anew. A wrong guess here would delete dates.
  */
 
 import * as Times from './event-times';
@@ -47,8 +48,9 @@ const DAY = 86400000;
 /** How many days a rule is followed at most: some hundred years. */
 const FOLLOWED = 40000;
 
-/** What Local Calendar names an event it made, which it keeps on Home Assistant's clock; not a file's. */
-const OWN_ID = /^[\da-f]{8}-[\da-f]{4}-[14][\da-f]{3}-[\da-f]{4}-[\da-f]{12}$/;
+/** The parts of a rule that say on which days it repeats, and none a time of day. */
+const DAYS_ALONE =
+  /^(?:(?:FREQ=(?:DAI|WEEK|MONTH|YEAR)LY|(?:INTERVAL|COUNT|UNTIL|WKST|BYDAY|BYMONTHDAY|BYMONTH|BYSETPOS)=[^;=]+)(?:;|$))+$/i;
 
 /** A date or a time as Home Assistant or a rule writes it, on Home Assistant's clock already. */
 function written(text: string | null | undefined): Wall | undefined {
@@ -181,18 +183,16 @@ function lastOfCount(
   // Up to 14.4 a date changed alone stays beside the series' own. The last one is right there with
   // a count one short, and with an end before it would be lost from 14.5 on.
   if (!held || alone.some((each) => each?.day === last)) return undefined;
-  // Up to 14.4 a series kept in a time zone may lose the day before the change as well, which no row
-  // tells of it. One with a count can't be split there at all, and only an end would make it so.
-  if (days.includes(at.day - 1) && !OWN_ID.test(row.uid ?? '')) return undefined;
+  // Up to 14.4 a series a file keeps in a time zone can't be split with a count: nothing is written.
+  // With an end it can, and may lose the day before the change. No row tells such a series.
+  if (days.includes(at.day - 1)) return undefined;
   // One before all others may be of a part changed earlier.
   const parts = own.some(({ rrule }) => rrule && rrule !== stored);
   if (parts && !ruled.some((each) => each?.day === first)) return undefined;
 
   if (next.kind !== 'rule') {
-    // Kept as it came: not to be followed, but all of it is there, and on its days with another time as well.
-    const daily = /^(?:DAILY|WEEKLY|MONTHLY|YEARLY)$/i.test(partOf(stored, 'FREQ'));
-    const once = daily && !/BY(?:HOUR|MINUTE|SECOND)=/i.test(stored);
-    return once && start.day === at.day && new Set(days).size === held ? last : undefined;
+    // Kept as it came: not to be followed, but all of it is there, on days it keeps at another time.
+    return start.day === at.day && new Set(days).size === held ? last : undefined;
   }
   if (before.kind !== 'rule' || before.rule.freq !== next.rule.freq) return undefined;
   const { rule } = before;
@@ -224,7 +224,7 @@ export function futureRule(
   original: Draft,
   read: SeriesRead,
 ): string | undefined {
-  const { row, timeZone } = read;
+  const { rows, row, timeZone } = read;
   const stored = row.rrule;
   const { allDay } = draft.times;
   const at = written(startOf(row));
@@ -232,6 +232,9 @@ export function futureRule(
     ? written(Times.dateValue(draft.times.start))
     : wallIn(timeZone, draft.times.start);
   if (!sent || !stored || !at || !start) return sent;
+  // Of days alone can it be told which are left. A rule may have several times on one, and a file
+  // add dates at others, which only its rows show.
+  if (![sent, stored].every((rule) => DAYS_ALONE.test(rule))) return sent;
 
   const asked = Number(partOf(sent, 'COUNT'));
   if (sent === stored && start.day === at.day && start.clock === at.clock) {
@@ -240,6 +243,10 @@ export function futureRule(
   // The date it stands on in its series, on that one's own clock.
   const slot = written(row.recurrence_id);
   if (slot?.day !== at.day || slot.clock !== at.clock) return sent;
+  const own = rows.filter(({ uid, rrule }) => uid === row.uid && rrule === stored);
+  const stands = own.map((each) => written(startOf(each)));
+  const once = new Set(own.map(startOf)).size === new Set(stands.map((each) => each?.day)).size;
+  if (!once || stands.some((each) => each?.clock !== at.clock)) return sent;
 
   const alike = repeatOf(draft) === repeatOf(original);
   const plain = sent.replace(/(^|;)(?:COUNT|UNTIL)=[^;]*/gi, '').replace(/^;/, '');

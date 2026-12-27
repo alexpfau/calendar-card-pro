@@ -641,7 +641,8 @@ export function partsWindow(
  */
 export function recounts(draft: Draft, original: Draft): boolean {
   return (
-    /(?:^|;)COUNT=/i.test(original.storedRule ?? '') &&
+    draft.calendarId === original.calendarId &&
+    [original.storedRule, writtenRule(draft)].every((rule) => /(?:^|;)COUNT=/i.test(rule ?? '')) &&
     (draft.times.allDay !== original.times.allDay ||
       draft.times.start.getTime() !== original.times.start.getTime() ||
       repeatKey(draft) !== repeatKey(original))
