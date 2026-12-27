@@ -32,6 +32,12 @@ export const ANNA = 'calendar.anna';
 export const CHORES = 'todo.chores';
 export const MONTH = { view: 'month', toolbar: { show: true } };
 export const WEEKS = { ...MONTH, show_week_numbers: 'iso' };
+/**
+ * What the sweeps draw at each of hundreds of widths: one day under the small month. A list that runs on
+ * there draws three months of days, which has no say in the form and made a sweep take three times as
+ * long. `month-run-weeks.test.ts` opens the lists on that one.
+ */
+export const ONE_DAY = { month: { scroll: 'off' } };
 export const SWITCHER = { show: true, view_switcher_layouts: ['list', 'month'] };
 
 /**
@@ -262,12 +268,12 @@ export function pressShard(url: string): void {
       async (policy, starts) => {
         const hass = home();
         const card = await mount(
-          { ...MONTH, todo_lists: [CHORES], todos: { sidebar: policy } },
+          { ...MONTH, ...ONE_DAY, todo_lists: [CHORES], todos: { sidebar: policy } },
           hass,
         );
         // A month without lists, given each width the card's month has, in the same order: across
         // the card while the sidebar is closed, the calendar column's while it is open.
-        const mirror = await mount(MONTH, hass);
+        const mirror = await mount({ ...MONTH, ...ONE_DAY }, hass);
         const step = async (width: number, open: boolean, at: string) => {
           await shape(mirror, open ? TodoConfig.calendarWidth(width) : width);
           const now = drawn(card);

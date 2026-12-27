@@ -51,7 +51,7 @@ time_grid:
 month:
   scroll: 'off' # weeks, and the list beside a month, turn page by page
   day_list:
-    narrow_scroll: 'off' # one day at a time under a small month, at full size too
+    narrow_scroll: 'off' # one day at a time under a small month, on a wide card and at full size too
 overlay:
   day_tap_action:
     action: add-event # at full size, a tap beside a date adds an event; the date opens the day
@@ -155,6 +155,8 @@ Every month looks much as before, with a few more events named on a low card.
 - **[Coming weeks](/features/month-view#weeks) scroll inside the card** where it is tall enough, one after the
   other. `month → scroll: 'off'` turns pages again. Their heading is the month the first week ends in, so
   a week from November 30 reads December.
+- **Beside open to-do lists,** a card narrower than about 870 pixels draws the month small as before, and the list under
+  it now goes on day after day. `month → scroll: 'off'` shows one day at a time there too.
 - **A month too low for its days** in a Sections dashboard, a panel view or full size is drawn small, with
   [the list of its days](/features/month-view#day-list) beside or under it.
 - **[Week numbers](/features/month-view#week-numbers)** no longer make the month narrow sooner: it is wide from

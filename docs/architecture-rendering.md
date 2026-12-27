@@ -107,7 +107,10 @@ the warning names a fault to fix.
   (`PagesController.adoptPage`), so home, the add button, a refresh and live updates are the reader's.
   Where the card turns no pages (`_runsOn`), the list ends with the page's six weeks, and they stand.
 - **The same list under the weeks** (`MonthController.listsUnder`, `month → day_list → narrow_scroll`)
-  is drawn by the same three modules: a run knows how many weeks it shows, six or the one being read
+  runs on by itself at full size, and on a card that is wide itself (`_underOnWide`) and as tall as the list beside them
+  asks (`_underFitsIn`), so an open to-do sidebar changes where the list stands and not what it does. The card keeps its height with it: Full Month's own where
+  that only waits for the lists to close (`keepsHeight`), else what the screen leaves. As they close, the month turns to the day
+  read (`_keepReading`), and weeks that scroll stand on its week before its events are there (`_backOn`). It is drawn by the same three modules: a run knows how many weeks it shows, six or the one being read
   (`MonthRun.foldRun`), and every rule takes that number. There the box is as tall as its weeks, which
   are as tall as their days and measured once for a width and a font (`weekPx`). `_syncUnder` reads the
   room the card's own height leaves, never what is drawn: whether all six weeks leave the list a row,
@@ -126,7 +129,8 @@ the warning names a fault to fix.
   every week of a page fits with its dates and a line (`_weeksFitIn`), so the days named are the days
   shown. A hand never waits for events: at most 14 weeks are drawn, each whole from one load,
   the page's own or one `months-held.ts` holds (`heldWeeks`). Those loads are counted from where the card
-  opens, at least four weeks each, so they stay the same however the reader moves. 32 pixels of the box
+  opens, at least eight weeks each, so they stay the same however the reader moves. At rest as many weeks
+  as are in view are loaded before and after them, and twice as many the way a reader goes. 32 pixels of the box
   show the weeks before and after, split anew once the week the card opens with has left the top
   (`WEEKS_DRAWN`), and the fades cover no more.
 - **No day of those weeks is asked for twice.** A page of weeks starts where a reader rests, so its load

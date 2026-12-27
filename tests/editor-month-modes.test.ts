@@ -105,7 +105,7 @@ describe('a setting of Month’s', () => {
       const drawn = smallMonthConfig(toRuntime(saved) as unknown as Types.Config);
       expect(monthNarrowScroll(drawn, false)).toBe(true);
       expect(text(lineOf(editor, under))).not.toContain('Same as the Default');
-      expect(text(lineOf(editor, under))).toContain('Reset (Full Size Only)');
+      expect(text(lineOf(editor, under))).toContain('Reset (Automatic)');
       await press(editor, `[data-focus="reset:${under}"]`);
       expect(lastConfig(editor)!.month).toEqual({ mode });
     }
