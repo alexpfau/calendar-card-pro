@@ -60,7 +60,8 @@ The card names it at its foot, such as "Couldn't load: Ben", with a **Retry** bu
 calendar's own lane says so instead, in Grid only where none of its events are known.
 
 - **Its last events stay,** for up to 24 hours. They can't be changed or deleted meanwhile.
-- **An empty day** says "No events from the calendars that loaded", so that no day looks free by mistake.
+- **An empty day** says "No events from the calendars that loaded", so that no day looks free by mistake. Where none
+  loaded, it says nothing; only the list of a day in Year names the calendars, since it covers the card's own line.
 - **The card tries again** after a minute, then after two, four and so on, up to `refresh_interval`. Year
   doesn't: press **Retry** there.
 - **A to-do list** says so where its to-dos would be, in the sidebar and the To-do view, with a **Retry** of its own.

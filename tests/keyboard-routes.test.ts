@@ -85,6 +85,25 @@ describe('a hold on the card', () => {
     expect(ran(card)).toEqual([['hold', HELD]]);
   });
 
+  it.each(['list', 'column', 'grid', 'month'])(
+    'is the card’s first stop in %s where the hold is all a press on it does',
+    async (view) => {
+      const nothing = { action: 'none' };
+      const card = await cardWithDays({
+        view,
+        toolbar: { show: false },
+        event_tap_action: nothing,
+        day_tap_action: nothing,
+        hold_action: HELD,
+      });
+      const first = card.root.querySelector<HTMLElement>('button, a[href], [tabindex="0"]')!;
+      expect(first.classList).toContain('key-control');
+      first.click();
+      await card.settle();
+      expect(ran(card)).toEqual([['hold', HELD]]);
+    },
+  );
+
   it('runs once however long Enter is held, and is pressed by a pointer as what it says', async () => {
     const card = await cardWithDays({
       view: 'list',

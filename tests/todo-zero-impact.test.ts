@@ -428,6 +428,10 @@
  * hold in the rows of Start & Layout Switcher and Full-Size Settings. The rest moved by the editor's
  * stylesheet.
  *
+ * An event's title, notes and place then run in their own direction (backlog item 935), which moves
+ * `event-popover-open` alone: `dir` on its title and its place, and the popover's fingerprint, for the
+ * box its notes stand in and the spaces a date format of one's own may hold (921).
+ *
  * List's columns that scroll on without an end (backlog item 989) change the card's stylesheet
  * fingerprint alone in every card's record. The editor's page of List's sizes has their setting, Scroll
  * Through Dates, and the search one row more for it in each workspace.
