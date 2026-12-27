@@ -37,7 +37,7 @@ export interface ListDaysHost extends MonthsHeldHost {
   isExpanded(): boolean;
   /** The first day the card opens on. */
   homeWindowStart(now: Date): Date;
-  /** The days with the to-dos of theirs, days of to-dos alone among them. */
+  /** The days with the to-dos of theirs, days of to-dos alone among them, and none that draws nothing. */
   daysWithTodos(
     days: Types.EventsByDay[],
     first: Date,
@@ -285,9 +285,7 @@ export class ListDays {
       this._grouped = grouped;
     }
     const count = getCalendarDayDiff(first, end);
-    return [...host.daysWithTodos(grouped.days, first, count)].filter(
-      (day) => day.events.length > 0 || day.todos !== undefined,
-    );
+    return [...host.daysWithTodos(grouped.days, first, count)];
   }
 
   /**

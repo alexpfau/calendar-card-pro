@@ -13,6 +13,7 @@ import { TIMING } from '../config/constants';
 import * as Dates from '../utils/dates';
 import { watchFingers } from '../utils/fingers';
 import * as FormatUtils from '../utils/format';
+import { prefersReducedMotion } from '../utils/media';
 import * as Paging from '../utils/paging';
 
 /** The room above the first day, which the list writes on itself. */
@@ -25,10 +26,23 @@ const ROOM = '--calendar-card-month-days-room';
  * How much room stands empty above the first day drawn, in pixels. Days added above take theirs from
  * it, and give it back as they go, so what a reader sees never moves and the list is never scrolled
  * for it: a browser stops or jerks a finger's momentum where a script scrolls. More than one fling
- * covers; at rest it is made that much again (`_even`). A scroll into it is a day further back
+ * covers; at rest it is made that much again (`even`). A scroll into it is a day further back
  * (`_readAbove`).
  */
 const LEAD_PX = 40_000;
+
+/** Where the days stand, for days that are no Day List: Agenda's Summary (`summary-run.ts`). */
+export interface DayParts {
+  /** What scrolls. */
+  readonly box: string;
+  /** Its days, each with its date in `data-day`. */
+  readonly days: string;
+  /** What of a day stands at the top as the day does, its rules above that. */
+  readonly top: string;
+  /** How far under the top it rests, and how tall a day is taken for that may be read. */
+  readonly under: number;
+  readonly name: number;
+}
 
 /** What the list asks of the month. */
 export interface MonthDaysHost {
@@ -37,6 +51,9 @@ export interface MonthDaysHost {
   read(day: string): boolean;
   /** The scroll that read other days has come to rest. */
   settled(): void;
+  readonly parts?: DayParts;
+  /** The day so many before one that is drawn, and how many that is, where not every date has one. */
+  before?(day: string, count: number): { readonly day: string; readonly count: number };
 }
 
 /** Where the list stands for a selection: what it was brought to, and where that was then. */
@@ -139,6 +156,12 @@ export class MonthDays {
   private _lead = LEAD_PX;
   /** Whether the list ends with its days, with no room above the first, and the last one as tall as it. */
   private _ends = false;
+  /** Whether nothing comes before the first day drawn, so that no room is left above it once at rest. */
+  begins = false;
+  /** The day the card brought to the top last, which stays able to stand there. */
+  private _set: string | null = null;
+  /** Where a scroll of the card's own to another day ends (`slideTo`). */
+  private _slides: number | null = null;
 
   constructor(private readonly _host: MonthDaysHost) {}
 
@@ -149,13 +172,13 @@ export class MonthDays {
 
   /** The list, where one is drawn. */
   get box(): HTMLElement | null {
-    return this._host.root().querySelector<HTMLElement>('.month-days');
+    return this._host.root().querySelector<HTMLElement>(this._host.parts?.box ?? '.month-days');
   }
 
   private _sections(box: HTMLElement): HTMLElement[] {
     return [
       ...box.querySelectorAll<HTMLElement>(
-        ':scope > .month-days-run > .month-days-month > [data-day]',
+        this._host.parts?.days ?? ':scope > .month-days-run > .month-days-month > [data-day]',
       ),
     ];
   }
@@ -164,16 +187,18 @@ export class MonthDays {
   private _measure(box: HTMLElement): Laid {
     const sections = this._sections(box);
     const last = sections[sections.length - 1];
+    const { parts } = this._host;
+    const topOf = (section: HTMLElement): number =>
+      parts
+        ? (section.querySelector<HTMLElement>(parts.top) ?? section).offsetTop - parts.under
+        : section.offsetTop;
     this._laid = {
       days: sections.map(dayOf),
-      tops: [
-        ...sections.map((section) => section.offsetTop),
-        ...(last ? [last.offsetTop + last.offsetHeight] : []),
-      ],
+      tops: [...sections.map(topOf), ...(last ? [last.offsetTop + last.offsetHeight] : [])],
       waits: new Set(sections.filter((each) => each.hasAttribute('data-waits')).map(dayOf)),
       // The tallest, as today's is where a to-do entry goes under its name.
       name: Math.max(
-        0,
+        parts?.name ?? 0,
         ...[...box.querySelectorAll<HTMLElement>('.month-day-list-heading')].map(
           (heading) => heading.offsetHeight,
         ),
@@ -226,6 +251,9 @@ export class MonthDays {
     const { days, tops } = this._measure(box);
     const index = days.indexOf(day);
     if (index < 0) return;
+    this._set = day;
+    this._fill(box);
+    this._slides = null;
     const top = tops[index];
     const height = tops[index + 1] - top;
     // Another box for the same day is the list drawn again, where the reader left it.
@@ -273,6 +301,7 @@ export class MonthDays {
     }
     this._leave(box);
     const { days, tops } = this._measure(box);
+    this._fill(box);
     const index = days.indexOf(place.day);
     if (index < 0) return;
     const moved = stood !== null && !this._touched && Math.abs(box.scrollTop - stood) >= 1;
@@ -320,18 +349,117 @@ export class MonthDays {
     this._pin(box);
   }
 
-  /** Makes the room above what it was, once the list is at rest and much of it was taken or given back. */
-  private _even(): void {
+  /**
+   * Makes the room above what it was, once the list is at rest and much of it was taken or given back;
+   * none where the days begin with the first.
+   */
+  even(): void {
     const box = this._place?.box;
-    const more = LEAD_PX - this._lead;
-    if (!box || this._ends || this._touched || Math.abs(more) < LEAD_PX / 2) return;
-    this._lead = LEAD_PX;
+    const lead = this.begins ? 0 : LEAD_PX;
+    const more = lead - this._lead;
+    const least = this.begins ? 1 : LEAD_PX / 2;
+    if (!box || this._ends || this._touched || this.scrolls || Math.abs(more) < least) return;
+    this._lead = lead;
     this._leave(box);
     const { days, tops } = this._measure(box);
     const place = this._place!;
     const at = box.scrollTop + more;
     this._place = { ...place, top: tops[days.indexOf(place.day)] ?? place.top + more, at };
     this._scrollTo(box, at);
+  }
+
+  /**
+   * Scrolls to a day drawn, which is read on the way there as by a hand.
+   *
+   * @param day - The day, `YYYY-MM-DD`
+   * @returns Whether it is drawn
+   */
+  slideTo(day: string): boolean {
+    const box = this.box;
+    if (!box) return false;
+    const { days, tops } = this._laid ?? this._measure(box);
+    const index = days.indexOf(day);
+    if (index < 0) return false;
+    this._slides = tops[index];
+    const behavior = prefersReducedMotion() ? 'instant' : 'smooth';
+    box.scrollTo?.({ top: tops[index], behavior });
+    this._settle();
+    return true;
+  }
+
+  /**
+   * Turns by the days in view: on to the first that isn't wholly, back so that the first in view is the
+   * next after the last.
+   *
+   * @param direction - `-1` for back, `1` for forward
+   * @param ends - Whether no day comes after the last one drawn
+   * @returns The day it went to, or null where the days drawn end before
+   */
+  turnDays(direction: -1 | 1, ends: boolean): string | null {
+    const box = this.box;
+    const { under = 0 } = this._host.parts ?? {};
+    if (!box) return null;
+    const { days, tops } = this._laid ?? this._measure(box);
+    const at = this._slides ?? box.scrollTop;
+    const view = box.clientHeight - under;
+    const now = dayAt(tops, at + 1);
+    let to = now + direction;
+    if (direction > 0) {
+      while (to < days.length && tops[to + 1] <= at + view + 1) to += 1;
+      if (!ends && (to >= days.length || tops[to] + view > tops[days.length])) return null;
+      // As far as it scrolls, with the last day at its foot.
+      const most = box.scrollHeight - box.clientHeight;
+      while (to > now && (to >= days.length || tops[to] > most)) to -= 1;
+    } else {
+      // One cut at the top is the first to come whole.
+      if (at > tops[now] + 1) to = now;
+      while (to > 0 && at - tops[to - 1] <= view + 1) to -= 1;
+      if (to <= 0 && !this.begins) return null;
+    }
+    const day = days[Math.max(0, to)] as string | undefined;
+    if (day === undefined || !this.slideTo(day)) return null;
+    return day;
+  }
+
+  /** The last day wholly in view, or the first where none is, `YYYY-MM-DD`; null before any is laid out. */
+  get lastInView(): string | null {
+    const box = this._place?.box;
+    const laid = this._laid;
+    if (!box || !laid || laid.days.length === 0) return null;
+    const at = this._slides ?? box.scrollTop;
+    const first = dayAt(laid.tops, at + laid.name / 2);
+    const end = at + box.clientHeight + 1;
+    let last = first;
+    while (last + 1 < laid.days.length && laid.tops[last + 2] <= end) last += 1;
+    return laid.days[last];
+  }
+
+  /**
+   * Which of the days drawn are in view, wholly or not.
+   *
+   * @returns Each day's box and whether it is
+   */
+  daysSeen(): ReadonlyArray<readonly [HTMLElement, boolean]> {
+    const box = this._place?.box;
+    if (!box) return [];
+    const { tops } = this._laid ?? this._measure(box);
+    const { under = 0 } = this._host.parts ?? {};
+    const from = box.scrollTop + under;
+    const until = box.scrollTop + box.clientHeight;
+    return this._sections(box).map((section, at) => [
+      section,
+      tops[at + 1] > from + 1 && tops[at] + under < until - 1,
+    ]);
+  }
+
+  /** Leaves as much room under the days as the one brought to the top needs to stay there. */
+  private _fill(box: HTMLElement): void {
+    if (!this._host.parts) return;
+    const { days, tops } = this._laid!;
+    const index = this._set === null ? -1 : days.indexOf(this._set);
+    const under = index < 0 ? 0 : box.clientHeight - (tops[days.length] - tops[index]);
+    const value = `${Math.max(0, Math.ceil(under))}px`;
+    if (box.style.getPropertyValue(ROOM) !== value) box.style.setProperty(ROOM, value);
   }
 
   /**
@@ -486,6 +614,7 @@ export class MonthDays {
    * (`styles/pinned.ts`); a name still in its place has nothing under it.
    */
   private _pin(box: HTMLElement): void {
+    if (this._host.parts) return;
     const { tops } = this._laid ?? this._measure(box);
     const at = box.scrollTop;
     const index = dayAt(tops, at);
@@ -501,7 +630,7 @@ export class MonthDays {
     const room = this._ends ? box.clientHeight : 0;
     for (const [name, px] of [
       [LEAD, this._lead],
-      [ROOM, room],
+      ...(this._host.parts ? [] : [[ROOM, room] as const]),
     ] as const) {
       const value = `${px}px`;
       if (box.style.getPropertyValue(name) !== value) box.style.setProperty(name, value);
@@ -553,7 +682,8 @@ export class MonthDays {
     clearTimeout(this._settling);
     this._settling = setTimeout(() => {
       this._settling = undefined;
-      this._even();
+      this._slides = null;
+      this.even();
       this._host.settled();
     }, TIMING.READING_SETTLED);
   }
@@ -564,7 +694,7 @@ export class MonthDays {
     const { days, tops, waits: waiting, name } = this._laid ?? this._measure(box);
     if (days.length === 0) return false;
     const { put } = this._place ?? {};
-    if (at + name / 2 < tops[0] && !this._ends) return this._readAbove(box);
+    if (at + name / 2 < tops[0] && !this._ends && !this.begins) return this._readAbove(box);
     // A day is read once its name has pushed the one before it halfway out.
     const index = dayAt(tops, at + name / 2);
     const day = days[index];
@@ -586,8 +716,11 @@ export class MonthDays {
     const at = box.scrollTop;
     const { days, tops, name } = this._laid!;
     const height = Math.max(name, 1, (tops[days.length] - tops[0]) / days.length);
-    const back = Math.max(1, Math.ceil((tops[0] - at - name / 2) / height));
-    const day = FormatUtils.getLocalDateKey(Dates.addDays(Paging.pageStart(days[0]), -back));
+    const count = Math.max(1, Math.ceil((tops[0] - at - name / 2) / height));
+    const { day, count: back } = this._host.before?.(days[0], count) ?? {
+      day: FormatUtils.getLocalDateKey(Dates.addDays(Paging.pageStart(days[0]), -count)),
+      count,
+    };
     const read = this._host.read(day);
     if (this._place) {
       const { put } = this._place;
@@ -610,6 +743,13 @@ export class MonthDays {
     this._laid = null;
     this._entered = null;
     if (this._place) this._place.box = null;
+  }
+
+  /** Takes what it wrote off the list, where something else is to scroll there. */
+  clear(): void {
+    const { box } = this;
+    for (const name of [LEAD, ROOM]) box?.style.removeProperty(name);
+    if (box) box.scrollTop = 0;
   }
 
   /** Forgets where the reader was, so the next draw stands at the day selected. */

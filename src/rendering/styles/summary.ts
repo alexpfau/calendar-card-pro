@@ -363,4 +363,30 @@ export const summaryStyles: CSSResult = css`
   .summary-day[data-stacked]:has(.summary-more) .summary-cell {
     clear: both;
   }
+
+  /* ===== The days without an end (summary-run.ts) =====
+   *
+   * What scrolls them is the events area, whose height is the card's and never what they take. The room
+   * above the first day drawn is what days added above take theirs from, and the room under the last
+   * lets the one the card opens on stand at the top. */
+  .summary-runs .content-container {
+    position: relative;
+    contain: size;
+    overflow-anchor: none;
+    scrollbar-width: none;
+  }
+
+  .content-container[data-goes-on] {
+    overscroll-behavior-y: contain;
+  }
+
+  .summary-run {
+    padding-block-start: max(0px, var(--calendar-card-month-days-lead, 0px));
+    margin-block-start: min(0px, var(--calendar-card-month-days-lead, 0px));
+    padding-block-end: var(--calendar-card-month-days-room, 0);
+  }
+
+  .summary-part > .day-table {
+    margin-bottom: var(--calendar-card-day-spacing);
+  }
 `;

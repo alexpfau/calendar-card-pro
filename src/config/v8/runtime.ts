@@ -109,6 +109,8 @@ export function viewBlock(
   if (place.mode === 'summary') {
     Object.assign(block, SUMMARY_LEAVES_OUT, { mode: 'summary' });
     take('lines');
+    const scroll = nearest(config, place, 'scroll');
+    if (scroll) block.summary_scroll = scroll.value;
     if (nearest(config, place, 'day_font_size')?.value == null) {
       block.day_font_size = SUMMARY_DAY_SIZE;
     }

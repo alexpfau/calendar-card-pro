@@ -804,11 +804,13 @@ export type SummaryLines = 0 | 1 | 2 | 3;
 
 /**
  * What `config/v8/runtime.ts` hands List in its block beside that, where Agenda is drawn as its
- * Summary: that it is, and `agenda.summary.lines`. No card in an older shape writes them.
+ * Summary: that it is, and `agenda.summary`'s own options. No card in an older shape writes them.
  */
 export interface SummaryBlock {
   mode?: 'summary';
   lines?: SummaryLines;
+  /** `agenda.summary.scroll`, by a name of its own: List's columns have a `scroll` in this block too. */
+  summary_scroll?: 'auto' | 'off';
 }
 
 /**

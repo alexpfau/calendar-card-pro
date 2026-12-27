@@ -290,9 +290,11 @@ export const LIST_OVERRIDE_KEYS = [
 export const LIST_ONLY_KEYS = [] as const;
 
 /** What `config/v8/runtime.ts` hands List in its block where it is drawn as Agenda's Summary. */
-export const LIST_SUMMARY_KEYS = ['mode', 'lines'] as const satisfies ReadonlyArray<
-  keyof Types.SummaryBlock
->;
+export const LIST_SUMMARY_KEYS = [
+  'mode',
+  'lines',
+  'summary_scroll',
+] as const satisfies ReadonlyArray<keyof Types.SummaryBlock>;
 
 /**
  * What `config/v8/runtime.ts` hands List in its block beside that: the options of v8's `agenda.list`
@@ -866,7 +868,8 @@ export function listsLatestFirst(config: Types.Config, view: Types.EffectiveView
 }
 
 /**
- * Whether List's columns scroll on, as `agenda.list.scroll` says it.
+ * Whether List's columns scroll on, as `agenda.list.scroll` says it, or Agenda's Summary, as
+ * `agenda.summary.scroll` does.
  *
  * @param value - The option as written: a bare `off` is a boolean in YAML
  * @returns `off` where it is, else `auto`

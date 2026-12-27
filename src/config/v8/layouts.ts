@@ -125,7 +125,7 @@ export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
     modes: {
       list: { view: 'list', own: LIST_V8_KEYS },
       day_cards: { view: 'column', own: [...COLUMN_V8_KEYS, ...COLUMN_ONLY_KEYS] },
-      summary: { view: 'list', own: ['lines'], skips: SUMMARY_IGNORED_KEYS },
+      summary: { view: 'list', own: ['lines', 'scroll'], skips: SUMMARY_IGNORED_KEYS },
     },
     opens: 'list',
     shared: ['weather'],

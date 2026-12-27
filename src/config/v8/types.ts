@@ -107,6 +107,8 @@ export type SummaryIgnoredKeys =
 export interface AgendaSummaryBlock extends Omit<Types.ListOverrides, SummaryIgnoredKeys> {
   /** Lines a day takes at most; 0 for all. */
   lines?: Types.SummaryLines;
+  /** Whether it fills a height it is given and scrolls on without an end. `off` keeps it to pages. */
+  scroll?: Exclude<AutoSwitch, 'on'>;
 }
 
 /** `agenda.day_cards`. */
