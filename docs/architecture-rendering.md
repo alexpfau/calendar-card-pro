@@ -308,8 +308,11 @@ where that is see-through, as the menus are (`surface.ts`).
   `--calendar-card-pinned-ground`. What it draws around itself, as a date's tail, inherits it.
 - **Two pixels past a row a fade begins at** (`PINNED_REACH`). The row's foot and the mask's edge are
   each rounded to the screen's pixels, up to two apart, and what scrolls would show unfaded between
-  them. A new pinned row with a fade under it takes this too, and tells the fade its height with
-  `ownSize`, never `offsetHeight`, which rounds.
+  them. It is there only while something fades under the row (`data-fades-under`, set by
+  `edge-fade.ts`). A new pinned row with a fade under it takes this too, and tells the fade its height
+  with `ownSize`, never `offsetHeight`, which rounds. Where several rows could stand at that edge, as
+  the months' names in Dates can, it isn't the row's: a strip of its own stays at the edge
+  (`.year-list::before`), so the other names cover no focus ring of the row under them.
 - **Full size** takes such a color on the window itself (`layWindow`) and hands it on as
   `--calendar-card-ground-under`, which the card's own ground then lies over, so nothing stands out
   inside it. An opaque theme's window is left to the stylesheet.

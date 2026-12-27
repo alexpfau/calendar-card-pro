@@ -3,7 +3,7 @@
 import { css } from 'lit';
 
 import { todayTileFill, todayTileInk } from '../rendering/month-marks';
-import { PINNED_GROUND, PINNED_REACH } from '../rendering/styles/pinned';
+import { PINNED_GROUND } from '../rendering/styles/pinned';
 
 export const datesStyles = css`
   /* Every size is one at the card's own text size and grows with it: 1em here is an event's title,
@@ -146,9 +146,25 @@ export const datesStyles = css`
     font-weight: 700;
     line-height: 1.3;
     ${PINNED_GROUND}
-    ${PINNED_REACH}
   }
 
+  /* The pixels under the name that stands at the area's edge (PINNED_REACH, styles/pinned.ts), as one
+     strip that stays there itself: every other month's name has a row right under it. It starts two
+     pixels up behind that name, since the two are rounded apart as well, and comes before all of
+     them, so the next name passes over it. */
+  .year-list::before {
+    position: sticky;
+    top: calc(var(--calendar-card-pinned-head-height, 2px) - 2px);
+    z-index: 2;
+    display: block;
+    height: 4px;
+    margin: 0 -8px -4px;
+    content: '';
+    pointer-events: none;
+    ${PINNED_GROUND}
+  }
+
+  .content-container[data-fades-under] .year-list::before,
   .content-container[data-scrolled-under] .year-dates-name {
     --calendar-card-pinned-ground: var(
       --calendar-card-ground,

@@ -2177,7 +2177,9 @@ describe('card stylesheet', () => {
     it('reaches two pixels under each row a fade begins at, where the two round apart', () => {
       // A row's foot and the fade's start are rounded to the screen's pixels each for itself, and
       // what scrolls showed between them in one position of two (backlog item 997).
-      const reach = `0 2px ${GROUND}`;
+      const reach = `0 var(--calendar-card-pinned-reach, 0) ${GROUND}`;
+      const faded = '.content-container[data-fades-under]';
+      expect(declared(faded, '--calendar-card-pinned-reach')).toBe('2px');
       const reaches = [cardStyles, datesStyles]
         .flatMap(({ cssText }) => declarations(cssText))
         .filter(({ property, value }) => property === 'box-shadow' && value === reach)
@@ -2188,8 +2190,23 @@ describe('card stylesheet', () => {
         '.column-grid[data-pinned] > .day-column .column-day-header::before',
         '.column-grid.with-lanes[data-pinned] > .lane-band',
         '.lane-matrix > .lane-heads[data-pinned]',
-        '.year-dates-name',
       ]);
+      // Every month in Dates has a name, and only the one at the edge has a fade under it: there a
+      // strip of its own stays, so no other covers the focus ring of the row right under it.
+      const dates = declarations(datesStyles.cssText);
+      const strip = Object.fromEntries(
+        dates
+          .filter(({ selectors }) => selectors.includes('.year-list::before'))
+          .map(({ property, value }) => [property, value]),
+      );
+      expect(strip).toMatchObject({
+        position: 'sticky',
+        top: 'calc(var(--calendar-card-pinned-head-height, 2px) - 2px)',
+        height: '4px',
+        margin: '0 -8px -4px',
+        'background-color': GROUND,
+      });
+      expect(dates.some(({ property }) => property === 'box-shadow')).toBe(false);
       // Under a wide month's weekdays their rule comes first; with lanes the band has the headers'.
       const month =
         '.content-container[data-scrolled-under] ' +

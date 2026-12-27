@@ -49,6 +49,15 @@ const SCROLLED = 'data-scrolled-under';
 /** Set on a region while something of it has scrolled past its start, under what stays there. */
 const SCROLLED_BESIDE = 'data-scrolled-beside';
 
+/**
+ * Set on a region while its fade at the top is long enough to be all but clear where it begins, which
+ * the ground of what stays there reaches into (`styles/pinned.ts` › `PINNED_REACH`).
+ */
+const FADES_UNDER = 'data-fades-under';
+
+/** How long that is, in CSS pixels. */
+const FADES_FROM = 8;
+
 /** The color what stays in place stands on, written on the region (`styles/pinned.ts`). */
 const GROUND = '--calendar-card-ground';
 
@@ -250,6 +259,8 @@ class Region {
   private _padding = '';
   /** Whether what it holds has scrolled under what is over it ({@link SCROLLED}). */
   private _under = false;
+  /** Whether it fades there ({@link FADES_UNDER}). */
+  private _fades = false;
   /** Whether it has scrolled under what stays at its start ({@link SCROLLED_BESIDE}). */
   private _beside = false;
   /** The card whose color the ground under what stays has, while there is one (`_ground`). */
@@ -546,6 +557,11 @@ class Region {
     this._followCard(under || beside);
 
     const asLine = waiting.length > 0 && drawsLines();
+    const fades = !asLine && long.top >= FADES_FROM;
+    if (fades !== this._fades) {
+      this._fades = fades;
+      this._element.toggleAttribute(FADES_UNDER, fades);
+    }
     const drawn = asLine ? `line ${this._waiting}` : SIDES.map((side) => px(long[side])).join();
     if (drawn === this._drawn) return;
     this._drawn = drawn;

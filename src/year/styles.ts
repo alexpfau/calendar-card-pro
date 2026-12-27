@@ -121,11 +121,12 @@ export const yearStyles = css`
     font-weight: 500;
   }
 
-  /* No wider than its column: the air beside the number gives way first. */
+  /* No wider than its column, since the air beside the number gives way first, and never narrower
+     than the number, which a browser's own larger text can draw wider than the day. */
   .year-date.today > b {
-    display: flex;
-    justify-content: center;
-    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 0.45em) auto minmax(0, 0.45em);
+    min-width: min-content;
     max-width: 100%;
     padding-block: 0.2em;
     border-radius: 0.45em;
@@ -135,10 +136,7 @@ export const yearStyles = css`
     font-weight: 700;
   }
 
-  .year-date.today > b::before,
-  .year-date.today > b::after {
-    flex: 0 1 auto;
-    width: 0.45em;
+  .year-date.today > b::before {
     content: '';
   }
 

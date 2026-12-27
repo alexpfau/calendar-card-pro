@@ -68,7 +68,7 @@ import {
 } from '../rendering/presentation';
 import { renderRowLock } from '../rendering/private-lock';
 import { renderCalendarsHidden, renderCardContent } from '../rendering/render';
-import { PINNED_GROUND, PINNED_REACH } from '../rendering/styles/pinned';
+import { PINNED_GROUND } from '../rendering/styles/pinned';
 import { EVENT_WASH_HOVER, WASH_GROUND } from '../rendering/styles/wash';
 import { stopCardGesture } from '../rendering/toolbar';
 import { graphemes } from '../todos/avatar';
@@ -118,7 +118,6 @@ const cardKit = () => ({
   FADE,
   fadeEdges,
   PINNED_GROUND,
-  PINNED_REACH,
   EVENT_WASH_HOVER,
   WASH_GROUND,
   PINNED_HEAD_HEIGHT_PROPERTY,

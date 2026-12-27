@@ -192,7 +192,7 @@ describe('a year’s name', () => {
 });
 
 describe('today’s tile over its days', () => {
-  it('is no wider than its column, and gives up the air beside the number first', () => {
+  it('is no wider than its column, but for a number that is, and gives up the air beside it first', () => {
     const own = declarations(yearStyles.cssText).filter(({ at }) => at.length === 0);
     const of = (selector: string) =>
       Object.fromEntries(
@@ -200,18 +200,18 @@ describe('today’s tile over its days', () => {
           .filter(({ selectors }) => selectors.includes(selector))
           .map(({ property, value }) => [property, value]),
       );
-    const tile = of('.year-date.today > b');
-    expect(tile).toMatchObject({ display: 'flex', 'min-width': '0', 'max-width': '100%' });
-    // Air of its own on neither side: nothing there could shrink, and a margin would let it out.
-    expect(Object.keys(tile).filter((key) => /^(margin|padding(-inline.*)?$)/.test(key))).toEqual(
-      [],
-    );
-    for (const side of ['::before', '::after']) {
-      expect(of(`.year-date.today > b${side}`)).toEqual({
-        flex: '0 1 auto',
-        width: '0.45em',
-        content: "''",
-      });
-    }
+    expect(of('.year-date.today > b')).toMatchObject({
+      display: 'grid',
+      // Air on either side that gives way, and the number, which doesn't.
+      'grid-template-columns': 'minmax(0, 0.45em) auto minmax(0, 0.45em)',
+      // Drawn larger by the browser itself, the number is wider than its day, and keeps its ground.
+      'min-width': 'min-content',
+      'max-width': '100%',
+    });
+    expect(
+      Object.keys(of('.year-date.today > b')).filter((key) =>
+        /^(margin|padding(-inline.*)?$)/.test(key),
+      ),
+    ).toEqual([]);
   });
 });
