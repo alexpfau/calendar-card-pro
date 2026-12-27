@@ -1,6 +1,7 @@
 /**
  * What a card with the mode menu works out while nothing about it changes: every row of the menu asks
- * what its mode would draw, and each answer is worked out once (`ModesController`).
+ * what its mode would draw, and each answer is worked out once (`ModesController`). Before, a redraw
+ * worked out two or three for a grid and three for a month, and eleven for a card opening on a day.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
