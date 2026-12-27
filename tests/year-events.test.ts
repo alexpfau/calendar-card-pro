@@ -133,14 +133,14 @@ it('leaves out what the filter and an entry’s conditions hide, without asking'
   expect(asked).toEqual([]);
 });
 
-it('keeps two years, and asks a third anew', async () => {
+it('keeps four years, and asks a fifth anew', async () => {
   const config = configOf('calendar.family');
-  for (const year of [2026, 2027, 2026]) {
+  for (const year of [2026, 2027, 2028, 2029, 2026]) {
     show(config, { year });
     await answerAll();
   }
   expect(years.events(viewer())).toHaveLength(1);
-  show(config, { year: 2028 });
+  show(config, { year: 2030 });
   expect(asked.splice(0)).toHaveLength(1);
   show(config, { year: 2026 });
   expect(asked, 'the year before the last is still there').toHaveLength(0);
