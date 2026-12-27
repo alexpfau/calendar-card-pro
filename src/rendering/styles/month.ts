@@ -984,6 +984,22 @@ export const monthStyles: CSSResult = css`
     border-block-end: 1px solid var(--calendar-card-month-rule);
   }
 
+  /* "Nov 1" on its mark is a little wider than its day (.month-first), and in the first and the last
+     column it stands over the days' edge. So what scrolls or slides them cuts them this much further
+     out, in the card's padding, and they stand where they stood. */
+  .month-view .content-container:has(.month-narrow) {
+    --calendar-card-month-reach: 8px;
+    box-sizing: border-box;
+    width: calc(100% + 2 * var(--calendar-card-month-reach));
+    margin-inline: calc(-1 * var(--calendar-card-month-reach));
+    padding-inline: var(--calendar-card-month-reach);
+  }
+
+  .month-narrow > .month-weeks {
+    margin-inline: calc(-1 * var(--calendar-card-month-reach, 0px));
+    padding-inline: var(--calendar-card-month-reach, 0px);
+  }
+
   .month-narrow.with-week-numbers > .month-weekdays,
   .month-narrow.with-week-numbers .month-week {
     grid-template-columns: var(--calendar-card-month-week-gutter) repeat(7, minmax(0, 1fr));
@@ -1835,7 +1851,7 @@ export const monthStyles: CSSResult = css`
   /* A pixel up, so the rule over the first week in view is not drawn under the one of the names. */
   .month-track-weeks {
     position: absolute;
-    inset-inline: 0;
+    inset-inline: var(--calendar-card-month-reach, 0px);
     top: calc(var(--calendar-card-month-week-px) * var(--calendar-card-month-from) - 1px);
   }
 

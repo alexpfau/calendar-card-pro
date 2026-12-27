@@ -2206,6 +2206,37 @@ describe('card stylesheet', () => {
     });
   });
 
+  describe('an opened day’s facts beside its date', () => {
+    it('wrap away whole where there is no room, the first of them too', () => {
+      // A flex line keeps its first item however little room it has, so the week number was cut
+      // under the way back (backlog item 1003). What stands first takes no room, its gap included.
+      expect(declared('.day-facts', 'flex-wrap')).toBe('wrap');
+      expect(declared('.day-facts', 'height')).toBe('24px');
+      expect(declared('.day-facts', 'gap')).toBe('0 10px');
+      expect(declared('.day-facts::before', 'content')).toBe("''");
+      expect(declared('.day-facts::before', 'width')).toBe('0');
+      expect(declared('.day-facts::before', 'margin-inline-end')).toBe('-10px');
+    });
+  });
+
+  describe('a narrow month’s first and last column', () => {
+    it('are cut in the card’s padding, where the mark on "Nov 1" ends', () => {
+      // The mark is up to 0.4em wider than its day (backlog item 1004). Whatever cuts it gives the
+      // room back inside, so no day moves.
+      const reach = 'var(--calendar-card-month-reach)';
+      const area = '.month-view .content-container:has(.month-narrow)';
+      expect(declared(area, '--calendar-card-month-reach')).toBe('8px');
+      expect(declared(area, 'box-sizing')).toBe('border-box');
+      expect(declared(area, 'width')).toBe(`calc(100% + 2 * ${reach})`);
+      expect(declared(area, 'margin-inline')).toBe(`calc(-1 * ${reach})`);
+      expect(declared(area, 'padding-inline')).toBe(reach);
+      const or = 'var(--calendar-card-month-reach, 0px)';
+      expect(declared('.month-narrow > .month-weeks', 'margin-inline')).toBe(`calc(-1 * ${or})`);
+      expect(declared('.month-narrow > .month-weeks', 'padding-inline')).toBe(or);
+      expect(declared('.month-track-weeks', 'inset-inline')).toBe(or);
+    });
+  });
+
   describe('the grid view box model', () => {
     it("gives a block's detail rows its whole width, as its title and time already have", () => {
       // The 12px end gutter list and column view keep on .location and .description took 12px
