@@ -102,7 +102,7 @@ In the visual editor it is **Scroll Through Dates**, on Agenda's **How It Opens*
   chosen in a Sections dashboard's **Layout** tab, a panel view, or full size.
 - **Only a height the card is given makes it scroll on;** a maximum just limits how tall its days make it. Without a set
   height a summary shows the days of `days_to_show`, on a phone as on a wide card.
-- **The heading** names the days in view. ‹ and › turn by as many as fit, **Today** comes back to where the card opens,
+- **The heading** names the month you are in. ‹ and › turn by as many as fit, **Today** comes back to where the card opens,
   and a day picked, or one a search found, goes to the top.
 - **Where nothing comes for a year,** a line says how far the card looked, such as "No events found until
   December 2027". With `show_empty_days` the days go on. If a calendar couldn't be loaded there, the line names it
