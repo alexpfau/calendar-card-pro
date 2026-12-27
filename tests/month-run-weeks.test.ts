@@ -1165,6 +1165,29 @@ describe('a list under the weeks of a card that is wide itself', () => {
       weeks: [cap, null, cap],
       list: [cap, null, cap],
     });
+    // A line of its own between holding the wide month and turning wide again, which closing the lists
+    // is not: 804 and 832 pixels.
+    const edge = await withLists({ mode: 'full_month', min_day_width: 110 });
+    const seen: unknown[] = [];
+    for (let press = 0; press < 4; press += 1) {
+      seen.push([form(edge), edge._cardSize('month').height]);
+      await toggleLists(edge);
+    }
+    expect(seen).toEqual([
+      ['wide', '760px'],
+      ['under', '760px'],
+      ['wide', '760px'],
+      ['under', '760px'],
+    ]);
+    // Narrow without them, it is narrow until it has the width again.
+    const forms: string[] = [];
+    for (const width of [803, 831, 832]) {
+      await sized(edge, width);
+      forms.push(`${width} ${form(edge)}`);
+    }
+    expect(forms).toEqual(['803 under', '831 under', '832 wide']);
+    document.body.replaceChildren();
+    localStorage.clear();
     // One narrow by a line of its own has no Full Month to come back to.
     const own = await mount({ mode: 'full_month', min_day_width: 120 }, 800);
     expect([form(own), own._cardSize('month').height]).toEqual(['under', cap]);

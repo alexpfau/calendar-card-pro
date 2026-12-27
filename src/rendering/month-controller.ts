@@ -167,6 +167,12 @@ export class MonthController {
   private readonly _form = new WideLine.WideForm();
 
   /**
+   * The form the card's own width gives it, as with the to-do lists closed. It has a memory of its own: a
+   * month seen narrow beside the lists has not been narrow without them.
+   */
+  private readonly _aloneForm = new WideLine.WideForm();
+
+  /**
    * Whether Full Month has the height it needs in one a host sets (`syncMonthRoom`): it has until a
    * reading says otherwise.
    */
@@ -1408,7 +1414,10 @@ export class MonthController {
     const read = this._runsOn ? this.monthSelectedDay() : null;
     this._cardForm.fit(cardPx);
     this._besideForm.fit(widthPx);
-    const moved = this._form.fit(widthPx, ViewConfig.monthWideLine(this._host.config()));
+    const line = ViewConfig.monthWideLine(this._host.config());
+    this._aloneForm.fit(cardPx, line);
+    if (widthPx >= cardPx && !this._aloneForm.narrow) this._form.forget();
+    const moved = this._form.fit(widthPx, line);
     if (!moved && beside === this.listsBeside && under === this._underAsked) return false;
     Logger.debug(`Month ${this.monthNarrow ? 'narrow' : 'wide'} at ${Math.round(widthPx)}px`);
     this._holdMonthFocus();
@@ -1523,12 +1532,7 @@ export class MonthController {
 
   /** Whether the month is small for want of the width that open to-do lists take, and nothing else. */
   private get _narrowForLists(): boolean {
-    const line = ViewConfig.monthWideLine(this._host.config());
-    return (
-      this._form.narrow &&
-      this._cardWidthPx !== null &&
-      this._form.wouldBeWide(this._cardWidthPx, line)
-    );
+    return this._form.narrow && !this._aloneForm.narrow;
   }
 
   /**
@@ -2127,6 +2131,7 @@ export class MonthController {
     if (!this.drawsNarrowMonth) return;
     const small = this._host.renderRoot().querySelector('.month-container.month-narrow');
     this._form.seen(small);
+    this._aloneForm.seen(small);
     this._cardForm.seen(small);
     if (!this.listsBeside) this._besideForm.seen(small);
   }
