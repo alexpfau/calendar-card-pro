@@ -147,9 +147,8 @@ export function unsetWord(
       const on = where.workspace && PROGRESS_BAR_DEPENDS_ON[where.workspace];
       return t('value.depends_on', { label: on ? label(on) : t('layouts.layout') });
     }
-    // Column List's columns grow with the text while nobody sets them.
     case 'column_width':
-      return t('list.scroll.option.auto.label');
+      return ViewConfig.COLUMN_LIST_WIDTH;
     // Month's narrow form follows the card's Card Height and its cap, and so does a compact List.
     case 'narrow_card_height':
     case 'compact_card_height':

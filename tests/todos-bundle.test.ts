@@ -313,6 +313,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   254: ['b7f831506edd62f7'],
   // How far List's endless columns looked for events, at either end (backlog item 989).
   255: ['3fe21e7495f53662'],
+  // Column List's name and line, where List in Columns had them.
+  256: ['c33984f684200bfa'],
 };
 
 describe('the kit version', () => {

@@ -966,7 +966,7 @@
   "time_grid.max_simultaneous_events": "Daugiausia įvykių greta",
   "time_grid.max_simultaneous_events.helper": "Likusieji susitraukia į +N bloką krašte.",
   "list.column_width": "Stulpelio plotis",
-  "list.column_width.helper": "Kiekvienas stulpelis bet kurioje kortelėje yra tokio pločio; platesnė rodo jų daugiau. Nenustačius priklauso nuo teksto dydžio.",
+  "list.column_width.helper": "Kiekvienas stulpelis bet kurioje kortelėje yra tokio pločio; platesnė rodo jų daugiau. Nenustačius – 260px, su didesniu tekstu daugiau.",
   "list.column_width.aliases": "sąrašas stulpeliais, laikraštis, du stulpeliai, keli stulpeliai, plati kortelė, planšetė",
   "list.scroll": "Slinkti per dienas",
   "list.scroll.helper": "„Automatinis“: stulpeliai slenka toliau per visas dienas, pirmyn ir atgal, kad ir koks būtų rodomų dienų skaičius. „Išjungta“: jie rodo tiek dienų, puslapis po puslapio.",

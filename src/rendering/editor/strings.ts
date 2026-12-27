@@ -2024,7 +2024,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Options one of Agenda's modes has to itself, labeled under `list` (`schemas/common.ts` › `blockScope`).
   'list.column_width': 'Column Width',
   'list.column_width.helper':
-    'Every column is this wide on any card; a wider card shows more of them. Unset, it goes by the text size.',
+    'Every column is this wide on any card; a wider card shows more of them. Unset, it is 260px, and more with larger text.',
   'list.column_width.aliases':
     'list in columns, two columns, multiple columns, wide card, tablet, newspaper',
   'list.scroll': 'Scroll Through Dates',

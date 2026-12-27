@@ -107,7 +107,7 @@ the configuration.
   request generation discards the responses of pages passed by. Storage is under
   [What the Browser Stores](/architecture-data#what-the-browser-stores).
 - **List's columns** turn by what was read rather than by the page's days
-  (`ListColumnsController.turnColumns`; see [List in Columns](/architecture-rendering#list-in-columns)).
+  (`ListColumnsController.turnColumns`; see [Column List](/architecture-rendering#column-list)).
 - **A month's pages.** Arrows, swipes, the picker and Page Up and Page Down step whole months, from
   the month the heading names, each keyed by its 1st.
 - **Arriving.** A page a swipe asked for slides in `UI.SWIPE_ARRIVAL_OFFSET` from the side the
@@ -208,26 +208,24 @@ How a layout is drawn, how many days or weeks of it, and its lanes, chosen besid
   without a row is read and kept, and offered to nobody. The order is that of `layouts.ts` ›
   `LAYOUTS`, which the editor's pages and lists go by as well; the upgrade has one of its own, since
   devices' choices are kept under what it writes.
-- **List in Columns is a row and no mode** (`choiceRow`, `ModesController._drawnChoice`). List draws it,
-  and the YAML says it with `agenda.list.columns` alone. A pick of it is `Picks.columns: 'picked'`,
-  which takes List's lanes out of the configuration drawn for as long as the columns fit, and List is
-  drawn with them again where they don't. `true` is what the menu kept while it had a switch for
-  columns, and still gives way to lanes. A pick of List is `false`, or nothing where the author's List
-  is in one column or in lanes. Turning the lanes off never brings the author's columns
-  (`_besideLanes`).
-- **Whether it fits** is asked of List as it would be with columns, a sidebar that opens by itself
-  already out of their way (`CalendarCardPro._columnsWidth`). While Agenda draws another mode the
-  height is judged only as the menu opens (`ListColumnsController.look`), by List's own `height` and
+- **Column List without the room is List.** `ModesController.settleShown` puts List in its place
+  (`ShownFrom.oneColumn`), so the card draws from List's own lines, its lanes and its height among them,
+  and the menu checks List and says what Column List waits for. `ViewConfig.isColumnList` therefore says
+  whether columns are drawn, and `asksColumnList` whether they are asked for.
+- **Whether it fits** is asked of Column List as it would be drawn, a sidebar that opens by itself
+  already out of their way (`CalendarCardPro._columnsWidth`). While Agenda draws Day Cards or its
+  Summary the height is judged only as the menu opens (`ListColumnsController.look`), by Column List's own `height` and
   `max_height` rather than that mode's (`lengthIn`), so every mode's menu says the same. A percentage
   is one of the card's height where that is given, by a Sections slot, a panel or `card_height`, and
   counts for nothing on a card as high as its days. Whatever is drawn in the end is what is said aloud
   (`ModesController.sayRange`).
-- **Its name yields to the filter's chips.** It is twice as long as List's, whose place it takes, so
+- **Its name yields to the filter's chips.** It is longer than List's, so
   the chips are measured beside its pictogram, and the name is said where they leave it the room
   (`FilterController.modeForm`).
-- **List and Summary are one view,** `list`, whose block says which of them it draws. So a pick between
+- **List, Column List and Summary are one view,** `list`, whose block says which of them it draws. So a pick between
   them changes the configuration and not the view: `SwitcherController.chooseLayout` takes the mode
-  as well, and `ModesController._drawnMode` reads it back from `ViewConfig.summaryLines`.
+  as well, and `ModesController._drawnMode` reads it back from `ViewConfig.summaryLines` and
+  `ViewConfig.isColumnList`.
 - **Picks are configuration.** `config/v8/shown.ts` lays what a device picked over the author's
   configuration in v8's shape, before `toRuntime` makes the views' blocks of it, so everything
   downstream reads a card as if its author had written the pick. The card's `config` is that result

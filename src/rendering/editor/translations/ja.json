@@ -973,7 +973,7 @@
   "time_grid.max_simultaneous_events": "横に並べる予定の最大数",
   "time_grid.max_simultaneous_events.helper": "残りの予定は、端の「+N」のブロックにまとめられます。",
   "list.column_width": "列の幅",
-  "list.column_width.helper": "どのカードでも、すべての列がこの幅になります。幅の広いカードほど多くの列を表示します。未設定のときは文字の大きさに合わせます。",
+  "list.column_width.helper": "どのカードでも、すべての列がこの幅になります。幅の広いカードほど多くの列を表示します。未設定のときは260pxで、文字が大きいほど広くなります。",
   "list.column_width.aliases": "リストの段組み, 新聞, 2列, 複数列, 幅の広いカード, タブレット",
   "list.scroll": "日付をスクロール",
   "list.scroll.helper": "「自動」では、「表示日数」に関係なく、列が前後のすべての日へ続けてスクロールします。「オフ」では、「表示日数」の分をページ単位で表示します。",

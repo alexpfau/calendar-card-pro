@@ -968,7 +968,7 @@
   "time_grid.max_simultaneous_events": "Flest hendelser side ved side",
   "time_grid.max_simultaneous_events.helper": "Resten samles i en +N-blokk i kanten.",
   "list.column_width": "Kolonnebredde",
-  "list.column_width.helper": "Alle kolonner er så brede på alle kort; et bredere kort viser flere. Uten verdi følger den tekststørrelsen.",
+  "list.column_width.helper": "Alle kolonner er så brede på alle kort; et bredere kort viser flere. Uten verdi er den 260px, og mer med større tekst.",
   "list.column_width.aliases": "liste i kolonner, avis, to kolonner, flere kolonner, bredt kort, nettbrett",
   "list.scroll": "Rull gjennom dagene",
   "list.scroll.helper": "Automatisk: Kolonnene ruller videre gjennom alle dagene, fremover og bakover, uansett hva Dager å vise sier. Av: De viser så mange dager, side for side.",

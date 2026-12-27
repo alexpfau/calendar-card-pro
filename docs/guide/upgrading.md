@@ -200,24 +200,24 @@ These hold for every layout.
 You don't have to change a line: the card reads the old ones, and the visual editor writes the new ones the first
 time you save. This is for YAML you keep by hand. The same goes for lines under `overlay:`.
 
-| In v7                                                                | In v8                                                                                            |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `view: list`                                                         | `view: agenda`                                                                                   |
-| `view: column`                                                       | `view: agenda` and `agenda → mode: day_cards`                                                    |
-| `view: grid`                                                         | `view: time_grid`                                                                                |
-| `list`                                                               | `agenda → list`; what only a List reads, such as `compact_events_to_show`, may stand in `agenda` |
-| `column`                                                             | `agenda → day_cards`; what List and Day Cards share, in `agenda`                                 |
-| `time_grid → min_day_width`, `min_days_to_show`, `min_days_fallback` | `time_grid → days → min_day_width` and so on                                                     |
-| `month → start: week`                                                | `month → mode: weeks`                                                                            |
-| `month → weeks: 4`                                                   | `month → weeks → count: 4`                                                                       |
-| `month → narrow_card_height`, `narrow_card_max_height`               | `month → day_list → narrow_card_height` and so on                                                |
-| `toolbar → view_switcher_layouts: [list, column, grid]`              | `views: [agenda, time_grid]`                                                                     |
-| `toolbar → view_switcher_layouts: [list, grid]`                      | the same, and `agenda → modes: [list, summary]`                                                  |
-| `todos → view_in: full_size`                                         | `views` without `todos`, and `overlay → views` with it                                           |
-| `entities`, `todo_lists`                                             | `calendars` and `todo_lists` of each entry in `profiles`                                         |
-| a calendar's `accent_color`                                          | its `color` under a profile                                                                      |
-| a calendar's `color`                                                 | its `event_color` under a profile                                                                |
-| `weather` with an `entity`                                           | `weather_entity`, and `weather` in each layout's block                                           |
+| In v7                                                                | In v8                                                                                                         |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `view: list`                                                         | `view: agenda`                                                                                                |
+| `view: column`                                                       | `view: agenda` and `agenda → mode: day_cards`                                                                 |
+| `view: grid`                                                         | `view: time_grid`                                                                                             |
+| `list`                                                               | `agenda → list`; what only a List reads, such as `compact_events_to_show`, may stand in `agenda`              |
+| `column`                                                             | `agenda → day_cards`; what List and Day Cards share, in `agenda`                                              |
+| `time_grid → min_day_width`, `min_days_to_show`, `min_days_fallback` | `time_grid → days → min_day_width` and so on                                                                  |
+| `month → start: week`                                                | `month → mode: weeks`                                                                                         |
+| `month → weeks: 4`                                                   | `month → weeks → count: 4`                                                                                    |
+| `month → narrow_card_height`, `narrow_card_max_height`               | `month → day_list → narrow_card_height` and so on                                                             |
+| `toolbar → view_switcher_layouts: [list, column, grid]`              | `views: [agenda, time_grid]`                                                                                  |
+| `toolbar → view_switcher_layouts: [list, grid]`                      | the same, and `agenda → modes: [list, summary]`; add `column_list` to offer [that](/features/column-list) too |
+| `todos → view_in: full_size`                                         | `views` without `todos`, and `overlay → views` with it                                                        |
+| `entities`, `todo_lists`                                             | `calendars` and `todo_lists` of each entry in `profiles`                                                      |
+| a calendar's `accent_color`                                          | its `color` under a profile                                                                                   |
+| a calendar's `color`                                                 | its `event_color` under a profile                                                                             |
+| `weather` with an `entity`                                           | `weather_entity`, and `weather` in each layout's block                                                        |
 
 Then write `config_version: 8`. **One thing changes with that line:** a value for the whole card now reaches every
 layout that has none of its own. Before, Day Cards, Grid and Month kept some defaults over it, such as Grid's 12px

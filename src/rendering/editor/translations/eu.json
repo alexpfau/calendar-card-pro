@@ -1030,7 +1030,7 @@
   "time_grid.max_simultaneous_events": "Elkarren ondoko gertaeren gehienezko kopurua",
   "time_grid.max_simultaneous_events.helper": "Gainerakoak +N bloke batean biltzen dira ertzean.",
   "list.column_width": "Zutabearen zabalera",
-  "list.column_width.helper": "Zutabe guztiek zabalera hau dute edozein txarteletan; txartel zabalago batek gehiago erakusten ditu. Ezarri gabe, testuaren tamainaren araberakoa da.",
+  "list.column_width.helper": "Zutabe guztiek zabalera hau dute edozein txarteletan; txartel zabalago batek gehiago erakusten ditu. Ezarri gabe 260px da, gehiago testu handiagoarekin.",
   "list.column_width.aliases": "zerrenda zutabeetan, egunkaria, bi zutabe, hainbat zutabe, txartel zabala, tableta",
   "list.scroll": "Korritu egunetan zehar",
   "list.scroll.helper": "Automatikoa: zutabeek egun guztietan zehar jarraitzen dute, aurrera eta atzera, «Erakutsi beharreko egunak» aukerak dioena diola. Desaktibatuta: egun horiek erakusten dituzte, orriz orri.",

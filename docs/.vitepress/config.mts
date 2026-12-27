@@ -122,6 +122,7 @@ const LAYOUTS = [
   { text: 'Choose a Layout', link: '/features/layouts' },
   { text: 'Agenda', link: '/features/agenda' },
   { text: 'List', link: '/features/list-view' },
+  { text: 'Column List', link: '/features/column-list' },
   { text: 'Day Cards', link: '/features/column-view' },
   { text: 'Summary', link: '/features/summary-view' },
   { text: 'Grid', link: '/features/grid-view' },

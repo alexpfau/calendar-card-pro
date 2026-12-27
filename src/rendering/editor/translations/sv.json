@@ -967,7 +967,7 @@
   "time_grid.max_simultaneous_events": "Flest händelser sida vid sida",
   "time_grid.max_simultaneous_events.helper": "Resten fälls ihop till ett +N-block vid kanten.",
   "list.column_width": "Kolumnbredd",
-  "list.column_width.helper": "Varje kolumn är så bred på alla kort; ett bredare kort visar fler. Utan värde följer den textstorleken.",
+  "list.column_width.helper": "Varje kolumn är så bred på alla kort; ett bredare kort visar fler. Utan värde är den 260px, mer med större text.",
   "list.column_width.aliases": "lista i kolumner, tidning, två kolumner, flera kolumner, brett kort, surfplatta",
   "list.scroll": "Rulla genom dagarna",
   "list.scroll.helper": "Automatiskt: kolumnerna rullar vidare genom alla dagar, framåt och bakåt, vad Dagar att visa än säger. Av: de visar så många dagar, sida för sida.",

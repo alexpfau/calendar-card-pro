@@ -966,7 +966,7 @@
   "time_grid.max_simultaneous_events": "Visvairāk notikumu blakus",
   "time_grid.max_simultaneous_events.helper": "Pārējie sakļaujas +N blokā malā.",
   "list.column_width": "Kolonnas platums",
-  "list.column_width.helper": "Katra kolonna jebkurā kartē ir tik plata; platāka karte rāda to vairāk. Ja nav iestatīts, tas atkarīgs no teksta lieluma.",
+  "list.column_width.helper": "Katra kolonna jebkurā kartē ir tik plata; platāka karte rāda to vairāk. Ja nav iestatīts, tas ir 260px, ar lielāku tekstu vairāk.",
   "list.column_width.aliases": "saraksts kolonnās, avīze, divas kolonnas, vairākas kolonnas, plata karte, planšete",
   "list.scroll": "Ritināt cauri dienām",
   "list.scroll.helper": "„Automātiski“: kolonnas ritinās tālāk pa visām dienām, uz priekšu un atpakaļ, lai kāds būtu rādāmo dienu skaits. „Izslēgts“: tās rāda tik dienu, lapu pa lapai.",

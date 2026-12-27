@@ -968,7 +968,7 @@
   "time_grid.max_simultaneous_events": "Maximale Termine nebeneinander",
   "time_grid.max_simultaneous_events.helper": "Die übrigen werden zu einem +N-Block am Rand zusammengefasst.",
   "list.column_width": "Spaltenbreite",
-  "list.column_width.helper": "So breit ist jede Spalte auf jeder Karte; eine breitere Karte zeigt mehr davon. Ohne Wert richtet sie sich nach der Textgröße.",
+  "list.column_width.helper": "So breit ist jede Spalte auf jeder Karte; eine breitere Karte zeigt mehr davon. Ohne Wert sind es 260px, mit größerem Text mehr.",
   "list.column_width.aliases": "Liste in Spalten, Zeitung, zwei Spalten, mehrere Spalten, breite Karte, Tablet",
   "list.scroll": "Durch die Tage scrollen",
   "list.scroll.helper": "Automatisch: Die Spalten laufen durch alle Tage weiter, vor und zurück, egal was bei „Angezeigte Tage“ steht. Aus: Sie zeigen die angezeigten Tage, Seite für Seite.",

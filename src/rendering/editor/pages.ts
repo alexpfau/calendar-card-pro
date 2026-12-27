@@ -127,7 +127,7 @@ export function isBorrowed(appearance: Appearance): appearance is 'copy' | 'refe
  * page, drawn while a tap or a hold opens it; `todos-full-size-link` is the same line, drawn while
  * Offered On keeps the To-dos view for the card opened full size and something opens it;
  * `lane-spaces` says how several things that are no person take one lane, while some have lanes apart;
- * `endless-columns` that List in Columns goes by no number of days, on a card whose List has them;
+ * `endless-columns` that Column List goes by no number of days, where it scrolls on;
  * `todo-facts` is what a to-do list can do, read from Home Assistant; `rules` is a calendar entry's
  * rules (`rules.ts`).
  */

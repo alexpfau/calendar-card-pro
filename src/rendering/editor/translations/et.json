@@ -966,7 +966,7 @@
   "time_grid.max_simultaneous_events": "Kõige rohkem sündmusi kõrvuti",
   "time_grid.max_simultaneous_events.helper": "Ülejäänud koondatakse serva +N-plokiks.",
   "list.column_width": "Veeru laius",
-  "list.column_width.helper": "Iga veerg on igal kaardil nii lai; laiem kaart näitab neid rohkem. Määramata sõltub see teksti suurusest.",
+  "list.column_width.helper": "Iga veerg on igal kaardil nii lai; laiem kaart näitab neid rohkem. Määramata on see 260px, suurema tekstiga rohkem.",
   "list.column_width.aliases": "loetelu veergudes, ajaleht, kaks veergu, mitu veergu, lai kaart, tahvelarvuti",
   "list.scroll": "Päevade kerimine",
   "list.scroll.helper": "Automaatne: veerud jätkuvad läbi kõigi päevade, edasi ja tagasi, olenemata kuvatavate päevade arvust. Väljas: need näitavad seda arvu päevi, lehekülje kaupa.",

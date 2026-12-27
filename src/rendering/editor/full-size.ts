@@ -380,9 +380,12 @@ export function fullSizeLayoutsOwn(
 }> {
   if (path.length !== 1) return [];
   const block = raw[FULL_SIZE_KEY];
-  // Summary draws in List's view, with lines of its own.
-  const summary = atPath(block, [HELD, 'agenda', 'summary', path[0]]);
-  const place = { layout: 'agenda', mode: 'summary' } as const;
+  // Column List and Summary draw in List's view, with lines of their own.
+  const ofModes = (['column_list', 'summary'] as const).flatMap((mode) => {
+    const place = { layout: 'agenda', mode } as const;
+    const value = atPath(block, [HELD, 'agenda', mode, path[0]]);
+    return value === undefined ? [] : [{ view: viewOf(place)!, place, value }];
+  });
   const layouts = VIEWS.flatMap((view) => {
     const blockKey = viewBlockFor(view)?.blockKey;
     if (blockKey === undefined || routeForKey(path[0], view) !== 'block') return [];
@@ -391,9 +394,7 @@ export function fullSizeLayoutsOwn(
       (isConfigBlock(block) ? fromAgenda(block, view, path[0])?.value : undefined);
     return value === undefined ? [] : [{ view, value }];
   });
-  return summary === undefined
-    ? layouts
-    : [{ view: viewOf(place)!, place, value: summary }, ...layouts];
+  return [...ofModes, ...layouts];
 }
 
 /** What the full-size card opens with, as the lines leading to its page name it. */

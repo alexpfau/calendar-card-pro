@@ -964,7 +964,7 @@
   "time_grid.max_simultaneous_events": "Numero massimo di eventi affiancati",
   "time_grid.max_simultaneous_events.helper": "Gli altri si comprimono in un blocco +N sul bordo.",
   "list.column_width": "Larghezza colonna",
-  "list.column_width.helper": "Ogni colonna è larga così su qualsiasi scheda; una più larga ne mostra di più. Se non impostata, dipende dalla dimensione del testo.",
+  "list.column_width.helper": "Ogni colonna è larga così su qualsiasi scheda; una più larga ne mostra di più. Se non impostata è 260px, di più con testo più grande.",
   "list.column_width.aliases": "lista in colonne, giornale, due colonne, più colonne, scheda larga, tablet",
   "list.scroll": "Scorri tra i giorni",
   "list.scroll.helper": "Automatico: le colonne proseguono in tutti i giorni, avanti e indietro, qualunque sia «Giorni da mostrare». Disattivato: mostrano quei giorni, una pagina alla volta.",

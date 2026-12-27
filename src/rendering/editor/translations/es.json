@@ -1029,7 +1029,7 @@
   "time_grid.max_simultaneous_events": "Máximo de eventos uno al lado del otro",
   "time_grid.max_simultaneous_events.helper": "El resto se agrupa en un bloque +N en el borde.",
   "list.column_width": "Ancho de columna",
-  "list.column_width.helper": "Cada columna tiene este ancho en cualquier tarjeta; una más ancha muestra más. Sin establecer, depende del tamaño del texto.",
+  "list.column_width.helper": "Cada columna tiene este ancho en cualquier tarjeta; una más ancha muestra más. Sin establecer son 260px, más con texto más grande.",
   "list.column_width.aliases": "lista en columnas, periódico, dos columnas, varias columnas, tarjeta ancha, tableta",
   "list.scroll": "Desplazarse por los días",
   "list.scroll.helper": "Automático: las columnas siguen por todos los días, hacia delante y hacia atrás, diga lo que diga «Días que mostrar». Desactivado: muestran esos días, página a página.",

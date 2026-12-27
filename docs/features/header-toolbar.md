@@ -101,12 +101,12 @@ On a phone the switcher is one button with a menu. `view_switcher: false` turns 
 The button beside the arrows says how the layout is drawn, such as "List" or "5 Days · Lanes". Press it to change that on
 this device:
 
-| Layout     | What it offers                                                                                                                                                          |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Agenda** | [List](/features/list-view), [List in Columns](/features/list-view#list-in-columns), [Day Cards](/features/column-view) or [Summary](/features/summary-view), and lanes |
-| **Grid**   | [One day or several](/features/grid-view#one-day-or-several), and [lanes](/features/lanes)                                                                              |
-| **Month**  | [Full Month, Weeks or Day List](/features/month-view#full-month-weeks-day-list)                                                                                         |
-| **Year**   | [Planner, Month Columns or Dates](/features/year-view#planner-month-columns-dates)                                                                                      |
+| Layout     | What it offers                                                                                                                                        |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Agenda** | [List](/features/list-view), [Column List](/features/column-list), [Day Cards](/features/column-view) or [Summary](/features/summary-view), and lanes |
+| **Grid**   | [One day or several](/features/grid-view#one-day-or-several), and [lanes](/features/lanes)                                                            |
+| **Month**  | [Full Month, Weeks or Day List](/features/month-view#full-month-weeks-day-list)                                                                       |
+| **Year**   | [Planner, Month Columns or Dates](/features/year-view#planner-month-columns-dates)                                                                    |
 
 Under the modes, − and + show fewer or more days, weeks or months, and **Auto** goes back to the card's own number.
 
@@ -130,8 +130,8 @@ toolbar:
   mode_button: true
 ```
 
-What needs more room is named at the foot of the menu, such as "Needs a wider card: List in Columns". Where the filter's
-chips leave no room for a name as long as List in Columns, the button shows its pictogram.
+What needs more room is named at the foot of the menu, such as "Needs a wider card: Column List". Where the filter's
+chips leave no room for its name, the button shows its pictogram.
 
 There is no button where there is nothing to choose, as on a card too narrow for a second mode. Where lanes would be the only choice, it is there only on a
 v8 card with a `lanes` line.
@@ -270,15 +270,15 @@ to-do sidebar. Your YAML and other devices never change.
 
 **Editing the card keeps these choices.** Only what was chosen for a setting you change starts over, on every device:
 
-| When you change                                                      | This starts over                    |
-| -------------------------------------------------------------------- | ----------------------------------- |
-| `view`                                                               | the layout picked                   |
-| a layout's `mode`                                                    | the mode picked there               |
-| `days_to_show`, or `month → weeks → count`                           | the number asked for                |
-| `lanes` for a layout or a mode, or `agenda → list → columns`         | lanes, or columns, turned on or off |
-| a profile's `hidden_by_default`                                      | whether that profile is hidden      |
-| a profile's `lane`                                                   | whether it has a lane of its own    |
-| `todos → sidebar`, `sidebar_mode`, `sidebar_width` or `default_sort` | the same of the to-dos              |
+| When you change                                                      | This starts over                 |
+| -------------------------------------------------------------------- | -------------------------------- |
+| `view`                                                               | the layout picked                |
+| a layout's `mode`                                                    | the mode picked there            |
+| `days_to_show`, or `month → weeks → count`                           | the number asked for             |
+| `lanes` for a layout or a mode                                       | lanes turned on or off           |
+| a profile's `hidden_by_default`                                      | whether that profile is hidden   |
+| a profile's `lane`                                                   | whether it has a lane of its own |
+| `todos → sidebar`, `sidebar_mode`, `sidebar_width` or `default_sort` | the same of the to-dos           |
 
 [Full size](/features/actions#opening-the-card-full-size) remembers its own layout, mode, number of days, lanes and columns, apart
 from the card's. Who has a lane is the same in both. The filter and the sidebar start there as they are on the card.

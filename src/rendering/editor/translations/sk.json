@@ -967,7 +967,7 @@
   "time_grid.max_simultaneous_events": "Najviac udalostí vedľa seba",
   "time_grid.max_simultaneous_events.helper": "Zvyšok sa zbalí do bloku +N pri okraji.",
   "list.column_width": "Šírka stĺpca",
-  "list.column_width.helper": "Každý stĺpec je na každej karte taký široký; širšia karta ich zobrazuje viac. Bez hodnoty závisí od veľkosti textu.",
+  "list.column_width.helper": "Každý stĺpec je na každej karte taký široký; širšia karta ich zobrazuje viac. Bez hodnoty je to 260px, s väčším textom viac.",
   "list.column_width.aliases": "zoznam v stĺpcoch, noviny, dva stĺpce, viac stĺpcov, široká karta, tablet",
   "list.scroll": "Posúvanie dní",
   "list.scroll.helper": "Automaticky: stĺpce sa posúvajú ďalej cez všetky dni, dopredu aj dozadu, nech je v Zobrazovaných dňoch čokoľvek. Vypnuté: zobrazujú toľko dní, stranu po strane.",

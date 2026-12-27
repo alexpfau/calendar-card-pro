@@ -267,8 +267,7 @@ show_month: false
 tap_action:
   action: overlay
 agenda:
-  list:
-    columns: auto
+  mode: column_list
 ```
 
 Swap `calendar.family` for one of your own `calendar.*` entities and you have a working card. The
