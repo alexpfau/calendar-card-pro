@@ -4602,15 +4602,16 @@ export function monthScroll(config: Types.Config): 'auto' | 'on' | 'off' {
 
 /**
  * Whether the Day List under a small month runs through every day, which `month → day_list →
- * narrow_scroll` says: `auto` full size alone, where no page waits behind it for the scroll.
+ * narrow_scroll` says: `auto` at full size, where no page waits behind it for the scroll, and on a wide
+ * card (`MonthController._underAsked`).
  *
  * @param config - Configuration holding the `month:` block, merged or resolved for month
- * @param fullSize - Whether the card is drawn full size
+ * @param byItself - Whether the card is drawn so that `auto` has it run on
  * @returns Whether it does
  */
-export function monthNarrowScroll(config: Types.Config, fullSize: boolean): boolean {
+export function monthNarrowScroll(config: Types.Config, byItself: boolean): boolean {
   const asked = resolveMonthOption(config, 'narrow_scroll');
-  return asked === 'auto' ? fullSize : asked === 'on';
+  return asked === 'auto' ? byItself : asked === 'on';
 }
 
 /**

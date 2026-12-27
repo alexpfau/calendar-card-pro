@@ -88,8 +88,8 @@ export class WeeksRun {
   private readonly _page = new Paging.KeptDay();
   /** How many weeks one request covers. */
   private _span = 1;
-  /** Which way the weeks went last. */
-  private _onward = 1;
+  /** Which way the weeks went last, 0 before they did. */
+  private _onward = 0;
 
   /** What the weeks around those in view and the month named were drawn as. */
   private _drawn: { readonly before: number; readonly named: number } | null = null;
@@ -244,6 +244,8 @@ export class WeeksRun {
    * @param rows - How many weeks are in view
    * @param opens - The first day of the weeks the card opens on
    * @param todosOn - The to-dos of some days, on a card with lists
+   * @param stands - The week to stand on in place of that page's, while the page starting there is on its
+   *   way
    * @returns The weeks
    */
   weeksView(
@@ -251,6 +253,7 @@ export class WeeksRun {
     rows: number,
     opens: Date,
     todosOn: (first: Date, count: number) => ReadonlyArray<unknown> | undefined,
+    stands: Date | null = null,
   ): WeeksView {
     this._opens = opens;
     this._rows = rows;
@@ -258,8 +261,9 @@ export class WeeksRun {
     // A page turned, Home or a day picked puts its weeks in view; one that only followed them here
     // finds them there.
     if (this._page.day?.getTime() !== page.start.getTime()) {
-      if (this._top.day?.getTime() !== page.start.getTime()) {
-        this._top.day = page.start;
+      const start = stands ?? page.start;
+      if (this._top.day?.getTime() !== start.getTime()) {
+        this._top.day = start;
         this._part = 0;
         this._track.jump();
       }
@@ -338,14 +342,12 @@ export class WeeksRun {
     this._span = Math.max(WEEKS_DRAWN.load, this._rows, config._shown?.weeks ?? 0);
     const top = this._count.weekNumber(this._top.day!);
     const weeks = Array.from({ length: this._rows }, (_week, row) => top + row);
-    // Those the reader goes toward, and on the other side the one that is seen.
-    const { ahead } = WEEKS_DRAWN;
-    const seen = this._before(top) > 0 ? 1 : 0;
-    const next = Array.from({ length: this._onward > 0 ? ahead : 1 }, (_week, row) => row);
-    const last = Array.from({ length: this._onward < 0 ? ahead : seen }, (_week, row) => row);
-    const after = next.map((row) => top + this._rows + row);
-    const before = last.map((row) => top - 1 - row);
-    const around = this._onward > 0 ? [...after, ...before] : [...before, ...after];
+    // Those the reader goes toward, and on the other side as many as are seen at once.
+    const past = (direction: number) =>
+      this._rows * (direction === this._onward ? WEEKS_DRAWN.onward : WEEKS_DRAWN.behind);
+    const after = Array.from({ length: past(1) }, (_week, row) => top + this._rows + row);
+    const before = Array.from({ length: past(-1) }, (_week, row) => top - 1 - row);
+    const around = this._onward >= 0 ? [...after, ...before] : [...before, ...after];
     const paged = this._page.day && this._count.weekNumber(this._page.day);
     const inPage = (week: number) => paged !== null && week >= paged && week < paged + this._rows;
     const spans = [...weeks, ...around].filter((week) => !inPage(week)).map((w) => this._spanOf(w));
@@ -424,7 +426,7 @@ export class WeeksRun {
   leaveWeeks(): void {
     this.restWeeks();
     this._top.day = this._page.day = this._rested.day = null;
-    this._onward = 1;
+    this._onward = 0;
   }
 }
 

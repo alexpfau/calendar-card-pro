@@ -8,7 +8,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { inlineContentBox, inlineContentWidth } from '../src/utils/content-box';
+import { inlineContentBox, inlineContentWidth, ownSize } from '../src/utils/content-box';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -66,5 +66,18 @@ describe('inlineContentWidth', () => {
     );
     Object.defineProperty(element, 'clientWidth', { value: 105 });
     expect(inlineContentWidth(element)).toBe(102);
+  });
+});
+
+describe('ownSize', () => {
+  it('keeps the fractions, in the box’s own pixels', () => {
+    const style = 'box-sizing: border-box; width: 300.5px';
+    expect(ownSize(box(style, new DOMRect(0, 0, 300.5, 34.59)))).toEqual({
+      width: 300.5,
+      height: 34.59,
+    });
+    // At half its size, as while the full-size card grows.
+    expect(ownSize(box(style, new DOMRect(0, 0, 150.25, 17.295))).height).toBeCloseTo(34.59);
+    expect(ownSize(null)).toEqual({ width: 0, height: 0 });
   });
 });

@@ -2109,8 +2109,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'month.narrow_scroll': 'Day List Under the Month',
   'month.narrow_scroll.aliases': 'reading on, scroll, wall tablet, fold the month, show week',
   'month.narrow_scroll.helper':
-    'Whether the list goes on day after day, with the month folding to one week. On a dashboard the page then no longer scrolls under a finger there, so Always suits a wall tablet whose page never scrolls. Otherwise it shows one day at a time. Under Weeks, only while Scroll Through Dates is not Off.',
-  'month.narrow_scroll.option.auto.label': 'Full Size Only',
+    'Whether the list goes on day after day, with the month folding to one week. Automatic does so at full size, and on a card with room for the list beside the month, also while an open to-do sidebar moves it under. Always does so on a narrow card too. The page then no longer scrolls under a finger there, so it suits a wall tablet whose page never scrolls. Otherwise the list shows one day at a time. With Scroll Through Dates Off, Automatic goes on at full size only, and Weeks never does.',
+  'month.narrow_scroll.option.auto.label': 'Automatic',
   'month.narrow_scroll.option.on.label': 'Always',
   'month.narrow_scroll.option.off.label': 'Never',
 
