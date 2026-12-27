@@ -396,6 +396,9 @@ path changes.
 - **Gated fields.** Every input follows the list's live feature bits and the lock: a field the lock
   withholds is plain text, one the list cannot write says "Read only", and an item that vanishes
   while its details are open says so.
+- **Notes.** Notes that can be edited are drawn as text with its links until pressed, then as their
+  field until it loses focus, as an event's description is. Left during a press, the field stays
+  until that press ends, so nothing moves under it.
 - **List selection.** The Add and Move pickers keep the draft's list when availability changes.
   `listPicker` keys options by list and sets the native select's value after the options update,
   so the shown choice is also the destination the form writes to. An unavailable choice stays
