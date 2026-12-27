@@ -460,8 +460,8 @@ describe('what is in view', () => {
     const card = await mount();
     await turn(card, 2);
     const read = inView(card);
-    size.width = 500;
-    card.fitToWidth(500);
+    size.width = 370;
+    card.fitToWidth(370);
     await settle(card, 5);
     expect(runs(card)).toBe(false);
     const dates = [...card.shadowRoot!.querySelectorAll('.day-table .day')].map((day) =>
