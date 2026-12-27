@@ -119,6 +119,18 @@ describe('what it takes from List', () => {
     expect(agendaOf(editor)).toEqual({ ...agenda, column_list: { event_gap: '2px' } });
   });
 
+  it('counts as the card’s own as its topics open on it', async () => {
+    const list = { event_gap: '9px', title_max_lines: 1 };
+    const opened = async (agenda: Raw) => {
+      const editor = await mountEditor(card({ mode: 'column_list', ...agenda }));
+      await openPageOf(editor, GAP);
+      return editor.shadowRoot!.querySelector('[data-focus^="mode:"][aria-pressed="true"]')!
+        .textContent!.trim();
+    };
+    expect(await opened({ list })).toBe('Column List');
+    expect(await opened({ day_cards: list })).toBe('All of Agenda');
+  });
+
   it('is none of its lanes', async () => {
     const editor = await topic(card({ list: { lanes: true } }), 'opening', 'column_list');
     expect(headings(editor)).not.toContain('heading_lanes');
