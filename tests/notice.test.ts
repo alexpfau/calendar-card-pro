@@ -395,6 +395,8 @@ describe('what a press is for', () => {
     expect(button).not.toBe(first);
     point(button!, 'pointerup');
     click(button!, 1);
+    // Nor by anything that still holds the button it took away.
+    click(first, 0);
     expect([UNDO.mock.calls.length, CHOIR.mock.calls.length]).toEqual([0, 0]);
     point(button!, 'pointerdown');
     point(button!, 'pointerup');
@@ -488,6 +490,28 @@ describe('what is over it, and where its card goes', () => {
     button!.click();
     await pass(200);
     expect([UNDO.mock.calls.length, deepActiveElement()]).toEqual([0, inCard]);
+  });
+
+  it('steps aside for what covers its event’s name, but not for words out of its own sight', async () => {
+    const on = host();
+    const over = coverable(on);
+    showNotice(on, MOVED, 8000);
+    const { panel } = noticeOf(on.card)!;
+    const place = (selector: string, ...box: [number, number, number, number]) =>
+      vi
+        .spyOn(panel.querySelector(selector)!, 'getBoundingClientRect')
+        .mockReturnValue(new DOMRect(...box));
+    place('#words', 100, 0, 200, 40);
+    place('b bdi', 100, 0, 60, 20);
+    over.at = (_x, y) => y === 10;
+    over.element = document.body.appendChild(document.createElement('div'));
+    await pass(200);
+    expect(element(on).hasAttribute('aside')).toBe(true);
+    // Scrolled up, where the page behind the message is.
+    over.at = (_x, y) => y < 0;
+    place('b bdi', 100, -60, 60, 20);
+    await pass(200);
+    expect(element(on).hasAttribute('aside')).toBe(false);
   });
 
   it('is handed on with what is left of its time where its card leaves the page', async () => {

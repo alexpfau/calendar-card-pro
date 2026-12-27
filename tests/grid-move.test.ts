@@ -542,6 +542,29 @@ describe('moving an event in a grid by drag', () => {
       expect(noticeOf(slow)).toBeUndefined();
     });
 
+    it.each([
+      ['while it stands', false],
+      ['before the answer', true],
+    ])('goes where the filter hides its calendar %s', async (_when, waits) => {
+      withPopovers();
+      let answer: () => void = () => undefined;
+      const config = {
+        ...DETAILS,
+        entities: [ANNA, READ_ONLY],
+        toolbar: { show: true, legend: 'chips' },
+      };
+      const { card } = await mount(config, [DENTIST], () =>
+        waits ? new Promise<void>((resolve) => (answer = resolve)) : Promise.resolve(),
+      );
+      move(card);
+      await settle();
+      expect(noticeOf(card)?.title).toBe(waits ? undefined : 'Dentist');
+      all(card, '.legend-chip')[0].click();
+      answer();
+      await vi.advanceTimersByTimeAsync(300);
+      expect(noticeOf(card)).toBeUndefined();
+    });
+
     it('stays where another entry of its calendar became private', async () => {
       withPopovers();
       const { card } = await mount(DETAILS);

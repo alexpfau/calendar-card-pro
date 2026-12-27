@@ -311,6 +311,7 @@ export class CardNotice extends LitElement {
     const panel = this._panel;
     if (!panel) return;
     if (!panel.matches(':popover-open')) panel.showPopover();
+    panel.querySelector('#words')!.scrollTop = 0;
     this._look();
     if (this._isHovered(panel)) this._holds.add('pointer');
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
