@@ -533,7 +533,8 @@ path changes.
   while its details are open says so.
 - **Notes.** Notes that can be edited are drawn as text with its links until pressed, then as their
   field until it loses focus, as an event's description is. Left during a press, the field stays
-  until that press ends, so nothing moves under it.
+  until that press ends, so nothing moves under it. Either way they are scrolled to the same place, and
+  a press puts the caret where it fell, by the way its words run there (`caretOffset`).
 - **List selection.** The Add and Move pickers keep the draft's list when availability changes.
   `listPicker` keys options by list and sets the native select's value after the options update,
   so the shown choice is also the destination the form writes to. An unavailable choice stays
