@@ -6,12 +6,14 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { declarations } from './helpers/css-declarations';
 import * as Localize from '../src/translations/localize';
 import { monthHeadingText } from '../src/utils/paging';
 import { weekdayForms } from '../src/utils/weekday-forms';
 import { yearHeading } from '../src/year/heading';
 import { type HeightsAsk, plannerHeights } from '../src/year/heights';
 import { yearMonths } from '../src/year/months';
+import { yearStyles } from '../src/year/styles';
 import { fittingForm } from '../src/year/weekdays';
 
 const QUIET = Array.from({ length: 12 }, () => 1);
@@ -186,5 +188,30 @@ describe('a year’s name', () => {
 
   it('counts its years as the language does', () => {
     expect(name('current', 'th')[1]).toBe('2569 – 2570');
+  });
+});
+
+describe('today’s tile over its days', () => {
+  it('is no wider than its column, and gives up the air beside the number first', () => {
+    const own = declarations(yearStyles.cssText).filter(({ at }) => at.length === 0);
+    const of = (selector: string) =>
+      Object.fromEntries(
+        own
+          .filter(({ selectors }) => selectors.includes(selector))
+          .map(({ property, value }) => [property, value]),
+      );
+    const tile = of('.year-date.today > b');
+    expect(tile).toMatchObject({ display: 'flex', 'min-width': '0', 'max-width': '100%' });
+    // Air of its own on neither side: nothing there could shrink, and a margin would let it out.
+    expect(Object.keys(tile).filter((key) => /^(margin|padding(-inline.*)?$)/.test(key))).toEqual(
+      [],
+    );
+    for (const side of ['::before', '::after']) {
+      expect(of(`.year-date.today > b${side}`)).toEqual({
+        flex: '0 1 auto',
+        width: '0.45em',
+        content: "''",
+      });
+    }
   });
 });

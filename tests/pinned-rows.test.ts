@@ -376,7 +376,7 @@ describe('the rows pinned in the other layouts (backlog item 402)', () => {
       }
     };
     const widthOf = (selector: string, width: number) =>
-      Object.defineProperty($(card, selector), 'offsetWidth', { configurable: true, value: width });
+      vi.spyOn($(card, selector), 'getBoundingClientRect').mockReturnValue({ width } as DOMRect);
     expect(padding()).toBe('');
 
     card._handleWidthMeasured(200);

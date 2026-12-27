@@ -3,7 +3,7 @@
 import { css } from 'lit';
 
 import { todayTileFill, todayTileInk } from '../rendering/month-marks';
-import { PINNED_GROUND } from '../rendering/styles/pinned';
+import { PINNED_GROUND, PINNED_REACH } from '../rendering/styles/pinned';
 
 export const datesStyles = css`
   /* Every size is one at the card's own text size and grows with it: 1em here is an event's title,
@@ -146,6 +146,7 @@ export const datesStyles = css`
     font-weight: 700;
     line-height: 1.3;
     ${PINNED_GROUND}
+    ${PINNED_REACH}
   }
 
   .content-container[data-scrolled-under] .year-dates-name {

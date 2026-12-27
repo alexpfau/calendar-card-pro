@@ -1081,6 +1081,12 @@ describe('who has a lane of their own', () => {
     await check(card, 2);
     expect(checks(card)).toEqual(['+Anna', '+Ben', '-Mia', '-Bins', '+Others']);
     expect(find(card, '.lane-check:last-of-type .mode-line')!.textContent).toBe('Mia, Bins');
+    // Its avatar where everybody's stands.
+    const faces = [...menu(card).querySelectorAll('.lane-check > .lane-check-face > .lane-label')];
+    expect(faces.map((face) => face.querySelector('.ccp-avatar') !== null)).toEqual(
+      Array(5).fill(true),
+    );
+    expect(faces[4].getAttribute('aria-hidden')).toBe('true');
     await check(card, 4);
     expect(line(card)).toBe('Separate Lanes 2 of 4');
     const [, , mia, bins] = (card as unknown as { config: Types.Config }).config._profiles!

@@ -25,7 +25,7 @@ import { modeMenuStyles } from './styles/mode-menu';
 import { monthOverlayStyles, monthStyles } from './styles/month';
 import { nowNextStyles } from './styles/now-next';
 import { openedDayStyles } from './styles/opened-day';
-import { PINNED_GROUND, pinnedGroundStyles } from './styles/pinned';
+import { PINNED_GROUND, PINNED_REACH, pinnedGroundStyles } from './styles/pinned';
 import { summaryStyles } from './styles/summary';
 import {
   EVENT_FOCUS_RING,
@@ -1150,6 +1150,14 @@ const frameStyles = css`
   .month-day-list-heading,
   .month-container:not(.month-narrow) > .month-weekdays[data-pinned] {
     ${PINNED_GROUND}
+  }
+
+  /* No fade begins under a day's name in that list, and a month's weekdays draw a rule there. */
+  .grid-head[data-pinned='alone'],
+  .grid-allday-row[data-pinned],
+  .column-grid[data-pinned] > .day-column .column-day-header::before,
+  .column-grid.with-lanes[data-pinned] > .lane-band {
+    ${PINNED_REACH}
   }
 
   .card-header-placeholder {

@@ -8,6 +8,15 @@ import { css } from 'lit';
 // prettier-ignore
 export const PINNED_GROUND = css`background-color: var(--calendar-card-pinned-ground, transparent);`;
 
+/**
+ * The first two pixels under a pinned row, which take its ground too. The row's foot and the start
+ * of the fade under it are each rounded to the screen's own pixels, and where the two part, by a
+ * pixel as a rule and by nearly two on a screen of 1.25 or 2.625 to one, what scrolls would show
+ * between them, unfaded. The fade is all but clear there, so nobody sees the ground.
+ */
+// prettier-ignore
+export const PINNED_REACH = css`box-shadow: 0 2px var(--calendar-card-pinned-ground, transparent);`;
+
 /** Where it goes on. */
 export const pinnedGroundStyles = css`
   /* ----- Pinned ground -----

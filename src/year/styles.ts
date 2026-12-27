@@ -14,6 +14,7 @@ export const yearStyles = css`
   }
 
   .calendar-card-pro.year-view .card-header,
+  .calendar-card-pro.year-view .calendar-waiting.shown,
   .calendar-card-pro.year-view .fetch-error {
     margin-inline-start: 0;
   }
@@ -120,14 +121,25 @@ export const yearStyles = css`
     font-weight: 500;
   }
 
+  /* No wider than its column: the air beside the number gives way first. */
   .year-date.today > b {
-    padding: 0.2em 0.45em;
-    margin-inline: -0.45em;
+    display: flex;
+    justify-content: center;
+    min-width: 0;
+    max-width: 100%;
+    padding-block: 0.2em;
     border-radius: 0.45em;
     background: var(--calendar-card-today-indicator-color);
     background: ${todayTileFill};
     color: ${todayTileInk};
     font-weight: 700;
+  }
+
+  .year-date.today > b::before,
+  .year-date.today > b::after {
+    flex: 0 1 auto;
+    width: 0.45em;
+    content: '';
   }
 
   .year-month {

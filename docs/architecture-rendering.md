@@ -306,6 +306,10 @@ where that is see-through, as the menus are (`surface.ts`).
   beside a small month, `month-days.ts` marks the one day whose name stays over its rows.
 - **A new pinned box** paints `PINNED_GROUND` and is added to the rule that sets
   `--calendar-card-pinned-ground`. What it draws around itself, as a date's tail, inherits it.
+- **Two pixels past a row a fade begins at** (`PINNED_REACH`). The row's foot and the mask's edge are
+  each rounded to the screen's pixels, up to two apart, and what scrolls would show unfaded between
+  them. A new pinned row with a fade under it takes this too, and tells the fade its height with
+  `ownSize`, never `offsetHeight`, which rounds.
 - **Full size** takes such a color on the window itself (`layWindow`) and hands it on as
   `--calendar-card-ground-under`, which the card's own ground then lies over, so nothing stands out
   inside it. An opaque theme's window is left to the stylesheet.

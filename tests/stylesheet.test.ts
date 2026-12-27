@@ -13,6 +13,7 @@ import {
   PINNED_WEEK_ROW_HEIGHT_PROPERTY,
 } from '../src/utils/head-pin';
 import * as Helpers from '../src/utils/helpers';
+import { datesStyles } from '../src/year/dates-styles';
 
 /**
  * The stylesheet gate.
@@ -2146,7 +2147,9 @@ describe('card stylesheet', () => {
         `${beside}.lane-day > .date-column`,
       ]);
       // And each of them paints it, or what it draws around itself does.
-      const paints = RULES.filter((r) => /--calendar-card-pinned-ground, transparent/.test(r.body))
+      const paints = RULES.filter((r) =>
+        /background[^;]*--calendar-card-pinned-ground, transparent/.test(r.body),
+      )
         .flatMap((r) => r.selectors)
         .map(flat);
       expect(paints.filter((s) => !/:hover|data-add-pressed/.test(s))).toEqual([
@@ -2169,6 +2172,37 @@ describe('card stylesheet', () => {
         'ha-card.days-scroll .grid-container.axis-pinned > .grid-allday-row::before',
       ]);
       expect(CSS).not.toContain('animation-timeline: scroll(');
+    });
+
+    it('reaches two pixels under each row a fade begins at, where the two round apart', () => {
+      // A row's foot and the fade's start are rounded to the screen's pixels each for itself, and
+      // what scrolls showed between them in one position of two (backlog item 997).
+      const reach = `0 2px ${GROUND}`;
+      const reaches = [cardStyles, datesStyles]
+        .flatMap(({ cssText }) => declarations(cssText))
+        .filter(({ property, value }) => property === 'box-shadow' && value === reach)
+        .flatMap(({ selectors }) => selectors);
+      expect(reaches).toEqual([
+        ".grid-head[data-pinned='alone']",
+        '.grid-allday-row[data-pinned]',
+        '.column-grid[data-pinned] > .day-column .column-day-header::before',
+        '.column-grid.with-lanes[data-pinned] > .lane-band',
+        '.lane-matrix > .lane-heads[data-pinned]',
+        '.year-dates-name',
+      ]);
+      // Under a wide month's weekdays their rule comes first; with lanes the band has the headers'.
+      const month =
+        '.content-container[data-scrolled-under] ' +
+        '.month-container:not(.month-narrow) > .month-weekdays[data-pinned]';
+      expect(flat(declared(month, 'box-shadow')!)).toBe(
+        '0 1px 0 var(--calendar-card-month-header-rule), ' + `0 2px 0 ${GROUND}`,
+      );
+      expect(
+        declared(
+          '.column-grid.with-lanes[data-pinned] > .day-column .column-day-header::before',
+          'box-shadow',
+        ),
+      ).toBe('none');
     });
   });
 

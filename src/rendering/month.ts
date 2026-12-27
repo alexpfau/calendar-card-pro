@@ -64,6 +64,7 @@ import {
 import { languageDirection } from '../translations/language-codes';
 import * as Localize from '../translations/localize';
 import * as ColorMix from '../utils/color-mix';
+import { ownSize } from '../utils/content-box';
 import * as Dates from '../utils/dates';
 import * as EntityColors from '../utils/entity-colors';
 import * as EventUtils from '../utils/events';
@@ -2868,7 +2869,7 @@ function renderMonthDays(
  * there. No fade under it, as a day chosen rests with its first row right under its name.
  */
 const dayNamePin = (region: HTMLElement) => ({
-  top: region.querySelector<HTMLElement>('.month-day-list-heading')?.offsetHeight ?? 0,
+  top: ownSize(region.querySelector('.month-day-list-heading')).height,
 });
 
 //-----------------------------------------------------------------------------

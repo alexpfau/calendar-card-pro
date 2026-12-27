@@ -9,6 +9,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { calendarName } from './calendar-names';
+import { ownSize } from './content-box';
 import { addDays, fullDaySpan, getCalendarDayDiff, getLocalDateKey, reachesFullDay } from './dates';
 import { entityColors, isAccentTextSentinel } from './entity-colors';
 import {
@@ -67,7 +68,7 @@ import {
 } from '../rendering/presentation';
 import { renderRowLock } from '../rendering/private-lock';
 import { renderCalendarsHidden, renderCardContent } from '../rendering/render';
-import { PINNED_GROUND } from '../rendering/styles/pinned';
+import { PINNED_GROUND, PINNED_REACH } from '../rendering/styles/pinned';
 import { EVENT_WASH_HOVER, WASH_GROUND } from '../rendering/styles/wash';
 import { stopCardGesture } from '../rendering/toolbar';
 import { graphemes } from '../todos/avatar';
@@ -117,6 +118,7 @@ const cardKit = () => ({
   FADE,
   fadeEdges,
   PINNED_GROUND,
+  PINNED_REACH,
   EVENT_WASH_HOVER,
   WASH_GROUND,
   PINNED_HEAD_HEIGHT_PROPERTY,
@@ -153,6 +155,7 @@ const cardKit = () => ({
   monthHeadingMonth,
   monthHeadingParts,
   monthHeadingYear,
+  ownSize,
   processEvents,
   reachesFullDay,
   renderCalendarsHidden,
