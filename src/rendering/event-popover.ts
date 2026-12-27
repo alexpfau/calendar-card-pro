@@ -1015,7 +1015,16 @@ export class EventPopover extends Shell.PopoverShell {
       ...(parts ? [Model.partsWindow(original)] : []),
       series ? Model.seriesWindow(original) : eventWindow(original.times),
     ]) {
-      const answer = await readEvents(hass, calendarId, span, until - Date.now());
+      const { rows: read, heard } = await readEvents(
+        hass,
+        calendarId,
+        span,
+        until - Date.now(),
+        entry?.uid ?? '',
+        original.times,
+      );
+      // Saved all the same, a single event then goes by what arrived of it meanwhile, if anything did.
+      const answer = read ?? (series ? undefined : heard);
       if (!answer) return series ? { problem: 'eventSeriesUnchecked' } : {};
       rows.push(...answer);
       // All that was read counts: a day named as the event is stays another one in a short answer.

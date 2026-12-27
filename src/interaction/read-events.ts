@@ -8,6 +8,7 @@ import * as Times from './event-times';
 import type * as Types from '../config/types';
 import { addDaysKeepingTime } from '../utils/dates';
 import { fetchEvents } from '../utils/events';
+import { type Arrival, fingerprintEvents, overhear } from '../utils/live-calendars';
 
 /** How long a write of one event waits to read it as it stands now, in milliseconds. */
 export const EVENT_WAIT = 5000;
@@ -29,16 +30,89 @@ export function eventWindow(times: Times.EventTimes): { start: Date; end: Date }
   };
 }
 
+/** What a calendar said before a write to one of its events (`readEvents`). */
+export interface CalendarAnswer {
+  /** Its events, or undefined where it didn't answer in time. */
+  rows?: Types.CalendarEventData[];
+  /** What arrived last meanwhile for the days the event was on, of it alone: none, where it left. */
+  heard?: Types.CalendarEventData[];
+}
+
+/** The event's own rows, every date of a series, among those of its calendar. */
+const rowsOf = (rows: readonly Types.CalendarEventData[], uid: string) =>
+  rows.filter((row) => buildDetailEntry(row)?.uid === uid);
+
+/** Whether an event is on any of some days. */
+function isIn(times: Times.EventTimes, from: number, until: number): boolean {
+  const end = times.allDay ? addDaysKeepingTime(times.end, 1) : times.end;
+  return times.start.getTime() < until && end.getTime() > from;
+}
+
+/** Whether two answers say the same of an event, in the days both were asked for. */
+function agree(uid: string, a: Arrival, b: Arrival): boolean {
+  const from = Math.max(a.window.start.getTime(), b.window.start.getTime());
+  const until = Math.min(a.window.end.getTime(), b.window.end.getTime());
+  const said = ({ events }: Arrival) =>
+    fingerprintEvents(
+      rowsOf(events, uid).filter((row) => {
+        const entry = buildDetailEntry(row);
+        const times = entry && Times.timesFromEntry(entry.dtstart, entry.dtend);
+        return times !== undefined && isIn(times, from, until);
+      }),
+    );
+  return said(a) === said(b);
+}
+
 /**
- * Read a calendar's events, before a write that depends on what it holds now.
+ * Read a calendar's events, before a write to one of them that depends on what it holds now.
+ *
+ * Its answer may be older than what arrives while it is on its way, a push or another card's load,
+ * and which of the two was read first can't be told. So where they disagree about the event, the
+ * calendar is read again, for as long as the wait lasts.
  *
  * @param hass - Home Assistant instance
  * @param entityId - The calendar
  * @param span - The time to read
  * @param wait - How long to wait for its answer, in milliseconds
- * @returns Its events, or undefined where it doesn't answer in time
+ * @param uid - The event's identifier
+ * @param at - Its times when it was last read
+ * @returns What it said
  */
 export async function readEvents(
+  hass: Types.Hass,
+  entityId: string,
+  span: { start: Date; end: Date },
+  wait: number,
+  uid: string,
+  at: Times.EventTimes,
+): Promise<CalendarAnswer> {
+  const until = Date.now() + wait;
+  const keyOf = ({ start, end }: Arrival['window']) => `${start.getTime()} ${end.getTime()}`;
+  let heard: Types.CalendarEventData[] | undefined;
+  do {
+    // By window: a later answer for the same days takes the place of an earlier one.
+    const arrived = new Map<string, Arrival>();
+    const deaf = overhear(entityId, (arrival) => {
+      const key = keyOf(arrival.window);
+      arrived.delete(key);
+      arrived.set(key, arrival);
+    });
+    const rows = await readOnce(hass, entityId, span, until - Date.now()).finally(deaf);
+    // This read's own answer is told as any other is.
+    arrived.delete(keyOf(span));
+    const others = [...arrived.values()];
+    for (const { window, events } of others) {
+      if (isIn(at, window.start.getTime(), window.end.getTime())) heard = rowsOf(events, uid);
+    }
+    if (!rows || others.every((other) => agree(uid, other, { window: span, events: rows }))) {
+      return { rows, heard };
+    }
+  } while (Date.now() < until);
+  return { heard };
+}
+
+/** One read of a calendar's events (`readEvents`), or undefined where it doesn't answer in time. */
+async function readOnce(
   hass: Types.Hass,
   entityId: string,
   span: { start: Date; end: Date },

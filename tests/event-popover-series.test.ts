@@ -3,6 +3,8 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type * as Types from '../src/config/types';
 import { type PopoverParams, partsWindow } from '../src/interaction/popover-model';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import { fetchEvents } from '../src/utils/events';
+import * as Live from '../src/utils/live-calendars';
 import * as Zone from '../src/utils/zone';
 import { createZoneEngine } from '../src/zone/engine';
 
@@ -788,6 +790,120 @@ describe('an event changed elsewhere while its details are open', () => {
     ]);
     // Return alone goes back rather than over someone's change.
     expect(popover.el.shadowRoot!.activeElement).toBe(popover.answers()[1]);
+  });
+
+  describe('where the card hears of it while the calendar is read', () => {
+    const DAY = { start: new Date('2026-11-03T00:00:00Z'), end: new Date('2026-11-04T00:00:00Z') };
+    /** What a card showing that day is pushed: the event as it is now, or none there any more. */
+    const pushed = (over: object | null) =>
+      over
+        ? [stored(over)].map(({ start, end, ...rest }) => ({
+            ...rest,
+            start: start.dateTime,
+            end: end.dateTime,
+            all_day: false,
+          }))
+        : [];
+
+    /** Saves another place, the calendar's first answer being older than what is pushed meanwhile. */
+    async function saveWhilePushed(over: object | null, then: () => unknown) {
+      let push = (_message: unknown) => {};
+      const connection = {
+        connected: true,
+        addEventListener: () => {},
+        subscribeMessage: async (callback: typeof push) => {
+          push = callback;
+          return () => {};
+        },
+      };
+      let reads = 0;
+      const popover = await open(async () => {
+        if (++reads > 1) return then();
+        push({ events: pushed(over) });
+        return [stored()];
+      }, SINGLE);
+      popover.el.hass = { ...popover.el.hass, connection } as unknown as Types.Hass;
+      const release = Live.hold(popover.el.hass, BEN.id, DAY)!;
+      onTestFinished(() => release(0));
+      push({ events: pushed({}) });
+      await popover.save(undefined, { summary: 'Swim', location: 'Lake' });
+      return popover;
+    }
+
+    it.each(there.filter(([what]) => what !== 'its place'))(
+      'reads it once more, and keeps %s from there',
+      async (_, over, wrote) => {
+        const popover = await saveWhilePushed(over, () => [stored(over)]);
+        await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+        expect(popover.callApi).toHaveBeenCalledTimes(2);
+        expect(popover.writes()).toHaveLength(1);
+        expect(popover.writes()[0].event).toMatchObject({ ...OPENED, location: 'Lake', ...wrote });
+      },
+    );
+
+    it('goes by what was pushed where it is silent from then on', async () => {
+      const popover = await saveWhilePushed({ summary: 'Polo' }, () => {
+        throw new Error('offline');
+      });
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(popover.writes()[0].event).toMatchObject({
+        ...OPENED,
+        summary: 'Polo',
+        location: 'Lake',
+      });
+    });
+
+    it.each([
+      ['repeats by then', { rrule: 'FREQ=DAILY' }, true],
+      ['repeats by then, and is silent', { rrule: 'FREQ=DAILY' }, false],
+      ['is gone by then', null, true],
+      ['is gone by then, and is silent', null, false],
+    ])('writes nothing where it %s', async (_, over, answered) => {
+      const popover = await saveWhilePushed(over, () => {
+        if (!answered) throw new Error('offline');
+        return over ? [stored(over)] : [];
+      });
+      await vi.waitFor(() => expect(popover.said()).toContain('changed or deleted elsewhere'));
+      expect(popover.writes()).toEqual([]);
+    });
+
+    it("hears of it from another card's load as well", async () => {
+      const newer = [stored({ summary: 'Polo' })];
+      let reads = 0;
+      const popover = await open(async (path) => {
+        if (path.includes('start=2026-11-03')) return newer;
+        if (++reads > 1) return newer;
+        await fetchEvents(popover.el.hass!, [{ entity: BEN.id }], DAY);
+        return [stored()];
+      }, SINGLE);
+      await popover.save(undefined, { summary: 'Swim', location: 'Lake' });
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(reads).toBe(2);
+      expect(popover.writes()[0].event).toMatchObject({ summary: 'Polo', location: 'Lake' });
+    });
+
+    it('takes other days of a silent calendar for no answer about the day saved', async () => {
+      const [, entry, range] = kinds[1];
+      const popover = await open(async () => {
+        Live.announceArrival(BEN.id, {
+          window: {
+            start: new Date('2026-11-09T00:00:00Z'),
+            end: new Date('2026-11-16T00:00:00Z'),
+          },
+          events: [row('2026-11-10')],
+        });
+        throw new Error('offline');
+      }, entry);
+      await popover.save(range, { summary: 'Swim', location: 'Lake' });
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(popover.writes()[0].event).toMatchObject({ ...OPENED, location: 'Lake' });
+    });
+
+    it('reads it once where what is pushed says the same', async () => {
+      const popover = await saveWhilePushed({}, () => []);
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(popover.callApi).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('asks which occurrences first, and writes those it was asked about', async () => {

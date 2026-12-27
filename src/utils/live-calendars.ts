@@ -254,6 +254,43 @@ export function eventChanges(entityIds: Iterable<string>): number {
   return total;
 }
 
+/** A calendar's events for a window, as Home Assistant just sent them. */
+export interface Arrival {
+  window: { start: Date; end: Date };
+  events: readonly Types.CalendarEventData[];
+}
+
+/** What is told of a calendar's events as they arrive (`overhear`), by entity id. */
+const overhearing = new Map<string, Set<(arrival: Arrival) => void>>();
+
+/**
+ * Be told of a calendar's events whenever Home Assistant sends any, whichever card on the page
+ * asked for them: a push, one that changes nothing included, or an answer to a request
+ * (`announceArrival`).
+ *
+ * @param entityId Calendar entity id
+ * @param listener Told what arrived
+ * @returns Stops telling it
+ */
+export function overhear(entityId: string, listener: (arrival: Arrival) => void): () => void {
+  const listeners = overhearing.get(entityId) ?? new Set();
+  overhearing.set(entityId, listeners.add(listener));
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) overhearing.delete(entityId);
+  };
+}
+
+/**
+ * Tell whoever listens (`overhear`) that a calendar's events arrived.
+ *
+ * @param entityId Calendar entity id
+ * @param arrival What arrived
+ */
+export function announceArrival(entityId: string, arrival: Arrival): void {
+  for (const listener of [...(overhearing.get(entityId) ?? [])]) listener(arrival);
+}
+
 interface LivePush {
   events?: unknown;
 }
@@ -398,12 +435,14 @@ function refuse(registry: Registry, subscription: Subscription): void {
  *
  * @param registry Its registry
  * @param subscription The subscription
+ * @param window The window it is for
  * @param message The push
  * @param timeZone Home Assistant's time zone, for the event times
  */
 function receive(
   registry: Registry,
   subscription: Subscription,
+  window: { start: Date; end: Date },
   message: LivePush | undefined,
   timeZone: string | undefined,
 ): void {
@@ -441,6 +480,7 @@ function receive(
       subscription.events = normalized;
       subscription.fingerprint = fingerprint;
     }
+    announceArrival(subscription.entityId, { window, events: subscription.events });
   }
 
   // Only a subscription that was live already can tell its events changed (`eventChanges`).
@@ -483,12 +523,15 @@ function open(
       probed?.();
     }, ANSWER_TIMEOUT);
     return connection
-      .subscribeMessage<LivePush>((message) => receive(registry, subscription, message, timeZone), {
-        type: 'calendar/event/subscribe',
-        entity_id: subscription.entityId,
-        start: window.start.toISOString(),
-        end: window.end.toISOString(),
-      })
+      .subscribeMessage<LivePush>(
+        (message) => receive(registry, subscription, window, message, timeZone),
+        {
+          type: 'calendar/event/subscribe',
+          entity_id: subscription.entityId,
+          start: window.start.toISOString(),
+          end: window.end.toISOString(),
+        },
+      )
       .then(
         (unsubscribe) => {
           registry.support = 'yes';
