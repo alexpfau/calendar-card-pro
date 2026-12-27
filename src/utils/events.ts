@@ -4321,6 +4321,7 @@ export function eventHasStarted(event: Types.CalendarEventData, now: Date): bool
  *   null when it failed
  * @param live Whether a calendar's live subscription may answer in place of a request; the
  *   subscriptions are held until every calendar has answered (`LiveCalendars.lease`)
+ * @param stop Ends the wait at once, every calendar still asked counting as failed
  * @returns The events of every calendar that answered, and the ids of those that did not
  */
 export async function fetchEvents(
@@ -4329,6 +4330,7 @@ export async function fetchEvents(
   timeWindow: { start: Date; end: Date },
   onSettled?: (entityId: string, events: Types.CalendarEventData[] | null) => void,
   live = false,
+  stop?: AbortSignal,
 ): Promise<Pick<Types.EventFetchResult, 'events' | 'failedEntities'>> {
   const entityIds = calendarEntityIds(entities);
   const query = `start=${timeWindow.start.toISOString()}&end=${timeWindow.end.toISOString()}`;
@@ -4350,6 +4352,7 @@ export async function fetchEvents(
               hass.callApi('GET', path),
               Math.max(Constants.TIMING.CALENDAR_REST_RESERVE, deadline - Date.now()),
               `${entityId} did not answer within ${Constants.TIMING.CALENDAR_FETCH_TIMEOUT / 1000}s`,
+              stop,
             ));
 
           if (!events || !Array.isArray(events)) {
@@ -4366,7 +4369,7 @@ export async function fetchEvents(
             })),
           };
         } catch (error) {
-          Logger.error(`Failed to fetch events for ${entityId}:`, error);
+          if (!stop?.aborted) Logger.error(`Failed to fetch events for ${entityId}:`, error);
           return { entityId, events: null };
         }
       })
@@ -4393,17 +4396,24 @@ export async function fetchEvents(
 }
 
 /**
- * Reject a promise that has not settled within `ms`.
+ * Reject a promise that has not settled within `ms`, or by the time it is no longer wanted.
  *
  * @param promise Promise to bound
  * @param ms Timeout in milliseconds
  * @param message Error message on timeout
+ * @param stop Ends the wait at once
  * @returns The promise's own outcome, or a rejection after `ms`
  */
-function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  message: string,
+  stop?: AbortSignal,
+): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error(message)), ms);
+    stop?.addEventListener('abort', () => reject(new Error('No longer wanted')), { once: true });
   });
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }

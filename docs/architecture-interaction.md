@@ -326,8 +326,9 @@ event, by `event-moves.ts` (`moveEvent`). Every write then goes through
   may be older than what stands there. `findEvent` tells the event by its identifiers and its time,
   never by what changed. The popover merges the draft with it field by field (`overNow`), asks
   where both changed one, and refuses a series that repeats otherwise now or would lose dates
-  (`_asItStands`, `losesDays`). A drag writes its times alone over it. Without an answer in five
-  seconds the popover writes a single event as it was read; a drag and a series are never written.
+  (`_asItStands`, `losesDays`). A drag writes its times alone over it. Without an answer
+  nothing is written. Until the popover writes, Cancel stops the read (`_leaveNow`), and its answer
+  does nothing.
 - **`popover-model.ts`** builds, checks (`draftProblem`) and writes (`eventWrite`) the draft. A
   repeat rule left alone is written back exactly as stored.
 - **`rrule.ts`** reads only the rules Home Assistant's own editor offers. Any other rule is kept

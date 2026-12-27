@@ -40,6 +40,7 @@ type Draft = Record<string, unknown> & { times: { start: Date; end: Date } };
 type Popover = HTMLElement & {
   hass?: Types.Hass;
   showDialog(params: PopoverParams): void;
+  closeDialog(): boolean;
   readonly updateComplete: Promise<boolean>;
   _draft: Draft;
   _update(changes: object): void;
@@ -92,7 +93,7 @@ async function open(
   /** The question asked before anything is written, and its answers' buttons. */
   const question = () => el.shadowRoot!.querySelector('.ask b')?.textContent?.trim();
   const answers = () => [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('.ask button')];
-  return { el, callApi, updated, closed, save, writes, said, question, answers };
+  return { el, callApi, callWS, updated, closed, save, writes, said, question, answers };
 }
 
 const CHANGED = 'This series was changed elsewhere. This change wasn’t saved.';
@@ -1256,5 +1257,698 @@ describe('an event changed elsewhere while its details are open', () => {
       dtstart: '2026-11-05',
       dtend: '2026-11-07',
     });
+  });
+});
+
+/** Cancel, Escape, Back and a press outside while Save waits for the calendar's answer. */
+describe('a save stopped while its calendar is asked', () => {
+  const SINGLE = { rrule: undefined, recurrence_id: undefined };
+  const single = (over: object = {}) => ({
+    ...row('2026-11-03', null),
+    recurrence_id: null,
+    description: WEEKLY.description,
+    location: WEEKLY.location,
+    ...over,
+  });
+  const theirs = () => single({ summary: 'Polo' });
+  const settled = async () => {
+    for (let turn = 0; turn < 60; turn++) await Promise.resolve();
+  };
+
+  /** Opens an event with another title typed, its calendar answering only when told to. */
+  async function edited(
+    entry: Partial<PopoverParams['entry']> = SINGLE,
+    params: Partial<PopoverParams> = {},
+  ) {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    onTestFinished(() => {
+      if (!vi.isFakeTimers()) return;
+      vi.advanceTimersByTime(1000);
+      vi.useRealTimers();
+    });
+    const asked: Array<{ answer: (rows: unknown) => void; fail: (reason: unknown) => void }> = [];
+    const popover = await open(
+      () => new Promise((answer, fail) => asked.push({ answer, fail })),
+      entry,
+      params,
+    );
+    const { el } = popover;
+    const root = el.shadowRoot!;
+    const dialog = root.querySelector('dialog')!;
+    const title = () => root.querySelector<HTMLTextAreaElement>('textarea.title')!;
+    const type = async (words: string) => {
+      title().focus();
+      title().value = words;
+      title().dispatchEvent(new Event('input'));
+      await el.updateComplete;
+    };
+    const shown = (name: string) =>
+      [...root.querySelectorAll('button')].filter((each) => each.textContent?.trim() === name);
+    /** One press of a pointer, or a key's with no count, as a browser sends it. */
+    const press = async (target: Element, { detail = 1, clientX = 200, later = 600 } = {}) => {
+      const init = { bubbles: true, composed: true, cancelable: true, clientX, clientY: 400 };
+      if (detail) {
+        for (const kind of ['pointerdown', 'pointerup']) {
+          target.dispatchEvent(new PointerEvent(kind, { ...init, isPrimary: true }));
+        }
+      }
+      target.dispatchEvent(new MouseEvent('click', { ...init, detail }));
+      await settled();
+      vi.advanceTimersByTime(later);
+      await settled();
+    };
+    const button = (name: string) => {
+      const [found] = shown(name);
+      if (!found) throw new Error(`No button "${name}"`);
+      return found;
+    };
+    const escape = async () => {
+      dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+      await settled();
+    };
+    /** Answers which occurrences a repeating event's change covers. */
+    const choose = async (name: string) => {
+      const labels = [...root.querySelectorAll('.ask label')];
+      labels
+        .find((label) => label.textContent?.trim() === name)!
+        .querySelector('input')!
+        .click();
+      await settled();
+      await press(button('Save'));
+    };
+    const waits = () => ['.spinner', '.cancel'].every((each) => root.querySelector(each) !== null);
+    /** Whether the draft is back as before Save, nothing said, asked or sent. */
+    const isBack = () => {
+      expect(waits()).toBe(false);
+      expect(root.querySelector('.spinner, .ask, [role="alert"], [inert]')).toBeNull();
+      expect(title().value).toBe('Diving');
+      expect(shown('Save')).toHaveLength(1);
+      expect(popover.closed).not.toHaveBeenCalled();
+      expect(popover.writes()).toEqual([]);
+    };
+    await settled();
+    await type('Diving');
+    vi.advanceTimersByTime(600);
+    return {
+      ...popover,
+      asked,
+      root,
+      dialog,
+      title,
+      type,
+      button,
+      press,
+      escape,
+      choose,
+      waits,
+      isBack,
+    };
+  }
+  type Edited = Awaited<ReturnType<typeof edited>>;
+
+  const answers: Array<[string, (asked: Edited['asked'][number]) => void]> = [
+    ['the event', ({ answer }) => answer([single()])],
+    ['the event changed there too', ({ answer }) => answer([theirs()])],
+    ['no such event', ({ answer }) => answer([])],
+    ['nothing it can use', ({ fail }) => fail(new Error('offline'))],
+  ];
+
+  it.each(answers)('does nothing once its calendar answers with %s', async (_, answer) => {
+    const popover = await edited();
+    await popover.press(popover.button('Save'));
+    expect(popover.waits()).toBe(true);
+    await popover.press(popover.button('Cancel'));
+    popover.isBack();
+    answer(popover.asked[0]);
+    await settled();
+    popover.isBack();
+    expect(popover.updated).not.toHaveBeenCalled();
+    expect(popover.asked).toHaveLength(1);
+    await popover.press(popover.button('Cancel'));
+    expect(popover.closed).toHaveBeenCalledTimes(1);
+    expect(popover.writes()).toEqual([]);
+  });
+
+  const ways: Array<[string, (popover: Edited) => unknown]> = [
+    ['Cancel', ({ press, button }) => press(button('Cancel'))],
+    ['Cancel by a key', ({ press, button }) => press(button('Cancel'), { detail: 0 })],
+    ['Escape', ({ escape }) => escape()],
+    ['a press outside', ({ press, dialog }) => press(dialog)],
+    ["Home Assistant's Back", ({ el }) => el.closeDialog()],
+    ['its own Back', ({ press, root }) => press(root.querySelector('.details-back')!)],
+    ['the browser closing it', ({ dialog }) => dialog.close()],
+  ];
+
+  it.each(ways)('stops for %s, and closes for the next', async (_, leave) => {
+    const popover = await edited(SINGLE, { attach: () => () => undefined });
+    popover.button('Save').focus();
+    await popover.press(popover.button('Save'));
+    await leave(popover);
+    await settled();
+    popover.isBack();
+    expect(popover.dialog.open).toBe(true);
+    expect(popover.root.activeElement).not.toBeNull();
+    popover.asked[0].answer([single()]);
+    await settled();
+    popover.isBack();
+    await leave(popover);
+    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+    expect(popover.writes()).toEqual([]);
+  });
+
+  it('puts the focus back where Save was pressed from', async () => {
+    const popover = await edited();
+    const { root, title } = popover;
+    expect(root.activeElement).toBe(title());
+    title().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    await settled();
+    expect(popover.waits()).toBe(true);
+    title().blur();
+    await popover.escape();
+    expect(root.activeElement).toBe(title());
+  });
+
+  it('leaves the focus on Save after a press outside, which had moved it to the dialog', async () => {
+    const popover = await edited();
+    popover.button('Save').focus();
+    await popover.press(popover.button('Save'));
+    popover.dialog.tabIndex = -1;
+    popover.dialog.focus();
+    expect(popover.root.activeElement).toBe(popover.dialog);
+    await popover.press(popover.dialog);
+    expect(popover.root.activeElement).toBe(popover.button('Save'));
+  });
+
+  it.each([
+    ['before', [0, 1]],
+    ['after', [1, 0]],
+  ])('writes once where it is saved again and answered %s the first', async (_, order) => {
+    const popover = await edited();
+    await popover.press(popover.button('Save'));
+    await popover.press(popover.button('Cancel'));
+    await popover.type('Polo');
+    await popover.press(popover.button('Save'));
+    expect(popover.asked).toHaveLength(2);
+    // Answered first, the save stopped neither writes nor ends the wait of the one under way.
+    popover.asked[order[0]].answer([single()]);
+    await settled();
+    expect(popover.waits()).toBe(order[0] === 0);
+    popover.asked[order[1]].answer([single()]);
+    await settled();
+    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+    expect(popover.writes()).toMatchObject([{ event: { summary: 'Polo' } }]);
+  });
+
+  /** Opens another event in the same popover, as Home Assistant does. */
+  const openPiano = ({ el, updated }: Edited) =>
+    el.showDialog({
+      mode: 'event',
+      calendarId: ANNA.id,
+      entry: { ...WEEKLY, ...SINGLE, summary: 'Piano', uid: 'u-piano' },
+      canEdit: true,
+      canDelete: true,
+      calendars: [ANNA],
+      language: 'en',
+      hour24: true,
+      dark: false,
+      updated,
+    } as PopoverParams);
+
+  it('stops no save of the event before from the one opened over it', async () => {
+    const popover = await edited();
+    await popover.press(popover.button('Save'));
+    openPiano(popover);
+    await settled();
+    expect(popover.waits()).toBe(false);
+    expect(popover.root.querySelector('[inert]')).toBeNull();
+    vi.advanceTimersByTime(600);
+    await popover.escape();
+    expect(popover.closed).toHaveBeenCalledTimes(1);
+    popover.asked[0].answer([single()]);
+    await settled();
+    expect(popover.writes()).toMatchObject([{ uid: WEEKLY.uid, event: { summary: 'Diving' } }]);
+  });
+
+  it.each(answers)('leaves the event opened next alone, answered with %s', async (_, answer) => {
+    const popover = await edited();
+    await popover.press(popover.button('Save'));
+    await popover.press(popover.button('Cancel'));
+    await popover.press(popover.button('Cancel'));
+    expect(popover.closed).toHaveBeenCalledTimes(1);
+    openPiano(popover);
+    await settled();
+    await popover.type('Violin');
+    vi.advanceTimersByTime(600);
+    await popover.press(popover.button('Save'));
+    answer(popover.asked[0]);
+    await settled();
+    expect(popover.waits()).toBe(true);
+    expect(popover.title().value).toBe('Violin');
+    expect(popover.said()).toBeUndefined();
+    expect(popover.question()).toBeUndefined();
+    expect(popover.updated).not.toHaveBeenCalled();
+    expect(popover.writes()).toEqual([]);
+  });
+
+  it('takes no second press meant for Save for one that stops it', async () => {
+    const popover = await edited();
+    await popover.press(popover.button('Save'), { later: 90 });
+    // The second of a quick pair drifts onto Cancel, or off the panel.
+    await popover.press(popover.button('Cancel'), { clientX: 164, later: 90 });
+    await popover.press(popover.dialog, { clientX: 260, later: 90 });
+    expect(popover.waits()).toBe(true);
+    expect(popover.asked).toHaveLength(1);
+    vi.advanceTimersByTime(600);
+    await popover.press(popover.button('Cancel'));
+    popover.isBack();
+  });
+
+  it('takes no Escape held down for the next', async () => {
+    const popover = await edited();
+    const escape = (repeat: boolean) => {
+      const init = { key: 'Escape', repeat, bubbles: true, composed: true, cancelable: true };
+      const ev = new KeyboardEvent('keydown', init);
+      popover.title().dispatchEvent(ev);
+      return ev.defaultPrevented;
+    };
+    expect([escape(false), escape(true)]).toEqual([false, true]);
+  });
+
+  it('takes no Return held down for a press of Cancel, or of Save again', async () => {
+    const popover = await edited();
+    const held = (name: string, repeat: boolean) => {
+      const ev = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        repeat,
+        bubbles: true,
+        cancelable: true,
+      });
+      popover.button(name).dispatchEvent(ev);
+      return ev.defaultPrevented;
+    };
+    await popover.press(popover.button('Save'), { detail: 0 });
+    expect([held('Cancel', true), held('Cancel', false)]).toEqual([true, false]);
+    await popover.press(popover.button('Cancel'), { detail: 0 });
+    expect([held('Cancel', true), held('Save', true)]).toEqual([true, true]);
+  });
+
+  it.each([
+    ['Close', {}],
+    ['its own Back', { attach: () => () => undefined }],
+  ])('takes no Return held down on %s for a second press', async (_, params) => {
+    const popover = await edited(SINGLE, params);
+    await popover.press(popover.button('Save'));
+    const exit = popover.root.querySelector<HTMLElement>('.details-exit')!;
+    /** Return as a browser sends it: a keydown, and its click where nothing took it. */
+    const enter = async (repeat: boolean) => {
+      const init = { key: 'Enter', repeat, bubbles: true, composed: true, cancelable: true };
+      if (exit.dispatchEvent(new KeyboardEvent('keydown', init))) exit.click();
+      await settled();
+      vi.advanceTimersByTime(600);
+    };
+    await enter(false);
+    popover.isBack();
+    await enter(true);
+    await enter(true);
+    popover.isBack();
+    await enter(false);
+    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+  });
+
+  it('leaves Return held down in the notes to write its lines', async () => {
+    const popover = await edited();
+    const init = { key: 'Enter', repeat: true, bubbles: true, cancelable: true };
+    const field = document.createElement('textarea');
+    popover.dialog.append(field);
+    expect(field.dispatchEvent(new KeyboardEvent('keydown', init))).toBe(true);
+    field.remove();
+  });
+
+  it('puts the focus on Save where a press on it had left it on the dialog', async () => {
+    const popover = await edited();
+    popover.dialog.tabIndex = -1;
+    popover.dialog.focus();
+    await popover.press(popover.button('Save'));
+    expect(popover.root.activeElement).toBe(popover.dialog);
+    await popover.escape();
+    expect(popover.root.activeElement).toBe(popover.button('Save'));
+  });
+
+  it.each([
+    ['Cancel', ({ button }: Edited) => button('Cancel')],
+    ['outside', ({ dialog }: Edited) => dialog],
+  ])('keeps the draft through a double press on %s', async (_, target) => {
+    const popover = await edited();
+    await popover.press(popover.button('Save'));
+    await popover.press(target(popover), { later: 90 });
+    await popover.press(target(popover));
+    popover.isBack();
+  });
+
+  const FUTURE = 'This and all future events';
+
+  /**
+   * A press in its two halves, with what happens between them. It is up on what stands there by
+   * then, which may be drawn anew, as WebKit has a finger's click.
+   */
+  type Half = (target: () => Element) => [down: () => void, up: () => void];
+  const pointer: Half = (target) => {
+    const init = { bubbles: true, composed: true, cancelable: true, isPrimary: true };
+    return [
+      () => target().dispatchEvent(new PointerEvent('pointerdown', init)),
+      () => {
+        target().dispatchEvent(new PointerEvent('pointerup', init));
+        target().dispatchEvent(new MouseEvent('click', { ...init, detail: 1 }));
+      },
+    ];
+  };
+  const space: Half = (target) => {
+    const init = { key: ' ', bubbles: true, composed: true, cancelable: true };
+    return [
+      () => target().dispatchEvent(new KeyboardEvent('keydown', init)),
+      () => {
+        target().dispatchEvent(new KeyboardEvent('keyup', init));
+        target().dispatchEvent(new MouseEvent('click', { ...init, detail: 0 }));
+      },
+    ];
+  };
+  const targets: Array<[string, (popover: Edited) => Element]> = [
+    ['Cancel', ({ button }) => button('Cancel')],
+    ['Close', ({ root }) => root.querySelector('.details-exit:not(.details-back)')!],
+    ['its own Back', ({ root }) => root.querySelector('.details-back')!],
+    ['the backdrop', ({ dialog }) => dialog],
+  ];
+  const presses = [
+    ...targets.map(([on, target]) => ['a pointer', on, pointer, target] as const),
+    ...targets.slice(0, 3).map(([on, target]) => ['Space', on, space, target] as const),
+  ];
+
+  describe.each(presses)('%s down on %s', (by, on, half, target) => {
+    const attach = on === 'its own Back' ? { attach: () => () => undefined } : {};
+    const start = async () => {
+      const popover = await edited(SINGLE, attach);
+      await popover.press(popover.button('Save'));
+      return popover;
+    };
+
+    it('does nothing where the read failed before it is up, and a new press closes', async () => {
+      const popover = await start();
+      const [down, up] = half(() => target(popover));
+      down();
+      popover.asked[0].fail(new Error('offline'));
+      await settled();
+      expect(popover.said()).toBe(UNCHECKED_ONE);
+      up();
+      await settled();
+      expect(popover.closed).not.toHaveBeenCalled();
+      expect(popover.title().value).toBe('Diving');
+      vi.advanceTimersByTime(600);
+      const [again, done] = half(() => target(popover));
+      again();
+      done();
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(popover.writes()).toEqual([]);
+    });
+
+    it('stops the save where the calendar is still asked as it is up', async () => {
+      const popover = await start();
+      const [down, up] = half(() => target(popover));
+      down();
+      up();
+      await settled();
+      popover.isBack();
+    });
+
+    it('stops no save begun since, and keeps a draft whose write failed under it', async () => {
+      const popover = await start();
+      const [down, up] = half(() => target(popover));
+      down();
+      await popover.escape();
+      // Saved again by the other of the two, so the press under way stays the last of its kind.
+      await popover.press(popover.button('Save'), { detail: by === 'Space' ? 1 : 0, later: 0 });
+      expect(popover.asked).toHaveLength(2);
+      up();
+      await settled();
+      expect(popover.waits()).toBe(true);
+
+      vi.advanceTimersByTime(600);
+      const [press, release] = half(() => target(popover));
+      press();
+      popover.callWS.mockRejectedValue({ message: 'Read-only' });
+      popover.asked[1].answer([single()]);
+      await settled();
+      expect(popover.said()).toContain('Read-only');
+      release();
+      await settled();
+      expect(popover.closed).not.toHaveBeenCalled();
+      expect(popover.title().value).toBe('Diving');
+      expect(popover.writes()).toHaveLength(1);
+    });
+  });
+
+  /** Space where no click comes of it, each with where it goes down and comes up. */
+  const unpressed: Array<[string, (popover: Edited) => void]> = [
+    [
+      'on the dialog itself, which WebKit focuses',
+      ({ dialog }) => {
+        const [down] = space(() => dialog);
+        down();
+        dialog.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', bubbles: true }));
+      },
+    ],
+    [
+      'on Cancel, the focus gone before it is up',
+      ({ button, root }) => {
+        button('Cancel').focus();
+        space(() => button('Cancel'))[0]();
+        root.querySelector<HTMLElement>('.details-exit')!.focus();
+      },
+    ],
+    [
+      'on Cancel, which presses nothing',
+      ({ button }) => {
+        space(() => button('Cancel'))[0]();
+        button('Cancel').dispatchEvent(
+          new KeyboardEvent('keyup', { key: ' ', bubbles: true, composed: true }),
+        );
+        vi.advanceTimersByTime(0);
+      },
+    ],
+  ];
+
+  it.each(unpressed)('takes no later click for that of a Space %s', async (_, press) => {
+    const popover = await edited();
+    await popover.press(popover.button('Save'));
+    press(popover);
+    await popover.escape();
+    popover.isBack();
+    // A click no pointer made, as a screen reader's.
+    popover.root.querySelector<HTMLElement>('button.cell.time')!.click();
+    await settled();
+    expect(popover.root.querySelector('.cell.time.open')).not.toBeNull();
+
+    await popover.press(popover.button('Save'));
+    press(popover);
+    await popover.escape();
+    await popover.press(popover.button('Save'));
+    popover.button('Cancel').click();
+    await settled();
+    popover.isBack();
+    popover.asked.forEach(({ answer }) => answer([single()]));
+    await settled();
+    expect(popover.writes()).toEqual([]);
+  });
+
+  it('keeps a draft whose write failed under a press outside, begun while it was written', async () => {
+    const popover = await edited();
+    let fail!: (reason: unknown) => void;
+    await popover.press(popover.button('Save'));
+    popover.callWS.mockImplementation(() => new Promise((_, reject) => (fail = reject)));
+    popover.asked[0].answer([single()]);
+    await settled();
+    const [down, up] = pointer(() => popover.dialog);
+    down();
+    fail({ message: 'Read-only' });
+    await settled();
+    up();
+    await settled();
+    expect(popover.closed).not.toHaveBeenCalled();
+    expect(popover.title().value).toBe('Diving');
+  });
+
+  it.each([
+    ['a series, whose long answer lacks it', {}],
+    ['one event, whose answer differs from a push', SINGLE],
+  ])('starts no read once stopped at any turn after the first: %s', async (_, entry) => {
+    const run = async (stopAt: number) => {
+      const popover = await edited(entry);
+      await popover.press(popover.button('Save'));
+      if (entry !== SINGLE) await popover.choose(FUTURE);
+      else {
+        const window = { start: new Date('2026-11-01'), end: new Date('2026-12-01') };
+        Live.announceArrival(BEN.id, { window, events: [theirs()] } as never);
+      }
+      popover.asked[0].answer(entry === SINGLE ? [single()] : []);
+      let turn = 0;
+      for (; turn < 60 && popover.asked.length === 1; turn++) {
+        if (turn === stopAt) popover.el.closeDialog();
+        await Promise.resolve();
+      }
+      const reads = popover.asked.length;
+      popover.el.remove();
+      return { turn, reads };
+    };
+    const { turn, reads } = await run(Infinity);
+    expect(reads).toBe(2);
+    for (let stopAt = 0; stopAt < turn; stopAt++) {
+      expect((await run(stopAt)).reads, `stopped at turn ${stopAt}`).toBe(1);
+    }
+  });
+
+  /** Every kind of save, up to where it asks the calendar. */
+  const kinds: Array<[string, () => Promise<Edited>, unknown, writes: number]> = [
+    [
+      'one event',
+      async () => {
+        const popover = await edited();
+        await popover.press(popover.button('Save'));
+        return popover;
+      },
+      [single()],
+      1,
+    ],
+    [
+      'a series',
+      async () => {
+        const popover = await edited({});
+        await popover.press(popover.button('Save'));
+        await popover.choose(FUTURE);
+        return popover;
+      },
+      [row('2026-11-03')],
+      1,
+    ],
+    [
+      'a move to another calendar',
+      async () => {
+        const popover = await edited();
+        popover.el._update({ calendarId: ANNA.id });
+        await settled();
+        await popover.press(popover.button('Save'));
+        return popover;
+      },
+      [single()],
+      2,
+    ],
+    [
+      'my version',
+      async () => {
+        const popover = await edited();
+        await popover.press(popover.button('Save'));
+        popover.asked.shift()!.answer([theirs()]);
+        await settled();
+        vi.advanceTimersByTime(600);
+        await popover.press(popover.button('Save my version'));
+        return popover;
+      },
+      [theirs()],
+      1,
+    ],
+  ];
+
+  it.each(kinds)('stops %s, which then reads and writes nothing more', async (_, start, rows) => {
+    const popover = await start();
+    expect(popover.waits()).toBe(true);
+    expect(popover.asked).toHaveLength(1);
+    await popover.press(popover.button('Cancel'));
+    popover.isBack();
+    popover.asked[0].answer(rows);
+    await settled();
+    popover.isBack();
+    expect(popover.asked).toHaveLength(1);
+  });
+
+  it.each(kinds)('holds %s once its first write is sent', async (_, start, rows, count) => {
+    const popover = await start();
+    let written!: () => void;
+    const write = vi.fn(() => new Promise<void>((resolve) => (written = resolve)));
+    popover.el.hass = { ...popover.el.hass, callWS: write } as unknown as Types.Hass;
+    // The save took Home Assistant as it was when Save was pressed.
+    popover.callWS.mockImplementation(write);
+    popover.asked[0].answer(rows);
+    await settled();
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(popover.root.querySelector('.foot')!.children).toHaveLength(1);
+    expect(popover.root.querySelector('.foot > .spinner')).not.toBeNull();
+    expect(popover.root.querySelector('.panel')!.hasAttribute('inert')).toBe(true);
+    await popover.escape();
+    await popover.press(popover.dialog);
+    expect(popover.el.closeDialog()).toBe(false);
+    popover.dialog.close();
+    expect(popover.dialog.open).toBe(true);
+    expect(popover.closed).not.toHaveBeenCalled();
+    for (let done = 0; done < count; done++) {
+      written();
+      await settled();
+    }
+    expect(popover.closed).toHaveBeenCalledTimes(1);
+    expect(write).toHaveBeenCalledTimes(count);
+  });
+
+  it('keeps Cancel, and the question it was pressed in, where they were', async () => {
+    const popover = await edited({});
+    await popover.press(popover.button('Save'));
+    const cancel = popover.button('Cancel');
+    const save = popover.button('Save');
+    await popover.choose(FUTURE);
+    expect(popover.button('Cancel')).toBe(cancel);
+    // Unseen, it still takes its room beside Cancel, and the spinner none.
+    expect(popover.button('Save')).toBe(save);
+    expect(save.style.visibility).toBe('hidden');
+    expect(cancel.style.visibility).toBe('');
+    expect(popover.root.querySelector<HTMLElement>('.spinner')!.style.position).toBe('absolute');
+    expect(popover.root.querySelector('.ask')!.closest('[inert]')).not.toBeNull();
+    expect(cancel.closest('[inert]')).toBeNull();
+  });
+
+  it('leaves no timer running and nothing listening', async () => {
+    const overhear = Live.overhear;
+    let listening = 0;
+    const spy = vi.spyOn(Live, 'overhear').mockImplementation((id, listener) => {
+      const release = overhear(id, listener);
+      listening++;
+      return () => {
+        listening--;
+        release();
+      };
+    });
+    onTestFinished(() => spy.mockRestore());
+    const popover = await edited();
+    const timers = vi.getTimerCount();
+    await popover.press(popover.button('Save'));
+    expect(vi.getTimerCount()).toBeGreaterThan(timers);
+    expect(listening).toBe(1);
+    await popover.escape();
+    expect(vi.getTimerCount()).toBe(timers);
+    expect(listening).toBe(0);
+  });
+
+  it('closes on Cancel once the event was hidden meanwhile, writing nothing', async () => {
+    let hide!: () => void;
+    const popover = await edited(SINGLE, {
+      watch: (close) => {
+        hide = close;
+        return () => undefined;
+      },
+    });
+    await popover.press(popover.button('Save'));
+    hide();
+    await settled();
+    expect(popover.waits()).toBe(true);
+    await popover.press(popover.button('Cancel'));
+    expect(popover.closed).toHaveBeenCalledTimes(1);
+    popover.asked[0].answer([single()]);
+    await settled();
+    expect(popover.writes()).toEqual([]);
   });
 });
