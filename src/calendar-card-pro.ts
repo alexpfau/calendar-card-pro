@@ -2441,6 +2441,7 @@ class CalendarCardPro extends LitElement {
         this._kept(DeviceChoices.rememberView(of.card, view, at));
       },
       calendarPx: () => this._layoutWidth(this.offsetWidth),
+      cardPx: () => this.offsetWidth,
       hiddenCalendars: () => this._calendarFilter.activeHiddenCalendars,
       holdForYear: (file) => this._holdFirstPaint('year', file),
       startIsOpen: () => this._modes.startOpen,
