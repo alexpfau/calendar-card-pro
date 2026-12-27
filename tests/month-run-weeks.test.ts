@@ -72,11 +72,10 @@ describe('the weeks browsed by hand', () => {
   const shown = (card: CardUnderTest) => [...seen(card), words(chip(card)) ?? null];
   const HOME = ['November 2026', '2026-11-18', '2026-10-26', null];
 
-  it('are named by their first week from the first move on, while the list stays', async () => {
+  it('are named by the month most of them is in from the first move on, while the list stays', async () => {
     const card = await mount();
     const at = list(card).scrollTop;
     await browse(card, 1.4, 0);
-    // The week of November 2 is on top, or will be.
     expect(words($(card, '.toolbar-month-text'))).toBe('November 2026');
     expect(words(chip(card))).toBe('↑ Back to calendar Wed, Nov 18');
     await settle(card, REST);
@@ -90,8 +89,9 @@ describe('the weeks browsed by hand', () => {
     expect(words($(card, '.toolbar-range-text'))).toBe('Nov 30 – Jan 10');
     expect([list(card).scrollTop, card._pages.pageShown]).toEqual([at, null]);
     await browse(card, -7);
+    // Three weeks and a day of November, and less than three of October over them.
     expect(shown(card)).toEqual([
-      'October 2026',
+      'November 2026',
       '2026-11-18',
       '2026-10-12',
       '↓ Back to calendar Wed, Nov 18',
@@ -101,6 +101,40 @@ describe('the weeks browsed by hand', () => {
     expect(stops()).toEqual(['2026-11-18']);
     await browse(card, -3);
     expect(stops()).toEqual(['2026-09-21']);
+  });
+
+  /** The month named, and the months whose days don't stand back. */
+  const bright = (card: CardUnderTest) => [
+    words($(card, '.toolbar-month-text')),
+    [
+      ...new Set(
+        cells(card, '.month-day:not(.other-month)').map((cell) => keyOf(cell).slice(0, 7)),
+      ),
+    ].join(),
+  ];
+
+  it('change their name and the days that stand back at once, and once for a month', async () => {
+    vi.setSystemTime(new Date('2027-01-20T10:00:00Z'));
+    const card = await mount();
+    const [january, february] = [
+      ['January 2027', '2027-01'],
+      ['February 2027', '2027-02'],
+    ];
+    expect([shown(card)[2], bright(card)]).toEqual(['2026-12-28', january]);
+    const named: unknown[] = [];
+    // To the week of January 25, a quarter of a week at a time.
+    for (let step = 0; step < 16; step += 1) {
+      $(card, '.month-track').scrollTop += 25;
+      $(card, '.month-track').dispatchEvent(new Event('scroll'));
+      await settle(card, 16);
+      named.push(bright(card));
+    }
+    // With three weeks of either in view it is January's still, and on the way back February's.
+    expect(named).toEqual([...Array(8).fill(january), ...Array(8).fill(february)]);
+    await browse(card, -2);
+    expect([shown(card)[2], bright(card)]).toEqual(['2027-01-11', february]);
+    await browse(card, -1);
+    expect([shown(card)[2], bright(card)]).toEqual(['2027-01-04', january]);
   });
 
   /** The weeks in view a screen reader finds a day of waiting for its events. */
