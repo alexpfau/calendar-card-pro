@@ -23,6 +23,7 @@ import {
   dayRowIdentity,
   dayRowKey,
 } from './list-columns';
+import { keepsListColumns } from '../config/beside-lists';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
@@ -33,7 +34,6 @@ import { prefersReducedMotion } from '../utils/media';
 import { scrollBehind, verticalScrollerOf } from '../utils/page-scroll';
 import * as Paging from '../utils/paging';
 import { focusOn, guardPress } from '../utils/press-focus';
-import { isWideAt } from '../utils/wide-line';
 
 /** The card's own padding beside the events area, which the columns run into, in CSS pixels. */
 const PAD = { start: 8, end: 16 } as const;
@@ -266,13 +266,8 @@ export class ListColumnsController {
    * @returns True where it has columns there, or none to lose
    */
   keepsAt(besidePx: number): boolean {
-    return (
-      this.most <= 1 ||
-      this._off ||
-      ViewConfig.asksForLanes(this._host.config(), 'list') ||
-      !isWideAt(this._host.cardPx(), false) ||
-      isWideAt(besidePx, false)
-    );
+    const columns = this.most > 1 && !this._off;
+    return keepsListColumns(columns, this._host.config(), this._host.cardPx(), besidePx);
   }
 
   //---------------------------------------------------------------------------

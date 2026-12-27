@@ -38,9 +38,9 @@ What has one value for the whole card: **Start Date**, **Event Type**, **Hide Th
 ### Full-Size Settings
 
 What the card opens with [over the whole dashboard](/features/actions#opening-the-card-full-size): its layout and mode, its
-days, its size and its toolbar. The preview shows it while you are there. **Full-Size Default** and **From the Card** say
-where a value comes from that you haven't set. **Days To Show** is for Agenda and Grid alone, and says so where full size opens
-in another layout.
+days, what a tap on a day does, its size and its toolbar. The preview shows it while you are there. **Full-Size Default** and **From the Card** say
+where a value comes from that you haven't set. **Days To Show** is for Agenda and Grid alone, from two days up, and says so
+where full size opens in another layout. For one day, open Grid in **Day**.
 
 ### Return to Start
 
@@ -132,6 +132,8 @@ agenda:
 
 Where the two differ, a switch at the top shows either in the preview.
 
+A layout the switcher leaves out says so at the top of its page, with the way to **Layouts in Switcher**.
+
 ## 🧭 Options for the Selected View
 
 Each layout has its settings on a few pages:
@@ -148,7 +150,9 @@ Each layout has its settings on a few pages:
 **Layout Defaults** holds the values of all layouts. A layout with a value of its own keeps it. Year has one page for
 everything.
 
-The preview shows the layout you are editing, even if the card opens in another; a line says so.
+The preview shows the layout you are editing, even if the card opens in another; a line says so. Under the pages stands
+what pressing a day does, with a link to where the whole card sets it: "Pressing a day: Open Day".
+A Grid that opens in **Day** has no such line, since its day is open already.
 
 ### How a Layout Opens
 
@@ -174,6 +178,8 @@ A bar at the top of a layout's pages says what you are editing:
   List: 10px".
 - **One mode,** such as Day List, changes that one alone. The number says how many settings it has of its own here.
 
+Year's page has the bar too: its Dates can begin in another month than its Planner, or show other calendars.
+
 ```yaml
 month:
   event_gap: 6px # All of Month
@@ -193,7 +199,11 @@ First on **Size & Spacing**: **Fit content**, **Fixed height** or **Maximum heig
 ### Narrow Cards
 
 Also there: how narrow a day may be, and what happens where not all fit. **At Common Card Widths** says what your card draws
-on a phone, in a dashboard column, on a tablet and on a wide card.
+on a phone, in a dashboard column, on a tablet and on a wide card. It counts the
+[to-do sidebar](/features/todos) where the card opens it for somebody who sees its lists.
+
+Where the preview leaves days out and the card has no **Date Navigation** to page to them, both this page and **How It
+Opens** say how many it draws.
 
 ### State in Words
 

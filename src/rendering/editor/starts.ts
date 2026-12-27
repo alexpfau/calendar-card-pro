@@ -70,9 +70,11 @@ function startOf(
     entry,
     ...(layout && { place: { layout, mode: opensIn(layout, raw) } }),
     offered: [...new Set(entries.map((each) => (each === 'todos' ? each : switcherLayout(each))))],
-    full: fullSizeStartsOnTodos(raw)
-      ? { entry: 'todos' }
-      : { entry: place.layout === 'time_grid' ? 'grid' : place.layout, place },
+    // With lists alone full size is the lists too.
+    full:
+      fullSizeStartsOnTodos(raw) || todoOnly(config)
+        ? { entry: 'todos' }
+        : { entry: place.layout === 'time_grid' ? 'grid' : place.layout, place },
   };
 }
 

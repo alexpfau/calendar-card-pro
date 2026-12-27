@@ -652,9 +652,52 @@ export function losesDays(rows: readonly SeriesRow[], event: SeriesRow): boolean
   );
 }
 
-/** What `losesDays` reads of a calendar's event. */
+/**
+ * Whether moving this and all future events of a series to another calendar would leave a day of it
+ * in both (backlog item 984). The series is added there from its rule, which knows nothing of a day
+ * changed alone. Home Assistant's Local Calendar keeps such a day as the others are deleted, or
+ * deletes it with its change from `ical` 14.5 on.
+ *
+ * Told by the day it stood on in the series, not by where it was moved, and only up to the end of
+ * the rule: a part changed from a later day on isn't added there, and stays whole where it is. An end
+ * changed for the move counts where it is later; one written anew for another time doesn't, since its
+ * day is the stored one's.
+ *
+ * @param rows - The calendar's events over `partsWindow`
+ * @param event - The one among them the popover is on
+ * @param draft - The draft
+ * @param original - The draft the popover opened with
+ * @returns True where a day changed alone is among those moved
+ */
+export function doublesDays(
+  rows: readonly SeriesRow[],
+  event: SeriesRow,
+  draft: Draft,
+  original: Draft,
+): boolean {
+  const day = (text: string) =>
+    Date.UTC(+text.slice(0, 4), +text.slice(4, 6) - 1, +text.slice(6, 8)) / 86400000;
+  // An end in UTC may be the next day where the series is.
+  const end = (rule: string | null | undefined) => {
+    const [, until, utc] = /(?:^|;)UNTIL=(\d{8})(?:T\d+(Z))?/i.exec(rule ?? '') ?? [];
+    return until ? day(until) + (utc ? 1 : 0) : Infinity;
+  };
+  const ends = ({ repeat }: Draft) =>
+    JSON.stringify(repeat.kind === 'rule' ? repeat.rule.end : repeat);
+  const last = Math.max(
+    end(event.rrule),
+    ends(draft) === ends(original) ? 0 : end(writtenRule(draft)),
+  );
+  return rows.some(({ uid, rrule, recurrence_id: slot }) => {
+    if (uid !== event.uid || rrule || !slot || slot < (event.recurrence_id ?? '')) return false;
+    return !/^\d{8}(?:T|$)/.test(slot) || day(slot) <= last;
+  });
+}
+
+/** What `losesDays` and `doublesDays` read of a calendar's event. */
 interface SeriesRow {
   readonly uid?: string | null;
+  readonly recurrence_id?: string | null;
   readonly rrule?: string | null;
   readonly start: { readonly dateTime?: string; readonly date?: string };
 }

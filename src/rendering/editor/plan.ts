@@ -759,7 +759,9 @@ function writtenInMode(
   field: Pick<IndexedField, 'id' | 'node' | 'dataPath' | 'configKeys'>,
   ctx: PlanCtx,
 ): boolean {
-  const { key } = OLD_BLOCKS[viewForWorkspace(ctx.workspace) as Types.BlockView];
+  const view = viewForWorkspace(ctx.workspace) as Types.BlockView | undefined;
+  // Year's page is in no view's workspace, and its block has the mode's lines alone.
+  const key = view === undefined ? LayoutLines.YEAR_KEY : OLD_BLOCKS[view].key;
   const path =
     field.dataPath.length === 0 ? [key] : (storedPath(field.dataPath, ctx.workspace) ?? []);
   if (path[1] === 'weather') {
@@ -1833,7 +1835,10 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
   let layoutsOwn: StateWords['layoutsOwn'];
 
   let notIn: StateWords['notIn'];
-  if (!hasLayoutCopy(field)) {
+  if (place?.layout === 'year') {
+    if (here) words = setInMode(field, place, ctx);
+    else if (yearStored(field, ctx.raw)) words = { kind: 'from-layout', place };
+  } else if (!hasLayoutCopy(field)) {
     // A whole-card setting on a page of per-layout ones says so in every scope, All Layouts too.
     if (onWholeCardPage(field.id, ctx)) words = here ? { kind: 'set' } : undefined;
     else words = { kind: 'whole-card', stored: here };
@@ -1893,17 +1898,7 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     const own = [...together.flatMap((each) => each.own), ...others];
     if (own.length > 0) layoutsOwn = own;
   } else if (here && place !== undefined) {
-    // One no other mode reads has a single line, on the layout's page and here.
-    words = isOnlyOf(field, place)
-      ? { kind: 'set' }
-      : {
-          kind: 'set-mode',
-          place,
-          same: deepEqual(
-            shownValue(ctx.config, ctx.workspace, field, ctx.pending),
-            valueAfterReset(field, ctx),
-          ),
-        };
+    words = setInMode(field, place, ctx);
   } else if (here) {
     const unset = defaultHere(field, ctx);
     words = {
@@ -1938,7 +1933,7 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
 
   const readers = ofAll
     ? readersOf(field, ofAll.layout)
-    : field.dataPath[0] === LayoutLines.YEAR_KEY && isYearsPart(field)
+    : field.dataPath[0] === LayoutLines.YEAR_KEY && place === undefined && isYearsPart(field)
       ? LayoutLines.yearReaders(field.node.name).map((mode) => ({ layout: 'year', mode }) as const)
       : month && place === undefined
         ? readersOf(field, 'month')
@@ -1998,11 +1993,23 @@ const GRID_START: FieldId = 'layout:time_grid.start';
 const keepsLanes = ({ raw }: PlanCtx): boolean =>
   Routing.atPath(raw, [LayoutLines.HELD, 'time_grid'], LayoutLines.LANES_SWITCH) === false;
 
-/** Whether a setting of Year's page is read by some of its modes alone. */
+/** Whether a setting of Year's page says which of its modes read it: the countdowns' heading does. */
 const isYearsPart = (field: IndexedField): boolean => {
   const { length } = LayoutLines.yearReaders(field.node.name);
-  return length > 0 && length < modesOf('year').length;
+  return length > 0 && length < modesOf('year').length && !field.node.name.startsWith('countdown');
 };
+
+/** Whether the YAML has a setting of Year's page for all of its modes. */
+const yearStored = (field: IndexedField, raw: PlanCtx['raw']): boolean =>
+  LayoutLines.yearShared(raw, field.node.name) !== undefined;
+
+/** What a setting says that one mode has a line for, on that mode's page. */
+function setInMode(field: IndexedField, place: Place, ctx: PlanCtx): StateWords['words'] {
+  // One no other mode reads has a single line, on the layout's page and here.
+  if (isOnlyOf(field, place)) return { kind: 'set' };
+  const shown = shownValue(ctx.config, ctx.workspace, field, ctx.pending);
+  return { kind: 'set-mode', place, same: deepEqual(shown, valueAfterReset(field, ctx)) };
+}
 
 /**
  * The editor's write state as a context implies it, for a reset computed from the context alone:
@@ -2129,6 +2136,9 @@ export function resetOutcome(field: IndexedField, ctx: PlanCtx): ResetOutcome | 
   if (applies === undefined) return undefined;
   const { value } = applies;
   const { place } = ctx;
+  if (place?.layout === 'year' && !isOnlyOf(field, place) && yearStored(field, ctx.raw)) {
+    return { kind: 'layout', place, value };
+  }
   const view = viewForWorkspace(ctx.workspace);
   if (view === undefined || !hasLayoutCopy(field)) return { kind: 'default', value };
   if (agendaStored(field, { ...ctx, raw: after.config as unknown as PlanCtx['raw'] })) {
@@ -2164,7 +2174,7 @@ function withoutLine(field: IndexedField, ctx: PlanCtx): WriteState {
   const said = withoutLayoutLine(target, ctx);
   if (said) return said;
   const { state } = Reset.reset(impliedState(ctx), target);
-  if (ctx.edited === undefined) return state;
+  if (ctx.edited === undefined || ctx.edited.layout === 'year') return state;
   const view = viewForWorkspace(ctx.workspace) as Types.BlockView;
   const { key } = OLD_BLOCKS[view];
   const own = storedBlock(state.config, view, ctx.raw[key]);

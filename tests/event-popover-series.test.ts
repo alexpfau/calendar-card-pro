@@ -312,14 +312,107 @@ describe('a series changed on some of its days earlier', () => {
     expect(popover.writes()[0]).toMatchObject({ recurrence_range: bound ? '' : 'THISANDFUTURE' });
   });
 
-  it('still moves to another calendar from any day with a rule, which deletes no other day', async () => {
-    const popover = await open(() => calendar(split), on(split, 0));
-    await popover.save('THISANDFUTURE', { calendarId: ANNA.id });
-    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
-    expect(popover.writes()).toMatchObject([
-      { type: 'calendar/event/create', event: { rrule: FIRST } },
-      { type: 'calendar/event/delete', recurrence_range: 'THISANDFUTURE' },
-    ]);
+  describe('moved to another calendar', () => {
+    const DOUBLES =
+      'Moving future events could double a date or lose a change. Choose Only this event.';
+    const OPEN = 'FREQ=WEEKLY;BYDAY=TU';
+    const ENDS = 'FREQ=WEEKLY;UNTIL=20261229T160000;BYDAY=TU';
+    const LAST: Rule = (index) => (index < 4 ? FIRST : ENDS);
+    const every =
+      (rule: string): Rule =>
+      () =>
+        rule;
+    /** Its third day, moved alone to another. */
+    const strayed = (rule: Rule, day: string) =>
+      calendar(rule).map((each, index) =>
+        index === 2 ? { ...each, ...row(day, null), recurrence_id: each.recurrence_id } : each,
+      );
+
+    /** From which days all future events can't be moved, as both calendars held them after on `ical`. */
+    it.each<[string, Rule, Array<ReturnType<typeof row>>, refused: number[], moved: number[]]>([
+      ['never changed', every(ENDS), calendar(every(ENDS)), [], [0, 4, 8]],
+      ['changed from the fifth day on', LAST, calendar(LAST), [], [0, 3, 4, 8]],
+      ['with its third day changed alone', alone(every(ENDS), 2), [], [0, 1], [3, 8]],
+      ['without an end', alone(every(OPEN), 2), [], [0, 1], [3, 8]],
+      ['with its last day changed alone', alone(every(ENDS), 8), [], [0, 7], []],
+      ['with a day of its later part changed alone', alone(LAST, 6), [], [4, 5], [0, 3, 7]],
+      ['with the first day of that part changed alone', alone(LAST, 4), [], [], [0, 3, 5]],
+      ['with that day moved before it', every(ENDS), strayed(every(ENDS), '2026-11-04'), [1], [3]],
+      ['with that day moved after it', every(ENDS), strayed(every(ENDS), '2026-12-09'), [1], [3]],
+      [
+        'that ends in UTC, a day later there',
+        alone(every('FREQ=WEEKLY;UNTIL=20261130T230000Z;BYDAY=TU'), 4),
+        [],
+        [0],
+        [5],
+      ],
+    ])('%s', async (_what, rule, given, refused, moved) => {
+      const rows = given.length > 0 ? given : calendar(rule);
+      for (const index of [...refused, ...moved]) {
+        document.body.replaceChildren();
+        const popover = await open(() => rows, on(rule, index));
+        await popover.save('THISANDFUTURE', { calendarId: ANNA.id });
+        if (refused.includes(index)) {
+          await vi.waitFor(() => expect(popover.said()).toBe(DOUBLES));
+          expect(popover.writes()).toEqual([]);
+          await popover.save('', { calendarId: ANNA.id });
+        }
+        await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+        expect(popover.writes()).toMatchObject([
+          { type: 'calendar/event/create' },
+          {
+            type: 'calendar/event/delete',
+            recurrence_range: refused.includes(index) ? '' : 'THISANDFUTURE',
+          },
+        ]);
+        popover.el.remove();
+      }
+    });
+
+    it.each([
+      ['its end moved past a day changed alone there', 'FREQ=WEEKLY;UNTIL=20261229T160000Z', true],
+      ['its end moved, but not that far', 'FREQ=WEEKLY;UNTIL=20261124T160000Z', false],
+      ['no end any more', 'FREQ=WEEKLY', true],
+    ])('counts the rule it writes as well: with %s', async (_what, raw, refused) => {
+      // Its later part begins on the fifth day, and its sixth is changed alone.
+      const popover = await open(() => calendar(alone(LAST, 5)), on(LAST, 0));
+      await popover.save('THISANDFUTURE', {
+        calendarId: ANNA.id,
+        repeat: { kind: 'custom', raw },
+      });
+      if (refused) {
+        await vi.waitFor(() => expect(popover.said()).toBe(DOUBLES));
+        expect(popover.writes()).toEqual([]);
+        return;
+      }
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(popover.writes()[0]).toMatchObject({ event: { rrule: raw } });
+    });
+
+    it('counts no end written anew for another time, whose day is the same', async () => {
+      const popover = await open(() => calendar(alone(LAST, 4)), on(LAST, 0));
+      const at = (hour: number) => new Date(Date.UTC(2026, 10, 3, hour));
+      await popover.save('THISANDFUTURE', {
+        calendarId: ANNA.id,
+        times: { allDay: false, start: at(17), end: at(18) },
+      });
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(popover.writes()[0]).toMatchObject({
+        event: { rrule: expect.stringContaining('UNTIL=20261130T') },
+      });
+    });
+
+    it('moves nothing where the event is gone and only another day has its name', async () => {
+      const other = { ...row('2026-11-17', WEEKLY.rrule), recurrence_id: WEEKLY.recurrence_id };
+      const popover = await open((path) => {
+        const query = new URLSearchParams(path.split('?')[1]);
+        return Date.parse(query.get('end')!) > Date.UTC(2026, 10, 17) ? [other] : [];
+      });
+      await popover.save('THISANDFUTURE', { calendarId: ANNA.id });
+      await vi.waitFor(() => expect(popover.said()).toBe(CHANGED));
+      expect(popover.callApi).toHaveBeenCalledTimes(2);
+      expect(popover.writes()).toEqual([]);
+    });
   });
 
   it('reads all it needs in one answer, all-day events too', async () => {
@@ -415,7 +508,8 @@ describe('a series changed on some of its days earlier', () => {
       ['last year’s day alone, and then the event', ['2025-11-03', '2026-11-03'], 400, true],
       // Moved there, and in both answers.
       ['the event alone, on another day', ['2026-11-04'], Infinity, true],
-      ['the event alone, further off', ['2026-12-01'], Infinity, true],
+      // Only in the long answer, where it may as well be another day named as the event was.
+      ['another day alone', ['2026-11-17'], Infinity, false],
     ])('tells the event where the long answer holds %s', async (_what, days, cut, writes) => {
       const popover = await open((path) => held(path, days.map(alike), cut), {
         location: undefined,
@@ -456,19 +550,13 @@ describe('a series changed on some of its days earlier', () => {
       expect(popover.writes()).toEqual([]);
     });
 
-    it.each([
-      ['a move to another calendar', {}, 'THISANDFUTURE', { calendarId: ANNA.id }],
-      ['a series named as a whole', { recurrence_id: undefined }, undefined, {}],
-    ])('asks for the days around the event alone for %s', async (_what, entry, range, change) => {
+    it('asks for the days around the event alone for a series named as a whole', async () => {
       const popover = await open(
         (path) =>
-          capped(path, () => WEEKLY.rrule).map((each) => ({
-            ...each,
-            ...('recurrence_id' in entry && { recurrence_id: null }),
-          })),
-        entry,
+          capped(path, () => WEEKLY.rrule).map((each) => ({ ...each, recurrence_id: null })),
+        { recurrence_id: undefined },
       );
-      await popover.save(range, change);
+      await popover.save(undefined);
       await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
       expect(spans(popover)).toEqual([3]);
     });

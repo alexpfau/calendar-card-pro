@@ -46,6 +46,7 @@ import {
   writesStart,
   writtenFullModes,
   yamlLine,
+  yearModeLines,
 } from './layout-lines';
 import { isOnlyOf, readsLine } from './modes';
 import { stateIn } from './one-mode';
@@ -65,6 +66,7 @@ import * as Config from '../../config/config';
 import { ignoredInOverlay } from '../../config/overlay';
 import type * as Types from '../../config/types';
 import { OLD_BLOCKS, type Place, modesOf } from '../../config/v8/layouts';
+import type { Layout } from '../../config/v8/types';
 import { VIEWS, viewBlockFor } from '../../config/view';
 import { isConfigBlock, memoizeLast } from '../../utils/helpers';
 
@@ -519,12 +521,32 @@ function layoutLines(ctx: AuditCtx, layout: (typeof BY_LAYOUT)[number]): AuditLi
  * @param ctx - The editor's state
  * @returns The lines
  */
-export const modeLines = (ctx: AuditCtx): AuditLine[] =>
-  BY_LAYOUT.flatMap((layout) => layoutLines(ctx, layout)).filter(
+export const modeLines = (ctx: AuditCtx): AuditLine[] => [
+  ...BY_LAYOUT.flatMap((layout) => layoutLines(ctx, layout)).filter(
     ({ field, edited, behind, path: [, key] }) => {
       const place = oneMode(edited);
       return field !== undefined && !behind && place !== undefined && readsLine(key, place);
     },
+  ),
+  ...linesOfYear(ctx),
+];
+
+/**
+ * What the modes of Year have of their own, each with the setting of Year's page it stands in for.
+ *
+ * @param ctx - The editor's state
+ * @returns The lines
+ */
+const linesOfYear = ({ raw }: AuditCtx): AuditLine[] =>
+  modesOf('year').flatMap((mode) =>
+    yearModeLines(raw, mode).map(({ word, value, path }): AuditLine => ({
+      path: [YEAR_KEY, word],
+      text: path.join('.'),
+      value,
+      field: `card:${YEAR_KEY}.${word}`,
+      edited: { layout: 'year', mode },
+      workspace: 'shared',
+    })),
   );
 
 /**
@@ -650,8 +672,9 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
       ? { ...line, value: ofYear, applies: line.value }
       : line,
   );
+  const ofYears = byLayout ? linesOfYear(ctx) : [];
   const groups: AuditGroup[] = [
-    { kind: 'whole', workspace: 'shared', lines: top.filter(wholeCard) },
+    { kind: 'whole', workspace: 'shared', lines: [...top.filter(wholeCard), ...ofYears] },
     { kind: 'card', workspace: 'shared', lines: top.filter((line) => !wholeCard(line)) },
   ];
   // What stands in the layouts' blocks beside each page's own lines: for all of Agenda, which both
@@ -663,7 +686,7 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
   for (const lines of ofLayouts?.values() ?? []) {
     kept.push(...lines.filter((line) => line.field === undefined));
   }
-  const covered = [...(ofLayouts?.values() ?? [])].flat().map(({ text }) => `${text}.`);
+  const covered = [...(ofLayouts?.values() ?? []), ofYears].flat().map(({ text }) => `${text}.`);
   const ofModes = byLayout ? [] : monthModeLines(ctx);
   kept.push(...ofModes.filter((line) => line.field === undefined));
   const isOfMode = (path: ReadonlyArray<string>) =>
@@ -692,21 +715,19 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
       workspace,
       lines: ofLayouts!.get(layout)!.filter((line) => line.field !== undefined || line.overruled),
     });
-  // What Grid says for all of it and again for Several Days, which alone reads it: both are its own.
+  // What Grid says for all of it and again for Several Days, which alone reads it, or Year and again for
+  // Dates: both are its own.
   const overruled = byLayout ? overruledLines(raw) : [];
   if (overruled.length > 0) {
     const texts = overruled.map(({ path }) => yamlLine(raw, path).join('.'));
     for (let at = kept.length - 1; at >= 0; at--)
       if (texts.includes(kept[at].text)) kept.splice(at, 1);
-    ofLayouts!.set('time_grid', [
-      ...ofLayouts!.get('time_grid')!,
-      ...overruled.map(({ path, value, by }, at) => ({
-        path,
-        text: texts[at],
-        value,
-        overruled: by,
-      })),
-    ]);
+    const linesFor = (layout: Layout): AuditLine[] =>
+      overruled.flatMap(({ path, value, by }, at) =>
+        by.place.layout === layout ? [{ path, text: texts[at], value, overruled: by }] : [],
+      );
+    ofLayouts!.set('time_grid', [...ofLayouts!.get('time_grid')!, ...linesFor('time_grid')]);
+    groups[0] = { ...groups[0], lines: [...groups[0].lines, ...linesFor('year')] };
   }
   if (byLayout) layoutGroup('agenda', 'list');
   for (const [block, view] of blocks) {

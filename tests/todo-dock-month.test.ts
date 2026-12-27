@@ -49,6 +49,8 @@ import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import * as Menu from '../src/rendering/menu';
 import * as Loader from '../src/utils/todos-loader';
+import { setYearImporter } from '../src/utils/year-loader';
+import * as YearFile from '../src/year/index';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
@@ -725,5 +727,71 @@ describe('the action row across the To-dos view (backlog item 617)', () => {
     await pick(card, 'list');
     expect($(card, '.legend-button')).not.toBeNull();
     expect({ form: switcherForm(card), start: startPlaces(card) }).toEqual(calendar);
+  });
+});
+
+describe('lists that leave a mode no room (backlog item 763)', () => {
+  /** What Home Assistant was asked to show, from now on. */
+  const listen = (): string[] => {
+    const shown: string[] = [];
+    const hear = (ev: Event) => shown.push((ev as CustomEvent<{ message: string }>).detail.message);
+    document.body.addEventListener('hass-notification', hear);
+    cleanUps.push(() => document.body.removeEventListener('hass-notification', hear));
+    return shown;
+  };
+  const cleanUps: Array<() => void> = [];
+  afterEach(() => cleanUps.splice(0).forEach((end) => end()));
+
+  const closed = (config: Record<string, unknown>) => ({
+    toolbar: { show: true },
+    todo_lists: [CHORES],
+    todos: { sidebar: 'closed' },
+    ...config,
+  });
+  const GOES = (mode: string) => `Lists open · Close lists to return to ${mode}`;
+
+  it('says once as they open which mode comes back, and nothing as they close', async () => {
+    const card = await mount(closed({ view: 'month' }), home());
+    await widen([card], 800);
+    const shown = listen();
+    expect(drawn(card)).toMatchObject({ form: 'wide', button: 'false' });
+    await toggle(card);
+    expect(drawn(card)).toMatchObject({ form: 'narrow', button: 'true' });
+    expect(shown).toEqual([GOES('Full Month')]);
+    card.hass = { ...card.hass! };
+    await settle([card]);
+    await toggle(card);
+    expect(drawn(card)).toMatchObject({ form: 'wide', button: 'false' });
+    expect(shown).toEqual([GOES('Full Month')]);
+    await toggle(card);
+    expect(shown).toEqual([GOES('Full Month'), GOES('Full Month')]);
+  });
+
+  it('says it of a Planner, whose year goes by the width it is left', async () => {
+    const file = async () => ({ STAMP: 'YEAR_STAMP', install: () => YearFile });
+    setYearImporter(file as unknown as Parameters<typeof setYearImporter>[0]);
+    const card = await mount(closed({ view: 'year' }), home());
+    // A year asks for the card's width itself.
+    Object.defineProperty(card, 'offsetWidth', { get: () => 800 });
+    await widen([card], 800);
+    await settle([card]);
+    const mode = () => $(card, '.mode-control')?.getAttribute('aria-label');
+    const shown = listen();
+    expect(mode()).toBe('Mode: Planner');
+    await toggle(card);
+    expect(mode()).toBe('Mode: Dates');
+    expect(shown).toEqual([GOES('Planner')]);
+  });
+
+  it('says nothing where the mode stays, or where the width took it', async () => {
+    const card = await mount(closed({ view: 'month' }), home());
+    await widen([card], 1300);
+    const shown = listen();
+    await toggle(card);
+    expect(drawn(card)).toMatchObject({ form: 'wide', sidebar: true });
+    // A narrower card is nobody's press.
+    await widen([card], 800);
+    expect(drawn(card)).toMatchObject({ form: 'narrow', sidebar: true });
+    expect(shown).toEqual([]);
   });
 });

@@ -150,7 +150,13 @@ describe('a wall', () => {
       { id: 'anna', calendars: ['calendar.anna'] },
       { id: 'ben', calendars: ['calendar.ben'] },
     ],
-    year: { sources: ['anna'], max_rows: 6, start_month: 1, dates: { show_countdown: true } },
+    year: {
+      sources: ['anna'],
+      max_rows: 6,
+      start_month: 1,
+      dates: { show_countdown: true },
+      month_columns: { start_month: 'current' },
+    },
   };
 
   it('reads in order where the Family Hub opens in List, and compares days in Day Cards', () => {
@@ -190,10 +196,12 @@ describe('a wall', () => {
       planner: { scroll: 'off' },
       sources: ['anna'],
       start_month: 'january',
-      // A line no page shows stays.
-      dates: { show_countdown: true },
+      // One mode's own line stays, as another layout's does.
+      month_columns: { start_month: 'current' },
     });
-    expect(replacements(opening, built).map(({ line }) => line.text)).toContain('year.max_rows');
+    expect(replacements(opening, built).map(({ line }) => line.text)).toEqual(
+      expect.arrayContaining(['year.max_rows', 'year.dates.show_countdown']),
+    );
   });
 
   it('fits a wall’s twelve months over a scroll the card asked for, and lists that it does', () => {

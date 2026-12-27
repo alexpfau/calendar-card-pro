@@ -13,20 +13,19 @@ import {
 import { RETURN_PARTS } from '../../../config/idle-return';
 import { MINUTE_STEPS } from '../../../config/minute-step';
 import { OVERLAY_SIZES } from '../../../config/overlay';
-import type { Layout } from '../../../config/v8/types';
+import type { Layout, Mode } from '../../../config/v8/types';
 import * as Helpers from '../../../utils/helpers';
 import { FULL_SIZE_KEY, fullSizeCounts, fullSizeToolbarConfig } from '../full-size';
 import type { HaFormSchema } from '../ha-form';
 import { RETURN_DEVICES, returnsAfter } from '../idle-return';
-import { fullStart, modeNameKey, wordOf } from '../layout-lines';
-import { lookup } from '../localize';
+import { fullStart } from '../layout-lines';
 import { LEGEND_EDITOR_VALUES } from '../normalize';
 import type { SchemaCtx } from '../panels';
 import * as Synthetic from '../synthetic';
 import { switcherValues, todoOnly, todosApply, todosMixed } from '../todos';
-import { CARD_TAP_ACTION, SAME_START, cardTapIsSet } from '../value';
-import { SWITCHER_LAYOUTS } from '../workspace';
+import { CARD_TAP_ACTION, SAME_START, cardTapIsSet, fullSizeDayTakesTap } from '../value';
 import { blockScope, bool, multiSelect, number, options, select } from './common';
+import { modeOptions, startOptions, startSelect } from './layout';
 
 /**
  * Actions this card implements itself, which Home Assistant cannot know about.
@@ -122,6 +121,16 @@ export const DAY_ACTION_OPTIONS: ReadonlyArray<string> = [
 const DAY_ACTIONS_OR_CARD_TAP: ReadonlyArray<string> = [CARD_TAP_ACTION, ...DAY_ACTION_OPTIONS];
 
 /**
+ * What a day's tap can be, on the card or at full size.
+ *
+ * @param cardTaps - Whether a day left without one takes the tap of the card, or of full size
+ * @returns The selector
+ */
+const dayTapSelector = (cardTaps: boolean): { ui_action: { actions: ReadonlyArray<string> } } => ({
+  ui_action: { actions: cardTaps ? DAY_ACTIONS_OR_CARD_TAP : DAY_ACTION_OPTIONS },
+});
+
+/**
  * String key naming one card-specific action in the editor's own table.
  *
  * Home Assistant labels its own actions, so only the card's need a string here — which is
@@ -200,7 +209,8 @@ function fullSizeToolbarControls(
  * @param lists - Whether the card has to-do lists, which gives that toolbar its Sidebar Button
  * @param cardTaps - Whether the card's own tap is set, which a day then takes until given one
  * @param returns - Whether the card goes back to its start after some minutes
- * @param days - Whether full size can show a layout that counts days
+ * @param fewestDays - The least its Days To Show takes, where full size can show a layout that counts days
+ * @param fullSizeTaps - Whether full size has a tap of its own, which a day there then takes
  * @returns The panel's schema
  */
 const actionsSchema = Helpers.memoizeLast(
@@ -217,7 +227,8 @@ const actionsSchema = Helpers.memoizeLast(
     returns: boolean,
     layout: Layout,
     modes: string,
-    days: boolean,
+    fewestDays: number | undefined,
+    fullSizeTaps: boolean,
   ): HaFormSchema[] => [
     // Named as the card's, on keys of their own: `tap_action` and `hold_action` stay the terms
     // other labels are built on (Day Tap Action, a toolbar button's Tap Action).
@@ -237,9 +248,7 @@ const actionsSchema = Helpers.memoizeLast(
       ? [
           {
             name: 'day_tap_action',
-            selector: {
-              ui_action: { actions: cardTaps ? DAY_ACTIONS_OR_CARD_TAP : DAY_ACTION_OPTIONS },
-            },
+            selector: dayTapSelector(cardTaps),
           },
           { name: 'event_tap_action', selector: { ui_action: { actions: EVENT_ACTION_OPTIONS } } },
           {
@@ -267,11 +276,16 @@ const actionsSchema = Helpers.memoizeLast(
     // an event's details and a to-do's row each open one.
     select(language, 'minute_step', MINUTE_STEPS),
     // What the card opens full size with, drawn on the Full Size page rather than here: its layout,
-    // its days and its toolbar, offered whatever opens it, a tap, a hold or a toolbar button. Every
+    // its days, what a tap on one does and its toolbar, offered whatever opens it, a tap, a hold or a toolbar button. Every
     // other option of the overlay is YAML's, listed on that page. A card with lists alone opens on
     // its To-dos view, with no layout or days to choose.
     blockScope('overlay', [
-      ...(calendars ? fullSizeStart(language, layout, modes.split(','), days) : []),
+      ...(calendars
+        ? [
+            ...fullSizeStart(language, layout, modes.split(',') as Mode[], fewestDays),
+            { name: 'day_tap_action', selector: dayTapSelector(fullSizeTaps) },
+          ]
+        : []),
       // How large it is drawn, a card with lists alone included.
       select(language, 'size', OVERLAY_SIZES, 'overlay.size'),
       // Its own key: the card's Show Toolbar names the card's toolbar. The controls are named as
@@ -306,26 +320,32 @@ const actionsSchema = Helpers.memoizeLast(
  *
  * @param language - Editor language
  * @param layout - The layout it opens in
- * @param words - The modes it can draw there, in the words of the layout's page
- * @param days - Whether it can show a layout that counts days
+ * @param every - The modes it can draw there
+ * @param fewestDays - The least Days To Show takes, where it can show a layout that counts days
  * @returns The fields
  */
 function fullSizeStart(
   language: string,
   layout: Layout,
-  words: ReadonlyArray<string>,
-  days: boolean,
+  every: ReadonlyArray<Mode>,
+  fewestDays: number | undefined,
 ): HaFormSchema[] {
-  const modes = words.map((word) => ({
-    value: word,
-    label: lookup(language, modeNameKey(layout, word)) ?? word,
-  }));
+  const modes = modeOptions(language, layout, every);
   const same = options(language, `${FULL_SIZE_KEY}.mode`, [SAME_START]);
   return [
-    select(language, 'view', SWITCHER_LAYOUTS, 'view'),
-    { name: 'mode', selector: { select: { mode: 'dropdown', options: [...same, ...modes] } } },
-    { name: 'modes', selector: { select: { mode: 'list', multiple: true, options: modes } } },
-    ...(days ? [number('days_to_show', 1)] : []),
+    startSelect('view', startOptions(language, false)),
+    startSelect('mode', [...same, ...modes]),
+    {
+      name: 'modes',
+      selector: {
+        select: {
+          mode: 'list',
+          multiple: true,
+          options: modes.map(({ value, label }) => ({ value, label })),
+        },
+      },
+    },
+    ...(fewestDays === undefined ? [] : [number('days_to_show', fewestDays)]),
   ];
 }
 
@@ -350,7 +370,13 @@ export function buildActionsSchema(ctx: SchemaCtx): HaFormSchema[] {
     cardTapIsSet(ctx.config.tap_action),
     returnsAfter((ctx.config as { idle_return?: { minutes?: unknown } }).idle_return?.minutes),
     full.layout,
-    full.every.map(wordOf).join(),
-    fullSizeCounts(ctx.config).length > 0,
+    full.every.join(),
+    // One day is Grid's Day, not a count every layout takes. Written already, it stays a choice.
+    fullSizeCounts(ctx.config).length === 0
+      ? undefined
+      : Number(ctx.config.overlay?.days_to_show) === 1
+        ? 1
+        : 2,
+    fullSizeDayTakesTap(ctx.config),
   );
 }

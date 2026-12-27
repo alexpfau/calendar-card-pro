@@ -105,8 +105,8 @@ other layout works.
 ::: details Compressing the Files Yourself
 Home Assistant serves a pre-compressed `.gz` beside a file when it finds one. HACS writes one
 for every file it installs; a manual install has none, so the card transfers at its full
-size of about 1310 KB, its language file at up to 16 KB, the editor at 991 KB, an editor language
-file at up to 112 KB, the to-do file at 516 KB and the dialogs at 143 KB, once per version before
+size of about 1338 KB, its language file at up to 16 KB, the editor at 1061 KB, an editor language
+file at up to 118 KB, the to-do file at 522 KB and the dialogs at 151 KB, once per version before
 the browser caches them.
 `year.js`, which only a card that shows Year loads, is 118 KB.
 
@@ -116,8 +116,8 @@ For a smaller transfer, create the `.gz` files beside the originals:
 gzip -9 -k *.js
 ```
 
-That brings the card to about 390 KB, its language file to at most 3 KB, the editor to 312 KB, an
-editor language file to at most 28 KB, the to-do file to 145 KB and the dialogs to 46 KB. Delete
+That brings the card to about 399 KB, its language file to at most 5 KB, the editor to 319 KB, an
+editor language file to at most 30 KB, the to-do file to 147 KB and the dialogs to 46 KB. Delete
 or regenerate the `.gz` files with every update: Home Assistant serves a stale `.gz` in preference to a newer `.js`.
 Compressed, `year.js` is 40 KB.
 :::
