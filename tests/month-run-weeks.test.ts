@@ -1114,17 +1114,18 @@ describe('a list under the weeks of a card that is wide itself', () => {
       let answer = () => {};
       lab.gate = new Promise((resolve) => (answer = resolve));
       await toggleLists(card);
-      await read(card, '2026-11-19', '2026-12-16');
+      // Further on than the weeks loaded ahead before the lists were opened.
+      await read(card, '2026-11-19', '2027-01-27');
       await closeAtOnce(card, 975);
       const drawn: unknown[] = [[form(card), wideWeeks(card)[0]]];
       answer();
       await settle(card, REST);
       drawn.push([form(card), wideWeeks(card)[0]]);
       expect(drawn).toEqual([
-        ['wide', '2026-12-14'],
-        ['wide', '2026-12-14'],
+        ['wide', '2027-01-25'],
+        ['wide', '2027-01-25'],
       ]);
-      expect(words($(card, '.toolbar-month-text'))).toBe('December 2026');
+      expect(words($(card, '.toolbar-month-text'))).toBe('January 2027');
     },
   );
 

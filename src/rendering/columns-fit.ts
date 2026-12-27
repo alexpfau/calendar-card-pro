@@ -172,18 +172,21 @@ export class ColumnsFit {
     const fixed = given || panel || size.height !== 'auto';
     const list = ViewConfig.resolveEffectiveConfig(config, 'list');
     const { height: own = 'auto' } = list;
-    const keeps = !fixed && own !== 'auto';
-    if (elsewhere) {
-      // As List's area would be drawn, since the one on the card is another mode's.
-      for (const length of [keeps ? own : 'auto', list.max_height ?? 'none']) {
-        roomPx = Math.min(roomPx, lengthIn(length, area) ?? Infinity);
-      }
-      return { roomPx, fixed: fixed || keeps };
+    // Read as List's area is drawn, or would be while the one on the card is another mode's. A
+    // percentage is one of the card's height where that is given, and counts for nothing elsewhere.
+    const ownPx = fixed ? null : lengthIn(own, area, null);
+    const mostPx = lengthIn(
+      list.max_height ?? 'none',
+      area,
+      fixed ? this._room.aroundPx(area, roomPx) : null,
+    );
+    // A cap from outside, a theme's or card-mod's, shows only on List's own area.
+    const drawn = elsewhere ? 'none' : getComputedStyle(area).maxHeight;
+    const drawnPx = drawn.endsWith('px') ? computedPx(drawn) : null;
+    for (const px of [ownPx, mostPx, drawnPx]) {
+      if (px !== null) roomPx = Math.min(roomPx, Math.floor(px));
     }
-    const drawn = getComputedStyle(area);
-    if (keeps) roomPx = Math.min(roomPx, computedPx(drawn.height));
-    if (drawn.maxHeight.endsWith('px')) roomPx = Math.min(roomPx, computedPx(drawn.maxHeight));
-    return { roomPx, fixed: fixed || keeps };
+    return { roomPx, fixed: fixed || ownPx !== null };
   }
 
   /** Goes by the width alone again, until it is judged anew. */
