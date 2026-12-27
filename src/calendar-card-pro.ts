@@ -6136,7 +6136,7 @@ class CalendarCardPro extends LitElement {
         }
         this._syncToolbarLabels(width);
         // A month's form is decided from the width alone.
-        if (this._month.syncMonthForm(layoutPx) && this.effectiveView === 'month') {
+        if (this._month.syncMonthForm(layoutPx, width) && this.effectiveView === 'month') {
           this.requestUpdate();
         }
         this._listColumns?.refit();
@@ -7478,7 +7478,7 @@ class CalendarCardPro extends LitElement {
     // toolbar is planned at the card's width, which the dock never moves, and its heading row reads
     // the calendar body's from it (`_monthFormShort`).
     this._syncToolbarLabels(cardPx);
-    if (this._month.syncMonthForm(widthPx) || docked) this.requestUpdate();
+    if (this._month.syncMonthForm(widthPx, cardPx) || docked) this.requestUpdate();
     this._modes.settleShown();
     // A layout this device picked, or remembers picking, is fitted by the pick rule until a
     // measurement has confirmed it, as `SwitcherController.chooseLayout` fitted it; the cold entry rule is the
@@ -8751,7 +8751,7 @@ class CalendarCardPro extends LitElement {
         this._drawnForm(view),
         this._holdsSectionsSlot,
         !this.isExpanded,
-        view === 'month' && this._month.keepsHeight,
+        view === 'month' ? this._month.keepsHeight : false,
       ),
       ...(panelHeight === undefined ? {} : { height: panelHeight, ...CardSize.FILL_CARD }),
       ...(most === undefined ? {} : { 'max-height': most }),
@@ -9658,12 +9658,8 @@ class CalendarCardPro extends LitElement {
    */
   private _handlePointerMove(ev: PointerEvent) {
     if (ev.pointerId !== this._activePointerId || !this._pointerStart) return;
-    if (this._edits.heldDraft) {
-      this._edits.dragDraft(ev);
-      return;
-    }
-    if (this._edits.heldMove?.started) {
-      this._edits.followMove(ev);
+    if (this._edits.drawingPress) {
+      this._edits.follow(ev);
       return;
     }
     if (this._holdTriggered) return;
@@ -9684,7 +9680,7 @@ class CalendarCardPro extends LitElement {
         }
         this._pointerMoved = true;
         this._edits.startMove();
-        this._edits.followMove(ev);
+        this._edits.follow(ev);
         return;
       }
 
@@ -9698,7 +9694,7 @@ class CalendarCardPro extends LitElement {
         this._holdTriggered = true;
         this._washDay(undefined);
         this._edits.startDraft();
-        this._edits.dragDraft(ev);
+        this._edits.follow(ev);
         return;
       }
 
@@ -9780,16 +9776,16 @@ class CalendarCardPro extends LitElement {
     let ranOffEvents = false;
     let onDay = false;
     const drew = this._edits.drawingPress;
-    // Where it is let go counts, on the card as it stands now, whatever the last move showed.
-    this._edits.place(ev);
+    // A release may bring the pointer somewhere new, or find the calendar somewhere else.
+    this._edits.follow(ev);
     // Thrown away, here or by the lines above, it runs nothing else: it was never a tap.
     if (drew && !this._edits.draftStillShown()) return;
     const move = this._edits.heldMove?.started ? this._edits.heldMove : null;
     const moved = move ? this._edits.newShown : null;
     const draft = this._edits.heldDraft;
     const drawn = draft ? this._edits.newShown : null;
-    // Let go off the calendar, what was drawn is thrown away, as by Escape.
-    if (drawn?.aside) {
+    // Let go off the calendar, what was drawn or moved is thrown away, as by Escape.
+    if (drew && this._edits.isOff) {
       this._dropPress();
       return;
     }
@@ -11308,7 +11304,7 @@ class CalendarCardPro extends LitElement {
   public fitToWidth(widthPx: number): void {
     if (!(widthPx > 0)) return;
     this._syncToolbarLabels(widthPx);
-    this._month.syncMonthForm(widthPx);
+    this._month.syncMonthForm(widthPx, widthPx);
     this._handleWidthMeasured(widthPx, false, true);
   }
 

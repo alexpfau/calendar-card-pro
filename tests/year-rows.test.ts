@@ -209,11 +209,14 @@ describe('a Planner that scrolls', () => {
     expect([home.dayRead, away.dayRead]).toEqual([null, new Date(2027, 8, 1)]);
   });
 
-  it('asks for the years beside only once somebody goes there', () => {
+  it('asks for the years beside the months in view, and further out once somebody goes there', () => {
     const { rows } = rowsIn(null);
-    expect(rows.years).toEqual({ shown: [0], ahead: [], passing: [] });
+    expect(rows.years).toEqual({ shown: [0], ahead: [-1, 1], passing: [] });
     rows.reach(new Date(2027, 11, 9), false);
-    expect([rows.years.shown, rows.years.ahead]).toEqual([[0, 1], [-1]]);
+    expect([rows.years.shown, rows.years.ahead]).toEqual([
+      [0, 1],
+      [-1, 2],
+    ]);
   });
 });
 

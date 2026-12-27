@@ -91,13 +91,13 @@ const day = (date: Date | null | undefined) => date?.toISOString().slice(0, 10);
 const focused = (card: CardUnderTest) => keyOf(card.shadowRoot!.activeElement!);
 
 describe('weeks that scroll', () => {
-  it('open where they did, with the next one in sight, and ask for that alone', async () => {
+  it('open where they did, with a screen before and after them loaded', async () => {
     const card = await wide();
     expect(shown(card)).toEqual(['2026-11-16', '2026-12-13', 0]);
     expect(said(card)).toEqual(['November 2026', 'Nov 16 – Dec 13']);
-    // From the first week of the month, which a viewer can go to by the mode button, and then from
-    // where that load ends.
-    expect(lab.asked).toEqual(['2026-10-26', '2026-12-14']);
+    // From the first week of the month, which a viewer can go to by the mode button, then from where
+    // that load ends, and the eight weeks before the page as far as they are not in it.
+    expect(lab.asked).toEqual(['2026-10-26', '2026-12-14', '2026-09-21']);
     expect(card._cardSize('month').height).toBe('min(760px, 100svh - 72px)');
   });
 
@@ -124,7 +124,7 @@ describe('weeks that scroll', () => {
     const card = await wide();
     await scroll(card, 800);
     expect(shown(card)[0]).toBe('2027-01-11');
-    expect(lab.asked.length).toBeLessThanOrEqual(4);
+    expect(lab.asked.length).toBeLessThanOrEqual(5);
     expect(new Set(lab.asked).size).toBe(lab.asked.length);
     const asked = lab.asked.length;
     await scroll(card, -200);
@@ -291,8 +291,8 @@ describe('weeks that scroll', () => {
       );
       const card = await wide({}, BOTH);
       for (let week = 0; week < 30; week += 1) await scroll(card, 100);
-      // Two pages in thirty weeks: only where an older load's date would show against a newer one's.
-      expect(askedTwice()).toBeLessThanOrEqual(70);
+      // A few pages in thirty weeks: only where an older load's date would show against a newer one's.
+      expect(askedTwice()).toBeLessThanOrEqual(120);
     });
 
     it('any, once a calendar has told of a change', async () => {
@@ -369,8 +369,8 @@ describe('weeks that scroll', () => {
   };
 
   /** A card scrolled to weeks whose events are on their way, and what lets them come. */
-  const onTheWay = async (first = '2027-02-08', px = 1200) => {
-    const card = await wide({}, { first_day_of_week: 'system' });
+  const onTheWay = async (first = '2027-02-08', px = 1200, start_date?: string) => {
+    const card = await wide({}, { first_day_of_week: 'system', ...(start_date && { start_date }) });
     let open = () => {};
     lab.gate = new Promise((resolve) => (open = resolve));
     // Whatever becomes of the test: the next one shares the browser's zone and every answer.
@@ -487,7 +487,7 @@ describe('weeks that scroll', () => {
   it('don’t wait for it either where those days begin alike and only end at another moment', async () => {
     setZoneImporter(() => Promise.resolve(ZoneModule));
     // The Azores are at UTC until October 25 and an hour behind it from then on.
-    const { card } = await onTheWay('2026-10-19', -400);
+    const { card } = await onTheWay('2026-10-19', -900, '2026-12-21');
     lab.gate = null;
     located(card, { time_zone: 'server' }, { time_zone: 'Atlantic/Azores' });
     await settle(card, REST);
@@ -585,9 +585,9 @@ describe('weeks that scroll', () => {
     expect(shown(card)).toEqual(['2026-12-21', '2027-01-17', 8]);
     // Where the page has not gone along, back to the very one it still is.
     lab.gate = new Promise(() => {});
-    await scroll(card, 400);
+    await scroll(card, 1600);
     expect(card._pages.pageShown).toBe('2026-12-21');
-    await turn(card, 'previous');
+    for (let page = 0; page < 4; page += 1) await turn(card, 'previous');
     expect(shown(card)[0]).toBe('2026-12-21');
     await turn(card, 'home');
     expect(shown(card)).toEqual(['2026-11-16', '2026-12-13', 0]);

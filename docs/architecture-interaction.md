@@ -84,8 +84,12 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   move (`GridEditsController.dropMove`). Escape puts it back. Off the calendar by more than a slip
   (`GridMove.isOffCalendar`: 12px for a mouse, 24px for a finger or a pen), past the card's edges or over the docked
   to-do sidebar, its block is drawn where it was taken from, and letting go there writes nothing. A new event's block goes
-  there, and letting go throws it away. Where the release is counts, on the card as it stands then, and a scroll under a
-  resting pointer moves the block along (`GridEditsController.place`); a hold that stayed put stays one. Lifted and let go before it left its span
+  there, and letting go throws it away. What a release writes is what was
+  shown (`GridEditsController.follow`): the pointer is read again only where it moved or the card did, and a scroll under a
+  dragging pointer moves the block along as it happens. Only the pointer's own movement makes a drag, so a hold that stays
+  put is the hold it was, whatever scrolls by, and carried off the calendar it ends in nothing. Hours are read
+  without the room the drawing's own banner takes while it is drawn (`_hoursOf`), or it would push its own end; a scroll by
+  which the browser takes that push back is the banner's too (`_takeAnchored`). Lifted and let go before it left its span
   (`heldMove.left`), the press runs the event's hold, else the card's, else the tap, as on an event
   that cannot move (`liftedForNothing`). Its derived click is owed by `clickOwner`, the event a
   touch was handed to where it was read from under the finger.

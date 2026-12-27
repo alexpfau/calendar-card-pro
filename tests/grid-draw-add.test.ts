@@ -569,8 +569,55 @@ describe('drawing a new event in a grid', () => {
     pointer(start, 'pointermove', X(2), Y(12) + 20);
     pointer(start, 'pointerup', X(2), Y(12) + 20);
     await settle();
-    expect(adds(dialogs)).toEqual([[false, AT(17, 10), AT(19, 12, 15)]]);
+    // By the hours as the press found them, not where the banner has pushed them.
+    expect(adds(dialogs)).toEqual([[false, AT(17, 10), AT(19, 12, 30)]]);
   });
+
+  // Where the card's top is out of view, the browser scrolls the page by what the banner's row adds, so
+  // that the hours stay where they are on screen: Chromium a frame later, WebKit in the layout itself.
+  it.each([
+    ['at once', true],
+    ['a frame later', false],
+  ])(
+    'reads the hours where they are once the browser has kept them there, %s',
+    async (_, atOnce) => {
+      const { card, dialogs } = await mount(ADD, false, [EVENTS[0]]);
+      const page = document.documentElement;
+      page.scrollTop = 200;
+      onTestFinished(() => {
+        page.scrollTop = 0;
+      });
+      let kept = 0;
+      const row = () => (card.shadowRoot!.querySelector('.grid-allday-band') ? 20 : 0);
+      const keep = () => {
+        kept = row();
+        page.scrollTop = 200 + kept;
+      };
+      vi.spyOn(card, 'getBoundingClientRect').mockImplementation(() => {
+        if (atOnce && kept !== row()) keep();
+        return new DOMRect(0, -kept, 400, 1000);
+      });
+      for (const [index, body] of all(card, '.grid-day-body').entries()) {
+        vi.spyOn(body, 'getBoundingClientRect').mockImplementation(() => {
+          if (atOnce && kept !== row()) keep();
+          return new DOMRect(50 + index * 100, 80 + row() - kept, 100, 900);
+        });
+      }
+      const start = plane(card, 0);
+      pointer(start, 'pointerdown', X(0), Y(10));
+      hold();
+      pointer(start, 'pointermove', X(1), Y(12, 5));
+      await card.updateComplete;
+      if (!atOnce) keep();
+      document.dispatchEvent(new Event('scroll'));
+      expect(bodies(card)[0].getBoundingClientRect().top).toBe(80);
+      pointer(start, 'pointermove', X(1) + 1, Y(13, 5));
+      pointer(start, 'pointermove', X(1), Y(12, 5));
+      pointer(start, 'pointerup', X(1), Y(12, 5));
+      await settle();
+      expect(adds(dialogs)).toEqual([[false, AT(17, 10), AT(18, 12, 15)]]);
+    },
+  );
 
   it('goes on drawing days in the all-day band as it grows', async () => {
     const { card, dialogs } = await mount(ADD);

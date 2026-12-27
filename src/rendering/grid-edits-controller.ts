@@ -81,7 +81,7 @@ export interface NewShown {
   context: string;
   /**
    * Whether the block is off the grid for now: while the form it is added in shows its to-do half,
-   * or while the press drawing it is off the calendar (`dragDraft`).
+   * or while the press drawing it is off the calendar (`follow`).
    */
   aside?: boolean;
   /** Whether the add popover is open on it, which it outlives the press that drew it for. */
@@ -123,6 +123,27 @@ interface GridScroll {
   readonly top: number;
   readonly most: { readonly left: number; readonly top: number };
   readonly scale: number;
+}
+
+/** Where a day's hours begin, and how high they are. */
+interface HourBox {
+  readonly top: number;
+  readonly height: number;
+}
+
+/** Where the days' hours stand in the card, and the first day's on screen (`_hoursNow`). */
+interface HoursAt {
+  readonly days: ReadonlyArray<HourBox>;
+  readonly onScreen: number;
+}
+
+/** How long after a banner came or went the browser's own scroll for it may arrive. */
+const ANCHOR_WINDOW = 500;
+
+/** Where a press's pointer was, and where the calendar stood under it (`_standsNow`). */
+interface PressRead {
+  readonly at: PointerEvent;
+  readonly stands: ReadonlyArray<number>;
 }
 
 /** What the edits in Grid ask of the card. */
@@ -216,15 +237,146 @@ export class GridEditsController {
     draftFrom: GridDraft.DraftAnchor | undefined,
     move: HeldMove | undefined,
   ): void {
-    this._beganAt = this._pointer = at;
     this.pointerDraftFrom = draftFrom ?? null;
     this.heldMove = move ?? null;
     this._ground = this.pressHeld ? this._groundNow() : null;
+    this._ownRoom = [];
+    this._beforeRoom = this._mayAnchor = null;
+    this._dragged = this.isOff = false;
+    this._began = this._read = { at, stands: this._standsNow() };
   }
 
-  /** Where the active press began, and where its pointer was last heard of. */
-  private _beganAt: PointerEvent | null = null;
-  private _pointer: PointerEvent | null = null;
+  /** Where the active press began, and where its pointer was, and the calendar with it, when last read. */
+  private _began: PressRead | null = null;
+  private _read: PressRead | null = null;
+
+  /**
+   * Whether the pointer itself has moved what the active press lifted or draws. Until it has, the
+   * press is a hold, whatever scrolls by under it.
+   */
+  private _dragged = false;
+
+  /** Whether the pointer is off the calendar, where letting go changes nothing (`_offNow`). */
+  isOff = false;
+
+  /**
+   * How far the hours moved on screen, and grew, for the room the draft's own banner takes while it is
+   * drawn, by day. A time is read against the hours without it, or the banner a draft turns into would
+   * push its own end to another time under a pointer that rests.
+   */
+  private _ownRoom: ReadonlyArray<HourBox> = [];
+  /** Where the hours were before the draft's block was last painted, until that has been drawn. */
+  private _beforeRoom: HoursAt | null = null;
+  /**
+   * Where they were, and until when a scroll that puts them back there is the browser's: it keeps what
+   * is on screen where it is as something above that grows or goes (scroll anchoring).
+   */
+  private _mayAnchor: {
+    readonly before: HoursAt;
+    /** The push there was before. */
+    readonly had: number;
+    readonly until: number;
+  } | null = null;
+
+  /** Where each day's hours begin in the card, how high they are, and where the first begins on screen. */
+  private _hoursNow(): HoursAt {
+    const card = this._host.element().getBoundingClientRect();
+    const boxes = [...this._host.renderRoot().querySelectorAll('.grid-day-body')].map((body) =>
+      body.getBoundingClientRect(),
+    );
+    return {
+      days: boxes.map(({ top, height }) => ({ top: top - card.top, height })),
+      onScreen: boxes[0]?.top ?? 0,
+    };
+  }
+
+  /** Paints what a press draws at new times, and takes note of the room that needs. */
+  private _paintAnew(): void {
+    this._beforeRoom ??= this._hoursNow();
+    this.paintNew();
+    // Else a render opens or closes the band first, and `syncNewShown` reads them.
+    if (this._ground) this._readGround();
+  }
+
+  /** Reads where the days stand anew, once the draft's own block has moved them. */
+  private _readGround(): void {
+    this._ground = this._groundNow();
+    const before = this._beforeRoom;
+    if (!before) return;
+    const had = this._ownRoom[0]?.top ?? 0;
+    this._ownRoom = this._roomNow();
+    this._beforeRoom = null;
+    const pushed = this._hoursNow().days[0]?.top !== before.days[0]?.top;
+    // WebKit has scrolled by now, where it does, and Chromium will before its next frame.
+    if (pushed) this._mayAnchor = { before, had, until: Date.now() + ANCHOR_WINDOW };
+    if (pushed && this._takeAnchored()) this._mayAnchor = null;
+    this._standAsRead();
+  }
+
+  /** Takes where the calendar stands now as where it was read, since the drawing itself moved it. */
+  private _standAsRead(): void {
+    if (this._read) this._read = { at: this._read.at, stands: this._standsNow() };
+  }
+
+  /** The room the draft's banner takes now, one just painted and not drawn yet included. */
+  private _roomNow(): ReadonlyArray<HourBox> {
+    if (!this.bandOpenForNew) return [];
+    const before = this._beforeRoom;
+    if (!before) return this._ownRoom;
+    return this._hoursNow().days.map(({ top, height }, day) => ({
+      top: (this._ownRoom[day]?.top ?? 0) + top - (before.days[day]?.top ?? top),
+      height: (this._ownRoom[day]?.height ?? 0) + height - (before.days[day]?.height ?? height),
+    }));
+  }
+
+  /**
+   * Takes back a banner's push where the browser has scrolled the hours to where they were on screen
+   * before it.
+   *
+   * @returns Whether it has
+   */
+  private _takeAnchored(): boolean {
+    const due = this._mayAnchor;
+    if (!due || Date.now() > due.until) return false;
+    const by = this._hoursNow().onScreen - due.before.onScreen;
+    // The browser scrolls by whole pixels.
+    if (Math.abs(by) > 1) return false;
+    this._ownRoom = this._ownRoom.map(({ height }) => ({ top: due.had + by, height }));
+    return true;
+  }
+
+  /** Whether a scroll was only that. */
+  private _wasAnchored(): boolean {
+    const wasIt = this._takeAnchored();
+    this._mayAnchor = null;
+    if (wasIt) this._standAsRead();
+    return wasIt;
+  }
+
+  /** A day's hours as the press found them, wherever they have scrolled since (`_ownRoom`). */
+  private _hoursOf(body: Element): HourBox {
+    const { top, height } = body.getBoundingClientRect();
+    const bodies = [...this._host.renderRoot().querySelectorAll('.grid-day-body')];
+    const own = this._roomNow()[bodies.indexOf(body)];
+    return { top: top - (own?.top ?? 0), height: height - (own?.height ?? 0) };
+  }
+
+  /** Where the card, its days, their hours and the sidebar stand in the window. */
+  private _standsNow(): number[] {
+    const root = this._host.renderRoot();
+    const body = root.querySelector('.grid-day-body');
+    const card = root.querySelector('ha-card')?.getBoundingClientRect();
+    const sidebar = root.querySelector('.todo-dock > .todo-sidebar')?.getBoundingClientRect();
+    return [
+      card?.left ?? 0,
+      card?.top ?? 0,
+      card?.right ?? 0,
+      body?.getBoundingClientRect().left ?? 0,
+      body ? this._hoursOf(body).top : 0,
+      sidebar?.left ?? 0,
+      sidebar?.right ?? 0,
+    ];
+  }
 
   /** What the days scroll in, heard while a press draws or moves. */
   private _scrollers: ReadonlyArray<EventTarget> = [];
@@ -329,9 +481,6 @@ export class GridEditsController {
     return strays('left') || (now.boxes[0]?.length > 2 && strays('top'));
   }
 
-  /** Where the events area was scrolled when the active drag last placed its day (`_gridDaysInView`). */
-  private _dragScrollLeft: number | null = null;
-
   /** The new event the active press is drawing, if any; see `startDraft`. */
   heldDraft: {
     readonly anchor: GridDraft.DraftAnchor;
@@ -381,7 +530,7 @@ export class GridEditsController {
     EventMoves.noteShown(this._host.events());
     this._yieldToMoved();
     this._paintShown();
-    if (this.pressHeld) this._ground ??= this._groundNow();
+    if (this.pressHeld && !this._ground) this._readGround();
   }
 
   /**
@@ -456,7 +605,7 @@ export class GridEditsController {
 
   /**
    * Begins drawing a new event, from the slot or day the press is on: what a tap there would
-   * add, until the pointer moves (`dragDraft`). Escape throws it away.
+   * add, until the pointer moves (`follow`). Escape throws it away.
    */
   startDraft(): void {
     const anchor = this.pointerDraftFrom;
@@ -467,7 +616,6 @@ export class GridEditsController {
     }
     this.dropNew();
     this.heldDraft = { anchor, moved: false, under: this._host.pointerDayHit()?.element ?? null };
-    this._dragScrollLeft = this.daysArea()?.scrollLeft ?? null;
     this.newShown = {
       times: anchor.allDay
         ? GridDraft.allDayDraft(anchor.timestamp, anchor.timestamp)
@@ -552,30 +700,41 @@ export class GridEditsController {
   }
 
   private readonly _scrolled = (): void => {
-    if (this._pointer) this.place(this._pointer);
+    if (this._wasAnchored()) return;
+    if (this._read) this.follow(this._read.at);
   };
 
   /**
-   * Places what the active press draws or moves by the calendar as it stands now, which may have
-   * scrolled under a pointer that rests, or been left or reached with the release alone. A hold that
-   * stayed where it began stays one, and adds or runs what it would have: only leaving the calendar,
-   * or days that went by sideways, make it anything else.
+   * Follows the pointer with what the active press draws or moves, as it moves, is let go, or the
+   * days scroll under it.
+   *
+   * What is written is what was shown: a pointer where it was last read, over a calendar that stands
+   * where it stood, changes nothing. And only the pointer's own movement makes a drag. A hold that
+   * stays put stays the hold it was, whatever scrolls by; carried off the calendar, it ends in nothing
+   * unless it is brought back.
    *
    * @param at - The pointer
    */
-  place(at: PointerEvent): void {
-    if (!this.drawingPress) return;
-    const began = this._beganAt;
-    const isStill =
-      began !== null &&
-      !(this.heldDraft ? this.heldDraft.moved : this.heldMove?.left) &&
-      Math.hypot(at.clientX - began.clientX, at.clientY - began.clientY) <=
-        Constants.UI.POINTER_MOVE_TOLERANCE;
-    const was = this._dragScrollLeft;
-    const wentBy = was !== null && (this.daysArea()?.scrollLeft ?? was) !== was;
-    if (isStill && !wentBy && !this._isOff(at)) return;
-    if (this.heldDraft) this.dragDraft(at);
-    else this.followMove(at);
+  follow(at: PointerEvent): void {
+    if (!this.draftStillShown()) return;
+    const began = this._began;
+    const last = this._read;
+    if (!began || !last) return;
+    const stands = this._standsNow();
+    const isStanding = (where: ReadonlyArray<number>) =>
+      stands.every((edge, index) => Math.abs(edge - where[index]) < 0.5);
+    const { clientX: x, clientY: y } = at;
+    if (x === last.at.clientX && y === last.at.clientY && isStanding(last.stands)) return;
+    this._read = { at, stands };
+    this._dragged ||=
+      Math.hypot(x - began.at.clientX, y - began.at.clientY) > Constants.UI.POINTER_MOVE_TOLERANCE;
+    const wasOff = this.isOff;
+    this.isOff = this._offNow(at);
+    // A finger that trembles within the tolerance draws by it, but not by what scrolled meanwhile.
+    const mayDrag = this._dragged || isStanding(began.stands);
+    if (this.heldDraft) this._followDraft(at, wasOff, mayDrag);
+    else this._followMove(at, mayDrag);
+    this._dragged ||= Boolean(this.heldDraft ? this.heldDraft.moved : this.heldMove?.left);
   }
 
   /**
@@ -585,23 +744,20 @@ export class GridEditsController {
    * comes back with the pointer.
    *
    * @param at - The pointer
+   * @param wasOff - Whether it was off the calendar before
+   * @param mayDrag - Whether it may change what is drawn, rather than only leave it
    */
-  dragDraft(at: PointerEvent): void {
-    this._pointer = at;
-    if (!this.draftStillShown()) return;
+  private _followDraft(at: PointerEvent, wasOff: boolean, mayDrag: boolean): void {
     const draft = this.heldDraft;
     const shown = this.newShown;
     if (!draft || !shown) return;
-    const { clientX: x, clientY: y } = at;
-    const wasOff = shown.aside === true;
-    shown.aside = this._isOff(at);
-    if (shown.aside) {
-      if (wasOff) return;
-      draft.moved = true;
-      this.paintNew();
-      if (this._ground) this._ground = this._groundNow();
+    shown.aside = this.isOff;
+    if (this.isOff || !mayDrag) {
+      if (this.isOff && this._dragged) draft.moved = true;
+      if (this.isOff !== wasOff) this._paintAnew();
       return;
     }
+    const { clientX: x, clientY: y } = at;
     const anchor = draft.anchor;
     const before = shown.times;
     if (anchor.allDay) {
@@ -621,24 +777,17 @@ export class GridEditsController {
         this._gridDaysInView(),
       );
       if (!day?.band) return;
+      const { startMin, endMin } = day.band;
       const point = {
         timestamp: day.timestamp,
-        minute: Activation.minuteAt(
-          day.element.getBoundingClientRect(),
-          y,
-          day.band.startMin,
-          day.band.endMin,
-        ),
+        minute: Activation.minuteAt(this._hoursOf(day.element), y, startMin, endMin),
       };
       if (!GridDraft.sameSlot(point, anchor.point)) draft.moved = true;
       shown.times = GridDraft.timedDraft(anchor.point, point, draft.moved);
       draft.under = day.element;
     }
     // A pointer moves many times within one quarter hour; only a new span is drawn again.
-    if (!wasOff && GridDraft.sameSpan(before, shown.times)) return;
-    this.paintNew();
-    // A day or longer, it is a banner, whose own row moves the hours.
-    if (this._ground) this._ground = this._groundNow();
+    if (wasOff || !GridDraft.sameSpan(before, shown.times)) this._paintAnew();
   }
 
   /**
@@ -1200,7 +1349,7 @@ export class GridEditsController {
 
   /**
    * Lifts the event the press is on: drawn as itself, where it is, raised over its own block,
-   * which fades (`_markMoveOrigin`), to follow the pointer from here (`followMove`). Escape
+   * which fades (`_markMoveOrigin`), to follow the pointer from here (`follow`). Escape
    * puts it back.
    */
   startMove(): void {
@@ -1212,7 +1361,6 @@ export class GridEditsController {
     }
     this.dropNew();
     move.started = true;
-    this._dragScrollLeft = this.daysArea()?.scrollLeft ?? null;
     this._host.washDay(undefined);
     const indicator = this._host.holdIndicator();
     if (indicator) {
@@ -1243,7 +1391,6 @@ export class GridEditsController {
    */
   private _gridDaysInView(): { left: number; right: number } | undefined {
     const area = this.daysArea();
-    this._dragScrollLeft = area?.scrollLeft ?? null;
     return Activation.daysInView(
       area,
       this._host.renderRoot().querySelector('.grid-container > .grid-axis'),
@@ -1263,7 +1410,7 @@ export class GridEditsController {
    * Whether the pointer of a press that draws or moves is off the calendar, where letting go changes
    * nothing (`GridMove.isOffCalendar`).
    */
-  private _isOff(at: PointerEvent): boolean {
+  private _offNow(at: PointerEvent): boolean {
     const root = this._host.renderRoot();
     const card = root.querySelector('ha-card');
     const sidebar = root.querySelector('.todo-dock > .todo-sidebar')?.getBoundingClientRect();
@@ -1276,14 +1423,13 @@ export class GridEditsController {
    * it is back where it was taken from, which is where letting go there leaves it.
    *
    * @param at - The pointer
+   * @param mayDrag - Whether it may move the event, rather than only leave the calendar
    */
-  followMove(at: PointerEvent): void {
-    this._pointer = at;
-    if (!this.draftStillShown()) return;
+  private _followMove(at: PointerEvent, mayDrag: boolean): void {
     const move = this.heldMove;
     const shown = this.newShown;
-    if (!move || !shown) return;
-    if (this._isOff(at)) {
+    if (!move || !shown || !mayDrag) return;
+    if (this.isOff) {
       move.left = true;
       move.blocked = false;
       if (GridDraft.sameSpan(shown.times, move.times)) return;
@@ -1298,14 +1444,10 @@ export class GridEditsController {
       this._gridDaysInView(),
     );
     if (!day?.band) return;
+    const { startMin, endMin } = day.band;
     const point = {
       timestamp: day.timestamp,
-      minute: GridMove.preciseMinuteAt(
-        day.element.getBoundingClientRect(),
-        y,
-        day.band.startMin,
-        day.band.endMin,
-      ),
+      minute: GridMove.preciseMinuteAt(this._hoursOf(day.element), y, startMin, endMin),
     };
     const times = GridMove.movedTimes(move.times, move.grab, point);
     move.under = day.element;

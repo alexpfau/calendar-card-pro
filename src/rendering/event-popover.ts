@@ -4009,9 +4009,13 @@ export class EventPopover extends Shell.PopoverShell {
       margin: -3px -14px calc(-1 * var(--panel-end));
       padding: 6px 14px var(--panel-end);
     }
+    /* The band reaches a little up into the clear end of the fade: the two are rounded to the screen's
+       pixels apart, and a row would show between them. */
     .scrolls .foot {
       background: var(--pop-solid);
-      box-shadow: inset 0 0.5px 0 var(--pop-edge);
+      box-shadow:
+        inset 0 0.5px 0 var(--pop-edge),
+        0 -2px 0 var(--pop-solid);
     }
     .foot .end {
       margin-inline-start: auto;

@@ -68,6 +68,20 @@ export class FormRoom {
   }
 
   /**
+   * What the box around the events area has for it and what stands above it, in a card as high as it
+   * was last read to be: what a percentage of the area's is one of.
+   *
+   * @param area - The events area
+   * @param roomPx - Its room, as read
+   * @returns The height without padding
+   */
+  aroundPx(area: HTMLElement, roomPx: number): number {
+    const box = area.parentElement ?? area;
+    const grownPx = roomPx - this._unusedPx - withoutPadding(area, area.offsetHeight);
+    return withoutPadding(box, box.clientHeight) + grownPx;
+  }
+
+  /**
    * Whether the form is drawn next.
    *
    * @param card - `ha-card`

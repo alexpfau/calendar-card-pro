@@ -79,6 +79,16 @@ export class WideForm {
   }
 
   /**
+   * Whether the wide form would be drawn at another width, from where the layout is now.
+   *
+   * @param widthPx - That width, in CSS pixels
+   * @param line - The layout's line
+   */
+  wouldBeWide(widthPx: number, line: WideLine = WIDE_LINE): boolean {
+    return isWideAt(widthPx, this._seenNarrow, line);
+  }
+
+  /**
    * Notes what the layout has just drawn, after every render of it.
    *
    * @param drawn - Its narrow form as drawn, or null where it drew none, as while events load
