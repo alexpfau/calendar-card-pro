@@ -639,6 +639,26 @@ describe('the add form shared with a to-do', () => {
     },
   );
 
+  // A screen reader's press has no pointer. For a moment after the touch that opened the form, the
+  // popover took the focus it brought for the touch's own, and put it on the title.
+  it('opens the due’s fields for a press without a pointer right after a touch opened the form', async () => {
+    const at = home();
+    const card = await mount(
+      { ...LIST_CARD, day_tap_action: { action: 'add-event' }, show_empty_days: true },
+      at,
+    );
+    pressDaySpace(card, 1, 'touch');
+    await settle([card]);
+    expect(last().dialogParams.anchor?.pointerType).toBe('touch');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    dueRow(root)!.click();
+    await settle([popover, card]);
+    expect(root.querySelector('.todo-due.open')!.contains(root.activeElement)).toBe(true);
+  });
+
   it('opens the due’s fields from its row with the focus in them, and each half keeps its own open or closed', async () => {
     const at = home();
     const card = await mount(

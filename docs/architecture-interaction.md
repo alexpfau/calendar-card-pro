@@ -102,7 +102,9 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   the one a browser derives from the gesture that just ended, which `_derivedClick` swallows.
 - **Ghost clicks.** The card refuses the `touchend` of a finger that opened the popover
   (`_swallowTouchEnd`), and for a moment after a touch or pen opened it the popover swallows clicks
-  that arrive before its own first pointer-down (`_ghostGuard`).
+  that arrive before its own first pointer-down (`_ghostGuard`), and gives back the focus they bring
+  (`_ghostFocus`). A click without a pointer, a key's or a screen reader's, goes through at once, and
+  what it focuses keeps the focus.
 - **Focus.** A pointer press that runs something leaves no focus in the card
   (`_releasePressFocus`), so Home Assistant's focus restore does not ring it.
 - **Events stop nothing**, so Home Assistant's edit-mode drag works on them as anywhere.
