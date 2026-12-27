@@ -147,7 +147,12 @@ describe('what each mode reads', () => {
           const readers = modesOf(layout).filter((each) =>
             appliesToMode(key, { layout, mode: each }),
           );
-          expect([key, readers]).toEqual([key, [mode]]);
+          // Two modes may each have one of their own by the same name, as `scroll` is List's and Summary's.
+          const owners = modesOf(layout).filter((each) =>
+            LAYOUTS[layout].modes[each].own.some((own) => own === key),
+          );
+          expect(owners).toContain(mode);
+          expect([key, readers]).toEqual([key, owners]);
         }
       }
     }

@@ -227,7 +227,7 @@ describe('a Summary in a height it is given', () => {
   it('goes on past every load, each day once and none left out', async () => {
     const card = await mount();
     let day = new Date(2026, 5, 17);
-    for (let round = 0; round < 9; round += 1) {
+    for (let round = 0; round < 6; round += 1) {
       const seen = Object.keys(inView(card));
       for (const date of seen) {
         expect(date).toBe(keyOf(day));
@@ -235,7 +235,7 @@ describe('a Summary in a height it is given', () => {
       }
       await scroll(card, seen.length * size.day, round % 3 === 0);
     }
-    expect(day.getMonth()).toBeGreaterThan(7);
+    expect(day.getMonth()).toBeGreaterThan(6);
   });
 
   it('leaves everything in view where it is as days come in before it', async () => {

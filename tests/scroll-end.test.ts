@@ -16,6 +16,9 @@ import { yearStyles } from '../src/year/styles';
 
 const FULL_SIZE = ':host([in-overlay])';
 
+/** A Summary while more days come: it has no end yet, and lets go where it has one. */
+const WHILE_IT_GOES_ON = '.content-container[data-goes-on]';
+
 /** Open over the page, which stays put under them, or drawn at full size alone. */
 const OVER_THE_PAGE = [
   '.legend-menu-list',
@@ -39,7 +42,7 @@ describe('a scroll that reaches its end', () => {
       .filter(keeps)
       .flatMap(({ selectors }) => selectors)
       .filter((selector) => !selector.startsWith(FULL_SIZE));
-    expect(kept.sort()).toEqual([...OVER_THE_PAGE].sort());
+    expect(kept.sort()).toEqual([...OVER_THE_PAGE, WHILE_IT_GOES_ON].sort());
   });
 
   it.each([
