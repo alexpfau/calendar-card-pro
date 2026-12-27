@@ -57,6 +57,7 @@ export const YEAR = {
     'src/year/columns-place.ts',
     'src/year/columns-styles.ts',
     'src/year/columns-track.ts',
+    'src/year/still.ts',
     'src/year/dates.ts',
     'src/year/dates-rows.ts',
     'src/year/dates-styles.ts',

@@ -64,7 +64,12 @@ export class Sideways {
 
   /** What fades the days' edges, and the dates' with them. */
   readonly fades = () =>
-    fadeEdges({ axis: 'x', pins: () => ({ lead: LEAD }), follows: this._brings });
+    fadeEdges({
+      axis: 'x',
+      pins: () => ({ lead: LEAD }),
+      says: '.year-planner',
+      follows: this._brings,
+    });
 
   /**
    * Has a day in view at the next draw.
