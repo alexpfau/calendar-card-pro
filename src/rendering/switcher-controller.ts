@@ -309,12 +309,19 @@ export class SwitcherController {
    * @param view - The view picked
    * @param side - Where its horizontal segment sits, absent on a menu pick
    * @param mode - Which of the view's modes a menu pick is, where it draws two
+   * @param change - What else a menu pick changes, made with the view
    */
-  chooseLayout(view: Types.SwitcherEntry, side?: SwitchSide, mode?: PickableMode): void {
+  chooseLayout(
+    view: Types.SwitcherEntry,
+    side?: SwitchSide,
+    mode?: PickableMode,
+    change?: () => void,
+  ): void {
     if (this._host.isBeingEdited()) {
       if (this._host.previewCanSwitch() && this._mayShow(view)) {
         this._pages.sayDates();
         if (view !== 'todos') this._host.noteView(view, mode);
+        change?.();
         this._host.settleShown();
         this._host.setPreviewChoice(view);
         return;
@@ -353,14 +360,14 @@ export class SwitcherController {
     const choice = view === this._host.config().view ? null : view;
     const other = this._host.noteView(view, mode);
     this._host.keepView(view);
-    if (!other && choice === this._host.viewChoice() && view === this._host.layoutDrawn().view) {
-      return;
-    }
+    const same = choice === this._host.viewChoice() && view === this._host.layoutDrawn().view;
+    if (!other && !change && same) return;
 
     this._pages.sayDates();
     this.redraw(
       () => {
         this._host.setViewChoice(choice);
+        change?.();
         this._host.settleShown();
       },
       { side, dockWas, fade: !fromTodos, ...(openedDay && { day: openedDay }) },

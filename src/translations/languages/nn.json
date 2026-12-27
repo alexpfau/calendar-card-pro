@@ -32,6 +32,7 @@
   "modeMonths": "Månader",
   "modeMonthCount": "one=1 månad|other={count} månader",
   "lineList": "Hendingar i rekkjefølgje",
+  "lineListColumns": "Held fram kolonne for kolonne",
   "lineSummary": "Kvar dag i korte linjer",
   "lineDayCards": "Ei kolonne per dag",
   "lineDay": "Éin dag, time for time",

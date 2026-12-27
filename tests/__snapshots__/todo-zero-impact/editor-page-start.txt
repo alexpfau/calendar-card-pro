@@ -204,7 +204,7 @@ dom 2: switcher names todos
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-starting_layout-agenda-line">
                         #comment "?lit$#$"
-                        #text "Your days in order: a list, a summary or side by side"
+                        #text "Your days in order: a list, side by side or a summary"
                       #text "\n            "
                     #text "\n          "
                   #comment ""
@@ -427,7 +427,7 @@ dom 2: switcher names todos
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-narrow-view-agenda-line">
                         #comment "?lit$#$"
-                        #text "Your days in order: a list, a summary or side by side"
+                        #text "Your days in order: a list, side by side or a summary"
                       #text "\n            "
                     #text "\n          "
                   #comment ""
@@ -966,7 +966,7 @@ dom 2: switcher names todos
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-starting_layout-agenda-line">
                         #comment "?lit$#$"
-                        #text "Your days in order: a list, a summary or side by side"
+                        #text "Your days in order: a list, side by side or a summary"
                       #text "\n            "
                     #text "\n          "
                   #comment ""
@@ -1189,7 +1189,7 @@ dom 2: switcher names todos
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-narrow-view-agenda-line">
                         #comment "?lit$#$"
-                        #text "Your days in order: a list, a summary or side by side"
+                        #text "Your days in order: a list, side by side or a summary"
                       #text "\n            "
                     #text "\n          "
                   #comment ""
