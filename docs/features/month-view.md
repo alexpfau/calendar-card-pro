@@ -124,8 +124,9 @@ month:
 ### The List Beside the Month
 
 From about 600 pixels, the list stands beside the month. Scroll it and it goes on day after day, and the month marks the
-day you are reading and moves along. Scroll the month to look ahead; a small button at its foot, such as "↑ Fri,
-Dec 25", leads back to where you were.
+day you are reading and moves along. Scroll the month to look ahead: the name on top is then the month most of the days
+in view belong to, and the other days are paler. A small button at its foot, such as "↑ Fri, Dec 25", leads back to where
+you were.
 
 | Option                      | Type   | Default | Description                                                                                                                   |
 | --------------------------- | ------ | ------- | ----------------------------------------------------------------------------------------------------------------------------- |

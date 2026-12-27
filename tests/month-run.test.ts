@@ -593,7 +593,7 @@ describe('the keyboard in the weeks', () => {
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');
     for (let week = 0; week < 5; week += 1) await key(card, 'ArrowDown');
     expect(keyOf(card.shadowRoot!.activeElement!)).toBe('2026-12-23');
-    expect(seen(card)).toEqual(['November 2026', '2026-11-18', '2026-11-16']);
+    expect(seen(card)).toEqual(['December 2026', '2026-11-18', '2026-11-16']);
     expect(focus.mock.calls.every(([options]) => options?.preventScroll)).toBe(true);
     await key(card, 'Escape');
     expect(keyOf(card.shadowRoot!.activeElement!)).toBe('2026-11-18');
