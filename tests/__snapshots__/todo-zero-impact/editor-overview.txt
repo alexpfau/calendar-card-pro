@@ -503,7 +503,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #comment "?lit$#$"
                   <span class="display-description" id="row-layout-agenda-line">
                     #comment "?lit$#$"
-                    #text "Your days in order: a list, a summary or side by side"
+                    #text "Your days in order: a list, side by side or a summary"
                   #text "\n        "
                 #text "\n        "
                 #comment "?lit$#$"

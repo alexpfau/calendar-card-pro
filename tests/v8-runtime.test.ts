@@ -159,8 +159,8 @@ describe('what each mode reads', () => {
         'AgendaBlock',
         {
           list: 'AgendaListBlock',
-          summary: 'AgendaSummaryBlock',
           day_cards: 'AgendaDayCardsBlock',
+          summary: 'AgendaSummaryBlock',
         },
       ],
       time_grid: ['TimeGridBlock', { day: 'TimeGridDayBlock', days: 'TimeGridDaysBlock' }],

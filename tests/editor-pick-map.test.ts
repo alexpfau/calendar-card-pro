@@ -397,6 +397,7 @@ describe('Pick From Preview part map', () => {
       '.mode-button ⊃ svg.mode-button-caret',
       '.mode-button ⊃ svg.view-switcher-icon',
       '.mode-menu ⊃ button.mode-control.mode-auto',
+      '.mode-menu ⊃ div.mode-note',
       '.mode-menu ⊃ div.mode-rule',
       '.mode-menu ⊃ span.custom-menu-label',
       '.mode-menu ⊃ span.layout-menu-page',
