@@ -292,6 +292,41 @@ describe('the to-do an add form shows on Grid', { timeout: 30_000 }, () => {
     expect(events()).toEqual([]);
   });
 
+  it('takes the event’s place where a length drawn starts, and gives the length back', async () => {
+    await mount();
+    const plane = drawn('.grid-day-plane')[3];
+    const mouse = (type: string, hour: number) =>
+      plane.dispatchEvent(
+        Object.assign(new Event(type, { bubbles: true, composed: true, cancelable: true }), {
+          pointerId: 1,
+          button: 0,
+          isPrimary: true,
+          pointerType: 'mouse',
+          clientX: 60 + 3 * 150 + 75,
+          clientY: 100 + (hour - 7) * 60,
+        }),
+      );
+    // Drawn upward, so it starts where the pointer was let go.
+    mouse('pointerdown', 16);
+    mouse('pointermove', 13);
+    mouse('pointerup', 13);
+    await play();
+    expect(events()).toEqual([expect.stringContaining('13:00 - 16:15')]);
+
+    await show('To-do');
+    expect(todos()).toEqual(['+18@13:00 New to-do']);
+    expect(events()).toEqual([]);
+    // A day changed there is the event's too, as after a press; the length stays.
+    await openDue();
+    await pickDay('2026-06-17');
+    expect(todos()).toEqual(['+17@13:00 New to-do']);
+
+    await show('Event');
+    expect(todos()).toEqual([]);
+    expect(events()).toEqual([expect.stringContaining('13:00 - 16:15')]);
+    expect(drawn('.grid-day-body')[2].querySelector('.grid-new-event')).not.toBeNull();
+  });
+
   it('follows the title, the list, the day and the time', async () => {
     await mount();
     await press(18, 13);
