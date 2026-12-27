@@ -461,7 +461,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #comment "?lit$#$"
                   <span class="nav-summary" id="nav-nav-full_size-summary">
                     #comment "?lit$#$"
-                    #text "Layout, days and toolbar for the full-size view"
+                    #text "How the card looks and works at full size"
                   #text "\n    "
                 #text "\n    "
                 #comment "?lit$#$"

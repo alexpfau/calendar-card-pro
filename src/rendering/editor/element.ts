@@ -8073,35 +8073,19 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The line Full-Size Settings leads with where the card starts in To-do: full size then opens there as
-   * well, whatever Layout says below. Its link opens the start it follows.
+   * The line Full-Size Settings leads with on a card with lists and a calendar whose full size offers
+   * To-do: a card showing it opens full size on it, whatever Layout says below. It is what the card shows
+   * that counts, not where it starts (`calendar-card-pro.ts` › `_overlayTodos`).
    *
    * @param ctx - Schema context
    * @returns The line, or nothing where full size opens in the layout chosen for it
    */
   private _renderFullSizeTodos(ctx: SchemaCtx): TemplateResult | typeof nothing {
-    if (Todos.todoOnly(this._config!)) return nothing;
-    const { wide, narrow = wide } = this._starts();
-    const [onWide, onNarrow] = [wide, narrow].map(({ full }) => full.entry === 'todos');
-    if (!onWide && !onNarrow) return nothing;
+    if (!Todos.todosMixed(this._config!) || !FullSize.fullSizeOffersTodos(this._rawConfig)) {
+      return nothing;
+    }
     const todos = this._string(ctx, 'view.option.todos.label');
-    const key = 'xlink:start:full_size';
-    return PageView.crossLinkLine({
-      text: !onNarrow
-        ? this._string(ctx, 'full_size.todos_wide', { todos })
-        : !onWide
-          ? this._string(ctx, 'full_size.todos_narrow', { todos })
-          : this._string(ctx, 'full_size.todos', { todos }),
-      label: this._string(ctx, 'page.start'),
-      key,
-      onOpen: () =>
-        this._open(
-          { kind: 'page', page: 'start' },
-          key,
-          'cross-link',
-          onWide ? 'heading.wide_cards' : 'heading.narrow_cards',
-        ),
-    });
+    return PageView.pageLine(this._string(ctx, 'full_size.todos', { todos }));
   }
 
   /**

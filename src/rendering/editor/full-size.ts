@@ -192,6 +192,21 @@ export const fullSizeCard = (raw: Readonly<Record<string, unknown>>): Record<str
   toWorking(composeFullSize(toNested(raw)));
 
 /**
+ * Whether full size offers the To-dos view, read as the card reads it when it opens full size
+ * (`calendar-card-pro.ts` › `_overlayTodos`), for a card with lists and a calendar.
+ *
+ * @param raw - The opener, in the editor's working form
+ * @param full - The card opened full size, where the caller has it
+ * @returns `true` where it does
+ */
+export function fullSizeOffersTodos(
+  raw: Readonly<Record<string, unknown>>,
+  full: Readonly<Record<string, unknown>> = composeFullSize(toNested(raw)),
+): boolean {
+  return readStarts(full, 'mixed').offered.includes('todos');
+}
+
+/**
  * Whether a card opens full size on the To-dos view: one that starts on it, where full size offers it.
  *
  * @param raw - The opener, in the editor's working form
@@ -206,10 +221,7 @@ export function fullSizeStartsOnTodos(
     DEFAULT_CONFIG as unknown as Record<string, unknown>,
     raw as Record<string, unknown>,
   ) as unknown as Types.Config;
-  return (
-    readStarts(full, 'mixed').offered.includes('todos') &&
-    resolveTodoSetup(raw, opener).startsOnTodos
-  );
+  return fullSizeOffersTodos(raw, full) && resolveTodoSetup(raw, opener).startsOnTodos;
 }
 
 /**

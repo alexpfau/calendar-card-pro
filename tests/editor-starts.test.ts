@@ -294,41 +294,27 @@ describe('the two starts, in words', () => {
       true,
       false,
     ]);
-    await goPage(editor, 'full_size');
-    expect(notes(editor)).toContain('From a narrow card, full size opens in To-do');
   });
 
-  it('says on Full-Size Settings that it opens in To-do, where the card starts there', async () => {
-    const LINK = '[data-focus="xlink:start:full_size"]';
-    const mount = async (rest: Record<string, unknown>) => {
-      const editor = await mountEditor(card({ overlay: { view: 'year' }, ...rest }, true));
+  it('says on Full-Size Settings that a card showing To-do opens it there, where it can', async () => {
+    const said = async (rest: Record<string, unknown>, lists = true) => {
+      const editor = await mountEditor(card({ overlay: { view: 'year' }, ...rest }, lists));
       await goPage(editor, 'full_size');
-      return editor;
+      return notes(editor).includes('When the card shows To-do, full size opens there too.');
     };
-    const line = async (rest: Record<string, unknown>) =>
-      clean((await mount(rest)).shadowRoot!.querySelector(LINK)?.closest('.page-line'));
-    const [todos, month] = [{ view: 'todos' }, { view: 'month' }];
-    expect(await line(todos)).toBe(
-      'Full size opens in To-do, since the card starts there: Start & Layout Switcher',
-    );
-    expect(await line({ ...month, narrow: todos })).toBe(
-      'From a narrow card, full size opens in To-do, since it starts there: Start & Layout Switcher',
-    );
-    expect(await line({ ...todos, narrow: month })).toBe(
-      'From a wide card, full size opens in To-do, since it starts there: Start & Layout Switcher',
-    );
-    // Not where full size opens in the layout chosen for it: the card starts elsewhere, or full size
-    // offers no To-do. A card with lists alone has nothing else to open in.
     const without = { view: 'year', views: ['month', 'year'] };
-    expect(await line(month)).toBe('');
-    expect(await line({ ...todos, overlay: without })).toBe('');
-    expect(await line({ ...month, narrow: todos, overlay: without })).toBe('');
-    expect(await line({ profiles: [{ id: 'anna', todo_lists: ['todo.home'] }] })).toBe('');
-
-    const editor = await mount({ ...month, narrow: todos });
-    editor.shadowRoot!.querySelector<HTMLElement>(LINK)!.click();
-    await editor.updateComplete;
-    expect(editor.shadowRoot!.querySelector('.page')!.getAttribute('data-page')).toBe('start');
+    // Wherever the card starts: what it shows as full size opens is what counts.
+    for (const start of [
+      { view: 'todos' },
+      { view: 'month' },
+      { view: 'month', narrow: { view: 'todos' } },
+    ]) {
+      expect([start, await said(start)]).toEqual([start, true]);
+      expect([start, await said({ ...start, overlay: without })]).toEqual([start, false]);
+    }
+    // With no list there is no To-do, and with lists alone nothing else to open in.
+    expect(await said({ view: 'month' }, false)).toBe(false);
+    expect(await said({ profiles: [{ id: 'anna', todo_lists: ['todo.home'] }] })).toBe(false);
   });
 
   it('names both in the line that leads to Full-Size Settings', async () => {

@@ -2508,12 +2508,12 @@ exist, and they are one option each, never two:
 
 ### The overview's rows explain, they don't report
 
-A row's line says what its page is for, the same whatever the card stores: never a value, a count, or
-where something opens. It comes from the page registry (`pages.ts` › `PageDef.descriptionKey`, drawn by
-`element.ts` › `_pageRow`), so a fact worth knowing goes on the page the row leads to, once. A
-profile's row names the calendars and lists it holds, which are the user's own rather than a state.
-`tests/editor-landing-rows.test.ts` compares every row, over the gate corpus, with the same card
-without a setting.
+A row's subtitle says what its page is for, the same whatever the card stores and whichever string it
+comes from: never a value, a count, or where something opens. A fact worth knowing goes on the page the
+row leads to, once. The one exception is a profile's row, which names its own calendars and lists, a
+private one with its lock. Notices and hints beside the rows aren't subtitles and may say what is wrong.
+`tests/editor-landing-rows.test.ts` reads every row over the gate corpus and fails on one that differs
+between two cards.
 
 ### Where the card opens has a page of its own
 

@@ -65,7 +65,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'panel.card.description': 'Title, colors and toolbar controls',
   'page.events_weather_language.description': 'Start date, week start and time format',
   'page.taps_refresh.description': 'Tap and hold actions, editing, return to start and refresh',
-  'page.full_size.description': 'Layout, days and toolbar for the full-size view',
+  'page.full_size.description': 'How the card looks and works at full size',
   'page.start.description': 'What the card opens in, and the layouts people can switch to',
   'page.opening.description': 'How many days, from when, and lanes',
   'page.opening.description.agenda': 'Modes, how many days, and lanes',
@@ -238,12 +238,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Where only a wide or only a narrow card starts on To-do, which full size then opens on.
   'full_size.link_each':
     'Opens full size in {wide} from a wide card, in {narrow} from a narrow one:',
-  // The line Full-Size Settings leads with where the card starts in To-do, or a card of one width does,
-  // since full size opens there then. {todos} is To-do's name; a link to that start follows.
-  'full_size.todos': 'Full size opens in {todos}, since the card starts there:',
-  'full_size.todos_wide': 'From a wide card, full size opens in {todos}, since it starts there:',
-  'full_size.todos_narrow':
-    'From a narrow card, full size opens in {todos}, since it starts there:',
+  // The line Full-Size Settings leads with on a card with lists and a calendar, where full size offers
+  // To-do. {todos} is To-do's name.
+  'full_size.todos': 'When the card shows {todos}, full size opens there too.',
   // The preview line on Full-Size Settings, where the preview draws the card as full size opens it
   // (`full-size.ts` › `fullSizePreview`), as wide as the dialog, and without its Close button.
   'full_size.preview':
