@@ -31,6 +31,7 @@ import {
 } from './list-columns';
 import { ListRun, type ListRunHost } from './list-run';
 import { gatherPage } from './months-held';
+import { slideMonth } from './toolbar';
 import { keepsListColumns } from '../config/beside-lists';
 import { asksForToolbar } from '../config/config';
 import type * as Types from '../config/types';
@@ -134,6 +135,8 @@ export class ListColumnsController {
   private _layout: Layout | null = null;
   /** The columns on their track, where they scroll on. */
   private _run: ListRun | null = null;
+  /** The month those in view began in as last drawn, `YYYY-MM`. */
+  private _monthRead = '';
   private _stood = false;
   /** What `draw` last handed the list. */
   private _drawn: ListColumnsDraw | null = null;
@@ -468,6 +471,7 @@ export class ListColumnsController {
     this._watched.clear();
     this._bind(null);
     this._run?.rest();
+    this._monthRead = '';
   }
 
   /** Lets go of everything it watches and holds, as the list or the card goes. */
@@ -668,6 +672,11 @@ export class ListColumnsController {
     this._arrive = null;
     run.sync();
     this._showFoot();
+    const month = run.dayRead.slice(0, 7);
+    if (this._monthRead && month !== this._monthRead) {
+      slideMonth(this._host.renderRoot(), month > this._monthRead);
+    }
+    this._monthRead = month;
     const focus = this._focus;
     if (!run.held) this._focus = null;
     if (focus && this._host.focusedInCard() === null) {

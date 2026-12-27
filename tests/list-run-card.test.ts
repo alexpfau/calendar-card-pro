@@ -52,6 +52,8 @@ let trips: ReadonlyArray<readonly [from: string, to: string]> = [];
 let asked: string[] = [];
 /** Whether a request fails, by its first day. */
 let fails: (from: string) => boolean = () => false;
+/** What every answer waits for. */
+let line: Promise<void> | null = null;
 let restore = () => {};
 
 function answer(from: Date, to: Date): Types.CalendarEventData[] {
@@ -101,6 +103,7 @@ const hass = () => ({
     const query = new URLSearchParams(path.split('?')[1]);
     const [from, to] = [new Date(query.get('start')!), new Date(query.get('end')!)];
     asked.push(`${keyOf(from)}+${Math.round((to.getTime() - from.getTime()) / 86_400_000)}`);
+    await line;
     if (fails(keyOf(from))) throw new Error('no answer');
     return answer(from, to);
   },
@@ -193,6 +196,13 @@ const heading = (card: Card) =>
 /** So many items on every day. */
 const each = (count: number) => () => Array.from({ length: count }, (_item, at) => `Item ${at}`);
 
+/** Days of many heights, so that a column cut from its end holds other rows than one cut from its start. */
+const uneven = (date: string, more = 0) => {
+  const day = Number(date.slice(-2));
+  const count = ((day * 7) % 6) + more;
+  return Array.from({ length: count }, (_i, at) => `Item @${50 + ((day * 37 + at * 53) % 90)}`);
+};
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
@@ -203,6 +213,7 @@ beforeEach(() => {
   trips = [];
   asked = [];
   fails = () => false;
+  line = null;
   restore = layOut();
 });
 
@@ -336,12 +347,6 @@ describe('the day the card opens on', () => {
 
 describe('what is in view', () => {
   it('is cut as it was read, going back, whatever comes and goes before it', async () => {
-    // Of many heights, so that a column cut from its end holds other rows than one cut from its start.
-    const uneven = (date: string, more = 0) => {
-      const day = Number(date.slice(-2));
-      const count = ((day * 7) % 6) + more;
-      return Array.from({ length: count }, (_i, at) => `Item @${50 + ((day * 37 + at * 53) % 90)}`);
-    };
     onDay = uneven;
     const card = await mount();
     for (let round = 0; round < 3; round += 1) await turn(card, 0);
@@ -356,6 +361,7 @@ describe('what is in view', () => {
   });
 
   it('moves for no day that comes in on either side', async () => {
+    onDay = uneven;
     const card = await mount();
     const box = area(card);
     let seen = 0;
@@ -371,6 +377,22 @@ describe('what is in view', () => {
       }
     }
     expect(seen).toBeGreaterThan(20);
+  });
+
+  it('stays as a column comes in before it that is taller than it was taken for', async () => {
+    onDay = uneven;
+    const card = await mount();
+    let answers = () => {};
+    line = new Promise((resolve) => (answers = resolve));
+    // Back past everything there is, but for one column.
+    const waits = () => inView(card)[0].startsWith('“Loading');
+    for (let step = 0; step < 40 && !waits(); step += 1) await scroll(card, -1, false);
+    const [, read] = inView(card);
+    expect(read).toMatch(/^\d/);
+    answers();
+    await settle(card, 5);
+    expect(waits()).toBe(false);
+    expect(inView(card)[1]).toBe(read);
   });
 
   it('stays while events before it come, go and are renamed', async () => {

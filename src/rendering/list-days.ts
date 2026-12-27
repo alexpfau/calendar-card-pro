@@ -343,11 +343,11 @@ export class ListDays {
       : Paging.pageStart(this._from);
   }
 
-  /** Whether the outermost load on one side is still to come. */
-  private _waits(direction: -1 | 1): boolean {
+  /** Whether the outermost load on one side is still to come, or so many before the last. */
+  private _waits(direction: -1 | 1, more: number): boolean {
     const known = this._known;
-    const outer = this._spans[direction < 0 ? 0 : this._spans.length - 1];
-    if (!known || !outer) return true;
+    const outer = this._spans[direction < 0 ? more : this._spans.length - 1 - more];
+    if (!known || !outer) return !known;
     return direction < 0 ? startOf(outer) < known.first : endOf(outer) > known.end;
   }
 
@@ -356,11 +356,12 @@ export class ListDays {
    *
    * @param direction - `-1` for earlier ones, `1` for later ones
    * @param perDay - How much of a screen a day takes there, as far as is known
+   * @param hurries - Whether a reader is on the way there, for whom two may be asked for at once
    */
-  extend(direction: -1 | 1, perDay: number): void {
+  extend(direction: -1 | 1, perDay: number, hurries: boolean): void {
     const known = this._known;
     if (!known || (direction < 0 ? known.before : known.after) !== 'more') return;
-    if (this._waits(direction)) return;
+    if (this._waits(direction, hurries ? 1 : 0)) return;
     const outer = this._spans[direction < 0 ? 0 : this._spans.length - 1];
     const wanted = perDay > 0 ? RUN_LOADS.screens / perDay : Infinity;
     const grown = RUN_LOADS.growth * Math.max(RUN_LOADS.least, outer.days);

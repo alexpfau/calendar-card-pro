@@ -427,24 +427,30 @@ export class ListRun {
 
   /**
    * Has the columns filled anew but for those in view that stood on the page and still hold what there
-   * is, so that nothing in view moves for what came or was measured elsewhere.
+   * is, so that nothing in view moves for what came or was measured elsewhere. One that only comes into
+   * view before them is cut anew from its end.
    *
    * @param number - The first column of which anything is in view
    * @param place - Its first row
    */
   private _keepInView(number: number, place = this.placeAt(number)): void {
-    const until = Math.min(this._changesFrom(number), number + this._size!.inView + 2);
-    let next = number;
-    const stands = (column: Column) => column.stood && this._heightOf(column) <= this._inner + 1;
-    while (next < until && stands(this._columns.get(next)!)) next += 1;
-    if (next === number) {
+    const end = Math.min(this._high + 1, number + this._size!.inView + 2);
+    let first = number;
+    while (first < end && !this._columns.get(first)!.stood) first += 1;
+    const until = Math.min(this._changesFrom(first), end);
+    let next = first;
+    while (next < until && this._heightOf(this._columns.get(next)!) <= this._inner + 1) {
+      if (!this._columns.get(next)!.stood) break;
+      next += 1;
+    }
+    if (next === first) {
       if (place) this._fillFrom(number, place);
       return;
     }
     for (const each of this._columns.keys()) {
-      if (each < number || each >= next) this._columns.delete(each);
+      if (each < first || each >= next) this._columns.delete(each);
     }
-    [this._low, this._high] = [number, next - 1];
+    [this._low, this._high] = [first, next - 1];
   }
 
   /** The place a row is at by now: its own day, or the one read next where that is gone. */
@@ -789,7 +795,8 @@ export class ListRun {
         this._host.requestUpdate();
       }, 0);
     }
-    if (this._host.isInitialLoad()) return;
+    // What is in view is painted before anything beside it is asked for.
+    if (!this._wide || this._host.isInitialLoad()) return;
     this._ask();
     const page = this._settles() ? Paging.pageStart(this.dayRead) : null;
     if (this._days.hold(this.dayRead, this._onward, page)) this._host.requestUpdate();
@@ -826,14 +833,15 @@ export class ListRun {
     const { inView } = this._size!;
     const back = this._onward > 0 ? -1 : 1;
     for (const direction of [this._onward, back] as const) {
-      const screens = this._moved && direction === this._onward ? AHEAD.onward : AHEAD.behind;
+      const hurries = this._moved && direction === this._onward;
+      const screens = hurries ? AHEAD.onward : AHEAD.behind;
       const left =
         direction > 0
           ? this._high - (this._top + inView - 1) + this._unfilled(1)
           : this._top - this._low + this._unfilled(-1);
       // On a quiet calendar a screen may be years, of which one is far enough ahead.
       if (left < 0 || (left < screens * inView && this._daysPast(direction) < RUN_LOADS.most)) {
-        this._days.extend(direction, this._perDay(direction) / inView);
+        this._days.extend(direction, this._perDay(direction) / inView, hurries);
       }
     }
     if (this._track.held) return;
