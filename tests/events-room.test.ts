@@ -5,7 +5,14 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { EventsRoom, GivenUp, hasRoom, roomHeight, screenCap } from '../src/utils/events-room';
+import {
+  EventsRoom,
+  GivenUp,
+  hasRoom,
+  roomHeight,
+  screenCap,
+  unusedUnder,
+} from '../src/utils/events-room';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -109,6 +116,26 @@ describe('the room', () => {
     room.release();
     expect(root.querySelector('[data-length]')).toBeNull();
   });
+
+  it.each(['30%', '200px', 'calc(50% - 20px)'])(
+    'counts what a cap of %s on the area leaves empty under it',
+    (maxHeight) => {
+      const card = document.createElement('ha-card');
+      const area = document.createElement('div');
+      card.append(area);
+      vi.spyOn(card, 'getBoundingClientRect').mockReturnValue({
+        height: 700,
+        bottom: 700,
+      } as DOMRect);
+      vi.spyOn(area, 'getBoundingClientRect').mockReturnValue({ bottom: 300 } as DOMRect);
+      Object.defineProperty(card, 'offsetHeight', { value: 700 });
+      document.body.append(card);
+      expect(unusedUnder(area, card)).toBe(0);
+      area.style.maxHeight = maxHeight;
+      expect(unusedUnder(area, card)).toBe(400);
+      card.remove();
+    },
+  );
 
   it('is unknown where nothing is laid out', () => {
     const { root, card, area } = laidOut();
