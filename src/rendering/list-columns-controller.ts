@@ -36,7 +36,7 @@ import { asksForToolbar } from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
-import { drawnLength, lengthIn, roomHeight } from '../utils/events-room';
+import { drawnLength, roomHeight } from '../utils/events-room';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Columns from '../utils/list-columns';
@@ -44,7 +44,7 @@ import { prefersReducedMotion } from '../utils/media';
 import { scrollBehind, verticalScrollerOf } from '../utils/page-scroll';
 import * as Paging from '../utils/paging';
 import { focusOn, guardPress } from '../utils/press-focus';
-import { TEXT_ZOOM } from '../utils/text-zoom';
+import { textLengthIn } from '../utils/text-zoom';
 
 /** The card's own padding beside the events area, which the columns run into, in CSS pixels. */
 const PAD = { start: 8, end: 16 } as const;
@@ -747,12 +747,10 @@ export class ListColumnsController {
 
   /** How wide a column is: as the author says, in step with the text, and never wider than its box. */
   private _columnPx(area: HTMLElement, box: Columns.ColumnsBox): number {
-    const pxOf = (width: string) =>
-      /^[\d.]+px$/.test(width) ? parseFloat(width) : lengthIn(width, area, null);
     const px =
-      pxOf(ViewConfig.columnListWidth(this._host.config())) || pxOf(ViewConfig.COLUMN_LIST_WIDTH)!;
-    const zoom = parseFloat(getComputedStyle(area).getPropertyValue(TEXT_ZOOM)) || 1;
-    return Math.min(Math.round(px * zoom), box.width - box.start - box.end);
+      textLengthIn(ViewConfig.columnListWidth(this._host.config()), area) ||
+      textLengthIn(ViewConfig.COLUMN_LIST_WIDTH, area)!;
+    return Math.min(Math.round(px), box.width - box.start - box.end);
   }
 
   /** Measures the days at the width they have, and puts each where it goes. */

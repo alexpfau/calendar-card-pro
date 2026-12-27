@@ -427,6 +427,10 @@ weeks use (`month-track.ts` › `MonthTrack`, told by a `TrackLine` that this on
 a right-to-left language). The scroll position is a column's number times that width, so nothing drawn is ever
 measured for it, and it is written by a move of the card's alone, never under a finger.
 
+- **Every column is as wide as the others,** whatever the card's width: `column_width`, larger where the reader's text
+  is (`utils/text-zoom.ts` › `textLengthIn`), and no wider than the card. `columnsIn` counts those that stand whole,
+  which ‹ and › turn by. What is left beside them shows as much of the next as it holds, under the one fade. The mode
+  has a line of its own, `COLUMNS_LINE`: one column and about a third of the next.
 - **Filled outward from one row** (`utils/columns-flow.ts`): downward after it, upward before it. The day the
   card opens on starts a column whichever way it is come to. A column before the reader is drawn once it is full;
   one after may be drawn while more is on its way, since nothing in view moves as it fills.

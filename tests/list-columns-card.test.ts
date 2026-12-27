@@ -420,7 +420,7 @@ describe('a card without the line', () => {
 
     it('comes and goes with the room alone, as the columns do', async () => {
       for (const list of [{}, { columns: 'auto' }]) {
-        Object.assign(size, { width: 560, height: 600, screen: 600 });
+        Object.assign(size, { width: 360, height: 600, screen: 600 });
         const card = await mount(list);
         const there = async (sized: Partial<typeof size>) => {
           Object.assign(size, sized);
@@ -434,10 +434,10 @@ describe('a card without the line', () => {
         const wider = 'Needs a wider card: Column List';
         const taller = 'Needs a taller card: Column List';
         expect(await there({})).toBe(wider);
-        expect(await there({ width: 621 })).toBe(wider);
-        expect(await there({ width: 622 })).toBe(true);
-        expect(await there({ width: 594 })).toBe(true);
-        expect(await there({ width: 593 })).toBe(wider);
+        expect(await there({ width: 407 })).toBe(wider);
+        expect(await there({ width: 408 })).toBe(true);
+        expect(await there({ width: 380 })).toBe(true);
+        expect(await there({ width: 379 })).toBe(wider);
         expect(await there({ width: 960 })).toBe(true);
         expect(missing(card)).toEqual([]);
         expect(await there({ height: 390, screen: 390 })).toBe(taller);
@@ -688,8 +688,8 @@ describe('a card without the line', () => {
       const card = await mount({ lanes: true }, { profiles: LANES.profiles });
       await openMenu(card);
       await pick(card, 'column_list');
-      size.width = 560;
-      card.fitToWidth(560);
+      size.width = 360;
+      card.fitToWidth(360);
       controller(card)!.refit();
       await settle(card);
       expect([rows(card), lanesDrawn(card), lanesSwitch(card)]).toEqual([['✓list'], true, 'true']);
@@ -742,7 +742,7 @@ describe('a card without the line', () => {
     );
 
     it.each([
-      ['a card too narrow for two', {}, {}, { width: 560 }],
+      ['a card too narrow for them', {}, {}, { width: 360 }],
       ['a card too low for them', {}, {}, { height: 300, screen: 300 }],
       ['it left out of the modes', undefined, { agenda: { modes: ['list', 'summary'] } }, {}],
     ])('is not there with %s', async (_name, list, more, sized) => {
@@ -766,6 +766,7 @@ describe('a card without the line', () => {
 
 describe('the columns', () => {
   it('are filled to their end, one after the other, as low as all of it fits', async () => {
+    size.column = '300px';
     const card = await mount();
     expect(columns(card)).toEqual(['17:4', '18:3 19:2', '20:3']);
     expect($(card, 'ha-card')!.className).toContain('list-in-columns');
@@ -773,32 +774,31 @@ describe('the columns', () => {
     expect($(card, '.list-foot')).toBeNull();
   });
 
-  it('leave the width of a column nothing goes into to the others', async () => {
-    // Three have the room, and two items make one column of 400px.
+  it('are of one width, however few there are and however wide the card is', async () => {
+    const width = async () => $(await mount(), '.list-part')!.style.width;
     june = { 17: 2 };
-    const card = await mount();
-    expect(columns(card)).toEqual(['17:2']);
-    expect($(card, '.list-part')!.style.width).toBe('400px');
+    expect(await width()).toBe('436px');
     june = { 17: 4, 18: 4, 19: 4 };
-    expect($(await mount(), '.list-part')!.style.width).toBe('301px');
+    size.width = 1400;
+    expect(await width()).toBe('436px');
+    // But never wider than the card, less what it keeps clear.
+    size.width = 400;
+    expect(await width()).toBe('376px');
   });
 
   it('are filled one after the other in a height that is set, down one alone too', async () => {
     size.height = 600;
+    size.column = '300px';
     const set = { columns: 'auto', card_height: '600px' };
     expect(columns(await mount(set))).toEqual(['17:4 18:3 19:2', '20:3']);
     june = { 17: 4, 18: 3 };
     expect(columns(await mount(set))).toEqual(['17:4 18:3']);
   });
 
-  it('are no more than the author allows', async () => {
-    expect(columns(await mount({ columns: 2 }))).toEqual(['17:4 18:3', '19:2 20:3']);
-  });
-
-  it('need the wide line, and 320px of height, or 304 to stay', async () => {
-    size.width = 593;
+  it('need 380px, and 320px of height, or 304 to stay', async () => {
+    size.width = 379;
     expect(beside(await mount())).toBe(false);
-    size.width = 594;
+    size.width = 380;
     expect(beside(await mount())).toBe(true);
     size.screen = 419;
     expect(beside(await mount())).toBe(false);
@@ -881,6 +881,7 @@ describe('the columns', () => {
       'min-height': '25px',
       'margin-bottom': '-24px',
     });
+    size.column = '300px';
     const card = await mount();
     const ends = all(card, '.list-part').map((part) => part.classList.contains('ends-column'));
     expect(ends).toEqual([true, false, true, true]);
@@ -1004,7 +1005,7 @@ describe('the card’s height', () => {
     };
     const card = await mount(undefined, { agenda });
     expect(height(card)).toBe('500px');
-    size.width = 500;
+    size.width = 370;
     await redraw(card);
     expect(height(card)).toBe('300px');
     // List's in both where Column List has none.
@@ -1070,7 +1071,7 @@ describe('to-dos', () => {
     const drawn = titles(card);
     expect(drawn).toHaveLength(14);
     expect(new Set(drawn).size).toBe(14);
-    size.width = 500;
+    size.width = 370;
     await redraw(card);
     expect(beside(card)).toBe(false);
     expect(titles(card)).toEqual(drawn);
@@ -1090,40 +1091,21 @@ describe('to-dos', () => {
     expect(opened.mock.calls[0][0].detail.dialogParams.entry.summary).toBe('Camp @900');
   });
 
-  it('open no sidebar by themselves where it would take the columns', async () => {
-    const open = (card: CardUnderTest) => $(card, '.todo-sidebar') !== null;
-    const wide = await mount({ columns: 'auto' }, people);
-    await loaded(wide);
-    expect(open(wide)).toBe(true);
-    size.width = 768;
-    const narrow = await mount({ columns: 'auto' }, people);
-    await loaded(narrow);
-    expect(open(narrow)).toBe(false);
-    expect(beside(narrow)).toBe(true);
-    // A list of one column has none to lose.
-    const one = await mount({ columns: 1 }, people);
-    await loaded(one);
-    expect(open(one)).toBe(true);
-  });
-
-  it('are offered beside a sidebar that opens by itself, which gives way to them', async () => {
+  it('stand beside a sidebar that opens by itself, and are offered there', async () => {
     const open = (card: CardUnderTest) => $(card, '.todo-sidebar') !== null;
     const row = (card: CardUnderTest) =>
       $(card, '[data-mode="column_list"]')?.getAttribute('aria-checked');
     size.width = 768;
     const card = await mount({}, people);
     await loaded(card);
-    // It leaves the days no room for two columns, and would leave them all of the card.
     expect([open(card), row(card)]).toEqual([true, 'false']);
     await pick(card, 'column_list');
-    expect([open(card), row(card), beside(card)]).toEqual([false, 'true', true]);
-    await pick(card, 'list');
-    expect([open(card), row(card)]).toEqual([true, 'false']);
+    expect([open(card), row(card), beside(card)]).toEqual([true, 'true', true]);
     card.remove();
-    // One its author keeps open stays, and the columns wait.
-    const kept = await mount({}, { ...people, todos: { sidebar: 'open' } });
+    // One its author keeps open leaves them their room as well.
+    const kept = await mount({ columns: 'auto' }, { ...people, todos: { sidebar: 'open' } });
     await loaded(kept);
-    expect([open(kept), row(kept)]).toEqual([true, undefined]);
+    expect([open(kept), beside(kept)]).toEqual([true, true]);
   });
 });
 
@@ -1300,13 +1282,14 @@ describe('paging', () => {
 
   it('counts what is in view at the width the card has, told of it or not', async () => {
     june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    size.column = '300px';
     const card = await mount();
     expect(controller(card)!._layout!.inView).toBe(3);
     size.width = 700;
     await turn(card, 2);
     expect(page(card)).toBe('2026-06-19');
     // And one too narrow for columns turns its whole page.
-    size.width = 500;
+    size.width = 370;
     await turn(card, 2);
     expect(page(card)).toBe('2026-06-23');
   });
@@ -1346,7 +1329,7 @@ describe('paging', () => {
     vi.setSystemTime(NOW);
 
     const narrow = await inside();
-    size.width = 500;
+    size.width = 370;
     await redraw(narrow);
     expect(columns(narrow)).toEqual(['17:24 18:24 19:1']);
     size.width = 960;
@@ -1568,7 +1551,7 @@ describe('paging', () => {
       const release = hold(card);
       await turn(card, 2);
       await turn(card, 2);
-      size.width = 560;
+      size.width = 360;
       await redraw(card);
       await release();
       expect(page(card)).toBe('2026-06-23');
@@ -1745,7 +1728,8 @@ describe('reading on', () => {
       from,
       from + 1 + chance(3),
     ]);
-    Object.assign(size, { width: 594 + chance(900), screen: 440 + chance(320) });
+    const [width, column] = [380 + chance(1100), `${200 + chance(300)}px`];
+    Object.assign(size, { width, column, screen: 440 + chance(320) });
     const kind = seed % 6;
     return {
       days,
@@ -1874,7 +1858,7 @@ describe('from columns to one and back', () => {
     const card = await mount({ columns: 2 });
     await press(card, 'End');
     expect(down(card, '19-0')).toBe(100);
-    size.width = 560;
+    size.width = 360;
     await redraw(card);
     expect(beside(card)).toBe(false);
     expect(down(card, '19-0')).toBe(100);
@@ -1891,6 +1875,7 @@ describe('from columns to one and back', () => {
     // Low enough that the row read leaves it on the way up to the toolbar.
     vi.stubGlobal('innerHeight', 520);
     june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    size.column = '300px';
     const card = await mount({}, { profiles: LANES.profiles });
     card.fitToWidth(size.width);
     await settle(card);
@@ -1992,7 +1977,7 @@ describe('from columns to one and back', () => {
     screen();
     june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2 });
-    size.width = 560;
+    size.width = 360;
     await redraw(card);
     size.scrolled = 100 + 20 * 50;
     size.width = 960;
@@ -2199,7 +2184,7 @@ describe('what stays as the columns move', () => {
       .focus();
     const title = focused();
     expect(title).toContain('17-10');
-    size.width = 500;
+    size.width = 370;
     await redraw(card);
     expect(beside(card)).toBe(false);
     expect(focused()).toBe(title);
@@ -2212,7 +2197,7 @@ describe('what stays as the columns move', () => {
   it('is a whole day’s own element', async () => {
     const card = await mount();
     const tables = all(card, '.day-table');
-    size.width = 500;
+    size.width = 370;
     await redraw(card);
     expect(beside(card)).toBe(false);
     expect(all(card, '.day-table')).toEqual(tables);
