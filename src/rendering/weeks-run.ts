@@ -244,6 +244,8 @@ export class WeeksRun {
    * @param rows - How many weeks are in view
    * @param opens - The first day of the weeks the card opens on
    * @param todosOn - The to-dos of some days, on a card with lists
+   * @param stands - The week to stand on in place of that page's, while the page starting there is on its
+   *   way
    * @returns The weeks
    */
   weeksView(
@@ -251,6 +253,7 @@ export class WeeksRun {
     rows: number,
     opens: Date,
     todosOn: (first: Date, count: number) => ReadonlyArray<unknown> | undefined,
+    stands: Date | null = null,
   ): WeeksView {
     this._opens = opens;
     this._rows = rows;
@@ -258,8 +261,9 @@ export class WeeksRun {
     // A page turned, Home or a day picked puts its weeks in view; one that only followed them here
     // finds them there.
     if (this._page.day?.getTime() !== page.start.getTime()) {
-      if (this._top.day?.getTime() !== page.start.getTime()) {
-        this._top.day = page.start;
+      const start = stands ?? page.start;
+      if (this._top.day?.getTime() !== start.getTime()) {
+        this._top.day = start;
         this._part = 0;
         this._track.jump();
       }

@@ -3554,6 +3554,12 @@ export function monthNarrowGrows(config: Types.Config): boolean {
 }
 
 /**
+ * What a month that scrolls inside its card keeps the card to: nothing, the height the screen leaves, or
+ * Full Month's own, whatever the screen.
+ */
+export type KeptHeight = false | 'screen' | 'month';
+
+/**
  * The height and the cap a month writes on its card where no Sections slot sizes it, from its
  * configuration in the form drawn (`ViewConfig.resolveCardSize`). `auto` is the month's own
  * default, one height in both forms and a taller one where the configuration asks for a toolbar
@@ -3569,19 +3575,21 @@ export function monthNarrowGrows(config: Types.Config): boolean {
  *
  * @param config - Card configuration
  * @param form - The form drawn
- * @param beside - Whether its Day List stands beside its weeks
+ * @param kept - What it keeps the card to, where it scrolls inside it
  * @returns The declarations to write on `ha-card`
  */
 export function monthCardStyle(
   config: Types.Config,
   form: ViewConfig.MonthCardForm,
-  beside = false,
+  kept: KeptHeight = false,
 ): Record<string, string> {
   const { height, max } = ViewConfig.resolveCardSize(config, 'month', form);
+  const own = Constants.UI.MONTH_CARD_HEIGHT[asksForToolbar(config) ? 'toolbar' : 'plain'];
   // A list that scrolls inside the card never makes it taller than the screen, whose height it was
-  // judged by (`MonthController.syncMonthRoom`).
-  if (beside) {
-    return { height: drawnLength(roomHeight({ height, max }, asksForToolbar(config))) };
+  // judged by (`MonthController.syncMonthRoom`), but where Full Month comes back as tall as it was.
+  if (kept) {
+    const size = { height: kept === 'month' && height === 'auto' ? own : height, max };
+    return { height: drawnLength(roomHeight(size, asksForToolbar(config))) };
   }
   if (form === 'narrow' && monthNarrowGrows(config)) {
     return {
@@ -3592,10 +3600,7 @@ export function monthCardStyle(
     };
   }
   return {
-    height:
-      height === 'auto'
-        ? Constants.UI.MONTH_CARD_HEIGHT[asksForToolbar(config) ? 'toolbar' : 'plain']
-        : height,
+    height: height === 'auto' ? own : height,
     'max-height': max,
   };
 }
