@@ -16,7 +16,11 @@ const card = (rest: Raw): Raw => ({
 export const V8_HAND: ReadonlyArray<Raw> = [
   card({ agenda: { event_gap: '9px', list: { event_gap: '4px' } } }),
   card({ agenda: { mode: 'day_cards', modes: ['list', 'day_cards'], summary: { lines: 2 } } }),
-  card({ view: 'agenda', agenda: { mode: 'summary', compact_events_to_show: 3 } }),
+  card({
+    view: 'agenda',
+    agenda: { mode: 'summary', compact_events_to_show: 3, list: { columns: 2, scroll: 'off' } },
+  }),
+  card({ agenda: { mode: 'summary', summary: { scroll: 'off' } }, card_height: '600px' }),
   card({
     view: 'agenda',
     agenda: { list: { compact_events_to_show: 3, columns: 'auto' }, compact_events_to_show: 9 },

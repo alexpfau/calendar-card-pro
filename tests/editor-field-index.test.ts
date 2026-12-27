@@ -158,7 +158,8 @@ describe('field ids', () => {
     // those viewers can pick (764). Then Grid's two, and Viewers Can Turn Lanes On & Off (764). Then Starting
     // Layout, on a page of its own (764), and whether the list under a small month goes on (776).
     // Then full size's Day Tap Action (764). Then whether List's columns scroll on (989).
-    expect(EVERY_FIELD.size).toBe(337);
+    // Then whether a Summary does (backlog item 1014).
+    expect(EVERY_FIELD.size).toBe(338);
   });
 
   it('do not depend on the editor language', () => {

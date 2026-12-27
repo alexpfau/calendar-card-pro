@@ -69,6 +69,8 @@ import type { Layout, Mode, View } from '../../config/v8/types';
 import {
   type COLUMN_DEFAULTS,
   DAY_LANE_PX,
+  LIST_SUMMARY_KEYS,
+  LIST_V8_KEYS,
   type MONTH_DEFAULTS,
   type TIME_GRID_DEFAULTS,
   VIEW_BLOCKS,
@@ -234,6 +236,7 @@ function homeOf(view: Types.EffectiveView, key: string): Path {
   }
   if (view === 'grid') return FIT.includes(key) ? ['time_grid', 'days', key] : ['time_grid', key];
   if (view === 'column') return ['agenda', 'day_cards', key];
+  if (key === 'summary_scroll') return ['agenda', 'summary', 'scroll'];
   return LIST_READS.includes(key) ? ['agenda', key] : ['agenda', 'list', key];
 }
 
@@ -1536,14 +1539,37 @@ export const viewsOf = ({ layout, mode }: Edited): ReadonlyArray<Types.BlockView
 const OF_LAYOUT: ReadonlyArray<string> = ['mode', 'modes', 'start'];
 
 /** What a block seen for all of a layout holds that no block of the YAML's reads for it. */
-const OF_BLOCK: ReadonlyArray<string> = [...OF_LAYOUT, ...LIST_ONLY, 'lines', LANES_SWITCH];
+const OF_BLOCK: ReadonlyArray<string> = [
+  ...OF_LAYOUT,
+  ...LIST_ONLY,
+  'lines',
+  'summary_scroll',
+  LANES_SWITCH,
+];
 
-/** Weeks' count has the name Month's page keeps for it, there and nowhere else. */
-const COUNT = { yaml: 'count', page: 'weeks' } as const;
+/**
+ * What a page keeps under another name than the YAML has in the mode's block: Weeks' count, and whether
+ * Summary scrolls on, since List's columns have a `scroll` on the same page.
+ */
+const RENAMED = [
+  { mode: 'weeks', yaml: 'count', page: 'weeks' },
+  { mode: 'summary', yaml: 'scroll', page: 'summary_scroll' },
+] as const;
 const renamed = (place: Place, key: string, from: 'yaml' | 'page', to: 'yaml' | 'page') =>
-  place.mode === 'weeks' && key === COUNT[from] ? COUNT[to] : key;
-const yamlName = (view: Types.EffectiveView, key: string) =>
-  view === 'month' && key === COUNT.page ? COUNT.yaml : key;
+  RENAMED.find((each) => each.mode === place.mode && each[from] === key)?.[to] ?? key;
+
+/**
+ * A page's option by its name in one mode's block of the YAML.
+ *
+ * @param place - The mode
+ * @param key - The page's name
+ * @returns The YAML's, or undefined where the option is another mode's
+ */
+export function nameIn(place: Place, key: string): string | undefined {
+  const other = RENAMED.find(({ page }) => page === key);
+  if (other) return other.mode === place.mode ? other.yaml : undefined;
+  return RENAMED.some(({ mode, yaml }) => mode === place.mode && yaml === key) ? undefined : key;
+}
 
 /**
  * A mode's lines as its page's block names them. One the page would take for something else, the
@@ -1589,11 +1615,14 @@ const NOTHING: ReadonlyArray<string> = [];
 const isOwn = (place: Place, key: string): boolean =>
   LAYOUTS[place.layout].modes[place.mode].own.includes(key) || readAlone(place).includes(key);
 
-/** The mode a view draws that has an option to itself. */
+/** The mode a view draws that has an option of its page to itself. */
 const ownerOf = (layout: Layout, view: Types.BlockView, key: string): Place | undefined =>
   modesOf(layout)
     .map((mode): Place => ({ layout, mode }))
-    .find((place) => pageViewOf(place) === view && isOwn(place, key));
+    .find((place) => {
+      const name = nameIn(place, key);
+      return pageViewOf(place) === view && name !== undefined && isOwn(place, name);
+    });
 
 /**
  * The lines a layout's modes share, as the block of one of its views names them, each with where it
@@ -1931,7 +1960,8 @@ function answer(config: Raw, view: Types.EffectiveView, [key, ...rest]: Path): u
   if (key === 'weather') return at(layoutWeather(read, view), rest);
   if (key === 'min_days_to_show') return resolveMinDaysToShow(read, view);
   // What only List or Summary has, has no default to resolve: a line is what it says.
-  if (view === 'list' && (key === 'lines' || VIEW_BLOCKS.list!.v8Keys?.includes(key))) {
+  const ofMode: ReadonlyArray<string> = [...LIST_SUMMARY_KEYS, ...LIST_V8_KEYS];
+  if (view === 'list' && ofMode.includes(key)) {
     return block(config.list)[key] ?? null;
   }
   if (!VIEW_BLOCKS[view]!.onlyKeys.includes(key)) {
@@ -1969,7 +1999,7 @@ function answers(config: Raw, view: Types.EffectiveView, path: Path): unknown[] 
   }
   const lines = isShared ? sharedOf(every, layout) : every;
   // What one mode has to itself, the count of weeks above all, is asked of that mode.
-  const owner = isShared ? ownerOf(layout, view as Types.BlockView, yamlName(view, path[0])) : null;
+  const owner = isShared ? ownerOf(layout, view as Types.BlockView, path[0]) : null;
   const modes = owner ? [owner.mode] : modesOf(layout);
   return modes.map((mode) => {
     const drawnAs = pageViewOf({ layout, mode });

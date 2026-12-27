@@ -168,6 +168,7 @@ const APPROVED_MAP: ReadonlyArray<
       'layout:list.start E L',
       'layout:list.modes A L',
       'layout:list.lines A L',
+      'layout:list.summary_scroll A L',
       'layout:time_grid.start E G',
       'layout:time_grid.modes A G',
       'layout:month.start E M',
@@ -937,8 +938,9 @@ describe('the page registry places every built field exactly once', () => {
     // Then whether Year's Planner scrolls (978).
     // Then what a tap on a day does at full size (764).
     // Then whether List's columns scroll on (backlog item 989).
-    expect(BUILT.size).toBe(348);
-    expect(PLACED).toHaveLength(348);
+    // Then whether a Summary does (backlog item 1014).
+    expect(BUILT.size).toBe(349);
+    expect(PLACED).toHaveLength(349);
   });
 
   it('has no field built but unplaced', () => {

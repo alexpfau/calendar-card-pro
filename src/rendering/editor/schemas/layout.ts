@@ -279,7 +279,7 @@ const DAY_LINES = ['1', '2', '3', 'all'] as const;
 
 /**
  * What Agenda alone writes: the mode it opens in and those viewers can pick, how many lines a day of
- * its Summary takes, and `agenda.list`'s own: how many columns the days run in, whether those scroll on
+ * its Summary takes and whether that scrolls on, and `agenda.list`'s own: how many columns the days run in, whether those scroll on
  * without an end, and the card's height
  * while they stand in one, which a viewer may turn the columns of any card on and off for.
  *
@@ -294,6 +294,7 @@ function listFields(blockKey: string, language: string): HaFormSchema[] {
       startSelect('start', modeOptions(language, 'agenda', modes)),
       multiSelect(language, 'modes', modes, `${blockKey}.start`),
       select(language, 'lines', [...DAY_LINES], `${blockKey}.lines`),
+      select(language, 'summary_scroll', ['auto', 'off'], `${blockKey}.summary_scroll`),
       select(language, 'columns', [...LIST_COLUMNS], `${blockKey}.columns`),
       select(language, 'scroll', ['auto', 'off'], `${blockKey}.scroll`),
       text('narrow_card_height'),

@@ -266,6 +266,33 @@ describe('Lines per Day', () => {
   });
 });
 
+describe('whether a Summary scrolls on', () => {
+  const SCROLL = 'layout:list.summary_scroll' as FieldId;
+  const ROW = '[data-setting="layout:list.summary_scroll"]';
+
+  it('is Summary’s alone, written where it is off, and never read as List’s columns’', async () => {
+    const list = { columns: 2, scroll: 'off' };
+    const editor = await topic(card({ list }), 'opening');
+    expect(text($(editor, ROW))).toMatch(/^Scroll Through Dates ?Automatic Only in Summary\./);
+    await press(editor, 'mode:list');
+    expect($(editor, ROW)).toBeNull();
+    await press(editor, 'mode:summary');
+    await changeField(editor, SCROLL, 'off');
+    expect(lastConfig(editor)?.agenda).toEqual({ list, summary: { scroll: 'off' } });
+    expect(valueOf(editor, SCROLL)).toBe('off');
+    await changeField(editor, SCROLL, 'auto');
+    expect(lastConfig(editor)?.agenda).toEqual({ list });
+  });
+
+  it('reads a bare off, and leaves List’s columns theirs', async () => {
+    const editor = await topic(card({ summary: { scroll: false } }), 'opening');
+    expect(valueOf(editor, SCROLL)).toBe('off');
+    await editLayout(editor, 'list');
+    await openPageOf(editor, 'layout:list.scroll');
+    expect(text($(editor, '[data-setting="layout:list.scroll"]'))).toContain('Automatic');
+  });
+});
+
 describe('a calendar’s page', () => {
   const offersIcon = (editor: EditorElement) =>
     $(editor, '[data-setting="calendar:location_icon"]') !== null;

@@ -112,6 +112,9 @@ const blockOf = (place: Place) => VIEW_BLOCKS[viewOf(place)!]!.blockKey;
 /** Where a field's line stands under its mode: a layout's own options by name, Weeks' count by its. */
 const lineOf = (place: Place, { node, dataPath }: Pick<IndexedField, 'node' | 'dataPath'>) => {
   if (dataPath[0] !== blockOf(place)) return [...dataPath, node.name];
+  // Summary's own `scroll`, beside that of List's columns: to the other mode, an option it has none of.
+  if (node.name === 'summary_scroll') return [place.mode === 'summary' ? 'scroll' : 'lines'];
+  if (node.name === 'scroll' && place.mode === 'summary') return ['columns'];
   return [place.layout === 'month' && node.name === 'weeks' ? 'count' : node.name];
 };
 
@@ -451,6 +454,7 @@ describe('one mode of a layout, edited by itself', () => {
       'agenda.summary.height',
       'agenda.summary.lines',
       'agenda.summary.max_height',
+      'agenda.summary.scroll',
       'month.day_list.narrow_scroll',
       'month.weeks.count',
       'time_grid.day.height',

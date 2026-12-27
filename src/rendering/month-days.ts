@@ -691,7 +691,9 @@ export class MonthDays {
     if (this._gone || (at === 0 && box.clientHeight === 0)) return;
     if (this._put !== null && Math.abs(at - this._put) < 1) return;
     this._put = null;
-    if (this._read(box) || this._settling !== undefined) this._settle();
+    // Past the first day there is no other is read, and the list comes back from there (`even`).
+    const isPast = this._host.before !== undefined && at < this._lead;
+    if (this._read(box) || isPast || this._settling !== undefined) this._settle();
   };
 
   private _settle(): void {

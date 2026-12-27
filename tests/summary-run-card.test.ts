@@ -1,0 +1,492 @@
+/**
+ * Agenda's Summary as it fills a height it is given and scrolls on through the days
+ * (`agenda.summary.scroll`), on the card itself: which cards do and which keep pages, that nothing in
+ * view moves for what comes in elsewhere, that the card's page follows the reader, and where ‹, › and
+ * Today lead.
+ *
+ * What a day says is `summary.test.ts`'s, and what days there are and how failures count among them
+ * `list-run-card.test.ts`'s, whose loader this shares. That a finger's scroll is never written over, and
+ * that nothing moves from frame to frame, was checked in Chromium and WebKit.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { layOut, resetSize, size, topOf } from './helpers/summary-run-layout';
+import type * as Types from '../src/config/types';
+import * as EventUtils from '../src/utils/events';
+import '../src/calendar-card-pro';
+
+vi.mock('../src/utils/logger', () => ({
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  deprecation: vi.fn(),
+  setLogLevel: vi.fn(),
+  initializeLogger: vi.fn(),
+  printVersionInfo: vi.fn(),
+}));
+
+interface Card extends HTMLElement {
+  setConfig(config: unknown): void;
+  hass: unknown;
+  layout?: string;
+  readonly updateComplete: Promise<boolean>;
+  requestUpdate(): void;
+  refreshEvents(): Promise<void>;
+  readonly _pages: {
+    pageRequested: string | null;
+    goToPickedDate(day: string): void;
+  };
+}
+
+/** Wednesday, June 17, 2026. */
+const NOW = new Date(2026, 5, 17, 6, 0);
+
+/** How long a scroll takes to count as at rest. */
+const SETTLED = 220;
+
+const pad = (part: number) => String(part).padStart(2, '0');
+const keyOf = (day: Date) =>
+  `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+
+/** What a day holds, by its date: each title an hour long, from 8:00 on. */
+let onDay: (date: string) => ReadonlyArray<string> = () => [];
+/** All-day events of more than one day: their first day, and the one after their last. */
+let trips: ReadonlyArray<readonly [from: string, to: string]> = [];
+/** Every request, by its first day; whether one fails, and what it waits for. */
+let asked: string[] = [];
+let fails: (from: string) => boolean = () => false;
+let waits: (from: string) => Promise<void> | null = () => null;
+let restore = () => {};
+
+function answer(from: Date, to: Date): Types.CalendarEventData[] {
+  const events: Types.CalendarEventData[] = [];
+  const day = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  for (; day < to; day.setDate(day.getDate() + 1)) {
+    const date = keyOf(day);
+    onDay(date).forEach((summary, at) => {
+      const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 8 + at);
+      events.push({
+        summary,
+        uid: `${date} ${summary}`,
+        start: { dateTime: start.toISOString() },
+        end: { dateTime: new Date(start.getTime() + 3_600_000).toISOString() },
+      });
+    });
+  }
+  for (const [start, end] of trips) {
+    if (new Date(`${end}T00:00`) <= from || new Date(`${start}T00:00`) >= to) continue;
+    events.push({ summary: 'Trip', uid: start, start: { date: start }, end: { date: end } });
+  }
+  return events;
+}
+
+const hass = () => ({
+  states: { 'calendar.anna': { entity_id: 'calendar.anna', state: 'off', attributes: {} } },
+  connection: {
+    connected: true,
+    subscribeMessage: () => Promise.reject({ code: 'unknown_command' }),
+    subscribeEvents: async () => () => undefined,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  },
+  locale: { language: 'en' },
+  translationMetadata: { translations: { en: { isRTL: false } } },
+  language: 'en',
+  user: { id: 'me' },
+  callApi: async (_method: string, path: string) => {
+    const query = new URLSearchParams(path.split('?')[1]);
+    const [from, to] = [new Date(query.get('start')!), new Date(query.get('end')!)];
+    asked.push(keyOf(from));
+    await waits(keyOf(from));
+    if (fails(keyOf(from))) throw new Error('no answer');
+    return answer(from, to);
+  },
+  localize: (key: string) => key,
+});
+
+async function settle(card: Card, ms = 0): Promise<void> {
+  for (let round = 0; round < 12; round += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+    await card.updateComplete;
+  }
+  if (ms === 0) return;
+  await new Promise((resolve) => setTimeout(resolve, ms));
+  await settle(card);
+}
+
+/** Lines of a card's own over the test's. */
+type More = { readonly agenda?: object } & Readonly<Record<string, unknown>>;
+
+async function mount(more: More = {}, layout?: string): Promise<Card> {
+  const card = document.createElement('calendar-card-pro-dev') as unknown as Card;
+  card.setConfig({
+    type: 'custom:calendar-card-pro-dev',
+    config_version: 8,
+    profiles: [{ calendars: ['calendar.anna'] }],
+    view: 'agenda',
+    days_to_show: 4,
+    card_height: '500px',
+    toolbar: { show: true, view_switcher: false },
+    ...more,
+    agenda: { mode: 'summary', ...more.agenda },
+  });
+  if (layout) card.layout = layout;
+  card.hass = hass();
+  document.body.append(card);
+  // The days around those in view are drawn once the browser has painted.
+  await settle(card, 5);
+  return card;
+}
+
+const root = (card: Card) => card.shadowRoot!;
+const haCard = (card: Card) => root(card).querySelector<HTMLElement>('ha-card')!;
+const area = (card: Card) => root(card).querySelector<HTMLElement>('.content-container')!;
+const runs = (card: Card) => haCard(card).matches('.summary-runs');
+const parts = (card: Card) => [...area(card).querySelectorAll<HTMLElement>('.summary-part')];
+const dates = (card: Card) => parts(card).map((part) => part.dataset.day!);
+const notes = (card: Card) =>
+  [...area(card).querySelectorAll('.list-note')].map((note) =>
+    note.textContent!.replace(/\s+/g, ' ').trim(),
+  );
+
+/** The days in view, each with how far it is from where one rests: 8px under the area's top. */
+function inView(card: Card): Record<string, number> {
+  const { scrollTop } = area(card);
+  return Object.fromEntries(
+    parts(card)
+      .map((part) => [part.dataset.day!, Math.round(topOf(part) - 8 - scrollTop)] as const)
+      .filter(([, top]) => top > 1 - size.day && top < size.area - 9),
+  );
+}
+const first = (card: Card) => Object.keys(inView(card))[0];
+
+/** Scrolls by a hand, and lets the days come to rest or not. */
+async function scroll(card: Card, by: number, rests = true): Promise<void> {
+  const box = area(card);
+  const steps = Math.ceil(Math.abs(by) / 120);
+  for (let step = 0; step < steps; step += 1) {
+    box.scrollTop += by / steps;
+    box.dispatchEvent(new Event('scroll'));
+    await settle(card);
+  }
+  if (rests) await settle(card, SETTLED);
+}
+
+/** Presses ‹ (0), the home button (1) or › (2). */
+async function turn(card: Card, segment: 0 | 1 | 2): Promise<void> {
+  root(card).querySelectorAll<HTMLElement>('.date-navigation-segment')[segment].click();
+  await settle(card, SETTLED);
+}
+
+const heading = (card: Card) =>
+  root(card).querySelector('.toolbar-month-text')!.textContent!.replace(/\s+/g, ' ').trim();
+
+/** A gate that answers wait at, and what opens it. */
+function gate(): { readonly shut: Promise<void>; open(): void } {
+  let open = () => {};
+  const shut = new Promise<void>((resolve) => (open = resolve));
+  return { shut, open: () => open() };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  resetSize();
+  localStorage.clear();
+  EventUtils.clearPageStore();
+  onDay = () => ['Yoga'];
+  trips = [];
+  asked = [];
+  fails = () => false;
+  waits = () => null;
+  restore = layOut();
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  localStorage.clear();
+  restore();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+//-----------------------------------------------------------------------------
+
+describe('a Summary in a height it is given', () => {
+  it('fills it with days, whatever `days_to_show` says, and has more on either side', async () => {
+    const card = await mount();
+    expect(runs(card)).toBe(true);
+    expect(inView(card)['2026-06-17']).toBe(0);
+    expect(Object.keys(inView(card))).toHaveLength(10);
+    expect(dates(card)).toContain('2026-06-10');
+    expect(dates(card)).toContain('2026-07-01');
+    expect(card._pages.pageRequested).toBeNull();
+  });
+
+  it('goes on past every load, each day once and none left out', async () => {
+    const card = await mount();
+    let day = new Date(2026, 5, 17);
+    for (let round = 0; round < 12; round += 1) {
+      const seen = Object.keys(inView(card));
+      for (const date of seen) {
+        expect(date).toBe(keyOf(day));
+        day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
+      }
+      await scroll(card, seen.length * size.day, round % 3 === 0);
+    }
+    expect(day.getMonth()).toBe(9);
+  });
+
+  it('leaves everything in view where it is as days come in before it', async () => {
+    const { shut, open } = gate();
+    waits = (from) => (from < '2026-05-15' ? shut : null);
+    const card = await mount();
+    await scroll(card, -23 * size.day);
+    const [was, at, before] = [inView(card), area(card).scrollTop, dates(card)[0]];
+    // One above gets taller meanwhile, as where a font arrives.
+    size.tall.set(before, 25);
+    open();
+    await settle(card, 20);
+    card.requestUpdate();
+    await settle(card);
+    expect(dates(card)[0] < before).toBe(true);
+    expect(inView(card)).toEqual(was);
+    // The room above them took it, not the scroll position, which would stop a finger's momentum.
+    expect(area(card).scrollTop).toBe(at);
+  });
+
+  it('has the card’s page follow the reader once at rest, and the heading at once', async () => {
+    const card = await mount();
+    await scroll(card, 16 * size.day, false);
+    expect(first(card)).toBe('2026-07-03');
+    expect(heading(card)).toBe('July 2026');
+    expect(card._pages.pageRequested).toBeNull();
+    await settle(card, SETTLED);
+    expect(card._pages.pageRequested).toBe('2026-07-03');
+    expect(inView(card)['2026-07-03']).toBe(0);
+    await turn(card, 1);
+    expect(card._pages.pageRequested).toBeNull();
+    expect(inView(card)['2026-06-17']).toBe(0);
+  });
+
+  it('turns by the days wholly in view, back past the start as well', async () => {
+    size.area = 370;
+    const card = await mount();
+    await turn(card, 2);
+    expect(inView(card)['2026-06-26']).toBe(0);
+    await turn(card, 0);
+    expect(inView(card)['2026-06-17']).toBe(0);
+    await turn(card, 0);
+    expect(inView(card)['2026-06-08']).toBe(0);
+    expect(card._pages.pageRequested).toBe('2026-06-08');
+  });
+
+  it('turns once the days it goes to are there, as often as asked', async () => {
+    const { shut, open } = gate();
+    waits = (from) => (from > '2026-06-17' ? shut : null);
+    const card = await mount();
+    await turn(card, 2);
+    await turn(card, 2);
+    expect(first(card)).toBe('2026-06-17');
+    open();
+    await settle(card, 3 * SETTLED);
+    expect(first(card) >= '2026-07-05').toBe(true);
+    expect(inView(card)[first(card)]).toBe(0);
+  });
+
+  it('puts a day picked at the top, and stays there past midnight', async () => {
+    const card = await mount();
+    card._pages.goToPickedDate('2026-10-05');
+    await settle(card, 20);
+    expect(inView(card)['2026-10-05']).toBe(0);
+    vi.setSystemTime(new Date(2026, 5, 18, 0, 1));
+    card.requestUpdate();
+    await settle(card, 20);
+    expect(inView(card)['2026-10-05']).toBe(0);
+    await turn(card, 1);
+    expect(inView(card)['2026-06-18']).toBe(0);
+  });
+
+  it('goes along at midnight where it stands at its start', async () => {
+    const card = await mount();
+    vi.setSystemTime(new Date(2026, 5, 18, 0, 1));
+    card.requestUpdate();
+    await settle(card, 20);
+    expect(inView(card)['2026-06-18']).toBe(0);
+  });
+
+  it('keeps the place through a refresh and another height', async () => {
+    const card = await mount();
+    await scroll(card, 10 * size.day + 15);
+    const was = inView(card);
+    expect(was['2026-06-27']).toBe(-15);
+    await card.refreshEvents();
+    await settle(card, 20);
+    expect(inView(card)).toEqual(was);
+    size.area = 300;
+    card.requestUpdate();
+    await settle(card, 20);
+    expect(inView(card)['2026-06-27']).toBe(-15);
+  });
+
+  it('counts what is over today, and lists it on the days before', async () => {
+    onDay = () => ['Yoga', 'Piano'];
+    vi.setSystemTime(new Date(2026, 5, 17, 20, 0));
+    const card = await mount();
+    const says = (date: string) => {
+      const part = parts(card).find((each) => each.dataset.day === date)!;
+      const line = part.querySelector<HTMLElement & { calendarCardSummary?: unknown }>(
+        '.summary-line',
+      );
+      return line!.calendarCardSummary;
+    };
+    expect(says('2026-06-17')).toMatchObject({ ended: 2, items: 2 });
+    expect(says('2026-06-16')).toMatchObject({ ended: 0, items: 2 });
+  });
+
+  it('has a trip on the day it begins, and where the card opens while it is on', async () => {
+    onDay = () => [];
+    trips = [
+      ['2026-06-12', '2026-06-20'],
+      ['2026-06-25', '2026-06-29'],
+    ];
+    const card = await mount();
+    await settle(card, 50);
+    expect(dates(card)).toEqual(['2026-06-12', '2026-06-17', '2026-06-25']);
+  });
+
+  it('keeps Tab and a screen reader to the days in view', async () => {
+    const card = await mount();
+    const having = (selector: string) =>
+      parts(card).flatMap((part) => (part.querySelector(selector) ? [part.dataset.day!] : []));
+    const read = () =>
+      parts(card).flatMap((part) => (part.hasAttribute('aria-hidden') ? [] : [part.dataset.day!]));
+    expect(having('.summary-snippet[tabindex="0"]')).toEqual(Object.keys(inView(card)));
+    expect(read()).toEqual(Object.keys(inView(card)));
+    await scroll(card, 5 * size.day);
+    expect(having('.summary-snippet[tabindex="0"]')).toEqual(Object.keys(inView(card)));
+    expect(read()).toEqual(Object.keys(inView(card)));
+    expect(area(card).tabIndex).toBe(0);
+  });
+
+  it('goes by months with Home and End, and to the first item in view with Enter', async () => {
+    const card = await mount();
+    const press = async (key: string) => {
+      const keydown = { key, bubbles: true, composed: true, cancelable: true };
+      area(card).dispatchEvent(new KeyboardEvent('keydown', keydown));
+      area(card).dispatchEvent(new Event('scroll'));
+      await settle(card, SETTLED);
+    };
+    await press('End');
+    expect(inView(card)['2026-06-30']).toBe(0);
+    area(card).focus();
+    await press('Enter');
+    const day = root(card).activeElement!.closest<HTMLElement>('.summary-part')!.dataset.day;
+    expect(day).toBe('2026-06-30');
+  });
+
+  it('keeps a finger’s scroll in the card while more days come', async () => {
+    const card = await mount();
+    expect(area(card).hasAttribute('data-goes-on')).toBe(true);
+    card.remove();
+    EventUtils.clearPageStore();
+    localStorage.clear();
+    onDay = () => [];
+    const quiet = await mount();
+    await settle(quiet, 50);
+    expect(area(quiet).hasAttribute('data-goes-on')).toBe(false);
+  });
+});
+
+describe('where nothing comes', () => {
+  it('says how far it looked once a year is empty, and never that there is nothing', async () => {
+    onDay = (date) => (date === '2026-06-19' ? ['Yoga'] : []);
+    const card = await mount();
+    await settle(card, 50);
+    expect(dates(card)).toEqual(['2026-06-19']);
+    expect(notes(card)).toEqual([
+      expect.stringMatching(/^No events found since \w+ 2025$/),
+      expect.stringMatching(/^No events found until \w+ 2027$/),
+    ]);
+    // The day stands at the top, and above it is the note, with no room to scroll into besides.
+    expect(inView(card)['2026-06-19']).toBe(0);
+    expect(topOf(parts(card)[0])).toBe(size.note);
+  });
+
+  it('names a calendar that failed there', async () => {
+    onDay = (date) => (date < '2026-07-10' ? ['Yoga'] : []);
+    fails = (from) => from > '2026-07-20';
+    const card = await mount();
+    await scroll(card, 40 * size.day);
+    expect(notes(card).join()).toContain('Retry');
+    expect(notes(card).join()).not.toContain('No events');
+  });
+});
+
+describe('a Summary that keeps pages', () => {
+  const paged = async (more: More, layout?: string) => {
+    const card = await mount(more, layout);
+    expect(runs(card)).toBe(false);
+    expect(area(card).querySelector('.summary-run')).toBeNull();
+    return card;
+  };
+
+  it.each([
+    ['no height', { card_height: undefined }],
+    ['a height that is only a most', { card_height: undefined, card_max_height: '500px' }],
+    ['`off`', { agenda: { summary: { scroll: 'off' } } }],
+    ['a bare `off`', { agenda: { summary: { scroll: false } } }],
+    ['events skipped', { skip_first_events: 1 }],
+    ['the latest day first', { event_order: 'latest_first' }],
+    ['no arrows', { toolbar: { show: true, navigation: false } }],
+    ['no toolbar', { toolbar: { show: false } }],
+    [
+      'a calendar’s own limit',
+      { profiles: [{ calendars: [{ entity: 'calendar.anna', compact_events_to_show: 3 }] }] },
+    ],
+  ])('does with %s', async (_name, more) => {
+    const card = await paged(more);
+    const days = area(card).querySelectorAll('.summary-day').length;
+    expect(days).toBeGreaterThan(0);
+    expect(days).toBeLessThanOrEqual(4);
+  });
+
+  it('draws the same with the option as without it where no height is set', async () => {
+    const drawn = async (summary: object) => {
+      const card = await paged({ card_height: undefined, agenda: { summary } });
+      return [haCard(card).className, area(card).outerHTML.replace(/lit\$\d+\$/g, '')];
+    };
+    expect(await drawn({})).toEqual(await drawn({ scroll: 'off' }));
+    // And asks for its own page alone.
+    expect(new Set(asked).size).toBe(1);
+  });
+
+  it('does in a height that is one of nothing, as a percentage in a card that grows', async () => {
+    size.area = 0;
+    const card = await mount({ card_height: '100%' });
+    expect(runs(card)).toBe(false);
+    expect(area(card).querySelectorAll('.summary-day')).toHaveLength(4);
+    expect(area(card).style.cssText).not.toContain('month-days-lead');
+  });
+});
+
+describe('the option', () => {
+  it('is not that of List’s columns', async () => {
+    const card = await mount({ agenda: { list: { scroll: 'off' } } });
+    expect(runs(card)).toBe(true);
+  });
+});
+
+describe('a panel', () => {
+  it('gives a Summary the screen’s height, which it fills', async () => {
+    const card = await mount({ card_height: undefined }, 'panel');
+    expect(runs(card)).toBe(true);
+    expect(haCard(card).style.height).toContain('100svh');
+  });
+
+  it('leaves one that keeps pages as tall as its days', async () => {
+    const off = { card_height: undefined, agenda: { summary: { scroll: 'off' } } };
+    expect(haCard(await mount(off, 'panel')).style.height).toBe('');
+  });
+});

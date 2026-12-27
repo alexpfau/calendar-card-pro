@@ -16,6 +16,7 @@ import {
   type Edited,
   LANES_SWITCH,
   YEAR_KEY,
+  nameIn,
   pageViewOf,
   readAlone,
   wordOf,
@@ -188,10 +189,6 @@ export const workspaceOf = (place: Place): EditorWorkspace => pageViewOf(place) 
 export const modeNameKey = ({ layout, mode }: Place): string =>
   LayoutLines.modeNameKey(layout, wordOf(mode));
 
-/** Weeks' count has another name in Month's page, whatever mode the page edits. */
-const yamlKey = ({ layout }: Place, key: string) =>
-  layout === 'month' && key === 'weeks' ? 'count' : key;
-
 /** The options a field of a layout's page writes in the layout's block, by their names in the YAML. */
 function linesOf(
   field: Pick<IndexedField, 'id' | 'node' | 'dataPath' | 'configKeys'>,
@@ -207,7 +204,7 @@ function linesOf(
   }
   if (LAYOUT_GROUPS.has(group)) return [group];
   if (group !== OLD_BLOCKS[view].key || OF_LAYOUT.has(field.node.name)) return [];
-  return [yamlKey(place, field.node.name)];
+  return [nameIn(place, field.node.name) ?? []].flat();
 }
 
 /**

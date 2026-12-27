@@ -100,6 +100,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   },
   'list.modes.aliases': { field: 'modes', scope: 'card', queries: ['mode menu', 'allowed modes'] },
   'list.lines.aliases': { field: 'lines', scope: 'card', queries: ['snippet', 'summary lines'] },
+  'list.summary_scroll.aliases': {
+    field: 'summary_scroll',
+    scope: 'card',
+    queries: ['fill the card', 'empty space'],
+  },
   'month.start.aliases': {
     field: 'start',
     scope: 'card',
