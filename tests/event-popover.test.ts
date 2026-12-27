@@ -4307,6 +4307,258 @@ describe('moving to another calendar', () => {
     expect(writes()[1]).toMatchObject({ recurrence_range: 'THISANDFUTURE' });
   });
 
+  describe('says that dates deleted from the series will come back', () => {
+    const LINE = 'Dates you deleted from this series will come back.';
+    /** What the line says, `undefined` where there is none; its room kept unseen says nothing. */
+    const heard = (root: ShadowRoot) =>
+      [...root.querySelectorAll<HTMLElement>('.returning')].map((line) =>
+        [...line.querySelectorAll('span')]
+          .filter((words) => words.style.visibility !== 'hidden')
+          .map((words) => words.textContent)
+          .join(),
+      )[0];
+    const saveButton = (root: ShadowRoot) =>
+      root.querySelector<HTMLButtonElement>('.foot .primary')!;
+
+    it('once all future events are chosen, in room and a status there before', async () => {
+      const { el, root, press, chooseScope, confirm, writes, closed } = await open({
+        entry: WEEKLY,
+        calendars: [BEN, ANNA],
+      });
+      expect(heard(root)).toBeUndefined();
+      await pick(root, el, 'calendar.anna');
+      expect(heard(root)).toBeUndefined();
+      await press(saveButton(root));
+      const line = root.querySelector('.ask .returning')!;
+      expect(line.getAttribute('role')).toBe('status');
+      expect(heard(root)).toBe('');
+      expect(line.textContent?.trim()).toBe(LINE);
+      await chooseScope('Only this event');
+      expect(heard(root)).toBe('');
+      const room = line.querySelector('span');
+      await chooseScope('This and all future events');
+      expect(heard(root)).toBe(LINE);
+      // The same status with other words in it, which is what a screen reader reads out.
+      expect(root.querySelector('.ask .returning')).toBe(line);
+      expect(line.querySelector('span')).not.toBe(room);
+      expect(writes()).toEqual([]);
+      await press(confirm());
+      await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+      expect(writes()).toHaveLength(2);
+    });
+
+    it.each([
+      ['out from under the foot', 600, 1],
+      ['where it is in sight already', 480, 0],
+    ])('%s', async (_where, bottom, scrolls) => {
+      const { el, root, press, chooseScope } = await open({
+        entry: WEEKLY,
+        calendars: [BEN, ANNA],
+      });
+      await pick(root, el, 'calendar.anna');
+      await press(saveButton(root));
+      const at = (edges: object) => () => edges as DOMRect;
+      root.querySelector('.returning')!.getBoundingClientRect = at({ bottom });
+      root.querySelector('.foot')!.getBoundingClientRect = at({ top: 500 });
+      const scrolled = vi.fn();
+      Object.defineProperty(root.querySelector('.panel-body')!, 'scrollTop', {
+        get: () => 0,
+        set: scrolled,
+      });
+      await chooseScope('Only this event');
+      expect(scrolled).not.toHaveBeenCalled();
+      await chooseScope('This and all future events');
+      expect(scrolled).toHaveBeenCalledTimes(scrolls);
+      if (scrolls) expect(scrolled.mock.calls[0][0]).toBeGreaterThanOrEqual(bottom - 500);
+    });
+
+    it('not where the calendar stays, was put back, or the series is deleted', async () => {
+      const { el, root, type, press, button, chooseScope } = await open({
+        entry: WEEKLY,
+        calendars: [BEN, ANNA],
+      });
+      await type('textarea.title', 'Swim lesson');
+      await pick(root, el, 'calendar.anna');
+      await pick(root, el, 'calendar.ben');
+      await press(saveButton(root));
+      await chooseScope('This and all future events');
+      expect(heard(root)).toBeUndefined();
+      await press(button('Cancel'));
+      await pick(root, el, 'calendar.anna');
+      await press(button('Delete'));
+      await chooseScope('This and all future events');
+      expect(heard(root)).toBeUndefined();
+    });
+
+    it('not for a series dropped at another time, nor for one that cannot move whole', async () => {
+      const at = (hour: number) => new Date(Date.UTC(2026, 10, 3, hour));
+      const dropped = await open({
+        entry: WEEKLY,
+        calendars: [BEN, ANNA],
+        moved: { allDay: false, start: at(18), end: at(19) },
+      });
+      await dropped.chooseScope('This and all future events');
+      expect(heard(dropped.root)).toBeUndefined();
+      dropped.el.remove();
+      const counted = await open({
+        entry: { ...WEEKLY, rrule: 'FREQ=WEEKLY;BYDAY=TU;COUNT=6' },
+        calendars: [BEN, ANNA],
+      });
+      await pick(counted.root, counted.el, 'calendar.anna');
+      await counted.press(saveButton(counted.root));
+      expect(counted.root.querySelector('.ask')).not.toBeNull();
+      expect(heard(counted.root)).toBeUndefined();
+    });
+
+    it('again after a refusal, once chosen again', async () => {
+      const { el, root, press, chooseScope, confirm } = await open(
+        { entry: WEEKLY, calendars: [BEN, ANNA] },
+        { write: async () => Promise.reject({ message: 'Calendar is read-only' }) },
+      );
+      await pick(root, el, 'calendar.anna');
+      await press(saveButton(root));
+      await chooseScope('This and all future events');
+      await press(confirm());
+      await vi.waitFor(() => expect(root.querySelector('[role="alert"]')).not.toBeNull());
+      expect(heard(root)).toBeUndefined();
+      await press(saveButton(root));
+      expect(heard(root)).toBe('');
+      await chooseScope('This and all future events');
+      expect(heard(root)).toBe(LINE);
+    });
+
+    it('under the calendar for a series named as a whole, which moves without a question', async () => {
+      const { el, root, press, writes, closed } = await open({
+        entry: { ...WEEKLY, recurrence_id: undefined },
+        calendars: [BEN, ANNA],
+      });
+      const line = root.querySelector('.returning')!;
+      expect(line.getAttribute('role')).toBe('status');
+      expect(heard(root)).toBe('');
+      expect(line.textContent?.trim()).toBe('');
+      await pick(root, el, 'calendar.anna');
+      expect(heard(root)).toBe(LINE);
+      expect(root.querySelector('.returning')).toBe(line);
+      await pick(root, el, 'calendar.ben');
+      expect(heard(root)).toBe('');
+      await pick(root, el, 'calendar.anna');
+      // Repeating no more, it is added there as one event, with no date to bring back.
+      await press(root.querySelector('button.time')!);
+      choose(root, '[aria-controls="event-repeat-menu-list"]', 'none');
+      await el.updateComplete;
+      expect(heard(root)).toBe('');
+      choose(root, '[aria-controls="event-repeat-menu-list"]', 'weekly');
+      await el.updateComplete;
+      expect(heard(root)).toBe(LINE);
+      await press(saveButton(root));
+      await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+      expect(writes()[0]).toMatchObject({ event: { rrule: expect.any(String) } });
+    });
+
+    it('out from under the foot where it comes under the calendar, too', async () => {
+      const { el, root } = await open({
+        entry: { ...WEEKLY, recurrence_id: undefined },
+        calendars: [BEN, ANNA],
+      });
+      const at = (edges: object) => () => edges as DOMRect;
+      root.querySelector('.returning')!.getBoundingClientRect = at({ bottom: 535 });
+      root.querySelector('.foot')!.getBoundingClientRect = at({ top: 500 });
+      const scrolled = vi.fn();
+      Object.defineProperty(root.querySelector('.panel-body')!, 'scrollTop', {
+        get: () => 0,
+        set: scrolled,
+      });
+      await pick(root, el, 'calendar.anna');
+      expect(scrolled).toHaveBeenCalledTimes(1);
+      expect(scrolled.mock.calls[0][0]).toBeGreaterThanOrEqual(35);
+    });
+
+    it('scrolls nothing for its room alone, as a calendar is picked under the question', async () => {
+      const { el, root, type, press } = await open({ entry: WEEKLY, calendars: [BEN, ANNA] });
+      await type('textarea.title', 'Swim lesson');
+      await press(saveButton(root));
+      const box = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        return { bottom: 600, top: this.matches('.foot') ? 500 : 0 } as DOMRect;
+      });
+      onTestFinished(() => box.mockRestore());
+      const scrolled = vi.fn();
+      Object.defineProperty(root.querySelector('.panel-body')!, 'scrollTop', {
+        get: () => 0,
+        set: scrolled,
+      });
+      await pick(root, el, 'calendar.anna');
+      expect(root.querySelector('.ask .returning')).not.toBeNull();
+      expect(scrolled).not.toHaveBeenCalled();
+    });
+
+    it('not while a series named as a whole is deleted, and again once that is canceled', async () => {
+      let refuse = (_error: unknown): void => undefined;
+      const { el, root, press, button, writes } = await open(
+        { entry: { ...WEEKLY, recurrence_id: undefined }, calendars: [BEN, ANNA] },
+        { write: () => new Promise((_done, reject) => (refuse = reject)) },
+      );
+      await pick(root, el, 'calendar.anna');
+      expect(heard(root)).toBe(LINE);
+      await press(button('Delete'));
+      expect(root.querySelector('.ask b')?.textContent).toBe('Do you want to delete this event?');
+      expect(heard(root)).toBe('');
+      await press(button('Cancel'));
+      expect(heard(root)).toBe(LINE);
+      await press(button('Delete'));
+      await press(root.querySelector('.ask .danger')!);
+      expect(writes().map((each) => each.type)).toEqual(['calendar/event/delete']);
+      expect(heard(root)).toBe('');
+      refuse({ message: 'Calendar is read-only' });
+      await vi.waitFor(() => expect(root.querySelector('[role="alert"]')).not.toBeNull());
+      expect(heard(root)).toBe('');
+      await press(button('Cancel'));
+      expect(heard(root)).toBe(LINE);
+    });
+
+    it('for a calendar picked under the question, which asks afresh, as does going back', async () => {
+      const { el, root, type, press, answers, chooseScope, confirm, writes, closed } = await open({
+        entry: WEEKLY,
+        calendars: [BEN, ANNA],
+      });
+      const chosen = () => answers().filter((each) => each.chosen).length;
+      await type('textarea.title', 'Swim lesson');
+      await press(saveButton(root));
+      await chooseScope('This and all future events');
+      expect(confirm().disabled).toBe(false);
+      await pick(root, el, 'calendar.anna');
+      expect([chosen(), confirm().disabled, heard(root)]).toEqual([0, true, '']);
+      confirm().click();
+      await el.updateComplete;
+      expect(writes()).toEqual([]);
+      await chooseScope('This and all future events');
+      expect([confirm().disabled, heard(root)]).toEqual([false, LINE]);
+      // The calendar it holds already changes nothing.
+      await pick(root, el, 'calendar.anna');
+      expect([chosen(), heard(root)]).toEqual([1, LINE]);
+      await pick(root, el, 'calendar.ben');
+      expect([chosen(), confirm().disabled, heard(root)]).toEqual([0, true, undefined]);
+      await pick(root, el, 'calendar.anna');
+      await chooseScope('This and all future events');
+      await press(confirm());
+      await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+      expect(writes().map((each) => each.type)).toEqual([
+        'calendar/event/create',
+        'calendar/event/delete',
+      ]);
+    });
+
+    it('not for an event that repeats only from now on', async () => {
+      const { el, root, press } = await open({ calendars: [BEN, ANNA] });
+      await pick(root, el, 'calendar.anna');
+      await press(root.querySelector('button.time')!);
+      choose(root, '[aria-controls="event-repeat-menu-list"]', 'weekly');
+      await el.updateComplete;
+      expect(heard(root)).toBeUndefined();
+    });
+  });
+
   it('still asks both for a change that stays in its calendar', async () => {
     const { el, type, answers } = await open({
       entry: { ...WEEKLY, rrule: 'FREQ=WEEKLY;BYDAY=TU;COUNT=6' },
@@ -5578,6 +5830,7 @@ describe('the words that step back', () => {
       '.badge | var(--dim-text)',
       'button.done | var(--dim-text)',
       '.btn.words.cancel | var(--dim-text)',
+      '.returning | var(--dim-text)',
     ]);
     expect(last('.grabber::after', 'background')).toBe('var(--dim)');
   });
