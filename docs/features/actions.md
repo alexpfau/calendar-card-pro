@@ -127,7 +127,8 @@ go. With a mouse, press and drag at once.
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_grid_draw.mp4#t=0.001" width="800" height="742" loop muted playsinline controls preload="auto" aria-label="A finger holds an empty spot on Wednesday at 14:15 until a New event block appears, drags its end down to 15:30 and lets go; the popover opens beside the block, Playground is typed as the title and Add saves it"></video><br>
 
-Drag sideways for several days, or in the row above the hours for an all-day event. Escape drops it.
+Drag sideways for several days, or in the row above the hours for an all-day event. Escape drops it. On a card with
+[to-do lists](/features/todos#adding-events-to-dos) the form offers **To-do** too, due where the block starts.
 
 ## 🗒️ Tapping an Event
 

@@ -244,7 +244,7 @@ what you added last.
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_grid_add_todo.png" alt="A wide grid beside the to-do sidebar with the add form open on To-do next to Thursday: Buy flowers, due tomorrow at 9:00 on Anna's list, with Priority and Assigned to below, and the same to-do already drawn on Thursday at 9 with Anna's face"><br>
 
-From an hour pressed in Grid, or a day with [`day_tap_action → action: add-event`](/features/actions#tapping-a-day-to-add-an-event),
+From an hour pressed or a length drawn in Grid, or a day with [`day_tap_action → action: add-event`](/features/actions#tapping-a-day-to-add-an-event),
 the to-do is due then. Switching between the two keeps the title, the notes and the day.
 
 ### Adding From a List

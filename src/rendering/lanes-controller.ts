@@ -808,20 +808,32 @@ export class LanesController {
   }
 
   /**
-   * Whether a press there is in a list's own lane, one of whose lists can take a to-do now, while
-   * the card is not being edited: where `add-event` adds a to-do (`_addTodoInLane`).
+   * Whether a press there is in a list's own lane that takes a to-do now (`laneTodoLists`): where
+   * `add-event` adds a to-do (`_addTodoInLane`).
    *
    * @param hit - Where the press landed
    * @returns Whether it is
    */
   laneTakesTodo(hit: Activation.DayHit | null | undefined): boolean {
-    if (hit?.lane === undefined || this._host.isBeingEdited()) return false;
+    return this.laneTodoLists(hit) !== undefined;
+  }
+
+  /**
+   * The lists of the list's own lane a press there is in, where one of them can take a to-do now
+   * and the card is not being edited.
+   *
+   * @param hit - Where the press landed
+   * @returns The lane's lists, or undefined anywhere else
+   */
+  laneTodoLists(hit: Activation.DayHit | null | undefined): ReadonlyArray<string> | undefined {
+    if (hit?.lane === undefined || this._host.isBeingEdited()) return undefined;
     const lists = this.lanesDrawn.find((candidate) => candidate.key === hit.lane)?.lists;
-    if (!lists) return false;
+    if (!lists) return undefined;
     const chrome = this._host.todos()?.chrome?.(this._host.todoHost()).lists ?? [];
     const hidden = this._host.drawnHidden();
-    return chrome.some(
+    const takes = chrome.some(
       (list) => list.canAdd === true && lists.includes(list.id) && !hidden.has(list.id),
     );
+    return takes ? lists : undefined;
   }
 }
