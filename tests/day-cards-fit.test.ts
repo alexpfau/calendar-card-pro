@@ -344,7 +344,11 @@ describe('Day Cards in a height a host sets', () => {
     button(card)!.click();
     await settle(card);
     const menu = card.shadowRoot!.querySelector('dialog.mode-menu')!;
-    expect(text(menu.querySelector('.mode-note'))).toBe('Needs a taller card: Day Cards');
+    // List in Columns waits for the width, and says so before them.
+    expect([...menu.querySelectorAll('.mode-note')].map(text)).toEqual([
+      'Needs a wider card: List in Columns',
+      'Needs a taller card: Day Cards',
+    ]);
     expect(menu.querySelectorAll('[role="menuitemradio"]')).toHaveLength(2);
   });
 

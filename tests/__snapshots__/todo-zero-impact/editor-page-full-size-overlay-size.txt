@@ -191,7 +191,7 @@
                       #comment "?lit$#$"
                       <span class="display-description" id="start-actions-overlay-view-agenda-line">
                         #comment "?lit$#$"
-                        #text "Your days in order: a list, a summary or side by side"
+                        #text "Your days in order: a list, side by side or a summary"
                       #text "\n            "
                     #text "\n          "
                   #comment ""

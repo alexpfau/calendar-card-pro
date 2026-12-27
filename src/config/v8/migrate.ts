@@ -204,6 +204,12 @@ function oldFullSize(config: Raw, composed: Raw, kind: TodoKind, card: OldSurfac
   return oldSurface(composed, listed, under, kind === 'todo-only' || (kind === 'mixed' && reached));
 }
 
+/**
+ * Agenda's modes in the order an upgraded card has them in, whatever order they are listed in: what
+ * devices chose is kept under the upgraded card, and another order would be another card.
+ */
+const WRITTEN_MODES: ReadonlyArray<Mode> = ['list', 'summary', 'day_cards'];
+
 /** Agenda's modes for a surface that offers List or Columns alone; undefined for all of them. */
 function agendaModes({ offers }: OldSurface): Mode[] | undefined {
   const [list, column] = [offers.includes('list'), offers.includes('column')];
@@ -767,7 +773,7 @@ function layOver(at: Block, added: Raw): void {
   if (agenda.mode === undefined) return;
   // The side that is old yields: its list takes in a new mode, its mode goes before a new list.
   if (own.modes === undefined) {
-    agenda.modes = Object.keys(LAYOUTS.agenda.modes).filter(
+    agenda.modes = WRITTEN_MODES.filter(
       (mode) => mode === agenda.mode || (agenda.modes as unknown[]).includes(mode),
     );
   } else if (own.mode === undefined) delete agenda.mode;
@@ -791,7 +797,7 @@ function writeFullStarts(
   // A new mode here widens a list of full size's own, even one that says what the card's does.
   const widens = modes && block(block(added.overlay).agenda).mode !== undefined;
   if (was.listed ? widens || !same(modes, cards.modes) : fromOld) {
-    within(overlay, 'agenda').modes = modes ?? Object.keys(LAYOUTS.agenda.modes);
+    within(overlay, 'agenda').modes = modes ?? [...WRITTEN_MODES];
   }
   const inherited = layoutModes(card, 'agenda').opens;
   const agenda = { ...cards, ...block(overlay.agenda), mode: inherited };

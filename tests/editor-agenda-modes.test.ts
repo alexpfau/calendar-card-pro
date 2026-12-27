@@ -91,7 +91,7 @@ describe('the mode Agenda opens in', () => {
   it.each<[Raw, string, string[]]>([
     [{ modes: ['summary'] }, 'summary', ['summary']],
     [{ modes: ['day_cards'] }, 'day_cards', ['day_cards']],
-    [{ modes: ['summary', 'day_cards'] }, 'summary', ['summary', 'day_cards']],
+    [{ modes: ['summary', 'day_cards'] }, 'summary', ['day_cards', 'summary']],
     [{ modes: ['day_cards', 'list'] }, 'list', ['list', 'day_cards']],
   ])('is shown as %j has it, which nothing written names', async (agenda, start, offered) => {
     const editor = await modesPage(card({ agenda }));
