@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { computesBackground, fakeCanvas } from './helpers/fake-canvas';
 import { fadeEdges, measureEdges } from '../src/rendering/edge-fade';
-import { cardGround, layWindow } from '../src/rendering/surface';
+import { cardStyles } from '../src/rendering/styles';
+import { cardGround, groundCovers, layWindow } from '../src/rendering/surface';
 
 /**
  * The one opaque color under what stays in place on a see-through card, and under the card opened
@@ -53,6 +54,52 @@ describe('the color a see-through card is drawn in', () => {
       'rgb(205, 151, 95)',
     );
     expect(document.createElement).not.toHaveBeenCalled();
+  });
+});
+
+describe('what covers rows at rest', () => {
+  /** What each is painted, by the card's own stylesheet, on a card and a page of these colors. */
+  const painted = (card: string, page: string) => {
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+    const host = document.body.appendChild(document.createElement('div'));
+    host.style.setProperty('--card-background-color', card);
+    host.style.setProperty('--primary-background-color', page);
+    const root = host.attachShadow({ mode: 'open' });
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(cardStyles.cssText);
+    root.adoptedStyleSheets = [sheet];
+    render(
+      html`<ha-card
+        ><button class="month-return"></button><button class="list-show-all"></button>
+        <div class="grid-lane-says"><div></div></div
+      ></ha-card>`,
+      root,
+    );
+    const box = root.querySelector('ha-card')!;
+    const covers = [
+      ...box.querySelectorAll('.month-return, .list-show-all, .grid-lane-says > div'),
+    ];
+    fakeCanvas();
+    const real = window.getComputedStyle.bind(window);
+    computesBackground(
+      (element) => element === box,
+      () => ({ background: card, page }),
+    );
+    groundCovers(box);
+    return covers.map((cover) => real(cover).backgroundColor);
+  };
+
+  it('is opaque where the theme’s card and page are both see-through (backlog item 1015)', () => {
+    const white = 'rgb(255, 255, 255)';
+    expect(painted('rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)')).toEqual([white, white, white]);
+    const over = 'rgb(100, 50, 0)';
+    expect(painted('rgba(0, 0, 0, 0.5)', PAGE)).toEqual([over, over, over]);
+  });
+
+  it('is the card’s own color on an opaque one', () => {
+    const own = 'rgb(205, 151, 95)';
+    expect(painted(own, PAGE)).toEqual([own, own, own]);
   });
 });
 

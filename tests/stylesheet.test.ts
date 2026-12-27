@@ -2138,7 +2138,6 @@ describe('card stylesheet', () => {
         `${under}.lane-heads[data-pinned]`,
         `${under}.month-container:not(.month-narrow) > .month-weekdays[data-pinned]`,
         '.month-days-day[data-pinned] .month-day-list-heading',
-        '.month-under:has(> .month-side .month-days-day[data-pinned]) > .month-foot',
         `${beside}.grid-axis`,
         `${beside}.axis-pinned > .grid-head::before`,
         `${beside}.axis-pinned > .grid-allday-row::before`,
@@ -2182,13 +2181,15 @@ describe('card stylesheet', () => {
       expect(declared('.month-foot', 'z-index')).toBe('2');
       expect(declared('.month-fold::after', 'z-index')).toBe('-1');
       expect(declared('.month-fold', 'z-index')).toBe('');
-      // Opaque at rest as well, over rows either covers there.
-      for (const selector of ['.month-return', '.list-show-all', '.grid-lane-says > div']) {
-        expect(flat(ground(selector)!)).toBe(
-          'var(--calendar-card-ground-under, var(--primary-background-color, Canvas))',
-        );
-        expect(flat(declared(selector, 'background-image')!)).toContain('linear-gradient(');
-      }
+      // Never in a list with the rest: a browser without :has() drops a list whole, and each pinned
+      // row's ground with it (Chrome 92 to 104).
+      const on = RULES.filter((r) => r.body.includes('--calendar-card-pinned-ground:'));
+      expect(on.map((r) => r.selectors.filter((s) => s.includes(':has(')).map(flat))).toEqual([
+        [],
+        ['.month-under:has(> .month-side .month-days-day[data-pinned]) > .month-foot'],
+      ]);
+      expect(on[1].selectors).toHaveLength(1);
+      expect(flat(CSS)).toContain('@supports not selector(:has(a)) { .month-foot {');
     });
 
     it('reaches two pixels under each row a fade begins at, where the two round apart', () => {

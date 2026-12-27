@@ -216,6 +216,32 @@ export function cardGround(card: Element): string {
   return solidUnder(card) ?? getComputedStyle(card).backgroundColor;
 }
 
+/** The color of what covers rows at rest too, on a see-through card alone (`OPAQUE_GROUND`). */
+const COVER_GROUND = '--calendar-card-cover-ground';
+
+/** What covers them: the way back to a day, "Show all" under List in columns, a lane's message. */
+const COVERS = '.month-return, .list-show-all, .grid-lane-says > div';
+
+/** Has a card's covers follow it once it has faded into another color, as with a theme. */
+const recover = (ev: Event): void => {
+  if (ev.target === ev.currentTarget) groundCovers(ev.currentTarget as Element);
+};
+
+/**
+ * Hands what covers rows at rest the opaque color a see-through card is drawn in, which CSS alone
+ * can't tell: the theme's page color may be see-through as well. An opaque card's are left to the
+ * stylesheet. Called after every update, which is what follows a theme change.
+ *
+ * @param card - The `ha-card`, if there is one
+ */
+export function groundCovers(card: Element | null): void {
+  const covers = card?.querySelectorAll<HTMLElement>(COVERS);
+  if (!card || !covers?.length) return;
+  card.addEventListener('transitionend', recover);
+  const solid = solidUnder(card, true);
+  for (const cover of covers) setSurfaceColor(cover, COVER_GROUND, solid);
+}
+
 /**
  * Whether a value the stylesheet paints a background with is no background color: an image, or a
  * shorthand such as `#1c1c1c no-repeat`. Such a value paints as a background and is invalid as a
