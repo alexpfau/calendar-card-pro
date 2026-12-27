@@ -32,6 +32,7 @@
   "modeMonths": "Månader",
   "modeMonthCount": "one=1 månad|other={count} månader",
   "lineList": "Händelser i ordning",
+  "lineListColumns": "Fortsätter kolumn för kolumn",
   "lineSummary": "Varje dag på korta rader",
   "lineDayCards": "En kolumn per dag",
   "lineDay": "En dag, timme för timme",

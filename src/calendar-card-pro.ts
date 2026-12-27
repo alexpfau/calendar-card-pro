@@ -2409,6 +2409,7 @@ class CalendarCardPro extends LitElement {
       inPreview: () => this._isBeingEdited && !this._editedInPlace,
       isBeingEdited: () => this._isBeingEdited,
       modeWord: () => this._modeWord,
+      modeYields: () => this._modeYields,
       isConnected: () => this.isConnected,
       isExpanded: () => this.isExpanded,
       isHidden: () => this.hidden !== false,
@@ -2473,7 +2474,6 @@ class CalendarCardPro extends LitElement {
         this.config.height !== 'auto' ||
         this.layout === 'panel',
       yearOptions: () => this._modes.yearOptions,
-      cardPx: () => this.offsetWidth,
       columnsDay: () => this._listColumns?.scrolledDay() ?? null,
       columnsReadWindows: () => this._listColumns?.readsWholeWindows === true,
       columnsToDay: (day) => this._listColumns?.toDay(day),
@@ -2545,6 +2545,15 @@ class CalendarCardPro extends LitElement {
       openOnRead: (read) => this._takeRingAlong(() => this._openOnRead(read)),
       dayCardsReachable: () => this.requestedView === 'column' || this._modes.offersView('column'),
       listColumnsFit: () => this._listColumnsFit,
+      listColumnsLow: () => this._listColumns?.low === true,
+      judgeListColumns: () => {
+        this._runListColumns(true);
+        this._listColumns?.look(true);
+      },
+      offersColumns: () => this._modes.offersColumns,
+      columnsPx: () => this._columnsWidth,
+      authoredConfig: () => this._modes.authored ?? this.config,
+      listConfig: () => this._modes.listConfig,
       listColumnsPins: () => this._listColumns?.pins,
       listColumnsScroll: () => this._listColumns?.scrolls === true,
       turnColumns: (direction) => this._listColumns?.turnColumns(direction) === true,
@@ -4997,33 +5006,52 @@ class CalendarCardPro extends LitElement {
     // (`effectiveView`), whatever the switcher picked. A card of lists alone has none, and its
     // rail starts as any layout but Month's would.
     const view = setup.kind === 'todo-only' ? 'list' : this._sidebarLayout;
+    const { docked, shown } = this._dockAt(view, widthPx, (calendarPx) =>
+      this._layoutRoomy(view, calendarPx),
+    );
+    this._docked = docks && docked;
+    this._sidebarShown = shown;
+    this._sidebarDecided = true;
+    return before !== `${this._docked}${this._sidebarShown}`;
+  }
+
+  /**
+   * Whether the sidebar would dock beside a layout at a card width, and show there.
+   *
+   * @param view - The layout
+   * @param widthPx - The card's width
+   * @param roomy - Whether that layout keeps enough beside it for `auto` to open it
+   */
+  private _dockAt(
+    view: Types.EffectiveView,
+    widthPx: number,
+    roomy: (calendarPx: number) => boolean,
+  ): { readonly docked: boolean; readonly shown: boolean } {
+    const setup = this._todoSetup;
     const baseline = this._configuredSidebarWidth(widthPx, view);
-    this._docked =
-      docks &&
-      TodoConfig.dockFits(
-        widthPx,
-        (calendarPx) => this._layoutKeeps(view, calendarPx),
-        this._docked,
-        baseline,
-      );
+    const docked = TodoConfig.dockFits(
+      widthPx,
+      (calendarPx) => this._layoutKeeps(view, calendarPx),
+      this._docked,
+      baseline,
+    );
     const toolbar = Config.resolveToolbar(this.config);
     // The overlay's card takes its opener's state whatever its own toolbar draws (spec §8.6).
     const choice =
       this.overlayFrame?.todos || (toolbar.show && toolbar.todos && !this._isBeingEdited);
     // A card of lists alone has no sidebar, and `todos.sidebar` is not offered for it: its rail
     // starts open, as Automatic opens one.
-    this._sidebarShown = TodoConfig.sidebarOpens(
+    const shown = TodoConfig.sidebarOpens(
       setup.kind === 'todo-only' ? { ...setup, sidebar: 'auto' } : setup,
       view,
       widthPx,
       choice ? this._storedSidebar : undefined,
       this._sidebarDecided ? this._sidebarShown : true,
-      (calendarPx) => this._layoutRoomy(view, calendarPx),
+      roomy,
       baseline,
       this._monthOpensSidebarFrom,
     );
-    this._sidebarDecided = true;
-    return before !== `${this._docked}${this._sidebarShown}`;
+    return { docked, shown };
   }
 
   /** From which card a month opens the sidebar by itself: later where a list stands beside its weeks. */
@@ -5067,7 +5095,11 @@ class CalendarCardPro extends LitElement {
    */
   private _layoutRoomy(view: Types.EffectiveView, calendarPx: number): boolean {
     if (view === 'list') {
-      return this._todoSetup.kind !== 'mixed' || (this._listColumns?.keepsAt(calendarPx) ?? true);
+      const cardPx = this.offsetWidth;
+      return (
+        this._todoSetup.kind !== 'mixed' ||
+        BesideLists.keepsListColumns(this._modes.asksColumns, this.config, cardPx, calendarPx)
+      );
     }
     if (view !== 'column' && view !== 'grid') return true;
     return BesideLists.keepsDays(view, this._widthConfig, calendarPx);
@@ -5116,12 +5148,17 @@ class CalendarCardPro extends LitElement {
    */
   private _calendarBodyWidth(cardPx: number): number {
     if (!this._docked || !this._sidebarShown) return cardPx;
+    return this._besideSidebar(cardPx, this._sidebarLayout);
+  }
+
+  /** What a docked, open sidebar leaves a layout. */
+  private _besideSidebar(cardPx: number, view: Types.EffectiveView): number {
     const width =
       this._todoSetup.sidebarWidth === undefined &&
       this._storedSidebarWidth === undefined &&
       this._sidebarWidthDraft === undefined
         ? undefined
-        : this._sidebarWidthAt(cardPx, this._sidebarLayout).value;
+        : this._sidebarWidthAt(cardPx, view).value;
     return TodoConfig.calendarWidth(cardPx, width);
   }
 
@@ -8656,19 +8693,37 @@ class CalendarCardPro extends LitElement {
    */
   private _runListColumns(drawing = false): void {
     const written = columnsLimit(this.config.list?.columns);
-    if ((written ?? 1) <= 1 && !(drawing && this._modes.mayPickColumns)) return;
+    if ((written ?? 1) <= 1 && !(drawing && this._modes.offersColumns)) return;
     this._listColumns ??= new ListColumnsController(this._viewHost);
   }
 
-  /** Whether List, as it is or once picked, has room for its days in columns. */
+  /**
+   * Whether List has room for its days in columns, or would have once they are picked. By the width
+   * alone where nothing was judged yet, as over a layout that isn't Agenda's.
+   */
   private get _listColumnsFit(): boolean {
-    const lanes =
-      this.effectiveView === 'list'
-        ? (this._lanes.listLaneMode ?? 'list') !== 'list'
-        : ViewConfig.asksForLanes(this.config, 'list');
-    if (lanes) return false;
-    if (this.effectiveView !== 'list') return isWideAt(this._layoutWidth(this.offsetWidth), false);
-    return this._listColumns?.fits ?? false;
+    const agenda = this.effectiveView === 'list' || this.effectiveView === 'column';
+    return agenda && this._listColumns
+      ? this._listColumns.fits
+      : isWideAt(this._columnsWidth, false);
+  }
+
+  /**
+   * The calendar's width once List draws columns. A sidebar that opens by itself does so only where
+   * they keep their room (`_layoutRoomy`), so what a plain list has beside it now is not what
+   * they would have.
+   */
+  private get _columnsWidth(): number {
+    const cardPx = this.offsetWidth;
+    // A list in Day Cards' place has beside it what those leave.
+    const standsIn = this.effectiveView === 'list' && this._sidebarLayout !== 'list';
+    if (this._todoSetup.kind !== 'mixed' || !this._listsShown || standsIn) {
+      return this._layoutWidth(cardPx);
+    }
+    const { docked, shown } = this._dockAt('list', cardPx, (calendarPx) =>
+      BesideLists.keepsColumns(cardPx, calendarPx),
+    );
+    return docked && shown ? this._besideSidebar(cardPx, 'list') : cardPx;
   }
 
   /** The declarations a view writes for the card's own height. */
@@ -12802,6 +12857,7 @@ class CalendarCardPro extends LitElement {
     const chipsShown = legend !== undefined && !legend.folded;
     const menu = todoOnly ? undefined : this._modes.modeMenu();
     this._modeWord = menu?.label ?? '';
+    this._modeYields = menu?.yields === true;
     this._chipsBeside = chipsShown;
     const inRow = this._wayBackInRow;
     const wayBack = this._wayBackName && (inRow ? this._wayBack(true, inRow.alone) : nothing);
@@ -12815,7 +12871,7 @@ class CalendarCardPro extends LitElement {
       step &&
       !this._modeLeftOut && {
         ...menu,
-        form: chipsShown && !this._day.dayIsOpen ? ('full' as const) : step.mode,
+        form: chipsShown && !this._day.dayIsOpen ? this._calendarFilter.modeForm : step.mode,
       };
     const controls: ToolbarControls = {
       heading: todoOnly
@@ -13707,6 +13763,9 @@ class CalendarCardPro extends LitElement {
 
   /** What the mode button says, which its width and so the date's room follow. */
   private _modeWord = '';
+
+  /** Whether it says it only where the filter's chips keep their room beside it. */
+  private _modeYields = false;
 
   /** Whether the toolbar last drew the filter's chips in the heading row. */
   private _chipsBeside = false;

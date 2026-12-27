@@ -33,7 +33,7 @@ default applies only where none of them says anything. Here List shows 14 days, 
 
 | Layout | `view`      | Its block   | Its modes, as `mode` and as blocks  |
 | ------ | ----------- | ----------- | ----------------------------------- |
-| Agenda | `agenda`    | `agenda`    | `list`, `summary`, `day_cards`      |
+| Agenda | `agenda`    | `agenda`    | `list`, `day_cards`, `summary`      |
 | Grid   | `time_grid` | `time_grid` | `day`, `days`                       |
 | Month  | `month`     | `month`     | `full_month`, `weeks`, `day_list`   |
 | Year   | `year`      | `year`      | `planner`, `month_columns`, `dates` |
@@ -236,8 +236,8 @@ time_grid:
 
 ## 📰 Agenda
 
-[Agenda](/features/agenda) reads the days in order. `list` stacks them, `summary` gives each a line or
-two, and `day_cards` sets them side by side.
+[Agenda](/features/agenda) reads the days in order. `list` stacks them, `day_cards` sets them side
+by side, and `summary` gives each a line or two.
 
 ```yaml
 agenda:
@@ -250,7 +250,7 @@ agenda:
 | Option                                            | Type             | Default                                                          | Description                                                                                                                                                                   |
 | ------------------------------------------------- | ---------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `agenda`                                          | object           | -                                                                | Agenda's own lines: the options below, and any marked per layout                                                                                                              |
-| `agenda → mode`                                   | string           | `list`                                                           | What Agenda opens in: `list`, `summary` or `day_cards`                                                                                                                        |
+| `agenda → mode`                                   | string           | `list`                                                           | What Agenda opens in: `list`, `day_cards` or `summary`                                                                                                                        |
 | `agenda → modes`                                  | list             | all                                                              | The modes viewers can pick with the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn). Where the list leaves `mode` out, Agenda opens in its first       |
 | `agenda → compact_days_to_show`                   | number           | -                                                                | List: most days shown while it is [compact](/features/list-view#compact-mode-event-limits)                                                                                    |
 | `agenda → compact_events_to_show`                 | number           | -                                                                | List: most events shown while it is compact, to-dos counted with them                                                                                                         |
@@ -267,7 +267,6 @@ agenda:
 | `agenda → lanes_fallback`                         | string           | `scroll`                                                         | List: what happens when its [lanes](/features/lanes#how-narrow-a-lane-may-be) don't fit: `scroll` sideways, or `list` without lanes                                           |
 | `agenda → list → columns`                         | string or number | -                                                                | Run the days in [columns side by side](/features/list-view#list-in-columns) from 594 pixels on: `auto` for as many as fit, `2`, `3` or `4` for that many at most, `1` for one |
 | `agenda → list → narrow_card_height`              | string           | inherits `card_height`                                           | `card_height` while the List has one column; `auto` is its events' own                                                                                                        |
-| `agenda → summary → lines`                        | number           | `1`                                                              | Most lines a day takes in a [Summary](/features/summary-view): `1`, `2`, `3`, or `0` for as many as it needs                                                                  |
 | `agenda → day_cards → arrange`                    | string           | `strip`                                                          | `two_rows` lets days without room take a [second row](/features/column-view#two-rows-of-days), on a card that grows with its events                                           |
 | `agenda → day_cards → min_day_width`              | number           | `140`                                                            | Narrowest a day may be, in pixels, before the card shows fewer                                                                                                                |
 | `agenda → day_cards → min_days_to_show`           | number           | `1`                                                              | Fewest days it may show. Without the toolbar's arrows, and under `cramp`, it is every day                                                                                     |
@@ -275,8 +274,9 @@ agenda:
 | `agenda → day_cards → day_header_gap`             | string           | `8px`                                                            | Space under a day's date                                                                                                                                                      |
 | `agenda → day_cards → day_header_separator_width` | string           | `0px`                                                            | Thickness of a rule under the dates; `0px` draws none                                                                                                                         |
 | `agenda → day_cards → day_header_separator_color` | string           | `color-mix(in srgb, var(--primary-text-color) 18%, transparent)` | Color of that rule                                                                                                                                                            |
+| `agenda → summary → lines`                        | number           | `1`                                                              | Most lines a day takes in a [Summary](/features/summary-view): `1`, `2`, `3`, or `0` for as many as it needs                                                                  |
 
-**→ [List](/features/list-view)**, [Summary](/features/summary-view) and [Day Cards](/features/column-view)
+**→ [List](/features/list-view)**, [Day Cards](/features/column-view) and [Summary](/features/summary-view)
 
 ## 🕒 Grid
 
@@ -764,15 +764,15 @@ When the card loads its events again.
 These do nothing in the layout named, and still apply in the others. The editor doesn't show them on that
 layout's pages.
 
+### In Day Cards
+
+`multiday_banners` · `compact_days_to_show` · `compact_events_to_show` · `compact_events_complete_days` · `compact_card_height` · `compact_card_max_height` · `event_order` · `skip_first_events` · `date_vertical_alignment` · `today_indicator_position` · `month_separator_label` · `month_separator_label_color` · `month_separator_label_font_size` · `lanes_fallback` · `min_lane_width`
+
 ### In Summary
 
 `multiday_banners` · `compact_days_to_show` · `compact_events_to_show` · `compact_events_complete_days` · `compact_card_height` · `compact_card_max_height` · `today_indicator_position` · `lanes_fallback` · `day_line` · `lanes` · `min_lane_width` · `lane_separator_width` · `lane_separator_color` · `title_max_lines` · `scroll_long_titles` · `event_icon_vertical_alignment` · `time_position` · `show_end_time` · `show_duration` · `show_single_allday_time` · `time_icon_size` · `time_max_lines` · `allday_badge` · `show_countdown` · `countdown_max_days` · `show_countdown_allday` · `countdown_exact_days` · `show_time_left` · `show_progress_bar` · `progress_bar_color` · `progress_bar_height` · `progress_bar_width` · `show_location` · `show_location_allday` · `remove_location_country` · `location_font_size` · `location_color` · `location_icon_size` · `location_max_lines` · `show_description` · `show_description_allday` · `description_font_size` · `description_color` · `description_icon_size` · `description_max_lines`
 
 A day there is a line or two of short titles, so nothing else of an event has room.
-
-### In Day Cards
-
-`multiday_banners` · `compact_days_to_show` · `compact_events_to_show` · `compact_events_complete_days` · `compact_card_height` · `compact_card_max_height` · `event_order` · `skip_first_events` · `date_vertical_alignment` · `today_indicator_position` · `month_separator_label` · `month_separator_label_color` · `month_separator_label_font_size` · `lanes_fallback` · `min_lane_width`
 
 ### In Grid
 

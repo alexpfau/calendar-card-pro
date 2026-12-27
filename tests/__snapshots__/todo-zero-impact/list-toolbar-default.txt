@@ -859,7 +859,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n    "
                 <dialog class="layout-menu mode-menu" tabindex="-1" aria-label="Mode: List">
                   #text "\n      "
-                  <div class="layout-menu-list" role="menu" aria-label="Mode: List">
+                  <div class="layout-menu-list" role="menu" aria-label="Mode: List" aria-describedby="mode-menu-missing">
                     #text "\n        "
                     #comment "?lit$#$"
                     #comment ""
@@ -898,6 +898,46 @@ todos: policy and lock: dom 1, activity 1
                         #text "\n    "
                         <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
                         #text "\n  "
+                      #text "\n            "
+                    #comment ""
+                    #comment ""
+                    <button type="button" role="menuitemradio" class="layout-menu-row" data-mode="day_cards" aria-checked="false">
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
+                        #text "\n    "
+                        <g fill="currentColor">
+                          #text "\n      "
+                          #comment "?lit$#$"
+                          #comment ""
+                          <rect x="2" y="3" width="13" height="5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="17.5" y="3" width="13" height="5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="33" y="3" width="13" height="5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="10.5" width="13" height="18.5" rx="2" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="17.5" y="10.5" width="13" height="18.5" rx="2" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="33" y="10.5" width="13" height="18.5" rx="2" opacity=".4">
+                          #comment ""
+                          #text "\n    "
+                        #text "\n  "
+                      #text "\n              "
+                      <span class="layout-menu-label">
+                        #comment "?lit$#$"
+                        #text "Day Cards"
+                        <span class="mode-line">
+                          #comment "?lit$#$"
+                          #text "A column per day"
+                      #text "\n              "
+                      #comment "?lit$#$"
                       #text "\n            "
                     #comment ""
                     #comment ""
@@ -949,46 +989,6 @@ todos: policy and lock: dom 1, activity 1
                       #comment "?lit$#$"
                       #text "\n            "
                     #comment ""
-                    #comment ""
-                    <button type="button" role="menuitemradio" class="layout-menu-row" data-mode="day_cards" aria-checked="false">
-                      #text "\n              "
-                      #comment "?lit$#$"
-                      <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
-                        #text "\n    "
-                        <g fill="currentColor">
-                          #text "\n      "
-                          #comment "?lit$#$"
-                          #comment ""
-                          <rect x="2" y="3" width="13" height="5" rx="2">
-                          #comment ""
-                          #comment ""
-                          <rect x="17.5" y="3" width="13" height="5" rx="2">
-                          #comment ""
-                          #comment ""
-                          <rect x="33" y="3" width="13" height="5" rx="2">
-                          #comment ""
-                          #comment ""
-                          <rect x="2" y="10.5" width="13" height="18.5" rx="2" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="17.5" y="10.5" width="13" height="18.5" rx="2" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="33" y="10.5" width="13" height="18.5" rx="2" opacity=".4">
-                          #comment ""
-                          #text "\n    "
-                        #text "\n  "
-                      #text "\n              "
-                      <span class="layout-menu-label">
-                        #comment "?lit$#$"
-                        #text "Day Cards"
-                        <span class="mode-line">
-                          #comment "?lit$#$"
-                          #text "A column per day"
-                      #text "\n              "
-                      #comment "?lit$#$"
-                      #text "\n            "
-                    #comment ""
                     #text "\n        "
                     #comment "?lit$#$"
                     <div class="mode-rule" role="separator">
@@ -996,9 +996,7 @@ todos: policy and lock: dom 1, activity 1
                     #comment "?lit$#$"
                     #text "\n        "
                     #comment "?lit$#$"
-                    #text "\n        "
-                    #comment "?lit$#$"
-                    <button type="button" class="custom-menu-row mode-switch" role="menuitemcheckbox" data-switch="lanes" aria-checked="false">
+                    <button type="button" class="custom-menu-row mode-switch" data-switch="lanes" role="menuitemcheckbox" aria-checked="false">
                       #text "\n      "
                       <span class="custom-menu-label">
                         #comment "?lit$#$"
@@ -1014,6 +1012,11 @@ todos: policy and lock: dom 1, activity 1
                     #text "\n      "
                   #text "\n      "
                   #comment "?lit$#$"
+                  #comment ""
+                  <div class="mode-note" id="mode-menu-missing">
+                    #comment "?lit$#$"
+                    #text "Needs a wider card: List in Columns"
+                  #comment ""
                   #text "\n      "
                   <span class="toolbar-range-text" role="status">
                     #comment "?lit$#$"
@@ -1959,8 +1962,8 @@ todos: policy and lock: dom 1, activity 1
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 29,
-    "locale": 73,
-    "locale.first_weekday": 56,
+    "locale": 71,
+    "locale.first_weekday": 54,
     "locale.language": 1,
     "locale.time_format": 14,
     "locale.time_zone": 2,

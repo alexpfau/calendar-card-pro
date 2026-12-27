@@ -45,9 +45,9 @@ agenda:
 | `agenda → list → narrow_card_height` | string           | inherits `card_height` | The card's height while the List has one column. `auto` lets it be as tall as its events                              |
 
 In the visual editor it is **Columns Side by Side**, on Agenda's Size & Spacing. A new card starts with
-`auto`. Viewers turn the columns on and off with **List in Columns** in the
+`auto`. Viewers pick **List in Columns** or **List** in the
 [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)'s menu, also on a card without the
-line. A written `columns: 1` takes that switch away.
+line. A written `columns: 1` takes List in Columns away.
 
 - **Every column is filled to its end.** A day that isn't through there goes on at the top of the next,
   under its date again, in gray. Its first two events stay with its date, and a column ends a little
@@ -66,7 +66,8 @@ With `columns: auto` too, a List has one column in a few cases.
 
 - **The card is narrower than 594 pixels.** Once a resize made it narrower, the columns come back at 622.
 - **It is too low,** with less than about 320 pixels for its events.
-- **It draws [lanes](#a-column-per-profile),** which already set people side by side.
+- **It draws [lanes](#a-column-per-profile),** which already set people side by side. A viewer who picks List in
+  Columns has the columns without them.
 
 A phone therefore shows a plain List. For a card that fills a wall tablet and is as tall as its events on a
 phone:
