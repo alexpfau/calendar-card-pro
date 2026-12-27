@@ -88,6 +88,9 @@ const EAR_INSET = 32;
  * ends, and fades out a little ahead of it, over 180 ms. The opening half is in the stylesheet.
  */
 export const LEAVE_MS = 180;
+
+/** What the page tells another one by: the browser going to it, and Home Assistant navigating. */
+const PAGE_EVENTS = ['popstate', 'location-changed'] as const;
 export const LEAVE_SCALE = 0.15;
 export const LEAVE_SHRINK = 'cubic-bezier(0.37, 0, 0.63, 1)';
 
@@ -1361,6 +1364,9 @@ export abstract class PopoverShell extends LitElement {
   /** This opening of the panel, to the browser's history. */
   private _inHistory?: HistoryDay;
 
+  /** The page it was opened on. */
+  private _openedOn?: string;
+
   /**
    * Opens the panel once it is attached and drawn, with an entry of its own in the browser's history
    * (`day-history.ts`). Called as `showDialog` is, on the press.
@@ -1368,6 +1374,7 @@ export abstract class PopoverShell extends LitElement {
   protected _opens(): void {
     this._wantOpen = true;
     this.requestUpdate();
+    this._openedOn = location.pathname;
     const before = this._inHistory;
     const level: HistoryDay = {
       modal: true,
@@ -1410,6 +1417,16 @@ export abstract class PopoverShell extends LitElement {
   public closeDialog(): boolean {
     return this._dismiss();
   }
+
+  /** Whether the browser is on another page than the panel was opened on. */
+  private get _isLeft(): boolean {
+    return this._openedOn !== undefined && this._openedOn !== location.pathname;
+  }
+
+  /** Ends the way out it is playing where its page is left meanwhile. */
+  private readonly _endsWithPage = (): void => {
+    if (this._closing && this._isLeft) this._closeNow();
+  };
 
   /** Closes the panel whatever it holds, the page it was opened on being gone. */
   protected _abandon(): void {
@@ -2167,7 +2184,8 @@ export abstract class PopoverShell extends LitElement {
 
   /**
    * Tells Home Assistant's dialog manager the panel is gone, and closes the modal once it has
-   * played its way out (`_leave`), or at once where there is nothing to play.
+   * played its way out (`_leave`), or at once where there is nothing to play or its page is left:
+   * another one would be drawn under it.
    *
    * @returns Always true
    */
@@ -2178,11 +2196,12 @@ export abstract class PopoverShell extends LitElement {
     if (this.shadowRoot) closeMenus(this.shadowRoot);
     // A drag under way ends with the sheet, or its finger would go on moving whatever opens next.
     this._endDrag(false);
-    const animations = this._leave();
+    const animations = this._isLeft ? [] : this._leave();
     const closedAtOnce = !animations.length && this._dialog?.open === true;
     if (animations.length) {
       this._closing = true;
       this._leaving = animations;
+      for (const type of PAGE_EVENTS) window.addEventListener(type, this._endsWithPage);
       // A tab in the background may hold animations back, so the panel goes regardless soon.
       void Promise.race([
         Promise.all(animations.map((animation) => animation.finished)),
@@ -2206,6 +2225,7 @@ export abstract class PopoverShell extends LitElement {
 
   /** Closes the modal, drops what it showed, and stops any way out it was playing. */
   protected _closeNow(): void {
+    for (const type of PAGE_EVENTS) window.removeEventListener(type, this._endsWithPage);
     this._forget?.();
     // Before the modal closes, so its `close` is never taken for the browser's (`_onDialogClose`).
     this._guardScroll(false);

@@ -123,12 +123,12 @@ const source = (row: string): DayPanelSource => ({
 /** Home Assistant on the dashboard; `answer` is what its calendars and its writes wait for. */
 function page(levels = true) {
   const manager = fakeDialogManager(levels);
-  let answer: ((refused?: object) => void) | undefined;
+  let answers: Array<(refused?: object) => void> = [];
   let holds = false;
   const waits = <T>(value: T): Promise<T> =>
     holds
       ? new Promise((resolve, reject) => {
-          answer = (refused) => (refused ? reject(refused) : resolve(value));
+          answers.push((refused) => (refused ? reject(refused) : resolve(value)));
         })
       : Promise.resolve(value);
   const row = {
@@ -138,15 +138,16 @@ function page(levels = true) {
     start: { dateTime: ENTRY.dtstart },
     end: { dateTime: ENTRY.dtend },
   };
+  const callWS = vi.fn((message: { type: string }) =>
+    message.type.startsWith('calendar/')
+      ? waits(undefined)
+      : Promise.reject({ code: 'unknown_command' }),
+  );
   const hass = {
     states: {},
     localize: () => '',
     callApi: vi.fn(() => waits([row])),
-    callWS: vi.fn((message: { type: string }) =>
-      message.type.startsWith('calendar/')
-        ? waits(undefined)
-        : Promise.reject({ code: 'unknown_command' }),
-    ),
+    callWS,
   } as unknown as Types.Hass;
   const show = async <T extends Dialog>(tag: string, params: unknown): Promise<T> => {
     // As the card asks for it (`_showDialog`).
@@ -160,9 +161,26 @@ function page(levels = true) {
     manager,
     hold: () => void (holds = true),
     answer: async (refused?: object) => {
-      answer?.(refused);
+      const all = answers;
+      answers = [];
+      for (const each of all) each(refused);
       await settle();
     },
+    writes: () =>
+      callWS.mock.calls.filter(([{ type }]) => type.startsWith('calendar/event/')).length,
+    adding: () =>
+      show<Popover>(EVENT_POPOVER_TAG, {
+        mode: 'new',
+        calendarId: BEN.id,
+        canEdit: true,
+        canDelete: false,
+        calendars: [BEN, ANNA],
+        language: 'en',
+        hour24: true,
+        dark: false,
+        date: new Date(2026, 10, 3),
+        updated: vi.fn(),
+      } as unknown as PopoverParams),
     details: (entry: object = {}) =>
       show<Popover>(EVENT_POPOVER_TAG, {
         mode: 'event',
@@ -694,6 +712,103 @@ describe('a dialog and the page under it', () => {
       expect(told).toEqual(refused ? ['Read-only'] : []);
       await step(1);
     }
+  });
+
+  it('checks and writes a save pressed before the browser jumped away, once', async () => {
+    const told: string[] = [];
+    const hear = (ev: Event) => told.push((ev as CustomEvent<{ message: string }>).detail.message);
+    window.addEventListener('hass-notification', hear);
+    onTestFinished(() => window.removeEventListener('hass-notification', hear));
+    const on = page();
+    const popover = await on.details();
+    popover._update({ summary: 'Swim lesson' });
+    on.hold();
+    popover._requestClose('save');
+    await settle(0);
+    await step(-2);
+    expect([isOpen(popover), on.writes()]).toEqual([false, 0]);
+    await on.answer();
+    expect(on.writes()).toBe(1);
+    // Opened anew in the same element before the write fails, which is still said.
+    await step(1);
+    await on.details();
+    await step(-1);
+    await on.answer({ message: 'Read-only' });
+    expect([on.writes(), told]).toEqual([1, ['Read-only']]);
+  });
+
+  it('names a calendar that never answered an add left behind', async () => {
+    const told: string[] = [];
+    const hear = (ev: Event) => told.push((ev as CustomEvent<{ message: string }>).detail.message);
+    window.addEventListener('hass-notification', hear);
+    onTestFinished(() => window.removeEventListener('hass-notification', hear));
+    for (const alsoIn of [[], [ANNA.id]]) {
+      const on = page();
+      const popover = await on.adding();
+      popover._update({ summary: 'Swim lesson', alsoIn });
+      on.hold();
+      popover._requestClose('save');
+      await settle(0);
+      await step(-2);
+      await on.answer({ code: 3 });
+      await step(1);
+    }
+    expect(told).toEqual(['Not confirmed yet: Ben', 'Not confirmed yet: Ben and Anna']);
+  });
+
+  it('adds the next event to every calendar, whatever one left behind has done', async () => {
+    const on = page();
+    const add = async (): Promise<void> => {
+      const popover = await on.adding();
+      popover._update({ summary: 'Swim lesson', alsoIn: [ANNA.id] });
+      on.hold();
+      popover._requestClose('save');
+      await settle(0);
+    };
+    await add();
+    await step(-2);
+    await step(1);
+    const next = await on.adding();
+    await on.answer();
+    next._update({ summary: 'Swim', alsoIn: [ANNA.id] });
+    next._requestClose('save');
+    await settle(0);
+    expect(on.writes()).toBe(4);
+    await on.answer();
+    expect(isOpen(next)).toBe(false);
+  });
+
+  it('is gone at once where its page is, and plays its way out where it isn’t', async () => {
+    const animate = vi.fn(() => ({ finished: new Promise(() => {}), cancel: vi.fn() }));
+    Object.assign(HTMLElement.prototype, { animate });
+    onTestFinished(() => void delete (HTMLElement.prototype as { animate?: unknown }).animate);
+    const popover = await asking(page());
+    history.go(-2);
+    await settle(10);
+    expect([isOpen(popover), browser.path]).toEqual([false, '/before']);
+    expect(animate).not.toHaveBeenCalled();
+
+    await step(1);
+    const again = await page().details();
+    history.go(-1);
+    await settle(10);
+    expect([isOpen(again), animate.mock.calls.length > 0]).toEqual([true, true]);
+    history.go(-1);
+    await settle(10);
+    expect([isOpen(again), browser.path]).toEqual([false, '/before']);
+  });
+
+  it('leaves the page a script went to with a copy of its state', async () => {
+    const popover = await page().details();
+    history.pushState({ ...(history.state as object), foreign: true }, '', '/calendar?from=kiosk');
+    window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
+    await settle(4000);
+    expect([isOpen(popover), browser.path, browser.search]).toEqual([
+      false,
+      '/calendar',
+      '?from=kiosk',
+    ]);
+    expect(browser.state).toMatchObject({ foreign: true });
   });
 
   it('is over with its page where a hidden page comes back without it', async () => {

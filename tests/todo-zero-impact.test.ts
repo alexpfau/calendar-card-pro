@@ -167,7 +167,8 @@
  * back over it as it closes, one timer set and cleared again, and full size no longer listens for
  * `location-changed` itself, as the history does so once for every dialog on the page. Those
  * listeners are the page's rather than a card's, so they are there before the first card is
- * recorded (`useCards`).
+ * recorded (`useCards`). A panel playing its way out also listens until it is gone for its page
+ * being left, which cuts that short: two listeners added and removed again, in `day-panel-open`.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  *

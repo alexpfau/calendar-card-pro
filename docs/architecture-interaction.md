@@ -189,6 +189,10 @@ like a day's; what differs for it is [below](#a-dialog-the-browsers-back).
   takes a page away, and sets a hidden page aside and brings it back. A page can't delete an entry,
   so Forward stays lit and does nothing; with more ahead it goes on past the entry, on its second
   press where the browser doesn't say which way it went (no Navigation API).
+- **Only an entry of the card's own is stepped off** (`markHere`). A script may add one with a copy of
+  the page's state, the card's mark with it. Such a copy has another path, or the browser calls it
+  something else (the Navigation API's `key`), and is left alone, its address and state as they were.
+  After a reload the path alone decides, since a browser may name the entries of a restored tab anew.
 - **No step without proof that it is the card's own** (`_isProven`). The page shares its history with
   every frame on it, a web page card's above all, and hears nothing of a frame's steps, so
   `history.go(-1)` may take one of those back. An entry keeps how long the history was when it was
@@ -196,7 +200,9 @@ like a day's; what differs for it is [below](#a-dialog-the-browsers-back).
   frame has added a step over it. The second proof holds in Chromium alone: WebKit goes on listing an
   entry a frame's step has replaced. A full history no longer grows, so there, and where neither
   proof holds, only a drawn page without a frame will do. In doubt the entry stays, and one Back does
-  nothing. Full size closing is held to the same. A frame inside a closed shadow root can't be seen.
+  nothing. Dialogs are held to the same: no frame is pressed under one, but a script may take it a step
+  on. WebKit gives the old length for a few milliseconds where a script asks for it as an entry is
+  added, so there the place is noted a moment later (`_notePlace`). A frame inside a closed shadow root can't be seen.
 - **At most eleven entries for days on top of each other** (`MOST_UNDER`), since a browser drops a
   page's oldest entries for new ones. Past that the top entry stands for the day opened last, and
   the day it stood for has none.
@@ -229,12 +235,15 @@ Day Panel under it, a day of the card in full size, full size, a day opened on t
 - **A level is an opening, not an element.** Home Assistant keeps one element per kind of dialog, and
   another card may open its own event in it. An answer meant for the first closes nothing then.
 - **It never stays over another page.** Where the browser itself went to one, by a jump over several
-  entries or two Backs in a tenth of a second, the dialog closes whatever it holds (`_leaveBehind`). A
-  write goes on, and where it fails Home Assistant's notice says so (`_failedUnseen`).
+  entries or two Backs in a tenth of a second, the dialog closes whatever it holds (`_leaveBehind`), at
+  once rather than playing its way out over the other page (`_isLeft`). One already playing it is cut
+  short.
+- **What was changed and not saved is gone with it,** as with Cancel, without a notice. **A save already
+  pressed was asked for:** its check goes on and the write follows, once, and only a failure is said, in
+  Home Assistant's own notice (`_abandon`, `_failedUnseen`). A Back on the same page stops a save that
+  is still being checked, and the draft is there again.
 - **A page navigated to asks first** (`location-changed`), as Home Assistant asks its own dialogs, of
   which it knows none here. Where one stays, the address is put back before anything is drawn.
-- **A dialog's entry is stepped off without proof,** as Home Assistant does for its own: no frame under a
-  modal is pressed.
 - **Pressed again before the page is on that entry,** the browser lands further back. That is the next
   Back, which has one thing to close, not two (`_landed`).
 - **Over a dialog of Home Assistant's own** the card's has the manager's entry, since Home Assistant steps

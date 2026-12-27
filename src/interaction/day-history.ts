@@ -10,8 +10,9 @@
  *   added unasked for a trap and skips it, and the next Back then leaves the dashboard.
  * - **The card draws first and the history follows.** Closing a level never waits for the browser.
  * - **An entry whose level is gone is stepped back over,** after another way out, a reload or a
- *   dashboard rebuilt around the card, so no Back seems to do nothing. But only where the step is
- *   proven to be the card's own (`_isProven`): the page shares its history with every frame on it, a
+ *   dashboard rebuilt around the card, so no Back seems to do nothing. But only from an entry that is
+ *   the card's own (`markHere`), not one another script added with a copy of its state, and only where
+ *   the step is proven to be (`_isProven`): the page shares its history with every frame on it, a
  *   web page card say, whose steps a page can't see. In doubt the entry stays, and one Back does
  *   nothing. A page cannot delete an entry, so the browser's Forward stays lit after a step, and
  *   does nothing, as after Home Assistant's own dialogs.
@@ -19,7 +20,10 @@
  * - **A dialog may stay as Back asks it,** having closed a question inside it say. The page then goes
  *   forward onto the entry just left, which is there still.
  * - **A dialog never stays over another page** than it was opened on. A page navigated to under one
- *   that would stay is taken back; one the browser itself went to closes it, whatever it holds.
+ *   that would stay is taken back; one the browser itself went to closes it at once, whatever it
+ *   holds. What was changed in it and not saved is gone, as with Cancel. A save already pressed was
+ *   asked for: its check goes on and the write follows, once, and only a failure is said, in Home
+ *   Assistant's own notice.
  *
  * Home Assistant's dialog manager opens the card's dialogs without an entry of its own
  * (`addHistory: false`), so it neither asks them nor steps back for them.
@@ -58,6 +62,9 @@ const KEPT = 50;
 /** How many days may lie under one, those closed since included, for it to get an entry too. */
 const MOST_UNDER = 10;
 
+/** How long the history's length may still be the old one after an entry was added. */
+const COUNTED_AFTER = 50;
+
 /** How long a step back may take before the browser is taken not to answer. */
 const STEP_TIMEOUT = 1000;
 
@@ -75,6 +82,9 @@ interface Place {
 interface Mark extends Partial<Place> {
   /** Whether it is a dialog's. */
   readonly modal?: boolean;
+  /** The page it was added on, and what the browser calls the entry, where it says (`markHere`). */
+  readonly path?: string;
+  readonly key?: string;
   readonly under: ReadonlyArray<Place>;
 }
 
@@ -117,7 +127,7 @@ interface Entry {
  * What a frame added is in none of them, only in `history.length`.
  */
 interface Navigation {
-  readonly currentEntry?: { readonly index: number } | null;
+  readonly currentEntry?: { readonly index: number; readonly key?: string } | null;
   entries?(): ReadonlyArray<{ readonly url: string | null }>;
 }
 
@@ -131,10 +141,12 @@ const record = (value: unknown): Record<string, unknown> =>
 function markOf(state: unknown): Mark | undefined {
   const mark = record(state)[KEY];
   if (typeof mark !== 'object' || mark === null) return undefined;
-  const { modal, under } = record(mark);
+  const { modal, path, key, under } = record(mark);
   return {
     ...placeOf(mark),
     ...(modal === true && { modal }),
+    ...(typeof path === 'string' && { path }),
+    ...(typeof key === 'string' && { key }),
     under: Array.isArray(under)
       ? under.map(placeOf).filter((each): each is Place => each.id !== undefined)
       : [],
@@ -147,6 +159,23 @@ function placeOf(value: unknown): Partial<Place> {
 }
 
 const isOurs = (id: string | undefined): boolean => id?.startsWith(BUILD) ?? false;
+
+/** What the ids of this page's own days start with, a reload making another page of it. */
+const LOADED = `${BUILD}${performance.timeOrigin.toString(36)}-`;
+
+/**
+ * What the entry the page is on says of days. Nothing where it only carries a copy, another script
+ * having added it with this page's state: it has another address then, or the browser calls it
+ * something else. What an entry is called is asked only of this page's own, as a browser may name them
+ * anew where it brings a tab back.
+ */
+function markHere(): Mark | undefined {
+  const mark = markOf(history.state);
+  if (mark?.path !== undefined && mark.path !== location.pathname) return undefined;
+  const key = navigation()?.currentEntry?.key;
+  const isCopy = mark?.key !== undefined && key !== undefined && mark.key !== key;
+  return isCopy && mark.id?.startsWith(LOADED) ? undefined : mark;
+}
 
 /** Whether this tab ever had an entry of the card's, before a reload or since. */
 function hadEntries(): boolean {
@@ -241,10 +270,10 @@ export class DayHistory {
    * longer knows and steps over as it comes to them; where this tab never had one, nothing is heard.
    */
   resume(): void {
-    if (!isOurs(markOf(history.state)?.id) && !hadEntries()) return;
+    if (!isOurs(markHere()?.id) && !hadEntries()) return;
     this._listen();
     this._loaded = this._page?.since;
-    if (isOurs(markOf(history.state)?.id)) this._landed();
+    if (isOurs(markHere()?.id)) this._landed();
   }
 
   /** Hears the browser, once. */
@@ -271,7 +300,7 @@ export class DayHistory {
     // A page with a day to press is drawn.
     this._page = { path: location.pathname, since: -DRAWN_AFTER };
     this._forget(day);
-    const id = `${BUILD}${performance.timeOrigin.toString(36)}-${++this._count}`;
+    const id = `${LOADED}${++this._count}`;
     const { pathname: path, search, hash } = location;
     const url = `${path}${search}${hash}`;
     const entry: Entry = { id, day: new WeakRef(day), path, url, waiting: true };
@@ -322,18 +351,37 @@ export class DayHistory {
     if (under.length > MOST_UNDER && !day.modal && this._isProven()) {
       const lower = this._entries.get(under[under.length - 1].id)?.day.deref();
       if (lower) this._forget(lower);
-      history.replaceState({ ...state, [KEY]: { ...markOf(state)!, id } }, '');
+      history.replaceState({ ...state, [KEY]: { ...markHere()!, id } }, '');
       return;
     }
     const own = { from: location.pathname, ...(state.root ? { root: true } : {}) };
     const mark: Mark = {
       id,
       ...(day.modal && { modal: true }),
+      path: location.pathname,
       under: under.slice(-MOST_UNDER),
     };
+    const most = history.length + 1;
+    const ahead = pagesAhead();
     history.pushState({ ...own, [KEY]: mark }, '');
     // Added at the end, whatever was ahead being gone: its place is the history's length now.
-    note({ ...own, [KEY]: { ...mark, at: history.length } });
+    const key = navigation()?.currentEntry?.key;
+    const isCounted = LISTS_WHAT_IS || ahead === undefined || history.length === most - ahead;
+    note({ ...own, [KEY]: { ...mark, key, ...(isCounted && { at: history.length }) } });
+    if (!isCounted) setTimeout(() => this._notePlace(id, most), COUNTED_AFTER);
+  }
+
+  /**
+   * Notes an entry's place once the browser has counted it: WebKit gives the old length for a moment
+   * where a script asked for it as the Navigation API told of the entry.
+   *
+   * @param id - The day whose entry it is
+   * @param most - The longest the history can be with it, a frame having added a step where it is longer
+   */
+  private _notePlace(id: string, most: number): void {
+    const mark = markHere();
+    if (mark?.id !== id || history.length > most) return;
+    note({ ...record(history.state), [KEY]: { ...mark, at: history.length } });
   }
 
   /**
@@ -399,7 +447,7 @@ export class DayHistory {
    */
   leaving(): Promise<void> | undefined {
     if (this._step) return this.stepping;
-    const mark = markOf(history.state);
+    const mark = markHere();
     if (mark?.id === undefined) return undefined;
     let closed = false;
     for (const { id } of this._chain().reverse()) {
@@ -430,13 +478,13 @@ export class DayHistory {
 
   /** The days the entry the page is on stands for, the first opened first. */
   private _chain(): Place[] {
-    const { id, at, under } = markOf(history.state) ?? { under: [] };
+    const { id, at, under } = markHere() ?? { under: [] };
     return id === undefined ? [] : [...under, { id, at }];
   }
 
   private _arrived(): void {
     this._index = navigation()?.currentEntry?.index;
-    this._mark = markOf(history.state);
+    this._mark = markHere();
     this._seePage();
   }
 
@@ -453,9 +501,7 @@ export class DayHistory {
    * browser says too little, a page without a frame does, drawn long enough to have shown one.
    */
   private _isProven(): boolean {
-    const { at, modal } = markOf(history.state) ?? {};
-    // No frame is pressed under a modal, and Home Assistant steps back for its own dialogs as well.
-    if (modal) return true;
+    const { at } = markHere() ?? {};
     if (at !== undefined && history.length < KEPT) {
       if (history.length === at) return true;
       if (LISTS_WHAT_IS && history.length === at + (pagesAhead() ?? NaN)) return true;
@@ -526,7 +572,7 @@ export class DayHistory {
     // back to the one just stepped over.
     const forward =
       this._index === undefined
-        ? asked === 1 || (asked === undefined && over !== undefined && markOf(state)?.id === over)
+        ? asked === 1 || (asked === undefined && over !== undefined && markHere()?.id === over)
         : before !== undefined && this._index > before;
     // Pressed again before the page was on that entry: the next Back, which has one thing to close.
     const again = to !== undefined && !this._chain().some(({ id }) => id === to);
@@ -538,7 +584,7 @@ export class DayHistory {
     if (state.dialog || state.dialogData) return;
     if (stays && !document.hidden) this._prune();
     if (!this._closeAbove(again)) return;
-    const mark = markOf(state);
+    const mark = markHere();
     if (!isOurs(mark?.id)) return;
     const day = this._entries.get(mark!.id!)?.day.deref();
     // One that closed as the page went back to it, too, is not to be gone on from.
@@ -637,7 +683,8 @@ export class DayHistory {
         .filter((each) => each[0].path === entry.path && each[0] !== entry && !each[0].waiting)
         .map(([{ id }]): Place => ({ id }))
         .reverse();
-      const mark: Mark = { id: entry.id, modal: true, under };
+      const key = navigation()?.currentEntry?.key;
+      const mark: Mark = { id: entry.id, modal: true, path: entry.path, key, under };
       history.replaceState({ from: entry.path, [KEY]: mark }, '', entry.url);
       window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: true } }));
       if (!replaced) this._go(-1, entry.id);
@@ -661,7 +708,7 @@ export class DayHistory {
     setTimeout(() => {
       if (document.hidden) return;
       this._prune();
-      const mark = markOf(history.state);
+      const mark = markHere();
       const gone = isOurs(mark?.id) && !this._isAlive(mark!.id!);
       if (gone && this._isProven()) void this._stepOver(forward);
     }, after);
@@ -677,7 +724,8 @@ export class DayHistory {
    */
   private _stepOver(forward = false): Promise<void> {
     if (this._step) return this._step.done;
-    const { under = [], at = NaN } = markOf(history.state) ?? {};
+    const mark = markHere();
+    const { under = [], at = NaN } = mark ?? {};
     let steps = -1;
     for (let each = under.length - 1; each >= 0; each -= 1) {
       const { id, at: place } = under[each];
@@ -686,7 +734,7 @@ export class DayHistory {
       steps -= 1;
     }
     // The lowest of them, which Forward would come to first.
-    const lowest = (under[under.length + steps + 1] ?? markOf(history.state))?.id;
+    const lowest = (under[under.length + steps + 1] ?? mark)?.id;
     if (forward && (pagesAhead() ?? 1) > 0) steps = 1;
     return this._go(steps, undefined, (arrived) => {
       if (steps < 0) this._over = lowest;
@@ -697,8 +745,11 @@ export class DayHistory {
         return;
       }
       // Nothing behind it: an app cleared its history. The entry stays, as one like any other.
-      const { [KEY]: mark, ...rest } = record(history.state);
-      if (mark && !this._entries.has(String(record(mark).id))) history.replaceState(rest, '');
+      const id = markHere()?.id;
+      if (id === undefined || this._entries.has(id)) return;
+      const rest = { ...record(history.state) };
+      delete rest[KEY];
+      history.replaceState(rest, '');
     });
   }
 

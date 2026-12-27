@@ -26,6 +26,7 @@ afterEach(() => {
 });
 
 const KEY = 'calendar-card-pro-day';
+const record = (state: unknown) => state as Record<string, unknown>;
 const arrive = () => vi.advanceTimersByTimeAsync(20);
 
 /** A card's day, as the history sees it. */
@@ -601,16 +602,81 @@ describe('an opened day in the browser’s history', () => {
       expect(history.index).toBe(1);
     });
 
-    it('steps back over its own after one of Home Assistant’s was open above it', async () => {
+    it('steps over those a reload ended where the browser counted them late', async () => {
       vi.stubGlobal('navigator', { userAgent: 'Version/26.0 Safari/605.1.15' });
+      document.body.append(document.createElement('iframe'));
+      history.countsLate = true;
+      const before = await load();
+      for (let level = 0; level < 3; level += 1) {
+        await new Modal(before.of).press();
+        await vi.advanceTimersByTimeAsync(100);
+      }
+      expect(history.index).toBe(4);
+      await load();
+      await arrive();
+      expect(history.index).toBe(1);
+    });
+
+    it.each([
+      ['Chrome/143.0.0.0 Safari/537.36', 1],
+      // Which can't say whose the entry ahead is by then.
+      ['Version/26.0 Safari/605.1.15', 2],
+    ])(
+      'steps back over its own beside a frame after one of Home Assistant’s, where told: %s',
+      async (agent, index) => {
+        vi.stubGlobal('navigator', { userAgent: agent });
+        document.body.append(document.createElement('iframe'));
+        const page = await load();
+        const modal = new Modal(page.of);
+        await modal.press();
+        history.pushState({ dialog: 'ha-more-info-dialog' }, '');
+        await back();
+        expect(modal.open).toBe(true);
+        await modal.leave();
+        expect(history.index).toBe(index);
+      },
+    );
+
+    it('leaves such an entry after a reload too, or where the browser names none', async () => {
+      history = fakeHistory({ from: '/before' }, false);
+      const page = await load();
+      await new Modal(page.of).press();
+      history.pushState({ ...record(history.state) }, '', '/next');
+      await load();
+      history.pushState({}, '', '/later');
+      await vi.advanceTimersByTimeAsync(5000);
+      await back();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect([history.index, history.path]).toEqual([3, '/next']);
+    });
+
+    it('takes no step back that a script had a frame take under it', async () => {
       document.body.append(document.createElement('iframe'));
       const page = await load();
       const modal = new Modal(page.of);
       await modal.press();
-      history.pushState({ dialog: 'ha-more-info-dialog' }, '');
-      await back();
-      expect(modal.open).toBe(true);
+      history.frameGoesOn();
       await modal.leave();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(history.index).toBe(3);
+    });
+
+    it.each([
+      ['another page', '/next?from=kiosk'],
+      ['this one at another address', '/home?from=kiosk'],
+    ])('leaves the entry a script added with a copy of its state: %s', async (_what, url) => {
+      const page = await load();
+      const modal = new Modal(page.of);
+      await modal.press();
+      history.pushState({ ...record(history.state), foreign: true }, '', url);
+      await modal.leave();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(history.index).toBe(3);
+      expect(`${history.path}${history.search}`).toBe(url);
+      expect(history.state).toMatchObject({ foreign: true });
+      // Its own, under that, is still stepped over as Back comes to it.
+      await back();
+      await vi.advanceTimersByTimeAsync(5000);
       expect(history.index).toBe(1);
     });
 

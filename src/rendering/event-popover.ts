@@ -654,33 +654,37 @@ export class EventPopover extends Shell.PopoverShell {
   }
 
   /**
-   * Closed over a page that is gone, with whatever was changed. A save or a delete under way goes on
-   * by itself, as one does whose popover another event has opened in; only where it fails is that said,
-   * in Home Assistant's own notice (`_failedUnseen`).
+   * Closed over a page that is gone, with whatever was changed and not saved. A save or a delete
+   * already pressed was asked for: its check goes on and the write follows, once, as one does whose
+   * popover another event has opened in. Only where that fails is it said, in Home Assistant's own
+   * notice (`_failedUnseen`).
    */
   protected override _abandon(): void {
-    this._left = { openId: this._openId, language: this._cardLanguage };
+    this._left.set(this._openId, this._cardLanguage);
     this._openId++;
     this._checking = undefined;
     this._phase = 'edit';
     this._requestClose('discard');
   }
 
-  /** The open last closed that way, and the language it was drawn in. */
-  private _left?: { readonly openId: number; readonly language: string };
+  /** The opens closed that way, and the language each was drawn in. */
+  private readonly _left = new Map<number, string>();
 
   /**
    * Whether an open is over whose write has failed, which is said in a notice where it was abandoned.
    *
    * @param openId - The open the write belongs to
    * @param why - What Home Assistant answered, or what kept it from being written
+   * @param unsure - The names of the calendars that never answered, where none refused
    */
-  private _failedUnseen(openId: number, why: unknown): boolean {
+  private _failedUnseen(openId: number, why: unknown, unsure?: readonly string[]): boolean {
     if (openId === this._openId) return false;
-    if (openId !== this._left?.openId) return true;
-    const own = Localize.getTranslations(this._left.language);
-    const message =
-      typeof why === 'string'
+    const language = this._left.get(openId);
+    if (language === undefined) return true;
+    const own = Localize.getTranslations(language);
+    const message = unsure
+      ? own.notConfirmedIn.replace('{calendars}', () => formatNameList(unsure, language))
+      : typeof why === 'string'
         ? own[why as SaveProblem].replace('{choice}', () => this._t('thisEvent'))
         : (Writes.writeErrorMessage(why) ?? UNKNOWN_ERROR);
     this.dispatchEvent(
@@ -1040,9 +1044,11 @@ export class EventPopover extends Shell.PopoverShell {
       if (stop.signal.aborted) return;
       const held = openId === this._openId;
       if (held) this._checking = undefined;
-      // Outdated meanwhile, it closes without writing, as it would have before Save (`updated`).
-      if (this._outdated || Zone.currentRevision() !== revision) {
-        if (held) this._phase = 'edit';
+      // Outdated meanwhile, it closes without writing, as it would have before Save (`updated`). Left
+      // behind it can't be, but its times, read in another zone, would move the event all the same.
+      const moved = Zone.currentRevision() !== revision;
+      if (moved || (held && this._outdated)) {
+        if (!this._failedUnseen(openId, 'eventUnchecked')) this._phase = 'edit';
         return;
       }
       if (problem) {
@@ -1097,7 +1103,8 @@ export class EventPopover extends Shell.PopoverShell {
       Logger.warn('Event popover: saving failed', error);
       if (params.mode === 'new' && connectionLost(error)) {
         params.unconfirmed?.(draft.calendarId);
-        if (openId !== this._openId) return;
+        const { name } = params.calendars.find(({ id }) => id === draft.calendarId) ?? {};
+        if (this._failedUnseen(openId, error, name ? [name] : undefined)) return;
         this._phase = 'unconfirmed';
         this._error = 'Not confirmed yet';
         await this.updateComplete;
@@ -1226,6 +1233,7 @@ export class EventPopover extends Shell.PopoverShell {
     focused: HTMLElement | null,
   ): Promise<void> {
     const ids = Model.draftCalendars(draft).filter((id) => !this._written.has(id));
+    const before = this._unanswered;
     const event = Model.eventWrite(draft, undefined);
     const results = await Promise.allSettled(ids.map((id) => Writes.createEvent(hass, id, event)));
     const added: string[] = [];
@@ -1245,20 +1253,23 @@ export class EventPopover extends Shell.PopoverShell {
       const reason = Writes.writeErrorMessage(result.reason) ?? UNKNOWN_ERROR;
       refused.set(reason, [...(refused.get(reason) ?? []), id]);
     });
-    this._written = new Set([...this._written, ...added, ...unanswered]);
-    this._unanswered = [...this._unanswered, ...unanswered];
+    const unsure = [...before, ...unanswered];
+    // Another event may have opened in it since, whose own add hasn't been written.
+    if (openId === this._openId) {
+      this._written = new Set([...this._written, ...added, ...unanswered]);
+      this._unanswered = unsure;
+    }
     if (added.length) params.updated(...added);
     unanswered.forEach((id) => params.unconfirmed?.(id));
     // A calendar an earlier try left unanswered is still named once the rest are added.
-    const doubts = params.calendars
-      .map((calendar) => calendar.id)
-      .filter((id) => this._unanswered.includes(id));
+    const doubted = params.calendars.filter(({ id }) => unsure.includes(id));
+    const doubts = doubted.map(({ id }) => id);
     if (!doubts.length && !refused.size) {
       if (openId === this._openId) this._finish();
       return;
     }
-    const reason = results.find((each) => each.status === 'rejected')?.reason as unknown;
-    if (this._failedUnseen(openId, reason)) return;
+    const names = refused.size ? undefined : doubted.map(({ name }) => name);
+    if (this._failedUnseen(openId, { message: [...refused.keys()][0] }, names)) return;
     const uncertain = doubts.length
       ? this._card('notConfirmedIn').replace('{calendars}', () => this._calendarNames(doubts))
       : undefined;
