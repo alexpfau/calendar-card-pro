@@ -147,6 +147,38 @@ describe('the scroller of a card', () => {
     expect(ground()).toBe('rgb(7, 8, 9)');
   });
 
+  it('writes it around the list under the month, whose buttons stand on it too (backlog item 1015)', async () => {
+    fakeCanvas();
+    const host = document.body.appendChild(document.createElement('div'));
+    computesBackground(
+      (element) => element.localName === 'ha-card',
+      () => ({ background: 'rgb(205, 151, 95)' }),
+    );
+    render(
+      html`<ha-card
+        ><div class="around">
+          <button></button>
+          <div
+            class="area"
+            ${fadeEdges({ axis: 'y', pins: () => ({ top: 40 }), ground: (area) => area.closest('.around') })}
+          ></div></div
+      ></ha-card>`,
+      host,
+    );
+    const area = host.querySelector<HTMLElement>('.area')!;
+    Object.defineProperty(area, 'clientHeight', { value: 300 });
+    Object.defineProperty(area, 'scrollHeight', { value: 900 });
+    measureEdges(area);
+    area.scrollTop = 1;
+    area.dispatchEvent(new Event('scroll'));
+    const written = (element: Element) =>
+      (element as HTMLElement).style.getPropertyValue('--calendar-card-ground');
+    expect([written(host.querySelector('.around')!), written(area)]).toEqual([
+      'rgb(205, 151, 95)',
+      '',
+    ]);
+  });
+
   it('counts anything scrolled as under, from the first pixel, and no rubber band', () => {
     const { area, scroll } = card();
     const marks = () => ['under', 'beside'].map((at) => area.hasAttribute(`data-scrolled-${at}`));

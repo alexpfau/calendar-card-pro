@@ -2138,6 +2138,7 @@ describe('card stylesheet', () => {
         `${under}.lane-heads[data-pinned]`,
         `${under}.month-container:not(.month-narrow) > .month-weekdays[data-pinned]`,
         '.month-days-day[data-pinned] .month-day-list-heading',
+        '.month-under:has(> .month-side .month-days-day[data-pinned]) > .month-foot',
         `${beside}.grid-axis`,
         `${beside}.axis-pinned > .grid-head::before`,
         `${beside}.axis-pinned > .grid-allday-row::before`,
@@ -2170,8 +2171,24 @@ describe('card stylesheet', () => {
         'ha-card.days-scroll .grid-container > .grid-axis',
         'ha-card.days-scroll .grid-container.axis-pinned > .grid-head::before',
         'ha-card.days-scroll .grid-container.axis-pinned > .grid-allday-row::before',
+        '.month-foot.away',
+        '.month-fold::after',
       ]);
       expect(CSS).not.toContain('animation-timeline: scroll(');
+    });
+
+    it('goes on under the buttons over the list under the month too (backlog item 1015)', () => {
+      // Behind the button's tint, which a hover and a press change: the foot has the stacking context.
+      expect(declared('.month-foot', 'z-index')).toBe('2');
+      expect(declared('.month-fold::after', 'z-index')).toBe('-1');
+      expect(declared('.month-fold', 'z-index')).toBe('');
+      // Opaque at rest as well, over rows either covers there.
+      for (const selector of ['.month-return', '.list-show-all', '.grid-lane-says > div']) {
+        expect(flat(ground(selector)!)).toBe(
+          'var(--calendar-card-ground-under, var(--primary-background-color, Canvas))',
+        );
+        expect(flat(declared(selector, 'background-image')!)).toContain('linear-gradient(');
+      }
     });
 
     it('reaches two pixels under each row a fade begins at, where the two round apart', () => {
@@ -2620,7 +2637,7 @@ describe('card stylesheet', () => {
       expect(monthPins.length).toBeGreaterThan(0);
       for (const selector of monthPins) {
         if (selector.includes('.month-weekdays[data-pinned] ~')) continue;
-        if (selector.startsWith('.month-days-day')) continue;
+        if (selector.includes('.month-days-day')) continue;
         expect(selector).toContain('.month-container:not(.month-narrow) > ');
       }
       expect(declared('.month-weekdays[data-pinned]', 'position')).toBe('');

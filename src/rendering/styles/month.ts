@@ -6,6 +6,7 @@
 
 import { type CSSResult, css } from 'lit';
 
+import { OPAQUE_GROUND, PINNED_GROUND } from './pinned';
 import {
   EVENT_WASH_HOVER,
   EVENT_WASH_HOVER_WITHOUT_COLOR_MIX,
@@ -1714,7 +1715,7 @@ export const monthStyles: CSSResult = css`
     padding-inline: 12px;
     border: 1px solid var(--divider-color);
     border-radius: 16px;
-    background: var(--ha-card-background, var(--card-background-color));
+    ${OPAQUE_GROUND}
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
     font: inherit;
     font-size: var(--calendar-card-font-size-time);
@@ -1801,8 +1802,9 @@ export const monthStyles: CSSResult = css`
     pointer-events: auto;
   }
 
+  /* The last day's name and the line under it pass under what stands here on their way out. */
   .month-foot.away {
-    background: var(--ha-card-background, var(--card-background-color));
+    ${PINNED_GROUND}
   }
 
   /* The name it stands over, which nothing may lead to meanwhile. */
@@ -1830,6 +1832,16 @@ export const monthStyles: CSSResult = css`
 
   .month-fold::before {
     inset: -8px 0;
+  }
+
+  /* Under the button's own tint, which stays as it is: the foot is the stacking context here. */
+  .month-fold::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    ${PINNED_GROUND}
   }
 
   .month-fold > span {

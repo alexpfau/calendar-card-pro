@@ -122,6 +122,11 @@ export interface FadeOptions {
   /** Reads what stays in place over it. */
   readonly pins?: (region: HTMLElement) => FadePins;
   /**
+   * What the color under what stays there is written on, where something beside the region stands over
+   * it as well: a box around both. The region itself otherwise.
+   */
+  readonly ground?: (region: HTMLElement) => HTMLElement | null;
+  /**
    * What it is called where neither it nor `says` has a role of its own: it is a group of that name
    * while more waits past any edge, or while `group` says so, since a description is heard only on
    * a named element.
@@ -581,11 +586,12 @@ class Region {
     this._ground();
   }
 
-  /** Writes that color, on the region (`styles/pinned.ts`). */
+  /** Writes that color, on the region or on what `ground` names (`styles/pinned.ts`). */
   private readonly _ground = (ev?: Event): void => {
     const card = this._card;
     if (card && (!ev || ev.target === card)) {
-      setSurfaceColor(this._element, GROUND, cardGround(card));
+      const on = this._options.ground?.(this._element) ?? this._element;
+      setSurfaceColor(on, GROUND, cardGround(card));
     }
   };
 

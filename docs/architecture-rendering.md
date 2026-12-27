@@ -312,6 +312,11 @@ where that is see-through, as the menus are (`surface.ts`).
   beside a small month, `month-days.ts` marks the one day whose name stays over its rows.
 - **A new pinned box** paints `PINNED_GROUND` and is added to the rule that sets
   `--calendar-card-pinned-ground`. What it draws around itself, as a date's tail, inherits it.
+- **A button over what scrolls** needs a ground under its tint too, as the toolbar's fills are
+  see-through. "Show week" and the way back stand beside the list under the month, so that list's
+  `ground` has the color written on the box around both. One over rows at rest as well, as "Show all"
+  under List in columns and the way back over a wide month's weeks, is opaque by itself
+  (`OPAQUE_GROUND`).
 - **Two pixels past a row a fade begins at** (`PINNED_REACH`). The row's foot and the mask's edge are
   each rounded to the screen's pixels, up to two apart, and what scrolls would show unfaded between
   them. A new pinned row with a fade under it takes this too, and tells the fade its height with

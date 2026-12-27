@@ -19,6 +19,16 @@ export const PINNED_GROUND = css`background-color: var(--calendar-card-pinned-gr
 // prettier-ignore
 export const PINNED_REACH = css`box-shadow: 0 2px var(--calendar-card-pinned-ground, transparent);`;
 
+/**
+ * The ground of a button that covers rows at rest too, with nothing scrolled: the card's background
+ * over the page's color, which stays where a theme's background is no color and voids the image.
+ */
+// prettier-ignore
+export const OPAQUE_GROUND = css`background-color: var(--calendar-card-ground-under, var(--primary-background-color, Canvas));
+    background-image: linear-gradient(
+      var(--calendar-card-background-color, var(--card-background-color)) 0 0
+    );`;
+
 /** Where it goes on. */
 export const pinnedGroundStyles = css`
   /* ----- Pinned ground -----
@@ -32,8 +42,9 @@ export const pinnedGroundStyles = css`
      It goes on only while something is scrolled under it, or a see-through card at rest would
      show a solid strip: the events area carries data-scrolled-under while some of it lies past its
      top and data-scrolled-beside while some lies past its start, and the list beside a small month
-     marks the one day whose name stays over its rows (month-days.ts). What a box inside a pinned one
-     draws, a corner's strip or a date's tail, takes the ground from it. */
+     marks the one day whose name stays over its rows (month-days.ts), which the buttons beside that
+     name go by. What a box inside a pinned one draws, a corner's strip or a date's tail, takes the
+     ground from it. */
   .content-container[data-scrolled-under] .grid-head[data-pinned='alone'],
   .content-container[data-scrolled-under] .grid-allday-row[data-pinned],
   .content-container[data-scrolled-under] .column-grid[data-pinned] .column-day-header,
@@ -44,6 +55,7 @@ export const pinnedGroundStyles = css`
     .month-container:not(.month-narrow)
     > .month-weekdays[data-pinned],
   .month-days-day[data-pinned] .month-day-list-heading,
+  .month-under:has(> .month-side .month-days-day[data-pinned]) > .month-foot,
   .content-container[data-scrolled-beside] .grid-axis,
   .content-container[data-scrolled-beside] .axis-pinned > .grid-head::before,
   .content-container[data-scrolled-beside] .axis-pinned > .grid-allday-row::before,
