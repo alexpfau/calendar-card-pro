@@ -245,6 +245,91 @@ describe('Summary’s page', () => {
   });
 });
 
+describe('how a Summary names its months', () => {
+  const MONTH = 'day_header:show_month' as FieldId;
+  const WIDTH = 'separators:month_separator_width' as FieldId;
+  const LABEL = 'separators:month_separator_label' as FieldId;
+  const row = (editor: EditorElement, id: FieldId) =>
+    text($(editor, `[data-setting="${CSS.escape(id)}"]`));
+
+  it('shows on Summary’s page, and beside what the other modes have', async () => {
+    const editor = await mountEditor(card());
+    await editLayout(editor, 'summary');
+    await openPageOf(editor, MONTH);
+    expect(valueOf(editor, MONTH)).toBe(false);
+    await openPageOf(editor, WIDTH);
+    expect([valueOf(editor, WIDTH), valueOf(editor, LABEL)]).toEqual(['1px', true]);
+    // Folded, the row says what applies.
+    expect(row(editor, WIDTH)).toBe('Month Rule Width1px Default');
+    await editLayout(editor, 'agenda');
+    await openPageOf(editor, MONTH);
+    expect(factsOf(editor, MONTH)).toEqual(['Summary Default: Off']);
+    await openPageOf(editor, WIDTH);
+    expect(factsOf(editor, WIDTH)).toEqual(['Summary Default: 1px']);
+  });
+
+  it('is written where it is another, and leaves with its default', async () => {
+    const editor = await mountEditor(card());
+    await editLayout(editor, 'summary');
+    await changeField(editor, MONTH, true);
+    expect(lastConfig(editor)!.agenda).toEqual({ summary: { show_month: true } });
+    await changeField(editor, WIDTH, '0px');
+    expect(lastConfig(editor)!.agenda).toEqual({
+      summary: { show_month: true, month_separator_width: '0px' },
+    });
+    await changeField(editor, WIDTH, '1px');
+    await changeField(editor, MONTH, false);
+    expect(lastConfig(editor)!.agenda).toBeUndefined();
+  });
+});
+
+describe('a value a mode shares with all of Agenda', () => {
+  const SAME = 'same as Agenda';
+  /** What one of a mode's settings says and shows on its page, and what all of Agenda's shows. */
+  async function said(agenda: Record<string, unknown>, mode: string, id: FieldId) {
+    const editor = await mountEditor(card(agenda));
+    await editLayout(editor, mode);
+    await openPageOf(editor, id);
+    const [facts, own] = [factsOf(editor, id).join(), valueOf(editor, id)];
+    await editLayout(editor, 'agenda');
+    await openPageOf(editor, id);
+    return { facts, own, all: valueOf(editor, id) };
+  }
+
+  it.each<[string, string, unknown, FieldId, Record<string, unknown>?]>([
+    ['summary', 'show_month', false, 'day_header:show_month'],
+    ['summary', 'day_font_size', '20px', 'day_header:day_font_size'],
+    ['summary', 'month_separator_width', '1px', 'separators:month_separator_width'],
+    [
+      'summary',
+      'month_separator_label',
+      true,
+      'separators:month_separator_label',
+      { month_separator_width: '2px' },
+    ],
+    ['column', 'show_empty_days', true, 'content:show_empty_days'],
+    ['column', 'split_multiday_events', true, 'content:split_multiday_events'],
+  ])('is not the default %s has of its own for %s', async (layout, key, value, id, shared = {}) => {
+    const mode = layout === 'column' ? 'day_cards' : layout;
+    const its = await said({ ...shared, [mode]: { [key]: value } }, layout, id);
+    expect(its.own).toEqual(value);
+    expect(its.all).not.toEqual(value);
+    expect(its.facts).toMatch(/^Set for /);
+    expect(its.facts).not.toContain(SAME);
+    // Written for all of Agenda, it is.
+    const both = await said({ ...shared, [key]: value, [mode]: { [key]: value } }, layout, id);
+    expect(both.all).toEqual(value);
+    expect(both.facts).toContain(SAME);
+  });
+
+  it('is one both take from the card, or by default', async () => {
+    const id = 'events:event_font_size' as FieldId;
+    const its = await said({ summary: { event_font_size: '14px' } }, 'summary', id);
+    expect(its.all).toBe('14px');
+    expect(its.facts).toContain(SAME);
+  });
+});
+
 describe('Lines per Day', () => {
   const LINES = 'layout:list.lines' as FieldId;
 

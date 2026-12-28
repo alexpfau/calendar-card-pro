@@ -78,6 +78,7 @@ const kit = (): TodoKit => ({
   todoLanguage: () => undefined,
   keyFingerprint: () => '',
   linkText: () => [],
+  linkPlainText: () => [],
   intlLocales,
   zone: Zone,
   formatTime: () => '',
@@ -319,6 +320,10 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   257: ['902e84bbe60b0dcf'],
   // Column List's name and line, where List in Columns had them.
   258: ['264515eb05e893ed'],
+  // A row's notes with their web addresses found, a word of them unchanged.
+  259: ['78dbd2c9db3c0953'],
+  // What a fade cuts at its end, and how far it reaches beside a focus ring.
+  260: ['3d3340896d114766'],
 };
 
 describe('the kit version', () => {

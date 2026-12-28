@@ -186,6 +186,7 @@ src/
 │   ├── switcher-controller.ts    # The layout switcher: what it offers and what a press does
 │   ├── modes-controller.ts       # How each layout is drawn on this device: mode, days, lanes
 │   ├── idle-return-controller.ts # When a card nobody touches goes back to its start
+│   ├── next-day-controller.ts    # When Grid starts with the next day, before midnight
 │   ├── mode-menu.ts              # The mode button beside the date, and its menu
 │   ├── pictogram.ts              # A layout's or a mode's picture, in the toolbar
 │   ├── switch-look.ts            # The card's switch, shared by the popover and the mode menu
@@ -328,6 +329,7 @@ src/
     ├── event-age.ts              # Ages & anniversary counts: `YEAR=` markers and `year_pattern` / `year_field`
     ├── event-key.ts              # What tells one event drawn from another
     ├── text-replace.ts           # Per-calendar `replace_pattern` / `replace_with`
+    ├── grid-hours.ts             # The hours Grid shows, and when it goes on to the next day
     ├── start-date.ts             # The `start_date` grammar, and the window it opens
     ├── page-scroll.ts            # What an element is scrolled up and down by: the page, or a column of it
     ├── paging.ts                 # Paging through dates: page length, home, the range's name
