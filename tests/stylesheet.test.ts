@@ -2192,6 +2192,39 @@ describe('card stylesheet', () => {
       expect(flat(CSS)).toContain('@supports not selector(:has(a)) { .month-foot {');
     });
 
+    it('makes what covers rows at rest opaque by itself, however a theme writes its colors (backlog item 1015)', () => {
+      const covers = ['.month-return', '.list-show-all', '.grid-lane-says > div'];
+      const card = 'var(--calendar-card-background-color, var(--card-background-color))';
+      for (const cover of covers) {
+        // Over black or white, the page's color.
+        const layers = declarations(cardStyles.cssText).filter(
+          (d) => d.selectors.includes(cover) && /^background/.test(d.property),
+        );
+        expect(layers.map((d) => [d.at.length > 0, d.property, flat(d.value)])).toEqual([
+          [
+            false,
+            'background',
+            'linear-gradient( var(--calendar-card-ground-under, var(--primary-background-color, transparent)) 0 0 ) Canvas',
+          ],
+          [
+            true,
+            'background-color',
+            'lab(from var(--primary-text-color, #000) calc((54 - l) * 1000) 0 0 / 1)',
+          ],
+          [true, 'background', 'Canvas'],
+        ]);
+        // And over that the card's own, on a layer of its own: as it is written, since in one with the
+        // page's color a theme's image or shorthand would void both.
+        expect(declared(`${cover}::before`, 'background')).toBe(card);
+        expect(declared(`${cover}::before`, 'z-index')).toBe('-1');
+        expect(declared(cover, 'isolation')).toBe('isolate');
+      }
+      expect(declared('.month-return', 'position')).toBe('relative');
+      // That layer lies over the button's border, so it draws it.
+      expect(declared('.month-return', 'border')).toBe('1px solid transparent');
+      expect(declared('.month-return::before', 'border')).toBe('1px solid var(--divider-color)');
+    });
+
     it('reaches two pixels under each row a fade begins at, where the two round apart', () => {
       // A row's foot and the fade's start are rounded to the screen's pixels each for itself, and
       // what scrolls showed between them in one position of two (backlog item 997).
