@@ -108,6 +108,11 @@ interface Pending {
   failed?: string;
   /** Set once its outcome was left uncertain: the row goes once the list next changes. */
   uncertainAt?: number;
+  /**
+   * The add itself. Home Assistant's own lists show the new item before they answer, and from then
+   * on the item is drawn, not its copy as well: refused after all, the add gives the item back.
+   */
+  add?: AddOperation;
 }
 
 /** What a draft holds: what was typed and chosen. */
@@ -924,7 +929,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
       priority: draft.priority,
     };
     pending.set(rowKey, [...(pending.get(rowKey) ?? []), entry]);
-    ops.add({
+    entry.add = ops.add({
       listId: list.id,
       title,
       ...fields,
@@ -1927,6 +1932,12 @@ export function createAddRows(parts: AddRowParts): AddRows {
     return { kind: 'time', text: fill(s.timePassed, { when: timeText(due.at, clock) }) };
   };
 
+  /** A row's sends still to draw: those refused, and those whose item the list does not show yet. */
+  const copiesOf = (rowKey: string): readonly Pending[] =>
+    (pending.get(rowKey) ?? []).filter(
+      (entry) => entry.failed !== undefined || entry.add?.uid === undefined,
+    );
+
   /** A pending send's line: its due where it has one, then how it stands. */
   const pendingMeta = (list: ListModel, entry: Pending) => {
     const s = session.strings();
@@ -2010,7 +2021,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     // A draft's sent copies stand above its row, where the to-dos they become are drawn as the
     // row is last in its block (backlog item 848), so none moves across the row when it lands.
     return html`<div class="todo-pending">
-        ${(pending.get(rowKey) ?? []).map((entry) => {
+        ${copiesOf(rowKey).map((entry) => {
           const meta = pendingMeta(list, entry);
           const ring = html`<span class="todo-check"
             ><span class="todo-ring pending" style="--calendar-card-todo-ring:${list.ring}"></span

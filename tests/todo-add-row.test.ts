@@ -1294,10 +1294,13 @@ describe('sending', () => {
     const adds = at.fake.calls.filter((call) => call.message.service === 'add_item');
     adds[0].reject({ code: 'invalid', message: 'Locked' });
     await settle([card]);
-    // The refused one says so, to be taken back, rather than going as though it had landed.
-    expect($$(card, '.todo-pending-row').map(text)).toEqual([
-      'Bins in Not saved: Locked',
-      'Bins in Adding…',
+    // The refused one says so, to be taken back, rather than going as though it had landed. The item
+    // is the other's, which is drawn as the item alone.
+    expect($$(card, '.todo-pending-row').map(text)).toEqual(['Bins in Not saved: Locked']);
+    expect($$(card, '.todo-row[data-key] .todo-title').map(text)).toEqual([
+      'Water the plants',
+      'Dust the shelves',
+      'Bins in',
     ]);
   });
 
@@ -2884,11 +2887,10 @@ describe('where the add row sits (backlog item 848)', () => {
     const row = $(card, '.todo-add-row')!;
     vi.spyOn(body, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 500 } as DOMRect);
     // The field stands whole in the pane until a sent copy above it pushes it 40 px past its end.
+    const pushedBy = () =>
+      row.previousElementSibling?.querySelector('.todo-pending-row') ? 40 : 0;
     vi.spyOn(field(card), 'getBoundingClientRect').mockImplementation(
-      () =>
-        (row.previousElementSibling?.querySelector('.todo-pending-row')
-          ? { top: 500, bottom: 540 }
-          : { top: 460, bottom: 500 }) as DOMRect,
+      () => new DOMRect(0, 460 + pushedBy() - body.scrollTop, 300, 40),
     );
     body.scrollTop = 0;
     await type(card, field(card), 'Bins in');
@@ -2905,25 +2907,66 @@ describe('where the add row sits (backlog item 848)', () => {
     expect(body.scrollTop).toBe(40);
   });
 
-  it('keeps a whole add row whole as what it sends lands above it', async () => {
+  it('keeps a whole add row whole as what it sends lands above it, scrolling once for the line', async () => {
     const at = home();
     const card = await onList(CHORES, at, { card_height: '600px' });
     await open(card);
     const body = $(card, '.todo-pane-body')!;
     const row = $(card, '.todo-add-row')!;
-    const moved = () => !!row.previousElementSibling?.querySelector('.todo-pending-row');
-    vi.spyOn(body, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 500 } as DOMRect);
-    // The field stays in the pane after the send; the row's buttons under it go 40 px past.
+    const lines = () => $$(card, '.todo-pane-body .todo-row').length;
+    const before = lines();
+    // As laid out: each line more above the row takes it 40 px down, and the pane's scroll up. The
+    // field stays in the pane after the send; the row's buttons under it go 40 px past.
+    const top = () => 400 + (lines() - before) * 40 - body.scrollTop;
+    vi.spyOn(body, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 500));
     vi.spyOn(row, 'getBoundingClientRect').mockImplementation(
-      () => (moved() ? { top: 440, bottom: 540 } : { top: 400, bottom: 500 }) as DOMRect,
+      () => new DOMRect(0, top(), 300, 100),
     );
     vi.spyOn(field(card), 'getBoundingClientRect').mockImplementation(
-      () => (moved() ? { top: 440, bottom: 480 } : { top: 400, bottom: 440 }) as DOMRect,
+      () => new DOMRect(0, top(), 300, 40),
     );
     body.scrollTop = 0;
     await type(card, field(card), 'Bins in');
     await key(card, field(card), 'Enter');
     expect(body.scrollTop).toBe(40);
+    // Home Assistant's own lists show the item before they answer: it takes its copy's place then,
+    // so the one line never stands there twice.
+    at.fake.push(CHORES, [
+      pushed('w1', 'Water the plants'),
+      pushed('d1', 'Dust the shelves'),
+      pushed('b1', 'Bins in'),
+    ]);
+    await settle([card]);
+    expect(order(card, `list:${CHORES}`)).toEqual([
+      'Water the plants',
+      'Dust the shelves',
+      'Bins in',
+      'ADD',
+    ]);
+    expect(body.scrollTop).toBe(40);
+    at.fake.calls[0].resolve();
+    await settle([card]);
+    expect(lines()).toBe(before + 1);
+    expect(body.scrollTop).toBe(40);
+  });
+
+  it('draws the copy again, refused, where the item that took its place was another’s', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    await open(card);
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    at.fake.push(CHORES, [
+      pushed('w1', 'Water the plants'),
+      pushed('d1', 'Dust the shelves'),
+      pushed('b1', 'Bins in'),
+    ]);
+    await settle([card]);
+    expect($(card, '.todo-pending-row')).toBeNull();
+    at.fake.calls[0].reject({ code: 'home_assistant_error', message: 'The list is full' });
+    await settle([card]);
+    expect(text($(card, '.todo-pending-row.todo-failed .todo-title'))).toBe('Bins in');
+    expect(text($(card, '.todo-pending-row.todo-failed'))).toContain('The list is full');
   });
 
   it.each([
