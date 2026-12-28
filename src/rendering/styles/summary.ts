@@ -327,7 +327,8 @@ export const summaryStyles: CSSResult = css`
   }
 
   /* Where the line beside the date would be under 12em, the date stands above its items, on one
-     line of its own that "+N" ends. */
+     line of its own that "+N" ends. Both begin where the date does beside its items, which is where
+     the rules between the days, a week's number and the card's heading begin. */
   .summary-day[data-stacked],
   .summary-day[data-stacked] > tbody,
   .summary-day[data-stacked] > tr,
@@ -340,7 +341,7 @@ export const summaryStyles: CSSResult = css`
     display: block;
     width: auto;
     max-width: none;
-    padding-inline: 0;
+    padding-inline: 8px 0;
   }
 
   .summary-day[data-stacked] .summary-more {
