@@ -18,7 +18,7 @@ agenda:
 
 ## 🗂️ List, Column List, Day Cards & Summary
 
-The four show the same days, and differ in how much of each event they show.
+The four show the same events, and differ in how much of each they show. A Column List doesn't stop at `days_to_show`: it [scrolls on](/features/column-list) through every day.
 
 | Mode                                 | `mode`        | Good for                                                               |
 | ------------------------------------ | ------------- | ---------------------------------------------------------------------- |
@@ -50,7 +50,7 @@ nearer one wins:
 
 ```yaml
 agenda:
-  days_to_show: 7 # every mode
+  days_to_show: 7 # every mode, but for a Column List that scrolls on
   show_location: true
   day_cards:
     show_location: false # Day Cards are narrow

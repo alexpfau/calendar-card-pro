@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type * as Types from '../src/config/types';
 import { migrate } from '../src/config/v8/migrate';
 import { composeFullSize } from '../src/config/v8/overlay';
-import { layoutModes, nearest } from '../src/config/v8/resolve';
+import { layoutModes, narrowStart, nearest } from '../src/config/v8/resolve';
 import { toRuntime, viewBlock } from '../src/config/v8/runtime';
 import { readPicks } from '../src/config/v8/shown';
 import * as ViewConfig from '../src/config/view';
@@ -83,7 +83,7 @@ describe('a card from before Column List was a mode', () => {
     // Picked in the menu, it was a row under List's.
     [
       { mode: 'day_cards', modes: ['day_cards', 'list'], list: { columns: '2' } },
-      { mode: 'day_cards', modes: ['day_cards', 'list', 'column_list'] },
+      { mode: 'day_cards', modes: ['list', 'column_list', 'day_cards'] },
     ],
     // Lanes stood before the columns.
     [{ list: { columns: 2, lanes: true } }, { list: { lanes: true } }],
@@ -98,6 +98,21 @@ describe('a card from before Column List was a mode', () => {
         list: { card_height: 'auto' },
         column_list: { card_height: '600px' },
       },
+    ],
+    // One written for one column alone left the columns the height they have by themselves.
+    [
+      { list: { columns: 2, narrow_card_height: '210px' } },
+      {
+        mode: 'column_list',
+        list: { card_height: '210px' },
+        column_list: { card_height: 'auto' },
+      },
+    ],
+    [{ list: { narrow_card_height: '210px' } }, {}],
+    // What it opened in is the first of its modes where the one named isn't among them.
+    [
+      { mode: 'summary', modes: ['list', 'day_cards'], list: { columns: 2 } },
+      { mode: 'column_list', modes: ['list', 'column_list', 'day_cards'] },
     ],
   ])('%j is read as %j', (was, now) => expect(agenda({ agenda: was })).toEqual(now));
 
@@ -121,6 +136,46 @@ describe('a card from before Column List was a mode', () => {
       overlay: { view: 'agenda', ...(full && { agenda: full }) },
     });
     expect(layoutModes(composeFullSize(config), 'agenda').opens).toBe(opens);
+  });
+
+  it.each([
+    // The card's own `columns: 1` left Column List out, which full size's took back.
+    [{ list: { columns: 1 } }, { list: { columns: 2 } }, 'column_list', true],
+    [
+      { modes: ['list', 'summary'] },
+      { mode: 'list', list: { columns: 2 } },
+      'column_list',
+      ['list', 'column_list', 'summary'],
+    ],
+    [
+      { list: { columns: 2 } },
+      { modes: ['list', 'summary'] },
+      'column_list',
+      ['list', 'column_list', 'summary'],
+    ],
+    [
+      { modes: ['list', 'summary'], list: { columns: 2 } },
+      { list: { columns: 1 } },
+      'list',
+      ['list', 'summary'],
+    ],
+  ])('offers at full size what it did: %j under %j', (card, full, opens, offered) => {
+    const config = read({ agenda: card, overlay: { view: 'agenda', agenda: full } });
+    const every = ['list', 'column_list', 'day_cards', 'summary'];
+    expect(layoutModes(composeFullSize(config), 'agenda')).toEqual({
+      opens,
+      offered: offered === true ? every : offered,
+    });
+  });
+
+  it.each([
+    [{ mode: 'day_cards', list: { columns: 'auto' } }, 'column_list'],
+    [{ mode: 'list', list: { columns: 2 } }, 'column_list'],
+    [{ mode: 'day_cards', list: { columns: 2, lanes: true } }, 'list'],
+    [{ mode: 'day_cards', list: { columns: 1 } }, 'list'],
+  ])('starts a narrow card in List as it did: %j in %s', (agenda, mode) => {
+    const config = read({ agenda, narrow: { view: 'agenda', mode: 'list', below: 1100 } });
+    expect(layoutModes(narrowStart(config).config, 'agenda').opens).toBe(mode);
   });
 
   it('is no choice of a device’s any more', () => {

@@ -325,6 +325,21 @@ export function homeMode(raw: Raw, drawn?: Mode): Mode | undefined {
   return written(own) > shared ? opens : undefined;
 }
 
+/**
+ * The mode a viewer can have the card in that takes this one's values, as Column List takes List's.
+ *
+ * @param raw - The working form as stored
+ * @param place - The mode
+ * @returns It, or undefined where nothing else is set by this mode's lines
+ */
+export function takerOf(raw: Raw, { layout, mode }: Place): Place | undefined {
+  const { modes } = LAYOUTS[layout] as { readonly modes: Readonly<Record<string, ModeDef>> };
+  const taker = layoutModes(block(raw[HELD]), layout).offered.find(
+    (each) => modes[each].like === mode,
+  );
+  return taker && { layout, mode: taker };
+}
+
 /** The modes of Month in the word its page keeps for each, which names it (`month.start.option`). */
 export const START_OF = { full_month: 'month', weeks: 'week', day_list: 'day_list' } as const;
 

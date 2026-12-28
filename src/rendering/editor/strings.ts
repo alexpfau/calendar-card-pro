@@ -310,9 +310,13 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // The line under it.
   'modes.all_help': 'A change here applies in every mode, except where one has its own value.',
   'modes.one_help': 'A change here applies in {mode} alone.',
-  // The same on the mode Agenda's topics open on, where the card says more for it than for all.
+  // On a mode another takes its values from, as Column List does from List.
+  'modes.like_help':
+    'A change here applies in {mode}, and in {other} where that has no value of its own.',
+  // One of the two above, then this, on the mode Agenda's topics open on, where the card says more for
+  // it than for all.
   'modes.home_help':
-    'A change here applies in {mode} alone. The page opens here because this card sets more for {mode}, which it opens in, than for all of {layout}.',
+    '{scope} The page opens here because this card sets more for {mode}, which it opens in, than for all of {layout}.',
   // Under it for Full Month and Weeks, which give way to the small month on a narrow card.
   'modes.narrow_form':
     'A card too narrow for {mode} draws the Day List instead, with the Day List’s settings.',
@@ -2024,12 +2028,13 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Options one of Agenda's modes has to itself, labeled under `list` (`schemas/common.ts` › `blockScope`).
   'list.column_width': 'Column Width',
   'list.column_width.helper':
-    'Every column is this wide on any card; a wider card shows more of them. Unset, it is 260px, and more with larger text.',
+    'Every column is this wide on any card; a wider card shows more of them. Unset, it is 260px, and more with larger text. Any CSS length works, but not a percentage.',
   'list.column_width.aliases':
     'list in columns, two columns, multiple columns, wide card, tablet, newspaper',
   'list.scroll': 'Scroll Through Dates',
   'list.scroll.helper':
     'Automatic: the columns scroll on through every day, forward and back, whatever Days To Show says. Off: they show Days To Show, page by page.',
+  'list.scroll.aliases': 'list in columns',
   'list.scroll.option.auto.label': 'Automatic',
   'list.scroll.option.off.label': 'Off',
   // --- The month's own block --------------------------------------------------
@@ -2190,6 +2195,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Profiles.
   'hint.endless_columns':
     'Not used by Column List, which scrolls on. List still goes by it, and so do narrow cards.',
+  'hint.endless_columns_own':
+    'Column List uses this only where it turns page by page. While it scrolls on, it shows every day.',
   'hint.lane_spaces':
     'Not everything needs a lane. What isn’t a person, such as trash collection, can go in a shared space like Household, or two can share a lane:',
   'lanes.aliases':

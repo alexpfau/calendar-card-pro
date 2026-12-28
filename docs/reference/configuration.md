@@ -767,9 +767,9 @@ layout's pages.
 
 ### In Column List
 
-`lanes` · `lane_separator_width` · `lane_separator_color` · `min_lane_width` · `lanes_fallback`
+`date_vertical_alignment` · `lanes` · `lane_separator_width` · `lane_separator_color` · `min_lane_width` · `lanes_fallback`
 
-Its columns are days, not people.
+Its dates stand at the top of their day, and its columns are days, not people.
 
 ### In Day Cards
 

@@ -43,6 +43,7 @@ const card = (agenda?: Raw, more: Raw = {}): Raw => ({
   ...(agenda && { agenda }),
   ...more,
 });
+const text = (root: Element | ShadowRoot) => (root.textContent ?? '').replace(/\s+/g, ' ');
 const agendaOf = (editor: EditorElement) => lastConfig(editor)?.agenda;
 
 /** A topic of Agenda's, in all of its modes or turned to one by the bar. */
@@ -85,7 +86,9 @@ describe('its place', () => {
   it.each(['column list', 'columns', 'list in columns'])('is found by “%s”', async (query) => {
     const editor = await mountEditor(card());
     await searchFor(editor, query);
-    expect(editor.shadowRoot!.querySelector('.results')!.textContent).toContain('Column Width');
+    const found = editor.shadowRoot!.querySelector('.results')!.textContent;
+    expect(found).toContain('Column Width');
+    expect(found).toContain('Scroll Through Dates');
   });
 });
 
@@ -132,9 +135,62 @@ describe('what it takes from List', () => {
     expect(await opened({ day_cards: list })).toBe('All of Agenda');
   });
 
+  it('is what a value of its own is the same as, where it is', async () => {
+    const both = { ...agenda, column_list: { event_gap: '9px' } };
+    const editor = await topic(card(both), 'size_spacing', 'column_list');
+    expect(factsOf(editor, GAP)).toEqual(['Set for Column List · same as List']);
+  });
+
+  it('is said on List’s pages, while viewers can have it', async () => {
+    const helpOf = async (more: Raw, mode: string) =>
+      text((await topic(card({ ...agenda, ...more }), 'size_spacing', mode)).shadowRoot!);
+    const both = 'applies in List, and in Column List where that has no value of its own.';
+    expect(await helpOf({}, 'list')).toContain(both);
+    expect(await helpOf({}, 'column_list')).toContain('applies in Column List alone.');
+    expect(await helpOf({ modes: ['list', 'summary'] }, 'list')).toContain('in List alone.');
+  });
+
   it('is none of its lanes', async () => {
     const editor = await topic(card({ list: { lanes: true } }), 'opening', 'column_list');
     expect(headings(editor)).not.toContain('heading_lanes');
+  });
+});
+
+describe('what does nothing there', () => {
+  it('is Vertical Alignment, as its dates stand at the top', async () => {
+    const align = '[data-field="day_header:date_vertical_alignment"]';
+    const on = async (mode: string) =>
+      (await topic(card(), 'day_header', mode)).shadowRoot!.querySelector(align) !== null;
+    expect([await on('list'), await on('column_list')]).toEqual([true, false]);
+  });
+
+  it('is its days to show, while it scrolls on', async () => {
+    const said = async (agenda: Raw, mode?: string) =>
+      text((await topic(card(agenda, { toolbar: { show: true } }), 'opening', mode)).shadowRoot!);
+    const own = 'Column List uses this only where it turns page by page.';
+    const all = 'List still goes by it';
+    expect(await said({ mode: 'column_list' })).toContain(all);
+    expect(await said({}, 'column_list')).toContain(own);
+    expect(await said({ column_list: { scroll: 'off' } }, 'column_list')).not.toContain(own);
+  });
+});
+
+describe('full size', () => {
+  it('names its lines by their mode, there and in Stored Settings', async () => {
+    const column_list = { column_width: '350px', scroll: 'off', event_font_size: '23px' };
+    const config = card(undefined, { overlay: { view: 'agenda', agenda: { column_list } } });
+    const names = [
+      'Column Width in Column List',
+      'Scroll Through Dates in Column List',
+      'Event Font Size in Column List',
+    ];
+    const editor = await mountEditor(config);
+    await goPage(editor, 'full_size');
+    for (const name of names) expect(text(editor.shadowRoot!)).toContain(name);
+    const other = await mountEditor(config);
+    other.shadowRoot!.querySelector<HTMLElement>('[data-focus="more:audit"]')!.click();
+    await other.updateComplete;
+    for (const name of names) expect(text(other.shadowRoot!)).toContain(name);
   });
 });
 

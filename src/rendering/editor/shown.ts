@@ -156,7 +156,7 @@ export function stateFacts(
       break;
     case 'set-mode': {
       const text = interpolate(t('state.set_mode'), { mode: names?.mode(words.place) ?? '' });
-      const layout = names?.layout(words.place) ?? '';
+      const layout = behind(words, names);
       facts.push({
         kind: 'set',
         text: words.same ? interpolate(t('state.same_as'), { state: text, layout }) : text,
