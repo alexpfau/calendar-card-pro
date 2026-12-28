@@ -1045,8 +1045,10 @@ describe('where a press puts the caret (`caretOffset`)', () => {
     expect([bread(32, 0), bread(38, 0)]).toEqual([5, 3]);
     const plain = drawn('a 🍞 b', [[0, 1, 2, 4, 5]], { 3: [20, 0] });
     expect([plain(22, 0), plain(28, 0)]).toEqual([2, 4]);
-    const family = '👩‍👧';
-    expect(drawn(family, [[0]])(8, 0)).toBe(family.length);
+    for (const one of ['👨‍👩‍👧', '🇩🇪', '👋🏽', '❤️', '1️⃣']) {
+      const press = drawn(one, [[0]]);
+      expect([press(2, 0), press(8, 0)], one).toEqual([0, one.length]);
+    }
     expect(drawn('cafe\u0301', [[0, 1, 2, 3]], { 4: [40, 0] })(38, 0)).toBe(5);
   });
 
@@ -1063,6 +1065,21 @@ describe('where a press puts the caret (`caretOffset`)', () => {
     expect(press(200, 0)).toBe(5);
     expect([press(200, 1), press(-5, 1)]).toEqual([6, 8]);
     expect([press(200, 2), press(-5, 2)]).toEqual([11, 9]);
+  });
+
+  it('reads each line its own way where the box around the text says so', () => {
+    const press = drawn('ab\nגד', [
+      [0, 1],
+      [4, 3],
+    ]);
+    const text = document.body.lastElementChild as HTMLElement;
+    text.style.unicodeBidi = '';
+    expect([press(200, 1), press(-5, 1)]).toEqual([5, 3]);
+    const box = document.createElement('div');
+    box.style.unicodeBidi = 'plaintext';
+    text.replaceWith(box);
+    box.append(text);
+    expect([press(200, 1), press(-5, 1)]).toEqual([3, 5]);
   });
 
   it('stays on the line pressed: before its break, on a blank one, and before the space it wraps at', () => {

@@ -79,10 +79,14 @@ function runsLeft(
  * @returns Whether it does
  */
 function lineRunsLeft(element: Element, at: number, reads: Reads): boolean {
-  const { direction, unicodeBidi } = getComputedStyle(element);
+  const { direction } = getComputedStyle(element);
+  // Said of the text, or of the box that lays it out, as for notes that are read.
+  const byLine = [element, element.parentElement].some(
+    (at) => at && getComputedStyle(at).unicodeBidi === 'plaintext',
+  );
   const text = element.textContent ?? '';
   const line = text.slice(text.lastIndexOf('\n', at - 1) + 1).split('\n', 1)[0];
-  return ((unicodeBidi === 'plaintext' && reads(line)) || direction) === 'rtl';
+  return ((byLine && reads(line)) || direction) === 'rtl';
 }
 
 /** One character on the line pressed, as a reader counts them: an emoji or an accented letter whole. */
