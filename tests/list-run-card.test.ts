@@ -1,5 +1,5 @@
 /**
- * List's columns as they scroll on without an end (`agenda.list.scroll`), on the card itself: what
+ * List's columns as they scroll on without an end (`scroll`), on the card itself: what
  * stands first, that nothing in view moves for what comes in elsewhere, that the card's page follows
  * the reader, how far the search for events goes, and which cards keep to pages.
  *

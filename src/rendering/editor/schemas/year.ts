@@ -46,7 +46,7 @@ export function yearSchema({ language, config }: SchemaCtx): HaFormSchema[] {
     multiSelect(language, 'sources', []),
     startSelect('start', modeOptions(language, 'year', modes)),
     multiSelect(language, 'modes', modes.map(wordOf), `${YEAR_KEY}.start`),
-    ...(reaches('planner') ? [pick('scroll', SCROLLS)] : []),
+    ...(reaches('planner') ? [pick('scrolling', SCROLLS)] : []),
     ...(reaches('month_columns') ? [pick('months', MONTHS_SHOWN)] : []),
     pick('start_month', START_MONTHS),
     pick('max_rows', ROWS),

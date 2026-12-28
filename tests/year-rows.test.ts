@@ -338,12 +338,13 @@ describe('`year.planner.scroll`', () => {
   const scrolls = (planner: unknown, more: Record<string, unknown> = {}, mode = 'planner') =>
     yearOptions({ config_version: 8, view: 'year', year: { mode, planner, ...more } }).scrolls;
 
-  it('is on unless its own line says off, as YAML reads a bare one too', () => {
+  it('is on unless the nearest line says off, as YAML reads a bare one too', () => {
     expect(
       [undefined, 'auto', 'on', true, null, 'of'].map((scroll) => scrolls({ scroll })),
     ).toEqual(Array(6).fill(true));
     expect(['off', false].map((scroll) => scrolls({ scroll }))).toEqual([false, false]);
-    // The Planner's alone.
-    expect(scrolls({}, { scroll: 'off' })).toBe(true);
+    // One for all of Year is the Planner's too, where it has none of its own.
+    expect(scrolls({}, { scroll: 'off' })).toBe(false);
+    expect(scrolls({ scroll: 'auto' }, { scroll: 'off' })).toBe(true);
   });
 });

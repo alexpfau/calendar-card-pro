@@ -1378,6 +1378,35 @@ describe('the keys', () => {
     expect(area(card).scrollLeft).toBe(0);
   });
 
+  it('come into view at once for a key, whose item the edge would else stop halfway', async () => {
+    june = { 17: ['Camp @900'], 18: 9, 19: 9 };
+    const card = await mount({ columns: 2 });
+    const button = $(card, '.list-show-all')!;
+    const [last] = all(card, '.event-button').slice(-1);
+    const went: unknown[] = [];
+    const scrollTo = area(card).scrollTo.bind(area(card)) as (to: ScrollToOptions) => void;
+    area(card).scrollTo = ((to: ScrollToOptions) => {
+      went.push([Math.abs(to.left!), to.behavior]);
+      scrollTo(to);
+    }) as Element['scrollTo'];
+    for (const key of [true, false]) {
+      for (const item of [last, button]) {
+        const matches = item.matches.bind(item);
+        vi.spyOn(item, 'matches').mockImplementation((of) =>
+          of === ':focus-visible' ? key : matches(of),
+        );
+        item.focus();
+      }
+    }
+    // A press keeps its item under the finger.
+    expect(went).toEqual([
+      [STEP, 'instant'],
+      [0, 'instant'],
+      [STEP, 'smooth'],
+      [0, 'smooth'],
+    ]);
+  });
+
   it('follow the reading direction', async () => {
     const card = await long();
     $(card, 'ha-card')!.style.direction = 'rtl';

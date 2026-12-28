@@ -35,6 +35,7 @@ import {
   VIEW_SCOPE,
   layoutWeather,
   resolveEffectiveConfig,
+  scrolling,
   smallMonthConfig,
 } from '../src/config/view';
 import type { IndexedField } from '../src/rendering/editor/field-index';
@@ -112,9 +113,6 @@ const blockOf = (place: Place) => VIEW_BLOCKS[viewOf(place)!]!.blockKey;
 /** Where a field's line stands under its mode: a layout's own options by name, Weeks' count by its. */
 const lineOf = (place: Place, { node, dataPath }: Pick<IndexedField, 'node' | 'dataPath'>) => {
   if (dataPath[0] !== blockOf(place)) return [...dataPath, node.name];
-  // Summary's own `scroll`, beside Column List's: to the other mode, an option it has none of.
-  if (node.name === 'summary_scroll') return [place.mode === 'summary' ? 'scroll' : 'lines'];
-  if (node.name === 'scroll' && place.mode === 'summary') return ['column_width'];
   return [place.layout === 'month' && node.name === 'weeks' ? 'count' : node.name];
 };
 
@@ -239,6 +237,8 @@ describe('one mode of a layout, edited by itself', () => {
             [blockOf(place)]: Value.VIEW_FORM_BLOCKS[view]?.(merged),
           });
           const value = Routing.atPath(shown, dataPath, node.name);
+          // `month.scroll: on`, which the card still reads, goes on as the page says.
+          const drawnAs = node.name === 'scroll' ? scrolling(at) : at;
           // One day's lanes have a least width of their own where no line says one (`view.ts`).
           const ofDay = place.mode === 'day' && node.name === 'min_lane_width';
           const said = !ofDay || hasOwn((merged.time_grid ?? {}) as object, node.name);
@@ -246,7 +246,7 @@ describe('one mode of a layout, edited by itself', () => {
             name(place),
             card,
             [...dataPath, node.name],
-            said ? (at ?? null) : DAY_LANE_PX,
+            said ? (drawnAs ?? null) : DAY_LANE_PX,
           ]);
         }
       }
@@ -444,7 +444,6 @@ describe('one mode of a layout, edited by itself', () => {
     expect(left.sort()).toEqual([
       'agenda.column_list.height',
       'agenda.column_list.max_height',
-      'agenda.column_list.scroll',
       'agenda.day_cards.arrange',
       'agenda.day_cards.day_header_gap',
       'agenda.day_cards.day_header_separator_color',
@@ -458,7 +457,6 @@ describe('one mode of a layout, edited by itself', () => {
       'agenda.summary.height',
       'agenda.summary.lines',
       'agenda.summary.max_height',
-      'agenda.summary.scroll',
       'month.day_list.narrow_scroll',
       'month.weeks.count',
       'time_grid.day.height',
