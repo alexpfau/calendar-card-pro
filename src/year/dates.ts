@@ -940,17 +940,17 @@ export class YearDates {
     return [...(this._list?.querySelectorAll<HTMLElement>(`${ROW}, ${OFTEN}`) ?? [])];
   }
 
-  /** The rows as they are laid out, each with the room its month's name takes over it. */
+  /** The rows as they are laid out under the name that stays over them, each month's first with its own. */
   private _measureSteps(area: HTMLElement): StepDays {
     const span = spansIn(area);
     const name = this.pinned;
     const days = this._stops().map((row, at, rows) => {
-      const { from, to } = span(row);
       const month = row.closest('.year-dates-month')!;
       const isFirst = !month.contains(rows[at - 1] ?? null);
-      return { from: isFirst ? span(month).from : from - name, to, line: { from, to } };
+      const { from, to } = span(row);
+      return { from: isFirst ? span(month).from + name : from, to };
     });
-    return { days, top: 0, over: name };
+    return { days, top: name, areLines: true };
   }
 
   private _rows(list: HTMLElement | null = this._list): HTMLElement[] {

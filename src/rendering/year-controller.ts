@@ -50,7 +50,7 @@ export interface YearControllerHost {
     anchor: HTMLElement,
   ): void;
   /** Goes to a month in Month, or undefined where viewers can't. */
-  monthOpener(): ((first: Date, keyboard: boolean) => void) | undefined;
+  monthOpener(): ((first: Date, keyboard: boolean, from: HTMLElement) => void) | undefined;
   pressMonthCell(timestamp: number, cell: HTMLElement, keyboard: boolean): void;
   setSpaceArmedOn(target: EventTarget | null): void;
   holdsSectionsSlot(): boolean;
@@ -231,6 +231,17 @@ export class YearController {
     return this._view?.everything(filtered) ?? [];
   }
 
+  /**
+   * What the year holds of some days, which may not be all there is.
+   *
+   * @param from - The first day
+   * @param until - The day after the last
+   * @returns It, before the card reads it
+   */
+  yearHolds(from: Date, until: Date): Types.CalendarEventData[] {
+    return this._view?.heldIn(from, until) ?? [];
+  }
+
   /** The cell of a day in a year drawn as a grid, where focus comes back to. */
   yearCell(day: Date): HTMLElement | undefined {
     return this._view?.cellOf(day);
@@ -254,6 +265,11 @@ export class YearController {
   /** After a render: what the year reads of what was drawn. */
   yearDrawn(): void {
     if (this._shown) this._view?.updated();
+  }
+
+  /** Whether the year is about to be drawn once more in the size it read, and stands only then. */
+  get yearDrawsAgain(): boolean {
+    return this._shown && this._view?.drawsAgain === true;
   }
 
   /** The card is another size. */

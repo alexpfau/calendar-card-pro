@@ -50,6 +50,8 @@ Each row is a month and each column a date, 1 to 31, with the weekday in every d
 - **What repeats** more than twelve times a year, such as the bins, is a small icon on each of its days, its name once
   a month. The icon is the calendar's own [`label`](/features/core-settings#available-options-for-entity-configuration-objects),
   such as `mdi:recycle`, else the profile's avatar.
+- **Today** is marked by its date at the top, and its month by a tile around the name, so both are easy to find after
+  scrolling.
 - **Days that are over** are paler.
 - **Scroll or swipe up and down** to go on, from a year before this one to two after it. ‹ and › turn as many months as you
   see, and the home button comes back. A ring around the arrow says that it waits for a calendar.

@@ -22,7 +22,7 @@ import {
   renderUnnamed,
 } from './grid-parts';
 import type { PlannerHeights } from './heights';
-import { firstOf, monthNumber } from './months';
+import { type YearMonth, firstOf, monthNumber } from './months';
 import type {
   PlaceSizes,
   PlacedBar,
@@ -140,6 +140,10 @@ interface MonthOwn {
   readonly under: string | undefined;
 }
 
+/** How many months from today's a month is, less than 0 for one before it. */
+const monthsFrom = (today: Date, month: YearMonth): number =>
+  monthNumber(month) - monthNumber({ year: Zone.year(today), month: Zone.month(today) });
+
 /** The element that holds a month's days where they scroll sideways, for the row its name is in. */
 const daysId = ({ month }: MonthPlan) => `year-days-${monthNumber(month)}`;
 
@@ -154,8 +158,7 @@ const daysId = ({ month }: MonthPlan) => `year-days-${monthNumber(month)}`;
 export function renderMonthRow(draw: PlannerDraw, at: number, own: MonthOwn): TemplateResult {
   const { month } = draw.plan[at];
   const { today, isSideways } = draw;
-  const from =
-    monthNumber(month) - monthNumber({ year: Zone.year(today), month: Zone.month(today) });
+  const from = monthsFrom(today, month);
   // The days that are over: all of an earlier month, and none of a later one.
   const over = from < 0 ? month.days : from === 0 ? Zone.date(today) - 1 : 0;
   return html`<div
@@ -181,7 +184,7 @@ export function renderMonthRow(draw: PlannerDraw, at: number, own: MonthOwn): Te
  */
 export const renderMonthHead = (draw: PlannerDraw, at: number, own: MonthOwn): TemplateResult =>
   html`<div
-    class="year-head"
+    class=${monthsFrom(draw.today, draw.plan[at].month) === 0 ? 'year-head current' : 'year-head'}
     role="row"
     aria-rowindex=${own.row ?? nothing}
     aria-owns=${daysId(draw.plan[at])}
@@ -211,8 +214,11 @@ function renderName(draw: PlannerDraw, at: number, { under }: MonthOwn) {
   const { month } = draw.plan[at];
   const first = Zone.at(month.year, month.month, 1);
   const name = monthName(month, monthChoiceLabel(first, draw.language), draw.placed[at]);
-  return html`<div class="year-name" role="rowheader">
-    ${renderMonthName(draw, name)}${
+  const isCurrent = monthsFrom(draw.today, month) === 0;
+  // Said once, by what a reader stops at.
+  const isSaid = isCurrent && !isNameButton(draw, name);
+  return html`<div class="year-name" role="rowheader" aria-current=${isSaid ? 'date' : nothing}>
+    ${renderMonthName(draw, name, isCurrent)}${
       under === undefined
         ? renderUnnamed(draw, name)
         : html`<span aria-hidden=${isNameButton(draw, name) ? 'true' : nothing}

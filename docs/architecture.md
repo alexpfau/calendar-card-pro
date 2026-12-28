@@ -153,6 +153,7 @@ src/
 │   ├── day-panel.ts              # The day panel a month's "+N more" opens: List's rows
 │   ├── opened-day.ts             # A day opened inside the card: Grid laid over the view behind it
 │   ├── opened-month.ts           # A month opened out of Year: a visit, with the year behind it
+│   ├── owed-step.ts              # The step into an opened day or month and out, until it plays
 │   ├── column.ts                 # The column view
 │   ├── grid.ts                   # The timed grid and spanning all-day band
 │   ├── grid-controller.ts        # Grid's part of the card: fitting its blocks, its scale, its now line's clock
@@ -177,6 +178,7 @@ src/
 │   ├── list-days.ts              # The days they are filled from, beside the card's page
 │   ├── summary-run.ts            # Agenda's Summary as it scrolls on through those days in a set height
 │   ├── page-steps.ts             # ‹ and › on a page of List or Summary higher than its room
+│   ├── glide.ts                  # Scrolls a box somewhere frame by frame, so that it can be ended
 │   ├── step-scroll.ts            # How such a list, and a year's dates, are scrolled by what is in view
 │   ├── veil.ts                   # What is drawn out of view, taken from Tab and a screen reader
 │   ├── reading-place.ts          # The row being read, and focus, kept as the days are drawn another way

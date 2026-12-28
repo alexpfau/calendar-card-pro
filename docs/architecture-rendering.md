@@ -630,11 +630,13 @@ grow past, written or not, so theirs always count as bound.
   that what was cut off or hidden above comes whole. A day taller than the room goes on by its rows, clear of the fade,
   and always by a good part of the room, however low the card.
 - **What scrolls it** is `rendering/step-scroll.ts`, which reads the days at each press and watches nothing before the
-  first. A press during a scroll goes on from where that ends, and a page is turned only once that scroll has been
-  stopped (`_halt`): a browser goes on with it in the page after. A year's Dates use the same.
+  first. A press during a scroll goes on from where that ends. It scrolls frame by frame (`rendering/glide.ts`), since
+  a browser's own smooth scroll can't be ended for good: Chromium went on with it in the page drawn next, and after Today.
+  A year's Dates use the same.
 - **Presses made while a page is on its way wait for it,** one after another, since what it holds is not known before.
   That goes for every card with a height, those whose pages fit it too: whether the next one does isn't known either.
-- **What a step brought into view is what is said,** by the days drawn and clear, and what another layout goes on from
+- **What a step brought into view is what is said,** by the days drawn and clear, in Dates by the
+  rows wholly in view, and what another layout goes on from
   (`ReadingPlace.stepped`). The heading's month stays the page's.
 
 ### A Summary That Scrolls On
@@ -764,8 +766,9 @@ state on the card and nowhere else.
   line (`GridRoom.fitHead`, `Config._gridLow`), told from what they took at full height for these days at
   this width, so what the one line changes never brings them back.
 - **The step.** A day grows out of the date pressed, and the view behind settles back around it, over
-  `TIMING.STEP` (`utils/switch-motion.ts` › `step`), as full size grows out of what opened it. Every way
-  in and out runs through `_open` and `_leave`, which note the step. It begins right after the draw, in
+  `TIMING.STEP` (`utils/switch-motion.ts` › `step`), as full size grows out of what opened it. A month
+  opened out of Year has the same step, out of its name and around it. Every way
+  in and out runs through `_open` and `_leave`, which ask for the step (`owed-step.ts`). It begins right after the draw, in
   the same task (`CalendarCardPro.performUpdate` › `playStep`), so no frame can paint the day at rest
   first, whatever asked for the draw. Where the lists beside the calendar come or go with it, they are in
   what grows or settles, around the card's title where that stays in its place. A scaled box measures
@@ -797,7 +800,11 @@ as its arrow where its words would wrap the title (`_syncTitleRoom`).
 **A month opened out of Year** (`opened-month.ts`) is a visit, not a pick: Month is drawn through
 `_viewChoice` without being remembered, so a reload finds the year. It holds the choice, the page and
 the scroll place it was opened from, and has a level of its own in the browser's history, under a
-day opened in it. Picking Year in the switcher goes back, picking Month stays, and any other layout,
+day opened in it. It opens and closes by a day's step: around the name of the month last shown, or the
+middle where the year names none. The month pressed is drawn at once, before Month has loaded it, since the
+page Month was on is one nobody there has seen (`_drawAhead`): with every event the year holds of its days
+(`YearEvents.heldIn`), and with nothing said of a day without any until Month's own answer is in, since a
+calendar may send a year fewer days than it was asked for. Its own events then take their place. Picking Year in the switcher goes back, picking Month stays, and any other layout,
 a reset, To-do or editing ends it.
 
 **A view joins** by what its days carry, so the controller knows no view by name:

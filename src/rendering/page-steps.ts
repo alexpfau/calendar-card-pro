@@ -149,6 +149,15 @@ export class PageSteps {
     if (left !== 0) this._host.requestUpdate();
   }
 
+  /**
+   * Scrolls the page back to its first day, as an arrow would: one pressed meanwhile goes on from there.
+   *
+   * @returns Whether it does; false for a card that shows all of its page
+   */
+  toStart(): boolean {
+    return this._isBound && this._scroll.toStart(this._area);
+  }
+
   /** Forgets every press: the card goes somewhere else, or draws something else. */
   forget(): void {
     this._owed = 0;
