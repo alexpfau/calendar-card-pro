@@ -73,13 +73,13 @@ const LINKS = {
   event_tap_action: { action: 'none' },
 } as const;
 
-async function mount(config: Record<string, unknown>) {
+async function mount(config: Record<string, unknown>, events: readonly object[] = EVENTS) {
   const card = document.createElement('calendar-card-pro-dev') as unknown as Card;
   card.setConfig({ entities: [ANNA], days_to_show: 1, ...config });
   card.hass = {
     states: STATES as unknown as Types.Hass['states'],
     locale: { language: 'en', time_format: '24' },
-    callApi: vi.fn(async () => EVENTS),
+    callApi: vi.fn(async () => events),
     callService: vi.fn(),
     localize: (key: string) => key,
   } as unknown as Types.Hass;
@@ -188,6 +188,20 @@ describe('open_links: what a row draws', () => {
       expect(rowText(card)).toEqual(words);
     },
   );
+
+  it('opens an address whose parameters are named as characters are', async () => {
+    // A browser reads `&copy` and `&reg` as signs in text, a semicolon after them or not.
+    const ADDRESS = 'https://docs.example.com/plan?id=2&copy=1&region=west';
+    const { card } = await mount(LINKS, [
+      { ...EVENTS[0], location: 'Pool', description: `Plan: ${ADDRESS} &copy; Swim club` },
+      { ...EVENTS[1], location: 'School', description: `<a href="${ADDRESS}">the plan</a>` },
+    ]);
+    expect(links(card).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      [ADDRESS, ADDRESS],
+      ['the plan', ADDRESS],
+    ]);
+    expect(rowText(card)).toContain(`Plan: ${ADDRESS} © Swim club`);
+  });
 
   it('never links an address that is not http or https', async () => {
     const { card } = await mount(LINKS);
