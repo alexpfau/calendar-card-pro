@@ -33,6 +33,10 @@ function event(year: number, month: number, day: number): CalendarEventData {
 let area: HTMLElement;
 let dates: YearDates;
 let rowHeight: number;
+let redraws: number;
+let room: number;
+/** The date of a row three times the card's height, as one whose title wraps. */
+let tall: string;
 
 /** The same events again are the same objects, as a card that is only drawn again has them. */
 let known = new WeakMap<object, CalendarEventData[]>();
@@ -75,6 +79,9 @@ const scroll = async (top: number) => {
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW });
   rowHeight = 40;
+  redraws = 0;
+  room = 200;
+  tall = '';
   known = new WeakMap();
   const root = document.createElement('div').attachShadow({ mode: 'open' });
   document.body.append(root.host);
@@ -88,10 +95,13 @@ beforeEach(() => {
     eventsTappable: () => true,
     dayButtons: () => ({ name: (at) => `Open ${new Date(at).getDate()}` }),
     root: () => root,
-    requestUpdate: () => undefined,
+    requestUpdate: () => (redraws += 1),
   });
   const boxes = () => [...area.querySelectorAll('.year-earlier, .year-dates-name, .year-item')];
-  const heightOf = (box: Element) => (box.classList.contains('year-dates-name') ? 30 : rowHeight);
+  const heightOf = (box: Element) => {
+    if (box.classList.contains('year-dates-name')) return 30;
+    return tall && box.textContent!.includes(tall) ? 600 : rowHeight;
+  };
   const heights = (all: Element[]) => all.reduce((sum, box) => sum + heightOf(box), 0);
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
     this: HTMLElement,
@@ -99,7 +109,7 @@ beforeEach(() => {
     return heightOf(this);
   });
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-    if (this === area) return new DOMRect(0, 0, 300, 200);
+    if (this === area) return new DOMRect(0, 0, 300, room);
     const all = boxes();
     // A month begins with its name.
     const at = all.indexOf(this.matches('section') ? this.firstElementChild! : this);
@@ -111,7 +121,7 @@ beforeEach(() => {
     );
   });
   Object.defineProperties(area, {
-    clientHeight: { get: () => 200 },
+    clientHeight: { get: () => room },
     scrollHeight: { get: () => heights(boxes()) },
   });
 });
@@ -124,6 +134,143 @@ afterEach(() => {
 it('opens at what comes next, at its top', () => {
   draw(EVENTS);
   expect([titles()[0], area.scrollTop]).toEqual(['2027-01-10', 0]);
+});
+
+/** Presses an arrow and has the list get there. */
+const step = (by: -1 | 1): boolean => {
+  const leads = dates.step(by);
+  vi.advanceTimersByTime(300);
+  return leads;
+};
+/** The rows wholly in view under the month's name, by their dates. */
+const clear = (foot = area.clientHeight) =>
+  [...area.querySelectorAll('.year-item')].flatMap((row) => {
+    const { top, bottom } = row.getBoundingClientRect();
+    return top >= 30 && bottom <= foot
+      ? [row.querySelector('.year-item-title')!.textContent!.slice(0, 10)]
+      : [];
+  });
+/** The first of the days said, and the last. */
+const said = () => {
+  const { start, days } = dates.said!;
+  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + days - 1);
+  return [start, end].map(
+    (day) => `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`,
+  );
+};
+
+it("goes on by the rows in view, says which, and turns at the year's end alone", () => {
+  draw(EVENTS);
+  // The fold is 40px, a month 110: the second one was cut, and goes to the top with its name.
+  expect([step(1), area.scrollTop]).toEqual([true, 150]);
+  expect(said()).toEqual(['2027-02-10', '2027-03-10']);
+  let steps = 1;
+  while (steps < 40 && step(1)) steps += 1;
+  expect(area.scrollTop).toBe(area.scrollHeight - 200);
+  expect(steps).toBe(7);
+  expect([dates.leadsOn(1), dates.leadsOn(-1)]).toEqual([false, true]);
+});
+
+it.each([
+  [200, 28],
+  [103, 40],
+  [122, 40],
+])('says no row that is under its month, in %ipx with rows of %i', (height, each) => {
+  room = height;
+  rowHeight = each;
+  draw(EVENTS);
+  const fade = Math.min(32, (height - 30) / 3) / 2;
+  for (const by of [1, -1] as const) {
+    while (step(by)) {
+      const rows = clear(area.clientHeight - (dates.leadsOn(1) ? fade - 1 : 0));
+      // Where none is whole, that there is most of is said.
+      if (rows.length > 0) expect(said()).toEqual([rows[0], rows[rows.length - 1]]);
+    }
+  }
+});
+
+it.each([2, 11])('says the one row that fills the card, in month %s', (month) => {
+  tall = `2027-${pad(month)}-20`;
+  draw(EVENTS.filter((_event, at) => at % 2 === 1));
+  const isAlone = () => {
+    const row = [...area.querySelectorAll('.year-item')].find((each) =>
+      each.textContent!.includes(tall),
+    )!;
+    const { top, bottom } = row.getBoundingClientRect();
+    return top <= 30 && bottom >= 200;
+  };
+  let alone = 0;
+  while (step(1)) {
+    if (!isAlone()) continue;
+    alone += 1;
+    expect(said()).toEqual([tall, tall]);
+  }
+  expect(alone).toBeGreaterThan(1);
+});
+
+it('brings every title into view in a card hardly higher than the name, both ways', () => {
+  room = 67;
+  rowHeight = 42;
+  draw(EVENTS);
+  const seen = new Set<string>();
+  // A row's title is its first line, 8px down and 18 tall.
+  const read = () => {
+    for (const row of area.querySelectorAll('.year-item')) {
+      const top = row.getBoundingClientRect().top + 8;
+      if (top >= 30 && top + 18 <= room) seen.add(row.textContent!);
+    }
+  };
+  const walk = (by: -1 | 1) => {
+    seen.clear();
+    read();
+    while (step(by)) read();
+    return seen.size;
+  };
+  const all = area.querySelectorAll('.year-item').length;
+  expect(all).toBeGreaterThan(20);
+  expect([walk(1), walk(-1)]).toEqual([all, all]);
+});
+
+it('says nothing of a step any more once what is over is opened', () => {
+  draw(EVENTS);
+  step(1);
+  expect(dates.said).toBeDefined();
+  area.querySelector<HTMLElement>('.year-earlier')!.click();
+  draw([...EVENTS]);
+  expect(dates.said).toBeUndefined();
+});
+
+it('ends a step still under way as Today leads back to its top', () => {
+  draw(EVENTS);
+  dates.step(1);
+  vi.advanceTimersByTime(60);
+  expect(area.scrollTop).toBeGreaterThan(0);
+  expect(area.scrollTop).toBeLessThan(150);
+  dates.show(NOW);
+  draw([...EVENTS]);
+  vi.advanceTimersByTime(300);
+  expect([area.scrollTop, dates.leadsOn(-1)]).toEqual([0, false]);
+});
+
+it('has ‹ and › named anew as an end is left or reached by hand, and not in between', async () => {
+  draw(EVENTS);
+  dates.updated();
+  redraws = 0;
+  const after: number[] = [];
+  for (const top of [100, 200, 300, area.scrollHeight - 200, 300, 0]) {
+    await scroll(top);
+    after.push(redraws);
+  }
+  expect(after).toEqual([1, 1, 1, 2, 3, 4]);
+});
+
+it('opens the year before at its end, on the way back', () => {
+  draw(EVENTS);
+  dates.show(new Date(2026, 10, 30));
+  dates.turned(-1);
+  expect(dates.isSure).toBe(false);
+  draw([...EVENTS]);
+  expect([dates.isSure, area.scrollTop]).toEqual([true, area.scrollHeight - 200]);
 });
 
 it.each([

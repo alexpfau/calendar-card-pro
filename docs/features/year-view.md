@@ -143,6 +143,8 @@ year:
 - **This month** has a tile around its name. A press on any month's name
   [goes to that month](#looking-closer).
 - **What is over** is folded away behind "Earlier" at the top.
+- **‹ and ›** go on from the last date in view, and from the end of one year to the next, on a card without a height too:
+  Dates never grows past 760px.
 - **A press on an event** opens its details, and the calendar button beside it [its day](/features/actions#opening-a-day).
 
 With [`show_countdown`](/features/event-content#countdown-display) under `year`, each row counts down to its event.

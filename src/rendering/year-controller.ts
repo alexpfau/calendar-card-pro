@@ -291,6 +291,7 @@ export class YearController {
   yearHeading(short: boolean): Toolbar.MonthHeading {
     const language = this._host.effectiveLanguage();
     const now = { text: String(Zone.year(new Date())), month: true };
+    const said = this._view?.said;
     const name = this._view?.heading ?? { full: [now], short: [now], range: now.text };
     return {
       text: short ? name.short : name.full,
@@ -300,6 +301,7 @@ export class YearController {
       short,
       shorter: [[name.short], [name.short]],
       range: name.range,
+      ...(said && { said: Paging.rangeLabel(said, language, new Date()) }),
       languageMark: TextDirection.languageMark(language, this._host.safeHass()),
     };
   }

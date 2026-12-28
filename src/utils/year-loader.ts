@@ -69,6 +69,7 @@ import {
 } from '../rendering/presentation';
 import { renderRowLock } from '../rendering/private-lock';
 import { renderCalendarsHidden, renderCardContent } from '../rendering/render';
+import { StepScroll, spansIn } from '../rendering/step-scroll';
 import { PINNED_GROUND } from '../rendering/styles/pinned';
 import { EVENT_WASH_HOVER, WASH_GROUND } from '../rendering/styles/wash';
 import { stopCardGesture } from '../rendering/toolbar';
@@ -118,6 +119,8 @@ const cardKit = () => ({
   todayWord,
   verticalScrollerOf,
   FADE,
+  StepScroll,
+  spansIn,
   fadeEdges,
   PINNED_GROUND,
   EVENT_WASH_HOVER,
