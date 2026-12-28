@@ -6082,6 +6082,28 @@ describe('a linked list’s to-dos at its calendar’s text_scale (backlog item 
     matches(card.shadowRoot!, todos, view);
   });
 
+  it.each([
+    ['List', {}],
+    ['List with lanes', { lanes: true }],
+  ])('sizes the room over a %s’s date by the row beside it, whoever’s it is', async (_, extra) => {
+    // Its date is level with that row's title (backlog item 1021), an event's or a to-do's.
+    const begun: string[] = [];
+    for (const items of [CHORE_ITEMS, []]) {
+      lists[CHORES] = items;
+      if (!items.length) lists[SHOPPING] = [];
+      const top = { date_vertical_alignment: 'top', view: 'list', days_to_show: 7 };
+      const card = await mount({ ...scaled, ...extra, ...top }, 1200);
+      for (const over of card.shadowRoot!.querySelectorAll<HTMLElement>('.date-level')) {
+        const row = over.closest('table, .lane-day')!.querySelector<HTMLElement>('td.event')!;
+        const size = over.style.getPropertyValue('--date-level-event');
+        expect(size).toBe(row.style.getPropertyValue(SIZE));
+        begun.push(`${row.matches('.todo-cell') ? 'to-do' : 'event'} ${size}`);
+      }
+      card.remove();
+    }
+    expect(new Set(begun)).toEqual(new Set(['event 21px', 'event ', 'to-do 21px', 'to-do ']));
+  });
+
   it('draws the Day Panel’s and the Day List’s at it too', async () => {
     const wide = await mount({ ...scaled, view: 'month' }, 1200);
     matches((await openPanelOn(wide, '2026-06-17')).shadowRoot!, '.todo-cell-todo', 'Day Panel');

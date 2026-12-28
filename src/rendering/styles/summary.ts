@@ -47,6 +47,10 @@ export const summaryStyles: CSSResult = css`
     vertical-align: baseline;
   }
 
+  .dates-on-top .summary-day td.date-column {
+    padding-top: 0;
+  }
+
   .dates-on-top .summary-day .day-heading {
     display: grid;
     align-items: center;

@@ -1247,6 +1247,7 @@ export function renderDay(
       dayAdd,
       dayLabelId,
       summaryDate,
+      leaves?.scaleAt(day.todos, { events: day.events }, first),
     );
 
   return html`
@@ -1326,6 +1327,8 @@ interface ListDate {
  * @param hass - Home Assistant instance
  * @param dayAdd - How to draw the day's add button, or undefined for none
  * @param dayLabelId - The id the date carries
+ * @param summaryDate - What a Summary's date says, or undefined elsewhere
+ * @param scale - The scale the row that begins the day is drawn at
  * @returns Its date and what follows the date
  */
 function listDate(
@@ -1338,8 +1341,9 @@ function listDate(
   dayAdd?: Activation.DayAddButtons,
   dayLabelId?: string,
   summaryDate?: SummaryDate,
+  scale = 1,
 ): ListDate {
-  const level = renderDateLevel(config, day.timestamp);
+  const level = renderDateLevel(config, day.timestamp, scale);
   const under = (date: TemplateResult) => (level === nothing ? date : html`${level}${date}`);
   if (day._part?.date) {
     const as = day._part.date;
@@ -1528,6 +1532,7 @@ function renderListDateCell(
   dayAdd?: Activation.DayAddButtons,
   dayLabelId?: string,
   summaryDate?: SummaryDate,
+  scale?: number,
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const isWeekendDay = FormatUtils.isWeekendDate(dayDate, hass);
@@ -1542,6 +1547,7 @@ function renderListDateCell(
     dayAdd,
     dayLabelId,
     summaryDate,
+    scale,
   );
   // The same text as `renderEvent`'s date cell, which its whitespace is part of.
   // prettier-ignore
@@ -1864,10 +1870,30 @@ function renderLaneDay(
   const dayDate = new Date(day.timestamp);
   const isWeekendDay = FormatUtils.isWeekendDate(dayDate, hass);
   const dayLabelId = eventsTappable || dayAdd ? Activation.dayLabelId(day.timestamp) : undefined;
-  const date = listDate(day, config, language, isToday, weatherForecasts, hass, dayAdd, dayLabelId);
   const { lanes, rest } = LaneRender.eventsByLane(day.events, heads, config);
-  const over = lanes.every((events) => events.length === 0);
   const keys = heads.map((head) => head.key);
+  // What the first lane with anything on the day begins with, the date's own line.
+  const own = todoLeaves(day.todos);
+  const begins = [...lanes, rest]
+    .map(
+      (events, at) =>
+        own?.scaleAt(day.todos, { events, lane: keys[at] ?? '', lanes: keys }, 0) ??
+        (events.length > 0 ? TextScale.textScaleOf(events[0], config) : undefined),
+    )
+    .find((scale) => scale !== undefined);
+  const date = listDate(
+    day,
+    config,
+    language,
+    isToday,
+    weatherForecasts,
+    hass,
+    dayAdd,
+    dayLabelId,
+    undefined,
+    begins,
+  );
+  const over = lanes.every((events) => events.length === 0);
   const shared = LaneRender.holdsShared(day, rest, keys);
 
   // The date's parts keep the lines their bindings always had: joined onto one, as Prettier would
@@ -2355,7 +2381,18 @@ function renderEvent(
 
   const date =
     index === 0 && drawsDate
-      ? listDate(day, config, language, isToday, weatherForecasts, hass, dayAdd, dayLabelId)
+      ? listDate(
+          day,
+          config,
+          language,
+          isToday,
+          weatherForecasts,
+          hass,
+          dayAdd,
+          dayLabelId,
+          undefined,
+          TextScale.textScaleOf(event, config),
+        )
       : undefined;
 
   // Prettier 3.9 would put each multi-line `${…}` below on lines of its own, which breaks

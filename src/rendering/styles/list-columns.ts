@@ -103,7 +103,7 @@ export const listColumnsStyles: CSSResult = css`
      counts that room, and nothing under it. */
   .beside .day-table td.date-column {
     vertical-align: top;
-    padding-block: 0;
+    padding-block: var(--calendar-card-event-spacing) 0;
   }
 
   /* A dot is placed within the date's own height, which is where it stands beside it, not within

@@ -1697,7 +1697,7 @@ function readPart(box: HTMLElement, scale: number, gapWas: number) {
   const gap = between ? between.getBoundingClientRect().height / scale : gapWas;
   const frame = table.getBoundingClientRect();
   const cell = table.querySelector<HTMLElement>('.date-column');
-  const date = cell ? contentHeight(cell) / scale : 0;
+  const date = cell ? contentHeight(cell, scale) / scale : 0;
   const heights = drawn.map((row) => row.getBoundingClientRect().height / scale);
   const sum = heights.reduce((all, each) => all + each, 0) + gap * (drawn.length - 1);
   const rows =
@@ -1721,7 +1721,7 @@ const focusables = (within: Element): Element[] =>
   );
 
 /** How tall a date cell's content is: the date, the room over it, and the forecast and the entry under it. */
-function contentHeight(cell: HTMLElement): number {
+function contentHeight(cell: HTMLElement, scale: number): number {
   let top = Infinity;
   let bottom = -Infinity;
   let over = 0;
@@ -1729,7 +1729,10 @@ function contentHeight(cell: HTMLElement): number {
     if (each.matches('.today-indicator-container, .label-name')) continue;
     const box = each.getBoundingClientRect();
     if (each.matches('.date-level')) {
-      over = box.height;
+      // The cell's own room over it, the event's beside it, which the box takes back (`.date-level`).
+      const beside = cell.nextElementSibling;
+      const kept = beside ? computedPx(getComputedStyle(beside).paddingTop) : 0;
+      over = box.height + (kept + computedPx(getComputedStyle(each).marginTop)) * scale;
       continue;
     }
     top = Math.min(top, box.top);

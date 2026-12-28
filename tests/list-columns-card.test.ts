@@ -929,7 +929,8 @@ describe('the columns', () => {
   it('count what a date keeps above it, whatever the texts’ sizes make of it', async () => {
     june = { 17: 1 };
     const tall = async () =>
-      $(await mount({ columns: 2 }, { days_to_show: 1 }), '.list-columns')!.style.height;
+      $(await mount({ columns: 2 }, { days_to_show: 1, event_spacing: '0px' }), '.list-columns')!
+        .style.height;
     // An event of 50px beside a date of 46.
     expect(await tall()).toBe('51px');
     size.overDate = 20;
@@ -944,7 +945,9 @@ describe('the columns', () => {
           .map(({ property, value }) => [property, value]),
       );
     // What a date keeps above it is counted; under it there is nothing to count.
-    expect(rule('.beside .day-table td.date-column')['padding-block']).toBe('0');
+    expect(rule('.beside .day-table td.date-column')['padding-block']).toBe(
+      'var(--calendar-card-event-spacing) 0',
+    );
     // And the last day of a column may be 24px over before it would wrap past the others.
     // Never lower than that, or a day alone in its column would take no room after its break.
     expect(rule('.beside > .ends-column')).toEqual({
