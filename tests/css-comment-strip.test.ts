@@ -279,7 +279,8 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(371_000);
+    expect(saved).toBeLessThan(372_000);
+    // The notes on a Summary that scrolls on (backlog item 1014) move it to 372,000.
     // The notes on columns that scroll on, beside those on the Planner at every width, move it to 371,000.
     // The notes on the keyboard's own buttons (backlog item 784) move it to 370,000.
     // The notes on the way back in the toolbar's row and on the months side by side move it to 368,000.
