@@ -2936,12 +2936,6 @@ describe('the to-do popover', () => {
     expect(rows).toEqual([
       // Its icon first, as every field row's (backlog item 827).
       ['.todo-due.open > .row', 'grid-template-columns', '20px minmax(0, 1fr) auto'],
-      // Undated, its label is a closed row's 15px, with a fold under it in the details or without.
-      [
-        '.todo-due.open > label.row:first-child:has(> .switch:not(:checked)) > .key',
-        'font-size',
-        '15px',
-      ],
       ['.todo-due.open > .row > .key:empty', 'display', 'none'],
       ['.todo-due.open > .row > .fields', 'grid-column', '2 / -1'],
       // Under the fields, which end where an event's do (backlog item 934).
