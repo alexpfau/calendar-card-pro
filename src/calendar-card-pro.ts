@@ -64,6 +64,7 @@ import * as Activation from './rendering/activation';
 import { profileAvatar } from './rendering/avatar';
 import { avatarPerson } from './rendering/avatar-shape';
 import * as CardSize from './rendering/card-size';
+import { dateLevels } from './rendering/date-level';
 import type * as DatePicker from './rendering/date-picker';
 import { DayCardsFit, type DayCardsFitHost } from './rendering/day-cards-fit';
 import type * as DayPanel from './rendering/day-panel';
@@ -9023,6 +9024,8 @@ class CalendarCardPro extends LitElement {
     return {
       ...Styles.generateCustomPropertiesObject(config),
       ...Styles.darkStrengths(config, this._panelsDark()),
+      // List alone stands a date beside its events.
+      ...(this.effectiveView === 'list' && dateLevels(config)),
     };
   }
 
