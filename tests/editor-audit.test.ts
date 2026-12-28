@@ -7,7 +7,7 @@
  * undo step; lines the editor does not own are read-only. And values from YAML: a dropdown
  * holding a value none of its options offers shows it, "(From YAML)", and keeps it.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { GLOSSARY_TERMS } from '../scripts/editor-glossary.mjs';
 import {
@@ -26,7 +26,9 @@ import { HA_CARD_KEYS } from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import * as Audit from '../src/rendering/editor/audit';
 import { corpus } from '../src/rendering/editor/gates';
+import { parseFieldId } from '../src/rendering/editor/field-index';
 import { toLayouts, toViews } from '../src/rendering/editor/layout-lines';
+import { PANELS } from '../src/rendering/editor/panels';
 import * as QuickSetup from '../src/rendering/editor/quick-setup';
 import { EDITOR_STRINGS, interpolate } from '../src/rendering/editor/strings';
 import { EDITOR_LANGUAGE_STRINGS } from '../src/rendering/editor/translations/index';
@@ -1684,5 +1686,45 @@ describe('Quick Setup’s review on a card with lists (backlog item 612)', () =>
     expect(QuickSetup.replacements(opening, built).map(({ line }) => line.text)).toEqual([
       'overlay.view',
     ]);
+  });
+});
+
+describe('what the modes have of their own', () => {
+  it('is read at every change, so it builds no panel but those its settings are on', async () => {
+    const editor = await mountEditor({
+      ...WALL,
+      config_version: 8,
+      view: 'agenda',
+      list: undefined,
+      time_grid: undefined,
+      event_font_size: '15px',
+      agenda: { list: { event_font_size: '18px' }, day_cards: { event_font_size: '13px' } },
+      month: { day_list: { event_gap: '6px' } },
+      tap_action: { action: 'overlay' },
+      overlay: { event_font_size: '20px' },
+    });
+    const { _rawConfig: raw, _config: config } = editor as unknown as {
+      _rawConfig: Record<string, unknown>;
+      _config: Types.Config;
+    };
+    const built: string[] = [];
+    for (const panel of PANELS) {
+      const build = panel.build;
+      vi.spyOn(panel, 'build').mockImplementation((ctx) => {
+        built.push(panel.id);
+        return build(ctx);
+      });
+    }
+    // Another object, so nothing built for the page drawn is at hand.
+    const lines = Audit.modeLines({ raw, config: { ...config }, entryKeys: [] });
+    vi.restoreAllMocks();
+    expect(lines.map(({ text }) => text)).toEqual([
+      'agenda.list.event_font_size',
+      'agenda.day_cards.event_font_size',
+      'month.day_list.event_gap',
+    ]);
+    const panels = new Set(lines.map(({ field }) => parseFieldId(field!).scope));
+    expect([...new Set(built)].filter((id) => !panels.has(id))).toEqual([]);
+    expect(built.length).toBeLessThanOrEqual(lines.length);
   });
 });
