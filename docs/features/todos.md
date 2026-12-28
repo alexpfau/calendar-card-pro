@@ -269,6 +269,9 @@ you have left the list alone for a moment.
 
 A press on the title opens its details: change its title, notes, due date or list, or delete it. **Save** writes it.
 
+Web addresses in the notes are links there, each opening in a new tab. A press beside one edits the notes. From the
+keyboard, **Tab** reaches an **Edit** button that does the same.
+
 ### Editing in Place
 
 In the To-do view, a press on a to-do edits it where it is. A press anywhere else saves, as does **Return** in the title. **Escape** drops what you

@@ -415,6 +415,7 @@
  * Text a device draws larger than asked then moves the stylesheet's fingerprint: List's column of
  * dates is as wide as its number is drawn, and a small month's weekdays go to fewer letters.
  * `month-narrow-day-list` watches the weekdays' row, one observer more.
+ *
  * List in Columns becoming a row of the mode menu, and Summary the last of Agenda's modes (backlog
  * item 990), move the menu's Summary row under Day Cards, take out the switch for columns, which none
  * of these cards drew, and add the line "Needs a wider card: List in Columns", since nothing is laid
@@ -430,6 +431,10 @@
  * An event's title, notes and place then run in their own direction (backlog item 935), which moves
  * `event-popover-open` alone: `dir` on its title and its place, and the popover's fingerprint, for the
  * box its notes stand in and the spaces a date format of one's own may hold (921).
+ *
+ * List's columns that scroll on without an end (backlog item 989) change the card's stylesheet
+ * fingerprint alone in every card's record. The editor's page of List's sizes has their setting, Scroll
+ * Through Dates, and the search one row more for it in each workspace.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

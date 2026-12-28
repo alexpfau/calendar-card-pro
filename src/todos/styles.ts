@@ -3405,13 +3405,26 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       color: var(--dim-text);
     }
 
-    /* Notes grow with their words to about ten lines, then scroll; nothing to drag. */
-    .todo-panel textarea.notes {
+    /* Notes grow with their words to about ten lines, then scroll; nothing to drag. Read, as text
+       with its links, they are the same box, so a press that edits them moves no line. */
+    .todo-panel textarea.notes,
+    .todo-panel .todo-notes-read {
       display: block;
       resize: none;
       overflow-y: auto;
       field-sizing: content;
       max-block-size: 15em;
+    }
+
+    .todo-panel .todo-notes-read {
+      cursor: text;
+    }
+
+    /* The text breaks its lines and reads each its own way as its field does. Said of the text
+       itself, which is a box of its own: the direction does not reach into it from around it. */
+    .todo-notes-read > .lines {
+      white-space: pre-wrap;
+      unicode-bidi: plaintext;
     }
 
     /* The add form's Event | To-do switch (spec 10.1): a track in the cells' fill, the shown

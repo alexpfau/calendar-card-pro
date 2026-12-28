@@ -459,8 +459,17 @@ function doubted(
   });
 }
 
-/** Whether some of an event is in a window, as Home Assistant is asked for it. */
-function fallsIn({ start, end }: Types.CalendarEventData, window: { start: number; end: number }) {
+/**
+ * Whether some of an event is in a window, as Home Assistant is asked for it.
+ *
+ * @param event The event
+ * @param window The window, in epoch milliseconds
+ * @returns Whether it is
+ */
+export function fallsIn(
+  { start, end }: Types.CalendarEventData,
+  window: { start: number; end: number },
+): boolean {
   const at = (edge: { dateTime?: string; date?: string }) =>
     edge.dateTime ? Zone.parse(edge.dateTime) : FormatUtils.parseAllDayDate(edge.date ?? '');
   const from = at(start).getTime();
@@ -498,6 +507,8 @@ interface InFlightRequest {
    * for a calendar that failed. Kept so a caller joining late sees what came before it.
    */
   settled: Map<string, Types.CalendarEventData[] | null>;
+  /** When each that answered did. */
+  answeredAt: Map<string, number>;
   /** Callers to tell each time a calendar answers (`fetchEventData`'s `onPartial`). */
   watchers: Set<() => void>;
   /** The load that started it. */
@@ -728,11 +739,7 @@ export async function fetchEventData(
           raw,
           events: processRawEvents(raw, config, request.firstDayOfWeek),
           failedEntities: [],
-          lastSuccess: Object.fromEntries(
-            [...inFlight.settled].flatMap(([entityId, events]) =>
-              events ? [[entityId, now]] : [],
-            ),
-          ),
+          lastSuccess: Object.fromEntries(inFlight.answeredAt),
           fetchedAt: now,
           loadedAt: now,
           nextAttemptAt: now + getCacheDuration(config),
@@ -924,6 +931,7 @@ function startRawFetch(
     asked: calendarEntityIds(config.entities) as ReadonlyArray<string>,
     expired: false,
     settled: new Map(),
+    answeredAt: new Map(),
     watchers: new Set(),
     load,
     liveChanges: LiveCalendars.changeCount(),
@@ -990,6 +998,7 @@ async function fetchRawEvents(
     request.window,
     (entityId, events) => {
       inFlight.settled.set(entityId, events);
+      if (events) inFlight.answeredAt.set(entityId, Date.now());
       for (const watcher of [...inFlight.watchers]) watcher();
     },
     inFlight.load !== 'reload',
@@ -1014,7 +1023,9 @@ async function fetchRawEvents(
       continue;
     }
     if (!failed.has(entityId)) {
-      lastSuccess[entityId] = now;
+      // Its own answer's moment, which the calendars still awaited then make no later: where two loads hold
+      // a day, the one that heard from it last counts.
+      lastSuccess[entityId] = inFlight.answeredAt.get(entityId) ?? now;
       continue;
     }
 

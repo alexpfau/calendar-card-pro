@@ -38,6 +38,22 @@ export const listColumnsStyles: CSSResult = css`
     scroll-snap-type: x mandatory;
   }
 
+  /* Where the columns scroll on, the card's own script brings them to rest on whole ones
+     (month-track.ts): a snap point would hold on to a column that is exchanged under it. How far they
+     go is said by an element of its own, since those drawn are only a few. */
+  ha-card.list-in-columns.columns-run .content-container {
+    scroll-snap-type: none;
+    overflow-anchor: none;
+  }
+
+  .list-reach {
+    position: absolute;
+    top: 0;
+    width: 1px;
+    height: 1px;
+    visibility: hidden;
+  }
+
   /* A flex box wrapped by its breaks alone: each takes a whole line of it, as wide as the room
      between two columns, with the rule in its middle. The controller writes its size and each
      part's width on the elements themselves, never as custom properties, which every row under
@@ -169,6 +185,42 @@ export const listColumnsStyles: CSSResult = css`
 
   .list-foot.last-in-view {
     visibility: visible;
+  }
+
+  /* ===== What lies past the days at either end ===== */
+
+  .list-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 8px;
+    box-sizing: border-box;
+    min-height: 32px;
+    padding: 8px;
+    color: var(--secondary-text-color);
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  /* What ends a column takes 24px less than its own (.ends-column). */
+  .ends-column + .list-note {
+    margin-top: 24px;
+  }
+
+  .list-retry {
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--primary-color);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .list-retry:focus-visible {
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    outline-offset: 2px;
   }
 
   /* ===== An item taller than a column ===== */

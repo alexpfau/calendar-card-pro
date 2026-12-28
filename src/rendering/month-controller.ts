@@ -11,7 +11,7 @@ import { isTileIndicator } from './leaves';
 import * as MonthRender from './month';
 import { COVERED_NAME, MonthDays, READ } from './month-days';
 import { MonthRun } from './month-run';
-import { joinPage } from './months-held';
+import { gatherPage } from './months-held';
 import type * as Overlay from './overlay';
 import { todoLeaves } from './todo-seam';
 import { slideMonth } from './toolbar';
@@ -369,14 +369,7 @@ export class MonthController {
   gathersPage(page: string | null): boolean {
     if (page === null || !this.monthStartsAtWeek || this._leaving) return false;
     if (!this.weeksScroll && !this._runsOn) return false;
-    const joined = joinPage(this._host, this._host.pageLoad(Paging.pageStart(page)));
-    void joined
-      ?.catch(() => false)
-      .then(() => {
-        const waits = this._host.pageRequested() === page && this._host.pageShown() !== page;
-        if (waits) this._host.loadPage();
-      });
-    return joined !== null;
+    return gatherPage(this._host, page);
   }
 
   /** Brings the weeks back to the card's page, as it is asked for though it is the card's already. */

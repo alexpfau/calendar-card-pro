@@ -104,6 +104,7 @@ const LIST_ONLY = [
   'layout:lanes_fallback',
   // Its days in columns, and the card's height while they stand in one.
   'layout:list.columns',
+  'layout:list.scroll',
   'layout:list.narrow_card_height',
   // Agenda's, which its page builds in its first view.
   'layout:list.start',
@@ -487,6 +488,7 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   // Anything but `week` reads as a calendar month, which draws no Weeks Shown.
   // A number as text counts, and what is none of them reads as one column.
   'list.columns': [undefined, 'auto', 1, 2, 3, 4, '3', 5],
+  'list.scroll': [undefined, 'auto', 'off', false],
   'list.lines': [undefined, 0, 1, 2, 3, '2', 4],
   'column.arrange': [undefined, 'strip', 'two_rows', 'three_rows'],
   'month.start': [undefined, 'month', 'week', 'day_list', 'Week'],
@@ -1108,9 +1110,10 @@ describe('the universe', () => {
     // Then Year's eight, whole-card settings too (777).
     // Then full size's mode and those viewers can pick, and Grid's with Viewers Can Turn Lanes On & Off (764).
     // Then Full Size's Day Tap Action (764).
+    // List gained whether its columns scroll on (backlog item 989).
     expect(sizes).toEqual({
       shared: { card: 207, calendar: 40 },
-      list: { card: 243, calendar: 40 },
+      list: { card: 244, calendar: 40 },
       column: { card: 230, calendar: 39 },
       grid: { card: 230, calendar: 38 },
       month: { card: 174, calendar: 34 },
