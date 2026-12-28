@@ -866,6 +866,61 @@ describe('what changes around the reader', () => {
     expect(root(card).querySelector('[data-day="2026-06-30"]')!.children).toHaveLength(1);
   });
 
+  it('has the rule of a month that begins where it opened come in over that day, which stays', async () => {
+    vi.setSystemTime(new Date(2026, 6, 1, 6, 0));
+    const { shut, open } = gate();
+    waits = (from) => (from < '2026-07-01' ? shut : null);
+    const card = await mount();
+    const rules = () =>
+      [...root(card).querySelectorAll('.month-separator')].map((rule) => [
+        rule.textContent!.replace(/\s+/g, ' ').trim(),
+        (rule.nextElementSibling as HTMLElement | null)?.dataset.day,
+      ]);
+    // The heading says July right over the day.
+    expect(heading(card)).toBe('July 2026');
+    expect(rules()).toEqual([]);
+    const at = inView(card)['2026-07-01'];
+    const day = root(card).querySelector('[data-day="2026-07-01"]');
+    open();
+    await settle(card, 50);
+    expect(rules()).toEqual([['Jul 2026', '2026-07-01']]);
+    expect(root(card).querySelector('[data-day="2026-07-01"]')).toBe(day);
+    expect(inView(card)['2026-07-01']).toBe(at);
+    await scroll(card, -200);
+    expect(heading(card)).toBe('June 2026');
+    await turn(card, 1);
+    expect(inView(card)['2026-07-01']).toBe(at);
+  });
+
+  it('has a screen reader read the rule over the day it opened on only while it is in view', async () => {
+    vi.setSystemTime(new Date(2026, 6, 1, 6, 0));
+    const card = await mount();
+    await settle(card, 50);
+    const rule = () => root(card).querySelector('.month-separator')!;
+    const isRead = () => rule().getAttribute('aria-hidden') === null;
+    // Over the day at the top.
+    expect(isRead()).toBe(false);
+    await scroll(card, -80);
+    expect(isRead()).toBe(true);
+    // As far up as the area is tall, and more: under the last day in view.
+    await scroll(card, -size.area);
+    expect(Object.keys(inView(card))).not.toContain('2026-07-01');
+    expect(isRead()).toBe(false);
+    await scroll(card, 200);
+    expect(isRead()).toBe(true);
+    await scroll(card, 600);
+    expect(isRead()).toBe(false);
+  });
+
+  it('names the same month of another year where nothing lies between', async () => {
+    onDay = (date) => (date < '2026-07-01' || date > '2027-05-31' ? ['Yoga'] : []);
+    const card = await mount();
+    await scroll(card, 480);
+    const day = root(card).querySelector('[data-day="2027-06-01"]')!;
+    expect(day.previousElementSibling!.getAttribute('data-day')).toBe('2026-06-30');
+    expect(day.querySelector('.month-separator-label')!.textContent).toBe('Jun 2027');
+  });
+
   it('never offers to scroll past what is loaded', async () => {
     const { shut, open } = gate();
     waits = (from) => (from < '2026-06-17' ? shut : null);

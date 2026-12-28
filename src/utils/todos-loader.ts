@@ -20,7 +20,7 @@ import { entityColors } from './entity-colors';
 import * as EventUtils from './events';
 import { formatTime, isolateClockReadings } from './format';
 import * as Helpers from './helpers';
-import { linkText } from './links';
+import { linkPlainText, linkText } from './links';
 import * as Logger from './logger';
 import { dayTime, monthHeading } from './paging';
 import { foldText } from './search';
@@ -163,6 +163,7 @@ const cardKit = (): TodoKit => ({
   todoLanguage: todoLanguageTable,
   keyFingerprint,
   linkText,
+  linkPlainText,
   intlLocales,
   zone: Zone,
   formatTime,

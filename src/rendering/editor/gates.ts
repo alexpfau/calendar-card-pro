@@ -580,6 +580,11 @@ export const GATES: Readonly<Record<string, Gate>> = {
     requires: [oneOf('layout:height_mode', 'maximum')],
     kind: 'mode-value',
   },
+  next_day_time: {
+    fields: ['layout:next_day_time'],
+    requires: [oneOf('layout:next_day_mode', 'time')],
+    kind: 'mode-value',
+  },
   fewer_days: {
     fields: ['layout:column.min_days_to_show', 'layout:time_grid.min_days_to_show'],
     requires: [oneOf('layout:narrow_fit', 'fewer', 'cramp')],

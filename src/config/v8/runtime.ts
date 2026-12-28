@@ -31,7 +31,7 @@ import { isConfigBlock } from '../../utils/helpers';
 import { toValidNumber } from '../config';
 import type { TodoKind } from '../todo-config';
 import type * as Types from '../types';
-import { VIEW_BLOCKS, hasDivergentDefault, scrolling } from '../view';
+import { QUIET_MONTH_RULE, VIEW_BLOCKS, hasDivergentDefault, scrolling } from '../view';
 import { DRAWN_VIEWS, VIEWS } from '../views';
 
 /**
@@ -85,8 +85,12 @@ const SUMMARY_LEAVES_OUT = {
  */
 const COLUMN_LIST_LEAVES_OUT = { lanes: false };
 
-/** The size of a Summary's day number where no line says one: its date is one line, not three. */
-const SUMMARY_DAY_SIZE = '20px';
+/**
+ * What a Summary takes where no line says otherwise, for its mode, for Agenda or for the whole card.
+ * Its date is one line, not three: a smaller number, and no month under the weekday, which a rule
+ * names where a month begins.
+ */
+const SUMMARY_DEFAULTS: Raw = { day_font_size: '20px', show_month: false, ...QUIET_MONTH_RULE };
 
 /**
  * A view's block, from the lines v8 finds for it.
@@ -118,8 +122,13 @@ export function viewBlock(
   if (place.mode === 'summary') {
     Object.assign(block, SUMMARY_LEAVES_OUT, { mode: 'summary' });
     take('lines');
-    if (nearest(config, place, 'day_font_size')?.value == null) {
-      block.day_font_size = SUMMARY_DAY_SIZE;
+    const isSaid = (key: string) => nearest(config, place, key)?.value != null;
+    for (const key of Object.keys(SUMMARY_DEFAULTS)) {
+      if (!isSaid(key)) block[key] = SUMMARY_DEFAULTS[key];
+    }
+    // A name without a color of its own has its rule's, where somebody chose that.
+    if (isSaid('month_separator_color') && !isSaid('month_separator_label_color')) {
+      delete block.month_separator_label_color;
     }
   }
   if (view === 'grid') {

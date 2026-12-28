@@ -1024,6 +1024,17 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   //
   // One choice over `min_days_fallback` and Down To, which stay stored in the layout's block, so
   // every combination reads as one of the three and is kept as written (backlog item 663).
+  // When Grid starts with the next day, on How It Opens after its hours.
+  next_day_mode: 'Go to the Next Day',
+  'next_day_mode.aliases':
+    'rollover, roll over, advance, skip to tomorrow, change of day, day over, end of day',
+  'next_day_mode.helper':
+    'When Grid starts with tomorrow instead of today. The arrows still lead back to today, and the other layouts stay on it.',
+  'next_day_mode.option.midnight.label': 'At midnight',
+  'next_day_mode.option.end_time.label': 'After the last hour',
+  'next_day_mode.option.time.label': 'At a set time',
+  next_day_time: 'Next Day From',
+  'next_day_time.helper': 'A time after First Hour. An earlier one counts as midnight.',
   narrow_fit: 'When Too Narrow',
   'narrow_fit.helper': 'The list uses List’s own settings.',
   'narrow_fit.aliases': 'fewest day columns, column density, fall back to list',

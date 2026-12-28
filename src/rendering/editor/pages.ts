@@ -297,6 +297,8 @@ export const PAGES: ReadonlyArray<PageDef> = [
         fields: [
           ['layout:time_grid.start_time', E],
           ['layout:time_grid.end_time', E],
+          ['layout:next_day_mode', A],
+          ['layout:next_day_time', withMode('layout:next_day_mode')],
         ],
       },
       {

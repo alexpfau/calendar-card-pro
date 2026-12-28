@@ -123,14 +123,20 @@ export function caretOffset(
   const line: Hit[] = [];
   let count = 0;
   let place = 0;
+  let counted: Element | null = null;
   for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
     const start = place;
     place += node.data.length;
     const parent = node.parentElement;
     if (parent?.closest('.todo-visually-hidden')) continue;
     const marked = parent?.closest<HTMLElement>('[data-at]');
-    const base = marked && element.contains(marked) ? Number(marked.dataset.at) : count;
-    count = base + node.data.length;
+    // A marked part's count starts once: a line with a link in it is several texts.
+    if (marked && marked !== counted && element.contains(marked)) {
+      counted = marked;
+      count = Number(marked.dataset.at);
+    }
+    const base = count;
+    count += node.data.length;
     const text = node;
     const chars = graphemes(text.data);
     const rectAt = (i: number, from: number): DOMRect | undefined => {

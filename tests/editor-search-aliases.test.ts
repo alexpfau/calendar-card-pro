@@ -157,6 +157,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     scope: 'card',
     queries: ['fewest day columns', 'column density'],
   },
+  'next_day_mode.aliases': {
+    field: 'next_day_mode',
+    scope: 'card',
+    queries: ['rollover', 'roll over', 'day over'],
+  },
   'event_order.aliases': { field: 'event_order', scope: 'card', queries: ['newest first', 'sort'] },
   'compact_events_to_show.aliases': {
     field: 'compact_events_to_show',

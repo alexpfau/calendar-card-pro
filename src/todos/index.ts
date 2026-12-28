@@ -19,6 +19,7 @@ import {
 import { type RowModel, railCounts } from './model';
 import { itemSession } from './popover';
 import { createSidebarResize } from './resize';
+import { ROW_BUTTON } from './row-body';
 import { searchTodos, stillThere } from './search';
 import { Session } from './session';
 import { type SidebarSurface, createSidebar } from './sidebar';
@@ -434,7 +435,7 @@ export function install(kit: TodoKit): TodoRuntime {
       // A row's body takes focus; a wide month's line, or Grid's pill or marker, is its own button.
       const focus = row?.matches('button, [role="button"][tabindex]')
         ? row
-        : row?.querySelector<HTMLElement>('.todo-body');
+        : row?.querySelector<HTMLElement>(ROW_BUTTON);
       if (!row || !focus) return;
       revealing = true;
       try {
