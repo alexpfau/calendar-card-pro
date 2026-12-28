@@ -6611,13 +6611,14 @@ class CalendarCardPro extends LitElement {
    * ends, and drops it under `show_past_events: false`. Grid does when its now line is off: the
    * line's minute tick is what otherwise repaints a finished event dim, or away under
    * show_past_events off. Under Now & Next it does as well, for an event that begins and ends
-   * within a minute.
+   * within a minute. Year draws no event by the hour, so only for an `allday_expires_at`.
    */
   private get _wantsNowBoundary(): boolean {
     return (
       this.effectiveView === 'list' ||
       this.effectiveView === 'column' ||
       this.effectiveView === 'month' ||
+      (this._yearDrawn && EventUtils.retiresAllDay(this.config)) ||
       (this.effectiveView === 'grid' && (!this._grid.wantsNowLine || this.config.now_next === true))
     );
   }
@@ -6633,7 +6634,10 @@ class CalendarCardPro extends LitElement {
     const wanted =
       this.isConnected && this._wantsNowBoundary && document.visibilityState !== 'hidden';
     // What is drawn, so a hidden calendar's events never wake the card.
-    const events = this._daysRun?.eventsHeld ?? this._shownEvents;
+    const events =
+      wanted && this._yearDrawn
+        ? this._year.yearEvents().filter(({ start }) => start.date)
+        : (this._daysRun?.eventsHeld ?? this._shownEvents);
     const config = this.effectiveConfig;
 
     // An armed timer computed from these same events is still right until it fires: no
@@ -15325,12 +15329,14 @@ class CalendarCardPro extends LitElement {
    * where what it finds of them changed, as after a write, a push or a list renamed in Home
    * Assistant (`SearchSession.todosChanged`). Both bodies find the same (backlog item 673). The
    * same for its events' faces, where a profile's name, color or picture changed
-   * (`SearchSession.facesChanged`, backlog item 850).
+   * (`SearchSession.facesChanged`, backlog item 850), and for what is over by now
+   * (`SearchSession.timePassed`).
    */
   private _syncSearchBody(): void {
     if (!this._search?.isOpen) return;
     this._search.todosChanged();
     this._search.facesChanged();
+    this._search.timePassed();
   }
 
   /** Ends a ring wherever it stands: at its end, at another pick, and on disconnect. */

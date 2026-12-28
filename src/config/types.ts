@@ -2214,11 +2214,13 @@ export interface CalendarEventData {
    */
   _pastAsWhole?: boolean;
   /**
-   * The `allday_expires_at` of every copy `filter_duplicates` collapsed into this all-day row, set
-   * where they differ: the row is over once the last copy is (`EventUtils.allDayOverAt`). Unlike
-   * `_mergedFrom`, a merge within one calendar listed twice sets it too.
+   * When every copy `filter_duplicates` merges into this all-day event is over, set where they
+   * differ: the row is over once the last of them is that holds on its last day
+   * (`EventUtils.allDayOverAt`). Unlike `_mergedFrom` it is the same on each day of the event, a copy
+   * that `days_of_week` leaves out there included, and a merge within one calendar listed twice sets
+   * it too.
    */
-  _expiresAt?: ReadonlyArray<string | undefined>;
+  _expiresAt?: ReadonlyArray<CopyExpiry>;
   /**
    * Where the event came in the list Home Assistant sent, stamped by `processEvents`. Only for a
    * calendar listed more than once, `groupEventsByDay` puts that calendar's events back in this
@@ -2361,6 +2363,14 @@ export interface MergedCalendar {
    * item 861). Unset on a location `MergedLocation` lists.
    */
   copy?: CalendarEventData;
+}
+
+/** When one copy of an all-day event is over, and the days its calendar entry draws it on. */
+export interface CopyExpiry {
+  /** Its `allday_expires_at`. */
+  readonly time: string | undefined;
+  /** The weekdays `days_of_week` leaves it, 0 for Sunday; undefined for every day. */
+  readonly on?: ReadonlyArray<number>;
 }
 
 /**

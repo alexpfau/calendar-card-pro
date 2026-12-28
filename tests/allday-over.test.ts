@@ -18,6 +18,7 @@ import * as ViewConfig from '../src/config/view';
 import { SearchSession } from '../src/interaction/search-session';
 import { loadPageAnew } from '../src/rendering/idle-return-controller';
 import * as Presentation from '../src/rendering/presentation';
+import { SEARCH_PANEL_TAG } from '../src/rendering/search-panel';
 import * as EventUtils from '../src/utils/events';
 import * as MonthDay from '../src/utils/month-day';
 import { noteDialog } from '../src/utils/open-dialogs';
@@ -273,6 +274,70 @@ describe('an event two calendars hold', () => {
   });
 });
 
+describe('a calendar listed twice, once for some of the week', () => {
+  // Saturday, June 20. The event runs from Friday to Saturday.
+  const BRIDGE = { [BINS]: [allDay('Bridge', 19, 2)] };
+  const entitiesFor = (days_of_week: 'weekdays' | 'weekends') => [
+    TEN,
+    { entity: BINS, allday_expires_at: '12:00', days_of_week },
+  ];
+  const at = (time: string) => vi.setSystemTime(new Date(`2026-06-20T${time}:00Z`));
+
+  describe.each([
+    ['weekends', '11:59', '12:01'],
+    // Its copy holds on the Friday alone.
+    ['weekdays', '09:59', '10:01'],
+  ] as const)('for %s', (days_of_week, before, after) => {
+    it.each([
+      ['grid', '2026-06-19', 3],
+      ['grid', '2026-06-20', 3],
+      ['grid', '2026-06-19', 1],
+      ['month', '2026-06-01', 30],
+      ['list', '2026-06-19', 3],
+    ])('is over on its last day’s word in %s from %s', async (view, start_date, days) => {
+      const config = {
+        view,
+        start_date,
+        days_to_show: days,
+        filter_duplicates: true,
+        entities: entitiesFor(days_of_week),
+      };
+      at(before);
+      expect(dimmed(await mount(config, BRIDGE), ['Bridge'])).toEqual([]);
+      at(after);
+      expect(dimmed(await mount(config, BRIDGE), ['Bridge'])).toEqual(['Bridge']);
+    });
+  });
+
+  it('leaves a card that hides past events a copy at a time, as before', async () => {
+    const drawn = (time: string) => {
+      at(time);
+      const config = ViewConfig.resolveEffectiveConfig(
+        buildConfig({
+          view: 'grid',
+          start_date: '2026-06-19',
+          days_to_show: 2,
+          time_grid: { show_past_events: false },
+          filter_duplicates: true,
+          entities: entitiesFor('weekends'),
+        }),
+        'grid',
+      );
+      const events = EventUtils.processEvents(
+        BRIDGE[BINS].map((event) => ({ ...event, _entityId: BINS })),
+        config,
+      );
+      return EventUtils.groupEventsByDay(events, config, true, 'en', 'grid').map(
+        ({ events: day }) =>
+          day.filter(({ _isEmptyDay }) => !_isEmptyDay).map(({ summary }) => summary),
+      );
+    };
+    expect(drawn('09:59')).toEqual([['Bridge'], ['Bridge']]);
+    expect(drawn('10:01')).toEqual([[], ['Bridge']]);
+    expect(drawn('12:01')).toEqual([[], []]);
+  });
+});
+
 describe('Grid’s all-day band', () => {
   /** How many rows the band has. */
   const height = (card: Card) =>
@@ -407,6 +472,31 @@ describe('Grid’s all-day band', () => {
     expect(band(card).slice(0, 2)).toEqual(['1 Course', '2 Fair']);
     expect(band(card)[2]).toBe('+3 more');
     expect(rowOfMore(card)[0]).toBe('3');
+  });
+
+  describe('under an event the day before has pushed down a row', () => {
+    const from15 = { ...GRID, start_date: '2026-06-15' };
+    const CAMP_AND_TRIP = {
+      [BINS]: bins('Glass', 'Paper'),
+      [ANNA]: [allDay('Camp', 15, 2), allDay('Trip', 16, 2)],
+    };
+
+    it('counts under it, not in the row left free over it', async () => {
+      const card = await mount(from15, CAMP_AND_TRIP);
+      await passMinutes(card, 61);
+      expect(band(card)).toEqual(['1 Camp', '2 Trip', '+2 more']);
+      expect(rowOfMore(card)).toEqual(['3']);
+    });
+
+    it('takes the free row where there is none under it, and keeps the event', async () => {
+      const card = await mount(
+        { ...from15, time_grid: { allday_band_max_rows: 2 } },
+        CAMP_AND_TRIP,
+      );
+      await passMinutes(card, 61);
+      expect(band(card)).toEqual(['1 Camp', '2 Trip', '+2 more']);
+      expect(rowOfMore(card)).toEqual(['1']);
+    });
   });
 
   describe('of one day in lanes', () => {
@@ -638,4 +728,56 @@ it('is found in search among what is past', async () => {
     ['Glass jars', false],
     ['Glass', true],
   ]);
+});
+
+it('moves in a search left open, with nothing asked for and the result picked kept', async () => {
+  const card = await mount({ view: 'grid' }, { [BINS]: bins('Glass'), [ANNA]: bins('Glass jars') });
+  const session = new SearchSession(() => card._searchHost(), {
+    picked: () => undefined,
+    gone: () => undefined,
+  });
+  const panel = document.createElement(SEARCH_PANEL_TAG) as Card;
+  panel.hass = card.hass;
+  panel.showDialog({
+    source: session,
+    anchor: { left: 900, top: 100, right: 930, bottom: 130, width: 30, height: 30 },
+    hang: 'left',
+    dark: false,
+    language: 'en',
+    pastOpacity: 0.6,
+  });
+  document.body.append(panel);
+  await panel.updateComplete;
+  const field = panel.shadowRoot.querySelector('input') as HTMLInputElement;
+  field.value = 'Glass';
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  await panel.updateComplete;
+  field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+  await panel.updateComplete;
+  const found = () =>
+    [...panel.shadowRoot.querySelectorAll('[role="option"]')].map((option: Element) => [
+      option.textContent!.includes('Glass jars') ? 'Glass jars' : 'Glass',
+      option.closest('.past') !== null,
+      option.getAttribute('aria-selected') === 'true',
+    ]);
+  const asked = card.hass.callApi.mock.calls.length;
+  expect(found()).toEqual([
+    ['Glass', false, true],
+    ['Glass jars', false, false],
+  ]);
+  await passMinutes(card, 59);
+  expect(found()[0]).toEqual(['Glass', false, true]);
+  await passMinutes(card, 1);
+  await panel.updateComplete;
+  expect(found()).toEqual([
+    ['Glass jars', false, false],
+    ['Glass', true, true],
+  ]);
+  expect(card.hass.callApi.mock.calls).toHaveLength(asked);
+
+  // Closed, it waits for nothing: the clocks left are the card's own.
+  const waiting = vi.getTimerCount();
+  panel.closeDialog();
+  await passMinutes(card, 0.05);
+  expect(vi.getTimerCount()).toBeLessThan(waiting);
 });

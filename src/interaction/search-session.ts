@@ -21,6 +21,7 @@
 
 import * as EventDetails from './event-details';
 import { WideEvents } from './wide-events';
+import * as Constants from '../config/constants';
 import * as Profiles from '../config/profiles';
 import * as Types from '../config/types';
 import type { SearchPanelHandle, SearchSource } from '../rendering/search-panel';
@@ -137,6 +138,10 @@ export class SearchSession implements SearchSource {
   /** The to-dos the panel last read (`todosChanged`). */
   private _todoRows?: ReadonlyArray<Search.SearchRow>;
 
+  /** When the first result still to come is over, on a card that sets a time for it (`timePassed`). */
+  private _until?: number;
+  private _untilTimer?: ReturnType<typeof setTimeout>;
+
   /** The faces the events' rows were last described with (`facesChanged`). */
   private _faces?: unknown;
 
@@ -236,6 +241,39 @@ export class SearchSession implements SearchSource {
     }
   }
 
+  /**
+   * On a card with an `allday_expires_at`, an open panel puts what is over by now among what is past
+   * as its time comes, with nothing asked for and the term and the result the keyboard is on kept
+   * (backlog item 1035). A timer calls it, and the card after each of its updates, since a timer
+   * comes late to a page that slept.
+   *
+   * @param now - The current moment, in epoch milliseconds
+   */
+  timePassed(now: number = Date.now()): void {
+    if (this._until === undefined || now < this._until) return;
+    this._until = undefined;
+    this._panel?.changed();
+  }
+
+  private _awaitNext(host: SearchHost, rows: ReadonlyArray<Search.SearchRow>, now: number): void {
+    clearTimeout(this._untilTimer);
+    this._until = undefined;
+    if (!this._panel || !EventUtils.retiresAllDay(host.config)) return;
+    const ends = rows.flatMap(({ todo, end }) => (!todo && end > now ? [end] : []));
+    if (ends.length === 0) return;
+    const until = ends.reduce((first, end) => Math.min(first, end));
+    this._until = until;
+    const wait = (): void => {
+      // Never longer than a timer can hold.
+      const delay = Math.min(until - Date.now(), Constants.TIMING.NOW_BOUNDARY_MAX_DELAY);
+      this._untilTimer = setTimeout(() => {
+        this.timePassed();
+        if (this._until === until) wait();
+      }, delay);
+    };
+    wait();
+  }
+
   /** Closes the panel open on this card, if one is. */
   close(): void {
     this._panel?.close();
@@ -264,6 +302,7 @@ export class SearchSession implements SearchSource {
     const now = Date.now();
     const todos = (this._todoRows = host.todos?.()?.rows ?? NO_TODOS);
     const rows = host.todosOnly ? todos : this._rowsFor(host, now);
+    this._awaitNext(host, rows, now);
     return Search.findRows(
       todos.length > 0 && !host.todosOnly ? [...rows, ...todos] : rows,
       term,
@@ -275,7 +314,11 @@ export class SearchSession implements SearchSource {
   attach(panel: SearchPanelHandle): () => void {
     this._panel = panel;
     return () => {
-      if (this._panel === panel) this._panel = null;
+      if (this._panel === panel) {
+        this._panel = null;
+        clearTimeout(this._untilTimer);
+        this._until = undefined;
+      }
       this._events.gone();
     };
   }

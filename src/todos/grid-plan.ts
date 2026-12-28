@@ -80,7 +80,8 @@ export interface GridBandPlan {
 /**
  * The band rows a day's to-dos take (spec §4.4): each day's entry first, then its pills in order,
  * on the rows no banner holds in its column, from the top, up to `maxRows`; and the day's "+N more",
- * where anything of the day is not drawn, on the lowest row left, as Month's takes its last line.
+ * where anything of the day is not drawn, on the lowest row left, as Month's takes its last line, or
+ * under every banner of the day where it counts events that are over (`folded`).
  *
  * A day whose band keeps its last row for "+N more" (`reserved`), as the card keeps it for the
  * all-day events it has no row for, draws its to-dos above that row. A day with no row left for
@@ -130,7 +131,10 @@ export function planGridBand(
     let more: { todos: number; row: number } | undefined;
     let reserve = false;
     if (counts || left > 0 || day.extra > 0) {
-      let row: number | undefined = kept ? last : free[next];
+      // What is over counts under everything the day draws, wherever a row above it is free.
+      const open = free.slice(next);
+      const under = open.find((at) => at > Math.max(0, ...taken)) ?? open[open.length - 1];
+      let row: number | undefined = kept ? last : folded[column] ? under : open[0];
       if (row === undefined && pills.length > 0) {
         row = pills.pop()!.row;
         left += 1;

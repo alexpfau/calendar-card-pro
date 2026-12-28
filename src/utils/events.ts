@@ -1542,9 +1542,6 @@ function deduplicateEvents(
   const locations = new Map<string, Types.MergedLocation[]>();
   // The earliest arrival among each calendar's copies, which the kept copy is drawn at.
   const arrived = new Map<string, number>();
-  // When every copy of an all-day event expires, those of one calendar listed twice included.
-  const expiries = new Map<string, Set<string | undefined>>();
-  const expires = retiresAllDay(config);
 
   for (const entityConfig of config.entities) {
     const entityId = typeof entityConfig === 'string' ? entityConfig : entityConfig.entity;
@@ -1555,10 +1552,6 @@ function deduplicateEvents(
       const signature = signatureFor(event);
       const own = `${signature}\n${entityId}`;
       arrived.set(own, Math.min(arrived.get(own) ?? Infinity, event._arrival ?? Infinity));
-      if (expires && !event.start.dateTime) {
-        const times = expiries.get(signature) ?? new Set();
-        expiries.set(signature, times.add(event._matchedConfig?.allday_expires_at));
-      }
 
       // Recorded *before* the duplicate test below, because a copy about to be dropped is
       // precisely what this has to remember. One entry per distinct calendar, taken from
@@ -1630,13 +1623,8 @@ function deduplicateEvents(
     // keep, is drawn where the earlier one arrived (`groupEventsByDay`).
     const first = arrived.get(`${signature}\n${event._entityId}`) ?? Infinity;
     const earlier = first < (event._arrival ?? Infinity) ? { _arrival: first } : undefined;
-    const times = expiries.get(signature);
-    if (times) alsoOf?.(event)?.forEach(({ config: own }) => times.add(own?.allday_expires_at));
-    const expiry = times && times.size > 1 ? { _expiresAt: [...times] } : undefined;
     survivors.push(
-      merged || places || earlier || expiry
-        ? { ...event, ...merged, ...places, ...earlier, ...expiry }
-        : event,
+      merged || places || earlier ? { ...event, ...merged, ...places, ...earlier } : event,
     );
   }
 
@@ -1854,7 +1842,8 @@ export function retiresAllDay(config: Types.Config): boolean {
  * days end one at a time.
  *
  * A row `filter_duplicates` merged is past once every copy of it is, since that is when the last of
- * them leaves a card that hides past events.
+ * them leaves a card that hides past events. Only the copies that hold on that last day count, all of
+ * them where none does, and days in view have no say in it (`expiriesOf`).
  *
  * 🚨 A segment split out of a **timed** event reads as all-day — splitting rewrites the middle days
  * as `start: { date }` — so it reaches this too, and the configured time must not be applied to it.
@@ -1871,11 +1860,57 @@ export function allDayOverAt(event: Types.CalendarEventData, config: Types.Confi
   const whole = event._pastAsWhole ? event._sourceEnd?.date : undefined;
   const end = event._gridSource?.end.date ?? whole ?? event.end.date ?? '';
   const lastDay = Dates.addDays(FormatUtils.parseAllDayDate(end), -1);
+  const copies = event._expiresAt ?? [];
+  const holding = copies.filter(({ on }) => !on || on.includes(Zone.day(lastDay)));
   const times = event._splitFromTimedEvent
     ? [undefined]
-    : (event._expiresAt ?? [getEntitySetting(event._entityId, 'allday_expires_at', config, event)]);
+    : copies.length > 0
+      ? (holding.length > 0 ? holding : copies).map(({ time }) => time)
+      : [getEntitySetting(event._entityId, 'allday_expires_at', config, event)];
   const [first, ...others] = times.map((time) => allDayExpiryInstant(lastDay, time));
   return others.reduce((latest, at) => (at > latest ? at : latest), first);
+}
+
+/**
+ * When each copy of an all-day event is over, for the events whose copies disagree
+ * (`CalendarEventData._expiresAt`).
+ *
+ * Read from the whole events before any day is left out. A day's own copies can't say it: with one
+ * entry of a calendar for weekends, an event from Friday to Saturday would be over at one time on a
+ * page that begins on Friday, and at another on one that begins on Saturday.
+ *
+ * @param events Every event the view reads
+ * @param config Configuration resolved for the view
+ * @param mergedBy What an event is merged by, and after it what else is merged into its row
+ * @param hass Home Assistant, whose country and language decide which days are the weekend
+ * @returns What says it for an event, undefined where its own calendar does
+ */
+function expiriesOf(
+  events: ReadonlyArray<Types.CalendarEventData>,
+  config: Types.Config,
+  mergedBy: (event: Types.CalendarEventData) => ReadonlyArray<string>,
+  hass?: FormatUtils.WeekendSource | null,
+): (event: Types.CalendarEventData) => ReadonlyArray<Types.CopyExpiry> | undefined {
+  if (!config.filter_duplicates || !retiresAllDay(config)) return () => undefined;
+  const weekend = FormatUtils.getWeekendDays(hass);
+  const holdsOn = (filter: Types.DaysOfWeekFilter) =>
+    [0, 1, 2, 3, 4, 5, 6].filter((day) => weekend.includes(day) === (filter === 'weekends'));
+  const copies = new Map<string, Types.CopyExpiry[]>();
+  for (const event of events) {
+    if (event.start.dateTime) continue;
+    const filter = resolveDaysOfWeek(event._matchedConfig);
+    const copy = {
+      time: event._matchedConfig?.allday_expires_at,
+      ...(filter && { on: holdsOn(filter) }),
+    };
+    const [row] = mergedBy(event);
+    copies.set(row, [...(copies.get(row) ?? []), copy]);
+  }
+  return (event) => {
+    if (event.start.dateTime) return undefined;
+    const all = mergedBy(event).flatMap((row) => copies.get(row) ?? []);
+    return all.some(({ time }) => time !== all[0].time) ? all : undefined;
+  };
 }
 
 /**
@@ -2148,7 +2183,21 @@ export function groupEventsByDay(
   // them all, its time with it (backlog item 970).
   const overLanes = (event: Types.CalendarEventData) =>
     lanesOn && effectiveView === 'grid' && Lanes.eventLaneKey(event, config) === NO_LANE;
-  const splitEvents = events.flatMap((event) => {
+  const expiries = expiriesOf(
+    events,
+    config,
+    (event) => {
+      const signature = generateEventSignature(event, ignoreLocation);
+      if (!lanesOn || !drawsInLane(event, effectiveView)) return [signature];
+      const inLane = (lane: string) => `${signature}\u0000${lane}`;
+      // A copy without a lane stands in the others' (`lanelessCopies`).
+      return [...new Set([Lanes.eventLaneKey(event, config), NO_LANE])].map(inLane);
+    },
+    hass,
+  );
+  const splitEvents = events.flatMap((source) => {
+    const expiry = expiries(source);
+    const event = expiry ? { ...source, _expiresAt: expiry } : source;
     const split = splitsForGrid
       ? Grid.splitGridEventByDay(event, referenceStart, windowEnd)
       : processMultiDayEvents([event], config);
@@ -2249,7 +2298,9 @@ export function groupEventsByDay(
       // it. `show_past_events` decides *whether* past events are shown; the expiry decides
       // *when* an all-day event becomes past. Where past events are shown, the same instant
       // is when it is drawn as one (`Presentation.isEventPast`).
-      if (isAllDayEvent && now >= allDayOverAt(event, config)) return false;
+      // Each copy leaves at its own time, whatever the others it is merged with say.
+      const own = event._expiresAt ? { ...event, _expiresAt: undefined } : event;
+      if (isAllDayEvent && now >= allDayOverAt(own, config)) return false;
     }
 
     const daysOfWeek = resolveDaysOfWeek(event._matchedConfig);

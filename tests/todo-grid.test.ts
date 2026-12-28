@@ -405,6 +405,23 @@ describe('the band plan', () => {
     });
   });
 
+  it('counts them under an event the day before has pushed down a row, with its to-dos in the free one', () => {
+    const under = (count: number, rows: number) => {
+      const day = { todos: [todo('a'), todo('b')].slice(0, count), entry: false, extra: 0 };
+      const trip = [{ column: 0, span: 1, row: 2 }];
+      return planGridBand([day], trip, rows, [false], [true]).columns[0];
+    };
+    expect(under(0, 3)).toMatchObject({ pills: [], more: { todos: 0, row: 3 } });
+    expect(under(1, 3)).toMatchObject({ pills: [{ row: 1 }], more: { todos: 0, row: 3 } });
+    expect(under(2, 4)).toMatchObject({
+      pills: [{ row: 1 }, { row: 3 }],
+      more: { todos: 0, row: 4 },
+    });
+    // No row under it: the free one, which a to-do gives up.
+    expect(under(0, 2)).toMatchObject({ pills: [], more: { todos: 0, row: 1 } });
+    expect(under(1, 2)).toMatchObject({ pills: [], more: { todos: 1, row: 1 } });
+  });
+
   it('gives the entry’s row to the day’s to-dos where that alone fits them all (backlog item 648)', () => {
     // One row, the entry and one pill: the entry goes to the date, the pill takes the row, and
     // nothing asks for a "+N more" or a kept row.

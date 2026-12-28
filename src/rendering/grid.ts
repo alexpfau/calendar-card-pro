@@ -2016,9 +2016,13 @@ function layoutBand(
       );
       const free = columns.map((_, column) => {
         if (countIn(gone, column) === 0) return 0;
-        let row = 1;
-        while (drawn.some((each) => each.row === row && covers(each.placement, column))) row += 1;
-        return row;
+        // Under everything the day draws, not in a row an event of the days before has left. Where
+        // the band ends there, such a row is better than one a banner would have to give up.
+        const held = drawn.filter((each) => covers(each.placement, column)).map(({ row }) => row);
+        const under = Math.max(0, ...held) + 1;
+        if (under <= last) return under;
+        for (let row = last; row > 0; row -= 1) if (!held.includes(row)) return row;
+        return under;
       });
       const next = reserved.map(
         (kept, column) => kept || countIn(hidden, column) > 0 || free[column] > last,

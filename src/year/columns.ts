@@ -38,7 +38,7 @@ import { Last } from './last';
 import { YearLooks } from './looks';
 import { type Look, measure, widthsIn } from './measure';
 import { firstOf, monthNumber } from './months';
-import type { MonthPlan } from './plan';
+import { type MonthPlan, eventsOf } from './plan';
 import { Still } from './still';
 import { type NamedBy, TrackForm, type TrackFormHost, numberOf } from './track-form';
 import type { CalendarEventData, Config, Hass } from '../config/types';
@@ -136,11 +136,6 @@ const inkOf = (date: Element | null, scale: number): number => {
 const px = (value: number) => `${Math.round(value * 100) / 100}px`;
 const classesOf = (name: string, more: Readonly<Record<string, boolean>>) =>
   [name, ...Object.keys(more).filter((each) => more[each])].join(' ');
-
-const eventsOf = ({ runs, tints, days }: MonthPlan): CalendarEventData[] => [
-  ...[...runs, ...tints].map(({ event }) => event),
-  ...days.flatMap(({ once, repeats }) => [...once, ...repeats]),
-];
 
 /** One card's months side by side. */
 export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
@@ -502,6 +497,7 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
                     firstDay,
                     day,
                     over,
+                    plan && at === now ? looks.countOver(eventsOf(plan)) : 0,
                     language,
                     config,
                     holds,
@@ -723,8 +719,8 @@ function renderEvents(
   const onDays = ({ from, to }: { from: number; to: number }): DaysPressed => [from, to];
 
   const renderTint = ({ tint, name }: PlacedColumn['tints'][number]) => {
-    const is = { over: tint.to <= over };
     const { event, before, after } = tint;
+    const is = { over: tint.to <= over || looks.areOver([event]) };
     // The shade is the days' own ground, so a press on it is one on the day.
     return html`<i
         class=${classesOf('columns-shade', { ...is, before, after })}
@@ -754,7 +750,8 @@ function renderEvents(
     const [event] = events;
     // Beside the name of a shade, what repeats has its icon alone, at the end of the row.
     const alone = aside === event;
-    const is = { over: day <= over, repeats, alone };
+    const all = aside ? [...events, aside] : events;
+    const is = { over: day <= over || looks.areOver(all), repeats, alone };
     // What repeats is its day's, as its icon is beside something else.
     const own = repeats ? undefined : markPress({ looks, tappable, press }, events, midnight(day));
     const opens = own !== undefined && (own.several || own.tap !== undefined);
@@ -790,7 +787,8 @@ function renderEvents(
   const renderBar = ({ run, lane, title, face: hasFace }: ColumnBar) => {
     const { event, before, after } = run;
     const tap = tapOf(event);
-    const is = { over: run.to <= over, before, after, opens: tap !== undefined };
+    const past = run.to <= over || looks.areOver([event]);
+    const is = { over: past, before, after, opens: tap !== undefined };
     return html`<span
       class=${classesOf('columns-bar', is)}
       style=${styleMap({ ...colored(event), ...across(run), ...fromEdge(lane) })}
@@ -824,8 +822,9 @@ function renderEvents(
     // Two figures don't fit across it, and with the plus not along a single day either.
     const long = events.length > 9;
     const short = long && pill.from === pill.to;
+    const past = pill.to <= over || looks.areOver(events);
     return html`<span
-      class=${classesOf('columns-pill', { over: pill.to <= over, long: long && !short })}
+      class=${classesOf('columns-pill', { over: past, long: long && !short })}
       style=${styleMap({ ...across(pill), ...fromEdge(pill.lane) })}
       .calendarCardYearDays=${onDays(pill)}
       @pointerdown=${stopCardGesture}
