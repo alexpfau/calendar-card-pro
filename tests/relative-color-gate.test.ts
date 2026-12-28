@@ -9,7 +9,7 @@ import { DatePicker } from '../src/rendering/date-picker';
 import editorStyles from '../src/rendering/editor/styles';
 import { EventPopover } from '../src/rendering/event-popover';
 import { identityStyles } from '../src/rendering/identity-styles';
-import { todayTileFill } from '../src/rendering/month-marks';
+import { todayTileFill, todayTileWhite } from '../src/rendering/month-marks';
 import { shellStyles } from '../src/rendering/popover-shell';
 import { cardStyles } from '../src/rendering/styles';
 import { monthStyles } from '../src/rendering/styles/month';
@@ -172,7 +172,7 @@ describe('relative colors on Safari 16.4 to 17.6 (#731) and Chrome 119 to 124 (#
     );
     expect(ink.map(({ at, value }) => [at.length, value])).toEqual([
       [0, 'var(--text-primary-color, #fff)'],
-      [1, '#fff'],
+      [1, todayTileWhite.cssText],
     ]);
     expect(ink[1].at[0]).toContain('(color: oklch(from red l c h))');
   });

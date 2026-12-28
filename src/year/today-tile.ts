@@ -14,9 +14,6 @@ const TILES = css`.year-date.today > b,
   .current > .columns-name > .year-month-name > b,
   .year-item-today`;
 
-/** The accent as Month's tile darkens it, hiding what is behind it, so light letters read on it however see-through it is. */
-const GROUND = css`oklab(from ${todayTileFill} l a b / 1)`;
-
 /** Month's letters, which go with the accent: without a color there is no tile, and they are the text's own. */
 const INK = css`color-mix(
   in srgb,
@@ -36,7 +33,7 @@ export const todayTileStyles = css`
   @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
     (width: round(1px, 1px)) {
     ${TILES} {
-      background-color: ${GROUND};
+      background-color: ${todayTileFill};
       color: ${INK};
     }
   }

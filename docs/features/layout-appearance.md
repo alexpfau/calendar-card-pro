@@ -228,7 +228,8 @@ their own.
 
 ### The Date Tile
 
-It is as large as the date. A wide Month fills it, with the number in white. `today_day_color` colors the number.
+It is as large as the date. A wide Month fills it, with the number in white, and darkens a light color and makes a
+see-through one opaque for that. `today_day_color` colors the number.
 
 ### Placing an Indicator
 

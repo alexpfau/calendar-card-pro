@@ -15,7 +15,13 @@ import {
   WASH_GROUND,
 } from './wash';
 import { TRACK_WEEKS } from '../../utils/month-follow';
-import { selectedDayFill, selectedDayInk, todayTileFill, todayTileInk } from '../month-marks';
+import {
+  selectedDayFill,
+  selectedDayInk,
+  todayTileFill,
+  todayTileInk,
+  todayTileWhite,
+} from '../month-marks';
 
 /** The foot of a narrow month at full size, whose day list runs to the screen's edge. */
 export const monthOverlayStyles: CSSResult = css`
@@ -1278,7 +1284,8 @@ export const monthStyles: CSSResult = css`
      reaches it, its a and b by the same factor: that is its linear RGB times one number, so it
      keeps its hue and stays inside sRGB, where lowering the lightness alone pushed a saturated
      green out of gamut and back up to 4.1 to 1 once clipped. A color already that dark is left
-     exactly as it is. White then measures at least 4.7 to 1 on every sRGB color
+     exactly as it is, and one that is see-through is made opaque, or the card would show through it
+     as white as the digits. White then measures at least 4.7 to 1 on every sRGB color
      (tests/today-tile.test.ts sweeps them). The digits are white rather than the theme's text on
      its primary, because a theme that set that dark for a pale primary would now be drawing it on
      a darkened fill. A browser without relative colors keeps the plain fill above. */
@@ -1287,7 +1294,7 @@ export const monthStyles: CSSResult = css`
     .month-container:not(.month-narrow) .month-date > .day.today-tile,
     .month-narrow .month-day.month-selected .month-date > .day.today-tile {
       background: ${todayTileFill};
-      --calendar-card-today-indicator-ink: #fff;
+      --calendar-card-today-indicator-ink: ${todayTileWhite};
     }
   }
 

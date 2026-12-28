@@ -223,9 +223,7 @@ describe('today’s tile over its days', () => {
         .filter((each) => each.property === property && !/^@supports not/.test(each.at[0]))
         .map(({ value }) => tight(value));
     // The accent darkened as Month's tile has it, for which `today-tile.test.ts` reads white on it.
-    expect(of('background-color')).toEqual([
-      `oklab(from ${tight(todayTileFill.cssText)} l a b / 1)`,
-    ]);
+    expect(of('background-color')).toEqual([tight(todayTileFill.cssText)]);
     // All of the one, none of the other: but without the other the whole of it is invalid.
     expect(of('color')).toEqual([
       'color-mix(in srgb, var(--text-primary-color, #fff) 100%, var(--calendar-card-today-indicator-color))',
