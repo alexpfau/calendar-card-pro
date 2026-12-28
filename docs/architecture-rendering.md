@@ -633,6 +633,8 @@ ask whichever of the two runs (`_daysRun`), and it owns little beside what it jo
   remembers the page asked for then (`_due`) and waits for it. A scroll by hand takes the page back (`stayOnPage`).
 - **Only a hand ends a slide on its way** (`_hand`). Focus that goes into the days or another width stops the browser's
   scroll as well, and the days are put where it was going once that rests. A key pressed meanwhile counts from there.
+  A wheel stops the slide itself, as browsers ignore one until it has ended. Chromium adds a last step of a slide under way
+  to a position written meanwhile, so one is checked with the next scroll event (`_aim`).
 - **Only the run says where the days stand.** Days that come in, a size that changes and a redraw keep the day read
   where it is. `ReadingPlace`, which gives a place back in every other layout, scrolls the events area through one
   function that leaves it to the run (`_put`): what is written over it would read as a hand's.

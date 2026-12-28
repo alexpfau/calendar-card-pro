@@ -349,7 +349,7 @@ export class SummaryRun {
   private readonly _hand = (ev: Event): void => {
     if (this._going === null || (ev.type === 'pointerdown' && ev.target !== this._area)) return;
     this._goes(null);
-    this._list.halt();
+    this._list.halt(ev.type === 'wheel');
   };
 
   /**

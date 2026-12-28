@@ -182,6 +182,9 @@ export class MonthDays {
   private _set: string | null = null;
   /** The day a scroll of the card's own ends at (`slideTo`). */
   private _slides: string | null = null;
+  /** Whether the browser may still be at that scroll, and where the card put the list meanwhile. */
+  private _slid = false;
+  private _aim: number | null = null;
   /** How tall the list was as it was last placed, and how tall what it holds. */
   private _tall: readonly [number, number] = [0, 0];
 
@@ -480,15 +483,23 @@ export class MonthDays {
     const index = days.indexOf(day);
     if (index < 0) return false;
     this._slides = day;
+    this._slid = true;
+    this._aim = null;
     const behavior = prefersReducedMotion() ? 'instant' : 'smooth';
     box.scrollTo?.({ top: tops[index], behavior });
     this._settle();
     return true;
   }
 
-  /** Has a scroll of the card's own end nowhere any more: a hand has the list. */
-  halt(): void {
-    this._slides = null;
+  /**
+   * Has a scroll of the card's own end where it is: a hand has the list.
+   *
+   * @param isWheel - Whether that is a wheel, which a browser ignores until such a scroll has ended
+   */
+  halt(isWheel: boolean): void {
+    this._slides = this._aim = null;
+    const { box } = this;
+    if (isWheel) box?.scrollTo?.({ top: box.scrollTop, behavior: 'instant' });
   }
 
   /** How far the list is scrolled once a scroll of the card's own has ended. */
@@ -745,6 +756,7 @@ export class MonthDays {
     this._fill(box, top);
     if (Math.abs(box.scrollTop - top) >= 1) box.scrollTop = top;
     this._put = box.scrollTop;
+    if (this._slid) this._aim = this._put;
     this._note(box);
     this._pin(box);
   }
@@ -816,6 +828,14 @@ export class MonthDays {
       this._keep();
       return;
     }
+    const aim = this._aim;
+    this._aim = null;
+    if (aim !== null && Math.abs(box.scrollTop - aim) >= 1) {
+      // Chromium adds the last step of a scroll under way to where the list was put instead.
+      this._scrollTo(box, aim);
+      this._aim = null;
+      return;
+    }
     const at = box.scrollTop;
     // At its very start it may have been hidden.
     if (this._gone || (at === 0 && box.clientHeight === 0)) return;
@@ -833,7 +853,8 @@ export class MonthDays {
       this._settling = undefined;
       const box = this._place?.box;
       const arrived = !box || !this._laid || Math.abs(this._heads(box) - box.scrollTop) < 1;
-      this._slides = null;
+      this._slides = this._aim = null;
+      this._slid = false;
       this.even();
       this._host.settled(arrived);
     }, TIMING.READING_SETTLED);
