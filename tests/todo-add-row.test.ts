@@ -1294,10 +1294,13 @@ describe('sending', () => {
     const adds = at.fake.calls.filter((call) => call.message.service === 'add_item');
     adds[0].reject({ code: 'invalid', message: 'Locked' });
     await settle([card]);
-    // The refused one says so, to be taken back, rather than going as though it had landed.
-    expect($$(card, '.todo-pending-row').map(text)).toEqual([
-      'Bins in Not saved: Locked',
-      'Bins in Adding…',
+    // The refused one says so, to be taken back, rather than going as though it had landed. The item
+    // is the other's, which is drawn as the item alone.
+    expect($$(card, '.todo-pending-row').map(text)).toEqual(['Bins in Not saved: Locked']);
+    expect($$(card, '.todo-row[data-key] .todo-title').map(text)).toEqual([
+      'Water the plants',
+      'Dust the shelves',
+      'Bins in',
     ]);
   });
 
@@ -2884,11 +2887,10 @@ describe('where the add row sits (backlog item 848)', () => {
     const row = $(card, '.todo-add-row')!;
     vi.spyOn(body, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 500 } as DOMRect);
     // The field stands whole in the pane until a sent copy above it pushes it 40 px past its end.
+    const pushedBy = () =>
+      row.previousElementSibling?.querySelector('.todo-pending-row') ? 40 : 0;
     vi.spyOn(field(card), 'getBoundingClientRect').mockImplementation(
-      () =>
-        (row.previousElementSibling?.querySelector('.todo-pending-row')
-          ? { top: 500, bottom: 540 }
-          : { top: 460, bottom: 500 }) as DOMRect,
+      () => new DOMRect(0, 460 + pushedBy() - body.scrollTop, 300, 40),
     );
     body.scrollTop = 0;
     await type(card, field(card), 'Bins in');
@@ -2905,25 +2907,224 @@ describe('where the add row sits (backlog item 848)', () => {
     expect(body.scrollTop).toBe(40);
   });
 
-  it('keeps a whole add row whole as what it sends lands above it', async () => {
+  it('keeps a whole add row whole as what it sends lands above it, scrolling once for the line', async () => {
     const at = home();
     const card = await onList(CHORES, at, { card_height: '600px' });
     await open(card);
     const body = $(card, '.todo-pane-body')!;
     const row = $(card, '.todo-add-row')!;
-    const moved = () => !!row.previousElementSibling?.querySelector('.todo-pending-row');
-    vi.spyOn(body, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 500 } as DOMRect);
-    // The field stays in the pane after the send; the row's buttons under it go 40 px past.
+    const lines = () => $$(card, '.todo-pane-body .todo-row').length;
+    const before = lines();
+    // As laid out: each line more above the row takes it 40 px down, and the pane's scroll up. The
+    // field stays in the pane after the send; the row's buttons under it go 40 px past.
+    const top = () => 400 + (lines() - before) * 40 - body.scrollTop;
+    vi.spyOn(body, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 500));
     vi.spyOn(row, 'getBoundingClientRect').mockImplementation(
-      () => (moved() ? { top: 440, bottom: 540 } : { top: 400, bottom: 500 }) as DOMRect,
+      () => new DOMRect(0, top(), 300, 100),
     );
     vi.spyOn(field(card), 'getBoundingClientRect').mockImplementation(
-      () => (moved() ? { top: 440, bottom: 480 } : { top: 400, bottom: 440 }) as DOMRect,
+      () => new DOMRect(0, top(), 300, 40),
     );
     body.scrollTop = 0;
     await type(card, field(card), 'Bins in');
     await key(card, field(card), 'Enter');
     expect(body.scrollTop).toBe(40);
+    // Home Assistant's own lists show the item before they answer: it takes its copy's place then,
+    // so the one line never stands there twice.
+    at.fake.push(CHORES, [
+      pushed('w1', 'Water the plants'),
+      pushed('d1', 'Dust the shelves'),
+      pushed('b1', 'Bins in'),
+    ]);
+    await settle([card]);
+    expect(order(card, `list:${CHORES}`)).toEqual([
+      'Water the plants',
+      'Dust the shelves',
+      'Bins in',
+      'ADD',
+    ]);
+    expect(body.scrollTop).toBe(40);
+    at.fake.calls[0].resolve();
+    await settle([card]);
+    expect(lines()).toBe(before + 1);
+    expect(body.scrollTop).toBe(40);
+  });
+
+  /** The list as the fakes deliver it, then what is new on it. */
+  const landing = (...items: ReturnType<typeof pushed>[]) => [
+    pushed('w1', 'Water the plants'),
+    pushed('d1', 'Dust the shelves'),
+    ...items,
+  ];
+  const copies = (card: Card) => $$(card, '.todo-pending-row').map(text);
+
+  it('keeps the copy beside a new item of another’s, and says it was not confirmed', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    await open(card);
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    at.fake.push(CHORES, landing(pushed('p1', 'Paper towels')));
+    await settle([card]);
+    expect(copies(card)).toEqual(['Bins in Adding…']);
+    // No answer ever comes.
+    await vi.advanceTimersByTimeAsync(15_000);
+    await settle([card]);
+    expect(copies(card)).toEqual(['Bins in Not confirmed yet']);
+    at.fake.push(CHORES, landing(pushed('p1', 'Paper towels'), pushed('b1', 'Bins in')));
+    await settle([card]);
+    expect(copies(card)).toEqual([]);
+  });
+
+  it('keeps the copy beside a new item of its title that is not its own', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    await open(card);
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    at.fake.push(CHORES, landing(pushed('b1', 'Bins in', { due: '2026-11-21' })));
+    await settle([card]);
+    expect(copies(card)).toEqual(['Bins in Adding…']);
+    at.fake.push(CHORES, landing(pushed('b1', 'Bins in', { status: 'completed' })));
+    await settle([card]);
+    expect(copies(card)).toEqual(['Bins in Adding…']);
+    at.fake.calls[0].resolve();
+    await settle([card]);
+    expect(copies(card)).toEqual([]);
+  });
+
+  it('gives each of two sends of one title its own item, whichever lands first', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    await open(card);
+    for (const [day, words] of [
+      ['Tomorrow', 'Blue bag'],
+      ['Today', 'Red bag'],
+    ]) {
+      await type(card, field(card), 'Bins in');
+      await type(card, notes(card)!, words);
+      await choose(card, 'date', day);
+      await key(card, field(card), 'Enter');
+    }
+    const today = pushed('t1', 'Bins in', { due: '2026-11-20', description: 'Red bag' });
+    const tomorrow = pushed('m1', 'Bins in', { due: '2026-11-21', description: 'Blue bag' });
+    at.fake.push(CHORES, landing(today));
+    await settle([card]);
+    expect(copies(card)).toEqual(['Bins in Tomorrow · Adding…']);
+    // Today's item moved to another day before the answer is not today's any more.
+    at.fake.push(
+      CHORES,
+      landing(pushed('t1', 'Bins in', { due: '2026-11-22', description: 'Red bag' })),
+    );
+    await settle([card]);
+    expect(copies(card)).toEqual(['Bins in Tomorrow · Adding…', 'Bins in Today · Adding…']);
+    at.fake.push(CHORES, landing(today));
+    await settle([card]);
+    // Its own answer ends today's, and tomorrow's waits on for its item.
+    at.fake.calls[1].resolve();
+    await settle([card]);
+    expect(copies(card)).toEqual(['Bins in Tomorrow · Adding…']);
+    at.fake.push(CHORES, landing(today, tomorrow));
+    await settle([card]);
+    expect(copies(card)).toEqual([]);
+  });
+
+  it('looks at the item as it stands on each draw, and as the wait ends', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    await open(card);
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    // Its item, which the list changes before it answers: what is drawn is no longer the to-do.
+    at.fake.push(CHORES, landing(pushed('b1', 'Bins in')));
+    await settle([card]);
+    expect(copies(card)).toEqual([]);
+    at.fake.push(CHORES, landing(pushed('b1', 'Paper towels')));
+    await settle([card]);
+    expect(copies(card)).toEqual(['Bins in Adding…']);
+    // Put right, it is again.
+    at.fake.push(CHORES, landing(pushed('b1', 'Bins in')));
+    await settle([card]);
+    expect(copies(card)).toEqual([]);
+    at.fake.push(CHORES, landing(pushed('b1', 'Paper towels')));
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(15_000);
+    await settle([card]);
+    expect(copies(card)).toEqual(['Bins in Not confirmed yet']);
+  });
+
+  it('ends quietly where its own item stands as the wait ends', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    await open(card);
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    at.fake.push(CHORES, landing(pushed('b1', 'Bins in')));
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(15_000);
+    await settle([card]);
+    expect(copies(card)).toEqual([]);
+    at.fake.push(CHORES, landing(pushed('b1', 'Bins in for good')));
+    await settle([card]);
+    expect(copies(card)).toEqual([]);
+  });
+
+  it('draws a card’s copy away as another card’s refused add gives it the item', async () => {
+    const at = home();
+    const cards = [await onList(CHORES, at), await onList(CHORES, at)];
+    for (const card of cards) {
+      await open(card);
+      await type(card, field(card), 'Bins in');
+      await key(card, field(card), 'Enter');
+    }
+    at.fake.push(CHORES, landing(pushed('b1', 'Bins in')));
+    await settle(cards);
+    expect(cards.map(copies)).toEqual([[], ['Bins in Adding…']]);
+    at.fake.calls[0].reject({ code: 'invalid', message: 'Locked' });
+    await settle(cards);
+    expect(cards.map(copies)).toEqual([['Bins in Not saved: Locked'], []]);
+  });
+
+  it('keeps the copy on All until the answer, where the tile does not draw its item', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    const full = Array.from({ length: 23 }, (_, i) => pushed(`o${i}`, `Task ${i}`));
+    at.fake.push(CHORES, full);
+    $(card, '.todo-tile[data-at="all"]')!.click();
+    await settle([card]);
+    const tile = $(card, `.todo-board-card[data-group="board:${CHORES}"]`)!;
+    const title = tile.querySelector<HTMLTextAreaElement>('.todo-add-field')!;
+    title.focus();
+    title.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
+    await settle([card]);
+    await type(card, title, 'Bins in');
+    await key(card, title, 'Enter');
+    at.fake.push(CHORES, [...full, pushed('b1', 'Bins in')]);
+    await settle([card]);
+    expect(tile.querySelectorAll('.todo-row[data-key]').length).toBeLessThan(23);
+    expect(copies(card)).toEqual(['Bins in Adding…']);
+    at.fake.calls[0].resolve();
+    await settle([card]);
+    expect(copies(card)).toEqual([]);
+  });
+
+  it('draws the copy again, refused, where the item that took its place was another’s', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    await open(card);
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    at.fake.push(CHORES, [
+      pushed('w1', 'Water the plants'),
+      pushed('d1', 'Dust the shelves'),
+      pushed('b1', 'Bins in'),
+    ]);
+    await settle([card]);
+    expect($(card, '.todo-pending-row')).toBeNull();
+    at.fake.calls[0].reject({ code: 'home_assistant_error', message: 'The list is full' });
+    await settle([card]);
+    expect(text($(card, '.todo-pending-row.todo-failed .todo-title'))).toBe('Bins in');
+    expect(text($(card, '.todo-pending-row.todo-failed'))).toContain('The list is full');
   });
 
   it.each([

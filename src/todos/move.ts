@@ -82,6 +82,9 @@ export interface MovePayload extends MoveDraft {
   readonly exactDue?: boolean;
 }
 
+/** What of a payload an item is compared with. */
+type Sent = Pick<MovePayload, 'summary' | 'due' | 'description' | 'exactDue'>;
+
 /** How a move ended, or that it is running (spec §12.4). */
 export type MoveOutcome =
   | 'moving'
@@ -233,7 +236,7 @@ function sameDueAsSent(a: Due, b: Due, exact = false): boolean {
  * @param payload - The payload
  * @returns Whether it is
  */
-export function matchesPayload(item: TodoItem, payload: MovePayload): boolean {
+export function matchesPayload(item: TodoItem, payload: Sent): boolean {
   return (
     item.state === 'open' &&
     !item.noStatus &&
@@ -244,13 +247,13 @@ export function matchesPayload(item: TodoItem, payload: MovePayload): boolean {
 }
 
 /**
- * The copy's match for the coordinator, which may keep it past the move: it holds the payload and
- * nothing of the move, its card or its session.
+ * An add's match for the coordinator, which may keep it past what sent it: it holds the payload and
+ * nothing of a move, its card or its session.
  *
  * @param payload - The payload
- * @returns Whether an item is the copy
+ * @returns Whether an item is the add's
  */
-function matcherFor(payload: MovePayload): (item: TodoItem) => boolean {
+export function matcherFor(payload: Sent): (item: TodoItem) => boolean {
   return (item) => matchesPayload(item, payload);
 }
 
