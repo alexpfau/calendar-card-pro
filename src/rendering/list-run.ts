@@ -159,6 +159,9 @@ export class ListRun {
       () => 0,
       across,
       (top) => this._within(top),
+      () => {
+        if (this._waits) this._host.requestUpdate();
+      },
     );
   }
 
@@ -200,6 +203,14 @@ export class ListRun {
   /** Whether a hand has them. */
   get held(): boolean {
     return this._track.held;
+  }
+
+  /** Whether something waits for a finger that rests on them, which nothing else may draw once it has gone. */
+  private _waits = false;
+
+  /** Has the next draw come as the finger on them goes, though it never moved them. */
+  waitForLift(): void {
+    this._waits = true;
   }
 
   /** Whether a finger is on them or a hand has them. */
@@ -849,7 +860,10 @@ export class ListRun {
       if (column) column.stood = true;
     }
     // Laid anew they are scrolled to once drawn there, with as far to go as that takes.
-    if (!this._track.grasped && this._relay()) return;
+    if (!this._track.grasped) {
+      this._waits = false;
+      if (this._relay()) return;
+    } else if (this._relays !== 0) this._waits = true;
     this._payOwed();
     this._track.syncTrack(this._top);
     if (!this._wide && this._widens === undefined) {
@@ -875,15 +889,20 @@ export class ListRun {
     return stands && this.dayRead !== this._pageDay;
   }
 
+  /** By how many numbers it is to be laid anew, or 0. */
+  private get _relays(): number {
+    const near = this._top < RUN.margin || this._top > RUN.track - RUN.margin;
+    const ends = this._known!.before.edge !== 'more' && this._done.low;
+    return ends ? this._ends.first : near ? this._top - RUN.track / 2 : 0;
+  }
+
   /**
    * Lays the track anew at rest where its end is near, or where its first column is known.
    *
    * @returns Whether it did, and asked for a draw
    */
   private _relay(): boolean {
-    const near = this._top < RUN.margin || this._top > RUN.track - RUN.margin;
-    const ends = this._known!.before.edge !== 'more' && this._done.low;
-    const by = ends ? this._ends.first : near ? this._top - RUN.track / 2 : 0;
+    const by = this._relays;
     if (by === 0) return false;
     const columns = [...this._columns].map(([number, column]) => [number - by, column] as const);
     this._columns = new Map(columns);

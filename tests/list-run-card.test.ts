@@ -268,6 +268,22 @@ describe('columns that scroll on', () => {
     expect(card._pages.pageRequested).toBeNull();
   });
 
+  it('go as far as they are scrolled to before they are, which a browser would cut short', async () => {
+    const at: Array<readonly [to: number, end: number]> = [];
+    const own = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollLeft')!;
+    vi.spyOn(Element.prototype, 'scrollLeft', 'set').mockImplementation(function (
+      this: Element,
+      to: number,
+    ) {
+      const reach = this.querySelector<HTMLElement>('.list-reach');
+      if (reach) at.push([to, parseFloat(reach.style.insetInlineStart)]);
+      own.set!.call(this, to);
+    });
+    await mount();
+    expect(at.length).toBeGreaterThan(0);
+    for (const [to, end] of at) expect(end).toBeGreaterThanOrEqual(to + size.width - 1);
+  });
+
   it('show no fewer and no more days for `days_to_show`', async () => {
     const drawn = async (days: number) => {
       const card = await mount({}, { days_to_show: days });
@@ -487,7 +503,8 @@ describe('what is in view', () => {
 });
 
 describe('from right to left', () => {
-  it('end where they did for as long as a hand has them, whatever comes in', async () => {
+  /** A card read from right to left, how far its track goes in pixels, and a finger on its columns. */
+  const mirrored = async () => {
     const card = await mount();
     vi.spyOn(
       card as unknown as { _cardRightToLeft: boolean },
@@ -498,18 +515,19 @@ describe('from right to left', () => {
     box.scrollLeft = -box.scrollLeft;
     card.requestUpdate();
     await settle(card, 220);
-    /** The track's end, which Chromium counts from while a hand scrolls, in pixels. */
-    const end = () => {
-      const list = area(card).querySelector<HTMLElement>('.list-columns')!;
-      const reach = list.querySelector<HTMLElement>('.list-reach')!;
-      return parseFloat(list.style.marginInlineStart) + parseFloat(reach.style.insetInlineStart);
-    };
-    const last = () => Math.max(...track(card).keys());
+    const end = () =>
+      parseFloat(box.querySelector<HTMLElement>('.list-reach')!.style.insetInlineStart);
     const finger = (type: string) => {
       const event = new Event(type, { bubbles: true, composed: true });
       const changedTouches = [{ identifier: 1, target: box }];
       box.dispatchEvent(Object.assign(event, { changedTouches }));
     };
+    return { card, box, end, finger };
+  };
+
+  it('end where they did for as long as a hand has them, whatever comes in', async () => {
+    const { card, box, end, finger } = await mirrored();
+    const last = () => Math.max(...track(card).keys());
     const [held, drawn] = [end(), last()];
     finger('touchstart');
     for (let step = 1; step <= 12; step += 1) {
@@ -522,6 +540,37 @@ describe('from right to left', () => {
     finger('touchend');
     await settle(card, 220);
     expect(end()).toBeGreaterThan(held);
+  });
+
+  it.each(['touchend', 'touchcancel'])(
+    'end where the days do once a finger that never moved is gone, by %s',
+    async (gone) => {
+      // Nothing comes after the first page, which is known only while the finger is down.
+      onDay = (date) => (date < '2026-06-24' ? ['Item'] : []);
+      let answers = () => {};
+      const answered = new Promise<void>((resolve) => (answers = resolve));
+      waits = (from) => (from > '2026-06-17' ? answered : null);
+      const { card, end, finger } = await mirrored();
+      const open = end();
+      finger('touchstart');
+      answers();
+      await settle(card, 50);
+      expect([...track(card).values()].join()).toContain('No events');
+      expect(end()).toBe(open);
+      finger(gone);
+      await settle(card);
+      expect(end()).toBeLessThan(open - 30 * STEP);
+      // One that left nothing waiting has nothing drawn.
+      const drawn = vi.spyOn(card, 'requestUpdate');
+      finger('touchstart');
+      finger(gone);
+      expect(drawn).not.toHaveBeenCalled();
+    },
+  );
+
+  it('say how far they go beside what slides, not in it', async () => {
+    const { box } = await mirrored();
+    expect(box.querySelector('.list-reach')!.closest('.list-columns')).toBeNull();
   });
 });
 

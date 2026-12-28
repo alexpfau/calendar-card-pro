@@ -660,9 +660,13 @@ export class ListColumnsController {
     const stays = this._host.cardRightToLeft();
     const held = stays && run.grasped && this._end?.of === of && this._end;
     // One short of where the reader was put since is none to hold on to.
-    if (held && run.top * step + wide <= held.px) return held.px;
-    this._end = { px: run.reach(stays) + wide, of };
-    return this._end.px;
+    const px = run.reach(stays) + wide;
+    if (held && run.top * step + wide <= held.px) {
+      if (held.px !== px) run.waitForLift();
+      return held.px;
+    }
+    this._end = { px, of };
+    return px;
   }
 
   /** Writes where the columns drawn stand on their track, and how far that goes. */
@@ -679,8 +683,8 @@ export class ListColumnsController {
     // Of one width to whatever lays the card out, as in `_write`. Read before anything is written: laid
     // out with half of it, the track would end before where the reader is, and take them back there.
     const counted = this._host.calendarPx() - 2 * (PAD.start + PAD.end);
-    const reach = list.querySelector<HTMLElement>(':scope > .list-reach');
-    if (reach) put(reach, 'inset-inline-start', `${end - before - 1}px`);
+    const reach = list.parentElement?.querySelector<HTMLElement>(':scope > .list-reach');
+    if (reach) put(reach, 'inset-inline-start', `${end - 1}px`);
     put(list, 'width', `${own}px`);
     put(list, 'margin-inline-start', `${before}px`);
     put(list, 'margin-inline-end', `${counted - before - own}px`);

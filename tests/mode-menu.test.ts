@@ -1879,40 +1879,6 @@ describe('`narrow`', () => {
     expect(entries(await mount(lists, { width: 1000 }))).toEqual(['Agenda', 'Month']);
   });
 
-  it('draws what is picked in its menu, now and on the next load, with no switcher to its layout', async () => {
-    const raw = config({
-      config_version: 8,
-      view: 'month',
-      narrow: { view: 'agenda', below: 900 },
-      agenda: { mode: 'list' },
-      toolbar: { show: true, view_switcher: false, mode_button: true },
-    });
-    const drawn = (card: CardUnderTest) => [
-      card.effectiveView,
-      rows(card).find(({ on }) => on)?.mode,
-    ];
-    let card = await mount(raw, { width: 835 });
-    expect(card.effectiveView).toBe('list');
-    for (const [mode, view] of [
-      ['summary', 'list'],
-      ['day_cards', 'column'],
-      ['list', 'list'],
-      ['day_cards', 'column'],
-    ]) {
-      await open(card);
-      await pick(card, mode);
-      expect(drawn(card)).toEqual([view, mode]);
-      document.body.replaceChildren();
-      card = await mount(raw, { width: 835 });
-      await open(card);
-      expect(drawn(card)).toEqual([view, mode]);
-      await press(card, '.mode-button[aria-haspopup]');
-    }
-    // A wide card starts as it always does.
-    document.body.replaceChildren();
-    expect((await mount(raw, { width: 1000 })).effectiveView).toBe('month');
-  });
-
   const HOUSE = [...PEOPLE, { id: 'house', todo_lists: ['todo.house'] }];
   const segment = (view: string) => `.view-switcher-segment[data-view="${view}"]`;
   const pressed = (card: CardUnderTest) =>

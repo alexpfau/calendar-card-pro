@@ -174,9 +174,6 @@ export class ModesController {
   /** Where the card starts: open until a width says, or in the layout this device picked. */
   private _start: 'open' | 'wide' | 'narrow' | 'picked' = 'open';
 
-  /** The view this device keeps, where only a start that waits for the width may offer it. */
-  private _kept: Types.EffectiveView | undefined;
-
   /** Whether the author's start for this card is `narrow`'s, once a width has said so. */
   private _narrowHere: boolean | undefined;
 
@@ -236,7 +233,6 @@ export class ModesController {
     this._narrowHere = undefined;
     const stored = kept?.view;
     const view = stored !== undefined && this.offersView(stored) ? stored : undefined;
-    this._kept = view === undefined ? stored : undefined;
     this._picks = kept?.picks ?? NO_PICKS;
     // A choice from before the menu names Agenda's mode with the layout alone. Where the mode the card
     // opens in is drawn by the same view, it is that one.
@@ -255,16 +251,7 @@ export class ModesController {
     this._start = view === undefined ? 'open' : 'picked';
     this.decideStart(cardPx);
     this.settleShown();
-    return view ?? this.keptForNarrow;
-  }
-
-  /**
-   * The view this device picked in the layout `narrow` starts in, on a card that started so and offers
-   * no other way to it; undefined until the width is known.
-   */
-  get keptForNarrow(): Types.EffectiveView | undefined {
-    const view = this._kept;
-    return this._narrowHere && view !== undefined && this.offersView(view) ? view : undefined;
+    return view;
   }
 
   /** `narrow`'s start for this card, and the width it is for; undefined where it names none. */
@@ -291,7 +278,6 @@ export class ModesController {
     const narrow = this._narrow;
     this._narrowHere = narrow !== undefined && cardPx < narrow.below;
     if (this._start !== 'picked') this._start = this._narrowHere ? 'narrow' : 'wide';
-    if (this.keptForNarrow) this._start = 'picked';
     if (!narrow) return false;
     this.startTodos(true);
     if (this._narrowHere) {
@@ -524,7 +510,6 @@ export class ModesController {
   /** Forgets every pick and lets the width decide the start again, for a reset. */
   forgetPicks(cardPx: number | null): void {
     this._picks = NO_PICKS;
-    this._kept = undefined;
     this._said = null;
     this._start = 'open';
     this._narrowHere = undefined;
@@ -551,16 +536,15 @@ export class ModesController {
 
   /**
    * Whether viewers can bring a view on screen: a mode of a layout the switcher offers, or of the
-   * one the card opens in, by `narrow` where it started so.
+   * one the card opens in.
    */
   offersView(view: Types.EffectiveView): boolean {
     const { layout } = LAYOUT_OF[view];
-    const starts = [this._card ?? this._host.config(), this._startCard];
     return (
       this._host.todoSetup().kind !== 'todo-only' &&
       viewsOfModes(this._authored, layout).includes(view) &&
       (this._switcher.offersLayout(layout) ||
-        starts.some((card) => card && LAYOUT_OF[card.view].layout === layout))
+        LAYOUT_OF[(this._card ?? this._host.config()).view].layout === layout)
     );
   }
 

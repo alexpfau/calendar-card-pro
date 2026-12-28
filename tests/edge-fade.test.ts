@@ -386,6 +386,7 @@ describe('what a fade leaves alone', () => {
       },
     );
     const redraw = async () => {
+      watched.length = 0;
       const host = document.createElement('div');
       document.body.append(host);
       render(html`<section ${fadeEdges(DOWN)}></section>`, host);
@@ -398,7 +399,15 @@ describe('what a fade leaves alone', () => {
     expect(await redraw()).toEqual([true, false]);
     inSizeRound();
     expect(await redraw()).toEqual([false, true]);
+    // Its own size is watched from then on, as that of one drawn at any other time.
     vi.runAllTimers();
+    expect(watched).toHaveLength(1);
+    // One gone by then is left alone.
+    inSizeRound();
+    await redraw();
+    render(html``, document.body.lastElementChild as HTMLElement);
+    vi.runAllTimers();
+    expect(watched).toHaveLength(0);
     expect(await redraw()).toEqual([true, false]);
   });
 
