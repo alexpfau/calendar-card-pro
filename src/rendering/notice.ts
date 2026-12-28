@@ -45,6 +45,8 @@ export interface Notice {
   readonly about?: string;
   /** The event a drag moved, by where it stands now, and as its calendar returned it. */
   readonly moved?: { readonly key: MoveKey; readonly event: Types.CalendarEventData };
+  /** Whether it is still true; it goes at once when it isn't. */
+  readonly holds?: () => boolean;
 }
 
 /** The card that says it. */
@@ -52,7 +54,7 @@ export interface NoticeHost {
   readonly card: HTMLElement;
   readonly dark: boolean;
   readonly language: string;
-  /** Whether the card still shows the event it names, and may change it. */
+  /** Whether the card still shows the event it names, and may change it, and what it says is true. */
   readonly allows: () => boolean;
   /** Where the card draws the event it is about, which it never covers; undefined while out of sight. */
   readonly box?: () => Box | undefined;

@@ -51,6 +51,7 @@ import * as Constants from '../src/config/constants';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import * as Menu from '../src/rendering/menu';
+import * as DialogsLoader from '../src/utils/dialogs-loader';
 import * as Loader from '../src/utils/todos-loader';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year/index';
@@ -768,6 +769,25 @@ describe('lists that leave a mode no room (backlog item 763)', () => {
     expect(shown).toEqual([GOES('Full Month')]);
     await toggle(card);
     expect(shown).toEqual([GOES('Full Month'), GOES('Full Month')]);
+  });
+
+  it.each<[string, (card: Card) => Promise<void>]>([
+    ['a mode picked closes them', (card) => pickMode(card, 'full_month')],
+    ['◧ does', toggle],
+    ['another mode takes its place', (card) => pickMode(card, 'weeks')],
+  ])('takes back what it said once %s', async (_when, act) => {
+    const card = await mount(closed({ view: 'month' }), home());
+    await widen([card], 800);
+    const show = vi.spyOn(DialogsLoader.dialogsNow()!, 'showNotice').mockReturnValue(true);
+    await toggle(card);
+    expect(show.mock.calls.map(([, { text }]) => text)).toEqual([GOES('Full Month')]);
+    const [{ allows }] = show.mock.calls[0];
+    card.hass = { ...card.hass! };
+    await settle([card]);
+    expect(allows()).toBe(true);
+    await act(card);
+    await settle([card]);
+    expect(allows()).toBe(false);
   });
 
   it('says nothing of a Planner, which stays with what its menu offers', async () => {

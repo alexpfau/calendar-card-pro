@@ -8190,7 +8190,11 @@ class CalendarCardPro extends LitElement {
     if (!this.isUpdatePending) this._day.settleBack();
     this._pages.datesWereDrawn(!this.isUpdatePending);
     const leftToLists = this.isUpdatePending ? undefined : this._modes.modeLeftToLists();
-    if (leftToLists) this._notify({ text: leftToLists });
+    if (leftToLists) {
+      const beside = this._modes.modeDrawn;
+      const holds = () => this._drawsSidebar && this._modes.modeDrawn === beside;
+      this._notify({ text: leftToLists, holds });
+    }
     // The fold plan is the calendar body's, which the To-dos body reuses unchanged (spec §7.10).
     if (calendarShown) this._syncStartFoldFit();
     // After the fit check, which may fold the row again and bring the menu back.
@@ -9516,9 +9520,10 @@ class CalendarCardPro extends LitElement {
     if (!this.isConnected && this.overlayFrame?.tell) {
       return this.overlayFrame.tell(notice, left);
     }
-    const { text, action, event, moved } = notice;
+    const { text, action, event, moved, holds } = notice;
     // An event is named, and its Undo offered, for as long as the card would.
-    const allows = () => !moved || !(event || action) || this._edits.offersMove(moved.event);
+    const allows = () =>
+      (!holds || holds()) && (!moved || !(event || action) || this._edits.offersMove(moved.event));
     if (!allows()) return;
     const host: NoticeHost = {
       card: this,
