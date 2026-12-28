@@ -11,7 +11,9 @@
 import type { TemplateResult } from 'lit';
 
 import type { MonthController } from './month-controller';
+import { OwedStep, type OwedStepHost } from './owed-step';
 import type { PagesController } from './pages-controller';
+import type { StepPlace } from './swipe-controller';
 import type { SwitcherController } from './switcher-controller';
 import {
   type Opened,
@@ -29,10 +31,12 @@ import * as Paging from '../utils/paging';
 import { focusOn, guardPress } from '../utils/press-focus';
 
 /** What a visited month asks of the card. */
-export interface OpenedMonthHost {
+export interface OpenedMonthHost extends OwedStepHost {
   config(): Types.Config;
   /** Closes the day open in the month, going nowhere; the browser's Forward may bring it back. */
   closeOpenedDay(): void;
+  /** Draws the page asked for at once, with what the year holds of it, while its events are on their way. */
+  drawAhead(): void;
   fitConfig(): Types.Config;
   haString(key: string): string | undefined;
   isBeingEdited(): boolean;
@@ -42,7 +46,6 @@ export interface OpenedMonthHost {
   measuredWidthPx(): number | null;
   /** A day of the month Month is on. */
   monthShown(): Date;
-  queueArrival(): void;
   reconcileDock(switchingView: boolean): void;
   renderRoot(): HTMLElement | DocumentFragment | undefined;
   requestedView(): Types.EffectiveView;
@@ -51,6 +54,8 @@ export interface OpenedMonthHost {
   settleShown(): void;
   viewChoice(): Types.EffectiveView | null;
   setViewChoice(choice: Types.EffectiveView | null): void;
+  /** Whether the year is drawn once more before it stands where it stays. */
+  yearDrawsAgain(): boolean;
   /** What the switcher calls Year. */
   yearName(): string;
   /** The name of a month in the year drawn, which opens it. */
@@ -81,6 +86,12 @@ export class OpenedMonthController {
   /** The month visited last, which the browser's Forward opens again. */
   private _last: Date | null = null;
 
+  /** The step into the month or back out of it, still to be played once that is drawn and measured. */
+  private readonly _step = new OwedStep(this._host);
+
+  /** Where the year settled around a month's name last: Forward opens the month from there again. */
+  private _cameFrom: StepPlace | null = null;
+
   /** The month whose name takes focus once the year is drawn, and where the year stood. */
   private _focus: {
     readonly first: Date;
@@ -101,7 +112,8 @@ export class OpenedMonthController {
     isConnected: () => this._host.isConnected(),
     showAgain: () => {
       if (!this._behind && this._last && this._host.layoutView() === 'year') {
-        this._open(this._last, false);
+        this._open(this._last, false, this._cameFrom);
+        this._host.drawAhead();
       }
     },
     hide: () => {
@@ -123,15 +135,19 @@ export class OpenedMonthController {
    *
    * @param first - Its first day
    * @param keyboard - Whether a key opened it
+   * @param from - Its name, which was pressed, or undefined where it opens from elsewhere
    */
-  openMonth(first: Date, keyboard: boolean): void {
+  openMonth(first: Date, keyboard: boolean, from?: HTMLElement): void {
     if (this._host.isBeingEdited() || this._behind) return;
-    this._open(first, keyboard);
+    this._open(first, keyboard, from ? this._host.stepPlace(from) : null);
+    // First, so that Back leads to the year whatever becomes of the drawing.
     void dayHistory.opened(this._inHistory);
+    this._host.drawAhead();
   }
 
-  private _open(first: Date, keyboard: boolean): void {
+  private _open(first: Date, keyboard: boolean, at: StepPlace | null): void {
     const area = this._area;
+    this._step.askStep(true, at);
     this._behind = {
       choice: this._host.viewChoice(),
       page: this._pages.pageRequested,
@@ -147,7 +163,7 @@ export class OpenedMonthController {
         this._host.setViewChoice(this._host.config().view === 'month' ? null : 'month');
         this._host.settleShown();
       },
-      { fade: true },
+      { fade: false },
     );
     this._pages.sayDates();
     this._pages.goToDay(first);
@@ -185,7 +201,7 @@ export class OpenedMonthController {
     this._pages.goToPage(page === null ? null : Paging.pageStart(page));
     if (!stands) this._host.yearToDay(shown);
     this._focus = { first: shown, ring: keyboard, ...(stands && { at: { top, left } }) };
-    this._host.queueArrival();
+    this._step.askStep(false, null);
     this._guard(keyboard);
     this._host.requestUpdate();
     return true;
@@ -224,6 +240,7 @@ export class OpenedMonthController {
   private _letGo(): void {
     if (this._behind) this._last = this._monthNow(this._behind);
     this._behind = null;
+    this._step.dropStep();
     ignoreEscape(this._opened);
     this._unguard?.();
     this._unguard = undefined;
@@ -272,13 +289,19 @@ export class OpenedMonthController {
     return this._behind !== null && leaveOnEscape(ev, this._opened);
   }
 
+  /** Plays the step owed, once the card has drawn and measured (`OwedStep.playStep`). */
+  playStep(): void {
+    this._step.playStep();
+  }
+
   /** Puts focus on the month's name once the year is drawn. After every update. */
   monthUpdated(): void {
+    if (this._behind) this._step.stepDrawn();
     const focus = this._focus;
     if (!focus || this._host.layoutView() !== 'year') return;
     const area = this._area;
     // The year's file may still be on its way, as after a while on another page.
-    if (!area?.querySelector('.year')) return;
+    if (!area?.querySelector('.year') || this._host.yearDrawsAgain()) return;
     this._focus = null;
     if (focus.at) {
       area.scrollTop = focus.at.top;
@@ -296,6 +319,8 @@ export class OpenedMonthController {
       .map((each) => root?.querySelector<HTMLElement>(each))
       .find((each) => each);
     focusOn(name ?? instead ?? null, focus.ring);
+    this._cameFrom = name ? this._step.settleAround(name) : null;
+    this._step.stepDrawn();
   }
 
   /** Lets go of the page's keys as the card leaves it, as an opened day does. */

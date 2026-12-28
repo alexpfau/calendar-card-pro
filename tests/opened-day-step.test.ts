@@ -1,13 +1,15 @@
 /**
- * The motion of an opened day (backlog item 974): it grows out of what was pressed, and the view behind
- * settles back around the same date, whichever way leads there. Played once the card has measured what it
- * drew, over what is there by then.
+ * The motion of an opened day (backlog item 974) and of a month opened out of Year (backlog item 1024):
+ * it grows out of what was pressed, and the view behind settles back around the same date or name,
+ * whichever way leads there. Played once the card has measured what it drew, over what is there by then.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type DayForm, dayFormCard } from './helpers/day-press-forms';
 import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import { TIMING, UI } from '../src/config/constants';
+import { setYearImporter } from '../src/utils/year-loader';
+import * as YearFile from '../src/year';
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -26,7 +28,7 @@ interface Played {
   /** What shows before it starts: its first frame, where WebKit paints one a moment early. */
   readonly fill: FillMode | undefined;
   /** What the card drew as it began. */
-  readonly over: 'day' | 'view';
+  readonly over: 'day' | 'view' | 'month' | 'year';
 }
 
 /** The step last begun, 90 ms into it, and what ends it. */
@@ -42,7 +44,36 @@ let calm = false;
 const BOX = { left: 40, top: 210, right: 100, bottom: 230, width: 60, height: 20 };
 const AREA = { left: 10, top: 100, right: 410, bottom: 700, width: 400, height: 600 };
 
+/** The names of a year's months, each somewhere else: June's middle is at 100, 60 in the area. */
+const nameBox = (name: Element) => {
+  const at = MONTHS.findIndex((month) => name.getAttribute('aria-label')!.startsWith(month));
+  // A year drawn anew measures itself first, and has its months where they stay in its next draw.
+  const isPlaced = !placing?._year.yearDrawsAgain;
+  const top = isPlaced ? AREA.top + 10 * at : AREA.bottom;
+  return { ...BOX, left: 80, right: 140, top, bottom: top + 20 };
+};
+const MONTHS = ['March', 'April', 'May', 'June', 'July', 'August', 'September', 'October'].concat([
+  'November',
+  'December',
+  'January',
+  'February',
+]);
+
+/** The card whose year may still be placing its months. */
+let placing: Card['element'] | undefined;
+
 const holds = (element: Element, name: string) => element.classList.contains(name);
+
+const seen = (area: Element) =>
+  area.querySelector('.grid-day-body')
+    ? 'day'
+    : visiting
+      ? area.querySelector('.year')
+        ? 'year'
+        : 'month'
+      : 'view';
+/** Whether a test is about a month out of Year, and tells the two apart. */
+let visiting = false;
 
 /** Notes what the events area plays. */
 function animate(
@@ -57,7 +88,7 @@ function animate(
       at: first.transformOrigin ?? '',
       ms: options.duration,
       fill: options.fill,
-      over: this.querySelector('.grid-day-body') ? 'day' : 'view',
+      over: seen(this),
     });
   }
   const motion = {
@@ -75,7 +106,8 @@ beforeEach(() => {
   played = [];
   step = null;
   measured = [];
-  calm = false;
+  calm = visiting = false;
+  placing = undefined;
   vi.stubGlobal('matchMedia', () => ({
     matches: calm,
     addEventListener: () => {},
@@ -83,6 +115,7 @@ beforeEach(() => {
   }));
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     measured.push(step?.currentTime);
+    if (holds(this, 'year-month-name')) return nameBox(this) as DOMRect;
     return (holds(this, 'content-container') ? AREA : BOX) as DOMRect;
   });
   Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate });
@@ -288,5 +321,204 @@ describe('an opened day', () => {
     await passed();
     expect(card.day()).toBe('2026-03-17');
     expect(taken()).toEqual([]);
+  });
+});
+
+describe('a month opened out of Year', () => {
+  const YEAR = { view: 'year', views: ['agenda', 'month', 'year'] };
+  const INTO: Played = { ...IN, over: 'month' };
+  const BACK: Played = { ...OUT, over: 'year' };
+  /** Out of June's name, and around it; and around July's. */
+  const [JUNE, JULY] = ['100px 40px', '100px 50px'];
+
+  beforeEach(() => {
+    visiting = true;
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(900);
+    const file = { STAMP: 'YEAR_STAMP', install: () => YearFile };
+    setYearImporter((async () => file) as unknown as Parameters<typeof setYearImporter>[0]);
+  });
+  const year = async (mode = 'planner') => {
+    const card = await cardWithDays({ ...YEAR, year: { mode } });
+    placing = card.element;
+    taken();
+    return card;
+  };
+  const name = (card: Card, month = 'June 2026') =>
+    card.root.querySelector<HTMLElement>(`.year-month-name[aria-label^="${month}"]`)!;
+  const open = async (card: Card) => {
+    await card.clickOn(name(card));
+    await passed();
+  };
+
+  it.each(['planner', 'month_columns'])(
+    'grows out of its name as a day does out of its date, and the year settles around it: %s',
+    async (mode) => {
+      const card = await year(mode);
+      await open(card);
+      expect(card.marked()).toBe('Month');
+      expect(taken()).toEqual([{ ...INTO, at: JUNE }]);
+      await card.click('.day-way-back');
+      await passed();
+      expect(card.marked()).toBe('Year');
+      expect(taken()).toEqual([{ ...BACK, at: JUNE }]);
+    },
+  );
+
+  it.each([
+    ['Escape', (card: Card) => card.key('Escape')],
+    ['a key on the way back', async (card: Card) => card.element._visit.leaveMonth(true)],
+    [
+      'Year in the switcher',
+      (card: Card) => card.click('.view-switcher-segment[data-view="year"]'),
+    ],
+    ['the browser', async (card: Card) => card.element._visit._inHistory.hide()],
+  ])('is left by one step, by a key too: %s', async (_name, leave) => {
+    const card = await year();
+    // A key's click, which has no detail.
+    name(card).click();
+    await passed();
+    expect(taken()).toEqual([{ ...INTO, at: JUNE }]);
+    await leave(card);
+    await passed();
+    expect(taken()).toEqual([{ ...BACK, at: JUNE }]);
+  });
+
+  it('has the browser’s Forward open it from where the year settled', async () => {
+    const card = await year();
+    await open(card);
+    const { _inHistory: entry } = card.element._visit;
+    entry.hide();
+    await passed();
+    taken();
+    entry.showAgain();
+    await passed();
+    expect(card.marked()).toBe('Month');
+    expect(taken()).toEqual([{ ...INTO, at: JUNE }]);
+  });
+
+  it('has the year settle around the month turned to since', async () => {
+    const card = await year();
+    await open(card);
+    await card.click('.date-navigation-segment[aria-label^="Next"]');
+    await passed();
+    taken();
+    await card.key('Escape');
+    await passed();
+    expect(taken()).toEqual([{ ...BACK, at: JULY }]);
+  });
+
+  it('has it settle around its middle where it names no month any more', async () => {
+    const card = await year();
+    await open(card);
+    taken();
+    card.element._year.yearNameOf = () => undefined;
+    await card.key('Escape');
+    await passed();
+    expect(taken()).toEqual([{ ...BACK, at: 'center' }]);
+  });
+
+  it('has a day opened in it go back to it first, each by its own step', async () => {
+    const card = await year();
+    await open(card);
+    card.element._day.openDay(new Date(2026, 5, 17));
+    await passed();
+    await card.key('Escape');
+    await passed();
+    await card.key('Escape');
+    await passed();
+    expect(taken().map(({ over, scale }) => [over, scale])).toEqual([
+      ['month', UI.STEP_INTO_SCALE],
+      ['day', UI.STEP_INTO_SCALE],
+      ['month', UI.STEP_OUT_SCALE],
+      ['year', UI.STEP_OUT_SCALE],
+    ]);
+  });
+
+  it('gives way to the way back where that comes first, and stays still for less motion', async () => {
+    const card = await year();
+    await open(card);
+    const first = step!;
+    await card.key('Escape');
+    await passed();
+    expect([first.playState, step?.playState]).toEqual(['idle', 'running']);
+    taken();
+    calm = true;
+    await open(card);
+    await card.key('Escape');
+    await passed();
+    expect(card.marked()).toBe('Year');
+    expect(taken()).toEqual([]);
+  });
+
+  /** Has the calendar answer after so long. */
+  const answerAfter = (card: Card, wait: number) => {
+    const { callApi } = card.element.hass;
+    const slow = vi.fn(async (...of: unknown[]) => {
+      await new Promise((answer) => setTimeout(answer, wait));
+      return callApi(...of);
+    });
+    card.element.hass = { ...card.element.hass, callApi: slow };
+    return slow;
+  };
+  /** The heading's month, what a day of the days drawn says, and whether they are dimmed. */
+  const drawn = (card: Card, day: string) => [
+    card.heading()!.match(/[A-Z][a-z]+ \d{4}$/)?.[0],
+    [...card.root.querySelectorAll('.month-day')]
+      .map((each) => each.getAttribute('aria-label')!)
+      .find((label) => label.includes(day)),
+    card.root.querySelector('.page-pending') !== null,
+  ];
+
+  it.each([0, 300, 700, 1500])(
+    'grows with its own days and what the year holds of them, its events %i ms away',
+    async (wait) => {
+      const card = await year();
+      const asked = answerAfter(card, wait);
+      const april = ['April 2026', 'Wednesday, April 8, 2026, 1 event, Standup', false];
+      await card.clickOn(name(card, 'April 2026'));
+      expect([drawn(card, 'April 8'), taken().length]).toEqual([april, 1]);
+      for (const more of [100, 200, 400, 1000]) {
+        await vi.advanceTimersByTimeAsync(more);
+        await card.settle();
+        expect([drawn(card, 'April 8'), taken().length]).toEqual([april, 0]);
+      }
+      expect(asked).toHaveBeenCalledTimes(1);
+      expect(card.element._pagePartial).toBe(false);
+    },
+  );
+
+  it.each([
+    ['full_month', 'June 2026'],
+    // Its four weeks start on May 11.
+    ['weeks', 'May 2026'],
+    ['day_list', 'June 2026'],
+  ])(
+    'says of no day that it is empty before its own events are in, though the year has it so: %s',
+    async (mode, heading) => {
+      const card = await cardWithDays({ ...YEAR, month: { mode } });
+      const day = 'Wednesday, June 3, 2026';
+      answerAfter(card, 700);
+      await card.clickOn(name(card));
+      expect(drawn(card, day)).toEqual([heading, day, false]);
+      await vi.advanceTimersByTimeAsync(300);
+      expect(drawn(card, day)).toEqual([heading, day, false]);
+      await vi.advanceTimersByTimeAsync(3000);
+      await card.settle();
+      expect(drawn(card, day)).toEqual([heading, `${day}, No events`, false]);
+      expect(card.element._pagePartial).toBe(false);
+    },
+  );
+
+  it('has a month loaded whose days other weeks hold in part, though it is drawn already', async () => {
+    const card = await cardWithDays({ ...YEAR, month: { mode: 'weeks' } });
+    answerAfter(card, 700);
+    // Room for the weeks to scroll, which makes a page of what the weeks around today have loaded.
+    card.element._month._weeksFit = true;
+    const day = 'Wednesday, May 6, 2026';
+    await card.clickOn(name(card, 'May 2026'));
+    expect(drawn(card, day)).toEqual(['April 2026', day, false]);
+    await vi.advanceTimersByTimeAsync(3000);
+    await card.settle();
+    expect(drawn(card, day)).toEqual(['April 2026', `${day}, No events`, false]);
   });
 });

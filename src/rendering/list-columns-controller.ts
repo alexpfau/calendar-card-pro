@@ -53,9 +53,6 @@ import { textLengthIn } from '../utils/text-zoom';
  */
 const START = 8;
 
-/** The room a focus ring takes at a column's end. */
-const RING = 4;
-
 /** How much less than the calendar's the width is that the columns count for (`_write`). */
 const LESS = 48;
 
@@ -85,6 +82,8 @@ export interface ListColumnsHost extends ColumnsFitHost, ListRunHost {
   /** Whether the menu has Column List, or says what it waits for. */
   offersColumnList(): boolean;
   listLaneMode(): ViewConfig.ListLaneMode | null;
+  /** Whether the page shown is drawn before its own events are in. */
+  pageAhead(): boolean;
   /** Whether a calendar of the page shown has still to answer. */
   pagePartial(): boolean;
   pageRange(page: string | null, now?: Date): Paging.PageRange;
@@ -431,7 +430,7 @@ export class ListColumnsController {
     const { width, inView } = this._onTrack?.size ?? this._layout!;
     const step = width + Columns.COLUMN_GAP;
     const after = (this._area?.clientWidth ?? 0) - START - inView * step + Columns.COLUMN_GAP;
-    return { lead: START, trailFocused: Math.max(0, after - RING) };
+    return { lead: START, trailFocused: Math.max(0, after) };
   }
 
   //---------------------------------------------------------------------------
