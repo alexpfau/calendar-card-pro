@@ -89,8 +89,10 @@ In the visual editor it is **After These Days**, right under **Days To Show** on
 - **What counts as a height:** a `card_height`, a `height` for [the events area](#the-events-area), rows chosen in the
   **Layout** tab of a Sections dashboard, and full size. A maximum doesn't, and a [Column List](/features/column-list) always
   has one.
-- **‹, › and a swipe** go on from what is in view, so no day is skipped. **Today** comes back.
-- **On a phone** a List ends at the last of its `days_to_show`, and then the page scrolls. ‹ and › lead further.
+- **‹, › and a swipe** go on from what is in view, so no day is skipped. **Today** comes back. A List or a Summary without
+  the toolbar shows a small **Today** button once you have scrolled away.
+- **On a phone** a List and a Summary end at the last of their `days_to_show`, and then the page scrolls. ‹ and › lead
+  further. At full size they go on.
 
 It may differ by layout or mode, and the nearest line wins:
 
@@ -104,8 +106,9 @@ agenda:
 ::: details What It Does in Each Layout
 
 - **List, Column List and Summary** go on through the days. With `event_order: latest_first`, `skip_first_events` or a
-  compact limit, the card's or a calendar's, they keep pages, as these count from a page's first day. So does a Summary
-  without the toolbar's [date navigation](/features/header-toolbar#paging-through-dates).
+  compact limit, the card's or a calendar's, they keep pages, as these count from a page's first day. So do a List with
+  [lanes](/features/lanes) and a Column List without the toolbar's
+  [date navigation](/features/header-toolbar#paging-through-dates).
 - **[Month](/features/month-view)**: Weeks go on through the weeks, and the Day List through the days. Full Month turns by month.
 - **[Year](/features/year-view#all-twelve-months-at-once)**: the Planner goes on through the months; `off` shows one year at a
   time. Month Columns and Dates don't use it.

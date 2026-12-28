@@ -34,7 +34,7 @@ export interface SummaryHost {
   renderRoot(): HTMLElement | DocumentFragment;
   requestUpdate(): void;
   /** Whether the days scroll on without an end, so that only those around the reader are drawn. */
-  summaryRuns(): boolean;
+  daysRunOn(): boolean;
 }
 
 /** Where the date stands above its items, since the line beside it would be too short. */
@@ -358,7 +358,7 @@ export class SummaryController {
     // One whose first day isn't drawn by now stays where it went from there.
     const keyOn = (element: HTMLElement) => (element as LaterElement).calendarCardOnce?.key ?? '';
     const drawn = new Set(days.flatMap(({ own }) => own.map(keyOn)));
-    const isRun = this._host.summaryRuns();
+    const isRun = this._host.daysRunOn();
     const kept = new Map([...this._places].filter(([key]) => isRun && !drawn.has(key)));
     const homeless: LaterElement[] = [];
     const taken = new Map(

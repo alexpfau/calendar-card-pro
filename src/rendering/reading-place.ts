@@ -85,7 +85,7 @@ export interface ReadingPlaceHost {
   pageMoved(on: PageStand): boolean;
   pageStand(): PageStand;
   /** Whether those are Summary's, one under another. */
-  summaryRuns(): boolean;
+  daysRunOn(): boolean;
   pageRequested(): string | null;
   renderRoot(): HTMLElement | DocumentFragment;
   /** The day of the search result ringed now, `YYYY-MM-DD`, or null. */
@@ -575,7 +575,7 @@ export class ReadingPlace {
 
   /**
    * Scrolls the events area, the only thing here that does. Days that scroll on by themselves have a place
-   * of their own, which nothing writes but they (`list-run.ts`, `summary-run.ts`): what is written over it
+   * of their own, which nothing writes but they (`list-run.ts`, `days-run.ts`): what is written over it
    * would read as a hand's.
    *
    * @param area - The area
@@ -583,7 +583,7 @@ export class ReadingPlace {
    * @param across - How far sideways, alike
    */
   private _put(area: Element, top: number | null, across: number | null = null): void {
-    if (top !== null && !this._host.summaryRuns()) area.scrollTop = top;
+    if (top !== null && !this._host.daysRunOn()) area.scrollTop = top;
     if (across !== null && !this._host.columnsRun()) area.scrollLeft = across;
   }
 
@@ -735,7 +735,7 @@ export class ReadingPlace {
     const now = this._host.focusedInCard();
     if (!keyed || (now ? now !== keyed.on : keyed.on.isConnected)) return;
     // Days that scroll on have some drawn before those in view, and take the keyboard themselves.
-    if (this._host.summaryRuns()) return;
+    if (this._host.daysRunOn()) return;
     const listed = form.startsWith('list');
     if (now && (!listed || this._rowOf(now)?.day === keyed.day)) {
       this._reveal(now as HTMLElement, !DATES.some((on) => now.matches(on)));
@@ -782,7 +782,7 @@ export class ReadingPlace {
       const listed = /^(month|year)/.test(this._host.form())
         ? undefined
         : all(`.content-container ${EVENT}`).find(
-            (each) => tapTargetOn(each) && (!this._host.summaryRuns() || this._shows(each)),
+            (each) => tapTargetOn(each) && (!this._host.daysRunOn() || this._shows(each)),
           );
       go(this._find(place.event) ?? now ?? listed);
     } else if (place.date !== undefined) {

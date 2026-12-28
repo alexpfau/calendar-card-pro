@@ -25,6 +25,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FROZEN_NOW, buildConfig } from './fixtures';
 import type * as Types from '../src/config/types';
 import * as Render from '../src/rendering/render';
+import { cardStyles } from '../src/rendering/styles';
 import * as EventUtils from '../src/utils/events';
 
 /** One event a day across a month boundary, so week and month boundaries both occur. */
@@ -191,3 +192,12 @@ describe('week numbers bring their own row', () => {
     expect(withNumbers.querySelectorAll('.separator')).toHaveLength(3);
   });
 });
+
+it.each(['separator', 'week-separator', 'month-separator'])(
+  'draws a %s no wider than the days, from its margin on',
+  (line) => {
+    const [, own] = cardStyles.cssText.match(new RegExp(`\\n  \\.${line} \\{([^}]*)\\}`))!;
+    expect(own).toMatch(/margin-inline-start: 8px/);
+    expect(own).not.toMatch(/width/);
+  },
+);

@@ -332,7 +332,7 @@ export function releaseCardItself(card: HTMLElement | null): void {
  * @param listColumns Whether List's days stand in columns (`list-in-columns`), or in more of them
  * than are in view, which the events area scrolls sideways (`columns-scroll`), as they are held to
  * pages (`scroll`) or scroll on without an end (`run`, `columns-run`); or that Agenda's Summary does,
- * down the area (`summary`, `summary-runs`)
+ * down the area (`summary`, `days-run-on`)
  * @param nowNext Now & Next above the days (`now-next.ts`), null where the page on screen has
  * none, and undefined on a card without it, which keeps the header's nodes as they are
  * @param holdControl The button that runs the card's hold for the keyboard, where no other control does
@@ -456,8 +456,8 @@ export function renderMainCardStructure(
   // where it scrolls up and down with nothing in it that takes focus (backlog item 759). Named as a
   // group there, so a screen reader says what the stop is, and wherever more waits past an edge.
   const columnsScroll = listColumns === 'scroll' || listColumns === 'run';
-  const summaryRuns = listColumns === 'summary';
-  const scrollsHere = daysScroll || lanesScroll || columnsScroll || summaryRuns || scrollsAlone;
+  const daysRunOn = listColumns === 'summary';
+  const scrollsHere = daysScroll || lanesScroll || columnsScroll || daysRunOn || scrollsAlone;
   const scrollStop = scrollsHere ? '0' : nothing;
   const fades = fadeEdges({
     axis: columnsScroll ? 'x' : daysScroll || lanesScroll ? 'both' : 'y',
@@ -465,8 +465,8 @@ export function renderMainCardStructure(
     group: scrollsHere,
     // A card that is a button itself holds no landmark.
     region: !isCardButton,
-    pins: areaPins,
-    ...(summaryRuns && { before: WEEKS_DRAWN.before }),
+    // Nothing stays over days that scroll on, whose every part would be styled anew for its ground.
+    ...(daysRunOn ? { before: WEEKS_DRAWN.before } : { pins: areaPins }),
   });
   // `viewCssClass` returns '' for list view, so the filter is what keeps a stray
   // separator out of the class attribute. `swipe-paging` only while a swipe pages the card,
@@ -479,7 +479,7 @@ export function renderMainCardStructure(
     weatherStale ? 'weather-stale' : '',
     lanesScroll ? 'lanes-scroll' : '',
     daysScroll ? 'days-scroll' : '',
-    summaryRuns ? 'summary-runs' : listColumns ? 'list-in-columns' : '',
+    daysRunOn ? 'days-run-on' : listColumns ? 'list-in-columns' : '',
     columnsScroll ? 'columns-scroll' : '',
     listColumns === 'run' ? 'columns-run' : '',
   ]
@@ -1587,7 +1587,7 @@ function ownWeatherLine(config: Types.Config, lane?: LaneRender.LaneOfEvent): bo
  *   (`ViewConfig.daySeparatorRule`)
  * @returns The rule, or nothing
  */
-function renderDaySeparator(
+export function renderDaySeparator(
   config: Types.Config,
   prevDay?: Types.EventsByDay,
   boundaryInfo?: { isNewWeek: boolean; isNewMonth: boolean },

@@ -526,7 +526,7 @@ export class ScrollController {
     // watches nothing. A Summary that scrolls on is a stop anyway, and has days to look through.
     const candidate =
       area !== null &&
-      !area.querySelector(':scope > :is(.calendar-card, .summary-run)') &&
+      !area.querySelector(':scope > :is(.calendar-card, .days-run)') &&
       !holdsFocusable(area);
     this._watchArea(candidate ? area : null);
     const alone = candidate && area.scrollHeight - area.clientHeight > 1;
