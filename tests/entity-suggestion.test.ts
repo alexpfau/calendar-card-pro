@@ -88,7 +88,7 @@ const everything = {
       day_cards: { event_background_opacity: 15 },
     },
     time_grid: { lanes: true },
-    month: { day_list: { narrow_card_max_height: '520px' }, weekday_font_size: '14px' },
+    month: { day_list: { narrow_card_max_height: '632px' }, weekday_font_size: '14px' },
   },
 };
 

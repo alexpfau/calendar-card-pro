@@ -2235,7 +2235,12 @@ function everythingOptions(
       day_cards: { event_background_opacity: 15, ...dateWeather() },
     },
     time_grid: { lanes: true, ...dateWeather() },
-    month: { weekday_font_size: '14px', day_list: { narrow_card_max_height: '520px' } },
+    month: {
+      weekday_font_size: '14px',
+      // A narrow month grows with its day's list, up to ten rows of a section. Six weeks under a toolbar
+      // of two rows take about 480px, so in much less a day is nothing but "+1 more".
+      day_list: { narrow_card_max_height: '632px' },
+    },
     ...(weatherEntity ? { weather_entity: weatherEntity } : {}),
     ...(lists.length ? { todos: { sidebar: 'open' } } : {}),
   };
