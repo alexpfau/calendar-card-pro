@@ -352,8 +352,9 @@ event, by `event-moves.ts` (`moveEvent`). Every write then goes through
   other days than the series has.
 
   A wrong guess here deletes dates, so whatever isn't certain goes as the draft writes it: dates
-  read that don't make up the count, a series kept in another time zone, a rule with more than one
-  time a day, one the popover can't show on another day, one with a count changed the day after another of its dates, an end chosen anew, and every other integration. Keep it that way. No row tells how a file
+  read that don't make up the count, a count changed the day after another of its dates, a rule with
+  more than one time a day, one the popover can't show on another day, a series kept in another time
+  zone, an end chosen anew, and every other integration. Keep it that way. No row tells how a file
   stores its series: not its identifier either, and up to 14.4 one kept in a zone, which refuses a
   `COUNT`, would take an `UNTIL` and lose the day before.
   `tests/popover-series-end.test.ts` names the versions tried.
