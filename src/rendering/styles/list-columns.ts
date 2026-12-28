@@ -1,6 +1,6 @@
 /**
  * List's days in columns (`rendering/list-columns.ts`): the flat run of days wrapped into columns,
- * the dates at their top, the date that goes on, and the line at a column's foot.
+ * the dates at their top, and the date that goes on.
  * Its place in the card's one stylesheet (`styles.ts` › `PIECES`) is part of the cascade.
  */
 
@@ -63,7 +63,6 @@ export const listColumnsStyles: CSSResult = css`
     display: flex;
     flex-flow: column wrap;
     align-content: flex-start;
-    position: relative;
     box-sizing: border-box;
     padding-inline-start: 8px;
   }
@@ -158,25 +157,6 @@ export const listColumnsStyles: CSSResult = css`
 
   .again-rule:dir(rtl)::after {
     transform: rotate(-45deg);
-  }
-
-  /* ===== The foot ===== */
-
-  .list-foot {
-    position: absolute;
-    bottom: 0;
-    height: 18px;
-    overflow: hidden;
-    color: var(--secondary-text-color);
-    font-size: 12px;
-    line-height: 18px;
-    text-align: end;
-    white-space: nowrap;
-    visibility: hidden;
-  }
-
-  .list-foot.last-in-view {
-    visibility: visible;
   }
 
   /* ===== What lies past the days at either end ===== */

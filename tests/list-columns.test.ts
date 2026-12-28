@@ -138,7 +138,7 @@ describe('everything in view', () => {
 describe('filling columns', () => {
   /** Columns that scroll, this tall above the line at their foot. */
   const fill = (of: Columns.DayHeights[], height: number) =>
-    read(Columns.planScrolling(of, height + Columns.COLUMN_FOOT), of);
+    read(Columns.planScrolling(of, height), of);
 
   it('starts a day only where its date and first two items fit, or all of it', () => {
     const of = days(rows(3), rows(3));
@@ -191,7 +191,7 @@ describe('filling columns', () => {
   it('keeps every row once and in order, at any height', () => {
     const of = days(rows(7), rows(1), [30, 90, 210, 40], rows(12), rows(2));
     for (let height = 20; height < 900; height += 7) {
-      const seen = Columns.planScrolling(of, height + Columns.COLUMN_FOOT)
+      const seen = Columns.planScrolling(of, height)
         .columns.flat()
         .flatMap(({ day, from, to }) =>
           Array.from({ length: to - from }, (_, at) => `${day}.${from + at}`),
@@ -202,12 +202,12 @@ describe('filling columns', () => {
 });
 
 describe('columns that scroll', () => {
-  it('are as tall as the room, the line at their foot kept free', () => {
+  it('are as tall as the room, and filled to its end', () => {
     const of = days(rows(4), rows(4), rows(4));
-    const plan = Columns.planScrolling(of, 218);
-    expect(plan).toMatchObject({ scrolls: true, height: 218 });
+    const plan = Columns.planScrolling(of, 200);
+    expect(plan).toMatchObject({ scrolls: true, height: 200 });
     expect(read(plan, of)).toEqual(['0', '1', '2']);
-    expect(read(Columns.planScrolling(of, 217), of).length).toBeGreaterThan(3);
+    expect(read(Columns.planScrolling(of, 199), of).length).toBeGreaterThan(3);
   });
 
   it('are as few as they can be, before a day keeps its last item company', () => {
@@ -227,7 +227,7 @@ describe('single items', () => {
   /** In three columns 384px high, as many as are in view and where they scroll. */
   const both = (of: Columns.DayHeights[]) => [
     read(Columns.planInView(of, 3, 384, true)!, of),
-    read(Columns.planScrolling(of, 384 + Columns.COLUMN_FOOT), of),
+    read(Columns.planScrolling(of, 384), of),
   ];
 
   it('have no column of their own where the one before could take them', () => {
@@ -309,9 +309,7 @@ describe('single items', () => {
       const [scrolling] = all
         .filter(({ height }) => height <= 384)
         .sort(order((it) => [it.dates, it.columns, it.lone, ...fullest(it)]));
-      expect(judge(of, Columns.planScrolling(of, 384 + Columns.COLUMN_FOOT).columns)).toEqual(
-        scrolling,
-      );
+      expect(judge(of, Columns.planScrolling(of, 384).columns)).toEqual(scrolling);
 
       let before: Judged | undefined;
       for (const room of [300, 384, 460, 614]) {
