@@ -549,16 +549,6 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
     },
   },
 
-  /**
-   * When Too Narrow, on Columns' and Grid's pages: one choice over `min_days_to_show` and
-   * `min_days_fallback` in the layout's block (`ViewConfig.narrowFit`). Shown as the configuration
-   * reads, never written by reading it, so a combination stays as written. A pick writes its
-   * choice: fewer days keeps a floor already below the day count and otherwise leaves it to the
-   * layout's default; a list writes the floor at the day count; scrolling sideways keeps a floor
-   * already below the day count, which Down To then edits, and otherwise keeps every day, writing
-   * the floor at the day count where the layout's own would shed (Grid's is one). Below the floor,
-   * the days keep `min_day_width` and scroll (backlog item 663).
-   */
   // Go to the Next Day: the option's two words and a time of one's own, which starts from the last
   // hour shown, so choosing it moves nothing yet.
   next_day_mode: {
@@ -592,6 +582,16 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
     },
   },
 
+  /**
+   * When Too Narrow, on Columns' and Grid's pages: one choice over `min_days_to_show` and
+   * `min_days_fallback` in the layout's block (`ViewConfig.narrowFit`). Shown as the configuration
+   * reads, never written by reading it, so a combination stays as written. A pick writes its
+   * choice: fewer days keeps a floor already below the day count and otherwise leaves it to the
+   * layout's default; a list writes the floor at the day count; scrolling sideways keeps a floor
+   * already below the day count, which Down To then edits, and otherwise keeps every day, writing
+   * the floor at the day count where the layout's own would shed (Grid's is one). Below the floor,
+   * the days keep `min_day_width` and scroll (backlog item 663).
+   */
   narrow_fit: {
     configKeys: ['min_days_fallback', 'min_days_to_show'],
     derive: (config, view) =>

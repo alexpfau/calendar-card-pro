@@ -152,6 +152,7 @@ describe('Layout panel structure', () => {
       'Viewers Can Turn Lanes On & Off',
       'First Hour',
       'Last Hour',
+      'Go to the Next Day',
       'Grid Lines Every',
       'Height Per Hour',
       'Hour Label Width',
