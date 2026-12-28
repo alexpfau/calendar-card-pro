@@ -12,6 +12,7 @@ import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { aroundTitle } from './helpers/around-title';
 import { declarations } from './helpers/css-declarations';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
@@ -121,7 +122,9 @@ function rectOf(element: Element): DOMRect {
   if (element.matches('.toolbar-heading-end')) {
     return docked ? new DOMRect(700, 60, 148, 40) : new DOMRect(600, 60, 248, 40);
   }
-  if (element.matches('.toolbar-identity')) return new DOMRect(docked ? 312 : 40, 60, 200, 40);
+  if (element.matches('.toolbar-identity, .toolbar-identity > .card-header')) {
+    return new DOMRect(docked ? 312 : 40, 60, 200, 40);
+  }
   if (element.matches('.content-container, .todo-pane')) {
     return new DOMRect(docked ? 304 : 32, 110, 520, 420);
   }
@@ -207,19 +210,28 @@ async function mount(at: Home, config: Record<string, unknown> = {}): Promise<Ca
 const $ = <T extends HTMLElement = HTMLElement>(card: Card, selector: string) =>
   card.shadowRoot!.querySelector<T>(selector);
 
-function expectArrival(target: Element | null, offset = 0, axis = 'X') {
+/** What played: one arrival, on one element or, in step, on the pieces it is made of. */
+function expectArrival(target: Element | Element[] | null, offset = 0, axis = 'X') {
   expect(target).not.toBeNull();
-  expect(played.map((each) => each.target)).toEqual([target]);
-  expect(played[0].keyframes).toEqual(
-    offset
-      ? [
-          { opacity: 0.25, transform: `translate${axis}(${offset}px)` },
-          { opacity: 1, transform: `translate${axis}(0)` },
-        ]
-      : [{ opacity: 0.25 }, { opacity: 1 }],
-  );
-  expect(played[0].options).toEqual({ duration: 220, easing: 'ease-out', fill: 'backwards' });
+  const targets = [target!].flat();
+  expect(new Set(played.map((each) => each.target))).toEqual(new Set(targets));
+  expect(played).toHaveLength(targets.length);
+  for (const { keyframes, options } of played) {
+    expect(keyframes).toEqual(
+      offset
+        ? [
+            { opacity: 0.25, transform: `translate${axis}(${offset}px)` },
+            { opacity: 1, transform: `translate${axis}(0)` },
+          ]
+        : [{ opacity: 0.25 }, { opacity: 1 }],
+    );
+    expect(options).toEqual({ duration: 220, easing: 'ease-out', fill: 'backwards' });
+  }
 }
+
+/** The card's body around its title, which stands where it stood. */
+const around = (card: Card) =>
+  aroundTitle($(card, 'ha-card > :is(.todo-view, .todo-dock, .content-container)')!);
 
 /**
  * Presses as the keyboard and assistive technology do: Space or Enter on the focused control
@@ -1206,8 +1218,8 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     await pressFrame(card, '[data-view="todos"]');
     played.length = 0;
     await pressFrame(card, '[data-view="month"]');
-    expect(on($(card, '.todo-sidebar'))).toEqual([]);
-    expectArrival($(card, 'ha-card > .todo-dock'), -20);
+    expectArrival(around(card), -20);
+    expect(on($(card, '.todo-sidebar'))).toHaveLength(1);
   });
 
   it('slides the rail with the pane, its title inside it, in the To-dos view', async () => {
@@ -1263,12 +1275,12 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     const card = await mount(home());
     played.length = 0;
     await pressFrame(card, '[data-view="todos"]');
-    expectArrival($(card, 'ha-card > .todo-view'), 20);
+    expectArrival(around(card), 20);
 
     // A layout other than the one left, picked from To-dos: the body moves once, to the left.
     played.length = 0;
     await pressFrame(card, '[data-view="agenda"]');
-    expectArrival($(card, 'ha-card > .todo-dock'), -20);
+    expectArrival(around(card), -20);
 
     // Between two calendar layouts, only the days move. The list is on Month's right in RTL.
     $(card, '.view-switcher')!.style.direction = 'rtl';
@@ -1287,7 +1299,7 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     await settle([card]);
     played.length = 0;
     await pressFrame(card, '.view-switcher.split > [data-view="todos"]');
-    expectArrival($(card, 'ha-card > .todo-view'), 20);
+    expectArrival(around(card), 20);
 
     played.length = 0;
     await pressFrame(card, '.view-switcher-pill');
@@ -1346,7 +1358,7 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
 
     played.length = 0;
     await pressFrame(card, '[data-view="todos"]');
-    expectArrival($(card, 'ha-card > .todo-view'), 20);
+    expectArrival(around(card), 20);
     expect($(card, '.todo-card-head img')?.getAttribute('decoding')).toBe('sync');
   });
 
@@ -1372,7 +1384,7 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
       expect($(card, 'ha-card > .todo-view')).not.toBeNull();
       expect($(card, '.todo-rail [aria-current="true"]')?.dataset.at).toBe('today');
       expect(on($(card, '.todo-pane'))).toEqual([]);
-      expectArrival($(card, 'ha-card > .todo-view'), offset);
+      expectArrival(around(card), offset);
     },
   );
 
@@ -1383,7 +1395,7 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     played.length = 0;
     await pressFrame(calendar, '.reset-button');
     expect($(calendar, 'ha-card > .todo-view')).toBeNull();
-    expectArrival($(calendar, 'ha-card > :is(.todo-dock, .content-container)'));
+    expectArrival(around(calendar));
     calendar.remove();
 
     const todos = await mount(home(), { toolbar, view: 'todos' });
@@ -1392,7 +1404,7 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     await pressFrame(todos, '.reset-button');
     const body = $(todos, 'ha-card > .todo-view');
     expect(body).not.toBeNull();
-    expectArrival(body);
+    expectArrival(around(todos));
   });
 
   it('fades in the form Month takes as ◧ opens and closes the sidebar beside it (backlog item 607)', async () => {

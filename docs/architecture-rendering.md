@@ -665,7 +665,8 @@ state on the card and nowhere else.
   in and out runs through `_open` and `_leave`, which note the step. It begins right after the draw, in
   the same task (`CalendarCardPro.performUpdate` › `playStep`), so no frame can paint the day at rest
   first, whatever asked for the draw. Where the lists beside the calendar come or go with it, they are in
-  what grows or settles. A scaled box measures otherwise, so a later draw finds the step held
+  what grows or settles, around the card's title where that stays in its place. A scaled box measures
+  otherwise, so a later draw finds the step held
   where it ends (`SwipeController.atRest`), and the card draws once more when it is over. Without motion
   the day and the view are simply there, and a full-size card that opens on a day grows by itself.
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one

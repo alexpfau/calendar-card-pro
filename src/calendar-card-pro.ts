@@ -2367,7 +2367,7 @@ class CalendarCardPro extends LitElement {
       kept: (stored) => this._kept(stored),
       detailsParams: (event, color, origin) => this._detailsParams(event, color, origin),
       drawnHidden: () => this._calendarFilter.drawnHidden,
-      bodyDrawn: () => this._swipe.body,
+      stands: () => this._swipe.stands,
       viewArrives: () => this._swipe.moves,
       drawsDay: () => this._day.dayDrawn !== null,
       effectiveConfig: () => this.effectiveConfig,
@@ -5886,6 +5886,7 @@ class CalendarCardPro extends LitElement {
   protected override performUpdate(): void {
     this._swipe.atRest(() => super.performUpdate());
     this._day.playStep();
+    this._swipe.syncPieces();
   }
 
   /**

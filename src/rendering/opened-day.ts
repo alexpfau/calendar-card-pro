@@ -25,7 +25,7 @@ import type { RowPlace } from './list-columns-controller';
 import * as MonthRender from './month';
 import type { MonthController } from './month-controller';
 import type { PagesController } from './pages-controller';
-import type { StepPlace } from './swipe-controller';
+import type { StepPlace, Stood } from './swipe-controller';
 import * as Toolbar from './toolbar';
 import {
   type Opened,
@@ -132,10 +132,10 @@ export interface OpenedDayHost {
     focusRinged?: boolean,
     returnToAnchor?: boolean,
   ): void;
-  /** What stands under the toolbar's row (`SwipeController.body`). */
-  bodyDrawn(): Element | null;
+  /** What a change of view may leave standing, as it stands now (`SwipeController.stands`). */
+  stands(): Stood;
   /** Plays the step into a day or out of one over what is drawn now (`SwipeController.playStep`). */
-  playStep(into: boolean, at: StepPlace | null, stood: Element | null): void;
+  playStep(into: boolean, at: StepPlace | null, stood: Stood): void;
   /** The card's shadow root, from its first time on the page on. */
   renderRoot(): HTMLElement | DocumentFragment | undefined;
   requestUpdate(): void;
@@ -148,7 +148,7 @@ export interface OpenedDayHost {
 interface Step {
   readonly into: boolean;
   at: StepPlace | null;
-  readonly stood: Element | null;
+  readonly stood: Stood;
 }
 
 /** Where focus goes once the card has drawn what it was asked for. */
@@ -367,7 +367,7 @@ export class OpenedDayController {
     const again = this._cameFrom?.day === key ? this._cameFrom.at : null;
     const at = from ? this._placeOf(from) : again;
     this._cameFrom = { day: key, at };
-    this._step = { into: true, at, stood: this._host.bodyDrawn() };
+    this._step = { into: true, at, stood: this._host.stands() };
     if (this._host.layoutView() === 'year') this._host.yearOpensDay(from);
     this._onScreen = false;
     this._broughtTo = null;
@@ -422,7 +422,7 @@ export class OpenedDayController {
 
   /** Goes back, drawn first: what the browser's history owes for it is the caller's. */
   private _leave(keyboard: boolean): boolean {
-    const stood = this._host.bodyDrawn();
+    const stood = this._host.stands();
     const day = this._close();
     if (!day) return false;
     this._step = { into: false, at: null, stood };

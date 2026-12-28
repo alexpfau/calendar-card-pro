@@ -181,6 +181,11 @@ device's choice, else `view`) and the effective view the width fit makes of it (
 - **What is new** is told by comparing, in one place for every change, a day's step included
   (`SwipeController._arriving`): all that stands under the toolbar's row where another element took its
   place, as to or from To-do or as the lists beside the calendar come or go, else the days alone.
+  What is the same words in the same place stands still, which is the card's title over the heading: it
+  starts on the same pixel in every layout and in To-do, so what moves there moves around it
+  (`_pieces`), and only a title that starts somewhere else, as over a column beside the lists and then
+  over the whole card, comes with its heading. A draw before the first frame can still change that, as
+  To-do's rail does on a card too low for it, and begins the motion again (`syncPieces`).
   A pick the width still draws as List animates nothing. Reset fades in only what it draws anew: the
   other body, or the days on
   another layout or page, never the calendars it only shows again.

@@ -20,9 +20,11 @@ import {
   askForLess,
   card$,
   drawnAs,
+  letBegin,
   mounted,
   pickEntry,
   pickMode,
+  placeTitle,
   rest,
   shardWalks,
   taken,
@@ -229,6 +231,61 @@ describe('where the lists come or go with it', () => {
     inside(card)._sidebarShown = true;
     await rest(card);
     expect(taken()).toMatchObject([{ part: 'todo-dock', from: 'in place at 0.25', ms: 220 }]);
+  });
+});
+
+describe("the card's title, over the heading", () => {
+  const inTodo = (title: Element) => title.closest('.todo-view') !== null;
+  /** What played on the way to To-do and back to Month, and whether the title went along. */
+  const thereAndBack = async (card: Card) => {
+    taken();
+    await pickEntry(card, 'todos');
+    const there = taken();
+    letBegin();
+    await pickEntry(card, 'month');
+    return [...there, ...taken()].map(({ part, title }) => `${part} ${title}`);
+  };
+
+  it.each([
+    ['in the same place', { left: 16, width: 180 }, { left: 16, width: 180 }, 'still'],
+    ['wrapped otherwise from there', { left: 16, width: 180 }, { left: 16, width: 368 }, 'still'],
+    ['somewhere else', { left: 289, width: 100 }, { left: 16, width: 368 }, 'along'],
+    ['a line lower', { left: 16, width: 180 }, { left: 16, width: 180, top: 82 }, 'along'],
+  ] as const)('%s: moves only where it is new', async (_name, month, todos, title) => {
+    const card = await mounted('open', 1000);
+    placeTitle((at) => (inTodo(at) ? todos : month));
+    expect(await thereAndBack(card)).toEqual([`todo-view ${title}`, `todo-dock ${title}`]);
+  });
+
+  it('is told right to left by its right edge', async () => {
+    const card = await mounted('open', 1000);
+    $(card, 'ha-card')!.style.direction = 'rtl';
+    placeTitle((at) => (inTodo(at) ? { left: 16, width: 368 } : { left: 204, width: 180 }));
+    expect(await thereAndBack(card)).toEqual(['todo-view still', 'todo-dock still']);
+  });
+
+  it('goes by the last draw before the first frame, and by none after it', async () => {
+    const card = await mounted('open', 1000);
+    let left = 289;
+    placeTitle((at) => ({ left: inTodo(at) ? left : 289, width: 100 }));
+    const again = async () => {
+      (card as unknown as { requestUpdate(): void }).requestUpdate();
+      await rest(card);
+      return taken().map(({ part, title }) => `${part} ${title}`);
+    };
+    taken();
+    await pickEntry(card, 'todos');
+    expect(taken()).toMatchObject([{ part: 'todo-view', title: 'still' }]);
+    // To-do drops its rail on a card too low for it.
+    left = 16;
+    expect(await again()).toEqual(['todo-view along']);
+    // Its own slide is no other place.
+    expect(await again()).toEqual([]);
+    left = 289;
+    expect(await again()).toEqual(['todo-view still']);
+    letBegin();
+    left = 16;
+    expect(await again()).toEqual([]);
   });
 });
 
