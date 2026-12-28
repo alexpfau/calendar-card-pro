@@ -221,6 +221,7 @@ import { loadIntlLocaleData } from '../../translations/intl-locale-data';
 import * as LanguageCodes from '../../translations/language-codes';
 import { configuredCalendarName } from '../../utils/calendar-names';
 import * as EntityColors from '../../utils/entity-colors';
+import { parseTimeOfDay } from '../../utils/grid-hours';
 import * as Helpers from '../../utils/helpers';
 import * as Logger from '../../utils/logger';
 import * as PersonPictures from '../../utils/person-pictures';
@@ -4634,7 +4635,7 @@ export class CalendarCardProEditor extends LitElement {
       : undefined;
     const lastHour = field.id === 'layout:time_grid.end_time';
     const endOfDay = lastHour && hour === '24:00';
-    const clock = endOfDay || (hour !== '24:00' && SplitReview.gridMinuteOf(hour) !== null);
+    const clock = endOfDay || (hour !== '24:00' && parseTimeOfDay(hour) !== null);
     const clockRoute = clock ? Navigation.routeKey(this._nav.route) : undefined;
     const heldEmpty = this._emptyGridHour?.slot === slot && this._emptyGridHour.hour === hour;
     const schema = this._intern(
@@ -4772,7 +4773,7 @@ export class CalendarCardProEditor extends LitElement {
               if (next === '' || next === undefined) {
                 this._emptyGridHour = { slot, hour, route: clockRoute };
               }
-              if (next === '24:00' || SplitReview.gridMinuteOf(next) === null) {
+              if (next === '24:00' || parseTimeOfDay(next) === null) {
                 event.stopPropagation();
                 return;
               }

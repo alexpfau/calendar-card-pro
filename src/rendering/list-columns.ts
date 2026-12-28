@@ -14,7 +14,7 @@ import { repeat } from 'lit/directives/repeat.js';
 
 import type * as Activation from './activation';
 import type { RunEdge } from './list-days';
-import { type ListDayLead, listDayLead, renderDay } from './render';
+import { type ListDayLead, acrossYears, listDayLead, renderDay } from './render';
 import { todoLeaves } from './todo-seam';
 import { stopCardGesture } from './toolbar';
 import type * as Types from '../config/types';
@@ -181,28 +181,8 @@ type Item =
       readonly bottom: boolean;
       readonly opens: boolean;
     }
-  | { readonly key: string; readonly foot: Types.EventsByDay; readonly column: number }
   | { readonly key: string; readonly note: EdgeNote; readonly earlier: boolean }
   | { readonly key: string };
-
-/** The line under a column that says its last day goes on in the next, read with the whole date. */
-function renderFoot(
-  day: Types.EventsByDay,
-  column: number,
-  { language, hass }: ListColumnsContext,
-): TemplateResult {
-  const strings = Localize.getTranslations(language);
-  const date = new Date(day.timestamp);
-  const says = (name: string) =>
-    TextDirection.inLanguageDirection(
-      strings.dayContinues.replace('{day}', name),
-      TextDirection.languageMark(language, hass),
-    );
-  return html`<div class="list-foot" data-column=${column}>
-    <span class="label-name">${says(Paging.longDayName(date, language))}</span>
-    <span aria-hidden="true">${says(strings.daysOfWeek[Zone.day(date)])} ›</span>
-  </div>`;
-}
 
 /**
  * What lies past the days at one end: that more are on their way, that none came for a long time, as
@@ -268,18 +248,20 @@ function runDayLead(
     ? {
         ...config,
         month_separator_label: true,
-        // Where the author draws no rule there, one as quiet as those between the columns.
-        ...(ViewConfig.isZeroLength(config.month_separator_width) && {
-          month_separator_width: '1px',
-          month_separator_color: 'var(--divider-color)',
-          month_separator_label_color: 'var(--secondary-text-color)',
-        }),
+        ...(ViewConfig.isZeroLength(config.month_separator_width) && ViewConfig.QUIET_MONTH_RULE),
       }
     : config;
   if (start) return listDayLead([day], 0, drawn, language, hass, says ? undefined : start);
-  // By its number alone the same month of another year would be no other.
-  const other = isNewYear ? { ...before!, monthNumber: NaN } : before!;
-  return listDayLead([other, day], 1, drawn, language, hass, undefined, false, top);
+  return listDayLead(
+    [acrossYears(before!, day), day],
+    1,
+    drawn,
+    language,
+    hass,
+    undefined,
+    false,
+    top,
+  );
 }
 
 /** A part of a day, or a whole one, with what stands above it. */
@@ -387,10 +369,6 @@ export function renderListColumns(
         opens: !run && column === 0 && at === 0 && part.from > 0,
       }),
     );
-    const last = parts[parts.length - 1];
-    if (draw.scrolls && last && draw.columns[at + 1]?.[0]?.day === last.day) {
-      items.push({ key: `foot-${column}`, foot: days[last.day], column });
-    }
     if (run?.after?.column === column) {
       items.push({ key: 'after', note: run.after, earlier: false });
     }
@@ -402,11 +380,9 @@ export function renderListColumns(
         (item) =>
           'part' in item
             ? renderPart(item, days, context, run?.starts)
-            : 'foot' in item
-              ? renderFoot(item.foot, item.column, context)
-              : 'note' in item
-                ? renderNote(item.note, item.earlier, context)
-                : html`<div class="list-break"></div>`,
+            : 'note' in item
+              ? renderNote(item.note, item.earlier, context)
+              : html`<div class="list-break"></div>`,
       )}
     </div>
     ${run ? html`<div class="list-reach"></div>` : nothing}`;
