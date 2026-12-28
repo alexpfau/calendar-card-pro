@@ -8,7 +8,7 @@ import { labelsAlike } from './helpers/field-labels';
 import { fakePinch, fakeViewport } from './helpers/visual-viewport';
 import type * as Types from '../src/config/types';
 import { PLACES_STORAGE_KEY, resetMapTilesToken } from '../src/interaction/event-map';
-import type { PopoverParams } from '../src/interaction/popover-model';
+import { type PopoverParams, keepLineBreaks } from '../src/interaction/popover-model';
 import { BEAK_EDGE, EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { keepInView, roomOf, shellStyles } from '../src/rendering/popover-shell';
 import * as Zone from '../src/utils/zone';
@@ -3309,7 +3309,7 @@ describe('links', () => {
     const cellOf = (root: ShadowRoot) => {
       const cell = root.querySelector('.with-pin')!;
       return {
-        input: cell.querySelector<HTMLInputElement>('input'),
+        input: cell.querySelector<HTMLInputElement | HTMLTextAreaElement>('.plain:not([hidden])'),
         link: cell.querySelector<HTMLAnchorElement>('.lines a'),
         lines: cell.querySelector('.lines'),
         edit: cell.querySelector<HTMLButtonElement>('.reveal'),
@@ -3386,16 +3386,68 @@ describe('links', () => {
       expect(cellOf(root).lines!.textContent).toBe(MIXED);
     });
 
-    it('keeps its pin as the same element from its field to its text, for the focus to go on to', async () => {
+    it('keeps its pin, for the focus to go on to, and its field, for Undo in it, as they were', async () => {
       const { el, root } = await at(MIXED);
       const { pin, lines } = cellOf(root);
+      const field = root.querySelector('.with-pin .plain');
       expect(pin).not.toBeNull();
       lines!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       await el.updateComplete;
-      expect(cellOf(root).pin).toBe(pin);
+      expect([cellOf(root).pin, cellOf(root).input]).toEqual([pin, field]);
       cellOf(root).input!.dispatchEvent(new Event('blur'));
       await el.updateComplete;
       expect(cellOf(root).pin).toBe(pin);
+    });
+
+    it('has the caret before the focus, which brings it into sight in a long place', async () => {
+      const { el, root } = await at(MIXED);
+      const field = root.querySelector<HTMLInputElement>('.with-pin input')!;
+      field.setSelectionRange(0, 0);
+      let caret: number | null = null;
+      field.addEventListener('focus', () => (caret = field.selectionStart));
+      cellOf(root).edit!.click();
+      await el.updateComplete;
+      expect(caret).toBe(MIXED.length);
+    });
+
+    it.each([
+      ['\n', 'with an address', CALL],
+      ['\r\n', 'with an address', CALL],
+      ['\r\n', 'with words alone', 'Second floor'],
+    ])('keeps the line breaks %j of a place %s through an edit', async (br, _, middle) => {
+      // Each line of its own, each letter 10px wide.
+      const read = vi.spyOn(Range.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Range,
+      ) {
+        const node = this.startContainer as Text;
+        const upTo = (node.previousSibling ? 'Room 32\n' + CALL : '') + node.data;
+        const before = (node.parentElement?.localName === 'a' ? 'Room 32\n' : '') + upTo;
+        const text = before.slice(0, before.length - node.data.length + this.startOffset);
+        const line = text.replace(/\r/g, '').split('\n');
+        return new DOMRect(line[line.length - 1].length * 10, (line.length - 1) * 20, 10, 20);
+      });
+      onTestFinished(() => read.mockRestore());
+      const PLACE = ['Room 32', middle, 'After lunch'].join(br);
+      const { el, root, writes } = await at(PLACE);
+      if (middle === CALL) {
+        const lines = cellOf(root).lines!;
+        expect(lines.textContent).toBe(PLACE);
+        lines.dispatchEvent(
+          new MouseEvent('click', { bubbles: true, detail: 1, clientX: 2, clientY: 50 }),
+        );
+        await el.updateComplete;
+      }
+      const field = cellOf(root).input!;
+      const shown = PLACE.replace(/\r/g, '');
+      expect(field.value).toBe(shown);
+      if (middle === CALL) expect(field.selectionStart).toBe(shown.indexOf('After'));
+      field.dispatchEvent(new Event('focus'));
+      field.value = shown.replace('After', 'ZAfter');
+      field.dispatchEvent(new Event('input'));
+      await el.updateComplete;
+      save(el);
+      await vi.waitFor(() => expect(writes()).toHaveLength(1));
+      expect(writes()[0].event).toMatchObject({ location: PLACE.replace('After', 'ZAfter') });
     });
 
     it.each([
@@ -6362,5 +6414,19 @@ describe('a panel in another language than its page', () => {
     expect(
       ['dialog', '#popover-title'].map((each) => root.querySelector(each)!.getAttribute('lang')),
     ).toEqual(['de', named]);
+  });
+});
+
+describe('the line breaks a field turns into its own (`keepLineBreaks`)', () => {
+  it.each([
+    ['a\r\nb\r\nc', 'a\nbZ\nc', 'a\r\nbZ\r\nc'],
+    ['a\r\nb\rc\nd', 'Za\nb\nc\nd', 'Za\r\nb\rc\nd'],
+    ['a\r\n\r\nb', 'a\nb', 'a\r\nb'],
+    ['a\r\nb', 'ab', 'ab'],
+    ['a\r\nb', 'a\nX\nb', 'a\r\nX\nb'],
+    ['a\r\nb', '', ''],
+    ['a\nb', 'a\nbZ', 'a\nbZ'],
+  ])('puts those of %j back into %j', (stored, typed, kept) => {
+    expect(keepLineBreaks(stored, typed)).toBe(kept);
   });
 });

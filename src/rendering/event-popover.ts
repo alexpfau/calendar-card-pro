@@ -208,10 +208,10 @@ type Phase = 'edit' | 'delete' | 'update' | 'both' | 'saving' | 'unconfirmed';
 const LINE_BREAKS = /[\r\n]+/g;
 
 /**
- * Makes the title as tall as its words, where the browser cannot size a field so itself
+ * Makes a field as tall as its words, where the browser cannot size a field so itself
  * (`field-sizing: content`). A field not laid out yet keeps its own height.
  *
- * @param box - The title, if it is drawn
+ * @param box - The field, if it is drawn
  */
 function fitHeight(box: HTMLTextAreaElement | null): void {
   if (!box || globalThis.CSS?.supports?.('field-sizing', 'content')) return;
@@ -781,9 +781,10 @@ export class EventPopover extends Shell.PopoverShell {
     if (under > 0) body.scrollTop += under + FADE;
   }
 
-  /** The title as tall as its words, drawn or rewrapped at a new width (`fitHeight`). */
+  /** The title, and a place of several lines, as tall as its words, drawn or rewrapped at a new width (`fitHeight`). */
   protected _fitContent(): void {
     fitHeight(this.renderRoot.querySelector('textarea.title'));
+    fitHeight(this.renderRoot.querySelector('textarea.plain:not([hidden])'));
   }
 
   /**
@@ -3084,12 +3085,45 @@ export class EventPopover extends Shell.PopoverShell {
           </div>`
         : nothing;
     }
-    // A web address in it is a link while it is only read, as in the notes. The pin stays the same
-    // element either way, so the keyboard's focus can go on to it from the field.
+    // A web address in it is a link while it is only read, as in the notes. Its field stays, hidden,
+    // so that Undo in it still takes back what was typed there; and so does the pin, for the
+    // keyboard's focus to go on to it from the field.
     const read = linked && this._editing !== 'location';
+    const enter = () => this._enterCell('location');
+    const leave = () => this._leaveCell('location');
+    const type = (ev: Event) => {
+      const { value } = ev.target as HTMLInputElement | HTMLTextAreaElement;
+      this._update({ location: Model.keepLineBreaks(this._draft?.location ?? '', value) });
+    };
+    const written = Model.oneBreakEach(text);
+    // A field of one line would drop the line breaks a place came with.
+    const field = /[\r\n]/.test(this._original?.location ?? '')
+      ? html`<textarea
+          class="plain"
+          rows=${written.split('\n').length}
+          dir=${ownDirection(text)}
+          ?hidden=${read}
+          .value=${written}
+          placeholder=${this._t('location')}
+          aria-label=${this._t('location')}
+          @focus=${enter}
+          @blur=${leave}
+          @input=${type}
+        ></textarea>`
+      : html`<input
+          class="plain"
+          dir=${ownDirection(text)}
+          ?hidden=${read}
+          .value=${text}
+          placeholder=${this._t('location')}
+          aria-label=${this._t('location')}
+          @focus=${enter}
+          @blur=${leave}
+          @input=${type}
+        />`;
     return html`<div
       class="cell with-pin field"
-      @click=${read ? (ev: MouseEvent) => this._editBeside(ev, 'location', '.with-pin > input') : nothing}
+      @click=${read ? (ev: MouseEvent) => this._editBeside(ev, 'location', '.with-pin > .plain') : nothing}
     >
       ${fieldIcon(mdiMapMarkerOutline)}${
         read
@@ -3099,18 +3133,8 @@ export class EventPopover extends Shell.PopoverShell {
               </button>
               <span class="lines" dir=${ownDirection(text)}>${this._pieces(pieces)}</span>
             </div>`
-          : html`<input
-              class="plain"
-              dir=${ownDirection(text)}
-              .value=${text}
-              placeholder=${this._t('location')}
-              aria-label=${this._t('location')}
-              @focus=${() => this._enterCell('location')}
-              @blur=${() => this._leaveCell('location')}
-              @input=${(ev: Event) =>
-                this._update({ location: (ev.target as HTMLInputElement).value })}
-            />`
-      }
+          : nothing
+      }${field}
       ${pin}
     </div>`;
   }
@@ -3134,12 +3158,15 @@ export class EventPopover extends Shell.PopoverShell {
       ev.detail > 0 && !pressed.closest('button') && text?.textContent === stored
         ? caretOffset(text, ev.clientX, ev.clientY, titleDirection)
         : undefined;
+    // A field counts each line break as one character, however it is stored.
+    const caret = Model.oneBreakEach(stored.slice(0, at)).length;
     const top = read.scrollTop;
     this._editing = cell;
     void this.updateComplete.then(() => {
       const field = this.renderRoot.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector);
+      // Before the focus, which brings the caret into sight; set after it, it stays out of sight.
+      field?.setSelectionRange(caret, caret);
       this._focusOnPurpose(field);
-      field?.setSelectionRange(at ?? stored.length, at ?? stored.length);
       if (field && at !== undefined) field.scrollTop = top;
     });
   }
@@ -3847,6 +3874,12 @@ export class EventPopover extends Shell.PopoverShell {
     .plain {
       flex: 1;
       min-width: 0;
+    }
+    /* A place that came with line breaks, as tall as its lines. */
+    textarea.plain {
+      field-sizing: content;
+      resize: none;
+      overflow: hidden;
     }
     .plain {
       padding: 0;

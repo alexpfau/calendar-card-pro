@@ -1459,10 +1459,11 @@ export function itemSession(
         target && draft.due === undefined ? placeholderTime(item.due, target.mask) : undefined;
       const dueDraft = draft.due ?? draftOf(restored ?? item.due, new Date(clock.now));
       const moveDue = target ? (restored ?? dueFrom(dueDraft, target)) : undefined;
+      const typedNotes = draftedNotes !== undefined && (draftedNotes || null) !== notesOf(row);
       const dirty =
         Object.keys(picked(row, shape)).length > 0 ||
         (draft.summary !== undefined && draft.summary.trim() !== item.summary) ||
-        (draftedNotes !== undefined && (draftedNotes || null) !== notesOf(row)) ||
+        typedNotes ||
         (draft.due !== undefined && !sameDue(dueFrom(draft.due, list) ?? NO_DUE, item.due)) ||
         !!target ||
         chosenGone;
@@ -1649,10 +1650,14 @@ export function itemSession(
                 target && !target.keeps.notes
                   ? nothing
                   : editsNotes
-                    ? notesCell.draw(shown.description ?? '', (value) => {
-                        if (draft.description === undefined) draftedFrom = shown.description;
-                        draft = { ...draft, description: value };
-                      })
+                    ? notesCell.draw(
+                        shown.description ?? '',
+                        (value) => {
+                          if (draft.description === undefined) draftedFrom = shown.description;
+                          draft = { ...draft, description: value };
+                        },
+                        { typed: typedNotes },
+                      )
                     : shown.description
                       ? html`<div class="cell notes" dir="auto">
                           <span class="lines">${links(session, shown.description)}</span>
@@ -2365,7 +2370,7 @@ export function addSession(
                       (value) => {
                         notes = value;
                       },
-                      !editing,
+                      { typed: true, field: true, locked: !editing },
                     )
                   : nothing
               }
@@ -2517,14 +2522,25 @@ interface NotesCell {
   /** Has the notes read, not edited, from the next draw on. */
   close(): void;
   /**
-   * The notes as they stand: their field while they are edited or show no words, else their text.
+   * The notes as they stand: their field while they are edited or have nothing to read, else their
+   * text. The field stays under it, hidden, so that Undo still takes back what was typed there.
    *
    * @param text - The notes
    * @param change - Takes what is typed
-   * @param locked - Whether they can't be edited now
+   * @param how - How they are drawn
    * @returns The cell
    */
-  draw(text: string, change: (value: string) => void, locked?: boolean): TemplateResult;
+  draw(text: string, change: (value: string) => void, how: NotesDrawn): TemplateResult;
+}
+
+/** How a to-do's notes are drawn in a popover. */
+interface NotesDrawn {
+  /** Whether they were typed here, so they are read as written: no markup, no character reference. */
+  readonly typed: boolean;
+  /** Whether they stay their field unless they hold a web address. */
+  readonly field?: boolean;
+  /** Whether they can't be edited now. */
+  readonly locked?: boolean;
 }
 
 /**
@@ -2600,9 +2616,11 @@ function notesIn(
     open = true;
     updateThen((root) => {
       const field = root.querySelector<HTMLTextAreaElement>('textarea.notes');
-      field?.focus();
+      if (field) grow(field);
       const caret = at ?? stored.length;
+      // Before the focus, which brings the caret into sight; set after it, it stays out of sight.
       field?.setSelectionRange(caret, caret);
+      field?.focus();
       if (field && at !== undefined) field.scrollTop = top;
     });
   };
@@ -2618,62 +2636,57 @@ function notesIn(
     close() {
       open = false;
     },
-    draw(text, change, locked = false) {
+    draw(text, change, { typed, field = false, locked = false }) {
       const { html, nothing } = session.kit.lit;
       const { notes: name } = session.strings();
       const says = session.ha('ui.common.edit', 'Edit');
-      if (!open && readable(session, text)) {
-        return html`<div
-          class="cell notes todo-notes-read"
-          dir="auto"
-          ${session.kit.fade.edges({ axis: 'y', name })}
-          @click=${(ev: MouseEvent) => {
-            if (!locked) edit(ev, text);
+      const pieces = typed ? session.kit.linkPlainText(text) : session.kit.linkText(text);
+      const reading =
+        !open && pieces.some((piece) => (field ? piece.href : piece.text.trim() !== ''));
+      return html`${
+          reading
+            ? html`<div
+                class="cell notes todo-notes-read"
+                dir="auto"
+                ${session.kit.fade.edges({ axis: 'y', name })}
+                @click=${(ev: MouseEvent) => {
+                  if (!locked) edit(ev, text);
+                }}
+              >
+                <button
+                  class="btn reveal"
+                  dir="auto"
+                  ?disabled=${locked}
+                  aria-label=${`${says}: ${name}`}
+                >
+                  ${says}
+                </button>
+                <span class="lines"
+                  >${typed ? linksAsTyped(session, text) : linksAsWritten(session, text)}</span
+                >
+              </div>`
+            : nothing
+        }<textarea
+          class="cell notes todo-grow"
+          dir=${text ? 'auto' : nothing}
+          ?hidden=${reading}
+          .value=${text}
+          ?disabled=${locked}
+          placeholder=${name}
+          aria-label=${name}
+          @focus=${enter}
+          @blur=${leave}
+          @input=${(ev: Event) => {
+            const box = ev.target as HTMLTextAreaElement;
+            // Words put in without the focus, as by a browser's own tools, never hide the field.
+            open = true;
+            change(box.value);
+            grow(box);
+            updateThen(() => {});
           }}
-        >
-          <button
-            class="btn reveal"
-            dir="auto"
-            ?disabled=${locked}
-            aria-label=${`${says}: ${name}`}
-          >
-            ${says}
-          </button>
-          <span class="lines">${linksAsWritten(session, text)}</span>
-        </div>`;
-      }
-      return html`<textarea
-        class="cell notes todo-grow"
-        dir=${text ? 'auto' : nothing}
-        .value=${text}
-        ?disabled=${locked}
-        placeholder=${name}
-        aria-label=${name}
-        @focus=${enter}
-        @blur=${leave}
-        @input=${(ev: Event) => {
-          const field = ev.target as HTMLTextAreaElement;
-          // Words put in without the focus, as by a browser's own tools, never swap the field away.
-          open = true;
-          change(field.value);
-          grow(field);
-          updateThen(() => {});
-        }}
-      ></textarea>`;
+        ></textarea>`;
     },
   };
-}
-
-/**
- * Whether notes show any words once drawn as text: markup alone, or blanks, would draw as nothing,
- * so those stay in their field.
- *
- * @param session - The host's session
- * @param text - The notes
- * @returns Whether they do
- */
-function readable(session: Session, text: string | null): boolean {
-  return session.kit.linkText(text).some((piece) => piece.text.trim() !== '');
 }
 
 /**
@@ -2684,14 +2697,42 @@ function readable(session: Session, text: string | null): boolean {
  * @returns Their pieces
  */
 function links(session: Session, text: string): TemplateResult {
+  return drawPieces(session, session.kit.linkText(text));
+}
+
+/**
+ * Pieces of text and links.
+ *
+ * @param session - The host's session
+ * @param pieces - The pieces
+ * @returns Them, each web address a link
+ */
+function drawPieces(
+  session: Session,
+  pieces: ReadonlyArray<{ readonly text: string; readonly href?: string }>,
+): TemplateResult {
   const { html } = session.kit.lit;
-  return html`${session.kit
-    .linkText(text)
-    .map((piece) =>
-      piece.href
-        ? html`<a href=${piece.href} target="_blank" rel="noopener noreferrer">${piece.text}</a>`
-        : html`${piece.text}`,
-    )}`;
+  return html`${pieces.map((piece) =>
+    piece.href
+      ? html`<a href=${piece.href} target="_blank" rel="noopener noreferrer">${piece.text}</a>`
+      : html`${piece.text}`,
+  )}`;
+}
+
+/**
+ * Notes typed here and their links, as their field shows them: what looks like markup or a
+ * character reference is what somebody wrote, and an address opens as it will be saved.
+ *
+ * @param session - The host's session
+ * @param text - The notes
+ * @returns Their pieces
+ */
+function linksAsTyped(session: Session, text: string): TemplateResult {
+  const { html, nothing } = session.kit.lit;
+  // A line break at the very end opens a line in a field, but none in text.
+  return html`${drawPieces(session, session.kit.linkPlainText(text))}${
+    text.endsWith('\n') ? html`<br />` : nothing
+  }`;
 }
 
 /**

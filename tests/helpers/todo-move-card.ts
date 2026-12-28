@@ -252,7 +252,7 @@ export async function details(
   };
   const type = async (selector: string, value: string) => {
     // Notes that are read become their field once pressed.
-    if (selector === 'textarea.notes' && !root.querySelector(selector)) {
+    if (selector === 'textarea.notes' && !root.querySelector(`${selector}:not([hidden])`)) {
       root.querySelector<HTMLElement>('.todo-notes-read')!.click();
       await draw();
     }
@@ -283,7 +283,7 @@ export const lastPopoverParams = (): unknown => requests[requests.length - 1].di
 
 /** The details' notes, whether read as text or edited in their field; undefined where none show. */
 export const notesIn = (root: ShadowRoot): string | undefined =>
-  root.querySelector<HTMLTextAreaElement>('textarea.notes')?.value ??
+  root.querySelector<HTMLTextAreaElement>('textarea.notes:not([hidden])')?.value ??
   root.querySelector('.cell.notes .lines')?.textContent ??
   undefined;
 

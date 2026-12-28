@@ -1971,8 +1971,8 @@ describe('the (i)', () => {
     await settle([card]);
     const root = await popover(card, at);
     expect(root.querySelector<HTMLTextAreaElement>('textarea.cell.title')?.value).toBe('Bins in');
-    // Read as text until they are pressed, as in a to-do's details.
-    expect(text(root.querySelector('.cell.notes .lines')!)).toBe('The blue one');
+    const description = root.querySelector<HTMLTextAreaElement>('textarea.cell.notes');
+    expect(description?.value).toBe('The blue one');
     [...root.querySelectorAll<HTMLButtonElement>('button')]
       .find((each) => text(each) === 'Add')!
       .click();

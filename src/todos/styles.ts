@@ -3512,6 +3512,11 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       max-block-size: 15em;
     }
 
+    /* Read, their field waits under the text: hidden, not gone, it keeps its Undo. */
+    .todo-panel textarea.notes[hidden] {
+      display: none;
+    }
+
     .todo-panel .todo-notes-read {
       cursor: text;
     }
