@@ -87,6 +87,8 @@
   "timeLeft": "Amaitzeko: {duration}",
   "noEvents": "Ez dago gertaerarik",
   "noEventsLoaded": "Ez dago gertaerarik kargatutako egutegietan",
+  "noEventsUntil": "Ez da gertaerarik aurkitu (amaiera: {month})",
+  "noEventsSince": "Ez da gertaerarik aurkitu (hasiera: {month})",
   "laneEmpty": "Ez dago ezer programatuta",
   "yearEmpty": "Ez dago egun osoko edo hainbat eguneko gertaerarik egutegi hauetan",
   "yearEarlier": "Lehenago ({count})",
