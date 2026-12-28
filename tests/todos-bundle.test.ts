@@ -318,7 +318,7 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // The word for the calendars a new event did go to, once its add form was left behind.
   257: ['902e84bbe60b0dcf'],
   // Column List's name and line, where List in Columns had them.
-  258: ['a051ea42ab909f4e'],
+  258: ['264515eb05e893ed'],
 };
 
 describe('the kit version', () => {

@@ -905,6 +905,14 @@ export class ModesController {
     return modeIn(this._authored, layout, this._activePicks);
   }
 
+  /**
+   * What the menu marks as drawn, for telling whether a press changed it. The configuration does not say:
+   * Year reads its mode apart from it.
+   */
+  get modeDrawn(): PickableMode | undefined {
+    return this._drawnMode;
+  }
+
   /** Whether there is no width for titles in Month's days, whatever mode was asked for. */
   private get _monthTooNarrow(): boolean {
     return this._month.modeFits('full_month') === 'width';

@@ -11,10 +11,12 @@ export function switchSide(from: Element | null, to: Element | null): SwitchSide
   return after !== (getComputedStyle(group).direction === 'rtl') ? 1 : -1;
 }
 
+const wantsLess = (): boolean =>
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+
 /** Whether nothing moves: less motion is asked for, or the browser animates nothing. */
 const staysStill = (element: HTMLElement): boolean =>
-  typeof element.animate !== 'function' ||
-  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+  typeof element.animate !== 'function' || wantsLess();
 
 /**
  * Holds a motion at its first frame until that frame has been painted, and counts from there.
@@ -31,13 +33,21 @@ export function fromFirstFrame(motion: Animation): void {
   motion.pause();
   let first: number | null = null;
   let late: ReturnType<typeof setTimeout> | undefined;
+  let frame: number | undefined;
   const now = () => document.timeline?.currentTime as number | null | undefined;
+  /** Lets go of the wait: it is over, or the motion canceled before it was. */
+  const rest = () => {
+    if (late !== undefined) clearTimeout(late);
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    late = frame = undefined;
+  };
   const start = () => {
-    clearTimeout(late);
-    // Canceled or ended meanwhile, it stays so.
+    rest();
     if (motion.playState !== 'paused') return;
     const at = now();
-    if (first === null || typeof at !== 'number') motion.play();
+    // Less motion may have been asked for since.
+    if (wantsLess()) motion.finish();
+    else if (first === null || typeof at !== 'number') motion.play();
     else motion.startTime = Math.max(first, at - TIMING.FRAME);
   };
   // A page that gets no frame, as in a window that is covered, must not keep a view half faded. Asked
@@ -45,10 +55,14 @@ export function fromFirstFrame(motion: Animation): void {
   late = setTimeout(() => {
     late = setTimeout(start, TIMING.FIRST_FRAME_WAIT);
   }, TIMING.FIRST_FRAME_WAIT);
-  requestAnimationFrame(() => {
+  frame = requestAnimationFrame(() => {
     first = now() ?? null;
-    requestAnimationFrame(start);
+    frame = requestAnimationFrame(() => {
+      frame = undefined;
+      start();
+    });
   });
+  motion.finished?.then(rest, rest);
 }
 
 /**

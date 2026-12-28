@@ -93,7 +93,7 @@ export const WEIGHTS = {
   'tests/editor-reachability-3.test.ts': 115,
   'tests/editor-reachability-1.test.ts': 105,
   'tests/todo-dock-fit.test.ts': 84,
-  'tests/view-motion.test.ts': 90,
+  'tests/view-motion.test.ts': 150,
   'tests/todo-grid.test.ts': 125,
   'tests/v8-oracle.test.ts': 79,
   'tests/editor-routing.test.ts': 60,

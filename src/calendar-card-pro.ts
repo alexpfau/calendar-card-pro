@@ -2692,6 +2692,7 @@ class CalendarCardPro extends LitElement {
       },
       settleSearchRing: () => this._settleSearchRing(),
       settleShown: () => this._modes.settleShown(),
+      drawnIn: () => `${this._modes.modeDrawn} ${this._drawsSidebar}`,
       shadowRoot: () => this.shadowRoot,
       shedColumns: () => this._shedColumns,
       shownColumnCount: () => this._shownColumnCount,
@@ -15826,9 +15827,10 @@ class CalendarCardPro extends LitElement {
     pressed: boolean,
   ): void {
     this._pages.sayDates();
-    // What the days were, to fade them in where another layout, page or body comes back.
+    // What the days were, to fade them in where another layout, mode, page or body comes back.
     const was = {
       view: this._effectiveView,
+      mode: this._modes.modeDrawn,
       page: this._pages.pageRequested,
       day: parts.has('view') ? this._day.dropDay() : null,
       todos: this._todosShown,
@@ -15853,12 +15855,13 @@ class CalendarCardPro extends LitElement {
       if (this._day.dayIsOpen) this._day.showDay(this._pages.dayForOneDay());
     }
     // The body switches without the motion a press makes, so the one drawn anew fades in here:
-    // another body, or the calendar on another layout or page. The calendars shown again alone do
+    // another body, or the calendar in another layout or mode, or on another page. The calendars shown again alone do
     // not.
     if (
       this._todosShown !== was.todos ||
       (!this._todosShown &&
         (this._effectiveView !== was.view ||
+          this._modes.modeDrawn !== was.mode ||
           this._pages.pageRequested !== was.page ||
           was.day !== null ||
           this._drawsSidebar !== was.dock ||

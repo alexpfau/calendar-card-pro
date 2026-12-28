@@ -176,7 +176,8 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   else could be. Reset counts a held pick whatever it draws (`_viewChoiceShows`).
 - **A pick uses the page turn.** What is new moves `UI.STEP_ARRIVAL_OFFSET` from its button's side,
   starting at `UI.ARRIVAL_OPACITY` over `TIMING.SWIPE_ARRIVAL`; from the collapsed switcher's menu,
-  from the side its button would be on (`entrySide`). A mode's pick and Reset fade in place.
+  from the side its button would be on (`entrySide`). A mode's pick and Reset fade in place,
+  told by the mode on screen (`ModesController.modeDrawn`), since the configuration may stay the same.
 - **What is new** is told by comparing, in one place for every change, a day's step included
   (`SwipeController._arriving`): all that stands under the toolbar's row where another element took its
   place, as to or from To-do or as the lists beside the calendar come or go, else the days alone.
