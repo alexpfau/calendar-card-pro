@@ -172,6 +172,20 @@ export const isNameButton = (
   { hidden }: Pick<MonthName, 'hidden'>,
 ): boolean => press.month !== undefined || hidden.length > 0;
 
+/**
+ * What a press on a month's name runs, wherever it stands.
+ *
+ * @param open - Opens a month in Month
+ * @param first - The month's first day
+ * @returns What hears the click
+ */
+export const opensMonth =
+  (open: NonNullable<GridPress['month']>, first: Date) =>
+  (ev: MouseEvent): void => {
+    stopCardGesture(ev);
+    open(first, ev.detail === 0, ev.currentTarget as HTMLElement);
+  };
+
 /** The names Space went down on. */
 const spaceOn = new WeakSet<EventTarget>();
 
@@ -214,12 +228,14 @@ export function renderMonthName(
     @pointerdown=${stopCardGesture}
     @keydown=${(ev: KeyboardEvent) => space(ev, (on) => spaceOn.add(on))}
     @keyup=${(ev: KeyboardEvent) => space(ev, (on) => spaceOn.delete(on) && list(on))}
-    @click=${(ev: MouseEvent) => {
-      stopCardGesture(ev);
-      const from = ev.currentTarget as HTMLElement;
-      if (press.month) press.month(first, ev.detail === 0, from);
-      else list(from);
-    }}
+    @click=${
+      press.month
+        ? opensMonth(press.month, first)
+        : (ev: MouseEvent) => {
+            stopCardGesture(ev);
+            list(ev.currentTarget as HTMLElement);
+          }
+    }
   >
     <b>${text}</b>
   </button>`;

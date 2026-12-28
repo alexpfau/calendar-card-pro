@@ -1,6 +1,6 @@
 /**
- * Today's tile in Year: today's date over the Planner, the name of its month there and in Month
- * Columns, and "Today" in Dates. One ground and one ink for all of them.
+ * Today's tile in Year: today's date over the Planner, the name of its month in every mode, and "Today"
+ * in Dates. One ground and one ink for all of them.
  */
 
 import { css } from 'lit';
@@ -12,6 +12,7 @@ const TILES = css`.year-date.today > b,
   .current > .year-name > .year-month-name > b,
   .current > .columns-name > b,
   .current > .columns-name > .year-month-name > b,
+  .year-dates-word.year-dates-now,
   .year-item-today`;
 
 /** How much darker than a white card a tile has to show for white letters: under that, dark ones read better. */

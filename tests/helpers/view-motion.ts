@@ -343,7 +343,7 @@ async function walk(card: Card, offered: ReadonlyArray<string>, pairs: Pairs): P
 }
 
 /** The modes of Year whose months have a name that opens them. */
-const NAMED = ['planner', 'month_columns'];
+const NAMED = ['planner', 'month_columns', 'dates'];
 
 /**
  * Opens a month out of Year in each of Month's modes, from each of Year's that names its months, and goes
@@ -382,7 +382,7 @@ async function visit(card: Card, offered: ReadonlyArray<string>): Promise<string
     for (const year of NAMED) {
       expect(await pickMode(card, year)).toBe(true);
       const pair = `year.${year} into month.${month}`;
-      await press('.year-month-name', pair, UI.STEP_INTO_SCALE, 'month');
+      await press('.year-month-name, .year-dates-open', pair, UI.STEP_INTO_SCALE, 'month');
       await press('.day-way-back', `${pair}, and back`, UI.STEP_OUT_SCALE, 'year');
     }
   }

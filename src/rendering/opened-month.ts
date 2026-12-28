@@ -305,7 +305,7 @@ export class OpenedMonthController {
     }
     const name = this._host.yearNameOf(focus.first);
     if (name && !focus.at) name.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
-    // Narrowed meanwhile, the year is a list of dates, whose months are no buttons.
+    // Narrowed meanwhile, the year may be a list of dates without anything in it.
     const root = this._host.renderRoot();
     const instead = [
       '.toolbar-month-button',

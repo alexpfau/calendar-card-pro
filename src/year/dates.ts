@@ -14,6 +14,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import { type DatesList, type DatesMonth, type DatesRow, listYear, monthKey } from './dates-rows';
 import { yearFaces } from './faces';
+import { type GridPress, opensMonth } from './grid-parts';
 import { YearLooks } from './looks';
 import type { YearMonth } from './months';
 import { planYear } from './plan';
@@ -77,6 +78,8 @@ export interface DatesDraw {
    * none loaded, which the card's notice says.
    */
   readonly empty: string | undefined;
+  /** Opens a month in Month from its name, or undefined where that isn't offered. */
+  readonly openMonth: GridPress['month'];
 }
 
 /** The rows as worked out, and what from. */
@@ -113,6 +116,8 @@ interface Held {
   readonly control: string;
   /** Where a month's line has it: the month, and the dates the line stands for. */
   readonly often?: { readonly month: string; readonly keys: ReadonlyArray<string> };
+  /** Where a month's name has it: the month, whose first row is that place. */
+  readonly name?: string;
 }
 
 /** The row whose day is open, and that day. */
@@ -137,13 +142,17 @@ const DIALOG_OPENS = 500;
 
 const ROW = '.year-item';
 
+/** A month's name as a button, with that month. */
+type NameElement = HTMLElement & { calendarCardYearName?: string };
+const NAME = '.year-dates-open';
+
 /** What a row's keys and presses reach. */
 const DAY = '.year-item-day';
 const FOLD = '.year-earlier';
 const OFTEN = '.year-often';
 const CONTROLS = ['.event-button', DAY];
 /** Where focus is still the list's, or a dialog's that gives it back. */
-const HOLDS = `dialog, ${ROW}, ${OFTEN}, ${FOLD}`;
+const HOLDS = `dialog, ${ROW}, ${OFTEN}, ${NAME}, ${FOLD}`;
 
 const keyOf = (row: HTMLElement): string => (row as RowElement).calendarCardYearRow ?? '';
 
@@ -284,6 +293,26 @@ export class YearDates {
     const found = those.find(({ first }) => is(first)) ?? those[0] ?? this._rowFor(list, day);
     const row = pressed || (found && rows.get(this._keyOf(found.month, found.row)));
     return row?.querySelector<HTMLElement>(DAY) ?? undefined;
+  }
+
+  /**
+   * Where focus goes on the way back from a month: to its name or, where the list has nothing of that
+   * month, to that of the next one it has something of, else of the last.
+   *
+   * @param first - The month's first day
+   * @returns The name, or undefined where none is a button
+   */
+  nameOf(first: Date): HTMLElement | undefined {
+    const found = this._worked && this._rowFor(this._worked.list, first);
+    return (
+      this._nameOf(monthKey({ year: Zone.year(first), month: Zone.month(first) })) ??
+      (found && this._nameOf(monthKey(found.month.month)))
+    );
+  }
+
+  private _nameOf(month: string): HTMLElement | undefined {
+    const names = this._list?.querySelectorAll<NameElement>(NAME) ?? [];
+    return [...names].find((each) => each.calendarCardYearName === month);
   }
 
   /** The day the list was brought to last. */
@@ -509,12 +538,19 @@ export class YearDates {
 
   private _renderMonth(
     of: DatesMonth,
-    { config }: DatesDraw,
+    { config, openMonth }: DatesDraw,
     language: string,
     hass: Hass | null | undefined,
   ): TemplateResult {
     const id = `year-dates-${monthKey(of.month)}`;
-    const name = monthHeading(Zone.at(of.month.year, of.month.month, 1), language);
+    const first = Zone.at(of.month.year, of.month.month, 1);
+    const now = new Date();
+    const isNow = Zone.year(now) === of.month.year && Zone.month(now) === of.month.month;
+    const current = isNow ? 'date' : nothing;
+    const name = inLanguageDirection(monthHeading(first, language), languageMark(language, hass));
+    const word = html`<span class=${isNow ? 'year-dates-word year-dates-now' : 'year-dates-word'}
+      >${name}</span
+    >`;
     // A day's rows under one another may say one countdown once, as a day's events do anywhere.
     const once = new Set<DatesRow>();
     for (let from = 0, to = 0; from < of.rows.length; from = to) {
@@ -534,8 +570,21 @@ export class YearDates {
             )}
           </div>`;
     return html`<section class="year-dates-month" aria-labelledby=${id}>
-      <h3 class="year-dates-name" id=${id}>
-        ${inLanguageDirection(name, languageMark(language, hass))}
+      <h3 class="year-dates-name" id=${id} aria-current=${openMonth ? nothing : current}>
+        ${
+          openMonth
+            ? html`<button
+                class="year-dates-open"
+                type="button"
+                aria-current=${current}
+                .calendarCardYearName=${monthKey(of.month)}
+                @pointerdown=${stopCardGesture}
+                @click=${opensMonth(openMonth, first)}
+              >
+                ${word}
+              </button>`
+            : word
+        }
       </h3>
       ${rowsOf(of.rows.filter(({ often }) => !often))}${
         of.often.length > 0 ? this._renderOften(of, config, language, hass) : nothing
@@ -945,6 +994,14 @@ export class YearDates {
         control: OFTEN,
         often: { month, keys: this._oftenIn(month) },
       };
+    } else if (at.closest(NAME)) {
+      const own = at.closest('.year-dates-month')?.querySelector<HTMLElement>(ROW);
+      this._held = {
+        rows: rows.map(keyOf),
+        at: Math.max(0, own ? rows.indexOf(own) : 0),
+        control: NAME,
+        name: at.closest<NameElement>(NAME)!.calendarCardYearName,
+      };
     } else if (control && row) {
       const own = CONTROLS[+control.matches(DAY)];
       this._held = { rows: rows.map(keyOf), at: rows.indexOf(row), control: own };
@@ -979,14 +1036,20 @@ export class YearDates {
     const list = this._list;
     const rows = this._byKey(list);
     const fold = list?.querySelector<HTMLElement>(FOLD);
-    const { often } = held;
+    const { often, name } = held;
     const own = held.rows[held.at];
-    const stays = often ? !!this._lineOf(often.month) : held.at < 0 ? !!fold : rows.has(own);
+    const stays = name
+      ? !!this._nameOf(name)
+      : often
+        ? !!this._lineOf(often.month)
+        : held.at < 0
+          ? !!fold
+          : rows.has(own);
     if (stays || !isLost) {
       if (isLost ? !this._blur : !now.closest(HOLDS)) this._held = undefined;
       else if (stays && often) {
         this._held = { ...held, often: { ...often, keys: this._oftenIn(often.month) } };
-      } else if (stays && held.at >= 0) {
+      } else if (stays && !name && held.at >= 0) {
         const keys = [...rows.keys()];
         this._held = { ...held, rows: keys, at: keys.indexOf(own) };
       }
@@ -997,19 +1060,23 @@ export class YearDates {
     if (often) {
       const date = often.keys.find((key) => rows.has(key));
       to = date === undefined ? nearest(held, rows) : rows.get(date);
-    } else if (held.at >= 0) {
+    } else if (name) to = nearest(held, rows);
+    else if (held.at >= 0) {
       // A date that repeats by now stands in its month's line.
       const month = this._worked?.list.months.find((of) =>
         of.often.some((each) => this._keyOf(of, each) === own),
       );
       to = (month && this._lineOf(monthKey(month.month))) ?? nearest(held, rows);
     }
-    const isFolded = !often && this._dayRows().some(({ key, row }) => row.over && key === own);
+    const isFolded =
+      !often && !name && this._dayRows().some(({ key, row }) => row.over && key === own);
     const row = isFolded ? undefined : (to ?? first);
     this._held = undefined;
     focusOn(
       (row?.matches(OFTEN) ? row : undefined) ??
-        row?.querySelector<HTMLElement>(held.control) ??
+        (name ? row?.closest('.year-dates-month') : row)?.querySelector<HTMLElement>(
+          held.control,
+        ) ??
         row?.querySelector<HTMLElement>(CONTROLS.join()) ??
         fold ??
         this._heading,

@@ -3,6 +3,7 @@
 import { css } from 'lit';
 
 import { PINNED_GROUND } from '../rendering/styles/pinned';
+import { EVENT_WASH_HOVER } from '../rendering/styles/wash';
 
 export const datesStyles = css`
   /* Every size is one at the card's own text size and grows with it: 1em here is an event's title,
@@ -145,6 +146,53 @@ export const datesStyles = css`
     font-weight: 700;
     line-height: 1.3;
     ${PINNED_GROUND}
+  }
+
+  /* A month's name opens the month: a button as tall as a finger needs, on the room it had. */
+  .year-dates-open {
+    display: block;
+    max-width: 100%;
+    margin: -0.35em 0;
+    padding: 0.35em 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  /* It hangs out of the name's own box on every side, so today's month stands where the others do. */
+  .year-dates-word {
+    display: block;
+    width: fit-content;
+    margin: -0.05em -0.33em;
+    padding: 0.05em 0.33em;
+    border-radius: 6px;
+  }
+
+  .year-dates-open:focus {
+    outline: none;
+  }
+
+  .year-dates-open:focus-visible > .year-dates-word {
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    outline-offset: -1px;
+  }
+
+  @media (hover: hover) {
+    .year-dates-open:hover > .year-dates-word {
+      background-image: linear-gradient(${EVENT_WASH_HOVER}, ${EVENT_WASH_HOVER});
+    }
+  }
+
+  /* Fill alone says which month is today's, and forced colors take it away. */
+  @media (forced-colors: active) {
+    .year-dates-open:not(:focus-visible) > .year-dates-now,
+    .year-dates-name > .year-dates-now {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
   }
 
   /* The pixels under the name that stands at the area's edge (PINNED_REACH, styles/pinned.ts), as one

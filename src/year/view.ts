@@ -478,6 +478,7 @@ export class YearView {
 
   /** The name of a month, as a control of its own, where the year drawn has one. */
   nameOf(first: Date): HTMLElement | undefined {
+    if (this._as === 'dates') return this._dates.nameOf(first);
     // On a track it may be out of sight, and what asks for it is about to focus it.
     this._tracked?.reach(first, true);
     return this._focus.name(first);
@@ -1058,6 +1059,7 @@ export class YearView {
           failed: !sure,
           says: said(false),
           empty: this._emptyWords(words, says),
+          openMonth: month,
         })}
       </div>`;
     }
