@@ -1994,8 +1994,6 @@ describe('an event that counts its years', () => {
     ]);
     await press(root.querySelector('button.done')!);
     expect(labelsAlike(root, 'folded again')).toEqual(['Since', 'Calendar']);
-    const read = await open(params({ canEdit: false }));
-    expect(labelsAlike(read.root, 'read only')).toEqual(['Since', 'Calendar']);
   });
 
   it('shows the same where the event can’t be edited', async () => {
@@ -2004,6 +2002,7 @@ describe('an event that counts its years', () => {
     expect(root.querySelector('.cell.title')!.textContent).toBe('Anna’s Birthday (50)');
     expect(notesOf(popover)).toBe('Loves lemon cake');
     expect(root.querySelector('.cell.since')!.textContent!.trim()).toMatch(/^Since\s*1976$/);
+    expect(labelsAlike(root, 'read only')).toEqual(['Since', 'Calendar']);
     expect(root.querySelector('input, textarea')).toBeNull();
   });
 
