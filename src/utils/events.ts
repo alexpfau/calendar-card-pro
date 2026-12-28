@@ -86,15 +86,19 @@ const refreshes = new Map<string, number>();
 /** The `readingOf` each window a card opens with was asked for at, by its cache key. */
 const homeReadings = new Map<string, number>();
 
+/** The same of `refreshesOf`. One never asked for here was asked for at none. */
+const homeRefreshes = new Map<string, number>();
+
+/** How often calendars were refreshed. */
+const refreshesOf = (entityIds: readonly string[]): number =>
+  entityIds.reduce((sum, id) => sum + (refreshes.get(id) ?? 0), 0);
+
 /**
  * How often calendars were refreshed, or said themselves that their events changed. An answer asked
  * for at an earlier count may hold what has changed since.
  */
 function readingOf(entityIds: readonly string[]): number {
-  return entityIds.reduce(
-    (sum, id) => sum + (refreshes.get(id) ?? 0),
-    LiveCalendars.eventChanges(entityIds),
-  );
+  return LiveCalendars.eventChanges(entityIds) + refreshesOf(entityIds);
 }
 
 /**
@@ -115,6 +119,7 @@ export function clearPageStore(): void {
   pageStore.clear();
   heldEntries.clear();
   homeReadings.clear();
+  homeRefreshes.clear();
   refreshes.clear();
 }
 
@@ -196,7 +201,8 @@ function readHeldEntry(key: string): Types.CacheEntry | null {
  *
  * The window a card opens with is read from `localStorage`, or from memory where storage
  * refused it (`heldEntries`), whichever is newer: a write refused for want of space leaves the
- * entry before it in storage.
+ * entry before it in storage. One from before a refresh reads as expired as well, in every time zone
+ * and for every number of days it is kept for.
  *
  * @param store Where the entry lives
  * @param key Cache key
@@ -206,7 +212,10 @@ function readStoredEntry(store: CacheStore, key: string): Types.CacheEntry | nul
   if (store === 'persistent') {
     const stored = readCacheEntry(key);
     const held = readHeldEntry(key);
-    return held && (!stored || held.timestamp > stored.timestamp) ? held : stored;
+    const entry = held && (!stored || held.timestamp > stored.timestamp) ? held : stored;
+    return entry && (homeRefreshes.get(key) ?? 0) < refreshesOf(entryCalendars(entry))
+      ? { ...entry, expired: true }
+      : entry;
   }
 
   const held = pageStore.get(key);
@@ -517,6 +526,8 @@ interface InFlightRequest {
   liveChanges: number;
   /** `readingOf` its calendars when it started. */
   reading: number;
+  /** `refreshesOf` them. */
+  refreshed: number;
 }
 
 /**
@@ -778,7 +789,7 @@ export async function fetchEventData(
  *
  * Nor, for a `live` load, one started before the latest pushed change.
  *
- * Never one a write may have overtaken, whatever the load: a persistent request a write
+ * Never one from before a refresh, nor one a write may have overtaken, whatever the load: a persistent request a write
  * expired (`expireStoredCalendars`), or a paged one started before the latest write, whose
  * entry the page store would drop on read anyway. Joining either would hand the caller the
  * answer from before the write, as fresh. A `reload` joins only a request started since the
@@ -790,7 +801,7 @@ export async function fetchEventData(
  * @returns True when the load may share the request
  */
 function isJoinable(request: InFlightRequest, load: EventLoad, afterWrite?: number): boolean {
-  if (request.expired) return false;
+  if (request.expired || request.refreshed < refreshesOf(request.calendars)) return false;
   if (request.store === 'page' && request.writeGeneration !== currentWriteGeneration()) {
     return false;
   }
@@ -936,6 +947,7 @@ function startRawFetch(
     load,
     liveChanges: LiveCalendars.changeCount(),
     reading: readingOf(calendarEntityIds(config.entities)),
+    refreshed: refreshesOf(calendarEntityIds(config.entities)),
   } as unknown as InFlightRequest;
   inFlight.promise = fetchRawEvents(hass, config, request, seq, failureCountHint, inFlight).finally(
     () => {
@@ -1082,6 +1094,7 @@ async function fetchRawEvents(
   if (inFlight.expired) entry.expired = true;
 
   if (latestRequestSeq.get(`${request.store}|${request.cacheKey}`) === seq) {
+    if (request.store === 'persistent') homeRefreshes.set(request.cacheKey, inFlight.refreshed);
     writeStoredEntry(
       request.store,
       request.cacheKey,
