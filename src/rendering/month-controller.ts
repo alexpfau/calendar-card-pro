@@ -167,6 +167,12 @@ export class MonthController {
   private readonly _form = new WideLine.WideForm();
 
   /**
+   * The form the card's own width gives it, as with the to-do lists closed. It has a memory of its own: a
+   * month seen narrow beside the lists has not been narrow without them.
+   */
+  private readonly _aloneForm = new WideLine.WideForm();
+
+  /**
    * Whether Full Month has the height it needs in one a host sets (`syncMonthRoom`): it has until a
    * reading says otherwise.
    */
@@ -241,6 +247,9 @@ export class MonthController {
   /** The same of the list under them on a wide card (`_underOnWide`). */
   private _underFits = true;
   private _underJudged = false;
+
+  /** And of one day there, with all the weeks over it and a row of its own. */
+  private _dayFits = false;
 
   /**
    * The room at which all six weeks stand whole beside the list, as last measured where they did not,
@@ -330,7 +339,7 @@ export class MonthController {
     const page = this._host.pageShown();
     if (this._host.pageRequested() !== page) return null;
     if (this.weeksScroll) return this._weeks.onTop(this.monthRowsStart(page));
-    return this._readMonth && this.monthStartsAtWeek && !this._folded ? this._run.restTop : null;
+    return this._readMonth && this.monthStartsAtWeek && !this._folded ? this._run.runTop : null;
   }
 
   /**
@@ -467,7 +476,20 @@ export class MonthController {
    * open.
    */
   private get _underOnWide(): boolean {
-    return this.monthNarrow && !this._cardForm.narrow && this._scrollAsked !== 'off';
+    return this._wideUnder && this._scrollAsked !== 'off';
+  }
+
+  /** Whether the card is wide itself and draws the small month. */
+  private get _wideUnder(): boolean {
+    return this.monthNarrow && !this._cardForm.narrow;
+  }
+
+  /**
+   * Whether the one day listed under the weeks scrolls in its room on such a card, as it does beside them,
+   * rather than ending in "+N more".
+   */
+  private get _dayScrolls(): boolean {
+    return this._wideUnder && !this.scrollsInside && this._dayFits;
   }
 
   /** Whether it does. */
@@ -477,23 +499,21 @@ export class MonthController {
 
   /**
    * Whether the month scrolls inside a card that has a height for it, which the card then keeps to: what
-   * the screen leaves it, or where Full Month only waits for the to-do lists to close, `month`'s own,
-   * since opening them never changes how tall a card is.
+   * the screen leaves it, or where a month that doesn't scroll only waits for the to-do lists to close,
+   * `month`'s own, since opening them never changes how tall a card is.
    */
   get keepsHeight(): MonthRender.KeptHeight {
-    if (!this.scrollsInside && !this.weeksScroll) return false;
-    return this._waitsForLists && !this._fullMonthLowAlone ? 'month' : 'screen';
+    if (!this.scrollsInside && !this.weeksScroll && !this._dayScrolls) return false;
+    return this._narrowForLists && this._standsAlone ? 'month' : 'screen';
   }
 
-  /** Whether Full Month is asked for and has no width but what open to-do lists take. */
-  private get _waitsForLists(): boolean {
+  /** Whether what is drawn with the to-do lists closed stands still: Full Month, or weeks that turn pages. */
+  private get _standsAlone(): boolean {
     const config = this._host.config();
-    return (
-      ViewConfig.monthMode(config) === 'full_month' &&
-      this._form.narrow &&
-      this._cardWidthPx !== null &&
-      this._form.wouldBeWide(this._cardWidthPx, ViewConfig.monthWideLine(config))
-    );
+    const mode = ViewConfig.monthMode(config);
+    if (mode === 'full_month') return !this._fullMonthLowAlone;
+    if (mode !== 'weeks') return false;
+    return ViewConfig.monthScroll(config) === 'off' || !this._host.wantsNavigation();
   }
 
   /** Whether the Day List does. */
@@ -1106,7 +1126,7 @@ export class MonthController {
     return (
       this.drawsNarrowMonth &&
       !this.weeksAlone &&
-      (this.scrollsInside || this._host.overlayFrame() !== undefined)
+      (this.scrollsInside || this._dayScrolls || this._host.overlayFrame() !== undefined)
     );
   }
 
@@ -1139,6 +1159,7 @@ export class MonthController {
     return (
       this.drawsNarrowMonth &&
       !this.scrollsInside &&
+      !this._dayScrolls &&
       !this._host.holdsSectionsSlot() &&
       MonthRender.monthNarrowGrows(this._host.config())
     );
@@ -1386,7 +1407,10 @@ export class MonthController {
     const read = this._runsOn ? this.monthSelectedDay() : null;
     this._cardForm.fit(cardPx);
     this._besideForm.fit(widthPx);
-    const moved = this._form.fit(widthPx, ViewConfig.monthWideLine(this._host.config()));
+    const line = ViewConfig.monthWideLine(this._host.config());
+    this._aloneForm.fit(cardPx, line);
+    if (widthPx >= cardPx && !this._aloneForm.narrow) this._form.forget();
+    const moved = this._form.fit(widthPx, line);
     if (!moved && beside === this.listsBeside && under === this._underAsked) return false;
     Logger.debug(`Month ${this.monthNarrow ? 'narrow' : 'wide'} at ${Math.round(widthPx)}px`);
     this._holdMonthFocus();
@@ -1490,6 +1514,22 @@ export class MonthController {
   }
 
   /**
+   * The same with the to-do lists beside the calendar closed: by the card's own width.
+   *
+   * @param mode - The mode
+   * @returns True, or what the card itself needs more of
+   */
+  modeFitsAlone(mode: ViewConfig.MonthMode): true | 'width' | 'height' {
+    if (!this._narrowForLists) return this.modeFits(mode);
+    return mode === 'full_month' && this._fullMonthLowAlone ? 'height' : true;
+  }
+
+  /** Whether the month is small for want of the width that open to-do lists take, and nothing else. */
+  private get _narrowForLists(): boolean {
+    return this._form.narrow && !this._aloneForm.narrow;
+  }
+
+  /**
    * Whether a month draws its small weeks with the day's list, on screen or not: below the wide line,
    * and as the Day List at every width. The wide form until the card has been measured.
    */
@@ -1509,17 +1549,20 @@ export class MonthController {
     const fills = this._host.holdsSectionsSlot();
     const asked = ViewConfig.monthMode(config);
     // Whatever mode is drawn, as the mode menu leaves out what the card is too low for.
-    const judged = !this._form.narrow && (fills || this._host.inPanelView());
+    const given = fills || this._host.inPanelView();
+    const judged = !this._form.narrow && given;
+    const alone = given && this._narrowForLists;
     const lowMonth = asked === 'full_month' && judged;
     const besideOpen = !this._besideForm.narrow && (asked === 'day_list' || lowMonth);
     const weeksAsked = this._weeksAsked;
-    const underOpen = this._underOnWide;
+    const underOpen = this._wideUnder;
     let fits = true;
     let beside = this._besideFits;
     let under = this._underFits;
+    let day = false;
     let scrolls = false;
     const wasLowAlone = this._fullMonthLowAlone;
-    if (judged || besideOpen || underOpen || weeksAsked) {
+    if (judged || alone || besideOpen || underOpen || weeksAsked) {
       const root = this._host.renderRoot();
       const card = root.querySelector<HTMLElement>('ha-card');
       const area = root.querySelector<HTMLElement>('.content-container');
@@ -1528,11 +1571,17 @@ export class MonthController {
         'month',
         weeksAsked || (judged && asked !== 'day_list') ? 'wide' : 'narrow',
       );
-      const height = fills ? null : EventsRoom.roomHeight(size, asksForToolbar(config));
-      const px = card && area ? this._room.read(card, area, height) : null;
+      const read = (of: { height: string; max: string }) => {
+        const height = fills ? null : EventsRoom.roomHeight(of, asksForToolbar(config));
+        return card && area ? this._room.read(card, area, height) : null;
+      };
+      // Full Month's room with the to-do lists closed, before the room of the form drawn, which is watched.
+      const alonePx = alone ? read(ViewConfig.resolveCardSize(config, 'month', 'wide')) : null;
+      const px = read(size);
       if (px === null) return;
+      // The same height either way, whose Full Month it was before the lists opened or not.
+      const held = this._roomRead && !this._fullMonthLowAlone;
       if (judged) {
-        const held = this._roomRead && this._fullMonthFits;
         const wide = root.querySelector('.month-container:not(.month-narrow)') !== null;
         fits = this._fullMonthLeft.settle(
           EventsRoom.hasRoom(px, held, EventsRoom.MONTH_ROOM_LINE),
@@ -1542,17 +1591,18 @@ export class MonthController {
           '',
         );
       }
-      // The height a host gives is the same with the to-do lists closed, whose Full Month it was or not.
-      const given = fills || this._host.inPanelView();
       this._fullMonthLowAlone = judged
         ? !fits
-        : given &&
-          this._waitsForLists &&
-          !EventsRoom.hasRoom(px, !this._fullMonthLowAlone, EventsRoom.MONTH_ROOM_LINE);
-      this._roomRead = judged;
-      if (besideOpen) beside = this._besideFitsIn(px);
-      if (underOpen) under = this._underFitsIn(px);
-      if (weeksAsked) scrolls = this._weeksFitIn(px);
+        : alonePx !== null && !EventsRoom.hasRoom(alonePx, held, EventsRoom.MONTH_ROOM_LINE);
+      this._roomRead = judged || alone;
+      // A form that scrolls and gives way to another as the width changes hands on the height it holds.
+      const holds = this._scrolled;
+      if (besideOpen) beside = this._besideFitsIn(px, holds);
+      if (underOpen) {
+        under = this._underFitsIn(px, holds);
+        day = under && this._dayFitsIn(px);
+      }
+      if (weeksAsked) scrolls = this._weeksFitIn(px, holds);
     } else {
       this._room.release();
       this._roomRead = this._fullMonthLowAlone = false;
@@ -1564,6 +1614,7 @@ export class MonthController {
       fits === this._fullMonthFits &&
       beside === this._besideFits &&
       under === this._underFits &&
+      day === this._dayFits &&
       scrolls === this._weeksFit
     ) {
       if (this._fullMonthLowAlone !== wasLowAlone) this._host.requestUpdate();
@@ -1577,9 +1628,19 @@ export class MonthController {
     this._fullMonthFits = fits;
     this._besideFits = beside;
     this._underFits = under;
+    this._dayFits = day;
     this._weeksFit = scrolls;
     if (low !== this.monthTooLow) this._host.monthHeightMoved();
     this._host.requestUpdate();
+  }
+
+  /** Whether a form that scrolls had the room at the last reading: the list beside or under, or the weeks. */
+  private get _scrolled(): boolean {
+    return (
+      (this._besideRead && this._besideFits) ||
+      (this._underJudged && this._underFits) ||
+      (this._weeksRead && this._weeksFit)
+    );
   }
 
   /**
@@ -1587,7 +1648,7 @@ export class MonthController {
    * or have the whole screen, two rows. And all of them always, each a date and a line, so the weeks in
    * view, the dates said and what the arrows turn are the same ones.
    */
-  private _weeksFitIn(px: number): boolean {
+  private _weeksFitIn(px: number, holds: boolean): boolean {
     const config = this._host.config();
     const asked =
       ViewConfig.monthScroll(config) === 'on' ||
@@ -1598,7 +1659,7 @@ export class MonthController {
     const names = root.querySelector<HTMLElement>('.month-container > .month-weekdays');
     const rows = this.monthPageDays / 7;
     const least = (names?.offsetHeight ?? 0) + rows * this._weeks.leastPx + WEEKS_DRAWN.peek;
-    const held = this._weeksRead && this._weeksFit;
+    const held = this._weeksRead ? this._weeksFit : holds;
     const fits =
       EventsRoom.hasRoom(px, held, line) && px >= least + (held ? 0 : line.enter - line.stay);
     const drawn = root.querySelector('.month-container[data-scrolls]') !== null;
@@ -1609,12 +1670,25 @@ export class MonthController {
    * Whether a wide card has the height the list beside its weeks asks for, where that list has to go
    * under them.
    */
-  private _underFitsIn(px: number): boolean {
-    const held = this._underJudged && this._underFits;
+  private _underFitsIn(px: number, holds: boolean): boolean {
+    const held = this._underJudged ? this._underFits : holds;
     const line = this._scrollAsked === 'on' ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;
-    const drawn = this._host.renderRoot().querySelector('.month-under') !== null;
+    const drawn =
+      this._host.renderRoot().querySelector('.month-under, .month-day-list-rows.scrolls') !== null;
     const given = [this._host.config(), this._monthWidthPx];
     return this._underLeft.settle(EventsRoom.hasRoom(px, held, line), drawn, px, given, '');
+  }
+
+  /** Whether the weeks, which are as tall as their days, leave one day under them its name and a row. */
+  private _dayFitsIn(px: number): boolean {
+    const month = this._host.renderRoot().querySelector('.month-container.month-narrow');
+    const names = month?.querySelector<HTMLElement>(':scope > .month-weekdays')?.offsetHeight ?? 0;
+    const week = month?.querySelector<HTMLElement>('.month-week')?.offsetHeight ?? 0;
+    if (week === 0) return this._dayFits;
+    const least = names + (week * this.monthPageDays) / 7 + LIST_NAME + UI.MONTH_LIST_ROW;
+    return (
+      px >= least + (this._dayFits ? 0 : EventsRoom.ROOM_LINE.enter - EventsRoom.ROOM_LINE.stay)
+    );
   }
 
   /**
@@ -1622,10 +1696,11 @@ export class MonthController {
    * stand whole: what they lack is measured where they are drawn, and remembered for the way back.
    *
    * @param px - What the events area could take
+   * @param holds - Whether another form that scrolls held that room
    * @returns True where it has
    */
-  private _besideFitsIn(px: number): boolean {
-    const held = this._besideRead && this._besideFits;
+  private _besideFitsIn(px: number, holds: boolean): boolean {
+    const held = this._besideRead ? this._besideFits : holds;
     const root = this._host.renderRoot();
     // What the weeks need depends on their width and font too: with another it is measured again.
     const date = root.querySelector('.month-narrow .month-date > .day:not(.month-first)');
@@ -2050,6 +2125,7 @@ export class MonthController {
     if (!this.drawsNarrowMonth) return;
     const small = this._host.renderRoot().querySelector('.month-container.month-narrow');
     this._form.seen(small);
+    this._aloneForm.seen(small);
     this._cardForm.seen(small);
     if (!this.listsBeside) this._besideForm.seen(small);
   }

@@ -16,8 +16,10 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { storedChoices } from './helpers/device-choice';
 import {
   $,
+  ANNA,
   CHORES,
   type Card,
   MONTH,
@@ -800,5 +802,178 @@ describe('lists that leave a mode no room (backlog item 763)', () => {
     await widen([card], 800);
     expect(drawn(card)).toMatchObject({ form: 'narrow', sidebar: true });
     expect(shown).toEqual([]);
+  });
+
+  /** The modes the menu offers, the one drawn starred, and whether the lists are open. */
+  const offered = (card: Card) => [
+    [...card.shadowRoot!.querySelectorAll<HTMLElement>('.mode-menu [data-mode]')]
+      .map((row) => `${row.dataset.mode}${row.getAttribute('aria-checked') === 'true' ? '*' : ''}`)
+      .join(' '),
+    drawn(card).sidebar,
+  ];
+  const pickMode = async (card: Card, mode: string) => {
+    $(card, `.mode-menu [data-mode="${mode}"]`)!.click();
+    await settle([card]);
+  };
+  const said = (card: Card) => $(card, '[role="status"].todo-status, .todo-status')?.textContent;
+
+  it('takes no mode of Month from the menu, and close for the one they leave no room alone', async () => {
+    const card = await mount(closed({ view: 'month' }), home());
+    await widen([card], 800);
+    expect(offered(card)).toEqual(['full_month* weeks day_list', false]);
+    await toggle(card);
+    expect(offered(card)).toEqual(['full_month weeks day_list*', true]);
+    await pickMode(card, 'weeks');
+    expect(offered(card)).toEqual(['full_month weeks* day_list', true]);
+    await pickMode(card, 'day_list');
+    expect(offered(card)).toEqual(['full_month weeks day_list*', true]);
+    expect(said(card) ?? '').not.toContain('Sidebar closed');
+    await pickMode(card, 'full_month');
+    await settle([card]);
+    expect(offered(card)).toEqual(['full_month* weeks day_list', false]);
+    expect(drawn(card)).toMatchObject({ form: 'wide', button: 'false' });
+    expect(said(card)).toContain('Sidebar closed');
+    expect(storedChoices()[0]).toMatchObject({ sidebarOpen: false });
+    // Closed as ◧ closes them, it opens them again.
+    await toggle(card);
+    expect(offered(card)).toEqual(['full_month weeks day_list*', true]);
+  });
+
+  it.each([true, false])(
+    'hands focus on to the mode button drawn anew as a pick closes them, from the keyboard: %s',
+    async (keyed) => {
+      const card = await mount(closed({ view: 'month' }), home());
+      await widen([card], 800);
+      await toggle(card);
+      const row = $(card, '.mode-menu [data-mode="full_month"]')!;
+      row.focus();
+      const was = $(card, '.mode-button');
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+      // A click a key makes counts no presses.
+      const click = { bubbles: true, composed: true, detail: keyed ? 0 : 1 };
+      row.dispatchEvent(new MouseEvent('click', click));
+      await settle([card]);
+      await settle([card]);
+      const button = $(card, '.mode-button')!;
+      expect(button).not.toBe(was);
+      expect(card.shadowRoot!.activeElement).toBe(button);
+      const at = focus.mock.instances.indexOf(button);
+      const quiet = keyed ? {} : { focusVisible: false };
+      expect(focus.mock.calls[at]).toEqual([{ preventScroll: true, ...quiet }]);
+      vi.restoreAllMocks();
+    },
+  );
+
+  it('leaves focus where it went as a pick closes them', async () => {
+    const card = await mount(closed({ view: 'month' }), home());
+    await widen([card], 800);
+    await toggle(card);
+    const field = document.createElement('input');
+    document.body.append(field);
+    $(card, '.mode-menu [data-mode="full_month"]')!.click();
+    field.focus();
+    await settle([card]);
+    expect(drawn(card).sidebar).toBe(false);
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('leaves a card narrow by itself its one mode, and one without ◧ what it has room for', async () => {
+    const without = { toolbar: { show: true, todos: false }, todos: { sidebar: 'open' } };
+    const card = await mount(closed({ view: 'month', ...without }), home());
+    await widen([card], 800);
+    expect(offered(card)).toEqual(['weeks day_list*', true]);
+    const narrow = await mount(closed({ view: 'month' }), home());
+    await widen([narrow], 500);
+    expect(offered(narrow)[0]).toBe('');
+  });
+
+  it('takes no Several Days from Grid, which close them where two have no room beside them', async () => {
+    const grid = { view: 'time_grid', days_to_show: 3, time_grid: { min_day_width: 330 } };
+    const card = await mount(closed(grid), home());
+    await widen([card], 820);
+    expect(offered(card)).toEqual(['day days*', false]);
+    await toggle(card);
+    expect(offered(card)).toEqual(['day* days', true]);
+    await pickMode(card, 'days');
+    await settle([card]);
+    expect(offered(card)).toEqual(['day days*', false]);
+  });
+
+  it.each<[string, Record<string, unknown>, string | undefined]>([
+    [
+      'Several Days',
+      { view: 'time_grid', time_grid: { mode: 'days', min_lane_width: 150 } },
+      'days',
+    ],
+    [
+      'a List',
+      { view: 'agenda', agenda: { lanes_fallback: 'list', min_lane_width: 300 } },
+      undefined,
+    ],
+  ])('offers lanes in %s all the same, and closes for them', async (_name, layout, mode) => {
+    const ben = 'calendar.ben';
+    const hass = home();
+    hass.states[ben] = { ...hass.states[ANNA], entity_id: ben } as never;
+    const card = document.createElement('calendar-card-pro-dev') as Card;
+    const config = {
+      config_version: 8,
+      profiles: [
+        { name: 'Anna', calendars: [ANNA], todo_lists: [CHORES] },
+        { name: 'Ben', calendars: [ben] },
+      ],
+      toolbar: { show: true },
+      todos: { sidebar: 'closed' },
+      days_to_show: 3,
+      ...layout,
+    };
+    card.setConfig(config);
+    card.hass = hass;
+    document.body.appendChild(card);
+    await settle([card]);
+    await widen([card], 820);
+    const lanes = () => {
+      const button = $(card, '.mode-menu [data-switch="lanes"]');
+      return [
+        button?.getAttribute('aria-checked') ?? null,
+        button?.getAttribute('aria-disabled') ?? null,
+        drawn(card).sidebar,
+      ];
+    };
+    const flip = async () => {
+      $(card, '.mode-menu [data-switch="lanes"]')!.click();
+      await settle([card]);
+      await settle([card]);
+    };
+    expect(lanes()).toEqual(['false', null, false]);
+    await toggle(card);
+    if (mode) await pickMode(card, mode);
+    expect(lanes()).toEqual(['false', null, true]);
+    await flip();
+    expect(lanes()).toEqual(['true', null, false]);
+    expect(said(card)).toContain('Sidebar closed');
+    // Turned off, they give no room back and close nothing.
+    await flip();
+    await toggle(card);
+    expect(lanes()).toEqual(['false', null, true]);
+    // With room beside the lists for them, nothing closes.
+    await widen([card], 1300);
+    await flip();
+    expect(lanes()).toEqual(['true', null, true]);
+  });
+
+  it('closes for no mode of a year, whose Planner scrolls sideways beside them', async () => {
+    const file = async () => ({ STAMP: 'YEAR_STAMP', install: () => YearFile });
+    setYearImporter(file as unknown as Parameters<typeof setYearImporter>[0]);
+    const card = await mount(closed({ view: 'year' }), home());
+    Object.defineProperty(card, 'offsetWidth', { get: () => 800 });
+    await widen([card], 800);
+    await settle([card]);
+    await toggle(card);
+    expect(offered(card)).toEqual(['planner* month_columns', true]);
+    await pickMode(card, 'month_columns');
+    expect(offered(card)).toEqual(['planner month_columns*', true]);
+    await pickMode(card, 'planner');
+    await settle([card]);
+    expect(offered(card)).toEqual(['planner* month_columns', true]);
   });
 });

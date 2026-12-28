@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { layOut, resetSize, rowsIn, size } from './helpers/columns-layout';
 import { declarations } from './helpers/css-declarations';
+import { computesBackground, fakeCanvas } from './helpers/fake-canvas';
 import { pushed } from './helpers/todo-fakes';
 import { DEFAULT_CONFIG } from '../src/config/config';
 import type * as Types from '../src/config/types';
@@ -1142,6 +1143,40 @@ describe('to-dos', () => {
     expect(opened.mock.calls[0][0].detail.dialogParams.entry.summary).toBe('Camp @900');
   });
 
+  it.each([{}, { columns: 2 }])(
+    'keep a height that holds them as the lists open and close (%j)',
+    async (list) => {
+      const row = (card: CardUnderTest) => $(card, '[data-mode="column_list"]') !== null;
+      const columnsDrawn = (card: CardUnderTest) => $(card, '.list-columns.beside') !== null;
+      size.width = 768;
+      const card = await mount(list, {
+        ...people,
+        todos: { sidebar: 'closed' },
+      });
+      await loaded(card);
+      const written = 'columns' in list;
+      // Less than they need to begin with, and more than they need to stay.
+      Object.assign(size, { height: 410, screen: 410 });
+      await redraw(card);
+      expect([row(card), columnsDrawn(card)]).toEqual([true, written]);
+      for (let press = 0; press < 2; press++) {
+        $(card, '.todos-button')!.click();
+        await redraw(card);
+        await redraw(card);
+        expect([row(card), columnsDrawn(card)]).toEqual([true, written]);
+      }
+      await pick(card, 'column_list');
+      expect(columnsDrawn(card)).toBe(true);
+      // Given up for want of height, they wait for the height that begins them.
+      Object.assign(size, { height: 400, screen: 400 });
+      await redraw(card);
+      expect([row(card), columnsDrawn(card)]).toEqual([false, false]);
+      Object.assign(size, { height: 410, screen: 410 });
+      await redraw(card);
+      expect(columnsDrawn(card)).toBe(false);
+    },
+  );
+
   it('stand beside a sidebar that opens by itself, and are offered there', async () => {
     const open = (card: CardUnderTest) => $(card, '.todo-sidebar') !== null;
     const row = (card: CardUnderTest) =>
@@ -1157,6 +1192,23 @@ describe('to-dos', () => {
     const kept = await mount({ columns: 'auto' }, { ...people, todos: { sidebar: 'open' } });
     await loaded(kept);
     expect([open(kept), beside(kept)]).toEqual([true, true]);
+    kept.remove();
+    // Where closing them would not do, the menu names what is missing.
+    Object.assign(size, { height: 300, screen: 300 });
+    const low = await mount({}, { ...people, todos: { sidebar: 'open' } });
+    await loaded(low);
+    const missing = all(low, '.mode-menu > .mode-note').map((note) => note.textContent);
+    expect([open(low), row(low), missing]).toEqual([
+      true,
+      undefined,
+      ['Needs a taller card: Column List'],
+    ]);
+    low.remove();
+    // Nor on one with width to spare.
+    size.width = 1200;
+    const wide = await mount({}, { ...people, todos: { sidebar: 'open' } });
+    await loaded(wide);
+    expect([open(wide), row(wide)]).toEqual([true, undefined]);
   });
 });
 
@@ -1233,6 +1285,29 @@ describe('the keys', () => {
     await key('ArrowLeft');
     expect(focused()).toBe('17-18');
     expect(area(card).scrollLeft).toBe(STEP);
+  });
+
+  it('cover the event they cut on a see-through card too, after every update (backlog item 1015)', async () => {
+    june = { 17: ['Camp @900'], 18: 9, 19: 9 };
+    const card = await mount({ columns: 2 });
+    const ground = () =>
+      $(card, '.list-show-all')!.style.getPropertyValue('--calendar-card-cover-ground');
+    let background = 'rgb(9, 9, 9)';
+    fakeCanvas();
+    computesBackground(
+      (element) => element.localName === 'ha-card',
+      () => ({ background }),
+    );
+    const updated = async () => {
+      card.requestUpdate();
+      await settle(card);
+      return ground();
+    };
+    expect(await updated()).toBe('');
+    background = 'rgba(0, 0, 0, 0)';
+    expect(await updated()).toBe('rgb(255, 255, 255)');
+    background = 'rgb(9, 9, 9)';
+    expect(await updated()).toBe('');
   });
 
   it('take it along from the button under an event cut too', async () => {
