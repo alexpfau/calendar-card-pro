@@ -89,8 +89,6 @@ export interface FadePins {
    * scrolls keeps it by a scroll margin of its own.
    */
   readonly clearTop?: number;
-  /** How far it is scrolled from where it rests on a whole row, where its top has no fade at all. */
-  readonly rests?: () => number;
   /** Whether what stays at its foot already says that more waits, so no line is drawn there. */
   readonly footSays?: boolean;
 }
@@ -173,7 +171,6 @@ interface Measured {
   /** How long a fade is at most at its inline start and end, or Infinity where nothing says. */
   readonly lead: number;
   readonly trail: number;
-  readonly rests?: () => number;
   readonly footSays: boolean;
   /** The scroll bars it draws beside its content: the upright one's width, the level one's height. */
   readonly barX: number;
@@ -197,6 +194,12 @@ function tell(named: Element): string {
   }
   return said;
 }
+
+/**
+ * How far a region is scrolled from where it rests on a whole row, for one whose top has no fade there:
+ * it grows with the row that is cut.
+ */
+export const offRest = new WeakMap<Element, () => number>();
 
 /** The language the regions of each root describe themselves in (`speakEdges`). */
 const languages = new WeakMap<Node, () => string>();
@@ -360,7 +363,6 @@ class Region {
       cut: stays.cut ?? 0,
       lead: stays.lead ?? Infinity,
       trail: stays.trail ?? Infinity,
-      rests: stays.rests,
       footSays: stays.footSays ?? false,
       barX: Math.max(0, element.offsetWidth - element.clientWidth),
       barY: Math.max(0, element.offsetHeight - element.clientHeight),
@@ -449,7 +451,12 @@ class Region {
     const top = m.maxY ? this._element.scrollTop : 0;
     const from = m.maxX ? Math.abs(this._element.scrollLeft) : 0;
     const near = this._near;
-    const now = [Math.min(top, m.rests?.() ?? top), m.maxY - top, from, m.maxX - from];
+    const now = [
+      Math.min(top, offRest.get(this._element)?.() ?? top),
+      m.maxY - top,
+      from,
+      m.maxX - from,
+    ];
     let same = true;
     for (let at = 0; at < 4; at += 1) {
       const length = Math.min(now[at], FADE);
@@ -546,7 +553,7 @@ class Region {
             : Math.min(m.longX, this._roomX);
         const kept =
           side === 'top'
-            ? Math.min(m.before ?? Infinity, m.rests?.() ?? Infinity)
+            ? Math.min(m.before ?? Infinity, offRest.get(this._element)?.() ?? Infinity)
             : side === 'bottom'
               ? (m.after ?? Infinity)
               : m[(side === 'right') === m.rtl ? 'lead' : 'trail'];

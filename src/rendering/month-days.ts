@@ -337,8 +337,8 @@ export class MonthDays {
    * rather than leave the reader with the empty room there. What comes in above is added there.
    */
   private _bound(box: HTMLElement): void {
-    const by = this._lead - Math.max(0, box.scrollTop);
     const { days, tops, ends, foot } = this._laid ?? this._measure(box);
+    const by = Math.min(this._lead, tops[0] ?? 0) - Math.max(0, box.scrollTop);
     if (by < 1 || this._ends || this._host.before?.(days[0], 1).count !== 0) return;
     const up = (each: number): number => each - by;
     this._lead -= by;
@@ -443,18 +443,6 @@ export class MonthDays {
   }
 
   /**
-   * Whether a day drawn stands right at the top.
-   *
-   * @param day - The day, `YYYY-MM-DD`
-   */
-  isAtTop(day: string): boolean {
-    const box = this.box;
-    if (!box) return false;
-    const { days, tops } = this._laid ?? this._measure(box);
-    return Math.abs(box.scrollTop - tops[days.indexOf(day)]) < 1;
-  }
-
-  /**
    * Turns by the days in view: on to the first that isn't wholly, back so that the first in view is the
    * next after the last.
    *
@@ -510,7 +498,7 @@ export class MonthDays {
     const { tops } = this._laid;
     const at = box.scrollTop;
     const index = dayAt(tops, at);
-    return Math.min(...[tops[index], tops[index + 1]].map((top) => Math.abs(at - top)));
+    return Math.min(Math.abs(at - tops[index]), tops[index + 1] - at);
   }
 
   /** How many days a list of its height holds, by those drawn from the first in view on. */
@@ -545,7 +533,9 @@ export class MonthDays {
   /** Leaves as much room under the days as the place needs, and the day brought to the top last. */
   private _fill(box: HTMLElement, at: number): void {
     const { days, tops, foot } = this._laid!;
-    const under = box.clientHeight + Math.max(at, tops[days.indexOf(this._set ?? '')] ?? 0) - foot;
+    const top = Math.max(at, tops[days.indexOf(this._set ?? '')] ?? 0);
+    // At its very start it needs none.
+    const under = top < 1 ? 0 : box.clientHeight + top - foot;
     const value = `${Math.max(this._ends ? box.clientHeight : 0, Math.ceil(under))}px`;
     if (box.style.getPropertyValue(ROOM) === value) return;
     box.style.setProperty(ROOM, value);

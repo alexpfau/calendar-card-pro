@@ -2086,7 +2086,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'list.summary_scroll': 'Scroll Through Dates',
   'list.summary_scroll.aliases': 'summary scroll, endless days, fill the card, empty space',
   'list.summary_scroll.helper':
-    'Automatic: on a card with a set height, Summary fills it with days and scrolls on through them. Without one it shows Days To Show. Off: always Days To Show, page by page.',
+    'Automatic: on a card with a set height, Summary fills it with days and scrolls on through them. Without one it shows Days To Show. Off: always Days To Show, page by page. So does a card without Date Navigation, or with Skip First Events, Latest First or a calendar’s own Compact Events to Show.',
   'list.summary_scroll.option.auto.label': 'Automatic',
   'list.summary_scroll.option.off.label': 'Off',
   // The mode Month opens in, named as the card's own menu names each.

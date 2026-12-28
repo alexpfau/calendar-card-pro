@@ -2591,7 +2591,7 @@ class CalendarCardPro extends LitElement {
       columnsPx: () => this._columnsWidth,
       authoredConfig: () => this._modes.authored ?? this.config,
       listConfig: () => this._modes.listConfig,
-      listColumnsPins: () => this._listColumns?.pins ?? this._summaryRun?.pins,
+      listColumnsPins: () => this._listColumns?.pins,
       listColumnsScroll: () => this._listColumns?.scrolls === true,
       turnColumns: (direction) => this._daysRun?.turnColumns(direction) === true,
       turnWholePage: (direction) => this._pages.turnWholePage(direction),

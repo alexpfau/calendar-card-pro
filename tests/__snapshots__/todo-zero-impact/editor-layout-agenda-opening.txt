@@ -532,7 +532,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-layout_list_summary_scroll" hidden="">
                 #comment "?lit$#$"
-                #text "Automatic: on a card with a set height, Summary fills it with days and scrolls on through them. Without one it shows Days To Show. Off: always Days To Show, page by page."
+                #text "Automatic: on a card with a set height, Summary fills it with days and scrolls on through them. Without one it shows Days To Show. Off: always Days To Show, page by page. So does a card without Date Navigation, or with Skip First Events, Latest First or a calendar’s own Compact Events to Show."
               #text "\n            "
             #comment ""
             #text " "

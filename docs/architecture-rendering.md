@@ -590,17 +590,27 @@ ask whichever of the two runs (`_daysRun`), and it owns little beside what it jo
 - **The days are `ListDays`,** the page and the loads around it, as the columns have them, with the same bounds.
 - **What scrolls them is `MonthDays`,** the Day List's. It keeps the day being read where it is as days come and go
   above it by the room it leaves over the first, never by a scroll of its own, which would stop a finger's momentum.
-  `DayParts` says what differs from a month's days: no pinned names, a day resting 8px under the top, and room below
-  the days only as long as one brought to the top needs it.
+  `DayParts` says what differs from a month's days: which elements they are, and no pinned names.
+- **The browser moves a list too,** and that is no scroll of the reader's: one that became shorter, or taller itself, is
+  moved up to its new end. `_isCut` tells it from a hand by whether a size changed, and the place is taken again. So that
+  it can be, the last thing drawn is made as tall as the day read needs to stand at the top (`_fill`). A test layout for
+  this has to clamp as a browser does (`tests/helpers/summary-run-layout.ts`).
+- **Before the first day known there is no empty room.** While more are on their way the days go along with a scroll past
+  the first (`_bound`), and what comes in is added above them.
 - **Drawn are the days in view,** and one and a half views on either side once the browser has painted. The heights
-  are the browser's, so nothing is measured beforehand. A quiet calendar's view may span years, so the loads ahead are
-  bounded by days too (`RUN_LOADS.quiet`).
+  are the browser's, so nothing is measured beforehand; how many a taller card holds is told from those drawn (`holds`).
+  A quiet calendar's view may span years, so the loads ahead are bounded by days too (`RUN_LOADS.quiet`).
+- **Tab goes through the days that were in view as it came** (`_tabs`), then on past them. Each it brings into view would
+  otherwise bring the next. The set is made anew once focus has left the days, or was scrolled out of view.
+- **The fade over the days grows with the one that is cut** (`edge-fade.ts` › `offRest`), so a day that rests at the top
+  has none, and the card opens as a page does.
 - **A day is what a page draws** (`renderDay`), with its own rule before it. Which lines an event over several days may
-  stand on is worked out over all the days known, whether or not they are drawn (`SummaryController.places`).
+  stand on is worked out over all the days known, whether or not they are drawn (`SummaryController.places`), and goes
+  with the days (`onceHeld`).
 - **A turn waits for its days** (`_owes`): ‹ and › pressed before a load came in are made once it has. A scroll by
   hand drops them.
 - **A height of nothing,** such as a percentage in a card that grows, has no room for a day, and the card keeps its
-  pages there until it is another width or configuration (`_boundless`).
+  pages there. As the card changes its size, whether there is room by then is measured without drawing (`_refuse`).
 
 ## ⏭️ Now & Next
 

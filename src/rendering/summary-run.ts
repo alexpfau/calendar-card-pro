@@ -13,7 +13,7 @@ import { repeat } from 'lit/directives/repeat.js';
 
 import type * as Activation from './activation';
 import { PANEL_HEIGHT } from './columns-fit';
-import type { FadePins } from './edge-fade';
+import { offRest } from './edge-fade';
 import { dayKey, renderNote } from './list-columns';
 import { type KnownDays, ListDays, type ListDaysHost, RUN_LOADS, type RunEdge } from './list-days';
 import { MonthDays, READ } from './month-days';
@@ -163,7 +163,7 @@ export class SummaryRun {
       host.effectiveView() === 'list' &&
       !host.dayIsOpen() &&
       ViewConfig.listScroll((config.list as Types.SummaryBlock).summary_scroll) === 'auto' &&
-      this._hasHeight(config) &&
+      (host.holdsSectionsSlot() || host.inPanelView() || this._isSized(config)) &&
       host.wantsNavigation() &&
       !ViewConfig.listCountsFromPage(
         ViewConfig.resolveEffectiveConfig(config, 'list'),
@@ -174,11 +174,9 @@ export class SummaryRun {
     );
   }
 
-  /** Whether the card or its events area has a height, whatever the days take. */
-  private _hasHeight(config: Types.Config): boolean {
+  /** Whether the card's author gave it or its events area a height. */
+  private _isSized(config: Types.Config): boolean {
     return (
-      this._host.holdsSectionsSlot() ||
-      this._host.inPanelView() ||
       ViewConfig.resolveCardSize(config, 'list').height !== 'auto' ||
       ViewConfig.resolveEffectiveConfig(config, 'list').height !== 'auto'
     );
@@ -187,12 +185,8 @@ export class SummaryRun {
   /** The card's height in a dashboard's panel where its author wrote none: the screen's. */
   get ownHeight(): string | undefined {
     const host = this._host;
-    if (!host.inPanelView() || host.holdsSectionsSlot() || !this.runs) return undefined;
-    const config = host.config();
-    const { height } = ViewConfig.resolveEffectiveConfig(config, 'list');
-    const isSized =
-      height !== 'auto' || ViewConfig.resolveCardSize(config, 'list').height !== 'auto';
-    return isSized ? undefined : PANEL_HEIGHT;
+    const isOwn = host.inPanelView() && !host.holdsSectionsSlot() && !this._isSized(host.config());
+    return isOwn && this.runs ? PANEL_HEIGHT : undefined;
   }
 
   //---------------------------------------------------------------------------
@@ -468,8 +462,10 @@ export class SummaryRun {
     if (area === this._area) return;
     this._area?.removeEventListener('scroll', this._list.scrolled);
     this._area?.removeEventListener('focusout', this._left);
+    if (this._area) offRest.delete(this._area);
     this._area?.removeAttribute(GOES_ON);
     this._area = area;
+    if (area) offRest.set(area, () => this._list.offRest);
     area?.addEventListener('scroll', this._list.scrolled, { passive: true });
     area?.addEventListener('focusout', this._left);
   }
@@ -498,11 +494,6 @@ export class SummaryRun {
     }
     const { before, after } = this._drawn!.known;
     area.toggleAttribute(GOES_ON, (area.scrollTop <= 1 ? before : after).edge === 'more');
-  }
-
-  /** What the fade over the days goes by: none where a day rests at the top. */
-  get pins(): FadePins | undefined {
-    return this._area ? { rests: () => this._list.offRest } : undefined;
   }
 
   /**
@@ -690,29 +681,23 @@ export class SummaryRun {
   private _toMonthEnd(end: boolean): void {
     const { known, stands } = this._drawn!;
     const dates = known.days.map(dayKey);
+    const at = dates.indexOf(stands);
+    // The date a month begins or ends with, or on its last day known the one with something.
     const dayOf = (month: string): string => {
-      const next = keyOf(addDays(Paging.pageStart(`${month}-28`), 4)).slice(0, 7);
+      const first = `${month}-01`;
+      if (!end) return first;
+      const next = keyOf(addDays(Paging.pageStart(first), 31)).slice(0, 7);
       const last = addDays(Paging.pageStart(`${next}-01`), -1);
-      const isKnown = end
-        ? known.end > last || known.after.edge !== 'more'
-        : keyOf(known.first) <= `${month}-01` || known.before.edge !== 'more';
-      const own = dates.filter((date) => date.startsWith(month));
-      const day = isKnown ? own[end ? own.length - 1 : 0] : undefined;
-      return day ?? (end ? keyOf(last) : `${month}-01`);
+      const own = known.end > last || known.after.edge !== 'more' ? this._indexOf(`${next}-01`) : 0;
+      return own > 0 ? dates[own - 1] : keyOf(last);
     };
     let day = dayOf(stands.slice(0, 7));
-    if (day === stands && this._list.isAtTop(day)) {
-      const beside = dates[dates.indexOf(stands) + (end ? 1 : -1)] as string | undefined;
+    if (this._indexOf(day) === at && this._list.offRest < 1) {
+      const beside = dates[at + (end ? 1 : -1)] as string | undefined;
       if (beside === undefined) return;
       day = dayOf(beside.slice(0, 7));
     }
-    const { from, until } = this._drawn!;
-    const at = dates.indexOf(day);
-    // One drawn with a view of days under it is scrolled to, as ‹ and › do.
-    if (at >= from && at + this._view < until && this._list.slideTo(day)) {
-      this._going = day;
-      this._host.requestUpdate();
-    } else this.toDay(day);
+    this.toDay(day);
   }
 
   /**
@@ -729,6 +714,8 @@ export class SummaryRun {
     if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.isComposing) return false;
     if (ev.key === 'Enter' && target === area) {
       const seen = this._list.daysSeen().flatMap(([day, isIn]) => (isIn ? [day] : []));
+      // Those a scroll still under way brought in as well.
+      for (const day of seen) veil(day, true);
       const items = seen.flatMap((day) => [
         ...day.querySelectorAll<HTMLElement>(`.summary-cell :is(${FOCUSABLE})`),
       ]);

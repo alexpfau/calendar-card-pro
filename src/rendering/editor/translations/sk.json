@@ -2065,7 +2065,7 @@
   "list.lines.option.all.label": "Toľko, koľko treba",
   "list.summary_scroll": "Posúvanie dní",
   "list.summary_scroll.aliases": "posúvanie súhrnu, nekonečné dni, vyplniť kartu, prázdne miesto",
-  "list.summary_scroll.helper": "Automaticky: na karte s pevnou výškou ju Súhrn vyplní dňami a posúva sa ďalej cez všetky. Bez pevnej výšky zobrazí Zobrazované dni. Vypnuté: vždy toľko dní, stranu po strane.",
+  "list.summary_scroll.helper": "Automaticky: na karte s pevnou výškou ju Súhrn vyplní dňami a posúva sa ďalej cez všetky. Bez pevnej výšky zobrazí Zobrazované dni. Vypnuté: vždy toľko dní, stranu po strane. Po stranách ide aj karta bez „Navigácia podľa dátumu“ alebo s „Preskočiť prvé udalosti“, „Od najnovšej“ či vlastnými „Udalosti v kompaktnom režime“ kalendára.",
   "list.summary_scroll.option.auto.label": "Automaticky",
   "list.summary_scroll.option.off.label": "Vypnuté",
   "page.year.note": "Rok zobrazuje to, čo trvá deň alebo dlhšie. Výška a veľkosť textu pochádzajú z predvolených hodnôt rozložení.",
