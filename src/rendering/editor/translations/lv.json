@@ -2060,7 +2060,7 @@
   "list.lines.option.2.label": "Līdz 2",
   "list.lines.option.3.label": "Līdz 3",
   "list.lines.option.all.label": "Cik nepieciešams",
-  "list.summary_scroll": "Ritināt cauri dienām",
+  "list.summary_scroll": "Ritināt cauri kopsavilkumam",
   "list.summary_scroll.aliases": "ritināt kopsavilkumu, bezgalīgas dienas, aizpildīt karti, tukša vieta",
   "list.summary_scroll.helper": "„Automātiski“: kartē ar noteiktu augstumu „Kopsavilkums“ to aizpilda ar dienām un ritinās tālāk pa visām. Bez noteikta augstuma tas rāda rādāmo dienu skaitu. „Izslēgts“: vienmēr tik dienu, lapu pa lapai. Pa lapām rāda arī karte bez „Datumu navigācija“ vai ar „Izlaist pirmos notikumus“, „Jaunākie vispirms“ vai kalendāra „Kompaktrežīmā rādāmie notikumi“.",
   "list.summary_scroll.option.auto.label": "Automātiski",

@@ -2061,7 +2061,7 @@
   "list.lines.option.2.label": "Opptil 2",
   "list.lines.option.3.label": "Opptil 3",
   "list.lines.option.all.label": "Så mange som trengs",
-  "list.summary_scroll": "Rull gjennom dagene",
+  "list.summary_scroll": "Rull gjennom sammendraget",
   "list.summary_scroll.aliases": "rull sammendrag, endeløse dager, fyll kortet, tom plass",
   "list.summary_scroll.helper": "Automatisk: På et kort med fast høyde fyller Sammendrag det med dager og ruller videre gjennom alle. Uten fast høyde viser det Dager å vise. Av: Alltid så mange dager, side for side. Side for side går også et kort uten «Datonavigasjon», eller med «Hopp over de første hendelsene», «Nyeste først» eller en kalenders egne «Kompakte hendelser å vise».",
   "list.summary_scroll.option.auto.label": "Automatisk",

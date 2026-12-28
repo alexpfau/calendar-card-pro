@@ -2060,7 +2060,7 @@
   "list.lines.option.2.label": "Kuni 2",
   "list.lines.option.3.label": "Kuni 3",
   "list.lines.option.all.label": "Nii palju kui vaja",
-  "list.summary_scroll": "Päevade kerimine",
+  "list.summary_scroll": "Kokkuvõtte kerimine",
   "list.summary_scroll.aliases": "kokkuvõtte kerimine, lõputud päevad, täida kaart, tühi ruum",
   "list.summary_scroll.helper": "Automaatne: kindla kõrgusega kaardil täidab Kokkuvõte selle päevadega ja jätkub läbi kõigi päevade. Ilma kindla kõrguseta näitab see kuvatavate päevade arvu. Väljas: alati see arv päevi, lehekülje kaupa. Lehekülje kaupa näitab ka kaart, millel pole „Kuupäevade navigeerimine“ sees või millel on „Jäta esimesed sündmused vahele“, „Uusimad eespool“ või kalendri enda „Kompaktrežiimis kuvatavad sündmused“.",
   "list.summary_scroll.option.auto.label": "Automaatne",

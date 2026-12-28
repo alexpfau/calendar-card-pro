@@ -2061,7 +2061,7 @@
   "list.lines.option.2.label": "Bis zu 2",
   "list.lines.option.3.label": "Bis zu 3",
   "list.lines.option.all.label": "So viele wie nötig",
-  "list.summary_scroll": "Durch die Tage scrollen",
+  "list.summary_scroll": "Durch den Überblick scrollen",
   "list.summary_scroll.aliases": "Überblick scrollen, endlose Tage, Karte füllen, leerer Platz",
   "list.summary_scroll.helper": "Automatisch: Auf einer Karte mit fester Höhe füllt der Überblick sie mit Tagen und läuft durch alle weiter. Ohne feste Höhe zeigt er die angezeigten Tage. Aus: Immer die angezeigten Tage, Seite für Seite. Seiten behält auch eine Karte ohne Datumsnavigation oder mit „Erste Termine überspringen“, „Neueste zuerst“ oder eigenen „Termine im Kompaktmodus“ eines Kalenders.",
   "list.summary_scroll.option.auto.label": "Automatisch",

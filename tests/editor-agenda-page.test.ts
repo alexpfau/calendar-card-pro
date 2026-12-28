@@ -289,7 +289,7 @@ describe('whether a Summary scrolls on', () => {
   it('is Summary’s alone, written where it is off, and never read as Column List’s', async () => {
     const column_list = { scroll: 'off' };
     const editor = await topic(card({ column_list }), 'opening');
-    expect(text($(editor, ROW))).toMatch(/^Scroll Through Dates ?Automatic Only in Summary\./);
+    expect(text($(editor, ROW))).toMatch(/^Scroll Through Summary ?Automatic Only in Summary\./);
     await press(editor, 'mode:list');
     expect($(editor, ROW)).toBeNull();
     await press(editor, 'mode:summary');

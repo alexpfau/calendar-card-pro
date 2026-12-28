@@ -2060,7 +2060,7 @@
   "list.lines.option.2.label": "Upp till 2",
   "list.lines.option.3.label": "Upp till 3",
   "list.lines.option.all.label": "Så många som behövs",
-  "list.summary_scroll": "Rulla genom dagarna",
+  "list.summary_scroll": "Rulla genom överblicken",
   "list.summary_scroll.aliases": "rulla överblick, oändliga dagar, fyll kortet, tom yta",
   "list.summary_scroll.helper": "Automatiskt: på ett kort med fast höjd fyller Överblick det med dagar och rullar vidare genom alla. Utan fast höjd visar det Dagar att visa. Av: alltid så många dagar, sida för sida. Sida för sida går också ett kort utan ”Datumnavigering”, eller med ”Hoppa över de första händelserna”, ”Senaste först” eller en kalenders egna ”Kompakta händelser att visa”.",
   "list.summary_scroll.option.auto.label": "Automatiskt",
