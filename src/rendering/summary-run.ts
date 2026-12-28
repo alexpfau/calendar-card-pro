@@ -150,6 +150,7 @@ export class SummaryRun {
       days: ':scope > .summary-run > [data-day]',
       top: ':scope > :is(.week-row-table, .month-separator-labeled, .day-table)',
       name: 32,
+      bySteps: true,
     },
     read: (day) => this._readDay(day),
     before: (day, count) => this._daysBefore(day, count),
@@ -357,7 +358,7 @@ export class SummaryRun {
     this._follows = true;
     if (this._going === null) return;
     this._goes(null);
-    this._list.halt(ev.type === 'wheel');
+    this._list.halt(ev);
   };
 
   /**

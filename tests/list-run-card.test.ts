@@ -204,11 +204,12 @@ async function scroll(card: Card, by: number, rests = true): Promise<void> {
   const box = area(card);
   const steps = Math.ceil(Math.abs(by) / 2);
   for (let step = 0; step < steps; step += 1) {
+    box.dispatchEvent(new Event('wheel'));
     box.scrollLeft += (by / steps) * STEP;
     box.dispatchEvent(new Event('scroll'));
     await settle(card);
   }
-  if (rests) await settle(card, 220);
+  if (rests) await settle(card, 400);
 }
 
 /** Presses ‹ (0), the home button (1) or › (2). */
@@ -587,6 +588,7 @@ describe('what is in view', () => {
     let seen = 0;
     // Under a hand all the way, over everything that is loaded meanwhile.
     for (const by of [2, 2, 2, 2, -2, -2, -2, -2, -2, -2, -2, -2, 1, 1, 6, -9, 3]) {
+      box.dispatchEvent(new Event('wheel'));
       box.scrollLeft += by * STEP;
       const before = inView(card);
       box.dispatchEvent(new Event('scroll'));

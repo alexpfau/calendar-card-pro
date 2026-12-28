@@ -618,6 +618,32 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
   before "+N" beside the date there, or on the items' last line where the date leaves too little
   (`data-on-line`).
 
+### How a Scroll Comes to Rest
+
+`rendering/landing.ts` has every list of days, weeks and columns come to rest in one way: Summary, the Day List, a page of
+List, a year's Dates, Weeks, the weeks beside a Day List and Column List. The Planner and Month Columns, whose months the
+browser snaps itself, need none of it. Grid's hours, lanes sideways, the to-do lists and panels stay where they are left.
+
+- **Where** is the view's to say (`restNear`, `landsOn`). What moves by lines, weeks or columns always rests on one, so the
+  first in view is never cut. A day of a List may be longer than the card: it is rested on where a scroll ends no more
+  than `LANDING.near` before its start, the way it goes. One that ends past a start stays, however close. A list's own
+  top and its end are rests as well.
+- **A finger's movement is carried on.** `Landing` reads its speed as it dies down, and takes over as soon as its own slide
+  goes on at that speed, so nothing stops first and none is cut short: it rests on what is nearest to where it would have
+  ended. An iPhone's and an iPad's goes twice as far as others' (`MOMENTUM`), and only a real finger shows that, neither
+  of the test browsers. A box can't be scrolled for some frames then (`_brake`): that is what ends a browser's own movement,
+  which it would add to wherever the box is put. A list that springs back from its end is left alone.
+- **Anything else is waited for:** a wheel, a trackpad, keys and a finger that stood, whose last way still counts. A
+  quarter of the way to the next one is enough to go on to it (`LANDING.lean`).
+- **What is drawn may change on the way.** A rest is asked for again at every frame (`Rest`, `glide`), so days that come in
+  above move it along. Weeks and columns stand on a track and slide by a transform instead (`MonthTrack.moveTo`).
+- **A hand ends it where it is seen.** A track's box stands at the end of its way from the start, so `MonthTrack._catch`
+  puts it where the weeks are drawn, and the hand goes on from there. Lifted without a move, it comes to rest from there
+  too (`Landing.takenOver`). WebKit drops a wheel's notch that comes in a frame the card scrolled in: `keepNotch` waits some
+  frames for it and scrolls it then. With reduced motion a scroll rests at once.
+- **A timer is no proof of rest.** On a busy page it may come before the scrolls there were in the meantime are told of,
+  so `Landing` looks where the box stands, and waits once more where it has moved or the timer came late.
+
 ### A Page Higher Than Its Room
 
 Wherever List or Summary keeps to pages, ‹ and › show the rest of a page before they turn it, and coming back shows its
@@ -628,8 +654,7 @@ grow past, written or not, so theirs always count as bound.
 - **How far a step goes** is `utils/day-steps.ts`'s, by heights alone: on to the first day not wholly in view, back so
   that what was cut off or hidden above comes whole. A day taller than the room goes on by its rows, clear of the fade,
   and always by a good part of the room, however low the card.
-- **What scrolls it** is `rendering/step-scroll.ts`, which reads the days at each press and watches nothing before the
-  first. A press during a scroll goes on from where that ends. It scrolls frame by frame (`rendering/glide.ts`), since
+- **What scrolls it** is `rendering/step-scroll.ts`, which reads the days at each press. A press during a scroll goes on from where that ends. It scrolls frame by frame (`rendering/glide.ts`), since
   a browser's own smooth scroll can't be ended for good: Chromium went on with it in the page drawn next, and after Today.
   A year's Dates use the same.
 - **A step aims at a day, or a place in a tall one, never at a pixel.** Under way and at rest it is held there until

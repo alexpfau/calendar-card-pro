@@ -16,8 +16,6 @@ export const FOLLOW = {
    * those that stand still. One would never bring it back against the direction it was left in.
    */
   step: 2,
-  /** How long the weeks slide to where they come to rest, in milliseconds. */
-  glide: 240,
   /** From how many weeks away the weeks arrive over the last one alone. */
   far: 3,
   /** The least time between two moves for a viewer who asked for less motion, in milliseconds. */
@@ -28,8 +26,6 @@ export const FOLLOW = {
    */
   beyond: 7,
   spare: 2,
-  /** How long after a hand's last scroll the weeks come to rest on whole ones, in milliseconds. */
-  rest: 140,
   /** From how many days before a month's end the next one is loaded. */
   ahead: 14,
 } as const;

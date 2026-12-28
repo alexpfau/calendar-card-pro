@@ -123,6 +123,7 @@ for every layout.
   chosen in a Sections dashboard's **Layout** tab, a panel view, or full size.
 - **Only a height the card is given makes it scroll on;** a maximum just limits how tall its days make it. Without a set
   height a summary shows the days of `days_to_show`, on a phone as on a wide card.
+- **A scroll comes to rest on a day,** so the first one in view is never cut.
 - **The heading** names the month you are in. ‹ and › turn by as many as fit, **Today** comes back to where the card opens,
   and a day picked, or one a search found, goes to the top. A day picked that has nothing on it leads to the next one
   that has.
