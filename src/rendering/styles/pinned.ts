@@ -87,11 +87,18 @@ export const pinnedGroundStyles = css`
   .month-return,
   .list-show-all,
   .grid-lane-says > div {
+    --calendar-card-cover-ink: var(--primary-text-color, CanvasText);
     isolation: isolate;
     background-color: Canvas;
     background-image: linear-gradient(
       var(--calendar-card-ground-under, var(--primary-background-color, transparent)) 0 0
     );
+  }
+
+  /* Its words are in the accent. By name, as Chrome before 131 reads no relative color of
+     currentColor. */
+  .list-show-all {
+    --calendar-card-cover-ink: var(--primary-color, CanvasText);
   }
 
   .month-return::before,
@@ -123,9 +130,7 @@ export const pinnedGroundStyles = css`
         linear-gradient(
           var(--calendar-card-ground-under, var(--primary-background-color, transparent)) 0 0
         ),
-        linear-gradient(
-          lab(from var(--primary-text-color, CanvasText) round(up, 50 - l, 100) 0 0 / 1) 0 0
-        );
+        linear-gradient(lab(from var(--calendar-card-cover-ink) round(up, 50 - l, 100) 0 0 / 1) 0 0);
     }
   }
 

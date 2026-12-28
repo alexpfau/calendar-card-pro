@@ -2209,7 +2209,7 @@ describe('card stylesheet', () => {
           [
             true,
             'background-image',
-            `${page}, linear-gradient( lab(from var(--primary-text-color, CanvasText) round(up, 50 - l, 100) 0 0 / 1) 0 0 )`,
+            `${page}, linear-gradient( lab(from var(--calendar-card-cover-ink) round(up, 50 - l, 100) 0 0 / 1) 0 0 )`,
           ],
           [true, 'background-image', 'none'],
         ]);
@@ -2219,6 +2219,15 @@ describe('card stylesheet', () => {
         expect(declared(`${cover}::before`, 'z-index')).toBe('-1');
         expect(declared(cover, 'isolation')).toBe('isolate');
       }
+      // Read on the color its words are in, the accent for Show all.
+      const inks = declarations(cardStyles.cssText).filter(
+        (d) => d.property === '--calendar-card-cover-ink',
+      );
+      expect(inks.map((d) => [d.selectors, d.value])).toEqual([
+        [covers, 'var(--primary-text-color, CanvasText)'],
+        [['.list-show-all'], 'var(--primary-color, CanvasText)'],
+      ]);
+      expect(declared('.list-show-all', 'color')).toBe('var(--primary-color)');
       expect(declared('.month-return', 'position')).toBe('relative');
       // That layer lies over the button's border, so it draws it.
       expect(declared('.month-return', 'border')).toBe('1px solid transparent');
