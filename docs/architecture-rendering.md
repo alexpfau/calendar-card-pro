@@ -106,9 +106,9 @@ the warning names a fault to fix.
   as another month is read and as one's events come. At rest the month read becomes the card's page
   (`PagesController.adoptPage`), so home, the add button, a refresh and live updates are the reader's.
   Where the card turns no pages (`_runsOn`), the list ends with the page's six weeks, and they stand.
-- **The same list under the weeks** (`MonthController.listsUnder`, `month → day_list → narrow_scroll`)
-  runs on by itself at full size, and on a card that is wide itself (`_wideUnder`) and as tall as the list beside them
-  asks (`_underFitsIn`), so an open to-do sidebar changes where the list stands and not what it does. The card keeps its height with it: Full Month's own where
+- **The same list under the weeks** (`MonthController.listsUnder`)
+  runs on at full size, in a height the card was given (`_isGiven`, on a phone in none), and on a card that is wide itself
+  (`_wideUnder`) and as tall as the list beside them asks (`_underFitsIn`), so an open to-do sidebar changes where the list stands and not what it does. The card keeps its height with it: Full Month's own where
   that only waits for the lists to close (`keepsHeight`), else what the screen leaves. As they close, the month turns to the day
   read (`_keepReading`), and weeks that scroll stand on its week before its events are there (`_backOn`). Where the author
   has one day at a time, that day scrolls under the weeks of such a card as it does beside them (`_dayScrolls`), as long as
@@ -563,6 +563,9 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
 `mode: summary`, which `config/v8/runtime.ts` writes with what the mode leaves out, and
 `ViewConfig.summaryLines` reads: undefined for a List, else the most lines a day takes.
 
+- **What it takes without a line** is in `SUMMARY_DEFAULTS` (`config/v8/runtime.ts`): a smaller number, no month in
+  the date, and the month's rule with its name (`QUIET_MONTH_RULE`, which Column List draws too). Any line, the whole
+  card's too, goes before it.
 - **Its days are List's and those that are over.** `_summaryGrouped` counts what each day's panel
   lists (`MonthDay.monthDayLists`) and what List still has on; a day where nothing is, which List
   leaves out, joins the others (`utils/summary-days.ts`) and reads "2 ended". An event
@@ -612,7 +615,8 @@ ask whichever of the two runs (`_daysRun`), and it owns little beside what it jo
   `DayParts` says what differs from a month's days: which elements they are, no pinned names, and that the room is
   written on the elements themselves. A property the days inherit would have all of them styled again at every change.
 - **What stays is the day itself,** not the rule over it (`Laid.bodies`), which the day before may bring. The day the
-  card opens on keeps the rule it opened with, whatever comes in before it.
+  card opens on keeps the rule it opened with, whatever comes in before it. Where a month begins with that day the
+  heading names it, so its rule comes in with the day before and stands between the two (`monthRule`).
 - **The browser moves a list too,** and that is no scroll of the reader's: one that became shorter, or taller itself, is
   moved up to its new end. `_isCut` tells it from a hand by whether a size changed, and the place is taken again. So that
   it can be, the last thing drawn leaves the day read enough room to stand at the top (`_fill`). A test layout for

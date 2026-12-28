@@ -221,9 +221,11 @@ import { loadIntlLocaleData } from '../../translations/intl-locale-data';
 import * as LanguageCodes from '../../translations/language-codes';
 import { configuredCalendarName } from '../../utils/calendar-names';
 import * as EntityColors from '../../utils/entity-colors';
+import { parseTimeOfDay } from '../../utils/grid-hours';
 import * as Helpers from '../../utils/helpers';
 import * as Logger from '../../utils/logger';
 import * as PersonPictures from '../../utils/person-pictures';
+import { sectionRows } from '../../utils/sections';
 import * as TemplateValues from '../../utils/template-values';
 import * as Templates from '../../utils/templates';
 import { filterMatchOf } from '../../utils/word-match';
@@ -4634,7 +4636,7 @@ export class CalendarCardProEditor extends LitElement {
       : undefined;
     const lastHour = field.id === 'layout:time_grid.end_time';
     const endOfDay = lastHour && hour === '24:00';
-    const clock = endOfDay || (hour !== '24:00' && SplitReview.gridMinuteOf(hour) !== null);
+    const clock = endOfDay || (hour !== '24:00' && parseTimeOfDay(hour) !== null);
     const clockRoute = clock ? Navigation.routeKey(this._nav.route) : undefined;
     const heldEmpty = this._emptyGridHour?.slot === slot && this._emptyGridHour.hour === hour;
     const schema = this._intern(
@@ -4772,7 +4774,7 @@ export class CalendarCardProEditor extends LitElement {
               if (next === '' || next === undefined) {
                 this._emptyGridHour = { slot, hour, route: clockRoute };
               }
-              if (next === '24:00' || SplitReview.gridMinuteOf(next) === null) {
+              if (next === '24:00' || parseTimeOfDay(next) === null) {
                 event.stopPropagation();
                 return;
               }
@@ -9633,8 +9635,8 @@ export class CalendarCardProEditor extends LitElement {
                   ? this._renderLaneSpaces(ctx)
                   : heading.extras?.includes('other-starts')
                     ? this._renderOtherStarts(ctx)
-                    : heading.extras?.includes('endless-columns')
-                      ? this._renderEndlessColumns(ctx)
+                    : heading.extras?.includes('scrolls-on')
+                      ? [this._renderEndlessColumns(ctx), this._renderNoHeight(ctx)]
                       : nothing,
       other,
     );
@@ -11468,6 +11470,31 @@ export class CalendarCardProEditor extends LitElement {
         ? this._string(ctx, 'hint.endless_columns_own')
         : this._string(ctx, 'hint.endless_columns'),
     );
+  }
+
+  /**
+   * Under After These Days, that a List or a Summary without a height ends with them: on its own page,
+   * and on Agenda's and Layout Defaults' of a card that opens in it.
+   *
+   * @param ctx - Schema context
+   * @returns The line, or nothing
+   */
+  private _renderNoHeight(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const { workspace = ctx.view, place } = ctx;
+    const scope = Workspace.scopeOf(workspace);
+    if (this._onlyApart || (scope !== 'agenda' && scope !== 'shared')) return nothing;
+    const mode = place?.mode ?? LayoutLines.opensIn('agenda', this._rawConfig!);
+    if (mode !== 'list' && mode !== 'summary') return nothing;
+    const config = LayoutLines.asDrawn(this._config as unknown as Record<string, unknown>, {
+      layout: 'agenda',
+      mode,
+    }) as unknown as Types.Config;
+    const hasHeight =
+      typeof sectionRows(config) === 'number' ||
+      ViewConfig.resolveCardSize(config, 'list').height !== 'auto' ||
+      ViewConfig.resolveEffectiveConfig(config, 'list').height !== 'auto';
+    if (hasHeight || !ViewConfig.scrollsOn(config, 'list')) return nothing;
+    return PageView.pageLine(this._string(ctx, 'hint.scroll_no_height'));
   }
 
   /**
@@ -21549,7 +21576,7 @@ export class CalendarCardProEditor extends LitElement {
       ...(asksYear ? ['year.sources', ...(answers.layout === 'year' ? ['year.start'] : [])] : []),
       ...(asksYear && firstMonth !== undefined ? ['year.start_month'] : []),
       // The row of the layouts says it, as All twelve months in view.
-      ...(wholeYear ? ['year.scroll'] : []),
+      ...(wholeYear ? ['year.scrolling'] : []),
       ...(asksDays ? ['now_next'] : []),
       ...(shared === undefined ? [] : ['idle_return']),
     ]);

@@ -78,7 +78,7 @@ describe('a card from before Column List was a mode', () => {
     [{ list: { columns: 'auto' } }, { mode: 'column_list' }],
     [
       { mode: 'list', list: { columns: 3, scroll: 'off', event_gap: '1px' } },
-      { mode: 'column_list', list: { event_gap: '1px' }, column_list: { scroll: 'off' } },
+      { mode: 'column_list', list: { scroll: 'off', event_gap: '1px' } },
     ],
     // Picked in the menu, it was a row under List's.
     [

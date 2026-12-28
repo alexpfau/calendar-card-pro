@@ -488,10 +488,11 @@ function pickableOf(own: Raw, drawn: Raw, layout: Layout): string[] | undefined 
 // YEAR'S PAGE
 //-----------------------------------------------------------------------------
 
-/** The words Year's page has for its countdowns, which the card has under the same names for itself. */
+/** The words Year's page has for what the card has under the same names for other layouts. */
 const YEAR_WORDS: Readonly<Record<string, string>> = {
   show_countdown: 'countdown',
   show_countdown_allday: 'countdown_allday',
+  scroll: 'scrolling',
 };
 
 /**
@@ -501,7 +502,7 @@ const YEAR_WORDS: Readonly<Record<string, string>> = {
 const YEAR_LINES: ReadonlyMap<string, Path> = new Map<string, Path>([
   ...LAYOUTS.year.shared.map((key) => [key, ['year', key]] as const),
   ...Object.entries(LAYOUTS.year.modes).flatMap(([mode, { own }]) =>
-    own.map((key) => [key, ['year', mode, key]] as const),
+    own.map((key) => [YEAR_WORDS[key] ?? key, ['year', mode, key]] as const),
   ),
   ...LAYOUTS.year.modes.dates.reads!.map((key) => [YEAR_WORDS[key] ?? key, ['year', key]] as const),
 ]);

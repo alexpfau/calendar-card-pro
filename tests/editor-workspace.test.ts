@@ -25,7 +25,6 @@ import { entryViews, parseFieldId } from '../src/rendering/editor/field-index';
 import type { HaFormSchema } from '../src/rendering/editor/ha-form';
 import { PAGES, WHOLE_CARD_PAGES } from '../src/rendering/editor/pages';
 import { walkSchema } from '../src/rendering/editor/panels';
-import { YEAR_KEY } from '../src/rendering/editor/layout-lines';
 import { leavesKeptOut } from '../src/rendering/editor/plan';
 import { destination, startingView } from '../src/rendering/editor/routing';
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
@@ -228,10 +227,7 @@ const WHOLE_CARD_KEYS: ReadonlySet<string> = new Set(
 function assertWorkspaceFields(editor: EditorHost, current: EditorWorkspace): void {
   const namesInForms = formsOf(editor, CARD).flatMap((form) => names(form.schema));
   expect(namesInForms.length).toBeGreaterThan(50);
-  // Year's page is drawn in every workspace, and its own `scroll` is no layout's here.
-  const main = formsOf(editor, CARD)
-    .filter((form) => !form.schema.some((node) => node.name === YEAR_KEY))
-    .flatMap((form) => optionKeys(form.schema, current));
+  const main = formsOf(editor, CARD).flatMap((form) => optionKeys(form.schema, current));
   for (const [key, scope] of Object.entries(VIEW_SCOPE)) {
     // Shared offers a key when more than one layout reads it; a view offers it when that
     // view reads it. Asking `scope.has('shared')` would be false for every scoped key. A Whole

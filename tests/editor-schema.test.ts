@@ -697,6 +697,7 @@ describe('editor: the grid block as the form shows it', () => {
       min_days_fallback: 'list',
       start_time: '07:00',
       end_time: '22:00',
+      next_day_at: 'midnight',
       slot_minutes: 60,
       weekend_background_color: 'color-mix(in srgb, var(--primary-text-color) 4%, transparent)',
       today_background_color: 'transparent',
@@ -839,6 +840,8 @@ describe('editor: change detection', () => {
       'location_country_pattern',
       'maximum_height',
       'narrow_fit',
+      'next_day_mode',
+      'next_day_time',
       'secondary_calendar_mode',
       'start_date_fixed',
       'start_date_mode',
@@ -2132,6 +2135,8 @@ describe('editor: the panel set', () => {
     for (const block of ['column', 'time_grid']) {
       if (offered.has('narrow_fit')) offered.add(`${block}.min_days_fallback`);
     }
+    // As Go to the Next Day writes the one option it and its time stand for.
+    if (offered.has('next_day_mode')) offered.add('time_grid.next_day_at');
     expect(expected.filter((name) => !offered.has(name))).toEqual([]);
   });
 
@@ -5554,6 +5559,7 @@ describe('editor: every enumerated synthetic option is selectable', () => {
       'language_mode',
       'location_country_mode',
       'narrow_fit',
+      'next_day_mode',
       'secondary_calendar_mode',
       'start_date_mode',
       'starting_layout',
@@ -5563,9 +5569,10 @@ describe('editor: every enumerated synthetic option is selectable', () => {
     ]);
   });
 
-  // When Too Narrow answers only on Columns' and Grid's pages, which `pick` does not stand on;
-  // `editor-narrow-fit.test.ts` round-trips it there.
-  it.each(syntheticDropdowns().filter(([name]) => name !== 'narrow_fit'))(
+  // When Too Narrow answers only on Columns' and Grid's pages, and Go to the Next Day on Grid's,
+  // which `pick` does not stand on; `editor-narrow-fit.test.ts` and `editor-next-day.test.ts`
+  // round-trip them there.
+  it.each(syntheticDropdowns().filter(([name]) => !['narrow_fit', 'next_day_mode'].includes(name)))(
     'shows %s back after picking it from any other value',
     (field, values) => {
       for (const from of values) {

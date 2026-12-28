@@ -184,7 +184,13 @@ const APPROVED_MAP: ReadonlyArray<
     'How It Opens',
     'Hours',
     '',
-    ['layout:time_grid.start_time E G', 'layout:time_grid.end_time E G'],
+    [
+      'layout:time_grid.start_time E G',
+      'layout:time_grid.end_time E G',
+      // Then when it goes on to the next day, which its last hour may say.
+      'layout:next_day_mode A G',
+      'layout:next_day_time W G',
+    ],
   ],
   // Whether the days have lanes, whether viewers may change that, and what names them.
   [
@@ -737,7 +743,7 @@ const APPROVED_MAP: ReadonlyArray<
     [
       'card:year.start E',
       'card:year.modes A',
-      'card:year.scroll A',
+      'card:year.scrolling A',
       'card:year.months A',
       'card:year.start_month E',
     ],
@@ -930,9 +936,11 @@ describe('the page registry places every built field exactly once', () => {
     // Then whether Year's Planner scrolls (978).
     // Then what a tap on a day does at full size (764).
     // Then whether List's columns scroll on (backlog item 989), and without the height in one column.
-    // Then whether a Summary does (backlog item 1014). Then those two and Month's are one (1022).
-    expect(BUILT.size).toBe(345);
-    expect(PLACED).toHaveLength(345);
+    // Then whether a Summary does (backlog item 1014).
+    // Then when Grid goes on to the next day, and its time (backlog item 1029).
+    // Then whether List's columns, a Summary and Month scroll on is one (backlog item 1022).
+    expect(BUILT.size).toBe(347);
+    expect(PLACED).toHaveLength(347);
   });
 
   it('has no field built but unplaced', () => {
@@ -1159,7 +1167,7 @@ describe('the page registry is consistent with itself', () => {
 
   it('names a mode control on the same page for every mode value', () => {
     const modes = PLACED.filter(({ appearance }) => modeControls(appearance).length > 0);
-    expect(modes).toHaveLength(25);
+    expect(modes).toHaveLength(26);
     for (const { id, appearance, page } of modes) {
       for (const control of modeControls(appearance)) {
         expect(PLACED.find((placed) => placed.id === control)?.page, `${id} with ${control}`).toBe(
@@ -1256,8 +1264,6 @@ describe('the page registry is consistent with itself', () => {
   it('draws each extra where it belongs, the own buttons over their own rows', () => {
     const extras = HEADINGS.flatMap((heading) => heading.extras ?? []);
     expect(extras.sort()).toEqual([
-      // Under Days To Show, on How It Opens.
-      'endless-columns',
       'full-size-lines',
       'full-size-link',
       'lane-spaces',
@@ -1266,6 +1272,8 @@ describe('the page registry is consistent with itself', () => {
       'other-starts',
       'own-buttons',
       'rules',
+      // Under Days To Show and After These Days, on How It Opens.
+      'scrolls-on',
       'split',
       'start-modes',
       'start-widths',
@@ -1428,6 +1436,8 @@ describe('the registry heads what the builders used to', () => {
     expect(under('opening', 'heading_hours')).toEqual([
       'layout:time_grid.start_time',
       'layout:time_grid.end_time',
+      'layout:next_day_mode',
+      'layout:next_day_time',
     ]);
     const opening = PAGES.find((page) => page.id === 'opening')!.headings.map((h) => h.key);
     expect(opening.indexOf('heading_hours')).toBe(opening.indexOf('heading.date_range') + 1);

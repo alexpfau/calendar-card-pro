@@ -156,6 +156,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     scope: 'card',
     queries: ['fewest day columns', 'column density'],
   },
+  'next_day_mode.aliases': {
+    field: 'next_day_mode',
+    scope: 'card',
+    queries: ['rollover', 'roll over', 'day over'],
+  },
   'event_order.aliases': { field: 'event_order', scope: 'card', queries: ['newest first', 'sort'] },
   'compact_events_to_show.aliases': {
     field: 'compact_events_to_show',
@@ -256,7 +261,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   'year.sources.aliases': { field: 'sources', scope: 'card', queries: ['birthdays', 'trips'] },
   'year.start.aliases': { field: 'start', scope: 'card', queries: ['list of dates'] },
   'year.modes.aliases': { field: 'modes', scope: 'card', queries: ['mode menu', 'allowed modes'] },
-  'year.scroll.aliases': { field: 'scroll', scope: 'card', queries: ['endless', 'whole year'] },
+  'year.scrolling.aliases': {
+    field: 'scrolling',
+    scope: 'card',
+    queries: ['endless', 'whole year'],
+  },
   'year.months.aliases': { field: 'months', scope: 'card', queries: ['how many months'] },
   'year.start_month.aliases': {
     field: 'start_month',

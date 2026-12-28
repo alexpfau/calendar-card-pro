@@ -18,6 +18,7 @@
 
 import type { Due } from './due';
 import type { Operation, Reason, TodoOps } from './ops';
+import { ROW_BUTTON } from './row-body';
 import type { TodoItem } from './store';
 
 /** The cancel window's least length. */
@@ -212,7 +213,7 @@ export function handOnRing(
   memo.ring = undefined;
   const active = deepActive();
   const lost = !active || active === document.body || active === home || inClosedDialog(active);
-  if (lost) row?.querySelector<HTMLElement>('.todo-body')?.focus({ preventScroll: true });
+  if (lost) row?.querySelector<HTMLElement>(ROW_BUTTON)?.focus({ preventScroll: true });
 }
 
 //-----------------------------------------------------------------------------

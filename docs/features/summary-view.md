@@ -44,9 +44,32 @@ Each event is one short piece of its day's line, in the day's order:
 A title too long for its line is cut, the longest one first, and ends after a whole word where that
 costs little. A calendar's label longer than a short word or two is cut as well.
 
-The date stands on one line too, "Wed 9", with the month named on its first day, and on the card's
-first day where no toolbar names it. Its number is drawn at 20px unless `day_font_size` says
+The date stands on one line too, "Wed 9". Its number is drawn at 20px unless `day_font_size` says
 otherwise. A summary shows no weather forecast. The rules between days, `event_order` and paging are [List](/features/list-view)'s.
+
+### Where a Month Begins
+
+A line with the month's name, "Jan 2027", stands above the month's first day. Without a toolbar to name
+it, the first month has one too. To have the month in the date instead:
+
+```yaml
+agenda:
+  mode: summary
+  summary:
+    show_month: true
+    month_separator_width: 0px
+```
+
+| Option                        | Type    | Default                       | Description                                              |
+| ----------------------------- | ------- | ----------------------------- | -------------------------------------------------------- |
+| `show_month`                  | boolean | `false`                       | The month under the weekday, on its first day            |
+| `month_separator_width`       | string  | `1px`                         | Width of the line; `0px` draws none                      |
+| `month_separator_color`       | string  | `var(--divider-color)`        | Its color                                                |
+| `month_separator_label`       | boolean | `true`                        | The month's name on the line                             |
+| `month_separator_label_color` | string  | `var(--secondary-text-color)` | The name's color; the line's own where you have set that |
+
+These are a summary's own defaults. A value you wrote for the whole card or for all of `agenda` goes
+before them, as everywhere.
 
 ## 🔢 How Many Lines a Day Takes
 
@@ -92,11 +115,9 @@ agenda:
 card_height: 480px
 ```
 
-| Option                      | Type   | Default | Description                                                                                                                                        |
-| --------------------------- | ------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agenda → summary → scroll` | string | `auto`  | `auto` fills a height the card is given with days and scrolls on through them. `off` shows the days of `days_to_show`, page by page, in any height |
-
-In the visual editor it is **Scroll Through Dates in Summary**, on Agenda's **How It Opens**, under **Modes**.
+`scroll: 'off'` under `summary:` keeps it to the days of `days_to_show`, page by page. In the visual editor that is
+**After These Days**, on Agenda's **How It Opens**. [Scrolling On](/features/layout-appearance#scrolling-on) has the rule
+for every layout.
 
 - **A set height** is a [`card_height`](/features/layout-appearance#card-dimensions-scrolling) or `height`, the rows
   chosen in a Sections dashboard's **Layout** tab, a panel view, or full size.

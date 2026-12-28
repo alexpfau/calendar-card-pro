@@ -91,7 +91,7 @@ year:
 | ------------------------- | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `year → planner → scroll` | string | `auto`  | `auto` scrolls the months inside the card. `off` fits all twelve into its height, and ‹ and › turn a whole year. Days that don't fit the width scroll sideways either way |
 
-In the visual editor it is **Scroll Through Months**, with **One Year at a Time** for `off`.
+In the visual editor it is **After These Months**, with **Stop there, one year at a time** for `off`.
 
 ### Trips at the Same Time
 

@@ -127,7 +127,8 @@ export function isBorrowed(appearance: Appearance): appearance is 'copy' | 'refe
  * page, drawn while a tap or a hold opens it; `todos-full-size-link` is the same line, drawn while
  * Offered On keeps the To-dos view for the card opened full size and something opens it;
  * `lane-spaces` says how several things that are no person take one lane, while some have lanes apart;
- * `endless-columns` that Column List goes by no number of days, where it scrolls on;
+ * `scrolls-on` where the days end or don't: that Column List goes by no number of them, or that a card
+ * without a height ends with them;
  * `todo-facts` is what a to-do list can do, read from Home Assistant; `rules` is a calendar entry's
  * rules (`rules.ts`).
  */
@@ -142,7 +143,7 @@ export type HeadingExtra =
   | 'full-size-link'
   | 'todos-full-size-link'
   | 'lane-spaces'
-  | 'endless-columns'
+  | 'scrolls-on'
   | 'todo-facts';
 
 /** One heading of a page, and the fields under it in order. */
@@ -280,7 +281,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
         // How many days, whether they go on after those, and from when. Start Date is the whole card's, at home on Events, Weather &
         // Language; it stays editable here, where it is set together with the days it starts.
         key: 'heading.date_range',
-        extras: ['endless-columns'],
+        extras: ['scrolls-on'],
         fields: [
           ['content:days_to_show', E],
           ['layout:scroll', A],
@@ -296,6 +297,8 @@ export const PAGES: ReadonlyArray<PageDef> = [
         fields: [
           ['layout:time_grid.start_time', E],
           ['layout:time_grid.end_time', E],
+          ['layout:next_day_mode', A],
+          ['layout:next_day_time', withMode('layout:next_day_mode')],
         ],
       },
       {
@@ -1066,7 +1069,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['card:year.start', E],
           ['card:year.modes', A],
           // What one mode has of its own, in the modes' order.
-          ['card:year.scroll', A],
+          ['card:year.scrolling', A],
           ['card:year.months', A],
           ['card:year.start_month', E],
         ],

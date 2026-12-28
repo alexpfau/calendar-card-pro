@@ -713,6 +713,7 @@ describe('the Day List beside the weeks', () => {
     given.remove();
     // A phone on its side has the page to scroll, so there it takes a page's worth.
     onPhone();
+    heights = beside(400);
     expect(await at(await mount(DAY_LIST, 900, slot, 'grid'), [304, 303, 319, 320])).toEqual([
       '304: beside',
       '303: under',

@@ -133,6 +133,11 @@ export const V8_HAND: ReadonlyArray<Raw> = [
   card({ event_gap: null, overlay: { view: 'agenda', event_background_opacity: 0 } }),
   card({ overlay: { view: 'year' } }),
   card({ agenda: { modes: ['list'] }, overlay: { event_gap: '3px' } }),
+  // Going on to the next day, for both of Grid's modes and otherwise for one.
+  card({
+    view: 'time_grid',
+    time_grid: { end_time: '21:00', next_day_at: 'end_time', day: { next_day_at: '18:00' } },
+  }),
   card({ agenda: 'orange', time_grid: null, month: { min_day_width: 90 } }),
   card({ agenda: {}, overlay: {} }),
 ];
