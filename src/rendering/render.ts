@@ -2012,6 +2012,19 @@ export interface ListDayLead {
 }
 
 /**
+ * The day before one, as {@link listDayLead} is to compare the two where the days scroll on: by its
+ * number alone the same month of another year would be no other.
+ *
+ * @param before - The day before
+ * @param day - The day
+ * @returns The day before, in a month of its own where a year begins between them
+ */
+export function acrossYears(before: Types.EventsByDay, day: Types.EventsByDay): Types.EventsByDay {
+  const yearOf = ({ timestamp }: Types.EventsByDay) => Zone.year(new Date(timestamp));
+  return yearOf(before) === yearOf(day) ? before : { ...before, monthNumber: NaN };
+}
+
+/**
  * The month rule, the week rule or the week's number above a list day.
  *
  * @param days - The days drawn, in order

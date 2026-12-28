@@ -1595,6 +1595,17 @@ export function resolveMonthOption<K extends keyof typeof MONTH_DEFAULTS>(
 export const SUMMARY_LINES: ReadonlyArray<Types.SummaryLines> = [1, 2, 3, 0];
 
 /**
+ * The rule a month's name stands on where its author draws none: a Summary's, and a Column List's where
+ * no date says which year it is. As quiet as the rules between a Column List's columns.
+ */
+export const QUIET_MONTH_RULE = {
+  month_separator_label: true,
+  month_separator_width: '1px',
+  month_separator_color: 'var(--divider-color)',
+  month_separator_label_color: 'var(--secondary-text-color)',
+} as const satisfies Partial<Types.Config>;
+
+/**
  * How many lines a day takes at most where Agenda is drawn as its Summary: `agenda.summary.lines`,
  * one where it is unwritten or no number a day can have, 0 for as many as it needs.
  *

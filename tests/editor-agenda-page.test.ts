@@ -245,6 +245,44 @@ describe('Summary’s page', () => {
   });
 });
 
+describe('how a Summary names its months', () => {
+  const MONTH = 'day_header:show_month' as FieldId;
+  const WIDTH = 'separators:month_separator_width' as FieldId;
+  const LABEL = 'separators:month_separator_label' as FieldId;
+  const row = (editor: EditorElement, id: FieldId) =>
+    text($(editor, `[data-setting="${CSS.escape(id)}"]`));
+
+  it('shows on Summary’s page, and beside what the other modes have', async () => {
+    const editor = await mountEditor(card());
+    await editLayout(editor, 'summary');
+    await openPageOf(editor, MONTH);
+    expect(valueOf(editor, MONTH)).toBe(false);
+    await openPageOf(editor, WIDTH);
+    expect([valueOf(editor, WIDTH), valueOf(editor, LABEL)]).toEqual(['1px', true]);
+    // Folded, the row says what applies.
+    expect(row(editor, WIDTH)).toBe('Month Rule Width1px Default');
+    await editLayout(editor, 'agenda');
+    await openPageOf(editor, MONTH);
+    expect(factsOf(editor, MONTH)).toEqual(['Summary Default: Off']);
+    await openPageOf(editor, WIDTH);
+    expect(factsOf(editor, WIDTH)).toEqual(['Summary Default: 1px']);
+  });
+
+  it('is written where it is another, and leaves with its default', async () => {
+    const editor = await mountEditor(card());
+    await editLayout(editor, 'summary');
+    await changeField(editor, MONTH, true);
+    expect(lastConfig(editor)!.agenda).toEqual({ summary: { show_month: true } });
+    await changeField(editor, WIDTH, '0px');
+    expect(lastConfig(editor)!.agenda).toEqual({
+      summary: { show_month: true, month_separator_width: '0px' },
+    });
+    await changeField(editor, WIDTH, '1px');
+    await changeField(editor, MONTH, false);
+    expect(lastConfig(editor)!.agenda).toBeUndefined();
+  });
+});
+
 describe('Lines per Day', () => {
   const LINES = 'layout:list.lines' as FieldId;
 

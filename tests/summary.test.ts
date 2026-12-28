@@ -731,34 +731,80 @@ describe('a Summary’s days', () => {
     expect(page(ended)[0]).toBe('9 B 14:00 Quarterly planning +2');
   });
 
-  it('name a month on its first day, and the first day’s unless a heading does', async () => {
+  /** Wednesday, December 30, to Sunday, January 3, nothing on the 1st. */
+  const NEW_YEAR: ReadonlyArray<Entry> = [
+    [ANNA, 'Gym', '2026-12-30T18:00', '2026-12-30T19:00'],
+    [ANNA, 'Dinner', '2026-12-31T18:00', '2026-12-31T19:00'],
+    [ANNA, 'Brunch', '2027-01-02T11:00', '2027-01-02T12:00'],
+    [ANNA, 'Piano', '2027-01-03T11:00', '2027-01-03T12:00'],
+  ];
+  const labels = (card: Card) => all(card, '.month-separator-label').map(words);
+  const named = (card: Card) =>
+    all(card, '.summary-date.names-month').map((date) => words(date).toUpperCase());
+
+  it('name a month on a rule where it begins, and the first day’s unless a heading does', async () => {
     vi.setSystemTime(new Date('2026-12-30T10:00:00Z'));
-    const days: Entry[] = [
-      [ANNA, 'Gym', '2026-12-30T18:00', '2026-12-30T19:00'],
-      [ANNA, 'Dinner', '2026-12-31T18:00', '2026-12-31T19:00'],
-      [ANNA, 'Brunch', '2027-01-02T11:00', '2027-01-02T12:00'],
-      [ANNA, 'Piano', '2027-01-03T11:00', '2027-01-03T12:00'],
-    ];
-    const named = (card: Card) =>
-      all(card, '.summary-date.names-month').map((date) => words(date).toUpperCase());
-    expect(named(await mount({}, days))).toEqual(['WED 30 DEC', 'SAT 2 JAN']);
-    const headed = await mount({ toolbar: { show: true, navigation: true } }, days);
-    expect(named(headed)).toEqual(['SAT 2 JAN']);
-    // Said with every date, drawn or not.
-    expect(all(headed, '.summary-date').map((date) => words(date).toUpperCase())).toEqual([
-      'WED 30 DEC',
-      'THU 31 DEC',
-      'SAT 2 JAN',
-      'SUN 3 JAN',
-    ]);
-    const without = await mount({ show_month: false }, days);
-    expect(all(without, '.summary-date .month')).toEqual([]);
+    const card = await mount({}, NEW_YEAR);
+    expect(labels(card)).toEqual(['Dec 2026', 'Jan 2027']);
+    expect(all(card, '.summary-date').map(words)).toEqual(['Wed 30', 'Thu 31', 'Sat 2', 'Sun 3']);
+    const [rule] = all(card, '.month-separator');
+    expect(rule.style.getPropertyValue('--separator-border-width')).toBe('1px');
+    expect(rule.style.getPropertyValue('--separator-border-color')).toBe('var(--divider-color)');
+    expect(all(card, '.month-separator-label')[0].style.color).toBe('var(--secondary-text-color)');
+    const headed = await mount({ toolbar: { show: true, navigation: true } }, NEW_YEAR);
+    expect(labels(headed)).toEqual(['Jan 2027']);
+    expect(all(headed, '.month-separator')[0].nextElementSibling!.textContent).toContain('Brunch');
   });
 
-  it('name no month where the card shows none', async () => {
-    const card = await mount({ show_month: false });
-    expect(all(card, '.names-month, .summary-date .month')).toEqual([]);
-    expect(all(card, '.summary-date')[0].dataset.months).toBe('');
+  it.each<[string, (lines: object) => Record<string, unknown>]>([
+    ['the Summary', (lines) => ({ agenda: { mode: 'summary', summary: lines } })],
+    ['Agenda', (lines) => ({ agenda: { mode: 'summary', ...lines } })],
+    ['the whole card', (lines) => lines as Record<string, unknown>],
+  ])('take what is written of a month for %s', async (_, card) => {
+    vi.setSystemTime(new Date('2026-12-30T10:00:00Z'));
+    const dated = await mount(card({ show_month: true }), NEW_YEAR);
+    expect(named(dated)).toEqual(['WED 30 DEC', 'SAT 2 JAN']);
+    // Said with every date, drawn or not.
+    expect(all(dated, '.summary-date .month')).toHaveLength(4);
+    expect(labels(dated)).toHaveLength(2);
+    const ruleless = await mount(card({ month_separator_width: '0px' }), NEW_YEAR);
+    expect(all(ruleless, '.month-separator')).toEqual([]);
+    const nameless = await mount(card({ month_separator_label: false }), NEW_YEAR);
+    expect(labels(nameless)).toEqual([]);
+    expect(all(nameless, '.month-separator')).toHaveLength(1);
+    // A name takes the color of its rule, as in List, unless it has one.
+    const lineColors = (drawn: Card) => [
+      all(drawn, '.month-separator')[0].style.getPropertyValue('--separator-border-color'),
+      all(drawn, '.month-separator-label')[0].style.color,
+    ];
+    const red = await mount(card({ month_separator_color: 'red' }), NEW_YEAR);
+    expect(lineColors(red)).toEqual(['red', 'red']);
+    const label = { month_separator_color: 'red', month_separator_label_color: 'blue' };
+    expect(lineColors(await mount(card(label), NEW_YEAR))).toEqual(['red', 'blue']);
+  });
+
+  it('put a month’s rule in the place of the week’s and the day’s, in the row of the week’s number', async () => {
+    // Monday, February 1, 2027.
+    vi.setSystemTime(new Date('2027-01-31T10:00:00Z'));
+    const days: Entry[] = [
+      [ANNA, 'Brunch', '2027-01-31T11:00', '2027-01-31T12:00'],
+      [ANNA, 'Gym', '2027-02-01T18:00', '2027-02-01T19:00'],
+    ];
+    const rules = { week_separator_width: '2px', day_separator_width: '1px' };
+    const toolbar = { show: true, navigation: true };
+    const between = (card: Card) => {
+      const found: string[] = [];
+      for (let each = all(card, '.summary-day')[0].nextElementSibling; each;) {
+        if (each.matches('.summary-day')) break;
+        found.push(`${each.className.split(' ')[0]} ${words(each)}`);
+        each = each.nextElementSibling;
+      }
+      return found;
+    };
+    const plain = await mount({ ...rules, toolbar }, days);
+    expect(between(plain)).toEqual(['month-separator Feb 2027']);
+    const numbered = await mount({ ...rules, toolbar, show_week_numbers: 'iso' }, days);
+    expect(between(numbered)).toEqual(['week-row-table 5 Feb 2027']);
   });
 
   it('keep room before every number for what marks today', async () => {
