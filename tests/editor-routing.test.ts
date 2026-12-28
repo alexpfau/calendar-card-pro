@@ -466,6 +466,7 @@ describe('synthetic edits are routed as real options', () => {
       'mdi:star',
       '⭐',
       'today+7',
+      '21:00',
       '2rem',
       ['calendar.anna'],
     ];
