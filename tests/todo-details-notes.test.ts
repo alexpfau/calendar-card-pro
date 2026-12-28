@@ -5,7 +5,7 @@
  */
 
 import { css } from 'lit';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
 import { pushed } from './helpers/todo-fakes';
@@ -40,7 +40,11 @@ const MARKUP = pushed('f3', 'Sweep the porch', { description: '<br>' });
 const SPACED = `  Before you start\n\n\n  - see ${MAP} first \n`;
 const LIST = pushed('f4', 'Clear the gutter', { description: SPACED });
 const DATED = pushed('f5', 'Rake the leaves', { due: '2026-11-22', description: NOTES });
-const ITEMS = [...CHORE_ITEMS, FENCE, BLANK, MARKUP, LIST, DATED];
+const TAGGED = pushed('f6', 'Trim the hedge', { description: 'Bring the <b>ladder</b>' });
+const CRLF = pushed('f7', 'Mow the lawn', {
+  description: `Gate A\r\n${MAP}\r\nAfter lunch`,
+});
+const ITEMS = [...CHORE_ITEMS, FENCE, BLANK, MARKUP, LIST, DATED, TAGGED, CRLF];
 
 const updates = (at: ReturnType<typeof home>) =>
   at.fake.calls
@@ -62,7 +66,8 @@ async function open(uid = 'f1', pointerType?: string) {
     },
   });
   const { root, draw } = opened;
-  const field = () => root.querySelector<HTMLTextAreaElement>('textarea.notes');
+  // Read as text, they keep their field under it.
+  const field = () => root.querySelector<HTMLTextAreaElement>('textarea.notes:not(.under)');
   const click = async (target: Element, detail = 1) => {
     target.dispatchEvent(
       new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, detail }),
@@ -169,6 +174,73 @@ describe('a to-do’s notes in its details', () => {
     await draw();
     expect(field()).toBeNull();
     expect(notesIn(root)).toBe('Two coats');
+  });
+
+  it('reads notes stored with markup without it, edited too', async () => {
+    const { root, edit, type, draw } = await open('f6');
+    expect(notesIn(root)).toBe('Bring the ladder');
+    const box = await edit();
+    await type('textarea.notes', 'Bring the <b>ladder</b> &amp; Ben');
+    box.blur();
+    await draw();
+    expect(notesIn(root)).toBe('Bring the ladder & Ben');
+  });
+
+  it('keeps the line breaks they came with, and takes the caret where they are pressed', async () => {
+    const { at, root, field, type, press, button, draw } = await open('f7');
+    const STORED = `Gate A\r\n${MAP}\r\nAfter lunch`;
+    // Each letter 10px wide, each line 20px tall.
+    const read = vi.spyOn(Range.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Range,
+    ) {
+      const lines = root.querySelector('.notes .lines')!;
+      const before = document.createRange();
+      before.setStart(lines, 0);
+      before.setEnd(this.startContainer, this.startOffset);
+      const rows = before.toString().split('\n');
+      return new DOMRect(rows[rows.length - 1].length * 10, (rows.length - 1) * 20, 10, 20);
+    });
+    onTestFinished(() => read.mockRestore());
+    root.querySelector('.notes .lines')!.dispatchEvent(
+      new MouseEvent('click', {
+        bubbles: true,
+        composed: true,
+        detail: 1,
+        clientX: 2,
+        clientY: 50,
+      }),
+    );
+    await draw();
+    const shown = STORED.replace(/\r/g, '');
+    expect(field()!.value).toBe(shown);
+    expect(field()!.selectionStart).toBe(shown.indexOf('After'));
+    // Taken out and put back, nothing is to be saved.
+    await type('textarea.notes', shown.replace('\n', ''));
+    expect(button('Save')).toBeDefined();
+    await type('textarea.notes', shown);
+    expect(button('Save')).toBeUndefined();
+    await type('textarea.notes', shown.replace('After', 'ZAfter'));
+    await press('Save');
+    expect(updates(at)).toEqual([{ item: 'f7', description: STORED.replace('After', 'ZAfter') }]);
+  });
+
+  it('reads notes typed here as written', async () => {
+    const { at, root, edit, field, type, draw, press } = await open();
+    const box = await edit();
+    const TYPED = `See ${MAP}?a=2&copy=1 and <${MAP}>`;
+    await type('textarea.notes', TYPED);
+    box.blur();
+    await draw();
+    expect(notesIn(root)).toBe(TYPED);
+    expect(
+      [...root.querySelectorAll('.cell.notes a')].map((link) => link.getAttribute('href')),
+    ).toEqual([`${MAP}?a=2&copy=1`, MAP]);
+    // The same field all along, which Undo in it needs.
+    expect(await edit()).toBe(box);
+    expect(field()).toBe(box);
+    box.blur();
+    await press('Save');
+    expect(updates(at)).toEqual([{ item: 'f1', description: TYPED }]);
   });
 
   it('keeps a draft, its field and its focus through a list update, and saves it', async () => {
@@ -320,7 +392,7 @@ describe('a press without a pointer, right after a touch that opened a to-do’s
     title.dispatchEvent(down);
     expect(down.defaultPrevented).toBe(true);
     await click(root.querySelector('.todo-notes-read .lines')!);
-    expect(root.querySelector('textarea.notes')).toBeNull();
+    expect(root.querySelector('textarea.notes:not(.under)')).toBeNull();
     expect(root.activeElement).toBe(due);
   });
 });
