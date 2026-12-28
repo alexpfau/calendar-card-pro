@@ -88,25 +88,51 @@ describe('what covers rows at rest', () => {
       () => ({ background: 'rgb(255, 255, 255)', page }),
     );
     groundCovers(box);
-    return covers.map((cover) => real(cover).backgroundColor);
+    return { box, host, fills: () => covers.map((cover) => real(cover).backgroundColor) };
   };
 
   it('is what the card’s color comes to over the page, from the first frame of a theme’s fade on', () => {
     const over = 'rgb(100, 50, 0)';
-    expect(painted('rgba(0, 0, 0, 0.5)', PAGE)).toEqual([over, over, over]);
+    expect(painted('rgba(0, 0, 0, 0.5)', PAGE).fills()).toEqual([over, over, over]);
     const own = 'rgb(205, 151, 95)';
-    expect(painted(own, PAGE)).toEqual([own, own, own]);
+    expect(painted(own, PAGE).fills()).toEqual([own, own, own]);
   });
 
   it('is opaque where the page’s color is see-through as well (backlog item 1015)', () => {
     const [white, black] = ['rgb(255, 255, 255)', 'rgb(0, 0, 0)'];
-    expect(painted('rgba(0, 0, 0, 0)', 'transparent')).toEqual([white, white, white]);
-    expect(painted('rgba(0, 0, 0, 0)', 'transparent', white)).toEqual([black, black, black]);
+    expect(painted('rgba(0, 0, 0, 0)', 'transparent').fills()).toEqual([white, white, white]);
+    expect(painted('rgba(0, 0, 0, 0)', 'transparent', white).fills()).toEqual([
+      black,
+      black,
+      black,
+    ]);
     // Four arguments with commas, whose last is the alpha.
-    expect(painted('rgba(0, 0, 0, 0)', 'rgba(200, 100, 0, 0.5)')).toEqual(
+    expect(painted('rgba(0, 0, 0, 0)', 'rgba(200, 100, 0, 0.5)').fills()).toEqual(
       Array(3).fill('rgb(227, 177, 127)'),
     );
   });
+
+  it.each(['transitionrun', 'transitionend', 'transitioncancel'])(
+    'follows a card whose colors change without an update, on its %s',
+    (fade) => {
+      const [white, own] = ['rgb(255, 255, 255)', 'rgb(205, 151, 95)'];
+      const { box, host, fills } = painted(own, 'transparent');
+      const change = (card: string, target: Element = box) => {
+        host.style.setProperty('--card-background-color', card);
+        target.dispatchEvent(new Event(fade, { bubbles: true }));
+        return fills();
+      };
+      expect(change('rgba(0, 0, 0, 0)')).toEqual([white, white, white]);
+      expect(change(own)).toEqual([own, own, own]);
+      // Not for what fades in the card, and no more once nothing covers its rows.
+      expect(change('rgba(0, 0, 0, 0)', box.firstElementChild!)).not.toEqual([white, white, white]);
+      box.replaceChildren();
+      const off = vi.spyOn(box, 'removeEventListener');
+      box.dispatchEvent(new Event(fade));
+      box.dispatchEvent(new Event(fade));
+      expect(off).toHaveBeenCalledTimes(3);
+    },
+  );
 });
 
 describe('the window of a card opened full size', () => {

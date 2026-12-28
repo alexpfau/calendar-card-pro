@@ -222,10 +222,21 @@ const COVER_GROUND = '--calendar-card-cover-ground';
 /** What covers them: the way back to a day, "Show all" under List in columns, a lane's message. */
 const COVERS = '.month-return, .list-show-all, .grid-lane-says > div';
 
+/** A card's colors as they start to change, and once they have or are called off. */
+const FADES = ['transitionrun', 'transitionend', 'transitioncancel'] as const;
+
+/** Follows a card whose colors change without an update, as with the browser's color scheme. */
+const recover = (ev: Event): void => {
+  const card = ev.currentTarget as Element;
+  if (ev.target !== card) return;
+  if (card.querySelector(COVERS)) groundCovers(card);
+  else for (const fade of FADES) card.removeEventListener(fade, recover);
+};
+
 /**
  * Hands what covers rows at rest the opaque color a see-through card's background comes to, which
  * CSS alone can't tell: the theme's page color may be see-through as well. An opaque background is
- * left to the stylesheet. Called after every update, which is what follows a theme change.
+ * left to the stylesheet. Called after every update, and as the card fades into other colors.
  *
  * Read off the first of them rather than the card, which fades from one theme to the next: caught at
  * its start, a card on its way to see-through still computes as opaque.
@@ -234,7 +245,8 @@ const COVERS = '.month-return, .list-show-all, .grid-lane-says > div';
  */
 export function groundCovers(card: Element | null): void {
   const covers = card?.querySelectorAll<HTMLElement>(COVERS);
-  if (!covers?.length) return;
+  if (!card || !covers?.length) return;
+  for (const fade of FADES) card.addEventListener(fade, recover);
   for (const cover of covers) setSurfaceColor(cover, COVER_GROUND, undefined);
   const own = getComputedStyle(covers[0]);
   // How a browser writes an opaque sRGB color, which every theme but a see-through one has.

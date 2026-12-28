@@ -319,7 +319,8 @@ where that is see-through, as the menus are (`surface.ts`).
   under List in columns and the way back over a wide month's weeks, draws the card's
   background, and where that is see-through the opaque color it comes to over the page
   (`OPAQUE_GROUND`). `groundCovers` in `surface.ts` reads that off the button itself, since the card
-  fades from one theme to the next and the button doesn't.
+  fades from one theme to the next and the button doesn't: after every update, and as the card's colors start to
+  change and settle, which a browser changing its color scheme does without one.
 - **Two pixels past a row a fade begins at** (`PINNED_REACH`). The row's foot and the mask's edge are
   each rounded to the screen's pixels, up to two apart, and what scrolls would show unfaded between
   them. A new pinned row with a fade under it takes this too, and tells the fade its height with
