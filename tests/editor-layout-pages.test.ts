@@ -12,7 +12,12 @@ import { readCorpus } from '../scripts/v7-oracle/corpus.mjs';
 import { DEFAULT_CONFIG } from '../src/config/config';
 import type * as Types from '../src/config/types';
 import { placeOf, toRuntime } from '../src/config/v8/runtime';
-import { VIEW_BLOCKS, resolveEffectiveConfig, smallMonthConfig } from '../src/config/view';
+import {
+  VIEW_BLOCKS,
+  resolveEffectiveConfig,
+  scrolling,
+  smallMonthConfig,
+} from '../src/config/view';
 import { VIEWS } from '../src/config/views';
 import { fullSizeSummary } from '../src/rendering/editor/full-size';
 import {
@@ -187,14 +192,20 @@ describe('a change on one layout’s page', LONG, () => {
   it('shows and writes the line Month’s modes share, in any mode, and leaves each mode’s own', () => {
     const shown = (month: Raw) => {
       const working = toWorking({ ...base, view: 'month', month }) as Raw;
-      return monthFormBlock(paged({ ...DEFAULT_CONFIG, ...working }) as Types.Config).scroll;
+      const page = paged({ ...DEFAULT_CONFIG, ...working }) as unknown as Types.Config;
+      return scrolling(resolveEffectiveConfig(page, 'month').scroll);
     };
     expect(shown({})).toBe('auto');
     expect(shown({ mode: 'day_list', scroll: 'off' })).toBe('off');
-    // YAML reads a bare `on` as true.
-    expect(shown({ scroll: true })).toBe('on');
+    // YAML reads a bare `off` as false.
+    expect(shown({ scroll: false })).toBe('off');
     for (const mode of ['full_month', 'weeks', 'day_list']) {
-      const apart = { mode, scroll: 'off', weeks: { scroll: 'on' }, day_list: { scroll: 'on' } };
+      const apart = {
+        mode,
+        scroll: 'off',
+        weeks: { scroll: 'auto' },
+        day_list: { scroll: 'auto' },
+      };
       expect(shown(apart)).toBe('off');
       expect(shown({ ...apart, scroll: undefined })).toBe('auto');
     }
@@ -202,12 +213,12 @@ describe('a change on one layout’s page', LONG, () => {
     const write = (month: Raw, value: unknown) =>
       changed({ ...base, view: 'month', month }, 'month', 'scroll', value).month;
     expect(write({ mode: 'day_list' }, 'off')).toEqual({ mode: 'day_list', scroll: 'off' });
-    const lines = { weeks: { scroll: 'on' }, day_list: { scroll: 'on' } };
+    const lines = { weeks: { scroll: 'auto' }, day_list: { scroll: 'auto' } };
     for (const mode of ['full_month', 'weeks', 'day_list']) {
       expect(write({ mode, ...lines }, 'off')).toEqual({ mode, ...lines, scroll: 'off' });
       expect(write({ mode, scroll: 'off', ...lines }, undefined)).toEqual({ mode, ...lines });
     }
-    expect(write({ scroll: 'on' }, undefined)).toBeUndefined();
+    expect(write({ scroll: 'off' }, undefined)).toBeUndefined();
     // Not only for scrolling.
     const gaps = { mode: 'weeks', event_gap: '8px', weeks: { event_gap: '3px' } };
     expect(write({ ...gaps }, 'off')).toEqual({ ...gaps, scroll: 'off' });

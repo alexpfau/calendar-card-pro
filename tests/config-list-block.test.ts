@@ -45,10 +45,11 @@ describe('the list block is a registered peer', () => {
     expect(listBlock().defaultOverrides).toEqual({});
   });
 
-  it('carries every key column can override, the thirteen list-only ones and a lane’s width', () => {
-    // `min_lane_width` is List's and Grid's, so neither list-only nor Columns' to override.
+  it('carries every key column can override, the thirteen list-only ones, a lane’s width and `scroll`', () => {
+    // `min_lane_width` is List's and Grid's, and `scroll` List's and Month's, so neither is
+    // list-only nor Columns' to override.
     expect(new Set(ViewConfig.LIST_OVERRIDE_KEYS)).toEqual(
-      new Set([...ViewConfig.COLUMN_OVERRIDE_KEYS, ...LIST_ONLY, 'min_lane_width']),
+      new Set([...ViewConfig.COLUMN_OVERRIDE_KEYS, ...LIST_ONLY, 'min_lane_width', 'scroll']),
     );
     expect([...LIST_ONLY].sort()).toEqual([
       'compact_card_height',

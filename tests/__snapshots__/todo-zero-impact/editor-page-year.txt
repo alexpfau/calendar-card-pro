@@ -467,13 +467,13 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #text "\n            "
             #comment ""
             #comment ""
-            <div class="setting" data-setting="card:year.scroll">
+            <div class="setting" data-setting="card:year.scrolling">
               #text "\n              "
               #comment "?lit$#$"
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:card:year.scroll" data-field="card:year.scroll" aria-expanded="false" aria-label="Scroll Through Months, Planner, On">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:card:year.scrolling" data-field="card:year.scrolling" aria-expanded="false" aria-label="Scroll Through Months, Planner, On">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -497,7 +497,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                   #text "\n      "
                   #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-card_year_scroll" aria-label="About Scroll Through Months">
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-card_year_scrolling" aria-label="About Scroll Through Months">
                     #text "\n              "
                     #comment "?lit$#$"
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
@@ -535,7 +535,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               #text "\n              "
               #comment "?lit$#$"
-              <p class="hint setting-help" id="help-card_year_scroll" hidden="">
+              <p class="hint setting-help" id="help-card_year_scrolling" hidden="">
                 #comment "?lit$#$"
                 #text "The months go on up and down inside the card, in rows that read well. Off shows one year at a time, all twelve months in the card’s height, for a wall that should show the year at a glance."
               #text "\n            "

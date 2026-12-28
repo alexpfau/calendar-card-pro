@@ -84,6 +84,30 @@ describe('linkText', () => {
     expect(linkText(raw)).toEqual(pieces);
   });
 
+  it.each([
+    ['a parameter named as a character', 'Go to https://example.org/r?id=2&copy=1&reg=west now'],
+    ['an address in angle brackets', 'See <https://example.org/b> first'],
+    ['a mail address in angle brackets', 'Anna <anna@example.org>'],
+    ['words in angle brackets', 'Room <upstairs>, 2 < 3 & 4 > 1'],
+  ])('reads %s as it was written', (_name, raw) => {
+    expect(linkText(raw)).toEqual(linkPlainText(raw));
+  });
+
+  it('still reads real markup beside it', () => {
+    expect(
+      linkText(
+        '<p>Fish &amp; chips&nbsp;<https://example.org/r?a=1&copy=2></p><o:p>x</o:p><google-sheets-html-origin>y</google-sheets-html-origin><B class=x>z</B><!-- no -->',
+      ),
+    ).toEqual([
+      { text: 'Fish & chips\u00a0<' },
+      { text: 'https://example.org/r?a=1&copy=2', href: 'https://example.org/r?a=1&copy=2' },
+      { text: '>\nxyz' },
+    ]);
+    expect(linkText('<a href="https://example.org/r?a=1&copy=2">go</a>')).toEqual([
+      { text: 'go', href: 'https://example.org/r?a=1&copy=2' },
+    ]);
+  });
+
   it('gives nothing for nothing', () => {
     expect(linkText(undefined)).toEqual([]);
     expect(linkText('')).toEqual([]);

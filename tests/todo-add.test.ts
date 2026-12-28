@@ -385,6 +385,80 @@ describe('the add form shared with a to-do', () => {
     expect(stored()).toEqual(expect.objectContaining({ add: 'event' }));
   });
 
+  it('reads a to-do’s notes as text with links once left, and adds what stands in their field', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '.add-event-button');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    const field = () => root.querySelector<HTMLTextAreaElement>('textarea.notes:not(.under)');
+    const LINK = 'https://example.org/paint';
+    type(root.querySelector<HTMLTextAreaElement>('textarea.title')!, 'Buy paint');
+    // Empty, they are their field, and stay it while they are typed.
+    const box = field()!;
+    box.focus();
+    type(box, `See ${LINK}`);
+    await settle([popover, card]);
+    expect(field()?.value).toBe(`See ${LINK}`);
+    // Left during a press, they stay it until the press has ended, so nothing moves under it.
+    const title = root.querySelector<HTMLTextAreaElement>('textarea.title')!;
+    title.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    title.focus();
+    await settle([popover, card]);
+    expect(field()).not.toBeNull();
+    title.click();
+    await settle([popover, card]);
+    expect(field()).toBeNull();
+    const lines = root.querySelector('.notes .lines')!;
+    expect([lines.textContent, lines.querySelector('a')?.getAttribute('href')]).toEqual([
+      `See ${LINK}`,
+      LINK,
+    ]);
+    (lines as HTMLElement).click();
+    await settle([popover, card]);
+    expect(root.activeElement).toBe(field());
+    // The one it was typed in, which Undo in it needs.
+    expect(field()).toBe(box);
+    type(field()!, `See ${LINK} first`);
+    await settle([popover, card]);
+    footButton(root, 'Add').click();
+    await settle([popover, card]);
+    const added = at.fake.calls.filter((call) => call.message.service === 'add_item');
+    expect(added.map((call) => call.message.service_data)).toEqual([
+      expect.objectContaining({ item: 'Buy paint', description: `See ${LINK} first` }),
+    ]);
+  });
+
+  it('reads notes typed here as written, and leaves those without an address in their field', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '.add-event-button');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    const box = root.querySelector<HTMLTextAreaElement>('textarea.notes')!;
+    const written = async (notes: string) => {
+      box.focus();
+      type(box, notes);
+      box.blur();
+      await settle([popover, card]);
+      expect(root.querySelector('textarea.notes')).toBe(box);
+      const lines = root.querySelector('.notes .lines');
+      return [
+        box.classList.contains('under'),
+        lines?.textContent,
+        lines?.querySelector('a')?.getAttribute('href'),
+      ];
+    };
+    const A = 'https://example.org/r?id=2&copy=1';
+    expect(await written(`Go to ${A} after lunch`)).toEqual([true, `Go to ${A} after lunch`, A]);
+    expect(await written(`Go to <${A}> after`)).toEqual([true, `Go to <${A}> after`, A]);
+    expect(await written('2 < 3 &amp; <b>upstairs</b>')).toEqual([false, undefined, undefined]);
+  });
+
   it('opens in the mode of the last Add it remembered, and remembers a switch to To-do', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);

@@ -52,6 +52,13 @@ import { type FoundEvent, eventWindow, findEvent, readEvents } from '../interact
 import * as RRule from '../interaction/rrule';
 import { ANSWER_WAIT, SaveAnswers, refusal } from '../interaction/save-answers';
 import type { AvatarData } from '../todos/avatar';
+import {
+  caretOffset,
+  editAt,
+  keepLineBreaks,
+  oneBreakEach,
+  placeInField,
+} from '../todos/field-text';
 import * as Localize from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
 import * as EventAge from '../utils/event-age';
@@ -59,6 +66,7 @@ import { formatNameList, isolateClockReadings } from '../utils/format';
 import * as Links from '../utils/links';
 import * as Logger from '../utils/logger';
 import { inLanguageDirection, languageMark } from '../utils/text-direction';
+import { titleDirection } from '../utils/title-words';
 import { connectionLost } from '../utils/websocket-errors';
 import { getFirstDayOfWeek, isWeekendDate } from '../utils/week';
 import * as Zone from '../utils/zone';
@@ -206,10 +214,10 @@ type Phase = 'edit' | 'delete' | 'update' | 'both' | 'saving' | 'unconfirmed';
 const LINE_BREAKS = /[\r\n]+/g;
 
 /**
- * Makes the title as tall as its words, where the browser cannot size a field so itself
+ * Makes a field as tall as its words, where the browser cannot size a field so itself
  * (`field-sizing: content`). A field not laid out yet keeps its own height.
  *
- * @param box - The title, if it is drawn
+ * @param box - The field, if it is drawn
  */
 function fitHeight(box: HTMLTextAreaElement | null): void {
   if (!box || globalThis.CSS?.supports?.('field-sizing', 'content')) return;
@@ -223,6 +231,23 @@ function fitHeight(box: HTMLTextAreaElement | null): void {
  * holds the card's own words, which run as the panel does.
  */
 const ownDirection = (text: string) => (text ? 'auto' : nothing);
+
+/**
+ * Whether a text reads otherwise than it is written: markup in it is taken out, and its character
+ * references are read.
+ *
+ * @param text - The text
+ * @param read - What it reads as (`linkText`)
+ * @returns Whether it does
+ */
+const holdsMarkup = (text: string, read: ReadonlyArray<{ text: string }>): boolean =>
+  read
+    .map((piece) => piece.text)
+    .join('')
+    .replace(/\s/g, '') !== text.replace(/\s/g, '');
+
+/** What makes a text more than its punctuation. */
+const WORD = /[\p{L}\p{N}]/u;
 
 /**
  * The title's words on one line, as Home Assistant keeps an event's summary: a line break pasted
@@ -776,9 +801,10 @@ export class EventPopover extends Shell.PopoverShell {
     if (under > 0) body.scrollTop += under + FADE;
   }
 
-  /** The title as tall as its words, drawn or rewrapped at a new width (`fitHeight`). */
+  /** The title, and a place of several lines, as tall as its words, drawn or rewrapped at a new width (`fitHeight`). */
   protected _fitContent(): void {
     fitHeight(this.renderRoot.querySelector('textarea.title'));
+    fitHeight(this.renderRoot.querySelector('textarea.plain:not(.under)'));
   }
 
   /**
@@ -3049,9 +3075,17 @@ export class EventPopover extends Shell.PopoverShell {
 
   private _renderLocation(): TemplateResult | typeof nothing {
     const text = this._displayed('location');
+    const pieces = Links.linkPlainText(text);
+    const linked = pieces.some((piece) => 'href' in piece);
+    // Its own link says where a place that is only a web address is, and a map can't.
+    const only = linked && !pieces.some((piece) => !('href' in piece) && WORD.test(piece.text));
     // A private event's place is not looked up on a map either, nor a list of several places.
     const pin =
-      text && !this._mapForLocation() && !this._params?.private && !this._params?.severalPlaces
+      text &&
+      !only &&
+      !this._mapForLocation() &&
+      !this._params?.private &&
+      !this._params?.severalPlaces
         ? html`<a
             class="pin"
             href=${EventMap.mapsSearchUrl(text)}
@@ -3066,24 +3100,107 @@ export class EventPopover extends Shell.PopoverShell {
       return text
         ? html`<div class="cell with-pin field">
             ${fieldIcon(mdiMapMarkerOutline)}<span class="text" dir="auto"
-              >${this._lock('location')}${this._linked(text)}</span
+              >${this._lock('location')}${this._pieces(pieces)}</span
             >${pin}
           </div>`
         : nothing;
     }
-    return html`<div class="cell with-pin field">
-      ${fieldIcon(mdiMapMarkerOutline)}<input
-        class="plain"
-        dir=${ownDirection(text)}
-        .value=${text}
-        placeholder=${this._t('location')}
-        aria-label=${this._t('location')}
-        @focus=${() => this._enterCell('location')}
-        @blur=${() => this._leaveCell('location')}
-        @input=${(ev: Event) => this._update({ location: (ev.target as HTMLInputElement).value })}
-      />
+    // A web address in it is a link while it is only read, as in the notes. Its field stays under
+    // it, so that Undo in it still takes back what was typed there; and so does the pin, for the
+    // keyboard's focus to go on to it from the field.
+    const read = linked && this._editing !== 'location';
+    const enter = () => this._enterCell('location');
+    const leave = () => this._leaveCell('location');
+    const type = (ev: Event) => {
+      const { value } = ev.target as HTMLInputElement | HTMLTextAreaElement;
+      this._update({ location: this._asStored('location', value) });
+    };
+    const written = oneBreakEach(text);
+    // A field of one line would drop the line breaks a place came with.
+    const field = /[\r\n]/.test(this._original?.location ?? '')
+      ? html`<textarea
+          class=${read ? 'plain under' : 'plain'}
+          rows=${written.split('\n').length}
+          dir=${ownDirection(text)}
+          tabindex=${read ? '-1' : nothing}
+          aria-hidden=${read ? 'true' : nothing}
+          .value=${read ? oneBreakEach(this._draft?.location ?? '') : written}
+          placeholder=${this._t('location')}
+          aria-label=${this._t('location')}
+          @focus=${enter}
+          @blur=${leave}
+          @input=${type}
+        ></textarea>`
+      : html`<input
+          class=${read ? 'plain under' : 'plain'}
+          dir=${ownDirection(text)}
+          tabindex=${read ? '-1' : nothing}
+          aria-hidden=${read ? 'true' : nothing}
+          .value=${read ? (this._draft?.location ?? '') : text}
+          placeholder=${this._t('location')}
+          aria-label=${this._t('location')}
+          @focus=${enter}
+          @blur=${leave}
+          @input=${type}
+        />`;
+    return html`<div
+      class="cell with-pin field"
+      @click=${read ? (ev: MouseEvent) => this._editBeside(ev, 'location', '.with-pin > .plain') : nothing}
+    >
+      ${fieldIcon(mdiMapMarkerOutline)}${
+        read
+          ? html`<div class="text">
+              <button class="btn reveal" aria-label=${`${this._t('edit')}: ${this._t('location')}`}>
+                ${this._t('edit')}
+              </button>
+              <span class="lines" dir=${ownDirection(text)}>${this._pieces(pieces)}</span>
+            </div>`
+          : nothing
+      }${field}
       ${pin}
     </div>`;
+  }
+
+  /**
+   * A press beside a link in the place or the notes, or the button the keyboard reaches: edits
+   * them, with the caret where the press fell, and the text where it was.
+   *
+   * @param ev - The click
+   * @param cell - Which of the two
+   * @param selector - Its field
+   */
+  private _editBeside(ev: MouseEvent, cell: 'location' | 'description', selector: string): void {
+    const pressed = ev.target as Element;
+    if (pressed.closest('a')) return;
+    const read = ev.currentTarget as Element;
+    const text = read.querySelector('.lines');
+    const stored = oneBreakEach(this._draft?.[cell] ?? '');
+    const at =
+      ev.detail > 0 && !pressed.closest('button') && text
+        ? caretOffset(text, ev.clientX, ev.clientY, titleDirection)
+        : undefined;
+    // Shown other than stored, as with a replacement or markup, a place in it is none in the field.
+    const caret = at === undefined ? at : placeInField(text!.textContent!, at, stored);
+    const was = {
+      top: read.scrollTop,
+      pressed: ev.clientY - read.getBoundingClientRect().top,
+    };
+    this._editing = cell;
+    void this.updateComplete.then(() => {
+      const field = this.renderRoot.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector);
+      if (!field) return;
+      editAt(
+        field,
+        caret ?? stored.length,
+        () => this._focusOnPurpose(field),
+        caret === undefined ? undefined : was,
+      );
+    });
+  }
+
+  /** What a field of the place or the notes holds, with its line breaks as they are stored. */
+  private _asStored(cell: 'location' | 'description', value: string): string {
+    return keepLineBreaks(this._original?.[cell] ?? '', this._draft?.[cell] ?? '', value);
   }
 
   private _renderCalendar(): TemplateResult {
@@ -3209,66 +3326,75 @@ export class EventPopover extends Shell.PopoverShell {
    */
   private _notesHeight?: number;
 
-  private _renderDescription(): TemplateResult | typeof nothing {
-    const text = this._displayed('description');
-    if (!this._editable || this._editing !== 'description') {
-      if (!text && !this._editable) return nothing;
-      const pieces = Links.linkText(text);
-      const enter = (ev: Event) => {
-        if ((ev.target as Element)?.closest?.('a')) return;
-        this._editing = 'description';
-        void this.updateComplete.then(() =>
-          this._focusOnPurpose(this.renderRoot.querySelector('textarea.notes')),
-        );
-      };
-      // The text stays text, so its links are links to every reader. A press beside them edits
-      // it; the keyboard reaches the same through a button that shows once it has focus.
-      return this._editable
-        ? html`<div
-            class="cell notes ${text ? '' : 'dim'}"
-            style=${this._notesHeight ? `max-height:${this._notesHeight}px;overflow-y:auto` : nothing}
-            ${this._notesHeight ? fadeEdges({ axis: 'y', name: this._card('eventNotes') }) : nothing}
-            @click=${enter}
-          >
-            <button
-              class="btn reveal"
-              aria-label=${`${this._t('edit')}: ${this._card('eventNotes')}`}
-            >
-              ${this._t('edit')}
-            </button>
-            <span class="lines" dir=${ownDirection(text)}
-              >${text ? this._pieces(pieces) : this._card('eventNotes')}</span
-            >
-          </div>`
-        : html`<div class="cell notes">
-            <span class="lines" dir="auto"
-              >${this._lock('description')}${this._pieces(pieces)}</span
-            >
-          </div>`;
-    }
-    return html`<textarea
-      class="cell notes"
-      dir=${ownDirection(text)}
-      rows="3"
-      aria-label=${this._card('eventNotes')}
-      .value=${text}
-      placeholder=${this._card('eventNotes')}
-      @focus=${() => this._enterCell('description')}
-      @blur=${(ev: Event) => {
-        this._notesHeight = (ev.target as HTMLElement).offsetHeight;
-        this._leaveCell('description');
-      }}
-      @input=${(ev: Event) => {
-        // The year says what stands here from now on, whatever its field held.
-        this._yearNotes = undefined;
-        this._yearTyped = undefined;
-        this._update({ description: (ev.target as HTMLTextAreaElement).value });
-      }}
-    ></textarea>`;
+  /**
+   * Whether the notes shown were typed here, so they are read as written: what looks like markup is
+   * what somebody wrote. Notes stored with markup are read without it, edited too.
+   */
+  private get _notesTyped(): boolean {
+    const [now, stored] = [this._draft, this._original].map(
+      (each) => EventAge.splitNotes(each?.description ?? '').body,
+    );
+    return now !== stored && !holdsMarkup(stored, Links.linkText(stored));
   }
 
-  private _linked(text: string): TemplateResult {
-    return this._pieces(Links.linkPlainText(text));
+  private _renderDescription(): TemplateResult | typeof nothing {
+    const text = this._displayed('description');
+    const read = this._editing !== 'description';
+    const name = this._card('eventNotes');
+    if (!this._editable) {
+      return text
+        ? html`<div class="cell notes">
+            <span class="lines" dir="auto"
+              >${this._lock('description')}${this._pieces(Links.linkText(text))}</span
+            >
+          </div>`
+        : nothing;
+    }
+    const pieces = () => (this._notesTyped ? Links.linkPlainText(text) : Links.linkText(text));
+    const stored = this._draft?.description ?? '';
+    // The text stays text, so its links are links to every reader. A press beside them edits it;
+    // the keyboard reaches the same through a button that shows once it has focus. Its field stays
+    // under it, so that Undo in it still takes back what was typed there.
+    return html`${
+        read
+          ? html`<div
+              class="cell notes ${text ? '' : 'dim'}"
+              style=${this._notesHeight ? `max-height:${this._notesHeight}px;overflow-y:auto` : nothing}
+              ${this._notesHeight ? fadeEdges({ axis: 'y', name }) : nothing}
+              @click=${(ev: MouseEvent) => this._editBeside(ev, 'description', 'textarea.notes')}
+            >
+              <button class="btn reveal" aria-label=${`${this._t('edit')}: ${name}`}>
+                ${this._t('edit')}
+              </button>
+              <span class="lines" dir=${ownDirection(text)}
+                >${text ? this._pieces(pieces()) : name}</span
+              >
+            </div>`
+          : nothing
+      }<textarea
+        class=${read ? 'cell notes under' : 'cell notes'}
+        dir=${ownDirection(stored)}
+        rows="3"
+        tabindex=${read ? '-1' : nothing}
+        aria-hidden=${read ? 'true' : nothing}
+        aria-label=${name}
+        .value=${oneBreakEach(stored)}
+        placeholder=${name}
+        @focus=${() => this._enterCell('description')}
+        @blur=${(ev: Event) => {
+          this._notesHeight = (ev.target as HTMLElement).offsetHeight;
+          this._leaveCell('description');
+        }}
+        @input=${(ev: Event) => {
+          // The year says what stands here from now on, whatever its field held.
+          this._yearNotes = undefined;
+          this._yearTyped = undefined;
+          const { value } = ev.target as HTMLTextAreaElement;
+          this._update({
+            description: this._asStored('description', value),
+          });
+        }}
+      ></textarea>`;
   }
 
   private _pieces(pieces: Links.TextPiece[]): TemplateResult {
@@ -3800,6 +3926,12 @@ export class EventPopover extends Shell.PopoverShell {
       flex: 1;
       min-width: 0;
     }
+    /* A place that came with line breaks, as tall as its lines. */
+    textarea.plain {
+      field-sizing: content;
+      resize: none;
+      overflow: hidden;
+    }
     .plain {
       padding: 0;
       border: 0;
@@ -3941,6 +4073,19 @@ export class EventPopover extends Shell.PopoverShell {
     }
     textarea.notes {
       resize: vertical;
+    }
+    /* A field whose text is read instead (this form's and a to-do's), under that text: seen
+       and reached by nobody, but laid out, since Chromium's Undo in a field that isn't changes
+       nothing, and Redo then writes twice. */
+    .under {
+      position: absolute;
+      inline-size: 1px !important;
+      block-size: 1px !important;
+      min-block-size: 0 !important;
+      padding: 0;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
     }
     /* The title and the notes in one tile, a hairline between them that runs from the tile's own
        padding to its far edge, as a to-do's are drawn. Each keeps its own field; only the tile's

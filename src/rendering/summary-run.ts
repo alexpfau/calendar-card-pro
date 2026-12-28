@@ -1,6 +1,6 @@
 /**
  * Agenda's Summary as it fills a height it is given and scrolls on through the days without an end
- * (`agenda.summary.scroll`): which days are drawn around the one being read, where ‹, › and Today lead,
+ * (`scroll`): which days are drawn around the one being read, where ‹, › and Today lead,
  * and how the card's page follows the reader.
  *
  * The days are `list-days.ts`'s, as Column List's columns have them, and what scrolls them, keeping
@@ -213,7 +213,7 @@ export class SummaryRun {
       ViewConfig.summaryLines(config) !== undefined &&
       host.effectiveView() === 'list' &&
       !host.dayIsOpen() &&
-      ViewConfig.listScroll((config.list as Types.SummaryBlock).summary_scroll) === 'auto' &&
+      ViewConfig.scrollsOn(config, 'list') &&
       (host.holdsSectionsSlot() || host.inPanelView() || this._isSized(config)) &&
       host.wantsNavigation() &&
       !ViewConfig.listCountsFromPage(
