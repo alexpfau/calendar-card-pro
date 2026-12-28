@@ -7,12 +7,13 @@
  */
 
 import { css } from 'lit';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
 import { REVEALS, selectorWords } from '../src/rendering/pointer-feedback';
 import { holdInfo, stillOnBlur } from '../src/todos/row';
 import { todoStyles } from '../src/todos/styles';
+import { followTitleLine } from '../src/todos/title-line';
 
 const all = declarations(todoStyles(css).cssText);
 const FINE = '@media (hover: hover) and (pointer: fine) and (forced-colors: none)';
@@ -144,6 +145,147 @@ describe('the (i)’s slide (DESIGN A35)', () => {
     ]);
     // As far in as the fade reaches, less the body's own end padding.
     expect(against[0].value).toBe('calc(var(--todo-fade-end) - 8px)');
+  });
+});
+
+describe('the fade beside the (i)', () => {
+  it('ends with the title’s line, where the (i) stands on it', () => {
+    const at = '@supports (grid-template-rows: subgrid) and (not (-moz-appearance: none))';
+    const body = '.todo-view-surface .todo-row > .todo-body';
+    const beside = all.filter(
+      (each) => inFine(each.at) && each.at.includes(at) && each.selectors.includes(body),
+    );
+    const layers = beside.find((each) => each.property === 'mask')!.value.split(/,\s*(?=var\(--)/);
+    expect(layers).toHaveLength(2);
+    // The second keeps all below the line; not measured yet, there is nothing below it.
+    expect(layers[1]).toMatch(/^var\(--todo-below\) no-repeat left top \/ 100% 100%$/);
+    const below = beside.find((each) => each.property === '--todo-below')!.value;
+    expect(below.replace(/\s+/g, '')).toBe(
+      'linear-gradient(transparentvar(--todo-fade-until,100%),#000var(--todo-fade-until,100%))',
+    );
+  });
+
+  /** The page's layout, and what of it is watched. */
+  function page() {
+    const watched = new Map<Element, () => void>();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private _own = new Set<Element>();
+        constructor(private readonly _told: () => void) {}
+        observe(element: Element) {
+          this._own.add(element);
+          watched.set(element, this._told);
+        }
+        disconnect() {
+          for (const element of this._own) watched.delete(element);
+          this._own.clear();
+        }
+      },
+    );
+    const media = vi.spyOn(window, 'matchMedia');
+    media.mockReturnValue({ matches: true } as MediaQueryList);
+    onTestFinished(() => {
+      document.body.replaceChildren();
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
+    const rowAt = (end: number) => {
+      const row = document.createElement('div');
+      row.innerHTML =
+        '<button class="todo-body"><span class="todo-text"><span class="todo-title">Water</span></span></button>';
+      document.body.append(row);
+      const [body, title] = ['.todo-body', '.todo-title'].map((part) =>
+        row.querySelector<HTMLElement>(part)!,
+      );
+      const place = (element: Element, top: number, height: number) =>
+        vi
+          .spyOn(element, 'getBoundingClientRect')
+          .mockReturnValue(new DOMRect(0, top, 100, height));
+      place(body, 200.4, 80);
+      const lineEnds = (at: number) => place(title, 200.4 + at - 16, 16);
+      lineEnds(end);
+      for (const type of ['pointerenter', 'focusin']) row.addEventListener(type, followTitleLine);
+      const say = (type: string, init: FocusEventInit = {}) =>
+        row.dispatchEvent(
+          type.startsWith('focus') ? new FocusEvent(type, init) : new PointerEvent(type),
+        );
+      return {
+        row,
+        body,
+        lineEnds,
+        say,
+        until: () => body.style.getPropertyValue('--todo-fade-until'),
+        parts: () => [...watched.keys()].filter((each) => row.contains(each)).length,
+      };
+    };
+    /** Lays the page out: whatever is watched is told, once for each observer. */
+    const layOut = () => new Set(watched.values()).forEach((told) => told());
+    return { media, rowAt, layOut };
+  }
+
+  it('follows where that line ends while the pointer or the focus is on the row, and no longer', () => {
+    const { rowAt, layOut } = page();
+    const { say, until, parts, lineEnds, body, row } = rowAt(30);
+    for (const [into, out] of [
+      ['pointerenter', 'pointerleave'],
+      ['focusin', 'focusout'],
+    ]) {
+      say(into);
+      layOut();
+      expect(until(), into).toBe('30px');
+      // Notes arrive, and the title moves up in a row as tall as before.
+      lineEnds(23);
+      layOut();
+      expect(until(), into).toBe('23px');
+      const written = vi.spyOn(body.style, 'setProperty');
+      layOut();
+      expect(written, 'nothing changed').not.toHaveBeenCalled();
+      expect(parts()).toBe(3);
+      say(out);
+      expect(parts(), out).toBe(0);
+      lineEnds(30);
+    }
+    // Under the pointer and with the focus, it is followed until both have left.
+    say('pointerenter');
+    say('focusin');
+    say('focusout', { relatedTarget: row.querySelector('.todo-text') });
+    say('focusout');
+    expect(parts()).toBe(3);
+    say('pointerleave');
+    expect(parts()).toBe(0);
+  });
+
+  it('follows two rows at most, and lets go of one taken away or drawn anew', () => {
+    const { rowAt, layOut } = page();
+    const [focused, hovered, next] = [rowAt(30), rowAt(23), rowAt(48)];
+    focused.say('focusin');
+    hovered.say('pointerenter');
+    layOut();
+    expect([focused.until(), hovered.until(), next.parts()]).toEqual(['30px', '23px', 0]);
+    hovered.row.remove();
+    next.say('pointerenter');
+    expect([hovered.parts(), next.parts()]).toEqual([0, 3]);
+    // Its title in a line of its own, as beside a source's name.
+    const title = document.createElement('span');
+    title.className = 'todo-title';
+    vi.spyOn(title, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 210.4, 100, 16));
+    next.row.querySelector('.todo-title')!.replaceWith(title);
+    layOut();
+    layOut();
+    expect(next.until()).toBe('26px');
+    focused.row.remove();
+    layOut();
+    expect([focused.parts(), next.parts()]).toEqual([0, 3]);
+  });
+
+  it('reads nothing on a touch screen, where no row’s end changes', () => {
+    const { media, rowAt } = page();
+    media.mockReturnValue({ matches: false } as MediaQueryList);
+    const { say, parts } = rowAt(30);
+    say('pointerenter');
+    say('focusin');
+    expect(parts()).toBe(0);
   });
 });
 

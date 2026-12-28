@@ -285,7 +285,8 @@ place over it.
   The region is clipped there as well as masked, since a mask leaves what it hides to be pressed; its scroll
   bars stay whole. Year's Month Columns alone use that room, for a glimpse of the months on either side.
 - **A focus ring at the end.** While a key has something focused, Column List's fade reaches no further than
-  the room after its last whole column (`trailFocused`), so the ring of an event there stays whole.
+  the room after its last whole column (`trailFocused`), so the ring of an event there stays whole. What
+  takes focus is kept clear by that same room from the start, as a browser scrolls for it before `focusin`.
 - **Something held.** A mask pales whatever is drawn in the region, on top or not, so Grid draws no
   fade while a press moves or draws an event (`holdEdges`).
 - **A line instead.** Under forced colors, more contrast or less transparency, `.edge-line`, one box
