@@ -273,6 +273,16 @@ describe('a Summary in a height it is given', () => {
     expect(inView(card)['2026-06-17']).toBe(0);
   });
 
+  it('comes back with Today from a scroll that has not come to rest', async () => {
+    const card = await mount();
+    area(card).scrollTop += 16 * size.day;
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    await card.updateComplete;
+    expect(card._pages.pageRequested).toBeNull();
+    await turn(card, 1);
+    expect(inView(card)['2026-06-17']).toBe(0);
+  });
+
   it('turns by the days wholly in view, back past the start as well', async () => {
     size.area = 370;
     const card = await mount();

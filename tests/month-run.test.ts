@@ -384,6 +384,34 @@ describe('a scroll past the first day drawn', () => {
   });
 });
 
+it('stays on the day read as it grows taller than what is left under that', async () => {
+  const card = await mount();
+  scroll(card, '2026-11-20', 30);
+  await settle(card, REST);
+  const box = list(card);
+  const days = box.querySelectorAll<HTMLElement>('.month-days-day');
+  const last = days[days.length - 1];
+  const under = last.offsetTop - box.scrollTop;
+  // As a browser has it: never scrolled past the end, and moved up at once where that comes nearer.
+  const room = () =>
+    Math.max(100, parseFloat(box.style.getPropertyValue('--calendar-card-month-days-room')) || 0);
+  let [height, at] = [448, box.scrollTop];
+  Object.defineProperties(box, {
+    clientHeight: { get: () => height },
+    scrollHeight: { get: () => last.offsetTop + room() },
+    scrollTop: {
+      get: () => (at = Math.min(at, last.offsetTop + room() - height)),
+      set: (to: number) => void (at = to),
+    },
+  });
+  card.requestUpdate();
+  await settle(card);
+  height = under + 500;
+  box.dispatchEvent(new Event('scroll'));
+  await settle(card, REST);
+  expect(box.scrollTop - dayOf(card, '2026-11-20').offsetTop).toBe(30);
+});
+
 it('goes back from a day’s first event to what stands by its name with nothing scrolled for it', async () => {
   const card = await mount({}, 900, { event_tap_action: { action: 'more-info' } });
   scroll(card, '2026-11-20', 30);
