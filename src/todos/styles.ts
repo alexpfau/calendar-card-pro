@@ -2300,6 +2300,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     /* A to-do's row open for editing: the ring its own checkbox, and on a touch screen Done at the
        end of the date line, which the date and time buttons wrap before. */
     .todo-edit-row {
+      /* Its check's target reaches from top to bottom of the row, as a closed row's does: placed
+         by the card instead, it lay over the toolbar and checked the to-do off there. */
+      position: relative;
       margin-block: 2px 8px;
     }
 
