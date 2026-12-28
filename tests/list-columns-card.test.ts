@@ -369,6 +369,22 @@ describe('a card without the line', () => {
       june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     });
 
+    it('draws them on a card `narrow` starts in Agenda, with no switcher to it', async () => {
+      const card = await mount(undefined, {
+        view: 'month',
+        narrow: { view: 'agenda', below: 1000 },
+        agenda: { mode: 'list' },
+        toolbar: { show: true, view_switcher: false, mode_button: true },
+      });
+      await openMenu(card);
+      expect(rows(card)).toEqual(IN_ONE);
+      expect(inColumns(card)).toBe(false);
+      $(card, '[data-mode="column_list"]')!.click();
+      await settle(card);
+      expect(rows(card)).toEqual(IN_COLUMNS);
+      expect(inColumns(card)).toBe(true);
+    });
+
     it('is offered on every card, which draws nothing for it until then', async () => {
       const card = await mount({});
       await openMenu(card);

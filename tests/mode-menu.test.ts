@@ -1879,6 +1879,96 @@ describe('`narrow`', () => {
     expect(entries(await mount(lists, { width: 1000 }))).toEqual(['Agenda', 'Month']);
   });
 
+  describe('with no switcher to its layout', () => {
+    const AGENDA = { view: 'agenda', below: 900 };
+    const base = {
+      config_version: 8,
+      view: 'month',
+      narrow: AGENDA,
+      agenda: { mode: 'list' },
+      toolbar: { show: true, view_switcher: false, mode_button: true },
+    };
+    /** One calendar, over a Month nobody can change: nothing on the wide card is ever chosen. */
+    const ALONE = {
+      ...base,
+      profiles: [{ calendars: ['calendar.anna'] }],
+      month: { mode: 'full_month', modes: ['full_month'] },
+    };
+    /** The view and the mode the menu checks. */
+    const drawn = async (card: CardUnderTest) => {
+      await open(card);
+      const state = [card.effectiveView, rows(card).find(({ on }) => on)?.mode];
+      await press(card, '.mode-button[aria-haspopup]');
+      return state;
+    };
+    const load = async (raw: Raw, width = 835) => {
+      document.body.replaceChildren();
+      return mount(raw, { width });
+    };
+    const choose = async (card: CardUnderTest, mode: string) => {
+      await open(card);
+      await pick(card, mode);
+    };
+
+    it.each([
+      ['with several profiles', config(base)],
+      ['with one calendar over a Month of one mode', config(ALONE)],
+    ])('draws what is picked in its menu, now and on the next load, %s', async (_of, raw) => {
+      let card = await load(raw);
+      expect(card.effectiveView).toBe('list');
+      for (const [mode, view] of [
+        ['summary', 'list'],
+        ['day_cards', 'column'],
+        ['list', 'list'],
+        ['day_cards', 'column'],
+      ]) {
+        await choose(card, mode);
+        expect(await drawn(card)).toEqual([view, mode]);
+        card = await load(raw);
+        expect(await drawn(card)).toEqual([view, mode]);
+      }
+      // A wide card starts as it always does, and leaves the narrow one's choice alone.
+      expect((await load(raw, 1000)).effectiveView).toBe('month');
+      expect(await drawn(await load(raw))).toEqual(['column', 'day_cards']);
+    });
+
+    it.each([
+      ['summary', 'list', 'day_cards', 'column'],
+      ['day_cards', 'column', 'summary', 'list'],
+    ])(
+      'keeps %s where `narrow` alone offers it, picked again after another',
+      async (own, ownView, other, otherView) => {
+        const raw = config({
+          ...base,
+          narrow: { ...AGENDA, mode: own },
+          agenda: { mode: other, modes: [other] },
+        });
+        let card = await load(raw);
+        expect(await drawn(card)).toEqual([ownView, own]);
+        await choose(card, other);
+        expect(await drawn((card = await load(raw)))).toEqual([otherView, other]);
+        await choose(card, own);
+        expect(await drawn(await load(raw))).toEqual([ownView, own]);
+        expect((await load(raw, 1000)).effectiveView).toBe('month');
+        // With a switcher the wide card opens in Agenda as well, in the one mode it has there.
+        const switched = { ...raw, toolbar: { show: true } };
+        await choose((card = await load(switched)), other);
+        await choose(card, own);
+        expect(await drawn(await load(switched))).toEqual([ownView, own]);
+        expect((await load(switched, 1000)).effectiveView).toBe(otherView);
+        expect(await drawn(await load(switched))).toEqual([ownView, own]);
+      },
+    );
+
+    it('opens in the mode picked before the card had a start of its own there', async () => {
+      // As Agenda's own card kept it, which an edit since made a narrow card's start: without a layout.
+      const raw = config(base);
+      writeRaw(choiceKey(raw), 'mode.agenda', 'day_cards');
+      expect(await drawn(await load(raw))).toEqual(['column', 'day_cards']);
+      expect((await load(raw, 1000)).effectiveView).toBe('month');
+    });
+  });
+
   const HOUSE = [...PEOPLE, { id: 'house', todo_lists: ['todo.house'] }];
   const segment = (view: string) => `.view-switcher-segment[data-view="${view}"]`;
   const pressed = (card: CardUnderTest) =>

@@ -182,6 +182,10 @@ export class ModesController {
   /** Where the card starts: open until a width says, or in the layout this device picked. */
   private _start: 'open' | 'wide' | 'narrow' | 'picked' = 'open';
 
+  /** What this device keeps about the layouts, and the view that comes to once the start is known. */
+  private _kept: ChosenLayouts | null = null;
+  private _keptView: Types.EffectiveView | undefined;
+
   /** Whether the author's start for this card is `narrow`'s, once a width has said so. */
   private _narrowHere: boolean | undefined;
 
@@ -226,7 +230,9 @@ export class ModesController {
   }
 
   /**
-   * Starts from what this device keeps for a configuration, and from the width where it is known.
+   * Starts from what this device keeps for a configuration, and from the width where it is known. What
+   * it picked can come to another view as `narrow` has the card start, or be offered there alone: then
+   * it waits for the width too (`keptView`).
    *
    * @param kept - What it keeps about the layouts, or null where it is not asked
    * @param cardPx - The card's width, or null before it is measured
@@ -237,11 +243,33 @@ export class ModesController {
     kept: ChosenLayouts | null,
     cardPx: number | null,
   ): Types.EffectiveView | undefined {
-    this._start = 'open';
     this._narrowHere = undefined;
-    const stored = kept?.view;
-    const view = stored !== undefined && this.offersView(stored) ? stored : undefined;
+    this._kept = kept;
     this._picks = kept?.picks ?? NO_PICKS;
+    this._previewPicks = NO_PICKS;
+    this._said = null;
+    const view = this._keptIn(false);
+    this._takeKept(!this._narrow || this._keptIn(true) === view ? view : undefined);
+    this.decideStart(cardPx);
+    this.settleShown();
+    return this._keptView;
+  }
+
+  /** The view this device picked, as the card starts; undefined for none, or while the width is to say. */
+  get keptView(): Types.EffectiveView | undefined {
+    return this._keptView;
+  }
+
+  /** The view it picked on a card that starts as `narrow` says or not, where that offers it. */
+  private _keptIn(narrow: boolean): Types.EffectiveView | undefined {
+    const view = narrow ? this._kept?.narrowView : this._kept?.view;
+    return view !== undefined && this._offersIn(view, narrow) ? view : undefined;
+  }
+
+  /** Starts in the view this device picked, or leaves the start open. */
+  private _takeKept(view: Types.EffectiveView | undefined): void {
+    this._keptView = view;
+    this._start = view === undefined ? 'open' : 'picked';
     // A choice from before the menu names Agenda's mode with the layout alone. Where the mode the card
     // opens in is drawn by the same view, it is that one.
     const { layout, mode } = view ? LAYOUT_OF[view] : {};
@@ -254,12 +282,6 @@ export class ModesController {
     ) {
       this._picks = this._withMode(layout, mode, this._picks);
     }
-    this._previewPicks = NO_PICKS;
-    this._said = null;
-    this._start = view === undefined ? 'open' : 'picked';
-    this.decideStart(cardPx);
-    this.settleShown();
-    return view;
   }
 
   /** `narrow`'s start for this card, and the width it is for; undefined where it names none. */
@@ -285,6 +307,7 @@ export class ModesController {
     if (this._narrowHere !== undefined || cardPx === null || cardPx <= 0) return false;
     const narrow = this._narrow;
     this._narrowHere = narrow !== undefined && cardPx < narrow.below;
+    if (narrow && this._start === 'open') this._takeKept(this._keptIn(this._narrowHere));
     if (this._start !== 'picked') this._start = this._narrowHere ? 'narrow' : 'wide';
     if (!narrow) return false;
     this.startTodos(true);
@@ -477,14 +500,19 @@ export class ModesController {
     if (!this._lanesFixed && laneUniverse({ ...this._card, lanes: true }, 'grid').length > 1) {
       return true;
     }
-    const modes = reachableModes(this._card, this._authored);
-    return modes.some(
-      (mode) =>
-        modeRow(mode).count !== undefined ||
-        // A narrow card has Dates beside it.
-        mode === 'planner' ||
-        modes.some((other) => other !== mode && modeRow(other).layout === modeRow(mode).layout),
-    );
+    const card = this._card;
+    // Asked before the width says which start applies.
+    const starts = [this._config, ...(this._narrow ? [this._narrow.config] : [])];
+    return starts.some((config) => {
+      const modes = reachableModes(card, config);
+      return modes.some(
+        (mode) =>
+          modeRow(mode).count !== undefined ||
+          // A narrow card has Dates beside it.
+          mode === 'planner' ||
+          modes.some((other) => other !== mode && modeRow(other).layout === modeRow(mode).layout),
+      );
+    });
   }
 
   /** The author's configuration in the form the views read, the same object whatever is picked. */
@@ -518,6 +546,8 @@ export class ModesController {
   /** Forgets every pick and lets the width decide the start again, for a reset. */
   forgetPicks(cardPx: number | null): void {
     this._picks = NO_PICKS;
+    this._kept = null;
+    this._keptView = undefined;
     this._said = null;
     this._start = 'open';
     this._narrowHere = undefined;
@@ -544,15 +574,25 @@ export class ModesController {
 
   /**
    * Whether viewers can bring a view on screen: a mode of a layout the switcher offers, or of the
-   * one the card opens in.
+   * one the card opens in, by `narrow` where it started so.
    */
   offersView(view: Types.EffectiveView): boolean {
+    return this._offersIn(view, this._narrowHere === true);
+  }
+
+  /** The same for a card that starts as `narrow` says, or doesn't. */
+  private _offersIn(view: Types.EffectiveView, narrow: boolean): boolean {
     const { layout } = LAYOUT_OF[view];
+    const start = narrow ? this._narrow?.config : undefined;
+    const starts = [
+      (this._card ?? this._host.config()).view,
+      ...(start ? [openingView(start)] : []),
+    ];
     return (
       this._host.todoSetup().kind !== 'todo-only' &&
-      viewsOfModes(this._authored, layout).includes(view) &&
+      viewsOfModes(start ?? this._config, layout).includes(view) &&
       (this._switcher.offersLayout(layout) ||
-        LAYOUT_OF[(this._card ?? this._host.config()).view].layout === layout)
+        starts.some((each) => LAYOUT_OF[each].layout === layout))
     );
   }
 
