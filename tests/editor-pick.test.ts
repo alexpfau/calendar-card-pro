@@ -374,7 +374,6 @@ describe('Pick From Preview', () => {
     // With what full size settles by itself said for the preview, which is no overlay.
     expect(last()).toEqual({
       ...composeFullSize(migrate(CONFIG)),
-      month: { day_list: { narrow_card_height: '760px' } },
     });
     expect(text($(editor, '.scope-preview-text'))).toBe(
       'Preview shows the full-size view, as wide as this dialog. Full size adds Close.',
