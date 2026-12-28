@@ -195,6 +195,67 @@ export const listStyles: CSSResult = css`
     padding-inline: var(--date-pad-start) var(--date-pad-end);
   }
 
+  /* A date at the top, as date_vertical_alignment has it, stands level with its first event's title
+     (date-level.ts). A Summary has a level of its own. */
+  .dates-on-top td.date-column {
+    padding-top: var(--calendar-card-event-spacing);
+  }
+
+  /* The room over that date (date-level.ts). A title's middle stands 0.7 of its size under the room its
+     event keeps at the top: its line is 1.2 of it, and the 0.07 to 0.2 above that are the event's own
+     (.event-content). The weekday, whose line is as tall as its text, has its middle there. Never less
+     than the pixel a table's cell keeps by itself, where a weekday is larger than that room.
+     The event's room is the cell's own padding, which a percentage or an em sizes as the event's. The box
+     takes it back and holds it as its first part, so that the least is that of all of it.
+     Out of the way where the date stands elsewhere, but as tall: Column List counts it before it is
+     drawn. */
+  .date-level {
+    position: absolute;
+    inset-inline: 0;
+    visibility: hidden;
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    min-height: 1px;
+  }
+
+  td > .date-level {
+    margin-top: calc(-1 * var(--calendar-card-event-spacing));
+  }
+
+  :is(.dates-on-top, .beside) .date-level {
+    position: relative;
+  }
+
+  .date-level > div {
+    flex: none;
+    padding-top: var(--calendar-card-event-spacing);
+  }
+
+  .date-level::before {
+    content: '';
+    flex: none;
+    height: calc(0.7 * var(--calendar-card-text-em, 1em));
+    font-size: var(--calendar-card-font-size-event);
+  }
+
+  .date-level::after {
+    content: '';
+    flex: none;
+    margin-top: calc(-0.5 * var(--calendar-card-text-em, 1em));
+    font-size: var(--calendar-card-font-size-weekday);
+  }
+
+  /* The events beside it start at the top too, one right under another, so a day whose date is the
+     taller has its room below them. Chromium shares that room out among the rows that name no height. */
+  :is(.dates-on-top, .beside) td:not(.date-column) {
+    vertical-align: top;
+  }
+
+  :is(.dates-on-top, .beside) .day-table tr:not(:last-child) {
+    height: 1px;
+  }
+
   /* The marker measures from the padded cell, the pair from its content. Keep the pair's
      ordinary width and leave room before the event accent even when a large marker needs more. */
   .list-date-line.paired-marker > :first-child {

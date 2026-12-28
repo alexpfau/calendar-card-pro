@@ -324,8 +324,10 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   259: ['78dbd2c9db3c0953'],
   // What a fade cuts at its end, and how far it reaches beside a focus ring.
   260: ['3d3340896d114766'],
+  // The text scale of a to-do that begins a List day, which its date is level with.
+  261: ['e9e0024d67060122'],
   // Grid's "+N more" can count events that are over, with no row kept for it (backlog item 1035).
-  261: ['2ae6f9f3cb9af103'],
+  262: ['c7b59f5a3214c9e8'],
 };
 
 describe('the kit version', () => {

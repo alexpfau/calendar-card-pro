@@ -22,6 +22,10 @@
       <td style="position: relative" class="date-column " rowspan="5">
         #text "\n              "
         #comment "?lit$#$"
+        #comment "?lit$#$"
+        <div class="date-level">
+          <div>
+        #comment "?lit$#$"
         <div class="day-heading" role="heading" aria-level="2" aria-label="Wednesday, June 17">
           #text "\n    "
           #comment "?lit$#$"
@@ -55,6 +59,7 @@
               #text "\n  "
             #text "\n  "
           #text "\n  "
+        #comment "?"
         #text "\n              "
         #comment "?lit$#$"
         #comment "?lit$#$"
@@ -407,6 +412,10 @@
       <td style="position: relative" class="date-column " rowspan="16">
         #text "\n              "
         #comment "?lit$#$"
+        #comment "?lit$#$"
+        <div class="date-level">
+          <div>
+        #comment "?lit$#$"
         <div class="day-heading" role="heading" aria-level="2" aria-label="Thursday, June 18">
           #text "\n    "
           #comment "?lit$#$"
@@ -440,6 +449,7 @@
               #text "\n  "
             #text "\n  "
           #text "\n  "
+        #comment "?"
         #text "\n              "
         #comment "?lit$#$"
         #text "\n            "
@@ -1317,6 +1327,10 @@
       <td style="position: relative" class="date-column " rowspan="1">
         #text "\n              "
         #comment "?lit$#$"
+        #comment "?lit$#$"
+        <div class="date-level">
+          <div>
+        #comment "?lit$#$"
         <div class="day-heading" role="heading" aria-level="2" aria-label="Friday, June 19">
           #text "\n    "
           #comment "?lit$#$"
@@ -1350,6 +1364,7 @@
               #text "\n  "
             #text "\n  "
           #text "\n  "
+        #comment "?"
         #text "\n              "
         #comment "?lit$#$"
         #text "\n            "
@@ -1451,6 +1466,10 @@
       <td style="position: relative" class="date-column weekend" rowspan="1">
         #text "\n              "
         #comment "?lit$#$"
+        #comment "?lit$#$"
+        <div class="date-level">
+          <div>
+        #comment "?lit$#$"
         <div class="day-heading" role="heading" aria-level="2" aria-label="Saturday, June 20">
           #text "\n    "
           #comment "?lit$#$"
@@ -1484,6 +1503,7 @@
               #text "\n  "
             #text "\n  "
           #text "\n  "
+        #comment "?"
         #text "\n              "
         #comment "?lit$#$"
         #text "\n            "
@@ -1551,6 +1571,10 @@
       <td style="position: relative" class="date-column " rowspan="1">
         #text "\n              "
         #comment "?lit$#$"
+        #comment "?lit$#$"
+        <div class="date-level">
+          <div>
+        #comment "?lit$#$"
         <div class="day-heading" role="heading" aria-level="2" aria-label="Tuesday, June 23">
           #text "\n    "
           #comment "?lit$#$"
@@ -1584,6 +1608,7 @@
               #text "\n  "
             #text "\n  "
           #text "\n  "
+        #comment "?"
         #text "\n              "
         #comment "?lit$#$"
         #text "\n            "
