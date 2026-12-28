@@ -4058,12 +4058,12 @@ describe('the legend and refresh', () => {
 });
 
 describe('the toolbar layout', () => {
-  /** A length in px, as a number. */
   /** The height all that can be pressed in the heading row has, at the usual text size. */
   const CONTROL = 'var(--calendar-card-heading-control, 24px)';
   /** The height the row itself gives them, which larger text reaches past. */
   const LINE = 'var(--calendar-card-heading-line, 24px)';
   const usual = (row: string) => Number.parseFloat(declared(row, '--calendar-card-heading-line'));
+  /** A length in px, as a number. */
   const px = (value: string, control = 24): number => {
     const share = /^calc\((\d?\.?\d+) \* var\(--calendar-card-heading-control, 24px\)\)$/.exec(
       flat(value),

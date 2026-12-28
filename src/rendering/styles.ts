@@ -1289,7 +1289,7 @@ const frameStyles = css`
      a control is taller than the row's it reaches past it on both sides (margin-block), and nothing
      around them has to know. */
   .toolbar-heading,
-  .header-container:has(> .day-way-back) {
+  .header-container > .day-way-back {
     --calendar-card-heading-line: 24px;
     --calendar-card-heading-control: max(
       var(--calendar-card-heading-line),
