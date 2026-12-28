@@ -19,6 +19,7 @@ import { fitSummary, layoutExtras, monthWidthTable } from '../src/rendering/edit
 import * as Sections from '../src/utils/sections';
 
 const VIEWS: ReadonlyArray<Types.EffectiveView> = ['list', 'column', 'grid'];
+const DESK = { phone: false, yearStops: false };
 
 describe('the whole card’s height', () => {
   it.each(VIEWS)('leaves %s at its content’s height while nothing sets one', (view) => {
@@ -89,14 +90,14 @@ describe('the whole card’s height', () => {
   });
 
   it('asks a Sections dashboard for no rows of its own outside Month, whatever the height', () => {
-    expect(Sections.cardGridOptions(buildConfig({ view: 'list', card_height: '30rem' })).rows).toBe(
-      'auto',
-    );
+    expect(
+      Sections.cardGridOptions(buildConfig({ view: 'list', card_height: '30rem' }), DESK).rows,
+    ).toBe('auto');
     // The card's own height sizes a month too, so it stops asking for its rows.
     expect(
-      Sections.cardGridOptions(buildConfig({ view: 'month', card_height: '30rem' })).rows,
+      Sections.cardGridOptions(buildConfig({ view: 'month', card_height: '30rem' }), DESK).rows,
     ).toBe('auto');
-    expect(Sections.cardGridOptions(buildConfig({ view: 'month' })).rows).toBe(10);
+    expect(Sections.cardGridOptions(buildConfig({ view: 'month' }), DESK).rows).toBe(10);
   });
 });
 

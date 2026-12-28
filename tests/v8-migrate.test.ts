@@ -22,11 +22,15 @@ import { configFingerprint } from '../src/utils/view-choice';
 
 const CORPUS = (readCorpus() as Card[]).map(({ card }) => card as Raw);
 
-/** A card upgraded, without the parts every example shares. */
+/** A card upgraded, without the parts every example shares, the line for its height among them. */
 function upgraded(card: Raw): Raw {
   const config = migrate({ ...ANNA, ...card });
   expect(config.config_version).toBe(8);
-  return omit(config, 'profiles', 'config_version');
+  if ('card_height' in card || card.config_version === 8) {
+    return omit(config, 'profiles', 'config_version');
+  }
+  expect(config.card_height).toBe('auto');
+  return omit(config, 'profiles', 'config_version', 'card_height');
 }
 
 /** Freezes a card through, so that a write to it throws. */
@@ -43,6 +47,36 @@ describe('the step into profiles', () => {
       // The same where the upgrade hands it on, which spares a card a second one.
       const { profiles } = at % 5 === 0 ? upgrade(card) : {};
       if (profiles) expect(configFingerprint(profiles.config)).toBe(then);
+    }
+  });
+});
+
+describe('the height nobody gave a card', () => {
+  const height = (card: Raw) => migrate({ ...ANNA, ...card }).card_height;
+
+  it('is said, so that every layout stays as tall as it was', () => {
+    for (const card of [{}, { view: 'month' }, { card_max_height: '400px' }, { height: '300px' }]) {
+      expect(height(card)).toBe('auto');
+    }
+    expect(height({ card_height: undefined })).toBe('auto');
+  });
+
+  it('is not said where the card has one, nor on a card written for v8', () => {
+    for (const said of ['600px', 'auto', '100%', null]) {
+      expect(height({ card_height: said })).toBe(said);
+    }
+    expect(height({ config_version: 8 })).toBeUndefined();
+    // Nor where only old lines are left on one.
+    expect(height({ config_version: 8, list: { event_gap: '4px' } })).toBeUndefined();
+    expect(height({ agenda: { mode: 'summary' } })).toBeUndefined();
+  });
+
+  it('is said on every older card, once', () => {
+    for (const card of CORPUS) {
+      if (card.config_version === 8) continue;
+      const config = migrate(card);
+      expect(config).toHaveProperty('card_height');
+      expect(migrate(config)).toBe(config);
     }
   });
 });
@@ -280,7 +314,7 @@ describe('every key has a place', () => {
     ).toEqual({ overlay: { entities: [{ entity: 'calendar.ben' }] } });
     // What the step into profiles had nothing to read in, so the saved card is v8's for good.
     for (const identities of [[], null, ['wrong']]) {
-      expect(migrate({ ...ANNA, identities, list: {} })).toEqual({ ...ANNA, config_version: 8 });
+      expect(upgraded({ identities, list: {} })).toEqual({});
     }
     // A key v7 didn't know stays, and says nothing, though a block of that name now would.
     expect(upgraded({ agenda: 'orange' })).toEqual({ agenda: 'orange' });

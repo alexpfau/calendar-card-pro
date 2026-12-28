@@ -1072,7 +1072,7 @@ describe('a Summary that keeps pages', () => {
   };
 
   it.each([
-    ['no height', { card_height: undefined }],
+    ['no height', { card_height: 'auto' }],
     ['a height that is only a most', { card_height: undefined, card_max_height: '500px' }],
     ['`off`', { agenda: { summary: { scroll: 'off' } } }],
     ['a bare `off`', { agenda: { summary: { scroll: false } } }],
@@ -1093,7 +1093,7 @@ describe('a Summary that keeps pages', () => {
 
   it('draws the same with the option as without it where no height is set', async () => {
     const drawn = async (summary: object) => {
-      const card = await paged({ card_height: undefined, agenda: { summary } });
+      const card = await paged({ card_height: 'auto', agenda: { summary } });
       return [haCard(card).className, area(card).outerHTML.replace(/lit\$\d+\$/g, '')];
     };
     expect(await drawn({})).toEqual(await drawn({ scroll: 'off' }));
@@ -1142,8 +1142,10 @@ describe('a panel', () => {
     expect(haCard(card).style.height).toContain('100svh');
   });
 
-  it('leaves one that keeps pages as tall as its days', async () => {
+  it('gives it to one that keeps pages as well, unless its author says otherwise', async () => {
     const off = { card_height: undefined, agenda: { summary: { scroll: 'off' } } };
-    expect(haCard(await mount(off, 'panel')).style.height).toBe('');
+    expect(haCard(await mount(off, 'panel')).style.height).toContain('100svh');
+    const fitted = { ...off, card_height: 'auto' };
+    expect(haCard(await mount(fitted, 'panel')).style.height).toBe('');
   });
 });

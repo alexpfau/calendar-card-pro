@@ -773,6 +773,7 @@ describe('what an opened day shows', () => {
   it('draws lanes as Grid’s day says, before what any view does', async () => {
     const lanes = (time_grid: Record<string, unknown>, lane = true) => ({
       config_version: 8,
+      card_height: 'auto',
       view: 'month',
       ...OPENS,
       entities: undefined,

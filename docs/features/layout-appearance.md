@@ -7,31 +7,69 @@ Nearly all of these can differ [per layout](/features/layouts#per-view-options).
 
 ## 📐 Card Dimensions & Scrolling
 
-`card_height` is the height of the whole card, title and toolbar included. What doesn't fit scrolls inside it, and
+On a tablet, a wall or a computer a card is 10 rows tall unless you give it a height, and on a phone it is as tall as its
+days. `card_height` sets the height of the whole card, title and toolbar included. What doesn't fit scrolls inside it, and
 at its end the scroll goes on to the page. At full size, the page behind stays where it is.
 
 ```yaml
 card_height: 600px
 ```
 
-| Option                    | Type   | Default | Description                                                                        |
-| ------------------------- | ------ | ------- | ---------------------------------------------------------------------------------- |
-| `card_height`             | string | `auto`  | The whole card. `auto` is as tall as its events, and for Month a height of its own |
-| `card_max_height`         | string | `none`  | The most it may grow to                                                            |
-| `height`                  | string | `auto`  | [The days alone](#the-events-area), without title and toolbar                      |
-| `max_height`              | string | `none`  | The most they may grow to                                                          |
-| `additional_card_spacing` | string | `0px`   | More room at the card's top and bottom                                             |
+| Option                    | Type   | Default                      | Description                                                                        |
+| ------------------------- | ------ | ---------------------------- | ---------------------------------------------------------------------------------- |
+| `card_height`             | string | [10 rows](#without-a-height) | The whole card. `auto` is as tall as its events, and for Month a height of its own |
+| `card_max_height`         | string | `none`                       | The most it may grow to                                                            |
+| `height`                  | string | `auto`                       | [The days alone](#the-events-area), without title and toolbar                      |
+| `max_height`              | string | `none`                       | The most they may grow to                                                          |
+| `additional_card_spacing` | string | `0px`                        | More room at the card's top and bottom                                             |
 
 Any CSS length does, such as `600px`, `40rem`, `80dvh` or a `calc()`, and a number alone is pixels. A percentage or
-`fit-content` doesn't, and counts as not written.
+`fit-content` doesn't, and counts as `auto`, or as `none` for a maximum.
 
-- **On a Sections dashboard,** the rows chosen in the dashboard's **Layout** tab win over all of these.
-- **To fill the screen** in a panel view: `card_height: calc(100dvh - var(--header-height, 56px))`.
+- **On a Sections dashboard,** the rows chosen in the dashboard's **Layout** tab win over all of these. Its slider ends at
+  8 rows. For a taller card, set **Card Height**.
 - **A Summary** in a set height [scrolls on through the days](/features/summary-view#scrolling-through-the-days). Under a
   maximum alone it stays as tall as the days of `days_to_show`.
 - **A list that unfolds** has [heights of its own](/features/list-view#compact-expanded-heights).
 
 In the visual editor it is **Card Height**, on **Size & Spacing**.
+
+### Without a Height
+
+A card you gave no height has one height in every layout, so it holds still as you switch:
+
+| Where                             | How tall                                                                         |
+| --------------------------------- | -------------------------------------------------------------------------------- |
+| On a tablet, a wall or a computer | `632px`, which is 10 rows on a Sections dashboard                                |
+| On a phone                        | As tall as its days                                                              |
+| A card that opens in Month        | [Month's own height](/features/month-view#how-tall-the-month-is), on a phone too |
+| In a panel view                   | As tall as the screen                                                            |
+
+**A calendar with few events** leaves part of that empty. To have the card as tall as its days on every screen, choose
+**Fit content** as its **Card Height**, or turn on **Fit height to content** in the dashboard's Layout tab:
+
+```yaml
+card_height: auto
+```
+
+With `scroll: off` the card ends with its days as well.
+
+**On a low screen,** such as a wall display of 1024 × 600 pixels, 10 rows are taller than the screen. 7 rows fit:
+
+```yaml
+grid_options:
+  rows: 7
+```
+
+::: details More About Cards Without a Height
+
+- **A phone** is a screen less than 600 pixels on its shorter side, held upright or on its side, or a window less than
+  600 pixels wide. A narrow card on a tablet is on no phone.
+- **A list that unfolds** is as tall as what it shows, before and after.
+- **A height or a maximum of your own** goes before all this, when it is one for the layout the card opens in.
+- **Cards from before v8** stay as tall as they were. The upgrade says `card_height: auto` for them.
+
+:::
 
 ### A Height per Layout
 

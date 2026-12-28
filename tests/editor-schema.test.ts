@@ -762,7 +762,9 @@ describe('editor: synthetic height mode', () => {
   }
 
   it('derives the mode from which height key is set', () => {
-    expect(deriveSyntheticData(buildConfig()).height_mode).toBe('auto');
+    expect(deriveSyntheticData(buildConfig()).height_mode).toBe('default');
+    // A line somebody wrote, or the upgrade of an older card did.
+    expect(deriveSyntheticData(buildConfig({ card_height: 'auto' })).height_mode).toBe('auto');
     expect(deriveSyntheticData(buildConfig({ card_height: '400px' })).height_mode).toBe('fixed');
     expect(deriveSyntheticData(buildConfig({ card_max_height: '400px' })).height_mode).toBe(
       'maximum',
@@ -770,12 +772,21 @@ describe('editor: synthetic height mode', () => {
   });
 
   it('clears both height keys when switching back to automatic', () => {
-    const config = buildConfig({ card_height: '400px' });
+    for (const written of [{ card_height: '400px' }, { card_height: 'auto' }]) {
+      const stored = toStoredConfig(change(buildConfig(written), 'default').config);
+      expect(stored).not.toHaveProperty('card_height');
+      expect(stored).not.toHaveProperty('card_max_height');
+    }
+  });
 
-    const stored = toStoredConfig(change(config, 'auto').config);
-
-    expect(stored).not.toHaveProperty('card_height');
-    expect(stored).not.toHaveProperty('card_max_height');
+  it('writes `auto` where Fit content is picked, and keeps it under a cap', () => {
+    const fitted = change(buildConfig({ card_max_height: '400px' }), 'auto').config;
+    expect(toStoredConfig(fitted)).toMatchObject({ card_height: 'auto' });
+    expect(toStoredConfig(fitted)).not.toHaveProperty('card_max_height');
+    expect(toStoredConfig(change(fitted, 'maximum').config)).toMatchObject({
+      card_height: 'auto',
+      card_max_height: '300px',
+    });
   });
 
   it('carries a measurement across a mode switch rather than discarding it', () => {

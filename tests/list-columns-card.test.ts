@@ -152,6 +152,7 @@ const LANES = {
 const CONFIG = {
   type: 'custom:calendar-card-pro-dev',
   config_version: 8,
+  card_height: 'auto',
   profiles: [{ calendars: ['calendar.anna'] }],
   days_to_show: 4,
   event_gap: 0,

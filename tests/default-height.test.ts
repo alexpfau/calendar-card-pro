@@ -1,0 +1,320 @@
+/**
+ * How tall a card is that nobody gave a height (`utils/default-height.ts`): ten rows on a tablet, a wall
+ * and a desktop, as tall as its days on a phone, Month's own where it opens in Month, and the screen's in
+ * a panel view, whichever kind of dashboard it stands on. The rule by itself first, then on the card.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { buildConfig } from './fixtures';
+import type * as Types from '../src/config/types';
+import { upgrade } from '../src/config/v8/migrate';
+import { resolveCardSize } from '../src/config/view';
+import { type Around, defaultHeight, withDefaultHeight } from '../src/utils/default-height';
+import { isPhone } from '../src/utils/media';
+import type { CardGridOptions } from '../src/utils/sections';
+
+import '../src/calendar-card-pro';
+
+const DESK: Around = { phone: false, yearStops: false };
+const PHONE: Around = { phone: true, yearStops: false };
+
+const VIEWS = ['list', 'column', 'grid', 'year'] as const;
+
+describe('a card nobody gave a height', () => {
+  it.each(VIEWS)('is ten rows in %s, and on a phone as tall as what it shows', (view) => {
+    const card = buildConfig({ view });
+    expect(defaultHeight(card, DESK)).toEqual({ rows: 10, height: '632px' });
+    expect(defaultHeight(card, PHONE)).toBeUndefined();
+  });
+
+  it('has a month’s height where it opens in one, on a phone too', () => {
+    for (const around of [DESK, PHONE]) {
+      const card = buildConfig({ view: 'month' });
+      expect(defaultHeight(card, around)).toEqual({ rows: 10, height: '632px' });
+      const bar = buildConfig({ view: 'month', toolbar: { show: true } });
+      expect(defaultHeight(bar, around)).toEqual({ rows: 12, height: '760px' });
+    }
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['`auto`', { card_height: 'auto' }],
+    ['a height', { card_height: '400px' }],
+    ['a value that is no height', { card_height: '100%' }],
+    ['a line left empty', { card_height: null }],
+    ['a maximum', { card_max_height: '400px' }],
+    ['a height of the events area', { height: '300px' }],
+    ['a maximum of the events area', { max_height: '300px' }],
+    ['a height in its own block', { list: { card_height: '400px' } }],
+    ['`auto` in its own block', { list: { card_height: 'auto' } }],
+    ['a height while it is compact', { compact_card_height: '200px' }],
+    ['a maximum while it is compact', { list: { compact_card_max_height: '200px' } }],
+  ])('is not one with %s', (_name, says) => {
+    expect(defaultHeight(buildConfig({ view: 'list', ...says }), DESK)).toBeUndefined();
+  });
+
+  it('goes by the view it opens in', () => {
+    const elsewhere = { time_grid: { card_height: '400px' } };
+    expect(defaultHeight(buildConfig({ view: 'list', ...elsewhere }), DESK)?.rows).toBe(10);
+    expect(defaultHeight(buildConfig({ view: 'grid', ...elsewhere }), DESK)).toBeUndefined();
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['told to stop at its last day', { scroll: 'off' }],
+    ['told so in its block', { list: { scroll: 'off' } }],
+    ['that unfolds to more events', { compact_events_to_show: 3 }],
+    ['that unfolds to more days', { compact_days_to_show: 1 }],
+    [
+      'with a limit for one calendar',
+      { entities: [{ entity: 'calendar.a', compact_events_to_show: 2 }] },
+    ],
+  ])('is as tall as its days in a list %s', (_name, says) => {
+    expect(defaultHeight(buildConfig({ view: 'list', ...says }), DESK)).toBeUndefined();
+    // None of which a month asks.
+    expect(defaultHeight(buildConfig({ view: 'month', ...says }), DESK)?.rows).toBe(10);
+  });
+
+  it('has ten rows in a list that turns by pages, which scrolls inside them', () => {
+    for (const says of [{ skip_first_events: 1 }, { event_order: 'latest_first' as const }]) {
+      expect(defaultHeight(buildConfig({ view: 'list', ...says }), DESK)?.rows).toBe(10);
+    }
+  });
+
+  it('is as tall as its year where Year is told to stop', () => {
+    const card = buildConfig({ view: 'year' });
+    expect(defaultHeight(card, { phone: false, yearStops: true })).toBeUndefined();
+  });
+});
+
+describe('what it draws from', () => {
+  const drawn = (says: Record<string, unknown>, panel = false, phone = false) => {
+    const card = buildConfig(says);
+    return withDefaultHeight(card, card, { ...DESK, phone, panel });
+  };
+  const heights = (config: Types.Config) =>
+    [...VIEWS, 'month' as const].map((view) => resolveCardSize(config, view).height);
+
+  it('has one height in every view, and is the same object where there is none', () => {
+    expect(heights(drawn({ view: 'list' }))).toEqual(Array(5).fill('632px'));
+    for (const says of [{ card_height: 'auto' }, { grid_options: { rows: 'auto' } }]) {
+      const card = buildConfig({ view: 'list', ...says });
+      expect(withDefaultHeight(card, card, { ...DESK, panel: false })).toBe(card);
+    }
+    const layout = { layout_options: { grid_rows: 'auto' } };
+    expect(heights(drawn({ view: 'list', ...layout }))).toEqual(Array(5).fill('auto'));
+  });
+
+  it('leaves Month to Month on a card that opens in it, small or not', () => {
+    const card = drawn({
+      view: 'month',
+      toolbar: { show: true },
+      month: { event_gap: '2px', small: { event_gap: '3px' } },
+    });
+    expect(heights(card)).toEqual([...Array(4).fill('760px'), 'auto']);
+    expect(resolveCardSize(card, 'month', 'narrow').height).toBe('auto');
+    expect(card.month).toMatchObject({ event_gap: '2px', small: { event_gap: '3px' } });
+  });
+
+  it('leaves a view its author sized as it was', () => {
+    const card = drawn({
+      view: 'list',
+      column: { card_max_height: '300px' },
+      time_grid: { card_height: '400px' },
+    });
+    expect(resolveCardSize(card, 'column')).toEqual({ height: 'auto', max: '300px' });
+    expect(resolveCardSize(card, 'grid').height).toBe('400px');
+    expect(resolveCardSize(card, 'list').height).toBe('632px');
+  });
+
+  it('fills the screen in a panel view, a phone’s too, unless its author wrote a height', () => {
+    const screen = 'calc(100svh - var(--header-height, 56px))';
+    for (const says of [{}, { view: 'month' }, { scroll: 'off' }, { grid_options: { rows: 4 } }]) {
+      expect(heights(drawn(says as Record<string, unknown>, true, true))).toEqual(
+        Array(5).fill(screen),
+      );
+    }
+    expect(heights(drawn({ card_height: 'auto' }, true))).toEqual(Array(5).fill('auto'));
+  });
+});
+
+//-----------------------------------------------------------------------------
+// ON THE CARD
+//-----------------------------------------------------------------------------
+
+interface Card extends HTMLElement {
+  setConfig(config: Record<string, unknown>): void;
+  getGridOptions(): CardGridOptions;
+  hass: Types.Hass;
+  layout?: string;
+  config: Types.Config;
+  readonly updateComplete: Promise<boolean>;
+}
+
+/** The window and the screen, as a browser says them. */
+function screenIs(width: number, height: number, windowPx = width): void {
+  vi.stubGlobal('innerWidth', windowPx);
+  Object.defineProperty(window.screen, 'width', { configurable: true, value: width });
+  Object.defineProperty(window.screen, 'height', { configurable: true, value: height });
+}
+
+const SCREENS = {
+  phone: [390, 844],
+  'phone on its side': [844, 390],
+  tablet: [1180, 820],
+  'tablet upright': [820, 1180],
+  desktop: [1920, 1080],
+  'low wall': [1024, 600],
+} as const;
+const PHONES = ['phone', 'phone on its side'];
+
+const NEW = { config_version: 8, profiles: [{ calendars: ['calendar.anna'] }] };
+
+const hass = {
+  states: { 'calendar.anna': { entity_id: 'calendar.anna', state: 'off', attributes: {} } },
+  locale: { language: 'en', first_weekday: 'monday', time_format: '24' },
+  config: {},
+  themes: { darkMode: false },
+  entities: {},
+  connection: {
+    subscribeMessage: vi.fn((_callback: unknown, message: { type: string }) =>
+      message.type === 'calendar/event/subscribe'
+        ? Promise.reject({ code: 'unknown_command' })
+        : Promise.resolve(() => {}),
+    ),
+    subscribeEvents: vi.fn().mockResolvedValue(() => {}),
+  },
+  callWS: vi.fn().mockResolvedValue({}),
+  localize: (key: string) => key,
+  callApi: vi.fn().mockResolvedValue([]),
+  callService: vi.fn(),
+} as unknown as Types.Hass;
+
+async function mount(config: Record<string, unknown>, layout?: string): Promise<Card> {
+  const card = document.createElement('calendar-card-pro-dev') as unknown as Card;
+  if (layout) card.layout = layout;
+  card.setConfig(config);
+  // As a Sections dashboard does, before the card draws.
+  if (layout === 'grid') card.getGridOptions();
+  card.hass = hass;
+  document.body.append(card);
+  await card.updateComplete;
+  return card;
+}
+
+const written = (card: Card) => card.shadowRoot!.querySelector<HTMLElement>('ha-card')!.style;
+/** Whether the events area fills the card. */
+const fills = (card: Card) =>
+  written(card).getPropertyValue('--calendar-card-content-flex') === '1 1 0';
+
+beforeEach(() => screenIs(...SCREENS.desktop));
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.unstubAllGlobals();
+});
+
+describe('a phone', () => {
+  it('is told by the window’s width and the screen’s shorter side', () => {
+    for (const [name, [width, height]] of Object.entries(SCREENS)) {
+      screenIs(width, height);
+      expect([name, isPhone()]).toEqual([name, PHONES.includes(name)]);
+    }
+    // Two apps beside each other on a tablet.
+    screenIs(1180, 820, 590);
+    expect(isPhone()).toBe(true);
+  });
+});
+
+describe.each(Object.entries(SCREENS))('on a %s', (name, [width, height]) => {
+  const phone = PHONES.includes(name);
+  beforeEach(() => screenIs(width, height));
+
+  it.each(['agenda', 'time_grid', 'year'])(
+    'a new card in %s has its height anywhere',
+    async (view) => {
+      const card = await mount({ ...NEW, view }, 'grid');
+      expect(card.getGridOptions()).toEqual({ columns: 'full', rows: phone ? 'auto' : 10 });
+      expect([fills(card), written(card).height]).toEqual([!phone, '']);
+      // Masonry, a stack, an older dashboard.
+      const alone = await mount({ ...NEW, view });
+      if (view !== 'year') expect(fills(alone)).toBe(!phone);
+      expect(written(alone).height).toBe(phone ? '' : '632px');
+      const panel = await mount({ ...NEW, view }, 'panel');
+      expect(written(panel).height).toContain('100svh');
+    },
+  );
+
+  it('a new card that opens in Month has a month’s', async () => {
+    const month = { ...NEW, view: 'month', toolbar: { show: true } };
+    expect((await mount(month, 'grid')).getGridOptions().rows).toBe(12);
+    expect(written(await mount(month)).height).toBe('760px');
+    expect(written(await mount(month, 'panel')).height).toContain('100svh');
+  });
+
+  it('a card from before v8 stays as tall as what it shows', async () => {
+    const old = { config_version: 7, profiles: NEW.profiles, view: 'list' };
+    for (const config of [old, upgrade(old).config, { entities: ['calendar.anna'] }]) {
+      const card = await mount(config, 'grid');
+      expect(card.getGridOptions().rows).toBe('auto');
+      expect([fills(card), written(card).height]).toEqual([false, '']);
+      expect(written(await mount(config)).height).toBe('');
+      expect(written(await mount(config, 'panel')).height).toBe('');
+    }
+  });
+});
+
+describe('a window that becomes a phone’s', () => {
+  const resize = async (card: Card, windowPx: number) => {
+    screenIs(1920, 1080, windowPx);
+    window.dispatchEvent(new Event('resize'));
+    await card.updateComplete;
+  };
+
+  it('has the card as tall as its days, and ten rows again as it grows', async () => {
+    const card = await mount(NEW);
+    // What it draws from, as happy-dom keeps a height a style lets go of.
+    const drawn = () => [card.config.card_height, fills(card)];
+    expect(drawn()).toEqual(['632px', true]);
+    await resize(card, 599);
+    expect(drawn()).toEqual([undefined, false]);
+    await resize(card, 600);
+    expect(drawn()).toEqual(['632px', true]);
+  });
+
+  it('has a Sections dashboard ask again, and the card go by what it was told till then', async () => {
+    const card = await mount(NEW, 'grid');
+    const asked = vi.fn();
+    document.body.addEventListener('card-updated', asked);
+    await resize(card, 599);
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(fills(card)).toBe(true);
+    expect(card.getGridOptions().rows).toBe('auto');
+    await card.updateComplete;
+    expect(fills(card)).toBe(false);
+    // Within a phone's width nothing changes.
+    await resize(card, 400);
+    expect(asked).toHaveBeenCalledTimes(1);
+    document.body.removeEventListener('card-updated', asked);
+  });
+
+  it('is heard only by a card whose height goes by it, while it is on the page', async () => {
+    const add = vi.spyOn(window, 'addEventListener');
+    const remove = vi.spyOn(window, 'removeEventListener');
+    const heard = (spy: typeof add) => spy.mock.calls.filter(([type]) => type === 'resize').length;
+    for (const config of [
+      { ...NEW, card_height: 'auto' },
+      { ...NEW, view: 'month' },
+      { entities: ['calendar.anna'] },
+    ]) {
+      await mount(config);
+    }
+    expect(heard(add)).toBe(0);
+    const card = await mount(NEW);
+    expect(heard(add)).toBe(1);
+    card.setConfig({ ...NEW, card_height: '400px' });
+    expect(heard(remove)).toBe(1);
+    card.setConfig(NEW);
+    card.remove();
+    expect([heard(add), heard(remove)]).toEqual([2, 2]);
+    add.mockRestore();
+    remove.mockRestore();
+  });
+});

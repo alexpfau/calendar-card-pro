@@ -29,9 +29,9 @@ another mode. To leave it out there, write `modes: [list, day_cards, summary]` u
 - **A day picked,** by a press on the month, comes first. One that has nothing on it leads to the next that has.
 - **The first column stands whole at the edge.** At the other one a column may be cut anywhere, which says that
   the days go on.
-- **The card is as tall as a month,** 760 pixels with the toolbar, or as the screen where that is lower. It
-  keeps that height however much there is to show, unless you write a
-  [`card_height`](/features/layout-appearance#card-dimensions-scrolling) of your own.
+- **The card keeps its height,** however much there is to show:
+  [10 rows](/features/layout-appearance#without-a-height), unless you give it another. With `card_height: auto` it is as
+  tall as a month, 760 pixels with the toolbar, or as the screen where that is lower.
 - **Where nothing comes for a year,** a line says how far the card looked, such as "No events found until
   December 2027". With `show_empty_days` the days go on. If a calendar couldn't be loaded there, the line names it
   instead, with **Retry**.

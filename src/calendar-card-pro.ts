@@ -67,6 +67,7 @@ import * as CardSize from './rendering/card-size';
 import type * as DatePicker from './rendering/date-picker';
 import { DayCardsFit, type DayCardsFitHost } from './rendering/day-cards-fit';
 import type * as DayPanel from './rendering/day-panel';
+import { DefaultHeightController } from './rendering/default-height-controller';
 import * as DialogNames from './rendering/dialog-names';
 import { speakEdges } from './rendering/edge-fade';
 import type * as Editor from './rendering/editor/index';
@@ -185,7 +186,7 @@ import * as PersonPictures from './utils/person-pictures';
 import { refuseStalePresses } from './utils/press-focus';
 import * as RowFit from './utils/row-fit';
 import * as Search from './utils/search';
-import * as Sections from './utils/sections';
+import type * as Sections from './utils/sections';
 import * as StartDate from './utils/start-date';
 import { eventCounts, standOnce, withEndedDays } from './utils/summary-days';
 import type { SwitchSide } from './utils/switch-motion';
@@ -524,7 +525,7 @@ class CalendarCardPro extends LitElement {
 
   /**
    * How Home Assistant lays the card out, which it sets itself: `grid` on a Sections dashboard,
-   * `panel` in a panel view, and nothing elsewhere. A month fills a slot the grid gives it
+   * `panel` in a panel view, and nothing elsewhere. The card fills a slot the grid gives it
    * (`Sections.holdsSlot`) and sizes itself anywhere else.
    */
   @property({ attribute: false }) layout?: string;
@@ -585,12 +586,12 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Declares the card's default size to a Home Assistant sections dashboard: the whole width, and
-   * rows of its own for a month that sets no height (`Sections.cardGridOptions`).
+   * the rows it has by itself while nothing gives it a height (`Sections.cardGridOptions`).
    *
    * @returns Default grid sizing for a sections-view dashboard
    */
   public getGridOptions(): Sections.CardGridOptions {
-    return Sections.cardGridOptions(this.config);
+    return this._ownHeight.answer();
   }
 
   /**
@@ -2705,6 +2706,8 @@ class CalendarCardPro extends LitElement {
       },
       setLayoutDrawn: (fit) => this._takeFit(fit),
       setPreviewChoice: (choice, again) => this._setPreviewChoice(choice, again),
+      withOwnHeight: (config) => this._ownHeight.drawn(config),
+      heightPlace: () => this._ownHeight.place,
       setShownConfig: (config) => {
         this.config = config;
         this._runListColumns();
@@ -3077,6 +3080,19 @@ class CalendarCardPro extends LitElement {
     this._month,
     this._switcher,
   );
+
+  /** The height it has while nobody gave it one. */
+  private readonly _ownHeight = new DefaultHeightController({
+    authoredCard: () => this._modes.card ?? this.config,
+    inFullSize: () => this.overlayFrame !== undefined,
+    isConnected: () => this.isConnected,
+    layout: () => this.layout,
+    // Home Assistant's own wrapper says so after a new configuration, and its section asks then.
+    rowsChanged: () =>
+      this.dispatchEvent(new CustomEvent('card-updated', { bubbles: true, composed: true })),
+    requestUpdate: () => this.requestUpdate(),
+    yearStops: () => !RuntimeV8.yearOptions(this._upgrade.config).scrolls,
+  });
 
   /** Year, on a card that shows it. */
   private readonly _year = new YearController(this._viewHost);
@@ -6036,6 +6052,7 @@ class CalendarCardPro extends LitElement {
     this._day.dayAttached();
     this._carryPendingChoice();
     this._watchIdle();
+    this._ownHeight.watch();
     // Somebody just opened it, however long ago the last one was closed.
     if (this.overlayFrame) this._idleReturn.somebodyThere();
     // The overlay's card says so on itself, for the stylesheet: its foot keeps clear of the
@@ -6138,6 +6155,7 @@ class CalendarCardPro extends LitElement {
     this._stopZoneWatch?.();
     this._stopZoneWatch = undefined;
     this._idleReturn.leaveCard();
+    this._ownHeight.release();
     this._day.dayDetached();
     this._visit.monthDetached();
     // WebKit fires no blur on a card taken off the page while it holds focus, so the tab stop its
@@ -9044,7 +9062,7 @@ class CalendarCardPro extends LitElement {
    * (`Sections.holdsSlot`), or the overlay it is in, which it fills the same way.
    */
   private get _holdsSectionsSlot(): boolean {
-    return this.overlayFrame !== undefined || Sections.holdsSlot(this.layout, this.config);
+    return this.overlayFrame !== undefined || this._ownHeight.holdsSlot;
   }
 
   /**
@@ -10982,6 +11000,7 @@ class CalendarCardPro extends LitElement {
     // From here on `config` is what the card draws: the author's, with this device's modes.
     const older = ShapeV8.shapeOf(this._writtenConfig) === 'old';
     this._modes.takeAuthored(this.config, this._upgrade.config, older);
+    this._ownHeight.configured();
     // Column fitting is hysteretic: it holds the current answer inside a band so
     // the layout does not oscillate. Discarding that state on every setConfig()
     // re-fit the card from scratch, so an edit unrelated to layout could drop a

@@ -84,6 +84,15 @@ The toolbar names the layouts anew, and has one button more. A card without a to
 - **[Only](/features/header-toolbar#showing-one-profile-with-only)**, which shows one person's events alone, no longer needs a
   to-do list. It is there from two profiles with a calendar on.
 
+### How Tall Your Cards Are
+
+They stay as tall as they were. The upgrade gives a card without a height the line `card_height: auto`, as tall as what it
+shows, which the visual editor writes with the first change you save.
+
+A card you add in v8 has a height by itself: [10 rows](/features/layout-appearance#without-a-height) on a tablet, a wall or
+a computer, and on a phone as tall as its days. For one of your cards to have that as well, choose **Automatic** as its
+**Card Height** under **Layout Defaults**, or take the line out.
+
 ### Pressing a Day
 
 Days open with a press now, which did nothing on most cards before.
@@ -223,7 +232,8 @@ time you save. This is for YAML you keep by hand. The same goes for lines under 
 | a calendar's `color`                                                 | its `event_color` under a profile                                                                             |
 | `weather` with an `entity`                                           | `weather_entity`, and `weather` in each layout's block                                                        |
 
-Then write `config_version: 8`. **One thing changes with that line:** a value for the whole card now reaches every
+Then write `config_version: 8`, and `card_height: auto` on a card without a height, which keeps it
+[as tall as it was](#how-tall-your-cards-are). **One thing changes with the version:** a value for the whole card now reaches every
 layout that has none of its own. Before, Day Cards, Grid and Month kept some defaults over it, such as Grid's 12px
 titles. To keep one, write it in that layout's block, as the editor does for you:
 

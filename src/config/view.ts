@@ -915,17 +915,32 @@ export function listCountsFromPage(
   isOut: (entry: Types.EntityConfig) => boolean = () => false,
   unfolded = false,
 ): boolean {
-  const limits = (count: unknown) => typeof count === 'number' && Number.isFinite(count);
   return (
     listsLatestFirst(config, 'list') ||
     (config.skip_first_events ?? 0) > 0 ||
-    (!unfolded &&
-      (limits(config.compact_events_to_show) ||
-        (config.compact_days_to_show ?? Infinity) < config.days_to_show ||
-        config.entities.some(
-          (entry) =>
-            typeof entry !== 'string' && limits(entry.compact_events_to_show) && !isOut(entry),
-        )))
+    (!unfolded && listHasLimit(config, isOut))
+  );
+}
+
+/**
+ * Whether List shows less than its days until it is unfolded: a limit on its events or days, or a
+ * calendar's own.
+ *
+ * @param config - Configuration already resolved for List
+ * @param isOut - Whether an entry's calendar is not on the card now, so its own limit counts for nothing
+ * @returns `true` where it does
+ */
+export function listHasLimit(
+  config: Types.Config,
+  isOut: (entry: Types.EntityConfig) => boolean = () => false,
+): boolean {
+  const limits = (count: unknown) => typeof count === 'number' && Number.isFinite(count);
+  return (
+    limits(config.compact_events_to_show) ||
+    (config.compact_days_to_show ?? Infinity) < config.days_to_show ||
+    config.entities.some(
+      (entry) => typeof entry !== 'string' && limits(entry.compact_events_to_show) && !isOut(entry),
+    )
   );
 }
 

@@ -12,7 +12,6 @@ import { type TemplateResult, html, noChange, nothing } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 
 import type * as Activation from './activation';
-import { PANEL_HEIGHT } from './columns-fit';
 import { offRest } from './edge-fade';
 import { dayKey, renderNote } from './list-columns';
 import { type KnownDays, ListDays, type ListDaysHost, RUN_LOADS, type RunEdge } from './list-days';
@@ -25,6 +24,7 @@ import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
 import { addDays, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
+import { PANEL_HEIGHT } from '../utils/events-room';
 import * as Helpers from '../utils/helpers';
 import * as Paging from '../utils/paging';
 

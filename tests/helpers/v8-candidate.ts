@@ -263,9 +263,11 @@ export function read(
     raw.hold_action,
     ...(toolbar.show ? toolbar.buttons.map((button) => button.tap_action) : []),
   ];
+  // Full size has no height of its own to say: its card fills the screen (`SIZE_OPTIONS`).
+  const full = configure({ card_height: 'auto', ...toRuntime(composed) }, frame, search);
   return {
     card: surface(config, card),
-    full: surface(composed, configure(toRuntime(composed), frame, search)),
+    full: surface(composed, full),
     size: overlaySize(config as Pick<Types.Config, 'overlay'>),
     opensFullSize:
       (toolbar.show && toolbar.overlay) ||

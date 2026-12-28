@@ -17,12 +17,9 @@ import { asksForToolbar } from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
-import { hasRoom, lengthIn, roomHeight } from '../utils/events-room';
+import { PANEL_HEIGHT, hasRoom, lengthIn, roomHeight } from '../utils/events-room';
 import { COLUMNS_LINE } from '../utils/list-columns';
 import { WideForm, isWideAt } from '../utils/wide-line';
-
-/** A panel view's height, for a card that wrote none: the screen's under the dashboard's header. */
-export const PANEL_HEIGHT = 'calc(100svh - var(--header-height, 56px))';
 
 /** What the answer asks of the card. */
 export interface ColumnsFitHost {
