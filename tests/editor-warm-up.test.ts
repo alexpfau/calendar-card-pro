@@ -13,8 +13,8 @@
  *
  * Pinned here: the elements it holds are exactly those the editor's forms draw once every panel is
  * open, for calendars and buttons of every kind, and state by state across the gate corpus in
- * `editor-warm-up-corpus-<n>.test.ts`, which run side by side (`helpers/warm-up.ts`); and over the
- * corpus exactly those the builders use; the values it holds are exactly those the open forms
+ * `editor-warm-up-corpus-<n>.test.ts`, which run side by side (`helpers/warm-up.ts`) and find them
+ * exactly those the builders use as well; the values it holds are exactly those the open forms
  * hold in such fields, read as `ha-form` reads them; a selector a builder starts to use is warmed
  * with nothing else changed; it writes nothing and nothing it fires goes further; it is out of
  * layout, inert, hidden from assistive technology and on the steady feed, and its Visibility editor
@@ -51,8 +51,6 @@ import {
   CORPUS_STATES,
   type Editor,
   type Form,
-  applyState,
-  builtElements,
   byJson,
   drawn,
   drawnBoth,
@@ -76,7 +74,6 @@ import {
   withCardActionLabels,
 } from '../src/rendering/editor/hass-localize';
 import { PANELS } from '../src/rendering/editor/panels';
-import { chassisSchemas } from '../src/rendering/editor/subforms';
 
 const plant = vi.hoisted(() => ({ on: false, action: false, many: 0, extra: '' }));
 
@@ -396,37 +393,14 @@ describe('the warm-up form', () => {
   // and over ten minutes once the shards ran one after another in this file, the longest file in
   // the suite by far. So each shard is a file of its own (`editor-warm-up-corpus-<n>.test.ts`,
   // `helpers/warm-up.ts` › `corpusShard`), and they run side by side.
-  it('holds, across every shard, each element the builders build, once every corpus state has run', async () => {
-    // Each shard has its file, and the shards take each state exactly once, so sharding drops
-    // none; each shard's own test fails where it takes none.
+  it('has a file for every shard of the corpus, which between them take each state once', () => {
+    // Sharding drops none; each shard's own test fails where it takes none, and what each holds over
+    // its states is exactly what the builders build for them, so it is over the whole corpus too.
     expect(shardFiles(CORPUS_PREFIX)).toEqual(expectedShardFiles(CORPUS_PREFIX, CORPUS_SHARDS));
     expect(CORPUS_STATES.length).toBeGreaterThanOrEqual(CORPUS_SHARDS);
     const taken = Array.from({ length: CORPUS_SHARDS }, (_, at) => shardStates(at + 1)).flat();
     expect(taken.sort((a, b) => a - b)).toEqual(CORPUS_STATES.map((_, index) => index));
-
-    // What the warm-up holds in each state, read as each shard reads it before it opens a page;
-    // each shard checks it against what the forms draw there.
-    const warmedAll = new Set<string>();
-    const builtAll = new Set<string>();
-    let values = 0;
-    const editor = await mountEditor(ANNA);
-    for (const state of CORPUS_STATES) {
-      await applyState(editor, state);
-      warmed(editor).forEach((tag) => warmedAll.add(tag));
-      values += warmValues(editor).length;
-      for (const tag of builtElements(state)) builtAll.add(tag);
-    }
-    for (const tag of elements(Object.values(chassisSchemas('en')))) builtAll.add(tag);
-    console.info(
-      `Warm-up: ${CORPUS_STATES.length} corpus states, ${values} values held, ${warmedAll.size} elements: ${[...warmedAll].sort().join(' ')}`,
-    );
-
-    expect(warmedAll.size).toBeGreaterThan(3);
-    expect(values).toBeGreaterThan(0);
-    expect([...warmedAll].sort()).toEqual([...builtAll].sort());
-    // Under two seconds locally and over five on CI's runner; the limit is set for CI's slower
-    // runner under load rather than for a hang.
-  }, 60_000);
+  });
 
   it('holds each element and each value the forms draw for calendars and buttons of every kind, in every workspace', async () => {
     const editor = await mountEditor(KINDS);
