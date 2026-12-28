@@ -113,6 +113,8 @@ todos:
 - **Today** and **Lists** are at its top; a swipe across the sidebar changes between them.
 - **"+2 more"** opens the rest of a list in a panel.
 - **A list's name** opens it in the [To-do view](#the-to-do-view), and the **+** beside it adds to it.
+- **An orange dot** says something is overdue while the to-dos are closed: on the sidebar's button, or on **To-do** in the
+  layout switcher where that button isn't drawn, as on a phone.
 - **Each device remembers** whether it is open, and on what. Open it again, and it is scrolled to where you left it.
 - **The calendar gets what is left.** Grid and Day Cards may show fewer days beside it, and Month may turn
   [narrow](/features/month-view#the-narrow-month). Where Day Cards or Grid would turn into a list, there is no sidebar.
