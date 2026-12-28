@@ -247,6 +247,44 @@ describe('one at a time', () => {
     await pass(8300);
     expect([noticeOf(on.card), on.told]).toEqual([undefined, []]);
   });
+
+  /** A line said only while it is true, as what opening the lists took. */
+  const WHILE_TRUE: Notice = { ...LINE, holds: () => true };
+
+  it.each<[string, Notice]>([
+    ['an Undo', MOVED],
+    ['what didn’t work', { text: en.eventGone, failed: true, about: 'dentist' }],
+  ])('leaves a line that is said while it is true unsaid for %s', async (_what, first) => {
+    const [on, other] = [host(), host()];
+    showNotice(other, first, 4000);
+    await pass(500);
+    // Taken, so that nobody else says it either.
+    expect(showNotice(on, WHILE_TRUE, 4000)).toBe(true);
+    await pass(3000);
+    expect([noticeOf(other.card)?.text, noticeOf(on.card)]).toEqual([first.text, undefined]);
+    await pass(1000);
+    expect([noticeOf(other.card), noticeOf(on.card)]).toEqual([undefined, undefined]);
+    // And one that stands makes way for good.
+    showNotice(on, WHILE_TRUE, 4000);
+    expect(noticeOf(on.card)?.text).toBe(LINE.text);
+    showNotice(other, first, 4000);
+    await pass(300);
+    expect([noticeOf(other.card)?.text, noticeOf(on.card)]).toEqual([first.text, undefined]);
+    await pass(4300);
+    expect([noticeOf(other.card), noticeOf(on.card)]).toEqual([undefined, undefined]);
+  });
+
+  it('leaves it unsaid for an Undo that waits as well', async () => {
+    const on = host();
+    showNotice(on, MOVED, 8000);
+    showNotice(on, { text: 'Another' }, 4000);
+    showNotice(on, WHILE_TRUE, 4000);
+    expect(noticeOf(on.card)?.text).toBe('Another');
+    await pass(4300);
+    expect(noticeOf(on.card)?.text).toBe('Moved to 11:00');
+    await pass(8000);
+    expect(noticeOf(on.card)).toBeUndefined();
+  });
 });
 
 describe('the keyboard and a screen reader', () => {

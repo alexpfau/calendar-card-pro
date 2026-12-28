@@ -587,7 +587,8 @@ function shownValue(
 ): unknown {
   const { dataPath, node } = field;
   const isHeld = pending !== undefined && Object.keys(pending).length > 0;
-  if (dataPath.length === 0 && !isHeld && !formDataCache.get(config)?.has(workspace)) {
+  const isPlain = dataPath.length === 0 && !isHeld && Routing.isPlainOption(node.name);
+  if (isPlain && !formDataCache.get(config)?.has(workspace)) {
     return Routing.shownOption(config, workspace, node.name);
   }
   return Routing.atPath(formData(config, workspace, pending), dataPath, node.name);
