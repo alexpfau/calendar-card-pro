@@ -2012,8 +2012,8 @@ export interface ListDayLead {
 }
 
 /**
- * The day before one, as {@link listDayLead} is to compare the two where the days scroll on: by its
- * number alone the same month of another year would be no other.
+ * The day before one, as {@link listDayLead} is to compare the two in a Summary and where the days
+ * scroll on: by its number alone the same month of another year would be no other.
  *
  * @param before - The day before
  * @param day - The day
@@ -2144,9 +2144,11 @@ export function renderGroupedEvents(
   const dates = summary && summaryDates(days, config, language, headingMonth);
   const body = html`
     ${days.map((day, index) => {
+      // A Summary's page may go from one January to the next, which List leaves unsaid.
+      const pair = summary && index > 0 ? [acrossYears(days[index - 1], day), day] : undefined;
       const { separator, prevDay, boundaryInfo } = listDayLead(
-        days,
-        index,
+        pair ?? days,
+        pair ? 1 : index,
         config,
         language,
         hass,

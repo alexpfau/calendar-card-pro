@@ -892,6 +892,26 @@ describe('what changes around the reader', () => {
     expect(inView(card)['2026-07-01']).toBe(at);
   });
 
+  it('has a screen reader read the rule over the day it opened on only while it is in view', async () => {
+    vi.setSystemTime(new Date(2026, 6, 1, 6, 0));
+    const card = await mount();
+    await settle(card, 50);
+    const rule = () => root(card).querySelector('.month-separator')!;
+    const isRead = () => rule().getAttribute('aria-hidden') === null;
+    // Over the day at the top.
+    expect(isRead()).toBe(false);
+    await scroll(card, -80);
+    expect(isRead()).toBe(true);
+    // As far up as the area is tall, and more: under the last day in view.
+    await scroll(card, -size.area);
+    expect(Object.keys(inView(card))).not.toContain('2026-07-01');
+    expect(isRead()).toBe(false);
+    await scroll(card, 200);
+    expect(isRead()).toBe(true);
+    await scroll(card, 600);
+    expect(isRead()).toBe(false);
+  });
+
   it('names the same month of another year where nothing lies between', async () => {
     onDay = (date) => (date < '2026-07-01' || date > '2027-05-31' ? ['Yoga'] : []);
     const card = await mount();

@@ -73,7 +73,7 @@ export function layOut(): () => void {
   const get = (name: string, value: (this: HTMLElement) => number) =>
     define(element, name, { get: value });
   get('offsetTop', function () {
-    const part = this.closest('.summary-part, .summary-run-end');
+    const part = this.closest('.summary-part, .summary-run-end, .summary-run > .month-separator');
     return part ? topOf(part) : 0;
   });
   get('offsetHeight', function () {

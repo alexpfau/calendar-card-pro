@@ -2045,12 +2045,36 @@ function setInMode(field: IndexedField, place: Place, ctx: PlanCtx): StateWords[
   const after = withoutLine(field, ctx);
   const value = shownValue(after.config, ctx.workspace, field, after.pending);
   const left = { ...ctx, raw: after.config as unknown as PlanCtx['raw'] };
-  return {
-    kind: 'set-mode',
-    place,
-    same: deepEqual(shown, value),
-    ...(place.layout !== 'year' && likeStored(field, left)),
-  };
+  const like = place.layout === 'year' ? {} : likeStored(field, left);
+  // Without the line a mode may take a default of its own, which is nobody else's value.
+  const isTheirs =
+    like.like !== undefined || deepEqual(value, shownForAll(field, place, after, ctx));
+  return { kind: 'set-mode', place, same: isTheirs && deepEqual(shown, value), ...like };
+}
+
+/**
+ * What a layout's page of all its modes shows for a setting.
+ *
+ * @param field - The setting
+ * @param place - The mode whose page it is seen on
+ * @param state - The state it is read from, as that page has it
+ * @param ctx - Plan context
+ * @returns The value
+ */
+function shownForAll(
+  field: IndexedField,
+  { layout }: Place,
+  { config }: WriteState,
+  ctx: PlanCtx,
+): unknown {
+  const form = LayoutLines.seenOut(config);
+  const all = Object.values(SEEN_TOGETHER).find((edited) => edited.layout === layout);
+  if (all === undefined) return shownValue(form, ctx.workspace, field);
+  const at = LayoutLines.viewsOf(all).find((each) =>
+    universeIndex('en', each).fields.has(field.id),
+  );
+  const seen = stateIn({ config: form, pending: {} }, all).config;
+  return shownValue(seen, at ?? ctx.workspace, field);
 }
 
 /**

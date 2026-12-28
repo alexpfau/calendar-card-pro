@@ -807,6 +807,38 @@ describe('a Summary’s days', () => {
     expect(between(numbered)).toEqual(['week-row-table 5 Feb 2027']);
   });
 
+  it.each<[string, Record<string, unknown>, string[]]>([
+    ['', {}, ['Jan 2026', 'Jan 2027']],
+    ['latest first', { event_order: 'latest_first' }, ['Jan 2027', 'Jan 2026']],
+    ['page by page in a set height', { summary: { scroll: 'off' } }, ['Jan 2026', 'Jan 2027']],
+  ])('name the same month of the next year %s', async (_, agenda, expected) => {
+    vi.setSystemTime(new Date('2026-01-30T08:00:00Z'));
+    const days: Entry[] = [
+      [ANNA, 'Piano', '2026-01-30', '2026-01-31'],
+      [ANNA, 'Pool', '2027-01-01', '2027-01-02'],
+    ];
+    const card = await mount(
+      {
+        days_to_show: 340,
+        ...(agenda.summary !== undefined && { card_height: '450px' }),
+        agenda: { mode: 'summary', ...agenda },
+      },
+      days,
+    );
+    expect(all(card, '.summary-day')).toHaveLength(2);
+    expect(labels(card)).toEqual(expected);
+    // List goes by the month alone, as it always did.
+    const list = await mount(
+      {
+        days_to_show: 340,
+        month_separator_width: '1px',
+        agenda: { mode: 'list', month_separator_label: true },
+      },
+      days,
+    );
+    expect(labels(list)).toEqual(['Jan 2026']);
+  });
+
   it('keep room before every number for what marks today', async () => {
     const kept = (card: Card) => all(card, '.summary-date.keeps-indicator').length;
     const dotted = await mount({ today_indicator: 'dot', ...EVERY });

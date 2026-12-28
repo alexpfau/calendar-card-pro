@@ -609,9 +609,10 @@ export class SummaryRun {
   };
 
   /**
-   * Keeps Tab and a screen reader to the days in view, and a finger's scroll in the card where more come.
-   * While focus is on one of them, Tab goes through those that were in view as it came, or as a reader
-   * last scrolled: each it brings into view itself would bring the next, and it would never get past them.
+   * Keeps Tab and a screen reader to the days in view, the rule between two of them with them, and a
+   * finger's scroll in the card where more come. While focus is on one of them, Tab goes through those
+   * that were in view as it came, or as a reader last scrolled: each it brings into view itself would
+   * bring the next, and it would never get past them.
    */
   private _say(area: HTMLElement, focused = this._host.focusedInCard()): void {
     if (!this._list.scrolls) {
@@ -622,6 +623,12 @@ export class SummaryRun {
       }
       for (const [day] of days)
         veil(day, this._tabs.has(day.dataset.day!) || day.contains(focused));
+      // The one rule outside the days (`monthRule`).
+      const rule = area.querySelector<HTMLElement>(':scope > .summary-run > .month-separator');
+      if (rule) {
+        const top = rule.offsetTop - area.scrollTop;
+        veil(rule, top + rule.offsetHeight > 1 && top < area.clientHeight - 1);
+      }
     }
     const { before, after } = this._drawn!.known;
     area.toggleAttribute(GOES_ON, (area.scrollTop <= 1 ? before : after).edge === 'more');
