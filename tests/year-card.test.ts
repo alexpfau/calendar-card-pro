@@ -17,6 +17,7 @@ import { datesStyles } from '../src/year/dates-styles';
 import * as YearFile from '../src/year/index';
 import * as Planner from '../src/year/planner';
 import { yearStyles } from '../src/year/styles';
+import { todayTileStyles } from '../src/year/today-tile';
 import * as ZoneModule from '../src/zone/index';
 import '../src/calendar-card-pro';
 
@@ -1360,7 +1361,8 @@ describe('a year as a list of dates', () => {
 
   it('shares no class with the Planner, whose rules would reach its rows', async () => {
     const own = datesStyles.cssText;
-    const planner = yearStyles.cssText.replace(own, '');
+    // Today's tile is one for all of Year, by the names of its places.
+    const planner = yearStyles.cssText.replace(own, '').replace(todayTileStyles.cssText, '');
     const reached = ({ all }: Mounted, form: string, css: string) =>
       [...new Set(all(`${form} *`).flatMap((each) => [...each.classList]))].filter(
         (name) => name !== 'ccp-avatar' && new RegExp(`\\.${name}(?![\\w-])`).test(css),
