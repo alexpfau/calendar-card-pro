@@ -153,7 +153,10 @@ export class ListDays {
   daysAround(day: string): KnownDays {
     const page = this._host.loadedPage();
     // Where the page went on to days that failed, those it had stay.
-    if (!page || this._answered(page)) this._page = page;
+    if (!page || this._answered(page)) {
+      if (page) this._keepLeft(page);
+      this._page = page;
+    }
     const at = Paging.pageStart(day);
     const all = [
       ...new Set([this._page, ...this._spans.map((span) => this._loadOf(span, page))]),
@@ -183,6 +186,33 @@ export class ListDays {
       after: this._edgeOf(1, last, until, end, page),
     };
     return this._known;
+  }
+
+  /**
+   * Has the days the card's page is about to leave join the loads where none of those has them. The
+   * loads stand one after another, and a gap would never be asked for: those past it are there.
+   *
+   * @param next - The page it goes on to
+   */
+  private _keepLeft(next: LoadedDays): void {
+    const page = this._page;
+    if (!page || !this._known || !this._loads.includes(page)) return;
+    if (next.first <= page.first && untilOf(next) >= untilOf(page)) return;
+    const add = (from: Date, until: Date): Span[] => {
+      if (from >= until) return [];
+      const span = { first: getLocalDateKey(from), days: getCalendarDayDiff(from, until) };
+      this._was.set(span, page);
+      return [span];
+    };
+    const [first, last] = [this._spans[0], this._spans[this._spans.length - 1]];
+    if (!first) this._spans = add(page.first, untilOf(page));
+    else if (page.first <= endOf(last) && untilOf(page) >= startOf(first)) {
+      this._spans = [
+        ...add(page.first, startOf(first)),
+        ...this._spans,
+        ...add(endOf(last), untilOf(page)),
+      ];
+    }
   }
 
   /**

@@ -337,6 +337,29 @@ describe('columns that scroll on', () => {
     expect(card._pages.pageRequested).toBe('2026-06-13');
   });
 
+  it('have the days again that the card’s page has left, where no other load holds them', async () => {
+    // One column in view and a week on the page: nothing after it is loaded before › goes on.
+    size.width = 520;
+    onDay = each(5);
+    const card = await mount({}, { days_to_show: 7, show_past_events: true });
+    await settle(card, 250);
+    const [start] = inView(card);
+    expect(start).toMatch(/^17Jun:/);
+    await turn(card, 2);
+    await settle(card, 250);
+    expect(inView(card)[0]).not.toBe(start);
+    const count = asked.length;
+    await turn(card, 0);
+    await settle(card, 250);
+    expect(inView(card)[0]).toBe(start);
+    expect(asked.length).toBe(count);
+    // They are heard from again as any others are.
+    onDay = each(4);
+    await card.refreshEvents();
+    await settle(card, 250);
+    expect(said(card)).toContain('17Jun:4');
+  });
+
   it('put a day picked first', async () => {
     const card = await mount();
     card._pages.goToPickedDate('2026-10-05');
