@@ -144,26 +144,50 @@ describe('what it takes from List', () => {
     expect(factsOf(editor, GAP)).toEqual(['Set for Column List · same as List']);
   });
 
-  it('is said on List’s pages, wherever the card can be drawn in it', async () => {
-    const helpOf = async (more: Raw, mode: string, root: Raw = {}) =>
-      text((await topic(card({ ...agenda, ...more }, root), 'size_spacing', mode)).shadowRoot!);
+  describe('is said on List’s pages, wherever the card can be drawn in it', () => {
     const both = 'applies in List, and in Column List where that has no value of its own.';
-    expect(await helpOf({}, 'list')).toContain(both);
-    expect(await helpOf({}, 'column_list')).toContain('applies in Column List alone.');
+    const alone = 'applies in List alone.';
+    const helpOf = async (more: Raw, root: Raw = {}, mode = 'list') =>
+      text((await topic(card({ ...agenda, ...more }, root), 'size_spacing', mode)).shadowRoot!);
     const without = { modes: ['list', 'summary'] };
-    expect(await helpOf(without, 'list')).toContain('in List alone.');
-    // A narrow card and full size draw it by List's values too, whatever the card itself offers.
-    const narrow = { view: 'agenda', mode: 'column_list', below: 900 };
-    expect(await helpOf(without, 'list', { narrow })).toContain(both);
-    expect(await helpOf(without, 'list', { narrow: { ...narrow, mode: 'summary' } })).toContain(
-      'in List alone.',
-    );
-    const full = (modes: string[]) => ({
-      overlay: { view: 'agenda', agenda: { mode: modes[0], modes } },
+    const bar = { show: true, view_switcher: true, overlay: true };
+
+    it('as the card itself', async () => {
+      const toolbar = { show: true, view_switcher: true };
+      expect(await helpOf({}, { toolbar })).toContain(both);
+      expect(await helpOf({}, { toolbar }, 'column_list')).toContain(
+        'applies in Column List alone.',
+      );
+      expect(await helpOf({ mode: 'column_list' })).toContain(both);
+      expect(await helpOf(without, { toolbar })).toContain(alone);
+      // Nothing leads there: no mode button, and no way to full size.
+      expect(await helpOf({}, { toolbar: { ...toolbar, mode_button: false } })).toContain(alone);
+      expect(await helpOf({})).toContain(alone);
     });
-    expect(await helpOf(without, 'list', full(['column_list']))).toContain(both);
-    expect(await helpOf({}, 'list', full(['list']))).toContain(both);
-    expect(await helpOf(without, 'list', full(['list']))).toContain('in List alone.');
+
+    it('as a narrow card', async () => {
+      const narrow = { view: 'agenda', mode: 'column_list', below: 900 };
+      expect(await helpOf(without, { narrow })).toContain(both);
+      expect(await helpOf(without, { narrow: { ...narrow, mode: 'summary' } })).toContain(alone);
+    });
+
+    it('at full size', async () => {
+      const at = (overlay: Raw, toolbar: Raw = bar) => helpOf(without, { toolbar, overlay });
+      const listed = { mode: 'list', modes: ['list', 'column_list'] };
+      const opened = { mode: 'column_list', modes: ['column_list'] };
+      expect(await at({ view: 'agenda', agenda: listed })).toContain(both);
+      expect(await at({ view: 'agenda', agenda: opened })).toContain(both);
+      expect(await at({ view: 'agenda', agenda: { mode: 'list', modes: ['list'] } })).toContain(
+        alone,
+      );
+      // Listed, and still out of reach there: no mode button, or no Agenda.
+      const bare = { toolbar: { mode_button: false } };
+      expect(await at({ view: 'agenda', ...bare, agenda: listed })).toContain(alone);
+      expect(await at({ view: 'agenda', ...bare, agenda: opened })).toContain(both);
+      expect(await at({ view: 'month', views: ['month'], agenda: opened })).toContain(alone);
+      // Nothing on the card opens it.
+      expect(await at({ view: 'agenda', agenda: opened }, { show: false })).toContain(alone);
+    });
   });
 
   it('is none of its lanes', async () => {

@@ -65,6 +65,7 @@ import {
 } from '../../config/v8/resolve';
 import { namedLayouts, openingView, placeOf, viewBlock } from '../../config/v8/runtime';
 import { V8_CONFIG_VERSION } from '../../config/v8/shape';
+import { reachableModes } from '../../config/v8/shown';
 import type { Layout, Mode, View } from '../../config/v8/types';
 import {
   type COLUMN_DEFAULTS,
@@ -326,20 +327,33 @@ export function homeMode(raw: Raw, drawn?: Mode): Mode | undefined {
 }
 
 /**
- * The mode that takes this one's values wherever the card can be drawn in it, as Column List takes List's:
- * the card itself, a narrow one with a start of its own, or full size.
+ * The mode that takes this one's values, as Column List takes List's, where the card can be drawn in it:
+ * the card itself, a narrow one with a start of its own, or full size. A surface counts where it opens in
+ * that mode or its own toolbar leads there, so a mode Agenda allows does not where nothing offers Agenda
+ * or its modes.
  *
  * @param raw - The working form as stored
  * @param place - The mode
+ * @param opensFullSize - Whether something on the card opens it full size
  * @returns It, or undefined where nothing else is set by this mode's lines
  */
-export function takerOf(raw: Raw, { layout, mode }: Place): Place | undefined {
+export function takerOf(
+  raw: Raw,
+  { layout, mode }: Place,
+  opensFullSize: boolean,
+): Place | undefined {
   const { modes } = LAYOUTS[layout] as { readonly modes: Readonly<Record<string, ModeDef>> };
   const taker = modesOf(layout).find((each) => modes[each].like === mode);
   if (taker === undefined) return undefined;
   const yaml = toLayouts(raw);
-  const surfaces = [() => yaml, () => narrowStart(yaml).config, () => composeFullSize(yaml)];
-  const isDrawn = surfaces.some((of) => layoutModes(of(), layout).offered.includes(taker));
+  const surfaces = [
+    yaml,
+    narrowStart(yaml).config,
+    ...(opensFullSize ? [composeFullSize(yaml)] : []),
+  ];
+  const isDrawn = surfaces.some((each) =>
+    (reachableModes(each as unknown as Types.Config, each) as ReadonlyArray<Mode>).includes(taker),
+  );
   return isDrawn ? { layout, mode: taker } : undefined;
 }
 
