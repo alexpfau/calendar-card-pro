@@ -4,7 +4,7 @@ import { css } from 'lit';
 
 import { columnsStyles } from './columns-styles';
 import { datesStyles } from './dates-styles';
-import { todayTileFill, todayTileInk } from '../rendering/month-marks';
+import { todayTileStyles } from './today-tile';
 import { EVENT_WASH_HOVER, WASH_GROUND } from '../rendering/styles/wash';
 
 export const yearStyles = css`
@@ -27,12 +27,14 @@ export const yearStyles = css`
     hyphens: manual;
   }
 
-  /* It would cut what is drawn around a month's name or a row of Dates at its own edge. */
+  /* It would cut what is drawn around a month's name or a row of Dates at its own edge. That grows with
+     the text, and ends where the card does. */
   .year-view .content-container:not(:has(.year-columns)) {
+    --year-clear: clamp(10px, 0.7 * var(--calendar-card-font-size-event), 16px);
     box-sizing: border-box;
-    width: calc(100% + 20px);
-    margin-inline: -10px;
-    padding-inline: 10px;
+    width: calc(100% + 2 * var(--year-clear));
+    margin-inline: calc(-1 * var(--year-clear));
+    padding-inline: var(--year-clear);
   }
 
   /* Every size is one at the card's own text size, 14px, and grows with it: the root says what an
@@ -129,10 +131,6 @@ export const yearStyles = css`
     min-width: min-content;
     max-width: 100%;
     padding-block: 0.2em;
-    border-radius: 0.45em;
-    background: var(--calendar-card-today-indicator-color);
-    background: ${todayTileFill};
-    color: ${todayTileInk};
     font-weight: 700;
   }
 
@@ -195,6 +193,23 @@ export const yearStyles = css`
     font-weight: 700;
     line-height: 1.15;
     text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* As tall for its letters as today's over the days, which are set a line of 1em high: 1.4em. It hangs
+     out of the name's own box before and above it, so the name stands where the others do. The air
+     after a long name gives way, so the tile ends before the 1st, which a press there would open. */
+  .current > .year-name > b,
+  .current > .year-name > .year-month-name > b {
+    display: grid;
+    grid-template-columns: auto minmax(0, 0.33em);
+    align-self: start;
+    min-width: min-content;
+    max-width: 100%;
+    margin-block: -0.125em;
+    margin-inline: -0.33em 0;
+    padding-block: 0.125em;
+    padding-inline: 0.33em 0;
     white-space: nowrap;
   }
 
@@ -591,6 +606,8 @@ export const yearStyles = css`
   /* Fill alone says where a trip ends and which day is today, and forced colors take it away. */
   @media (forced-colors: active) {
     .year-date.today > b,
+    .current > .year-name > b,
+    .current > .year-name > .year-month-name:not(:focus-visible) > b,
     .year-items > .year-bar {
       outline: 1px solid CanvasText;
       outline-offset: -1px;
@@ -743,6 +760,8 @@ export const yearStyles = css`
     background: var(--calendar-card-background-color, var(--card-background-color));
     box-shadow: 0 0 0 1px var(--divider-color);
   }
+
+  ${todayTileStyles}
 
   ${datesStyles}
 

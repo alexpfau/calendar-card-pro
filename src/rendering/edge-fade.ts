@@ -89,7 +89,7 @@ export interface FadePins {
   readonly lead?: number;
   /** The same at its inline end: the room after the last whole column in view. */
   readonly trail?: number;
-  /** The same while a key has something focused in it, whose ring the fade would pale. */
+  /** The room there while a key has something focused in it, whose ring the fade leaves clear. */
   readonly trailFocused?: number;
   /**
    * The room what is scrolled into view keeps from the top besides the fade: `top`, unless what
@@ -450,7 +450,7 @@ class Region {
       cutEnd,
       lead: stays.lead ?? Infinity,
       trail: stays.trail ?? Infinity,
-      trailFocused: Math.min(stays.trail ?? Infinity, stays.trailFocused ?? Infinity),
+      trailFocused: stays.trailFocused ?? Infinity,
       footSays: stays.footSays ?? false,
       barX: Math.max(0, element.offsetWidth - element.clientWidth),
       barY: Math.max(0, element.offsetHeight - element.clientHeight),
@@ -495,19 +495,31 @@ class Region {
     this._draw();
   }
 
+  /**
+   * How far what takes focus stays from either side, the left one first: the fade there and a ring's room.
+   * A browser scrolls for it before the region hears of the focus, so this goes by the fade as it is then
+   * (`trailFocused`): by the longer one, a column at rest would move on and come back.
+   */
+  private _clearX(m: Measured): [number, number] {
+    const most = Math.min(m.longX, this._roomX) + RING;
+    const start = Math.min(most, m.lead);
+    const end = Math.min(most, m.trail, m.trailFocused);
+    return m.rtl ? [end, start] : [start, end];
+  }
+
   /** Writes the room what is scrolled into view keeps from its edges: the fades as they are now. */
   private _keepClear(): void {
     const m = this._measured;
     let padding = '';
     if (m) {
       const y = m.maxY ? Math.min(m.longY, this._roomY) + RING : 0;
-      const x = m.maxX ? Math.min(m.longX, this._roomX) + RING : 0;
-      const { pin, rtl, lead, trail } = m;
+      const [left, right] = m.maxX ? this._clearX(m) : [0, 0];
+      const { pin } = m;
       padding = [
         m.maxY ? m.clearTop + (m.before ?? y) : 0,
-        pin.right + Math.min(x, rtl ? lead : trail),
+        pin.right + right,
         m.maxY ? pin.bottom + y : 0,
-        pin.left + Math.min(x, rtl ? trail : lead),
+        pin.left + left,
       ]
         .map(px)
         .join(' ');
@@ -595,10 +607,10 @@ class Region {
     // Sideways always: Chromium leaves what is cut by the edge where it is.
     if (measured.maxX) {
       const start = (item.left - region.left) / scale;
-      const clear = Math.min(this._roomX, measured.longX) + RING;
+      const [left, right] = this._clearX(measured);
       element.scrollLeft += past(
-        pin.left + clear,
-        element.clientWidth - pin.right - clear,
+        pin.left + left,
+        element.clientWidth - pin.right - right,
         start,
         start + target.offsetWidth,
       );
@@ -647,7 +659,11 @@ class Region {
             ? Math.min(m.before ?? Infinity, offRest.get(this._element)?.() ?? Infinity)
             : side === 'bottom'
               ? (m.after ?? Infinity)
-              : m[(side === 'right') === m.rtl ? 'lead' : focused ? 'trailFocused' : 'trail'];
+              : (side === 'right') === m.rtl
+                ? m.lead
+                : focused
+                  ? Math.min(m.trail, Math.max(0, m.trailFocused - RING))
+                  : m.trail;
         long[side] = Math.min(wait[side], most, kept);
       }
     }
