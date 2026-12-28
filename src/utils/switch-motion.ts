@@ -36,8 +36,9 @@ export function fromFirstFrame(motion: Animation, isReady?: () => boolean): void
   if (typeof motion.pause !== 'function' || document.hidden) return;
   motion.pause();
   let first: number | null = null;
-  /** Whether a frame came, but not yet what it leads to. */
+  /** Whether what it leads to was still on its way at the last frame, and whether that waited long enough. */
   let isEarly = false;
+  let isOver = false;
   let late: ReturnType<typeof setTimeout> | undefined;
   const now = () => document.timeline?.currentTime as number | null | undefined;
   /** Whether it is still to start: canceled meanwhile, it stays so, and a frame asked for does nothing. */
@@ -47,6 +48,14 @@ export function fromFirstFrame(motion: Animation, isReady?: () => boolean): void
     late = undefined;
   };
   const start = () => {
+    const wasEarly = isEarly;
+    isEarly = !isOver && isReady?.() === false;
+    // The first frame that has it is the one to count from.
+    if (waits() && !isOver && (isEarly || wasEarly)) {
+      first = now() ?? null;
+      requestAnimationFrame(start);
+      return;
+    }
     rest();
     if (!waits()) return;
     const at = now();
@@ -55,28 +64,21 @@ export function fromFirstFrame(motion: Animation, isReady?: () => boolean): void
     else if (first === null || typeof at !== 'number') motion.play();
     else motion.startTime = Math.max(first, at - TIMING.FRAME);
   };
+  const startAnyway = () => {
+    isOver = true;
+    start();
+  };
   // A page that gets no frame, as in a window that is covered, must not keep a view half faded. Asked
   // twice, since a page that was only busy that long gets its frame in between.
   late = setTimeout(() => {
-    if (!isEarly) {
-      late = setTimeout(start, TIMING.FIRST_FRAME_WAIT);
-      return;
-    }
-    // From now on: WebKit counts what it waited in where it is only told to play.
-    first = now() ?? null;
-    start();
+    if (isEarly) startAnyway();
+    else late = setTimeout(startAnyway, TIMING.FIRST_FRAME_WAIT);
   }, TIMING.FIRST_FRAME_WAIT);
-  const look = () => {
+  requestAnimationFrame(() => {
     if (!waits()) return;
-    isEarly = isReady?.() === false;
-    if (isEarly) {
-      requestAnimationFrame(look);
-      return;
-    }
     first = now() ?? null;
     requestAnimationFrame(start);
-  };
-  requestAnimationFrame(look);
+  });
   motion.finished?.then(rest, rest);
 }
 

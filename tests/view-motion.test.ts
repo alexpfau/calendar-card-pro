@@ -359,7 +359,7 @@ describe('the start of a motion', () => {
   it('plays over what is there where that takes longer than half a second', () => {
     const { motion, at, frames, frame } = clock();
     fromFirstFrame(motion as unknown as Animation, () => false);
-    frame(480);
+    for (let each = 0; each < 30; each += 1) frame(16);
     vi.advanceTimersByTime(TIMING.FIRST_FRAME_WAIT - 1);
     expect(motion.startTime).toBeNull();
     vi.advanceTimersByTime(1);
