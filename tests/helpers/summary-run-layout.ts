@@ -5,8 +5,11 @@
  * says so with the next frame as for a hand.
  */
 
-/** A day's height, with the room to the next, what one takes besides, by its date, a note's, and the area's. */
-const SIZE = { day: 40, gap: 8, note: 32, area: 400, width: 800 };
+/**
+ * A day's height, with the room to the next, what one takes besides, by its date, a note's, that of a
+ * month's rule outside the days, and the area's.
+ */
+const SIZE = { day: 40, gap: 8, note: 32, rule: 30, area: 400, width: 800 };
 export const size = { ...SIZE, tall: new Map<string, number>() };
 
 /** Gives them back their sizes. */
@@ -20,6 +23,7 @@ const heightOf = (each: Element): number => {
     return size.day + (size.tall.get((each as HTMLElement).dataset.day!) ?? 0);
   }
   if (each.matches('.summary-run-room')) return pxOf(each, 'height');
+  if (each.matches('.summary-run > .month-separator')) return size.rule;
   const holds = each.matches('.list-note') || each.querySelector('.list-note') !== null;
   return holds ? size.note : 0;
 };
@@ -69,7 +73,7 @@ export function layOut(): () => void {
   const get = (name: string, value: (this: HTMLElement) => number) =>
     define(element, name, { get: value });
   get('offsetTop', function () {
-    const part = this.closest('.summary-part, .summary-run-end');
+    const part = this.closest('.summary-part, .summary-run-end, .summary-run > .month-separator');
     return part ? topOf(part) : 0;
   });
   get('offsetHeight', function () {
