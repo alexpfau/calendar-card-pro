@@ -310,6 +310,8 @@ export interface MonthHeading {
   tight?: boolean;
   /** True where even the shortest leaves the controls beside it no room, which then stand below. */
   wraps?: boolean;
+  /** True where the widest day takes two lines there, which every day then keeps. */
+  doubled?: boolean;
   /** Every month in its shorter forms, measured as {@link full} is, once the full one does not fit. */
   shorter?: ReadonlyArray<ReadonlyArray<MonthHeadingText>>;
   /**
@@ -1918,6 +1920,7 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
     heading?.short ? 'short-month' : '',
     // Neither fits beside the other at their shortest (`HeadingFit`).
     heading?.wraps ? 'wraps' : '',
+    heading?.doubled ? 'two-lines' : '',
     heading?.tight && toolbar.navigation ? 'tight' : '',
     toolbar.large ? 'large-controls' : '',
   ]

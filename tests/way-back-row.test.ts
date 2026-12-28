@@ -27,6 +27,8 @@ const layout = { card: 900, letter: 8, week: 30 };
 /** Everything in the heading's row besides its dates, in pixels: the arrows, and the button's forms. */
 const NAVIGATION = 80;
 const MODE = { full: 60, brief: 60, icon: 50 } as const;
+/** The widest short date with its caret, and what stands at the row's sides. */
+const LINE = 146;
 const CHIP = 60;
 const CHIP_GAP = 5;
 
@@ -147,6 +149,28 @@ describe('the way back from an opened day', () => {
     // The other way, the same.
     expect(await at(294)).toBe('alone brief - - -');
     expect(await at(900)).toBe(' mode - -');
+  });
+
+  it('keeps two lines for every day where the widest needs them, so a second press on › lands', async () => {
+    // Backlog item 1012: at 320px with text twice as large, Wednesday took two lines and Thursday one.
+    const card = await open(TWO);
+    const heading = () => card.root.querySelector('.toolbar-heading')!;
+    const kept = async (width: number) => {
+      await resize(card, width);
+      return heading().classList.contains('two-lines');
+    };
+    expect([await kept(249), await kept(LINE), await kept(LINE - 1)]).toEqual([false, false, true]);
+
+    const seen = new Set<string>();
+    const next = card.root.querySelector<HTMLElement>('.date-navigation button:last-child')!;
+    for (let turn = 0; turn < 8; turn++) {
+      await card.clickOn(next);
+      expect(next.isConnected).toBe(true);
+      expect(row(card)).toContain('under');
+      expect(heading().classList.contains('two-lines')).toBe(true);
+      seen.add(card.heading()!);
+    }
+    expect(seen.size).toBe(8);
   });
 
   it('says its full name as its arrow alone, to a pointer too', async () => {

@@ -672,8 +672,9 @@ and the controls leave over (`over`), so nothing is given out twice: the date ta
 where the chips fit whole beside it, and the week number and the forecast have what the date and the
 chips leave. Every step is decided by the widest day there can be (`probeWidth`), without the year a
 day of another year has, and by the most any day said since one was opened, so turning from day to day
-never moves the button or changes it. Where not even the arrow fits, the controls stand under the date,
-which may then take a second line. Without a toolbar the button stands at the end of the title's line,
+never moves the button or changes it. Where not even the arrow fits, the controls stand under the date.
+A day too wide for that line goes on in a second, and every day then keeps two (`doubled`), so turning
+doesn't move them up or down either. Without a toolbar the button stands at the end of the title's line,
 as its arrow where its words would wrap the title (`_syncTitleRoom`).
 
 **A month opened out of Year** (`opened-month.ts`) is a visit, not a pick: Month is drawn through

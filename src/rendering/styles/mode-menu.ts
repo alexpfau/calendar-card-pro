@@ -113,6 +113,12 @@ export const modeMenuStyles = css`
     white-space: normal;
   }
 
+  /* Every day keeps the lines the widest takes, so the controls under them never move from day to day. */
+  .toolbar-heading.two-lines .toolbar-month {
+    align-content: start;
+    min-height: calc(2.4 * var(--calendar-card-text-em, 1em));
+  }
+
   .toolbar-heading.wraps > .toolbar-heading-end {
     margin-block-end: 0;
     margin-inline-start: auto;

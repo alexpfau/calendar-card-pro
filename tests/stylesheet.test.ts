@@ -2249,6 +2249,11 @@ describe('card stylesheet', () => {
     it('leave a date larger than the card’s width a second line rather than cut it', () => {
       expect(declared('.toolbar-heading.wraps .toolbar-month-label', 'white-space')).toBe('normal');
       expect(declared('.toolbar-month-label', 'white-space')).toBe('nowrap');
+      // Two lines of its own text, with a shorter day's on the first, so what is under them stays.
+      const kept = '.toolbar-heading.two-lines .toolbar-month';
+      expect(declared('.toolbar-month', 'line-height')).toBe('1.2');
+      expect(declared(kept, 'min-height')).toBe('calc(2.4 * var(--calendar-card-text-em, 1em))');
+      expect(declared(kept, 'align-content')).toBe('start');
     });
 
     it('keep the week number’s pill within the line, whatever size the weeks have', () => {

@@ -127,6 +127,27 @@ describe('the row of an opened month', () => {
   });
 });
 
+describe('the row of an opened day', () => {
+  it('keeps two lines for its date under the width the widest needs, and a month never does', () => {
+    const months = { long: 260, short: 180, bare: 160 };
+    const row = { months, mode: 70, rest: 100, nav: 80, facts: 0, chips: 0, tight: 20 };
+    const back = { lined: 110, words: 90, arrow: 44 };
+    // The controls stand under it from 283 down, and the line it has to itself is as wide as the row
+    // less the 20 at its sides.
+    const lines = (width: number, day: boolean) => {
+      const { wraps, doubled } = openedStep(width, row, back, day, false);
+      return `${wraps ? 'under' : 'beside'} ${doubled ? 2 : 1}`;
+    };
+    expect([284, 283, 180, 179].map((width) => lines(width, true))).toEqual([
+      'beside 1',
+      'under 1',
+      'under 1',
+      'under 2',
+    ]);
+    expect([199, 170].map((width) => lines(width, false))).toEqual(['under 1', 'under 1']);
+  });
+});
+
 describe('the widest day there can be', () => {
   it('adds the widest weekday to the widest month, which no measured day has together', () => {
     const set = document.createElement('div');

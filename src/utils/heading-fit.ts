@@ -115,6 +115,8 @@ export interface OpenedStep {
   readonly tight: boolean;
   /** Whether the controls stand under the date. */
   readonly wraps: boolean;
+  /** Whether the widest day takes two lines over them, which every day then keeps. */
+  readonly doubled?: boolean;
   /**
    * What the shortest date, the mode button and the way back leave over, below 0 where they don't fit.
    * What stands beside the date has it first, and the chips have what that leaves.
@@ -129,7 +131,8 @@ export interface OpenedStep {
  * from the one room `over`, whatever is drawn, so nothing that gave way comes back in a narrower row.
  * Every step is taken by the widest date there is, without the year a day of another one has, so turning
  * from day to day never moves the button or changes it. Where not even the arrow fits, the controls
- * stand under the date, which has a line to itself then, and the button its words.
+ * stand under the date, which has a line to itself then, and the button its words. A day too wide for
+ * that line goes on in a second, and every day keeps two, so turning never moves the controls up either.
  *
  * @param widthPx - The row's width
  * @param row - What it holds
@@ -171,7 +174,7 @@ export function openedStep(
   return step({
     wraps: true,
     brief: line < back.words + row.nav,
-    ...(line < least && { month: 'bare', tight: tight > 0 }),
+    ...(line < least && { month: 'bare', tight: tight > 0, doubled: day }),
   });
 }
 

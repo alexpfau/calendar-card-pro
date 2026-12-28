@@ -797,6 +797,7 @@ export class OpenedDayController {
     step?: HeadingStep & {
       readonly wraps: boolean;
       readonly tight: boolean;
+      readonly doubled?: boolean;
       readonly over?: number;
     },
   ): Toolbar.MonthHeading | undefined {
@@ -819,7 +820,7 @@ export class OpenedDayController {
         Paging.dayHeadings(language, 'short', now, day),
         Paging.dayHeadings(language, 'bare', now, day),
       ],
-      ...(step && { wraps: step.wraps, tight: step.tight }),
+      ...(step && { wraps: step.wraps, tight: step.tight, doubled: step.doubled }),
       range,
       said,
       unsaid: this._pages.datesUnsaid(said),
