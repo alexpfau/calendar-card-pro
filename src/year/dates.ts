@@ -478,7 +478,7 @@ export class YearDates {
   private readonly _toggle = (): void => {
     this._open = !this._open;
     this._keeps = false;
-    this._steps.letGo();
+    this._letStepsGo();
     this._host.requestUpdate();
   };
 
@@ -486,7 +486,7 @@ export class YearDates {
   private _toggleOften({ month }: DatesMonth, line: HTMLElement): void {
     const key = monthKey(month);
     this._pin = { line, top: line.getBoundingClientRect().top };
-    this._steps.letGo();
+    this._letStepsGo();
     // Whoever reads here isn't taken back to a day as other calendars come in.
     this._reveal = undefined;
     if (!this._unfolded.delete(key)) this._unfolded.add(key);
@@ -916,6 +916,12 @@ export class YearDates {
     if (named === this._named) return;
     this._named = named;
     this._host.requestUpdate();
+  }
+
+  /** Rows are about to open or close under the reader: neither where a step stood nor what it brought holds. */
+  private _letStepsGo(): void {
+    this._steps.letGo();
+    this._said = undefined;
   }
 
   /** Somebody scrolled on from there: ‹ and › may lead elsewhere now. */

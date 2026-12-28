@@ -47,8 +47,13 @@ interface Goal {
   /** The day and those after it, for one that is gone by then; none for the list's end. */
   readonly keys: ReadonlyArray<string>;
   readonly within: Within;
-  /** Which of a tall day's rows that is in, of how many. */
-  readonly row?: { readonly at: number; readonly of: number; readonly within: Within };
+  /** Which of a tall day's rows that is in: by what it draws, else as one of how many. */
+  readonly row?: {
+    readonly key?: string;
+    readonly at: number;
+    readonly of: number;
+    readonly within: Within;
+  };
 }
 
 /** How far into something, in pixels before it and as a part of it from there on. */
@@ -233,7 +238,10 @@ export class StepScroll {
     return {
       keys: days.slice(day).map(({ key }) => key),
       within: within(days[day], y),
-      row: row < 0 ? undefined : { at: row, of: rows.length, within: within(rows[row], y) },
+      row:
+        row < 0
+          ? undefined
+          : { key: rows[row].key, at: row, of: rows.length, within: within(rows[row], y) },
     };
   }
 
@@ -248,7 +256,8 @@ export class StepScroll {
     if (row && rows.length > 0) {
       // One that is gone may have stood before it: rather some of it again than a row passed over.
       const at = Math.max(0, row.at - Math.max(0, row.of - rows.length));
-      y = placeIn(rows[at], row.within);
+      const own = row.key === undefined ? undefined : rows.find(({ key }) => key === row.key);
+      y = placeIn(own ?? rows[at], row.within);
     }
     return Math.min(Math.max(0, y - top), most);
   }

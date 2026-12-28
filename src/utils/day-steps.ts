@@ -12,7 +12,7 @@ export interface Span {
 
 /** A day, with the rows a step may stop at inside one too tall for the room. */
 export interface DaySpan extends Span {
-  readonly rows?: () => ReadonlyArray<Span>;
+  readonly rows?: () => ReadonlyArray<Span & { readonly key?: string }>;
 }
 
 /** What one position may differ from another by and still be the same, as positions are rounded. */

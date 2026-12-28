@@ -4,12 +4,15 @@ import { expect, it, vi } from 'vitest';
 import { StepScroll } from '../src/rendering/step-scroll';
 
 /** One day of rows as tall as these, in a room of 200px, gone into by two steps. */
-async function stepInto(rows: number[]) {
+async function stepInto(
+  rows: number[],
+  keyOf: (row: number) => string | undefined = () => undefined,
+) {
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   let drawn = rows;
   const spans = () => {
     let y = 0;
-    return drawn.map((height) => ({ from: y, to: (y += height) }));
+    return drawn.map((height, row) => ({ key: keyOf(row), from: y, to: (y += height) }));
   };
   const height = () => spans()[drawn.length - 1].to;
   const area = document.createElement('div');
@@ -54,4 +57,14 @@ it('shows some of it again rather than pass over a row, as one goes', async () =
   const day = await stepInto(each(12, 100));
   expect(day.draw(each(11, 100))).toEqual([day.was[0] - 1, day.was[1]]);
   expect(day.draw(each(14, 100))).toEqual(day.was);
+});
+
+it('keeps the row it knows as others go, before it or after', async () => {
+  let names = Array.from({ length: 12 }, (_row, at) => `event ${at}`);
+  const day = await stepInto(each(12, 100), (row) => names[row]);
+  const [row, part] = day.was;
+  names = names.slice(0, 9);
+  expect(day.draw(each(9, 100))).toEqual([row, part]);
+  names = names.slice(1);
+  expect(day.draw(each(8, 100))).toEqual([row - 1, part]);
 });
