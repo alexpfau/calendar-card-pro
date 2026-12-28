@@ -696,7 +696,10 @@ export function chosenView(choices: Choices, config: Raw): Types.EffectiveView |
 /** What a device chose about the layouts of a card, or of its full size. */
 export interface ChosenLayouts {
   readonly view?: Types.EffectiveView;
-  /** The same where the card starts as `narrow` says, whose layout and modes can be others. */
+  /**
+   * The same where the card starts as `narrow` says, whose layout and modes can be others. On To-dos it
+   * takes a layout picked to start elsewhere: a mode alone is for the calendar behind them.
+   */
   readonly narrowView?: Types.EffectiveView;
   readonly picks: Picks;
 }
@@ -726,7 +729,8 @@ export function chosenLayouts(
   const narrow = at.full ? config : narrowStart(config).config;
   return {
     view: chosenView(made, configAt(card, at)),
-    ...(narrow !== config && { narrowView: chosenView(made, narrow) }),
+    ...(narrow !== config &&
+      (narrow.view !== 'todos' || made.view) && { narrowView: chosenView(made, narrow) }),
     picks:
       readPicks({
         modes: under('mode.'),

@@ -7635,10 +7635,7 @@ class CalendarCardPro extends LitElement {
     // else, a card without lists always.
     const before = this._cardWidthPx;
     this._cardWidthPx = cardPx;
-    if (settled && this._modes.decideStart(cardPx)) {
-      this._viewChoice ??= this._modes.keptView ?? null;
-      this.requestUpdate();
-    }
+    if (settled && this._modes.decideStart(cardPx)) this.requestUpdate();
     // The to-do surfaces read the width themselves (the rail, `◧`'s room, the floor), so a card
     // with lists draws again when it moves, whether or not the layout does.
     if (before !== cardPx && this._todoSetup.kind !== 'none') {

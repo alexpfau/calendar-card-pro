@@ -118,6 +118,7 @@ export interface ModesHost {
   shownColumnCount(): number;
   /** The layout on screen. */
   shownFit(): ViewConfig.ColumnFit;
+  setViewChoice(choice: Types.EffectiveView | null): void;
   /** Starts the card on the To-dos view, or in the calendar, where nothing on this device says. */
   startOnTodos(todos: boolean, goes: boolean): void;
   todoSetup(): TodoConfig.TodoSetup;
@@ -182,9 +183,14 @@ export class ModesController {
   /** Where the card starts: open until a width says, or in the layout this device picked. */
   private _start: 'open' | 'wide' | 'narrow' | 'picked' = 'open';
 
-  /** What this device keeps about the layouts, and the view that comes to once the start is known. */
+  /** What this device keeps about the layouts, until the start is known or somebody picks another. */
   private _kept: ChosenLayouts | null = null;
+
+  /** The view the card starts in, picked here. */
   private _keptView: Types.EffectiveView | undefined;
+
+  /** The one to be handed to the card as its start is known, once: resolved then, or picked before. */
+  private _due: Types.EffectiveView | undefined;
 
   /** Whether the author's start for this card is `narrow`'s, once a width has said so. */
   private _narrowHere: boolean | undefined;
@@ -231,8 +237,8 @@ export class ModesController {
 
   /**
    * Starts from what this device keeps for a configuration, and from the width where it is known. What
-   * it picked can come to another view as `narrow` has the card start, or be offered there alone: then
-   * it waits for the width too (`keptView`).
+   * it picked can come to another view or mode as `narrow` has the card start, or be offered there
+   * alone: then it waits for the width too (`decideStart`).
    *
    * @param kept - What it keeps about the layouts, or null where it is not asked
    * @param cardPx - The card's width, or null before it is measured
@@ -248,16 +254,20 @@ export class ModesController {
     this._picks = kept?.picks ?? NO_PICKS;
     this._previewPicks = NO_PICKS;
     this._said = null;
+    this._due = undefined;
     const view = this._keptIn(false);
-    this._takeKept(!this._narrow || this._keptIn(true) === view ? view : undefined);
+    this._takeKept(this._startsAlike(view) ? view : undefined);
     this.decideStart(cardPx);
     this.settleShown();
     return this._keptView;
   }
 
-  /** The view this device picked, as the card starts; undefined for none, or while the width is to say. */
-  get keptView(): Types.EffectiveView | undefined {
-    return this._keptView;
+  /** Whether a view this device picked is the same as `narrow` has the card start, in the same mode. */
+  private _startsAlike(view: Types.EffectiveView | undefined): boolean {
+    const narrow = this._narrow;
+    if (!narrow || view === undefined) return !narrow;
+    const modeBy = (config: Raw) => modeIn(config, LAYOUT_OF[view].layout, this._picks);
+    return this._keptIn(true) === view && modeBy(narrow.config) === modeBy(this._config);
   }
 
   /** The view it picked on a card that starts as `narrow` says or not, where that offers it. */
@@ -307,9 +317,16 @@ export class ModesController {
     if (this._narrowHere !== undefined || cardPx === null || cardPx <= 0) return false;
     const narrow = this._narrow;
     this._narrowHere = narrow !== undefined && cardPx < narrow.below;
-    if (narrow && this._start === 'open') this._takeKept(this._keptIn(this._narrowHere));
+    if (narrow && this._start === 'open') {
+      this._takeKept(this._keptIn(this._narrowHere));
+      this._due = this._keptView;
+    }
+    this._kept = null;
     if (this._start !== 'picked') this._start = this._narrowHere ? 'narrow' : 'wide';
     if (!narrow) return false;
+    // Before the to-dos hear of the start, which a layout picked stands before.
+    if (this._due !== undefined) this._host.setViewChoice(this._due);
+    this._due = undefined;
     this.startTodos(true);
     if (this._narrowHere) {
       Logger.debug(
@@ -547,7 +564,7 @@ export class ModesController {
   forgetPicks(cardPx: number | null): void {
     this._picks = NO_PICKS;
     this._kept = null;
-    this._keptView = undefined;
+    this._keptView = this._due = undefined;
     this._said = null;
     this._start = 'open';
     this._narrowHere = undefined;
@@ -605,6 +622,11 @@ export class ModesController {
    * @returns Whether the layout is in another mode than it was
    */
   noteView(view: Types.EffectiveView, picked?: PickableMode): boolean {
+    if (this._narrowHere === undefined && !this._host.isBeingEdited()) {
+      // Picked before the width was known, it stands whatever that says.
+      this._due = view;
+      this._start = 'picked';
+    }
     const { layout, mode } = LAYOUT_OF[view];
     if (mode === undefined) return false;
     const was = modeIn(this._authored, layout, this._activePicks);
@@ -635,6 +657,7 @@ export class ModesController {
       return;
     }
     const was = this._picks;
+    this._kept = null;
     this._picks = picksNothing(picks) ? NO_PICKS : picks;
     this._host.keepPicks(was, picks);
   }
