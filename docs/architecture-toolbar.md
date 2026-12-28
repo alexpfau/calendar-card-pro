@@ -486,10 +486,16 @@ sections above describe.
 ◧ (`renderTodosButton`) opens and closes the left column: the sidebar beside the calendar and the
 rail beside the To-dos view, one state for both, stored as the to-do choice's `sidebarOpen`
 (`_toggleLeft`). The calendar body draws it on a card with calendars only where the sidebar docks
-and `toolbar → todos` keeps it (`_drawsTodosButton`), pressed while the sidebar shows. While the
-sidebar is closed and a shown list holds an overdue to-do, it carries the filter's dot and its name
-adds the count (`TodoChrome.overdueText`). In the To-dos body it toggles the rail, where the rail
-fits (`railButton`).
+and `toolbar → todos` keeps it (`_drawsTodosButton`), pressed while the sidebar shows. In the
+To-dos body it toggles the rail, where the rail fits (`railButton`).
+
+**One dot for overdue to-dos.** While a shown list holds one and neither the sidebar nor the To-dos
+view is open, one control carries the filter's dot and adds the count to its name
+(`TodoChrome.overdueText`): whatever opens the to-dos, which is ◧ where it is drawn and the
+switcher's To-do otherwise. `CalendarCardPro._overdueOn` alone decides that, and each of the two asks
+it. To-do is one segment however it is drawn (`renderSegment`): a word, a pictogram, beside the
+folded switcher's pill, and in the minimal switcher with or without a toolbar. The dot is drawn out
+of the flow, so the switcher folds, and turns its words into pictograms, where it does without it.
 
 - **First, and pinned.** It leads the start group (`startControls`), and while it does the planner
   pins two controls rather than one (`utils/toolbar-fold.ts` › `pinnedCount`), so the folded

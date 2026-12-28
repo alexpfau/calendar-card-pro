@@ -457,8 +457,9 @@ measured for it, and it is written by a move of the card's alone, never under a 
 - **The days** (`rendering/list-days.ts` › `ListDays`) are the card's page and loads on either side
   (`months-held.ts` › `MonthsHeld`), grouped together. What is known is asked per calendar: a day has what the load
   that heard from it last says, so an event another load failed for is never lost, and a page read before never
-  covers what came since. The loads are laid from the start on, by what two screens take and never by
-  `days_to_show`, which only decides what the card's own page asks for, as every layout shares it.
+  covers what came since. Days the page leaves that no other load holds become one of the loads (`_keepLeft`), as
+  more is only ever asked for past the outermost of them, never in a gap between. The loads are laid from the start
+  on, by what two screens take and never by `days_to_show`, which only decides what the card's own page asks for, as every layout shares it.
 - **The search ends by the dates alone** (`_lastBefore`): where nothing comes for longer than a year after the last
   event, wherever a load happened to reach. The end says how far it looked, or which calendar failed among those days
   (`_unheard`).
@@ -469,7 +470,9 @@ measured for it, and it is written by a move of the card's alone, never under a 
 - **Tab stays in view.** What stands in the columns around it is taken out of the tab order and hidden from a screen
   reader (`ListColumnsController._veil`). Focus in a column that left goes to the first item in view at rest.
 - **The card's page follows at rest** (`PagesController.adoptPage`), so everything that goes by the page goes by
-  the first day in view.
+  the first day in view. Home from before a refresh or a write is due and asked for again there, while
+  the days go by what each calendar said last (`ListDays._loadOf`): what was stored of it is older than they are, and
+  stays so where that request fails.
 - **Loaded later, one day?** Only the controller imports `ListRun`, where it makes one, and nothing else imports
   `ListDays`, so no other card needs either for its first draw. Keep it so.
 
