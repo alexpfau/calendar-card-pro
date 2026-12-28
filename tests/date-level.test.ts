@@ -55,21 +55,22 @@ describe('a date at the top of its day', () => {
       box(
         { ...top, weekday_font_size: '14px', today_date_scale: 1.5, past_date_scale: 0.5 },
         timestamp,
-      )!.style.getPropertyValue('--date-level-weekday');
+      )!.style.getPropertyValue('--calendar-card-font-size-weekday');
     expect([size(day(16)), size(day(17)), size(day(18))]).toEqual(['7px', '21px', '']);
   });
 
   it('goes by the title of the row that begins the day, at its calendar’s own scale', () => {
     const size = (scale: number) =>
       box({ ...top, event_font_size: '14px' }, day(18), scale)!.getAttribute('style');
-    expect([size(1), size(2)]).toEqual([null, expect.stringMatching(/--date-level-event: ?28px/)]);
+    expect([size(1), size(2)]).toEqual([
+      null,
+      expect.stringMatching(/--calendar-card-font-size-event: ?28px/),
+    ]);
   });
 
   it('reads each font size as one, in a box of its own, so any size a font can have holds', () => {
     const [event, weekday] = [rules('.date-level::before'), rules('.date-level::after')];
-    expect(event['font-size']).toBe(
-      'var(--date-level-event, var(--calendar-card-font-size-event))',
-    );
+    expect(event['font-size']).toBe('var(--calendar-card-font-size-event)');
     expect(event['height']).toBe('calc(0.7 * var(--calendar-card-text-em, 1em))');
     // The event's room in the cell's own font and against its width, as the event's is.
     expect(rules('.dates-on-top td.date-column')['padding-top']).toBe(
@@ -79,9 +80,7 @@ describe('a date at the top of its day', () => {
       'calc(-1 * var(--calendar-card-event-spacing))',
     );
     expect(rules('.date-level > div')['padding-top']).toBe('var(--calendar-card-event-spacing)');
-    expect(weekday['font-size']).toBe(
-      'var(--date-level-weekday, var(--calendar-card-font-size-weekday))',
-    );
+    expect(weekday['font-size']).toBe('var(--calendar-card-font-size-weekday)');
     expect(weekday['margin-top']).toBe('calc(-0.5 * var(--calendar-card-text-em, 1em))');
     // Counted by Column List before its columns are drawn, and out of the way until then.
     expect(rules('.date-level')).toMatchObject({ position: 'absolute', 'min-height': '1px' });

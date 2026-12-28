@@ -34,11 +34,10 @@ export function renderDateLevel(
   const { isToday, isPast } = Leaves.classifyDay(timestamp);
   // A day drawn at a scale of its own has a weekday of its own size.
   const own = Leaves.dateScale(config, isToday, isPast);
+  const event = '--calendar-card-font-size-event';
   const sizes = {
-    '--date-level-event': TextScale.textScaleProperties(config, scale)[
-      '--calendar-card-font-size-event'
-    ],
-    '--date-level-weekday':
+    [event]: TextScale.textScaleProperties(config, scale)[event],
+    '--calendar-card-font-size-weekday':
       own === 1 ? undefined : Leaves.scaleDateSize(config.weekday_font_size, own),
   };
   const style = Object.values(sizes).some(Boolean) ? styleMap(sizes) : nothing;

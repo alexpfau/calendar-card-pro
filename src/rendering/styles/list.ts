@@ -236,14 +236,14 @@ export const listStyles: CSSResult = css`
     content: '';
     flex: none;
     height: calc(0.7 * var(--calendar-card-text-em, 1em));
-    font-size: var(--date-level-event, var(--calendar-card-font-size-event));
+    font-size: var(--calendar-card-font-size-event);
   }
 
   .date-level::after {
     content: '';
     flex: none;
     margin-top: calc(-0.5 * var(--calendar-card-text-em, 1em));
-    font-size: var(--date-level-weekday, var(--calendar-card-font-size-weekday));
+    font-size: var(--calendar-card-font-size-weekday);
   }
 
   /* The events beside it start at the top too, one right under another, so a day whose date is the

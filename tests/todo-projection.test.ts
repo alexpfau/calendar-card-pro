@@ -6095,7 +6095,7 @@ describe('a linked list’s to-dos at its calendar’s text_scale (backlog item 
       const card = await mount({ ...scaled, ...extra, ...top }, 1200);
       for (const over of card.shadowRoot!.querySelectorAll<HTMLElement>('.date-level')) {
         const row = over.closest('table, .lane-day')!.querySelector<HTMLElement>('td.event')!;
-        const size = over.style.getPropertyValue('--date-level-event');
+        const size = over.style.getPropertyValue(SIZE);
         expect(size).toBe(row.style.getPropertyValue(SIZE));
         begun.push(`${row.matches('.todo-cell') ? 'to-do' : 'event'} ${size}`);
       }
