@@ -123,7 +123,7 @@ const source = (row: string): DayPanelSource => ({
 });
 
 /** Home Assistant on the dashboard; `answer` is what its calendars and its writes wait for. */
-function page(levels = true) {
+function page(levels = true, version = '2026.12.3') {
   const manager = fakeDialogManager(levels);
   let answers: Array<{ from?: string; give(refused?: object): void }> = [];
   let holds = false;
@@ -149,6 +149,7 @@ function page(levels = true) {
       : Promise.reject({ code: 'unknown_command' }),
   );
   const hass = {
+    config: { version },
     states: {},
     localize: () => '',
     callApi: vi.fn(() => waits([row])),
@@ -282,10 +283,20 @@ async function writing(on: Page): Promise<Popover> {
   return popover;
 }
 
-/** What Home Assistant's notices say from here on. */
-function notices(): string[] {
+interface Told {
+  id: string;
+  message?: string;
+  duration?: number;
+}
+
+/** What Home Assistant's notices say from here on, each as it is told. */
+function notices(all: Told[] = []): string[] {
   const told: string[] = [];
-  const hear = (ev: Event) => told.push((ev as CustomEvent<{ message: string }>).detail.message);
+  const hear = (ev: Event) => {
+    const { detail } = ev as CustomEvent<Told>;
+    all.push(detail);
+    told.push(detail.duration === 0 ? 'taken away' : detail.message!);
+  };
   window.addEventListener('hass-notification', hear);
   onTestFinished(() => window.removeEventListener('hass-notification', hear));
   return told;
@@ -831,7 +842,44 @@ describe('a dialog and the page under it', () => {
     expect(told.splice(0)).toEqual(['Not confirmed yet: Ben']);
     await on.answer();
     await settle(60000);
-    expect([told, on.writes()]).toEqual([[], 1]);
+    expect([told, on.writes()]).toEqual([['taken away'], 1]);
+  });
+
+  it('corrects the one notice a save has, and never another save’s', async () => {
+    const all: Told[] = [];
+    const told = notices(all);
+    const on = page();
+    await leftAdding(on);
+    await on.answer(undefined, BEN.id);
+    await settle(16000);
+    await on.answer(undefined, ANNA.id);
+    expect(told.splice(0)).toEqual([
+      'Not confirmed yet: Anna · Added to Ben',
+      'Added to Ben and Anna',
+    ]);
+    await step(1);
+    await leftAdding(on);
+    await on.answer({ message: 'Read-only' });
+    const [first, second, third] = all.map(({ id }) => id);
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
+  });
+
+  it.each([
+    ['2026.5.4', []],
+    ['2026.12.3', ['Added to Ben and Anna']],
+  ])('leaves a newer notice standing where there is room for one: %s', async (version, late) => {
+    const told = notices();
+    const on = page(true, version);
+    await leftAdding(on);
+    await on.answer(undefined, BEN.id);
+    await settle(16000);
+    window.dispatchEvent(
+      new CustomEvent('hass-notification', { detail: { id: 'newer', message: 'Newer' } }),
+    );
+    told.length = 0;
+    await on.answer(undefined, ANNA.id);
+    expect(told).toEqual(late);
   });
 
   it('says a refusal that came before it was left, but none its popover has shown', async () => {

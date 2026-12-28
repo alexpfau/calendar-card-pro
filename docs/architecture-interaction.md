@@ -280,8 +280,11 @@ popover is open it says nothing: the popover shows the outcome itself. Once it w
 - **A calendar that doesn't answer** in fifteen seconds (`ANSWER_WAIT`), the time the check before a save has, or
   whose connection dropped, is said to be not confirmed. It may hold the event, so nothing is written again.
 - **Each notice says all that is known:** which calendars refused and why, which aren't confirmed, and which
-  have a new event that went to several. Home Assistant shows one notice at a time, and an answer that comes
-  late corrects the last one.
+  have a new event that went to several.
+- **A save has one notice,** by an `id` of its own, and an answer that comes late corrects it. Where nothing is
+  left to warn of, it says which calendars have the event, or goes where a change has no such word. Home
+  Assistant 2026.5 shows one notice at a time, whatever its id, so before 2026.12 good news never replaces a
+  notice that came after the save's own. A save that never warned stays silent.
 
 ## 🪟 The Event Popover
 

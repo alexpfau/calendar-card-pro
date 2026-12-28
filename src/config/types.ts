@@ -2593,8 +2593,9 @@ export interface Hass {
     /** Home Assistant's time zone, as an IANA name; pushed calendar events are written in it. */
     time_zone?: string;
     /**
-     * Home Assistant's version, such as `2026.6.1`. Read by a card with a to-do list alone, which
-     * reads lists from 2023.12 and writes to them from 2024.1 (`todos.js`).
+     * Home Assistant's version, such as `2026.6.1`. Read by a card with a to-do list, which reads
+     * lists from 2023.12 and writes to them from 2024.1 (`todos.js`), and for the notice of a save
+     * left behind (`save-answers.ts`).
      */
     version?: string;
     /** Where the home is, which decides which of two towns of one name the popover maps. */

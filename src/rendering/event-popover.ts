@@ -42,7 +42,6 @@ import { FULL_FEEDBACK, type PointerFeedback, originalOf } from './pointer-feedb
 import * as Shell from './popover-shell';
 import * as PrivateLock from './private-lock';
 import { SWITCH_KNOB, SWITCH_ON, SWITCH_TRACK } from './switch-look';
-import { TIMING } from '../config/constants';
 import { fieldStep } from '../config/minute-step';
 import * as Types from '../config/types';
 import * as Writes from '../interaction/calendar-writes';
@@ -59,7 +58,6 @@ import * as EventAge from '../utils/event-age';
 import { formatNameList, isolateClockReadings } from '../utils/format';
 import * as Links from '../utils/links';
 import * as Logger from '../utils/logger';
-import { noticeTime } from '../utils/notice-time';
 import { inLanguageDirection, languageMark } from '../utils/text-direction';
 import { connectionLost } from '../utils/websocket-errors';
 import { getFirstDayOfWeek, isWeekendDate } from '../utils/week';
@@ -685,16 +683,14 @@ export class EventPopover extends Shell.PopoverShell {
 
   /** Starts keeping what the calendars answer to a save or a delete. */
   private _startAnswers(): SaveAnswers {
-    return (this._answers = new SaveAnswers(Localize.getTranslations, (message) => {
-      const time = noticeTime({ text: message });
-      this.dispatchEvent(
-        new CustomEvent('hass-notification', {
-          bubbles: true,
-          composed: true,
-          detail: { message, ...(time > TIMING.NOTICE_SHORTEST && { duration: time }) },
-        }),
-      );
-    }));
+    return (this._answers = new SaveAnswers(
+      Localize.getTranslations,
+      (detail) =>
+        this.dispatchEvent(
+          new CustomEvent('hass-notification', { bubbles: true, composed: true, detail }),
+        ),
+      () => this.hass?.config?.version,
+    ));
   }
 
   //---------------------------------------------------------------------------
