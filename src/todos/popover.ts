@@ -906,6 +906,15 @@ export function itemSession(
   const held: HeldStep = {};
   /** The popover's root, once attached, where its growing fields are measured. */
   let drawnIn: ShadowRoot | undefined;
+  /** Draws again, then does something with what was drawn. */
+  const updateThen = (then: (root: ShadowRoot) => void) => {
+    update();
+    const root = drawnIn;
+    if (!root) return;
+    void (root.host as { updateComplete?: Promise<unknown> }).updateComplete?.then(() =>
+      then(root),
+    );
+  };
   /**
    * Draws again, then focuses what took the pressed control's place: a control swapped for another
    * takes focus with it, never leaving it on the page (spec §13.3).
@@ -913,17 +922,12 @@ export function itemSession(
    * @param selector - The control to focus, in the popover
    * @param then - What to do with it once focused
    */
-  const updateFocusing = (selector: string, then?: (control: HTMLElement) => void) => {
-    update();
-    const root = drawnIn;
-    void (root?.host as { updateComplete?: Promise<unknown> } | undefined)?.updateComplete?.then(
-      () => {
-        const control = root?.querySelector<HTMLElement>(selector);
-        control?.focus();
-        if (control) then?.(control);
-      },
-    );
-  };
+  const updateFocusing = (selector: string, then?: (control: HTMLElement) => void) =>
+    updateThen((root) => {
+      const control = root.querySelector<HTMLElement>(selector);
+      control?.focus();
+      if (control) then?.(control);
+    });
   let phase: Phase = 'edit';
   let error = '';
   const { notesFrom: seededFrom, pickedFrom: seededPicks, ...seeded }: ItemSeed = seed ?? {};
@@ -1036,6 +1040,16 @@ export function itemSession(
   /** Whether a press in the popover is under way, and whether the notes were left during it. */
   let pressing = false;
   let notesLeft = false;
+  /** Draws the notes as text again, scrolled to where their field was. */
+  const readNotes = () => {
+    notesLeft = false;
+    notesOpen = false;
+    const top = drawnIn?.querySelector('textarea.notes')?.scrollTop ?? 0;
+    updateThen((root) => {
+      const read = root.querySelector('.todo-notes-read');
+      if (read) read.scrollTop = top;
+    });
+  };
   /**
    * Follows a press in the popover until its click, its pointer-cancel or the next key. Notes left
    * during one stay a field until it ends, as an event's do: the field and the text can differ in
@@ -1043,10 +1057,7 @@ export function itemSession(
    */
   const followPress = (ev: Event) => {
     pressing = ev.type === 'pointerdown';
-    if (pressing || !notesLeft) return;
-    notesLeft = false;
-    notesOpen = false;
-    update();
+    if (!pressing && notesLeft) readNotes();
   };
   /** The notes' field has the focus: they are edited until it leaves. */
   const enterNotes = () => {
@@ -1059,12 +1070,8 @@ export function itemSession(
   const leaveNotes = (ev: Event) => {
     // The window lost it, not the field, which has it back with the window.
     if (drawnIn?.activeElement === ev.target) return;
-    if (pressing) {
-      notesLeft = true;
-      return;
-    }
-    notesOpen = false;
-    update();
+    if (pressing) notesLeft = true;
+    else readNotes();
   };
   /**
    * A press beside a link in the notes, or the button the keyboard reaches: edits them, with the
@@ -1081,7 +1088,7 @@ export function itemSession(
     // Markup shows as its words alone, so a place in them is none in the notes as written.
     const at =
       ev.detail > 0 && !pressed.closest('button') && lines?.textContent === stored
-        ? caretOffset(lines, ev.clientX, ev.clientY)
+        ? caretOffset(lines, ev.clientX, ev.clientY, session.kit.titleDirection)
         : undefined;
     const top = read.scrollTop;
     notesOpen = true;
