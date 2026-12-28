@@ -102,13 +102,17 @@ Days open with a press now, which did nothing on most cards before.
 
 ### List & Day Cards
 
-Both keep their look but for long events, low cards and lanes. Columns are called Day Cards now.
+Both keep their look but for long events, low cards, lanes and dates at the top of a List's days. Columns are called Day Cards now.
 
 - **Each day of a long event says which one it is,** "Day 2 of 3" in place of "All day", where a card shows the event
   [on every day](/features/multi-day-events#how-each-day-is-shown): in Day Cards, and in a List with
   `split_multiday_events: true`. To hide the time on an all-day trip's days, write
   `show_multiday_allday_time: false`. `show_single_allday_time` no longer does.
 - **`show_end_time: false` holds for such an event too:** the day it begins on no longer names the end. Its last day does.
+- **A date at the top of its day stands about 6 px lower in a List,** level with the first event's title. That is a
+  card with `date_vertical_alignment: top`, or with to-dos on its days. The events of such a day start at the top as
+  well, where few events stood in the middle beside the date, and the day can be up to 6 px taller. With `middle`, the
+  default, nothing changes.
 - **Low Day Cards turn into a list** where a Sections dashboard's rows, a panel view or full size leave
   [no room for a column](/features/column-view#cards-too-low-for-day-cards). Another row brings them back.
 - **With lanes, a phone shows two days,** each name in a row over them, where it showed one day beside the names.

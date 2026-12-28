@@ -99,10 +99,11 @@ export const listColumnsStyles: CSSResult = css`
   }
 
   /* While columns are drawn a date stands at the top, where its day begins, whatever
-     date_vertical_alignment says. The controller counts these 4px, and nothing under it. */
+     date_vertical_alignment says, level with its first event's title (date-level.ts). The controller
+     counts that room, and nothing under it. */
   .beside .day-table td.date-column {
     vertical-align: top;
-    padding-block: 4px 0;
+    padding-block: var(--calendar-card-event-spacing) 0;
   }
 
   /* A dot is placed within the date's own height, which is where it stands beside it, not within

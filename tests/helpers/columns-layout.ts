@@ -15,6 +15,8 @@ const SIZE = {
   button: 0,
   screen: 600,
   scrolled: 0,
+  /** The room over a date (`date-level.ts`). */
+  overDate: 0,
 };
 export const size = { ...SIZE };
 
@@ -93,6 +95,7 @@ export function layOut(): () => void {
         rowsIn(this).reduce((sum, row) => sum + heightOf(row), 0),
       );
     }
+    if (this.matches('.date-level')) return rect(0, size.overDate);
     if (this.matches('.date-column *')) return rect(0, 46);
     // Read by what it holds, a row is 8px taller than read as one, as rounding can have it a little:
     // where that decides, the days stay as they are drawn (`MOST_PASSES`).

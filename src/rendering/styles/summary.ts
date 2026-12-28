@@ -40,6 +40,39 @@ export const summaryStyles: CSSResult = css`
     width: max-content;
   }
 
+  /* At the top the day's number and the first line stand on one middle, whatever the size of either: an
+     empty box in the middle of each is what its cell's baseline is taken from, and the row brings the two
+     level. A number taller than the line moves the line down. */
+  .dates-on-top .summary-day td {
+    vertical-align: baseline;
+  }
+
+  .dates-on-top .summary-day td.date-column {
+    padding-top: 0;
+  }
+
+  .dates-on-top .summary-day .day-heading {
+    display: grid;
+    align-items: center;
+  }
+
+  .dates-on-top .summary-day .day-heading::before,
+  .dates-on-top .summary-line::before {
+    content: '';
+    order: -1;
+    width: 0;
+    height: 0;
+  }
+
+  .dates-on-top .summary-day .day-heading::before,
+  .dates-on-top .summary-day .day-heading > * {
+    grid-area: 1 / 1;
+  }
+
+  .dates-on-top .summary-line::before {
+    margin-inline-end: -12px;
+  }
+
   .summary-date::before,
   .summary-date::after {
     grid-area: 1 / 1;
