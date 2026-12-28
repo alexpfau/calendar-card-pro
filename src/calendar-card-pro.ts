@@ -2373,6 +2373,7 @@ class CalendarCardPro extends LitElement {
       stands: () => this._swipe.stands,
       viewArrives: () => this._swipe.moves,
       momentForDays: (now) => this._nextDay.momentForDays(now),
+      momentInMode: (now, config) => this._nextDay.momentInMode(now, config),
       drawsDay: () => this._day.dayDrawn !== null,
       effectiveConfig: () => this.effectiveConfig,
       effectiveConfigCache: () => this._effectiveConfigCache,
@@ -3048,9 +3049,15 @@ class CalendarCardPro extends LitElement {
     return this._idleReturn.looksAfter || (root instanceof ShadowRoot && isNoted(root.host));
   }
 
-  /** Has the card's clock run, where it returns to its start by itself. */
+  /**
+   * Has the card's clock run, where it returns to its start by itself or goes on to the next day. In
+   * full size it has one of its own, for the next day alone.
+   */
   private _watchIdle(): void {
     if (this._choosing !== null) this._idleReturn.watchCard(this._choosing.key);
+    else if (this.overlayFrame) {
+      this._idleReturn.watchCard(`full size|${this._overlayFingerprint}`);
+    }
   }
 
   /** The month opened out of Year. */
@@ -6019,6 +6026,8 @@ class CalendarCardPro extends LitElement {
     this._day.dayAttached();
     this._carryPendingChoice();
     this._watchIdle();
+    // Somebody just opened it, however long ago the last one was closed.
+    if (this.overlayFrame) this._idleReturn.somebodyThere();
     // The overlay's card says so on itself, for the stylesheet: its foot keeps clear of the
     // device's home indicator, and a narrow month's list scrolls under it (`IN_OVERLAY_ATTRIBUTE`).
     this.toggleAttribute(DialogNames.IN_OVERLAY_ATTRIBUTE, this.overlayFrame !== undefined);

@@ -550,7 +550,8 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
   },
 
   // Go to the Next Day: the option's two words and a time of one's own, which starts from the last
-  // hour shown, so choosing it moves nothing yet.
+  // hour shown, so choosing it moves nothing yet. Midnight is written like the others, since a mode
+  // without it takes Grid's time; the save leaves it out where it says nothing (`saysSomething`).
   next_day_mode: {
     configKeys: ['next_day_at'],
     derive: (config, view) => (view === 'grid' ? nextDayMode(config) : ''),
@@ -559,9 +560,7 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
       const minute = parseTimeOfDay(last);
       const time = minute === null || minute === MINUTES_PER_DAY ? INITIAL_NEXT_DAY : last;
       return {
-        changes: {
-          next_day_at: value === 'time' ? time : value === NEXT_DAY_AT.lastHour ? value : undefined,
-        },
+        changes: { next_day_at: value === 'time' ? time : value },
         pending: { next_day_time: null },
       };
     },

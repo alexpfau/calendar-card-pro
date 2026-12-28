@@ -19,6 +19,7 @@ import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
 import * as Activation from '../src/rendering/activation';
 import { loadPageAnew } from '../src/rendering/idle-return-controller';
+import { OVERLAY_TAG } from '../src/rendering/overlay';
 import { getLocalDateKey } from '../src/utils/dates';
 import * as EventUtils from '../src/utils/events';
 import { noteDialog } from '../src/utils/open-dialogs';
@@ -41,8 +42,10 @@ interface CardUnderTest extends HTMLElement {
   readonly config: Types.Config;
   hass?: unknown;
   _newEventDate(): Date;
+  handleAction(action: Types.ActionConfig): void;
   requestUpdate(): void;
   readonly _nextDay: { readonly _timer?: unknown };
+  readonly _idleReturn: { readonly _listens: boolean };
   _columnCount: number;
   readonly _tellsDialogs: boolean;
   readonly _pages: {
@@ -607,6 +610,211 @@ describe('Grid in use as its hours end', () => {
     await vi.advanceTimersByTimeAsync(30_000);
     await settle(card);
     expect(days(card)).toEqual(keys(MONDAY + 1, 1));
+  });
+
+  describe('at full size', () => {
+    const activeElement = Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'activeElement')!;
+
+    beforeEach(() => {
+      // As in `overlay.test.ts`: happy-dom's throws while focus is in another shadow tree, where a
+      // browser answers null, and nothing is measured here.
+      Object.defineProperty(ShadowRoot.prototype, 'activeElement', {
+        ...activeElement,
+        get(this: ShadowRoot) {
+          try {
+            return activeElement.get!.call(this);
+          } catch {
+            return null;
+          }
+        },
+      });
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          observe(): void {}
+          unobserve(): void {}
+          disconnect(): void {}
+        },
+      );
+    });
+
+    afterEach(() => Object.defineProperty(ShadowRoot.prototype, 'activeElement', activeElement));
+
+    /** The card in the window the dashboard's card opens, with that window. */
+    async function openFull(time_grid: Raw, overlay: Raw = {}): Promise<CardUnderTest> {
+      const card = await mount(time_grid, {
+        toolbar: { show: true, view_switcher: true, overlay: true },
+        overlay: { view: 'time_grid', days_to_show: 2, ...overlay },
+        tap_action: { action: 'overlay' },
+      });
+      const dialog = document.createElement(OVERLAY_TAG) as HTMLElement & {
+        hass?: unknown;
+        showDialog(params: unknown): void;
+        readonly updateComplete: Promise<unknown>;
+      };
+      const shows = (event: Event) => {
+        dialog.hass = card.hass;
+        dialog.showDialog((event as CustomEvent<{ dialogParams: unknown }>).detail.dialogParams);
+        document.body.append(dialog);
+      };
+      window.addEventListener('show-dialog', shows, { once: true });
+      card.handleAction(card.config.tap_action);
+      await settle(card);
+      await dialog.updateComplete;
+      const full = dialog.shadowRoot!.querySelector<CardUnderTest>('.frame > *')!;
+      await settle(full);
+      return full;
+    }
+
+    it.each<[string, Raw, Raw]>([
+      ['the card’s own line', HOURS_END, {}],
+      ['a line for full size alone', {}, { time_grid: HOURS_END }],
+    ])('waits while a press holds, by %s', async (_, time_grid, overlay) => {
+      const full = await openFull(time_grid, overlay);
+      expect(days(full)).toEqual(today);
+      await runTo(full, at(MONDAY, 21, 59, 53));
+      const [column] = headers(full);
+      press(column);
+      await runTo(full, at(MONDAY, 22, 5));
+      expect(days(full)).toEqual(today);
+      press(column, 'pointerup');
+      await vi.advanceTimersByTimeAsync(59_000);
+      await settle(full);
+      expect(days(full)).toEqual(today);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await settle(full);
+      expect(days(full)).toEqual(tomorrow);
+    });
+
+    it.each([
+      ['turn of the wheel', () => new Event('wheel', { bubbles: true, composed: true })],
+      ['key', () => new KeyboardEvent('keydown', { key: 'Shift', bubbles: true, composed: true })],
+    ])('waits a minute after a %s, and from being opened', async (_, input) => {
+      vi.setSystemTime(at(MONDAY, 21, 59, 20));
+      const full = await openFull(HOURS_END);
+      await runTo(full, at(MONDAY, 22));
+      expect(days(full)).toEqual(today);
+      headers(full)[0].dispatchEvent(input());
+      await vi.advanceTimersByTimeAsync(59_000);
+      await settle(full);
+      expect(days(full)).toEqual(today);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await settle(full);
+      expect(days(full)).toEqual(tomorrow);
+    });
+
+    it('waits a minute from being opened again, however long ago it was closed', async () => {
+      const first = await openFull(HOURS_END);
+      (first.getRootNode() as ShadowRoot).host.remove();
+      await runTo(first, at(MONDAY, 21, 59, 50));
+      const full = await openFull(HOURS_END);
+      await runTo(full, at(MONDAY, 22, 0, 45));
+      expect(days(full)).toEqual(today);
+      await runTo(full, at(MONDAY, 22, 1));
+      expect(days(full)).toEqual(tomorrow);
+    });
+
+    it('leaves a page somebody turned to, whatever the card returns to by itself', async () => {
+      const full = await openFull(HOURS_END, {
+        idle_return: { minutes: 1, to: ['today'], devices: 'all' },
+      });
+      full._pages.turnPage(1);
+      await settle(full);
+      const turned = days(full);
+      await runTo(full, at(MONDAY, 22, 30));
+      expect(days(full)).toEqual(turned);
+      full._pages.turnHome();
+      await settle(full);
+      expect(days(full)).toEqual(tomorrow);
+    });
+
+    it('listens for nothing without the option', async () => {
+      const heard = async (time_grid: Raw) => (await openFull(time_grid))._idleReturn._listens;
+      expect(await heard({})).toBe(false);
+      expect(await heard(HOURS_END)).toBe(true);
+    });
+  });
+
+  describe('in the mode menu', () => {
+    const row = (card: CardUnderTest) =>
+      card.shadowRoot!.querySelector<HTMLElement>('.mode-menu [data-mode="day"]')!;
+    const TODAY = { name: 'Today', first: MONDAY };
+    const TOMORROW = { name: '15 Tue', first: MONDAY + 1 };
+
+    it.each<[string, Raw, typeof TODAY]>([
+      ['Day ends first', { day: HOURS_END }, TOMORROW],
+      ['Day stays until midnight', { ...HOURS_END, day: { next_day_at: 'midnight' } }, TODAY],
+      ['Day ends later', { next_day_at: '21:00', day: { next_day_at: '23:00' } }, TODAY],
+      ['Day’s hours end earlier', { ...HOURS_END, day: { end_time: '20:00' } }, TOMORROW],
+      ['both have ended', HOURS_END, TOMORROW],
+      ['neither ends', {}, TODAY],
+    ])('names the day a press on Day opens where %s', async (_, time_grid, { name, first }) => {
+      vi.setSystemTime(at(MONDAY, 22, 30));
+      const card = await mount(time_grid);
+      expect(row(card).textContent).toContain(`Day · ${name}`);
+      const shown = days(card);
+      card.requestUpdate();
+      await settle(card);
+      // Naming it moves nothing on screen.
+      expect(days(card)).toEqual(shown);
+      row(card).click();
+      await settle(card);
+      expect(days(card)).toEqual(keys(first, 1));
+    });
+
+    it.each<[string, Raw, typeof TODAY]>([
+      ['Day ends first', { day: HOURS_END }, { name: '21 Mon', first: MONDAY + 7 }],
+      [
+        'Day stays until midnight',
+        { ...HOURS_END, day: { next_day_at: 'midnight' } },
+        // Monday to Friday, whose last day it is until then.
+        { name: '18 Fri', first: MONDAY + 4 },
+      ],
+    ])('names it on a week’s last evening too, where %s', async (_, time_grid, { name, first }) => {
+      vi.setSystemTime(at(MONDAY + 6, 22, 30));
+      const card = await mount(time_grid, {
+        start_date: 'start_of_week',
+        days_to_show: 5,
+        toolbar: { show: true, view_switcher: true, navigation: true },
+      });
+      expect(row(card).textContent).toContain(`Day · ${name}`);
+      row(card).click();
+      await settle(card);
+      expect(days(card)).toEqual(keys(first, 1));
+    });
+
+    it('names tomorrow for a Day last seen before its hours ended, and the day turned to', async () => {
+      const card = await mount({ day: HOURS_END });
+      row(card).click();
+      await settle(card);
+      card.shadowRoot!.querySelector<HTMLElement>('.mode-menu [data-mode="days"]')!.click();
+      await settle(card);
+      await runTo(card, at(MONDAY, 22, 30));
+      press(card);
+      press(card, 'pointerup');
+      card.requestUpdate();
+      await settle(card);
+      expect(row(card).textContent).toContain('Day · 15 Tue');
+      card._pages.turnPage(1);
+      await settle(card);
+      expect(row(card).textContent).toContain('Day · 16 Wed');
+      card._pages.turnHome();
+      await settle(card);
+      row(card).click();
+      await settle(card);
+      expect(days(card)).toEqual(keys(MONDAY + 1, 1));
+    });
+
+    it('names today while a step both share waits for somebody', async () => {
+      const card = await mount(HOURS_END);
+      await runTo(card, at(MONDAY, 21, 59, 50));
+      press(card);
+      await runTo(card, at(MONDAY, 22, 1));
+      expect(row(card).textContent).toContain('Day · Today');
+      row(card).click();
+      await settle(card);
+      expect(days(card)).toEqual(keys(MONDAY, 1));
+    });
   });
 
   it('listens for a touch, and has its windows tell it of themselves, only with the option', async () => {

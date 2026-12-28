@@ -12,6 +12,7 @@ import {
   lastConfig,
   mountEditor,
   openPageOf,
+  pressReset,
   valueOf,
 } from './helpers/editor-host';
 import type { FieldId } from '../src/rendering/editor/field-index';
@@ -91,5 +92,42 @@ describe('Go to the Next Day', () => {
     await editor.updateComplete;
     await changeField(editor, WHEN, 'end_time');
     expect(grid(editor)).toEqual({ next_day_at: '21:00', day: { next_day_at: 'end_time' } });
+  });
+
+  it.each<['day' | 'days', Raw, Raw]>([
+    ['day', { next_day_at: '21:00' }, { next_day_at: '21:00' }],
+    ['days', { next_day_at: 'end_time' }, { next_day_at: 'end_time' }],
+    ['day', { next_day_at: '21:00', day: { next_day_at: '18:00' } }, { next_day_at: '21:00' }],
+    ['days', { next_day_at: '21:00', days: { next_day_at: '18:00' } }, { next_day_at: '21:00' }],
+  ])('writes midnight for %s under a Grid that goes on earlier, %j', async (mode, from, grids) => {
+    const editor = await onGrid(from, mode);
+    if (!(mode in from)) {
+      editor.shadowRoot!.querySelector<HTMLElement>(`button[data-field="${WHEN}"]`)!.click();
+      await editor.updateComplete;
+    }
+    await changeField(editor, WHEN, 'midnight');
+    const saved = grid(editor)!;
+    expect(saved).toEqual({ ...grids, [mode]: { next_day_at: 'midnight' } });
+    expect(valueOf(editor, WHEN)).toBe('midnight');
+    expect(hasTime(editor)).toBe(false);
+
+    document.body.replaceChildren();
+    const again = await onGrid(saved, mode);
+    expect(valueOf(again, WHEN)).toBe('midnight');
+    // Reset is what takes the line away.
+    await pressReset(again, WHEN);
+    expect(grid(again)).toEqual(grids);
+  });
+
+  it('writes nothing for midnight in a mode where Grid says nothing else', async () => {
+    const editor = await onGrid({ day: { next_day_at: '18:00' } }, 'day');
+    await changeField(editor, WHEN, 'midnight');
+    expect(grid(editor)).toBeUndefined();
+  });
+
+  it('leaves a mode its own time where all of Grid goes back to midnight', async () => {
+    const editor = await onGrid({ next_day_at: '21:00', day: { next_day_at: '18:00' } });
+    await changeField(editor, WHEN, 'midnight');
+    expect(grid(editor)).toEqual({ day: { next_day_at: '18:00' } });
   });
 });

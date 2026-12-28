@@ -61,10 +61,11 @@ export class NextDayController {
    * When Grid starts with the next day, on a moment's day by the clock the card shows.
    *
    * @param now - The moment
+   * @param config - Grid as it is drawn, or would be in another mode
    * @returns The first moment the clock shows that time, or null for midnight
    */
-  private _turn(now: Date): Date | null {
-    const minute = gridNextDayMinute(this._host.nextDayConfig());
+  private _turn(now: Date, config = this._host.nextDayConfig()): Date | null {
+    const minute = gridNextDayMinute(config);
     return minute === null
       ? null
       : Zone.at(Zone.year(now), Zone.month(now), Zone.date(now), 0, minute);
@@ -98,6 +99,22 @@ export class NextDayController {
   }
 
   /**
+   * The same for a mode of Grid's that is not on screen, whose hours may end at another time, as it
+   * would open now. Asking changes nothing for the one that is.
+   *
+   * @param now - The current moment
+   * @param config - Grid as that mode draws it
+   * @returns The moment, or one of tomorrow
+   */
+  momentInMode(now: Date, config: Types.Config): Date {
+    const turn = this._turn(now, config);
+    if (turn === null || now < turn) return now;
+    // The step this card waits with is the other mode's as well.
+    const waits = this._ahead === turn.getTime() && this._taken !== this._ahead;
+    return waits ? now : nextNoon(now);
+  }
+
+  /**
    * Has Grid take its step when it is due. After every update, with the delay measured then, like the
    * card's other timers: one the browser held back while the machine slept runs late, and the draw on
    * waking takes the step by then.
@@ -111,6 +128,8 @@ export class NextDayController {
     }
     const now = new Date();
     const turn = this._turn(now);
+    // Drawn before a step in another mode, it has not been on screen since.
+    if (this._ahead !== turn?.getTime()) this._ahead = null;
     if (turn === null) return;
     if (now < turn) this._stepIn(turn.getTime() - now.getTime());
     else if (this._taken !== turn.getTime()) this._step(turn);

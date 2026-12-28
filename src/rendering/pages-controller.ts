@@ -469,10 +469,10 @@ export class PagesController {
    * `start_date` logs, and this is read on every render while the date navigation is on.
    *
    * @param clock - The current moment
+   * @param now - The one its days are worked out at, where another mode of Grid's is asked about
    * @returns The configured window's first day
    */
-  homeWindowStart(clock: Date): Date {
-    const now = this._host.momentForDays(clock);
+  homeWindowStart(clock: Date, now = this._host.momentForDays(clock)): Date {
     const firstDayOfWeek = this._host.cardFirstWeekday();
     const key = [
       FormatUtils.getLocalDateKey(now),
@@ -537,10 +537,11 @@ export class PagesController {
    * layout on screen shows.
    *
    * @param now - The current moment
+   * @param at - As {@link homeWindowStart} takes it
    * @returns The window
    */
-  weekWindow(now: Date = new Date()): Paging.PageRange {
-    return { start: this.homeWindowStart(now), days: this.viewDays };
+  weekWindow(now: Date = new Date(), at?: Date): Paging.PageRange {
+    return { start: this.homeWindowStart(now, at), days: this.viewDays };
   }
 
   /** Days a page of the weekly windows draws: every day, or the columns drawn while some drop. */
@@ -626,15 +627,16 @@ export class PagesController {
    * today where its days hold it.
    *
    * @param now - The current moment
+   * @param at - The one home's days are worked out at in the mode it opens in
+   *   (`NextDayController.momentInMode`), where that is not the one on screen
    * @returns The day, at its first moment
    */
-  dayForOneDay(now: Date = new Date()): Date {
+  dayForOneDay(now: Date = new Date(), at = this._host.momentForDays(now)): Date {
     const day = this.dateInView(now);
     if (day !== null) return day;
-    const at = this._host.momentForDays(now);
     return this.turnsByWeek
-      ? Paging.homeWeekPage(this.weekWindow(now), 1, at).start
-      : Paging.homeRange(this.homeWindowStart(now), this.viewDays, 1, at).start;
+      ? Paging.homeWeekPage(this.weekWindow(now, at), 1, at).start
+      : Paging.homeRange(this.homeWindowStart(now, at), this.viewDays, 1, at).start;
   }
 
   /**

@@ -12,7 +12,7 @@
  * - **On a reload**, before the first draw.
  *
  * Grid asks here as well whether somebody is there, before it goes on to the next day by itself
- * (`quietIn`, `next-day-controller.ts`). A card that asks for neither has no listener, no timer and no
+ * (`quietIn`, `next-day-controller.ts`), in full size too, where nothing ever returns. A card that asks for neither has no listener, no timer and no
  * clock here.
  */
 
