@@ -182,6 +182,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     scope: 'card',
     queries: ['two columns', 'list in columns'],
   },
+  'list.scroll.aliases': { field: 'scroll', scope: 'card', queries: ['list in columns'] },
   'minute_step.aliases': {
     field: 'minute_step',
     scope: 'card',
