@@ -1,6 +1,6 @@
 /**
  * `scroll`, one setting for whether what a view shows goes on past its days: which modes read it,
- * which line decides, and that a line no earlier version read stays asleep.
+ * which line decides, and that it counts on a card in v7's lines but for one in its `list`.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -124,6 +124,44 @@ describe('scroll', () => {
     expect(goesOn(full({ scroll: 'auto' }), place)).toBe(true);
     expect(goesOn(full({ agenda: { scroll: 'auto' } }), place)).toBe(true);
   });
+
+  it.each([
+    ['says 7', { config_version: 7 }],
+    ['says no version', {}],
+  ])(
+    'counts on a card in v7’s lines that %s, as the upgrade notes have it added',
+    (_name, version) => {
+      // In a height, in a layout of v7's and with a block of v7's, which make it one of its cards.
+      const old = (view: string, more: Raw = {}): Raw => ({
+        ...ANNA,
+        ...version,
+        view,
+        card_height: '600px',
+        list: { event_gap: '4px' },
+        ...more,
+      });
+      const list = { layout: 'agenda', mode: 'list' } as const;
+      const summary = { layout: 'agenda', mode: 'summary' } as const;
+      const weeks = { layout: 'month', mode: 'weeks' } as const;
+      const drawn = (card: Raw, place: Place) => {
+        const now = migrate(card);
+        const block = { ...(now[place.layout] as Raw | undefined), mode: place.mode };
+        return goesOn({ ...now, view: place.layout, [place.layout]: block }, place);
+      };
+      const all = (more: Raw) => [
+        drawn(old('list', more), list),
+        drawn(old('list', more), summary),
+        drawn(old('month', more), weeks),
+      ];
+      expect(all({})).toEqual([true, true, true]);
+      expect(all({ scroll: 'off' })).toEqual([false, false, false]);
+      expect(all({ month: { scroll: 'off' } })).toEqual([true, true, false]);
+      // And at full size alone.
+      const full = migrate(old('list', { overlay: { view: 'list', scroll: 'off' } }));
+      expect(goesOn(full, list)).toBe(true);
+      expect(goesOn(composeFullSize(full), list)).toBe(false);
+    },
+  );
 
   it('stays asleep where a card from before v8 holds it in its list', () => {
     const list = { scroll: 'off', event_gap: '4px' };

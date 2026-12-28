@@ -415,6 +415,18 @@ describe('whether the days scroll on', () => {
     ).toBe(said);
   });
 
+  it.each<[string, Record<string, unknown>, string]>([
+    ['Summary’s', { mode: 'summary', summary: { scroll: null } }, 'summary'],
+    ['Agenda’s', { scroll: null }, 'all'],
+    ['Column List’s', { list: { scroll: 'off' }, column_list: { scroll: null } }, 'column_list'],
+  ])('shows what %s empty line comes to, and leaves it there', async (_name, agenda, mode) => {
+    const editor = await topic(card(agenda, { scroll: 'off' }), 'opening');
+    if (mode !== 'all') await press(editor, `mode:${mode}`);
+    expect(valueOf(editor, SCROLL)).toBe('auto');
+    await changeField(editor, 'content:days_to_show' as FieldId, 5);
+    expect(lastConfig(editor)?.agenda).toMatchObject(agenda);
+  });
+
   it('reads a bare off, and stands right under Days To Show', async () => {
     const editor = await topic(card({ summary: { scroll: false } }), 'opening');
     await press(editor, 'mode:summary');

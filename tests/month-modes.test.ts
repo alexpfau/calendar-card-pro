@@ -728,6 +728,28 @@ describe('the Day List beside the weeks', () => {
     expect([low._month.drawnMode, Boolean(find(low, BESIDE))]).toEqual(['day_list', true]);
   });
 
+  it.each([['on'], [true], ['always'], [null]])(
+    'goes by its height all the same where `scroll` says %s, on the card or for Month',
+    async (value) => {
+      const drawn = async (month: object, rest: object, hold = {}, layout?: string) => {
+        const card = await mount({ ...DAY_LIST, ...month }, 900, { ...rest, ...hold }, layout);
+        await setArea(card, 201, beside(201));
+        const form = [BESIDE, '.month-days'].map((part) => find(card, part) !== null);
+        card.remove();
+        return form;
+      };
+      for (const [hold, layout, form] of [
+        [{}, undefined, [false, false]],
+        [slot, 'grid', [true, true]],
+      ] as const) {
+        heights = beside(201);
+        expect(await drawn({}, {}, hold, layout)).toEqual(form);
+        expect(await drawn({ scroll: value }, {}, hold, layout)).toEqual(form);
+        expect(await drawn({}, { scroll: value }, hold, layout)).toEqual(form);
+      }
+    },
+  );
+
   it('is never taller than the screen, on a dashboard that gives the card no height', async () => {
     const written = vi.spyOn(CardSize, 'cardSizeStyle');
     const height = async (width: number, rest = {}) => {
