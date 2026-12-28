@@ -298,7 +298,7 @@ describe('a new card', () => {
       'calendar.anna',
       (key) => key,
     )!;
-    expect(agenda.config.agenda).toEqual({ mode: 'column_list' });
+    expect(agenda.config.agenda).toEqual({ mode: 'column_list', scroll: 'off' });
     expect(hours.config.agenda).toBeUndefined();
   });
 
