@@ -185,6 +185,7 @@ time_grid:
 | `agenda → lanes_fallback` | string | `scroll`                | What a List does where they don't fit: `scroll`, or `list`, a plain List without lanes       |
 
 - **A line at the top level** counts for both. To change one, write it in its block.
+- **A day you open** from any layout goes by the line for Grid's Day, `time_grid → day → min_lane_width`, or else Grid's.
 - **Four lanes in Grid** make a day 224 pixels wide, so a week of them needs a card of about 1,670.
 - **Hiding somebody** in the [filter](/features/header-toolbar#showing-hiding-calendars) leaves room, and Grid then shows more
   days.

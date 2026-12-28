@@ -2431,13 +2431,15 @@ class CalendarCardPro extends LitElement {
         this._day.carryDay(day);
       },
       dayLanes: () => this._day.dayLanes,
+      dayLanesNeedLists: () => this._day.lanesNeedLists,
       laneChoice: () => {
         const picked = this._modes.dayLanesPicked;
         if (picked !== undefined) return picked;
-        const place = { layout: 'time_grid', mode: 'day' } as const;
-        const line = ResolveV8.nearest(this._upgrade.config, place, 'lanes');
-        return line && line.from !== 'card' ? line.value === true : undefined;
+        const line = this._gridDayLine('lanes');
+        return line && line.value === true;
       },
+      dayLaneWidth: () =>
+        Config.toValidNumber(this._gridDayLine('min_lane_width')?.value, Number.MIN_VALUE),
       isInitialLoad: () => this.isInitialLoad,
       keepPicks: (was, picks) => {
         const of = this._layoutsOf;
@@ -4168,6 +4170,13 @@ class CalendarCardPro extends LitElement {
   private get _fitConfig(): Types.Config {
     const config = this._widthConfig;
     return this._dayCards.low ? lowConfig(config) : config;
+  }
+
+  /** What Grid says of an option for its Day, which a day opened in place goes by. */
+  private _gridDayLine(key: string): ReturnType<typeof ResolveV8.nearest> {
+    const place = { layout: 'time_grid', mode: 'day' } as const;
+    const line = ResolveV8.nearest(this._upgrade.config, place, key);
+    return line?.from === 'card' ? undefined : line;
   }
 
   /** Ends the watch that keeps presses off days waiting for another page. */
