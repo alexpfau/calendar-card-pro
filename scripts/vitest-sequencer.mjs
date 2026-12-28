@@ -76,6 +76,8 @@ import { relative, sep } from 'node:path';
  * `font-size-nesting`, which lets each card go once it has read it: its time before, by what it took
  * locally before and after.
  *
+ * `view-motion-walk-<n>`, split from `view-motion`: its time before, by what each part takes locally.
+ *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
  * table, read the files from the summary of CI's `lint-build` job, which lists every one that took
@@ -93,7 +95,6 @@ export const WEIGHTS = {
   'tests/editor-reachability-3.test.ts': 115,
   'tests/editor-reachability-1.test.ts': 105,
   'tests/todo-dock-fit.test.ts': 84,
-  'tests/view-motion.test.ts': 150,
   'tests/todo-grid.test.ts': 125,
   'tests/v8-oracle.test.ts': 79,
   'tests/editor-routing.test.ts': 60,
@@ -152,6 +153,13 @@ export const WEIGHTS = {
   'tests/editor-audit.test.ts': 27,
   'tests/todo-overlay.test.ts': 26,
   'tests/todo-sidebar-drag.test.ts': 26,
+  'tests/view-motion-walk-1.test.ts': 25,
+  'tests/view-motion-walk-2.test.ts': 25,
+  'tests/view-motion-walk-3.test.ts': 25,
+  'tests/view-motion-walk-4.test.ts': 25,
+  'tests/view-motion-walk-5.test.ts': 25,
+  'tests/view-motion-walk-6.test.ts': 25,
+  'tests/view-motion.test.ts': 25,
   'tests/compact-payloads-emitted.test.ts': 25,
   'tests/editor-serialization-state.test.ts': 25,
   'tests/todo-projection-goldens.test.ts': 25,
