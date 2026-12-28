@@ -961,6 +961,92 @@ describe('lists that leave a mode no room (backlog item 763)', () => {
     expect(lanes()).toEqual(['true', null, true]);
   });
 
+  /** A card of Grid with an opened day, and what its lanes switch says of it. */
+  const openedDay = async (
+    own: Record<string, unknown>,
+    width: number,
+    whole: Record<string, unknown> = {},
+  ) => {
+    const ben = 'calendar.ben';
+    const hass = home();
+    hass.states[ben] = { ...hass.states[ANNA], entity_id: ben } as never;
+    const card = document.createElement('calendar-card-pro-dev') as Card;
+    card.setConfig({
+      config_version: 8,
+      profiles: [
+        { name: 'Anna', calendars: [ANNA], todo_lists: [CHORES] },
+        { name: 'Ben', calendars: [ben] },
+      ],
+      toolbar: { show: true },
+      todos: { sidebar: 'closed' },
+      view: 'time_grid',
+      time_grid: { mode: 'days', count: 3, lanes: false, ...own },
+      day_tap_action: { action: 'open-day' },
+      ...whole,
+    });
+    card.hass = hass;
+    document.body.appendChild(card);
+    await settle([card]);
+    await widen([card], width);
+    $(card, '.grid-day-header .day-add-button, .grid-day-header [role="button"]')!.click();
+    await settle([card]);
+    return card;
+  };
+
+  it.each<[string, Record<string, unknown>, number?]>([
+    ['all of Grid', { min_lane_width: 300 }],
+    ['Day alone', { day: { min_lane_width: 300 }, days: { min_lane_width: 80 } }],
+    ['the whole card', { days: { min_lane_width: 80 } }, 300],
+    ['Day, over the whole card,', { day: { min_lane_width: 300 } }, 90],
+  ])(
+    'offers lanes on an opened day, and closes for them as wide as %s has them',
+    async (_of, own, all) => {
+      const card = await openedDay(own, 900, all === undefined ? {} : { min_lane_width: all });
+      const lanes = () => {
+        const button = $(card, '.mode-menu [data-switch="lanes"]');
+        const heads = card.shadowRoot!.querySelectorAll('.grid-lane-heads .lane-name').length;
+        return [button?.getAttribute('aria-checked') ?? null, heads, drawn(card).sidebar];
+      };
+      const flip = async () => {
+        $(card, '.mode-menu [data-switch="lanes"]')!.click();
+        await settle([card]);
+        await settle([card]);
+      };
+      expect(lanes()).toEqual(['false', 0, false]);
+      await toggle(card);
+      expect(lanes()).toEqual(['false', 0, true]);
+      await flip();
+      expect(lanes()).toEqual(['true', 2, false]);
+      expect(said(card)).toContain('Sidebar closed');
+      // Asked for, they wait beside the lists, and come back as those close.
+      await toggle(card);
+      expect(lanes()).toEqual(['false', 0, true]);
+      await toggle(card);
+      expect(lanes()).toEqual(['true', 2, false]);
+      // Turned off, they close nothing, nor where they have room beside the lists.
+      await flip();
+      await widen([card], 1300);
+      await toggle(card);
+      await flip();
+      expect(lanes()).toEqual(['true', 2, true]);
+    },
+  );
+
+  it.each([
+    ['Grid', { min_lane_width: 500 }, {}],
+    ['the whole card', {}, { min_lane_width: 500 }],
+  ])(
+    'offers none on an opened day too narrow for them as wide as %s has them',
+    async (_of, own, all) => {
+      const card = await openedDay(own, 900, all);
+      const offers = () => $(card, '.mode-menu [data-switch="lanes"]') !== null;
+      expect($(card, '.day-way-back')).not.toBeNull();
+      expect(offers()).toBe(false);
+      await toggle(card);
+      expect([offers(), drawn(card).sidebar]).toEqual([false, true]);
+    },
+  );
+
   it('closes for no mode of a year, whose Planner scrolls sideways beside them', async () => {
     const file = async () => ({ STAMP: 'YEAR_STAMP', install: () => YearFile });
     setYearImporter(file as unknown as Parameters<typeof setYearImporter>[0]);

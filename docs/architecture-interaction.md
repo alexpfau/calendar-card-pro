@@ -501,7 +501,10 @@ check-off for its cancel window first.
 - **Reservations.** A write gets an operation id and a reservation on its item when it starts,
   before any wait. A competing write on a reserved item ends `busy` at once and is never queued. An
   add has no uid until a snapshot shows one, so it reserves nothing; a later snapshot attributes
-  the new item to it by title, in send order.
+  the new item to it by title: to the add whose every sent field it has, otherwise in send order.
+  The copy an add row draws goes on Home Assistant's answer, or, before it, only when the item is
+  the add's by every field, as it stands at that draw, and drawn above the row; an item given by its title alone, or
+  as the one new item, may be another's.
 - **Gates.** They run when a write starts, again after its wait, and immediately before it is
   sent: the connection open, the list available, writes allowed (`canWrite`), the list's current
   lease having a snapshot, pushed or read, the uid present exactly once and no item titled with it,
