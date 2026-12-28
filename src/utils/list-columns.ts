@@ -23,9 +23,6 @@ export const COLUMN_GAP = 16;
  */
 export const COLUMNS_LINE: WideLine = wideLineFrom(380);
 
-/** How far under the width a column came in at the card keeps it, so a scroll bar never flips it. */
-const COUNT_HOLD = 16;
-
 /** Kept free under every column where they scroll, for the line saying that a day goes on. */
 export const COLUMN_FOOT = 18;
 
@@ -38,19 +35,17 @@ export interface ColumnsBox {
 
 /**
  * How many columns stand whole in a box. They are all of one width, which no box changes: what is left
- * beside them shows as much of the next as it holds, or stays free.
+ * beside them shows as much of the next as it holds, or stays free. One counted that is cut would be
+ * paged over with its end unread, so no count is kept for a box that shrank.
  *
  * @param box - The box
  * @param width - A column's width
- * @param held - How many stood whole last, or 0; kept a little under the width they came in at
  * @returns The count, at least one
  */
-export function columnsIn(box: ColumnsBox, width: number, held = 0): number {
+export function columnsIn(box: ColumnsBox, width: number): number {
   // The last one may take the room kept at the end, where a box is just too narrow for both.
   const room = box.width - box.start;
-  const whole = (px: number) => Math.max(1, Math.floor((px + COLUMN_GAP) / (width + COLUMN_GAP)));
-  const now = whole(room);
-  return held > now ? Math.min(held, whole(room + COUNT_HOLD)) : now;
+  return Math.max(1, Math.floor((room + COLUMN_GAP) / (width + COLUMN_GAP)));
 }
 
 /** One day's heights at the columns' width, in CSS pixels. */

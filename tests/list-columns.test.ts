@@ -28,25 +28,19 @@ const read = (plan: { columns: Columns.ColumnsPlan['columns'] }, of: Columns.Day
   );
 
 describe('how many columns', () => {
-  const whole = (width: number, column = 260, held = 0) =>
-    Columns.columnsIn(box(width), column, held);
+  const whole = (width: number, column = 260) => Columns.columnsIn(box(width), column);
 
   it('is those that stand whole, each as wide as the others', () => {
     // Two of 260px need 8 + 260 + 16 + 260.
     expect([whole(543), whole(544)]).toEqual([1, 2]);
     expect([whole(558), whole(828), whole(1278)]).toEqual([2, 3, 4]);
     expect(whole(828, 400)).toBe(2);
+    // One cut at its end, by a scroll bar's width even, is not whole.
+    expect(whole(828 - 15)).toBe(2);
   });
 
   it('is one at least, however wide it is asked to be', () => {
     expect([whole(378), whole(378, 900)]).toEqual([1, 1]);
-  });
-
-  it('keeps a count within 16px under the width it came in at', () => {
-    expect(whole(544 - 16, 260, 2)).toBe(2);
-    expect(whole(544 - 17, 260, 2)).toBe(1);
-    // Never more than are drawn.
-    expect(whole(544 - 16, 260, 1)).toBe(1);
   });
 });
 

@@ -1361,6 +1361,19 @@ describe('paging', () => {
     expect(area(card).scrollLeft).toBe(STEP);
   });
 
+  it('goes on with the first day cut off by a card grown a scroll bar narrower', async () => {
+    june = { 17: 9, 18: 9, 19: 9, 20: 9, 21: 9 };
+    // Three of 260px need 8 + 3 * 260 + 2 * 16.
+    Object.assign(size, { column: '260px', width: 820 });
+    const card = await mount();
+    size.width = 805;
+    card.fitToWidth(805);
+    controller(card)!.refit();
+    await settle(card);
+    await turn(card, 2);
+    expect(page(card)).toBe('2026-06-19');
+  });
+
   it('turns to the next window once this one’s end is in view', async () => {
     const card = await mount();
     await turn(card, 2);

@@ -140,8 +140,6 @@ export class ListColumnsController {
   private _stood = false;
   /** What `draw` last handed the list. */
   private _drawn: ListColumnsDraw | null = null;
-  /** How many columns stood whole in view last, held near their line. */
-  private _held = 0;
   /** What stands above a day, by what parts it from the day before, as last measured. */
   private _leads = new Map<string, number>();
   private _leadsOf: Types.Config | null = null;
@@ -597,7 +595,7 @@ export class ListColumnsController {
     const wide = beside ? area.clientWidth : area.clientWidth + PAD.start + PAD.end;
     const box = { width: wide, ...PAD };
     const width = this._columnPx(area, box);
-    const count = (this._held = Columns.columnsIn(box, width, this._held));
+    const count = Columns.columnsIn(box, width);
     const to = wasLaid ? null : (this._arrive ?? this._comesBack(list, area));
     this._layout = this._opening = this._kept = null;
     this._wide = area.clientWidth;
@@ -784,7 +782,7 @@ export class ListColumnsController {
       key: dayKey(day),
       rows: dayRowCount(day) - (at === 0 ? opensAt : 0),
     }));
-    const inView = (this._held = Columns.columnsIn(box, width, this._held));
+    const inView = Columns.columnsIn(box, width);
     const plan = Columns.planInView(heights, inView, room, fills);
     return {
       plan: plan ?? Columns.planScrolling(heights, room),
