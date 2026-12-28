@@ -83,8 +83,6 @@ import {
   selectedDayInk,
   todayTileFill,
   todayTileInk,
-  todayTileOver,
-  todayTileUnder,
   todayTileWhite,
 } from '../rendering/month-marks';
 import { PICTURE_DECODE_WAIT_MS, picturesDecoded, renderPicture } from '../rendering/picture';
@@ -226,8 +224,6 @@ const cardKit = () => ({
   selectedDayInk,
   todayTileFill,
   todayTileInk,
-  todayTileOver,
-  todayTileUnder,
   todayTileWhite,
   PICTURE_DECODE_WAIT_MS,
   picturesDecoded,

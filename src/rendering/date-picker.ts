@@ -11,8 +11,6 @@ import {
   selectedDayInk,
   todayTileFill,
   todayTileInk,
-  todayTileOver,
-  todayTileUnder,
   todayTileWhite,
 } from './month-marks';
 import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
@@ -599,16 +597,6 @@ export class DatePicker extends Shell.PopoverShell {
         .day[aria-current='date'] span {
           background: ${todayTileFill};
           color: ${todayTileWhite};
-        }
-      }
-      @supports not (
-        (color: oklch(from red l c h)) and (content-visibility: auto) and (width: round(1px, 1px))
-      ) {
-        .day[aria-current='date'] span {
-          ${todayTileUnder}
-        }
-        .day[aria-current='date'] span::before {
-          ${todayTileOver}
         }
       }
       @media (hover: hover) {
