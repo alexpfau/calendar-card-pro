@@ -2209,7 +2209,7 @@ describe('card stylesheet', () => {
           [
             true,
             'background-image',
-            `${page}, linear-gradient( lab(from var(--calendar-card-cover-ink) round(up, 50 - l, 100) 0 0 / 1) 0 0 )`,
+            `${page}, linear-gradient(lab(from var(--calendar-card-cover-ink) round(up, 50 - l, 100) 0 0 / 1) 0 0)`,
           ],
           [true, 'background-image', 'none'],
         ]);
