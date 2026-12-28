@@ -104,7 +104,9 @@ the configuration.
   window's page holding their day (`homeWeekPage`, `weekPageStart`), as a change of width or of
   first weekday cuts the page again (`_refitPage`, `_firstWeekdayMoved`). The heading answers at
   once; the days stay those of `PagesController.pageShown`, dimmed, until the new page's events land, and the
-  request generation discards the responses of pages passed by. Storage is under
+  request generation discards the responses of pages passed by. Home's days are worked out at a moment
+  of tomorrow once Grid has gone on to the next day (`NextDayController.momentForDays`), so home, the
+  arrows and the picker are what they will be after midnight. Storage is under
   [What the Browser Stores](/architecture-data#what-the-browser-stores).
 - **List's columns** turn by what was read rather than by the page's days
   (`ListColumnsController.turnColumns`; see [Column List](/architecture-rendering#column-list)).

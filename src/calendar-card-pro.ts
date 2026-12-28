@@ -99,6 +99,7 @@ import * as Menu from './rendering/menu';
 import { type LeftToLists, ModesController, type ModesHost } from './rendering/modes-controller';
 import * as MonthRender from './rendering/month';
 import { MonthController, type MonthHost } from './rendering/month-controller';
+import { NextDayController, mayStepEarly } from './rendering/next-day-controller';
 import type { CardNotice, Notice, NoticeHost } from './rendering/notice';
 import { type NowNextContent, nowNextTakesPresses, renderNowNext } from './rendering/now-next';
 import { NowNextController } from './rendering/now-next-controller';
@@ -2371,6 +2372,7 @@ class CalendarCardPro extends LitElement {
       drawnHidden: () => this._calendarFilter.drawnHidden,
       stands: () => this._swipe.stands,
       viewArrives: () => this._swipe.moves,
+      momentForDays: (now) => this._nextDay.momentForDays(now),
       drawsDay: () => this._day.dayDrawn !== null,
       effectiveConfig: () => this.effectiveConfig,
       effectiveConfigCache: () => this._effectiveConfigCache,
@@ -3021,11 +3023,20 @@ class CalendarCardPro extends LitElement {
     this._month,
     this._gridRoom,
   );
+  /** When Grid starts with the next day (`time_grid → next_day_at`). */
+  private readonly _nextDay = new NextDayController({
+    nextDayConfig: () => this.config,
+    nextDayLayout: () => this._layoutView,
+    nextDayOnPage: () => this.isConnected,
+    nextDayRedraw: () => this.requestUpdate(),
+    nextDayQuietIn: () => this._idleReturn.quietIn(),
+  });
   /** When the card goes back to its start by itself (`idle_return`). */
   private readonly _idleReturn = new IdleReturnController({
     returningCard: () => this,
     hass: () => this.hass,
     isBeingEdited: () => this._isBeingEdited,
+    asksForQuiet: () => mayStepEarly(this._upgrade.config.time_grid),
     answerFor: (key) => this._coreConditions.answer(key, this.hass),
     bodyMoves: () => this._swipe.moves,
     menuStandsOpen: () => Menu.hasOpenMenu(this.renderRoot),
@@ -3038,7 +3049,7 @@ class CalendarCardPro extends LitElement {
   /** Whether a dialog the card opens keeps it, or the card it is the full size of, from returning. */
   private get _tellsDialogs(): boolean {
     const root = this.getRootNode();
-    return this._idleReturn.mayReturn || (root instanceof ShadowRoot && isNoted(root.host));
+    return this._idleReturn.looksAfter || (root instanceof ShadowRoot && isNoted(root.host));
   }
 
   /** Has the card's clock run, where it returns to its start by itself. */
@@ -5418,7 +5429,9 @@ class CalendarCardPro extends LitElement {
     const now = new Date();
     // A month's rows follow the day and the first weekday, and so does a clamp against a load
     // that spans a month; nothing else here does.
-    const dayKey = view === 'month' || loaded?.spansMonth ? this._dayKey(now) : '';
+    let dayKey = view === 'month' || loaded?.spansMonth ? this._dayKey(now) : '';
+    // And a Grid that starts with the next day names the day it does.
+    if (page === null && this._nextDay.startsNextDay(now)) dayKey = this._dayKey(now) + '|next';
     // A list too narrow for its lanes under `lanes_fallback: list` draws as one without them.
     const laneMode = this._lanes.listLaneMode;
     // A month drawn small reads what `day_list:` says of it, whichever mode it was asked for.
@@ -6187,6 +6200,7 @@ class CalendarCardPro extends LitElement {
 
     this._grid.stopNowLineTimer();
     this._stopMidnightTimer();
+    this._nextDay.leaveNextDay();
     this._stopNowBoundaryTimer();
     this._stopClockTimer();
     this._stopVisibilityWatch();
@@ -8184,6 +8198,7 @@ class CalendarCardPro extends LitElement {
     // in `connectedCallback` would either never start or never stop.
     this._grid.syncNowLineTimer();
     this._syncMidnightTimer();
+    this._nextDay.watchNextDay();
     this._syncReplacedRefresh();
     this._syncNowBoundaryTimer();
     this._syncClockTimer();
@@ -10908,6 +10923,17 @@ class CalendarCardPro extends LitElement {
             `(24:00 is allowed for the end). Falling back to ${GridUtils.DEFAULT_BAND_START}-${GridUtils.DEFAULT_BAND_END}.`,
         );
       }
+      const nextDay = this.config.time_grid.next_day_at;
+      if (
+        nextDay !== undefined &&
+        !['midnight', 'end_time', '24:00'].includes(nextDay) &&
+        ViewConfig.gridNextDayMinute(this.config) === null
+      ) {
+        Logger.warn(
+          `time_grid next_day_at "${nextDay}" does nothing: expected midnight, end_time, or a time in ` +
+            `quotes after ${start}, such as '21:00'. Grid goes on to the next day at midnight.`,
+        );
+      }
       // Read raw rather than through `resolveTimeGridOption`, which returns the value
       // already folded — the point of the message is to name what was written.
       const axisWidth = this.config.time_grid.axis_width;
@@ -12290,7 +12316,8 @@ class CalendarCardPro extends LitElement {
     if (count <= 0 || count >= days.length) {
       return days;
     }
-    const start = ViewConfig.visibleDayWindowStart(days, count, new Date());
+    const now = this._nextDay.momentForDays(new Date());
+    const start = ViewConfig.visibleDayWindowStart(days, count, now);
     return days.slice(start, start + count);
   }
 

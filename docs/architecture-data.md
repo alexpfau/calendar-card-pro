@@ -422,7 +422,7 @@ leaves every list loading. Unless a test is about to-dos, refuse it with
 ## ⏱️ Timers
 
 The card arms one refresh timer (`startRefreshTimer`) and reconciles four display timers in
-`updated()`; `disconnectedCallback` stops all five. The display timers exist because
+`updated()`; `disconnectedCallback` stops all six. The display timers exist because
 `shouldUpdate` skips renders for unrelated `hass` updates, so nothing else repaints on time.
 
 - **Refresh.** At the deadline of the data on screen, unless every calendar is live; a `cache` load.
@@ -432,6 +432,10 @@ The card arms one refresh timer (`startRefreshTimer`) and reconciles four displa
 - **Midnight** (`_syncMidnightTimer`). After local midnight while the window follows today or shows
   fewer days than configured, with a `cache` load. The now line and midnight timers claim the day
   (`_claimRollover`), so only the first loads.
+- **Next day** (`NextDayController.watchNextDay`). Grid's step to the next day under
+  `time_grid → next_day_at`: repaints at that time by the card's clock, or once nobody is at the card
+  (`IdleReturnController.quietIn`). Never loads, since home's load reaches that far all day
+  (`ViewConfig.loadConfig`).
 - **Event boundary** (`_syncNowBoundaryTimer`, `nextEventBoundary`). In list, column, and grid
   without its now line: repaints at the next start or end of a timed event, or the moment
   `allday_expires_at` retires an all-day one. Never loads.
@@ -444,7 +448,7 @@ The now-line, event-boundary and clock timers stop while the tab is hidden; a re
 them and repaints at once where a now line or an event boundary is drawn
 (`_handleVisibilityChange`). A tab returning more than five minutes after the last full load also
 runs a `cache` load. Timers set during sleep keep the delay they had left, so the midnight,
-boundary and clock timers are set again on every render.
+boundary, clock and next-day timers are set again on every render.
 
 ## ✍️ After a Write
 
