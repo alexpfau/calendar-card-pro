@@ -646,8 +646,15 @@ export class ScrollController {
           '.grid-container.axis-pinned > .grid-axis, .column-grid.with-lanes:not(.names-over) > .lane-header',
         )
       : null;
+    // The card's room at its sides, which the area takes in for what is drawn past its first and last
+    // day. No day shows in it as it is scrolled along.
+    const { paddingInlineStart, paddingInlineEnd } = getComputedStyle(area);
+    const [cut, cutEnd] = this.daysScroll
+      ? [paddingInlineStart, paddingInlineEnd].map(computedPx)
+      : [];
     // Layout pixels, as the fade is, whatever transform draws the card scaled.
-    const pins = { top, clearTop: 0, start: ownSize(strip).width };
+    const start = (cut ?? 0) + ownSize(strip).width;
+    const pins = { top, clearTop: 0, start, cut, cutEnd };
     if (!this.dayLanesScroll) return pins;
     // A day's date stays in place over its lanes (`_holdDayHead`), and so do its all-day events where
     // the lanes share one band: as much of them as is pinned where the hours scroll too, else all.

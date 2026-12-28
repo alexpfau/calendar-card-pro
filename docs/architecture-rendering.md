@@ -279,6 +279,13 @@ place over it.
   region would stop its own, as a page of Year's months on its way.
 - **Whole columns.** A region that rests on whole columns says how much room lies before the first one
   in view (`lead`) and after the last (`trail`): the fade covers that and none of the column.
+- **What scrolls sideways ends where the card's room at its side begins**, as the toolbar and every row do.
+  Column List's area stops there. Day Cards' and the Planner's take some of it in, for a wash or a dot past the
+  last day, and say how much (`cut` before what stays, `cutEnd`): nothing shows in it but at rest at that end.
+  The region is clipped there as well as masked, since a mask leaves what it hides to be pressed; its scroll
+  bars stay whole. Year's Month Columns alone use that room, for a glimpse of the months on either side.
+- **A focus ring at the end.** While a key has something focused, Column List's fade reaches no further than
+  the room after its last whole column (`trailFocused`), so the ring of an event there stays whole.
 - **Something held.** A mask pales whatever is drawn in the region, on top or not, so Grid draws no
   fade while a press moves or draws an event (`holdEdges`).
 - **A line instead.** Under forced colors, more contrast or less transparency, `.edge-line`, one box
@@ -563,6 +570,9 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
 `mode: summary`, which `config/v8/runtime.ts` writes with what the mode leaves out, and
 `ViewConfig.summaryLines` reads: undefined for a List, else the most lines a day takes.
 
+- **What it takes without a line** is in `SUMMARY_DEFAULTS` (`config/v8/runtime.ts`): a smaller number, no month in
+  the date, and the month's rule with its name (`QUIET_MONTH_RULE`, which Column List draws too). Any line, the whole
+  card's too, goes before it.
 - **Its days are List's and those that are over.** `_summaryGrouped` counts what each day's panel
   lists (`MonthDay.monthDayLists`) and what List still has on; a day where nothing is, which List
   leaves out, joins the others (`utils/summary-days.ts`) and reads "2 ended". An event
@@ -612,7 +622,8 @@ ask whichever of the two runs (`_daysRun`), and it owns little beside what it jo
   `DayParts` says what differs from a month's days: which elements they are, no pinned names, and that the room is
   written on the elements themselves. A property the days inherit would have all of them styled again at every change.
 - **What stays is the day itself,** not the rule over it (`Laid.bodies`), which the day before may bring. The day the
-  card opens on keeps the rule it opened with, whatever comes in before it.
+  card opens on keeps the rule it opened with, whatever comes in before it. Where a month begins with that day the
+  heading names it, so its rule comes in with the day before and stands between the two (`monthRule`).
 - **The browser moves a list too,** and that is no scroll of the reader's: one that became shorter, or taller itself, is
   moved up to its new end. `_isCut` tells it from a hand by whether a size changed, and the place is taken again. So that
   it can be, the last thing drawn leaves the day read enough room to stand at the top (`_fill`). A test layout for

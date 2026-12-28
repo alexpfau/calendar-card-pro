@@ -11,7 +11,9 @@
  * - **As a sleeping page wakes.** Its timers stood still, so the clock is read before it is drawn.
  * - **On a reload**, before the first draw.
  *
- * A card that asks for no return has no listener, no timer and no clock here.
+ * Grid asks here as well whether somebody is there, before it goes on to the next day by itself
+ * (`quietIn`, `next-day-controller.ts`), in full size too, where nothing ever returns. A card that asks for neither has no listener, no timer and no
+ * clock here.
  */
 
 import {
@@ -37,6 +39,9 @@ const MINUTE = 60_000;
 /** What is left open keeps a card waiting this many times as long, and this many minutes at least. */
 const ABANDONED_TIMES = 3;
 const ABANDONED_MINUTES = 15;
+
+/** How long nobody has to have touched a card before it changes what it shows for the hour alone. */
+const QUIET = MINUTE;
 
 /** How soon a card that is moving is looked at again, in milliseconds. */
 const WHILE_MOVING = 1000;
@@ -69,6 +74,8 @@ export interface IdleReturnHost {
   returningCard(): HTMLElement;
   hass(): Types.Hass | undefined;
   isBeingEdited(): boolean;
+  /** Whether something else than the return asks whether somebody is there. */
+  asksForQuiet(): boolean;
   /** What only Home Assistant can judge, as far as it has answered. */
   answerFor(key: string): CoreAnswer | undefined;
   /** Whether a page, a layout or the body is on its way in. */
@@ -174,9 +181,23 @@ export class IdleReturnController {
     Logger.deprecation(`idle_return: ${RETURNS_NOTHING[read]}`);
   }
 
-  /** Whether the card may return, so what it opens has to say that it is open. */
-  get mayReturn(): boolean {
-    return this._setup !== undefined;
+  /** Whether the card is looked after here, so what it opens has to say that it is open. */
+  get looksAfter(): boolean {
+    return this._setup !== undefined || this._host.asksForQuiet();
+  }
+
+  /**
+   * How long to wait before asking again whether anybody is there: nobody has touched the card for a
+   * minute, and nothing is open above it, held or typed in, by the return's own rules (`_waitsFor`).
+   *
+   * @returns Milliseconds, or 0 where nobody is
+   */
+  quietIn(): number {
+    const left = QUIET - (Date.now() - this._clock.last);
+    if (left > 0) return left;
+    const wait = this._waitsFor(this._above);
+    // A window closed by a press is asked about again within the minute that press starts.
+    return wait === undefined ? 0 : wait === 'moving' ? WHILE_MOVING : QUIET;
   }
 
   /** The questions about this device that only Home Assistant can answer. */
@@ -191,7 +212,7 @@ export class IdleReturnController {
    * @param key - What tells the card from others on the page
    */
   watchCard(key: string): void {
-    if (!this._setup) {
+    if (!this.looksAfter) {
       this.leaveCard();
       return;
     }
@@ -212,7 +233,7 @@ export class IdleReturnController {
       // An edited card is new to the page as well, on a dashboard that is in a later state by then.
       // Off any dashboard, as in a pop-up, only the first of a page is.
       const loaded = seen ? seen.since === since : here.length === 0;
-      this._reloads = known ? known.owed : loaded;
+      this._reloads = this._setup !== undefined && (known ? known.owed : loaded);
       this._clock = known ?? { last: Date.now(), returned: false, taken: true, owed: false };
       if (!known) here.push(this._clock);
       this._clock.taken = true;
@@ -266,7 +287,7 @@ export class IdleReturnController {
     this._clock.last = Date.now();
     this._clock.returned = false;
     // A timer under way finds out when it ends, so a pointer moving costs none.
-    if (this._timer === undefined) this._lookIn(this._idle);
+    if (this._setup && this._timer === undefined) this._lookIn(this._idle);
   }
 
   /**

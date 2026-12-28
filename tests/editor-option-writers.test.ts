@@ -83,6 +83,8 @@ const SHARED: Readonly<Record<string, ReadonlyArray<ReadonlyArray<FieldId>>>> = 
     ['layout:column.min_days_to_show', 'layout:narrow_fit'],
     ['layout:narrow_fit', 'layout:time_grid.min_days_to_show'],
   ],
+  // Go to the Next Day, and the time its last choice takes.
+  next_day_at: [['layout:next_day_mode', 'layout:next_day_time']],
   remove_location_country: [['events:location_country_mode', 'events:location_country_pattern']],
   start_date: [
     ['content:start_date_fixed', 'content:start_date_mode'],

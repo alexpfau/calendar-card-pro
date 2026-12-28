@@ -113,6 +113,9 @@ export interface ModesHost {
   lanesDrawnIn(view: Types.EffectiveView): boolean;
   measuredWidthPx(): number | null;
   modeMenuOpen(): boolean;
+  /** The moment home's days are worked out at in a mode of Grid's (`NextDayController.momentInMode`). */
+  momentInMode(now: Date, config: Types.Config): Date;
+  requestUpdate(): void;
   previewCanSwitch(): boolean;
   /** Day columns drawn, 0 for none. */
   shownColumnCount(): number;
@@ -1250,11 +1253,17 @@ export class ModesController {
       : `${own}${this._words.separator}${this._nameOf(mode)}`;
   }
 
-  /** The day a press on Day opens, short: "Thu 10", or the language's own word for today. */
+  /**
+   * The day a press on Day opens, short: "Thu 10", or the language's own word for today. By Day's own
+   * hours, which may be over before those of the mode on screen, or after them.
+   */
   private _dayName(): string {
     const language = this._host.effectiveLanguage();
     const now = new Date();
-    const day = this._pages.dayForOneDay(now);
+    const card = this._startCard;
+    const inDay = this._made('day', (picks) => this._withMode('time_grid', 'day', picks));
+    const at = card && this._host.momentInMode(now, this._askedFor(card, inDay));
+    const day = this._pages.dayForOneDay(now, at ?? now);
     if (Paging.pageKey(day) === Paging.pageKey(now)) return Paging.todayWord(language);
     let format = dayFormats.get(language);
     if (!format) {
@@ -1509,7 +1518,12 @@ export class ModesController {
       ...(ownLanes && { ownLanes }),
       ...(needs.length > 0 && { missing: needs }),
       said: open && this._said ? this.sayRange(this._pages.rangeShown()) : '',
-      onOpen: () => this._host.judgeListColumns(),
+      onOpen: () => {
+        this._host.judgeListColumns();
+        // Day's hours may be over since the card was drawn, and no timer runs for a mode not on screen.
+        const day = rows.find(({ mode }) => mode === 'day');
+        if (day && day.label !== this._row('day', day.checked).label) this._host.requestUpdate();
+      },
       onPick: (mode, keyed) => this._pick(mode as PickableMode, keyed),
       onStep: (by) => this._askFor(drawn, this._numberOf(drawn) + by),
       onAuto: () => this._askFor(drawn, undefined),
