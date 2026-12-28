@@ -531,7 +531,7 @@ describe('a card without the line', () => {
       }
     });
 
-    it('leaves the filter’s chips their room, its name giving way to its pictogram', async () => {
+    it('keeps its name beside the filter’s chips, which give way first', async () => {
       const laidOut = Element.prototype.getBoundingClientRect;
       const form = (button: HTMLElement) =>
         button.dataset.form === 'icon' ? 50 : button.textContent!.trim().length * 10;
@@ -565,8 +565,8 @@ describe('a card without the line', () => {
         return { inTwo, inOne };
       };
       // Beside 200px for the date and the arrows, 300 for the chips and 150 for the whole name.
-      expect(await drawn(649)).toEqual({ inTwo: [true, 'icon'], inOne: [true, 'full'] });
       expect(await drawn(650)).toEqual({ inTwo: [true, 'full'], inOne: [true, 'full'] });
+      expect(await drawn(649)).toEqual({ inTwo: [false, 'full'], inOne: [true, 'full'] });
     });
 
     /** What the menu says of columns on a card that opens in a mode, and what a pick of them draws. */

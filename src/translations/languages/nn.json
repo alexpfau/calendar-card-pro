@@ -100,6 +100,7 @@
   "undo": "Angre",
   "notAddedTo": "Ikkje lagt til i {calendars}: {reason}",
   "notConfirmedIn": "Ikkje stadfest enno: {calendars}",
+  "addedTo": "Lagt til i {calendars}",
   "eventSeriesChanged": "Denne serien vart endra ein annan stad. Denne endringa vart ikkje lagra.",
   "eventSeriesUnchecked": "Denne serien kunne ikkje kontrollerast, så ingenting vart lagra. Prøv igjen.",
   "eventSeriesBound": "Om du endrar framtidige hendingar frå denne datoen, kan andre datoar bli fjerna. Vel «{choice}».",

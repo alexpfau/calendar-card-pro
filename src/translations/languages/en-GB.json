@@ -100,6 +100,7 @@
   "undo": "Undo",
   "notAddedTo": "Not added to {calendars}: {reason}",
   "notConfirmedIn": "Not confirmed yet: {calendars}",
+  "addedTo": "Added to {calendars}",
   "eventSeriesChanged": "This series was changed elsewhere. This change wasn’t saved.",
   "eventSeriesUnchecked": "This series couldn’t be checked, so nothing was saved. Please try again.",
   "eventSeriesBound": "Changing future events from this date could remove other dates. Choose {choice}.",

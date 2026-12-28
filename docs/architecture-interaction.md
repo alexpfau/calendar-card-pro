@@ -185,7 +185,8 @@ popover to open at.
 `day-history.ts` holds one `DayHistory` per page. An opened day adds one entry to the browser's
 history, at the same address, and that entry is the truth: wherever the browser lands, each card
 shows the day the entry, or one under it, stands for, or none. A card hands it a `HistoryDay`: whether
-it is on the page, how its day is shown again and how it is hidden.
+it is on the page, how its day is shown again and how it is hidden. A dialog of the card's is a level
+like a day's; what differs for it is [below](#a-dialog-the-browsers-back).
 
 - **An entry is added on the press alone,** never while a Back is answered. A browser takes one
   added unasked for a trap and skips it, and the next Back leaves the dashboard. Where a dialog
@@ -198,6 +199,11 @@ it is on the page, how its day is shown again and how it is hidden.
   takes a page away, and sets a hidden page aside and brings it back. A page can't delete an entry,
   so Forward stays lit and does nothing; with more ahead it goes on past the entry, on its second
   press where the browser doesn't say which way it went (no Navigation API).
+- **Only an entry of the card's own is stepped off** (`markHere`). A script may add one with a copy of
+  the page's state, the card's mark with it. Such a copy has another path, or the browser calls it
+  something else (the Navigation API's `key`), and is left alone, its address and state as they were.
+  So does one after a reload. A browser that names a restored tab's entries anew leaves the card's own
+  standing with them.
 - **No step without proof that it is the card's own** (`_isProven`). The page shares its history with
   every frame on it, a web page card's above all, and hears nothing of a frame's steps, so
   `history.go(-1)` may take one of those back. An entry keeps how long the history was when it was
@@ -205,7 +211,11 @@ it is on the page, how its day is shown again and how it is hidden.
   frame has added a step over it. The second proof holds in Chromium alone: WebKit goes on listing an
   entry a frame's step has replaced. A full history no longer grows, so there, and where neither
   proof holds, only a drawn page without a frame will do. In doubt the entry stays, and one Back does
-  nothing. Full size closing is held to the same. A frame inside a closed shadow root can't be seen.
+  nothing. Dialogs are held to the same: no frame is pressed under one, but a script may take it a step
+  on. WebKit gives the old length for a few milliseconds where a script asks for it as an entry is
+  added, so there the place is noted a moment later (`_notePlace`). Where another page was navigated to
+  right after an entry (`_next`), coming back to it from that page needs no more proof: the browser is
+  on the entry itself then. A frame inside a closed shadow root can't be seen.
 - **At most eleven entries for days on top of each other** (`MOST_UNDER`), since a browser drops a
   page's oldest entries for new ones. Past that the top entry stands for the day opened last, and
   the day it stood for has none.
@@ -213,20 +223,68 @@ it is on the page, how its day is shown again and how it is hidden.
   reload on another view leaves entries behind it (`resume`).
 - **`from` on the entry is the page itself,** so the back arrow of a subview opened from a bookmark
   closes the day rather than leaving. What was written into the address while the day was open is
-  kept on the way back (`_keepSearch`), before anything on the page reads it, as Home Assistant does
-  for its dialogs. On the browser's own Back that needs the Navigation API, and isn't done
-  in full size, where a dialog over the day may have taken its entry over, address and all.
+  kept on the way back (`_keepSearch`), as Home Assistant does for its dialogs: before anything on the page
+  reads it in WebKit, which asks a window's capturing listeners first, and in the order the listeners came
+  in Chromium. On the browser's own Back that needs the Navigation API.
 - **A page swapped for another** by the card's own `navigate` with `navigation_replace`, or left by
   its `back` action, waits until every day open on it is stepped back over (`leaving`). A swap by anything else leaves the entry,
   and one later Back shows the dashboard once more.
-- **At full size** the day is a level inside a dialog of Home Assistant's. Its entry and full size's
-  own are marked `dialogData`, which Home Assistant hands to the dialog from 2027.1 on
-  (`closeDialog(state)`, `frameKeepsOpen`); before that a day there has no entry. Full size closing
-  takes both (`frameCloses`).
 - **Cards are held weakly,** since a wall tablet's dashboard is rebuilt for weeks.
 
 `tests/day-history.test.ts` runs these against a stand-in for the browser's history, which fails a
 test that adds an entry while a Back is answered, and which counts a frame's steps as a browser does.
+
+### A Dialog & the Browser's Back
+
+The shell every dialog shares (`popover-shell.ts`) hands each opening of one to `DayHistory` as a level
+(`modal`), and the card asks Home Assistant's dialog manager for no entry of its own
+(`addHistory: false`). So a Back closes what is open from the inside out, an entry each: a popover, the
+Day Panel under it, a day of the card in full size, full size, a day opened on the page.
+
+- **A dialog may stay as it is asked,** having closed something inside it: a question, a save that waits
+  for the calendar, a field's date picker, a menu, a page of the Day Panel, or nothing while a write is under way. The page then
+  goes forward onto the entry just left (`_closeAbove`). None is added, and none of the browser's own
+  functions is replaced.
+- **A level is an opening, not an element.** Home Assistant keeps one element per kind of dialog, and
+  another card may open its own event in it. An answer meant for the first closes nothing then.
+- **It never stays over another page.** Where the browser itself went to one, by a jump over several
+  entries or two Backs in a tenth of a second, the dialog closes whatever it holds (`_leaveBehind`), at
+  once rather than playing its way out over the other page (`_isLeft`). One already playing it is cut
+  short.
+- **What was changed and not saved is gone with it,** as with Cancel, without a notice. **A save already
+  pressed was asked for:** its check goes on and the write follows, once, and only a failure is said, in
+  Home Assistant's own notice (`_abandon`, [`save-answers.ts`](#what-is-said-of-a-save-left-behind)). A Back on the same page stops a save that
+  is still being checked, and the draft is there again.
+- **A page navigated to asks first** (`location-changed`), as Home Assistant asks its own dialogs, of
+  which it knows none here. Where one stays, the address is put back before anything is drawn.
+- **Pressed again before the page is on that entry,** the browser lands further back. That is the next
+  Back, which has one thing to close, not two (`_landed`). Chromium may drop a Back pressed while its own
+  step forward is slow, on an overloaded device say. The page hears nothing of it, and the dialog is
+  open on its entry still.
+- **Over a dialog of Home Assistant's own** the card's has the manager's entry, since Home Assistant steps
+  back from the entry of any dialog it comes to. It is only watched for another page. Home Assistant's
+  dialog over the card's needs nothing: it has an entry over theirs.
+
+What asks which (`Asked`): a Back closes what is open inside first (`_closeInside`), a page navigated to
+doesn't wait for a menu or a turned page, and a page already gone closes everything. `tests/dialog-back.test.ts` holds
+this with the real dialogs against a stand-in for Home Assistant's dialog manager
+(`tests/helpers/fake-dialog-manager.ts`).
+
+#### What Is Said of a Save Left Behind
+
+`SaveAnswers` (`interaction/save-answers.ts`) keeps what the calendars answer to one save or delete. While the
+popover is open it says nothing: the popover shows the outcome itself. Once it was left with its page:
+
+- **A save that worked is silent,** and so is a draft that was never saved.
+- **A refusal is said as it comes,** whatever another calendar still takes.
+- **A calendar that doesn't answer** in fifteen seconds (`ANSWER_WAIT`), the time the check before a save has, or
+  whose connection dropped, is said to be not confirmed. It may hold the event, so nothing is written again.
+- **Each notice says all that is known:** which calendars refused and why, which aren't confirmed, and which
+  have a new event that went to several.
+- **A save has one notice,** by an `id` of its own, and an answer that comes late corrects it. Where nothing is
+  left to warn of, it says which calendars have the event, or goes where a change has no such word. Home
+  Assistant 2026.5 shows one notice at a time, whatever its id, so before 2026.12 good news never replaces a
+  notice that came after the save's own. A save that never warned stays silent.
 
 ## 🪟 The Event Popover
 
@@ -237,11 +295,11 @@ and borrows nothing from its frontend beyond the public dialog contract.
 - **The contract.** The card fires `show-dialog` with the popover's tag
   (`calendar-card-pro-event-popover`, `calendar-card-pro-dev-event-popover` in the dev build), and
   Home Assistant's dialog manager creates it. `showDialog` arrives before the element is attached,
-  so `showModal()` runs in `updated()`. `closeDialog()` must return a plain boolean, which the
-  manager does not await; `false` keeps the popover open.
+  so `showModal()` runs in `updated()`. `closeDialog()` returns a plain boolean; `false` keeps the
+  popover open. Home Assistant asks it only for a dialog it holds an entry for.
 - **Saving.** Changes are a draft (`popover-model.ts`) written only by Save, Add for a new event,
   or Return in the title. Every other close throws the draft away: Cancel, Escape, Back
-  (`closeDialog()`), Close, and a press that starts and ends on the backdrop. A write in progress
+  (`_hide`), Close, and a press that starts and ends on the backdrop. A write in progress
   makes the panel `inert` and refuses every close.
 - **Repeating events.** Save and Delete stay disabled until a scope is picked. They use the
   same faded footer style as disabled Add and Save in a to-do popover, without a hover or press

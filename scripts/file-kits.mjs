@@ -31,6 +31,7 @@ export const DIALOGS = {
     'src/interaction/event-map.ts',
     'src/interaction/popover-model.ts',
     'src/interaction/rrule.ts',
+    'src/interaction/save-answers.ts',
     'src/interaction/series-end.ts',
     'src/rendering/date-field-picker.ts',
     'src/rendering/date-picker.ts',
