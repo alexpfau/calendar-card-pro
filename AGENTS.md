@@ -766,6 +766,7 @@ Three things make the split work, and each constrains new tests:
   720 to 1,000 px, so each still grows the card across the whole range. Where each width has to be
   reached from the one before it, the cards are split instead, each at every width:
   `grid-overflow-strip-sweep-<n>.test.ts` (four).
+  A walk over pairs splits by what each starts from: `view-motion-walk-<n>.test.ts` (six).
   Each walk's main file keeps what needs the whole corpus at once, and checks that every
   shard has its file and that the shards take each state once, so a deleted or renamed shard
   fails rather than leaving states unwalked. Split a new long walk the same way; shards as
