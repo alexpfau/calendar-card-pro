@@ -1287,11 +1287,11 @@ describe('the keys', () => {
     const card = await mount({ columns: 2 });
     const ground = () =>
       $(card, '.list-show-all')!.style.getPropertyValue('--calendar-card-cover-ground');
-    let background = 'rgb(9, 9, 9)';
+    let page = 'rgb(9, 9, 9)';
     fakeCanvas();
     computesBackground(
       (element) => element.localName === 'ha-card',
-      () => ({ background }),
+      () => ({ background: 'rgb(9, 9, 9)', page }),
     );
     const updated = async () => {
       card.requestUpdate();
@@ -1299,9 +1299,9 @@ describe('the keys', () => {
       return ground();
     };
     expect(await updated()).toBe('');
-    background = 'rgba(0, 0, 0, 0)';
+    page = 'transparent';
     expect(await updated()).toBe('rgb(255, 255, 255)');
-    background = 'rgb(9, 9, 9)';
+    page = 'rgb(9, 9, 9)';
     expect(await updated()).toBe('');
   });
 

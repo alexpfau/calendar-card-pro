@@ -216,29 +216,38 @@ export function cardGround(card: Element): string {
   return solidUnder(card) ?? getComputedStyle(card).backgroundColor;
 }
 
-/** The color of what covers rows at rest too, on a see-through card alone (`OPAQUE_GROUND`). */
+/** What the card's background lies on in what covers rows at rest too (`OPAQUE_GROUND`). */
 const COVER_GROUND = '--calendar-card-cover-ground';
 
 /** What covers them: the way back to a day, "Show all" under List in columns, a lane's message. */
 const COVERS = '.month-return, .list-show-all, .grid-lane-says > div';
 
-/** Has a card's covers follow it once it has faded into another color, as with a theme. */
-const recover = (ev: Event): void => {
-  if (ev.target === ev.currentTarget) groundCovers(ev.currentTarget as Element);
-};
+/** A page color a theme writes opaque, which needs no canvas to tell. */
+const PLAINLY_OPAQUE = /^(?:#(?:[\da-f]{3}|[\da-f]{6})|rgb\([^/]*\))$/i;
 
 /**
- * Hands what covers rows at rest the opaque color a see-through card is drawn in, which CSS alone
- * can't tell: the theme's page color may be see-through as well. An opaque card's are left to the
- * stylesheet. Called after every update, which is what follows a theme change.
+ * Makes the page's color solid under what covers rows at rest, where a theme for a wallpaper has it
+ * see-through as well as the card: over black under light text, over white under dark. Any other is
+ * left to the stylesheet. It reads the theme's own values rather than what the card paints, which
+ * fades from one theme to the next, so nothing shows through on the way. Called after every update,
+ * which is what follows a theme change.
  *
  * @param card - The `ha-card`, if there is one
  */
 export function groundCovers(card: Element | null): void {
   const covers = card?.querySelectorAll<HTMLElement>(COVERS);
   if (!card || !covers?.length) return;
-  card.addEventListener('transitionend', recover);
-  const solid = solidUnder(card, true);
+  const style = getComputedStyle(card);
+  const read = (property: string) => style.getPropertyValue(property).trim();
+  const page = read(GROUND_UNDER) || read('--primary-background-color');
+  const solid = PLAINLY_OPAQUE.test(page)
+    ? undefined
+    : opaqueSurfaceColor(card.ownerDocument, {
+        background: page,
+        image: '',
+        ink: read('--primary-text-color') || style.color,
+        page: () => '',
+      });
   for (const cover of covers) setSurfaceColor(cover, COVER_GROUND, solid);
 }
 

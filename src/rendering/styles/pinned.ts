@@ -20,11 +20,15 @@ export const PINNED_GROUND = css`background-color: var(--calendar-card-pinned-gr
 export const PINNED_REACH = css`box-shadow: 0 2px var(--calendar-card-pinned-ground, transparent);`;
 
 /**
- * The ground of what covers rows at rest too, with nothing scrolled: the card's own background, or
- * the opaque color it is drawn in where that is see-through (surface.ts, groundCovers).
+ * The ground of what covers rows at rest too, with nothing scrolled: the card's background over the
+ * page's color, which stays where a theme's background is no color and voids the image. A page color
+ * that is see-through itself is made solid from script (surface.ts, groundCovers).
  */
 // prettier-ignore
-export const OPAQUE_GROUND = css`background: var(--calendar-card-cover-ground, var(--calendar-card-background-color, var(--card-background-color)));`;
+export const OPAQUE_GROUND = css`background-color: var(--calendar-card-cover-ground, var(--calendar-card-ground-under, var(--primary-background-color, Canvas)));
+    background-image: linear-gradient(
+      var(--calendar-card-background-color, var(--card-background-color)) 0 0
+    );`;
 
 /** The pinned ground, switched on. */
 // prettier-ignore

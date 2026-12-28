@@ -84,22 +84,26 @@ describe('what covers rows at rest', () => {
     const real = window.getComputedStyle.bind(window);
     computesBackground(
       (element) => element === box,
-      () => ({ background: card, page }),
+      () => ({ background: 'rgb(255, 255, 255)', page }),
     );
     groundCovers(box);
-    return covers.map((cover) => real(cover).backgroundColor);
+    return covers.map((cover) => {
+      const { backgroundColor, backgroundImage } = real(cover);
+      expect(backgroundImage.replace(/\s/g, '')).toContain(card.replace(/\s/g, ''));
+      return backgroundColor;
+    });
   };
 
-  it('is opaque where the theme’s card and page are both see-through (backlog item 1015)', () => {
-    const white = 'rgb(255, 255, 255)';
-    expect(painted('rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)')).toEqual([white, white, white]);
-    const over = 'rgb(100, 50, 0)';
-    expect(painted('rgba(0, 0, 0, 0.5)', PAGE)).toEqual([over, over, over]);
+  it('is the card’s color over the page’s, from the first frame of a theme’s fade on', () => {
+    for (const card of ['rgba(0, 0, 0, 0.5)', 'rgb(205, 151, 95)'])
+      expect(painted(card, PAGE), card).toEqual([PAGE, PAGE, PAGE]);
   });
 
-  it('is the card’s own color on an opaque one', () => {
-    const own = 'rgb(205, 151, 95)';
-    expect(painted(own, PAGE)).toEqual([own, own, own]);
+  it('is solid where the page’s color is see-through as well (backlog item 1015)', () => {
+    const white = 'rgb(255, 255, 255)';
+    expect(painted('rgba(0, 0, 0, 0)', 'transparent')).toEqual([white, white, white]);
+    const half = 'rgb(227, 177, 127)';
+    expect(painted('rgba(0, 0, 0, 0)', 'rgba(200, 100, 0, 0.5)')).toEqual([half, half, half]);
   });
 });
 
