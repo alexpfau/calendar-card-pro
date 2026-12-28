@@ -298,9 +298,11 @@ export const LIST_SUMMARY_KEYS = ['mode', 'lines'] as const satisfies ReadonlyAr
  * What `config/v8/runtime.ts` hands List in its block beside that: the options of v8's `agenda.list`
  * alone (`Types.ListBlock`). No card in an older shape writes them.
  */
-export const LIST_V8_KEYS = ['columns', 'narrow_card_height'] as const satisfies ReadonlyArray<
-  keyof Types.ListBlock
->;
+export const LIST_V8_KEYS = [
+  'columns',
+  'scroll',
+  'narrow_card_height',
+] as const satisfies ReadonlyArray<keyof Types.ListBlock>;
 
 /**
  * The shared options a month draws nothing for (`Types.MonthIgnoredSharedKeys`), each kept out of
@@ -862,6 +864,56 @@ export function appliesToView(key: string, view: Types.EffectiveView): boolean {
 export function listsLatestFirst(config: Types.Config, view: Types.EffectiveView): boolean {
   return config.event_order === 'latest_first' && appliesToView('event_order', view);
 }
+
+/**
+ * Whether List's columns scroll on, as `agenda.list.scroll` says it.
+ *
+ * @param value - The option as written: a bare `off` is a boolean in YAML
+ * @returns `off` where it is, else `auto`
+ */
+export const listScroll = (value: unknown): 'auto' | 'off' =>
+  value === 'off' || value === false ? 'off' : 'auto';
+
+/**
+ * Whether what List draws depends on the day its page starts with: it lists the latest day first,
+ * skips events, or has a limit, which count from there.
+ *
+ * @param config - Configuration already resolved for List
+ * @param isOut - Whether an entry's calendar is not on the card now, so its own limit counts for nothing
+ * @param unfolded - Whether the card is open past its limits
+ * @returns `true` where it does
+ */
+export function listCountsFromPage(
+  config: Types.Config,
+  isOut: (entry: Types.EntityConfig) => boolean = () => false,
+  unfolded = false,
+): boolean {
+  const limits = (count: unknown) => typeof count === 'number' && Number.isFinite(count);
+  return (
+    listsLatestFirst(config, 'list') ||
+    (config.skip_first_events ?? 0) > 0 ||
+    (!unfolded &&
+      (limits(config.compact_events_to_show) ||
+        (config.compact_days_to_show ?? Infinity) < config.days_to_show ||
+        config.entities.some(
+          (entry) =>
+            typeof entry !== 'string' && limits(entry.compact_events_to_show) && !isOut(entry),
+        )))
+  );
+}
+
+/**
+ * Whether List's columns turn by pages though they may scroll on: where {@link listCountsFromPage}, and
+ * for any limit on the days, however many a page has, since scrolling on would show more than that.
+ *
+ * @param config - Configuration already resolved for List
+ * @param isOut - Whether an entry's calendar is not on the card now
+ * @returns `true` where they do
+ */
+export const listKeepsPages = (
+  config: Types.Config,
+  isOut?: (entry: Types.EntityConfig) => boolean,
+): boolean => config.compact_days_to_show !== undefined || listCountsFromPage(config, isOut);
 
 /**
  * Whether an option is worth setting on the shared base rather than in a view block.

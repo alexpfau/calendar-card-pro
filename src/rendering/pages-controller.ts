@@ -61,6 +61,11 @@ export interface PagesHost {
   requestUpdate(): void;
   /** Turns the page where List's days run in columns; false for any other view. */
   turnColumns(direction: -1 | 1): boolean;
+  /** Whether List's columns scroll on without an end, and the days in view then. */
+  columnsRun(): boolean;
+  columnsInView(): Paging.PageRange | null;
+  /** Has a page those columns are to start with loaded without the days they hold (`gatherPage`). */
+  columnsGather(page: string): boolean;
   /** Brings List's columns back to the page's first. */
   columnsToStart(): void;
   /** Scrolls the days to where they start, a year aside, which finds its day alone. */
@@ -81,6 +86,9 @@ export interface PagesHost {
   todoSetup(): TodoConfig.TodoSetup;
   updateEvents(mode: 'network' | 'page'): void;
 }
+
+/** How many pages' configurations are kept, for a reader who turns on and on: more than are held at once. */
+const MOST_PAGES = 64;
 
 /**
  * One card's pages. A page is named by its first day, and home, the window the configuration asks for,
@@ -318,8 +326,14 @@ export class PagesController {
     if (this._loadConfigs?.config !== this._host.config() || this._loadConfigs.key !== key) {
       this._loadConfigs = { config: this._host.config(), key, pages: new Map() };
     }
-    const cached = this._loadConfigs.pages.get(page ?? '');
-    if (cached) return cached;
+    const { pages } = this._loadConfigs;
+    const cached = pages.get(page ?? '');
+    if (cached) {
+      // Last again, so that what is still held stays the object it is.
+      pages.delete(page ?? '');
+      pages.set(page ?? '', cached);
+      return cached;
+    }
 
     let load = ViewConfig.loadConfig(
       this.configForPage(page),
@@ -335,7 +349,8 @@ export class PagesController {
     ) {
       load = { ...load, days_to_show: through.days };
     }
-    this._loadConfigs.pages.set(page ?? '', load);
+    pages.set(page ?? '', load);
+    for (const [oldest] of [...pages].slice(0, -MOST_PAGES)) pages.delete(oldest);
     return load;
   }
 
@@ -395,7 +410,11 @@ export class PagesController {
 
   /** The days the page asked for is loaded with. */
   private _loadWindow(): Paging.PageRange {
-    const load = this.loadConfigForPage(this.pageRequested);
+    return this._windowOf(this.loadConfigForPage(this.pageRequested));
+  }
+
+  /** The days a load asks for, whether or not its first is written as a date. */
+  private _windowOf(load: Types.Config): Paging.PageRange {
     let window = this._loadWindows.get(load);
     if (!window) {
       const { start, end } = EventUtils.getTimeWindow(
@@ -494,6 +513,8 @@ export class PagesController {
     return (
       this.wantsNavigation &&
       this._host.effectiveView() !== 'month' &&
+      // Columns that scroll on leave no day out between two weeks.
+      !this._host.columnsRun() &&
       Paging.pagesByWeek(startDate, this.viewDays, this._host.cardFirstWeekday())
     );
   }
@@ -533,7 +554,7 @@ export class PagesController {
    */
   pageRange(page: string | null, now: Date = new Date()): Paging.PageRange {
     // Weeks that scroll are where a hand has them, whether or not their events are there yet.
-    const inView = this._month.weeksOver(page);
+    const inView = this._month.weeksOver(page) ?? this._columnsOver(page);
     if (inView) return inView;
     if (page === null) return this.homePageRange(now);
     if (this._host.effectiveView() === 'month') {
@@ -552,6 +573,31 @@ export class PagesController {
         : Paging.pageSpan(this.viewDays, this._host.shedColumns()),
     };
   }
+
+  /** The days List's columns have in view, where a hand has them and not the page. */
+  private _columnsOver(page: string | null): Paging.PageRange | null {
+    const stands = page === this.pageShown && page === this.pageRequested;
+    return stands ? this._host.columnsInView() : null;
+  }
+
+  /** The days the events on hand were loaded for, as of when they were, or null before any. */
+  loadedDays(): Paging.PageRange | null {
+    const loaded = this.loadedWindowShown;
+    if (!loaded) return null;
+    let days = this._loadedDays.get(loaded);
+    if (!days) {
+      const { start, end } = EventUtils.getTimeWindow(
+        loaded.days,
+        loaded.startDate,
+        this._host.cardFirstWeekday(),
+      );
+      days = { start, days: FormatUtils.getCalendarDayDiff(start, end) };
+      this._loadedDays.set(loaded, days);
+    }
+    return days;
+  }
+
+  private readonly _loadedDays = new WeakMap<LoadedWindow, Paging.PageRange>();
 
   /** The dates a page covers, in the card's language, as the heading's tooltip has them. */
   rangeShown(now: Date = new Date()): string {
@@ -606,7 +652,7 @@ export class PagesController {
       // Only while the card is still home: paging away ends it at once.
       homeConfirming: this._homeConfirming && this.pageRequested === null,
       onPrevious: () => this.slidePage(() => this.turnPage(-1)),
-      onHome: () => this.slidePage(() => this._pressHome()),
+      onHome: () => this.turnHome(),
       onNext: () => this.slidePage(() => this.turnPage(1)),
       onOpenPicker: (button, pressed) => this._host.openPageDatePicker(button, pressed),
       onPressPicker: () => this._host.pressPageDatePicker(),
@@ -633,6 +679,11 @@ export class PagesController {
       from: forward !== this._host.cardRightToLeft() ? 1 : -1,
       step: true,
     });
+  }
+
+  /** Goes home as a press on its button does. */
+  turnHome(): void {
+    this.slidePage(() => this._pressHome());
   }
 
   /**
@@ -742,6 +793,12 @@ export class PagesController {
       return;
     }
 
+    if (this._host.columnsRun()) {
+      this.goToPage(date);
+      this._host.columnsToDay(value);
+      return;
+    }
+
     const home = this.homePageRange();
     const weekly = this.turnsByWeek;
     if (Paging.rangeContains(home, date)) {
@@ -815,7 +872,8 @@ export class PagesController {
     Logger.debug(`Paging to ${page ?? 'home'}`);
     this.requestPage(page);
     this._host.requestUpdate();
-    if (!this._month.gathersPage(page)) this.loadPage();
+    const gathers = this._month.gathersPage(page) || (page && this._host.columnsGather(page));
+    if (!gathers) this.loadPage();
   }
 
   /**
@@ -975,7 +1033,7 @@ export class PagesController {
   pageLoad(day: Date, days = 0, alone = false): PageLoad {
     const page = this._pageFrom(day);
     const own = { page, ...this._loadOf(page), drawn: this.drawnConfig(page, 'month') };
-    const from = Paging.pageStart(own.config.start_date!);
+    const from = this._windowOf(own.config).start;
     const lacks = FormatUtils.getCalendarDayDiff(from, day) + days - own.config.days_to_show;
     if (!alone && lacks <= 0) return own;
     // A load of its own, by the days it asks for: no page has it.
