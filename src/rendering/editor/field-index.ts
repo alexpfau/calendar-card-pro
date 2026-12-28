@@ -230,22 +230,10 @@ function cardConfigKeys(name: string, dataPath: ReadonlyArray<string>): Readonly
   return dataPath.length === 0 ? Synthetic.configKeysForField(name) : [name];
 }
 
-const presentIndex = Helpers.memoizeLast(
-  (
-    language: string,
-    workspace: Workspace.EditorWorkspace | undefined,
-    view: Types.EffectiveView,
-    config: Types.Config,
-    rawConfig: Types.Config | undefined,
-    held: string,
-  ): FieldIndex => {
-    const presentation = JSON.parse(held) as Record<string, string>;
-    const ctx: SchemaCtx = { view, workspace, config, rawConfig, language, presentation };
-    const fields = new Map<FieldId, IndexedField>();
-    for (const panel of PANELS) indexPanel(fields, panel, ctx);
-    return { fields };
-  },
-);
+const presentIndexes = new WeakMap<
+  object,
+  Map<string, { readonly raw: unknown; readonly index: FieldIndex }>
+>();
 
 /**
  * The mode choices a context holds (`SchemaCtx.presentation`), as a key: a builder reads a mode
@@ -256,6 +244,16 @@ const presentIndex = Helpers.memoizeLast(
  */
 function heldKey(ctx: SchemaCtx): string {
   return JSON.stringify(ctx.presentation ?? {});
+}
+
+/**
+ * What a builder reads besides the configuration, as a key.
+ *
+ * @param ctx - Schema context
+ * @returns The key
+ */
+function inputsKey(ctx: SchemaCtx): string {
+  return `${ctx.language}\u0000${ctx.workspace}\u0000${ctx.view}\u0000${heldKey(ctx)}`;
 }
 
 /** Each panel's built schema, by the configuration it was built from, then by its other inputs. */
@@ -276,7 +274,7 @@ const builtSchemas = new WeakMap<
 export function builtSchema(panel: PanelDef, ctx: SchemaCtx): HaFormSchema[] {
   let byInputs = builtSchemas.get(ctx.config);
   if (byInputs === undefined) builtSchemas.set(ctx.config, (byInputs = new Map()));
-  const key = `${panel.id}\u0000${ctx.language}\u0000${ctx.workspace}\u0000${ctx.view}\u0000${heldKey(ctx)}`;
+  const key = `${panel.id}\u0000${inputsKey(ctx)}`;
   const kept = byInputs.get(key);
   if (kept !== undefined && kept.raw === ctx.rawConfig) return kept.schema;
   const schema = Filter.withholdInertFields(panel.build(ctx), ctx.workspace ?? ctx.view);
@@ -329,6 +327,24 @@ function keysIn(
 }
 
 /**
+ * The keys a field writes in a scope, as its id says: what {@link IndexedField.configKeys} is once a
+ * panel built it there.
+ *
+ * @param id - A card field or a calendar entry's
+ * @param workspace - The scope
+ * @returns Configuration keys
+ */
+export function keysWritten(
+  id: FieldId,
+  workspace: Workspace.EditorWorkspace,
+): ReadonlyArray<string> {
+  const { scope, dataPath, name } = parseFieldId(id);
+  if (scope === 'calendar') return entityConfigKeys(name);
+  const view = Workspace.viewForWorkspace(workspace);
+  return view === undefined ? cardConfigKeys(name, dataPath) : keysIn(name, dataPath, view);
+}
+
+/**
  * The present index: every card field the nine panel builders build for this context, after
  * `filter.ts` › `withholdInertFields`. Calendar entries and toolbar buttons have their own.
  *
@@ -338,14 +354,16 @@ function keysIn(
  * @returns Fields by id
  */
 export function buildFieldIndex(ctx: SchemaCtx): FieldIndex {
-  return presentIndex(
-    ctx.language,
-    ctx.workspace,
-    ctx.view,
-    ctx.config,
-    ctx.rawConfig,
-    heldKey(ctx),
-  );
+  let byInputs = presentIndexes.get(ctx.config);
+  if (byInputs === undefined) presentIndexes.set(ctx.config, (byInputs = new Map()));
+  const key = inputsKey(ctx);
+  const kept = byInputs.get(key);
+  if (kept !== undefined && kept.raw === ctx.rawConfig) return kept.index;
+  const fields = new Map<FieldId, IndexedField>();
+  for (const panel of PANELS) indexPanel(fields, panel, ctx);
+  const index = { fields };
+  byInputs.set(key, { raw: ctx.rawConfig, index });
+  return index;
 }
 
 /**
@@ -371,6 +389,8 @@ export function panelFieldIndex(ctx: SchemaCtx, panelId: string): FieldIndex {
  * @returns The lookup, which cannot be listed
  */
 export function fieldLookup(ctx: SchemaCtx): FieldLookup {
+  const known = lookups.get(ctx);
+  if (known) return known;
   const panels = new Map<string, FieldIndex>();
   const get = (id: FieldId): IndexedField | undefined => {
     const { scope } = parseFieldId(id);
@@ -378,8 +398,13 @@ export function fieldLookup(ctx: SchemaCtx): FieldLookup {
     if (index === undefined) panels.set(scope, (index = panelFieldIndex(ctx, scope)));
     return index.fields.get(id);
   };
-  return { fields: { get, has: (id) => get(id) !== undefined } };
+  const lookup = { fields: { get, has: (id: FieldId) => get(id) !== undefined } };
+  lookups.set(ctx, lookup);
+  return lookup;
 }
+
+/** Each context's lookup, so the rows of a page that share one build a panel once. */
+const lookups = new WeakMap<SchemaCtx, FieldLookup>();
 
 /**
  * Indexes one calendar entry's built schema.

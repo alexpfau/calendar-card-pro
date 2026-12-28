@@ -68,7 +68,7 @@ import { interpolate } from './strings';
 import { type Describe, SUMMARY_SEPARATOR, wordValue } from './summary';
 import * as TodoList from './todo-list';
 import { todoOnly, todoSetupOf, todosApply } from './todos';
-import { universeIndex } from './universe';
+import { universeIndex, writersIn } from './universe';
 import { CARD_TAP_ACTION } from './value';
 import { WORD_LIST_FIELDS, fromPattern } from './word-lists';
 import { type EditorWorkspace, type Scope, isAgendaView, scopeOf, storedPath } from './workspace';
@@ -818,8 +818,14 @@ function standing(
  */
 function absorbingColors(ctx: SearchCtx): ReadonlyMap<FieldId, Colors.ColorSpec> {
   const specs = new Map<FieldId, Colors.ColorSpec>();
-  const universe = universeIndex(ctx.language, ctx.plan.workspace);
-  for (const [id, spec] of Colors.colorSpecs(universe))
+  const { fields } = universeIndex(ctx.language, ctx.plan.workspace);
+  const ids = new Set(writersIn(ctx.plan.workspace).map(({ id }) => id));
+  const pairs = [...ids].flatMap((id) => (ids.has(`${id}_mode`) ? [id, `${id}_mode`] : []));
+  const built = pairs.flatMap((id): [FieldId, IndexedField][] => {
+    const field = fields.get(id);
+    return field ? [[id, field]] : [];
+  });
+  for (const [id, spec] of Colors.colorSpecs({ fields: new Map(built) }))
     if (spec.mode !== undefined) specs.set(id, spec);
   return specs;
 }

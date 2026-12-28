@@ -58,7 +58,7 @@ import { destination, startingView } from './routing';
 import { isSet as holdsValue, isSyntheticKey } from './synthetic';
 import { labelShape, listFormData, listRows } from './todo-list';
 import { isTodoField, todosApply } from './todos';
-import { universeIndex } from './universe';
+import { universeIndex, writersIn } from './universe';
 import { asPicked } from './value';
 import { type EditorWorkspace, WORKSPACES, storedPath, switcherLayout } from './workspace';
 import { yamlPathOf } from './yaml-paths';
@@ -242,39 +242,59 @@ export const HA_LAYOUT_KEYS: ReadonlySet<string> = new Set([
   'view_layout',
 ]);
 
-const owners = new Map<string, Map<string, FieldId[]>>();
+/** The fields that write each path in a scope, each looked up once its path is asked about. */
+interface Owners {
+  /** The fields that write a path; none where the editor has none for it. */
+  of(path: string): ReadonlyArray<FieldId>;
+  /** Whether some field writes a path inside this one. */
+  within(path: string, counts: (id: FieldId) => boolean): boolean;
+}
+
+const owners = new Map<string, Owners>();
 
 /**
  * The fields that write each path, in a workspace: the card's by their full path (a layout's own
  * line under its block), or, for `calendar`, a calendar entry's by option.
  *
+ * What a field writes is told by its id, so the paths need no card built. Whether the workspace offers
+ * the field is asked of the universe, for the paths some YAML holds alone.
+ *
  * @param workspace - The workspace, or `calendar`
- * @returns Field ids by path
+ * @returns The fields by path
  */
-function ownersIn(workspace: EditorWorkspace | 'calendar'): Map<string, FieldId[]> {
-  let map = owners.get(workspace);
-  if (map) return map;
-  map = new Map();
+function ownersIn(workspace: EditorWorkspace | 'calendar'): Owners {
+  const known = owners.get(workspace);
+  if (known) return known;
   const entry = workspace === 'calendar';
+  const named = new Map<string, FieldId[]>();
   // A calendar's options are the same in every layout, but each layout offers only its own.
-  const fields = entry
-    ? WORKSPACES.flatMap((each) => [...universeIndex('en', each).fields.values()])
-    : universeIndex('en', workspace).fields.values();
-  for (const field of fields) {
-    const { scope } = parseFieldId(field.id);
-    if (entry !== (scope === 'calendar') || scope === 'button') continue;
+  const scopes = entry ? WORKSPACES : [workspace];
+  for (const { id, dataPath, configKeys } of scopes.flatMap(writersIn)) {
+    if (entry !== (parseFieldId(id).scope === 'calendar')) continue;
     // A layout group is written under the block of the layout: `list.weather.position`.
-    const nested = entry ? field.dataPath : storedPath(field.dataPath, workspace);
+    const nested = entry ? dataPath : storedPath(dataPath, workspace);
     if (nested === undefined) continue;
-    for (const key of field.configKeys) {
+    for (const key of configKeys) {
       const block = entry || nested.length > 0 ? undefined : destination(key, workspace);
       const path = [...(block ? [block] : nested), key].join('.');
-      const ids = map.get(path) ?? [];
-      if (!ids.includes(field.id)) map.set(path, [...ids, field.id]);
+      const ids = named.get(path) ?? [];
+      if (!ids.includes(id)) named.set(path, [...ids, id]);
     }
   }
-  owners.set(workspace, map);
-  return map;
+  const offers = (id: FieldId) => scopes.some((each) => universeIndex('en', each).fields.has(id));
+  const found = new Map<string, FieldId[]>();
+  const of = (path: string): ReadonlyArray<FieldId> => {
+    let ids = found.get(path);
+    if (ids === undefined) found.set(path, (ids = (named.get(path) ?? []).filter(offers)));
+    return ids;
+  };
+  const made: Owners = {
+    of,
+    within: (path, counts) =>
+      [...named.keys()].some((each) => each.startsWith(`${path}.`) && of(each).some(counts)),
+  };
+  owners.set(workspace, made);
+  return made;
 }
 
 /**
@@ -321,7 +341,7 @@ export function fieldFor(
   path: string,
   workspace: EditorWorkspace | 'calendar',
 ): FieldId | undefined {
-  return ownersIn(workspace).get(path)?.[0];
+  return ownersIn(workspace).of(path)[0];
 }
 
 /**
@@ -442,9 +462,9 @@ export function monthModeLines(ctx: AuditCtx): AuditLine[] {
     const map = ownersIn('month');
     const walk = (at: ReadonlyArray<string>, held: unknown): void => {
       if (!listed(held)) return;
-      const ids = map.get(['month', ...at.slice(3)].join('.'));
+      const ids = map.of(['month', ...at.slice(3)].join('.'));
       const line = { path: at, text: yamlLine(ctx.raw, at).join('.'), value: held };
-      if (ids?.length) {
+      if (ids.length > 0) {
         const { field } = ownedLine(at, line.text, held, ids, (pctx ??= planCtx(ctx, 'month')));
         lines.push({ ...line, field, forMode: mode });
       } else if (isConfigBlock(held) && Object.keys(held).length > 0) {
@@ -638,19 +658,13 @@ function walker(ctx: AuditCtx, kept: AuditLine[]): Walk {
       // A mode's empty forecast is none, which Show the Forecast says.
       const isNone =
         prefix.length === 1 && key === 'weather' && isSeen(raw) && !saysForecast(value);
-      const owned = map.get(isNone ? `${at}.position` : at);
-      const ids = todos ? owned : owned?.filter((id) => !isTodoField(id));
-      if (ids?.length) {
+      const counts = (id: FieldId) => todos || !isTodoField(id);
+      const ids = map.of(isNone ? `${at}.position` : at).filter(counts);
+      if (ids.length > 0) {
         lines.push(ownedLine(path, text, value, ids, (pctx ??= planCtx(ctx, workspace))));
       } else if (OWNED[at]) {
         lines.push({ path, text, value, page: OWNED[at] });
-      } else if (
-        isConfigBlock(value) &&
-        [...map].some(
-          ([each, owners]) =>
-            each.startsWith(`${at}.`) && (todos || owners.some((id) => !isTodoField(id))),
-        )
-      ) {
+      } else if (isConfigBlock(value) && map.within(at, counts)) {
         lines.push(...walk(value, path, workspace, unowned));
       } else {
         unowned.push({ path, text, value });
@@ -812,8 +826,8 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
       const path = ['entities', String(at), key];
       const text = yamlPathOf(raw, 'entities', at, key);
       if (PROFILE_HELD_ON_CALENDAR.has(key)) return [{ path, text, value, profileHeld: true }];
-      const ids = byOption.get(key);
-      return [ids ? ownedLine(path, text, value, ids, pctx) : { path, text, value }];
+      const ids = byOption.of(key);
+      return [ids.length > 0 ? ownedLine(path, text, value, ids, pctx) : { path, text, value }];
     });
     entryGroups.push({
       at,
