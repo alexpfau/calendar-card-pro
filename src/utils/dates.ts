@@ -233,3 +233,12 @@ function timeOfDay(date: Date): number {
     Zone.milliseconds(date)
   );
 }
+
+/**
+ * Noon on the day after a moment's: a moment of that day whatever the clocks do in the night.
+ *
+ * @param now - The moment
+ * @returns It
+ */
+export const nextNoon = (now: Date): Date =>
+  Zone.at(Zone.year(now), Zone.month(now), Zone.date(now) + 1, 12);

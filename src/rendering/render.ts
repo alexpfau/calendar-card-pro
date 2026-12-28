@@ -2017,6 +2017,19 @@ export interface ListDayLead {
 }
 
 /**
+ * The day before one, as {@link listDayLead} is to compare the two in a Summary and where the days
+ * scroll on: by its number alone the same month of another year would be no other.
+ *
+ * @param before - The day before
+ * @param day - The day
+ * @returns The day before, in a month of its own where a year begins between them
+ */
+export function acrossYears(before: Types.EventsByDay, day: Types.EventsByDay): Types.EventsByDay {
+  const yearOf = ({ timestamp }: Types.EventsByDay) => Zone.year(new Date(timestamp));
+  return yearOf(before) === yearOf(day) ? before : { ...before, monthNumber: NaN };
+}
+
+/**
  * The month rule, the week rule or the week's number above a list day.
  *
  * @param days - The days drawn, in order
@@ -2136,9 +2149,11 @@ export function renderGroupedEvents(
   const dates = summary && summaryDates(days, config, language, headingMonth);
   const body = html`
     ${days.map((day, index) => {
+      // A Summary's page may go from one January to the next, which List leaves unsaid.
+      const pair = summary && index > 0 ? [acrossYears(days[index - 1], day), day] : undefined;
       const { separator, prevDay, boundaryInfo } = listDayLead(
-        days,
-        index,
+        pair ?? days,
+        pair ? 1 : index,
         config,
         language,
         hass,

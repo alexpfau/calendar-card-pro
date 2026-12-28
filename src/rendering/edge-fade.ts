@@ -669,7 +669,9 @@ class Region {
     this._followCard(under || beside);
 
     const asLine = waiting.length > 0 && drawsLines();
-    const drawn = asLine ? `line ${this._waiting}` : SIDES.map((side) => px(long[side])).join();
+    // Which sides wait as well as how long each fades: what is cut goes by that, with no fade drawn too.
+    const fades = asLine ? 'line' : SIDES.map((side) => px(long[side])).join();
+    const drawn = `${fades} ${this._waiting}`;
     if (drawn === this._drawn) return;
     this._drawn = drawn;
     // A line stands in for the fades alone: what is not drawn at all stays away.

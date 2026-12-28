@@ -137,6 +137,8 @@ const GRID_ONLY = [
   'separators:time_grid.allday_band_line_color',
   'layout:time_grid.start_time',
   'layout:time_grid.end_time',
+  'layout:next_day_mode',
+  'layout:next_day_time',
   'layout:time_grid.slot_minutes',
   'layout:time_grid.hour_height',
   'layout:time_grid.axis_width',
@@ -478,6 +480,8 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   // When Too Narrow's two options, each preset's combination and Down To's below the days among them.
   min_days_fallback: [undefined, 'list', 'cramp'],
   min_days_to_show: [undefined, 1, 2, 3, 7],
+  // Its two words, times it reads and one it doesn't.
+  next_day_at: [undefined, 'midnight', 'end_time', '21:00', '24:00', '9pm'],
   language: [undefined, 'de'],
   accent_color: ['var(--primary-color, #03a9f4)', '#ff0000', 'home-assistant'],
   compact_events_to_show: [undefined, 0, 3],
@@ -1112,11 +1116,12 @@ describe('the universe', () => {
     // Then Full Size's Day Tap Action (764).
     // List gained whether its columns scroll on (backlog item 989), and lost the height in one column
     // as they became a mode. Then whether a Summary scrolls on (1014).
+    // Then when Grid goes on to the next day, and its time (1029).
     expect(sizes).toEqual({
       shared: { card: 207, calendar: 40 },
       list: { card: 244, calendar: 40 },
       column: { card: 230, calendar: 39 },
-      grid: { card: 230, calendar: 38 },
+      grid: { card: 232, calendar: 38 },
       month: { card: 174, calendar: 34 },
     });
   });
@@ -1592,6 +1597,11 @@ describe('the gate table', () => {
         kind: 'mode-value',
         fields: ['layout:maximum_height'],
         requires: [p('layout:height_mode', 'maximum', ['maximum'])],
+      },
+      next_day_time: {
+        kind: 'mode-value',
+        fields: ['layout:next_day_time'],
+        requires: [p('layout:next_day_mode', 'time', ['time'])],
       },
       fewer_days: {
         kind: 'mode-value',
