@@ -41,6 +41,10 @@ interface Card extends HTMLElement {
   readonly _summaryRun: {
     readonly daysInView: { readonly days: number } | null;
     readonly _drawn: { readonly stands: string; readonly known: Known };
+    readonly _list: {
+      readonly scrolls: boolean;
+      readonly _settling?: ReturnType<typeof setTimeout>;
+    };
     readonly _days: { _grouped: unknown; daysAround(day: string): Known };
   };
   readonly _summary: { readonly _places: Map<string, string> };
@@ -254,8 +258,14 @@ describe('a Summary in a height it is given', () => {
     waits = (from) => (from < '2026-05-15' ? shut : null);
     const card = await mount();
     await scroll(card, -22 * size.day);
-    // Still under way, where a scroll of the card's own would stop a finger's momentum.
-    await scroll(card, -size.day, false);
+    // Still under way, where a scroll of the card's own would stop a finger's momentum, for as long as
+    // this takes: a slow machine would have it come to rest meanwhile.
+    const { _list } = card._summaryRun;
+    area(card).scrollTop -= size.day;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(_list.scrolls).toBe(true);
+    clearTimeout(_list._settling);
+    await settle(card);
     const [was, at, before] = [inView(card), area(card).scrollTop, dates(card)[0]];
     // One above gets taller meanwhile, as where a font arrives.
     size.tall.set(before, 25);
@@ -267,7 +277,9 @@ describe('a Summary in a height it is given', () => {
     expect(inView(card)).toEqual(was);
     // The room above them took it, not the scroll position.
     expect(area(card).scrollTop).toBe(at);
+    area(card).dispatchEvent(new Event('scroll'));
     await settle(card, SETTLED);
+    expect(_list.scrolls).toBe(false);
     expect(inView(card)).toEqual(was);
     expect(topOf(parts(card)[0])).toBeGreaterThan(0);
   });
@@ -600,7 +612,10 @@ describe('what changes around the reader', () => {
     for (const by of [30, -60, 80]) await scroll(card, by * size.day);
     const { _days, _drawn } = card._summaryRun;
     const says = (days: ReadonlyArray<Types.EventsByDay>) =>
-      days.map(({ timestamp, events }) => [timestamp, events.map(({ summary }) => summary)]);
+      days.map(({ timestamp, events }) => [
+        keyOf(new Date(timestamp)),
+        events.map(({ summary }) => summary),
+      ]);
     const added = says(_days.daysAround(_drawn.stands).days);
     _days._grouped = null;
     expect(says(_days.daysAround(_drawn.stands).days)).toEqual(added);
