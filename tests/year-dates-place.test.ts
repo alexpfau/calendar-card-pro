@@ -90,9 +90,7 @@ beforeEach(() => {
     root: () => root,
     requestUpdate: () => undefined,
   });
-  const boxes = () => [
-    ...area.querySelectorAll('.year-earlier, .year-dates-name, .year-item, .year-often'),
-  ];
+  const boxes = () => [...area.querySelectorAll('.year-earlier, .year-dates-name, .year-item')];
   const heightOf = (box: Element) => (box.classList.contains('year-dates-name') ? 30 : rowHeight);
   const heights = (all: Element[]) => all.reduce((sum, box) => sum + heightOf(box), 0);
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
@@ -103,10 +101,8 @@ beforeEach(() => {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     if (this === area) return new DOMRect(0, 0, 300, 200);
     const all = boxes();
-    // A month begins where its name does.
-    const at = all.indexOf(
-      this.classList.contains('year-dates-month') ? this.firstElementChild! : this,
-    );
+    // A month begins with its name.
+    const at = all.indexOf(this.matches('section') ? this.firstElementChild! : this);
     return new DOMRect(
       0,
       heights(all.slice(0, Math.max(0, at))) - area.scrollTop,
@@ -143,6 +139,69 @@ it.each([
   // Asked for once: a later draw doesn't scroll there either.
   draw([...EVENTS]);
   expect(moved).toHaveBeenCalledTimes(times);
+});
+
+describe('on the way back from a month', () => {
+  /** The list as it is on the page, which scrolls it, and what scrolled that. */
+  const onPage = () => {
+    area.style.overflowY = 'visible';
+    return vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+  };
+
+  it.each([
+    ['another month', new Date(2027, 9, 20)],
+    ['the one it was opened from', undefined],
+  ])('scrolls the page for no answer that comes after it: %s', async (_name, month) => {
+    const moved = onPage();
+    draw(EVENTS);
+    const back = () => {
+      // Read further down than it is drawn next.
+      area.scrollTop = 500;
+      draw([...EVENTS]);
+      dates.leave();
+      render(null, area);
+      area.scrollTop = 0;
+      if (month) {
+        dates.show(month);
+        dates.showMonth();
+      }
+      dates.comesBack();
+      moved.mockClear();
+    };
+    back();
+    draw([], 0, config, true);
+    draw(EVENTS.slice(0, 4), 0, config, true);
+    draw(EVENTS);
+    expect(moved).not.toHaveBeenCalled();
+    // With all of it there at once it may, as part of the step.
+    if (!month) return;
+    back();
+    draw([...EVENTS]);
+    expect(moved).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the month being read where it stood, though the list had no row then', async () => {
+    const bins = Array.from({ length: 11 }, (_, at) =>
+      [2, 16].map((day) => ({ ...event(2027, at + 1, day), summary: 'Bins' })),
+    ).flat();
+    // One event is over, and folded away.
+    const quiet = [event(2026, 12, 1), ...bins];
+    draw(quiet);
+    expect(area.querySelectorAll('.year-item')).toHaveLength(0);
+    const july = () =>
+      [...area.querySelectorAll('.year-dates-month')]
+        .find((each) => each.textContent!.includes('July'))!
+        .getBoundingClientRect().top;
+    await scroll(area.scrollTop + july() - 20);
+    expect([july(), dates.dayInView()]).toEqual([20, new Date(2027, 6, 1)]);
+    dates.leave();
+    render(null, area);
+    area.scrollTop = 0;
+    dates.comesBack();
+    draw([...quiet, event(2027, 3, 12), event(2027, 11, 12)]);
+    expect(area.querySelectorAll('.year-item')).toHaveLength(2);
+    expect(july()).toBe(20);
+  });
 });
 
 it('keeps the row being read where it is as others come and go above it', async () => {
@@ -412,68 +471,5 @@ describe('the way back from a day', () => {
     draw([course as CalendarEventData, concert], 0, weekdays);
     expect(titles().map((each) => each!.split(', ')[1])).toEqual(['Course', 'Concert']);
     expect(backs()).toEqual(['Concert', 'Course']);
-  });
-});
-
-describe('on the way back from a month', () => {
-  /** The list as it is on the page, which scrolls it, and what scrolled that. */
-  const onPage = () => {
-    area.style.overflowY = 'visible';
-    return vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
-  };
-
-  it.each([
-    ['another month', new Date(2027, 9, 20)],
-    ['the one it was opened from', undefined],
-  ])('scrolls the page for no answer that comes after it: %s', async (_name, month) => {
-    const moved = onPage();
-    draw(EVENTS);
-    const back = () => {
-      // Read further down than it is drawn next.
-      area.scrollTop = 500;
-      draw([...EVENTS]);
-      dates.leave();
-      render(null, area);
-      area.scrollTop = 0;
-      if (month) {
-        dates.show(month);
-        dates.showMonth();
-      }
-      dates.comesBack();
-      moved.mockClear();
-    };
-    back();
-    draw([], 0, config, true);
-    draw(EVENTS.slice(0, 4), 0, config, true);
-    draw(EVENTS);
-    expect(moved).not.toHaveBeenCalled();
-    // With all of it there at once it may, as part of the step.
-    if (!month) return;
-    back();
-    draw([...EVENTS]);
-    expect(moved).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps the month being read where it stood, though the list had no row then', async () => {
-    const bins = Array.from({ length: 11 }, (_, at) =>
-      [2, 16].map((day) => ({ ...event(2027, at + 1, day), summary: 'Bins' })),
-    ).flat();
-    // One event is over, and folded away.
-    const quiet = [event(2026, 12, 1), ...bins];
-    draw(quiet);
-    expect(area.querySelectorAll('.year-item')).toHaveLength(0);
-    const july = () =>
-      [...area.querySelectorAll('.year-dates-month')]
-        .find((each) => each.textContent!.includes('July'))!
-        .getBoundingClientRect().top;
-    await scroll(area.scrollTop + july() - 20);
-    expect([july(), dates.dayInView()]).toEqual([20, new Date(2027, 6, 1)]);
-    dates.leave();
-    render(null, area);
-    area.scrollTop = 0;
-    dates.comesBack();
-    draw([...quiet, event(2027, 3, 12), event(2027, 11, 12)]);
-    expect(area.querySelectorAll('.year-item')).toHaveLength(2);
-    expect(july()).toBe(20);
   });
 });

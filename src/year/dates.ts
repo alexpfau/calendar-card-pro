@@ -448,8 +448,9 @@ export class YearDates {
     clearTimeout(this._tick);
     this._endBlur();
     this._watch(undefined);
-    this._held = this._comes = undefined;
+    this._held = undefined;
     this.forget();
+    this._comes = undefined;
   }
 
   /** The year's events leave memory, and what was worked out from them with them. */
@@ -841,8 +842,8 @@ export class YearDates {
   updated(): void {
     const list = this._list;
     if (list) this._settle(list);
-    if (this._comes) this._comes = this._loading ? 'late' : undefined;
     this.keepFocus();
+    if (this._comes) this._comes = this._loading ? 'late' : undefined;
   }
 
   private _settle(list: HTMLElement): void {
