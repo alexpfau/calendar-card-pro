@@ -88,6 +88,11 @@ export class WideForm {
     return isWideAt(widthPx, this._seenNarrow, line);
   }
 
+  /** Lets go of having been seen narrow, where that was for the room something beside it took. */
+  forget(): void {
+    this._seenNarrow = false;
+  }
+
   /**
    * Notes what the layout has just drawn, after every render of it.
    *

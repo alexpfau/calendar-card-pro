@@ -1228,6 +1228,49 @@ describe('a swipe with the List Switcher', () => {
     expect(scroll.scrollTop).toBe(0);
   });
 
+  it('opens again where it was closed, which a Reset doesn’t bring back, nor another list', async () => {
+    const card = await mount();
+    const top = () => $(card, '.todo-sb-scroll')!.scrollTop;
+    const scrollTo = (px: number) => {
+      $(card, '.todo-sb-scroll')!.scrollTop = px;
+      $(card, '.todo-sb-scroll')!.dispatchEvent(new Event('scroll'));
+    };
+    const reopen = async () => {
+      await press(card, '.todos-button');
+      expect($(card, '.todo-sidebar')).toBeNull();
+      await press(card, '.todos-button');
+    };
+    await choose(card, LIST.groceries);
+    scrollTo(240);
+    await reopen();
+    expect([place(card), top()]).toEqual([LIST.groceries, 240]);
+    // And a second time, though nobody has scrolled since.
+    await reopen();
+    expect(top()).toBe(240);
+    await choose(card, LIST.anna);
+    expect(top()).toBe(0);
+    await reopen();
+    expect([place(card), top()]).toEqual([LIST.anna, 0]);
+    await choose(card, 'all');
+    scrollTo(240);
+    await reopen();
+    await choose(card, LIST.anna);
+    await press(card, '.reset-button');
+    expect([place(card), top()]).toEqual(['all', 0]);
+  });
+
+  it('opens at its top where a Reset came while it was closed', async () => {
+    const card = await mount();
+    const scroll = () => $(card, '.todo-sb-scroll')!;
+    scroll().scrollTop = 240;
+    scroll().dispatchEvent(new Event('scroll'));
+    await press(card, '.todos-button');
+    expect($(card, '.todo-sidebar')).toBeNull();
+    await press(card, '.reset-button');
+    if (!$(card, '.todo-sidebar')) await press(card, '.todos-button');
+    expect([place(card), scroll().scrollTop]).toEqual(['all', 0]);
+  });
+
   it('mirrors on a right-to-left dashboard', async () => {
     const card = await mount();
     $(card, '.todo-sb')!.style.direction = 'rtl';
