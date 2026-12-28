@@ -721,8 +721,13 @@ describe('a card without the line', () => {
       expect(rows(card)).toEqual(['list']);
       await pick(card, 'list');
       expect(rows(card)).toEqual(['✓list']);
+      // The row it is becomes Column List's, and keeps the focus it has.
+      const row = $(card, '[data-mode="list"]')!;
+      row.focus();
       await resize(960);
       expect([rows(card), inColumns(card)]).toEqual([['✓column_list'], true]);
+      expect(row.dataset.mode).toBe('column_list');
+      expect(card.shadowRoot!.activeElement).toBe(row);
     });
 
     it('is List, whatever a test build kept of its columns on a device', async () => {

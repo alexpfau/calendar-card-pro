@@ -1362,7 +1362,9 @@ export class ModesController {
       offered.includes('column_list') &&
       !offered.includes('list') &&
       !drawable.includes('column_list');
-    const rows = isListInstead ? (['list', ...drawable] as const) : drawable;
+    const rows = drawable.map((each) => this._row(each, each === drawn));
+    if (isListInstead)
+      rows.unshift({ ...this._row('list', drawn === 'list'), asks: 'column_list' });
     const open = this._host.modeMenuOpen();
     if (!open) {
       this._countHeld = null;
@@ -1401,18 +1403,14 @@ export class ModesController {
       ),
       inert: this._host.isBeingEdited() && !this._host.previewCanSwitch(),
       alone: true,
-      rows: rows.length < 2 ? [] : rows.map((each) => this._row(each, each === drawn)),
+      rows: rows.length < 2 ? [] : rows,
       ...(count && { count }),
       ...(lanes && { lanes }),
       ...(ownLanes && { ownLanes }),
       ...(needs.length > 0 && { missing: needs }),
       said: open && this._said ? this.sayRange(this._pages.rangeShown()) : '',
       onOpen: () => this._host.judgeListColumns(),
-      onPick: (mode, keyed) =>
-        this._pick(
-          isListInstead && mode === 'list' ? 'column_list' : (mode as PickableMode),
-          keyed,
-        ),
+      onPick: (mode, keyed) => this._pick(mode as PickableMode, keyed),
       onStep: (by) => this._askFor(drawn, this._numberOf(drawn) + by),
       onAuto: () => this._askFor(drawn, undefined),
       onLanes: (keyed) => {
