@@ -55,7 +55,7 @@ src/
 │   ├── calendar-changes.ts       # Page-wide announcement after a write
 │   ├── calendar-writes.ts        # Feature bits; the create, update and delete commands
 │   ├── event-action-kind.ts      # What an event action amounts to, for card and editor
-│   ├── day-history.ts            # The browser's Back and an opened day: its entry in the history
+│   ├── day-history.ts            # The browser's Back: an entry for each opened day and dialog
 │   ├── event-actions.ts          # Event actions: the event's fields, filling them in
 │   ├── event-details.ts          # An event's popover entry, display text and permissions
 │   ├── event-map.ts              # Zone and place lookup, map tiles under a location
@@ -67,6 +67,7 @@ src/
 │   ├── pick-watch.ts             # Lets a search's pick go once the user turns to something else
 │   ├── ripple-release.ts         # Ends the ripple's press where its own end never arrives
 │   ├── rrule.ts                  # Home Assistant's repeat rules: read, written, worded
+│   ├── save-answers.ts           # What is said of a save whose popover was left behind
 │   ├── search-session.ts         # A search's rows, and the panel open on it
 │   └── wide-events.ts            # Whole calendars over a long window, for a search and for Year
 ├── rendering/                    # UI rendering code

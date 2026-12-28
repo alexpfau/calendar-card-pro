@@ -1282,6 +1282,35 @@ const frameStyles = css`
     margin-bottom: 12px;
   }
 
+  /* One height for all that can be pressed in the row but the month itself: the arrows, home, the mode
+     button, the way back and the chips. The row's own, 24px, and as tall as a line of their words where
+     text is larger, whether a theme or the device enlarged it. An em, so it is read in each control's own
+     text size, whatever unit or keyword a theme gives that in; and since only they have that size, what
+     a control is taller than the row's it reaches past it on both sides (margin-block), and nothing
+     around them has to know. */
+  .toolbar-heading,
+  .header-container > .day-way-back {
+    --calendar-card-heading-line: 24px;
+    --calendar-card-heading-control: max(
+      var(--calendar-card-heading-line),
+      calc(1.2 * var(--calendar-card-text-em, 1em))
+    );
+  }
+
+  .toolbar-heading.large-controls {
+    --calendar-card-heading-line: 32px;
+  }
+
+  /* Beside Close alone, or in a title's row, which hold the action row's buttons, it is theirs. */
+  .toolbar-heading.no-month,
+  .todo-title-end {
+    --calendar-card-heading-line: 36px;
+    --calendar-card-heading-control: max(
+      var(--calendar-card-heading-line),
+      calc(1.2 * var(--calendar-card-text-em, 1em))
+    );
+  }
+
   /* Without the chips it takes everything the arrows leave, so a long title has that much room
      to wrap in; with them, its share of the room beside them. The title and the month stretch
      across it, the month's words keeping to its start. */
@@ -1298,7 +1327,9 @@ const frameStyles = css`
   }
 
   .toolbar-heading > .toolbar-heading-end {
-    margin-block-end: calc(var(--calendar-card-heading-middle, 15px) - 12px);
+    margin-block-end: calc(
+      var(--calendar-card-heading-middle, 15px) - var(--calendar-card-heading-line, 24px) / 2
+    );
   }
 
   .toolbar-heading-end {
@@ -1497,30 +1528,30 @@ const frameStyles = css`
     flex: none;
     align-items: center;
     gap: 4px;
-    height: 24px;
+    height: var(--calendar-card-heading-line, 24px);
   }
 
   .date-navigation-segment,
   .mode-control {
-    width: 24px;
-    height: 24px;
+    width: var(--calendar-card-heading-control, 24px);
+    height: var(--calendar-card-heading-control, 24px);
     padding: 0;
-    border-radius: 12px;
+    border-radius: 999px;
     background: var(--calendar-card-toolbar-fill);
   }
 
   /* The arrows fill as much of the smaller button as they would of a larger one: a chevron is
-     drawn half as tall as its icon box, so 21px makes it 44% of the button's height. The house
+     drawn half as tall as its icon box, so 21px in 24 makes it 44% of the button's height. The house
      fills more of its box, and at 15px stands as tall as they do. */
   .date-navigation-segment .toolbar-button-icon,
   .mode-control .toolbar-button-icon {
-    width: 15px;
-    height: 15px;
+    width: calc(0.625 * var(--calendar-card-heading-control, 24px));
+    height: calc(0.625 * var(--calendar-card-heading-control, 24px));
   }
 
   .date-navigation-segment .date-navigation-direction {
-    width: 21px;
-    height: 21px;
+    width: calc(0.875 * var(--calendar-card-heading-control, 24px));
+    height: calc(0.875 * var(--calendar-card-heading-control, 24px));
   }
 
   /* Drawn for left-to-right reading. Where the card reads right to left, previous is the
@@ -1552,7 +1583,7 @@ const frameStyles = css`
      while there is a toolbar: none of this costs a card without one anything. Both rows are
      .card-toolbar, so the chips and the filter's menu, inside them, take them too. */
   .card-toolbar,
-  .day-way-back.in-row,
+  .day-way-back,
   .month-fold,
   .calendars-hidden,
   .fetch-error,
@@ -1571,7 +1602,7 @@ const frameStyles = css`
      accent. */
   @supports not (color: color-mix(in srgb, red, blue)) {
     .card-toolbar,
-    .day-way-back.in-row,
+    .day-way-back,
     .month-fold,
     .calendars-hidden,
     .fetch-error,
@@ -1615,6 +1646,13 @@ const frameStyles = css`
     white-space: nowrap;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  .date-navigation-segment,
+  .mode-control {
+    margin-block: calc(
+      (var(--calendar-card-heading-line, 24px) - var(--calendar-card-heading-control, 24px)) / 2
+    );
   }
 
   /* The commands are icons, never words: a round button, named by its tooltip. */
@@ -1847,32 +1885,20 @@ const frameStyles = css`
      targets reach 4px across, as the action row's do, inside the 8px gaps, and 6px up and down,
      so they answer a press 44px tall as every control in the bar does. The chips' box pads
      itself by as much, so it clips none of them. */
-  .toolbar-heading.large-controls > .toolbar-heading-end {
-    margin-block-end: calc(var(--calendar-card-heading-middle, 15px) - 16px);
-  }
-
   .large-controls .date-navigation {
     gap: 8px;
-    height: 32px;
   }
 
-  .large-controls .date-navigation-segment,
-  .large-controls .mode-control {
-    width: 32px;
-    height: 32px;
-    border-radius: 16px;
-  }
-
-  .large-controls .date-navigation-segment .toolbar-button-icon,
-  .large-controls .mode-control .toolbar-button-icon,
   .large-controls .date-navigation-segment .date-navigation-direction {
-    width: 20px;
-    height: 20px;
+    width: calc(0.625 * var(--calendar-card-heading-control, 24px));
+    height: calc(0.625 * var(--calendar-card-heading-control, 24px));
   }
 
   .large-controls .toolbar-legend {
     margin: -6px -4px;
-    margin-block-end: calc(var(--calendar-card-heading-middle, 15px) - 22px);
+    margin-block-end: calc(
+      var(--calendar-card-heading-middle, 15px) - var(--calendar-card-heading-line, 24px) / 2 - 6px
+    );
     padding: 6px 4px;
   }
 
@@ -1881,9 +1907,7 @@ const frameStyles = css`
   }
 
   .large-controls .legend-chip {
-    height: 32px;
     padding: 0 14px;
-    border-radius: 16px;
   }
 
   .large-controls .legend-chip::before,
@@ -2109,7 +2133,9 @@ const frameStyles = css`
     min-width: 0;
     overflow: hidden;
     margin: -10px -4px;
-    margin-block-end: calc(var(--calendar-card-heading-middle, 15px) - 22px);
+    margin-block-end: calc(
+      var(--calendar-card-heading-middle, 15px) - var(--calendar-card-heading-line, 24px) / 2 - 10px
+    );
     padding: 10px 4px;
     cursor: default;
   }
@@ -2128,11 +2154,14 @@ const frameStyles = css`
     display: inline-flex;
     align-items: center;
     box-sizing: border-box;
-    height: 24px;
+    height: var(--calendar-card-heading-control, 24px);
     margin: 0;
+    margin-block: calc(
+      (var(--calendar-card-heading-line, 24px) - var(--calendar-card-heading-control, 24px)) / 2
+    );
     padding: 0 12px;
     border: none;
-    border-radius: 12px;
+    border-radius: 999px;
     background: color-mix(in srgb, var(--calendar-card-legend-color) 24%, transparent);
     color: var(--primary-text-color);
     font-family: inherit;
@@ -2756,7 +2785,6 @@ const frameStyles = css`
     .layout-menu-row:hover,
     .legend-menu-row:hover,
     .legend-menu-action:not(.unavailable):hover,
-    .day-way-back:hover,
     .toolbar-month-button:hover {
       background: ${EVENT_WASH_HOVER};
     }
@@ -2776,7 +2804,6 @@ const frameStyles = css`
   .layout-menu-row:active,
   .legend-menu-row:active,
   .legend-menu-action:not(.unavailable):active,
-  .day-way-back:active,
   .toolbar-month-button:active {
     background: ${EVENT_WASH_PRESSED};
   }
@@ -2788,7 +2815,6 @@ const frameStyles = css`
       .layout-menu-row:hover,
       .legend-menu-row:hover,
       .legend-menu-action:not(.unavailable):hover,
-      .day-way-back:hover,
       .toolbar-month-button:hover {
         background: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
       }
@@ -2798,7 +2824,6 @@ const frameStyles = css`
     .layout-menu-row:active,
     .legend-menu-row:active,
     .legend-menu-action:not(.unavailable):active,
-    .day-way-back:active,
     .toolbar-month-button:active {
       background: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
     }

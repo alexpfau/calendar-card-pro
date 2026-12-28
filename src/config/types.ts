@@ -2595,8 +2595,9 @@ export interface Hass {
     /** Home Assistant's time zone, as an IANA name; pushed calendar events are written in it. */
     time_zone?: string;
     /**
-     * Home Assistant's version, such as `2026.6.1`. Read by a card with a to-do list alone, which
-     * reads lists from 2023.12 and writes to them from 2024.1 (`todos.js`).
+     * Home Assistant's version, such as `2026.6.1`. Read by a card with a to-do list, which reads
+     * lists from 2023.12 and writes to them from 2024.1 (`todos.js`), and for the notice of a save
+     * left behind (`save-answers.ts`).
      */
     version?: string;
     /** Where the home is, which decides which of two towns of one name the popover maps. */
@@ -2816,6 +2817,12 @@ export interface Translations {
    * the connection dropped (backlog item 861), with `{calendars}` where they go, joined as a list.
    */
   notConfirmedIn: string;
+  /**
+   * The word for the calendars a new event did go to, beside those it did not, where the add form was
+   * left behind with its page, with `{calendars}` where they go, joined as a list. In the form of
+   * `notAddedTo`.
+   */
+  addedTo: string;
   allDay: string;
   multiDay: string;
   /**

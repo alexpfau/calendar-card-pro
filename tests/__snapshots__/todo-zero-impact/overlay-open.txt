@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 250858 1a592a1bff0498ed
+      #adopted 251816 5cfbb96b41eb6cd7
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -1969,7 +1969,7 @@ todos: policy and lock: dom 1, activity 1
           #comment "?lit$#$"
           <calendar-card-pro-dev in-overlay="" class="">
             #shadow-root
-              #adopted 250858 1a592a1bff0498ed
+              #adopted 251816 5cfbb96b41eb6cd7
               #adopted 17480 d818a60ac6fa884b
               #comment ""
               #text "\n    "
@@ -4937,7 +4937,9 @@ todos: policy and lock: dom 1, activity 1
     "clearTimeout(#19) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
     "clearTimeout(#26) by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "clearTimeout(#21) by GridController.stopNowLineTimer @ src/rendering/grid-controller.ts",
-    "clearTimeout(#27) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts"
+    "clearTimeout(#27) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
+    "#31 setTimeout(1000) by DayHistory._go @ src/interaction/day-history.ts",
+    "clearTimeout(#31) by finish @ src/interaction/day-history.ts"
   ],
   "observers": [
     "ResizeObserver #0 created by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
@@ -5053,7 +5055,6 @@ todos: policy and lock: dom 1, activity 1
     "window add calendar-card-pro-calendars-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add calendar-card-pro-legend-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add storage by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "window add location-changed by CardOverlay.showDialog @ src/rendering/overlay.ts",
     "document add visibilitychange by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add calendar-card-pro-calendars-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add calendar-card-pro-legend-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
@@ -5067,7 +5068,6 @@ todos: policy and lock: dom 1, activity 1
     "window remove calendar-card-pro-calendars-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-legend-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove storage by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
-    "window remove location-changed by CardOverlay.disconnectedCallback @ src/rendering/overlay.ts",
     "window remove wheel {\"capture\":true} by CardOverlay._guardScroll @ src/rendering/popover-shell.ts",
     "window remove touchstart {\"capture\":true} by CardOverlay._guardScroll @ src/rendering/popover-shell.ts",
     "window remove touchmove {\"capture\":true} by CardOverlay._guardScroll @ src/rendering/popover-shell.ts",

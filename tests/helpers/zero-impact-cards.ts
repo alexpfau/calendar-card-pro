@@ -21,6 +21,7 @@ import {
 } from './zero-impact';
 import * as Constants from '../../src/config/constants';
 import type * as Types from '../../src/config/types';
+import { dayHistory } from '../../src/interaction/day-history';
 import { adoptTodoSeams } from '../../src/rendering/todo-styles';
 import * as EventUtils from '../../src/utils/events';
 import { LIVE_SUPPORT_STORAGE_KEY } from '../../src/utils/live-calendars';
@@ -732,6 +733,8 @@ async function recordAll(entry: Case): Promise<string> {
 export function useCards(): () => CardRecord {
   let first: CardRecord;
   beforeAll(async () => {
+    // Once per page, as its first dialog opens: which card's that is says nothing of to-dos.
+    (dayHistory as unknown as { _guard(): void })._guard();
     first = await record(CASES[0], (config) => config);
   }, 120_000);
 

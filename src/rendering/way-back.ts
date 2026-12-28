@@ -85,30 +85,36 @@ export function leaveOnEscape(ev: KeyboardEvent, opened: Opened): boolean {
 /** Home Assistant's own word for the way back, before `hass` has it. */
 const UNLOCALIZED_BACK = 'Back';
 
+/** How the way back is drawn: in the mode button's place or before it, in words or as its arrow. */
+export interface WayBackForm {
+  readonly alone: boolean;
+  readonly brief: boolean;
+}
+
 /**
- * The way back: an arrow and the name of the view it leads to.
+ * The way back: a button with an arrow and the name of the view it leads to, or the arrow alone where
+ * the row has no room for the name, which its tooltip then says.
  *
  * @param opened - What it goes back from
  * @param name - The view it leads to
- * @param inRow - Whether it stands in the row of the mode button and ‹ ⌂ ›, as a button of its own,
- *   rather than over the heading
+ * @param form - How it is drawn
  * @param back - Home Assistant's word for it
- * @param alone - Whether it takes the mode button's place in that row
  * @param says - What is open, read after its name where no heading says it
  * @returns The button
  */
 export function renderWayBack(
   opened: Opened,
   name: string,
-  inRow: boolean,
+  form: WayBackForm,
   back: string = UNLOCALIZED_BACK,
-  alone = false,
   says?: string,
 ): TemplateResult {
+  const label = `${back}, ${name}`;
   return html`<button
     type="button"
-    class=${inRow ? `day-way-back in-row${alone ? ' alone' : ''}` : 'day-way-back'}
-    aria-label=${`${back}, ${name}`}
+    class=${`day-way-back${form.alone ? ' alone' : ''}${form.brief ? ' brief' : ''}`}
+    aria-label=${label}
+    title=${form.brief ? label : nothing}
     aria-description=${says ?? nothing}
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {

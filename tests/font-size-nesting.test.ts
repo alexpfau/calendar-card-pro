@@ -881,6 +881,7 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
       : undefined;
   const opened = Boolean((config as unknown as Record<string, unknown>)[OPENED_DAY]);
   if (opened && toolbar?.heading) {
+    toolbar.wayBack = html`<button class="day-way-back"><span>Month</span></button>`;
     toolbar.heading = {
       ...toolbar.heading,
       after: html`<div class="day-facts">
@@ -979,7 +980,6 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
       undefined,
       undefined,
       undefined,
-      opened ? html`<button class="day-way-back"><span>Month</span></button>` : undefined,
       undefined,
       config.now_next ? nowNext(config) : undefined,
       { label: 'Open full size', activate: () => undefined },
@@ -1525,7 +1525,7 @@ describe('every piece of text is sized by its own option', () => {
       'custom-menu-label in custom-menu-row': ['--ha-font-size-m'],
       // A row of the collapsed switcher's menu, a view's word, sized as the rows above.
       'layout-menu-label in layout-menu-row': ['--ha-font-size-m'],
-      // An opened day's way back, in the title's place at its size, and what is said of the day
+      // An opened day's way back, at the title's size in the row, and what is said of the day
       // beside its name and under it.
       'span in day-way-back': ['--ha-font-size-m'],
       'day-facts in toolbar-day': ['--ha-font-size-m'],

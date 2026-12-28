@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 250858 1a592a1bff0498ed
+      #adopted 251816 5cfbb96b41eb6cd7
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -2439,7 +2439,7 @@ todos: policy and lock: dom 1, activity 1
     #shadow-root
       #adopted 6807 71678ef25d0bc473
       #adopted 1617 1289ff5a29fb5f1c
-      #adopted 250858 1a592a1bff0498ed
+      #adopted 251816 5cfbb96b41eb6cd7
       #adopted 4014 e7254b92a0ac6805
       #adopted 17480 d818a60ac6fa884b
       #comment ""
@@ -2868,7 +2868,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 250858 1a592a1bff0498ed
+      #adopted 251816 5cfbb96b41eb6cd7
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -4881,6 +4881,8 @@ todos: policy and lock: dom 1, activity 1
     "#22 setTimeout(50399900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
     "#23 setTimeout(0) by PopoverShell._onFocusMove @ src/rendering/popover-shell.ts",
     "#24 setTimeout(380) by (anonymous) @ src/rendering/popover-shell.ts",
+    "#25 setTimeout(1000) by DayHistory._go @ src/interaction/day-history.ts",
+    "clearTimeout(#25) by finish @ src/interaction/day-history.ts",
     "clearTimeout(#11) by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "clearTimeout(#20) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
     "clearTimeout(#21) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
@@ -5001,10 +5003,14 @@ todos: policy and lock: dom 1, activity 1
     "window add keydown {\"capture\":true} by DayPanel._guardScroll @ src/rendering/popover-shell.ts",
     "window add resize by DayPanel._watchRoom @ src/rendering/popover-shell.ts",
     "matchMedia (prefers-reduced-motion: reduce) by DayPanel._leave @ src/rendering/popover-shell.ts",
+    "window add popstate by DayPanel._finish @ src/rendering/popover-shell.ts",
+    "window add location-changed by DayPanel._finish @ src/rendering/popover-shell.ts",
     "document remove visibilitychange by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-calendars-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-legend-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove storage by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
+    "window remove popstate by DayPanel._closeNow @ src/rendering/popover-shell.ts",
+    "window remove location-changed by DayPanel._closeNow @ src/rendering/popover-shell.ts",
     "window remove wheel {\"capture\":true} by DayPanel._guardScroll @ src/rendering/popover-shell.ts",
     "window remove touchstart {\"capture\":true} by DayPanel._guardScroll @ src/rendering/popover-shell.ts",
     "window remove touchmove {\"capture\":true} by DayPanel._guardScroll @ src/rendering/popover-shell.ts",

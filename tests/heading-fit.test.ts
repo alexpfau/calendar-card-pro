@@ -1,8 +1,15 @@
 /** How the heading row shares its width between the date and the mode button (`utils/heading-fit.ts`). */
 import { describe, expect, it } from 'vitest';
 
-import { HEADING_STEPS, fitsNaming, headingFits, headingStep } from '../src/utils/heading-fit';
-import { monthHeadingText, monthHeadings } from '../src/utils/paging';
+import {
+  HEADING_STEPS,
+  fitsNaming,
+  headingFits,
+  headingStep,
+  openedStep,
+  probeWidth,
+} from '../src/utils/heading-fit';
+import { dayHeadings, monthHeadingText, monthHeadings } from '../src/utils/paging';
 
 describe('the heading row', () => {
   const fits = headingFits({
@@ -64,5 +71,96 @@ describe('the heading row', () => {
     ]);
     // Languages that count the month in their short form write its name.
     expect(['bg', 'lt', 'sk'].map(december)).toEqual(['Дек', 'Grd', 'Dec']);
+  });
+});
+
+describe('the row of an opened month', () => {
+  const row = {
+    months: { long: 200, short: 120, bare: 60 },
+    mode: 70,
+    rest: 100,
+    nav: 80,
+    facts: 0,
+    chips: 0,
+    tight: 20,
+  };
+  const back = { lined: 110, words: 90, arrow: 44 };
+  const at = (width: number, over = {}) => {
+    const step = openedStep(width, { ...row, ...over }, back, false, true);
+    const flags = (['alone', 'brief', 'tight', 'wraps'] as const).filter((each) => step[each]);
+    return [step.month, ...flags].join(' ');
+  };
+
+  it('keeps its year until the way back is an arrow, and stands over it last', () => {
+    const widths = [480, 479, 400, 399, 310, 309, 290, 289, 264, 263, 244, 243, 184, 183];
+    expect(widths.map((width) => at(width))).toEqual([
+      'long',
+      'short',
+      'short',
+      'short alone',
+      'short alone',
+      'short alone tight',
+      'short alone tight',
+      'short alone brief',
+      'short alone brief',
+      'short alone brief tight',
+      'short alone brief tight',
+      'bare alone brief tight',
+      'bare alone brief tight',
+      'short alone brief wraps',
+    ]);
+  });
+
+  it('is short before the filter’s chips or what a day says beside it give way', () => {
+    expect([680, 679, 400].map((width) => at(width, { chips: 200 }))).toEqual([
+      'long',
+      'short',
+      'short',
+    ]);
+    expect([770, 769].map((width) => at(width, { chips: 200, facts: 90 }))).toEqual([
+      'long',
+      'short',
+    ]);
+    // What all of them have to share out, whichever is drawn.
+    const over = (width: number) => openedStep(width, row, back, false, true).over;
+    expect([500, 400, 390].map(over)).toEqual([100, 0, -10]);
+  });
+});
+
+describe('the row of an opened day', () => {
+  it('keeps two lines for its date under the width the widest needs, and a month never does', () => {
+    const months = { long: 260, short: 180, bare: 160 };
+    const row = { months, mode: 70, rest: 100, nav: 80, facts: 0, chips: 0, tight: 20 };
+    const back = { lined: 110, words: 90, arrow: 44 };
+    // The controls stand under it from 283 down, and the line it has to itself is as wide as the row
+    // less the 20 at its sides.
+    const lines = (width: number, day: boolean) => {
+      const { wraps, doubled } = openedStep(width, row, back, day, false);
+      return `${wraps ? 'under' : 'beside'} ${doubled ? 2 : 1}`;
+    };
+    expect([284, 283, 180, 179].map((width) => lines(width, true))).toEqual([
+      'beside 1',
+      'under 1',
+      'under 1',
+      'under 2',
+    ]);
+    expect([199, 170].map((width) => lines(width, false))).toEqual(['under 1', 'under 1']);
+  });
+});
+
+describe('the widest day there can be', () => {
+  it('adds the widest weekday to the widest month, which no measured day has together', () => {
+    const set = document.createElement('div');
+    const width = new Map<Element, number>();
+    for (const words of dayHeadings('en', 'short', new Date(2026, 0, 1)).map(monthHeadingText)) {
+      const span = set.appendChild(document.createElement('span'));
+      span.textContent = words;
+      width.set(span, 100 + (words.startsWith('Wed') ? 7 : 0) + (words.includes('May') ? 6 : 0));
+    }
+    width.set(set, 107 + 36);
+    const read = (part: Element) => width.get(part)!;
+    expect([...set.children].some((each) => read(each) === 113)).toBe(false);
+    expect(probeWidth(set, read, true)).toBe(113 + 36);
+    expect(probeWidth(set, read, false)).toBe(107 + 36);
   });
 });

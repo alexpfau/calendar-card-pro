@@ -1297,6 +1297,7 @@ describe('chips too wide for the heading row', () => {
       _day: { openDay(day: Date): void; leaveDay(): void };
     };
     expect(chips(card)).toHaveLength(3);
+    await measure(card, 600);
 
     // Wide in its short form too.
     layout.probe = 720;

@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 250858 1a592a1bff0498ed
+      #adopted 251816 5cfbb96b41eb6cd7
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -2176,7 +2176,9 @@ todos: policy and lock: dom 1, activity 1
     "clearTimeout(#18) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
     "clearTimeout(#19) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
     "clearTimeout(#21) by EventPopover._watchRoom @ src/rendering/popover-shell.ts",
-    "clearTimeout(#20) by EventPopover._stopMidnight @ src/rendering/event-popover.ts"
+    "clearTimeout(#20) by EventPopover._stopMidnight @ src/rendering/event-popover.ts",
+    "#22 setTimeout(1000) by DayHistory._go @ src/interaction/day-history.ts",
+    "clearTimeout(#22) by finish @ src/interaction/day-history.ts"
   ],
   "observers": [
     "ResizeObserver #0 created by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",

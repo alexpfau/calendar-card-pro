@@ -174,7 +174,6 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .layout-menu-row:hover | wash',
       'card | .legend-menu-row:hover | wash',
       'card | .legend-menu-action:not(.unavailable):hover | wash',
-      'card | .day-way-back:hover | wash',
       'card | .toolbar-month-button:hover | wash',
       'card | .toolbar-button:active | fill',
       'card | .date-navigation-segment:active | fill',
@@ -184,7 +183,6 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .layout-menu-row:active | wash',
       'card | .legend-menu-row:active | wash',
       'card | .legend-menu-action:not(.unavailable):active | wash',
-      'card | .day-way-back:active | wash',
       'card | .toolbar-month-button:active | wash',
       // A shown calendar's chip steps its own tint; a hidden one rests on the gray.
       'card | .legend-chip:hover | color-mix(in srgb, var(--calendar-card-legend-color) 34%, transparent)',
@@ -239,9 +237,9 @@ describe('every hover and press, by family (backlog item 558)', () => {
       // A Summary day's "+N" is a filled chip, a step up its gray (backlog item 769).
       'card | .summary-more:hover | fill',
       'card | .summary-more:active | fill',
-      // The way back in the toolbar's row steps its own tint, as Close does.
-      'card | .day-way-back.in-row:hover | color-mix(in srgb, var(--primary-color) 22%, var(--calendar-card-toolbar-fill))',
-      'card | .day-way-back.in-row:active | color-mix(in srgb, var(--primary-color) 30%, var(--calendar-card-toolbar-fill))',
+      // The way back in the heading's row steps its own tint, as Close does.
+      'card | .day-way-back:hover | color-mix(in srgb, var(--primary-color) 22%, var(--calendar-card-toolbar-fill))',
+      'card | .day-way-back:active | color-mix(in srgb, var(--primary-color) 30%, var(--calendar-card-toolbar-fill))',
       // A date that opens its day on a day that adds (backlog item 772).
       'card | .day-opens-apart:hover | wash as an image',
       'card | .day-opens-apart:active | wash as an image',

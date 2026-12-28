@@ -1,5 +1,5 @@
 /**
- * An opened day (backlog item 772): the way back over the heading, what follows the day's name in
+ * An opened day (backlog item 772): the way back in the heading's row, what follows the day's name in
  * it, and what a date that opens its day answers a pointer and the keyboard with.
  */
 
@@ -22,71 +22,45 @@ export const DAY_LINK_INK = css`color-mix(in srgb, var(--primary-color) 60%, var
 export const openedDayStyles: CSSResult = css`
   /* ----- The way back -----
 
-     It stands where the title stands over the month, on a line of the title's height, so opening a
-     day on a card with a title moves nothing under it. The button reaches past the line, to 32px,
-     and past the words, so what a press answers is what the pointer washes; its hover, press and
-     ring are the month button's (HOVER MOTION, styles.ts). */
+     A button in the row of the mode button and ‹ ⌂ ›: tinted, since those beside it are gray and stay
+     in the view it leaves, as tall as they are, and set off from the mode button by a line. A press
+     reaches to 44px, as theirs does. The WAY_BACK numbers in calendar-card-pro.ts add up what stands beside its
+     words. */
   .day-way-back {
     position: relative;
     display: flex;
     flex: none;
     align-items: center;
-    align-self: flex-start;
+    justify-content: center;
     gap: 4px;
     box-sizing: border-box;
-    width: max-content;
-    max-width: 100%;
-    height: 32px;
-    margin: 0;
-    margin-block: calc((1.2 * var(--calendar-card-text-em, 1em) - 32px) / 2);
-    margin-inline-start: -8px;
-    padding: 0 8px;
+    height: var(--calendar-card-heading-control, 24px);
+    margin-block: calc(
+      (var(--calendar-card-heading-line, 24px) - var(--calendar-card-heading-control, 24px)) / 2
+    );
+    margin-inline: 0 29px;
+    padding-block: 0;
+    padding-inline: 9px 13px;
     border: none;
     border-radius: 999px;
-    background: none;
+    background: color-mix(in srgb, var(--primary-color) 14%, var(--calendar-card-toolbar-fill));
     color: ${DAY_LINK_INK};
     font: inherit;
     font-size: var(--ha-font-size-m, 14px);
     font-weight: var(--ha-font-weight-medium, 500);
-    line-height: 1.2;
-    text-align: start;
+    line-height: 1;
+    white-space: nowrap;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* The month's name begins where the line ends and is drawn over the button's foot, so a press
-     there is the name's: the button makes up for it over itself. */
   .day-way-back::before {
     content: '';
     position: absolute;
-    inset: -4px 0 0;
+    inset: -10px -4px;
   }
 
-  /* In the row of the mode button and ‹ ⌂ ›, where the card has the room, it is a button of its own:
-     tinted, since the three beside it are gray and stay in the view it leaves, and set off by a line.
-     28px tall, 4 more than they are, of which the row hears nothing, so a day opened moves no
-     control; a press reaches to 44px, as theirs does. WAY_BACK_AROUND in calendar-card-pro.ts adds
-     up what stands beside its words. */
-  .day-way-back.in-row {
-    align-self: center;
-    justify-content: center;
-    width: auto;
-    max-width: none;
-    height: auto;
-    min-height: 28px;
-    margin-block: -4px;
-    margin-inline: 0 29px;
-    padding-inline: 9px 13px;
-    background: color-mix(in srgb, var(--primary-color) 14%, var(--calendar-card-toolbar-fill));
-    line-height: 1.3;
-    white-space: nowrap;
-  }
-
-  .day-way-back.in-row::before {
-    inset: -8px -4px;
-  }
-
-  .day-way-back.in-row::after {
+  .day-way-back::after {
     content: '';
     position: absolute;
     inset-block: calc(50% - 9px);
@@ -96,19 +70,19 @@ export const openedDayStyles: CSSResult = css`
     pointer-events: none;
   }
 
-  /* On a phone it takes the mode button's place, as far from ‹ ⌂ › as that stands: nothing beside it
-     belongs to the view it leaves but them. */
-  .day-way-back.in-row.alone {
+  /* Without room for both it takes the mode button's place, as far from ‹ ⌂ › as that stands: nothing
+     beside it belongs to the view it leaves but them. */
+  .day-way-back.alone {
     margin-inline-end: 8px;
   }
 
   /* As tight as the mode button's pictogram stands on a narrower one still (styles/mode-menu.ts),
      and no control answers a press meant for its neighbor. */
-  .tight .day-way-back.in-row.alone {
+  .tight .day-way-back.alone {
     margin-inline-end: 4px;
   }
 
-  .tight .day-way-back.in-row.alone::before {
+  .tight .day-way-back.alone::before {
     inset-inline: 0 -2px;
   }
 
@@ -116,97 +90,104 @@ export const openedDayStyles: CSSResult = css`
     inset-inline-start: -2px;
   }
 
+  /* Its arrow alone, where its words have no room. They stay, unseen, for the card to measure. */
+  .day-way-back.brief {
+    min-width: 36px;
+    padding-inline: 10px;
+  }
+
+  .day-way-back.brief > span {
+    position: absolute;
+    visibility: hidden;
+  }
+
   /* Nothing after it to be set off from. */
-  .day-way-back.in-row:last-child {
+  .day-way-back:last-child {
     margin-inline-end: 0;
   }
 
-  .day-way-back.in-row:is(.alone, :last-child)::after {
+  .day-way-back:is(.alone, :last-child)::after {
     content: none;
   }
 
-  .large-controls .day-way-back.in-row {
-    min-height: 36px;
+  .large-controls .day-way-back::before {
+    inset-block: -6px;
   }
 
   @media (hover: hover) {
-    .day-way-back.in-row:hover {
+    .day-way-back:hover {
       background: color-mix(in srgb, var(--primary-color) 22%, var(--calendar-card-toolbar-fill));
     }
   }
 
-  .day-way-back.in-row:active {
+  .day-way-back:active {
     background: color-mix(in srgb, var(--primary-color) 30%, var(--calendar-card-toolbar-fill));
   }
 
   /* Without color-mix() the toolbar's gray, ringed in the color it would be tinted with. */
   @supports not (color: color-mix(in srgb, red, blue)) {
-    .day-way-back.in-row {
+    .day-way-back {
       background: rgba(128, 128, 128, 0.18);
       box-shadow: inset 0 0 0 1px var(--primary-color);
+      color: var(--primary-text-color);
     }
 
-    .day-way-back.in-row::after {
+    .day-way-back::after {
       background: rgba(128, 128, 128, 0.4);
     }
 
     @media (hover: hover) {
-      .day-way-back.in-row:hover {
+      .day-way-back:hover {
         background: rgba(128, 128, 128, 0.26);
       }
     }
 
-    .day-way-back.in-row:active {
+    .day-way-back:active {
       background: rgba(128, 128, 128, 0.34);
     }
   }
 
   .day-way-back > svg {
     flex: none;
-    width: 16px;
-    height: 16px;
-    fill: currentColor;
-  }
-
-  .day-way-back.in-row > svg {
     width: 1.07em;
     height: 1.07em;
+    fill: currentColor;
   }
 
   .day-way-back:dir(rtl) > svg {
     transform: scaleX(-1);
   }
 
-  .day-way-back > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* Without the toolbar's heading it stands on a line of its own, under the title and over the
-     day's date. */
-  .header-container > .day-way-back {
-    clear: both;
-    margin-block: calc((1.2 * var(--calendar-card-text-em, 1em) - 32px) / 2 - 6px)
-      calc((1.2 * var(--calendar-card-text-em, 1em) - 32px) / 2 + 6px);
-  }
-
-  /* On a wide card at the end of the title's own line instead, which it shares. */
-  .header-container:has(> .day-way-back.in-row) {
+  /* Without a toolbar it stands at the end of the title's line, which it shares, and on a card without
+     a title at the end of a line just as tall as it takes. */
+  .header-container:has(> .day-way-back) {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
-    gap: 16px;
+    justify-content: flex-end;
+    column-gap: 16px;
   }
 
-  .header-container:has(> .day-way-back.in-row) > :first-child {
+  .header-container:has(> .day-way-back) > .card-header {
     flex: 1 1 0;
     min-width: 0;
   }
 
-  .header-container > .day-way-back.in-row {
-    align-self: flex-start;
-    min-height: 32px;
-    margin-block: 0;
+  .header-container > .day-way-back {
+    margin-inline-end: 0;
+  }
+
+  /* Centered on the title's first line. */
+  .card-header + .day-way-back {
+    margin-block: calc((32px - var(--calendar-card-heading-control, 24px)) / 2);
+  }
+
+  .card-header-placeholder + .day-way-back {
+    margin-block: 0 4px;
+  }
+
+  .header-container:has(> .day-way-back) > .now-next {
+    flex: 0 0 100%;
   }
 
   /* ----- The day in the heading ----- */
@@ -214,7 +195,6 @@ export const openedDayStyles: CSSResult = css`
   .toolbar-day {
     display: flex;
     align-items: center;
-    gap: 10px;
     min-width: 0;
   }
 
@@ -232,20 +212,23 @@ export const openedDayStyles: CSSResult = css`
     align-content: flex-start;
     gap: 0 10px;
     min-width: 0;
-    height: 24px;
+    height: var(--calendar-card-heading-control, 24px);
+    margin-block: calc(
+      (var(--calendar-card-heading-line, 24px) - var(--calendar-card-heading-control, 24px)) / 2
+    );
     overflow: hidden;
     color: var(--secondary-text-color);
     font-size: var(--ha-font-size-m, 14px);
-    line-height: 24px;
+    line-height: var(--calendar-card-heading-control, 24px);
     white-space: nowrap;
   }
 
-  /* A first line always keeps what comes first on it, so nothing does, and takes no room for it: the
-     week number too wraps where it has none, rather than stand cut under the way back. */
+  /* A first line always keeps what comes first on it, so nothing does: the week number too wraps where
+     it has no room, rather than stand cut under the way back, and with it goes the gap after the date,
+     whose last pixels that would take. */
   .day-facts::before {
     width: 0;
-    height: 24px;
-    margin-inline-end: -10px;
+    height: var(--calendar-card-heading-control, 24px);
     content: '';
   }
 
@@ -559,10 +542,6 @@ export const openedDayStyles: CSSResult = css`
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {
-    .day-way-back {
-      color: var(--primary-text-color);
-    }
-
     @media (hover: hover) {
       .day-opens-apart:hover {
         background-image: linear-gradient(

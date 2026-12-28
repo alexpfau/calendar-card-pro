@@ -98,8 +98,16 @@ export class DatePicker extends Shell.PopoverShell {
     this._day = this._inRange(params.date) ? params.date : startOfDay(new Date());
     this._level = 'days';
     this._onClosed = params.attach?.(() => this.closeDialog());
-    this._wantOpen = true;
-    this.requestUpdate();
+    // One beside a form's field is the form's to close.
+    if (params.embedded) {
+      this._wantOpen = true;
+      this.requestUpdate();
+    } else this._opens();
+  }
+
+  /** Whether it is playing its way out, and counts as closed for whoever opened it. */
+  public get isClosing(): boolean {
+    return this._closing;
   }
 
   /** The dialog manager's Back action cancels without picking a day. */
