@@ -83,11 +83,13 @@ export function standOnce(
       if (free.length > 0) stands.later = elsewhere(date, 'later');
       return { ...once.row, ...source, _standsOnce: stands };
     });
-    return { ...day, events };
+    // The same day where nothing on it is another, so that what is drawn of it stays.
+    return events.every((event, at) => event === day.events[at]) ? day : { ...day, events };
   });
   for (const [date, events] of later) {
-    const day = drawn.find((each) => keyOf(each) === date);
-    if (day) day.events = [...day.events.filter((event) => !event._isEmptyDay), ...events];
+    const at = drawn.findIndex((each) => keyOf(each) === date);
+    const own = drawn[at]?.events.filter((event) => !event._isEmptyDay);
+    if (own) drawn[at] = { ...drawn[at], events: [...own, ...events] };
     else {
       const free = EventUtils.emptyDay(FormatUtils.parseAllDayDate(date), config, language, hass);
       drawn.push({ ...free, events });

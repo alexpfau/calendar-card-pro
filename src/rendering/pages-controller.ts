@@ -1087,6 +1087,14 @@ export class PagesController {
     if (ring && ring.page !== page) this._host.settleSearchRing();
   }
 
+  /** Takes back a page asked for that is still to come: a reader goes on in the days that are there. */
+  stayOnPage(): void {
+    if (this.pageRequested === this.pageShown || this._host.isBeingEdited()) return;
+    this.requestPage(this.pageShown);
+    this._host.requestUpdate();
+    this.loadPage();
+  }
+
   /**
    * Loads the page asked for: drawn from its cache at once when there is one, fetched when it
    * is due or missing. Home after a calendar changed while the card was away is fetched.

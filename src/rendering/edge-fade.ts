@@ -200,6 +200,12 @@ function tell(named: Element): string {
   return said;
 }
 
+/**
+ * How far a region is scrolled from where it rests on a whole row, for one whose top has no fade there:
+ * it grows with the row that is cut.
+ */
+export const offRest = new WeakMap<Element, () => number>();
+
 /** The language the regions of each root describe themselves in (`speakEdges`). */
 const languages = new WeakMap<Node, () => string>();
 
@@ -450,7 +456,12 @@ class Region {
     const top = m.maxY ? this._element.scrollTop : 0;
     const from = m.maxX ? Math.abs(this._element.scrollLeft) : 0;
     const near = this._near;
-    const now = [top, m.maxY - top, from, m.maxX - from];
+    const now = [
+      Math.min(top, offRest.get(this._element)?.() ?? top),
+      m.maxY - top,
+      from,
+      m.maxX - from,
+    ];
     let same = true;
     for (let at = 0; at < 4; at += 1) {
       const length = Math.min(now[at], FADE);
@@ -547,7 +558,7 @@ class Region {
             : Math.min(m.longX, this._roomX);
         const kept =
           side === 'top'
-            ? (m.before ?? Infinity)
+            ? Math.min(m.before ?? Infinity, offRest.get(this._element)?.() ?? Infinity)
             : side === 'bottom'
               ? (m.after ?? Infinity)
               : m[(side === 'right') === m.rtl ? 'lead' : 'trail'];

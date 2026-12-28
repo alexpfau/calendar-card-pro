@@ -33,6 +33,8 @@ export interface SummaryHost {
   isConnected(): boolean;
   renderRoot(): HTMLElement | DocumentFragment;
   requestUpdate(): void;
+  /** Whether the days scroll on without an end, so that only those around the reader are drawn. */
+  summaryRuns(): boolean;
 }
 
 /** Where the date stands above its items, since the line beside it would be too short. */
@@ -138,7 +140,7 @@ export class SummaryController {
   private _texts = new Map<string, number>();
   private _gap = 0;
   /** The date each event without room on its first day was given. */
-  private _places: ReadonlyMap<string, string> = new Map();
+  private _places = new Map<string, string>();
   /** Whether a day was laid out anew since. */
   private _unsettled = false;
 
@@ -164,6 +166,11 @@ export class SummaryController {
     }
     this._fit(drawn);
     this._watch(drawn[0].line);
+  }
+
+  /** The dates events were given, the same object until one moves. */
+  get places(): ReadonlyMap<string, string> {
+    return this._places;
   }
 
   /** The date an event that stands once was given in place of its first in view, by its key. */
@@ -193,6 +200,17 @@ export class SummaryController {
       return { button: more, day: new Date(line.calendarCardSummary.day) };
     }
     return null;
+  }
+
+  /**
+   * Forgets where events stood that are no longer held.
+   *
+   * @param days - The days held
+   */
+  keepPlaces(days: ReadonlyArray<Types.EventsByDay>): void {
+    if (this._places.size === 0) return;
+    const held = new Set(days.flatMap(({ events }) => events.map((each) => each._standsOnce?.key)));
+    for (const key of this._places.keys()) if (!held.has(key)) this._places.delete(key);
   }
 
   /** Stops watching. */
@@ -337,6 +355,11 @@ export class SummaryController {
       const { rows, tight } = SummaryFit.planDay(sizes, room);
       return tight ? at === (room.keep[0] ?? 0) : rows.flat().some(({ item }) => item === at);
     };
+    // One whose first day isn't drawn by now stays where it went from there.
+    const keyOn = (element: HTMLElement) => (element as LaterElement).calendarCardOnce?.key ?? '';
+    const drawn = new Set(days.flatMap(({ own }) => own.map(keyOn)));
+    const isRun = this._host.summaryRuns();
+    const kept = new Map([...this._places].filter(([key]) => isRun && !drawn.has(key)));
     const homeless: LaterElement[] = [];
     const taken = new Map(
       days.map((day, at) => {
@@ -348,14 +371,19 @@ export class SummaryController {
         });
         homeless.push(...without);
         const gone = without.map((element) => element.previousElementSibling);
-        const stays = day.own.filter((element) => !gone.includes(element));
+        const stays = [
+          ...day.own.filter((element) => !gone.includes(element)),
+          ...day.elements.filter(
+            (element) => element.dataset.once === 'came' && kept.has(keyOn(element)),
+          ),
+        ];
         return [dateOf(day), { sizes: stays.map(sizeOf), room: roomFor(stays) }] as const;
       }),
     );
     // A day that isn't drawn has nothing on it.
     const [{ room: any }] = taken.values();
     const free = { sizes: [], room: { ...any, beyond: false, mark: 0, keep: [], last: [] } };
-    const places = new Map<string, string>();
+    const places = new Map(kept);
     for (const element of homeless) {
       const { key, days: dates } = element.calendarCardOnce!;
       for (const date of dates) {
@@ -368,9 +396,9 @@ export class SummaryController {
         break;
       }
     }
-    const before = this._places;
+    if (JSON.stringify([...this._places]) === JSON.stringify([...places])) return false;
     this._places = places;
-    return JSON.stringify([...before]) !== JSON.stringify([...places]);
+    return true;
   }
 
   /** What a day's snippets have to fit into. */

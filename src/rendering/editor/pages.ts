@@ -264,6 +264,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['layout:list.start', E],
           ['layout:list.modes', A],
           ['layout:list.lines', A],
+          ['layout:list.summary_scroll', A],
           ['layout:time_grid.start', E],
           ['layout:time_grid.modes', A],
           ['layout:month.start', E],

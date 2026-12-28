@@ -27,6 +27,8 @@ Any CSS length does, such as `600px`, `40rem`, `80dvh` or a `calc()`, and a numb
 
 - **On a Sections dashboard,** the rows chosen in the dashboard's **Layout** tab win over all of these.
 - **To fill the screen** in a panel view: `card_height: calc(100dvh - var(--header-height, 56px))`.
+- **A Summary** in a set height [scrolls on through the days](/features/summary-view#scrolling-through-the-days). Under a
+  maximum alone it stays as tall as the days of `days_to_show`.
 - **A list that unfolds** has [heights of its own](/features/list-view#compact-expanded-heights).
 
 In the visual editor it is **Card Height**, on **Size & Spacing**.
