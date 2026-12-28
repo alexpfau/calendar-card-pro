@@ -1105,6 +1105,19 @@ describe('a web address in a to-do’s notes', () => {
     expect(plain.querySelector('.todo-body')!.localName).toBe('button');
   });
 
+  it('fades beside the (i) on its title’s line alone, as a row without one does', async () => {
+    const { card } = await linked();
+    const media = vi.spyOn(window, 'matchMedia');
+    onTestFinished(() => media.mockRestore());
+    media.mockReturnValue({ matches: true } as MediaQueryList);
+    for (const uid of ['p1', 'd1']) {
+      const drawn = row(card, CHORES, uid)!;
+      drawn.dispatchEvent(new PointerEvent('pointerenter'));
+      const body = drawn.querySelector<HTMLElement>('.todo-body')!;
+      expect(body.style.getPropertyValue('--todo-fade-until'), uid).toBe('0px');
+    }
+  });
+
   it('takes a press for itself, while one beside it edits the row, its notes as text', async () => {
     const { at, card } = await linked();
     const drawn = () => row(card, CHORES, 'p1')!;

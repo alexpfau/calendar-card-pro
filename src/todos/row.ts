@@ -306,6 +306,8 @@ export function rowTemplate(
       data-key=${row.key}
       aria-busy=${busy ? 'true' : nothing}
       style="--calendar-card-todo-ring:${list.ring}"
+      @pointerenter=${options.info ? markTitleLine : nothing}
+      @focusin=${options.info ? markTitleLine : nothing}
       @focusout=${options.info ? stillOnBlur : nothing}
     >
       ${
@@ -455,11 +457,11 @@ export function holdInfo(ev: PointerEvent): void {
 export function markTitleLine(ev: Event): void {
   // Only a fine pointer that hovers slides anything (styles.ts).
   if (!window.matchMedia?.(SLIDES).matches) return;
-  const button = (ev.currentTarget as Element).querySelector<HTMLElement>('.todo-body');
-  const words = button?.querySelector('.todo-title');
-  if (!button || !words) return;
-  const end = words.getBoundingClientRect().bottom - button.getBoundingClientRect().top;
-  button.style.setProperty('--todo-fade-until', `${Math.round(end)}px`);
+  const inside = (ev.currentTarget as Element).querySelector<HTMLElement>('.todo-body');
+  const words = inside?.querySelector('.todo-title');
+  if (!inside || !words) return;
+  const end = words.getBoundingClientRect().bottom - inside.getBoundingClientRect().top;
+  inside.style.setProperty('--todo-fade-until', `${Math.round(end)}px`);
 }
 
 /**
