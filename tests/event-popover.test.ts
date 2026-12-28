@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { choiceAt, choose } from './helpers/choice';
 import { declarations } from './helpers/css-declarations';
 import { openEventDatePicker, pickEventDate } from './helpers/event-date-picker';
+import { labelsAlike } from './helpers/field-labels';
 import { fakePinch, fakeViewport } from './helpers/visual-viewport';
 import type * as Types from '../src/config/types';
 import { PLACES_STORAGE_KEY, resetMapTilesToken } from '../src/interaction/event-map';
@@ -1978,6 +1979,25 @@ describe('an event that counts its years', () => {
     expect(popover.root.textContent).not.toMatch(/YEAR=/);
   });
 
+  it('draws the year’s label as every other field’s, its times folded or open', async () => {
+    const { root, press } = await open(params());
+    expect(labelsAlike(root, 'folded')).toEqual(['Since', 'Calendar']);
+    await press(root.querySelector('button.time')!);
+    expect(labelsAlike(root, 'open')).toEqual([
+      'All day',
+      'Start',
+      'End',
+      'Repeat',
+      'End',
+      'Since',
+      'Calendar',
+    ]);
+    await press(root.querySelector('button.done')!);
+    expect(labelsAlike(root, 'folded again')).toEqual(['Since', 'Calendar']);
+    const read = await open(params({ canEdit: false }));
+    expect(labelsAlike(read.root, 'read only')).toEqual(['Since', 'Calendar']);
+  });
+
   it('shows the same where the event can’t be edited', async () => {
     const popover = await open(params({ canEdit: false }));
     const { root } = popover;
@@ -3178,7 +3198,7 @@ describe('its fields, in a to-do’s order', () => {
     const of = (selector: string, property: string) =>
       rules.find((rule) => rule.selectors.includes(selector) && rule.property === property)?.value;
     expect(of('.bounds', 'display')).toBe('grid');
-    expect(of('.bounds', 'grid-template-columns')).toBe('27px minmax(0, auto) minmax(0, 1fr)');
+    expect(of('.bounds', 'grid-template-columns')).toBe('28px minmax(0, auto) minmax(0, 1fr)');
     // The rows' boxes are gone, so their parts are the grid's own.
     expect(of('.bounds > .row', 'display')).toBe('contents');
   });

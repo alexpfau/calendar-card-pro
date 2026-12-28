@@ -3643,9 +3643,9 @@ export class EventPopover extends Shell.PopoverShell {
        room for "Beginn", "Début" and "Początek" at the popover's width (backlog item 934). */
     .bounds {
       display: grid;
-      grid-template-columns: 27px minmax(0, auto) minmax(0, 1fr);
+      grid-template-columns: 28px minmax(0, auto) minmax(0, 1fr);
       align-items: center;
-      gap: 8px 3px;
+      gap: 8px 2px;
     }
     .bounds > .row {
       display: contents;

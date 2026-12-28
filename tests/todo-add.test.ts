@@ -17,6 +17,7 @@ import { declarations } from './helpers/css-declarations';
 import { pressDaySpace } from './helpers/day-space';
 import { storedChoices } from './helpers/device-choice';
 import { openEventDatePicker, pickEventDate } from './helpers/event-date-picker';
+import { labelsAlike } from './helpers/field-labels';
 import { headingDatePicker } from './helpers/heading-date-picker';
 import { pickView } from './helpers/pick-view';
 import { dueRow, dueWords } from './helpers/todo-due';
@@ -1430,32 +1431,6 @@ describe('the labels of the form’s fields', () => {
     toolbar: { show: true },
   };
 
-  /**
-   * Every label drawn: whatever words follow a field's icon, by the markup alone, so a label with a
-   * class of its own is found too. A due or an event's time is no label (`.when`), nor is a place.
-   */
-  const labels = (root: ShadowRoot) =>
-    [...root.querySelectorAll('.cell .field-icon')]
-      .map((icon) => icon.nextElementSibling as HTMLElement)
-      .filter((each) => text(each) && !each.matches('.text') && !each.querySelector('.when'))
-      .map((each) => {
-        const { fontSize, fontWeight, fontFamily } = getComputedStyle(each);
-        return { words: text(each)!, font: `${fontSize} ${fontWeight} ${fontFamily}` };
-      });
-
-  /** The labels drawn, once each one is held to the panel's own text. */
-  const alike = (root: ShadowRoot, state: string) => {
-    const panel = getComputedStyle(root.querySelector('.panel')!);
-    const font = `${panel.fontSize} ${panel.fontWeight} ${panel.fontFamily}`;
-    expect(panel.fontSize).toBe('15px');
-    const drawn = labels(root);
-    expect(
-      drawn.filter((each) => each.font !== font),
-      state,
-    ).toEqual([]);
-    return drawn.map((each) => each.words);
-  };
-
   it('draws every one in the panel’s own text, on, off, open and folded', async () => {
     const at = home();
     const card = await mount(PROFILES_CARD, at);
@@ -1467,24 +1442,30 @@ describe('the labels of the form’s fields', () => {
       await settle([popover, card]);
     };
     const rest = ['List', 'Priority', 'Assigned to'];
-    expect(alike(root, 'no due date')).toEqual(['Due date', ...rest]);
+    expect(labelsAlike(root, 'no due date')).toEqual(['Due date', ...rest]);
     await click('.todo-due .switch');
-    expect(alike(root, 'a due date')).toEqual(['Due date', 'Time', ...rest]);
+    expect(labelsAlike(root, 'a due date')).toEqual(['Due date', 'Time', ...rest]);
     await click('.todo-due .switch', 1);
-    expect(alike(root, 'a time')).toEqual(['Due date', 'Time', ...rest]);
+    expect(labelsAlike(root, 'a time')).toEqual(['Due date', 'Time', ...rest]);
     await click('.todo-due button.done');
-    expect(alike(root, 'folded')).toEqual(rest);
+    expect(labelsAlike(root, 'folded')).toEqual(rest);
 
     modeButton(root, 'Event').click();
     await settle([popover, card]);
-    expect(alike(root, 'an event')).toEqual(['Calendar']);
+    expect(labelsAlike(root, 'an event')).toEqual(['Calendar']);
     await click('button.cell.time');
-    expect(alike(root, 'its times')).toEqual(['All day', 'Start', 'End', 'Repeat', 'Calendar']);
+    expect(labelsAlike(root, 'its times')).toEqual([
+      'All day',
+      'Start',
+      'End',
+      'Repeat',
+      'Calendar',
+    ]);
     choose(root, '.bounds ~ .row', 'monthly');
     await settle([popover, card]);
-    expect(alike(root, 'repeating')).toHaveLength(8);
+    expect(labelsAlike(root, 'repeating')).toHaveLength(8);
     await click('.time .switch');
-    expect(alike(root, 'all day')).toHaveLength(8);
+    expect(labelsAlike(root, 'all day')).toHaveLength(8);
   });
 
   it('draws them so in a to-do’s details', async () => {
@@ -1494,12 +1475,12 @@ describe('the labels of the form’s fields', () => {
     const popover = await shown(card, at);
     const root = popover.shadowRoot!;
     const rest = ['List', 'Priority', 'Assigned to'];
-    expect(alike(root, 'undated')).toEqual(['Due date', ...rest]);
+    expect(labelsAlike(root, 'undated')).toEqual(['Due date', ...rest]);
     dueRow(root)!.click();
     await settle([popover, card]);
-    expect(alike(root, 'open')).toEqual(['Due date', ...rest]);
+    expect(labelsAlike(root, 'open')).toEqual(['Due date', ...rest]);
     root.querySelector<HTMLElement>('.todo-due .switch')!.click();
     await settle([popover, card]);
-    expect(alike(root, 'dated')).toEqual(['Due date', 'Time', ...rest]);
+    expect(labelsAlike(root, 'dated')).toEqual(['Due date', 'Time', ...rest]);
   });
 });
