@@ -3607,13 +3607,14 @@ export class EventPopover extends Shell.PopoverShell {
       gap: 8px;
     }
     /* An open editor's row is a field row too (backlog item 827): its icon, its label at the
-       start, and its control toward the end. */
+       start, and its control toward the end. A label is the panel's text in every row, open or
+       closed, so neither this rule nor any other sets its size (backlog item 1027); only the
+       fields' own are a step smaller. */
     .row {
       display: grid;
       grid-template-columns: 20px minmax(0, auto) minmax(0, 1fr);
       align-items: center;
       gap: 10px;
-      font-size: 14px;
     }
     .row > :last-child {
       justify-self: end;
@@ -3634,16 +3635,17 @@ export class EventPopover extends Shell.PopoverShell {
       align-items: center;
       justify-content: flex-end;
       gap: 6px 4px;
+      font-size: 14px;
     }
     /* Start and End share their columns, so their fields have the same room: a date and its time
        stand on one line in both or in neither. The label's column is as wide as the longer label,
        nearer its fields than a row's to its control, which with the fields' own spacing leaves
-       room for "Beginn" and "Début" at the popover's width (backlog item 934). */
+       room for "Beginn", "Début" and "Początek" at the popover's width (backlog item 934). */
     .bounds {
       display: grid;
-      grid-template-columns: 24px minmax(0, auto) minmax(0, 1fr);
+      grid-template-columns: 28px minmax(0, auto) minmax(0, 1fr);
       align-items: center;
-      gap: 8px 6px;
+      gap: 8px 2px;
     }
     .bounds > .row {
       display: contents;
