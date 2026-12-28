@@ -7,6 +7,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { aroundTitle } from './around-title';
 import { $, ANNA, CHORES, type Card, home, mount, useDockMonthHarness, widen } from './dock-month';
 import { shardIndices, shardOf } from './file-shards';
 import { settle } from './zero-impact';
@@ -17,6 +18,8 @@ import * as YearFile from '../../src/year/index';
 export interface Played {
   /** Which part of the card moved. */
   readonly part: string;
+  /** Whether the card's title moved with it, or stood still, all else in the part moving. */
+  readonly title: 'along' | 'still';
   /** From where, and how visible. */
   readonly from: string;
   readonly ms: number;
@@ -26,28 +29,79 @@ export interface Played {
   readonly over: string;
 }
 
-let played: Played[] = [];
+let played: Group[] = [];
 let calm = false;
+/** What plays, or waits to, and on what. */
+let live: Array<{ on: Element; motion: Pick<Animation, 'playState' | 'currentTime'> }> = [];
+
+/**
+ * Puts the card's title somewhere, as a layout would: where it starts, and, while a motion that carries
+ * it is at its start, as far off as a slide begins.
+ *
+ * @param place - Where it is laid out, in from the card's left and top edges, 400 px wide
+ */
+export function placeTitle(
+  place: (title: Element) => { left: number; width: number; top?: number },
+): void {
+  const read = Element.prototype.getBoundingClientRect;
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    if (this.localName === 'ha-card') return new DOMRect(0, 0, 400, 300);
+    if (!this.classList.contains('card-header')) return read.call(this);
+    const { left, width, top = 65 } = place(this);
+    const slides = live.some(
+      ({ on, motion }) =>
+        on.contains(this) && motion.playState === 'paused' && motion.currentTime === 0,
+    );
+    return new DOMRect(left + (slides ? 20 : 0), top, width, 17);
+  });
+}
+
+/** Has every motion that waits for its first frame begin. */
+export const letBegin = (): void => {
+  for (const { motion } of live) {
+    if (motion.playState === 'paused') Object.assign(motion, { playState: 'running' });
+  }
+};
 
 /** Asks for less motion from here on, to the end of the test. */
 export const askForLess = (): void => void (calm = true);
 
 const PARTS = ['todo-view', 'todo-dock', 'content-container'];
 
-/** Notes what plays on a part of the card's body; what plays on anything else is no change of view. */
+/** What moved as one so far, with the pieces it moved in. */
+interface Group extends Omit<Played, 'title'> {
+  readonly body: Element;
+  readonly pieces: Element[];
+}
+
+/**
+ * Notes what plays on a part of the card's body, or on the pieces of one around the title; what plays on
+ * anything else is no change of view.
+ */
 function animate(this: Element, frames: Keyframe[], options: KeyframeAnimationOptions): Animation {
-  const part = PARTS.find((name) => this.classList.contains(name));
-  let entry: Played | undefined;
-  if (part) {
-    entry = {
-      part,
-      from: `${frames[0].transform ?? 'in place'} at ${frames[0].opacity}`,
-      ms: options.duration as number,
-      easing: options.easing!,
-      held: false,
-      over: layoutOf((this.getRootNode() as ShadowRoot).host as Card),
-    };
-    played.push(entry);
+  const body = this.closest('ha-card > :is(.todo-view, .todo-dock, .content-container)');
+  const title = body?.querySelector('.card-header');
+  const whole =
+    PARTS.some((name) => this.classList.contains(name)) && !this.closest('.todo-calendar');
+  let entry: Group | undefined;
+  if (body && (whole || (title && aroundTitle(body).includes(this)))) {
+    const from = `${frames[0].transform ?? 'in place'} at ${frames[0].opacity}`;
+    const last = played[played.length - 1];
+    if (last?.body === body && last.from === from && !last.pieces.includes(this)) entry = last;
+    else {
+      entry = {
+        body,
+        pieces: [],
+        part: PARTS.find((name) => body.classList.contains(name))!,
+        from,
+        ms: options.duration as number,
+        easing: options.easing!,
+        held: false,
+        over: layoutOf((this.getRootNode() as ShadowRoot).host as Card),
+      };
+      played.push(entry);
+    }
+    entry.pieces.push(this);
   }
   const motion = {
     playState: 'running',
@@ -60,6 +114,7 @@ function animate(this: Element, frames: Keyframe[], options: KeyframeAnimationOp
     play: () => void (motion.playState = 'running'),
     finished: new Promise(() => {}),
   };
+  live.push({ on: this, motion: motion as (typeof live)[number]['motion'] });
   return motion as unknown as Animation;
 }
 
@@ -69,6 +124,7 @@ export function useViewMotion(): void {
   beforeEach(() => {
     played = [];
     calm = false;
+    live = [];
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: calm && query.includes('prefers-reduced-motion: reduce'),
       addEventListener: () => {},
@@ -98,6 +154,7 @@ const MODES: Readonly<Record<Entry, ReadonlyArray<string>>> = {
 export const card$ = (lists: 'open' | 'closed' | 'none', extra: Record<string, unknown> = {}) => ({
   entities: undefined,
   config_version: 8,
+  title: 'Family',
   profiles: [
     { name: 'Anna', calendars: [ANNA], ...(lists !== 'none' && { todo_lists: [CHORES] }) },
   ],
@@ -133,7 +190,22 @@ export const pickMode = async (card: Card, mode: string) => {
   await rest(card);
   return row !== null;
 };
-export const taken = () => played.splice(0);
+export const taken = (): Played[] =>
+  played.splice(0).map(({ body, pieces, part, ...rest }) => {
+    const title = body.querySelector('.card-header');
+    const still = !title || !pieces.some((piece) => piece.contains(title));
+    // The days alone, beside lists that stand.
+    const alone = pieces.length === 1 && pieces[0].classList.contains('content-container');
+    // Around the title, all of the part has to move.
+    if (title && still && !alone) {
+      expect(new Set(pieces)).toEqual(new Set(aroundTitle(body)));
+    }
+    return {
+      part: alone ? 'content-container' : part,
+      title: still ? 'still' : 'along',
+      ...rest,
+    };
+  });
 
 /**
  * What stands in the card's body, by what it is drawn of, and the mode the menu marks beside it: List
@@ -235,6 +307,7 @@ async function walk(card: Card, offered: ReadonlyArray<string>, pairs: Pairs): P
     const side = Math.sign(ENTRIES.indexOf(at[0]) - ENTRIES.indexOf(from[0]));
     const rule: Played = {
       part: whole ? now : 'content-container',
+      title: 'still',
       from: side === 0 ? 'in place at 0.25' : slide(side * 20),
       ...ARRIVAL,
       over: at[0],
