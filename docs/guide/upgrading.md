@@ -48,10 +48,7 @@ time_grid:
   lanes_switch: false # lanes stay as you set them, in every layout; viewers can't change them
   days:
     min_days_to_show: 2 # with several days, a list again where two of them have no room
-month:
-  scroll: 'off' # weeks, and the list beside a month, turn page by page
-  day_list:
-    narrow_scroll: 'off' # one day at a time under a small month, on a wide card and at full size too
+scroll: 'off' # a list with a height ends at days_to_show, and a month's weeks and days turn page by page
 overlay:
   day_tap_action:
     action: add-event # at full size, a tap beside a date adds an event; the date opens the day
@@ -71,7 +68,7 @@ The toolbar names the layouts anew, and has one button more. A card without a to
   [ways to draw it](/features/header-toolbar#choosing-how-a-layout-is-drawn), the number of days or weeks,
   and [lanes](/features/lanes): on or off, and [who has one](/features/header-toolbar#choosing-who-has-a-lane). `toolbar → mode_button: false` removes it.
 - **[Summary](/features/summary-view)** is new, Agenda's third mode, with a line or a few for each day. On a card with a set
-  height it [scrolls on through the days](/features/summary-view#scrolling-through-the-days), whatever `days_to_show` says.
+  height it [scrolls on](/features/layout-appearance#scrolling-on), as a List does now.
 - **[Year](/features/year-view)** is new. Nothing of it loads until someone opens it. To leave it out, name
   the others in `views`. A card that names its layouts in `view_switcher_layouts` never gets it by itself.
 - **To-dos has another pictogram,** a clipboard. On a phone it stands beside the button the other layouts fold into, and has
@@ -104,6 +101,11 @@ Days open with a press now, which did nothing on most cards before.
 
 Both keep their look but for long events, low cards, lanes and dates at the top of a List's days. Columns are called Day Cards now.
 
+- **A List with a height [scrolls on](/features/layout-appearance#scrolling-on).** A `card_height`, a `height`, the rows of a
+  Sections dashboard and full size are filled with days, back and forward without an end, where the list stopped at the last
+  of its `days_to_show`. So a card with a height and `days_to_show: 1` shows tomorrow too. `scroll: 'off'` ends the list there
+  again.
+- **On a phone** such a list still ends at the last of its days, and then the page scrolls.
 - **Each day of a long event says which one it is,** "Day 2 of 3" in place of "All day", where a card shows the event
   [on every day](/features/multi-day-events#how-each-day-is-shown): in Day Cards, and in a List with
   `split_multiday_events: true`. To hide the time on an all-day trip's days, write
@@ -163,6 +165,8 @@ Every month looks much as before, with a few more events named on a low card.
   a week from November 30 reads December.
 - **Beside open to-do lists,** a card narrower than about 870 pixels draws the month small as before, and the list under
   it now goes on day after day. `month → scroll: 'off'` shows one day at a time there too.
+- **In a height you gave it,** or the rows of a Sections dashboard, the list under a narrow month goes on as well, but for a
+  phone. The same line keeps it to one day.
 - **A month too low for its days** in a Sections dashboard, a panel view or full size is drawn small, with
   [the list of its days](/features/month-view#day-list) beside or under it.
 - **[Week numbers](/features/month-view#week-numbers)** no longer make the month narrow sooner: it is wide from
@@ -176,7 +180,8 @@ Full size remembers more, and a press on a day does something else there.
   as `overlay` says.
 - **A tap on a day opens the day,** where it added an event. Grid's hours still add. The action `add-event` under
   `overlay → day_tap_action` brings the old way back.
-- **On a phone, the list under a month** goes on from day to day. `narrow_scroll: 'off'` shows one day at a time.
+- **On a phone, the list under a month** goes on from day to day. `scroll: 'off'` under `month → day_list` shows one day at
+  a time.
 
 ### Everywhere
 

@@ -170,18 +170,12 @@ export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
       full_month: { view: 'month', own: [], skips: ['scroll'] },
       weeks: { view: 'month', own: ['count'] },
       // The small month and its list, at every width; its heights are the narrow month's.
-      day_list: { view: 'month', own: ['narrow_scroll', ...NARROW_CARD_KEYS] },
+      day_list: { view: 'month', own: NARROW_CARD_KEYS },
     },
     opens: 'full_month',
     shared: [
       'weather',
-      ...without(MONTH_ONLY_KEYS, [
-        'start',
-        'modes',
-        'weeks',
-        'narrow_scroll',
-        ...NARROW_CARD_KEYS,
-      ]),
+      ...without(MONTH_ONLY_KEYS, ['start', 'modes', 'weeks', ...NARROW_CARD_KEYS]),
     ],
     frame: FRAME,
   },

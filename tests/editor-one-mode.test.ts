@@ -457,7 +457,6 @@ describe('one mode of a layout, edited by itself', () => {
       'agenda.summary.height',
       'agenda.summary.lines',
       'agenda.summary.max_height',
-      'month.day_list.narrow_scroll',
       'month.weeks.count',
       'time_grid.day.height',
       'time_grid.day.max_height',

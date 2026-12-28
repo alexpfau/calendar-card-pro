@@ -159,6 +159,7 @@ import * as DialogsLoader from './utils/dialogs-loader';
 import { editorModuleUrl } from './utils/editor-url';
 import * as EntityColors from './utils/entity-colors';
 import * as EventUtils from './utils/events';
+import * as EventsRoom from './utils/events-room';
 import { focusIsLostAround } from './utils/focus';
 import { FontProbe } from './utils/font-probe';
 import * as FormatUtils from './utils/format';
@@ -2673,6 +2674,7 @@ class CalendarCardPro extends LitElement {
       offersView: (view) => this._modes.offersView(view),
       overdueOnEntry: () => this._overdueOn('entry'),
       overlayFrame: () => this.overlayFrame,
+      drawnFullSize: () => this.overlayFrame !== undefined || this._previewsFullSize,
       pagePartial: () => this._pagePartial,
       adoptPage: (day) => {
         const adopted = this._pages.adoptPage(day);
@@ -3585,6 +3587,18 @@ class CalendarCardPro extends LitElement {
   private _previewSwitching = false;
   private _previewChoice?: Types.SwitcherEntry;
   private _previewFit?: ViewConfig.ColumnFit;
+
+  /**
+   * Whether the paired editor's preview draws the card as full size does, which it has no overlay for:
+   * no phone's page stands behind it. Nothing of the configuration says so.
+   */
+  setPreviewFullSize(full: boolean): void {
+    if (this._previewsFullSize === full) return;
+    this._previewsFullSize = full;
+    this.requestUpdate();
+  }
+
+  private _previewsFullSize = false;
 
   /**
    * Enables temporary layout switching only in the paired editor preview.
@@ -6050,6 +6064,8 @@ class CalendarCardPro extends LitElement {
     this._stopZoneWatch ??= Zone.onChange(() => this.requestUpdate());
     this._visit.monthAttached();
     this._day.dayAttached();
+    // Put back elsewhere, it needn't draw for anything else.
+    if (this.hasUpdated) this._tellScreenChrome();
     this._carryPendingChoice();
     this._watchIdle();
     // Somebody just opened it, however long ago the last one was closed.
@@ -6139,6 +6155,7 @@ class CalendarCardPro extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     this._onDashboard = undefined;
+    this._placeTold = false;
     this._dropWaitingPress?.();
     // A card removed before it drew waits for nothing: the update it holds runs now, drawing
     // nothing off the page (`shouldUpdate`), its timer ends, and Lit is free to schedule the next
@@ -7888,6 +7905,7 @@ class CalendarCardPro extends LitElement {
       this._adoptLanguage();
       return;
     }
+    if (changedProps.has('layout') || !this._placeTold) this._tellScreenChrome();
     this._readSourcelessChoices();
     this._idleReturn.returnOnReload(this.hasUpdated);
     // Editing ended, which a card just made was never told.
@@ -9024,6 +9042,18 @@ class CalendarCardPro extends LitElement {
       BesideLists.keepsColumns(cardPx, calendarPx),
     );
     return docked && shown ? this._besideSidebar(cardPx, 'list') : cardPx;
+  }
+
+  /** Whether the card said of its place on the dashboard what the screen leaves it there. */
+  private _placeTold = false;
+
+  /** Has a card as tall as the screen end on it in a section too, which starts lower. */
+  private _tellScreenChrome(): void {
+    const property = EventsRoom.SCREEN_CHROME_PROPERTY;
+    this._placeTold = true;
+    if (Sections.standsInSection(this)) {
+      this.style.setProperty(property, `${Constants.UI.SECTIONS_SCREEN_CHROME}px`);
+    } else this.style.removeProperty(property);
   }
 
   /** The declarations a view writes for the card's own height. */

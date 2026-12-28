@@ -29,7 +29,7 @@ const PHONE = 600;
  * a narrow window beside another app is used like one; never by the window's height, which a keyboard
  * takes from, nor by the card's own width, which a wall's narrow column has too.
  *
- * Asked at each use, since a window changes.
+ * Asked at each use, since a window changes; {@link onPhoneChange} tells when.
  *
  * @returns Whether it is
  */
@@ -39,4 +39,48 @@ export function isPhone(): boolean {
   // A page still hidden in an app's web view may say none.
   const sides = [window.innerWidth, width, height].filter((side) => side > 0);
   return Math.min(...sides) < PHONE;
+}
+
+/** Who hears that the window became a phone's or stopped being one, and what it was when last looked at. */
+const hearers = new Set<() => void>();
+let wasPhone = false;
+let lastLook = 0;
+
+/** How long after a window's last change its screen is looked at again, in milliseconds. */
+const SCREEN_FOLLOWS = 250;
+
+const look = (): void => {
+  const phone = isPhone();
+  if (phone === wasPhone) return;
+  wasPhone = phone;
+  for (const changed of [...hearers]) changed();
+};
+
+/** Looks now, and once more after the last change: WebKit says a screen's new size only after the window's. */
+const resized = (): void => {
+  look();
+  clearTimeout(lastLook);
+  lastLook = window.setTimeout(look, SCREEN_FOLLOWS);
+};
+
+/**
+ * Tells as the answer of {@link isPhone} changes, which nothing else need say: a card in a column keeps
+ * its width while the window around it crosses a phone's. All who ask share one listener, which is there
+ * while anybody does.
+ *
+ * @param changed - Hears of it, told once however often it asks
+ * @returns Stops it, to be called as the card leaves the page or no longer goes by a phone
+ */
+export function onPhoneChange(changed: () => void): () => void {
+  if (hearers.size === 0) {
+    wasPhone = isPhone();
+    window.addEventListener('resize', resized);
+  }
+  hearers.add(changed);
+  return () => {
+    if (hearers.delete(changed) && hearers.size === 0) {
+      window.removeEventListener('resize', resized);
+      clearTimeout(lastLook);
+    }
+  };
 }

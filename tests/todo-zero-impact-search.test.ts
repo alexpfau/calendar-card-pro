@@ -54,6 +54,9 @@
  * Whether days scroll on is then one setting, After These Days (backlog item 1022), in place of one each
  * for Column List, Summary and Month: two rows fewer per workspace. Year's own of that kind is another
  * field by name, and Day List Under the Month names its neighbor anew. Nothing else of any row changes.
+ * Day List Under the Month then went, since a height says the same: one row fewer per workspace. After
+ * These Days says what a phone does and leaves its exceptions to the documentation, and Year's own took its
+ * words, After These Months.
  *
  * Every name is invented.
  */

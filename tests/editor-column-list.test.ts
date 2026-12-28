@@ -203,8 +203,8 @@ describe('what does nothing there', () => {
   it('is its days to show, while it scrolls on', async () => {
     const said = async (agenda: Raw, mode?: string) =>
       text((await topic(card(agenda, { toolbar: { show: true } }), 'opening', mode)).shadowRoot!);
-    const own = 'Column List uses this only where it turns page by page.';
-    const all = 'List still goes by it';
+    const own = 'Column List uses Days To Show only where it turns page by page.';
+    const all = 'Column List doesn’t use Days To Show';
     expect(await said({ mode: 'column_list' })).toContain(all);
     expect(await said({}, 'column_list')).toContain(own);
     expect(await said({ column_list: { scroll: 'off' } }, 'column_list')).not.toContain(own);
@@ -265,7 +265,7 @@ describe('what opens in it', () => {
 });
 
 describe('Days To Show', () => {
-  const NOTE = 'Not used by Column List';
+  const NOTE = 'Column List doesn’t use Days To Show';
   const shown = { toolbar: { show: true } };
   const opens = { mode: 'column_list' };
 

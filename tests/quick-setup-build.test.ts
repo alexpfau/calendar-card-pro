@@ -551,9 +551,9 @@ describe('what a story does with a card written by hand', () => {
     time_grid: { mode: 'day', lanes_switch: false, hour_height: '66px', day: { slot_minutes: 30 } },
     month: {
       mode: 'weeks',
-      scroll: 'on',
+      scroll: 'off',
       weeks: { event_gap: '1px', scroll: 'off' },
-      day_list: { event_gap: '2px', scroll: 'on', narrow_scroll: 'off' },
+      day_list: { event_gap: '2px', scroll: 'auto', narrow_card_height: '400px' },
     },
     year: { mode: 'dates', max_rows: 6, dates: { show_countdown: true } },
     overlay: {
@@ -584,8 +584,8 @@ describe('what a story does with a card written by hand', () => {
     });
     // What Month's modes have for themselves stays; what its page sets for all of them goes, the
     // line only the Day List reads among it.
-    const { narrow_scroll, ...ofDayList } = card.month.day_list;
-    expect(narrow_scroll).toBe('off');
+    const { narrow_card_height, ...ofDayList } = card.month.day_list;
+    expect(narrow_card_height).toBe('400px');
     expect(Profiles.toNested(built).month).toEqual({
       weeks: card.month.weeks,
       day_list: ofDayList,
@@ -599,7 +599,7 @@ describe('what a story does with a card written by hand', () => {
         'time_grid.hour_height',
         'time_grid.lanes_switch',
         'month.scroll',
-        'month.day_list.narrow_scroll',
+        'month.day_list.narrow_card_height',
         'overlay.event_font_size',
       ]),
     );

@@ -20,7 +20,7 @@ import {
 } from './helpers/editor-host';
 import type * as Types from '../src/config/types';
 import { toRuntime } from '../src/config/v8/runtime';
-import { monthNarrowScroll, scrollsOn, smallMonthConfig } from '../src/config/view';
+import { scrollsOn } from '../src/config/view';
 import type { FieldId } from '../src/rendering/editor/field-index';
 
 const SCROLL = 'layout:scroll' as FieldId;
@@ -94,50 +94,21 @@ describe('a setting of Month’s', () => {
     },
   );
 
-  it('writes whether the list under the month goes on where the card reads it', async () => {
-    const under = 'layout:month.narrow_scroll' as FieldId;
-    for (const mode of ['full_month', 'day_list']) {
-      const editor = await on(card({ mode }), under);
-      await changeField(editor, under, 'on');
-      expect(valueOf(editor, under)).toBe('on');
-      const saved = lastConfig(editor)!;
-      expect(saved.month).toEqual({ mode, day_list: { narrow_scroll: 'on' } });
-      const drawn = smallMonthConfig(toRuntime(saved) as unknown as Types.Config);
-      expect(monthNarrowScroll(drawn, false)).toBe(true);
-      expect(text(lineOf(editor, under))).not.toContain('Same as the Default');
-      expect(text(lineOf(editor, under))).toContain('Reset (Automatic)');
-      await press(editor, `[data-focus="reset:${under}"]`);
-      expect(lastConfig(editor)!.month).toEqual({ mode });
-    }
-  });
-
   it.each(['full_month', 'weeks', 'day_list'])(
     'calls it the default in Stored Settings only where it is, in %s',
     async (mode) => {
       for (const [value, isDefault] of [
-        ['on', false],
         ['off', false],
         ['auto', true],
       ] as const) {
-        const editor = await mountEditor(card({ mode, day_list: { narrow_scroll: value } }));
+        const editor = await mountEditor(card({ mode, day_list: { scroll: value } }));
         await press(editor, '[data-focus="more:audit"]');
-        const row = text($(editor, '[data-audit="month.day_list.narrow_scroll"]'));
+        const row = text($(editor, '[data-audit="month.day_list.scroll"]'));
         expect([value, row.includes('Same as the Default')]).toEqual([value, isDefault]);
         document.body.replaceChildren();
       }
     },
   );
-
-  it('writes it there where the YAML holds a line for all of Month, which nothing reads', async () => {
-    const under = 'layout:month.narrow_scroll' as FieldId;
-    const editor = await on(card({ narrow_scroll: 'off' }), under);
-    expect([valueOf(editor, under), stateWordOf(editor, under)]).toEqual(['auto', 'Default']);
-    await changeField(editor, under, 'on');
-    const saved = lastConfig(editor)!;
-    expect(saved.month).toEqual({ narrow_scroll: 'off', day_list: { narrow_scroll: 'on' } });
-    const drawn = smallMonthConfig(toRuntime(saved) as unknown as Types.Config);
-    expect(monthNarrowScroll(drawn, false)).toBe(true);
-  });
 
   it('says for Weeks alone whether they scroll, as the card then reads it', async () => {
     const editor = await on(card({ mode: 'weeks' }), SCROLL);
