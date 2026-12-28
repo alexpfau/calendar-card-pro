@@ -201,6 +201,8 @@ async function mount(
     profiles: [{ id: 'anna', name: 'Anna', calendars: ['calendar.anna'] }],
     toolbar: { show: true },
     days_to_show: 7,
+    // As tall as its days, so a list turns its pages rather than scrolling on.
+    card_height: 'auto',
     ...(lists && { todo_lists: ['todo.chores'], todos: { sidebar: 'closed' } }),
     ...config,
   });
