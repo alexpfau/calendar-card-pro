@@ -23,6 +23,8 @@ export const LANDING = {
   look: 64,
   /** How long a box is kept from moving on by itself, which takes a browser some frames to hear. */
   brake: 90,
+  /** How much later than asked for a timer comes on a page too busy to have said what was scrolled. */
+  late: 32,
   /** How much of the way to the next one has to be behind it for a scroll that stands to go on there. */
   lean: 0.25,
   /** How close to a day's start a scroll has to end to rest on it, where a day may be long. */
@@ -44,7 +46,7 @@ interface Momentum {
 }
 
 export const MOMENTUM = {
-  most: { carry: 250, least: 0.12, quiet: LANDING.quiet, longest: 480, short: 480 },
+  most: { carry: 250, least: 0.12, quiet: LANDING.quiet, longest: 1200, short: 480 },
   /** An iPhone's and an iPad's, which dies down half as fast. */
   apple: { carry: 500, least: 0.06, quiet: 180, longest: 2200, short: 800 },
 } as const satisfies Record<string, Momentum>;
@@ -97,20 +99,26 @@ export class Landing {
   /** Where it last stood, which a scroll of one jump alone is told the way by. */
   private _stood = 0;
   private _quiet?: ReturnType<typeof setTimeout>;
+  /** Whether a hand has it somewhere it was not brought to rest from yet. */
+  private _owes = false;
   /** Whether a finger is on the box, and whether what moves is what one left it with. */
   private _isTouched = false;
   /** Where the last reading of a fling's speed would have had it rest. */
   private _leads: number | undefined;
-  /** Which way it set out. */
+  /** Which way it moved last. */
   private _came: Way = 0;
   private _isFlung = false;
+  /** Whether it moved as the finger left it, so that a browser may move it on. */
+  private _isLoose = false;
   /** Lets the box be scrolled again (`_brake`). */
   private _release: (() => void) | null = null;
 
   /** The box was scrolled, by a hand or by what one left it with. */
   scrolled(): void {
     const now = performance.now();
-    if (this._seen.length === 0) this._came = Math.sign(this._host.at() - this._stood) as Way;
+    const by = this._host.at() - (this._seen[this._seen.length - 1]?.at ?? this._stood);
+    if (Math.abs(by) >= 1) this._came = Math.sign(by) as Way;
+    this._owes = true;
     this._seen.push({ time: now, at: this._host.at() });
     // Two at least: a page that is busy hears of a scroll late, and seldom.
     while (this._seen.length > 2 && now - this._seen[1].time > LANDING.look) this._seen.shift();
@@ -129,7 +137,7 @@ export class Landing {
     // may wait until it is nearly there; else the longer it waits, the more it would have to speed up.
     const ms = (STEEP * left) / Math.max(Math.abs(speed), 0.001);
     const isShort = left <= Math.abs(speed) * carry;
-    const isTime = isShort || longest === short ? ms <= short : ms >= longest;
+    const isTime = isShort ? ms <= short : ms >= longest;
     if (isTime || Math.abs(speed) < least) this._land(rest, ms, true);
   }
 
@@ -141,36 +149,54 @@ export class Landing {
   finger(isDown: boolean): void {
     this._isTouched = isDown;
     this._isFlung = !isDown && this._seen.length > 0;
-    if (isDown) this._letGo();
-    else if (this._isFlung) {
+    if (isDown) {
+      this._release?.();
+      this._forget();
+    } else if (this._isFlung) {
       const last = this._seen[this._seen.length - 1];
       const moves =
         performance.now() - last.time < LANDING.look &&
         Math.abs(this._speed) > this._momentum.least;
+      this._isLoose = moves;
       // Lifted from standing still, nothing more comes.
       this._wait(moves ? this._momentum.quiet : LANDING.lift);
-    }
+      // One that only stopped it leaves it where it was stopped.
+    } else if (this._owes) this._wait(LANDING.lift);
+  }
+
+  /**
+   * A hand stopped what the card was scrolling, which is to come to rest from there as from any scroll.
+   *
+   * @param way - Which way that went
+   */
+  takenOver(way: Way): void {
+    this.stop();
+    this._owes = true;
+    this._came = way;
   }
 
   /** A wheel or a key scrolls it, which is waited for. A browser may have done so before it says so. */
   byHand(): void {
     this._isFlung = false;
     this._release?.();
-  }
-
-  private _letGo(): void {
-    this._release?.();
-    this.stop();
+    if (this._owes) this._wait();
   }
 
   /** Lets go of the box, as it leaves the page. */
   leave(): void {
-    this._letGo();
+    this._release?.();
+    this.stop();
     this._isTouched = false;
   }
 
   /** Whatever was heard so far counts no more: it stands, or was put somewhere. */
   stop(): void {
+    this._owes = false;
+    this._came = 0;
+    this._forget();
+  }
+
+  private _forget(): void {
     this._stood = this._host.at();
     clearTimeout(this._quiet);
     this._quiet = undefined;
@@ -179,12 +205,25 @@ export class Landing {
     this._isFlung = false;
   }
 
-  private _wait(ms: number = LANDING.quiet): void {
+  /**
+   * Brings it to rest once nothing is heard of it any more.
+   *
+   * @param ms - For how long
+   * @param isAgain - Whether that was waited for before
+   */
+  private _wait(ms: number = LANDING.quiet, isAgain = false): void {
     clearTimeout(this._quiet);
+    const [due, at] = [performance.now() + ms, this._host.at()];
     this._quiet = setTimeout(() => {
       if (this._isTouched) return;
+      // On a busy page this may come before the scrolls there were meanwhile are told of.
+      const isLate = this._isFlung && !isAgain && performance.now() - due > LANDING.late;
+      if (isLate || Math.abs(this._host.at() - at) >= 1) {
+        this._wait(ms, isLate);
+        return;
+      }
       const rest = this._rest(0);
-      if (rest) this._land(rest, LANDING.slide, false);
+      if (rest) this._land(rest, LANDING.slide, this._isFlung && this._isLoose);
       else this.stop();
     }, ms);
   }

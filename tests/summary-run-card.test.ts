@@ -10,6 +10,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { headingDatePicker } from './helpers/heading-date-picker';
 import { layOut, resetSize, resized, size, topOf } from './helpers/summary-run-layout';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
@@ -318,6 +319,21 @@ describe('a Summary in a height it is given', () => {
     await turn(card, 1);
     expect(card._pages.pageRequested).toBeNull();
     expect(inView(card)['2026-06-17']).toBe(0);
+  });
+
+  it('leaves a date picker open that somebody opened before the scroll came to rest', async () => {
+    const card = await mount();
+    await scroll(card, 14, false);
+    expect(card._pages.pageRequested).toBeNull();
+    const close = vi.fn();
+    headingDatePicker(card).attach!(close);
+    await settle(card, LANDED);
+    expect(card._pages.pageRequested).toBe('2026-06-18');
+    expect(close).not.toHaveBeenCalled();
+    // Not on a page that was asked for since.
+    card._pages.goToPickedDate('2026-08-01');
+    await settle(card);
+    expect(close).toHaveBeenCalled();
   });
 
   it('comes back with Today from a scroll that has not come to rest', async () => {

@@ -6,8 +6,8 @@
  */
 
 import { FADE, drawnScale, offRest } from './edge-fade';
-import { glide } from './glide';
-import { LANDING, Landing, restNear } from './landing';
+import { glide, keepNotch, notchOf } from './glide';
+import { LANDING, Landing, type Way, restNear } from './landing';
 import { TIMING } from '../config/constants';
 import { type DaySpan, SLACK, type Span, stepBack, stepOn } from '../utils/day-steps';
 import { watchFingers } from '../utils/fingers';
@@ -81,7 +81,7 @@ export class StepScroll {
   /** Where a step under way ends, which the next one goes on from. */
   private _aim: number | null = null;
   /** Ends its scroll where it is, or one's to where it comes to rest. */
-  private _glides: (() => void) | null = null;
+  private _glides: (() => number) | null = null;
   /** Where the list was put last, and whether that is a day's own start, whose first line no fade pales. */
   private _put = 0;
   private _rests = false;
@@ -197,7 +197,7 @@ export class StepScroll {
     area.addEventListener('scroll', this._scrolled, { passive: true, signal });
     for (const type of HANDS) area.addEventListener(type, this._hand, { passive: true, signal });
     watchFingers(area, signal, (down) => {
-      if (down) this._stop();
+      if (down) this._catch();
       this._landing.finger(down);
     });
     offRest.set(area, () =>
@@ -226,6 +226,16 @@ export class StepScroll {
   private _halt(): void {
     this._glides?.();
     this._glides = this._aim = null;
+  }
+
+  /** A hand takes the list on its way somewhere, or anywhere else. */
+  private _catch(ev?: Event): void {
+    const area = this._area;
+    const [aim, last] = [this._aim, this._glides?.()];
+    this._halt();
+    if (!area || aim === null || last === undefined) return;
+    this._landing.takenOver(Math.sign(notchOf(area, ev) || aim - area.scrollTop) as Way);
+    keepNotch(area, ev, last);
   }
 
   /** Lets go of the list. */
@@ -391,7 +401,8 @@ export class StepScroll {
   private readonly _hand = (ev: Event): void => {
     if (ev.type === 'pointerdown' && ev.target !== this._area) return;
     if (ev.type === 'focusin' && !this._glides) return;
-    if (this._glides) this._stop();
+    if (ev.type === 'focusin') this._stop();
+    else this._catch(ev);
     this.letGo();
     if (ev.type !== 'touchmove' && ev.type !== 'focusin') this._landing.byHand();
   };

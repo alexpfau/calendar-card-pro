@@ -9,8 +9,8 @@
  * its frames; what else of the card depends on it waits for the scroll to settle.
  */
 
-import { glide } from './glide';
-import { Landing, restNear } from './landing';
+import { glide, keepNotch, notchOf } from './glide';
+import { Landing, type Rest, type Way, restNear } from './landing';
 import { TIMING } from '../config/constants';
 import * as Dates from '../utils/dates';
 import { dayAt } from '../utils/day-steps';
@@ -186,10 +186,13 @@ export class MonthDays {
     },
     land: (rest, ms) => {
       this._lands?.();
+      this._landsAt = rest;
       this._lands = glide(this.box!, rest, ms, () => (this._lands = null));
     },
   });
-  private _lands: (() => void) | null = null;
+  /** Ends the way to where a scroll rests, and where that is. */
+  private _lands: (() => number) | null = null;
+  private _landsAt: Rest = () => 0;
   /** How tall the list was as it was last placed, and how tall what it holds. */
   private _tall: readonly [number, number] = [0, 0];
 
@@ -202,11 +205,22 @@ export class MonthDays {
     this._landing.stop();
   }
 
-  private readonly _byHand = (): void => {
+  private readonly _byHand = (ev: Event): void => {
     if (this._touched) return;
-    if (this._lands) this._stopLanding();
+    this._catch(ev);
     this._landing.byHand();
   };
+
+  /** A hand takes the list on its way to a day's start. */
+  private _catch(ev?: Event): void {
+    const { box } = this;
+    if (!box || !this._lands) return;
+    const last = this._lands();
+    this._lands = null;
+    const way = notchOf(box, ev) || this._landsAt() - box.scrollTop;
+    this._landing.takenOver(Math.sign(way) as Way);
+    keepNotch(box, ev, last);
+  }
 
   /** Whether a reader's scroll has not come to rest yet. */
   get scrolls(): boolean {
@@ -833,7 +847,7 @@ export class MonthDays {
     }
     watchFingers(box, signal, (down) => {
       this._touched = down;
-      if (down) this._stopLanding();
+      if (down) this._catch();
       this._landing.finger(down);
       // Lifted without another scroll, the list is made even all the same.
       if (!down && this._place) this._settle();

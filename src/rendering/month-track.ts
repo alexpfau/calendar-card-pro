@@ -8,7 +8,8 @@
  * List's columns are a track of the same kind that runs sideways (`list-run.ts`), all one width.
  */
 
-import { LANDING, LANDING_CURVE, Landing, landsOn } from './landing';
+import { keepNotch, notchOf } from './glide';
+import { LANDING, LANDING_CURVE, Landing, type Way, landsOn } from './landing';
 import * as ViewConfig from '../config/view';
 import * as Dates from '../utils/dates';
 import { watchFingers } from '../utils/fingers';
@@ -34,6 +35,8 @@ export interface TrackLine {
   at(box: HTMLElement): number;
   /** Scrolls it there at once. */
   put(box: HTMLElement, px: number): void;
+  /** The same as its box says it. */
+  readonly axis: 'scrollTop' | 'scrollLeft';
   /** The transform that has what is drawn stand that much further on. */
   shift(px: number): string;
   /** How far a transform of that kind has it. */
@@ -50,6 +53,7 @@ export interface TrackLine {
 const DOWN: TrackLine = {
   at: (box) => box.scrollTop,
   put: (box, px) => (box.scrollTop = px),
+  axis: 'scrollTop',
   shift: (px) => `translateY(${px}px)`,
   shifted: (matrix) => matrix.m42,
   drawn: '.month-track-weeks',
@@ -211,7 +215,7 @@ export class MonthTrack {
           box.addEventListener(type, this._byHand, { passive: true, signal });
         }
         watchFingers(box, signal, (down) => {
-          if (down) this._taken = false;
+          if (down) this._catch();
           this._touched = down;
           this._landing.finger(down);
           if (!down && !this._hand) this._lifted();
@@ -275,10 +279,35 @@ export class MonthTrack {
   }
 
   /** What scrolls the weeks from here on is no momentum of a finger's, unless one is on them. */
-  private readonly _byHand = (): void => {
-    this._taken = false;
+  private readonly _byHand = (ev: Event): void => {
+    this._catch(ev);
     if (!this._touched) this._landing.byHand();
   };
+
+  /**
+   * A hand takes the weeks. On their way somewhere the box has been there from the start, and what is drawn
+   * comes after: both stand where they are seen now, and the hand scrolls them from there.
+   */
+  private _catch(ev?: Event): void {
+    const box = this._box;
+    this._taken = false;
+    const left = this._offset();
+    if (!box || this._week === 0 || Math.abs(left) < 1) return;
+    const { axis } = this._line;
+    const [goal, had] = [this._place(this._top ?? 0), this._line.at(box)];
+    this._slide?.cancel();
+    this._slide = null;
+    clearTimeout(this._later);
+    clearTimeout(this._over);
+    this._line.put(box, had - left);
+    this._hand = true;
+    this._at = this._weeksDown(box);
+    // From right to left a browser counts the other way.
+    const by = notchOf(box, ev, axis) * (box[axis] < 0 ? -1 : 1);
+    this._landing.takenOver(Math.sign(by || left) as Way);
+    this._browsed(this._at, false);
+    if (Math.abs(had - goal) <= 1.5) keepNotch(box, ev, box[axis], axis);
+  }
 
   private readonly _scrolled = (): void => {
     const box = this._box;

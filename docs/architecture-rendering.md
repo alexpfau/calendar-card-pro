@@ -625,8 +625,9 @@ List, a year's Dates, Weeks, the weeks beside a Day List and Column List. The Pl
 browser snaps itself, need none of it. Grid's hours, lanes sideways, the to-do lists and panels stay where they are left.
 
 - **Where** is the view's to say (`restNear`, `landsOn`). What moves by lines, weeks or columns always rests on one, so the
-  first in view is never cut. A day of a List may be longer than the card: it is rested on where a scroll ends within
-  `LANDING.near` of its start, and never pulled back to. A list's own top and its end are rests as well.
+  first in view is never cut. A day of a List may be longer than the card: it is rested on where a scroll ends no more
+  than `LANDING.near` before its start, the way it goes. One that ends past a start stays, however close. A list's own
+  top and its end are rests as well.
 - **A finger's movement is carried on.** `Landing` reads its speed as it dies down, and takes over as soon as its own slide
   goes on at that speed, so nothing stops first and none is cut short: it rests on what is nearest to where it would have
   ended. An iPhone's and an iPad's goes twice as far as others' (`MOMENTUM`), and only a real finger shows that, neither
@@ -636,7 +637,12 @@ browser snaps itself, need none of it. Grid's hours, lanes sideways, the to-do l
   quarter of the way to the next one is enough to go on to it (`LANDING.lean`).
 - **What is drawn may change on the way.** A rest is asked for again at every frame (`Rest`, `glide`), so days that come in
   above move it along. Weeks and columns stand on a track and slide by a transform instead (`MonthTrack.moveTo`).
-- **No finger, no pull.** A finger that comes down ends it where it is, and with reduced motion it is there at once.
+- **A hand ends it where it is seen.** A track's box stands at the end of its way from the start, so `MonthTrack._catch`
+  puts it where the weeks are drawn, and the hand goes on from there. Lifted without a move, it comes to rest from there
+  too (`Landing.takenOver`). WebKit drops a wheel's notch that comes in a frame the card scrolled in: `keepNotch` waits some
+  frames for it and scrolls it then. With reduced motion a scroll rests at once.
+- **A timer is no proof of rest.** On a busy page it may come before the scrolls there were in the meantime are told of,
+  so `Landing` looks where the box stands, and waits once more where it has moved or the timer came late.
 
 ### A Page Higher Than Its Room
 

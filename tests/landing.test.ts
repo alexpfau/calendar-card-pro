@@ -1,7 +1,7 @@
 /** How a scroll comes to rest (`rendering/landing.ts`): where, when, and with what of its own movement. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { glide } from '../src/rendering/glide';
+import { glide, keepNotch } from '../src/rendering/glide';
 import { LANDING, Landing, MOMENTUM, type Rest, landsOn, restNear } from '../src/rendering/landing';
 
 /** Days of 40 one under another in a room of 200, or of the heights given. */
@@ -111,6 +111,52 @@ describe('when it does', () => {
     expect(box.style.overflow).toBe('');
   });
 
+  it('brings one to rest that a finger only stopped, once that is lifted', async () => {
+    landing.finger(true);
+    await move(12, 12, 12);
+    landing.finger(false);
+    await move(12);
+    landing.finger(true);
+    await vi.advanceTimersByTimeAsync(300);
+    landing.finger(false);
+    expect(landed).toEqual([]);
+    await vi.advanceTimersByTimeAsync(LANDING.lift);
+    expect(landed).toEqual([{ to: 100, ms: LANDING.slide, at: 48 }]);
+    // At rest by then, one that is touched stays.
+    landing.finger(true);
+    landing.finger(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(landed).toHaveLength(1);
+  });
+
+  it('brings what the card scrolled to rest from where a hand stopped it, on the way it went', async () => {
+    at = 40;
+    landing.takenOver(1);
+    landing.byHand();
+    await vi.advanceTimersByTimeAsync(LANDING.quiet);
+    expect(landed).toEqual([{ to: 100, ms: LANDING.slide, at: 40 }]);
+    // Or the way the hand goes from there.
+    at = 60;
+    landing.takenOver(1);
+    landing.byHand();
+    await move(-6);
+    await vi.advanceTimersByTimeAsync(LANDING.quiet);
+    expect(landed[1]).toEqual({ to: 0, ms: LANDING.slide, at: 54 });
+  });
+
+  it('takes no fling for over that goes on unsaid', async () => {
+    landing.finger(true);
+    await move(12, 12, 12);
+    landing.finger(false);
+    for (const by of [80, 60, 40]) {
+      at += by;
+      await vi.advanceTimersByTimeAsync(LANDING.quiet);
+    }
+    expect(landed).toEqual([]);
+    await vi.advanceTimersByTimeAsync(LANDING.quiet);
+    expect(landed).toHaveLength(1);
+  });
+
   it('waits for a wheel to end, whose one jump says which way it went', async () => {
     landing.byHand();
     await move(30);
@@ -169,6 +215,72 @@ it.each([
     vi.useRealTimers();
   },
 );
+
+it.each([
+  [0.55, 336],
+  [0.8, 336],
+  [0.6, 276],
+  [1.2, 276],
+])('never speeds a short flick up again elsewhere: %s px a ms, steps of %spx', (fast, step) => {
+  vi.useFakeTimers();
+  vi.stubGlobal('CSS', { supports: () => false });
+  let at = 80;
+  let speed = fast;
+  const starts: number[] = [];
+  const landing = new Landing({
+    box: () => document.createElement('div'),
+    at: () => at,
+    rests: (end, way, isStill) => {
+      const day = Math.floor(end / step);
+      return () => step * (day + landsOn(end / step - day, at / step - day, way, isStill));
+    },
+    land: (rest, ms) => starts.push((3.5 * Math.abs(rest() - at)) / ms / speed),
+  });
+  landing.stop();
+  landing.finger(true);
+  const frame = () => {
+    vi.advanceTimersByTime(1000 / 60);
+    at += speed * (1000 / 60);
+    landing.scrolled();
+  };
+  for (let count = 0; count < 6; count += 1) frame();
+  landing.finger(false);
+  while (starts.length === 0 && speed > 0.001) {
+    speed *= 0.996 ** (1000 / 60);
+    frame();
+  }
+  expect(starts[0]).toBeLessThan(1.5);
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe('a wheel in the frame the card scrolled in', () => {
+  const box = document.createElement('div');
+  const back = new WheelEvent('wheel', { deltaY: -69 });
+  beforeEach(() => {
+    vi.useFakeTimers();
+    box.scrollTop = 147;
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('gets what the browser dropped of it', async () => {
+    keepNotch(box, back, 147);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(box.scrollTop).toBe(78);
+  });
+
+  it('gets nothing twice', async () => {
+    // Had by the time it was said, or a frame later.
+    keepNotch(box, back, 216);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(box.scrollTop).toBe(147);
+    keepNotch(box, back, 147);
+    await vi.advanceTimersByTimeAsync(16);
+    box.scrollTop = 78;
+    await vi.advanceTimersByTimeAsync(200);
+    expect(box.scrollTop).toBe(78);
+  });
+});
 
 it('hears a busy page’s scrolls late without taking a fling for over', async () => {
   vi.useFakeTimers();

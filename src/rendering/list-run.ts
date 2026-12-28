@@ -145,6 +145,7 @@ export class ListRun {
     const across: TrackLine = {
       at: (box) => Math.abs(box.scrollLeft),
       put: (box, px) => (box.scrollLeft = _host.cardRightToLeft() ? -px : px),
+      axis: 'scrollLeft',
       shift: (px) => `translateX(${_host.cardRightToLeft() ? -px : px}px)`,
       shifted: ({ m41 }) => (_host.cardRightToLeft() ? -m41 : m41),
       drawn: '.list-columns',

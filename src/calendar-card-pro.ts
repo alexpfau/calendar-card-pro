@@ -14559,7 +14559,7 @@ class CalendarCardPro extends LitElement {
   private _openDatePicker(button: HTMLElement, pressed: Toolbar.ButtonPress | undefined): void {
     if (this._isBeingEdited || this._datePicker) return;
     const now = new Date();
-    const requested = this._pages.pageRequested;
+    const { pageRequested: requested, pagesAsked } = this._pages;
     const view = this.effectiveView;
     const config = this.config;
     const language = this.effectiveLanguage;
@@ -14585,8 +14585,10 @@ class CalendarCardPro extends LitElement {
       !this._isBeingEdited &&
       this.config === config &&
       this.effectiveView === view &&
-      // Weeks scrolled to become the page once their events are there, which is no other page to a viewer.
+      // What was scrolled to becomes the page as it comes to rest or its events are there, which is no
+      // other page to a viewer.
       (this._pages.pageRequested === requested ||
+        this._pages.pagesAsked === pagesAsked ||
         this._pages.pageRange(this._pages.pageRequested).start.getTime() ===
           page.start.getTime()) &&
       this._day.dayAsked?.getTime() === opened?.getTime() &&

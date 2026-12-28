@@ -121,6 +121,8 @@ export class PagesController {
    * its dates at midnight while home moves on.
    */
   pageRequested: string | null = null;
+  /** How many times a page was asked for, which one that only follows a reader's scroll is not. */
+  pagesAsked = 0;
 
   /**
    * First day of the page whose events `events` holds, or null for home.
@@ -1083,6 +1085,7 @@ export class PagesController {
    */
   requestPage(page: string | null): void {
     this.pageRequested = page;
+    this.pagesAsked += 1;
     this.hearDates();
     this.carriedDay = null;
     this._month.headingSelection = null;
