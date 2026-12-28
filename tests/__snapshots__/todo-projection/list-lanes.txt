@@ -60,6 +60,10 @@
       <div class="date-column">
         #text "\n        "
         #comment "?lit$#$"
+        #comment "?lit$#$"
+        <div class="date-level">
+          <div>
+        #comment "?lit$#$"
         <div class="day-heading" role="heading" aria-level="2" aria-label="Wednesday, June 17">
           #text "\n    "
           #comment "?lit$#$"
@@ -93,6 +97,7 @@
               #text "\n  "
             #text "\n  "
           #text "\n  "
+        #comment "?"
         #text "\n        "
         #comment "?lit$#$"
         #comment "?lit$#$"
@@ -473,6 +478,10 @@
       <div class="date-column">
         #text "\n        "
         #comment "?lit$#$"
+        #comment "?lit$#$"
+        <div class="date-level">
+          <div>
+        #comment "?lit$#$"
         <div class="day-heading" role="heading" aria-level="2" aria-label="Thursday, June 18">
           #text "\n    "
           #comment "?lit$#$"
@@ -506,6 +515,7 @@
               #text "\n  "
             #text "\n  "
           #text "\n  "
+        #comment "?"
         #text "\n        "
         #comment "?lit$#$"
         #text "\n      "
@@ -1407,6 +1417,10 @@
       <div class="date-column">
         #text "\n        "
         #comment "?lit$#$"
+        #comment "?lit$#$"
+        <div class="date-level">
+          <div>
+        #comment "?lit$#$"
         <div class="day-heading" role="heading" aria-level="2" aria-label="Friday, June 19">
           #text "\n    "
           #comment "?lit$#$"
@@ -1440,6 +1454,7 @@
               #text "\n  "
             #text "\n  "
           #text "\n  "
+        #comment "?"
         #text "\n        "
         #comment "?lit$#$"
         #text "\n      "
@@ -1560,6 +1575,10 @@
       <div class="date-column weekend">
         #text "\n        "
         #comment "?lit$#$"
+        #comment "?lit$#$"
+        <div class="date-level">
+          <div>
+        #comment "?lit$#$"
         <div class="day-heading" role="heading" aria-level="2" aria-label="Saturday, June 20">
           #text "\n    "
           #comment "?lit$#$"
@@ -1593,6 +1612,7 @@
               #text "\n  "
             #text "\n  "
           #text "\n  "
+        #comment "?"
         #text "\n        "
         #comment "?lit$#$"
         #text "\n      "

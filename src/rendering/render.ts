@@ -9,6 +9,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
+import { renderDateLevel } from './date-level';
 import { type FadeOptions, fadeEdges } from './edge-fade';
 import { gridDrawsEvent, gridDrawsMore } from './grid';
 import * as LaneRender from './lanes';
@@ -484,6 +485,11 @@ export function renderMainCardStructure(
   ]
     .filter((cls) => cls !== '')
     .join(' ');
+  // Where List's dates stand at the top of their days, for the level they have there (`date-level.ts`).
+  const topClass =
+    effectiveView === 'list' && customStyles[Styles.DATE_ALIGNMENT] === 'top'
+      ? ' dates-on-top'
+      : '';
   // Whether List's or Columns' events are tinted, which keeps their washes and rings to the event's
   // own box; untinted, they start before its edge, the accent bar inside them (backlog items 864
   // and 870). Read off the inset a tint writes for its bars, so the layout's configuration is not
@@ -513,7 +519,7 @@ export function renderMainCardStructure(
     // Focusable from script on a card with lists, the end of every focus chain (spec §13.3), through
     // its own focus rather than a tabindex (`focusCardItself`).
     return html`<ha-card
-      class=${`${todo.className ? `${cardClasses} ${todo.className}` : cardClasses}${tintClass}`}
+      class=${`${todo.className ? `${cardClasses} ${todo.className}` : cardClasses}${topClass}${tintClass}`}
       style=${styleMap({ ...customStyles, ...todo.style })}
       tabindex=${hasTapAction && tapButton === nothing ? '0' : nothing}
       .focus=${focusCardItself}
@@ -565,7 +571,7 @@ export function renderMainCardStructure(
   // prettier-ignore
   return html`
     <ha-card
-      class=${cardClasses + tintClass}
+      class=${cardClasses + topClass + tintClass}
       style=${styleMap(customStyles)}
       tabindex=${hasTapAction && tapButton === nothing ? '0' : nothing}
       role=${isCardButton ? 'button' : nothing}
@@ -1241,6 +1247,7 @@ export function renderDay(
       dayAdd,
       dayLabelId,
       summaryDate,
+      leaves?.scaleAt(day.todos, { events: day.events }, first),
     );
 
   return html`
@@ -1320,6 +1327,8 @@ interface ListDate {
  * @param hass - Home Assistant instance
  * @param dayAdd - How to draw the day's add button, or undefined for none
  * @param dayLabelId - The id the date carries
+ * @param summaryDate - What a Summary's date says, or undefined elsewhere
+ * @param scale - The scale the row that begins the day is drawn at
  * @returns Its date and what follows the date
  */
 function listDate(
@@ -1332,9 +1341,14 @@ function listDate(
   dayAdd?: Activation.DayAddButtons,
   dayLabelId?: string,
   summaryDate?: SummaryDate,
+  scale = 1,
 ): ListDate {
+  const level = renderDateLevel(config, day.timestamp, scale);
+  const under = (date: TemplateResult) => (level === nothing ? date : html`${level}${date}`);
   if (day._part?.date) {
-    return dateGoingOn(day, day._part.date, config, language, isToday, hass, dayAdd, dayLabelId);
+    const as = day._part.date;
+    const on = dateGoingOn(day, as, config, language, isToday, hass, dayAdd, dayLabelId);
+    return { ...on, date: under(on.date) };
   }
   const indicator = summaryDate ? nothing : Leaves.renderTodayIndicator(config, isToday);
   // A Summary has it on the day's line instead (`renderSummaryCell`).
@@ -1380,7 +1394,7 @@ function listDate(
   const anchored = config._dayLine?.anchorToday && indicator !== nothing;
   const shown = anchored ? nothing : indicator;
   return {
-    date: anchored ? html`<div class="day-anchor">${heading}${indicator}</div>` : heading,
+    date: under(anchored ? html`<div class="day-anchor">${heading}${indicator}</div>` : heading),
     after: entry === nothing ? shown : html`${shown}${entry}`,
   };
 }
@@ -1518,6 +1532,7 @@ function renderListDateCell(
   dayAdd?: Activation.DayAddButtons,
   dayLabelId?: string,
   summaryDate?: SummaryDate,
+  scale?: number,
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const isWeekendDay = FormatUtils.isWeekendDate(dayDate, hass);
@@ -1532,6 +1547,7 @@ function renderListDateCell(
     dayAdd,
     dayLabelId,
     summaryDate,
+    scale,
   );
   // The same text as `renderEvent`'s date cell, which its whitespace is part of.
   // prettier-ignore
@@ -1854,11 +1870,34 @@ function renderLaneDay(
   const dayDate = new Date(day.timestamp);
   const isWeekendDay = FormatUtils.isWeekendDate(dayDate, hass);
   const dayLabelId = eventsTappable || dayAdd ? Activation.dayLabelId(day.timestamp) : undefined;
-  const date = listDate(day, config, language, isToday, weatherForecasts, hass, dayAdd, dayLabelId);
   const { lanes, rest } = LaneRender.eventsByLane(day.events, heads, config);
-  const over = lanes.every((events) => events.length === 0);
   const keys = heads.map((head) => head.key);
   const shared = LaneRender.holdsShared(day, rest, keys);
+  // The date stands level with the topmost row: of what the lanes share, which is drawn above them,
+  // or else of the first lane with anything on the day.
+  const own = todoLeaves(day.todos);
+  const inLanes = lanes.map((events, at) => ({ events, lane: keys[at] }));
+  const across = { events: rest, lane: '' };
+  const begins = (shared ? [across, ...inLanes] : [...inLanes, across])
+    .map(
+      ({ events, lane }) =>
+        own?.scaleAt(day.todos, { events, lane, lanes: keys }, 0) ??
+        (events.length > 0 ? TextScale.textScaleOf(events[0], config) : undefined),
+    )
+    .find((scale) => scale !== undefined);
+  const date = listDate(
+    day,
+    config,
+    language,
+    isToday,
+    weatherForecasts,
+    hass,
+    dayAdd,
+    dayLabelId,
+    undefined,
+    begins,
+  );
+  const over = lanes.every((events) => events.length === 0);
 
   // The date's parts keep the lines their bindings always had: joined onto one, as Prettier would
   // have them now each is short, the text between them changes on a card without lists.
@@ -2345,7 +2384,18 @@ function renderEvent(
 
   const date =
     index === 0 && drawsDate
-      ? listDate(day, config, language, isToday, weatherForecasts, hass, dayAdd, dayLabelId)
+      ? listDate(
+          day,
+          config,
+          language,
+          isToday,
+          weatherForecasts,
+          hass,
+          dayAdd,
+          dayLabelId,
+          undefined,
+          TextScale.textScaleOf(event, config),
+        )
       : undefined;
 
   // Prettier 3.9 would put each multi-line `${…}` below on lines of its own, which breaks

@@ -227,6 +227,9 @@ export function darkStrengths(config: Types.Config, dark: boolean): Record<strin
  */
 export const TINTED_BAR_INSET = '--calendar-card-event-accent-bar-inset';
 
+/** Where a List's date stands in its cell (`date_vertical_alignment`). */
+export const DATE_ALIGNMENT = '--calendar-card-date-column-vertical-alignment';
+
 /**
  * Generate CSS custom properties from card configuration.
  * @param config Card configuration.
@@ -323,7 +326,7 @@ export function generateCustomPropertiesObject(config: Types.Config): Record<str
       1.75 * Leaves.maxDateScale(config),
     ),
     ...dateStrutProperties(config),
-    '--calendar-card-date-column-vertical-alignment': config.date_vertical_alignment,
+    [DATE_ALIGNMENT]: config.date_vertical_alignment,
     '--calendar-card-event-icon-vertical-alignment':
       config.event_icon_vertical_alignment === 'top'
         ? 'flex-start'

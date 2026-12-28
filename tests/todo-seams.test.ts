@@ -2298,6 +2298,7 @@ describe('the renderers’ and the popover’s seams', () => {
     ],
     inLane: (_todos, lane, lanes) => lane === lanes[0],
     rowAt: (_todos, events, row) => (row < events.length ? row : undefined),
+    scaleAt: () => undefined,
     count: () => 1,
     more: () => '',
     month: (todos) => ({ owns: [], name: '', onMore: 0, items: mark('month', todos) }),
