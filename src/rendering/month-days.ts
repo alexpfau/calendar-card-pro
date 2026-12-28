@@ -844,7 +844,9 @@ export class MonthDays {
     const isPast = at < this._lead;
     if (at < 1 && this._host.before) this.even(true);
     this._bound(box);
-    if (this._read(box) || isPast || this._settling !== undefined) this._settle();
+    const isOther = this._read(box);
+    // Of the Summary's days another may be in view with the same one at the top.
+    if (isOther || isPast || this._host.parts || this._settling !== undefined) this._settle();
   };
 
   private _settle(): void {

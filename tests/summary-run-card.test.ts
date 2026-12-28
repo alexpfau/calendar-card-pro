@@ -770,6 +770,70 @@ describe('what changes around the reader', () => {
     expect(stops()).not.toEqual(seen);
   });
 
+  it.each([
+    ['a wheel', (card: Card) => area(card).dispatchEvent(new Event('wheel'))],
+    ['a finger', (card: Card) => area(card).dispatchEvent(new Event('touchmove'))],
+    [
+      'the arrow keys',
+      (card: Card) =>
+        (card.shadowRoot!.activeElement as HTMLElement).dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }),
+        ),
+    ],
+  ])(
+    'gives Tab the days %s brought into view beside the one with focus',
+    async (_name, scrolls) => {
+      size.area = 130;
+      const card = await mount();
+      const stops = () =>
+        parts(card).flatMap((part) =>
+          part.querySelector('.summary-snippet[tabindex="0"]') ? [part.dataset.day!] : [],
+        );
+      const seen = stops();
+      const snippet = (date: string) =>
+        root(card).querySelector<HTMLElement>(`[data-day="${date}"] .summary-snippet`)!;
+      snippet(seen[2]).focus();
+      await settle(card, SETTLED);
+      scrolls(card);
+      area(card).scrollTop += 2 * size.day;
+      await settle(card, SETTLED);
+      const now = stops();
+      expect(now[0]).toBe(seen[2]);
+      expect(now).toEqual(Object.keys(inView(card)));
+      expect(root(card).activeElement).toBe(snippet(seen[2]));
+      // Tab goes on through those, and its own scrolling adds none, so that it gets past them.
+      snippet(now[3]).focus();
+      area(card).scrollTop += 2 * size.day;
+      await settle(card, SETTLED);
+      expect(stops()).toEqual(now);
+    },
+  );
+
+  it('gives Tab a day that a short scroll brought in under the same first one', async () => {
+    size.area = 110;
+    const card = await mount();
+    const open = () =>
+      parts(card).flatMap((part) =>
+        part.querySelector('.summary-snippet[tabindex="0"]') ? [part.dataset.day!] : [],
+      );
+    const before = open();
+    area(card).scrollTop += Math.floor(size.day * 0.4);
+    await settle(card, SETTLED);
+    expect(first(card)).toBe(before[0]);
+    expect(open()).toEqual(Object.keys(inView(card)));
+    expect(open()).toHaveLength(before.length + 1);
+  });
+
+  it('says which days it went to where the day picked holds nothing', async () => {
+    onDay = (date) => (date >= '2026-06-20' && date < '2026-07-05' ? [] : ['Market']);
+    const card = await mount();
+    card._pages.goToPickedDate('2026-06-24');
+    await settle(card, SETTLED);
+    expect(first(card)).toBe('2026-07-05');
+    const said = root(card).querySelector('.toolbar-range-text')!.textContent!;
+    expect(said.replace(/\s/g, ' ')).toMatch(/^Jul 5 –/);
+  });
+
   it('counts the same days as in view for the heading and for ›', async () => {
     // The eighth day ends in view, and only the room to the next is cut.
     size.area = 8 * size.day - size.gap;

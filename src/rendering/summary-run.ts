@@ -194,6 +194,8 @@ export class SummaryRun {
   private _hears: ResizeObserver | null = null;
   /** The days Tab goes through while it is among them, by their dates. */
   private _tabs: ReadonlySet<string> | null = null;
+  /** A reader scrolls, and those days are to be the ones then in view: until focus next moves on at rest. */
+  private _follows = false;
 
   //---------------------------------------------------------------------------
   // WHETHER IT RUNS
@@ -347,7 +349,9 @@ export class SummaryRun {
 
   /** A hand takes over from a scroll of the card's own, which is then nowhere to go any more. */
   private readonly _hand = (ev: Event): void => {
-    if (this._going === null || (ev.type === 'pointerdown' && ev.target !== this._area)) return;
+    if (ev.type === 'pointerdown' && ev.target !== this._area) return;
+    this._follows = true;
+    if (this._going === null) return;
     this._goes(null);
     this._list.halt(ev.type === 'wheel');
   };
@@ -576,6 +580,7 @@ export class SummaryRun {
   private _bind(area: HTMLElement | null): void {
     if (area === this._area) return;
     this._area?.removeEventListener('scroll', this._list.scrolled);
+    this._area?.removeEventListener('focusin', this._came);
     this._area?.removeEventListener('focusout', this._left);
     for (const type of HANDS) this._area?.removeEventListener(type, this._hand);
     if (this._area) offRest.delete(this._area);
@@ -583,9 +588,15 @@ export class SummaryRun {
     this._area = area;
     if (area) offRest.set(area, () => this._list.offRest);
     area?.addEventListener('scroll', this._list.scrolled, { passive: true });
+    area?.addEventListener('focusin', this._came);
     area?.addEventListener('focusout', this._left);
     for (const type of HANDS) area?.addEventListener(type, this._hand, { passive: true });
   }
+
+  /** The browser scrolls to what takes focus, which is no reader's scroll. */
+  private readonly _came = (): void => {
+    if (!this._list.scrolls) this._follows = false;
+  };
 
   /** Focus went on past the days, which it comes back to where they are in view. */
   private readonly _left = (ev: FocusEvent): void => {
@@ -596,14 +607,14 @@ export class SummaryRun {
 
   /**
    * Keeps Tab and a screen reader to the days in view, and a finger's scroll in the card where more come.
-   * While focus is on one of them, Tab goes through those that were in view as it came: each it
-   * brings into view would bring the next, and it would never get past them.
+   * While focus is on one of them, Tab goes through those that were in view as it came, or as a reader
+   * last scrolled: each it brings into view itself would bring the next, and it would never get past them.
    */
   private _say(area: HTMLElement, focused = this._host.focusedInCard()): void {
     if (!this._list.scrolls) {
       const days = this._list.daysSeen();
       const isHeld = days.some(([day, isIn]) => isIn && day.contains(focused));
-      if (!isHeld || !this._tabs) {
+      if (!isHeld || !this._tabs || this._follows) {
         this._tabs = new Set(days.flatMap(([{ dataset }, isIn]) => (isIn ? [dataset.day!] : [])));
       }
       for (const [day] of days)
@@ -893,7 +904,7 @@ export class SummaryRun {
       this._goes(this._going, { monthEnd: this._onward, from });
       this._host.requestUpdate();
     } else {
-      if (target === area && SCROLL_KEYS.test(ev.key)) this._hand(ev);
+      if (SCROLL_KEYS.test(ev.key) && (target === area || ev.key !== ' ')) this._hand(ev);
       return false;
     }
     ev.preventDefault();

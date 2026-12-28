@@ -26,6 +26,7 @@ another mode. To leave it out there, write `modes: [list, day_cards, summary]` u
   early rather than leave the day's last event on its own.
 - **The day the card opens on starts a column,** and later days follow. Swipe, scroll or use the arrows to go
   on, and **Today** to come back. The heading names the month you are in.
+- **A day picked,** by a press on the month, comes first. One that has nothing on it leads to the next that has.
 - **The first column stands whole at the edge.** At the other one a column may be cut anywhere, which says that
   the days go on.
 - **The card is as tall as a month,** 760 pixels with the toolbar, or as the screen where that is lower. It

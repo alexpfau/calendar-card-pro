@@ -617,7 +617,8 @@ ask whichever of the two runs (`_daysRun`), and it owns little beside what it jo
   are the browser's, so nothing is measured beforehand; how many a taller card holds is told from those drawn (`holds`).
   A quiet calendar's view may span years, so the loads ahead are bounded by days too (`RUN_LOADS.quiet`).
 - **Tab goes through the days that were in view as it came** (`_tabs`), then on past them. Each it brings into view would
-  otherwise bring the next. The set is made anew once focus has left the days, or was scrolled out of view.
+  otherwise bring the next. The set is made anew once focus has left the days or was scrolled out of view, and as a
+  reader scrolls (`_follows`): by wheel, finger, scroll bar or keys, until focus next moves.
 - **The fade over the days grows with the one that is cut** (`edge-fade.ts` › `offRest`), so a day that rests at the top
   has none, and the card opens as a page does.
 - **A day is what a page draws** (`renderDay`), with its own rule before it. Which lines an event over several days may
