@@ -78,6 +78,11 @@ export interface FadePins {
    */
   readonly cut?: number;
   /**
+   * The same before its inline end, while more waits there: the card's own room, which the region
+   * takes in for what is drawn past its last column. The fade ends where that begins.
+   */
+  readonly cutEnd?: number;
+  /**
    * How long the fade at its inline start is at most, in a region that rests on whole columns:
    * the room before the first one in view, which what is scrolled into view keeps, and no more.
    */
@@ -145,6 +150,8 @@ type Side = 'top' | 'right' | 'bottom' | 'left';
 
 const SIDES: readonly Side[] = ['top', 'right', 'bottom', 'left'];
 
+const NO_FADE: Readonly<Record<Side, number>> = { top: 0, right: 0, bottom: 0, left: 0 };
+
 /** The words for each side, in the order they are said. */
 const WORDS = {
   top: 'moreAbove',
@@ -171,8 +178,9 @@ interface Measured {
   readonly after: number | undefined;
   readonly longY: number;
   readonly longX: number;
-  /** How far from its inline start nothing is drawn once it has scrolled. */
+  /** How far from its inline start nothing is drawn once it has scrolled, and before its end. */
   readonly cut: number;
+  readonly cutEnd: number;
   /** How long a fade is at most at its inline start and end, or Infinity where nothing says. */
   readonly lead: number;
   readonly trail: number;
@@ -378,17 +386,17 @@ class Region {
     }
     const stays = pins?.(element) ?? {};
     const rtl = getComputedStyle(element).direction === 'rtl';
-    const start = stays.start ?? 0;
+    const { start = 0, cutEnd = 0 } = stays;
     const pin = {
       top: stays.top ?? 0,
-      right: rtl ? start : 0,
+      right: rtl ? start : cutEnd,
       bottom: stays.bottom ?? 0,
-      left: rtl ? 0 : start,
+      left: rtl ? cutEnd : start,
     };
     const length = small ? SMALL_FADE : FADE;
     const longest = (room: number) => Math.max(0, Math.min(length, room / 3));
     const longY = longest(element.clientHeight - pin.top - pin.bottom);
-    const longX = longest(element.clientWidth - start);
+    const longX = longest(element.clientWidth - start - cutEnd);
     this._measured = {
       maxY,
       maxX,
@@ -401,6 +409,7 @@ class Region {
       before: this._options.before,
       after: this._options.after,
       cut: stays.cut ?? 0,
+      cutEnd,
       lead: stays.lead ?? Infinity,
       trail: stays.trail ?? Infinity,
       footSays: stays.footSays ?? false,
@@ -574,7 +583,7 @@ class Region {
     const m = this._measured;
     if (m && this._resting !== undefined) return;
     this._from = this._along;
-    const wait = { top: 0, right: 0, bottom: 0, left: 0 };
+    const wait: Record<Side, number> = { ...NO_FADE };
     const long = { ...wait };
     if (m) {
       const element = this._element;
@@ -623,7 +632,8 @@ class Region {
     const drawn = asLine ? `line ${this._waiting}` : SIDES.map((side) => px(long[side])).join();
     if (drawn === this._drawn) return;
     this._drawn = drawn;
-    this._mask(asLine ? null : m, long, wait);
+    // A line stands in for the fades alone: what is not drawn at all stays away.
+    this._mask(m, asLine ? NO_FADE : long, wait);
     this._drawLine(asLine ? m : null, waiting);
   }
 
@@ -665,7 +675,11 @@ class Region {
   };
 
   /** Masks the region, or takes its mask away where no edge fades. */
-  private _mask(m: Measured | null, long: Record<Side, number>, wait: Record<Side, number>): void {
+  private _mask(
+    m: Measured | null,
+    long: Readonly<Record<Side, number>>,
+    wait: Readonly<Record<Side, number>>,
+  ): void {
     const layers: string[] = [];
     const places: string[] = [];
     const sizes: string[] = [];
@@ -681,9 +695,12 @@ class Region {
       // Right to left the upright scroll bar stands at the left, before the gradient's first side.
       const barLeft = rtl ? m.barX : 0;
       const barRight = rtl ? 0 : m.barX;
-      const cut = m.cut && (rtl ? wait.right : wait.left) > EDGE_TOLERANCE ? m.cut : 0;
+      const cut = [m.cut, m.cutEnd];
+      if (rtl) cut.reverse();
+      if (wait.left <= EDGE_TOLERANCE) cut[0] = 0;
+      if (wait.right <= EDGE_TOLERANCE) cut[1] = 0;
       const y = long.top || long.bottom;
-      const x = long.left || long.right || cut;
+      const x = long.left || long.right || cut[0] || cut[1];
       if (y || x) {
         const whole = 'linear-gradient(#000 0 0)';
         if (m.barX) layer(whole, rtl ? '0 0' : '100% 0', `${px(m.barX)} 100%`);
@@ -702,13 +719,10 @@ class Region {
       if (x) {
         if (m.still) layer('linear-gradient(#000 0 0)', '0 0', `100% ${px(m.still)}`);
         layer(
-          gradient(
-            'to right',
-            [pin.left + barLeft, long.left],
-            [pin.right, long.right],
-            barRight,
-            rtl ? [0, cut] : [cut, 0],
-          ),
+          gradient('to right', [pin.left + barLeft, long.left], [pin.right, long.right], barRight, [
+            cut[0] && cut[0] + barLeft,
+            cut[1],
+          ]),
         );
       }
     }

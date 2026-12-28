@@ -47,8 +47,14 @@ import * as Paging from '../utils/paging';
 import { focusOn, guardPress } from '../utils/press-focus';
 import { textLengthIn } from '../utils/text-zoom';
 
-/** The card's own padding beside the events area, which the columns run into, in CSS pixels. */
-const PAD = { start: 8, end: 16 } as const;
+/**
+ * What the events area takes in of the card's room at its start, in CSS pixels, which the columns run into
+ * there. At its end it stops where that room begins, as everything else on the card does.
+ */
+const START = 8;
+
+/** How much less than the calendar's the width is that the columns count for (`_write`). */
+const LESS = 48;
 
 /** What a date at the top of its day keeps above it (`.date-column` in `styles/list-columns.ts`). */
 const DATE_TOP = 4;
@@ -421,7 +427,7 @@ export class ListColumnsController {
 
   /** What the events area keeps clear at its edges while the columns scroll. */
   get pins(): FadePins | undefined {
-    return this.beside ? { lead: PAD.start } : undefined;
+    return this.beside ? { lead: START } : undefined;
   }
 
   //---------------------------------------------------------------------------
@@ -573,8 +579,8 @@ export class ListColumnsController {
         if (kept.opening) return this._redraw();
       }
     }
-    const wide = beside ? area.clientWidth : area.clientWidth + PAD.start + PAD.end;
-    const box = { width: wide, ...PAD };
+    const wide = beside ? area.clientWidth : area.clientWidth + START;
+    const box = { width: wide, start: START };
     const worked = this._work(list, box, this._columnPx(area, box), room, fills);
     // Rows that read a little differently in every place would have the days move for ever: they
     // stay as they are drawn.
@@ -597,8 +603,8 @@ export class ListColumnsController {
     const run = (this._run ??= new ListRun(this._host, () => this._showFoot()));
     const wasLaid = run.laid;
     const beside = list.classList.contains('beside');
-    const wide = beside ? area.clientWidth : area.clientWidth + PAD.start + PAD.end;
-    const box = { width: wide, ...PAD };
+    const wide = beside ? area.clientWidth : area.clientWidth + START;
+    const box = { width: wide, start: START };
     const width = this._columnPx(area, box);
     const count = Columns.columnsIn(box, width);
     const to = wasLaid ? null : (this._arrive ?? this._comesBack(list, area));
@@ -675,14 +681,14 @@ export class ListColumnsController {
     const step = width + Columns.COLUMN_GAP;
     const { columns, days, run: drawn } = this._drawn!;
     const before = drawn!.from * step;
-    const drawnPx = PAD.start + columns.length * step;
+    const drawnPx = START + columns.length * step;
     const end = this._endOf(run, step, wide);
     // Drawn past an end that is held, they add nothing to it.
     const own = Math.min(drawnPx, end - before);
     put(list, 'overflow-x', own < drawnPx ? 'clip' : '');
     // Of one width to whatever lays the card out, as in `_write`. Read before anything is written: laid
     // out with half of it, the track would end before where the reader is, and take them back there.
-    const counted = this._host.calendarPx() - 2 * (PAD.start + PAD.end);
+    const counted = this._host.calendarPx() - LESS;
     const reach = list.parentElement?.querySelector<HTMLElement>(':scope > .list-reach');
     if (reach) put(reach, 'inset-inline-start', `${end - 1}px`);
     put(list, 'width', `${own}px`);
@@ -690,7 +696,7 @@ export class ListColumnsController {
     put(list, 'margin-inline-end', `${counted - before - own}px`);
     put(list, 'height', `${room}px`);
     for (const foot of list.querySelectorAll<HTMLElement>(':scope > .list-foot')) {
-      const at = PAD.start + (Number(foot.dataset.column) - drawn!.from) * step;
+      const at = START + (Number(foot.dataset.column) - drawn!.from) * step;
       put(foot, 'inset-inline-start', `${at}px`);
     }
     const today = days.findIndex((day) => dayKey(day) === todayKey());
@@ -772,7 +778,7 @@ export class ListColumnsController {
       textLengthIn(ViewConfig.columnListWidth(this._host.config()), area) ||
       textLengthIn(ViewConfig.COLUMN_LIST_WIDTH, area)!;
     const least = textLengthIn(ViewConfig.COLUMN_LIST_LEAST_WIDTH, area)!;
-    return Math.min(Math.round(Math.max(px, least)), box.width - box.start - box.end);
+    return Math.min(Math.round(Math.max(px, least)), box.width - box.start);
   }
 
   /** Measures the days at the width they have, and puts each where it goes. */
@@ -783,7 +789,7 @@ export class ListColumnsController {
     room: number,
     fills: boolean,
   ): Layout {
-    const width = this._saysNothing ? box.width - box.start - box.end : columnPx;
+    const width = this._saysNothing ? box.width - box.start : columnPx;
     const heights = this._measure(list, width);
     // The same rows in the same room, which most updates are, are left alone.
     const now = [box.width, width, room, fills].join();
@@ -853,11 +859,11 @@ export class ListColumnsController {
     // Of one width to whatever lays the card out, however many columns there are: where CSS from
     // outside puts the header beside the days, the area would else take its width from here. A little
     // less than the card's, so that it reaches no further than the area and adds nothing to scroll.
-    const counted = this._host.calendarPx() - 2 * (PAD.start + PAD.end);
+    const counted = this._host.calendarPx() - LESS;
     put(list, 'margin-inline-end', `${counted - wide - scrolled}px`);
     put(list, 'height', `${height}px`);
     for (const foot of list.querySelectorAll<HTMLElement>(':scope > .list-foot')) {
-      const at = PAD.start + Number(foot.dataset.column) * (width + Columns.COLUMN_GAP);
+      const at = START + Number(foot.dataset.column) * (width + Columns.COLUMN_GAP);
       put(foot, 'inset-inline-start', `${at}px`);
     }
     if (today >= 0) this._writeToday(list, today, layout.heights[today].date);

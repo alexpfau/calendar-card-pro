@@ -208,6 +208,31 @@ describe('what a fade leaves alone', () => {
     expect(element.style.getPropertyValue('scroll-padding')).toBe('36px 36px 56px 106px');
   });
 
+  it('ends before the room a region takes in at its end, where nothing shows but at rest there', () => {
+    const options = { axis: 'x', pins: () => ({ cutEnd: 16 }) } as const;
+    const sizes = { scroll: [900, 300] } as Sizes;
+    const element = region(options, sizes);
+    const ends = '#000 calc(100% - 48px), #0000 calc(100% - 16px), #000 calc(100% - 16px)';
+    const cut = '#000 calc(100% - 16px), #0000 calc(100% - 16px))';
+    expect(mask(element)).toBe(`linear-gradient(to right, ${ends}, ${cut}`);
+    expect(element.style.getPropertyValue('scroll-padding')).toBe('0px 52px 0px 36px');
+    scrollTo(element, 0, 600);
+    expect(mask(element)).toBe('linear-gradient(to right, #000 0px, #0000 0px, #000 32px)');
+
+    // That end is the left one from right to left.
+    const rtl = region(options, { ...sizes, rtl: true });
+    expect(mask(rtl)).toBe(
+      'linear-gradient(to right, #0000 16px, #000 16px, #000 16px, #0000 16px, #000 48px)',
+    );
+
+    // A line in the fade's place stands there too, and nothing shows past it either.
+    lines.on = true;
+    for (const changed of lines.changed) changed();
+    const drawn = region(options, sizes);
+    expect(mask(drawn)).toBe(`linear-gradient(to right, ${cut}`);
+    expect(drawn.nextElementSibling!.getAttribute('style')).toContain('width: 284px');
+  });
+
   it('leaves what stays at the top whole sideways, and fades it downward as ever', () => {
     const element = region(
       { axis: 'both', pins: () => ({ top: 50, still: 40, start: 70 }) },

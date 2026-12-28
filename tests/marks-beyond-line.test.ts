@@ -489,7 +489,8 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   [WRAPPED_END]: [WRAPPED_END],
   [COMPACT]: [COMPACT],
   [LIMITED]: [LIMITED],
-  'ha-card.list-in-columns .content-container': 'as wide as the card, whose edge is past any mark',
+  'ha-card.list-in-columns .content-container':
+    'cuts a column where the card’s room at its end begins',
   'ha-card.list-in-columns.columns-scroll .content-container':
     'the same, taking List’s columns sideways',
   '.list-part.cut': 'cuts a day at its column’s foot; its events keep their own room inside it',

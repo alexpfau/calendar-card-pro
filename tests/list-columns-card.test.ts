@@ -832,9 +832,9 @@ describe('the columns', () => {
     june = { 17: 4, 18: 4, 19: 4 };
     size.width = 1400;
     expect(await width()).toBe('436px');
-    // But never wider than the card, less what it keeps clear.
+    // But never wider than the events area, less what it keeps clear.
     size.width = 400;
-    expect(await width()).toBe('376px');
+    expect(await width()).toBe('392px');
   });
 
   it('are filled one after the other in a height that is set, down one alone too', async () => {
@@ -950,6 +950,19 @@ describe('the columns', () => {
     };
     const card = await mount({ columns: 'auto' }, more);
     expect(columns(card)).toEqual(['17:3', '19:1']);
+  });
+
+  it('end where the card’s room at its end begins, with nothing drawn between them', () => {
+    const rules = declarations(cardStyles.cssText);
+    const area = 'ha-card.list-in-columns .content-container';
+    const inline = rules.filter(
+      ({ selectors, property }) =>
+        selectors.some((each) => each.startsWith(area)) && /inline/.test(property),
+    );
+    expect(inline.map(({ property, value }) => [property, value])).toEqual([
+      ['margin-inline', '-8px 0'],
+    ]);
+    expect(rules.filter(({ selectors }) => selectors.join().includes('list-break::'))).toEqual([]);
   });
 
   it('stop at a column’s start, and at no other place', () => {

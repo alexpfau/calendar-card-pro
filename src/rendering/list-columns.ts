@@ -268,7 +268,7 @@ function runDayLead(
     ? {
         ...config,
         month_separator_label: true,
-        // Where the author draws no rule there, one as quiet as those between the columns.
+        // Where the author draws no rule there, a quiet one.
         ...(ViewConfig.isZeroLength(config.month_separator_width) && {
           month_separator_width: '1px',
           month_separator_color: 'var(--divider-color)',

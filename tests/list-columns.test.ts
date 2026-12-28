@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import * as Columns from '../src/utils/list-columns';
 
 /** The card's own padding beside the columns. */
-const box = (width: number): Columns.ColumnsBox => ({ width, start: 8, end: 16 });
+const box = (width: number): Columns.ColumnsBox => ({ width, start: 8 });
 
 /** Days of rows this tall: no gaps, a date of 50px, 10px between two days. */
 const days = (...rows: number[][]): Columns.DayHeights[] =>

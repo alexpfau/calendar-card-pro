@@ -418,7 +418,7 @@ describe('the rows pinned in the other layouts (backlog item 402)', () => {
     wide(700);
     card.requestUpdate();
     await card.updateComplete;
-    expect(padding()).toBe('0px 36px 0px 108px');
+    expect(padding()).toBe('0px 52px 0px 108px');
 
     // Over their days, on a narrower card, they are no strip.
     card._handleWidthMeasured(380);
@@ -426,6 +426,29 @@ describe('the rows pinned in the other layouts (backlog item 402)', () => {
     card.requestUpdate();
     await card.updateComplete;
     expect($(card, '.lane-header').parentElement!.classList.contains('names-over')).toBe(true);
-    expect(padding()).toBe('0px 36px 0px 36px');
+    expect(padding()).toBe('0px 52px 0px 36px');
+  });
+
+  it('draws no day in the card’s room at either side while Day Cards scroll sideways', async () => {
+    const card = await mount(
+      { view: 'column', column: { min_days_fallback: 'cramp', min_days_to_show: 3 } },
+      '.column-grid',
+    );
+    card._handleWidthMeasured(200);
+    await card.updateComplete;
+    const area = areaOf(card);
+    // What the stylesheet takes in of that room, for a wash and a countdown's dot.
+    area.style.paddingInlineStart = '8px';
+    area.style.paddingInlineEnd = '16px';
+    for (const [name, value] of Object.entries({ clientWidth: 400, scrollWidth: 700 })) {
+      Object.defineProperty(area, name, { value, configurable: true });
+    }
+    area.scrollLeft = 100;
+    measureEdges(area);
+    const across = area.style.getPropertyValue('mask-image');
+    expect(across).toContain('#0000 8px, #000 8px, #000 8px, #0000 8px, #000 40px');
+    expect(across).toContain('#0000 calc(100% - 16px), #000 calc(100% - 16px)');
+    expect(across).toMatch(/#0000 calc\(100% - 16px\)\)$/);
+    expect(area.style.scrollPadding).toBe('0px 52px 0px 44px');
   });
 });

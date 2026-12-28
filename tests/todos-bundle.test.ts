@@ -319,6 +319,7 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   257: ['902e84bbe60b0dcf'],
   // Column List's name and line, where List in Columns had them.
   258: ['264515eb05e893ed'],
+  259: ['8a971de5f7fa4574'],
 };
 
 describe('the kit version', () => {
