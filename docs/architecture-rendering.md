@@ -317,8 +317,9 @@ where that is see-through, as the menus are (`surface.ts`).
   see-through. "Show week" and the way back stand beside the list under the month, so that list's
   `ground` has the color written on the box around both. One over rows at rest as well, as "Show all"
   under List in columns and the way back over a wide month's weeks, draws the card's
-  background over the page's color (`OPAQUE_GROUND`), which `groundCovers` in `surface.ts` makes solid
-  where a theme has it see-through too.
+  background, and where that is see-through the opaque color it comes to over the page
+  (`OPAQUE_GROUND`). `groundCovers` in `surface.ts` reads that off the button itself, since the card
+  fades from one theme to the next and the button doesn't.
 - **Two pixels past a row a fade begins at** (`PINNED_REACH`). The row's foot and the mask's edge are
   each rounded to the screen's pixels, up to two apart, and what scrolls would show unfaded between
   them. A new pinned row with a fade under it takes this too, and tells the fade its height with

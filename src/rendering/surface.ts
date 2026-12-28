@@ -216,38 +216,35 @@ export function cardGround(card: Element): string {
   return solidUnder(card) ?? getComputedStyle(card).backgroundColor;
 }
 
-/** What the card's background lies on in what covers rows at rest too (`OPAQUE_GROUND`). */
+/** The color of what covers rows at rest too, on a see-through card alone (`OPAQUE_GROUND`). */
 const COVER_GROUND = '--calendar-card-cover-ground';
 
 /** What covers them: the way back to a day, "Show all" under List in columns, a lane's message. */
 const COVERS = '.month-return, .list-show-all, .grid-lane-says > div';
 
-/** A page color a theme writes opaque, which needs no canvas to tell. */
-const PLAINLY_OPAQUE = /^(?:#(?:[\da-f]{3}|[\da-f]{6})|rgb\([^/]*\))$/i;
-
 /**
- * Makes the page's color solid under what covers rows at rest, where a theme for a wallpaper has it
- * see-through as well as the card: over black under light text, over white under dark. Any other is
- * left to the stylesheet. It reads the theme's own values rather than what the card paints, which
- * fades from one theme to the next, so nothing shows through on the way. Called after every update,
- * which is what follows a theme change.
+ * Hands what covers rows at rest the opaque color a see-through card's background comes to, which
+ * CSS alone can't tell: the theme's page color may be see-through as well. An opaque background is
+ * left to the stylesheet. Called after every update, which is what follows a theme change.
+ *
+ * Read off the first of them rather than the card, which fades from one theme to the next: caught at
+ * its start, a card on its way to see-through still computes as opaque.
  *
  * @param card - The `ha-card`, if there is one
  */
 export function groundCovers(card: Element | null): void {
   const covers = card?.querySelectorAll<HTMLElement>(COVERS);
-  if (!card || !covers?.length) return;
-  const style = getComputedStyle(card);
-  const read = (property: string) => style.getPropertyValue(property).trim();
-  const page = read(GROUND_UNDER) || read('--primary-background-color');
-  const solid = PLAINLY_OPAQUE.test(page)
-    ? undefined
-    : opaqueSurfaceColor(card.ownerDocument, {
-        background: page,
-        image: '',
-        ink: read('--primary-text-color') || style.color,
-        page: () => '',
-      });
+  if (!covers?.length) return;
+  for (const cover of covers) setSurfaceColor(cover, COVER_GROUND, undefined);
+  const own = getComputedStyle(covers[0]);
+  // How a browser writes an opaque sRGB color, which every theme but a see-through one has.
+  if (own.backgroundColor.startsWith('rgb(')) return;
+  const solid = opaqueSurfaceColor(covers[0].ownerDocument, {
+    background: own.backgroundColor,
+    image: own.backgroundImage,
+    ink: own.textDecorationColor,
+    page: () => own.columnRuleColor,
+  });
   for (const cover of covers) setSurfaceColor(cover, COVER_GROUND, solid);
 }
 

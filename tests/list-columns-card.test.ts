@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { layOut, resetSize, rowsIn, size } from './helpers/columns-layout';
 import { declarations } from './helpers/css-declarations';
-import { computesBackground, fakeCanvas } from './helpers/fake-canvas';
+import { fakeCanvas } from './helpers/fake-canvas';
 import { pushed } from './helpers/todo-fakes';
 import { DEFAULT_CONFIG } from '../src/config/config';
 import type * as Types from '../src/config/types';
@@ -1287,22 +1287,16 @@ describe('the keys', () => {
     const card = await mount({ columns: 2 });
     const ground = () =>
       $(card, '.list-show-all')!.style.getPropertyValue('--calendar-card-cover-ground');
-    let page = 'rgb(9, 9, 9)';
     fakeCanvas();
-    computesBackground(
-      (element) => element.localName === 'ha-card',
-      () => ({ background: 'rgb(9, 9, 9)', page }),
-    );
-    const updated = async () => {
+    const updated = async (background: string) => {
+      card.style.setProperty('--card-background-color', background);
       card.requestUpdate();
       await settle(card);
       return ground();
     };
-    expect(await updated()).toBe('');
-    page = 'transparent';
-    expect(await updated()).toBe('rgb(255, 255, 255)');
-    page = 'rgb(9, 9, 9)';
-    expect(await updated()).toBe('');
+    expect(await updated('rgb(9, 9, 9)')).toBe('');
+    expect(await updated('rgba(0, 0, 0, 0)')).toBe('rgb(255, 255, 255)');
+    expect(await updated('rgb(9, 9, 9)')).toBe('');
   });
 
   it('take it along from the button under an event cut too', async () => {

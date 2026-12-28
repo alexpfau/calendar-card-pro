@@ -59,12 +59,13 @@ describe('the color a see-through card is drawn in', () => {
 
 describe('what covers rows at rest', () => {
   /** What each is painted, by the card's own stylesheet, on a card and a page of these colors. */
-  const painted = (card: string, page: string) => {
+  const painted = (card: string, page: string, ink = 'rgb(0, 0, 0)') => {
     vi.restoreAllMocks();
     document.body.replaceChildren();
     const host = document.body.appendChild(document.createElement('div'));
     host.style.setProperty('--card-background-color', card);
     host.style.setProperty('--primary-background-color', page);
+    host.style.setProperty('--primary-text-color', ink);
     const root = host.attachShadow({ mode: 'open' });
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(cardStyles.cssText);
@@ -87,23 +88,24 @@ describe('what covers rows at rest', () => {
       () => ({ background: 'rgb(255, 255, 255)', page }),
     );
     groundCovers(box);
-    return covers.map((cover) => {
-      const { backgroundColor, backgroundImage } = real(cover);
-      expect(backgroundImage.replace(/\s/g, '')).toContain(card.replace(/\s/g, ''));
-      return backgroundColor;
-    });
+    return covers.map((cover) => real(cover).backgroundColor);
   };
 
-  it('is the card’s color over the page’s, from the first frame of a theme’s fade on', () => {
-    for (const card of ['rgba(0, 0, 0, 0.5)', 'rgb(205, 151, 95)'])
-      expect(painted(card, PAGE), card).toEqual([PAGE, PAGE, PAGE]);
+  it('is what the card’s color comes to over the page, from the first frame of a theme’s fade on', () => {
+    const over = 'rgb(100, 50, 0)';
+    expect(painted('rgba(0, 0, 0, 0.5)', PAGE)).toEqual([over, over, over]);
+    const own = 'rgb(205, 151, 95)';
+    expect(painted(own, PAGE)).toEqual([own, own, own]);
   });
 
-  it('is solid where the page’s color is see-through as well (backlog item 1015)', () => {
-    const white = 'rgb(255, 255, 255)';
+  it('is opaque where the page’s color is see-through as well (backlog item 1015)', () => {
+    const [white, black] = ['rgb(255, 255, 255)', 'rgb(0, 0, 0)'];
     expect(painted('rgba(0, 0, 0, 0)', 'transparent')).toEqual([white, white, white]);
-    const half = 'rgb(227, 177, 127)';
-    expect(painted('rgba(0, 0, 0, 0)', 'rgba(200, 100, 0, 0.5)')).toEqual([half, half, half]);
+    expect(painted('rgba(0, 0, 0, 0)', 'transparent', white)).toEqual([black, black, black]);
+    // Four arguments with commas, whose last is the alpha.
+    expect(painted('rgba(0, 0, 0, 0)', 'rgba(200, 100, 0, 0.5)')).toEqual(
+      Array(3).fill('rgb(227, 177, 127)'),
+    );
   });
 });
 
