@@ -3296,6 +3296,114 @@ describe('links', () => {
       'https://meet.example.com/swim',
     );
   });
+
+  describe('in a place that can be changed', () => {
+    const CALL = 'https://meet.example.com/swim';
+    const MIXED = `Room 4, ${CALL}`;
+    const at = (location: string, params: Partial<PopoverParams> = {}) =>
+      open({
+        entry: { ...SWIM, location },
+        display: { title: 'Swim', location, description: '' },
+        ...params,
+      });
+    const cellOf = (root: ShadowRoot) => {
+      const cell = root.querySelector('.with-pin')!;
+      return {
+        input: cell.querySelector<HTMLInputElement>('input'),
+        link: cell.querySelector<HTMLAnchorElement>('.lines a'),
+        lines: cell.querySelector('.lines'),
+        edit: cell.querySelector<HTMLButtonElement>('.reveal'),
+        pin: cell.querySelector<HTMLAnchorElement>('a.pin'),
+        icon: cell.querySelector('.field-icon')!,
+      };
+    };
+
+    it('is a link, and a press beside it, on its icon or on Edit gives the field', async () => {
+      for (const part of ['lines', 'icon', 'edit'] as const) {
+        const { el, root, press } = await at(MIXED);
+        const { link, input } = cellOf(root);
+        expect(input).toBeNull();
+        expect(link!.getAttribute('href')).toBe(CALL);
+        link!.addEventListener('click', (ev) => ev.preventDefault());
+        await press(link!);
+        expect(cellOf(root).input).toBeNull();
+        expect(cellOf(root).edit!.getAttribute('aria-label')).toBe('Edit: Location');
+        cellOf(root)[part]!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        await el.updateComplete;
+        const field = cellOf(root).input!;
+        expect([field.value, root.activeElement, field.selectionStart], part).toEqual([
+          MIXED,
+          field,
+          MIXED.length,
+        ]);
+        el.remove();
+      }
+    });
+
+    it('puts the caret where the press fell, unless the card shows other words than are stored', async () => {
+      // Each letter 10px wide, on one line.
+      const read = vi.spyOn(Range.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Range,
+      ) {
+        const from = this.startContainer.parentElement?.localName === 'a' ? 1000 : 0;
+        return new DOMRect(from + this.startOffset * 10, 0, 10, 20);
+      });
+      onTestFinished(() => read.mockRestore());
+      for (const [shown, caret] of [
+        [MIXED, 5],
+        [`Lane 4, ${CALL}`, MIXED.length],
+      ] as const) {
+        const { el, root } = await open({
+          entry: { ...SWIM, location: MIXED },
+          display: { title: 'Swim', location: shown, description: '' },
+        });
+        cellOf(root).lines!.dispatchEvent(
+          new MouseEvent('click', { bubbles: true, detail: 1, clientX: 52, clientY: 10 }),
+        );
+        await el.updateComplete;
+        const field = cellOf(root).input!;
+        expect([field.value, field.selectionStart], shown).toEqual([MIXED, caret]);
+        el.remove();
+      }
+    });
+
+    it('is a link again once its field is left, with what was typed kept', async () => {
+      const { el, root, type } = await at('Pool');
+      expect(cellOf(root).lines).toBeNull();
+      await type('.with-pin input', MIXED);
+      expect(cellOf(root).input).not.toBeNull();
+      cellOf(root).input!.dispatchEvent(new Event('blur'));
+      await el.updateComplete;
+      expect([cellOf(root).input, cellOf(root).link?.getAttribute('href')]).toEqual([null, CALL]);
+      expect(cellOf(root).lines!.textContent).toBe(MIXED);
+    });
+
+    it('keeps its pin as the same element from its field to its text, for the focus to go on to', async () => {
+      const { el, root } = await at(MIXED);
+      const { pin, lines } = cellOf(root);
+      expect(pin).not.toBeNull();
+      lines!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await el.updateComplete;
+      expect(cellOf(root).pin).toBe(pin);
+      cellOf(root).input!.dispatchEvent(new Event('blur'));
+      await el.updateComplete;
+      expect(cellOf(root).pin).toBe(pin);
+    });
+
+    it.each([
+      [CALL, false],
+      [` ${CALL}, `, false],
+      [`${CALL} ${CALL}/2`, false],
+      [MIXED, true],
+      ['Pool', true],
+    ])('has a pin beside %j: %s, whether it can be changed or not', async (location, has) => {
+      for (const canEdit of [true, false]) {
+        const { el, root } = await at(location, { canEdit });
+        expect(cellOf(root).pin !== null, String(canEdit)).toBe(has);
+        el.remove();
+      }
+    });
+  });
 });
 
 describe('the map', () => {

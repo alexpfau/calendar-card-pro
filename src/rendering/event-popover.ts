@@ -52,6 +52,7 @@ import { type FoundEvent, eventWindow, findEvent, readEvents } from '../interact
 import * as RRule from '../interaction/rrule';
 import { ANSWER_WAIT, SaveAnswers, refusal } from '../interaction/save-answers';
 import type { AvatarData } from '../todos/avatar';
+import { caretOffset } from '../todos/caret';
 import * as Localize from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
 import * as EventAge from '../utils/event-age';
@@ -59,6 +60,7 @@ import { formatNameList, isolateClockReadings } from '../utils/format';
 import * as Links from '../utils/links';
 import * as Logger from '../utils/logger';
 import { inLanguageDirection, languageMark } from '../utils/text-direction';
+import { titleDirection } from '../utils/title-words';
 import { connectionLost } from '../utils/websocket-errors';
 import { getFirstDayOfWeek, isWeekendDate } from '../utils/week';
 import * as Zone from '../utils/zone';
@@ -223,6 +225,9 @@ function fitHeight(box: HTMLTextAreaElement | null): void {
  * holds the card's own words, which run as the panel does.
  */
 const ownDirection = (text: string) => (text ? 'auto' : nothing);
+
+/** What makes a text more than its punctuation. */
+const WORD = /[\p{L}\p{N}]/u;
 
 /**
  * The title's words on one line, as Home Assistant keeps an event's summary: a line break pasted
@@ -3049,9 +3054,17 @@ export class EventPopover extends Shell.PopoverShell {
 
   private _renderLocation(): TemplateResult | typeof nothing {
     const text = this._displayed('location');
+    const pieces = Links.linkPlainText(text);
+    const linked = pieces.some((piece) => 'href' in piece);
+    // Its own link says where a place that is only a web address is, and a map can't.
+    const only = linked && !pieces.some((piece) => !('href' in piece) && WORD.test(piece.text));
     // A private event's place is not looked up on a map either, nor a list of several places.
     const pin =
-      text && !this._mapForLocation() && !this._params?.private && !this._params?.severalPlaces
+      text &&
+      !only &&
+      !this._mapForLocation() &&
+      !this._params?.private &&
+      !this._params?.severalPlaces
         ? html`<a
             class="pin"
             href=${EventMap.mapsSearchUrl(text)}
@@ -3066,24 +3079,64 @@ export class EventPopover extends Shell.PopoverShell {
       return text
         ? html`<div class="cell with-pin field">
             ${fieldIcon(mdiMapMarkerOutline)}<span class="text" dir="auto"
-              >${this._lock('location')}${this._linked(text)}</span
+              >${this._lock('location')}${this._pieces(pieces)}</span
             >${pin}
           </div>`
         : nothing;
     }
-    return html`<div class="cell with-pin field">
-      ${fieldIcon(mdiMapMarkerOutline)}<input
-        class="plain"
-        dir=${ownDirection(text)}
-        .value=${text}
-        placeholder=${this._t('location')}
-        aria-label=${this._t('location')}
-        @focus=${() => this._enterCell('location')}
-        @blur=${() => this._leaveCell('location')}
-        @input=${(ev: Event) => this._update({ location: (ev.target as HTMLInputElement).value })}
-      />
+    // A web address in it is a link while it is only read, as in the notes. The pin stays the same
+    // element either way, so the keyboard's focus can go on to it from the field.
+    const read = linked && this._editing !== 'location';
+    return html`<div
+      class="cell with-pin field"
+      @click=${read ? (ev: MouseEvent) => this._editLocation(ev) : nothing}
+    >
+      ${fieldIcon(mdiMapMarkerOutline)}${
+        read
+          ? html`<div class="text">
+              <button class="btn reveal" aria-label=${`${this._t('edit')}: ${this._t('location')}`}>
+                ${this._t('edit')}
+              </button>
+              <span class="lines" dir=${ownDirection(text)}>${this._pieces(pieces)}</span>
+            </div>`
+          : html`<input
+              class="plain"
+              dir=${ownDirection(text)}
+              .value=${text}
+              placeholder=${this._t('location')}
+              aria-label=${this._t('location')}
+              @focus=${() => this._enterCell('location')}
+              @blur=${() => this._leaveCell('location')}
+              @input=${(ev: Event) =>
+                this._update({ location: (ev.target as HTMLInputElement).value })}
+            />`
+      }
       ${pin}
     </div>`;
+  }
+
+  /**
+   * A press beside a link in the place, or the button the keyboard reaches: edits it, with the
+   * caret where the press fell.
+   *
+   * @param ev - The click
+   */
+  private _editLocation(ev: MouseEvent): void {
+    const pressed = ev.target as Element;
+    if (pressed.closest('a')) return;
+    const text = (ev.currentTarget as Element).querySelector('.lines');
+    const stored = this._draft?.location ?? '';
+    // Shown with a replacement applied, a place in it is none in the place as stored.
+    const at =
+      ev.detail > 0 && !pressed.closest('button') && text?.textContent === stored
+        ? caretOffset(text, ev.clientX, ev.clientY, titleDirection)
+        : undefined;
+    this._editing = 'location';
+    void this.updateComplete.then(() => {
+      const field = this.renderRoot.querySelector<HTMLInputElement>('.with-pin > input');
+      this._focusOnPurpose(field);
+      field?.setSelectionRange(at ?? stored.length, at ?? stored.length);
+    });
   }
 
   private _renderCalendar(): TemplateResult {
@@ -3265,10 +3318,6 @@ export class EventPopover extends Shell.PopoverShell {
         this._update({ description: (ev.target as HTMLTextAreaElement).value });
       }}
     ></textarea>`;
-  }
-
-  private _linked(text: string): TemplateResult {
-    return this._pieces(Links.linkPlainText(text));
   }
 
   private _pieces(pieces: Links.TextPiece[]): TemplateResult {

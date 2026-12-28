@@ -317,7 +317,8 @@ after Open-Meteo couldn't be reached, and each time where it may not store anyth
 
 ### Links
 
-Web addresses in the description are links, as is one in a place you can't edit.
+Web addresses in the description and the place are links, each opening in a new tab. A press beside one edits the field.
+From the keyboard, **Edit** before the text does. A place that is only a web address, such as a video call, has no map button.
 
 ## 🔗 Links in Events
 

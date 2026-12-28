@@ -385,6 +385,49 @@ describe('the add form shared with a to-do', () => {
     expect(stored()).toEqual(expect.objectContaining({ add: 'event' }));
   });
 
+  it('reads a to-do’s notes as text with links once left, and adds what stands in their field', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '.add-event-button');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    const field = () => root.querySelector<HTMLTextAreaElement>('textarea.notes');
+    const LINK = 'https://example.org/paint';
+    type(root.querySelector<HTMLTextAreaElement>('textarea.title')!, 'Buy paint');
+    // Empty, they are their field, and stay it while they are typed.
+    field()!.focus();
+    type(field()!, `See ${LINK}`);
+    await settle([popover, card]);
+    expect(field()?.value).toBe(`See ${LINK}`);
+    // Left during a press, they stay it until the press has ended, so nothing moves under it.
+    const title = root.querySelector<HTMLTextAreaElement>('textarea.title')!;
+    title.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    title.focus();
+    await settle([popover, card]);
+    expect(field()).not.toBeNull();
+    title.click();
+    await settle([popover, card]);
+    expect(field()).toBeNull();
+    const lines = root.querySelector('.notes .lines')!;
+    expect([lines.textContent, lines.querySelector('a')?.getAttribute('href')]).toEqual([
+      `See ${LINK}`,
+      LINK,
+    ]);
+    (lines as HTMLElement).click();
+    await settle([popover, card]);
+    expect(root.activeElement).toBe(field());
+    type(field()!, `See ${LINK} first`);
+    await settle([popover, card]);
+    footButton(root, 'Add').click();
+    await settle([popover, card]);
+    const added = at.fake.calls.filter((call) => call.message.service === 'add_item');
+    expect(added.map((call) => call.message.service_data)).toEqual([
+      expect.objectContaining({ item: 'Buy paint', description: `See ${LINK} first` }),
+    ]);
+  });
+
   it('opens in the mode of the last Add it remembered, and remembers a switch to To-do', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);

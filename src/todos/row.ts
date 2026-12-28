@@ -480,7 +480,7 @@ interface DrawnNotes {
  *
  * Cut, each line is on one line of its own, the last ending "…" where more follow, and marks where
  * it starts in the notes (`data-at`), so a press on it opens the notes' field with the caret in
- * the same place (`edit.ts` › `caretOffset`). The notes whole are read as the row's description,
+ * the same place (`caret.ts` › `caretOffset`). The notes whole are read as the row's description,
  * as notes that wrap are.
  *
  * @param session - The host's session
