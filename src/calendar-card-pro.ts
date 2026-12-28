@@ -92,8 +92,9 @@ import { type LaneFailures, LanesController, type LanesHost } from './rendering/
 import * as Leaves from './rendering/leaves';
 import { isCssWideKeyword } from './rendering/leaves';
 import * as Legend from './rendering/legend';
-import { renderListColumns } from './rendering/list-columns';
+import { type ListColumnsDraw, renderListColumns } from './rendering/list-columns';
 import { ListColumnsController, type ListColumnsHost } from './rendering/list-columns-controller';
+import type { LoadedDays } from './rendering/list-days';
 import * as Menu from './rendering/menu';
 import { ModesController, type ModesHost } from './rendering/modes-controller';
 import * as MonthRender from './rendering/month';
@@ -2485,6 +2486,20 @@ class CalendarCardPro extends LitElement {
       columnsPartControl: (part) => this._listColumns?.partControl(part),
       columnsShow: (day) => this._listColumns?.bringBack(day),
       columnsToStart: () => this._listColumns?.toStart(),
+      columnsRun: () => this._listColumns?.runs === true,
+      columnsInView: () => this._listColumns?.daysInView ?? null,
+      columnsGather: (page) => this._listColumns?.gathersPage(page) === true,
+      turnHome: () => this._pages.turnHome(),
+      loadedPage: () => this._loadedPage(),
+      daysConfig: () => this._listDaysConfig(),
+      daysWithTodos: (days, start, count) => {
+        this._composedRange = { start, days: count };
+        const composed = this._composeTodoDays(days);
+        this._composedRange = null;
+        return composed;
+      },
+      emptyAsLoaded: () => Localize.getTranslations(this.effectiveLanguage).noEventsLoaded,
+      calendarsShown: () => this._calendarsShown,
       daysToStart: (smooth) => {
         this._reading.forget();
         if (this._yearDrawn) return;
@@ -2607,7 +2622,11 @@ class CalendarCardPro extends LitElement {
       },
       overlayFrame: () => this.overlayFrame,
       pagePartial: () => this._pagePartial,
-      adoptPage: (day) => this._pages.adoptPage(day),
+      adoptPage: (day) => {
+        const adopted = this._pages.adoptPage(day);
+        if (adopted && this.effectiveView === 'list') this._reading.follow();
+        return adopted;
+      },
       pageLoad: (day, days, alone) => this._pages.pageLoad(day, days, alone),
       homeLoad: () => this._pages.homeLoad(),
       loadPage: () => this._pages.loadPage(),
@@ -4404,11 +4423,16 @@ class CalendarCardPro extends LitElement {
    * @returns True where one answered
    */
   private _shownCalendarAnswered(): boolean {
+    const failed = new Set(this._failedEntities);
+    return this._calendarsShown.some((entityId) => !failed.has(entityId));
+  }
+
+  /** The calendars neither a visibility condition nor the filter keeps off the card. */
+  private get _calendarsShown(): string[] {
     const hidden = this._visibility.calendars;
     const filterHides = this._addEventHiddenIds;
-    const failed = new Set(this._failedEntities);
-    return EventUtils.calendarEntityIds(this.config.entities).some(
-      (entityId) => !failed.has(entityId) && !hidden.has(entityId) && !filterHides.has(entityId),
+    return EventUtils.calendarEntityIds(this.config.entities).filter(
+      (entityId) => !hidden.has(entityId) && !filterHides.has(entityId),
     );
   }
 
@@ -5404,6 +5428,7 @@ class CalendarCardPro extends LitElement {
 
   /** The days on screen: the opened day, else the page's. */
   private get _drawnRange(): Paging.PageRange {
+    if (this._composedRange) return this._composedRange;
     const start = this._day.dayDrawn;
     return start ? { start, days: 1 } : this._pages.pageRange(this._pages.pageShown);
   }
@@ -6419,7 +6444,7 @@ class CalendarCardPro extends LitElement {
     const wanted =
       this.isConnected && this._wantsNowBoundary && document.visibilityState !== 'hidden';
     // What is drawn, so a hidden calendar's events never wake the card.
-    const events = this._shownEvents;
+    const events = this._listColumns?.eventsHeld ?? this._shownEvents;
     const config = this.effectiveConfig;
 
     // An armed timer computed from these same events is still right until it fires: no
@@ -7057,7 +7082,7 @@ class CalendarCardPro extends LitElement {
     eligibility = this._panelEligibility(this._panelConfig),
   ): Types.CalendarEventData[] {
     return MonthDay.monthDayEvents(
-      this._month.eventsOn(day) ?? this._drawnEvents,
+      this._month.eventsOn(day) ?? this._listColumns?.eventsOn(day) ?? this._drawnEvents,
       eligibility,
       day,
       this.effectiveLanguage,
@@ -8740,7 +8765,7 @@ class CalendarCardPro extends LitElement {
   private _cardSize(view: Types.EffectiveView): Record<string, string> {
     const panelHeight =
       view === 'list'
-        ? this._listColumns?.panelHeight
+        ? this._listColumns?.ownHeight
         : view === 'year'
           ? this._year.yearPanelHeight
           : undefined;
@@ -9002,6 +9027,7 @@ class CalendarCardPro extends LitElement {
     this._search?.calendarsChanged();
     this._year.yearChanged();
     this._month.monthsChanged('live');
+    this._listColumns?.columnsChanged('live');
     if (entityId !== '*' && !this._liveCalendars.has(entityId)) return;
     if (this._liveSyncTimer !== null) return;
     this._liveSyncTimer = window.setTimeout(() => {
@@ -11492,6 +11518,7 @@ class CalendarCardPro extends LitElement {
       this._markHomeStaleIfAway();
     }
     this._month.monthsChanged('reload', afterWrite);
+    this._listColumns?.columnsChanged('reload', afterWrite);
     return this.updateEvents('reload', afterWrite);
   }
 
@@ -12424,6 +12451,7 @@ class CalendarCardPro extends LitElement {
     } else if (
       noCalendarAnswered &&
       !this._month.keepsReading &&
+      !this._listColumns?.runs &&
       !this._drawsDaysBesideFailures(
         grouped,
         () => (onScreen ??= shownDays(this._composeTodoDays(grouped()))),
@@ -12442,7 +12470,10 @@ class CalendarCardPro extends LitElement {
       const ring = this._searchRing;
       const ringTarget = ring && this._pages.pageShown === ring.page ? ring.target : null;
       // To-dos join the days before the width sheds any, so it sheds them alike (spec §4.1).
-      const composed = onScreen ?? shownDays(this._composeTodoDays(grouped()));
+      // Columns that scroll on put them on days of their own (`ListDays`).
+      const composed =
+        onScreen ??
+        shownDays(this._listColumns?.runs ? grouped() : this._composeTodoDays(grouped()));
       const ringed = Search.ringIn(composed, ringTarget);
       this._searchRingDrawn = this._searchRingOnPage = ringed.found;
       this._searchRingBehindMore = null;
@@ -12514,26 +12545,27 @@ class CalendarCardPro extends LitElement {
         if (!this._searchRingDrawn) this._searchRingBehindMore = Paging.pageStart(ring.day);
       }
       content = renderDays(days);
+      const drawnDays = this._listColumns?.daysDrawn ?? days;
       // A month's day cells are controls of their own, the grid's cells, in either form.
       drawsEventTarget =
         month ||
-        (dayAdd !== undefined && days.length > 0) ||
+        (dayAdd !== undefined && drawnDays.length > 0) ||
         (this._eventsActivatable &&
           Render.drawsEvent(
             this.effectiveView,
-            days,
+            drawnDays,
             this.effectiveConfig,
             this._lanes.laneHeadings(this._lanes.lanesDrawn),
           )) ||
         Render.drawsMore(
           this.effectiveView,
-          days,
+          drawnDays,
           this.effectiveConfig,
           this._grid.cascadeThresholds,
           this._grid.overlaps,
           this._lanes.laneHeadings(this._lanes.lanesDrawn),
         ) ||
-        Render.drawsLink(this.effectiveView, days, this.effectiveConfig);
+        Render.drawsLink(this.effectiveView, drawnDays, this.effectiveConfig);
     }
 
     const toolbar = toolbarNow();
@@ -12572,7 +12604,13 @@ class CalendarCardPro extends LitElement {
       this._areaName(),
       emptyDays === 'unknown',
       this._scroll.areaPins,
-      this._listColumns?.scrolls ? 'scroll' : this._listColumns?.beside ? 'beside' : undefined,
+      this._listColumns?.runs
+        ? 'run'
+        : this._listColumns?.scrolls
+          ? 'scroll'
+          : this._listColumns?.beside
+            ? 'beside'
+            : undefined,
       nowNext &&
         renderNowNext(nowNext, {
           config: this.config,
@@ -12634,7 +12672,7 @@ class CalendarCardPro extends LitElement {
     this._runListColumns(true);
     const draw = this._listColumns?.draw(days);
     if (draw) {
-      return renderListColumns(draw, {
+      return renderListColumns(draw.run ? this._ringColumns(draw) : draw, {
         config: this.effectiveConfig,
         language: this.effectiveLanguage,
         weatherForecasts: this.weatherForecasts,
@@ -12655,6 +12693,12 @@ class CalendarCardPro extends LitElement {
             ),
             originOf(button),
           ),
+        failed: (ids) => ({
+          names: ids
+            .map((id) => CalendarNames.failedCalendarName(id, this.config, this.hass))
+            .join(Localize.getTranslations(this.effectiveLanguage).separator),
+          retry: () => void this.refreshEvents(),
+        }),
       });
     }
     const lanes = this._lanes.lanesInList();
@@ -12671,6 +12715,59 @@ class CalendarCardPro extends LitElement {
       this._summaryDays(days),
     );
   }
+
+  /** Rings what a search picked in columns that scroll on, which draw more days than the card's page. */
+  private _ringColumns(draw: ListColumnsDraw): ListColumnsDraw {
+    const ring = this._searchRing;
+    const target = ring && this._pages.pageShown === ring.page ? ring.target : null;
+    const { days, found } = Search.ringIn(draw.days, target);
+    this._searchRingDrawn = this._searchRingOnPage = found;
+    return { ...draw, days };
+  }
+
+  /** The page's days as they are loaded, for columns that scroll on past them. */
+  private _loadedPage(): LoadedDays | null {
+    const window = this.isInitialLoad ? null : this._pages.loadedDays();
+    if (!window) return null;
+    const { events, _failedEntities: failed } = this;
+    const was = this._loadedOnce;
+    if (
+      was?.events === events &&
+      was.window === window &&
+      was.page.failed === failed &&
+      was.page.loadedAt === this._drawnLoadedAt
+    ) {
+      return was.page;
+    }
+    const loadedAt = this._drawnLoadedAt;
+    const page = { first: window.start, days: window.days, events, failed, loadedAt };
+    this._loadedOnce = { events, window, page };
+    return page;
+  }
+
+  private _loadedOnce: {
+    readonly events: Types.CalendarEventData[];
+    readonly window: Paging.PageRange;
+    readonly page: LoadedDays;
+  } | null = null;
+
+  /** What List draws its days with where the card opens, the same object while nothing changes it. */
+  private _listDaysConfig(): Types.Config {
+    const was = this._listConfigOnce;
+    if (was?.of === this.config && was.written === this._rawConfig) return was.config;
+    const config = this._pages.drawnConfig(null, 'list');
+    this._listConfigOnce = { of: this.config, written: this._rawConfig, config };
+    return config;
+  }
+
+  private _listConfigOnce: {
+    readonly of: Types.Config;
+    readonly written: unknown;
+    readonly config: Types.Config;
+  } | null = null;
+
+  /** The days to-dos are put on, where those are others than the ones drawn. */
+  private _composedRange: Paging.PageRange | null = null;
 
   /**
    * Whether the forecast drawn is out of date (`Weather.forecastStaleAt`).
@@ -15837,11 +15934,14 @@ class CalendarCardPro extends LitElement {
   private _scrollToStart(): void {
     if (!this._scrollsToStart) return;
     this._listColumns?.toStart();
-    const year = this._yearDrawn ? this.renderRoot.querySelector('.content-container') : null;
+    const placed =
+      this._yearDrawn || this._listColumns?.runs
+        ? this.renderRoot.querySelector('.content-container')
+        : null;
     for (const element of this.renderRoot.querySelectorAll<HTMLElement>(
       ':not(.month-weeks, .month-track):not(.month-days)',
     )) {
-      if (year?.contains(element)) continue;
+      if (placed?.contains(element)) continue;
       if (element.scrollTop !== 0) element.scrollTop = 0;
       if (element.scrollLeft !== 0) element.scrollLeft = 0;
     }

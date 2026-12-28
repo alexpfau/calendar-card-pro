@@ -135,15 +135,29 @@ export interface ColumnsPlan {
   readonly height: number;
 }
 
-/** How tall a run of a day's rows is, the date beside it. */
-function bodyHeight(day: DayHeights, from: number, to: number): number {
+/**
+ * How tall a run of a day's rows is, the date beside it.
+ *
+ * @param day - The day
+ * @param from - The run's first row
+ * @param to - The one after its last
+ * @returns The height
+ */
+export function bodyHeight(day: DayHeights, from: number, to: number): number {
   let rows = Math.max(0, to - from - 1) * day.gap;
   for (let at = from; at < to; at += 1) rows += day.rows[at];
   return Math.max(rows, from > 0 || day.goesOn ? day.again : day.date);
 }
 
-/** What stands above a part: nothing over one that goes on. */
-function above(day: DayHeights, from: number, first: boolean): number {
+/**
+ * What stands above a part: nothing over one that goes on.
+ *
+ * @param day - The day
+ * @param from - The part's first row
+ * @param first - Whether it is the first in its column
+ * @returns The height
+ */
+export function above(day: DayHeights, from: number, first: boolean): number {
   if (from > 0) return 0;
   return first ? day.top : day.lead;
 }

@@ -79,6 +79,8 @@
   "timeLeft": "ešte {duration}",
   "noEvents": "Žiadne udalosti",
   "noEventsLoaded": "Žiadne udalosti z načítaných kalendárov",
+  "noEventsUntil": "Nenašli sa žiadne udalosti (do: {month})",
+  "noEventsSince": "Nenašli sa žiadne udalosti (od: {month})",
   "laneEmpty": "Nič nie je naplánované",
   "yearEmpty": "Žiadne celodenné ani viacdňové udalosti z týchto kalendárov",
   "yearEarlier": "Skôr ({count})",

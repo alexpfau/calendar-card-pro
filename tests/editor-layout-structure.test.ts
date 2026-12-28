@@ -209,6 +209,7 @@ describe('Layout panel structure', () => {
       'Viewers Can Pick',
       'Lines per Day',
       'Columns Side by Side',
+      'Scroll Through Dates',
       'Height in One Column',
       ...LANES,
     ]);

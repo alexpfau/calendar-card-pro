@@ -328,7 +328,8 @@ export function releaseCardItself(card: HTMLElement | null): void {
  * @param areaPins Reads what stays in place over the events area while it scrolls, which never
  * fades (`edge-fade.ts`)
  * @param listColumns Whether List's days stand in columns (`list-in-columns`), or in more of them
- * than are in view, which the events area scrolls sideways (`columns-scroll`)
+ * than are in view, which the events area scrolls sideways (`columns-scroll`), as they are held to
+ * pages (`scroll`) or scroll on without an end (`run`, `columns-run`)
  * @param nowNext Now & Next above the days (`now-next.ts`), null where the page on screen has
  * none, and undefined on a card without it, which keeps the header's nodes as they are
  * @param holdControl The button that runs the card's hold for the keyboard, where no other control does
@@ -384,7 +385,7 @@ export function renderMainCardStructure(
   areaName?: string,
   unknownEmptyDays: boolean = false,
   areaPins?: FadeOptions['pins'],
-  listColumns?: 'beside' | 'scroll',
+  listColumns?: 'beside' | 'scroll' | 'run',
   nowNext?: TemplateResult | typeof nothing | null,
   holdControl?: Leaves.KeyControl,
   skipControl?: Leaves.KeyControl,
@@ -451,7 +452,7 @@ export function renderMainCardStructure(
   // WebKit gives a scroller none: where days or lanes scroll sideways in it (backlog item 663), and
   // where it scrolls up and down with nothing in it that takes focus (backlog item 759). Named as a
   // group there, so a screen reader says what the stop is, and wherever more waits past an edge.
-  const columnsScroll = listColumns === 'scroll';
+  const columnsScroll = listColumns === 'scroll' || listColumns === 'run';
   const scrollsHere = daysScroll || lanesScroll || columnsScroll || scrollsAlone;
   const scrollStop = scrollsHere ? '0' : nothing;
   const fades = fadeEdges({
@@ -475,6 +476,7 @@ export function renderMainCardStructure(
     daysScroll ? 'days-scroll' : '',
     listColumns ? 'list-in-columns' : '',
     columnsScroll ? 'columns-scroll' : '',
+    listColumns === 'run' ? 'columns-run' : '',
   ]
     .filter((cls) => cls !== '')
     .join(' ');
