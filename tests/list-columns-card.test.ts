@@ -968,6 +968,27 @@ describe('the columns', () => {
     }
   });
 
+  it('stay in a card a neighbor or a box of a fixed height stretches past its few days', async () => {
+    // 1100px of card around 120px of days: what is left empty is no toolbar's.
+    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (this.localName === 'ha-card') return 1100;
+        if (this.classList.contains('content-container')) return 120;
+        return height.get!.call(this) as number;
+      },
+    });
+    const box = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const isDays = this.matches('.content-container');
+      if (!isDays && !this.querySelector('.content-container')) return box.call(this);
+      return { top: 0, bottom: isDays ? 220 : 1100, height: isDays ? 120 : 1100 } as DOMRect;
+    };
+    const card = await mount({ columns: 'auto', scroll: 'off' });
+    expect(beside(card)).toBe(true);
+  });
+
   it('are given up for good where a height from outside has each form read itself', async () => {
     // As `height` on the card in someone's own CSS leaves it: the area is as tall as what it holds.
     const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;

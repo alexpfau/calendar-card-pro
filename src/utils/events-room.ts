@@ -190,15 +190,17 @@ export function withoutPadding(box: HTMLElement, height: number): number {
 }
 
 /**
- * What a card leaves empty under its events area, where a cap keeps the area from filling it: the
- * room under the last box laid out in each box around the area, up to the card.
+ * What a card leaves empty under its events area, where a cap keeps the area from filling it, or
+ * where something beside the card made it higher than its few days: the room under the last box laid
+ * out in each box around the area, up to the card.
  *
  * @param area - The events area
  * @param card - `ha-card`
+ * @param cappedOnly - Whether only an area with a cap counts
  * @returns The room in the card's own CSS pixels
  */
-export function unusedUnder(area: HTMLElement, card: HTMLElement): number {
-  if (!/px|%/.test(getComputedStyle(area).maxHeight)) return 0;
+export function unusedUnder(area: HTMLElement, card: HTMLElement, cappedOnly = false): number {
+  if (cappedOnly && !/px|%/.test(getComputedStyle(area).maxHeight)) return 0;
   let px = 0;
   for (let box: HTMLElement = area; box !== card;) {
     const around = box.parentElement;
