@@ -116,7 +116,8 @@ show who has what while several days stay an overview.
 
 ::: details When Several Days Have No Room for Lanes
 Where two days have no room in lanes, as on a phone, a card that starts on Several Days with lanes opens as Day. Pick
-**Several Days**, and they are drawn without lanes until there is room; the switch then says "Needs a wider card: Lanes".
+**Several Days**, and they are drawn without lanes until there is room; the switch then says "Needs a wider card: Lanes". Where only an open
+[to-do sidebar](/features/todos#the-sidebar) takes the room, turning lanes on closes it.
 :::
 
 A layout's [`modes`](/features/layouts) says which it offers. The button comes with the layout switcher; `mode_button: true`
@@ -130,7 +131,8 @@ toolbar:
   mode_button: true
 ```
 
-What needs more room is named at the foot of the menu, such as "Needs a wider card: List in Columns". On a narrow card
+What needs more room is named at the foot of the menu, such as "Needs a wider card: List in Columns". What an open
+[to-do sidebar](/features/todos#the-sidebar) alone leaves no room is offered all the same, and closes the sidebar. On a narrow card
 the filter's chips give way first: they scroll, then fold into the filter's button. Only then does the button shorten its
 name to a pictogram.
 

@@ -31,7 +31,6 @@ import { focusOn, guardPress } from '../utils/press-focus';
 /** What a visited month asks of the card. */
 export interface OpenedMonthHost {
   config(): Types.Config;
-  drawsSidebar(): boolean;
   /** Closes the day open in the month, going nowhere; the browser's Forward may bring it back. */
   closeOpenedDay(): void;
   fitConfig(): Types.Config;
@@ -185,13 +184,12 @@ export class OpenedMonthController {
     const { page, top, left } = behind;
     const shown = this._monthNow(behind);
     const stands = shown === behind.first;
-    const dock = this._host.drawsSidebar();
     this._putBack();
     this._pages.sayDates();
     this._pages.goToPage(page === null ? null : Paging.pageStart(page));
     if (!stands) this._host.yearToDay(shown);
     this._focus = { first: shown, ring: keyboard, ...(stands && { at: { top, left } }) };
-    if (dock === this._host.drawsSidebar()) this._host.queueArrival();
+    this._host.queueArrival();
     this._guard(keyboard);
     this._host.requestUpdate();
     return true;

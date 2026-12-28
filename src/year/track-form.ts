@@ -26,6 +26,8 @@ export const REST = 200;
 export interface TrackFormHost {
   language(): string;
   rightToLeft(): boolean;
+  /** Whether the view is still on its way in, which a draw of the months further out would hold up. */
+  arrives(): boolean;
   requestUpdate(): void;
   /** Nothing moves any more: what was scrolled or turned has come to rest. */
   rested(): void;
@@ -286,6 +288,10 @@ export abstract class TrackForm<Host extends TrackFormHost, Drawn> {
   restSoon(): void {
     clearTimeout(this._resting);
     this._resting = setTimeout(() => {
+      if (this._host.arrives()) {
+        this.restSoon();
+        return;
+      }
       const isDue = this._rolls || !this._track.isFilled;
       this._resting = undefined;
       this._rolls = false;

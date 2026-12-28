@@ -25,6 +25,7 @@ import type { RowPlace } from './list-columns-controller';
 import * as MonthRender from './month';
 import type { MonthController } from './month-controller';
 import type { PagesController } from './pages-controller';
+import type { StepPlace } from './swipe-controller';
 import * as Toolbar from './toolbar';
 import {
   type Opened,
@@ -127,10 +128,10 @@ export interface OpenedDayHost {
     focusRinged?: boolean,
     returnToAnchor?: boolean,
   ): void;
-  /** Whether the to-do sidebar is drawn beside the days. */
-  drawsSidebar(): boolean;
+  /** What stands under the toolbar's row (`SwipeController.body`). */
+  bodyDrawn(): Element | null;
   /** Plays the step into a day or out of one over what is drawn now (`SwipeController.playStep`). */
-  playStep(into: boolean, at: Point | null, dockWas: boolean): void;
+  playStep(into: boolean, at: StepPlace | null, stood: Element | null): void;
   /** The card's shadow root, from its first time on the page on. */
   renderRoot(): HTMLElement | DocumentFragment | undefined;
   requestUpdate(): void;
@@ -139,17 +140,11 @@ export interface OpenedDayHost {
   weatherForecasts(): Types.WeatherForecasts;
 }
 
-/** A step into a day or out of it: where it grows from, or settles around, and whether the sidebar was drawn. */
+/** A step into a day or out of it: where it grows from, or settles around, and what stood there before. */
 interface Step {
   readonly into: boolean;
-  at: Point | null;
-  readonly dock: boolean;
-}
-
-/** A place in the events area, in its own pixels. */
-interface Point {
-  readonly x: number;
-  readonly y: number;
+  at: StepPlace | null;
+  readonly stood: Element | null;
 }
 
 /** Where focus goes once the card has drawn what it was asked for. */
@@ -216,7 +211,7 @@ export class OpenedDayController {
   private _due: Step | null = null;
 
   /** What was pressed for a day, where it stood: the browser's Forward opens it from there again. */
-  private _cameFrom: { readonly day: string; readonly at: Point | null } | null = null;
+  private _cameFrom: { readonly day: string; readonly at: StepPlace | null } | null = null;
 
   /**
    * Whether the day on screen is the one that was opened, which is said with what it is, by what takes
@@ -370,7 +365,7 @@ export class OpenedDayController {
     const again = this._cameFrom?.day === key ? this._cameFrom.at : null;
     const at = from ? this._placeOf(from) : again;
     this._cameFrom = { day: key, at };
-    this._step = { into: true, at, dock: this._host.drawsSidebar() };
+    this._step = { into: true, at, stood: this._host.bodyDrawn() };
     if (this._host.layoutView() === 'year') this._host.yearOpensDay(from);
     this._onScreen = false;
     this._broughtTo = null;
@@ -425,10 +420,10 @@ export class OpenedDayController {
 
   /** Goes back, drawn first: what the browser's history owes for it is the caller's. */
   private _leave(keyboard: boolean): boolean {
-    const dock = this._host.drawsSidebar();
+    const stood = this._host.bodyDrawn();
     const day = this._close();
     if (!day) return false;
-    this._step = { into: false, at: null, dock };
+    this._step = { into: false, at: null, stood };
     this.revealDay(day, keyboard);
     this._returned = { page: this._pages.pageRequested, view: this._host.layoutName() };
     this._pages.sayDates();
@@ -1019,15 +1014,16 @@ export class OpenedDayController {
     const step = this._due;
     if (!step) return;
     this._due = null;
-    if (this.dayIsOpen === step.into) this._host.playStep(step.into, step.at, step.dock);
+    if (this.dayIsOpen === step.into) this._host.playStep(step.into, step.at, step.stood);
   }
 
   /**
    * The middle of something in the events area, or the nearest place in it where it lies outside. A line
    * as wide as its list has its words at its start.
    */
-  private _placeOf(element: HTMLElement): Point | null {
+  private _placeOf(element: HTMLElement): StepPlace | null {
     const area = this._area?.getBoundingClientRect();
+    const card = this._card?.getBoundingClientRect();
     const box = element.getBoundingClientRect();
     if (!area || area.width <= 0 || box.width <= 0) return null;
     const within = (at: number, size: number) => Math.round(Math.min(Math.max(at, 0), size));
@@ -1036,6 +1032,7 @@ export class OpenedDayController {
     return {
       x: within(x - area.left, area.width),
       y: within((box.top + box.bottom) / 2 - area.top, area.height),
+      days: { left: area.left - (card?.left ?? 0), top: area.top - (card?.top ?? 0) },
     };
   }
 

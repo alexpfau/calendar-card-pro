@@ -2170,8 +2170,26 @@ describe('card stylesheet', () => {
         'ha-card.days-scroll .grid-container > .grid-axis',
         'ha-card.days-scroll .grid-container.axis-pinned > .grid-head::before',
         'ha-card.days-scroll .grid-container.axis-pinned > .grid-allday-row::before',
+        '.month-foot.away',
+        '.month-fold::after',
       ]);
       expect(CSS).not.toContain('animation-timeline: scroll(');
+    });
+
+    it('goes on under the buttons over the list under the month too (backlog item 1015)', () => {
+      // Behind the button's tint, which a hover and a press change: the foot has the stacking context.
+      expect(declared('.month-foot', 'z-index')).toBe('2');
+      expect(declared('.month-fold::after', 'z-index')).toBe('-1');
+      expect(declared('.month-fold', 'z-index')).toBe('');
+      // Never in a list with the rest: a browser without :has() drops a list whole, and each pinned
+      // row's ground with it (Chrome 92 to 104).
+      const on = RULES.filter((r) => r.body.includes('--calendar-card-pinned-ground:'));
+      expect(on.map((r) => r.selectors.filter((s) => s.includes(':has(')).map(flat))).toEqual([
+        [],
+        ['.month-under:has(> .month-side .month-days-day[data-pinned]) > .month-foot'],
+      ]);
+      expect(on[1].selectors).toHaveLength(1);
+      expect(flat(CSS)).toContain('@supports not selector(:has(a)) { .month-foot {');
     });
 
     it('reaches two pixels under each row a fade begins at, where the two round apart', () => {
@@ -2636,7 +2654,7 @@ describe('card stylesheet', () => {
       expect(monthPins.length).toBeGreaterThan(0);
       for (const selector of monthPins) {
         if (selector.includes('.month-weekdays[data-pinned] ~')) continue;
-        if (selector.startsWith('.month-days-day')) continue;
+        if (selector.includes('.month-days-day')) continue;
         expect(selector).toContain('.month-container:not(.month-narrow) > ');
       }
       expect(declared('.month-weekdays[data-pinned]', 'position')).toBe('');

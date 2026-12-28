@@ -208,13 +208,16 @@ In the visual editor it is **Day List Under the Month**, under **Modes** on Mont
 ::: details When a Card Counts as Wide
 
 - From 594 pixels of its own width, whatever the to-do sidebar takes of it. Once narrow, it is wide again from 622.
-- A larger `min_day_width` can make the month narrow on a wide card, sidebar or not. The list goes on there too.
+- A larger `min_day_width` can make the month narrow on a wide card, with to-do lists or without. The same goes there: the
+  list goes on, its small weeks scroll by hand, and a single long day scrolls.
+- On a dashboard, a scroll that reaches the end of a list or a day goes on to the page.
 - A wide card with less than about 320 pixels for the list, such as one on a phone held sideways, shows one day at a time,
   with the sidebar open or closed. With `month → scroll: 'on'` the list goes on from about 145 pixels, and where a slot is
   lower still, only the weeks are left.
 - Opening or closing the sidebar leaves the card as tall as it is, unless you wrote a narrow month another height. Closing it brings back the week or the month of the day
   you were reading.
-- With `month → scroll: 'off'` a wide card shows one day at a time as well, under the month as beside it.
+- With `month → scroll: 'off'` a wide card shows one day at a time as well, under the month as beside it. A long day scrolls
+  there, where a narrow card ends it with "+2 more".
 
 :::
 

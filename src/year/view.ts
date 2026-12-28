@@ -75,6 +75,8 @@ export interface YearHost {
   /** What the to-dos of a run of days say of themselves, '' on a card without any. */
   todosSay(start: Date, days: number): string;
   rightToLeft(): boolean;
+  /** Whether a change of view is still on its way in. */
+  arrives(): boolean;
   /** Runs what Enter runs on a day of a grid. */
   enterDay(day: number, cell: HTMLElement): void;
   /** Has Space list a day once it is let go. */
@@ -149,6 +151,7 @@ export class YearView {
       widthPx: () => _host.widthPx(),
       fills: () => _host.fills(),
       rightToLeft: () => _host.rightToLeft(),
+      arrives: () => _host.arrives(),
       rested: () => {
         if (this._tracked) this._focus.keep();
       },
