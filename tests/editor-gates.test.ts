@@ -102,15 +102,13 @@ const LIST_ONLY = [
   'weather:weather.event.own_line',
   // What a list does once its lanes no longer fit: Columns and Grid shed days instead.
   'layout:lanes_fallback',
-  // Column List's: how wide a column is, and whether they scroll on.
+  // Column List's: how wide a column is.
   'layout:list.column_width',
-  'layout:list.scroll',
   // Agenda's, which its page builds in its first view.
   'layout:list.start',
   'layout:list.modes',
   // Summary's, which is drawn as its first view is.
   'layout:list.lines',
-  'layout:list.summary_scroll',
 ];
 
 /** Offered only in Columns. */
@@ -162,6 +160,9 @@ const GRID_ONLY = [
  */
 const LIST_AND_GRID = ['layout:min_lane_width'];
 
+/** Whether the days go on after the last, in List and Month, and so All Layouts too. */
+const LIST_AND_MONTH = ['layout:scroll'];
+
 /**
  * The line between two lanes, which List's columns and Columns' rows have and Grid's slices do
  * not, and so All Layouts too.
@@ -191,7 +192,6 @@ const MONTH_ONLY = [
   'layout:month.min_day_width',
   'layout:month.modes',
   'layout:month.narrow_scroll',
-  'layout:month.scroll',
   'layout:month.start',
   'layout:month.weeks',
 ];
@@ -364,6 +364,7 @@ const LACKS: Readonly<Record<Exclude<EditorWorkspace, 'year'>, ReadonlyArray<Fie
     ...MONTH_ONLY,
     ...MONTH_AND_YEAR,
     ...LIST_AND_GRID,
+    ...LIST_AND_MONTH,
   ],
   grid: [
     ...LIST_ONLY,
@@ -372,6 +373,7 @@ const LACKS: Readonly<Record<Exclude<EditorWorkspace, 'year'>, ReadonlyArray<Fie
     ...MONTH_AND_YEAR,
     ...NOT_IN_GRID,
     ...LIST_AND_COLUMN_LANES,
+    ...LIST_AND_MONTH,
   ],
   month: [
     ...LIST_ONLY,
@@ -489,11 +491,10 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   month_separator_width: ['0px', '0', '0em', '1px', 'thin'],
   month_separator_label: [true, false],
   lanes: [true, false],
+  scroll: [undefined, 'auto', 'off', false],
   // Anything but `week` reads as a calendar month, which draws no Weeks Shown.
   'list.column_width': [undefined, '300px', '20em', '50%'],
-  'list.scroll': [undefined, 'auto', 'off', false],
   'list.lines': [undefined, 0, 1, 2, 3, '2', 4],
-  'list.summary_scroll': [undefined, 'auto', 'off', false],
   'column.arrange': [undefined, 'strip', 'two_rows', 'three_rows'],
   'month.start': [undefined, 'month', 'week', 'day_list', 'Week'],
   'month.modes': [undefined, ['week'], ['day_list', 'month'], [], 'week'],
@@ -1117,9 +1118,11 @@ describe('the universe', () => {
     // List gained whether its columns scroll on (backlog item 989), and lost the height in one column
     // as they became a mode. Then whether a Summary scrolls on (1014).
     // Then when Grid goes on to the next day, and its time (1029).
+    // Then the three that said whether List and Month scroll on became one, which Layout Defaults
+    // has too (1022).
     expect(sizes).toEqual({
-      shared: { card: 207, calendar: 40 },
-      list: { card: 244, calendar: 40 },
+      shared: { card: 208, calendar: 40 },
+      list: { card: 243, calendar: 40 },
       column: { card: 230, calendar: 39 },
       grid: { card: 232, calendar: 38 },
       month: { card: 174, calendar: 34 },
@@ -1493,7 +1496,7 @@ describe('the gate table', () => {
       },
       year_scroll: {
         kind: 'gate',
-        fields: ['card:year.scroll'],
+        fields: ['card:year.scrolling'],
         requires: [
           p(
             'card:year.modes',

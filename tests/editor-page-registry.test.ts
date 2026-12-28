@@ -168,20 +168,18 @@ const APPROVED_MAP: ReadonlyArray<
       'layout:list.start E L',
       'layout:list.modes A L',
       'layout:list.lines A L',
-      'layout:list.summary_scroll A L',
       'layout:time_grid.start E G',
       'layout:time_grid.modes A G',
       'layout:month.start E M',
       'layout:month.modes A M',
       'layout:month.weeks A M',
-      'layout:month.scroll A M',
       'layout:month.narrow_scroll A M',
     ],
   ],
-  // How wide a column of Column List is, and whether they scroll on.
-  ['How It Opens', 'Column List', '', ['layout:list.column_width A L', 'layout:list.scroll A L']],
+  // How wide a column of Column List is.
+  ['How It Opens', 'Column List', '', ['layout:list.column_width A L']],
   // Start Date's home is Events, Weather & Language; its copy here is in BORROWED_MAP.
-  ['How It Opens', 'Date Range', '', ['content:days_to_show E SLCG']],
+  ['How It Opens', 'Date Range', '', ['content:days_to_show E SLCG', 'layout:scroll A SLM']],
   // Grid's hours bound which events it draws, as the dates do.
   [
     'How It Opens',
@@ -746,7 +744,7 @@ const APPROVED_MAP: ReadonlyArray<
     [
       'card:year.start E',
       'card:year.modes A',
-      'card:year.scroll A',
+      'card:year.scrolling A',
       'card:year.months A',
       'card:year.start_month E',
     ],
@@ -941,8 +939,9 @@ describe('the page registry places every built field exactly once', () => {
     // Then whether List's columns scroll on (backlog item 989), and without the height in one column.
     // Then whether a Summary does (backlog item 1014).
     // Then when Grid goes on to the next day, and its time (backlog item 1029).
-    expect(BUILT.size).toBe(350);
-    expect(PLACED).toHaveLength(350);
+    // Then whether List's columns, a Summary and Month scroll on is one (backlog item 1022).
+    expect(BUILT.size).toBe(348);
+    expect(PLACED).toHaveLength(348);
   });
 
   it('has no field built but unplaced', () => {

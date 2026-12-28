@@ -4,7 +4,7 @@
  *
  * They scroll on without an end where nothing keeps them to a page (`list-run.ts`), which then says
  * which columns there are and where they stand. All that is said of pages here is for the others:
- * `agenda.column_list.scroll: off`, and a card whose limits count from a page's first day.
+ * `scroll: off`, and a card whose limits count from a page's first day.
  *
  * What the list draws is `list-columns.ts`'s, and where a day goes is decided on heights alone, in
  * `utils/list-columns.ts`. This reads those heights from the rows on the page, which are as tall in
@@ -273,7 +273,7 @@ export class ListColumnsController {
     return (
       this.active &&
       this._asked &&
-      ViewConfig.listScroll(this._host.config().list?.scroll) === 'auto' &&
+      ViewConfig.scrollsOn(this._host.config(), 'list') &&
       this._host.wantsNavigation() &&
       !this._limits
     );
@@ -1231,7 +1231,10 @@ export class ListColumnsController {
     if (typeof column !== 'number') return;
     // Focus may come right after a scroll nothing has told of yet.
     this._read(area!);
-    this._showColumn(column, true);
+    // At once for a key on fixed pages: the area's edge brings what is focused clear itself
+    // (`edge-fade.ts`), which stops a scroll on its way. A press keeps its item under the finger.
+    const key = !this._onTrack && (ev.target as Element).matches(':focus-visible');
+    this._showColumn(column, !key);
   };
 
   /** The column something drawn stands in, or null for none. */

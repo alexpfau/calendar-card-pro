@@ -30,7 +30,6 @@ import { universeIndex } from '../src/rendering/editor/universe';
 
 type Raw = Record<string, unknown>;
 const WIDTH = 'layout:list.column_width' as FieldId;
-const SCROLL = 'layout:list.scroll' as FieldId;
 const START = 'layout:list.start' as FieldId;
 const PICKS = 'layout:list.modes' as FieldId;
 const GAP = 'layout:event_gap' as FieldId;
@@ -68,9 +67,6 @@ describe('its place', () => {
     expect((await resetButtons(editor)).map((each) => each.textContent!.trim())).toContain(
       'Reset (260px)',
     );
-    await changeField(editor, SCROLL, 'off');
-    expect(agendaOf(editor)).toEqual({ column_list: { column_width: '320px', scroll: 'off' } });
-    await changeField(editor, SCROLL, 'auto');
     expect(agendaOf(editor)).toEqual({ column_list: { column_width: '320px' } });
   });
 
@@ -82,7 +78,7 @@ describe('its place', () => {
   it('is on no other layout’s pages', () => {
     for (const workspace of ['shared', 'column', 'grid', 'month'] as const) {
       const { fields } = universeIndex('en', workspace);
-      expect([WIDTH, SCROLL].filter((id) => fields.has(id))).toEqual([]);
+      expect(fields.has(WIDTH)).toBe(false);
     }
   });
 
@@ -91,7 +87,7 @@ describe('its place', () => {
     await searchFor(editor, query);
     const found = editor.shadowRoot!.querySelector('.results')!.textContent;
     expect(found).toContain('Column Width');
-    expect(found).toContain('Scroll Through Dates');
+    expect(found).toContain('After These Days');
   });
 });
 
@@ -221,7 +217,7 @@ describe('full size', () => {
     const config = card(undefined, { overlay: { view: 'agenda', agenda: { column_list } } });
     const names = [
       'Column Width in Column List',
-      'Scroll Through Dates in Column List',
+      'After These Days in Column List',
       'Event Font Size in Column List',
     ];
     const editor = await mountEditor(config);
@@ -262,10 +258,9 @@ describe('what opens in it', () => {
   it('is a card a test build wrote, whose next change is in the new words', async () => {
     const editor = await topic(card({ list: { columns: 3, scroll: 'off' } }), 'opening');
     expect(valueOf(editor, START)).toBe('column_list');
-    expect(valueOf(editor, SCROLL)).toBe('off');
     expect(lastConfig(editor)).toBeUndefined();
     await changeField(editor, START, 'list');
-    expect(agendaOf(editor)).toEqual({ column_list: { scroll: 'off' } });
+    expect(agendaOf(editor)).toEqual({ list: { scroll: 'off' } });
   });
 });
 

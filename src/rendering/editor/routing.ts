@@ -181,7 +181,9 @@ function resolveWorkspace(
   const normalized = Object.fromEntries(
     Object.entries(effective).map(([key, value]) => [key, normalizeRootValue(key, value)]),
   );
-  return { ...effective, ...normalized, view: view ?? root.view };
+  // An empty line for it is an answer to the card, which its control has to show.
+  const scroll = ViewConfig.scrolling(effective.scroll);
+  return { ...effective, ...normalized, scroll, view: view ?? root.view };
 }
 
 /**
