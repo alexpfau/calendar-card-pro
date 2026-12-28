@@ -173,7 +173,6 @@ const APPROVED_MAP: ReadonlyArray<
       'layout:month.start E M',
       'layout:month.modes A M',
       'layout:month.weeks A M',
-      'layout:month.narrow_scroll A M',
     ],
   ],
   // How wide a column of Column List is.
@@ -932,8 +931,8 @@ describe('the page registry places every built field exactly once', () => {
     // Then what a tap on a day does at full size (764).
     // Then whether List's columns scroll on (backlog item 989), and without the height in one column.
     // Then whether a Summary does (backlog item 1014). Then those two and Month's are one (1022).
-    expect(BUILT.size).toBe(346);
-    expect(PLACED).toHaveLength(346);
+    expect(BUILT.size).toBe(345);
+    expect(PLACED).toHaveLength(345);
   });
 
   it('has no field built but unplaced', () => {

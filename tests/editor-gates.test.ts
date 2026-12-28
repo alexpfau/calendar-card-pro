@@ -189,7 +189,6 @@ const MONTH_ONLY = [
   'layout:month.cell_time_font_size',
   'layout:month.min_day_width',
   'layout:month.modes',
-  'layout:month.narrow_scroll',
   'layout:month.start',
   'layout:month.weeks',
 ];
@@ -1113,13 +1112,14 @@ describe('the universe', () => {
     // Then Full Size's Day Tap Action (764).
     // List gained whether its columns scroll on (backlog item 989), and lost the height in one column
     // as they became a mode. Then whether a Summary scrolls on (1014). Then the three that said so in
-    // List and Month became one, which Layout Defaults has too (1022).
+    // List and Month became one, which Layout Defaults has too, and Month's list under it goes by it
+    // as well (1022).
     expect(sizes).toEqual({
       shared: { card: 208, calendar: 40 },
       list: { card: 243, calendar: 40 },
       column: { card: 230, calendar: 39 },
       grid: { card: 230, calendar: 38 },
-      month: { card: 174, calendar: 34 },
+      month: { card: 173, calendar: 34 },
     });
   });
 

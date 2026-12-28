@@ -1152,9 +1152,6 @@ export interface MonthOverrides extends Omit<SharedViewOverrides, MonthIgnoredSh
   /** Whether Weeks and the Day List go on past the days in view. */
   scroll?: Scrolling;
 
-  /** Whether the Day List under the small month does (`monthNarrowScroll`). */
-  narrow_scroll?: 'auto' | 'on' | 'off';
-
   /** How many weeks the month draws under `start: week`, 1 to 6. */
   weeks?: number;
 

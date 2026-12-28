@@ -471,7 +471,12 @@ describe('the start and the switcher’s list', LONG, () => {
       event_gap: '5px',
       full_month: { event_gap: '6px', show_location: false },
       weeks: { count: 2, scroll: 'off', event_gap: '7px' },
-      day_list: { scroll: 'on', show_location: false, event_gap: '11px', narrow_scroll: 'off' },
+      day_list: {
+        scroll: 'on',
+        show_location: false,
+        event_gap: '11px',
+        narrow_card_height: '400px',
+      },
     };
     const START = { full_month: 'month', weeks: 'week', day_list: 'day_list' } as const;
     const MODE = Object.keys(START) as Array<keyof typeof START>;

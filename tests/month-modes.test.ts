@@ -306,8 +306,12 @@ describe('the mode a card draws', () => {
   });
 });
 
+/** The window of a phone, where a month never goes on inside its card (`utils/media.ts` › `isPhone`). */
+const onPhone = () => vi.stubGlobal('innerWidth', 390);
+
 describe('a card too low for the day’s list', () => {
   const slot = { grid_options: { rows: 5 } };
+  beforeEach(onPhone);
 
   it('draws the weeks alone, says what a press does, and opens the day in the Day Panel', async () => {
     heights = small(250);
@@ -427,12 +431,14 @@ describe('a card whose height alone changes', () => {
     const alone = 'day_list: 6 small weeks';
     const beside = 'day_list: following small weeks, a list';
     expect(await at(900, [570, 404, 420, 421])).toEqual([month, beside, beside, month]);
-    // Too low for the list beside them as well, which asks for 304 px.
-    expect(await at(900, [570, 300, 570])).toEqual([month, alone, month]);
+    // Too low for the list beside them as well, which asks for 128 px in a height the card was given.
+    expect(await at(900, [570, 120, 570])).toEqual([month, alone, month]);
+    onPhone();
     expect(await at(400, [500, 250, 500])).toEqual([list, alone, list]);
   });
 
   it('brings the selected week into view whenever its box is a new one', async () => {
+    onPhone();
     // The third week, 102 px down, in a box of 100.
     define('offsetTop', function () {
       const week = this.closest('.month-week');
@@ -453,6 +459,7 @@ describe('a card whose height alone changes', () => {
   });
 
   it('brings today’s week back by a press on home, though its month is in the card already', async () => {
+    onPhone();
     heights = [['.month-weeks', 100], ...small(250)];
     const rest = { grid_options: { rows: 5 }, toolbar: { show: true } };
     const card = await mount(undefined, 400, rest, 'grid');
@@ -684,7 +691,7 @@ describe('the Day List beside the weeks', () => {
     expect([find(raised, BESIDE), find(raised, '.month-under') !== null]).toEqual([null, true]);
   });
 
-  it('needs 320 px of height to come in and 304 to stay, less where it is asked to scroll', async () => {
+  it('needs 320 px of height to come in and 304 to stay, less where the card was given it', async () => {
     const at = async (card: CardUnderTest, areas: number[]) => {
       const forms: string[] = [];
       for (const area of areas) {
@@ -695,14 +702,25 @@ describe('the Day List beside the weeks', () => {
       return forms;
     };
     heights = beside(400);
+    // Of a height the card was given, less will do.
+    const given = await mount(DAY_LIST, 900, slot, 'grid');
+    expect(await at(given, [128, 127, 143, 144])).toEqual([
+      '128: beside',
+      '127: under',
+      '143: under',
+      '144: beside',
+    ]);
+    given.remove();
+    // A phone on its side has the page to scroll, so there it takes a page's worth.
+    onPhone();
     expect(await at(await mount(DAY_LIST, 900, slot, 'grid'), [304, 303, 319, 320])).toEqual([
       '304: beside',
       '303: under',
       '319: under',
       '320: beside',
     ]);
-    const on = await mount({ ...DAY_LIST, scroll: 'on' }, 900, slot, 'grid');
-    expect(await at(on, [303, 127])).toEqual(['303: beside', '127: under']);
+    vi.unstubAllGlobals();
+    vi.stubGlobal('ResizeObserver', RecordingResizeObserver);
     // A Full Month in a slot too low for it takes the same form.
     heights = beside(400);
     const low = await mount(undefined, 900, slot, 'grid');
@@ -874,7 +892,7 @@ describe('the Day List beside the weeks', () => {
       return this.matches('.month-week') ? 45 : 0;
     });
     heights = beside(200);
-    const card = await mount({ ...DAY_LIST, scroll: 'on' }, 900, slot, 'grid');
+    const card = await mount(DAY_LIST, 900, slot, 'grid');
     const forms: string[] = [];
     for (const area of [200, 312, 313, 297, 296]) {
       await setArea(card, area, beside(area));
@@ -983,9 +1001,9 @@ describe('the Day List beside the weeks', () => {
     heights = beside(400);
     const card = await mount(DAY_LIST, 900, slot, 'grid');
     await setWidth(card, 610);
-    await setArea(card, 280, beside(280));
+    await setArea(card, 120, beside(120));
     expect(find(card, BESIDE)).toBeNull();
-    await setArea(card, 340, beside(340));
+    await setArea(card, 160, beside(160));
     expect(find(card, BESIDE)).not.toBeNull();
   });
 

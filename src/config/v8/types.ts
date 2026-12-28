@@ -143,13 +143,7 @@ export interface TimeGridBlock extends TimeGridDayBlock, Modes<'time_grid'> {
 
 /** The options of Month that have a place of their own in v8, or that not every mode reads. */
 type MonthMovedKeys =
-  | 'start'
-  | 'modes'
-  | 'weeks'
-  | 'scroll'
-  | 'narrow_scroll'
-  | 'narrow_card_height'
-  | 'narrow_card_max_height';
+  'start' | 'modes' | 'weeks' | 'scroll' | 'narrow_card_height' | 'narrow_card_max_height';
 
 /** `month.full_month`, and what Month's modes share. */
 export type MonthModeBlock = Omit<Types.MonthOverrides, MonthMovedKeys>;
@@ -168,13 +162,7 @@ export interface MonthDayListBlock
   extends
     MonthModeBlock,
     MonthScroll,
-    Pick<Types.MonthOverrides, 'narrow_card_height' | 'narrow_card_max_height'> {
-  /**
-   * Whether the list under the grid scrolls through days. `auto`, the default, is `on` full size
-   * and `off` on any card, a Panel view's included.
-   */
-  narrow_scroll?: 'auto' | 'on' | 'off';
-}
+    Pick<Types.MonthOverrides, 'narrow_card_height' | 'narrow_card_max_height'> {}
 
 /** `month`. */
 export interface MonthBlock extends MonthModeBlock, MonthScroll, Modes<'month'> {

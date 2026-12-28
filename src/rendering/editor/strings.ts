@@ -2097,16 +2097,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'month.scroll': 'After These Days',
   'month.scroll.helper':
     'Where the card is tall enough, Weeks scroll on through the coming weeks and the Day List through every day. Stop there turns Weeks page by page and shows one day at a time. Full Month always turns month by month.',
-  'month.scroll.aliases': 'scroll through dates, endless',
-
-  // Whether the list under a small month goes on day after day; its three answers.
-  'month.narrow_scroll': 'Day List Under the Month',
-  'month.narrow_scroll.aliases': 'reading on, scroll, wall tablet, fold the month, show week',
-  'month.narrow_scroll.helper':
-    'Whether the list goes on day after day, with the month folding to one week. Automatic does so at full size, and on a card with room for the list beside the month, also while an open to-do sidebar moves it under. Always does so on a narrow card too. The page then no longer scrolls under a finger there, so it suits a wall tablet whose page never scrolls. Otherwise the list shows one day at a time. With After These Days at Stop there, Automatic goes on at full size only, and Weeks never does.',
-  'month.narrow_scroll.option.auto.label': 'Automatic',
-  'month.narrow_scroll.option.on.label': 'Always',
-  'month.narrow_scroll.option.off.label': 'Never',
+  'month.scroll.aliases':
+    'scroll through dates, day list under the month, endless, reading on, fold the month, show week',
 
   // --- Time Range & Content -------------------------------------------------
   days_to_show: 'Days To Show',

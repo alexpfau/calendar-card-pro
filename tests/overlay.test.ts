@@ -342,7 +342,7 @@ describe('opening the overlay', () => {
     const rowsOf = (card: CardUnderTest) =>
       card.shadowRoot!.querySelector<HTMLElement>('.month-day-list > .month-day-list-rows')!;
 
-    const month = { day_list: { narrow_scroll: 'off' } };
+    const month = { day_list: { scroll: 'off' } };
     const opened = await open(await mount({ overlay: { view: 'month', month } }));
     const rows = rowsOf(opened);
     expect(rows.classList.contains('scrolls')).toBe(true);
@@ -396,7 +396,7 @@ describe('opening the overlay', () => {
       EVENTS.splice(EVENTS.length - busy.length, busy.length);
     });
 
-    const month = { day_list: { narrow_scroll: 'off' } };
+    const month = { day_list: { scroll: 'off' } };
     const card = await mount({ overlay: { view: 'month', month } });
     const opened = await open(card);
     expect(opened.hasAttribute('in-overlay')).toBe(true);

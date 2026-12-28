@@ -579,8 +579,8 @@ export const UI = {
   DAY_CARDS_WIDE_ROOM_STAY: 104,
 
   /**
-   * The events area a Day List asked to scroll in any height (`month → scroll: on`) needs, in CSS
-   * pixels: the weekday names and two weeks beside a day's name and two rows.
+   * The events area a month that scrolls needs in a height the card was given, in CSS pixels: the
+   * weekday names and two weeks beside a day's name and two rows.
    */
   SCROLL_ROOM_ENTER: 144,
   SCROLL_ROOM_STAY: 128,

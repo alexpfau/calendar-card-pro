@@ -28,6 +28,7 @@ import * as EventUtils from '../utils/events';
 import * as EventsRoom from '../utils/events-room';
 import * as FormatUtils from '../utils/format';
 import * as Logger from '../utils/logger';
+import { isPhone } from '../utils/media';
 import * as MonthDay from '../utils/month-day';
 import { WEEKS_DRAWN } from '../utils/month-follow';
 import * as MonthListFit from '../utils/month-list-fit';
@@ -464,11 +465,9 @@ export class MonthController {
     // Weeks told to stop there turn page by page in every form.
     const weeks = this.monthStartsAtWeek;
     if (weeks && !ViewConfig.scrollsOn(this._host.config(), 'month')) return false;
-    const config = ViewConfig.smallMonthConfig(this._host.config());
-    const byItself =
-      this._host.overlayFrame() !== undefined ||
-      (this._wideUnder && this._listScrollsOn && this._underFits);
-    return ViewConfig.monthNarrowScroll(config, byItself);
+    if (!this._listScrollsOn) return false;
+    const isFull = this._host.overlayFrame() !== undefined;
+    return isFull || (this._wideUnder ? this._underFits : this._isGiven('narrow'));
   }
 
   /**
@@ -542,9 +541,18 @@ export class MonthController {
     return ViewConfig.scrollsOn(ViewConfig.smallMonthConfig(this._host.config()), 'month');
   }
 
-  /** Whether it says so for a low card too. */
-  private get _listScrollsLow(): boolean {
-    return ViewConfig.monthScrollsLow(ViewConfig.smallMonthConfig(this._host.config()));
+  /**
+   * Whether the card was given a height to go on in, rather than having Month's own: its author's, the
+   * rows of a Sections dashboard, or full size. A low one will do then, and a narrow card goes on in no
+   * other. Not on a phone, whose page is what a finger scrolls, but for full size, which has none behind.
+   */
+  private _isGiven(form: ViewConfig.MonthCardForm): boolean {
+    if (this._host.overlayFrame() !== undefined) return true;
+    if (isPhone()) return false;
+    return (
+      this._host.holdsSectionsSlot() ||
+      ViewConfig.resolveCardSize(this._host.config(), 'month', form).height !== 'auto'
+    );
   }
 
   /**
@@ -1645,17 +1653,16 @@ export class MonthController {
   }
 
   /**
-   * Whether weeks have the height to scroll: a page's worth on a dashboard, and where they are asked to
-   * or have the whole screen, two rows. And all of them always, each a date and a line, so the weeks in
+   * Whether weeks have the height to scroll: a page's worth on a dashboard, and where the card was given
+   * a height or has the whole screen, two rows. And all of them always, each a date and a line, so the weeks in
    * view, the dates said and what the arrows turn are the same ones.
    */
   private _weeksFitIn(px: number, holds: boolean): boolean {
     const config = this._host.config();
-    const asked =
-      ViewConfig.monthScrollsLow(config) ||
-      this._host.overlayFrame() !== undefined ||
-      this._host.inPanelView();
-    const line = asked ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;
+    const line =
+      this._isGiven('wide') || this._host.inPanelView()
+        ? EventsRoom.SCROLL_ROOM_LINE
+        : EventsRoom.ROOM_LINE;
     const root = this._host.renderRoot();
     const names = root.querySelector<HTMLElement>('.month-container > .month-weekdays');
     const rows = this.monthPageDays / 7;
@@ -1673,7 +1680,7 @@ export class MonthController {
    */
   private _underFitsIn(px: number, holds: boolean): boolean {
     const held = this._underJudged ? this._underFits : holds;
-    const line = this._listScrollsLow ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;
+    const line = this._isGiven('narrow') ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;
     const drawn =
       this._host.renderRoot().querySelector('.month-under, .month-day-list-rows.scrolls') !== null;
     const given = [this._host.config(), this._monthWidthPx];
@@ -1718,7 +1725,7 @@ export class MonthController {
       if (lacks > 0) this._besideLeast = { by, px: px + lacks };
       else if (px < (this._besideLeast?.px ?? 0)) this._besideLeast = null;
     }
-    const line = this._listScrollsLow ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;
+    const line = this._isGiven('narrow') ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;
     const least = this._besideLeast && this._besideLeast.px + (held ? 0 : line.enter - line.stay);
     this._besideRead = true;
     const fits = EventsRoom.hasRoom(px, held, line) && (least === null || px >= least);

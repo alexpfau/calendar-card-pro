@@ -78,7 +78,7 @@ export const DAY_CARDS_WIDE_ROOM_LINE: RoomLine = {
   stay: UI.DAY_CARDS_WIDE_ROOM_STAY,
 };
 
-/** The least a form asked to scroll in any height still needs: two rows of what it lists. */
+/** The least a form that scrolls needs in a height the card was given: two rows of what it lists. */
 export const SCROLL_ROOM_LINE: RoomLine = {
   enter: UI.SCROLL_ROOM_ENTER,
   stay: UI.SCROLL_ROOM_STAY,

@@ -73,7 +73,7 @@ export const V8_HAND: ReadonlyArray<Raw> = [
       event_gap: '2px',
       weeks: { count: 4, event_gap: '3px' },
       full_month: { event_gap: '1px' },
-      day_list: { narrow_card_height: '300px', narrow_scroll: 'off' },
+      day_list: { narrow_card_height: '300px', scroll: 'off' },
     },
   }),
   card({

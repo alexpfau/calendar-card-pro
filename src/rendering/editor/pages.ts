@@ -269,7 +269,6 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['layout:month.start', E],
           ['layout:month.modes', A],
           ['layout:month.weeks', A],
-          ['layout:month.narrow_scroll', A],
         ],
       },
       {

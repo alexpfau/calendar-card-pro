@@ -297,7 +297,7 @@ describe('Pick From Preview part map', () => {
         tall: true,
         overrides: {
           config_version: 8,
-          month: { mode: 'day_list', day_list: { narrow_scroll: 'on' } },
+          month: { mode: 'day_list', day_list: { narrow_card_height: '760px' } },
         },
       },
     ];
@@ -507,7 +507,7 @@ describe('Pick From Preview part map', () => {
       '.grid-day-body layout:time_grid.hour_height',
       '.month-narrow-marks, .month-narrow .month-day layout:month.min_day_width',
       '.month-days-back, .month-days-status layout:scroll',
-      '.month-foot, .month-fold layout:month.narrow_scroll',
+      '.month-foot, .month-fold layout:scroll',
       '.month-day-list-more, .month-day-list-rows, .month-day-list layout:month.narrow_card_height',
       '.year-pill, .columns-pill card:year.max_rows',
       '.year-name, .year-month-name, .columns-name card:year.start_month',
