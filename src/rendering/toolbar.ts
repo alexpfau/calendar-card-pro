@@ -1201,21 +1201,24 @@ function renderSegment(
     switcher.onSelect(option.view, switcherSide(ev.currentTarget));
   };
 
+  // Indented as it was within the switcher's own template, so a card without lists keeps every
+  // space of its segments.
+  // prettier-ignore
   return html`<button
-    type="button"
-    class=${className}
-    data-view=${option.view}
-    aria-pressed=${pressed ? 'true' : 'false'}
-    aria-label=${name}
-    title=${name}
-    @click=${onClick}
-  >
-    ${
-      labeled
-        ? html`<span class="toolbar-button-label">${option.label}</span>`
-        : renderEntryPictogram(option)
-    }${pressed ? SURFACE_PROBES : nothing}
-  </button>`;
+        type="button"
+        class=${className}
+        data-view=${option.view}
+        aria-pressed=${pressed ? 'true' : 'false'}
+        aria-label=${name}
+        title=${name}
+        @click=${onClick}
+      >
+        ${
+          labeled
+            ? html`<span class="toolbar-button-label">${option.label}</span>`
+            : renderEntryPictogram(option)
+        }${pressed ? SURFACE_PROBES : nothing}
+      </button>`;
 }
 
 /** Swipe through the offered order, even when the track has folded into a menu button. */
