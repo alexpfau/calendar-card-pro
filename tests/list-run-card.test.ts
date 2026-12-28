@@ -477,6 +477,40 @@ describe('what is in view', () => {
   });
 });
 
+describe('a day opened from its date', () => {
+  const day = (card: Card) =>
+    (card as unknown as { _day: { dayDrawn: Date | null; leaveDay(keyboard?: boolean): void } })
+      ._day;
+
+  it('leaves the part it goes on in first, where it began in a column out of view', async () => {
+    // Wednesday's 24 items fill two columns and go on in a third.
+    onDay = (date) =>
+      Array.from({ length: date === '2026-06-17' ? 24 : 9 }, (_item, at) => `${date} no. ${at}`);
+    const card = await mount({}, { day_tap_action: { action: 'open-day' } });
+    await scroll(card, 1);
+    const left = area(card).scrollLeft;
+    const seen = inView(card);
+    expect(seen[0]).toMatch(/^17Jun\*:/);
+    const list = area(card).querySelector<HTMLElement>('.list-columns')!;
+    const parts = [...list.querySelectorAll<HTMLElement>('.list-part')];
+    const again = parts.find((part) => part.querySelector('.date-again'))!;
+    const first = rowsIn(again)[0].querySelector('.event-title')!.textContent!.trim();
+    const at = { bubbles: true, composed: true, cancelable: true, button: 0, pointerId: 1 };
+    const date = again.querySelector<HTMLElement>('.date-again')!;
+    date.dispatchEvent(new PointerEvent('pointerdown', { ...at, isPrimary: true, buttons: 1 }));
+    date.dispatchEvent(new PointerEvent('pointerup', { ...at, isPrimary: true }));
+    await settle(card);
+    expect(day(card).dayDrawn!.getDate()).toBe(17);
+
+    day(card).leaveDay(true);
+    await settle(card, 220);
+    expect(area(card).scrollLeft).toBe(left);
+    expect(inView(card)).toEqual(seen);
+    // Its date there is for the eye alone, so its first item takes the focus.
+    expect(card.shadowRoot!.activeElement!.textContent).toContain(first);
+  });
+});
+
 describe('an event of several days', () => {
   it('is on the day it began, and once more where the card opens while it runs', async () => {
     onDay = () => [];
