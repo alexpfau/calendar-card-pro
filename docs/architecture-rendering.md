@@ -666,12 +666,15 @@ state on the card and nowhere else.
 card always draws it in the heading's row, before the mode button, and measures what it takes
 (`_wayBackRoom`) and what else the row holds (`_openedRow`). `heading-fit.ts` › `openedStep` then says
 what gives way: the date's long form, the filter's chips, which scroll or fold in what is left, the
-mode button, whose place the button takes, the spacing, and last the button's words, which leaves its
-arrow. The week number and the forecast stand in what the date and the button leave over. Every
-step is decided by the widest day there can be (`probeWidth`), without the year a day of another year
-has, so turning from day to day never moves the button or changes it. Where not even the arrow fits,
-the controls stand under the date. Without a toolbar the button stands at the end of the title's
-line, as its arrow where its words would wrap the title (`_syncTitleRoom`).
+week number and the forecast, the mode button, whose place the button takes, the spacing, and last the
+button's words, which leaves its arrow. All of it is told from one figure, the room the shortest date
+and the controls leave over (`over`), so nothing is given out twice: the date takes a longer form only
+where the chips fit whole beside it, and the week number and the forecast have what the date and the
+chips leave. Every step is decided by the widest day there can be (`probeWidth`), without the year a
+day of another year has, and by the most any day said since one was opened, so turning from day to day
+never moves the button or changes it. Where not even the arrow fits, the controls stand under the date,
+which may then take a second line. Without a toolbar the button stands at the end of the title's line,
+as its arrow where its words would wrap the title (`_syncTitleRoom`).
 
 **A month opened out of Year** (`opened-month.ts`) is a visit, not a pick: Month is drawn through
 `_viewChoice` without being remembered, so a reload finds the year. It holds the choice, the page and

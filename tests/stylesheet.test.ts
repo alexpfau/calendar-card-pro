@@ -4136,7 +4136,10 @@ describe('the toolbar layout', () => {
     // Every one that reads it says that size itself, and takes no more of the row than the rest.
     for (const each of pressed) {
       expect(declared(each, 'font-size'), each).toBe('var(--ha-font-size-m, 14px)');
-      expect(declared(each, 'margin-block'), each).toBe(`calc((${LINE} - ${CONTROL}) / 2)`);
+      expect(
+        flat(declared(each, 'margin-block')).replace(/\( | \)/g, (at) => at.trim()),
+        each,
+      ).toBe(`calc((${LINE} - ${CONTROL}) / 2)`);
     }
     expect(px(declared('.date-navigation', 'height'))).toBe(24);
     // Beside the action row's own buttons, theirs.
