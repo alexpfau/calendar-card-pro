@@ -208,9 +208,8 @@ describe('Layout panel structure', () => {
       'Opens In',
       'Viewers Can Pick',
       'Lines per Day',
-      'Columns Side by Side',
+      'Column Width',
       'Scroll Through Dates',
-      'Height in One Column',
       ...LANES,
     ]);
     const [fit, ...rest] = DENSITY;

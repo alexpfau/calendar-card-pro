@@ -145,6 +145,13 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #text "\n          "
               #comment ""
               #comment ""
+              <button type="button" class="mode-choice" data-focus="mode:column_list" aria-pressed="false">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "Column List"
+                #text "\n          "
+              #comment ""
+              #comment ""
               <button type="button" class="mode-choice" data-focus="mode:day_cards" aria-pressed="false">
                 #text "\n            "
                 #comment "?lit$#$"
@@ -328,7 +335,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:content:event_order" data-field="content:event_order" aria-expanded="false" aria-label="Event Order, List · Summary, Earliest first">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:content:event_order" data-field="content:event_order" aria-expanded="false" aria-label="Event Order, List · Column List · Summary, Earliest first">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -377,7 +384,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "List · Summary"
+                      #text "List · Column List · Summary"
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -402,7 +409,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:content:skip_first_events" data-field="content:skip_first_events" aria-expanded="false" aria-label="Skip First Events, List · Summary, None">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:content:skip_first_events" data-field="content:skip_first_events" aria-expanded="false" aria-label="Skip First Events, List · Column List · Summary, None">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -451,7 +458,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "List · Summary"
+                      #text "List · Column List · Summary"
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -936,7 +943,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:content:compact_days_to_show" data-field="content:compact_days_to_show" aria-expanded="false" aria-label="Days, List, No Limit">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:content:compact_days_to_show" data-field="content:compact_days_to_show" aria-expanded="false" aria-label="Days, List · Column List, No Limit">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -978,7 +985,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "List"
+                      #text "List · Column List"
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -1000,7 +1007,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:content:compact_events_to_show" data-field="content:compact_events_to_show" aria-expanded="false" aria-label="Events, List, No Limit">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:content:compact_events_to_show" data-field="content:compact_events_to_show" aria-expanded="false" aria-label="Events, List · Column List, No Limit">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -1042,7 +1049,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "List"
+                      #text "List · Column List"
                   #comment ""
                   #text "\n  "
                 #text "\n    "

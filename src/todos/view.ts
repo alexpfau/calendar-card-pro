@@ -518,6 +518,25 @@ export function createView(
   };
   const motion = createRowMotion(() => host.inert());
 
+  /**
+   * A box's height as its observer tells it: to the fraction, where `offsetHeight` rounds 359.75 up to
+   * a height the rail fits in, and free of the scale full size comes in with.
+   */
+  const heightOf = (box: HTMLElement): number => {
+    const style = getComputedStyle(box);
+    const px = (value: string) => parseFloat(value) || 0;
+    const height = px(style.height);
+    if (height === 0) return box.offsetHeight;
+    if (style.boxSizing === 'border-box') return height;
+    return (
+      height +
+      px(style.paddingTop) +
+      px(style.paddingBottom) +
+      px(style.borderTopWidth) +
+      px(style.borderBottomWidth)
+    );
+  };
+
   const railFits = () =>
     (host.width() ?? 0) >= RAIL_MIN_WIDTH && (bodyHeight === null || bodyHeight >= RAIL_MIN_HEIGHT);
 
@@ -3291,7 +3310,7 @@ export function createView(
         // The height known is of the body this one replaced, which may have been another layout's:
         // the panes are settled before the first paint, not after it, or they jump as they arrive.
         const fits = railFits();
-        bodyHeight = body.offsetHeight || bodyHeight;
+        bodyHeight = heightOf(body) || bodyHeight;
         if (fits !== railFits()) host.requestUpdate();
         observer = new ResizeObserver((entries) => {
           const entry = entries[entries.length - 1];

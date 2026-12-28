@@ -283,9 +283,13 @@ function ownersIn(workspace: EditorWorkspace | 'calendar'): Map<string, FieldId[
  * @param key - The option
  * @returns Its id, or undefined for one neither page reads
  */
-function agendaField(key: string): FieldId | undefined {
+export function agendaField(key: string): FieldId | undefined {
   return fieldFor(`list.${key}`, 'list') ?? fieldFor(`column.${key}`, 'column');
 }
+
+/** Column List, where a line stands in its block, whose view is List's as far as an audit goes. */
+export const columnListPlace = (text: string): Place | undefined =>
+  text.startsWith('agenda.column_list.') ? { layout: 'agenda', mode: 'column_list' } : undefined;
 
 let listOwnerMap: Map<string, FieldId[]> | undefined;
 

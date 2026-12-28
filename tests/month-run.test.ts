@@ -986,3 +986,29 @@ it('changes at most four times a second for a viewer who asked for less motion',
   await settle(card, REST);
   expect(seen(card).slice(1)).toEqual(['2026-12-30', '2026-12-07']);
 });
+
+describe('a card in another layout', () => {
+  it.each(['agenda', 'time_grid'])(
+    'stays on its days in %s as a month would widen',
+    async (view) => {
+      const card = await mount({ mode: 'full_month', day_list: { narrow_scroll: 'on' } }, 548, {
+        view,
+        days_to_show: 3,
+      });
+      await turn(card, 'next');
+      const page = card._pages.pageShown;
+      expect(page).not.toBeNull();
+      for (const heard of lab.widths) heard(820);
+      await settle(card);
+      expect(card._pages.pageRequested).toBe(page);
+    },
+  );
+
+  it('is no Month, which goes to the month of the day read', async () => {
+    const card = await mount({ mode: 'full_month', day_list: { narrow_scroll: 'on' } }, 548);
+    await turn(card, 'next');
+    for (const heard of lab.widths) heard(820);
+    await settle(card);
+    expect(card._pages.pageRequested?.slice(-2)).toBe('01');
+  });
+});

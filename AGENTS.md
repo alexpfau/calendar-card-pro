@@ -2946,7 +2946,7 @@ of them is drawn. And a count of one day leaves Grid only Day, so what Opens In 
 **What a page of all modes says of the card's width asks for the card as drawn** (`layout-lines.ts` ›
 `asDrawn`), since the page itself leaves out what the mode has of its own.
 
-**Agenda is one layout built in two workspaces.** Two views draw its modes, `list` (List and Summary) and
+**Agenda is one layout built in two workspaces.** Two views draw its modes, `list` (List, Column List and Summary) and
 `column` (Day Cards), so its fields are built in both (`workspace.ts` › `workspacesOf`): All draws List's
 page with the fields only Day Cards reads placed among them (`element.ts` › `_pageRest`), a mode its
 own view's page. A form keeps the workspace its field was built in, so write a field through that one.
@@ -2954,6 +2954,11 @@ Name a layout by `scopeOf`, never by comparing a view with `'list'` or `'column'
 outside `layout-lines.ts`. Its topics open on one mode where the card says more for the mode it opens in
 than for all of Agenda (`layout-lines.ts` › `homeMode`), as every card from before v8 does: on All such
 a card's own values would stand under their settings as another mode's.
+
+**Column List takes List's lines before Agenda's** (`config/v8/layouts.ts` › `ModeDef.like`), since it draws
+List's rows: the one mode with four places to look instead of three. `resolve.ts` › `nearest` is the only
+place that knows, and says so (`from: 'like'`); the editor's "From List" and its Reset follow from that. A
+mode that draws rows of its own, as Summary does, takes no `like`.
 
 **Year is a layout with one page of whole-card settings.** It has no block in `VIEW_BLOCKS` and no
 workspace: it takes so little of what the other layouts do that its settings are `card:year.*`, in a

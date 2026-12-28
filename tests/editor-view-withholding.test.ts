@@ -250,7 +250,9 @@ function drawable(built: Field[], config: Types.Config, view: Types.EffectiveVie
         isAgendaView(view) &&
         (path.length === 0
           ? saysForCard(key, view)
-          : ['list.start', 'list.modes', 'list.lines'].includes(key))
+          : ['list.start', 'list.modes', 'list.lines', 'list.column_width', 'list.scroll'].includes(
+              key,
+            ))
       ),
   );
 }

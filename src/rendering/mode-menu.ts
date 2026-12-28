@@ -16,9 +16,11 @@ import type { PictogramRect } from './view-pictograms';
 /** How the button is drawn: its full name, a shorter one, or its mode's pictogram. */
 export type ModeForm = 'full' | 'brief' | 'icon';
 
-/** One mode in the menu, or List in Columns. */
+/** One mode in the menu. */
 export interface ModeMenuRow {
   readonly mode: string;
+  /** The mode a press asks for, on the row of one that stands in for it, whose row it then becomes. */
+  readonly asks?: string;
   readonly label: string;
   /** Its name for assistive technology, where the label alone leaves out what it is. */
   readonly spoken?: string;
@@ -352,7 +354,7 @@ export function renderModeMenu(menu: ModeMenu): TemplateResult {
     }
   };
   const pick =
-    ({ mode, leadsOn }: ModeMenuRow) =>
+    ({ mode, asks = mode, leadsOn }: ModeMenuRow) =>
     (ev: MouseEvent) => {
       ev.stopPropagation();
       const dialog = (ev.currentTarget as HTMLElement).closest('dialog');
@@ -361,7 +363,7 @@ export function renderModeMenu(menu: ModeMenu): TemplateResult {
         Menu.closeMenu(dialog, 'picked', ev.detail > 0);
         if (ev.detail === 0 && opener instanceof HTMLElement) opener.focus({ preventScroll: true });
       }
-      menu.onPick(mode, ev.detail === 0);
+      menu.onPick(asks, ev.detail === 0);
     };
   return html`<div class="mode-menu-slot">
     <button
@@ -394,7 +396,7 @@ export function renderModeMenu(menu: ModeMenu): TemplateResult {
         ${repeat(
           rows,
           // A row may come or go in the open menu, and the one with focus stays itself.
-          ({ mode }) => mode,
+          ({ mode, asks = mode }) => asks,
           (row) =>
             html`<button
               type="button"

@@ -363,7 +363,9 @@ describe('what a result says it is', () => {
     const grid = await mount({ ...LIST, view: 'grid' });
     await searchFor(grid, 'all-day badge');
     // Month says "All day" in a row's time and draws no badge (`MONTH_PINNED`).
-    expect(row(grid, 'events:allday_badge_position').tag).toBe('Only in List and Day Cards');
+    expect(row(grid, 'events:allday_badge_position').tag).toBe(
+      'Only in List, Column List, and Day Cards',
+    );
   });
 
   it('a page, by its title', async () => {

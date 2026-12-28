@@ -19,8 +19,17 @@ export const V8_HAND: ReadonlyArray<Raw> = [
   card({ view: 'agenda', agenda: { mode: 'summary', compact_events_to_show: 3 } }),
   card({
     view: 'agenda',
-    agenda: { list: { compact_events_to_show: 3, columns: 'auto' }, compact_events_to_show: 9 },
+    agenda: { list: { compact_events_to_show: 3 }, compact_events_to_show: 9 },
   }),
+  card({
+    agenda: {
+      mode: 'column_list',
+      list: { card_height: 'auto', event_gap: '5px' },
+      column_list: { card_height: '600px', column_width: '300px', scroll: 'off' },
+    },
+    overlay: { agenda: { mode: 'list', column_list: { column_width: '22em' } } },
+  }),
+  // As a test build wrote it.
   card({
     agenda: {
       list: { columns: 2, scroll: 'off', card_height: '600px', narrow_card_height: 'auto' },

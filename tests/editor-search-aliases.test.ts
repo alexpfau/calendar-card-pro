@@ -177,11 +177,12 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     scope: 'card',
     queries: ['second row', 'whole week'],
   },
-  'list.columns.aliases': {
-    field: 'columns',
+  'list.column_width.aliases': {
+    field: 'column_width',
     scope: 'card',
-    queries: ['two columns', 'multiple columns'],
+    queries: ['two columns', 'list in columns'],
   },
+  'list.scroll.aliases': { field: 'scroll', scope: 'card', queries: ['list in columns'] },
   'minute_step.aliases': {
     field: 'minute_step',
     scope: 'card',

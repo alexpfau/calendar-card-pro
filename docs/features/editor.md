@@ -117,8 +117,8 @@ profiles:
       - entity: calendar.holidays
         show_avatar: false
 agenda:
+  mode: column_list
   list:
-    columns: auto
     month_separator_label: true
 ```
 
