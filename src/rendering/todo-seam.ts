@@ -257,6 +257,12 @@ export interface TodoLeaves {
     events: ReadonlyArray<CalendarEventData>,
     row: number,
   ): number | string | undefined;
+  /** The text scale one of a List day's rows, or of a lane's, is drawn at where it is a to-do. */
+  scaleAt(
+    todos: unknown,
+    rows: Pick<TodoRows, 'events' | 'lane' | 'lanes'>,
+    row: number,
+  ): number | undefined;
   /** How many rows a day's to-dos take in a Day List, or how many of them have a date alone. */
   count(todos: unknown, dated?: boolean): number;
   /** "+N more"'s name between its words and the day: ", 2 events, 6 to-dos". */

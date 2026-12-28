@@ -411,6 +411,12 @@ The columns come in two kinds. Kept to pages (`scroll: off`, a limit, `skip_firs
   as in another, so one reading at the columns' width is enough. Where the plan differs from what was
   drawn, the days are drawn once more in the same frame. A width measured before is not laid out
   again until a row at the current one changes.
+- **A date at the top stands level with its first event's title,** by a box over it (`date-level.ts`,
+  `.date-level`) set in the event's and the weekday's own font sizes, so the browser resolves whatever a
+  font size can be. A List and its lanes draw it where `date_vertical_alignment` is `top` (`dates-on-top`
+  on the card), Column List always, which reads its height as part of the date's. The events start at the
+  top there too, and a day whose date is the taller has its room below them. A Summary's number stands in
+  the middle of its first line: the table's row brings the two level by an empty box in the middle of each.
 - **Two plans, in this order.** All of it in the columns in view (`planInView`), or as many columns as
   it takes, scrolling sideways (`planScrolling`).
 - **Sizes are written on elements**, never as custom properties, which every row would inherit and

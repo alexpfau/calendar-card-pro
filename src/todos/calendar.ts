@@ -1545,6 +1545,12 @@ export function createCalendar(
       const item = mergeDay(events, day.todos, day.key, day.latestFirst)[row];
       return item?.kind === 'todo' ? item.todo.row.key : item?.index;
     },
+    scaleAt: (todos, { events, lane, lanes }, row) => {
+      const day = todos as CalendarDay;
+      const own = lanes && lane !== undefined ? laneSplit(day, lanes).get(lane) : day.todos;
+      const item = mergeDay(events, own ?? [], day.key, day.latestFirst)[row];
+      return item?.kind === 'todo' ? item.todo.list.scale : undefined;
+    },
     summary: summaryLeaf,
     count: (todos, dated) => {
       const held = (todos as CalendarDay).todos;
