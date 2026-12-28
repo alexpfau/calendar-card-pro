@@ -1063,9 +1063,16 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        baseline instead put a "…" after every clamped title in a narrow month's Day List. A label
        with words in it keeps its place on the baseline, as a row of words cannot wrap. */
     @supports (block-size: 1lh) {
-      .todo-title > .todo-label:has(> .label-image):not(:has(> .calendar-label)),
-      .todo-title > .todo-label:has(> .label-icon):not(:has(> .calendar-label)),
       .todo-title > .todo-avatar-lead {
+        display: inline-flex;
+        align-items: center;
+        block-size: 1lh;
+        vertical-align: top;
+        text-indent: 0;
+      }
+
+      .todo-title > .todo-label:has(> .label-image):not(:has(> .calendar-label)),
+      .todo-title > .todo-label:has(> .label-icon):not(:has(> .calendar-label)) {
         display: inline-flex;
         align-items: center;
         block-size: 1lh;
@@ -5908,8 +5915,11 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     /* A laned Columns grid lays each day out on its rows: the entry shares the header's. */
-    .column-grid.with-lanes > .day-column:has(> .todo-entry-date) .column-day-header,
     .column-grid.with-lanes > .day-column > .todo-entry-date {
+      grid-area: 1 / 1;
+    }
+
+    .column-grid.with-lanes > .day-column:has(> .todo-entry-date) .column-day-header {
       grid-area: 1 / 1;
     }
 
@@ -6120,6 +6130,10 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       content: none;
     }
 
+    .day-line.day-stems .column-events > .todo-cell-todo + .todo-cell-todo::before {
+      content: '';
+    }
+
     .day-line.day-stems .day-table tr:has(> td.todo-cell-todo) + tr > td.todo-cell-todo::before,
     .day-line.day-stems
       .day-table
@@ -6137,8 +6151,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       tr:has(> td.todo-cell-todo)
       + .event-gap-row
       + tr
-      > td.todo-cell-todo::before,
-    .day-line.day-stems .column-events > .todo-cell-todo + .todo-cell-todo::before {
+      > td.todo-cell-todo::before {
       content: '';
     }
 
@@ -6240,7 +6253,11 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     /* A ring centered on the bar takes half its width before the column's start, its focus ring
        4px more: Columns' body opens by that much there, so nothing inside moves. The :has() form
        outranks the 8px opening a day of to-dos gets without the line, which it replaces. */
-    .calendar-card-pro.day-line.column-view .content-container,
+    .calendar-card-pro.day-line.column-view .content-container {
+      margin-inline-start: -12px;
+      padding-inline-start: 12px;
+    }
+
     .calendar-card-pro.day-line.column-view .content-container:has(.column-events > .todo-cell) {
       margin-inline-start: -12px;
       padding-inline-start: 12px;
