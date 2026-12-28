@@ -360,6 +360,16 @@ describe('what the page says beside a setting', () => {
     );
   });
 
+  it.each<[string, Raw]>([
+    ['the Planner’s', { planner: { scroll: null } }],
+    ['Year’s', { scroll: null }],
+  ])('shows what %s empty line for it comes to, and leaves it there', async (_name, year) => {
+    const editor = await yearPage(card({ scroll: 'off', year }));
+    expect(valueOf(editor, field('scrolling'))).toBe('auto');
+    await changeField(editor, field('start_month'), 'january');
+    expect(lastConfig(editor)).toMatchObject({ scroll: 'off', year });
+  });
+
   it('offers Months Side by Side while viewers can pick Month Columns', async () => {
     const editor = await yearPage(card({ year: { mode: 'dates', modes: ['dates'] } }));
     expect(text($(editor, '.setting-gated[data-field="card:year.months"]'))).toBe(
