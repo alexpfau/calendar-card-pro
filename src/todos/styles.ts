@@ -976,6 +976,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .todo-tile:focus-visible,
     .todo-rail-row:focus-visible,
     .todo-body:focus-visible,
+    .todo-press:focus-visible,
     .todo-route:focus-visible,
     .todo-button:focus-visible,
     .todo-add-to:focus-visible,
@@ -1473,15 +1474,23 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
       .todo-sb .todo-row > .todo-body:focus-visible,
       .todo-view-surface .todo-row > .todo-body:focus-visible,
+      .todo-view-surface .todo-row > .todo-body > .todo-press:focus-visible,
       .todo-peek .todo-row > .todo-body:focus-visible {
         outline: none;
       }
 
       .todo-sb .todo-row:has(> .todo-body:focus-visible),
       .todo-view-surface .todo-row:has(> .todo-body:focus-visible),
+      .todo-view-surface .todo-row:has(> .todo-body > .todo-press:focus-visible),
       .todo-peek .todo-row:has(> .todo-body:focus-visible) {
         outline: var(--todo-row-focus-ring);
         outline-offset: -2px;
+      }
+
+      /* A link in its notes answers for itself, so the row stays as it is under it. */
+      .todo-row:has(> .todo-body .event-link:hover),
+      .todo-row:has(> .todo-body .event-link:active) {
+        background-color: transparent;
       }
     }
 
@@ -1829,6 +1838,76 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       display: flex;
       flex-direction: column;
       min-inline-size: 0;
+    }
+
+    /* A row whose notes hold a web address (backlog item 1026, row.ts): its body is a box, laid out
+       as the button every other row's is, and its button fills it under the text, which a press
+       goes through to the box. No word of it is selected, as none in a button is. */
+    div.todo-body {
+      position: relative;
+      box-sizing: border-box;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .todo-press {
+      position: absolute;
+      inset: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      cursor: pointer;
+    }
+
+    .todo-press ~ * {
+      position: relative;
+    }
+
+    /* Cut notes stay where they are: a box that hides what runs over still scrolls to a link the
+       pointer drags or the keyboard reaches, and stayed scrolled. Browsers without clip keep hidden. */
+    div.todo-body .todo-notes,
+    div.todo-body .todo-note-line {
+      overflow: clip;
+    }
+
+    /* WebKit draws an address that ends cut notes at the end of the last line, after its shortened
+       words, though the text is only as wide as its longest line, so the address ran out of it.
+       Such notes have the row's whole width there. Only they do: elsewhere a press beside short
+       words is the row's, not theirs. */
+    @supports (font: -apple-system-body) {
+      div.todo-body > .todo-text:has(> .todo-notes-more) {
+        flex-grow: 1;
+      }
+    }
+
+    /* A link the keyboard is on shows whole, though its lines were cut (as an event's does). */
+    .todo-notes:has(> .event-link:focus-visible) {
+      -webkit-line-clamp: none;
+      line-clamp: none;
+    }
+
+    /* Its ring stands out past its words, and past the box where they begin or end it. */
+    .todo-notes:has(.event-link:focus-visible),
+    .todo-note-line:has(> .event-link:focus-visible) {
+      overflow: visible;
+    }
+
+    /* The mask that fades the body beside the (i) hides what stands out of it, so the body starts
+       before the ring does. No word moves. */
+    div.todo-body:has(.event-link:focus-visible) {
+      margin-inline-start: -3px;
+      padding-inline-start: 3px;
+    }
+
+    .todo-note-line:has(> .event-link:focus-visible) {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    /* The link's own menu, which a finger held on it opens as on any link; the row's hold is its
+       body's alone (Dragging, below). */
+    .todo-body .event-link {
+      -webkit-touch-callout: default;
     }
 
     .todo-title {

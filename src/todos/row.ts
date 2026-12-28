@@ -23,6 +23,7 @@ import {
 } from './people';
 import { checkoffText } from './popover';
 import { ringMarks } from './ring';
+import { beginPress, endPress, isRowsClick } from './row-body';
 import type { Session } from './session';
 import { dueText } from './text';
 import type { TodoPopoverSession } from '../interaction/popover-model';
@@ -155,6 +156,15 @@ export function rowTemplate(
     : nothing;
   const notes = options.notes ? (notesOf(row)?.trim() ?? '') : '';
   const notesId = notes ? `${id}-notes` : undefined;
+  const noteText = notesId ? drawNotes(session, notes, notesId, options.noteLines) : undefined;
+  const linked = !!noteText?.links;
+  const notesClass = options.noteLines
+    ? 'todo-notes todo-note-lines'
+    : linked && notes!.split('\n').length > NOTES_SHOWN
+      ? 'todo-notes todo-notes-more'
+      : 'todo-notes';
+  // Beside links the body is no button, so what its name and description say is not read twice.
+  const unread = linked ? 'true' : nothing;
   const described = [aboutText && `${id}-about`, notesId, statusId].filter(Boolean).join(' ');
   const who = options.people?.tokens ?? [];
   const at = who.length ? options.people!.at : undefined;
@@ -222,7 +232,7 @@ export function rowTemplate(
   // the title keeps the line the row always had.
   const sourceBelow = !!options.sourceInMeta && options.source !== undefined;
   const metaLine = sourceBelow
-    ? html`<span class="todo-meta todo-meta-sourced"
+    ? html`<span class="todo-meta todo-meta-sourced" aria-hidden=${unread}
         >${
           meta
             ? html`<span class="todo-meta-due">${metaText}</span
@@ -231,7 +241,7 @@ export function rowTemplate(
         }${options.source}</span
       >`
     : meta
-      ? html`<span class="todo-meta">${metaText}</span>`
+      ? html`<span class="todo-meta" aria-hidden=${unread}>${metaText}</span>`
       : nothing;
   // Before the due beside a one-line row's title, so the dues stay in their column; under a
   // two-line row's title, first on its line, which they share with the due and the source.
@@ -268,20 +278,70 @@ export function rowTemplate(
       ? html`<span
       class=${isolateTitle ? 'todo-title todo-title-split' : 'todo-title'}
       dir=${isolateTitle ? nothing : 'auto'}
+      aria-hidden=${unread}
       style=${avatarSize === undefined ? nothing : `--ccp-avatar-size: ${avatarSize}`}
       >${labeled ? html`${label}${title}` : title}</span
     >
-    ${notes ? html`<span class=${options.noteLines ? 'todo-notes todo-note-lines' : 'todo-notes'} id=${notesId!} dir="auto">${options.noteLines ? noteLines(session, notes, options.noteLines) : notes}</span>${line}` : line}
+    ${notes ? html`<span class=${notesClass} id=${linked && options.noteLines ? nothing : notesId!} dir="auto">${noteText!.drawn}</span>${line}` : line}
     ${status ? html`<span class=${statusQuiet ? 'todo-line-status todo-line-quiet' : 'todo-line-status'} id=${statusId!}>${status}</span>` : nothing}`
-      : html`<span class="todo-title-line"
+      : html`<span class="todo-title-line" aria-hidden=${unread}
         ><span
           class=${isolateTitle ? 'todo-title todo-title-split' : 'todo-title'}
           dir=${isolateTitle ? nothing : 'auto'}
           >${labeled ? html`${label}${title}` : title}</span
         >${options.source}</span
       >
-    ${notes ? html`<span class=${options.noteLines ? 'todo-notes todo-note-lines' : 'todo-notes'} id=${notesId!} dir="auto">${options.noteLines ? noteLines(session, notes, options.noteLines) : notes}</span>${line}` : line}
+    ${notes ? html`<span class=${notesClass} id=${linked && options.noteLines ? nothing : notesId!} dir="auto">${noteText!.drawn}</span>${line}` : line}
     ${status ? html`<span class=${statusQuiet ? 'todo-line-status todo-line-quiet' : 'todo-line-status'} id=${statusId!}>${status}</span>` : nothing}`;
+  // Notes that hold a web address make the body a box, the button that opens the to-do lying under
+  // its text and each address standing over it: a link in a button is no link to the keyboard, to a
+  // screen reader or to Firefox. A press anywhere but on a link is the body's, as on a button.
+  if (linked) {
+    const state = item.noStatus ? s.noStatus : row.done ? s.completed : s.open;
+    const ring = html`<span class="todo-check"
+      ><span class=${`todo-ring thin${ringMarks(row)}`}></span
+    ></span>`;
+    return html`<div
+      class=${row.checkable ? classes : `${classes} todo-read-only`}
+      data-key=${row.key}
+      aria-busy=${busy ? 'true' : nothing}
+      style="--calendar-card-todo-ring:${list.ring}"
+      @focusout=${options.info ? stillOnBlur : nothing}
+    >
+      ${
+        row.checkable
+          ? html`<label class="todo-check"
+              ><input
+                type="checkbox"
+                class="todo-ring"
+                .checked=${row.done}
+                aria-label=${name}
+                aria-describedby=${described || nothing}
+                aria-disabled=${row.moving || intent?.state === 'sending' || intent?.state === 'acknowledged' ? 'true' : nothing}
+                @click=${press}
+            /></label>`
+          : nothing
+      }
+      <div
+        class=${row.checkable ? 'todo-body' : 'todo-body todo-body-whole'}
+        @pointerdown=${beginPress}
+        @pointerup=${endPress}
+        @click=${(ev: MouseEvent) => {
+          if (isRowsClick(ev)) open(ev.currentTarget as Element, ev);
+        }}
+      >
+        <button
+          type="button"
+          class="todo-press"
+          aria-label=${row.checkable ? name : `${name}, ${state}, ${s.readOnly}`}
+          aria-describedby=${[row.checkable && `${options.prefix}-edit`, described].filter(Boolean).join(' ') || nothing}
+          aria-keyshortcuts=${options.keys ?? nothing}
+        ></button>
+        ${row.checkable ? nothing : ring}<span class="todo-text">${body}</span>
+      </div>
+      ${tail}
+    </div>`;
+  }
   // The ring color is the row's, so every ring in it takes it: the check's, and the one a Columns
   // row too narrow for its check draws before its title, which once drew in the primary color.
   if (!row.checkable) {
@@ -424,33 +484,82 @@ export function stillOnBlur(ev: FocusEvent): void {
   });
 }
 
+/** The most lines of a row's notes drawn whole, as the stylesheet cuts them (`.todo-notes`). */
+const NOTES_SHOWN = 8;
+
+/** A row's notes as drawn, and whether a web address among them is a link. */
+interface DrawnNotes {
+  readonly drawn: unknown;
+  readonly links: boolean;
+}
+
 /**
- * Notes cut to their first lines, each on one line, the last ending "…" where more follow; each
- * line marks where it starts in the notes (`data-at`), so a press on it opens the notes' field
- * with the caret in the same place (`edit.ts` › `caretOffset`). The notes whole are read as the
- * row's description, as notes that wrap are.
+ * A row's notes, whole or cut to their first lines, each web address in them a link as the
+ * details draw it (`popover.ts`), and as an event's row does: the card's own link, which looks the
+ * same in both. Not a character of the notes changes, so a press beside a link opens their field
+ * with the caret where it was. Notes with no address draw as they always did.
+ *
+ * Cut, each line is on one line of its own, the last ending "…" where more follow, and marks where
+ * it starts in the notes (`data-at`), so a press on it opens the notes' field with the caret in
+ * the same place (`edit.ts` › `caretOffset`). The notes whole are read as the row's description,
+ * as notes that wrap are.
  *
  * @param session - The host's session
  * @param notes - The notes, trimmed
- * @param most - The most lines drawn
- * @returns The lines
+ * @param id - The id the row's description reads them by
+ * @param most - The most lines drawn; all of them, wrapped, where omitted
+ * @returns The notes
  */
-function noteLines(session: Session, notes: string, most: number): TemplateResult {
-  const { html } = session.kit.lit;
+function drawNotes(
+  session: Session,
+  notes: string,
+  id: string,
+  most: number | undefined,
+): DrawnNotes {
+  const { html, nothing } = session.kit.lit;
+  const linkIn = (text: string, more = ''): DrawnNotes => {
+    const pieces = session.kit.linkPlainText(text);
+    if (!pieces.some((piece) => piece.href)) return { drawn: text + more, links: false };
+    const drawn = pieces.map((piece) =>
+      piece.href
+        ? html`<a
+            class="event-link"
+            href=${piece.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            draggable="false"
+            >${piece.text}</a
+          >`
+        : piece.text,
+    );
+    return { drawn: [...drawn, more], links: true };
+  };
+  if (most === undefined) return linkIn(notes);
   const lines: Array<{ readonly at: number; readonly text: string }> = [];
   let at = 0;
   for (const text of notes.split('\n')) {
     if (text.trim()) lines.push({ at, text });
     at += text.length + 1;
   }
-  const shown = lines.slice(0, most);
-  const more = lines.length > most;
-  return html`${shown.map(
-      (line, index) =>
-        html`<span class="todo-note-line" aria-hidden="true" data-at=${line.at}
-          >${more && index === shown.length - 1 ? `${line.text} …` : line.text}</span
+  const shown = lines.slice(0, most).map((line, index) => ({
+    at: line.at,
+    ...linkIn(line.text, index === most - 1 && lines.length > most ? ' …' : ''),
+  }));
+  const links = shown.some((line) => line.links);
+  // The whole notes are read from one place; beside links that place is theirs alone, and a line
+  // with a link in it is read where it stands.
+  const drawn = html`${shown.map(
+      (line) =>
+        html`<span
+          class="todo-note-line"
+          aria-hidden=${line.links ? nothing : 'true'}
+          data-at=${line.at}
+          >${line.drawn}</span
         >`,
-    )}<span class="todo-visually-hidden">${notes}</span>`;
+    )}<span class="todo-visually-hidden" id=${links ? id : nothing} ?hidden=${links}
+      >${notes}</span
+    >`;
+  return { drawn, links };
 }
 
 /**
