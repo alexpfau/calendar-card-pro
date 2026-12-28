@@ -652,7 +652,8 @@ state on the card and nowhere else.
   `TIMING.STEP` (`utils/switch-motion.ts` › `step`), as full size grows out of what opened it. Every way
   in and out runs through `_open` and `_leave`, which note the step. It begins right after the draw, in
   the same task (`CalendarCardPro.performUpdate` › `playStep`), so no frame can paint the day at rest
-  first, whatever asked for the draw. A scaled box measures otherwise, so a later draw finds the step held
+  first, whatever asked for the draw. Where the lists beside the calendar come or go with it, they are in
+  what grows or settles. A scaled box measures otherwise, so a later draw finds the step held
   where it ends (`SwipeController.atRest`), and the card draws once more when it is over. Without motion
   the day and the view are simply there, and a full-size card that opens on a day grows by itself.
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
@@ -990,7 +991,8 @@ the card's whole body.
   as its form opens and closes, laid out as it ends and clipped meanwhile (`add-row.ts` ›
   `updated`); where it stood is read only on a draw that opens or closes it. A layout, sidebar
   mode or To-dos destination change uses the card's page arrival (`utils/switch-motion.ts`),
-  passed to `todos.js` through the kit. One animation moves the arriving block; no outgoing
+  passed to `todos.js` through the kit. The To-dos view settles its panes from its body's height before
+  its first paint, since the height it knew may be another layout's. One animation moves the arriving block; no outgoing
   copy is retained. The To-dos rail and title menu use their controls' rendered positions:
   different rows slide vertically, and tiles in one row slide horizontally. A change with no
   comparable controls fades in place.

@@ -61,6 +61,7 @@ function rowsIn(
     look: () => ({ ...LOOK, room }),
     fills: () => room !== null,
     rightToLeft: () => false,
+    arrives: () => false,
     requestUpdate: () => {},
     scrolled: () => {},
     rested: () => {},
