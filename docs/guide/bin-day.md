@@ -75,7 +75,7 @@ A tap shows the entry's title as the card does, without the prefix. A waste-coll
 
 - **More kinds of bin.** A pickup that no `allowlist` matches is left out. Add a block for it, or a catch-all with `blocklist: 'Trash|Recycling|Paper|Organic'`.
 - **A later truck.** Move `allday_expires_at` to the time your bins are usually emptied.
-- **In Grid or Month,** a bin stays on its day, dimmed from that time on. On a full day in Grid it makes room for what is still on.
+- **In Grid or Month,** a bin stays on its day, dimmed from that time on. In Grid, several of them on a day then fold into one line, such as "+4 more".
 - **The general pattern.** One calendar split into blocks with filters of their own is how the [Hallway Agenda](/guide/one-calendar-many-purposes#calendars-event-blocks) handles a whole family's calendars.
 
 ## 📚 Next Steps

@@ -154,9 +154,19 @@ time_grid:
 - **A banner** shows a label and a title, and with [`show_duration`](/features/event-content#event-duration) how long it is.
 - **A [to-do](/features/todos#on-calendar-days)** without a time takes a row there too.
 - **On one day with [lanes](/features/lanes),** each lane has its own.
-- **One that is over early,** by its calendar's
-  [`allday_expires_at`](/features/filtering#retiring-all-day-events-during-the-day), is dimmed from then on. On a full day it
-  goes into "+2 more", and one still on takes its row. An event over several days keeps its row.
+- **Bins that are out by noon** need no rows for the rest of the day. All-day events over by their calendar's
+  [`allday_expires_at`](/features/filtering#retiring-all-day-events-during-the-day) are dimmed, and two or more on a day fold
+  into one line, such as "+4 more", under what is still on. A press opens the day's panel with them.
+
+::: details When They Fold
+
+- A single one keeps its row, unless one still on has none.
+- They stay folded on that day, for the rest of the week and later.
+- The band gets lower once nobody has touched the card for a minute and nothing is open over it, and only as far as the
+  fullest day lets it.
+- An event over several days keeps its row, and so does one of a calendar without a time.
+
+:::
 
 ### Long Timed Events as Banners
 

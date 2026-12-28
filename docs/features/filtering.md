@@ -95,8 +95,8 @@ Write the time in quotes; one the card can't read is midnight. It counts on the 
 [every day is an event of its own](/features/multi-day-events).
 
 A List and Day Cards hide past events by themselves, so there it is gone. Grid and Month keep it, dimmed like any other
-event that is over; where a day in Grid has more all-day events than fit, it is the first to go into "+N more". To have it
-gone there too, add `show_past_events: false` to the card.
+event that is over. In Grid, several of them on a day [fold into one line](/features/grid-view#all-day-events), such as
+"+4 more". To have them gone there too, add `show_past_events: false` to the card.
 
 ### Showing a Calendar on Weekdays Only
 

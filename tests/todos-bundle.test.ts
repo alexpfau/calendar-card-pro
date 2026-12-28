@@ -324,6 +324,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   259: ['78dbd2c9db3c0953'],
   // What a fade cuts at its end, and how far it reaches beside a focus ring.
   260: ['3d3340896d114766'],
+  // Grid's "+N more" can count events that are over, with no row kept for it (backlog item 1035).
+  261: ['2ae6f9f3cb9af103'],
 };
 
 describe('the kit version', () => {

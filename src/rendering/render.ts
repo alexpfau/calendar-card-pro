@@ -81,6 +81,7 @@ export function drawsEvent(
  * @param cascadeThresholdMin - As Grid lays its hours out with them (`renderGridGroupedEvents`)
  * @param overflowStripPct - The width it gives a strip
  * @param lanes - The lanes it divides them among
+ * @param bandAt - The moment its all-day band is laid out for
  * @returns True when at least one is drawn; in Agenda's Summary, when one may be, since the width
  *   decides it after the render
  */
@@ -91,10 +92,12 @@ export function drawsMore(
   cascadeThresholdMin?: Parameters<typeof gridDrawsMore>[2],
   overflowStripPct?: Parameters<typeof gridDrawsMore>[3],
   lanes?: Parameters<typeof gridDrawsMore>[4],
+  bandAt?: number,
 ): boolean {
   if (view === 'list') return ViewConfig.summaryLines(config) !== undefined && days.length > 0;
   return (
-    view === 'grid' && gridDrawsMore(days, config, cascadeThresholdMin, overflowStripPct, lanes)
+    view === 'grid' &&
+    gridDrawsMore(days, config, cascadeThresholdMin, overflowStripPct, lanes, bandAt)
   );
 }
 

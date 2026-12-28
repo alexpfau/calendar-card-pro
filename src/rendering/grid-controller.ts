@@ -70,9 +70,9 @@ export interface GridHost {
   /** The card itself. */
   element(): HTMLElement;
   hass(): Types.Hass | undefined;
-  /** Whether somebody has something of the card in hand, or open above it. */
-  inUse(): boolean;
   isConnected(): boolean;
+  /** How long until it is worth asking again whether somebody is at the card, or 0 where nobody is. */
+  quietIn(): number;
   measureTitleScroll(titles?: Iterable<HTMLElement>): void;
   renderRoot(): HTMLElement | DocumentFragment;
   repaintInPlace(): void;
@@ -183,31 +183,50 @@ export class GridController {
   nowLineTimerId: number | null = null;
   nowLineDayKey: string | null = null;
 
-  /** The moment the all-day band's rows were last decided for. */
-  private _bandAt: number | null = null;
+  /**
+   * The moment the all-day band is laid out for, on a card whose calendars retire all-day events
+   * during the day: what was over by then folds (`foldsAt` in `grid.ts`). Undefined on any other.
+   */
+  bandAt?: number;
 
-  /** Whether an event ended or was over since, and the band waits to be laid out for it. */
-  bandWaits = false;
+  /** How long until a band that waits to fold is worth asking about again, or null for none. */
+  bandWait: number | null = null;
 
   /**
-   * The moment the all-day band's rows are decided for, on a card whose calendars retire all-day
-   * events during the day: now, but the last one still while somebody has the card in hand or an
-   * event's details open, so none changes its place under a finger. What is over is dimmed either way.
+   * Decides the moment the all-day band is laid out for, once per draw: now, but the last one still
+   * while something came to be over since and somebody is at the card, since the band then gets
+   * lower and the hours move. That is Grid's evening switch's own rule (`NextDayController`): nobody
+   * has touched the card for a minute, and nothing is open above it. A Grid drawn first after such a
+   * moment folds at once. What is over is dimmed either way.
    *
    * @param events - The events drawn
    * @param config - Card configuration, resolved for grid view
-   * @returns Epoch milliseconds, or undefined on any other card
+   * @returns Epoch milliseconds, or undefined
    */
-  bandAt(events: ReadonlyArray<Types.CalendarEventData>, config: Types.Config): number | undefined {
-    this.bandWaits = false;
-    if (!EventUtils.retiresAllDay(config)) return undefined;
+  decideBand(
+    events: ReadonlyArray<Types.CalendarEventData>,
+    config: Types.Config,
+  ): number | undefined {
+    this.bandWait = null;
+    if (!EventUtils.retiresAllDay(config)) return (this.bandAt = undefined);
     const now = Date.now();
-    if (this._bandAt === null || !this._host.inUse()) this._bandAt = now;
-    else {
-      const next = EventUtils.nextEventBoundary(events, this._bandAt, config);
-      this.bandWaits = next !== null && next <= now;
+    if (this.bandAt !== undefined) {
+      const allDay = events.filter(({ start }) => !start.dateTime);
+      const next = EventUtils.nextEventBoundary(allDay, this.bandAt, config);
+      const wait = next !== null && next <= now ? this._host.quietIn() : 0;
+      if (wait > 0) {
+        this.bandWait = wait;
+        return this.bandAt;
+      }
     }
-    return this._bandAt;
+    return (this.bandAt = now);
+  }
+
+  /** Forgets that moment where Grid is no longer drawn, so that it folds at once as it comes back. */
+  leaveBand(): void {
+    if (this._host.effectiveView() === 'grid') return;
+    this.bandAt = undefined;
+    this.bandWait = null;
   }
 
   /**

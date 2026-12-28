@@ -1844,6 +1844,11 @@ interface BandLayout {
   readonly hidden: readonly number[];
   /** By column, whether its last row, `allday_band_max_rows`, is its "+N more". */
   readonly reserved: readonly boolean[];
+  /**
+   * By column, the row left for its "+N more" where it counts events that folded and none is kept
+   * for it, 0 for any other column. Undefined on a card none can fold on.
+   */
+  readonly folded?: readonly number[];
 }
 
 /**
@@ -1907,102 +1912,30 @@ function overLanes(
   return pieces.map((piece) => ({ event, placement: { ...placement, ...piece } }));
 }
 
-/** Whether an event was over when the band's rows were last decided. */
-type BandOver = (event: Types.CalendarEventData) => boolean;
-
 /**
- * What tells the band which events are over, on a card whose calendars retire all-day events during
- * the day (`allday_expires_at`), and nothing on any other, whose rows then stay as they are packed.
+ * Which of the band's events fold into "+N more" once there are several (backlog item 1035): an
+ * all-day event of one day that its calendar's `allday_expires_at` has ended. One that is over by
+ * midnight alone keeps its row, and so does one over several days, on its last as well, since
+ * folding it would change the days before.
  *
  * @param config - Card configuration, resolved for grid view
- * @param at - The moment the rows are decided for, earlier than now while they have to stay
- * @returns It, or undefined
+ * @param at - The moment the rows are decided for (`GridController.bandAt`), or undefined on a card
+ *   whose calendars set no such time, whose rows stay as they are packed
+ * @returns What tells them, or undefined
  */
-function bandOver(config: Types.Config, at: number): BandOver | undefined {
-  if (!EventUtils.retiresAllDay(config)) return undefined;
-  return (event) =>
-    event.start.dateTime
-      ? Zone.parse(event.end.dateTime ?? '').getTime() < at
-      : EventUtils.allDayOverAt(event, config).getTime() <= at;
-}
-
-/**
- * Gives the rows of all-day events that are over to those still on that a full day has no
- * row for, so the first to go into "+N more" is one that is over (backlog item 1035).
- *
- * Only on a day that is full already: where everything fits, nothing moves. An event over several
- * days gives nothing up, whichever of them is its last, and neither does one that lies across a lane
- * with room for it. Each row changes hands from the last one up, and every other banner stays where
- * it is. A day that is past holds nothing still on, so nothing moves there.
- *
- * @param banners - The band's banners
- * @param rows - Each one's row, from 1, changed in place
- * @param visible - Whether each is drawn, changed in place
- * @param room - By column, how many rows its banners have
- * @param reserved - By column, whether it is full
- * @param over - Which events are over
- */
-function giveWay(
-  banners: ReadonlyArray<Grid.BannerRun>,
-  rows: number[],
-  visible: boolean[],
-  room: readonly number[],
-  reserved: readonly boolean[],
-  over: BandOver,
-): void {
-  const columnsOf = <T>(of: readonly T[], index: number): T[] => {
-    const { columnIndex, span } = banners[index].placement;
-    return of.slice(columnIndex, columnIndex + span);
+function foldsAt(
+  config: Types.Config,
+  at: number | undefined,
+): ((event: Types.CalendarEventData) => boolean) | undefined {
+  if (at === undefined) return undefined;
+  return (event) => {
+    const { start, end } = event;
+    if (!start.date || !end.date) return false;
+    const midnight = Dates.parseAllDayDate(end.date);
+    if (Dates.getCalendarDayDiff(Dates.parseAllDayDate(start.date), midnight) !== 1) return false;
+    const over = EventUtils.allDayOverAt(event, config);
+    return over < midnight && over.getTime() <= at;
   };
-  const isOver = banners.map(({ event }) => over(event));
-  const gives = banners.map(
-    ({ event: { start, end } }, index) =>
-      isOver[index] &&
-      start.date !== undefined &&
-      Dates.getCalendarDayDiff(
-        Dates.parseAllDayDate(start.date),
-        Dates.parseAllDayDate(end.date ?? ''),
-      ) === 1 &&
-      columnsOf(reserved, index).every(Boolean),
-  );
-  if (!gives.some((may, index) => may && visible[index])) return;
-
-  const meets = (one: number, other: number) => {
-    const { columnIndex, span } = banners[one].placement;
-    const { columnIndex: from, span: along } = banners[other].placement;
-    return columnIndex < from + along && from < columnIndex + span;
-  };
-  const place = (index: number, takes: boolean): boolean => {
-    for (let row = Math.min(...columnsOf(room, index)); row > 0; row--) {
-      const there = rows.flatMap((at, other) =>
-        at === row && visible[other] && meets(index, other) ? [other] : [],
-      );
-      if (!there.every((other) => takes && gives[other])) continue;
-      there.forEach((other) => (visible[other] = false));
-      [rows[index], visible[index]] = [row, true];
-      return true;
-    }
-    return false;
-  };
-  const waiting = rows
-    .map((_, index) => index)
-    .filter((index) => !visible[index])
-    .sort((one, other) => rows[one] - rows[other]);
-
-  // Those that come to stand under one another keep the order they had.
-  const moved = new Map<string, number[]>();
-  for (const index of waiting.filter((each) => !isOver[each])) {
-    if (!place(index, false) && !place(index, true)) continue;
-    const { columnIndex, span } = banners[index].placement;
-    const key = `${columnIndex} ${span}`;
-    moved.set(key, [...(moved.get(key) ?? []), index]);
-  }
-  for (const group of moved.values()) {
-    const taken = group.map((index) => rows[index]).sort((one, other) => one - other);
-    group.forEach((index, at) => (rows[index] = taken[at]));
-  }
-  // A row given up across several lanes can leave room in one that needed none.
-  for (const index of waiting.filter((each) => isOver[each])) place(index, false);
 }
 
 /**
@@ -2018,11 +1951,16 @@ function giveWay(
  * One day in lanes (`bandLanes`) is laid out the same way with its lanes for columns, so each fills
  * and overflows alone.
  *
+ * What is over by its calendar's set time (`folds`) folds into a day's "+N more" where that saves a
+ * row: with another one that does, whatever room there is, or where it would keep one still on out
+ * of the band. Alone it keeps its row, which "+1 more" would take as well. One across several lanes
+ * folds with others only where each of them has several.
+ *
  * @param days - Days on screen, in order
  * @param maxRows - Rows the band may use
  * @param lanes - The lanes its columns are, or undefined for one column a day
  * @param keep - Columns that keep their last row whatever their banners, for to-dos it counts
- * @param over - Which events are over, where those give their row to others (`giveWay`)
+ * @param folds - Which events may fold, where any can (`foldsAt`)
  * @returns The layout
  */
 function layoutBand(
@@ -2031,66 +1969,93 @@ function layoutBand(
   maxRows: number,
   lanes?: ReadonlyArray<LaneRender.LaneHead>,
   keep: ReadonlySet<number> = new Set(),
-  over?: BandOver,
+  folds?: ReturnType<typeof foldsAt>,
 ): BandLayout {
   const runs = Grid.resolveBannerRuns(
     days.map((day) => sortDayEvents(day).allDay),
     days.map((day) => Dates.startOfDay(new Date(day.timestamp))),
   );
-  const banners = lanes ? runs.flatMap((run) => overLanes(run, lanes, config)) : runs;
+  const all = lanes ? runs.flatMap((run) => overLanes(run, lanes, config)) : runs;
   const columns: readonly unknown[] = lanes ?? days;
 
   // Longest first, so a week-long banner takes the top row and the short ones tuck in
   // beneath it rather than the other way round.
-  banners.sort(
+  all.sort(
     (a, b) =>
       b.placement.span - a.placement.span || a.placement.columnIndex - b.placement.columnIndex,
   );
-
-  const rows = Grid.lowestFreeRows(
-    banners.map(({ placement }) => ({
-      start: placement.columnIndex,
-      end: placement.columnIndex + placement.span,
-    })),
-  ).map((row) => row + 1);
   const last = Math.max(1, Math.floor(maxRows));
   const covers = (placement: Grid.BannerPlacement, column: number) =>
     column >= placement.columnIndex && column < placement.columnIndex + placement.span;
 
-  // Each round can only add days, since a day that keeps its last row shows fewer, so the loop
-  // ends within one round per column.
-  let reserved = columns.map((_, column) => keep.has(column));
-  let visible: boolean[] = [];
-  for (;;) {
-    visible = banners.map(({ placement }, index) =>
-      columns.every(
-        (_, column) =>
-          !covers(placement, column) || rows[index] <= (reserved[column] ? last - 1 : last),
-      ),
-    );
-    const next = reserved.map(
-      (kept, column) =>
-        kept ||
-        banners.some(({ placement }, index) => !visible[index] && covers(placement, column)),
-    );
-    if (next.every((value, column) => value === reserved[column])) break;
-    reserved = next;
+  const across = ({ placement }: Grid.BannerRun, test: (column: number) => boolean) =>
+    columns.every((_, column) => !covers(placement, column) || test(column));
+  const countIn = (banners: ReadonlyArray<Grid.BannerRun>, column: number) =>
+    banners.filter(({ placement }) => covers(placement, column)).length;
+
+  const pack = (gone: ReadonlyArray<Grid.BannerRun>) => {
+    const banners = gone.length > 0 ? all.filter((banner) => !gone.includes(banner)) : all;
+    const rows = Grid.lowestFreeRows(
+      banners.map(({ placement }) => ({
+        start: placement.columnIndex,
+        end: placement.columnIndex + placement.span,
+      })),
+    ).map((row) => row + 1);
+    // Each round can only add days, since a day that keeps its last row shows fewer, so the loop
+    // ends within one round per column.
+    let reserved = columns.map((_, column) => keep.has(column));
+    for (;;) {
+      const drawn = banners.flatMap((banner, index) =>
+        across(banner, (column) => rows[index] <= (reserved[column] ? last - 1 : last))
+          ? [{ ...banner, row: rows[index] }]
+          : [],
+      );
+      const hidden = banners.filter(
+        (banner, index) =>
+          !across(banner, (column) => rows[index] <= (reserved[column] ? last - 1 : last)),
+      );
+      const free = columns.map((_, column) => {
+        if (countIn(gone, column) === 0) return 0;
+        let row = 1;
+        while (drawn.some((each) => each.row === row && covers(each.placement, column))) row += 1;
+        return row;
+      });
+      const next = reserved.map(
+        (kept, column) => kept || countIn(hidden, column) > 0 || free[column] > last,
+      );
+      if (next.every((value, column) => value === reserved[column])) {
+        return { drawn, hidden, reserved, free };
+      }
+      reserved = next;
+    }
+  };
+
+  const may = folds ? all.filter(({ event }) => folds(event)) : [];
+  let gone = may;
+  for (let before = -1; before !== gone.length;) {
+    before = gone.length;
+    const several = gone;
+    gone = several.filter((banner) => across(banner, (column) => countIn(several, column) > 1));
   }
-  if (over && visible.includes(false)) {
-    const room = reserved.map((kept) => (kept ? last - 1 : last));
-    giveWay(banners, rows, visible, room, reserved, over);
+  let packed = pack(gone);
+  for (;;) {
+    const { hidden } = packed;
+    const waiting = hidden.filter((banner) => !may.includes(banner));
+    const more = may.filter(
+      (banner) =>
+        !gone.includes(banner) && !across(banner, (column) => countIn(waiting, column) === 0),
+    );
+    if (more.length === 0) break;
+    gone = [...gone, ...more];
+    packed = pack(gone);
   }
 
+  const { drawn, hidden, reserved, free } = packed;
   return {
-    banners: banners.flatMap((banner, index) =>
-      visible[index] ? [{ ...banner, row: rows[index] }] : [],
-    ),
-    hidden: columns.map(
-      (_, column) =>
-        banners.filter(({ placement }, index) => !visible[index] && covers(placement, column))
-          .length,
-    ),
+    banners: drawn,
+    hidden: columns.map((_, column) => countIn(hidden, column) + countIn(gone, column)),
     reserved,
+    ...(folds && { folded: free.map((row, column) => (reserved[column] ? 0 : row)) }),
   };
 }
 
@@ -2167,6 +2132,7 @@ function renderBandMore(
  * @param cascadeThresholdMin - As `renderGridGroupedEvents` takes it
  * @param overflowStripPct - As `renderGridGroupedEvents` takes it
  * @param lanes - As `renderGridGroupedEvents` takes them
+ * @param bandAt - As `renderGridGroupedEvents` takes it
  * @returns True when at least one day draws one
  */
 export function gridDrawsMore(
@@ -2176,10 +2142,13 @@ export function gridDrawsMore(
     number | CascadeThreshold.CascadeThresholds = CascadeThreshold.CASCADE_THRESHOLD_FLOOR_MIN,
   overflowStripPct: number | Overlaps.OverlapMeasures = Infinity,
   lanes: ReadonlyArray<LaneRender.LaneHead> = [],
+  bandAt?: number,
 ): boolean {
   if (gridDays.length === 0) return false;
   const maxRows = ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
-  const layout = layoutBand(gridDays, config, maxRows, bandLanes(gridDays, config, lanes));
+  const across = bandLanes(gridDays, config, lanes);
+  const folds = foldsAt(config, bandAt);
+  const layout = layoutBand(gridDays, config, maxRows, across, undefined, folds);
   if (config._gridLow && layout.banners.length > 0) return true;
   if (layout.hidden.some((count) => count > 0)) return true;
   const band = Grid.resolveBand(
@@ -2202,7 +2171,8 @@ export function gridDrawsMore(
  * Grid view draws a subset of what its days hold, so the days alone cannot answer this.
  * It is built from the steps the renderer itself takes rather than a model of them.
  * `layoutBand` says which banners are drawn, a day keeping its last row for "+N more" included;
- * it is asked without the to-dos, which never draw an event. And every timed event inside the
+ * it is asked without the to-dos, which never draw an event, and without what folds, since the
+ * "+N more" that then stands there alone is `gridDrawsMore`'s to tell. And every timed event inside the
  * band belongs to an overlapping group whose first lane is drawn, because both lane
  * layouts cap at one lane or more; the events past the cap become the `+N` block beside it.
  *
@@ -2359,7 +2329,8 @@ export function ringedMoreColumn(
  * @param dayNote - What it draws of an opened day's date, or undefined while none is open
  * @param takesHours - Whether a press or a hold on an hour adds there or runs an action
  * @param named - How its lanes are named under each date, or undefined where they are not
- * @param bandAt - The moment the all-day band's rows are decided for (`GridController.bandAt`)
+ * @param bandAt - The moment what is over by its set time folds for in the all-day band
+ *   (`GridController.bandAt`), or undefined where nothing does
  * @returns Rendered grid
  */
 export function renderGridGroupedEvents(
@@ -2382,7 +2353,7 @@ export function renderGridGroupedEvents(
   dayNote?: DayNote,
   takesHours = false,
   named?: NamedLanes,
-  bandAt: number = now.getTime(),
+  bandAt?: number,
 ): TemplateResult {
   if (gridDays.length === 0) {
     return html`<div class="grid-container"></div>`;
@@ -2432,6 +2403,7 @@ export function renderGridGroupedEvents(
     })),
     maxRows,
     reserved: layout.reserved,
+    ...(layout.folded && { folded: layout.folded.map(Boolean) }),
     startMin: band.startMin,
     endMin: band.endMin,
     lanes: lanes.map((lane) => lane.key),
@@ -2455,25 +2427,27 @@ export function renderGridGroupedEvents(
   });
   const leaves = todoLeavesOf(gridDays);
   const keep = new Set<number>(low ? gridDays.keys() : []);
-  const over = bandOver(config, bandAt);
-  let layout = layoutBand(gridDays, config, maxRows, across, keep, over);
+  const folds = foldsAt(config, bandAt);
+  let layout = layoutBand(gridDays, config, maxRows, across, keep, folds);
   let todos = leaves?.grid(todoInput(layout));
   for (let round = 0; leaves && todos && round < layout.hidden.length; round++) {
     const asks = todos.reserve.filter((column) => !layout.reserved[column]);
     if (asks.length === 0) break;
     for (const column of asks) keep.add(column);
-    layout = layoutBand(gridDays, config, maxRows, across, keep, over);
+    layout = layoutBand(gridDays, config, maxRows, across, keep, folds);
     todos = leaves.grid(todoInput(layout));
   }
   const banners = layout.banners;
   // Each column's "+N more", a day's or a lane's: the banners it has no row for and the to-dos it does not draw, on its
-  // last row where it keeps one, else on the row its to-dos found for it.
+  // last row where it keeps one, else on the row its to-dos found for it, or its folded events left.
   const last = Math.max(1, Math.floor(maxRows));
   const mores = layout.hidden.flatMap((hidden, column) => {
     const day = across ? gridDays[0] : gridDays[column];
     const own = todos?.more[column];
     const count = hidden + (own?.todos ?? 0);
-    const row = layout.reserved[column] ? last : own?.row;
+    const row = layout.reserved[column]
+      ? last
+      : (own?.row ?? (layout.folded?.[column] || undefined));
     return count > 0 && row !== undefined
       ? [{ day, column, row, count, todos: own?.todos ?? 0 }]
       : [];

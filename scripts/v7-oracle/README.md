@@ -113,7 +113,7 @@ node scripts/v7-oracle/corpus.mjs --docs v7.0.0 --docs v7.1.0 --docs v7.2.0-beta
 Each of these needs a test of its own.
 
 - **The new format itself:** that the output says `config_version: 8` and has v8's shape, and what the new stores on a device are called. Only what the new reader makes of them is compared.
-- **What the card makes of an option both read alike.** `allday_expires_at` is one: where past events are shown, v7.3 leaves such an all-day event as it is until midnight, and v8.0 dims it from its time on and lets it give its row in Grid's full all-day band to one still on (backlog item 1035). A picture of a card with both differs there from that time on, and only on a calendar that sets it. `tests/allday-over.test.ts` has it.
+- **What the card makes of an option both read alike.** `allday_expires_at` is one: where past events are shown, v7.3 leaves such an all-day event as it is until midnight, and v8.0 dims it from its time on and folds two or more on a day in Grid's all-day band into "+N more" (backlog item 1035). A picture of a card with both differs there from that time on, and only on a calendar that sets it. `tests/allday-over.test.ts` has it.
 - **The mode button** (`toolbar.mode_button`), which v7.3 has not: when it is there is tested in `tests/mode-menu.test.ts`.
 - **Day against Several Days.** A Time Grid that shows one day answers the same in either mode.
 - **A card with old and new lines together.** v7.3 cannot say what the new ones mean, so a mode, a forecast or a fit written in v8's words beside older lines is never judged here. Compare such a card's old lines alone, and test the rest on its own.

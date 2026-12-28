@@ -86,7 +86,7 @@ import {
   needsIdentityStyles,
   syncIdentityStyles,
 } from './rendering/identity-styles';
-import { IdleReturnController, isFocusVisible } from './rendering/idle-return-controller';
+import { IdleReturnController } from './rendering/idle-return-controller';
 import * as LaneRender from './rendering/lanes';
 import { type LaneFailures, LanesController, type LanesHost } from './rendering/lanes-controller';
 import * as Leaves from './rendering/leaves';
@@ -178,7 +178,7 @@ import * as MonthDay from './utils/month-day';
 import * as MonthLineFit from './utils/month-line-fit';
 import { noticeTime } from './utils/notice-time';
 import { isOnNow, nowAndNext } from './utils/now-next';
-import { dialogsAbove, isNoted } from './utils/open-dialogs';
+import { isNoted } from './utils/open-dialogs';
 import * as Paging from './utils/paging';
 import * as PersonPictures from './utils/person-pictures';
 import { refuseStalePresses } from './utils/press-focus';
@@ -2381,7 +2381,7 @@ class CalendarCardPro extends LitElement {
       momentForDays: (now) => this._nextDay.momentForDays(now),
       momentInMode: (now, config) => this._nextDay.momentInMode(now, config),
       drawsDay: () => this._day.dayDrawn !== null,
-      inUse: () => this._inUse(),
+      quietIn: () => this._idleReturn.quietIn(),
       effectiveConfig: () => this.effectiveConfig,
       effectiveConfigCache: () => this._effectiveConfigCache,
       effectiveLanguage: () => this.effectiveLanguage,
@@ -3040,7 +3040,8 @@ class CalendarCardPro extends LitElement {
     returningCard: () => this,
     hass: () => this.hass,
     isBeingEdited: () => this._isBeingEdited,
-    asksForQuiet: () => mayStepEarly(this._upgrade.config.time_grid),
+    asksForQuiet: () =>
+      mayStepEarly(this._upgrade.config.time_grid) || EventUtils.retiresAllDay(this.config),
     answerFor: (key) => this._coreConditions.answer(key, this.hass),
     bodyMoves: () => this._swipe.moves,
     menuStandsOpen: () => Menu.hasOpenMenu(this.renderRoot),
@@ -3050,33 +3051,15 @@ class CalendarCardPro extends LitElement {
     owesReturn: () => this._choosing !== null && DeviceChoices.leavesOut(this._choosing),
   });
 
-  /**
-   * Whether a dialog the card opens keeps it, or the card it is the full size of, from returning, or
-   * Grid's all-day band from changing its rows (`GridController.bandAt`).
-   */
+  /** Whether a dialog the card opens keeps it, or the card it is the full size of, from returning. */
   private get _tellsDialogs(): boolean {
     const root = this.getRootNode();
-    return (
-      this._idleReturn.looksAfter ||
-      EventUtils.retiresAllDay(this.config) ||
-      (root instanceof ShadowRoot && isNoted(root.host))
-    );
+    return this._idleReturn.looksAfter || (root instanceof ShadowRoot && isNoted(root.host));
   }
 
   /**
-   * Whether somebody has something of the card in hand: a press on it, an event being written where
-   * it was dropped, the keyboard's focus on an all-day event, or a dialog open above it.
-   */
-  private _inUse(): boolean {
-    if (this._activePointerId !== null || this._edits.newShown !== null) return true;
-    const focused = this._focusedInCard();
-    if (focused?.closest('.grid-banner') && isFocusVisible(focused)) return true;
-    return dialogsAbove(this).length > 0;
-  }
-
-  /**
-   * Has the card's clock run, where it returns to its start by itself or goes on to the next day. In
-   * full size it has one of its own, for the next day alone.
+   * Has the card's clock run, where it returns to its start by itself, goes on to the next day or
+   * folds all-day events that are over. In full size it has one of its own, without the return.
    */
   private _watchIdle(): void {
     if (this._choosing !== null) this._idleReturn.watchCard(this._choosing.key);
@@ -6636,10 +6619,11 @@ class CalendarCardPro extends LitElement {
         : wanted
           ? EventUtils.nextEventBoundary(events, Date.now(), config)
           : null;
-    // While Grid's band waits for a hand or a dialog to go, it is asked about again each minute.
+    // While Grid's band waits for nobody to be at the card, it asks again when it is told to.
+    const { bandWait } = this._grid;
     const next =
-      wanted && this._grid.bandWaits
-        ? Math.min(boundary ?? Infinity, Date.now() + Constants.TIMING.NOW_LINE_INTERVAL)
+      wanted && bandWait !== null
+        ? Math.min(boundary ?? Infinity, Date.now() + bandWait)
         : boundary;
 
     if (next === null) {
@@ -8249,6 +8233,7 @@ class CalendarCardPro extends LitElement {
     // Reconciled after every update rather than acquired once: the view can change after
     // connection — a width fallback or an edit to `view` both flip it — so a timer taken
     // in `connectedCallback` would either never start or never stop.
+    this._grid.leaveBand();
     this._grid.syncNowLineTimer();
     this._syncMidnightTimer();
     this._nextDay.watchNextDay();
@@ -12706,7 +12691,7 @@ class CalendarCardPro extends LitElement {
           ),
           this._dayPresses.hours !== 'card',
           this._lanes.namedLanes(lanes),
-          this._grid.bandAt(this._shownEvents, this.effectiveConfig),
+          this._grid.decideBand(this._shownEvents, this.effectiveConfig),
         );
       }
 
@@ -12897,6 +12882,7 @@ class CalendarCardPro extends LitElement {
           this._grid.cascadeThresholds,
           this._grid.overlaps,
           this._lanes.laneHeadings(this._lanes.lanesDrawn),
+          this._grid.bandAt,
         ) ||
         Render.drawsLink(this.effectiveView, drawnDays, this.effectiveConfig);
     }

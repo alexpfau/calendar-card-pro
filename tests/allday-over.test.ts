@@ -1,7 +1,7 @@
 /**
  * An all-day event counts as over from its calendar's `allday_expires_at` on its last day where past
  * events are shown too (backlog item 1035): dimmed in every layout as yesterday's are, and in Grid's
- * all-day band the first to go into "+N more" where the day is full. Hiding it is
+ * all-day band folded into "+N more" where that saves a row, for good. Hiding it is
  * `allday-expiry.test.ts`'s, and the card's clock in other zones `allday-over.zone.test.ts`'s.
  *
  * Most cases draw a real card and let the clock run past the time with no `hass` traffic, so what
@@ -16,6 +16,7 @@ import '../src/calendar-card-pro';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
 import { SearchSession } from '../src/interaction/search-session';
+import { loadPageAnew } from '../src/rendering/idle-return-controller';
 import * as Presentation from '../src/rendering/presentation';
 import * as EventUtils from '../src/utils/events';
 import * as MonthDay from '../src/utils/month-day';
@@ -273,34 +274,110 @@ describe('an event two calendars hold', () => {
 });
 
 describe('Grid’s all-day band', () => {
-  it('gives the rows of those that are over to those still on, on a full day', async () => {
+  /** How many rows the band has. */
+  const height = (card: Card) =>
+    Number(/repeat\((\d+)/.exec(all(card, '.grid-allday-band')[0].style.gridTemplateRows)![1]);
+  const rowOfMore = (card: Card) => all(card, '.grid-more').map((each) => each.style.gridRow);
+
+  it('folds several that are over into one line, though nothing else wants their rows', async () => {
+    const card = await mount(GRID, { ...FULL, [ANNA]: [] });
+    expect([band(card), height(card)]).toEqual([['1 Glass', '2 Metal', '+2 more'], 3]);
+    await passMinutes(card, 61);
+    expect([band(card), height(card), rowOfMore(card)]).toEqual([['+4 more'], 1, ['1']]);
+  });
+
+  it('has the card be no button around the count that then stands there', async () => {
+    const none = { action: 'none' };
+    const card = await mount(
+      {
+        ...GRID,
+        tap_action: { action: 'more-info' },
+        event_tap_action: none,
+        day_tap_action: none,
+      },
+      { [BINS]: bins('Glass', 'Metal'), [ANNA]: [] },
+    );
+    const role = () => all(card, 'ha-card')[0].getAttribute('role');
+    expect(role()).toBe('button');
+    await passMinutes(card, 61);
+    expect(band(card)).toEqual(['+2 more']);
+    expect(role()).not.toBe('button');
+  });
+
+  it('puts what is still on before them', async () => {
     const card = await mount(GRID, FULL);
     expect(band(card)).toEqual(['1 Glass', '2 Metal', '+4 more']);
     await passMinutes(card, 61);
     expect(band(card)).toEqual(['1 School trip', '2 Visitors', '+4 more']);
   });
 
-  it('gives no more of them than those still on need, from the last one up', async () => {
-    const card = await mount(GRID, { ...FULL, [ANNA]: bins('Visitors') });
-    expect(band(card)).toEqual(['1 Glass', '2 Metal', '+3 more']);
+  it('folds two where all had a row, since that saves one', async () => {
+    const card = await mount(GRID, { [BINS]: bins('Glass', 'Metal'), [ANNA]: bins('Visitors') });
+    expect(band(card)).toEqual(['1 Glass', '2 Metal', '3 Visitors']);
     await passMinutes(card, 61);
-    expect(band(card)).toEqual(['1 Glass', '2 Visitors', '+3 more']);
+    expect([band(card), height(card)]).toEqual([['1 Visitors', '+2 more'], 2]);
   });
 
-  it('moves nothing where everything fits', async () => {
-    const card = await mount({ ...GRID, time_grid: { allday_band_max_rows: 6 } }, FULL);
+  it.each([
+    ['alone', []],
+    ['beside one still on', ['Visitors']],
+    ['on a day whose rows are just enough', ['School trip', 'Visitors']],
+  ])('keeps a single one in its row, %s', async (_name, others) => {
+    const card = await mount(GRID, { [BINS]: bins('Glass'), [ANNA]: bins(...others) });
     const before = band(card);
-    expect(before).toHaveLength(6);
+    expect(before[0]).toBe('1 Glass');
     await passMinutes(card, 61);
     expect(band(card)).toEqual(before);
-    expect(dimmed(card, ['Glass', 'Metal', 'Paper', 'Plastic', 'Visitors'])).toHaveLength(4);
+    expect(dimmed(card, ['Glass'])).toEqual(['Glass']);
   });
 
-  it('changes nothing on a full day without a set time', async () => {
+  it('folds a single one that would keep one still on out', async () => {
+    const card = await mount(GRID, {
+      [BINS]: bins('Glass'),
+      [ANNA]: bins('Course', 'School trip', 'Visitors'),
+    });
+    expect(band(card)).toEqual(['1 Glass', '2 Course', '+2 more']);
+    await passMinutes(card, 61);
+    expect(band(card)).toEqual(['1 Course', '2 School trip', '+2 more']);
+  });
+
+  it('changes nothing without a set time', async () => {
     const card = await mount({ ...GRID, entities: [BINS, ANNA] }, FULL);
     const before = band(card);
     await passMinutes(card, 61);
     expect(band(card)).toEqual(before);
+    await goTo(card, 18, '10:30');
+    expect(band(card)).toEqual(before);
+  });
+
+  it('keeps them folded after midnight, and wherever their day is drawn again', async () => {
+    const events = { ...FULL, [ANNA]: [] };
+    const card = await mount(GRID, events);
+    await passMinutes(card, 61);
+    await goTo(card, 17, '23:59');
+    await passMinutes(card, 3);
+    expect(band(card)).toEqual(['+4 more']);
+    // As on a page turned back to it, or a card loaded later in the week.
+    expect(band(await mount(GRID, events))).toEqual(['+4 more']);
+  });
+
+  it('folds on a day that has gone only those with a set time', async () => {
+    const yesterday = (...titles: string[]) => titles.map((title) => allDay(title, 16));
+    const card = await mount(GRID, {
+      [BINS]: yesterday('Glass', 'Metal'),
+      [ANNA]: yesterday('Course', 'Fair'),
+    });
+    expect(band(card)).toEqual(['1 Course', '2 Fair', '+2 more']);
+  });
+
+  it('is as tall as its fullest day', async () => {
+    const tomorrow = ['Cans', 'Food', 'Wood'].map((title) => allDay(title, 18));
+    const card = await mount(GRID, { [BINS]: [...FULL[BINS], ...tomorrow], [ANNA]: [] });
+    await passMinutes(card, 61);
+    expect(band(card)).toEqual(['1 Cans', '2 Food', '3 Wood', '+4 more']);
+    expect([height(card), rowOfMore(card)]).toEqual([3, ['1']]);
+    await goTo(card, 18, '10:01');
+    expect([band(card), height(card)]).toEqual([['+4 more', '+3 more'], 1]);
   });
 
   it.each([
@@ -320,21 +397,19 @@ describe('Grid’s all-day band', () => {
     expect(dimmed(card, ['Alley works'])).toEqual(['Alley works']);
   });
 
-  it('leaves a day that has gone as it was', async () => {
-    const card = await mount(
-      { ...GRID, time_grid: { allday_band_max_rows: 2 } },
-      {
-        [BINS]: ['Glass', 'Metal', 'Paper'].map((title) => allDay(title, 16)),
-        [ANNA]: [allDay('Course', 16), allDay('Visitors', 17)],
-      },
-    );
-    expect(band(card)).toEqual(['1 Glass', '1 Visitors', '+3 more']);
+  it('leaves the row an event over several days needs, and counts under it', async () => {
+    const card = await mount(GRID, {
+      [BINS]: bins('Glass', 'Metal'),
+      [ANNA]: [allDay('Course', 16, 3), allDay('Fair', 17, 2), allDay('Visit', 17, 2)],
+    });
     await passMinutes(card, 61);
-    expect(band(card)).toEqual(['1 Glass', '1 Visitors', '+3 more']);
+    // The day is full, so its last row counts: the two that are over, and one there is no row for.
+    expect(band(card).slice(0, 2)).toEqual(['1 Course', '2 Fair']);
+    expect(band(card)[2]).toBe('+3 more');
+    expect(rowOfMore(card)[0]).toBe('3');
   });
 
   describe('of one day in lanes', () => {
-    const BINS_LAST = { entity: BINS, allday_expires_at: '10:00' };
     /** Each lane's banners, one across several in each of them. */
     const lanes = (card: Card) =>
       [1, 2].map((lane) =>
@@ -346,6 +421,12 @@ describe('Grid’s all-day band', () => {
           .map((each) => `${each.style.gridRow} ${titleOf(each)}`)
           .sort(),
       );
+    /** Each lane's "+N more", by its column: its row and its count. */
+    const counts = (card: Card) =>
+      all(card, '.grid-more').map(
+        (each) =>
+          `${each.style.gridColumn}/${each.style.gridRow} ${each.textContent!.match(/\d+/)![0]}`,
+      );
     const inLanes = (rows: number, profiles: unknown[]) => ({
       config_version: 8,
       view: 'time_grid',
@@ -354,92 +435,121 @@ describe('Grid’s all-day band', () => {
       time_grid: { mode: 'day', allday_band_max_rows: rows },
       profiles,
     });
+    const BEN_TOO = { entity: BEN, allday_expires_at: '10:00' };
 
-    it('has each give up its own rows, for itself alone', async () => {
+    it('has each fold its own alone', async () => {
       const card = await mount(
-        inLanes(2, [
-          { id: 'anna', name: 'Anna', calendars: [BINS_LAST, ANNA] },
-          { id: 'ben', name: 'Ben', calendars: [BEN] },
+        inLanes(3, [
+          { id: 'anna', name: 'Anna', calendars: [TEN, ANNA] },
+          { id: 'ben', name: 'Ben', calendars: [BEN_TOO] },
         ]),
-        {
-          [BINS]: bins('Glass', 'Metal'),
-          [ANNA]: bins('Visitors'),
-          [BEN]: bins('Cards', 'Course', 'Trip'),
-        },
+        { [BINS]: bins('Glass', 'Metal'), [ANNA]: bins('Visitors'), [BEN]: bins('Tins') },
       );
-      expect(lanes(card)).toEqual([['1 Glass'], ['1 Cards']]);
+      expect(lanes(card)).toEqual([['1 Glass', '2 Metal', '3 Visitors'], ['1 Tins']]);
       await passMinutes(card, 61);
-      expect(lanes(card)).toEqual([['1 Visitors'], ['1 Cards']]);
+      expect(lanes(card)).toEqual([['1 Visitors'], ['1 Tins']]);
+      expect(counts(card)).toEqual(['1/2 2']);
     });
 
     const EVERYONES = [
       { id: 'anna', name: 'Anna', calendars: [ANNA] },
-      { id: 'ben', name: 'Ben', calendars: [{ entity: BEN, allday_expires_at: '10:00' }] },
-      { id: 'home', name: 'Home', avatar: 'none', lane: false, calendars: [BINS_LAST] },
+      { id: 'ben', name: 'Ben', calendars: [BEN_TOO] },
+      { id: 'home', name: 'Home', avatar: 'none', lane: false, calendars: [TEN] },
     ];
 
-    it('gives up one across them all where each of them is full', async () => {
-      const card = await mount(inLanes(2, EVERYONES), {
+    it('folds those across them all, counted in each', async () => {
+      const card = await mount(inLanes(3, EVERYONES), {
         [BINS]: bins('Glass', 'Metal'),
+        [ANNA]: bins('Visitors'),
+        [BEN]: [],
+      });
+      expect(lanes(card)[1]).toEqual(['1 Glass', '2 Metal']);
+      await passMinutes(card, 61);
+      expect(lanes(card)).toEqual([['1 Visitors'], []]);
+      expect(counts(card)).toEqual(['1/2 2', '2/1 2']);
+    });
+
+    it('keeps one across them all that is the only one in a lane', async () => {
+      const card = await mount(inLanes(3, EVERYONES), {
+        [BINS]: bins('Glass'),
         [ANNA]: bins('Visitors'),
         [BEN]: bins('Tins'),
       });
-      expect(lanes(card)).toEqual([['1 Glass'], ['1 Glass']]);
-      await passMinutes(card, 61);
-      // The room that makes in Ben's goes to his own, though it is over as well.
-      expect(lanes(card)).toEqual([['1 Visitors'], ['1 Tins']]);
-      expect(all(card, '.grid-more').map((each) => each.textContent!.match(/\d+/)![0])).toEqual([
-        '2',
-        '2',
+      const before = lanes(card);
+      expect(before).toEqual([
+        ['1 Glass', '2 Visitors'],
+        ['1 Glass', '2 Tins'],
       ]);
+      await passMinutes(card, 61);
+      expect(lanes(card)).toEqual(before);
+      expect(dimmed(card, ['Glass', 'Tins'])).toEqual(['Glass', 'Tins']);
     });
 
-    it('keeps one that lies across a lane with room for it', async () => {
+    it('folds one across them all that would keep one still on out of a lane', async () => {
       const card = await mount(inLanes(3, EVERYONES), {
         [BINS]: bins('Glass'),
         [ANNA]: bins('Course', 'School trip', 'Visitors'),
         [BEN]: [],
       });
-      const before = lanes(card);
-      expect(before[1]).toEqual(['1 Glass']);
+      expect(lanes(card)).toEqual([['1 Glass', '2 Course'], ['1 Glass']]);
       await passMinutes(card, 61);
-      expect(lanes(card)).toEqual(before);
-      expect(dimmed(card, ['Glass'])).toEqual(['Glass']);
+      expect(lanes(card)).toEqual([['1 Course', '2 School trip'], []]);
+      expect(counts(card)).toEqual(['1/3 2', '2/1 1']);
     });
   });
 
-  describe('while somebody has the card in hand', () => {
-    const PRESS = {
-      bubbles: true,
-      composed: true,
-      cancelable: true,
-      pointerId: 1,
-      isPrimary: true,
-      button: 0,
-      pointerType: 'touch',
-    };
+  describe('while somebody is at the card', () => {
+    const at = { bubbles: true, composed: true, cancelable: true };
+    const mouse = { ...at, pointerId: 1, isPrimary: true, button: 0, pointerType: 'mouse' };
     const lined = (show_now_line: boolean) => ({
       ...GRID,
       time_grid: { allday_band_max_rows: 3, show_now_line },
-      tap_action: { action: 'more-info' },
     });
     const BEFORE = ['1 Glass', '2 Metal', '+4 more'];
     const AFTER = ['1 School trip', '2 Visitors', '+4 more'];
 
-    it.each([true, false])('keeps its rows under a finger, now line %s', async (line) => {
+    beforeEach(() => {
+      loadPageAnew();
+      // happy-dom's own never end, and a card on the move is somebody's.
+      vi.spyOn(Element.prototype, 'animate').mockReturnValue({
+        playState: 'finished',
+        finished: Promise.resolve(),
+        cancel: () => {},
+      } as unknown as Animation);
+    });
+
+    it.each([true, false])('waits as long as a press holds, now line %s', async (line) => {
       const card = await mount(lined(line), FULL);
       await passMinutes(card, 59);
-      all(card, '.grid-banner')[1].dispatchEvent(new PointerEvent('pointerdown', PRESS));
-      await passMinutes(card, 3);
+      const banner = all(card, '.grid-banner')[1];
+      banner.dispatchEvent(new PointerEvent('pointerdown', mouse));
+      await passMinutes(card, 5);
       expect(band(card)).toEqual(BEFORE);
+      // Only the dimming comes at once.
       expect(dimmed(card, ['Glass', 'Metal'])).toEqual(['Glass', 'Metal']);
 
-      all(card, 'ha-card')[0].dispatchEvent(new PointerEvent('pointercancel', PRESS));
-      await passMinutes(card, 1);
+      banner.dispatchEvent(new PointerEvent('pointercancel', mouse));
+      await vi.advanceTimersByTimeAsync(59_000);
+      expect(band(card)).toEqual(BEFORE);
+      await passMinutes(card, 2);
       expect(band(card)).toEqual(AFTER);
     });
 
-    it.each([true, false])('keeps them under a dialog it opened, now line %s', async (line) => {
+    it('waits until nobody has touched it for a minute', async () => {
+      const card = await mount(lined(false), FULL);
+      await passMinutes(card, 59);
+      for (const each of ['wheel', 'touchmove', 'pointermove']) {
+        await vi.advanceTimersByTimeAsync(50_000);
+        all(card, '.grid-container')[0].dispatchEvent(new Event(each, at));
+        await vi.advanceTimersByTimeAsync(0);
+        await card.updateComplete;
+        expect(band(card)).toEqual(BEFORE);
+      }
+      await passMinutes(card, 1.1);
+      expect(band(card)).toEqual(AFTER);
+    });
+
+    it.each([true, false])('waits under a window it opened, now line %s', async (line) => {
       const card = await mount(lined(line), FULL);
       const element = document.createElement('div');
       document.body.append(element);
@@ -452,13 +562,12 @@ describe('Grid’s all-day band', () => {
       });
       await passMinutes(card, 65);
       expect(band(card)).toEqual(BEFORE);
-
       forget();
-      await passMinutes(card, 1);
+      await passMinutes(card, 1.1);
       expect(band(card)).toEqual(AFTER);
     });
 
-    it('keeps them while the keyboard is on one of them', async () => {
+    it('waits while the keyboard is on something of it', async () => {
       const card = await mount(lined(true), FULL);
       const banner = all(card, '.grid-banner')[1];
       banner.focus();
@@ -466,25 +575,37 @@ describe('Grid’s all-day band', () => {
       vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector) {
         return selector === ':focus-visible' ? this === banner : matches.call(this, selector);
       });
+      banner.dispatchEvent(new KeyboardEvent('keydown', { ...at, key: 'Tab' }));
       await passMinutes(card, 62);
       expect(band(card)).toEqual(BEFORE);
       banner.blur();
-      await passMinutes(card, 1);
+      await passMinutes(card, 1.1);
       expect(band(card)).toEqual(AFTER);
     });
 
-    it('has a dialog say it is open only where a calendar sets a time', async () => {
-      const opened: unknown[] = [];
-      const onDialog = (ev: Event) => opened.push((ev as CustomEvent).detail.dialogParams.opener);
-      document.addEventListener('show-dialog', onDialog);
-      const withTime = await mount(GRID, FULL);
-      all(withTime, '.grid-more')[0].click();
+    it('folds at once on a Grid that comes back after the time, whoever pressed for it', async () => {
+      const card = await mount(lined(true), FULL);
+      const show = async (view: Record<string, unknown>) => {
+        card.setConfig({
+          start_date: '2026-06-16',
+          days_to_show: 3,
+          entities: [TEN, ANNA],
+          ...view,
+        });
+        await card.updateEvents(true);
+        await passMinutes(card, 0);
+      };
+      await show({ view: 'month' });
+      await passMinutes(card, 61);
+      all(card, 'ha-card')[0].dispatchEvent(new PointerEvent('pointerdown', mouse));
+      await show(lined(true));
+      expect(band(card)).toEqual(AFTER);
+    });
+
+    it('hears of somebody only where a calendar sets a time', async () => {
+      expect((await mount(GRID, FULL))._idleReturn._listens).toBe(true);
       const without = await mount({ ...GRID, entities: [BINS, ANNA] }, FULL);
-      all(without, '.grid-more')[0].click();
-      document.removeEventListener('show-dialog', onDialog);
-      expect(opened).toHaveLength(2);
-      expect(opened[0]).toBe(withTime);
-      expect(opened[1]).toBeUndefined();
+      expect(without._idleReturn._listens).toBe(false);
     });
   });
 });

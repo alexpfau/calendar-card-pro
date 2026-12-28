@@ -181,8 +181,7 @@ These hold for every layout.
 - **A `scroll` line counts now,** at the root of your card or under `month`. No version before v8 read one, so an old card
   that holds it did nothing with it.
 - **An all-day event past its `allday_expires_at`** is dimmed where past events are shown, as Grid and Month show them, and
-  on a full day in Grid it [makes room](/features/filtering#retiring-all-day-events-during-the-day) for one still on. The time did
-  nothing there before. Without that line on the calendar, its events last until midnight again, in every layout.
+  two or more on a day in Grid [fold into "+2 more"](/features/grid-view#all-day-events). The time did nothing there before. Without that line on the calendar, its events last until midnight again, in every layout.
 - **What scrolls fades at its edge** where more waits, in place of a "+N more" floating over the narrow month's list.
   No setting changes it.
 - **A layout picked from the switcher's menu slides in,** as on a phone, from the side its button would be on. It
