@@ -2031,12 +2031,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Every column is this wide on any card; a wider card shows more of them. Unset, it is 260px, and more with larger text. Any CSS length works, but not a percentage.',
   'list.column_width.aliases':
     'list in columns, two columns, multiple columns, wide card, tablet, newspaper',
-  'list.scroll': 'Scroll Through Dates',
-  'list.scroll.helper':
-    'Automatic: the columns scroll on through every day, forward and back, whatever Days To Show says. Off: they show Days To Show, page by page.',
-  'list.scroll.aliases': 'list in columns',
-  'list.scroll.option.auto.label': 'Automatic',
-  'list.scroll.option.off.label': 'Off',
   // --- The month's own block --------------------------------------------------
   //
   // Options stored in `month:`, labeled under its prefix (`schemas/common.ts` › `blockScope`).
@@ -2082,12 +2076,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'list.lines.option.2.label': 'Up to 2',
   'list.lines.option.3.label': 'Up to 3',
   'list.lines.option.all.label': 'As many as needed',
-  'list.summary_scroll': 'Scroll Through Dates in Summary',
-  'list.summary_scroll.aliases': 'summary scroll, endless days, fill the card, empty space',
-  'list.summary_scroll.helper':
-    'Automatic: on a card with a set height, Summary fills it with days and scrolls on through them. Without one it shows Days To Show. Off: always Days To Show, page by page. So does a card without Date Navigation, or with Skip First Events, Latest First or a calendar’s own Compact Events to Show.',
-  'list.summary_scroll.option.auto.label': 'Automatic',
-  'list.summary_scroll.option.off.label': 'Off',
   // The mode Month opens in, named as the card's own menu names each.
   'month.start': 'Opens In',
   // The words of the request that asked for it: the next weeks rather than a month.
@@ -2105,17 +2093,17 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'month.modes.narrow': 'A narrow card opens in {mode}, so viewers can always pick it there.',
   'month.weeks': 'Weeks Shown',
   'month.weeks.helper': 'In Weeks. Fewer weeks make each one taller; the card keeps its height.',
-  'month.scroll': 'Scroll Through Dates',
+  // `scroll` in Month's words, which has a height of its own and no Days To Show.
+  'month.scroll': 'After These Days',
   'month.scroll.helper':
-    'Weeks scroll on through the coming weeks, a Day List beside its month through every date. Automatic does so where the card is tall enough; Off turns Weeks page by page and shows one day at a time.',
-  'month.scroll.option.auto.label': 'Automatic',
-  'month.scroll.option.on.label': 'Also on shorter cards',
-  'month.scroll.option.off.label': 'Off',
+    'Where the card is tall enough, Weeks scroll on through the coming weeks and the Day List through every day. Stop there turns Weeks page by page and shows one day at a time. Full Month always turns month by month.',
+  'month.scroll.aliases': 'scroll through dates, endless',
+
   // Whether the list under a small month goes on day after day; its three answers.
   'month.narrow_scroll': 'Day List Under the Month',
   'month.narrow_scroll.aliases': 'reading on, scroll, wall tablet, fold the month, show week',
   'month.narrow_scroll.helper':
-    'Whether the list goes on day after day, with the month folding to one week. Automatic does so at full size, and on a card with room for the list beside the month, also while an open to-do sidebar moves it under. Always does so on a narrow card too. The page then no longer scrolls under a finger there, so it suits a wall tablet whose page never scrolls. Otherwise the list shows one day at a time. With Scroll Through Dates Off, Automatic goes on at full size only, and Weeks never does.',
+    'Whether the list goes on day after day, with the month folding to one week. Automatic does so at full size, and on a card with room for the list beside the month, also while an open to-do sidebar moves it under. Always does so on a narrow card too. The page then no longer scrolls under a finger there, so it suits a wall tablet whose page never scrolls. Otherwise the list shows one day at a time. With After These Days at Stop there, Automatic goes on at full size only, and Weeks never does.',
   'month.narrow_scroll.option.auto.label': 'Automatic',
   'month.narrow_scroll.option.on.label': 'Always',
   'month.narrow_scroll.option.off.label': 'Never',
@@ -2125,6 +2113,14 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'days_to_show.aliases': 'how many days, number of days, weeks ahead, future weeks, date range',
   'days_to_show.helper':
     'Each layout can set its own. The card loads the longest once, so switching layouts never reloads.',
+  // What comes after them, right under it.
+  scroll: 'After These Days',
+  'scroll.helper':
+    'A card with a height fills it with days and scrolls on, forward and back, past Days To Show. A height is a fixed Card Height, rows set on the dashboard or full size, and Column List always has one. Without a height, the card is as tall as its Days To Show. Stop there: it ends with them, and the arrows turn to the next.',
+  'scroll.aliases':
+    'scroll through dates, summary scroll, endless days, infinite scroll, fill the card, empty space, only these days, only today, list in columns',
+  'scroll.option.auto.label': 'Scroll on, where the card has a height',
+  'scroll.option.off.label': 'Stop there',
   start_date_mode: 'Start Date',
   'start_date_mode.aliases':
     'tomorrow, yesterday, begin on, first day shown, url, address, query, link',
@@ -3076,6 +3072,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'scope.column_grid_list_year_only': 'Applies to every layout but the month.',
   'scope.column_list_year_only': 'Applies to List, Day Cards and Year, not to Grid or Month.',
   'scope.grid_month_only': 'Applies to the time grid and month layouts.',
+  'scope.list_month_only': 'Applies to Agenda, Month and Year, not to Day Cards or Grid.',
   'scope.month_year_only': 'Applies to the month and year layouts.',
   'scope.grid_list_only': 'Applies to the list and time grid layouts.',
   'scope.list_only': 'Applies to the list layout, which this card also uses on narrow screens.',

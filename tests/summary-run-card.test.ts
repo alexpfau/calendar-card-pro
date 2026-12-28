@@ -1,6 +1,6 @@
 /**
  * Agenda's Summary as it fills a height it is given and scrolls on through the days
- * (`agenda.summary.scroll`), on the card itself: which cards do and which keep pages, that nothing in
+ * (`scroll`), on the card itself: which cards do and which keep pages, that nothing in
  * view moves for what comes in elsewhere, that the card's page follows the reader, and where ‹, › and
  * Today lead.
  *

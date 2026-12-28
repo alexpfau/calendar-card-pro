@@ -37,6 +37,7 @@ export const DEFAULT_CONFIG: Types.Config = {
   view: 'list',
   start_date: undefined,
   days_to_show: 3,
+  scroll: 'auto',
   compact_days_to_show: undefined,
   compact_events_to_show: undefined,
   compact_events_complete_days: false,

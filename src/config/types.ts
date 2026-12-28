@@ -32,6 +32,8 @@ export interface Config {
   view: EffectiveView;
   start_date?: string;
   days_to_show: number;
+  /** Whether days in a height the card is given go on past `days_to_show` ({@link Scrolling}). */
+  scroll: Scrolling;
   compact_days_to_show?: number;
   compact_events_to_show?: number;
   compact_events_complete_days?: boolean;
@@ -599,6 +601,12 @@ export type ColumnMinDaysFallback = 'list' | 'cramp';
  */
 export type LanesFallback = 'scroll' | 'list';
 
+/**
+ * Whether what a view shows goes on past its days, weeks or year as it is scrolled: `auto` wherever
+ * the view can and has a height to do it in, `off` never (`ViewConfig.scrollsOn`).
+ */
+export type Scrolling = 'auto' | 'off';
+
 /** Whether a card with to-do lists draws the day line: `auto` where a list shows on days. */
 export type DayLine = 'auto' | boolean;
 
@@ -751,7 +759,7 @@ export interface SharedViewOverrides {
  *
  * v7's List has no key of its own without a top-level counterpart, so unlike the other two
  * views it declares no view-only members: everything here is an override of a card-level
- * key. v8's two are {@link ListBlock}'s. The twelve below are list-only in `VIEW_SCOPE`, which is why no other view can
+ * key. v8's own is {@link ListBlock}'s. The rest below are list-only in `VIEW_SCOPE`, which is why no other view can
  * override them and why they never entered the shared set.
  */
 export interface ListOverrides extends SharedViewOverrides {
@@ -765,6 +773,9 @@ export interface ListOverrides extends SharedViewOverrides {
   // Order and offset. Read at render, after every filter and before the card's limits.
   event_order?: EventOrder;
   skip_first_events?: number;
+
+  /** Whether the days go on past `days_to_show`. Month has it too; nothing else scrolls on. */
+  scroll?: Scrolling;
 
   // List-row layout.
   date_vertical_alignment?: string;
@@ -791,8 +802,6 @@ export type DayCardsArrange = 'strip' | 'two_rows';
 export interface ListBlock extends ListOverrides {
   /** How wide each of Column List's columns is. */
   column_width?: string | number;
-  /** Whether the columns scroll on past the page, without an end. */
-  scroll?: 'auto' | 'off';
 }
 
 /** How many lines a day of Agenda's Summary takes at most; 0 for as many as it needs. */
@@ -806,8 +815,6 @@ export type SummaryLines = 0 | 1 | 2 | 3;
 export interface SummaryBlock {
   mode?: 'summary' | 'column_list';
   lines?: SummaryLines;
-  /** `agenda.summary.scroll`, by a name of its own: Column List has a `scroll` in this block too. */
-  summary_scroll?: 'auto' | 'off';
 }
 
 /**
@@ -1142,8 +1149,8 @@ export interface MonthOverrides extends Omit<SharedViewOverrides, MonthIgnoredSh
   /** The editor's: the modes viewers can pick (`month → modes`), which the card reads itself. */
   modes?: ReadonlyArray<string>;
 
-  /** Whether the Day List beside the small month runs through every day (`monthScroll`). */
-  scroll?: 'auto' | 'on' | 'off';
+  /** Whether Weeks and the Day List go on past the days in view. */
+  scroll?: Scrolling;
 
   /** Whether the Day List under the small month does (`monthNarrowScroll`). */
   narrow_scroll?: 'auto' | 'on' | 'off';

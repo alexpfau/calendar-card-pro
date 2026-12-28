@@ -287,6 +287,24 @@ function settleOneDay(
 // NEW PLACES
 //-----------------------------------------------------------------------------
 
+/** What List reads since v8, which a line of v7's `list` never meant. */
+const V8_LIST_KEYS: ReadonlyArray<string> = ['scroll'] satisfies Array<keyof Types.ListOverrides>;
+
+/**
+ * A card, and its `overlay`, without the lines of its `list` that v7 never read and v8 would.
+ *
+ * @param from - The card, in v7's shape
+ * @returns A copy; the input is not changed
+ */
+function withoutAsleep(from: Block): Block {
+  const out = { ...from };
+  if (V8_LIST_KEYS.some((key) => hasOwn(block(from.list), key))) {
+    out.list = without(block(from.list), V8_LIST_KEYS);
+  }
+  if (isConfigBlock(from.overlay)) out.overlay = withoutAsleep(from.overlay);
+  return out;
+}
+
 /**
  * The layouts' blocks of the card or of `overlay`, in their new places. An option List and Columns
  * say alike goes to all of Agenda, and so does one only List reads. A key that would mean something
@@ -925,7 +943,7 @@ export function upgrade(input: Raw): Upgrade {
   const tree = step.config;
   const kind = kindOf(tree);
   // What follows never reads who the card shows, which on a large card is most of it.
-  let old = withoutAnswered(clone(without(tree, ['profiles'])), added);
+  let old = withoutAsleep(withoutAnswered(clone(without(tree, ['profiles'])), added));
   const on = oldCard(old, kind);
   const oldFull = overlayConfig(old);
   const full = oldFullSize(old, oldFull, kind, on);

@@ -11458,7 +11458,7 @@ export class CalendarCardProEditor extends LitElement {
     ) as unknown as Types.Config;
     const { show, navigation } = Config.resolveToolbar(config);
     const endless =
-      ViewConfig.listScroll(config.list?.scroll) === 'auto' &&
+      ViewConfig.scrollsOn(config, 'list') &&
       show &&
       navigation &&
       !ViewConfig.listKeepsPages(ViewConfig.resolveEffectiveConfig(config, 'list'));

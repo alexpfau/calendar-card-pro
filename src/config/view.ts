@@ -271,6 +271,7 @@ export const LIST_OVERRIDE_KEYS = [
   'compact_card_max_height',
   'event_order',
   'skip_first_events',
+  'scroll',
   'date_vertical_alignment',
   'today_indicator_position',
   'month_separator_label',
@@ -294,17 +295,15 @@ export const LIST_ONLY_KEYS = [] as const;
  * What `config/v8/runtime.ts` hands List in its block where it is drawn as another of Agenda's modes:
  * which one, and Summary's own options.
  */
-export const LIST_SUMMARY_KEYS = [
-  'mode',
-  'lines',
-  'summary_scroll',
-] as const satisfies ReadonlyArray<keyof Types.SummaryBlock>;
+export const LIST_SUMMARY_KEYS = ['mode', 'lines'] as const satisfies ReadonlyArray<
+  keyof Types.SummaryBlock
+>;
 
 /**
  * What it hands List in its block beside that for Column List: the options of `agenda.column_list`
  * alone (`Types.ListBlock`). No card in an older shape writes them.
  */
-export const COLUMN_LIST_KEYS = ['column_width', 'scroll'] as const satisfies ReadonlyArray<
+export const COLUMN_LIST_KEYS = ['column_width'] as const satisfies ReadonlyArray<
   keyof Types.ListBlock
 >;
 
@@ -454,6 +453,7 @@ function withoutKeys<K extends string, E extends string>(
 export const MONTH_OVERRIDE_KEYS = [
   ...withoutKeys(COLUMN_OVERRIDE_KEYS, MONTH_IGNORED_SHARED_KEYS),
   'multiday_banners',
+  'scroll',
 ] as const;
 
 /**
@@ -470,7 +470,6 @@ export const MONTH_ONLY_KEYS = [
   'start',
   'modes',
   'weeks',
-  'scroll',
   'narrow_scroll',
   'weekend_background_color',
   'today_background_color',
@@ -604,6 +603,7 @@ export const VIEWS_WITH_WIDTH_FALLBACK: ReadonlySet<Types.EffectiveView> =
 const SCOPE_LIST = new Set<Types.EffectiveView>(['list']);
 const SCOPE_LIST_COLUMN = new Set<Types.EffectiveView>(['list', 'column']);
 const SCOPE_LIST_GRID = new Set<Types.EffectiveView>(['list', 'grid']);
+const SCOPE_LIST_MONTH = new Set<Types.EffectiveView>(['list', 'month']);
 const SCOPE_GRID_MONTH = new Set<Types.EffectiveView>(['grid', 'month']);
 const SCOPE_NOT_MONTH = new Set<Types.EffectiveView>(['list', 'column', 'grid']);
 const SCOPE_NOT_GRID = new Set<Types.EffectiveView>(['list', 'column', 'month']);
@@ -640,6 +640,9 @@ export const VIEW_SCOPE: Readonly<Record<string, ReadonlySet<Types.EffectiveView
   // A column or grid shows its days whatever their events, so a skip would leave holes rather
   // than continue a list.
   skip_first_events: SCOPE_LIST,
+  // Day Cards and Grid stand their days side by side, and turn to the next ones. Year's Planner reads
+  // it too, from the lines as they are written (`config/v8/runtime.ts` › `yearOptions`).
+  scroll: SCOPE_LIST_MONTH,
   // A column's or grid's month rule is a vertical line in the gutter between two days, which
   // has no room for words, and the Month layout draws no month separator at all.
   month_separator_label: SCOPE_LIST,
@@ -870,14 +873,31 @@ export function listsLatestFirst(config: Types.Config, view: Types.EffectiveView
 }
 
 /**
- * Whether Column List's columns scroll on, as `agenda.column_list.scroll` says it, or Agenda's Summary,
- * as `agenda.summary.scroll` does.
+ * What a value of `scroll` says.
  *
- * @param value - The option as written: a bare `off` is a boolean in YAML
+ * @param value - The option as written: YAML 1.1 reads a bare `off` as a boolean
  * @returns `off` where it is, else `auto`
  */
-export const listScroll = (value: unknown): 'auto' | 'off' =>
+export const scrolling = (value: unknown): Types.Scrolling =>
   value === 'off' || value === false ? 'off' : 'auto';
+
+/**
+ * Whether a view goes on past its days as it is scrolled, as far as the card's author has a say: the
+ * one reader of `scroll`, which the nearest line decides, a mode's before its layout's before the card's.
+ *
+ * Whether there is a height to scroll in, a limit that counts from a page's first day or an arrow that
+ * leads back is for whoever runs the view to ask.
+ *
+ * @param config - The card's configuration, merged: its blocks are those of the modes it draws
+ * @param view - The view
+ * @returns True unless it is told to stop there, and false for a view that never goes on
+ */
+export function scrollsOn(config: Types.Config, view: Types.EffectiveView): boolean {
+  return (
+    appliesToView('scroll', view) &&
+    scrolling(resolveEffectiveConfig(config, view).scroll) !== 'off'
+  );
+}
 
 /**
  * Whether what List draws depends on the day its page starts with: it lists the latest day first,
@@ -1478,7 +1498,6 @@ export const MONTH_DEFAULTS = {
   start: 'month',
   modes: ['month', 'week', 'day_list'],
   weeks: MONTH_ROWS,
-  scroll: 'auto',
   narrow_scroll: 'auto',
   weekend_background_color: TIME_GRID_DEFAULTS.weekend_background_color,
   today_background_color: TIME_GRID_DEFAULTS.today_background_color,
@@ -1491,7 +1510,7 @@ export const MONTH_DEFAULTS = {
  */
 type MonthOptionValue<K extends keyof typeof MONTH_DEFAULTS> = K extends 'start'
   ? Types.MonthStart
-  : K extends 'scroll' | 'narrow_scroll' | 'modes'
+  : K extends 'narrow_scroll' | 'modes'
     ? NonNullable<Types.MonthOverrides[K]>
     : (typeof MONTH_DEFAULTS)[K] extends number
       ? number
@@ -1505,9 +1524,9 @@ type MonthOptionValue<K extends keyof typeof MONTH_DEFAULTS> = K extends 'start'
  * reason {@link normalizeColumnValue} gives. The card's height and cap take `auto` and `none` as
  * well, and fold anything else that is not a length to them. `min_day_width` is a width above
  * zero. `start` is `week`, `day_list` or `month`, anything else `month`; `modes` those of the three
- * it names, every one where it is no list; `scroll` and `narrow_scroll` `on`, `off`
- * or `auto`, anything else `auto`; `weeks` a whole number from 1 to 6,
- * rounded and held there, and anything that is no number 6. The two tints take any string, as
+ * it names, every one where it is no list; `narrow_scroll` `on`, `off` or `auto`, anything
+ * else `auto`; `weeks` a whole number from 1 to 6, rounded and held there, and anything that is no
+ * number 6. The two tints take any string, as
  * Grid's do ({@link normalizeTimeGridValue}), and the two cell sizes any font size the card's own
  * take.
  *
@@ -1530,7 +1549,7 @@ export function normalizeMonthValue(
     return value === 'week' || value === 'day_list' ? value : 'month';
   }
 
-  if (key === 'scroll' || key === 'narrow_scroll') {
+  if (key === 'narrow_scroll') {
     // YAML 1.1 reads a bare `on` or `off` as a boolean.
     if (value === true || value === 'on') return 'on';
     return value === false || value === 'off' ? 'off' : fallback;
@@ -4667,14 +4686,14 @@ export function smallMonthConfig(config: Types.Config): Types.Config {
 }
 
 /**
- * What `month → scroll` says of the Day List beside its weeks: `auto` runs through every day where
- * the card has the height for it, `on` in a lower one too, and `off` lists one day at a time.
+ * Whether Month is to scroll on in a low card as well, which `month → scroll: on` still says.
  *
  * @param config - Configuration holding the `month:` block, merged or resolved for month
- * @returns The answer
+ * @returns True where it does
  */
-export function monthScroll(config: Types.Config): 'auto' | 'on' | 'off' {
-  return resolveMonthOption(config, 'scroll');
+export function monthScrollsLow(config: Types.Config): boolean {
+  const said: unknown = resolveEffectiveConfig(config, 'month').scroll;
+  return said === 'on' || said === true;
 }
 
 /**

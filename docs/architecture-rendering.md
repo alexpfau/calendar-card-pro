@@ -107,7 +107,7 @@ the warning names a fault to fix.
   (`PagesController.adoptPage`), so home, the add button, a refresh and live updates are the reader's.
   Where the card turns no pages (`_runsOn`), the list ends with the page's six weeks, and they stand.
 - **The same list under the weeks** (`MonthController.listsUnder`, `month → day_list → narrow_scroll`)
-  runs on by itself at full size, and on a card that is wide itself (`_underOnWide`) and as tall as the list beside them
+  runs on by itself at full size, and on a card that is wide itself (`_wideUnder`) and as tall as the list beside them
   asks (`_underFitsIn`), so an open to-do sidebar changes where the list stands and not what it does. The card keeps its height with it: Full Month's own where
   that only waits for the lists to close (`keepsHeight`), else what the screen leaves. As they close, the month turns to the day
   read (`_keepReading`), and weeks that scroll stand on its week before its events are there (`_backOn`). Where the author
@@ -339,7 +339,7 @@ the columns fit. A viewer's pick of either, and a card too narrow or too low for
 mode in the configuration drawn ([Mode Menu](/architecture-toolbar#mode-menu)); the controller goes on
 with one column, so the row read stays where it was.
 
-The columns come in two kinds. Kept to pages (`agenda.column_list.scroll: off`, a limit, `skip_first_events`,
+The columns come in two kinds. Kept to pages (`scroll: off`, a limit, `skip_first_events`,
 `latest_first`, no date navigation) they hold the card's page. All others scroll on without an end, which has
 [its own section](#columns-without-an-end); what follows holds for both but where it says so.
 
@@ -600,7 +600,7 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
 
 ### A Summary That Scrolls On
 
-In a height it is given a Summary fills it with days and scrolls on without an end (`agenda.summary.scroll`), or
+In a height it is given a Summary fills it with days and scrolls on without an end (`scroll`), or
 keeps its pages: with `off`, without a set height, without navigation, and with what counts from a page's first day
 (`SummaryRun.runs`, `ViewConfig.listCountsFromPage`). A `card_max_height` is no set height: the card would always be as tall as it.
 `rendering/summary-run.ts` › `SummaryRun` answers the same calls as Column List's columns, so the card and the pages

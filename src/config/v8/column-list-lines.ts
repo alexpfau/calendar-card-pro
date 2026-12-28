@@ -1,6 +1,6 @@
 /**
  * Column List as test builds of v8 wrote it, before it was a mode: `agenda.list.columns`, with
- * `scroll` and `narrow_card_height` beside it. No released version read any of them.
+ * `narrow_card_height` beside it. No released version read either.
  *
  * Read once, where a configuration comes in (`migrate.ts` › `upgrade`), so that nothing after it knows
  * of them. The card's own YAML stays as it is until the editor writes it.
@@ -10,8 +10,8 @@ import { type LayoutModes, type Raw, layoutModes } from './resolve';
 import type { Mode } from './types';
 import { hasOwn, isConfigBlock } from '../../utils/helpers';
 
-/** Every line of `agenda.list` read here, none of which a List of v7's may wake. */
-export const COLUMN_LINES: ReadonlyArray<string> = ['columns', 'scroll', 'narrow_card_height'];
+/** Every line of `agenda.list` read here, neither of which a List of v7's may wake. */
+export const COLUMN_LINES: ReadonlyArray<string> = ['columns', 'narrow_card_height'];
 
 const block = (value: unknown): Raw => (isConfigBlock(value) ? value : {});
 
@@ -52,14 +52,13 @@ function withModes(agenda: Raw, under: Raw, { opens, offered }: LayoutModes): Ra
   };
 }
 
-/** A block without those lines in its List, `scroll` in Column List's. */
+/** A block without those lines in its List. */
 function withoutLines(agenda: Raw): Raw {
   const list = block(agenda.list);
   if (!COLUMN_LINES.some((key) => hasOwn(list, key))) return agenda;
   const rest = Object.entries(list).filter(([key]) => !COLUMN_LINES.includes(key));
   const out: Record<string, unknown> = { ...agenda, list: Object.fromEntries(rest) };
   if (rest.length === 0) delete out.list;
-  if (list.scroll != null) out.column_list = { scroll: list.scroll, ...block(agenda.column_list) };
   return out;
 }
 

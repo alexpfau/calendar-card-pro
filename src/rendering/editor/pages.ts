@@ -264,31 +264,27 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['layout:list.start', E],
           ['layout:list.modes', A],
           ['layout:list.lines', A],
-          ['layout:list.summary_scroll', A],
           ['layout:time_grid.start', E],
           ['layout:time_grid.modes', A],
           ['layout:month.start', E],
           ['layout:month.modes', A],
           ['layout:month.weeks', A],
-          ['layout:month.scroll', A],
           ['layout:month.narrow_scroll', A],
         ],
       },
       {
         // Column List's columns, right under the modes it is one of.
         key: 'heading_column_list',
-        fields: [
-          ['layout:list.column_width', A],
-          ['layout:list.scroll', A],
-        ],
+        fields: [['layout:list.column_width', A]],
       },
       {
-        // How many days, and from when. Start Date is the whole card's, at home on Events, Weather &
+        // How many days, whether they go on after those, and from when. Start Date is the whole card's, at home on Events, Weather &
         // Language; it stays editable here, where it is set together with the days it starts.
         key: 'heading.date_range',
         extras: ['endless-columns'],
         fields: [
           ['content:days_to_show', E],
+          ['layout:scroll', A],
           ['content:start_date_mode', 'copy'],
           ['content:start_date_fixed', 'copy'],
           ['content:start_date_offset', 'copy'],

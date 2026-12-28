@@ -39,9 +39,6 @@ interface Modes<L extends Layout> {
   modes?: ModeOf[L][];
 }
 
-/** `auto`, always or never; YAML 1.1 reads a bare `on` and `off` as booleans. */
-export type AutoSwitch = 'auto' | 'on' | 'off' | boolean;
-
 //-----------------------------------------------------------------------------
 // LAYOUT BLOCKS
 //-----------------------------------------------------------------------------
@@ -57,8 +54,6 @@ export type ColumnListIgnoredKeys =
 export interface AgendaColumnListBlock extends Omit<Types.ListOverrides, ColumnListIgnoredKeys> {
   /** How wide a column is, whatever the card's width. */
   column_width?: string | number;
-  /** Whether the columns scroll on without an end. `off` keeps them to pages of `days_to_show`. */
-  scroll?: Exclude<AutoSwitch, 'on'>;
 }
 
 /** What Agenda's modes share and Summary's lines have no place for (`SUMMARY_IGNORED_KEYS`). */
@@ -113,8 +108,6 @@ export type SummaryIgnoredKeys =
 export interface AgendaSummaryBlock extends Omit<Types.ListOverrides, SummaryIgnoredKeys> {
   /** Lines a day takes at most; 0 for all. */
   lines?: Types.SummaryLines;
-  /** Whether it fills a height it is given and scrolls on without an end. `off` keeps it to pages. */
-  scroll?: Exclude<AutoSwitch, 'on'>;
 }
 
 /** `agenda.day_cards`. */
@@ -161,11 +154,8 @@ type MonthMovedKeys =
 /** `month.full_month`, and what Month's modes share. */
 export type MonthModeBlock = Omit<Types.MonthOverrides, MonthMovedKeys>;
 
-/** What Weeks and the Day List beside the grid share. */
-interface MonthScroll {
-  /** Whether they scroll through dates inside the card. */
-  scroll?: AutoSwitch;
-}
+/** What Weeks and the Day List share. */
+type MonthScroll = Pick<Types.MonthOverrides, 'scroll'>;
 
 /** `month.weeks`. */
 export interface MonthWeeksBlock extends MonthModeBlock, MonthScroll {
@@ -183,7 +173,7 @@ export interface MonthDayListBlock
    * Whether the list under the grid scrolls through days. `auto`, the default, is `on` full size
    * and `off` on any card, a Panel view's included.
    */
-  narrow_scroll?: AutoSwitch;
+  narrow_scroll?: 'auto' | 'on' | 'off';
 }
 
 /** `month`. */
@@ -208,11 +198,14 @@ interface YearGridBlock extends YearModeBlock {
   max_rows?: number;
 }
 
-/** `year.planner`. */
-export interface YearPlannerBlock extends YearGridBlock {
+/** What `year` says for the Planner, which alone reads it. */
+interface YearScroll {
   /** Whether it scrolls through the years inside the card. `off` shows a year alone. */
-  scroll?: Exclude<AutoSwitch, 'on'>;
+  scroll?: Types.Scrolling;
 }
+
+/** `year.planner`. */
+export interface YearPlannerBlock extends YearGridBlock, YearScroll {}
 
 /** `year.month_columns`. */
 export interface YearMonthColumnsBlock extends YearGridBlock {
@@ -221,7 +214,7 @@ export interface YearMonthColumnsBlock extends YearGridBlock {
 }
 
 /** `year`. */
-export interface YearBlock extends YearGridBlock, Modes<'year'> {
+export interface YearBlock extends YearGridBlock, YearScroll, Modes<'year'> {
   planner?: YearPlannerBlock;
   month_columns?: YearMonthColumnsBlock;
   dates?: YearModeBlock;
@@ -313,6 +306,7 @@ export const V8_KEYS = {
     views: 'list',
     now_next: 'any',
     now_next_font_size: 'any',
+    scroll: 'any',
     idle_return: 'any',
   },
   time_grid: {

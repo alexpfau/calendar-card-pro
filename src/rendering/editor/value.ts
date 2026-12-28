@@ -382,8 +382,6 @@ export function stripListDefaults(
     if (key === 'lines') {
       // A day of one line is what no line says.
       if (linesWritten(value) !== 1) result[key] = linesWritten(value);
-    } else if (key === 'scroll' || key === 'summary_scroll') {
-      if (value === 'off') result[key] = value;
     } else result[key] = value;
   }
 
@@ -948,8 +946,6 @@ export function monthFormBlock(config: Readonly<Types.Config>): Record<string, u
     weeks: WEEKS_SHOWN,
     start: LayoutLines.wordOf(LayoutLines.opensIn('month', asRaw(config))),
     ...(config.month ?? {}),
-    // A bare `on` or `off` is a boolean in YAML, which no choice of the dropdown is.
-    scroll: ViewConfig.monthScroll(config as Types.Config),
   };
 }
 
@@ -972,9 +968,6 @@ export function listFormBlock(config: Readonly<Types.Config>): Record<string, un
     modes: modesOf('agenda'),
     ...block,
     lines: String(ViewConfig.linesOf(block.lines) || ALL_LINES),
-    // A bare `off` is a boolean in YAML, which no choice of the dropdown is.
-    scroll: ViewConfig.listScroll(block.scroll),
-    summary_scroll: ViewConfig.listScroll(block.summary_scroll),
   };
 }
 
@@ -1219,8 +1212,8 @@ export function yearFormBlock(config: Readonly<Types.Config>): Record<string, un
     ...block,
     start: block.start ?? LayoutLines.opensUnnamed('year', asRaw(config)),
     modes: block.modes ?? LayoutLines.offeredIn('year', asRaw(config)),
-    // YAML reads a bare `off` as false, and so does the card.
-    scroll: block.scroll === 'off' || block.scroll === false ? 'off' : 'auto',
+    // What the card says for every layout reaches the Planner as well.
+    scroll: ViewConfig.scrolling(block.scroll ?? config.scroll),
     months: String(block.months ?? 'auto'),
     start_month: Number(month) === 1 ? 'january' : String(month),
     max_rows: block.max_rows === 0 ? ROWS_ALL : String(block.max_rows ?? YEAR_ROWS),

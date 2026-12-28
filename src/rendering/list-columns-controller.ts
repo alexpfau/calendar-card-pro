@@ -4,7 +4,7 @@
  *
  * They scroll on without an end where nothing keeps them to a page (`list-run.ts`), which then says
  * which columns there are and where they stand. All that is said of pages here is for the others:
- * `agenda.column_list.scroll: off`, and a card whose limits count from a page's first day.
+ * `scroll: off`, and a card whose limits count from a page's first day.
  *
  * What the list draws is `list-columns.ts`'s, and where a day goes is decided on heights alone, in
  * `utils/list-columns.ts`. This reads those heights from the rows on the page, which are as tall in
@@ -265,7 +265,7 @@ export class ListColumnsController {
     return (
       this.active &&
       this._asked &&
-      ViewConfig.listScroll(this._host.config().list?.scroll) === 'auto' &&
+      ViewConfig.scrollsOn(this._host.config(), 'list') &&
       this._host.wantsNavigation() &&
       !this._limits
     );

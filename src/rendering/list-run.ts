@@ -1,5 +1,5 @@
 /**
- * List's columns as they scroll on without an end (`agenda.column_list.scroll`): which row stands at the top
+ * List's columns as they scroll on without an end (`scroll`): which row stands at the top
  * of which column, which columns are drawn, and how the card's page follows the reader.
  *
  * The columns are numbered and stand on a track of many of them, all one width (`month-track.ts`), so

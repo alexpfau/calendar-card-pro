@@ -282,31 +282,42 @@ describe('Lines per Day', () => {
   });
 });
 
-describe('whether a Summary scrolls on', () => {
-  const SCROLL = 'layout:list.summary_scroll' as FieldId;
-  const ROW = '[data-setting="layout:list.summary_scroll"]';
+describe('whether the days scroll on', () => {
+  const SCROLL = 'layout:scroll' as FieldId;
+  const ROW = '[data-setting="layout:scroll"]';
 
-  it('is Summary’s alone, written where it is off, and never read as Column List’s', async () => {
-    const column_list = { scroll: 'off' };
-    const editor = await topic(card({ column_list }), 'opening');
+  it('is one setting, for all of Agenda or a mode of it, and none of Day Cards’', async () => {
+    const editor = await topic(card({}), 'opening');
     expect(text($(editor, ROW))).toMatch(
-      /^Scroll Through Dates in Summary ?Automatic Only in Summary\./,
+      /^After These Days ?Scroll on, where the card has a height/,
     );
-    await press(editor, 'mode:list');
-    expect($(editor, ROW)).toBeNull();
-    await press(editor, 'mode:summary');
     await changeField(editor, SCROLL, 'off');
-    expect(lastConfig(editor)?.agenda).toEqual({ column_list, summary: { scroll: 'off' } });
-    expect(valueOf(editor, SCROLL)).toBe('off');
+    expect(lastConfig(editor)?.agenda).toEqual({ scroll: 'off' });
+    for (const mode of ['list', 'column_list', 'summary']) {
+      await press(editor, `mode:${mode}`);
+      expect([mode, text($(editor, ROW))]).toEqual([mode, expect.stringContaining('Stop there')]);
+    }
     await changeField(editor, SCROLL, 'auto');
-    expect(lastConfig(editor)?.agenda).toEqual({ column_list });
+    expect(lastConfig(editor)?.agenda).toEqual({ scroll: 'off', summary: { scroll: 'auto' } });
+    await press(editor, 'mode:day_cards');
+    expect($(editor, ROW)).toBeNull();
   });
 
-  it('reads a bare off, and leaves Column List its own', async () => {
-    const editor = await topic(card({ summary: { scroll: false } }), 'opening');
-    expect(valueOf(editor, SCROLL)).toBe('off');
+  it('is Column List’s from List, where it has none of its own', async () => {
+    const editor = await topic(card({ list: { scroll: 'off' } }), 'opening');
     await press(editor, 'mode:column_list');
-    expect(text($(editor, '[data-setting="layout:list.scroll"]'))).toContain('Automatic');
+    expect(text($(editor, ROW))).toContain('Stop there From List');
+    await press(editor, 'mode:summary');
+    expect(text($(editor, ROW))).toContain('Scroll on');
+  });
+
+  it('reads a bare off, and stands right under Days To Show', async () => {
+    const editor = await topic(card({ summary: { scroll: false } }), 'opening');
+    await press(editor, 'mode:summary');
+    expect(valueOf(editor, SCROLL)).toBe('off');
+    const rows = [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-setting]')];
+    const at = rows.findIndex((row) => row.dataset.setting === SCROLL);
+    expect(rows[at - 1].dataset.setting).toBe('content:days_to_show');
   });
 });
 

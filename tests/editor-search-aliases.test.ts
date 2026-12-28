@@ -91,6 +91,12 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     scope: 'card',
     queries: ['future weeks', 'weeks ahead'],
   },
+  'scroll.aliases': {
+    field: 'scroll',
+    scope: 'card',
+    queries: ['scroll through dates', 'fill the card', 'only today', 'list in columns'],
+  },
+  'month.scroll.aliases': { field: 'scroll', scope: 'card', queries: ['endless'] },
   'start_date_mode.aliases': { field: 'start_date_mode', scope: 'card', queries: ['tomorrow'] },
   // The words of the request for Month's coming weeks (#239): "the next weeks", "4 weeks".
   'list.start.aliases': {
@@ -100,11 +106,6 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   },
   'list.modes.aliases': { field: 'modes', scope: 'card', queries: ['mode menu', 'allowed modes'] },
   'list.lines.aliases': { field: 'lines', scope: 'card', queries: ['snippet', 'summary lines'] },
-  'list.summary_scroll.aliases': {
-    field: 'summary_scroll',
-    scope: 'card',
-    queries: ['fill the card', 'empty space'],
-  },
   'month.start.aliases': {
     field: 'start',
     scope: 'card',
@@ -187,7 +188,6 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     scope: 'card',
     queries: ['two columns', 'list in columns'],
   },
-  'list.scroll.aliases': { field: 'scroll', scope: 'card', queries: ['list in columns'] },
   'minute_step.aliases': {
     field: 'minute_step',
     scope: 'card',

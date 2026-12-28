@@ -238,7 +238,6 @@ function homeOf(view: Types.EffectiveView, key: string): Path {
   }
   if (view === 'grid') return FIT.includes(key) ? ['time_grid', 'days', key] : ['time_grid', key];
   if (view === 'column') return ['agenda', 'day_cards', key];
-  if (key === 'summary_scroll') return ['agenda', 'summary', 'scroll'];
   if (COLUMN_LIST.includes(key)) return ['agenda', 'column_list', key];
   return LIST_READS.includes(key) ? ['agenda', key] : ['agenda', 'list', key];
 }
@@ -524,8 +523,14 @@ const IN_DATES: ReadonlyArray<string> = LAYOUTS.year.modes.dates.reads!.map(
  */
 function yearLine(surface: Raw, word: string, mode?: Mode): Path | undefined {
   const line = YEAR_LINES.get(word);
-  if (line === undefined || line.length > 2) return line;
+  if (line === undefined) return undefined;
   const [, key] = line;
+  if (line.length > 2) {
+    // One the YAML has for all of Year is read by that mode where it has none of its own.
+    const forAll = ['year', line[2]];
+    const readsIt = isDisplayOption({ layout: 'year', mode: line[1] as Mode }, line[2]);
+    return readsIt && !holds(surface, line) && holds(surface, forAll) ? forAll : line;
+  }
   if (!IN_DATES.includes(word)) return mode ? ['year', mode, key] : line;
   const own = ['year', 'dates', key];
   return holds(surface, own) ? own : line;
@@ -1582,18 +1587,11 @@ const OF_BLOCK: ReadonlyArray<string> = [
   ...LIST_ONLY,
   ...COLUMN_LIST,
   'lines',
-  'summary_scroll',
   LANES_SWITCH,
 ];
 
-/**
- * What a page keeps under another name than the YAML has in the mode's block: Weeks' count, and whether
- * Summary scrolls on, since Column List's columns have a `scroll` on the same page.
- */
-const RENAMED = [
-  { mode: 'weeks', yaml: 'count', page: 'weeks' },
-  { mode: 'summary', yaml: 'scroll', page: 'summary_scroll' },
-] as const;
+/** What a page keeps under another name than the YAML has in the mode's block: Weeks' count. */
+const RENAMED = [{ mode: 'weeks', yaml: 'count', page: 'weeks' }] as const;
 const renamed = (place: Place, key: string, from: 'yaml' | 'page', to: 'yaml' | 'page') =>
   RENAMED.find((each) => each.mode === place.mode && each[from] === key)?.[to] ?? key;
 
