@@ -8,7 +8,7 @@
  * (`summary.ts`), and `summary-controller.ts` lays out those drawn before this places them.
  */
 
-import { type TemplateResult, html, nothing } from 'lit';
+import { type TemplateResult, html, noChange, nothing } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 
 import type * as Activation from './activation';
@@ -23,6 +23,7 @@ import { type SummaryDays, summaryDates } from './summary';
 import { FOCUSABLE, veil } from './veil';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import * as Localize from '../translations/localize';
 import { addDays, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
 import * as Helpers from '../utils/helpers';
 import * as Paging from '../utils/paging';
@@ -47,6 +48,8 @@ export interface SummaryRunHost extends ListDaysHost {
   pageRequested(): string | null;
   pageShown(): string | null;
   renderRoot(): HTMLElement | DocumentFragment;
+  /** Has the card drawn for other days of the Summary alone, whose days that stay are as they were. */
+  requestMove(): void;
   /** Whether the card has the arrows, so that a reader finds the way back. */
   wantsNavigation(): boolean;
 }
@@ -81,6 +84,13 @@ interface Drawn {
   readonly stands: string;
 }
 
+/** What a day is drawn from, but for what they all are drawn with. */
+type DrawnFrom = readonly [
+  day: Types.EventsByDay,
+  before: Types.EventsByDay | undefined,
+  namesMonth: boolean,
+];
+
 /** What the days are drawn with. */
 export interface SummaryRunContext {
   readonly config: Types.Config;
@@ -91,6 +101,8 @@ export interface SummaryRunContext {
   readonly headingMonth?: Date;
   readonly summary: SummaryDays;
   readonly failed: (ids: ReadonlyArray<string>) => { names: string; retry: () => void };
+  /** Whether nothing but which days are drawn has changed since they last were. */
+  readonly onlyMoved: boolean;
 }
 
 const keyOf = (day: Date): string => getLocalDateKey(day);
@@ -113,7 +125,7 @@ export class SummaryRun {
   });
 
   constructor(private readonly _host: SummaryRunHost) {
-    this._days = new ListDays(_host);
+    this._days = new ListDays({ ..._host, requestUpdate: () => _host.requestMove() });
   }
 
   /** The day being read, `YYYY-MM-DD`, which may have nothing on it, and the one ‹ › or Today go to. */
@@ -124,13 +136,16 @@ export class SummaryRun {
   private _byHand = false;
   private _moved = false;
   private _onward: -1 | 1 = 1;
-  /** How many turns are still to come once their days are there. */
+  /** How many turns are still to come once their days are there, and the end of a month to go to alike. */
   private _owes = 0;
+  private _monthEnd: Date | null = null;
   /** The card's page as last followed, undefined before any, and the day it opened on then. */
   private _page: string | null | undefined;
   private _home = '';
 
   private _drawn: Drawn | null = null;
+  /** What each day drawn was drawn from, by its date. */
+  private _parts: ReadonlyMap<string, DrawnFrom> = new Map();
   /** The first day drawn and the last, by their dates, and how many are in view. */
   private _edges: readonly [string, string] | null = null;
   private _view: number = RUN.first;
@@ -258,13 +273,14 @@ export class SummaryRun {
     if (!stands || day === stands) return false;
     this._onward = day < stands ? -1 : 1;
     if (this._going === null) this._owes = 0;
+    this._monthEnd = null;
     const month = this._read.slice(0, 7);
     this._read = day;
     this._drawn = { ...this._drawn!, stands: day };
     this._moved = true;
     if (this._area) this._say(this._area);
     if (!this._isEnough(this._indexOf(day)) || day.slice(0, 7) !== month) {
-      this._host.requestUpdate();
+      this._host.requestMove();
     }
     return true;
   }
@@ -292,6 +308,7 @@ export class SummaryRun {
     this._byHand = this._moved = false;
     this._onward = 1;
     this._owes = 0;
+    this._monthEnd = null;
     this._edges = null;
   }
 
@@ -363,6 +380,8 @@ export class SummaryRun {
     const held = this._host.focusedInCard();
     this._focused = held && this._area?.contains(held) ? held : null;
     const { known, from, until, stands } = this._look();
+    // Seen where a scroll goes faster than the days above are drawn.
+    const loading = Localize.getTranslations(language).loading;
     const days = [...known.days];
     const isBare = days.length === 0 || this._indexOf(this._read) === days.length;
     const start = this._indexOf(this._home);
@@ -372,17 +391,20 @@ export class SummaryRun {
       renderNote({ ...edge, day }, earlier, context);
     // With no day at all one says it for both, and that a calendar failed before anything else.
     const after = days.length === 0 && known.before.edge === 'failed' ? known.before : known.after;
+    const parts = new Map<string, DrawnFrom>();
+    const shown = drawn.map((day, index) => {
+      const at = from + index;
+      const of: DrawnFrom = [day, days[at - 1], dates[at].namesMonth];
+      const was = context.onlyMoved && this._parts.get(dayKey(day));
+      parts.set(dayKey(day), of);
+      if (was && was.every((each, nth) => each === of[nth])) return noChange;
+      return renderPart(day, days[at - 1], at === start, dates[at], context);
+    });
+    this._parts = parts;
     return html`<div class="summary-run">
+      <div class="summary-run-room" aria-hidden="true"><div>${loading}</div></div>
       ${from === 0 && days.length > 0 ? note(known.before, known.first, true) : nothing}
-      ${repeat(drawn, dayKey, (day, index) =>
-        renderPart(
-          day,
-          days[from + index - 1],
-          from + index === start,
-          dates[from + index],
-          context,
-        ),
-      )}
+      ${repeat(drawn, dayKey, (_day, index) => shown[index])}
       ${
         until < days.length
           ? nothing
@@ -414,13 +436,13 @@ export class SummaryRun {
     // Under a scroll no fewer, so that a day that comes in doesn't draw them all anew.
     const { holds, scrolls } = this._list;
     this._view = Math.max(scrolls ? this._view : RUN.least, holds);
-    if (!this._isEnough(this._indexOf(this._read))) host.requestUpdate();
+    if (!this._isEnough(this._indexOf(this._read))) host.requestMove();
     this._keepFocus(area);
     if (!this._wide && this._widens === undefined) {
       this._widens = setTimeout(() => {
         this._widens = undefined;
         this._wide = true;
-        host.requestUpdate();
+        host.requestMove();
       }, 0);
     }
     this._headDates();
@@ -441,20 +463,35 @@ export class SummaryRun {
     const host = this._host;
     const config = (this._boundless = host.config());
     host.requestUpdate();
-    const card = area.closest('ha-card');
+    const card = area.closest<HTMLElement>('ha-card');
     this._hears?.disconnect();
     if (!card || typeof ResizeObserver === 'undefined') return;
-    this._hears = new ResizeObserver(() => {
+    const listens = new AbortController();
+    const hears = (this._hears = new ResizeObserver(() => look()));
+    const isPanels = host.inPanelView() && !host.holdsSectionsSlot() && !this._isSized(config);
+    const look = () => {
       if (this._area) return;
-      const { className } = card;
-      card.classList.add('summary-runs');
-      const { clientHeight } = area;
-      card.className = className;
-      if (clientHeight < LEAST_PX && this._boundless === config) return;
+      const { className, style } = card;
+      const { height } = style;
+      let room: number;
+      if (isPanels) {
+        // Pages are as tall as their days there, so what the panel leaves is worked out.
+        const taken = card.offsetHeight - area.offsetHeight;
+        style.height = PANEL_HEIGHT;
+        room = card.offsetHeight - taken;
+        style.height = height;
+      } else {
+        card.classList.add('summary-runs');
+        room = area.clientHeight;
+        card.className = className;
+      }
+      if (room < LEAST_PX && this._boundless === config && card.isConnected) return;
       this._boundless = null;
-      this._hears!.disconnect();
+      hears.disconnect();
+      listens.abort();
       host.requestUpdate();
-    });
+    };
+    window.addEventListener('resize', look, { signal: listens.signal });
     this._hears.observe(card);
   }
 
@@ -539,7 +576,8 @@ export class SummaryRun {
       const past = direction > 0 ? getCalendarDayDiff(read, end) : getCalendarDayDiff(first, read);
       // On a quiet calendar a screen may be years, of which one is far enough ahead, unless a turn waits.
       const isFar = past > RUN_LOADS.quiet && this._owes * direction <= 0;
-      if (left < 0 || (left < screens * this._view && !isFar)) {
+      const isShort = direction > 0 && this._monthEnd !== null && end <= this._monthEnd;
+      if (isShort || left < 0 || (left < screens * this._view && !isFar)) {
         this._days.extend(direction, perDay, hurries);
       }
     }
@@ -569,6 +607,7 @@ export class SummaryRun {
     this._bind(null);
     this._days.rest();
     this._drawn = null;
+    this._parts = new Map();
     this._edges = null;
     this._going = null;
     this._owes = 0;
@@ -605,6 +644,14 @@ export class SummaryRun {
 
   /** Goes on by the turns still owed, as far as days came in since. */
   private _pay(): void {
+    const { known } = this._drawn!;
+    const last = this._monthEnd;
+    if (last && (known.end > last || known.after.edge !== 'more')) {
+      const day = known.days[this._indexOf(keyOf(addDays(last, 1))) - 1];
+      this._monthEnd = null;
+      if (day) this.toDay(dayKey(day));
+      return;
+    }
     if (this._owes === 0 || this._list.scrolls) return;
     const direction = this._owes > 0 ? 1 : -1;
     const { before, after } = this._drawn!.known;
@@ -682,22 +729,28 @@ export class SummaryRun {
     const { known, stands } = this._drawn!;
     const dates = known.days.map(dayKey);
     const at = dates.indexOf(stands);
-    // The date a month begins or ends with, or on its last day known the one with something.
-    const dayOf = (month: string): string => {
-      const first = `${month}-01`;
-      if (!end) return first;
-      const next = keyOf(addDays(Paging.pageStart(first), 31)).slice(0, 7);
-      const last = addDays(Paging.pageStart(`${next}-01`), -1);
-      const own = known.end > last || known.after.edge !== 'more' ? this._indexOf(`${next}-01`) : 0;
-      return own > 0 ? dates[own - 1] : keyOf(last);
+    const lastOf = (month: string): Date => {
+      const next = keyOf(addDays(Paging.pageStart(`${month}-01`), 31)).slice(0, 7);
+      return addDays(Paging.pageStart(`${next}-01`), -1);
     };
-    let day = dayOf(stands.slice(0, 7));
-    if (this._indexOf(day) === at && this._list.offRest < 1) {
+    let month = stands.slice(0, 7);
+    const target = end
+      ? this._indexOf(keyOf(addDays(lastOf(month), 1))) - 1
+      : this._indexOf(`${month}-01`);
+    if (target === at && this._list.offRest < 1) {
       const beside = dates[at + (end ? 1 : -1)] as string | undefined;
       if (beside === undefined) return;
-      day = dayOf(beside.slice(0, 7));
+      month = beside.slice(0, 7);
     }
-    this.toDay(day);
+    if (!end) {
+      this.toDay(`${month}-01`);
+      return;
+    }
+    // Its last day with something is known once the month is.
+    this._monthEnd = lastOf(month);
+    this._onward = 1;
+    this._moved = true;
+    this._host.requestUpdate();
   }
 
   /**
@@ -739,20 +792,20 @@ function renderPart(
   date: ReturnType<typeof summaryDates>[number],
   { config, language, hass, eventsTappable, dayAdd, summary, headingMonth }: SummaryRunContext,
 ): TemplateResult {
-  const parted = listDayLead([before ?? day, day], 1, config, language, hass);
-  const { isNewWeek, isNewMonth } = parted.boundaryInfo;
-  // Where the card opens, with what a page's first day has, such as its week's number.
-  const opens = isStart && !isNewWeek && !isNewMonth;
-  const lead = opens ? listDayLead([day], 0, config, language, hass, headingMonth) : parted;
-  const prevDay = opens && lead.separator !== nothing ? undefined : before;
+  // Where the card opens, with what a page's first day has, such as its week's number, and that for
+  // good: a day before it that comes in later, in another week or month, changes nothing over it.
+  const heading = headingMonth && new Date(day.timestamp);
+  const lead = isStart
+    ? listDayLead([day], 0, config, language, hass, heading)
+    : listDayLead([before ?? day, day], 1, config, language, hass);
   return html`<div class="summary-part" data-day=${dayKey(day)}>
     ${lead.separator}
     ${renderDay(
       day,
       config,
       language,
-      prevDay,
-      parted.boundaryInfo,
+      isStart ? undefined : before,
+      lead.boundaryInfo,
       undefined,
       hass,
       eventsTappable,

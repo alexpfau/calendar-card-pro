@@ -90,6 +90,17 @@ const MORE: RunEdge = { edge: 'more', failed: [] };
 const same = (one: ReadonlyArray<unknown>, other: ReadonlyArray<unknown>): boolean =>
   one.length === other.length && one.every((each, index) => each === other[index]);
 
+/** Days as they were grouped, and what from. */
+interface Grouped {
+  /** What decides how, and then each load with the events shown of it. */
+  readonly of: readonly [by: ReadonlyArray<unknown>, ...loads: unknown[]];
+  readonly until: number;
+  readonly events: Types.CalendarEventData[];
+  readonly days: Types.EventsByDay[];
+  readonly first: Date;
+  readonly end: Date;
+}
+
 /** Whether a day holds nothing but the line that says so. */
 const isEmpty = ({ events }: Types.EventsByDay): boolean =>
   events.every((event) => event._isEmptyDay);
@@ -111,12 +122,7 @@ export class ListDays {
   private _asked = false;
   /** The loads known, the card's page first. */
   private _loads: LoadedDays[] = [];
-  private _grouped: {
-    readonly of: ReadonlyArray<unknown>;
-    readonly until: number;
-    readonly events: Types.CalendarEventData[];
-    readonly days: Types.EventsByDay[];
-  } | null = null;
+  private _grouped: Grouped | null = null;
 
   constructor(private readonly _host: ListDaysHost) {
     this._held = new MonthsHeld(_host);
@@ -289,7 +295,7 @@ export class ListDays {
     const config = host.daysConfig();
     const now = new Date();
     const home = host.homeWindowStart(now);
-    const of: unknown[] = [
+    const by: unknown[] = [
       config,
       host.effectiveLanguage(),
       hass?.locale,
@@ -299,26 +305,70 @@ export class ListDays {
       getLocalDateKey(now),
       Zone.key(),
       host.calendarsShown().join(),
+    ];
+    const of: Grouped['of'] = [
+      by,
       ...this._loads.flatMap((load) => [load, host.shownOf(load.events)]),
     ];
     let grouped = this._grouped;
-    if (!grouped || !same(grouped.of, of) || now.getTime() >= grouped.until) {
-      const events = this._eventsOnce();
+    const isCurrent = !!grouped && same(grouped.of[0], by) && now.getTime() < grouped.until;
+    if (!isCurrent || !same(grouped!.of.slice(1), of.slice(1))) {
+      const once = this._eventsOnce();
+      const kept = isCurrent ? this._eventsKept(grouped!, once, first, end) : null;
+      const events = kept ?? once;
       const read = this._from === null ? home : Paging.pageStart(this._from);
-      const starts = [home, read].filter((day) => day > first && day < end);
-      const cuts = [first, ...starts.sort((one, other) => +one - +other), end];
-      const days = cuts.slice(0, -1).flatMap((from, at) => {
-        const lists = [+home, +read].includes(+from);
-        return +from === +cuts[at + 1]
-          ? []
-          : this._list(events, config, from, cuts[at + 1], lists, from < home);
-      });
+      const listsAt = [home, read].filter((day) => day > first && day < end);
+      const list = (from: Date, until: Date): Types.EventsByDay[] => {
+        const cuts = [from, ...listsAt.filter((day) => day > from && day < until), until];
+        cuts.sort((one, other) => +one - +other);
+        return cuts.slice(0, -1).flatMap((start, at) => {
+          const lists = [+home, +read].includes(+start);
+          return +start === +cuts[at + 1]
+            ? []
+            : this._list(events, config, start, cuts[at + 1], lists, start < home);
+        });
+      };
+      // The days a load only adds to stay as they were, and what is drawn of them with them.
+      const days = kept
+        ? [...list(first, grouped!.first), ...grouped!.days, ...list(grouped!.end, end)]
+        : list(first, end);
       const next = EventUtils.nextEventBoundary(events, now.getTime(), config);
-      grouped = { of, until: next ?? Infinity, events, days };
+      grouped = { of, until: next ?? Infinity, events, days, first, end };
       this._grouped = grouped;
     }
     const count = getCalendarDayDiff(first, end);
-    return [...host.daysWithTodos(grouped.days, first, count)];
+    return [...host.daysWithTodos(grouped!.days, first, count)];
+  }
+
+  /**
+   * The events to go on with where the days grouped before stay as they were: every calendar answered,
+   * and other events only came before those days or after.
+   *
+   * @returns Them, or null where those days are to be grouped anew
+   */
+  private _eventsKept(
+    was: Grouped,
+    events: Types.CalendarEventData[],
+    first: Date,
+    end: Date,
+  ): Types.CalendarEventData[] | null {
+    const hasFailed = [...this._loads, ...was.of.slice(1)].some(
+      (load) => ((load as LoadedDays).failed?.length ?? 0) > 0,
+    );
+    if (hasFailed || first > was.first || end < was.end) return null;
+    const before = new Set(was.events);
+    const came = events.filter((event) => !before.delete(event));
+    if (before.size > 0) {
+      // A page made of the loads there has the same again, each as another object.
+      const says = ({ _entityId, _source, start, end: until }: Types.CalendarEventData): string =>
+        JSON.stringify([_entityId, _source, start, until]);
+      const isSame = +first === +was.first && +end === +was.end && before.size === came.length;
+      return isSame && [...before].map(says).sort().join() === came.map(says).sort().join()
+        ? was.events
+        : null;
+    }
+    const span = { start: was.first.getTime(), end: was.end.getTime() };
+    return came.some((event) => EventUtils.fallsIn(event, span)) ? null : events;
   }
 
   /**

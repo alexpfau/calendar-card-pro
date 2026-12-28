@@ -33,8 +33,8 @@ export interface SummaryHost {
   isConnected(): boolean;
   renderRoot(): HTMLElement | DocumentFragment;
   requestUpdate(): void;
-  /** The events over several days held (`StandsOnce.key`), where the days scroll on and not all are drawn. */
-  onceHeld(): ReadonlySet<string> | undefined;
+  /** Whether the days scroll on without an end, so that only those around the reader are drawn. */
+  summaryRuns(): boolean;
 }
 
 /** Where the date stands above its items, since the line beside it would be too short. */
@@ -140,7 +140,7 @@ export class SummaryController {
   private _texts = new Map<string, number>();
   private _gap = 0;
   /** The date each event without room on its first day was given. */
-  private _places: ReadonlyMap<string, string> = new Map();
+  private _places = new Map<string, string>();
   /** Whether a day was laid out anew since. */
   private _unsettled = false;
 
@@ -200,6 +200,17 @@ export class SummaryController {
       return { button: more, day: new Date(line.calendarCardSummary.day) };
     }
     return null;
+  }
+
+  /**
+   * Forgets where events stood that are no longer held.
+   *
+   * @param days - The days held
+   */
+  keepPlaces(days: ReadonlyArray<Types.EventsByDay>): void {
+    if (this._places.size === 0) return;
+    const held = new Set(days.flatMap(({ events }) => events.map((each) => each._standsOnce?.key)));
+    for (const key of this._places.keys()) if (!held.has(key)) this._places.delete(key);
   }
 
   /** Stops watching. */
@@ -347,8 +358,8 @@ export class SummaryController {
     // One whose first day isn't drawn by now stays where it went from there.
     const keyOn = (element: HTMLElement) => (element as LaterElement).calendarCardOnce?.key ?? '';
     const drawn = new Set(days.flatMap(({ own }) => own.map(keyOn)));
-    const held = this._host.onceHeld();
-    const kept = new Map([...this._places].filter(([key]) => held?.has(key) && !drawn.has(key)));
+    const isRun = this._host.summaryRuns();
+    const kept = new Map([...this._places].filter(([key]) => isRun && !drawn.has(key)));
     const homeless: LaterElement[] = [];
     const taken = new Map(
       days.map((day, at) => {

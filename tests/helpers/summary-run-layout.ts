@@ -12,20 +12,16 @@ export const size = { ...SIZE, tall: new Map<string, number>() };
 /** Gives them back their sizes. */
 export const resetSize = (): void => void Object.assign(size, SIZE, { tall: new Map() });
 
-const LEAD = '--calendar-card-month-days-lead';
-const ROOM = '--calendar-card-month-days-room';
-
-const pxOf = (each: Element, name: string): number =>
-  parseFloat(each.closest<HTMLElement>('.content-container')!.style.getPropertyValue(name)) || 0;
+const pxOf = (each: Element | null, name: string): number =>
+  parseFloat((each as HTMLElement | null)?.style.getPropertyValue(name) ?? '') || 0;
 
 const heightOf = (each: Element): number => {
-  const least = each.matches('.summary-run > :last-child') ? pxOf(each, ROOM) : 0;
   if (each.matches('.summary-part')) {
-    const own = size.day + (size.tall.get((each as HTMLElement).dataset.day!) ?? 0);
-    return Math.max(least, own);
+    return size.day + (size.tall.get((each as HTMLElement).dataset.day!) ?? 0);
   }
+  if (each.matches('.summary-run-room')) return pxOf(each, 'height');
   const holds = each.matches('.list-note') || each.querySelector('.list-note') !== null;
-  return Math.max(least, holds ? size.note : 0);
+  return holds ? size.note : 0;
 };
 
 const observers = new Set<{ readonly call: () => void }>();
@@ -39,8 +35,9 @@ const scrolls = new WeakMap<Element, number>();
 
 /** How far down the area's content one of the run's boxes begins. */
 export function topOf(part: Element): number {
-  let top = pxOf(part, LEAD);
-  for (const each of part.closest('.summary-run')!.children) {
+  const run = part.closest('.summary-run')!;
+  let top = pxOf(run, 'margin-top');
+  for (const each of run.children) {
     if (each === part) break;
     top += heightOf(each);
   }
@@ -48,6 +45,17 @@ export function topOf(part: Element): number {
 }
 
 const isArea = (each: Element) => each.matches('.content-container');
+
+/** What a card takes beside its events area, and that area's height where it is as tall as a page. */
+const PAGED = { head: 100, area: 160 };
+
+/** The height of the card's box or its events area, from outside: a page's own where the card has none. */
+const outerHeight = (each: HTMLElement): number => {
+  const card = each.closest<HTMLElement>('ha-card')!;
+  const isPaged = card.style.height === '' && !card.querySelector('.summary-run');
+  const area = isPaged ? PAGED.area : size.area;
+  return each === card ? PAGED.head + area : area;
+};
 
 /** Lays the card out until the returned function is called. */
 export function layOut(): () => void {
@@ -65,7 +73,7 @@ export function layOut(): () => void {
     return part ? topOf(part) : 0;
   });
   get('offsetHeight', function () {
-    if (isArea(this)) return size.area;
+    if (isArea(this) || this.matches('ha-card')) return outerHeight(this);
     const part = this.closest('.summary-part');
     if (part && part !== this) {
       const { day } = (part as HTMLElement).dataset;
@@ -81,7 +89,8 @@ export function layOut(): () => void {
   get('scrollHeight', function () {
     const last = isArea(this) && this.querySelector(':scope > .summary-run')?.lastElementChild;
     if (!last) return 0;
-    return Math.max(size.area, topOf(last) + heightOf(last));
+    const room = pxOf(last.parentElement, 'padding-bottom');
+    return Math.max(size.area, topOf(last) + heightOf(last) + room);
   });
   // Heard with the next frame, whether a hand, the card or the browser moved it.
   const move = (area: Element, to: number): number => {

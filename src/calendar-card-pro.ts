@@ -121,7 +121,7 @@ import type * as SearchPanel from './rendering/search-panel';
 import * as Styles from './rendering/styles';
 import type { SummaryDays } from './rendering/summary';
 import { SummaryController, type SummaryHost } from './rendering/summary-controller';
-import { SummaryRun } from './rendering/summary-run';
+import { SummaryRun, type SummaryRunHost } from './rendering/summary-run';
 import { groundCovers } from './rendering/surface';
 import { SwipeController, type SwipeHost } from './rendering/swipe-controller';
 import { SwitcherController, type SwitcherHost } from './rendering/switcher-controller';
@@ -2319,6 +2319,7 @@ class CalendarCardPro extends LitElement {
     SummaryHost &
     DayCardsFitHost &
     ReadingPlaceHost &
+    SummaryRunHost &
     YearControllerHost {
     return {
       activeHiddenCalendars: () => this._calendarFilter.activeHiddenCalendars,
@@ -2494,10 +2495,11 @@ class CalendarCardPro extends LitElement {
       columnsShow: (day) => this._listColumns?.bringBack(day),
       columnsToStart: () => this._daysRun?.toStart(),
       columnsRun: () => this._daysRun?.runs === true,
-      onceHeld: () => {
-        const days = this._summaryRun?.runs ? (this._summaryRunOnce?.days ?? []) : undefined;
-        const events = days?.flatMap((day) => day.events);
-        return events && new Set(events.flatMap(({ _standsOnce }) => _standsOnce?.key ?? []));
+      summaryRuns: () => this._summaryRun?.runs === true,
+      requestMove: () => {
+        this._movingDays = true;
+        this.requestUpdate();
+        this._movingDays = false;
       },
       columnsInView: () => this._daysRun?.daysInView ?? null,
       columnsGather: (page) => this._daysRun?.gathersPage(page) === true,
@@ -3675,6 +3677,10 @@ class CalendarCardPro extends LitElement {
    */
   private _bareUpdateRequests = 0;
   private _bareUpdateRequestsSeen = 0;
+
+  /** Whether a Summary that scrolls on asks for its next days, and whether nothing else has since a draw. */
+  private _movingDays = false;
+  private _onlyMoved = false;
 
   /**
    * True only while a repaint that moves no block is requesting itself (`_repaintInPlace`): the
@@ -6823,6 +6829,7 @@ class CalendarCardPro extends LitElement {
    * the `?? 0`.
    */
   override requestUpdate(...args: Parameters<LitElement['requestUpdate']>): void {
+    if (!this._movingDays) this._onlyMoved = false;
     if (args[0] === undefined) {
       this._bareUpdatePending = true;
       if (!this._repaintingInPlace) {
@@ -7359,6 +7366,7 @@ class CalendarCardPro extends LitElement {
       this.effectiveLanguage,
       this.hass,
     );
+    this._summary.keepPlaces(summed);
     this._summaryRunOnce = { of, days: summed };
     return summed;
   }
@@ -12812,6 +12820,8 @@ class CalendarCardPro extends LitElement {
         .join(Localize.getTranslations(this.effectiveLanguage).separator),
       retry: () => void this.refreshEvents(),
     });
+    const onlyMoved = this._onlyMoved;
+    this._onlyMoved = true;
     if (this._summaryRun?.runs) {
       return this._summaryRun.draw((drawn) => this._ringDays(drawn), {
         config: this.effectiveConfig,
@@ -12822,6 +12832,7 @@ class CalendarCardPro extends LitElement {
         headingMonth: headingMonth(),
         summary: this._summaryItems,
         failed,
+        onlyMoved,
       });
     }
     this._runListColumns(true);
