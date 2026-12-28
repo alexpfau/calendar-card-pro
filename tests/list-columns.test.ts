@@ -136,7 +136,7 @@ describe('everything in view', () => {
 });
 
 describe('filling columns', () => {
-  /** Columns that scroll, this tall above the line at their foot. */
+  /** Columns that scroll, this tall. */
   const fill = (of: Columns.DayHeights[], height: number) =>
     read(Columns.planScrolling(of, height), of);
 
