@@ -28,7 +28,6 @@ export interface OpenedMonthHost {
   closeOpenedDay(): void;
   fitConfig(): Types.Config;
   haString(key: string): string | undefined;
-  inFullSize(): boolean;
   isBeingEdited(): boolean;
   isConnected(): boolean;
   layoutDrawn(): ViewConfig.ColumnFit;
@@ -93,9 +92,6 @@ export class OpenedMonthController {
   /** This card's visit, to the browser's history, where it is a level as an opened day is one. */
   private readonly _inHistory: HistoryDay = {
     isConnected: () => this._host.isConnected(),
-    inFullSize: () => this._host.inFullSize(),
-    // Home Assistant's dialog knows one level inside full size, the day's.
-    dialogLevels: () => false,
     showAgain: () => {
       if (!this._behind && this._last && this._host.layoutView() === 'year') {
         this._open(this._last, false);
@@ -103,7 +99,7 @@ export class OpenedMonthController {
     },
     hide: () => {
       if (!this._behind) return;
-      // The browser went back past both, and tells the one under first.
+      // The browser may have gone back past both.
       this._host.closeOpenedDay();
       if (this._host.isConnected()) this._leave(false);
       else this._putBack();

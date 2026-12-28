@@ -48,7 +48,7 @@ import * as Back from './interaction/back';
 import * as CalendarChanges from './interaction/calendar-changes';
 import * as Writes from './interaction/calendar-writes';
 import * as DayActions from './interaction/day-actions';
-import { type HistoryDay, dayHistory } from './interaction/day-history';
+import { dayHistory } from './interaction/day-history';
 import { type DayPress, type DayPresses, dayPresses } from './interaction/day-press';
 import * as EventActions from './interaction/event-actions';
 import * as EventDetails from './interaction/event-details';
@@ -1659,6 +1659,9 @@ class CalendarCardPro extends LitElement {
         (showDialog as Event & { detail?: unknown }).detail = {
           dialogTag: tag,
           dialogImport: () => customElements.whenDefined(tag),
+          // The dialog's own (`day-history.ts`), but over one of Home Assistant's, which steps back
+          // from every entry of the dialog it comes to.
+          addHistory: Boolean((history.state as { dialog?: unknown } | null)?.dialog),
           // Only where a card waits for it to close. Not listed, so nobody who copies or prints what a
           // dialog opens with walks the whole card.
           dialogParams: !this._tellsDialogs
@@ -2347,7 +2350,6 @@ class CalendarCardPro extends LitElement {
         }),
       layoutName: () => this._modes.layoutName,
       layoutView: () => this._layoutView,
-      inFullSize: () => this.overlayFrame !== undefined,
       monthHolds: (day) => this._month.monthHolds(day),
       monthShown: () => this._headerMonth(this._pages.pageRange(this._pages.pageRequested)),
       monthVisited: () => this._visit.monthIsOpen,
@@ -11323,11 +11325,6 @@ class CalendarCardPro extends LitElement {
     // The opener's filter and its Only, shown and never stored (backlog item 823).
     this._calendarFilter.startFromFrame(frame);
     return true;
-  }
-
-  /** The card's opened day, to the browser's history, for the full-size dialog it is in. */
-  public get dayInHistory(): HistoryDay {
-    return this._day.inHistory;
   }
 
   /**

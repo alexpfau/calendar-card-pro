@@ -121,6 +121,7 @@
   "undo": "Võta tagasi",
   "notAddedTo": "Ei lisatud – {calendars}: {reason}",
   "notConfirmedIn": "Pole veel kinnitatud: {calendars}",
+  "addedTo": "Lisatud – {calendars}",
   "eventSeriesChanged": "Seda sarja muudeti mujal. Seda muudatust ei salvestatud.",
   "eventSeriesUnchecked": "Seda sarja ei saanud kontrollida, seega ei salvestatud midagi. Proovi uuesti.",
   "eventSeriesBound": "Tulevaste sündmuste muutmine alates sellest kuupäevast võib eemaldada teisi kuupäevi. Vali „{choice}“.",
