@@ -33,6 +33,7 @@ function event(year: number, month: number, day: number): CalendarEventData {
 let area: HTMLElement;
 let dates: YearDates;
 let rowHeight: number;
+let redraws: number;
 
 /** The same events again are the same objects, as a card that is only drawn again has them. */
 let known = new WeakMap<object, CalendarEventData[]>();
@@ -69,6 +70,7 @@ const scroll = async (top: number) => {
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW });
   rowHeight = 40;
+  redraws = 0;
   known = new WeakMap();
   const root = document.createElement('div').attachShadow({ mode: 'open' });
   document.body.append(root.host);
@@ -82,7 +84,7 @@ beforeEach(() => {
     eventsTappable: () => true,
     dayButtons: () => ({ name: (at) => `Open ${new Date(at).getDate()}` }),
     root: () => root,
-    requestUpdate: () => undefined,
+    requestUpdate: () => (redraws += 1),
   });
   const boxes = () => [...area.querySelectorAll('.year-earlier, .year-dates-name, .year-item')];
   const heightOf = (box: Element) => (box.classList.contains('year-dates-name') ? 30 : rowHeight);
@@ -131,6 +133,31 @@ it("goes on by the rows in view, says which, and turns at the year's end alone",
   expect(area.scrollTop).toBe(area.scrollHeight - 200);
   expect(steps).toBe(7);
   expect([dates.leadsOn(1), dates.leadsOn(-1)]).toEqual([false, true]);
+});
+
+it('says no month whose rows are under its name', () => {
+  area.scrollTo = (({ top }: ScrollToOptions) => (area.scrollTop = top!)) as typeof area.scrollTo;
+  rowHeight = 28;
+  draw(EVENTS);
+  while (dates.leadsOn(1)) dates.step(1);
+  // The last month's name covers the row before it there: its two rows and one of the month before.
+  const { start } = dates.said!;
+  const clear = [...area.querySelectorAll('.year-item')].find(
+    (row) => row.getBoundingClientRect().top >= 30 - 4,
+  )!;
+  expect(start.getMonth() + 1).toBe(Number(clear.textContent!.match(/\d{4}-(\d\d)/)![1]));
+});
+
+it('has ‹ and › named anew as an end is left or reached by hand, and not in between', async () => {
+  draw(EVENTS);
+  dates.updated();
+  redraws = 0;
+  const after: number[] = [];
+  for (const top of [100, 200, 300, area.scrollHeight - 200, 300, 0]) {
+    await scroll(top);
+    after.push(redraws);
+  }
+  expect(after).toEqual([1, 1, 1, 2, 3, 4]);
 });
 
 it('opens the year before at its end, on the way back', () => {

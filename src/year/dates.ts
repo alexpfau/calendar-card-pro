@@ -751,6 +751,7 @@ export class YearDates {
     this._asked = false;
     const list = this._list;
     if (list) this._settle(list);
+    this._nameSteps();
     this.keepFocus();
   }
 
@@ -886,12 +887,24 @@ export class YearDates {
    * @param by - -1 for back, 1 for on
    */
   turned(by: -1 | 1): void {
+    this._steps.leave();
     this._opens = by;
   }
 
   /** Whether there is more of the list that way in the card's own events area. */
   leadsOn(by: -1 | 1): boolean {
     return this._steps.leadsOn(this._area, by);
+  }
+
+  /** What ‹ and › were last named by: whether there was more of the list each way. */
+  private _named = '';
+
+  /** Has ‹ and › named anew as an end of the list is reached or left, and at no other scroll. */
+  private _nameSteps(): void {
+    const named = `${this.leadsOn(-1)} ${this.leadsOn(1)}`;
+    if (named === this._named) return;
+    this._named = named;
+    this._host.requestUpdate();
   }
 
   /** Somebody scrolled on from there: ‹ and › may lead elsewhere now. */
@@ -935,9 +948,9 @@ export class YearDates {
       const { from, to } = span(row);
       const month = row.closest('.year-dates-month')!;
       const isFirst = !month.contains(rows[at - 1] ?? null);
-      return { from: isFirst ? span(month).from : from - name, to };
+      return { from: isFirst ? span(month).from : from - name, to, line: { from, to } };
     });
-    return { days, top: 0 };
+    return { days, top: 0, over: name };
   }
 
   private _rows(list: HTMLElement | null = this._list): HTMLElement[] {
@@ -1147,6 +1160,7 @@ export class YearDates {
         this._reveal = undefined;
         this._isRead = true;
       }
+      this._nameSteps();
       this._remember();
     });
   };

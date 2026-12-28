@@ -79,3 +79,15 @@ it.each([
   expect(walk(0, stepOn, (y) => y >= end - ROOM)).toBe(rows.length);
   expect(walk(Math.max(0, end - ROOM), stepBack, (y) => y <= 0)).toBe(rows.length);
 });
+
+it.each([12, 17, 35, 51, 52, 53, 77])(
+  'always goes the way pressed in a room of %spx, though the fade would take all of it',
+  (room) => {
+    const days = [{ from: 0, to: 1000 }];
+    for (const from of [85, 400, 1000 - room]) {
+      const view = { from, to: from + room };
+      expect(stepBack(days, view, KEEP)).toBeLessThanOrEqual(from - room / 2);
+      if (from < 900) expect(stepOn(days, view, KEEP)).toBeGreaterThanOrEqual(from + room / 2);
+    }
+  },
+);

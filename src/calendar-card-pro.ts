@@ -13983,9 +13983,10 @@ class CalendarCardPro extends LitElement {
         )
       : range;
     const { said: seen } = this._steps;
-    const said =
-      this._day.dayReturned(range) ??
-      this._modes.sayRange(seen ? Paging.rangeLabel(seen, language, now) : dates);
+    // What an arrow brought into view since goes before what was said on the way back from a day.
+    const said = seen
+      ? this._modes.sayRange(Paging.rangeLabel(seen, language, now))
+      : (this._day.dayReturned(range) ?? this._modes.sayRange(dates));
 
     return {
       text: Paging.monthHeadingParts(this._headerMonth(page), language, form),

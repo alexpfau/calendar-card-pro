@@ -139,7 +139,8 @@ year:
 - **What repeats** more than twelve times a year stands in one line at the end of each month, with its dates: "Recycling
   17, 31". Past five in a month they are counted, "Class 14×". A press on the line gives each date a row.
 - **What is over** is folded away behind "Earlier" at the top.
-- **‹ and ›** go on from the last date in view, and from the end of one year to the next.
+- **‹ and ›** go on from the last date in view, and from the end of one year to the next, on a card without a height too:
+  Dates never grows past 760px.
 - **A press on an event** opens its details, and the calendar button beside it [its day](/features/actions#opening-a-day).
 
 With [`show_countdown`](/features/event-content#countdown-display) under `year`, each row counts down to its event.

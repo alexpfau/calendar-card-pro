@@ -11,7 +11,7 @@ import { type StepDays, StepScroll, type Stepped, spansIn } from './step-scroll'
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
-import { addDays, getCalendarDayDiff } from '../utils/dates';
+import { getCalendarDayDiff } from '../utils/dates';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from '../utils/head-pin';
 import * as Paging from '../utils/paging';
 
@@ -25,7 +25,6 @@ export interface PageStepsHost {
   isConnected(): boolean;
   /** Whether a calendar of the page shown has still to answer. */
   pagePartial(): boolean;
-  pageRange(page: string | null, now?: Date): Paging.PageRange;
   pageRequested(): string | null;
   pageShown(): string | null;
   renderRoot(): HTMLElement | DocumentFragment;
@@ -153,8 +152,9 @@ export class PageSteps {
   /** Forgets every press: the card goes somewhere else, or draws something else. */
   forget(): void {
     this._owed = 0;
-    this._turned = this._said = null;
+    this._turned = null;
     this._scroll.leave();
+    this._forgetSaid();
   }
 
   /** Whether the page asked for is still to come. */
@@ -170,17 +170,11 @@ export class PageSteps {
   }
 
   /** Notes what is in view, and says whether that is anything else than before. */
-  private _say({ first, last, atTop, atEnd }: Stepped): boolean {
+  private _say({ first, last }: Stepped): boolean {
     const page = this._host.pageRequested();
-    const range = this._host.pageRange(page);
     const dates = this._days(this._area!).map(dateOf);
-    // A list may have its latest day first, and a page days with nothing on them that it leaves out.
-    const isBack = dates[0] > dates[dates.length - 1];
-    const ends = [range.start, addDays(range.start, range.days - 1)];
-    if (isBack) ends.reverse();
-    const from = atTop ? ends[0] : dates[first];
-    const to = atEnd ? ends[1] : dates[last];
-    const [start, end] = from <= to ? [from, to] : [to, from];
+    // A list may have its latest day first.
+    const [start, end] = [dates[first], dates[last]].sort((one, other) => +one - +other);
     const days = getCalendarDayDiff(start, end) + 1;
     const was = this.said;
     this._said = { page, days: { start, days } };

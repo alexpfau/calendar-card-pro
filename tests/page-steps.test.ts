@@ -13,12 +13,14 @@ interface Card extends HTMLElement {
   setConfig(config: unknown): void;
   hass: unknown;
   readonly updateComplete: Promise<boolean>;
+  readonly _day: { openDay(day: Date): void; leaveDay(): void };
   readonly _pages: { pageRequested: string | null; pageShown: string | null };
   readonly _reading: { readonly row: { readonly day: string } | null };
 }
 
 const DAY = 100;
 const ROOM = 250;
+let room = ROOM;
 let restore: Array<() => void> = [];
 /** What a request waits for. */
 let waits: () => Promise<void> | null = () => null;
@@ -107,6 +109,7 @@ async function press(card: Card, direction: -1 | 1): Promise<void> {
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 5, 17, 6) });
   waits = () => null;
+  room = ROOM;
   const isArea = (each: Element) => each.matches('.content-container');
   const define = (on: object, name: string, descriptor: PropertyDescriptor) => {
     const was = Object.getOwnPropertyDescriptor(on, name);
@@ -118,7 +121,7 @@ beforeEach(() => {
   };
   define(HTMLElement.prototype, 'clientHeight', {
     get(this: HTMLElement) {
-      return isArea(this) ? ROOM : 0;
+      return isArea(this) ? room : 0;
     },
   });
   define(HTMLElement.prototype, 'scrollHeight', {
@@ -136,7 +139,7 @@ beforeEach(() => {
     value(this: Element) {
       const day = this.closest('.day-table');
       const list = this.closest('.content-container');
-      if (!day || !list) return new DOMRect(0, 0, 800, isArea(this) ? ROOM : 0);
+      if (!day || !list) return new DOMRect(0, 0, 800, isArea(this) ? room : 0);
       const at = [...list.querySelectorAll('.day-table')].indexOf(day);
       return new DOMRect(0, at * DAY - list.scrollTop, 800, DAY);
     },
@@ -212,6 +215,68 @@ describe('a page higher than its card', () => {
     arrow(card, 1).click();
     arrow(card, 1).click();
     expect(calls.mock.calls.map(([{ top }]) => top)).toEqual([200, 250]);
+  });
+
+  it('ends a scroll still under way where it is before the page turns, not in the page after', async () => {
+    const card = await mount();
+    const list = area(card);
+    const jump = Element.prototype.scrollTo;
+    const calls: unknown[] = [];
+    // One that glides is a third of the way there by the next press.
+    list.scrollTo = ((to: ScrollToOptions) => {
+      calls.push([card._pages.pageRequested, to.top, to.behavior]);
+      if (to.behavior === 'instant') Reflect.apply(jump, list, [to]);
+      else list.scrollTop += Math.round((to.top! - list.scrollTop) / 3);
+    }) as typeof list.scrollTo;
+    for (let presses = 0; presses < 3; presses += 1) arrow(card, 1).click();
+    await settle(card, 250);
+    const under = 67 + Math.round((250 - 67) / 3);
+    expect(calls).toEqual([
+      [null, 200, 'smooth'],
+      [null, 250, 'smooth'],
+      [null, under, 'instant'],
+      ['2026-06-22', 0, 'instant'],
+    ]);
+    expect(list.scrollTop).toBe(0);
+  });
+
+  it('goes the way pressed in a card too low for what fades', async () => {
+    room = 40;
+    const card = await mount();
+    for (const from of [85, 5 * DAY - room]) {
+      area(card).scrollTop = from;
+      await press(card, -1);
+      const back = area(card).scrollTop;
+      expect(back).toBeLessThanOrEqual(from - 15);
+      await press(card, -1);
+      expect(area(card).scrollTop).toBeLessThanOrEqual(back - 15);
+    }
+    area(card).scrollTop = 110;
+    await press(card, 1);
+    expect(area(card).scrollTop).toBeGreaterThanOrEqual(125);
+  });
+
+  it('says the page again after Today, and steps again after a day was opened and left', async () => {
+    const card = await mount();
+    await press(card, 1);
+    card.shadowRoot!.querySelectorAll<HTMLElement>('.date-navigation button')[1].click();
+    await settle(card, 250);
+    expect([area(card).scrollTop, said(card)]).toEqual([0, 'Jun 17 – 21']);
+
+    card._day.openDay(new Date(2026, 5, 18));
+    await settle(card, 250);
+    card._day.leaveDay();
+    await settle(card, 250);
+    expect(said(card)).toBe('Agenda, Jun 17 – 21');
+    await press(card, 1);
+    expect(said(card)).toBe('Jun 19 – 20');
+  });
+
+  it('says only days it draws, though a limit ends the page before', async () => {
+    const card = await mount({ compact_events_to_show: 4 });
+    expect(days(card)).toHaveLength(4);
+    await press(card, 1);
+    expect([area(card).scrollTop, said(card)]).toEqual([150, 'Jun 18 – 20']);
   });
 
   it('counts quick presses from the page they turn to, still on its way or at hand', async () => {
