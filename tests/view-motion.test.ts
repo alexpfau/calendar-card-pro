@@ -2,26 +2,35 @@
  * Every change of view moves by one rule (backlog item 1017): another entry of the switcher slides in
  * from the side its button is on, another mode of the same layout fades in place, and what moves is what
  * is new, all of it under the toolbar's row or the days alone. Every ordered pair of layouts and modes is
- * pressed here and held to that rule, which is written out below rather than read from the card.
+ * pressed and held to that rule in six identical files, `view-motion-walk-<n>.test.ts`, so that no file
+ * outlasts a CI job's share (`helpers/view-motion.ts`); this one checks that they take every walk once,
+ * and holds the cases of their own.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { $, type Card } from './helpers/dock-month';
+import { expectedShardFiles, shardFiles } from './helpers/file-shards';
 import {
-  $,
-  ANNA,
-  CHORES,
-  type Card,
-  home,
-  mount,
-  useDockMonthHarness,
-  widen,
-} from './helpers/dock-month';
+  ARRIVAL,
+  ENTRIES,
+  WALKS,
+  WALK_PREFIX,
+  WALK_SHARDS,
+  askForLess,
+  card$,
+  drawnAs,
+  mounted,
+  pickEntry,
+  pickMode,
+  rest,
+  shardWalks,
+  taken,
+  useViewMotion,
+} from './helpers/view-motion';
 import { settle } from './helpers/zero-impact';
 import { TIMING, UI } from '../src/config/constants';
 import { fromFirstFrame } from '../src/utils/switch-motion';
-import { setYearImporter } from '../src/utils/year-loader';
-import * as YearFile from '../src/year/index';
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -40,292 +49,17 @@ vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   };
 });
 
-/** What a motion on the body played. */
-interface Played {
-  /** Which part of the card moved. */
-  readonly part: string;
-  /** From where, and how visible. */
-  readonly from: string;
-  readonly ms: number;
-  readonly easing: string;
-  /** Whether it waits for its first painted frame (`fromFirstFrame`). */
-  held: boolean;
-  readonly over: string;
-}
-
-let played: Played[] = [];
-let calm = false;
-
-const PARTS = ['todo-view', 'todo-dock', 'content-container'];
-
-/** Notes what plays on a part of the card's body; what plays on anything else is no change of view. */
-function animate(this: Element, frames: Keyframe[], options: KeyframeAnimationOptions): Animation {
-  const part = PARTS.find((name) => this.classList.contains(name));
-  let entry: Played | undefined;
-  if (part) {
-    entry = {
-      part,
-      from: `${frames[0].transform ?? 'in place'} at ${frames[0].opacity}`,
-      ms: options.duration as number,
-      easing: options.easing!,
-      held: false,
-      over: layoutOf((this.getRootNode() as ShadowRoot).host as Card),
-    };
-    played.push(entry);
-  }
-  const motion = {
-    playState: 'running',
-    currentTime: 0,
-    cancel: () => void (motion.playState = 'idle'),
-    pause: () => {
-      if (entry) entry.held = true;
-      motion.playState = 'paused';
-    },
-    play: () => void (motion.playState = 'running'),
-    finished: new Promise(() => {}),
-  };
-  return motion as unknown as Animation;
-}
-
-useDockMonthHarness();
-beforeEach(() => {
-  played = [];
-  calm = false;
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: calm && query.includes('prefers-reduced-motion: reduce'),
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }));
-  Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate });
-  const file = { STAMP: 'YEAR_STAMP', install: () => YearFile };
-  setYearImporter((async () => file) as unknown as Parameters<typeof setYearImporter>[0]);
-});
-afterEach(() => {
-  Reflect.deleteProperty(Element.prototype, 'animate');
-  vi.restoreAllMocks();
-});
-
-const ENTRIES = ['agenda', 'time_grid', 'month', 'year', 'todos'] as const;
-type Entry = (typeof ENTRIES)[number];
-
-const MODES: Readonly<Record<Entry, ReadonlyArray<string>>> = {
-  agenda: ['list', 'column_list', 'day_cards', 'summary'],
-  time_grid: ['day', 'days'],
-  month: ['full_month', 'weeks', 'day_list'],
-  year: ['planner', 'month_columns', 'dates'],
-  todos: ['todos'],
-};
-
-const card$ = (lists: 'open' | 'closed' | 'none', extra: Record<string, unknown> = {}) => ({
-  entities: undefined,
-  config_version: 8,
-  profiles: [
-    { name: 'Anna', calendars: [ANNA], ...(lists !== 'none' && { todo_lists: [CHORES] }) },
-  ],
-  view: 'agenda',
-  views: ENTRIES.filter((entry) => lists !== 'none' || entry !== 'todos'),
-  ...Object.fromEntries(
-    Object.entries(MODES)
-      .filter(([layout]) => layout !== 'todos')
-      .map(([layout, modes]) => [layout, { mode: modes[0], modes }]),
-  ),
-  ...(lists !== 'none' && { todos: { sidebar: lists } }),
-  toolbar: { show: true, view_switcher: true },
-  ...extra,
-});
-
-const layoutOf = (card: Card): string => {
-  const at = $(card, '.view-switcher [aria-pressed="true"]');
-  return at?.getAttribute('data-view') ?? '';
-};
-/** Draws what a press asked for, and what that asks for at once: no frame, whose draws tell nothing here. */
-const rest = async (card: Card) => {
-  await vi.advanceTimersByTimeAsync(0);
-  await settle([card], 2);
-};
-const pickEntry = async (card: Card, entry: string) => {
-  $(card, `.view-switcher-segment[data-view="${entry}"]`)!.click();
-  await rest(card);
-};
-const pickMode = async (card: Card, mode: string) => {
-  $(card, '.mode-button')?.click();
-  const row = $(card, `dialog [data-mode="${mode}"]`);
-  row?.click();
-  await rest(card);
-  return row !== null;
-};
-const taken = () => played.splice(0);
-
-/**
- * What stands in the card's body, by what it is drawn of, and the mode the menu marks beside it: List
- * and its columns are drawn of the same parts where nothing is laid out.
- */
-const drawnAs = (card: Card): string => {
-  if ($(card, '.todo-view')) return 'to-do';
-  const area = $(card, '.content-container')!;
-  const list = area.querySelector('.day-table');
-  return [
-    (list ?? area.firstElementChild)!.className.trim(),
-    ['.columns-month', '.year-date'].filter((part) => area.querySelector(part)).join(' '),
-    area.querySelectorAll('.grid-day-header').length,
-    area.querySelectorAll('.month-week').length,
-    $(card, 'dialog [data-mode][aria-checked="true"]')?.dataset.mode ?? '',
-  ].join('|');
-};
-
-const slide = (px: number) => `translateX(${px}px) at 0.25`;
-const ARRIVAL = { ms: 220, easing: 'ease-out', held: true };
-
-async function mounted(
-  lists: 'open' | 'closed' | 'none',
-  width: number,
-  extra: Record<string, unknown> = {},
-): Promise<Card> {
-  // List's columns go by what the card and its calendar are laid out at.
-  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(width);
-  const card = await mount(card$(lists, extra), home());
-  await widen([card], width);
-  await rest(card);
-  return card;
-}
-
-type State = readonly [Entry, string];
-
-/**
- * Presses its way through every ordered pair of what a card offers at its width, holding each press to
- * the rule. An entry opens in the mode last picked in it, so a pair that starts there may take a press or
- * two to come by; those are held to it as well.
- *
- * @param card - The card
- * @param offered - The modes it offers
- * @param only - The layout every pair is walked from; without one, each layout's modes among each
- *   other and one mode of it to the others'
- * @returns The presses that moved otherwise, or drew something else than was picked
- */
-async function walk(card: Card, offered: ReadonlyArray<string>, only?: Entry): Promise<string[]> {
-  const wrong: string[] = [];
-  const last: Partial<Record<Entry, string>> = {};
-  const states: State[] = [];
-  const looks = new Map<string, string>();
-  for (const entry of ENTRIES) {
-    if (!$(card, `.view-switcher-segment[data-view="${entry}"]`)) continue;
-    await pickEntry(card, entry);
-    let picked = false;
-    for (const mode of MODES[entry]) {
-      if (entry === 'todos' || !(await pickMode(card, mode))) continue;
-      states.push([entry, (last[entry] = mode)]);
-      looks.set(mode, drawnAs(card));
-      picked = true;
-    }
-    if (!picked) {
-      states.push([entry, (last[entry] = MODES[entry][0])]);
-      looks.set(MODES[entry][0], drawnAs(card));
-    }
-  }
-  const named = (from: State, to: State) => `${from.join('.')} > ${to.join('.')}`;
-  const isFirst = (state: State) => states.find(([entry]) => entry === state[0]) === state;
-  const left = new Map<string, readonly [State, State]>();
-  for (const from of states)
-    for (const to of states) {
-      const taken = only ? from[0] === only : from[0] === to[0] || (isFirst(from) && isFirst(to));
-      if (from === to || !taken) continue;
-      left.set(named(from, to), [from, to]);
-    }
-  // A mode the width has no room for is no pair, and one missing by mistake is a failure.
-  expect(states.map(([, mode]) => mode)).toEqual(offered);
-  expect(new Set(looks.values()).size, JSON.stringify([...looks])).toBe(states.length);
-
-  let at: State = states[states.length - 1];
-  const press = async (to: State) => {
-    const from = at;
-    const docked = $(card, '.todo-dock') !== null;
-    taken();
-    if (to[0] === from[0]) await pickMode(card, to[1]);
-    else await pickEntry(card, to[0]);
-    at = [to[0], to[0] === from[0] ? to[1] : last[to[0]]!];
-    last[at[0]] = at[1];
-
-    const dock = $(card, '.todo-dock') !== null;
-    const whole = at[0] === 'todos' || from[0] === 'todos' || dock !== docked;
-    const now = at[0] === 'todos' ? 'todo-view' : dock ? 'todo-dock' : 'content-container';
-    const side = Math.sign(ENTRIES.indexOf(at[0]) - ENTRIES.indexOf(from[0]));
-    const rule: Played = {
-      part: whole ? now : 'content-container',
-      from: side === 0 ? 'in place at 0.25' : slide(side * 20),
-      ...ARRIVAL,
-      over: at[0],
-    };
-    const was = JSON.stringify(taken());
-    if (was !== JSON.stringify([rule])) wrong.push(`${named(from, at)}: ${was}`);
-    if (drawnAs(card) !== looks.get(at[1])) wrong.push(`${named(from, at)} drew ${drawnAs(card)}`);
-    left.delete(named(from, at));
-  };
-  const isOne = (a: State, b: State) => a[0] === b[0] && a[1] === b[1];
-  const goTo = async (to: State) => {
-    if (at[0] !== to[0]) await press(to);
-    if (at[1] !== to[1]) await press(to);
-  };
-  while (left.size > 0) {
-    const here = [...left.values()].filter(([from]) => isOne(from, at));
-    const next = here.find(([, to]) => to[0] === at[0] || last[to[0]] === to[1]);
-    if (next) await press(next[1]);
-    else if (here.length > 0) {
-      const [from, to] = here[0];
-      await goTo(to);
-      await goTo(from);
-    } else await goTo([...left.values()][0][0]);
-  }
-  return wrong;
-}
+useViewMotion();
 
 describe('a change of view', () => {
-  const YEAR = ['planner', 'month_columns', 'dates'];
-  const WIDE = [
-    ...[
-      'list',
-      'column_list',
-      'day_cards',
-      'summary',
-      'day',
-      'days',
-      'full_month',
-      'weeks',
-      'day_list',
-    ],
-    ...YEAR,
-  ];
-  // A phone is too narrow for more than one of Month's modes.
-  const NARROW = [
-    'list',
-    'column_list',
-    'day_cards',
-    'summary',
-    'day',
-    'days',
-    'full_month',
-    ...YEAR,
-    'todos',
-  ];
-
-  it.each(['agenda', 'time_grid', 'month', 'year'] as const)(
-    'moves what is new, once, by one rule, from every mode of a layout to every other there is: %s',
-    async (entry) => {
-      expect(await walk(await mounted('none', 1000), WIDE, entry)).toEqual([]);
-    },
-    60_000,
-  );
-
-  it.each([
-    ['with its lists open beside it', 'open', 1000, [...WIDE, 'todos']],
-    ['with its lists closed', 'closed', 1000, [...WIDE, 'todos']],
-    ['on a phone', 'open', 390, NARROW],
-  ] as const)(
-    'moves by it from layout to layout and mode to mode: %s',
-    async (_name, lists, width, offered) => {
-      expect(await walk(await mounted(lists, width), offered)).toEqual([]);
-    },
-    60_000,
-  );
+  it('is walked by files that take every walk once', () => {
+    expect(shardFiles(WALK_PREFIX)).toEqual(expectedShardFiles(WALK_PREFIX, WALK_SHARDS));
+    const dealt = Array.from({ length: WALK_SHARDS }, (_, at) => shardWalks(at + 1)).flat();
+    expect(dealt).toHaveLength(WALKS.length);
+    expect(new Set(dealt)).toEqual(new Set(WALKS));
+    // One from each of the twelve modes, and two for each card with lists.
+    expect(WALKS).toHaveLength(18);
+  });
 
   it.each([['the whole month', 'month', 'full_month']])(
     'fades in what a pick draws that closes the lists: %s',
@@ -403,7 +137,7 @@ describe('a change of view', () => {
     await pickEntry(card, 'agenda');
     await pickMode(card, 'list');
     expect(taken()).toEqual([]);
-    calm = true;
+    askForLess();
     for (const entry of ENTRIES) await pickEntry(card, entry);
     await pickEntry(card, 'month');
     await pickMode(card, 'weeks');
@@ -564,7 +298,7 @@ describe('the start of a motion', () => {
     const { motion, frame } = clock();
     fromFirstFrame(motion as unknown as Animation);
     frame(16);
-    calm = true;
+    askForLess();
     frame(16);
     expect(motion.finish).toHaveBeenCalledTimes(1);
     expect(motion.startTime).toBeNull();
