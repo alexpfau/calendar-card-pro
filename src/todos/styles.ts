@@ -2333,6 +2333,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     /* A to-do's row open for editing: the ring its own checkbox, and on a touch screen Done at the
        end of the date line, which the date and time buttons wrap before. */
     .todo-edit-row {
+      /* Its check's target reaches from top to bottom of the row, as a closed row's does: placed
+         by the card instead, it lay over the toolbar and checked the to-do off there. */
+      position: relative;
       margin-block: 2px 8px;
     }
 
@@ -3394,6 +3397,13 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     .todo-joined-head > .todo-check + .cell.title {
       padding-inline-start: 0;
+    }
+
+    /* A title that reads the other way than the panel ends at the ring, not starts: it keeps its
+       room at the tile's edge, as the notes under it do. */
+    .todo-joined-head:dir(ltr) > .todo-check + .cell.title:dir(rtl),
+    .todo-joined-head:dir(rtl) > .todo-check + .cell.title:dir(ltr) {
+      padding-inline: 14px 0;
     }
 
     .todo-joined-rule {

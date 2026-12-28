@@ -7,6 +7,7 @@
  * next save drops it.
  */
 
+import { withColumnList } from './column-list-lines';
 import {
   LAYOUTS,
   LAYOUT_NAMES,
@@ -167,10 +168,11 @@ function reportLines(raw: Raw, prefix: string, isOld: boolean, hasLists: boolean
  * Reports, once per configuration, what a card's lines get wrong, each by the path it was written
  * in, `overlay`'s among them. The full-size card reports nothing: its opener has.
  *
- * @param raw - The configuration as written
+ * @param written - The configuration as written
  * @param hasLists - Whether the card has to-do lists, which make `todos` a view
  */
-export function reportConfig(raw: Raw, hasLists: boolean): void {
+export function reportConfig(written: Raw, hasLists: boolean): void {
+  const raw = withColumnList(written);
   const isOld = shapeOf(raw) === 'old';
   reportLines(raw, '', isOld, hasLists);
   if (isConfigBlock(raw.overlay)) reportLines(raw.overlay, 'overlay.', isOld, hasLists);

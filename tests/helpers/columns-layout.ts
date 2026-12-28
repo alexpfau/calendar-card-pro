@@ -3,8 +3,19 @@
  * a day's date 50px, and the card as wide and as tall as a test asks.
  */
 
-/** The card's sizes, what stands on it but the events area, and how far the page is scrolled. */
-const SIZE = { width: 960, height: 600, chrome: 100, button: 0, screen: 600, scrolled: 0 };
+/**
+ * The card's sizes, how wide a column of it is, what stands on it but the events area, and how far the
+ * page is scrolled.
+ */
+const SIZE = {
+  width: 960,
+  column: '436px',
+  height: 600,
+  chrome: 100,
+  button: 0,
+  screen: 600,
+  scrolled: 0,
+};
 export const size = { ...SIZE };
 
 /** Gives the card its size again. */

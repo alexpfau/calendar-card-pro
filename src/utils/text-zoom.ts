@@ -9,6 +9,7 @@
  */
 
 import { computedPx } from './content-box';
+import { lengthIn } from './events-room';
 
 /**
  * What the stylesheet multiplies the list's date column by, and lengths in pixels that hold text: a
@@ -97,4 +98,16 @@ export function syncTextZoom(card: HTMLElement | null): void {
   const relative = /\dr?(?:em|ex|ch|lh)\b/i.test(column);
   const zoom = column.includes('(') ? '' : relative ? em : enlarged(line.height / LINE_PX);
   write(card, TEXT_ZOOM, zoom);
+}
+
+/**
+ * A CSS length that holds text, in pixels and in step with how large the text is drawn.
+ *
+ * @param length - The length
+ * @param area - An element in the card, which it is read in
+ * @returns The pixels, or null for one that is none by itself, as a percentage
+ */
+export function textLengthIn(length: string, area: Element): number | null {
+  const px = /^[\d.]+px$/.test(length) ? computedPx(length) : lengthIn(length, area, null);
+  return px && px * (computedPx(getComputedStyle(area).getPropertyValue(TEXT_ZOOM)) || 1);
 }

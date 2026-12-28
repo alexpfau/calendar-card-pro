@@ -1422,11 +1422,12 @@ export class MonthController {
    * Turns to the day being read where the list stops running on and the card's page doesn't hold it, so
    * the form that comes shows that day: to its month, or among weeks to its own week, which the month's
    * first may be weeks away from. A reader need not have come to rest, nor the day's events be there.
+   * Only while a month is drawn: in another layout the day read is that one's to keep.
    *
    * @param day - The day read before the form changed, or null where no list ran
    */
   private _keepReading(day: Date | null): void {
-    if (day === null || this._runs) return;
+    if (day === null || this._runs || this._host.effectiveView() !== 'month') return;
     if (Paging.rangeContains(this._host.pageRange(this._host.pageShown()), day)) return;
     const first = Zone.at(Zone.year(day), Zone.month(day), 1);
     this._host.goToPage(this.monthStartsAtWeek ? day : first);

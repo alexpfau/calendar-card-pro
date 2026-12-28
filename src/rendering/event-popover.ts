@@ -50,6 +50,7 @@ import * as Times from '../interaction/event-times';
 import * as Model from '../interaction/popover-model';
 import { type FoundEvent, eventWindow, findEvent, readEvents } from '../interaction/read-events';
 import * as RRule from '../interaction/rrule';
+import { ANSWER_WAIT, SaveAnswers, refusal } from '../interaction/save-answers';
 import type { AvatarData } from '../todos/avatar';
 import * as Localize from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
@@ -174,10 +175,11 @@ type StringKey = keyof typeof T;
  * What a failed write says when Home Assistant gives no reason. Its own event dialogs show
  * these words, in English in every language, so the popover does too.
  */
-const UNKNOWN_ERROR = 'Unknown error';
+/** What a calendar the popover may write to is called. */
+const nameIn = ({ calendars }: Model.PopoverParams, id: string): string =>
+  calendars.find((calendar) => calendar.id === id)?.name ?? id;
 
 /** How long a save waits to read an event as it stands now, in milliseconds. */
-const SAVE_WAIT = 15000;
 
 /** Why a change is not saved, by the sentence that says so. */
 type SaveProblem =
@@ -327,7 +329,7 @@ function repeatRows(picker: TemplateResult, rest: TemplateResult | typeof nothin
 
 /**
  * The event popover. Home Assistant's dialog manager creates it, hands it `hass`, calls
- * `showDialog` before attaching it, and calls `closeDialog` for Back; the shell it shares with
+ * `showDialog` before attaching it; the shell it shares with
  * the search panel opens, places and closes it (`PopoverShell`).
  */
 export class EventPopover extends Shell.PopoverShell {
@@ -542,9 +544,8 @@ export class EventPopover extends Shell.PopoverShell {
       this._error = undefined;
       this._place = undefined;
       this._openId++;
-      this._wantOpen = true;
+      this._opens();
       this._holdBelow(params);
-      this.requestUpdate();
       return;
     }
     const draft = Model.draftFromParams(params);
@@ -599,11 +600,10 @@ export class EventPopover extends Shell.PopoverShell {
     this._map = undefined;
     this._place = undefined;
     this._openId++;
-    this._wantOpen = true;
+    this._opens();
     // A copy opened from a merged row (`_openCopy`) stays above the Day Panel the row was in.
     if (params.attach === undefined || params.attach !== this._attachedWith)
       this._holdBelow(params);
-    this.requestUpdate();
     void this._loadMap();
   }
 
@@ -653,12 +653,44 @@ export class EventPopover extends Shell.PopoverShell {
    *   save to the event, or while a write is under way, which closes it when done
    */
   public closeDialog(): boolean {
-    if (this._fieldPicker) {
-      this._fieldPicker.picker.closeDialog();
+    // One playing its way out is closed already, for a Back pressed right after the one it had.
+    const picker = this._fieldPicker?.picker;
+    if (picker && !picker.isClosing) {
+      picker.closeDialog();
       return false;
     }
     if (this._asks) return this._backOut();
     return this._leaveNow();
+  }
+
+  /**
+   * Closed over a page that is gone, with whatever was changed and not saved. A save or a delete
+   * already pressed was asked for: its check goes on and the write follows, once, as one does whose
+   * popover another event has opened in. Only what goes wrong with it is said, in Home Assistant's own
+   * notice (`SaveAnswers`).
+   */
+  protected override _abandon(): void {
+    if (this._busy) this._answers?.left(this._cardLanguage);
+    this._answers = undefined;
+    this._openId++;
+    this._checking = undefined;
+    this._phase = 'edit';
+    this._requestClose('discard');
+  }
+
+  /** What the calendars answer to the save or the delete last pressed. */
+  private _answers?: SaveAnswers;
+
+  /** Starts keeping what the calendars answer to a save or a delete. */
+  private _startAnswers(): SaveAnswers {
+    return (this._answers = new SaveAnswers(
+      Localize.getTranslations,
+      (detail) =>
+        this.dispatchEvent(
+          new CustomEvent('hass-notification', { bubbles: true, composed: true, detail }),
+        ),
+      () => this.hass?.config?.version,
+    ));
   }
 
   //---------------------------------------------------------------------------
@@ -988,6 +1020,7 @@ export class EventPopover extends Shell.PopoverShell {
     if (!params || !draft || !hass) return;
 
     const openId = this._openId;
+    const answers = this._startAnswers();
     const focused = this._focused;
     const from = this._phase;
     this._phase = 'saving';
@@ -1012,9 +1045,12 @@ export class EventPopover extends Shell.PopoverShell {
       if (stop.signal.aborted) return;
       const held = openId === this._openId;
       if (held) this._checking = undefined;
-      // Outdated meanwhile, it closes without writing, as it would have before Save (`updated`).
-      if (this._outdated || Zone.currentRevision() !== revision) {
+      // Outdated meanwhile, it closes without writing, as it would have before Save (`updated`). Left
+      // behind it can't be, but its times, read in another zone, would move the event all the same.
+      const moved = Zone.currentRevision() !== revision;
+      if (moved || (held && this._outdated)) {
         if (held) this._phase = 'edit';
+        else answers.notWritten((words) => words.eventUnchecked);
         return;
       }
       if (problem) {
@@ -1022,7 +1058,12 @@ export class EventPopover extends Shell.PopoverShell {
         if (problem === 'eventSeriesChanged' || problem === 'eventGone') {
           params.updated(params.calendarId);
         }
-        if (!held) return;
+        if (!held) {
+          answers.notWritten((words) =>
+            words[problem].replace('{choice}', () => this._t('thisEvent')),
+          );
+          return;
+        }
         this._phase = 'edit';
         this._error = this._card(problem).replace('{choice}', () => this._t('thisEvent'));
         this._refocusAfterFailure(focused, openId);
@@ -1034,7 +1075,10 @@ export class EventPopover extends Shell.PopoverShell {
           merged.both.map((field) => [field, Model.fieldValue(now, field)] as const),
         );
         if ([...there].some(([field, value]) => over?.get(field) !== value)) {
-          if (!held) return;
+          if (!held) {
+            answers.notWritten((words) => words.eventGone);
+            return;
+          }
           this._conflict = { there, range };
           this._ask('both');
           // The press that saved may be long over by its answer; one meant for Save is not for this.
@@ -1045,24 +1089,31 @@ export class EventPopover extends Shell.PopoverShell {
       }
     }
     if (params.mode === 'event' && draft.calendarId !== params.calendarId) {
-      await this._move(hass, params, saved, original, range, openId, focused);
+      await this._move(hass, params, saved, original, range, openId, focused, answers);
       return;
     }
     // A retry after an add to several goes the same way, so it still names what went unanswered.
     if (params.mode === 'new' && (draft.alsoIn?.length || this._written.size)) {
-      await this._addToSeveral(hass, params, draft, openId, focused);
+      await this._addToSeveral(hass, params, draft, openId, focused, answers);
       return;
     }
     try {
       if (params.mode === 'new') {
-        await Writes.createEvent(hass, draft.calendarId, Model.eventWrite(draft, undefined));
+        const event = Model.eventWrite(draft, undefined);
+        await answers.write(nameIn(params, draft.calendarId), 'add', () =>
+          Writes.createEvent(hass, draft.calendarId, event),
+        );
       } else {
         const entry = params.entry;
         if (!entry?.uid) throw new Error('The event has no identifier to save it by');
-        await Writes.updateEvent(
-          hass,
-          { entityId: params.calendarId, uid: entry.uid, recurrenceId: entry.recurrence_id, range },
-          Model.eventWrite(saved, original, entry.recurrence_id ? range : undefined),
+        const { uid, recurrence_id: recurrenceId } = entry;
+        const event = Model.eventWrite(saved, original, recurrenceId ? range : undefined);
+        await answers.write(nameIn(params, params.calendarId), 'change', () =>
+          Writes.updateEvent(
+            hass,
+            { entityId: params.calendarId, uid, recurrenceId, range },
+            event,
+          ),
         );
       }
     } catch (error) {
@@ -1080,7 +1131,7 @@ export class EventPopover extends Shell.PopoverShell {
       }
       if (openId !== this._openId) return;
       this._phase = 'edit';
-      this._error = Writes.writeErrorMessage(error) ?? UNKNOWN_ERROR;
+      this._error = refusal(error);
       this._refocusAfterFailure(focused, openId);
       return;
     }
@@ -1119,7 +1170,7 @@ export class EventPopover extends Shell.PopoverShell {
   ): Promise<{ now?: Model.Draft; problem?: SaveProblem }> {
     const series = Model.changesSeries(entry, range);
     const parts = series && entry?.recurrence_id;
-    const until = Date.now() + SAVE_WAIT;
+    const until = Date.now() + ANSWER_WAIT;
     const rows: Types.CalendarEventData[] = [];
     const alone: Types.CalendarEventData[] = [];
     let found: FoundEvent | undefined;
@@ -1189,6 +1240,7 @@ export class EventPopover extends Shell.PopoverShell {
    * @param draft - The draft, naming its calendars
    * @param openId - The open this add belongs to
    * @param focused - What had the focus as the save began (`_refocusAfterFailure`)
+   * @param answers - Keeps what the calendars answer
    */
   private async _addToSeveral(
     hass: Types.Hass,
@@ -1196,10 +1248,17 @@ export class EventPopover extends Shell.PopoverShell {
     draft: Model.Draft,
     openId: number,
     focused: HTMLElement | null,
+    answers: SaveAnswers,
   ): Promise<void> {
     const ids = Model.draftCalendars(draft).filter((id) => !this._written.has(id));
+    const before = this._unanswered;
     const event = Model.eventWrite(draft, undefined);
-    const results = await Promise.allSettled(ids.map((id) => Writes.createEvent(hass, id, event)));
+    before.forEach((id) => answers.doubt(nameIn(params, id)));
+    const results = await Promise.allSettled(
+      ids.map((id) =>
+        answers.write(nameIn(params, id), 'addAmong', () => Writes.createEvent(hass, id, event)),
+      ),
+    );
     const added: string[] = [];
     const unanswered: string[] = [];
     const refused = new Map<string, string[]>();
@@ -1214,17 +1273,19 @@ export class EventPopover extends Shell.PopoverShell {
         unanswered.push(id);
         return;
       }
-      const reason = Writes.writeErrorMessage(result.reason) ?? UNKNOWN_ERROR;
+      const reason = refusal(result.reason);
       refused.set(reason, [...(refused.get(reason) ?? []), id]);
     });
-    this._written = new Set([...this._written, ...added, ...unanswered]);
-    this._unanswered = [...this._unanswered, ...unanswered];
+    const unsure = [...before, ...unanswered];
+    // Another event may have opened in it since, whose own add hasn't been written.
+    if (openId === this._openId) {
+      this._written = new Set([...this._written, ...added, ...unanswered]);
+      this._unanswered = unsure;
+    }
     if (added.length) params.updated(...added);
     unanswered.forEach((id) => params.unconfirmed?.(id));
     // A calendar an earlier try left unanswered is still named once the rest are added.
-    const doubts = params.calendars
-      .map((calendar) => calendar.id)
-      .filter((id) => this._unanswered.includes(id));
+    const doubts = params.calendars.map(({ id }) => id).filter((id) => unsure.includes(id));
     if (!doubts.length && !refused.size) {
       if (openId === this._openId) this._finish();
       return;
@@ -1276,6 +1337,7 @@ export class EventPopover extends Shell.PopoverShell {
    * @param range - For a repeating event, which occurrences
    * @param openId - The open this move belongs to
    * @param focused - What had the focus as the save began (`_refocusAfterFailure`)
+   * @param answers - Keeps what the calendars answer
    */
   private async _move(
     hass: Types.Hass,
@@ -1285,6 +1347,7 @@ export class EventPopover extends Shell.PopoverShell {
     range: Writes.RecurrenceRange | undefined,
     openId: number,
     focused: HTMLElement | null,
+    answers: SaveAnswers,
   ): Promise<void> {
     const entry = params.entry;
     const from = params.calendarId;
@@ -1298,20 +1361,20 @@ export class EventPopover extends Shell.PopoverShell {
       if (scoped === 'THISANDFUTURE' && !Model.seriesMovable(event.rrule)) {
         throw new Error('This series cannot be moved from here on');
       }
-      await Writes.createEvent(hass, draft.calendarId, event);
+      await answers.write(nameIn(params, draft.calendarId), 'add', () =>
+        Writes.createEvent(hass, draft.calendarId, event),
+      );
       added = true;
-      await Writes.deleteEvent(hass, {
-        entityId: from,
-        uid: entry.uid,
-        recurrenceId: entry.recurrence_id,
-        range: scoped,
-      });
+      const { uid, recurrence_id: recurrenceId } = entry;
+      await answers.write(nameIn(params, from), 'change', () =>
+        Writes.deleteEvent(hass, { entityId: from, uid, recurrenceId, range: scoped }),
+      );
     } catch (error) {
       Logger.warn('Event popover: moving failed', error);
       if (added) params.updated(draft.calendarId);
       if (openId !== this._openId) return;
       this._phase = 'edit';
-      this._error = Writes.writeErrorMessage(error) ?? UNKNOWN_ERROR;
+      this._error = refusal(error);
       // Added but not deleted: the event is in both calendars, and the copy added cannot be
       // reached from here, so nothing more is offered that would write it a third time.
       if (added) this._settle(draft);
@@ -1359,22 +1422,26 @@ export class EventPopover extends Shell.PopoverShell {
     if (this._busy || !params || !entry?.uid || !hass) return;
 
     const openId = this._openId;
+    const answers = this._startAnswers();
     this._deleting = true;
     this._phase = 'saving';
     this._error = undefined;
     try {
-      await Writes.deleteEvent(hass, {
-        entityId: params.calendarId,
-        uid: entry.uid,
-        recurrenceId: entry.recurrence_id,
-        range: entry.recurrence_id ? range : undefined,
-      });
+      const { uid, recurrence_id: recurrenceId } = entry;
+      await answers.write(nameIn(params, params.calendarId), 'change', () =>
+        Writes.deleteEvent(hass, {
+          entityId: params.calendarId,
+          uid,
+          recurrenceId,
+          range: recurrenceId ? range : undefined,
+        }),
+      );
     } catch (error) {
       Logger.warn('Event popover: deleting failed', error);
       if (openId !== this._openId) return;
       this._deleting = false;
       this._phase = 'delete';
-      this._error = Writes.writeErrorMessage(error) ?? UNKNOWN_ERROR;
+      this._error = refusal(error);
       return;
     }
     params.updated(params.calendarId);

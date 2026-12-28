@@ -25,12 +25,20 @@ import type { RowPlace } from './list-columns-controller';
 import * as MonthRender from './month';
 import type { MonthController } from './month-controller';
 import type { PagesController } from './pages-controller';
+import type { StepPlace } from './swipe-controller';
 import * as Toolbar from './toolbar';
-import { type Opened, hearEscape, ignoreEscape, leaveOnEscape, renderWayBack } from './way-back';
+import {
+  type Opened,
+  type WayBackForm,
+  hearEscape,
+  ignoreEscape,
+  leaveOnEscape,
+  renderWayBack,
+} from './way-back';
 import { TIMING, UI } from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
-import { type HistoryDay, dayHistory, handsDialogLevels } from '../interaction/day-history';
+import { type HistoryDay, dayHistory } from '../interaction/day-history';
 import * as Localize from '../translations/localize';
 import { computedPx } from '../utils/content-box';
 import * as Dates from '../utils/dates';
@@ -100,8 +108,6 @@ export interface OpenedDayHost {
   /** The view behind the day, and what the switcher calls it. */
   layoutView(): Types.EffectiveView;
   layoutName(): string;
-  /** Whether this is the card opened full size, a dialog of Home Assistant's. */
-  inFullSize(): boolean;
   /** Whether the page Month is on is the day's own month (`month-controller.ts`). */
   monthHolds(day: Date): boolean;
   /** Has Year show the year that holds a day, with the day in view. */
@@ -120,10 +126,10 @@ export interface OpenedDayHost {
     focusRinged?: boolean,
     returnToAnchor?: boolean,
   ): void;
-  /** Whether the to-do sidebar is drawn beside the days. */
-  drawsSidebar(): boolean;
+  /** What stands under the toolbar's row (`SwipeController.body`). */
+  bodyDrawn(): Element | null;
   /** Plays the step into a day or out of one over what is drawn now (`SwipeController.playStep`). */
-  playStep(into: boolean, at: Point | null, dockWas: boolean): void;
+  playStep(into: boolean, at: StepPlace | null, stood: Element | null): void;
   /** The card's shadow root, from its first time on the page on. */
   renderRoot(): HTMLElement | DocumentFragment | undefined;
   requestUpdate(): void;
@@ -132,17 +138,11 @@ export interface OpenedDayHost {
   weatherForecasts(): Types.WeatherForecasts;
 }
 
-/** A step into a day or out of it: where it grows from, or settles around, and whether the sidebar was drawn. */
+/** A step into a day or out of it: where it grows from, or settles around, and what stood there before. */
 interface Step {
   readonly into: boolean;
-  at: Point | null;
-  readonly dock: boolean;
-}
-
-/** A place in the events area, in its own pixels. */
-interface Point {
-  readonly x: number;
-  readonly y: number;
+  at: StepPlace | null;
+  readonly stood: Element | null;
 }
 
 /** Where focus goes once the card has drawn what it was asked for. */
@@ -209,7 +209,7 @@ export class OpenedDayController {
   private _due: Step | null = null;
 
   /** What was pressed for a day, where it stood: the browser's Forward opens it from there again. */
-  private _cameFrom: { readonly day: string; readonly at: Point | null } | null = null;
+  private _cameFrom: { readonly day: string; readonly at: StepPlace | null } | null = null;
 
   /**
    * Whether the day on screen is the one that was opened, which is said with what it is, by what takes
@@ -235,8 +235,6 @@ export class OpenedDayController {
   /** This card's day, to the browser's history (`day-history.ts`). */
   readonly inHistory: HistoryDay = {
     isConnected: () => this._host.isConnected(),
-    inFullSize: () => this._host.inFullSize(),
-    dialogLevels: () => handsDialogLevels(this._host.hass()?.config?.version),
     showAgain: () => {
       if (!this.dayIsOpen && this._last) this._open(this._last, false);
     },
@@ -363,7 +361,7 @@ export class OpenedDayController {
     const again = this._cameFrom?.day === key ? this._cameFrom.at : null;
     const at = from ? this._placeOf(from) : again;
     this._cameFrom = { day: key, at };
-    this._step = { into: true, at, dock: this._host.drawsSidebar() };
+    this._step = { into: true, at, stood: this._host.bodyDrawn() };
     if (this._host.layoutView() === 'year') this._host.yearOpensDay(from);
     this._onScreen = false;
     this._broughtTo = null;
@@ -418,10 +416,10 @@ export class OpenedDayController {
 
   /** Goes back, drawn first: what the browser's history owes for it is the caller's. */
   private _leave(keyboard: boolean): boolean {
-    const dock = this._host.drawsSidebar();
+    const stood = this._host.bodyDrawn();
     const day = this._close();
     if (!day) return false;
-    this._step = { into: false, at: null, dock };
+    this._step = { into: false, at: null, stood };
     this.revealDay(day, keyboard);
     this._returned = { page: this._pages.pageRequested, view: this._host.layoutName() };
     this._pages.sayDates();
@@ -787,31 +785,38 @@ export class OpenedDayController {
    */
   dayHeading(
     short: boolean,
-    step?: HeadingStep & { readonly wraps: boolean; readonly tight: boolean },
+    step?: HeadingStep & {
+      readonly wraps: boolean;
+      readonly tight: boolean;
+      readonly doubled?: boolean;
+      readonly over?: number;
+    },
   ): Toolbar.MonthHeading | undefined {
     const day = this.dayAsked;
     if (!day) return undefined;
     const now = new Date();
     const language = this._host.effectiveLanguage();
-    const shortest = Paging.dayHeadings(language, 'short', now, day);
+    const form = step && step.month !== 'long' ? step.month : short ? 'short' : 'long';
     const range = MonthRender.monthDayTitle(day, language);
     const said = this._opening ? this._openedWords(day, language) : range;
     return {
-      text: Paging.dayHeadingParts(day, language, short ? 'short' : 'long', now),
-      ...(short && {
+      text: Paging.dayHeadingParts(day, language, form, now),
+      ...(form !== 'long' && {
         spoken: Paging.monthHeadingText(Paging.dayHeadingParts(day, language, 'long', now)),
       }),
       reserve: [],
       full: Paging.dayHeadings(language, 'long', now, day),
-      short,
-      // A day has no shorter form than the short one.
-      shorter: [shortest, shortest],
-      ...(step && { wraps: step.wraps, tight: step.tight }),
+      short: form !== 'long',
+      shorter: [
+        Paging.dayHeadings(language, 'short', now, day),
+        Paging.dayHeadings(language, 'bare', now, day),
+      ],
+      ...(step && { wraps: step.wraps, tight: step.tight, doubled: step.doubled }),
       range,
       said,
       unsaid: this._pages.datesUnsaid(said),
       languageMark: TextDirection.languageMark(language, this._host.hass()),
-      after: this._facts(day, language),
+      after: this._facts(day, language, step?.over),
     };
   }
 
@@ -849,9 +854,10 @@ export class OpenedDayController {
    *
    * @param day - The day
    * @param language - The card's language
+   * @param over - The room the row leaves it, once that is measured (`heading-fit.ts` › `openedStep`)
    * @returns The line, or undefined where there is nothing to say
    */
-  private _facts(day: Date, language: string): TemplateResult | undefined {
+  private _facts(day: Date, language: string, over?: number): TemplateResult | undefined {
     const config = this.dayConfig;
     if (!config) return undefined;
     const weather = Leaves.renderDateWeather(day, config, this._host.weatherForecasts());
@@ -865,7 +871,8 @@ export class OpenedDayController {
           );
     const secondary = MonthRender.monthDaySecondary(day, language, config);
     if (weather === nothing && week === null && !secondary) return undefined;
-    return html`<div class="day-facts">
+    const room = over === undefined ? nothing : `max-width: ${Math.max(0, over).toFixed(2)}px`;
+    return html`<div class="day-facts" style=${room}>
       ${weather}${week === null ? nothing : html`<div class="week-number">${week}</div>`}${
         secondary ? html`<span class="day-facts-date">${secondary.text}</span>` : nothing
       }
@@ -898,18 +905,17 @@ export class OpenedDayController {
   /**
    * The way back.
    *
-   * @param inRow - Where it stands (`renderWayBack`)
-   * @param alone - Whether that is in the mode button's place
-   * @param headed - Whether a heading over it says the day
+   * @param form - How it is drawn (`renderWayBack`)
+   * @param headed - Whether a heading beside it says the day
    * @returns The button, or undefined while no day is open
    */
-  wayBack(inRow: boolean, alone = false, headed = true): TemplateResult | undefined {
+  wayBack(form: WayBackForm, headed: boolean): TemplateResult | undefined {
     if (!this.dayIsOpen) return undefined;
     const back = this._host.haString('ui.common.back');
     // It has focus as the day opens, and says it; one turned to since the heading says, where drawn.
     const day = this._opening || !headed ? this.dayAsked : null;
     const says = day ? this._openedWords(day, this._host.effectiveLanguage()) : undefined;
-    return renderWayBack(this._opened, this._host.layoutName(), inRow, back, alone, says);
+    return renderWayBack(this._opened, this._host.layoutName(), form, back, says);
   }
 
   /**
@@ -1004,15 +1010,16 @@ export class OpenedDayController {
     const step = this._due;
     if (!step) return;
     this._due = null;
-    if (this.dayIsOpen === step.into) this._host.playStep(step.into, step.at, step.dock);
+    if (this.dayIsOpen === step.into) this._host.playStep(step.into, step.at, step.stood);
   }
 
   /**
    * The middle of something in the events area, or the nearest place in it where it lies outside. A line
    * as wide as its list has its words at its start.
    */
-  private _placeOf(element: HTMLElement): Point | null {
+  private _placeOf(element: HTMLElement): StepPlace | null {
     const area = this._area?.getBoundingClientRect();
+    const card = this._card?.getBoundingClientRect();
     const box = element.getBoundingClientRect();
     if (!area || area.width <= 0 || box.width <= 0) return null;
     const within = (at: number, size: number) => Math.round(Math.min(Math.max(at, 0), size));
@@ -1021,6 +1028,7 @@ export class OpenedDayController {
     return {
       x: within(x - area.left, area.width),
       y: within((box.top + box.bottom) / 2 - area.top, area.height),
+      days: { left: area.left - (card?.left ?? 0), top: area.top - (card?.top ?? 0) },
     };
   }
 

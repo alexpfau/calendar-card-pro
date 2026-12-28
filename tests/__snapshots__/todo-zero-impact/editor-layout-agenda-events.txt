@@ -145,6 +145,13 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #text "\n          "
               #comment ""
               #comment ""
+              <button type="button" class="mode-choice" data-focus="mode:column_list" aria-pressed="false">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "Column List"
+                #text "\n          "
+              #comment ""
+              #comment ""
               <button type="button" class="mode-choice" data-focus="mode:day_cards" aria-pressed="false">
                 #text "\n            "
                 #comment "?lit$#$"
@@ -418,7 +425,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:time_position" data-field="events:time_position" aria-expanded="false" aria-label="Time Position, List · Day Cards, Below the title">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:time_position" data-field="events:time_position" aria-expanded="false" aria-label="Time Position, List · Column List · Day Cards, Below the title">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -467,7 +474,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "List · Day Cards"
+                      #text "List · Column List · Day Cards"
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -945,7 +952,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:title_max_lines" data-field="events:title_max_lines" aria-expanded="false" aria-label="Title Line Limit, List · Day Cards, 0">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:title_max_lines" data-field="events:title_max_lines" aria-expanded="false" aria-label="Title Line Limit, List · Column List · Day Cards, 0">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -994,7 +1001,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "List · Day Cards"
+                      #text "List · Column List · Day Cards"
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -1021,7 +1028,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #comment "?lit$#$"
                 <div class="setting-control">
                   #comment "?lit$#$"
-                  <div class="field" tabindex="-1" role="group" data-field="events:scroll_long_titles" aria-label="Scroll Long Titles, List · Day Cards, Default" aria-describedby="help-events_scroll_long_titles">
+                  <div class="field" tabindex="-1" role="group" data-field="events:scroll_long_titles" aria-label="Scroll Long Titles, List · Column List · Day Cards, Default" aria-describedby="help-events_scroll_long_titles">
                     #text "\n      "
                     #comment "?lit$#$"
                     <ha-form class="field-form" data-hass="steady">
@@ -1066,7 +1073,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "List · Day Cards"
+                      #text "List · Column List · Day Cards"
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -1114,7 +1121,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:event_icon_vertical_alignment" data-field="events:event_icon_vertical_alignment" aria-expanded="false" aria-label="Icon Alignment, List · Day Cards, Top">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:event_icon_vertical_alignment" data-field="events:event_icon_vertical_alignment" aria-expanded="false" aria-label="Icon Alignment, List · Column List · Day Cards, Top">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -1156,7 +1163,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "List · Day Cards"
+                      #text "List · Column List · Day Cards"
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -1178,7 +1185,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:allday_badge_position" data-field="events:allday_badge_position" aria-expanded="false" aria-label="All-Day Badge, List · Day Cards, Off">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:allday_badge_position" data-field="events:allday_badge_position" aria-expanded="false" aria-label="All-Day Badge, List · Column List · Day Cards, Off">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -1227,7 +1234,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "List · Day Cards"
+                      #text "List · Column List · Day Cards"
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -1277,7 +1284,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #comment "?lit$#$"
                 <div class="setting-control">
                   #comment "?lit$#$"
-                  <div class="field" tabindex="-1" role="group" data-field="events:show_single_allday_time" aria-label="Show Time For All-Day Events, List · Day Cards, Default" aria-describedby="help-events_show_single_allday_time">
+                  <div class="field" tabindex="-1" role="group" data-field="events:show_single_allday_time" aria-label="Show Time For All-Day Events, List · Column List · Day Cards, Default" aria-describedby="help-events_show_single_allday_time">
                     #text "\n      "
                     #comment "?lit$#$"
                     <ha-form class="field-form" data-hass="steady">
@@ -1322,7 +1329,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "List · Day Cards"
+                      #text "List · Column List · Day Cards"
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -1541,7 +1548,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:time_icon_size" data-field="events:time_icon_size" aria-expanded="false" aria-label="Time Icon Size, List · Day Cards, 14px">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:time_icon_size" data-field="events:time_icon_size" aria-expanded="false" aria-label="Time Icon Size, List · Column List · Day Cards, 14px">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -1583,7 +1590,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "List · Day Cards"
+                      #text "List · Column List · Day Cards"
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -1605,7 +1612,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:time_max_lines" data-field="events:time_max_lines" aria-expanded="false" aria-label="Time Line Limit, List · Day Cards, 0">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:time_max_lines" data-field="events:time_max_lines" aria-expanded="false" aria-label="Time Line Limit, List · Column List · Day Cards, 0">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -1647,7 +1654,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "List · Day Cards"
+                      #text "List · Column List · Day Cards"
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -1694,7 +1701,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #comment "?lit$#$"
                 <div class="setting-control">
                   #comment "?lit$#$"
-                  <div class="field" tabindex="-1" role="group" data-field="events:show_location_allday" aria-label="Show Location For All-Day Events, List · Day Cards, Default">
+                  <div class="field" tabindex="-1" role="group" data-field="events:show_location_allday" aria-label="Show Location For All-Day Events, List · Column List · Day Cards, Default">
                     #text "\n      "
                     #comment "?lit$#$"
                     <ha-form class="field-form" data-hass="steady">
@@ -1732,7 +1739,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "List · Day Cards"
+                      #text "List · Column List · Day Cards"
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -1754,7 +1761,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:location_country_mode" data-field="events:location_country_mode" aria-expanded="false" aria-label="Country Names, List · Day Cards, Keep Them">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:location_country_mode" data-field="events:location_country_mode" aria-expanded="false" aria-label="Country Names, List · Column List · Day Cards, Keep Them">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -1796,7 +1803,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "List · Day Cards"
+                      #text "List · Column List · Day Cards"
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -1818,7 +1825,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:location_font_size" data-field="events:location_font_size" aria-expanded="false" aria-label="Location Font Size, List · Day Cards, 12px">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:location_font_size" data-field="events:location_font_size" aria-expanded="false" aria-label="Location Font Size, List · Column List · Day Cards, 12px">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -1860,7 +1867,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "List · Day Cards"
+                      #text "List · Column List · Day Cards"
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -1882,7 +1889,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:location_color" data-field="events:location_color" aria-expanded="false" aria-label="Location Color, List · Day Cards, Secondary Text">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:location_color" data-field="events:location_color" aria-expanded="false" aria-label="Location Color, List · Column List · Day Cards, Secondary Text">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -1924,7 +1931,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "List · Day Cards"
+                      #text "List · Column List · Day Cards"
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -1946,7 +1953,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:location_icon_size" data-field="events:location_icon_size" aria-expanded="false" aria-label="Location Icon Size, List · Day Cards, 14px">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:location_icon_size" data-field="events:location_icon_size" aria-expanded="false" aria-label="Location Icon Size, List · Column List · Day Cards, 14px">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -1988,7 +1995,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "List · Day Cards"
+                      #text "List · Column List · Day Cards"
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -2010,7 +2017,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:location_max_lines" data-field="events:location_max_lines" aria-expanded="false" aria-label="Location Line Limit, List · Day Cards, 0">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:location_max_lines" data-field="events:location_max_lines" aria-expanded="false" aria-label="Location Line Limit, List · Column List · Day Cards, 0">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -2052,7 +2059,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "List · Day Cards"
+                      #text "List · Column List · Day Cards"
                   #comment ""
                   #text "\n  "
                 #text "\n    "

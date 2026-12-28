@@ -162,6 +162,14 @@
  * every record and in the rebuilt one (`reconfigured-from-a-list`) by hand. The laned records'
  * headers draw a name and its initials, whose box and place in the DOM are as they were.
  *
+ * A dialog of the card's having its own step in the browser's history moves, in the three cases
+ * that open one, activity alone: `event-popover-open`, `day-panel-open` and `overlay-open` step
+ * back over it as it closes, one timer set and cleared again, and full size no longer listens for
+ * `location-changed` itself, as the history does so once for every dialog on the page. Those
+ * listeners are the page's rather than a card's, so they are there before the first card is
+ * recorded (`useCards`). A panel playing its way out also listens until it is gone for its page
+ * being left, which cuts that short: two listeners added and removed again, in `day-panel-open`.
+ *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  *
  * Every profile has a color (DESIGN A22). The cards here write `entities: [calendar.anna,
@@ -435,6 +443,11 @@
  * List's columns that scroll on without an end (backlog item 989) change the card's stylesheet
  * fingerprint alone in every card's record. The editor's page of List's sizes has their setting, Scroll
  * Through Dates, and the search one row more for it in each workspace.
+ *
+ * Column List becoming a mode (backlog item 1013) changes one line of the cards' records: the menu says
+ * that it needs a wider card, where that was List in Columns. The editor's bar on Agenda's topics and its
+ * lists of modes have it, How It Opens a section for its two settings, which leave the page of sizes with
+ * the height in one column, and a setting that List and Day Cards read says that it reads it too.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

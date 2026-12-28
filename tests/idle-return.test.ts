@@ -256,7 +256,6 @@ describe('a card nobody touches', () => {
       ['mode.month', 'weeks'],
       ['count.weeks', 3],
       ['lanes', true],
-      ['columns', true],
       ['surface', 'todos'],
       ['sidebarOpen', true],
       ['sidebarMode', 'today'],

@@ -764,7 +764,7 @@ describe('initialAnswers', () => {
       })),
       weather: '',
       layout: 'agenda',
-      mode: 'list',
+      mode: 'column_list',
       toolbar: true,
       eventDetails: true,
       // Its card opens full size on a tap, which its days take too.
@@ -823,7 +823,7 @@ describe('answersForStory', () => {
       removed: [{ key: 0, id: 'anna', name: '', sources: ['calendar.anna'] }],
       weather: 'weather.cabin',
       layout: 'agenda',
-      mode: 'list',
+      mode: 'column_list',
       toolbar: false,
       eventDetails: false,
       dayTap: 'card',

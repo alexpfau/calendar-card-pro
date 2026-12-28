@@ -1439,7 +1439,7 @@ describe('the motion of a swipe', () => {
       { transform: 'translateX(20px)', opacity: 0.25 },
       { transform: 'translateX(0)', opacity: 1 },
     ]);
-    expect(asked[0].options).toEqual({ duration: 220, easing: 'ease-out' });
+    expect(asked[0].options).toEqual({ duration: 220, easing: 'ease-out', fill: 'backwards' });
 
     // The layout already drawn changes nothing, and fades nothing.
     await pick(card, 'month');

@@ -28,6 +28,8 @@ export interface YearControllerHost {
   /** The card's own width, its lists' among it. */
   cardPx(): number;
   cardRightToLeft(): boolean;
+  /** Whether a change of view is still on its way in (`SwipeController.moves`). */
+  viewArrives(): boolean;
   config(): Types.Config;
   effectiveLanguage(): string;
   eventsTappable(): boolean;
@@ -141,6 +143,7 @@ export class YearController {
       todosIn: () => this._host.todosIn(),
       todosSay: (start, days) => this._host.daysTodosSay(start, days),
       rightToLeft: () => this._host.cardRightToLeft(),
+      arrives: () => this._host.viewArrives(),
       enterDay: (day, cell) => this._host.pressMonthCell(day, cell, true),
       armDay: (cell) => this._host.setSpaceArmedOn(cell),
       listEvents: (events, title, from, anchor) =>

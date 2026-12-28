@@ -50,8 +50,7 @@ overlay:
     add_event: true
     search: true
 agenda:
-  list:
-    columns: auto
+  mode: column_list
 month:
   mode: weeks
 todos:
@@ -105,17 +104,17 @@ While the dashboard is being edited, and in the editor's preview, the card opens
 
 ## 🧭 What It Adds
 
-| Editor                            | YAML                                                                                 | What it adds                                                                                         |
-| --------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| Agenda › How It Opens             | `days_to_show: 3`                                                                    | Today and the next two days                                                                          |
-| Agenda › Size & Spacing, for List | `agenda → list → columns: auto`                                                      | Nothing in a narrow column; on a wide card the days run on side by side, scrolling on past the three |
-| Card & Header › Toolbar           | `legend`, `add_event`, `refresh` and `search` off, `overlay: true`                   | The layout switcher, the button for full size and the arrows, so a narrow column has room for them   |
-| Taps & Refresh                    | `tap_action → action: overlay`                                                       | A press anywhere but on an event opens the card full size too                                        |
-| Full-Size Settings                | `overlay → view: month`, `overlay → toolbar`: `legend: chips`, `add_event`, `search` | Full size opens in Month, with a button for each profile, adding and search                          |
-| Profiles · Which Events           | each profile's `person` and `color`, `filter_duplicates`, `duplicate_accent_color`   | A face and a color per [profile](/features/people); a plan in several calendars once, in gold        |
-| To-do                             | `todos → show_completed: false`                                                      | A to-do checked off leaves the column                                                                |
-| Layout Defaults › Size & Spacing  | `event_gap: 4px`                                                                     | A box for each event                                                                                 |
-| Month › How It Opens              | `month → mode: weeks`                                                                | [The coming weeks](/features/month-view#weeks), in the column and at full size                       |
+| Editor                           | YAML                                                                                 | What it adds                                                                                         |
+| -------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Agenda › How It Opens            | `days_to_show: 3`                                                                    | Today and the next two days                                                                          |
+| Agenda › How It Opens            | `agenda → mode: column_list`                                                         | Nothing in a narrow column; on a wide card the days run on side by side, scrolling on past the three |
+| Card & Header › Toolbar          | `legend`, `add_event`, `refresh` and `search` off, `overlay: true`                   | The layout switcher, the button for full size and the arrows, so a narrow column has room for them   |
+| Taps & Refresh                   | `tap_action → action: overlay`                                                       | A press anywhere but on an event opens the card full size too                                        |
+| Full-Size Settings               | `overlay → view: month`, `overlay → toolbar`: `legend: chips`, `add_event`, `search` | Full size opens in Month, with a button for each profile, adding and search                          |
+| Profiles · Which Events          | each profile's `person` and `color`, `filter_duplicates`, `duplicate_accent_color`   | A face and a color per [profile](/features/people); a plan in several calendars once, in gold        |
+| To-do                            | `todos → show_completed: false`                                                      | A to-do checked off leaves the column                                                                |
+| Layout Defaults › Size & Spacing | `event_gap: 4px`                                                                     | A box for each event                                                                                 |
+| Month › How It Opens             | `month → mode: weeks`                                                                | [The coming weeks](/features/month-view#weeks), in the column and at full size                       |
 
 [Full size](/features/actions#opening-the-card-full-size) is the same card over the dashboard. Close it, and the card in the column is as it was.
 

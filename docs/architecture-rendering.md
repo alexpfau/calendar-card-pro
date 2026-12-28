@@ -330,18 +330,17 @@ where that is see-through, as the menus are (`surface.ts`).
   `--calendar-card-ground-under`, which the card's own ground then lies over, so nothing stands out
   inside it. An opaque theme's window is left to the stylesheet.
 
-## 📰 List in Columns
+## 📰 Column List
 
-`agenda.list.columns` lets a wide List run its days in columns. `rendering/list-columns-controller.ts`
+`agenda.mode: column_list` runs List's days in columns. `rendering/list-columns-controller.ts`
 measures the days where they stand, `utils/list-columns.ts` decides on those heights alone what goes
-where, and `rendering/list-columns.ts` draws it, List's own rows throughout (`renderDay`). A card
-without the option draws what it always has until its viewer picks List in Columns; only a card
-whose menu could offer that makes a controller, which measures nothing but whether they fit. That choice is a pick beside the modes (`Picks.columns`), kept out of the
-configuration drawn but for List's lanes ([Mode Menu](/architecture-toolbar#mode-menu)): the controller
-asks for it (`listColumnsChoice`) and lets the days go to one
-column as on a narrow card, so the row read stays where it was.
+where, and `rendering/list-columns.ts` draws it, List's own rows throughout (`renderDay`). In List a
+card makes a controller only where its menu could offer Column List, and it measures nothing but whether
+the columns fit. A viewer's pick of either, and a card too narrow or too low for the columns, change the
+mode in the configuration drawn ([Mode Menu](/architecture-toolbar#mode-menu)); the controller goes on
+with one column, so the row read stays where it was.
 
-The columns come in two kinds. Kept to pages (`agenda.list.scroll: off`, a limit, `skip_first_events`,
+The columns come in two kinds. Kept to pages (`agenda.column_list.scroll: off`, a limit, `skip_first_events`,
 `latest_first`, no date navigation) they hold the card's page. All others scroll on without an end, which has
 [its own section](#columns-without-an-end); what follows holds for both but where it says so.
 
@@ -438,6 +437,10 @@ weeks use (`month-track.ts` › `MonthTrack`, told by a `TrackLine` that this on
 a right-to-left language). The scroll position is a column's number times that width, so nothing drawn is ever
 measured for it, and it is written by a move of the card's alone, never under a finger.
 
+- **Every column is as wide as the others,** whatever the card's width: `column_width`, larger where the reader's text
+  is (`utils/text-zoom.ts` › `textLengthIn`), and no wider than the card. `columnsIn` counts those that stand whole,
+  which ‹ and › turn by. What is left beside them shows as much of the next as it holds, under the one fade. The mode
+  has a line of its own, `COLUMNS_LINE`: one column and about a third of the next.
 - **Filled outward from one row** (`utils/columns-flow.ts`): downward after it, upward before it. The day the
   card opens on starts a column whichever way it is come to. A column before the reader is drawn once it is full;
   one after may be drawn while more is on its way, since nothing in view moves as it fills.
@@ -662,7 +665,8 @@ state on the card and nowhere else.
   `TIMING.STEP` (`utils/switch-motion.ts` › `step`), as full size grows out of what opened it. Every way
   in and out runs through `_open` and `_leave`, which note the step. It begins right after the draw, in
   the same task (`CalendarCardPro.performUpdate` › `playStep`), so no frame can paint the day at rest
-  first, whatever asked for the draw. A scaled box measures otherwise, so a later draw finds the step held
+  first, whatever asked for the draw. Where the lists beside the calendar come or go with it, they are in
+  what grows or settles. A scaled box measures otherwise, so a later draw finds the step held
   where it ends (`SwipeController.atRest`), and the card draws once more when it is over. Without motion
   the day and the view are simply there, and a full-size card that opens on a day grows by itself.
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
@@ -673,17 +677,25 @@ state on the card and nowhere else.
   [An Opened Day & the Browser's Back](/architecture-interaction#an-opened-day-the-browsers-back).
 
 **The way back** (`way-back.ts`) is one button for the day and for a month opened out of Year. The
-card measures what it takes (`_wayBackRoom`) and draws it before the mode button, in the heading's
-row, where the date's short form and the mode button in full still fit beside it (`_wayBackInRow`);
-the date is then fitted to what is left (`_headingWidthPx`). A narrower card draws it over the
-heading, in the title's place.
+card always draws it in the heading's row, before the mode button, and measures what it takes
+(`_wayBackRoom`) and what else the row holds (`_openedRow`). `heading-fit.ts` › `openedStep` then says
+what gives way: the date's long form, the filter's chips, which scroll or fold in what is left, the
+week number and the forecast, the mode button, whose place the button takes, the spacing, and last the
+button's words, which leaves its arrow. All of it is told from one figure, the room the shortest date
+and the controls leave over (`over`), so nothing is given out twice: the date takes a longer form only
+where the chips fit whole beside it, and the week number and the forecast have what the date and the
+chips leave. Every step is decided by the widest day there can be (`probeWidth`), without the year a
+day of another year has, and by the most any day said since one was opened, so turning from day to day
+never moves the button or changes it. Where not even the arrow fits, the controls stand under the date.
+A day too wide for that line goes on in a second, and every day then keeps two (`doubled`), so turning
+doesn't move them up or down either. Without a toolbar the button stands at the end of the title's line,
+as its arrow where its words would wrap the title (`_syncTitleRoom`).
 
 **A month opened out of Year** (`opened-month.ts`) is a visit, not a pick: Month is drawn through
 `_viewChoice` without being remembered, so a reload finds the year. It holds the choice, the page and
 the scroll place it was opened from, and has a level of its own in the browser's history, under a
 day opened in it. Picking Year in the switcher goes back, picking Month stays, and any other layout,
-a reset, To-do or editing ends it. At full size, where Home Assistant hands a dialog one level at most,
-it has none: Back closes full size, and Escape goes back to the year.
+a reset, To-do or editing ends it.
 
 **A view joins** by what its days carry, so the controller knows no view by name:
 
@@ -844,9 +856,9 @@ arrives, takes the renderer's own path, untouched.
   entry, its rows the sidebar's Overdue section's. In an open Day Panel's head it turns that
   panel's body to the peek instead (`DayPanelHandle.open`), a back button drawn above the head
   through a directive on the panel (`beforeHead`), which adds no node until a page is turned;
-  Escape turns the page back before it closes the panel, and Home Assistant's Back closes the panel
-  with its page: Back has taken the panel's one history entry by then, and an entry of the panel's
-  own would either be skipped by the browser or outlive a reload (`closeDialog`). While the peek is open, the entry keeps its place at its
+  Escape and the browser's Back turn the page back before they close the panel (`_closeInside`), without
+  an entry of its own: the panel stays, and the page goes
+  [forward onto the panel's](/architecture-interaction#a-dialog-the-browsers-back). While the peek is open, the entry keeps its place at its
   last count (`entryHolds` in `calendar.ts`), so the peek keeps its anchor through the last
   check-off, as the sidebar keeps a block's "+N more" line. Its line keeps its place while a
   check-off can still be taken back (`CalendarDay.entryPlace`), so no press moves a line under the
@@ -1001,7 +1013,8 @@ the card's whole body.
   as its form opens and closes, laid out as it ends and clipped meanwhile (`add-row.ts` ›
   `updated`); where it stood is read only on a draw that opens or closes it. A layout, sidebar
   mode or To-dos destination change uses the card's page arrival (`utils/switch-motion.ts`),
-  passed to `todos.js` through the kit. One animation moves the arriving block; no outgoing
+  passed to `todos.js` through the kit. The To-dos view settles its panes from its body's height before
+  its first paint, since the height it knew may be another layout's. One animation moves the arriving block; no outgoing
   copy is retained. The To-dos rail and title menu use their controls' rendered positions:
   different rows slide vertically, and tiles in one row slide horizontally. A change with no
   comparable controls fades in place.

@@ -310,6 +310,8 @@ export interface MonthHeading {
   tight?: boolean;
   /** True where even the shortest leaves the controls beside it no room, which then stand below. */
   wraps?: boolean;
+  /** True where the widest day takes two lines there, which every day then keeps. */
+  doubled?: boolean;
   /** Every month in its shorter forms, measured as {@link full} is, once the full one does not fit. */
   shorter?: ReadonlyArray<ReadonlyArray<MonthHeadingText>>;
   /**
@@ -392,11 +394,8 @@ export interface HeaderToolbar {
   navigation?: DateNavigation;
   /** The mode button before them, where the layout on screen has something to choose. */
   modes?: ModeMenu;
-  /**
-   * The way back from what was opened inside the card, before both; `nothing` where it stands over the
-   * heading for want of room, so that its coming and going leaves the buttons after it as they are.
-   */
-  wayBack?: TemplateResult | typeof nothing;
+  /** The way back from what was opened inside the card, before both. */
+  wayBack?: TemplateResult;
   /**
    * The calendar filter: chips in the middle of the heading row, or, folded, a button leading the
    * action row.
@@ -1226,6 +1225,26 @@ function switcherSide(target: EventTarget | null): SwitchSide | undefined {
 }
 
 /**
+ * The side an entry picked from the collapsed switcher's menu arrives from: where its button would
+ * stand from the one marked, had the card room for both.
+ *
+ * @param switcher - The switcher
+ * @param view - The entry picked
+ * @param button - The collapsed switcher's button, whose reading direction it goes by
+ * @returns Its side, or undefined for the one marked
+ */
+function entrySide(
+  { views, selected }: ViewSwitcher,
+  view: View,
+  button: Element | null | undefined,
+): SwitchSide | undefined {
+  const at = (entry: View) => views.findIndex((option) => option.view === entry);
+  const by = at(view) - at(selected);
+  if (by === 0 || !button) return undefined;
+  return by > 0 !== (getComputedStyle(button).direction === 'rtl') ? 1 : -1;
+}
+
+/**
  * Moves focus between the rows of a toolbar menu with the arrow keys, Home and End, wrapping at
  * either end: the collapsed switcher's and the start group's. Only those keys, and only in the
  * menu: Tab, Enter, Space and Escape keep their native meaning, and every other key reaches Home
@@ -1318,7 +1337,7 @@ function renderCollapsedSwitcher(switcher: ViewSwitcher, returns = false): Templ
     if (!dialog) return;
     Menu.closeMenu(dialog, 'picked', ev.detail > 0);
     if (ev.detail === 0 && opener instanceof HTMLElement) opener.focus({ preventScroll: true });
-    switcher.onSelect(view);
+    switcher.onSelect(view, entrySide(switcher, view, opener));
   };
 
   const shown = switcher.views.find((option) => option.view === switcher.selected);
@@ -1921,6 +1940,7 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
     heading?.short ? 'short-month' : '',
     // Neither fits beside the other at their shortest (`HeadingFit`).
     heading?.wraps ? 'wraps' : '',
+    heading?.doubled ? 'two-lines' : '',
     heading?.tight && toolbar.navigation ? 'tight' : '',
     toolbar.large ? 'large-controls' : '',
   ]
@@ -2026,17 +2046,19 @@ export function toolbarRows(
  * @param title - The title block
  * @param switcher - The minimal switcher, or none
  * @param close - The overlay's Close, or none
+ * @param wayBack - The way back from what was opened inside the card, before both, or none
  * @returns The row
  */
 export function renderTitleRow(
   title: TemplateResult,
   switcher: ViewSwitcher | undefined,
   close?: CloseButton,
+  wayBack?: TemplateResult,
 ): TemplateResult {
   return html`<div class="todo-title-row">
     ${title}
     <div class="todo-title-end card-toolbar">
-      ${switcher ? renderViewSwitcher(switcher, false) : nothing}${close ? renderCloseButton(close) : nothing}
+      ${wayBack ?? nothing}${switcher ? renderViewSwitcher(switcher, false) : nothing}${close ? renderCloseButton(close) : nothing}
     </div>
   </div>`;
 }

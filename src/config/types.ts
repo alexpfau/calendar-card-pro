@@ -784,19 +784,15 @@ export interface ListOverrides extends SharedViewOverrides {
 /** How Day Cards arrange their days: in one row, or in two where one has no room for them. */
 export type DayCardsArrange = 'strip' | 'two_rows';
 
-/** How many columns of days a wide List draws side by side; one where unwritten. */
-export type ListColumns = 'auto' | 1 | 2 | 3 | 4;
-
 /**
- * List's block as the views read it: its overrides, and the two options only v8's `agenda.list`
+ * List's block as the views read it: its overrides, and the options only v8's `agenda.column_list`
  * writes, which `config/v8/runtime.ts` hands over in it.
  */
 export interface ListBlock extends ListOverrides {
-  columns?: ListColumns;
+  /** How wide each of Column List's columns is. */
+  column_width?: string | number;
   /** Whether the columns scroll on past the page, without an end. */
   scroll?: 'auto' | 'off';
-  /** The card's height while it draws one column. */
-  narrow_card_height?: string;
 }
 
 /** How many lines a day of Agenda's Summary takes at most; 0 for as many as it needs. */
@@ -804,10 +800,11 @@ export type SummaryLines = 0 | 1 | 2 | 3;
 
 /**
  * What `config/v8/runtime.ts` hands List in its block beside that, where Agenda is drawn as its
- * Summary: that it is, and `agenda.summary.lines`. No card in an older shape writes them.
+ * Summary or its Column List: which it is, and `agenda.summary.lines`. No card in an older shape writes
+ * them.
  */
 export interface SummaryBlock {
-  mode?: 'summary';
+  mode?: 'summary' | 'column_list';
   lines?: SummaryLines;
 }
 
@@ -2593,8 +2590,9 @@ export interface Hass {
     /** Home Assistant's time zone, as an IANA name; pushed calendar events are written in it. */
     time_zone?: string;
     /**
-     * Home Assistant's version, such as `2026.6.1`. Read by a card with a to-do list alone, which
-     * reads lists from 2023.12 and writes to them from 2024.1 (`todos.js`).
+     * Home Assistant's version, such as `2026.6.1`. Read by a card with a to-do list, which reads
+     * lists from 2023.12 and writes to them from 2024.1 (`todos.js`), and for the notice of a save
+     * left behind (`save-answers.ts`).
      */
     version?: string;
     /** Where the home is, which decides which of two towns of one name the popover maps. */
@@ -2814,6 +2812,12 @@ export interface Translations {
    * the connection dropped (backlog item 861), with `{calendars}` where they go, joined as a list.
    */
   notConfirmedIn: string;
+  /**
+   * The word for the calendars a new event did go to, beside those it did not, where the add form was
+   * left behind with its page, with `{calendars}` where they go, joined as a list. In the form of
+   * `notAddedTo`.
+   */
+  addedTo: string;
   allDay: string;
   multiDay: string;
   /**
@@ -2934,7 +2938,7 @@ export interface Translations {
   modeMonthCount: string;
   /** What each mode shows, in a line under its name. */
   lineList: string;
-  lineListColumns: string;
+  lineColumnList: string;
   lineDayCards: string;
   lineSummary: string;
   lineDay: string;
@@ -2946,8 +2950,8 @@ export interface Translations {
   lineDates: string;
   /** The menu's switch for a lane per person. */
   lanes: string;
-  /** List with its days in columns, a row of its own under List's. */
-  listColumns: string;
+  /** List with its days in columns. */
+  modeColumnList: string;
   /** Before the number of days in the menu, and the button that goes back to the author's. */
   days: string;
   auto: string;

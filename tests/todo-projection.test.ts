@@ -3796,21 +3796,12 @@ describe('the Day Panel', () => {
     await play(card);
     expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
     expect(shown).toEqual([]);
-    // Home Assistant's Back closes it with its page, whose entry it has taken by then, and so does
-    // navigating, the entry still there: neither leaves an entry of the panel's behind (944).
-    const pushed = vi.spyOn(history, 'pushState');
-    for (const state of [{ opensDialog: true }, { dialog: DAY_PANEL_TAG }]) {
-      await openToday(card);
-      await turn();
-      history.replaceState(state, '');
-      expect(panel.closeDialog()).toBe(true);
-      await play(card);
-      expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
-      expect(history.state).toEqual(state);
-    }
-    expect(pushed).not.toHaveBeenCalled();
-    pushed.mockRestore();
-    history.replaceState(null, '');
+    // A page navigated to doesn't wait for it, as a Back does (`dialog-back.test.ts`).
+    await openToday(card);
+    await turn();
+    expect(panel.closeDialog()).toBe(true);
+    await play(card);
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
   });
 
   it('opens the sidebar on a Month of 800 px, which narrows beside it and fades in (backlog item 607)', async () => {

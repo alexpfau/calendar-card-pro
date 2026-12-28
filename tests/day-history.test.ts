@@ -26,22 +26,19 @@ afterEach(() => {
 });
 
 const KEY = 'calendar-card-pro-day';
+const record = (state: unknown) => state as Record<string, unknown>;
 const arrive = () => vi.advanceTimersByTimeAsync(20);
 
 /** A card's day, as the history sees it. */
 class Day implements DayHistory.HistoryDay {
   open = false;
   onPage = true;
-  full = false;
-  levels = true;
   constructor(private readonly _of: DayHistory.DayHistory) {}
   isConnected = () => this.onPage;
-  inFullSize = () => this.full;
-  dialogLevels = () => this.levels;
   showAgain = () => {
     this.open = true;
   };
-  hide = () => {
+  hide: DayHistory.HistoryDay['hide'] = () => {
     this.open = false;
   };
   async press(): Promise<void> {
@@ -57,6 +54,8 @@ class Day implements DayHistory.HistoryDay {
 }
 
 const listeners: Array<[EventTarget, string, EventListenerOrEventListenerObject]> = [];
+
+let loads = 1_700_000_000_000;
 
 /** A page just loaded: a module of its own, which knows no day yet. */
 async function load(): Promise<{ day(): Day; of: DayHistory.DayHistory }> {
@@ -83,6 +82,8 @@ async function load(): Promise<{ day(): Day; of: DayHistory.DayHistory }> {
       add(type, heard, options);
     }) as typeof target.addEventListener);
   }
+  // Another page to the ids of its days, as a reload makes it.
+  Object.defineProperty(performance, 'timeOrigin', { configurable: true, value: (loads += 1) });
   const { dayHistory } = await import('../src/interaction/day-history');
   dayHistory.resume();
   await arrive();
@@ -521,7 +522,7 @@ describe('an opened day in the browser’s history', () => {
     history.pushState({}, '', '/next');
     day.onPage = false;
     expect(page.of.detached(day)).toBe(true);
-    day.hide();
+    day.hide('left');
     await back();
     day.onPage = true;
     page.of.attached(day);
@@ -576,142 +577,193 @@ describe('an opened day in the browser’s history', () => {
     expect(history.index).toBe(2);
   });
 
-  describe('in full size', () => {
-    /** Home Assistant's dialog manager: its entry, and what it asks the dialog as Back is pressed. */
-    const openFull = () => {
-      history.replaceState({ ...(history.state as object), open: false }, '');
-      history.pushState({ dialog: 'calendar-card-pro-dev-overlay', open: true }, '');
-    };
+  describe('with a dialog among the levels', () => {
+    /** A dialog of the card's, which may stay where it is asked. */
+    class Modal extends Day {
+      readonly modal = true;
+      stays = 0;
+      asked: string[] = [];
+      override hide: DayHistory.HistoryDay['hide'] = (asked) => {
+        this.asked.push(asked);
+        if (asked !== 'left' && this.stays > 0) {
+          this.stays -= 1;
+          return false;
+        }
+        this.open = false;
+        return true;
+      };
+    }
 
-    it('is a level of its own, which Back closes before full size', async () => {
-      const page = await load();
-      openFull();
-      const day = page.day();
-      day.full = true;
-      await day.press();
-      expect(history.entries).toHaveLength(4);
-      await back();
-      expect(
-        page.of.frameKeepsOpen(day, (history.state as { dialogData: unknown }).dialogData),
-      ).toBe(true);
-      expect(day.open).toBe(false);
-      await back();
-      expect(page.of.frameKeepsOpen(day, undefined)).toBe(false);
-    });
-
-    it('takes every entry with it as full size closes', async () => {
-      const page = await load();
-      openFull();
-      const day = page.day();
-      day.full = true;
-      await day.press();
-      page.of.frameCloses(day);
-      await arrive();
-      expect(history.index).toBe(1);
-    });
-
-    it('takes no address back that a dialog put into the day’s entry', async () => {
-      const page = await load();
-      openFull();
-      const day = page.day();
-      day.full = true;
-      await day.press();
-      // Home Assistant's More Info replaces the entry of the dialog it opens over.
-      history.replaceState(
-        { dialog: 'ha-more-info-dialog' },
-        '',
-        '/home?more-info-entity-id=sun.sun',
-      );
-      await back();
-      expect(history.search).toBe('');
-    });
-
-    it('takes no step of a frame back as full size closes, before or after its day', async () => {
-      document.body.append(document.createElement('iframe'));
-      const page = await load();
-      openFull();
-      const day = page.day();
-      day.full = true;
-      // Between full size's entry and the day's: the day's own alone is stepped over.
-      history.frameGoesOn();
-      await day.press();
-      page.of.frameCloses(day);
-      await vi.advanceTimersByTimeAsync(5000);
-      expect(history.index).toBe(3);
-
-      // After Back closed the day in it.
-      history.pushState({}, '', '/home');
-      openFull();
-      const other = page.day();
-      other.full = true;
-      await other.press();
-      await back();
-      page.of.frameKeepsOpen(other, (history.state as { dialogData: unknown }).dialogData);
-      history.frameGoesOn();
-      const at = history.index;
-      page.of.frameCloses(other);
-      await vi.advanceTimersByTimeAsync(5000);
-      expect(history.index).toBe(at);
-      expect(history.state).not.toHaveProperty('dialog');
-    });
-
-    it('stays Home Assistant’s dialog where the browser takes no entry for the day', async () => {
-      const page = await load();
-      openFull();
-      const day = page.day();
-      day.full = true;
-      const push = vi.spyOn(history, 'pushState').mockImplementation(() => {
-        throw new Error('SecurityError');
-      });
-      await day.press();
-      push.mockRestore();
-      expect(history.state).toEqual({ dialog: 'calendar-card-pro-dev-overlay', open: true });
-    });
-
-    it('leaves neither entry to come back to where it is gone without closing them itself', async () => {
-      const before = await load();
-      openFull();
-      const day = before.day();
-      day.full = true;
-      await day.press();
-      // Known to lie right under each other, whatever the browser says of its entries.
+    it('steps over those a reload ended at once, whatever the browser says of a frame', async () => {
       vi.stubGlobal('navigator', { userAgent: 'Version/26.0 Safari/605.1.15' });
+      document.body.append(document.createElement('iframe'));
+      const before = await load();
+      await new Modal(before.of).press();
+      await new Modal(before.of).press();
+      expect(history.index).toBe(3);
       await load();
       await arrive();
       expect(history.index).toBe(1);
+    });
 
-      // Closed under an event's own dialog, whose entry is the one the page is on.
-      const page = await load();
-      openFull();
-      const other = page.day();
-      other.full = true;
-      await other.press();
-      history.pushState({ dialog: 'event' }, '');
-      page.of.frameCloses(other);
-      other.onPage = false;
-      history.back();
-      await arrive();
-      await arrive();
+    it('steps over those a reload ended where the browser counted them late', async () => {
+      vi.stubGlobal('navigator', { userAgent: 'Version/26.0 Safari/605.1.15' });
+      document.body.append(document.createElement('iframe'));
+      history.countsLate = true;
+      const before = await load();
+      for (let level = 0; level < 3; level += 1) {
+        await new Modal(before.of).press();
+        await vi.advanceTimersByTimeAsync(100);
+      }
+      expect(history.index).toBe(4);
+      await load();
       await arrive();
       expect(history.index).toBe(1);
     });
 
-    it('adds none where Home Assistant hands a dialog no levels', async () => {
-      const { handsDialogLevels } = await import('../src/interaction/day-history');
-      expect(['2026.12.3', '2027.1.0', undefined].map(handsDialogLevels)).toEqual([
-        false,
-        true,
-        false,
-      ]);
+    it.each([
+      ['Chrome/143.0.0.0 Safari/537.36', 1],
+      // Which can't say whose the entry ahead is by then.
+      ['Version/26.0 Safari/605.1.15', 2],
+    ])(
+      'steps back over its own beside a frame after one of Home Assistant’s, where told: %s',
+      async (agent, index) => {
+        vi.stubGlobal('navigator', { userAgent: agent });
+        document.body.append(document.createElement('iframe'));
+        const page = await load();
+        const modal = new Modal(page.of);
+        await modal.press();
+        history.pushState({ dialog: 'ha-more-info-dialog' }, '');
+        await back();
+        expect(modal.open).toBe(true);
+        await modal.leave();
+        expect(history.index).toBe(index);
+      },
+    );
+
+    it.each([
+      ['steps over its own at once where nothing lay between', 0, 1],
+      ['but not over a step a frame had taken', 1, 3],
+    ])('coming back from the page navigated to, %s', async (_what, framed, index) => {
+      vi.stubGlobal('navigator', { userAgent: 'Version/26.0 Safari/605.1.15' });
+      document.body.append(document.createElement('iframe'));
       const page = await load();
-      openFull();
-      const day = page.day();
-      Object.assign(day, { full: true, levels: false });
-      await day.press();
-      expect(history.entries).toHaveLength(3);
-      page.of.frameCloses(day);
+      const modal = new Modal(page.of);
+      await modal.press();
+      if (framed) history.frameGoesOn();
+      history.pushState({}, '', '/next');
+      window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
+      expect(modal.open).toBe(false);
+      await vi.advanceTimersByTimeAsync(100);
+      await back();
       await arrive();
-      expect(history.index).toBe(2);
+      expect(history.index).toBe(index);
+      if (framed) return;
+      // And on from the page before, past it to the one after.
+      await back();
+      await back(1);
+      expect(history.path).toBe('/home');
+      await back(1);
+      expect(history.path).toBe('/next');
+    });
+
+    it('nor takes such an entry in its own’s place for one a reload ended', async () => {
+      const page = await load();
+      const modal = new Modal(page.of);
+      await modal.press();
+      const copy = { ...record(history.state), foreign: true };
+      await back();
+      history.pushState(copy, '', '/home?from=kiosk');
+      await load();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect([history.index, history.search]).toEqual([2, '?from=kiosk']);
+      expect(history.state).toMatchObject({ foreign: true });
+    });
+
+    it('leaves such an entry after a reload too, or where the browser names none', async () => {
+      history = fakeHistory({ from: '/before' }, false);
+      const page = await load();
+      await new Modal(page.of).press();
+      history.pushState({ ...record(history.state) }, '', '/next');
+      await load();
+      history.pushState({}, '', '/later');
+      await vi.advanceTimersByTimeAsync(5000);
+      await back();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect([history.index, history.path]).toEqual([3, '/next']);
+    });
+
+    it('takes no step back that a script had a frame take under it', async () => {
+      document.body.append(document.createElement('iframe'));
+      const page = await load();
+      const modal = new Modal(page.of);
+      await modal.press();
+      history.frameGoesOn();
+      await modal.leave();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(history.index).toBe(3);
+    });
+
+    it.each([
+      ['another page', '/next?from=kiosk'],
+      ['this one at another address', '/home?from=kiosk'],
+    ])('leaves the entry a script added with a copy of its state: %s', async (_what, url) => {
+      const page = await load();
+      const modal = new Modal(page.of);
+      await modal.press();
+      history.pushState({ ...record(history.state), foreign: true }, '', url);
+      await modal.leave();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(history.index).toBe(3);
+      expect(`${history.path}${history.search}`).toBe(url);
+      expect(history.state).toMatchObject({ foreign: true });
+      // Its own, under that, is still stepped over as Back comes to it.
+      await back();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(history.index).toBe(1);
+    });
+
+    it('steps off the entry of one that closed on the way back to it, wherever Forward leads', async () => {
+      vi.unstubAllGlobals();
+      history = fakeHistory({ from: '/before' }, false);
+      const page = await load();
+      const modal = new Modal(page.of);
+      await modal.press();
+      modal.stays = 1;
+      history.go(-1);
+      await vi.advanceTimersByTimeAsync(7);
+      page.of.closed(modal);
+      await arrive();
+      expect(history.index).toBe(1);
+    });
+
+    it('goes back to the entry of one that stays, past the days under it', async () => {
+      const page = await load();
+      const day = page.day();
+      await day.press();
+      const modal = new Modal(page.of);
+      await modal.press();
+      modal.stays = 1;
+      await back(-2);
+      await arrive();
+      expect([modal.open, day.open, history.index]).toEqual([true, true, 3]);
+      await back();
+      expect([modal.open, day.open, history.index]).toEqual([false, true, 2]);
+      expect(modal.asked).toEqual(['back', 'back']);
+    });
+
+    it('keeps the card from swapping the page under one that stays', async () => {
+      const page = await load();
+      const modal = new Modal(page.of);
+      await modal.press();
+      modal.stays = 1;
+      const swapped = vi.fn();
+      void page.of.leaving()!.then(swapped);
+      await arrive();
+      expect([modal.open, swapped.mock.calls.length, history.index]).toEqual([true, 0, 2]);
+      void page.of.leaving()!.then(swapped);
+      await arrive();
+      expect([modal.open, swapped.mock.calls.length, history.index]).toEqual([false, 1, 1]);
     });
   });
 });

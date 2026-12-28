@@ -478,8 +478,8 @@ export function drawnMode(element: Element): DrawnMode | undefined {
   const { key, place } = OLD_BLOCKS[view];
   const block = isConfigBlock(config?.[key]) ? config[key] : {};
   const asked: Mode =
-    view === 'list' && block.mode === 'summary'
-      ? 'summary'
+    view === 'list' && (block.mode === 'summary' || block.mode === 'column_list')
+      ? block.mode
       : view === 'grid' && (config?._shown?.atMost?.grid ?? block.days_to_show) === 1
         ? 'day'
         : view === 'month' && block.start === 'week'

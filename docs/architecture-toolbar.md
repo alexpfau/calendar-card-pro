@@ -107,7 +107,7 @@ the configuration.
   request generation discards the responses of pages passed by. Storage is under
   [What the Browser Stores](/architecture-data#what-the-browser-stores).
 - **List's columns** turn by what was read rather than by the page's days
-  (`ListColumnsController.turnColumns`; see [List in Columns](/architecture-rendering#list-in-columns)).
+  (`ListColumnsController.turnColumns`; see [Column List](/architecture-rendering#column-list)).
 - **A month's pages.** Arrows, swipes, the picker and Page Up and Page Down step whole months, from
   the month the heading names, each keyed by its 1st.
 - **Arriving.** A page a swipe asked for slides in `UI.SWIPE_ARRIVAL_OFFSET` from the side the
@@ -118,6 +118,10 @@ the configuration.
   (`SwipeController.syncSwipeArrival`); a page asked for since takes it with it. Starting it cancels the dim's
   opacity transition (`.page-pending`), which Chromium and WebKit otherwise ran on after the dim's
   class had gone, so the days flashed dim as the arrival ended. Keyboard paging slides nothing.
+- **From the first painted frame.** Every arrival, and a day's step, is held at its first frame until
+  that has been painted and counts from there (`switch-motion.ts` › `fromFirstFrame`). In WebKit a
+  motion's clock runs while its view is still laid out and painted, so a view that takes 130 ms for that
+  spent most of its 220 ms unseen, and a slower one appeared at rest. Give a new motion over a fresh draw the same start.
 - **A view switch carries the date in view** (`PagesController.dateInView`, `PagesController.openOnDate` in `SwitcherController.chooseLayout`): a
   month's selected day, else its own (today where it holds today, else its 1st), or the other
   views' page's first day, in time order even for a list read latest first, so those three switch
@@ -170,11 +174,15 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   (`requestedView`) and drawn once there is room, so a switcher never strands a layout and a phone
   always has the way back from Month. Where Agenda is not offered, the pick stays marked, as nothing
   else could be. Reset counts a held pick whatever it draws (`_viewChoiceShows`).
-- **A pick uses the page turn.** The arriving body, or just the calendar days if the sidebar
-  stays docked, moves `UI.STEP_ARRIVAL_OFFSET` from its button's side, starting at
-  `UI.ARRIVAL_OPACITY` over `TIMING.SWIPE_ARRIVAL`. Menu picks and Reset fade in place.
-  A pick the width still draws as List animates nothing. Switching between a calendar layout
-  and To-dos animates the whole body once. Reset fades in only what it draws anew: the other body, or the days on
+- **A pick uses the page turn.** What is new moves `UI.STEP_ARRIVAL_OFFSET` from its button's side,
+  starting at `UI.ARRIVAL_OPACITY` over `TIMING.SWIPE_ARRIVAL`; from the collapsed switcher's menu,
+  from the side its button would be on (`entrySide`). A mode's pick and Reset fade in place,
+  told by the mode on screen (`ModesController.modeDrawn`), since the configuration may stay the same.
+- **What is new** is told by comparing, in one place for every change, a day's step included
+  (`SwipeController._arriving`): all that stands under the toolbar's row where another element took its
+  place, as to or from To-do or as the lists beside the calendar come or go, else the days alone.
+  A pick the width still draws as List animates nothing. Reset fades in only what it draws anew: the
+  other body, or the days on
   another layout or page, never the calendars it only shows again.
 - **What a pick draws.** The days a fresh load draws at that width. The band a view on screen
   keeps admits only the view, at its floor, where a fresh load would fall back to the list; it
@@ -208,26 +216,21 @@ How a layout is drawn, how many days or weeks of it, and its lanes, chosen besid
   without a row is read and kept, and offered to nobody. The order is that of `layouts.ts` ›
   `LAYOUTS`, which the editor's pages and lists go by as well; the upgrade has one of its own, since
   devices' choices are kept under what it writes.
-- **List in Columns is a row and no mode** (`choiceRow`, `ModesController._drawnChoice`). List draws it,
-  and the YAML says it with `agenda.list.columns` alone. A pick of it is `Picks.columns: 'picked'`,
-  which takes List's lanes out of the configuration drawn for as long as the columns fit, and List is
-  drawn with them again where they don't. `true` is what the menu kept while it had a switch for
-  columns, and still gives way to lanes. A pick of List is `false`, or nothing where the author's List
-  is in one column or in lanes. Turning the lanes off never brings the author's columns
-  (`_besideLanes`).
-- **Whether it fits** is asked of List as it would be with columns, a sidebar that opens by itself
-  already out of their way (`CalendarCardPro._columnsWidth`). While Agenda draws another mode the
-  height is judged only as the menu opens (`ListColumnsController.look`), by List's own `height` and
+- **Column List without the room is List.** `ModesController.settleShown` puts List in its place
+  (`ShownFrom.oneColumn`), so the card draws from List's own lines, its lanes and its height among them,
+  and the menu checks List and says what Column List waits for. `ViewConfig.isColumnList` therefore says
+  whether columns are drawn, and `asksColumnList` whether they are asked for.
+- **Whether it fits** is asked of Column List as it would be drawn, a sidebar that opens by itself
+  already out of their way (`CalendarCardPro._columnsWidth`). While Agenda draws Day Cards or its
+  Summary the height is judged only as the menu opens (`ListColumnsController.look`), by Column List's own `height` and
   `max_height` rather than that mode's (`lengthIn`), so every mode's menu says the same. A percentage
   is one of the card's height where that is given, by a Sections slot, a panel or `card_height`, and
   counts for nothing on a card as high as its days. Whatever is drawn in the end is what is said aloud
   (`ModesController.sayRange`).
-- **Its name yields to the filter's chips.** It is twice as long as List's, whose place it takes, so
-  the chips are measured beside its pictogram, and the name is said where they leave it the room
-  (`FilterController.modeForm`).
-- **List and Summary are one view,** `list`, whose block says which of them it draws. So a pick between
+- **List, Column List and Summary are one view,** `list`, whose block says which of them it draws. So a pick between
   them changes the configuration and not the view: `SwitcherController.chooseLayout` takes the mode
-  as well, and `ModesController._drawnMode` reads it back from `ViewConfig.summaryLines`.
+  as well, and `ModesController._drawnMode` reads it back from `ViewConfig.summaryLines` and
+  `ViewConfig.isColumnList`.
 - **Picks are configuration.** `config/v8/shown.ts` lays what a device picked over the author's
   configuration in v8's shape, before `toRuntime` makes the views' blocks of it, so everything
   downstream reads a card as if its author had written the pick. The card's `config` is that result

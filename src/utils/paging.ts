@@ -701,16 +701,17 @@ const WEEKDAY_END = /^\p{P}+/u;
  *
  * @param date - The day
  * @param language - Card language
- * @param form - Its weekday and month in full or short
+ * @param form - Its weekday and month in full or short, or short and never with its year
  * @param now - The current moment, whose year is left out
  * @returns The heading, in runs
  */
 export function dayHeadingParts(
   date: Date,
   language: string,
-  form: MonthForm,
+  form: HeadingForm,
   now: Date,
 ): MonthHeadingText {
+  if (form === 'bare') return dayHeadingParts(date, language, 'short', date);
   const withYear = Zone.year(date) !== Zone.year(now);
   const format = cachedFormat(`${language}|day-heading|${form}|${withYear}`, language, {
     weekday: form,
@@ -749,22 +750,23 @@ const dayHeadingSets = intlCache<string, ReadonlyArray<MonthHeadingText>>();
  * A day's headings about as wide as any the card's language has, for the toolbar to measure
  * whether every day fits in full (`calendar-card-pro.ts` › `_syncMonthFit`), so paging from one day
  * to the next never moves between the two forms. Every weekday in the month with the longest name,
- * and every month on the weekday with the longest: the browser picks the widest of them.
+ * the longest weekday first, and then every month on that one, from which the widest there can be
+ * adds up (`heading-fit.ts` › `probeWidth`).
  *
  * @param language - Card language
- * @param form - Their weekdays and months in full or short
+ * @param form - Their weekdays and months in full or short, or short without a year
  * @param now - The current moment
  * @param day - The day drawn: one of another year is written with it, and so are these
  * @returns The headings, in that form
  */
 export function dayHeadings(
   language: string,
-  form: MonthForm,
+  form: HeadingForm,
   now: Date,
   day = now,
 ): ReadonlyArray<MonthHeadingText> {
   const year = Zone.year(now) + (Zone.year(day) === Zone.year(now) ? 0 : 1);
-  const key = `${language}|${form}|${Zone.year(now)}|${year}|${form === 'short' ? shortMonths(language).join() : ''}`;
+  const key = `${language}|${form}|${Zone.year(now)}|${year}|${form === 'long' ? '' : shortMonths(language).join()}`;
   let headings = dayHeadingSets.get(key);
   if (!headings) {
     const heading = (date: Date) => dayHeadingParts(date, language, form, now);
@@ -784,7 +786,7 @@ export function dayHeadings(
       const ahead = (Zone.day(weekday) - Zone.day(first) + 7) % 7;
       return Zone.at(year, index, 20 + ahead);
     });
-    headings = [...week, ...months].map(heading);
+    headings = [weekday, ...week.filter((date) => date !== weekday), ...months].map(heading);
     dayHeadingSets.set(key, headings);
   }
   return headings;
