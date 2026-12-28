@@ -759,7 +759,10 @@ as its arrow where its words would wrap the title (`_syncTitleRoom`).
 `_viewChoice` without being remembered, so a reload finds the year. It holds the choice, the page and
 the scroll place it was opened from, and has a level of its own in the browser's history, under a
 day opened in it. It opens and closes by a day's step: around the name of the month last shown, or the
-middle where the year names none. Picking Year in the switcher goes back, picking Month stays, and any other layout,
+middle where the year names none. The month pressed is drawn at once, before Month has loaded it, since the
+page Month was on is one nobody there has seen (`_drawAhead`): with every event the year holds of its days
+(`YearEvents.heldIn`), and with nothing said of a day without any until its calendars have answered,
+unless the year heard from all of them. Its own events then take their place. Picking Year in the switcher goes back, picking Month stays, and any other layout,
 a reset, To-do or editing ends it.
 
 **A view joins** by what its days carry, so the controller knows no view by name:

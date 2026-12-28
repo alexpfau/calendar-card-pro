@@ -232,6 +232,20 @@ export class YearController {
     return this._view?.everything(filtered) ?? [];
   }
 
+  /**
+   * What the year holds of some days, as Home Assistant sent it.
+   *
+   * @param from - The first day
+   * @param until - The day after the last
+   * @returns It, and whether it is all there is
+   */
+  yearHolds(
+    from: Date,
+    until: Date,
+  ): { readonly raw: ReadonlyArray<Types.CalendarEventData>; readonly isWhole: boolean } {
+    return this._view?.heldIn(from, until) ?? { raw: [], isWhole: false };
+  }
+
   /** The cell of a day in a year drawn as a grid, where focus comes back to. */
   yearCell(day: Date): HTMLElement | undefined {
     return this._view?.cellOf(day);

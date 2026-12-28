@@ -79,6 +79,8 @@ export interface ListColumnsHost extends ColumnsFitHost, ListRunHost {
   /** Whether the menu has Column List, or says what it waits for. */
   offersColumnList(): boolean;
   listLaneMode(): ViewConfig.ListLaneMode | null;
+  /** Whether the page shown is drawn before its own events are in. */
+  pageAhead(): boolean;
   /** Whether a calendar of the page shown has still to answer. */
   pagePartial(): boolean;
   pageRange(page: string | null, now?: Date): Paging.PageRange;

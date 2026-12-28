@@ -26,19 +26,12 @@ const staysStill = (element: HTMLElement): boolean =>
  * for none. The second frame starts the clock, at most one frame in: what lies between the two is what
  * the first took.
  *
- * Where what it leads to is still on its way, as a month's page may be, the first frame is held for that
- * too, but no longer than `FIRST_FRAME_WAIT`: then it plays over what is there.
- *
  * @param motion - A motion just made
- * @param isReady - Whether what it leads to is there; always, where left out
  */
-export function fromFirstFrame(motion: Animation, isReady?: () => boolean): void {
+export function fromFirstFrame(motion: Animation): void {
   if (typeof motion.pause !== 'function' || document.hidden) return;
   motion.pause();
   let first: number | null = null;
-  /** Whether what it leads to was still on its way at the last frame, and whether that waited long enough. */
-  let isEarly = false;
-  let isOver = false;
   let late: ReturnType<typeof setTimeout> | undefined;
   const now = () => document.timeline?.currentTime as number | null | undefined;
   /** Whether it is still to start: canceled meanwhile, it stays so, and a frame asked for does nothing. */
@@ -48,14 +41,6 @@ export function fromFirstFrame(motion: Animation, isReady?: () => boolean): void
     late = undefined;
   };
   const start = () => {
-    const wasEarly = isEarly;
-    isEarly = !isOver && isReady?.() === false;
-    // The first frame that has it is the one to count from.
-    if (waits() && !isOver && (isEarly || wasEarly)) {
-      first = now() ?? null;
-      requestAnimationFrame(start);
-      return;
-    }
     rest();
     if (!waits()) return;
     const at = now();
@@ -64,15 +49,10 @@ export function fromFirstFrame(motion: Animation, isReady?: () => boolean): void
     else if (first === null || typeof at !== 'number') motion.play();
     else motion.startTime = Math.max(first, at - TIMING.FRAME);
   };
-  const startAnyway = () => {
-    isOver = true;
-    start();
-  };
   // A page that gets no frame, as in a window that is covered, must not keep a view half faded. Asked
   // twice, since a page that was only busy that long gets its frame in between.
   late = setTimeout(() => {
-    if (isEarly) startAnyway();
-    else late = setTimeout(startAnyway, TIMING.FIRST_FRAME_WAIT);
+    late = setTimeout(start, TIMING.FIRST_FRAME_WAIT);
   }, TIMING.FIRST_FRAME_WAIT);
   requestAnimationFrame(() => {
     if (!waits()) return;
@@ -90,12 +70,11 @@ function begin(
   element: HTMLElement,
   frames: Keyframe[],
   options: KeyframeAnimationOptions,
-  isReady?: () => boolean,
 ): Animation {
   // WebKit can paint a frame a moment before the start, which would show the view at rest.
   const motion = element.animate(frames, { ...options, fill: 'backwards' });
   motion.finished?.catch(() => undefined);
-  fromFirstFrame(motion, isReady);
+  fromFirstFrame(motion);
   for (const running of element.getAnimations?.() ?? []) {
     if ((running as Partial<CSSTransition>).transitionProperty === 'opacity') running.cancel();
   }
@@ -130,14 +109,12 @@ export function arrive(
  * @param element - What is drawn now
  * @param into - Whether the step is one deeper
  * @param at - The point, in the element's own pixels, or null for its middle
- * @param isReady - Whether what is drawn is what it leads to (`fromFirstFrame`)
  * @returns The motion, or undefined where none plays
  */
 export function step(
   element: HTMLElement,
   into: boolean,
   at: { readonly x: number; readonly y: number } | null,
-  isReady?: () => boolean,
 ): Animation | undefined {
   if (staysStill(element)) return undefined;
   const transformOrigin = at ? `${at.x}px ${at.y}px` : 'center';
@@ -152,7 +129,6 @@ export function step(
       { transform: 'scale(1)', opacity: 1, transformOrigin },
     ],
     { duration: TIMING.STEP, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' },
-    isReady,
   );
 }
 

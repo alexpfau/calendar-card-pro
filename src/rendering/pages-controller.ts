@@ -362,7 +362,7 @@ export class PagesController {
    * @returns Whether it does
    */
   loadCovers(day: Date): boolean {
-    return Paging.rangeContains(this._loadWindow(), day);
+    return Paging.rangeContains(this.loadWindow(), day);
   }
 
   /**
@@ -374,7 +374,7 @@ export class PagesController {
    * @returns Whether it is being loaded; not for a day before the page
    */
   loadThrough(day: Date): boolean {
-    const past = FormatUtils.getCalendarDayDiff(this._loadWindow().start, day);
+    const past = FormatUtils.getCalendarDayDiff(this.loadWindow().start, day);
     if (past < 0) return false;
     this._through = {
       config: this._host.config(),
@@ -409,7 +409,7 @@ export class PagesController {
   }
 
   /** The days the page asked for is loaded with. */
-  private _loadWindow(): Paging.PageRange {
+  loadWindow(): Paging.PageRange {
     return this._windowOf(this.loadConfigForPage(this.pageRequested));
   }
 

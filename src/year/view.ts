@@ -8,7 +8,7 @@ import { guard } from 'lit/directives/guard.js';
 
 import { type ColumnsHost, YearColumns } from './columns';
 import { YearDates } from './dates';
-import { YearEvents, type YearRead, type YearViewer, isSource } from './events';
+import { type HeldDays, YearEvents, type YearRead, type YearViewer, isSource } from './events';
 import { GridFocus, type Held } from './grid-focus';
 import { yearsOn } from './grid-keys';
 import type { GridPress } from './grid-parts';
@@ -733,6 +733,17 @@ export class YearView {
   everything(filtered = true): CalendarEventData[] {
     const viewer = this._host.viewer();
     return this._events.events(filtered ? viewer : { ...viewer, hidden: new Set() });
+  }
+
+  /**
+   * What the years shown hold of some days ({@link YearEvents.heldIn}).
+   *
+   * @param from - The first day
+   * @param until - The day after the last
+   * @returns It
+   */
+  heldIn(from: Date, until: Date): HeldDays {
+    return this._events.heldIn(from, until);
   }
 
   /** A day's cell in a year drawn as a grid, where focus comes back to. */

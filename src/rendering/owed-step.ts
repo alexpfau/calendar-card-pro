@@ -7,12 +7,7 @@ import type { StepPlace, Stood } from './swipe-controller';
 
 /** What a step owed asks of the card. */
 export interface OwedStepHost {
-  playStep(
-    into: boolean,
-    at: StepPlace | null,
-    stood: Stood,
-    isReady?: (() => boolean) | undefined,
-  ): void;
+  playStep(into: boolean, at: StepPlace | null, stood: Stood): void;
   /** What the step may leave standing, as it stands now (`SwipeController.standsNow`). */
   standsNow(): Stood;
   /** Where something in the events area is, for a step out of it or around it. */
@@ -27,7 +22,6 @@ export class OwedStep {
     readonly into: boolean;
     at: StepPlace | null;
     readonly stood: Stood;
-    readonly isReady: (() => boolean) | undefined;
   } | null = null;
 
   /** Whether what it leads to is drawn and in its place. */
@@ -38,10 +32,9 @@ export class OwedStep {
    *
    * @param into - Whether it is one deeper into the card
    * @param at - Where it grows from, or null for the middle
-   * @param isReady - Whether what it leads to is there, which its first frame waits for a while for
    */
-  askStep(into: boolean, at: StepPlace | null, isReady?: () => boolean): void {
-    this._step = { into, at, stood: this._host.standsNow(), isReady };
+  askStep(into: boolean, at: StepPlace | null): void {
+    this._step = { into, at, stood: this._host.standsNow() };
     this._isDrawn = false;
   }
 
@@ -70,6 +63,6 @@ export class OwedStep {
     const step = this._step;
     if (!step || !this._isDrawn) return;
     this._step = null;
-    this._host.playStep(step.into, step.at, step.stood, step.isReady);
+    this._host.playStep(step.into, step.at, step.stood);
   }
 }

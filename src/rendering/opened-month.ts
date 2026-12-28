@@ -35,6 +35,8 @@ export interface OpenedMonthHost extends OwedStepHost {
   config(): Types.Config;
   /** Closes the day open in the month, going nowhere; the browser's Forward may bring it back. */
   closeOpenedDay(): void;
+  /** Draws the page asked for at once, with what the year holds of it, while its events are on their way. */
+  drawAhead(): void;
   fitConfig(): Types.Config;
   haString(key: string): string | undefined;
   isBeingEdited(): boolean;
@@ -142,8 +144,7 @@ export class OpenedMonthController {
 
   private _open(first: Date, keyboard: boolean, at: StepPlace | null): void {
     const area = this._area;
-    // Another month is on Month's page until this one's events are in.
-    this._step.askStep(true, at, () => !this._pages.drawsOtherPage);
+    this._step.askStep(true, at);
     this._behind = {
       choice: this._host.viewChoice(),
       page: this._pages.pageRequested,
@@ -163,6 +164,7 @@ export class OpenedMonthController {
     );
     this._pages.sayDates();
     this._pages.goToDay(first);
+    this._host.drawAhead();
     this._behind.opened = this._pages.pageRequested;
     this._month.takeFocusOn(first);
     hearEscape(this._opened);

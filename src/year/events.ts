@@ -94,6 +94,16 @@ const beginsOn = ({ start, _source }: CalendarEventData): string => {
   return dateTime ? getLocalDateKey(Zone.parse(dateTime)) : (date ?? '');
 };
 
+/** The day an event ends on or, all day, the one after it. */
+const endsOn = ({ end }: CalendarEventData): string =>
+  end.dateTime ? getLocalDateKey(Zone.parse(end.dateTime)) : (end.date ?? '');
+
+/** What the years hold of some days. */
+export interface HeldDays {
+  readonly raw: ReadonlyArray<CalendarEventData>;
+  readonly isWhole: boolean;
+}
+
 /** The calendars a year has still to hear from. */
 const waitingIn = ({ load }: Shown): string[] =>
   [...load.pending.keys()].filter((id) => !load.answered.has(id));
@@ -362,6 +372,41 @@ export class YearEvents {
         ? events.filter((event) => !before.has(event._entityId ?? '') || beginsOn(event) >= from)
         : events;
     });
+  }
+
+  /**
+   * What the years shown hold of some days, as Home Assistant sent it, for whoever draws them before
+   * their own answer is in.
+   *
+   * @param from - The first day
+   * @param until - The day after the last
+   * @returns It, each event once, and whether it is all there is: every calendar answered for every day
+   */
+  heldIn(from: Date, until: Date): HeldDays {
+    const those = this._shown.filter(
+      ({ ask: { window } }) => window.start < until && window.end > from,
+    );
+    const [first, end] = [getLocalDateKey(from), getLocalDateKey(until)];
+    const raw = those.flatMap(({ ask, load }, at) => {
+      const before = those[at - 1]?.load.answered;
+      const start = getLocalDateKey(ask.window.start);
+      return [...load.answered].flatMap(([id, events]) =>
+        events.filter(
+          (event) =>
+            beginsOn(event) < end &&
+            endsOn(event) >= first &&
+            (!before?.has(id) || beginsOn(event) >= start),
+        ),
+      );
+    });
+    const isWhole = those.every(
+      ({ ask: { config, window }, load }, at) =>
+        window.start <= (those[at - 1]?.ask.window.end ?? from) &&
+        load.failed.size + load.retried.size === 0 &&
+        calendarEntityIds(config.entities).every((id) => load.answered.has(id)),
+    );
+    const last = those[those.length - 1];
+    return { raw, isWhole: isWhole && last !== undefined && last.ask.window.end >= until };
   }
 
   private _eventsOf({ ask, load }: Shown, { hidden, visibility }: YearViewer): CalendarEventData[] {

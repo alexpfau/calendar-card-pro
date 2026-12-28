@@ -642,14 +642,8 @@ export class SwipeController {
    * @param into - Whether it was opened
    * @param at - Where in the days, or null for the middle
    * @param stood - What stood before (`stands`)
-   * @param isReady - Whether what it leads to is there, which its first frame waits for a while for
    */
-  playStep(
-    into: boolean,
-    at: StepPlace | null,
-    stood: Stood,
-    isReady?: (() => boolean) | undefined,
-  ): void {
+  playStep(into: boolean, at: StepPlace | null, stood: Stood): void {
     this.bodyArrival = undefined;
     if (this._host.isBeingEdited()) return;
     const begun = this._begin(
@@ -657,10 +651,9 @@ export class SwipeController {
       false,
       (part, whole) => {
         const within = at && this._body !== stood.body ? this._placeIn(whole, at) : at;
-        const point = part === whole ? within : pointIn(part, whole, within);
-        return step(part, into, point, isReady);
+        return step(part, into, part === whole ? within : pointIn(part, whole, within));
       },
-      () => this.playStep(into, at, stood, isReady),
+      () => this.playStep(into, at, stood),
     );
     this._step = begun?.motion ?? null;
     if (!begun) return;
