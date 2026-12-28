@@ -408,9 +408,10 @@ The columns come in two kinds. Kept to pages (`agenda.column_list.scroll: off`, 
   drawn, the days are drawn once more in the same frame. A width measured before is not laid out
   again until a row at the current one changes.
 - **A date at the top stands level with its first event's title,** by one sum of the texts' sizes and the
-  event's spacing (`date-level.ts` › `DATE_LEVEL`). A List and its lanes take it where
-  `date_vertical_alignment` is `top` (`dates-on-top` on the card), Column List always, whose heights count it
-  as the browser works it out. A Summary's date stands in the middle of its first line instead.
+  event's spacing (`date-level.ts` › `dateLevels`), written on the card, since a font size need not be a
+  length. A List and its lanes take it where `date_vertical_alignment` is `top` (`dates-on-top` on the
+  card), Column List always, whose heights count it as the browser works it out. A Summary's date stands in
+  the middle of its first line instead.
 - **Two plans, in this order.** All of it in the columns in view (`planInView`), or as many columns as
   it takes, scrolling sideways (`planScrolling`).
 - **Sizes are written on elements**, never as custom properties, which every row would inherit and

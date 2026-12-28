@@ -8,6 +8,7 @@
 import { type CSSResult, css, unsafeCSS } from 'lit';
 
 import { ACCENT_TEXT_OPTIONS } from './accent-text';
+import { dateLevels } from './date-level';
 import * as Leaves from './leaves';
 import { MENU_CHECK_INK, MENU_CHECK_TINT, MENU_EDGE, MENU_RADIUS, MENU_SHADOW } from './menu-look';
 import {
@@ -326,6 +327,7 @@ export function generateCustomPropertiesObject(config: Types.Config): Record<str
       1.75 * Leaves.maxDateScale(config),
     ),
     ...dateStrutProperties(config),
+    ...dateLevels(config),
     [DATE_ALIGNMENT]: config.date_vertical_alignment,
     '--calendar-card-event-icon-vertical-alignment':
       config.event_icon_vertical_alignment === 'top'

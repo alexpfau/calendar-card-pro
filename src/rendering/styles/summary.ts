@@ -40,24 +40,14 @@ export const summaryStyles: CSSResult = css`
     width: max-content;
   }
 
-  /* At the top the day's number stands in the middle of the first line, which is as tall as a snippet
-     and starts as far down. A number taller than that starts higher, as far as there is room. */
+  /* At the top the day's number stands in the middle of the first line (date-level.ts). */
   .dates-on-top .summary-day .date-column {
-    --summary-line-height: max(26px, calc(1.2 * var(--calendar-card-font-size-event) + 6px));
-    padding-top: max(
-      1px,
-      calc(
-        var(--calendar-card-event-spacing) - max(
-            0px,
-            (var(--calendar-card-font-size-day) - var(--summary-line-height)) / 2
-          )
-      )
-    );
+    padding-top: var(--calendar-card-summary-date-level);
   }
 
   .dates-on-top .summary-date {
     align-content: center;
-    min-height: var(--summary-line-height);
+    min-height: var(--calendar-card-summary-date-line);
   }
 
   .summary-date::before,

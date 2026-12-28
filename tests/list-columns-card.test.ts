@@ -935,7 +935,8 @@ describe('the columns', () => {
     const computed = window.getComputedStyle.bind(window);
     vi.spyOn(window, 'getComputedStyle').mockImplementation((box, pseudo) => {
       const style = computed(box, pseudo);
-      if (!(box as HTMLElement).style.maxHeight.includes('font-size-weekday')) return style;
+      if (!(box as HTMLElement).style.maxHeight.includes('--calendar-card-date-level'))
+        return style;
       return new Proxy(style, {
         get: (of, key) => (key === 'maxHeight' ? '20px' : Reflect.get(of, key, of)),
       });
@@ -951,7 +952,9 @@ describe('the columns', () => {
           .map(({ property, value }) => [property, value]),
       );
     // What a date keeps above it is counted; under it there is nothing to count.
-    expect(rule('.beside .day-table td.date-column')['padding-block']).toMatch(/^max\(.*\) 0$/);
+    expect(rule('.beside .day-table td.date-column')['padding-block']).toBe(
+      'var(--calendar-card-date-level) 0',
+    );
     // And the last day of a column may be 24px over before it would wrap past the others.
     // Never lower than that, or a day alone in its column would take no room after its break.
     expect(rule('.beside > .ends-column')).toEqual({
