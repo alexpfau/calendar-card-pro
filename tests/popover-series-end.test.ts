@@ -399,6 +399,21 @@ describe(`a series that ends, kept by ical ${TRIED.join(', ')}`, () => {
         later,
         FIVE_LEFT,
       ],
+      // From 14.5.0 on one a file adds after the last is gone, unless the count sent reaches it.
+      [
+        'another title, one added after it',
+        series(NINE, every('2026-11-03', 7, 10)),
+        1,
+        title,
+        NINE,
+      ],
+      [
+        'another title, one added and one deleted',
+        without(series(NINE, every('2026-11-03', 7, 10)), 6),
+        1,
+        title,
+        NINE,
+      ],
       // One a file adds a week after the last makes up for one deleted.
       [
         'a date deleted and another added',
@@ -524,6 +539,10 @@ describe(`a series that ends, kept by ical ${TRIED.join(', ')}`, () => {
     it('of one occurrence, which has no rule', async () => {
       expect(await send(nine(), 1, later, { range: '' })).not.toHaveProperty('rrule');
     });
+  });
+
+  it('leaves the rule out for another title with a date deleted, which 14.5.0 brings back', async () => {
+    expect(await send(without(nine(), 6), 1, title)).not.toHaveProperty('rrule');
   });
 
   it('ends the copy in another Local Calendar where the part moved there does', async () => {

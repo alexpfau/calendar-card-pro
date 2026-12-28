@@ -8,7 +8,7 @@
  * are left only where it is sent none. The card can't see which one it writes to. So it sends
  *
  * - no rule where neither the rule nor the start changes and it has a `COUNT`: both then take the
- *   dates before it off the count they hold;
+ *   dates before it off the count they hold (but see `exceeds`);
  * - the last day as an `UNTIL` where either changes, which both take as it is.
  *
  * An `UNTIL` is always sent: up to 14.4 one kept in a time zone can't be left out.
@@ -211,6 +211,23 @@ function lastOfCount(
 const startOf = ({ start }: SeriesRow): string => start.dateTime ?? start.date ?? '';
 
 /**
+ * Whether a series has dates past its count, which a file adds. From 14.5 on the store drops them
+ * with the change, but for one the count sent happens to reach.
+ *
+ * @param stored - Its rule
+ * @param count - How many dates that gives
+ * @param stands - Where its dates were read
+ * @returns Whether it has
+ */
+function exceeds(stored: string, count: number, stands: readonly (Wall | undefined)[]): boolean {
+  const days = [...new Set(stands.map((each) => each?.day ?? NaN))];
+  const rule = RRule.parseRRule(stored);
+  const [first, last] = [Math.min(...days), Math.max(...days)];
+  const slots = rule.kind === 'rule' ? daysBetween(rule.rule, first, last + 1) : 0;
+  return Math.max(days.length, slots) > count;
+}
+
+/**
  * The rule to send for a change of this and all future events of a series Local Calendar keeps.
  *
  * @param sent - The rule as the draft writes it
@@ -237,15 +254,15 @@ export function futureRule(
   // add dates at others, which only its rows show.
   if (![sent, stored].every((rule) => DAYS_ALONE.test(rule))) return sent;
 
+  const own = rows.filter(({ uid, rrule }) => uid === row.uid && rrule === stored);
+  const stands = own.map((each) => written(startOf(each)));
   const asked = Number(partOf(sent, 'COUNT'));
   if (sent === stored && start.day === at.day && start.clock === at.clock) {
-    return asked ? undefined : sent;
+    return asked && !exceeds(stored, asked, stands) ? undefined : sent;
   }
   // The date it stands on in its series, on that one's own clock.
   const slot = written(row.recurrence_id);
   if (slot?.day !== at.day || slot.clock !== at.clock) return sent;
-  const own = rows.filter(({ uid, rrule }) => uid === row.uid && rrule === stored);
-  const stands = own.map((each) => written(startOf(each)));
   const once = new Set(own.map(startOf)).size === new Set(stands.map((each) => each?.day)).size;
   if (!once || stands.some((each) => each?.clock !== at.clock)) return sent;
 
