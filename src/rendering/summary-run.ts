@@ -13,6 +13,7 @@ import { repeat } from 'lit/directives/repeat.js';
 
 import type * as Activation from './activation';
 import { PANEL_HEIGHT } from './columns-fit';
+import type { FadePins } from './edge-fade';
 import { dayKey, renderNote } from './list-columns';
 import { type KnownDays, ListDays, type ListDaysHost, RUN_LOADS, type RunEdge } from './list-days';
 import { MonthDays, READ } from './month-days';
@@ -24,14 +25,12 @@ import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { addDays, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
 import * as Helpers from '../utils/helpers';
-import { WEEKS_DRAWN } from '../utils/month-follow';
 import * as Paging from '../utils/paging';
 
 /** What the run asks of the card. */
 export interface SummaryRunHost extends ListDaysHost {
   /** Makes a day the start of the card's page without turning to it (`PagesController.adoptPage`). */
   adoptPage(day: Date): boolean;
-  cardPx(): number;
   config(): Types.Config;
   dayIsOpen(): boolean;
   effectiveView(): Types.EffectiveView;
@@ -105,12 +104,12 @@ export class SummaryRun {
       box: '.content-container',
       days: ':scope > .summary-run > [data-day]',
       top: ':scope > :is(.week-row-table, .month-separator-labeled, .day-table)',
-      under: WEEKS_DRAWN.before,
       name: 32,
     },
     read: (day) => this._readDay(day),
     before: (day, count) => this._daysBefore(day, count),
     settled: () => this._settled(),
+    resized: () => this._host.requestUpdate(),
   });
 
   constructor(private readonly _host: SummaryRunHost) {
@@ -145,8 +144,11 @@ export class SummaryRun {
   private _area: HTMLElement | null = null;
   /** What had focus among the days as they were about to be drawn. */
   private _focused: Element | null = null;
-  /** The card a height turned out to be none for, and how wide it was then. */
-  private _boundless: { readonly config: Types.Config; readonly px: number } | null = null;
+  /** The configuration whose height turned out to be none, and what hears that there is one. */
+  private _boundless: Types.Config | null = null;
+  private _hears: ResizeObserver | null = null;
+  /** The days Tab goes through while it is among them, by their dates. */
+  private _tabs: ReadonlySet<string> | null = null;
 
   //---------------------------------------------------------------------------
   // WHETHER IT RUNS
@@ -156,7 +158,6 @@ export class SummaryRun {
   get runs(): boolean {
     const host = this._host;
     const config = host.config();
-    const refused = this._boundless;
     return (
       ViewConfig.summaryLines(config) !== undefined &&
       host.effectiveView() === 'list' &&
@@ -169,7 +170,7 @@ export class SummaryRun {
         (entry) => host.entryHidden(entry),
         host.isExpanded(),
       ) &&
-      !(refused?.config === config && refused.px === host.cardPx())
+      this._boundless !== config
     );
   }
 
@@ -223,7 +224,8 @@ export class SummaryRun {
   get daysInView(): Paging.PageRange | null {
     const last = this._area && this._list.lastInView;
     if (!last) return null;
-    const start = Paging.pageStart(this._dayRead);
+    // Where the card opens may have nothing, and the first day drawn is a later one.
+    const start = Paging.pageStart(this._going ?? this._drawn!.stands);
     return { start, days: Math.max(1, getCalendarDayDiff(start, Paging.pageStart(last)) + 1) };
   }
 
@@ -407,17 +409,18 @@ export class SummaryRun {
     const area = host.renderRoot().querySelector<HTMLElement>('.content-container');
     if (!this._drawn || !area?.querySelector(':scope > .summary-run')) return;
     if (area.clientWidth > 0 && area.clientHeight < LEAST_PX) {
-      // A height that is one of nothing, as a percentage in a card that grows: a page has its own.
-      this._boundless = { config: host.config(), px: host.cardPx() };
-      host.requestUpdate();
+      this._refuse(area);
       return;
     }
     this._bind(area);
     this._fresh = false;
     this._list.sync(this._byHand ? READ : null, this._put, this._drawn.stands);
     this._list.even();
-    const seen = this._say(area);
-    if (!this._list.scrolls) this._view = Math.max(RUN.least, seen);
+    this._say(area);
+    // Under a scroll no fewer, so that a day that comes in doesn't draw them all anew.
+    const { holds, scrolls } = this._list;
+    this._view = Math.max(scrolls ? this._view : RUN.least, holds);
+    if (!this._isEnough(this._indexOf(this._read))) host.requestUpdate();
     this._keepFocus(area);
     if (!this._wide && this._widens === undefined) {
       this._widens = setTimeout(() => {
@@ -436,30 +439,70 @@ export class SummaryRun {
     if (page && host.adoptPage(page)) this._page = host.pageShown();
   }
 
+  /**
+   * Keeps pages for a height that is one of nothing, as a percentage in a card that grows, until the card
+   * is another size and has room for the days, which is tried without drawing any.
+   */
+  private _refuse(area: HTMLElement): void {
+    const host = this._host;
+    const config = (this._boundless = host.config());
+    host.requestUpdate();
+    const card = area.closest('ha-card');
+    this._hears?.disconnect();
+    if (!card || typeof ResizeObserver === 'undefined') return;
+    this._hears = new ResizeObserver(() => {
+      if (this._area) return;
+      const { className } = card;
+      card.classList.add('summary-runs');
+      const { clientHeight } = area;
+      card.className = className;
+      if (clientHeight < LEAST_PX && this._boundless === config) return;
+      this._boundless = null;
+      this._hears!.disconnect();
+      host.requestUpdate();
+    });
+    this._hears.observe(card);
+  }
+
   private _bind(area: HTMLElement | null): void {
     if (area === this._area) return;
     this._area?.removeEventListener('scroll', this._list.scrolled);
+    this._area?.removeEventListener('focusout', this._left);
     this._area?.removeAttribute(GOES_ON);
     this._area = area;
     area?.addEventListener('scroll', this._list.scrolled, { passive: true });
+    area?.addEventListener('focusout', this._left);
   }
+
+  /** Focus went on past the days, which it comes back to where they are in view. */
+  private readonly _left = (ev: FocusEvent): void => {
+    if (!this._area || this._area.contains(ev.relatedTarget as Node | null)) return;
+    this._tabs = null;
+    this._say(this._area, null);
+  };
 
   /**
    * Keeps Tab and a screen reader to the days in view, and a finger's scroll in the card where more come.
-   *
-   * @returns How many days are in view
+   * While focus is on one of them, Tab goes through those that were in view as it came: each it
+   * brings into view would bring the next, and it would never get past them.
    */
-  private _say(area: HTMLElement): number {
-    const { known } = this._drawn!;
-    const focused = this._host.focusedInCard();
-    let seen = 0;
-    for (const [day, isIn] of this._list.daysSeen()) {
-      if (isIn) seen += 1;
-      if (!this._list.scrolls) veil(day, isIn || day.contains(focused));
+  private _say(area: HTMLElement, focused = this._host.focusedInCard()): void {
+    if (!this._list.scrolls) {
+      const days = this._list.daysSeen();
+      const isHeld = days.some(([day, isIn]) => isIn && day.contains(focused));
+      if (!isHeld || !this._tabs) {
+        this._tabs = new Set(days.flatMap(([{ dataset }, isIn]) => (isIn ? [dataset.day!] : [])));
+      }
+      for (const [day] of days)
+        veil(day, this._tabs.has(day.dataset.day!) || day.contains(focused));
     }
-    const { edge } = area.scrollTop <= 1 ? known.before : known.after;
-    area.toggleAttribute(GOES_ON, edge === 'more');
-    return seen;
+    const { before, after } = this._drawn!.known;
+    area.toggleAttribute(GOES_ON, (area.scrollTop <= 1 ? before : after).edge === 'more');
+  }
+
+  /** What the fade over the days goes by: none where a day rests at the top. */
+  get pins(): FadePins | undefined {
+    return this._area ? { rests: () => this._list.offRest } : undefined;
   }
 
   /**
@@ -529,6 +572,7 @@ export class SummaryRun {
     if (!this._area && !this._drawn) return;
     clearTimeout(this._widens);
     this._widens = undefined;
+    this._tabs = null;
     if (this._area) this._list.clear();
     this._list.leave();
     this._bind(null);

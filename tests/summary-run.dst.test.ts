@@ -86,11 +86,11 @@ const area = (card: Card) => card.shadowRoot!.querySelector<HTMLElement>('.conte
 /** The days drawn that are in view, each with the titles it has. */
 const inView = (card: Card): Array<readonly [string, string]> =>
   [...area(card).querySelectorAll<HTMLElement>('.summary-part')].flatMap((part) => {
-    const top = topOf(part) - 8 - area(card).scrollTop;
+    const top = topOf(part) - area(card).scrollTop;
     const titles = [...part.querySelectorAll('.summary-snippet')].map(
       (each) => /\d{4}-\d{2}-\d{2}/.exec(each.textContent!)?.[0],
     );
-    return top > -1 && top < size.area - 9 ? [[part.dataset.day!, titles.join()] as const] : [];
+    return top > -1 && top < size.area - 1 ? [[part.dataset.day!, titles.join()] as const] : [];
   });
 
 let restore = () => {};

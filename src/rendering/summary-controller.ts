@@ -33,8 +33,8 @@ export interface SummaryHost {
   isConnected(): boolean;
   renderRoot(): HTMLElement | DocumentFragment;
   requestUpdate(): void;
-  /** Whether the days scroll on without an end, so that only those around the reader are drawn. */
-  summaryRuns(): boolean;
+  /** The events over several days held (`StandsOnce.key`), where the days scroll on and not all are drawn. */
+  onceHeld(): ReadonlySet<string> | undefined;
 }
 
 /** Where the date stands above its items, since the line beside it would be too short. */
@@ -347,9 +347,8 @@ export class SummaryController {
     // One whose first day isn't drawn by now stays where it went from there.
     const keyOn = (element: HTMLElement) => (element as LaterElement).calendarCardOnce?.key ?? '';
     const drawn = new Set(days.flatMap(({ own }) => own.map(keyOn)));
-    const kept = new Map(
-      this._host.summaryRuns() ? [...this._places].filter(([key]) => !drawn.has(key)) : [],
-    );
+    const held = this._host.onceHeld();
+    const kept = new Map([...this._places].filter(([key]) => held?.has(key) && !drawn.has(key)));
     const homeless: LaterElement[] = [];
     const taken = new Map(
       days.map((day, at) => {

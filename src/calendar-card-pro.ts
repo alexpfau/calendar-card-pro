@@ -2488,7 +2488,11 @@ class CalendarCardPro extends LitElement {
       columnsShow: (day) => this._listColumns?.bringBack(day),
       columnsToStart: () => this._daysRun?.toStart(),
       columnsRun: () => this._daysRun?.runs === true,
-      summaryRuns: () => this._summaryRun?.runs === true,
+      onceHeld: () => {
+        const days = this._summaryRun?.runs ? (this._summaryRunOnce?.days ?? []) : undefined;
+        const events = days?.flatMap((day) => day.events);
+        return events && new Set(events.flatMap(({ _standsOnce }) => _standsOnce?.key ?? []));
+      },
       columnsInView: () => this._daysRun?.daysInView ?? null,
       columnsGather: (page) => this._daysRun?.gathersPage(page) === true,
       turnHome: () => this._pages.turnHome(),
@@ -2587,7 +2591,7 @@ class CalendarCardPro extends LitElement {
       columnsPx: () => this._columnsWidth,
       authoredConfig: () => this._modes.authored ?? this.config,
       listConfig: () => this._modes.listConfig,
-      listColumnsPins: () => this._listColumns?.pins,
+      listColumnsPins: () => this._listColumns?.pins ?? this._summaryRun?.pins,
       listColumnsScroll: () => this._listColumns?.scrolls === true,
       turnColumns: (direction) => this._daysRun?.turnColumns(direction) === true,
       turnWholePage: (direction) => this._pages.turnWholePage(direction),

@@ -10,7 +10,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { layOut, resetSize, size, topOf } from './helpers/summary-run-layout';
+import { layOut, resetSize, resized, size, topOf } from './helpers/summary-run-layout';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
 import '../src/calendar-card-pro';
@@ -33,6 +33,7 @@ interface Card extends HTMLElement {
   readonly updateComplete: Promise<boolean>;
   requestUpdate(): void;
   refreshEvents(): Promise<void>;
+  readonly _summaryRun: { readonly daysInView: { readonly days: number } | null };
   readonly _pages: {
     pageRequested: string | null;
     goToPickedDate(day: string): void;
@@ -150,13 +151,13 @@ const notes = (card: Card) =>
     note.textContent!.replace(/\s+/g, ' ').trim(),
   );
 
-/** The days in view, each with how far it is from where one rests: 8px under the area's top. */
+/** The days in view, each with how far under the area's top it stands. */
 function inView(card: Card): Record<string, number> {
   const { scrollTop } = area(card);
   return Object.fromEntries(
     parts(card)
-      .map((part) => [part.dataset.day!, Math.round(topOf(part) - 8 - scrollTop)] as const)
-      .filter(([, top]) => top > 1 - size.day && top < size.area - 9),
+      .map((part) => [part.dataset.day!, Math.round(topOf(part) - scrollTop)] as const)
+      .filter(([, top]) => top > 1 - size.day && top < size.area - 1),
   );
 }
 const first = (card: Card) => Object.keys(inView(card))[0];
@@ -405,6 +406,121 @@ describe('a Summary in a height it is given', () => {
     const quiet = await mount();
     await settle(quiet, 50);
     expect(area(quiet).hasAttribute('data-goes-on')).toBe(false);
+  });
+});
+
+describe('what changes around the reader', () => {
+  /** Another height for the events area, as a window or a slot gives it. */
+  const grow = async (card: Card, height: number) => {
+    size.area = height;
+    resized();
+    await settle(card, 20);
+  };
+
+  it('stays on its day in a taller card, as the browser would move it up', async () => {
+    size.area = 120;
+    const card = await mount();
+    await grow(card, 900);
+    expect(inView(card)['2026-06-17']).toBe(0);
+    // As many days as it holds now, and more under them.
+    expect(Object.keys(inView(card)).length).toBeGreaterThan(20);
+    await settle(card, SETTLED);
+    expect(inView(card)['2026-06-17']).toBe(0);
+    expect(card._pages.pageRequested).toBeNull();
+    // And where a hand left it, within a day.
+    await grow(card, 120);
+    await scroll(card, 5 * size.day + 15);
+    await grow(card, 1200);
+    expect(inView(card)['2026-06-22']).toBe(-15);
+  });
+
+  it('stays on its day as the few before it come in late', async () => {
+    const { shut, open } = gate();
+    waits = (from) => (from < '2026-06-17' ? shut : null);
+    const days = ['2026-04-10', '2026-05-12', '2026-06-15', '2026-06-17', '2026-06-19'];
+    onDay = (date) => (days.includes(date) ? ['Yoga'] : []);
+    const card = await mount();
+    await settle(card, 50);
+    expect(inView(card)['2026-06-17']).toBe(0);
+    open();
+    await settle(card, 50);
+    expect(dates(card)).toEqual(days);
+    expect(inView(card)['2026-06-17']).toBe(0);
+  });
+
+  it('shows no empty room above the first day known, while more are on their way', async () => {
+    const { shut, open } = gate();
+    waits = (from) => (from < '2026-06-17' ? shut : null);
+    const card = await mount();
+    for (let step = 0; step < 5; step += 1) {
+      area(card).scrollTop -= 180;
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      const top = topOf(parts(card)[0]) - area(card).scrollTop;
+      expect(top).toBeLessThanOrEqual(size.note);
+      await card.updateComplete;
+    }
+    const was = inView(card);
+    open();
+    await settle(card, 20);
+    expect(inView(card)).toMatchObject(was);
+    expect(dates(card)[0] < '2026-06-17').toBe(true);
+  });
+
+  it('scrolls on in a height that comes late, and never tries one of nothing again', async () => {
+    size.area = 0;
+    const card = await mount();
+    expect(runs(card)).toBe(false);
+    resized();
+    await settle(card);
+    expect(runs(card)).toBe(false);
+    expect(haCard(card).className).not.toContain('summary-runs');
+    await grow(card, 400);
+    expect(runs(card)).toBe(true);
+    expect(Object.keys(inView(card))).toHaveLength(10);
+  });
+
+  it('lets Tab past the days that were in view as it came', async () => {
+    size.area = 130;
+    const card = await mount();
+    const stops = () =>
+      parts(card).flatMap((part) =>
+        part.querySelector('.summary-snippet[tabindex="0"]') ? [part.dataset.day!] : [],
+      );
+    const seen = stops();
+    expect(seen).toHaveLength(4);
+    const snippet = (date: string) =>
+      root(card).querySelector<HTMLElement>(`[data-day="${date}"] .summary-snippet`)!;
+    // The browser brings what takes focus into view, and the next day with it.
+    snippet(seen[3]).focus();
+    area(card).scrollTop += 2 * size.day;
+    await settle(card, SETTLED);
+    expect(inView(card)[seen[3]]).toBeDefined();
+    expect(stops()).toEqual(seen);
+    snippet(seen[3]).blur();
+    await settle(card);
+    expect(stops()).toEqual(Object.keys(inView(card)));
+    expect(stops()).not.toEqual(seen);
+  });
+
+  it('counts the same days as in view for the heading and for ›', async () => {
+    // The eighth day ends in view, and only the room to the next is cut.
+    size.area = 8 * size.day - size.gap;
+    const card = await mount();
+    expect(Object.keys(inView(card))).toHaveLength(8);
+    expect(card._summaryRun.daysInView).toMatchObject({ days: 8 });
+    await turn(card, 2);
+    expect(inView(card)['2026-06-25']).toBe(0);
+    await turn(card, 0);
+    expect(inView(card)['2026-06-17']).toBe(0);
+  });
+
+  it('names the month of the first day there is', async () => {
+    const days = ['2026-08-02', '2026-08-07', '2026-09-30'];
+    onDay = (date) => (days.includes(date) ? ['Yoga'] : []);
+    const card = await mount();
+    await settle(card, 50);
+    expect(dates(card)).toEqual(days);
+    expect(heading(card)).toBe('August 2026');
   });
 });
 

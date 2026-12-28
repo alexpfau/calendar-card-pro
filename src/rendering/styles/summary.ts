@@ -367,8 +367,8 @@ export const summaryStyles: CSSResult = css`
   /* ===== The days without an end (summary-run.ts) =====
    *
    * What scrolls them is the events area, whose height is the card's and never what they take. The room
-   * above the first day drawn is what days added above take theirs from, and the room under the last
-   * lets the one the card opens on stand at the top. */
+   * above the first day drawn is what days added above take theirs from, and the last thing drawn is as
+   * tall as the day the card opens on needs to stand at the top. */
   .summary-runs .content-container {
     position: relative;
     contain: size;
@@ -383,7 +383,10 @@ export const summaryStyles: CSSResult = css`
   .summary-run {
     padding-block-start: max(0px, var(--calendar-card-month-days-lead, 0px));
     margin-block-start: min(0px, var(--calendar-card-month-days-lead, 0px));
-    padding-block-end: var(--calendar-card-month-days-room, 0);
+  }
+
+  .summary-run > :last-child {
+    min-height: var(--calendar-card-month-days-room, 0);
   }
 
   .summary-part > .day-table {

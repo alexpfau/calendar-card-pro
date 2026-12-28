@@ -1,11 +1,12 @@
 /**
  * A layout for a Summary that scrolls on, which happy-dom gives nothing: every day a row of its own,
- * one under another in the events area, under the room the area leaves above them. Nothing clamps where
- * the area is scrolled to, so a test sees every write.
+ * one under another in the events area, under the room the area leaves above them. As in a browser the
+ * area is never scrolled past what it holds: one that became shorter, or taller itself, is moved up, and
+ * says so with the next frame as for a hand.
  */
 
-/** A day's height, what one takes besides, by its date, a note's, and the area's. */
-const SIZE = { day: 40, note: 32, area: 400, width: 800 };
+/** A day's height, with the room to the next, what one takes besides, by its date, a note's, and the area's. */
+const SIZE = { day: 40, gap: 8, note: 32, area: 400, width: 800 };
 export const size = { ...SIZE, tall: new Map<string, number>() };
 
 /** Gives them back their sizes. */
@@ -14,17 +15,31 @@ export const resetSize = (): void => void Object.assign(size, SIZE, { tall: new 
 const LEAD = '--calendar-card-month-days-lead';
 const ROOM = '--calendar-card-month-days-room';
 
+const pxOf = (each: Element, name: string): number =>
+  parseFloat(each.closest<HTMLElement>('.content-container')!.style.getPropertyValue(name)) || 0;
+
 const heightOf = (each: Element): number => {
+  const least = each.matches('.summary-run > :last-child') ? pxOf(each, ROOM) : 0;
   if (each.matches('.summary-part')) {
-    return size.day + (size.tall.get((each as HTMLElement).dataset.day!) ?? 0);
+    const own = size.day + (size.tall.get((each as HTMLElement).dataset.day!) ?? 0);
+    return Math.max(least, own);
   }
-  return each.matches('.list-note, .summary-run-end') ? size.note : 0;
+  const holds = each.matches('.list-note') || each.querySelector('.list-note') !== null;
+  return Math.max(least, holds ? size.note : 0);
 };
+
+const observers = new Set<{ readonly call: () => void }>();
+
+/** Has everything that watches a size hear of one that changed (`size`), as after a layout. */
+export const resized = (): void => {
+  for (const { call } of [...observers]) call();
+};
+
+const scrolls = new WeakMap<Element, number>();
 
 /** How far down the area's content one of the run's boxes begins. */
 export function topOf(part: Element): number {
-  const area = part.closest<HTMLElement>('.content-container')!;
-  let top = parseFloat(area.style.getPropertyValue(LEAD)) || 0;
+  let top = pxOf(part, LEAD);
   for (const each of part.closest('.summary-run')!.children) {
     if (each === part) break;
     top += heightOf(each);
@@ -51,6 +66,11 @@ export function layOut(): () => void {
   });
   get('offsetHeight', function () {
     if (isArea(this)) return size.area;
+    const part = this.closest('.summary-part');
+    if (part && part !== this) {
+      const { day } = (part as HTMLElement).dataset;
+      return size.day + (size.tall.get(day!) ?? 0) - size.gap;
+    }
     return this.closest('.summary-run') ? heightOf(this) : 0;
   });
   get('offsetWidth', () => size.width);
@@ -61,17 +81,55 @@ export function layOut(): () => void {
   get('scrollHeight', function () {
     const last = isArea(this) && this.querySelector(':scope > .summary-run')?.lastElementChild;
     if (!last) return 0;
-    return topOf(last) + heightOf(last) + (parseFloat(this.style.getPropertyValue(ROOM)) || 0);
+    return Math.max(size.area, topOf(last) + heightOf(last));
+  });
+  // Heard with the next frame, whether a hand, the card or the browser moved it.
+  const move = (area: Element, to: number): number => {
+    const most = Math.max(0, area.scrollHeight - area.clientHeight);
+    const at = Math.max(0, Math.min(to, most));
+    if (at !== (scrolls.get(area) ?? 0)) {
+      scrolls.set(area, at);
+      setTimeout(() => area.dispatchEvent(new Event('scroll')), 0);
+    }
+    return at;
+  };
+  const native = Object.getOwnPropertyDescriptor(any, 'scrollTop')!;
+  define(any, 'scrollTop', {
+    get(this: Element) {
+      return isArea(this) ? move(this, scrolls.get(this) ?? 0) : native.get!.call(this);
+    },
+    set(this: Element, to: number) {
+      if (isArea(this)) move(this, to);
+      else native.set!.call(this, to);
+    },
   });
   define(any, 'scrollTo', {
     writable: true,
     value(this: HTMLElement, to: ScrollToOptions) {
-      this.scrollTop = Math.min(to.top ?? 0, this.scrollHeight - this.clientHeight);
-      // Heard with the next frame, as in a browser.
-      setTimeout(() => this.dispatchEvent(new Event('scroll')), 0);
+      this.scrollTop = to.top ?? 0;
     },
   });
+  const watcher = class {
+    private readonly _seen = new Set<Element>();
+    constructor(private readonly _hear: (entries: unknown[], self: unknown) => void) {}
+    readonly call = () => {
+      if (this._seen.size > 0) this._hear([], this);
+    };
+    observe(each: Element) {
+      this._seen.add(each);
+      observers.add(this);
+    }
+    unobserve(each: Element) {
+      this._seen.delete(each);
+    }
+    disconnect() {
+      this._seen.clear();
+      observers.delete(this);
+    }
+  };
+  define(globalThis, 'ResizeObserver', { writable: true, value: watcher });
   return () => {
+    observers.clear();
     for (const [on, name, was] of kept) {
       if (was) Object.defineProperty(on, name, was);
       else Reflect.deleteProperty(on, name);
