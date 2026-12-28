@@ -40,6 +40,7 @@ export const DIALOGS = {
     'src/rendering/overlay.ts',
     'src/rendering/popover-shell.ts',
     'src/rendering/search-panel.ts',
+    'src/todos/field-text.ts',
   ],
   // Names alone.
   inBoth: ['src/rendering/dialog-names.ts'],
