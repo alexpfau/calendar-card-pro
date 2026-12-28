@@ -473,6 +473,25 @@ export class YearView {
   }
 
   /**
+   * On the way back from a month: a list of dates opens at its name, or at the next month that has something
+   * in it, unless the year is to stand as it did.
+   *
+   * @param first - Any day of the month, or undefined where the year stands as it did
+   */
+  comesBack(first: Date | undefined): void {
+    if (first) {
+      this.showDay(first);
+      this._dates.showMonth();
+    }
+    this._dates.comesBack();
+  }
+
+  /** Whether a list of dates is still to hear from a calendar, so that a month may be missing from it. */
+  get loadsDates(): boolean {
+    return this.drawsDates && this._dates.loads;
+  }
+
+  /**
    * Shows the year that holds a day somebody picked, which another layout goes on from.
    *
    * @param day - Any moment of it
@@ -506,6 +525,7 @@ export class YearView {
 
   /** The name of a month, as a control of its own, where the year drawn has one. */
   nameOf(first: Date): HTMLElement | undefined {
+    if (this._as === 'dates') return this._dates.nameOf(first);
     // On a track it may be out of sight, and what asks for it is about to focus it.
     this._tracked?.reach(first, true);
     return this._focus.name(first);
@@ -1097,6 +1117,7 @@ export class YearView {
           failed: !sure,
           says: said(false),
           empty: this._emptyWords(words, says),
+          openMonth: month,
         })}
       </div>`;
     }

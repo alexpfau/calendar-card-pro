@@ -2368,6 +2368,8 @@ class CalendarCardPro extends LitElement {
       yearName: () => Localize.getTranslations(this.effectiveLanguage).viewYear,
       yearNameOf: (first) => this._year.yearNameOf(first),
       yearDrawsAgain: () => this._year.yearDrawsAgain,
+      yearLoadsDates: () => this._year.yearLoadsDates,
+      yearFromMonth: (first) => this._year.yearFromMonth(first),
       playStep: (into, at, stood) => this._swipe.playStep(into, at, stood),
       drawAhead: () => this._drawAhead(),
       pageAhead: () => this._pageAhead,
