@@ -165,7 +165,7 @@ src/
 │   ├── event-line.ts             # What a Summary's snippet and Now & Next share: faces, clock, words
 │   ├── summary-controller.ts     # What a Summary's lines hold: measures, plans and writes each day
 │   ├── month-controller.ts       # Month's part of the card: its form, what fits, the day selected, focus
-│   ├── month-days.ts             # The Day List beside the weeks: the day read, and its place in the list
+│   ├── month-days.ts             # The Day List and a Summary as they scroll on: the day read, and its place
 │   ├── month-run.ts              # The weeks that follow that list, and the months it holds
 │   ├── month-track.ts            # A box of many weeks, or of List's columns, moved by whole ones
 │   ├── weeks-run.ts              # Weeks that scroll in a wide month, and where their events come from
@@ -175,6 +175,8 @@ src/
 │   ├── list-columns-controller.ts # What that needs of the page: measuring, scrolling, paging, the place kept
 │   ├── list-run.ts               # Those columns as they scroll on without an end: which row stands where
 │   ├── list-days.ts              # The days they are filled from, beside the card's page
+│   ├── summary-run.ts            # Agenda's Summary as it scrolls on through those days in a set height
+│   ├── veil.ts                   # What is drawn out of view, taken from Tab and a screen reader
 │   ├── reading-place.ts          # The row being read, and focus, kept as the days are drawn another way
 │   ├── lanes-controller.ts       # The card's lanes: which are drawn, and how List draws them
 │   ├── scroll-controller.ts      # The events area as it scrolls: sideways days, pinned rows, its tab stop

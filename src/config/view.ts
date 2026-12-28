@@ -292,11 +292,13 @@ export const LIST_ONLY_KEYS = [] as const;
 
 /**
  * What `config/v8/runtime.ts` hands List in its block where it is drawn as another of Agenda's modes:
- * which one, and Summary's lines.
+ * which one, and Summary's own options.
  */
-export const LIST_SUMMARY_KEYS = ['mode', 'lines'] as const satisfies ReadonlyArray<
-  keyof Types.SummaryBlock
->;
+export const LIST_SUMMARY_KEYS = [
+  'mode',
+  'lines',
+  'summary_scroll',
+] as const satisfies ReadonlyArray<keyof Types.SummaryBlock>;
 
 /**
  * What it hands List in its block beside that for Column List: the options of `agenda.column_list`
@@ -868,7 +870,8 @@ export function listsLatestFirst(config: Types.Config, view: Types.EffectiveView
 }
 
 /**
- * Whether Column List's columns scroll on, as `agenda.column_list.scroll` says it.
+ * Whether Column List's columns scroll on, as `agenda.column_list.scroll` says it, or Agenda's Summary,
+ * as `agenda.summary.scroll` does.
  *
  * @param value - The option as written: a bare `off` is a boolean in YAML
  * @returns `off` where it is, else `auto`

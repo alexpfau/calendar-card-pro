@@ -253,6 +253,8 @@ function renderSnippet(
  * @param config - Card configuration, resolved for List
  * @param language - Card language
  * @param heading - The month the heading names, if it names one
+ * @param start - Where the days scroll on without an end, the place among them of the one the card
+ *   opens on: every date is as wide as any there may be, so none moves as others come
  * @returns A date for each day
  */
 export function summaryDates(
@@ -260,25 +262,30 @@ export function summaryDates(
   config: Types.Config,
   language: string,
   heading?: Date,
+  start?: number,
 ): SummaryDate[] {
   const { daysOfWeek, months } = Localize.getTranslations(language);
   const monthOf = (at: Date) => Zone.year(at) * 12 + Zone.month(at);
-  let before = heading && monthOf(heading);
   const dates = days.map(({ timestamp }) => new Date(timestamp));
-  const named = dates.map((date) => {
+  const runs = start !== undefined;
+  let before = runs ? dates[0] && monthOf(dates[0]) : heading && monthOf(heading);
+  const named = dates.map((date, at) => {
     const month = monthOf(date);
-    const opens = config.show_month && month !== before;
+    const opens = config.show_month && (month !== before || (at === start && !heading));
     before = month;
     return opens;
   });
   const all = {
     indicator: dates.some(
       (date) =>
-        Leaves.classifyDay(date.getTime()).isToday &&
+        (runs || Leaves.classifyDay(date.getTime()).isToday) &&
         Leaves.renderTodayIndicator(config, true) !== nothing,
     ),
     weekdays: daysOfWeek.join('\n'),
-    months: dates.flatMap((date, at) => (named[at] ? [months[Zone.month(date)]] : [])).join('\n'),
+    months: (runs
+      ? months
+      : dates.flatMap((date, at) => (named[at] ? [months[Zone.month(date)]] : []))
+    ).join('\n'),
   };
   return named.map((namesMonth) => ({ namesMonth, ...all }));
 }

@@ -2741,7 +2741,8 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
       overscroll(card.filter(({ property }) => property !== 'overscroll-behavior-x')).filter(
         ([selectors]) => selectors.includes('content-container'),
       ),
-    ).toEqual([]);
+      // A Summary keeps its own only while more days come.
+    ).toEqual([['.content-container[data-goes-on]', 'contain']]);
   });
 
   it('marks where the view is by an opaque tint of its own color, a bold ink and no line (756)', () => {
