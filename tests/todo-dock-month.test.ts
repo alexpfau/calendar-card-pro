@@ -962,7 +962,11 @@ describe('lists that leave a mode no room (backlog item 763)', () => {
   });
 
   /** A card of Grid with an opened day, and what its lanes switch says of it. */
-  const openedDay = async (own: Record<string, unknown>, width: number) => {
+  const openedDay = async (
+    own: Record<string, unknown>,
+    width: number,
+    whole: Record<string, unknown> = {},
+  ) => {
     const ben = 'calendar.ben';
     const hass = home();
     hass.states[ben] = { ...hass.states[ANNA], entity_id: ben } as never;
@@ -978,6 +982,7 @@ describe('lists that leave a mode no room (backlog item 763)', () => {
       view: 'time_grid',
       time_grid: { mode: 'days', count: 3, lanes: false, ...own },
       day_tap_action: { action: 'open-day' },
+      ...whole,
     });
     card.hass = hass;
     document.body.appendChild(card);
@@ -988,13 +993,15 @@ describe('lists that leave a mode no room (backlog item 763)', () => {
     return card;
   };
 
-  it.each<[string, Record<string, unknown>]>([
+  it.each<[string, Record<string, unknown>, number?]>([
     ['all of Grid', { min_lane_width: 300 }],
     ['Day alone', { day: { min_lane_width: 300 }, days: { min_lane_width: 80 } }],
+    ['the whole card', { days: { min_lane_width: 80 } }, 300],
+    ['Day, over the whole card,', { day: { min_lane_width: 300 } }, 90],
   ])(
     'offers lanes on an opened day, and closes for them as wide as %s has them',
-    async (_of, own) => {
-      const card = await openedDay(own, 900);
+    async (_of, own, all) => {
+      const card = await openedDay(own, 900, all === undefined ? {} : { min_lane_width: all });
       const lanes = () => {
         const button = $(card, '.mode-menu [data-switch="lanes"]');
         const heads = card.shadowRoot!.querySelectorAll('.grid-lane-heads .lane-name').length;
@@ -1025,14 +1032,20 @@ describe('lists that leave a mode no room (backlog item 763)', () => {
     },
   );
 
-  it('offers none on an opened day whose lanes the card itself has no room for', async () => {
-    const card = await openedDay({ min_lane_width: 500 }, 900);
-    const offers = () => $(card, '.mode-menu [data-switch="lanes"]') !== null;
-    expect($(card, '.day-way-back')).not.toBeNull();
-    expect(offers()).toBe(false);
-    await toggle(card);
-    expect([offers(), drawn(card).sidebar]).toEqual([false, true]);
-  });
+  it.each([
+    ['Grid', { min_lane_width: 500 }, {}],
+    ['the whole card', {}, { min_lane_width: 500 }],
+  ])(
+    'offers none on an opened day too narrow for them as wide as %s has them',
+    async (_of, own, all) => {
+      const card = await openedDay(own, 900, all);
+      const offers = () => $(card, '.mode-menu [data-switch="lanes"]') !== null;
+      expect($(card, '.day-way-back')).not.toBeNull();
+      expect(offers()).toBe(false);
+      await toggle(card);
+      expect([offers(), drawn(card).sidebar]).toEqual([false, true]);
+    },
+  );
 
   it('closes for no mode of a year, whose Planner scrolls sideways beside them', async () => {
     const file = async () => ({ STAMP: 'YEAR_STAMP', install: () => YearFile });

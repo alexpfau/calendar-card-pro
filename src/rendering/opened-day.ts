@@ -105,7 +105,7 @@ export interface OpenedDayHost {
   isInitialLoad(): boolean;
   /** Whether this viewer or the author wants a day in lanes; undefined where neither says for Grid. */
   laneChoice(): boolean | undefined;
-  /** The author's `min_lane_width` for Grid's Day; undefined where Grid says none. */
+  /** The author's `min_lane_width` for Grid's Day: its own, Grid's or the card's; undefined for none. */
   dayLaneWidth(): number | undefined;
   /** The view behind the day, and what the switcher calls it. */
   layoutView(): Types.EffectiveView;
