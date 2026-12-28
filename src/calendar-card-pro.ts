@@ -6361,7 +6361,8 @@ class CalendarCardPro extends LitElement {
   /**
    * Has a card whose own element has no box, as `display: contents` leaves it, start by the width of
    * what is drawn in it: its own is 0 for good, and a start that waits for one would never come. The
-   * inner box is asked for this alone, and has to settle as the card's own does.
+   * inner box is asked for this alone, and has to settle as the card's own does. It is read as finely
+   * as that is, and only once it has room inside: in a place of no width its frame alone is left of it.
    */
   private _syncStartWatch(): void {
     const card =
@@ -6373,10 +6374,12 @@ class CalendarCardPro extends LitElement {
     this._startWatch = null;
     clearTimeout(this._startTimer);
     if (!card || typeof ResizeObserver === 'undefined') return;
-    const boxes = new ResizeObserver(() => {
+    const boxes = new ResizeObserver(([{ contentRect, borderBoxSize }]) => {
       clearTimeout(this._startTimer);
+      if (!(contentRect.width > 0)) return;
+      const width = borderBoxSize?.[0]?.inlineSize ?? card.getBoundingClientRect().width;
       this._startTimer = setTimeout(() => {
-        if (this.offsetWidth > 0 || !this._modes.decideStart(card.offsetWidth)) return;
+        if (this.offsetWidth > 0 || !this._modes.decideStart(width)) return;
         this._modes.settleShown();
         // Drawn as any card without a width of its own is, with every day it is configured for.
         this._redrawFit(

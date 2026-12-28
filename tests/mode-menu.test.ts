@@ -2013,28 +2013,34 @@ describe('`narrow`', () => {
     });
 
     /** Hands a card whose own element has no box the width of what is drawn in it. */
-    const boxless = async (raw: Raw, width: number) => {
-      const told: Array<{ box: Element; changed: () => void }> = [];
+    const boxless = async (raw: Raw, ...widths: number[]) => {
+      type Changed = (entries: object[]) => void;
+      const told: Array<{ box: Element; changed: Changed }> = [];
       vi.stubGlobal(
         'ResizeObserver',
         class {
-          constructor(private readonly _changed: () => void) {}
+          constructor(private readonly _changed: Changed) {}
           observe = (box: Element) => void told.push({ box, changed: this._changed });
           unobserve = () => undefined;
           disconnect = () => undefined;
         },
       );
-      const size = vi
-        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
-        .mockImplementation(function (this: HTMLElement) {
-          return this.localName === 'ha-card' ? width : 0;
-        });
+      const size = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(0);
       const card = await appear(raw);
       const before = find(card, '.day-table, .month-week, .grid-day-body') !== null;
       const inner = told.filter(({ box }) => box.localName === 'ha-card');
-      for (const { changed } of inner) changed();
-      await new Promise((resolve) => setTimeout(resolve, Constants.TIMING.WIDTH_SETTLE_DELAY + 20));
-      await settle(card);
+      for (const width of widths) {
+        // Its frame is 2px wide, whatever is inside.
+        const entry = {
+          contentRect: { width: width - 2 },
+          borderBoxSize: [{ inlineSize: width }],
+        };
+        for (const { changed } of inner) changed([entry]);
+        await new Promise((resolve) =>
+          setTimeout(resolve, Constants.TIMING.WIDTH_SETTLE_DELAY + 20),
+        );
+        await settle(card);
+      }
       size.mockRestore();
       vi.unstubAllGlobals();
       return [before, card.effectiveView, inner.length];
@@ -2042,8 +2048,10 @@ describe('`narrow`', () => {
 
     it.each([
       [820, 'list'],
+      [899.75, 'list'],
+      [900, 'month'],
       [1000, 'month'],
-    ])('starts by what is drawn in it where the card has no box: %ipx', async (width, view) => {
+    ])('starts by what is drawn in it where the card has no box: %spx', async (width, view) => {
       const raw = config({
         config_version: 8,
         view: 'month',
@@ -2053,6 +2061,16 @@ describe('`narrow`', () => {
       // With one start it waits for nothing, and nothing is watched for it.
       const plain = config({ config_version: 8, view: 'month' });
       expect(await boxless(plain, width)).toEqual([true, 'month', 0]);
+    });
+
+    it('waits while there is room for no more than its frame', async () => {
+      const raw = config({
+        config_version: 8,
+        view: 'month',
+        narrow: { view: 'agenda', below: 900 },
+      });
+      expect(await boxless(raw, 2, 1060)).toEqual([false, 'month', 1]);
+      expect(await boxless(raw, 2, 820)).toEqual([false, 'list', 1]);
     });
 
     it('takes what was kept by it, too', async () => {
