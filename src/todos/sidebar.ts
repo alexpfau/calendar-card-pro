@@ -158,6 +158,22 @@ const lastReadings = new WeakMap<
   { readings: Readings; twoLine: boolean; naming: boolean }
 >();
 
+/** A place in the sidebar, Today, All or a block, or the mode without the switcher, and how far
+ *  down it was left. */
+interface Spot {
+  readonly place: string;
+  /** The mode a viewer had chosen: a reset puts the author's in its place, and starts at the top. */
+  readonly chosen?: SidebarMode;
+  readonly top: number;
+}
+
+/**
+ * Where a card's sidebar was left as it closed, so opening it again brings the to-dos back where
+ * they were, whoever closed it: ◧, or a mode picked that needed its room. For as long as the page
+ * lives, as `lastReadings`.
+ */
+const lastSpots = new WeakMap<TodoHost, Spot>();
+
 /**
  * An element's size read from the layout at once, as the sidebar's observer would report it: the
  * scroller's content box, which its rows share out and which, without padding or a border, is its
@@ -306,6 +322,11 @@ export function createSidebar(
   let place: string | undefined;
   let stands: { place: string; top: number } | undefined;
   let left: typeof stands;
+  /** Where the to-dos drawn now stand, for the sidebar's next opening. */
+  let spot: Spot | undefined;
+  /** Where the sidebar was last left, until its rows are measured and it stands there again. */
+  let back = lastSpots.get(host);
+  if (back && back.chosen !== session.sidebarMode()) back = undefined;
   // A viewer's mode, else none, which follows the author's: the card holds it, so it outlives this
   // sidebar and follows a new configuration (spec §6.3, §8.6).
   const chosen = (): SidebarMode | undefined => session.sidebarMode();
@@ -515,6 +536,22 @@ export function createSidebar(
       syncTiles(scroll);
     }
     if (stands && stands.place === place) stands.top = scroll.scrollTop;
+    if (!back && spot) spot = { ...spot, top: scroll.scrollTop };
+  };
+  /**
+   * Puts the to-dos back where the sidebar was closed on them. Until it has measured itself it may
+   * draw too few of them to reach that far, so the draw after the first reading does it again.
+   */
+  const comeBack = () => {
+    if (!back) return;
+    const scroll = scroller();
+    if (back.place !== spot?.place || revealKey !== undefined) back = undefined;
+    else if (scroll) {
+      scroll.scrollTop = back.top;
+      if (!measuredHere) return;
+      back = undefined;
+      followScroll();
+    }
   };
   /**
    * What stays in place over the scroller: a profile's tile's title at its top, and at its foot the
@@ -2631,6 +2668,7 @@ export function createSidebar(
           ? 'today'
           : (shown?.key ?? 'all')
         : undefined;
+      if (spot?.place !== (place ?? mode)) spot = { place: place ?? mode, top: 0 };
       const blocks = lists.length ? blocksToDraw(model, mode, shown?.lists ?? lists) : [];
       const ahead = shown && tiled() ? aheadLines(blocks) : nothing;
       if (!lists.length) plan = undefined;
@@ -2929,6 +2967,7 @@ export function createSidebar(
       if (!surface) return;
       followScroll();
       settle(surface);
+      comeBack();
       if (modeArrival !== undefined) {
         const side = modeArrival;
         modeArrival = undefined;
@@ -3092,6 +3131,10 @@ export function createSidebar(
 
     dispose(): void {
       disposed = true;
+      // Still on the card, it was not closed: made again by a reset, it stays where it stands.
+      if (spot && !back && !root()) {
+        lastSpots.set(host, { ...spot, chosen: session.sidebarMode() });
+      } else if (root()) lastSpots.delete(host);
       motion.dispose();
       modeMotion?.cancel();
       clearTimeout(idle);

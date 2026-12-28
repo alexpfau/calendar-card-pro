@@ -311,6 +311,10 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   253: ['51ea2add18da7b16'],
   // A date field takes the date format someone wrote in their profile (backlog item 921).
   254: ['b7f831506edd62f7'],
+  // How far List's endless columns looked for events, at either end (backlog item 989).
+  255: ['3fe21e7495f53662'],
+  // The fade writes the ground on a box around its region too, for a button beside it (backlog item 1015).
+  256: ['4d3d71028f7a6a38'],
 };
 
 describe('the kit version', () => {

@@ -538,7 +538,7 @@ const APPROVED_MAP: ReadonlyArray<
     'Size & Spacing',
     'List in Columns',
     '',
-    ['layout:list.columns A L', 'layout:list.narrow_card_height A L'],
+    ['layout:list.columns A L', 'layout:list.scroll A L', 'layout:list.narrow_card_height A L'],
   ],
   // A List card's height while it is compact, which takes Card Height while its own are unset.
   [
@@ -936,8 +936,9 @@ describe('the page registry places every built field exactly once', () => {
     // Then Starting Layout, which stood on the overview until it had a page (764).
     // Then whether Year's Planner scrolls (978).
     // Then what a tap on a day does at full size (764).
-    expect(BUILT.size).toBe(347);
-    expect(PLACED).toHaveLength(347);
+    // Then whether List's columns scroll on (backlog item 989).
+    expect(BUILT.size).toBe(348);
+    expect(PLACED).toHaveLength(348);
   });
 
   it('has no field built but unplaced', () => {
@@ -1261,6 +1262,8 @@ describe('the page registry is consistent with itself', () => {
   it('draws each extra where it belongs, the own buttons over their own rows', () => {
     const extras = HEADINGS.flatMap((heading) => heading.extras ?? []);
     expect(extras.sort()).toEqual([
+      // Under Days To Show, on How It Opens.
+      'endless-columns',
       'full-size-lines',
       'full-size-link',
       'lane-spaces',

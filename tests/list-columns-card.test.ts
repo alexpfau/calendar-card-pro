@@ -3,14 +3,16 @@
  * other, that they are measured and drawn before anything is painted, how they scroll and page, the
  * keys, what stays where it was as they move, and that a card without the line knows nothing of it.
  *
- * happy-dom lays nothing out, so this file does (`layOut`): every item is as tall as its title says,
+ * happy-dom lays nothing out, so `helpers/columns-layout.ts` does: every item is as tall as its title says,
  * a day's date 50px, and the card as wide and as tall as the test asks. Which day goes in which
  * column for such heights is `list-columns.test.ts`'s; how it looks was checked in Chromium and
  * WebKit.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { layOut, resetSize, rowsIn, size } from './helpers/columns-layout';
 import { declarations } from './helpers/css-declarations';
+import { computesBackground, fakeCanvas } from './helpers/fake-canvas';
 import { pushed } from './helpers/todo-fakes';
 import { DEFAULT_CONFIG } from '../src/config/config';
 import type * as Types from '../src/config/types';
@@ -46,101 +48,6 @@ interface CardUnderTest extends HTMLElement {
   fitToWidth(width: number): void;
   updateEvents(force?: boolean): Promise<void>;
   requestUpdate(): void;
-}
-
-//-----------------------------------------------------------------------------
-// A LAYOUT
-//-----------------------------------------------------------------------------
-
-/** The card's sizes, what stands on it but the events area, and how far the page is scrolled. */
-const size = { width: 960, height: 600, chrome: 100, button: 0, screen: 600, scrolled: 0 };
-
-const rect = (top: number, height: number, width = 0): DOMRect =>
-  ({ top, bottom: top + height, left: 0, right: width, x: 0, y: top, width, height }) as DOMRect;
-
-/** An item's height: the number its title ends with, or 50px. */
-const heightOf = (row: Element): number =>
-  Number(row.querySelector('.event-title')?.textContent?.match(/@(\d+)/)?.[1] ?? 50);
-
-const isRow = (row: Element) => !row.classList.contains('event-gap-row');
-const rowsIn = (within: Element) => [...within.querySelectorAll('tr')].filter(isRow);
-
-/** How far down the screen a row stands: under the rows of its column, or of the whole list. */
-function topOf(row: Element): number {
-  let top = size.chrome - size.scrolled;
-  let box = row.closest('.list-part');
-  for (const each of rowsIn(box!)) {
-    if (each === row) break;
-    top += heightOf(each);
-  }
-  while ((box = box!.previousElementSibling) && !box.matches('.list-break')) {
-    top += rowsIn(box).reduce((sum, each) => sum + heightOf(each), 0);
-  }
-  return top;
-}
-
-/** Lays the card out until the returned function is called. */
-function layOut(): () => void {
-  const element = HTMLElement.prototype;
-  const any = Element.prototype;
-  const kept = (
-    [
-      [element, 'offsetWidth'],
-      [element, 'offsetHeight'],
-      [element, 'clientWidth'],
-      [element, 'scrollWidth'],
-      [any, 'getBoundingClientRect'],
-      [any, 'scrollTo'],
-    ] as const
-  ).map(([on, name]) => ({ on, name, was: Object.getOwnPropertyDescriptor(on, name) }));
-  const get = (on: object, name: string, value: (this: HTMLElement) => number) =>
-    Object.defineProperty(on, name, { configurable: true, get: value });
-  const isArea = (each: Element) => each.classList.contains('content-container');
-  get(element, 'offsetWidth', function () {
-    return size.width;
-  });
-  get(element, 'offsetHeight', function () {
-    if (this.localName === 'ha-card') return size.height;
-    if (isArea(this)) {
-      // With what the stylesheet has it keep under its content.
-      const under = this.closest('.list-in-columns') ? 12 : 1;
-      const row = this.closest('ha-card')!.querySelector('.mode-button') ? size.button : 0;
-      return size.height - size.chrome - row + under;
-    }
-    return this.style.position === 'fixed' ? size.screen : 0;
-  });
-  get(element, 'clientWidth', function () {
-    if (!isArea(this)) return 0;
-    return size.width - (this.querySelector('.list-columns.beside') ? 0 : 24);
-  });
-  get(element, 'scrollWidth', function () {
-    const list = isArea(this) ? this.querySelector<HTMLElement>('.list-columns') : null;
-    return (list && parseFloat(list.style.width)) || 0;
-  });
-  any.getBoundingClientRect = function (this: Element) {
-    if (this.matches('.list-columns')) return rect(size.chrome - size.scrolled, 0, size.width);
-    if (this.matches('.content-container')) return rect(size.chrome - size.scrolled, 5000);
-    if (this.matches('.list-part tr')) return rect(topOf(this), isRow(this) ? heightOf(this) : 0);
-    if (this.matches('.day-table')) {
-      return rect(
-        0,
-        rowsIn(this).reduce((sum, row) => sum + heightOf(row), 0),
-      );
-    }
-    if (this.matches('.date-column *')) return rect(0, 46);
-    // Read by what it holds, a row is 8px taller than read as one, as rounding can have it a little:
-    // where that decides, the days stay as they are drawn (`MOST_PASSES`).
-    if (this.matches('.day-table td *')) return rect(0, heightOf(this.closest('tr')!));
-    return rect(0, 0);
-  };
-  any.scrollTo = function (this: Element, to?: unknown) {
-    this.scrollLeft = (to as ScrollToOptions).left ?? 0;
-    this.dispatchEvent(new Event('scroll'));
-  };
-  return () =>
-    kept.forEach(({ on, name, was }) =>
-      was ? Object.defineProperty(on, name, was) : Reflect.deleteProperty(on, name),
-    );
 }
 
 //-----------------------------------------------------------------------------
@@ -260,7 +167,8 @@ async function mountAgain(list: unknown, more: object = {}): Promise<CardUnderTe
   const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
   card.setConfig({
     ...CONFIG,
-    ...(list === undefined ? {} : { agenda: { list } }),
+    // Kept to pages: columns that scroll on without an end are `list-run-card.test.ts`'s.
+    ...(list === undefined ? {} : { agenda: { list: { scroll: 'off', ...(list as object) } } }),
     ...more,
   });
   card.hass = hass();
@@ -333,14 +241,7 @@ const STEP = WIDTH + 16;
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
-  Object.assign(size, {
-    width: 960,
-    height: 600,
-    chrome: 100,
-    button: 0,
-    screen: 600,
-    scrolled: 0,
-  });
+  resetSize();
   june = { 17: 4, 18: 3, 19: 2, 20: 3 };
   ben = {};
   trips = [];
@@ -400,7 +301,11 @@ describe('a card without the line', () => {
 
   it('is Day Cards until a viewer picks List in Columns', async () => {
     june = { 17: 9, 18: 9, 19: 9, 20: 9 };
-    const agenda = { mode: 'day_cards', modes: ['list', 'day_cards'], list: { columns: 2 } };
+    const agenda = {
+      mode: 'day_cards',
+      modes: ['list', 'day_cards'],
+      list: { columns: 2, scroll: 'off' },
+    };
     const card = await mount(undefined, { agenda });
     card.fitToWidth(size.width);
     await settle(card);
@@ -1229,6 +1134,37 @@ describe('to-dos', () => {
     expect(open(one)).toBe(true);
   });
 
+  it.each([{}, { columns: 2 }])(
+    'keep a height that holds them as the lists open and close (%j)',
+    async (list) => {
+      const row = (card: CardUnderTest) => $(card, '[data-mode="list_columns"]') !== null;
+      const columnsDrawn = (card: CardUnderTest) => $(card, '.list-columns.beside') !== null;
+      size.width = 768;
+      const card = await mount(list, { ...people, todos: { sidebar: 'closed' } });
+      await loaded(card);
+      const written = 'columns' in list;
+      // Less than they need to begin with, and more than they need to stay.
+      Object.assign(size, { height: 410, screen: 410 });
+      await redraw(card);
+      expect([row(card), columnsDrawn(card)]).toEqual([true, written]);
+      for (const open of [true, false]) {
+        $(card, '.todos-button')!.click();
+        await redraw(card);
+        await redraw(card);
+        expect([row(card), columnsDrawn(card)]).toEqual([true, written && !open]);
+      }
+      await pick(card, 'list_columns');
+      expect(columnsDrawn(card)).toBe(true);
+      // Given up for want of height, they wait for the height that begins them.
+      Object.assign(size, { height: 400, screen: 400 });
+      await redraw(card);
+      expect([row(card), columnsDrawn(card)]).toEqual([false, false]);
+      Object.assign(size, { height: 410, screen: 410 });
+      await redraw(card);
+      expect(columnsDrawn(card)).toBe(false);
+    },
+  );
+
   it('are offered beside a sidebar that opens by itself, which gives way to them', async () => {
     const open = (card: CardUnderTest) => $(card, '.todo-sidebar') !== null;
     const row = (card: CardUnderTest) =>
@@ -1243,10 +1179,31 @@ describe('to-dos', () => {
     await pick(card, 'list');
     expect([open(card), row(card)]).toEqual([true, 'false']);
     card.remove();
-    // One its author keeps open stays, and the columns wait.
+    // One its author keeps open closes for them as well, and stays closed until ◧ is pressed.
     const kept = await mount({}, { ...people, todos: { sidebar: 'open' } });
     await loaded(kept);
-    expect([open(kept), row(kept)]).toEqual([true, undefined]);
+    expect([open(kept), row(kept)]).toEqual([true, 'false']);
+    await pick(kept, 'list_columns');
+    expect([open(kept), row(kept), beside(kept)]).toEqual([false, 'true', true]);
+    await pick(kept, 'list');
+    expect(open(kept)).toBe(false);
+    kept.remove();
+    // Where closing them would not do, the menu names what is missing.
+    Object.assign(size, { height: 300, screen: 300 });
+    const low = await mount({}, { ...people, todos: { sidebar: 'open' } });
+    await loaded(low);
+    const missing = all(low, '.mode-menu > .mode-note').map((note) => note.textContent);
+    expect([open(low), row(low), missing]).toEqual([
+      true,
+      undefined,
+      ['Needs a taller card: List in Columns'],
+    ]);
+    low.remove();
+    // Nor on one the lists leave the width.
+    size.width = 1200;
+    const wide = await mount({}, { ...people, todos: { sidebar: 'open' } });
+    await loaded(wide);
+    expect([open(wide), row(wide)]).toEqual([true, undefined]);
   });
 });
 
@@ -1323,6 +1280,29 @@ describe('the keys', () => {
     await key('ArrowLeft');
     expect(focused()).toBe('17-18');
     expect(area(card).scrollLeft).toBe(STEP);
+  });
+
+  it('cover the event they cut on a see-through card too, after every update (backlog item 1015)', async () => {
+    june = { 17: ['Camp @900'], 18: 9, 19: 9 };
+    const card = await mount({ columns: 2 });
+    const ground = () =>
+      $(card, '.list-show-all')!.style.getPropertyValue('--calendar-card-cover-ground');
+    let background = 'rgb(9, 9, 9)';
+    fakeCanvas();
+    computesBackground(
+      (element) => element.localName === 'ha-card',
+      () => ({ background }),
+    );
+    const updated = async () => {
+      card.requestUpdate();
+      await settle(card);
+      return ground();
+    };
+    expect(await updated()).toBe('');
+    background = 'rgba(0, 0, 0, 0)';
+    expect(await updated()).toBe('rgb(255, 255, 255)');
+    background = 'rgb(9, 9, 9)';
+    expect(await updated()).toBe('');
   });
 
   it('take it along from the button under an event cut too', async () => {
@@ -1475,7 +1455,7 @@ describe('paging', () => {
     size.width = 960;
 
     const edited = await inside();
-    edited.setConfig({ ...CONFIG, agenda: { list: { columns: 3 } } });
+    edited.setConfig({ ...CONFIG, agenda: { list: { columns: 3, scroll: 'off' } } });
     await settle(edited);
     expect(columns(edited)[0]).toBe('17:9');
   });

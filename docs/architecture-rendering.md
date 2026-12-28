@@ -110,7 +110,9 @@ the warning names a fault to fix.
   runs on by itself at full size, and on a card that is wide itself (`_underOnWide`) and as tall as the list beside them
   asks (`_underFitsIn`), so an open to-do sidebar changes where the list stands and not what it does. The card keeps its height with it: Full Month's own where
   that only waits for the lists to close (`keepsHeight`), else what the screen leaves. As they close, the month turns to the day
-  read (`_keepReading`), and weeks that scroll stand on its week before its events are there (`_backOn`). It is drawn by the same three modules: a run knows how many weeks it shows, six or the one being read
+  read (`_keepReading`), and weeks that scroll stand on its week before its events are there (`_backOn`). Where the author
+  has one day at a time, that day scrolls under the weeks of such a card as it does beside them (`_dayScrolls`), as long as
+  the weeks leave it a row; "+N more" is a narrow card's. It is drawn by the same three modules: a run knows how many weeks it shows, six or the one being read
   (`MonthRun.foldRun`), and every rule takes that number. There the box is as tall as its weeks, which
   are as tall as their days and measured once for a width and a font (`weekPx`). `_syncUnder` reads the
   room the card's own height leaves, never what is drawn: whether all six weeks leave the list a row,
@@ -310,6 +312,14 @@ where that is see-through, as the menus are (`surface.ts`).
   beside a small month, `month-days.ts` marks the one day whose name stays over its rows.
 - **A new pinned box** paints `PINNED_GROUND` and is added to the rule that sets
   `--calendar-card-pinned-ground`. What it draws around itself, as a date's tail, inherits it.
+- **A button over what scrolls** needs a ground under its tint too, as the toolbar's fills are
+  see-through. "Show week" and the way back stand beside the list under the month, so that list's
+  `ground` has the color written on the box around both. One over rows at rest as well, as "Show all"
+  under List in columns and the way back over a wide month's weeks, takes the card's own
+  background, and on a see-through card the opaque color it is drawn in (`OPAQUE_GROUND`,
+  `groundCovers` in `surface.ts`).
+- **`:has()` never shares a list with other selectors here**: a browser without it drops the whole
+  rule, and every pinned row its ground.
 - **Two pixels past a row a fade begins at** (`PINNED_REACH`). The row's foot and the mask's edge are
   each rounded to the screen's pixels, up to two apart, and what scrolls would show unfaded between
   them. A new pinned row with a fade under it takes this too, and tells the fade its height with
@@ -331,12 +341,16 @@ configuration drawn but for List's lanes ([Mode Menu](/architecture-toolbar#mode
 asks for it (`listColumnsChoice`) and lets the days go to one
 column as on a narrow card, so the row read stays where it was.
 
+The columns come in two kinds. Kept to pages (`agenda.list.scroll: off`, a limit, `skip_first_events`,
+`latest_first`, no date navigation) they hold the card's page. All others scroll on without an end, which has
+[its own section](#columns-without-an-end); what follows holds for both but where it says so.
+
 - **One flat run.** `.list-columns` holds the days in reading order with a `.list-break` between
   columns, which takes a whole line of the flex box, so a day wraps where the plan says and never
   where it happens to fit. Reading order, Tab order and DOM order are therefore one, and a day keeps
   its elements from one plan to another and between one column and several. A day that is divided
   carries the run it draws (`EventsByDay._part`).
-- **Each column is filled to its end** (`utils/list-columns.ts` › `arrange`), and a day goes on in the
+- **On a page, each column is filled to its end** (`utils/list-columns.ts` › `arrange`), and a day goes on in the
   next. `arrange` goes over every place a column could end and takes what costs least (`COST`): first
   no date left with one item of a day that has more, then, where the columns scroll, as few of them as
   it takes, then as few items as can be that stand in a column without the rest of their day; among
@@ -416,6 +430,42 @@ column as on a narrow card, so the row read stays where it was.
   events area and hand it back unscrolled. The card asks `stands` for the height they had, and the way
   back places nothing until they stand again (`unsettled`). A date that goes on opens its day too, for
   a pointer alone.
+
+### Columns Without an End
+
+`rendering/list-run.ts` › `ListRun` numbers the columns, all one width, and stands them on the same track the
+weeks use (`month-track.ts` › `MonthTrack`, told by a `TrackLine` that this one runs sideways, from the right in
+a right-to-left language). The scroll position is a column's number times that width, so nothing drawn is ever
+measured for it, and it is written by a move of the card's alone, never under a finger.
+
+- **Filled outward from one row** (`utils/columns-flow.ts`): downward after it, upward before it. The day the
+  card opens on starts a column whichever way it is come to. A column before the reader is drawn once it is full;
+  one after may be drawn while more is on its way, since nothing in view moves as it fills.
+- **The start is a place, not a day with an event** (`_bareStart`). While nothing from there on is known, its column
+  holds the note and stands first, so no order of answers opens the card elsewhere. Until a reader moves, what comes
+  in fills the columns from it.
+- **What is in view stays.** The two ways to fill cut a day at different rows, so columns that stood on the page
+  are kept while they hold what there is and still fit (`_keepInView`), and only those around them are filled anew.
+- **Heights are kept by the day,** and only a part that was never read, or draws something else, is measured. The
+  columns around those in view are drawn once the browser has painted.
+- **The days** (`rendering/list-days.ts` › `ListDays`) are the card's page and loads on either side
+  (`months-held.ts` › `MonthsHeld`), grouped together. What is known is asked per calendar: a day has what the load
+  that heard from it last says, so an event another load failed for is never lost, and a page read before never
+  covers what came since. The loads are laid from the start on, by what two screens take and never by
+  `days_to_show`, which only decides what the card's own page asks for, as every layout shares it.
+- **The search ends by the dates alone** (`_lastBefore`): where nothing comes for longer than a year after the last
+  event, wherever a load happened to reach. The end says how far it looked, or which calendar failed among those days
+  (`_unheard`).
+- **What is held has a bound,** however far a reader goes: three screens on either side, or a year where those hold
+  fewer days, and one load more (`_farthest`). That is up to eight loads. The heights go with their days. A refresh
+  asks for the load being read first and for the others two at a time. The subscriptions are those of the loads, opened
+  again after a refresh or a write closed them (`MonthsHeld._follow`).
+- **Tab stays in view.** What stands in the columns around it is taken out of the tab order and hidden from a screen
+  reader (`ListColumnsController._veil`). Focus in a column that left goes to the first item in view at rest.
+- **The card's page follows at rest** (`PagesController.adoptPage`), so everything that goes by the page goes by
+  the first day in view.
+- **Loaded later, one day?** Only the controller imports `ListRun`, where it makes one, and nothing else imports
+  `ListDays`, so no other card needs either for its first draw. Keep it so.
 
 ## 📐 Grid Geometry & Fitting
 
@@ -612,7 +662,8 @@ state on the card and nowhere else.
   `TIMING.STEP` (`utils/switch-motion.ts` › `step`), as full size grows out of what opened it. Every way
   in and out runs through `_open` and `_leave`, which note the step. It begins right after the draw, in
   the same task (`CalendarCardPro.performUpdate` › `playStep`), so no frame can paint the day at rest
-  first, whatever asked for the draw. A scaled box measures otherwise, so a later draw finds the step held
+  first, whatever asked for the draw. Where the lists beside the calendar come or go with it, they are in
+  what grows or settles. A scaled box measures otherwise, so a later draw finds the step held
   where it ends (`SwipeController.atRest`), and the card draws once more when it is over. Without motion
   the day and the view are simply there, and a full-size card that opens on a day grows by itself.
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
@@ -860,7 +911,8 @@ the card's whole body.
   waiting out a tap's quiet window. A successful sidebar Add releases its own hold before the
   form's closing animation.
   A sidebar made again for the card, on the way back from the To-dos view, after a reset or a
-  reconnect, starts from the card's last reading and draws its plan in its first frame. A card's
+  reconnect, starts from the card's last reading and draws its plan in its first frame. One closed and
+  opened again stands where it was scrolled to as well (`lastSpots`). A card's
   first sidebar takes its reading before its first frame is painted: at once where it is laid out,
   else as the observer first reports it, which comes after layout and before the paint and
   corrects a reading taken at once where the layout reads otherwise, as on a scaled card; later
@@ -950,7 +1002,8 @@ the card's whole body.
   as its form opens and closes, laid out as it ends and clipped meanwhile (`add-row.ts` ›
   `updated`); where it stood is read only on a draw that opens or closes it. A layout, sidebar
   mode or To-dos destination change uses the card's page arrival (`utils/switch-motion.ts`),
-  passed to `todos.js` through the kit. One animation moves the arriving block; no outgoing
+  passed to `todos.js` through the kit. The To-dos view settles its panes from its body's height before
+  its first paint, since the height it knew may be another layout's. One animation moves the arriving block; no outgoing
   copy is retained. The To-dos rail and title menu use their controls' rendered positions:
   different rows slide vertically, and tiles in one row slide horizontally. A change with no
   comparable controls fades in place.

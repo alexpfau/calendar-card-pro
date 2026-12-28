@@ -4,6 +4,8 @@
  * a move sets the box's scroll position once, on a whole week, and slides the weeks there. A hand may
  * scroll it too, as the browser does it, and the weeks come to rest on whole ones after. They snap by no
  * CSS: the browser follows what it snapped to, and the weeks drawn are exchanged under it.
+ *
+ * List's columns are a track of the same kind that runs sideways (`list-run.ts`), all one width.
  */
 
 import * as ViewConfig from '../config/view';
@@ -19,6 +21,35 @@ export const WEEK = '--calendar-card-month-week';
 
 /** How the weeks slide, and their box grows. */
 const GLIDE = { duration: FOLLOW.glide, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' } as const;
+
+/** Which way a track runs, and what slides in its box. */
+export interface TrackLine {
+  /** How far its box is scrolled from the track's start. */
+  at(box: HTMLElement): number;
+  /** Scrolls it there at once. */
+  put(box: HTMLElement, px: number): void;
+  /** The transform that has what is drawn stand that much further on. */
+  shift(px: number): string;
+  /** How far a transform of that kind has it. */
+  shifted(matrix: DOMMatrixReadOnly): number;
+  /** What is drawn of the track. */
+  readonly drawn: string;
+  /** From how many away what comes arrives over the last one alone. */
+  readonly far: number;
+  /** Writes the size of one on the box, for the stylesheet. */
+  size(box: HTMLElement, px: number): void;
+}
+
+/** A track of weeks, one under another. */
+const DOWN: TrackLine = {
+  at: (box) => box.scrollTop,
+  put: (box, px) => (box.scrollTop = px),
+  shift: (px) => `translateY(${px}px)`,
+  shifted: (matrix) => matrix.m42,
+  drawn: '.month-track-weeks',
+  far: FOLLOW.far,
+  size: (box, px) => box.style.setProperty(WEEK, `${px}px`),
+};
 
 /** The weeks of a track by their numbers, counted from a day years before. */
 export class WeekCount {
@@ -110,6 +141,9 @@ export class MonthTrack {
    * @param _browsed - Hears how many weeks down a hand has them, and whether they rest there
    * @param _sized - Hears that the box may have another height
    * @param _before - How much of the week before a week on top is in view at rest, in pixels
+   * @param _line - Which way the track runs
+   * @param _rests - Where the weeks come to rest from a week a hand left on top, which may be past the
+   *   last one there is
    */
   constructor(
     private readonly _find: () => HTMLElement | null,
@@ -117,6 +151,8 @@ export class MonthTrack {
     private readonly _browsed: (at: number, rests: boolean) => void,
     private readonly _sized: () => void,
     private readonly _before: (top: number) => number = () => 0,
+    private readonly _line: TrackLine = DOWN,
+    private readonly _rests: (top: number) => number = (top) => top,
   ) {}
 
   /**
@@ -174,7 +210,7 @@ export class MonthTrack {
     clearTimeout(this._resting);
     this._taken = this._hand;
     this._hand = false;
-    const from = box.scrollTop - this._offset();
+    const from = this._line.at(box) - this._offset();
     this._growth?.cancel();
     this._put(top);
     if (prefersReducedMotion() || typeof box.animate !== 'function') return;
@@ -182,10 +218,10 @@ export class MonthTrack {
     this._growth = box.animate(heights, GLIDE);
     this._growth.finished?.catch(() => undefined);
     // From where they stood only while weeks are drawn all over the box, as tall as it was.
-    const weeks = box.querySelector<HTMLElement>('.month-track-weeks');
+    const weeks = box.querySelector<HTMLElement>(this._line.drawn);
     const above = weeks ? from - weeks.offsetTop : -1;
     const covers = above >= 0 && above + was <= weeks!.offsetHeight + 1;
-    this._glide(box.scrollTop - from, covers ? Infinity : 0);
+    this._glide(this._line.at(box) - from, covers ? Infinity : 0);
   }
 
   /** The box, where one is drawn by now. */
@@ -202,9 +238,9 @@ export class MonthTrack {
     const box = this._box;
     if (!box || this._week === 0) return;
     const put = this._place(this._top ?? 0);
-    if (!this._hand && Math.abs(box.scrollTop - put) <= 1.5) return;
+    if (!this._hand && Math.abs(this._line.at(box) - put) <= 1.5) return;
     if (this._taken) {
-      box.scrollTop = put;
+      this._line.put(box, put);
       return;
     }
     this._hand = true;
@@ -218,7 +254,7 @@ export class MonthTrack {
     clearTimeout(this._resting);
     this._resting = setTimeout(() => {
       if (this._touched || !this._box) return;
-      const week = Math.round(this._weeksDown(this._box));
+      const week = this._rests(Math.round(this._weeksDown(this._box)));
       this.moveTo(week);
       this._taken = false;
       this._browsed(week, true);
@@ -237,8 +273,8 @@ export class MonthTrack {
     // None while hidden, after which the browser may have the box at its start.
     this._week = week;
     if (week === 0) return false;
-    box.style.setProperty(WEEK, `${week}px`);
-    if (this._hand) box.scrollTop = this._at * week - this._before(Math.round(this._at));
+    this._line.size(box, week);
+    if (this._hand) this._line.put(box, this._at * week - this._before(Math.round(this._at)));
     else if (this._top !== null) this._put(this._top);
     return true;
   }
@@ -263,11 +299,11 @@ export class MonthTrack {
       this._later = setTimeout(() => this.moveTo(top), wait);
       return;
     }
-    const from = this._box.scrollTop - this._offset();
+    const from = this._line.at(this._box) - this._offset();
     this._put(top);
     this._movedAt = performance.now();
     if (still) return;
-    this._glide(this._box.scrollTop - from);
+    this._glide(this._line.at(this._box) - from);
   }
 
   /**
@@ -277,12 +313,12 @@ export class MonthTrack {
    * @param away - How far away that is, in pixels
    * @param far - From how many weeks on it is too far
    */
-  private _glide(away: number, far: number = FOLLOW.far): void {
+  private _glide(away: number, far = this._line.far): void {
     const by = Math.abs(away) > far * this._week ? Math.sign(away) * this._week : away;
-    const weeks = this._box?.querySelector<HTMLElement>('.month-track-weeks');
+    const weeks = this._box?.querySelector<HTMLElement>(this._line.drawn);
     if (Math.abs(by) < 1 || typeof weeks?.animate !== 'function') return;
     this._slide = weeks.animate(
-      [{ transform: `translateY(${by}px)` }, { transform: 'none' }],
+      [{ transform: this._line.shift(by) }, { transform: 'none' }],
       GLIDE,
     );
     this._slide.finished?.catch(() => undefined);
@@ -292,7 +328,7 @@ export class MonthTrack {
     this._slide?.cancel();
     this._slide = null;
     this._top = top;
-    if (this._box && this._week > 0) this._box.scrollTop = this._place(top);
+    if (this._box && this._week > 0) this._line.put(this._box, this._place(top));
   }
 
   /** How far the box is scrolled with a week on top. */
@@ -302,7 +338,7 @@ export class MonthTrack {
 
   /** How many weeks down the box is. */
   private _weeksDown(box: HTMLElement): number {
-    const at = box.scrollTop / this._week;
+    const at = this._line.at(box) / this._week;
     return at + this._before(Math.round(at)) / this._week;
   }
 
@@ -319,7 +355,7 @@ export class MonthTrack {
     const target = (this._slide?.effect as KeyframeEffect | undefined)?.target;
     if (this._slide?.playState !== 'running' || !target) return 0;
     const at = getComputedStyle(target).transform;
-    return at === 'none' ? 0 : new DOMMatrixReadOnly(at).m42;
+    return at === 'none' ? 0 : this._line.shifted(new DOMMatrixReadOnly(at));
   }
 
   /** Lets go of the box, as the card draws none or leaves the page. */

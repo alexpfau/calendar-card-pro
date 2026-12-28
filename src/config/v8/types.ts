@@ -50,6 +50,8 @@ export type AutoSwitch = 'auto' | 'on' | 'off' | boolean;
 export interface AgendaListBlock extends Types.ListOverrides {
   /** Side-by-side columns of days on a wide card; one column where unwritten. */
   columns?: Types.ListColumns;
+  /** Whether the columns scroll on without an end. `off` keeps them to pages of `days_to_show`. */
+  scroll?: Exclude<AutoSwitch, 'on'>;
   narrow_card_height?: string;
 }
 

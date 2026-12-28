@@ -89,6 +89,41 @@ describe('the choice', () => {
   });
 });
 
+describe('whether they scroll on', () => {
+  const SCROLL = 'layout:list.scroll';
+  const DAYS = 'content:days_to_show';
+  const NOTE = 'Not used by List in Columns';
+  const shown = { toolbar: { show: true } };
+
+  it('is written where it is off alone', async () => {
+    const editor = await mountEditor(card({ columns: 2 }));
+    await editLayout(editor, 'list');
+    await openPageOf(editor, SCROLL);
+    expect(valueOf(editor, SCROLL)).toBe('auto');
+    await changeField(editor, SCROLL, 'off');
+    expect(listOf(editor)).toEqual({ columns: 2, scroll: 'off' });
+    await changeField(editor, SCROLL, 'auto');
+    expect(listOf(editor)).toEqual({ columns: 2 });
+  });
+
+  it.each([
+    ['columns', { columns: 'auto' }, shown, true],
+    ['no columns written', {}, shown, false],
+    ['one column always', { columns: 1 }, shown, false],
+    ['pages', { columns: 'auto', scroll: false }, shown, false],
+    ['no arrows', { columns: 'auto' }, { toolbar: { show: true, navigation: false } }, false],
+    ['a limit', { columns: 'auto', compact_events_to_show: 5 }, shown, false],
+  ])('is said at Days To Show with %s', async (_name, list, more, said) => {
+    const editor = await mountEditor({ ...card(list), ...more });
+    await editLayout(editor, 'list');
+    await openPageOf(editor, DAYS);
+    expect(editor.shadowRoot!.textContent!.includes(NOTE)).toBe(said);
+    await editLayout(editor, 'grid');
+    await openPageOf(editor, DAYS);
+    expect(editor.shadowRoot!.textContent).not.toContain(NOTE);
+  });
+});
+
 describe('a new card', () => {
   const states = {
     'calendar.anna': {
