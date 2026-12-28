@@ -17,7 +17,6 @@
  */
 
 import { ColumnsFit, type ColumnsFitHost, PANEL_HEIGHT, columnsSize } from './columns-fit';
-import { DATE_LEVEL } from './date-level';
 import type { FadePins } from './edge-fade';
 import { drawnScale, inSizeRound, measureEdges } from './edge-fade';
 import {
@@ -38,7 +37,7 @@ import { asksForToolbar } from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
-import { drawnLength, lengthIn, roomHeight } from '../utils/events-room';
+import { drawnLength, roomHeight } from '../utils/events-room';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Columns from '../utils/list-columns';
@@ -150,8 +149,6 @@ export class ListColumnsController {
   private _leads = new Map<string, number>();
   private _leadsOf: Types.Config | null = null;
   private _gap = 0;
-  /** What each date keeps above it, in pixels (`date-level.ts`). */
-  private _dateTop = 0;
   /** Each day's date, whole and going on. */
   private _dates: number[] = [];
   private _againDates: number[] = [];
@@ -573,7 +570,6 @@ export class ListColumnsController {
     }
 
     const { roomPx: room, fixed: fills } = this._fitting.taken!;
-    this._dateTop = lengthIn(DATE_LEVEL.cssText, area, null) ?? 0;
     if (this._runsOn) return this._fitRun(list, area, room);
     if (this._run?.laid) this._run.resize(null, null);
     if (!this._layout) {
@@ -649,7 +645,7 @@ export class ListColumnsController {
         index += 1;
         const day = days[part.day];
         if (!box || !(this._stale.has(box) || run.isUnread(day, part.from, part.to))) continue;
-        const read = readPart(box, scale, run.gap, this._dateTop);
+        const read = readPart(box, scale, run.gap);
         if (!read) continue;
         run.takeGap(read.gap);
         run.takeRows(day, part.from, read.rows, part.from === 0 ? read.date : undefined);
@@ -875,7 +871,7 @@ export class ListColumnsController {
       boxes[parts.findIndex(({ day }) => day === today)]?.querySelector<HTMLElement>(
         '.date-column',
       );
-    if (cell) put(cell, '--today-date-height', `${height + this._dateTop}px`);
+    if (cell) put(cell, '--today-date-height', `${height}px`);
   }
 
   /** Writes a column's width on everything that takes one, and what cuts an item taller than it. */
@@ -948,7 +944,7 @@ export class ListColumnsController {
       for (const part of parts) {
         const box = boxes[index];
         index += 1;
-        const read = box ? readPart(box, scale, this._gap, this._dateTop) : null;
+        const read = box ? readPart(box, scale, this._gap) : null;
         if (!read) continue;
         const { frame } = read;
         this._gap = read.gap;
@@ -1694,7 +1690,7 @@ function sameColumns(one: ListColumnsDraw, other: ListColumnsDraw): boolean {
  * A row is as tall in any column as in another. Only a day lower than its date stretches its rows, and
  * those are read by what they hold.
  */
-function readPart(box: HTMLElement, scale: number, gapWas: number, dateTop: number) {
+function readPart(box: HTMLElement, scale: number, gapWas: number) {
   const table = box.querySelector<HTMLTableElement>(':scope > .day-table');
   if (!table) return null;
   const drawn = [...table.rows].filter((row) => !row.classList.contains('event-gap-row'));
@@ -1702,7 +1698,7 @@ function readPart(box: HTMLElement, scale: number, gapWas: number, dateTop: numb
   const gap = between ? between.getBoundingClientRect().height / scale : gapWas;
   const frame = table.getBoundingClientRect();
   const cell = table.querySelector<HTMLElement>('.date-column');
-  const date = cell ? contentHeight(cell) / scale + dateTop : 0;
+  const date = cell ? contentHeight(cell) / scale : 0;
   const heights = drawn.map((row) => row.getBoundingClientRect().height / scale);
   const sum = heights.reduce((all, each) => all + each, 0) + gap * (drawn.length - 1);
   const rows =
@@ -1725,17 +1721,22 @@ const focusables = (within: Element): Element[] =>
     (each) => !each.closest('[aria-hidden="true"]') && Helpers.isShown(each),
   );
 
-/** How tall a date cell's content is: the date, with the forecast and the entry under it. */
+/** How tall a date cell's content is: the date, the room over it, and the forecast and the entry under it. */
 function contentHeight(cell: HTMLElement): number {
   let top = Infinity;
   let bottom = -Infinity;
+  let over = 0;
   for (const each of cell.children) {
     if (each.matches('.today-indicator-container, .label-name')) continue;
     const box = each.getBoundingClientRect();
+    if (each.matches('.date-level')) {
+      over = box.height;
+      continue;
+    }
     top = Math.min(top, box.top);
     bottom = Math.max(bottom, box.bottom);
   }
-  return Math.max(0, bottom - top);
+  return Math.max(0, bottom - top) + over;
 }
 
 /** A row's own height, whatever its day's date stretches it to, or undefined where unreadable. */

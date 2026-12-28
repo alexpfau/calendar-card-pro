@@ -8,7 +8,6 @@ import { type CSSResult, css } from 'lit';
 
 import { PINNED_GROUND, PINNED_REACH } from './pinned';
 import { WASH_GROUND } from './wash';
-import { DATE_LEVEL } from '../date-level';
 
 /** How far an untinted event's washes reach in List's lanes (AN UNTINTED EVENT'S WASHES in `styles.ts`). */
 export const laneReachStyles: CSSResult = css`
@@ -903,11 +902,6 @@ export const laneStyles: CSSResult = css`
   .lane-matrix > .lane-heads + .lane-day > *,
   .lane-matrix > .lane-heads + .lane-week-number + .lane-day > * {
     padding-top: var(--calendar-card-day-spacing);
-  }
-
-  /* A date at the top is level with its first event there too (date-level.ts). */
-  .dates-on-top .lane-matrix > :is(.lane-heads, .lane-week-number) + .lane-day > .date-column {
-    padding-top: calc(var(--calendar-card-day-spacing) + ${DATE_LEVEL});
   }
 
   /* While the lanes scroll under the dates, the dates' ground covers what passes under it,

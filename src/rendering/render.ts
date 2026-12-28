@@ -9,6 +9,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
+import { renderDateLevel } from './date-level';
 import { type FadeOptions, fadeEdges } from './edge-fade';
 import { gridDrawsEvent, gridDrawsMore } from './grid';
 import * as LaneRender from './lanes';
@@ -1338,8 +1339,12 @@ function listDate(
   dayLabelId?: string,
   summaryDate?: SummaryDate,
 ): ListDate {
+  const level = renderDateLevel(config, day.timestamp);
+  const under = (date: TemplateResult) => (level === nothing ? date : html`${level}${date}`);
   if (day._part?.date) {
-    return dateGoingOn(day, day._part.date, config, language, isToday, hass, dayAdd, dayLabelId);
+    const as = day._part.date;
+    const on = dateGoingOn(day, as, config, language, isToday, hass, dayAdd, dayLabelId);
+    return { ...on, date: under(on.date) };
   }
   const indicator = summaryDate ? nothing : Leaves.renderTodayIndicator(config, isToday);
   // A Summary has it on the day's line instead (`renderSummaryCell`).
@@ -1385,7 +1390,7 @@ function listDate(
   const anchored = config._dayLine?.anchorToday && indicator !== nothing;
   const shown = anchored ? nothing : indicator;
   return {
-    date: anchored ? html`<div class="day-anchor">${heading}${indicator}</div>` : heading,
+    date: under(anchored ? html`<div class="day-anchor">${heading}${indicator}</div>` : heading),
     after: entry === nothing ? shown : html`${shown}${entry}`,
   };
 }

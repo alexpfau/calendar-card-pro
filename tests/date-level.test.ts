@@ -1,96 +1,84 @@
 /**
  * Where a date at the top of its day stands (backlog item 1021): level with its first event's title,
- * by one sum that List, its lanes and Column List share. How level it is was measured in Chromium and
- * WebKit, to within a pixel at every size below.
+ * by a box over it that List, its lanes and Column List share. How level it is was measured in Chromium
+ * and WebKit, with sizes in pixels, percentages, keywords and variables, since only a browser says it.
  */
 
 import { nothing } from 'lit';
 import { render } from 'lit/html.js';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
 import { DEFAULT_CONFIG } from '../src/config/config';
 import type * as Types from '../src/config/types';
-import { DATE_LEVEL, dateLevels } from '../src/rendering/date-level';
+import { renderDateLevel } from '../src/rendering/date-level';
 import { renderMainCardStructure } from '../src/rendering/render';
 import { cardStyles, generateCustomPropertiesObject } from '../src/rendering/styles';
 
-const collapse = (css: string) => css.replace(/\s+/g, '');
-const level = collapse(DATE_LEVEL.cssText);
+const NOW = new Date(2026, 5, 17, 10);
+const day = (date: number) => new Date(2026, 5, date).getTime();
 
-const levels = (options: Partial<Types.Config>) =>
-  dateLevels({ ...DEFAULT_CONFIG, date_vertical_alignment: 'top', ...options } as Types.Config);
-
-/** A level worked out, for sizes in pixels. */
-function pixels(options: Partial<Types.Config>, property = '--calendar-card-date-level'): number {
-  const sum = levels(options)
-    [property].replace(/var\(--calendar-card-text-zoom, 1\)/g, '1')
-    .replace(/px/g, '')
-    .replace(/max/g, 'Math.max');
-  return new Function(`return ${sum}`)() as number;
+function box(options: Partial<Types.Config>, timestamp = day(18)): HTMLElement | null {
+  const host = document.createElement('div');
+  render(renderDateLevel({ ...DEFAULT_CONFIG, ...options } as Types.Config, timestamp), host);
+  return host.querySelector('.date-level');
 }
 
+const rules = (of: string) =>
+  Object.fromEntries(
+    declarations(cardStyles.cssText)
+      .filter(({ selectors }) => selectors.includes(of))
+      .map(({ property, value }) => [property, value.replace(/\s+/g, ' ')]),
+  );
+
+const top = { date_vertical_alignment: 'top' } as const;
+const mode = (of: string) => ({ list: { mode: of } }) as Partial<Types.Config>;
+
+afterEach(() => vi.useRealTimers());
+
 describe('a date at the top of its day', () => {
-  it('is as far down as the title beside it, whatever the size of either', () => {
-    const at = (event_spacing: string, event_font_size: string, weekday_font_size: string) =>
-      pixels({ event_spacing, event_font_size, weekday_font_size });
-    expect(at('4px', '14px', '14px')).toBeCloseTo(6.8);
-    // A larger weekday starts higher and a smaller one lower, with one middle.
-    expect(at('4px', '14px', '20px')).toBeCloseTo(3.8);
-    expect(at('4px', '14px', '10px')).toBeCloseTo(8.8);
-    expect(at('4px', '20px', '14px')).toBeCloseTo(11);
-    expect(at('10px', '14px', '14px')).toBeCloseTo(12.8);
-    expect(at('0px', '12px', '40px')).toBe(1);
+  it('has its room over it where List stands it there, and always in Column List', () => {
+    expect(box(top)).not.toBeNull();
+    expect(box(mode('column_list'))).not.toBeNull();
+    expect(box({})).toBeNull();
+    expect(box({ date_vertical_alignment: 'bottom' })).toBeNull();
+    // A Summary's row brings its number and its first line level instead.
+    expect(box({ ...top, ...mode('summary') })).toBeNull();
   });
 
-  it('is a length for a font size that is none', () => {
-    const level = levels({
-      event_spacing: '0',
-      event_font_size: '150%',
-      weekday_font_size: 'large',
-    })['--calendar-card-date-level'];
-    expect(level).toMatch(/^max\(1px, 0px \+ \(1\.05em - 9\.6px\) \* /);
+  it('goes by the weekday as large as that day draws it', () => {
+    vi.useFakeTimers({ now: NOW });
+    const size = (timestamp: number) =>
+      box(
+        { ...top, weekday_font_size: '14px', today_date_scale: 1.5, past_date_scale: 0.5 },
+        timestamp,
+      )!.style.getPropertyValue('--date-level-weekday');
+    expect([size(day(16)), size(day(17)), size(day(18))]).toEqual(['7px', '21px', '']);
   });
 
-  it('has its number in the middle of the first line in a Summary', () => {
-    const at = (day_font_size: string, event_font_size = '14px') =>
-      pixels(
-        { list: { mode: 'summary' }, day_font_size, event_font_size } as Partial<Types.Config>,
-        '--calendar-card-summary-date-level',
-      );
-    // A line is 26px high at least, and as high as its larger text needs.
-    expect(at('26px')).toBe(4);
-    expect(at('30px')).toBe(2);
-    expect(at('60px')).toBe(1);
-    expect(at('30px', '20px')).toBe(4);
+  it('reads each font size as one, in a box of its own, so any size a font can have holds', () => {
+    const [event, weekday] = [rules('.date-level::before'), rules('.date-level::after')];
+    expect(event['font-size']).toBe('var(--calendar-card-font-size-event)');
+    expect(event['height']).toBe('calc(0.7 * var(--calendar-card-text-em, 1em))');
+    expect(event['padding-top']).toBe('var(--calendar-card-event-spacing)');
+    expect(weekday['font-size']).toBe(
+      'var(--date-level-weekday, var(--calendar-card-font-size-weekday))',
+    );
+    expect(weekday['margin-top']).toBe('calc(-0.5 * var(--calendar-card-text-em, 1em))');
+    // Counted by Column List before its columns are drawn, and out of the way until then.
+    expect(rules('.date-level')).toMatchObject({ position: 'absolute', 'min-height': '1px' });
+    expect(rules(':is(.dates-on-top, .beside) .date-level')).toEqual({ position: 'relative' });
   });
 
-  it('is written only where a date stands at the top', () => {
-    const list = (mode: string) => ({ list: { mode } }) as Partial<Types.Config>;
-    const middle = { date_vertical_alignment: 'middle' } as const;
-    expect(levels(middle)).toEqual({});
-    expect(levels({ ...middle, ...list('summary') })).toEqual({});
-    expect(Object.keys(levels({ ...middle, ...list('column_list') }))).toEqual([
-      '--calendar-card-date-level',
-    ]);
-  });
-
-  it('is so in List, in its lanes and in Column List', () => {
-    const rules = declarations(cardStyles.cssText)
-      .filter(({ value }) => collapse(value).includes(level))
-      .map(({ selectors, property, value }) => [
-        selectors.join(),
-        property,
-        collapse(value).replace(level, 'LEVEL'),
-      ]);
-    expect(rules).toEqual([
-      ['.dates-on-top .date-column', 'padding-top', 'LEVEL'],
-      ['.beside .day-table td.date-column', 'padding-block', 'LEVEL0'],
-      [
-        '.dates-on-top .lane-matrix > :is(.lane-heads, .lane-week-number) + .lane-day > .date-column',
-        'padding-top',
-        'calc(var(--calendar-card-day-spacing)+LEVEL)',
-      ],
+  it('has its events start there too, and only there', () => {
+    const cells = declarations(cardStyles.cssText).filter(
+      ({ selectors, property }) =>
+        property === 'vertical-align' && selectors.some((each) => /\btd\b/.test(each)),
+    );
+    expect(cells.map(({ selectors, value }) => [selectors.join(), value])).toEqual([
+      [':is(.dates-on-top, .beside) td:not(.date-column)', 'top'],
+      ['.beside .day-table td.date-column', 'top'],
+      ['.dates-on-top .summary-day td', 'baseline'],
     ]);
   });
 

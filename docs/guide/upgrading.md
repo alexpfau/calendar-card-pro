@@ -110,8 +110,9 @@ Both keep their look but for long events, low cards, lanes and dates at the top 
   `show_multiday_allday_time: false`. `show_single_allday_time` no longer does.
 - **`show_end_time: false` holds for such an event too:** the day it begins on no longer names the end. Its last day does.
 - **A date at the top of its day stands about 6 px lower in a List,** level with the first event's title. That is a
-  card with `date_vertical_alignment: top`, or with to-dos on its days. A day with few events can be up to 6 px taller.
-  With `middle`, the default, nothing changes.
+  card with `date_vertical_alignment: top`, or with to-dos on its days. The events of such a day start at the top as
+  well, where few events stood in the middle beside the date, and the day can be up to 6 px taller. With `middle`, the
+  default, nothing changes.
 - **Low Day Cards turn into a list** where a Sections dashboard's rows, a panel view or full size leave
   [no room for a column](/features/column-view#cards-too-low-for-day-cards). Another row brings them back.
 - **With lanes, a phone shows two days,** each name in a row over them, where it showed one day beside the names.
