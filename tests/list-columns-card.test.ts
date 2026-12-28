@@ -239,6 +239,9 @@ async function press(card: CardUnderTest, key: string, more: KeyboardEventInit =
   return ev.defaultPrevented;
 }
 
+/** What stands over the columns where they hold nine items of 50px, and not a tenth. */
+const NINE_ROWS = 118;
+
 /** Two columns that scroll: their width, and from one to the next. */
 const WIDTH = (960 - 8 - 2 * 16 - 48) / 2;
 const STEP = WIDTH + 16;
@@ -832,9 +835,9 @@ describe('the columns', () => {
     june = { 17: 4, 18: 4, 19: 4 };
     size.width = 1400;
     expect(await width()).toBe('436px');
-    // But never wider than the card, less what it keeps clear.
+    // But never wider than the events area, less what it keeps clear.
     size.width = 400;
-    expect(await width()).toBe('376px');
+    expect(await width()).toBe('392px');
   });
 
   it('are filled one after the other in a height that is set, down one alone too', async () => {
@@ -875,22 +878,28 @@ describe('the columns', () => {
     expect(all(card, '.day-table[aria-label]')).toHaveLength(1);
   });
 
-  it('scroll where they don’t all fit, and say at the foot what goes on', async () => {
+  it('scroll where they don’t all fit, filled to the area’s end, and say what goes on to a screen reader alone', async () => {
     june = { 17: 24, 18: 9 };
     const card = await mount({ columns: 2 });
-    // 500px less the foot hold nine items.
-    expect(columns(card)).toEqual(['17:9', '17*:9', '17*:6 18:3', '18*:6']);
+    // Ten items in 500px, with nothing kept free under them.
+    expect(columns(card)).toEqual(['17:10', '17*:10', '17*:4 18:5', '18*:4']);
     expect($(card, 'ha-card')!.className).toContain('columns-scroll');
-    const feet = all(card, '.list-foot');
-    const seen = (foot: HTMLElement) => foot.querySelector('[aria-hidden]')!.textContent!.trim();
-    expect(feet.map(seen)).toEqual(['Wed continues ›', 'Wed continues ›', 'Thu continues ›']);
-    // Heard with its date, as the region is with its days.
-    expect(feet[2].querySelector('.label-name')!.textContent).toBe('Thursday, June 18 continues');
+    const list = $(card, '.list-columns')!;
+    expect([...list.children].every((each) => each.matches('.list-part, .list-break'))).toBe(true);
+    // A day that goes on is named so where it does, with its whole date, right after the last item
+    // before it; its date there is for the eye alone.
+    const parts = all(card, '.list-part');
+    expect(
+      parts.map((part) => part.querySelector('.day-table')!.getAttribute('aria-label')),
+    ).toEqual([
+      null,
+      'Wednesday, June 17 continues',
+      'Wednesday, June 17 continues',
+      null,
+      'Thursday, June 18 continues',
+    ]);
+    expect(parts.filter((part) => part.hasAttribute('aria-hidden'))).toEqual([]);
     expect(area(card).getAttribute('aria-label')).toMatch(/^List, Jun 17\s–\s20$/);
-    const shown = () => feet.map((foot) => foot.classList.contains('last-in-view'));
-    expect(shown()).toEqual([false, true, false]);
-    await press(card, 'ArrowRight');
-    expect(shown()).toEqual([false, false, true]);
   });
 
   it('cut an item taller than a column, with a button that opens it', async () => {
@@ -898,7 +907,7 @@ describe('the columns', () => {
     const card = await mount();
     expect(columns(card)).toEqual(['17:2', '18:1', '19:2']);
     const cut = $(card, '.list-part.cut')!;
-    expect(cut.style.maxHeight).toBe('482px');
+    expect(cut.style.maxHeight).toBe('500px');
     const opened = vi.fn();
     document.addEventListener('show-dialog', opened, { once: true });
     cut.querySelector<HTMLElement>('.list-show-all')!.click();
@@ -967,6 +976,19 @@ describe('the columns', () => {
     };
     const card = await mount({ columns: 'auto' }, more);
     expect(columns(card)).toEqual(['17:3', '19:1']);
+  });
+
+  it('end where the card’s room at its end begins, with nothing drawn between them', () => {
+    const rules = declarations(cardStyles.cssText);
+    const area = 'ha-card.list-in-columns .content-container';
+    const inline = rules.filter(
+      ({ selectors, property }) =>
+        selectors.some((each) => each.startsWith(area)) && /inline/.test(property),
+    );
+    expect(inline.map(({ property, value }) => [property, value])).toEqual([
+      ['margin-inline', '-8px 0'],
+    ]);
+    expect(rules.filter(({ selectors }) => selectors.join().includes('list-break::'))).toEqual([]);
   });
 
   it('stop at a column’s start, and at no other place', () => {
@@ -1319,6 +1341,7 @@ describe('the keys', () => {
   });
 
   it('take the focus along from an item they scroll away', async () => {
+    size.chrome = NINE_ROWS;
     const card = await long();
     const focused = () =>
       card.shadowRoot!.activeElement!.querySelector('.event-title')!.textContent!.trim();
@@ -1414,6 +1437,7 @@ describe('paging', () => {
   });
 
   it('goes on inside a day taller than a page, whose date then heads it', async () => {
+    size.chrome = NINE_ROWS;
     june = { 17: 24, 18: 2 };
     const card = await mount({ columns: 2 });
     await turn(card, 2);
@@ -1486,6 +1510,7 @@ describe('paging', () => {
   });
 
   it('forgets where a page opened inside a day at midnight, in one column and on another card', async () => {
+    size.chrome = NINE_ROWS;
     june = { 17: 24, 18: 24, 19: 1 };
     const inside = async () => {
       const card = await mount({ columns: 2 });
@@ -1513,6 +1538,7 @@ describe('paging', () => {
   });
 
   it('goes on in the next tall day where that one was left, not further on', async () => {
+    size.chrome = NINE_ROWS;
     june = { 17: 24, 18: 40, 19: 2 };
     const card = await mount({ columns: 2 });
     await turn(card, 2);
@@ -1731,6 +1757,7 @@ describe('paging', () => {
   });
 
   it('puts a day picked first, on the page shown too, and leads back no other way', async () => {
+    size.chrome = NINE_ROWS;
     june = { 17: 24, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2 });
     const { _pages } = card as unknown as {
@@ -1782,6 +1809,7 @@ describe('paging', () => {
   });
 
   it('brings an event a search picked into view, from inside its day too', async () => {
+    size.chrome = NINE_ROWS;
     june = { 17: 40, 18: 2 };
     const card = await mount({ columns: 2 });
     await turn(card, 2);
@@ -1823,6 +1851,7 @@ describe('paging', () => {
   });
 
   it('keeps the focus as a limit lets an event in at the start and one go at the end', async () => {
+    size.chrome = NINE_ROWS;
     june = { 17: 40 };
     const card = await mount({ columns: 2, compact_events_to_show: 30 });
     expect(columns(card)).toEqual(['17:9', '17*:9', '17*:9', '17*:3']);
@@ -2185,6 +2214,7 @@ describe('a day opened from the columns', () => {
     card.shadowRoot!.activeElement?.querySelector('.day')?.textContent?.trim();
 
   it('is the day of the date pressed, the one that goes on too, and comes back to its column', async () => {
+    size.chrome = NINE_ROWS;
     june = { 17: 14, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2 }, OPENS);
     expect(columns(card)).toEqual(['17:9', '17*:5 18:4', '18*:5 19:4', '19*:5 20:4', '20*:5']);
@@ -2207,6 +2237,7 @@ describe('a day opened from the columns', () => {
   });
 
   it('comes back to the part pressed where the day began in a column out of view', async () => {
+    size.chrome = NINE_ROWS;
     june = { 17: 24, 18: 9 };
     const card = await mount({ columns: 2 }, OPENS);
     expect(columns(card)).toEqual(['17:9', '17*:9', '17*:6 18:3', '18*:6']);
@@ -2294,6 +2325,7 @@ describe('what stays as the columns move', () => {
   });
 
   it('is the day in the first column, as items arrive before it', async () => {
+    size.chrome = NINE_ROWS;
     june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2 });
     await press(card, 'End');
@@ -2319,6 +2351,7 @@ describe('what stays as the columns move', () => {
   });
 
   it('is the item with focus, as others come in before it and in other days', async () => {
+    size.chrome = NINE_ROWS;
     june = { 17: 9, 18: 12, 19: 1 };
     const card = await mount({ columns: 2 });
     expect(columns(card)).toEqual(['17:9', '18:9', '18*:3 19:1']);
