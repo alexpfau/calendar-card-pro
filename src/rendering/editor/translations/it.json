@@ -1007,7 +1007,7 @@
   "days_to_show.aliases": "numero di giorni, prossime settimane, settimane in avanti, intervallo di date, periodo",
   "days_to_show.helper": "Ogni layout può averne un numero proprio. La scheda carica una sola volta l’intervallo più lungo, quindi cambiare layout non ricarica mai nulla.",
   "scroll": "Dopo questi giorni",
-  "scroll.helper": "Una scheda con un’altezza si riempie di giorni e continua a scorrere, avanti e indietro, oltre «Giorni da mostrare». Contano come altezza un’altezza fissa della scheda, le righe impostate nella plancia e la dimensione intera; la Lista in colonne ne ha sempre una. Senza altezza, la scheda è alta quanto i suoi giorni. Fermati lì: finisce con quelli, e le frecce passano ai successivi. Su un telefono una lista finisce comunque lì, e a scorrere è la pagina.",
+  "scroll.helper": "Una scheda con un’altezza si riempie di giorni e continua a scorrere, tranne con «Prima i più recenti» o senza «Navigazione per date». Contano come altezza un’altezza fissa della scheda, le righe impostate nella plancia e la dimensione intera; la Lista in colonne ne ha sempre una. Senza altezza, la scheda è alta quanto i suoi giorni. Fermati lì: finisce con quelli, e le frecce passano ai successivi. Su un telefono una lista finisce comunque lì, e a scorrere è la pagina.",
   "scroll.aliases": "scorri tra i giorni, scorrere riepilogo, giorni senza fine, scorrimento infinito, riempire la scheda, spazio vuoto, solo questi giorni, solo oggi, lista in colonne",
   "scroll.option.auto.label": "Continua, se la scheda ha un’altezza",
   "scroll.option.off.label": "Fermati lì",

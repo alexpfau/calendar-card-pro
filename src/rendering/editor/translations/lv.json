@@ -1009,7 +1009,7 @@
   "days_to_show.aliases": "dienas uz priekšu, nedēļas uz priekšu, nākamās nedēļas, datumu diapazons, periods",
   "days_to_show.helper": "Katram izkārtojumam var būt savs skaits. Karte vienreiz ielādē garāko periodu, tāpēc, pārslēdzot izkārtojumu, nekas netiek ielādēts no jauna.",
   "scroll": "Pēc šīm dienām",
-  "scroll.helper": "Karte ar augstumu piepildās ar dienām un ritinās tālāk, uz priekšu un atpakaļ, arī pāri rādāmo dienu skaitam. Augstums ir fiksēts kartes augstums, infopanelī iestatītās rindas vai pilna izmēra skats; kolonnu sarakstam tas ir vienmēr. Bez augstuma karte ir tik augsta, cik tās rādāmās dienas. „Apstāties tur“: tā beidzas ar tām, un bultiņas pāršķir uz nākamajām. Tālrunī saraksts jebkurā gadījumā beidzas tur, un tālāk ritinās lapa.",
+  "scroll.helper": "Karte ar augstumu piepildās ar dienām un ritinās tālāk, izņemot ar „Jaunākie vispirms“ vai bez „Datumu navigācija“. Augstums ir fiksēts kartes augstums, infopanelī iestatītās rindas vai pilna izmēra skats; kolonnu sarakstam tas ir vienmēr. Bez augstuma karte ir tik augsta, cik tās rādāmās dienas. „Apstāties tur“: tā beidzas ar tām, un bultiņas pāršķir uz nākamajām. Tālrunī saraksts jebkurā gadījumā beidzas tur, un tālāk ritinās lapa.",
   "scroll.aliases": "ritināt cauri dienām, ritināt kopsavilkumu, bezgalīgas dienas, bezgalīga ritināšana, aizpildīt karti, tukša vieta, tikai šīs dienas, tikai šodien, saraksts kolonnās",
   "scroll.option.auto.label": "Ritināt tālāk, ja kartei ir augstums",
   "scroll.option.off.label": "Apstāties tur",

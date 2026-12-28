@@ -1010,7 +1010,7 @@
   "days_to_show.aliases": "počet dní, dni dopredu, týždne dopredu, nasledujúce týždne, rozsah dátumov, obdobie",
   "days_to_show.helper": "Každé rozloženie môže mať vlastný počet. Karta raz načíta najdlhšie obdobie, takže prepnutie rozloženia nikdy nič znova nenačítava.",
   "scroll": "Po týchto dňoch",
-  "scroll.helper": "Karta s výškou sa vyplní dňami a posúva sa ďalej, dopredu aj dozadu, za Zobrazované dni. Výška je pevná výška karty, riadky nastavené na paneli alebo plná veľkosť; Stĺpcový zoznam ju má vždy. Bez výšky je karta taká vysoká ako jej dni. Zastaviť tam: končí sa nimi a šípky listujú na ďalšie. Na telefóne sa zoznam v každom prípade končí tam a ďalej sa posúva stránka.",
+  "scroll.helper": "Karta s výškou sa vyplní dňami a posúva sa ďalej, okrem voľby „Od najnovšej“ alebo keď je vypnutá „Navigácia podľa dátumu“. Výška je pevná výška karty, riadky nastavené na paneli alebo plná veľkosť; Stĺpcový zoznam ju má vždy. Bez výšky je karta taká vysoká ako jej dni. Zastaviť tam: končí sa nimi a šípky listujú na ďalšie. Na telefóne sa zoznam v každom prípade končí tam a ďalej sa posúva stránka.",
   "scroll.aliases": "posúvanie dní, posúvanie súhrnu, nekonečné dni, nekonečné posúvanie, vyplniť kartu, prázdne miesto, iba tieto dni, iba dnes, zoznam v stĺpcoch",
   "scroll.option.auto.label": "Posúvať ďalej, ak má karta výšku",
   "scroll.option.off.label": "Zastaviť tam",
