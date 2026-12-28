@@ -1034,7 +1034,147 @@ describe('what an edit sends (`edit.ts`)', () => {
   });
 });
 
+describe('a web address in a to-do’s notes', () => {
+  const HREF = 'https://example.org/tap?size=1&kind=2';
+  const NOTES = `Ask first.\nSee ${HREF}, then call`;
+
+  /** The To-dos view with the address in the plumber's notes, and in a done and a locked one's. */
+  async function linked(destination?: string) {
+    const at = home();
+    const card = await onTodos(at, destination);
+    // Followed, a link would load the page it names here.
+    const stay = (ev: Event) =>
+      (ev.composedPath()[0] as Element).closest('a') && ev.preventDefault();
+    card.addEventListener('click', stay, { capture: true });
+    at.fake.push(CHORES, [
+      CHORE_ITEMS[0],
+      pushed('p1', 'Call the plumber', { description: NOTES }),
+      pushed('d1', 'Dust the shelves'),
+      pushed('c1', 'Clean the windows', { status: 'completed', description: NOTES }),
+    ]);
+    at.fake.push(LOCKED, [pushed('l1', 'Read the meter', { description: NOTES })]);
+    await settle([card]);
+    return { at, card };
+  }
+
+  const linksIn = (element: Element | null) => [
+    ...element!.querySelectorAll<HTMLAnchorElement>('.todo-notes a'),
+  ];
+
+  it('is a link of its own on every page that draws the notes, whose words stay as written', async () => {
+    for (const [destination, list, uid] of [
+      [`list:${CHORES}`, CHORES, 'p1'],
+      ['completed', CHORES, 'c1'],
+      [`list:${LOCKED}`, LOCKED, 'l1'],
+      ['all', CHORES, 'p1'],
+    ]) {
+      const { card } = await linked(destination);
+      const drawn = row(card, list, uid)!;
+      const [link, ...more] = linksIn(drawn);
+      expect(more, destination).toEqual([]);
+      expect(link.textContent, destination).toBe(HREF);
+      expect(['href', 'target', 'rel', 'draggable'].map((name) => link.getAttribute(name))).toEqual(
+        [HREF, '_blank', 'noopener noreferrer', 'false'],
+      );
+      // No link stands in a button, where neither the keyboard nor a screen reader finds it; and
+      // the button before it still opens the row.
+      expect(link.closest('button'), destination).toBeNull();
+      const button = drawn.querySelector('button.todo-press')!;
+      expect(button.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(button.getAttribute('aria-label'), destination).toContain(
+        drawn.querySelector('.todo-title')!.textContent!.trim(),
+      );
+      // The notes are read once as its description, wherever their lines are cut.
+      const root = drawn.getRootNode() as ShadowRoot;
+      const said = button
+        .getAttribute('aria-describedby')!
+        .split(' ')
+        .map((id) => root.getElementById(id)!.textContent);
+      expect(
+        said.filter((each) => each === NOTES),
+        destination,
+      ).toHaveLength(1);
+      card.remove();
+    }
+  });
+
+  it('leaves a row without one the button it is', async () => {
+    const { card } = await linked();
+    const plain = row(card, CHORES, 'd1')!;
+    expect(plain.querySelector('.todo-press')).toBeNull();
+    expect(plain.querySelector('.todo-body')!.localName).toBe('button');
+  });
+
+  it('takes a press for itself, while one beside it edits the row, its notes as text', async () => {
+    const { at, card } = await linked();
+    const drawn = () => row(card, CHORES, 'p1')!;
+    await tap(card, linksIn(drawn())[0]);
+    expect([editRow(card), requests, updates(at)]).toEqual([null, [], []]);
+    await tap(card, drawn().querySelector('.todo-notes')!);
+    expect(editRow(card)?.dataset.key).toBe(rowKey(CHORES, 'p1'));
+    expect(notesField(card)!.value).toBe(NOTES);
+    expect(editRow(card)!.querySelector('a')).toBeNull();
+    // Closed, focus is on the row's button again.
+    await key(card, notesField(card)!, 'Escape');
+    expect(card.shadowRoot!.activeElement).toBe(drawn().querySelector('.todo-press'));
+  });
+
+  it('opens the details from beside it where the row is not edited in place', async () => {
+    const { card } = await linked(`list:${LOCKED}`);
+    const locked = row(card, LOCKED, 'l1')!;
+    await tap(card, linksIn(locked)[0]);
+    expect(requests).toEqual([]);
+    await tap(card, locked.querySelector('.todo-title')!);
+    expect(requests).toHaveLength(1);
+  });
+
+  it('lifts no row and moves none from the keyboard', async () => {
+    const { at, card } = await linked();
+    const link = linksIn(row(card, CHORES, 'p1'))[0];
+    const init = { bubbles: true, composed: true, pointerId: 3, isPrimary: true, button: 0 };
+    link.dispatchEvent(new PointerEvent('pointerdown', { ...init, clientX: 10, clientY: 10 }));
+    link.dispatchEvent(new PointerEvent('pointermove', { ...init, clientX: 10, clientY: 60 }));
+    await vi.advanceTimersByTimeAsync(1000);
+    await settle([card]);
+    expect($(card, '[data-dragging], .todo-drag-ghost')).toBeNull();
+    link.dispatchEvent(new PointerEvent('pointerup', init));
+    link.focus();
+    await key(card, link, 'ArrowUp', { altKey: true });
+    await key(card, link, ' ');
+    expect(at.fake.calls).toEqual([]);
+  });
+
+  it('keeps its focus as the row is drawn anew', async () => {
+    const { at, card } = await linked();
+    linksIn(row(card, CHORES, 'p1'))[0].focus();
+    at.fake.push(CHORES, [
+      pushed('p1', 'Call the plumber', { description: NOTES }),
+      CHORE_ITEMS[0],
+    ]);
+    await settle([card]);
+    expect(card.shadowRoot!.activeElement).toBe(linksIn(row(card, CHORES, 'p1'))[0]);
+  });
+});
+
 describe('where a press puts the caret (`caretOffset`)', () => {
+  it('counts on through a link in a line of its own, whose start says where it stands', () => {
+    // A board card's second line, from the 11th character of the notes: "See ", a link, ", then".
+    const element = document.createElement('span');
+    element.innerHTML = '<span data-at="11">See <a>x.org</a>, then</span>';
+    document.body.append(element);
+    const texts = ['See ', 'x.org', ', then'];
+    const starts = [0, 4, 9];
+    const read = vi.spyOn(Range.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Range,
+    ) {
+      const at = starts[texts.indexOf((this.startContainer as Text).data)] + this.startOffset;
+      return new DOMRect(at * 10, 0, 10, 20);
+    });
+    onTestFinished(() => read.mockRestore());
+    const press = (x: number) => caretOffset(element, x, 10, titleDirection);
+    expect([press(12), press(112), press(148)]).toEqual([12, 22, 26]);
+  });
+
   /**
    * Lays a text out as a browser draws it, each character 10px wide and each line 20px tall. Every
    * line lists the places in the text it draws, from left to right.

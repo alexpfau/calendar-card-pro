@@ -31,6 +31,7 @@ import {
   previousFor,
 } from './reorder';
 import { inFlight } from './row';
+import { ROW_BUTTON, bodyAt } from './row-body';
 import type { Session } from './session';
 import { fill } from './text';
 import { notesToSend, reorderWrite } from './writes';
@@ -39,7 +40,7 @@ import { notesToSend, reorderWrite } from './writes';
 export type RunMode = 'none' | 'undated' | 'all';
 
 /** The controls of a row that can hold focus, as a render that moves the row gives it back. */
-const ROW_CONTROLS = ['.todo-body', 'input.todo-ring', '.todo-info'];
+const ROW_CONTROLS = [ROW_BUTTON, 'input.todo-ring', '.todo-info', '.todo-notes a'];
 
 /** Where a surface draws its rows, and what it does for a drag. */
 export interface RowDragOptions {
@@ -217,8 +218,8 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
    * goes back to the same control.
    */
   let focusedRow: string | undefined;
-  /** Which of that row's controls held focus: its checkbox, its body or its details button. */
-  let focusedPart = '.todo-body';
+  /** Which of that row's controls held focus: its checkbox, its body, its details button or a link. */
+  let focusedPart = ROW_BUTTON;
   /** What a drop that did not land says, until the next press. */
   let notice: string | undefined;
   /** Whether a pointer holds a row lifted. */
@@ -660,7 +661,7 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
     if (!row || !list || !uid) return;
     const element = options
       .root()
-      ?.querySelector<HTMLElement>(`[data-key="${CSS.escape(source.key)}"] .todo-body`);
+      ?.querySelector<HTMLElement>(`[data-key="${CSS.escape(source.key)}"] ${ROW_BUTTON}`);
     if (dropped.kind === 'list') {
       if (element) dropOnList(row, dropped.listId, element);
       return;
@@ -791,7 +792,7 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
    * @param ev - The key
    */
   const keydown = (ev: KeyboardEvent) => {
-    const body = (ev.target as Element | null)?.closest?.<HTMLElement>('.todo-body');
+    const body = bodyAt(ev.target);
     const element = body?.closest<HTMLElement>('[data-key]');
     if (grab) {
       if (element?.dataset.key !== grab.key) return;
@@ -913,7 +914,7 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
       // The grab's keys are its body's: focus leaving the body, for the row's own checkbox too,
       // puts it back.
       const rowOf = (element: EventTarget | null) =>
-        (element as Element | null)?.closest?.('.todo-body')?.closest<HTMLElement>('[data-key]');
+        bodyAt(element)?.closest<HTMLElement>('[data-key]');
       if (
         rowOf(ev.target)?.dataset.key === held.key &&
         rowOf(ev.relatedTarget)?.dataset.key !== held.key

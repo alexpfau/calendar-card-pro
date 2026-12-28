@@ -78,6 +78,7 @@ import {
   startTime,
 } from './popover';
 import { encodeId } from './row';
+import { ROW_BUTTON } from './row-body';
 import type { Session } from './session';
 import type { TodoItem } from './store';
 import type { TodoStrings } from './strings';
@@ -2277,7 +2278,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
   /** Puts focus on a to-do's row once the card drew it closed. */
   const focusBody = (key: string) => {
     void Promise.resolve().then(() =>
-      rowByKey(key)?.querySelector<HTMLElement>('.todo-body')?.focus(),
+      rowByKey(key)?.querySelector<HTMLElement>(ROW_BUTTON)?.focus(),
     );
   };
 
