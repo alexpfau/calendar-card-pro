@@ -358,7 +358,7 @@ export class SummaryRun {
     this._follows = true;
     if (this._going === null) return;
     this._goes(null);
-    this._list.halt(ev.type === 'wheel');
+    this._list.halt(ev);
   };
 
   /**

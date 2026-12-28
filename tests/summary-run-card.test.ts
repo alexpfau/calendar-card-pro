@@ -669,8 +669,8 @@ describe('where the card goes, and who may say so', () => {
     segment(card, 2);
     area(card).dispatchEvent(new Event('wheel'));
     await stop();
-    await settle(card, SETTLED);
-    expect(first(card)).toBe('2026-07-01');
+    await settle(card, LANDED);
+    expect(inView(card)['2026-07-01']).toBe(0);
   });
 
   it('goes on under a finger that reached the first day before those above it came in', async () => {

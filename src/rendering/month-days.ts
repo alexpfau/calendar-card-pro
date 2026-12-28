@@ -528,12 +528,16 @@ export class MonthDays {
   /**
    * Has a scroll of the card's own end where it is: a hand has the list.
    *
-   * @param isWheel - Whether that is a wheel, which a browser ignores until such a scroll has ended
+   * @param ev - What it did: a wheel is ignored by a browser until such a scroll has ended
    */
-  halt(isWheel: boolean): void {
+  halt(ev: Event): void {
     this._slides = this._aim = null;
     const { box } = this;
-    if (isWheel) box?.scrollTo?.({ top: box.scrollTop, behavior: 'instant' });
+    if (!box) return;
+    if (ev.type === 'wheel') box.scrollTo?.({ top: box.scrollTop, behavior: 'instant' });
+    // It goes on from there, and which way is told by what the hand does.
+    this._landing.takenOver(Math.sign(notchOf(box, ev)) as Way);
+    if (!this._touched) this._landing.byHand();
   }
 
   /** How far the list is scrolled once a scroll of the card's own has ended. */
