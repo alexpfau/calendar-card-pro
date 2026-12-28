@@ -332,7 +332,7 @@ describe('what a fade leaves alone', () => {
 
   it('fades no further at its end than after its last column while a key has something focused', () => {
     const element = region(
-      { axis: 'x', pins: () => ({ trailFocused: 2 }) },
+      { axis: 'x', pins: () => ({ trailFocused: 6 }) },
       { scroll: [900, 300] },
     );
     expect(mask(element)).toContain('#000 calc(100% - 32px)');
@@ -342,6 +342,38 @@ describe('what a fade leaves alone', () => {
     expect(mask(element)).toContain('#000 calc(100% - 2px)');
     button.dispatchEvent(new Event('focusout', { bubbles: true }));
     expect(mask(element)).toContain('#000 calc(100% - 32px)');
+  });
+
+  it('keeps what takes focus clear by the fade as it is then, so a column at rest stays put', () => {
+    // A browser scrolls by this before the region hears of the focus.
+    const padding = (room: number, rtl = false) =>
+      region(
+        { axis: 'x', pins: () => ({ lead: 8, trailFocused: room }) },
+        { scroll: [900, 300], rtl },
+      ).style.getPropertyValue('scroll-padding');
+    expect(padding(20)).toBe('0px 20px 0px 8px');
+    expect(padding(20, true)).toBe('0px 8px 0px 20px');
+    // Less than the ring takes, and more than a fade.
+    expect(padding(3)).toBe('0px 3px 0px 8px');
+    expect(padding(160)).toBe('0px 36px 0px 8px');
+  });
+
+  it('moves nothing itself for what stands in a whole column', () => {
+    const at = (left: number) => {
+      const element = region(
+        { axis: 'x', pins: () => ({ lead: 8, trailFocused: 4 }) },
+        { scroll: [900, 300] },
+      );
+      scrollTo(element, 0, 300);
+      const button = element.querySelector('button')!;
+      vi.spyOn(button, 'matches').mockReturnValue(true);
+      vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 300));
+      vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(new DOMRect(left, 0, 100, 20));
+      Object.defineProperty(button, 'offsetWidth', { value: 100 });
+      button.dispatchEvent(new Event('focusin', { bubbles: true }));
+      return element.scrollLeft - 300;
+    };
+    expect([at(8), at(196), at(200)]).toEqual([0, 0, 4]);
   });
 
   it('leaves what stays at the top whole sideways, and fades it downward as ever', () => {

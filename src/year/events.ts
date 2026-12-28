@@ -15,7 +15,12 @@ import * as Profiles from '../config/profiles';
 import type { CalendarEventData, Config, EntityConfig } from '../config/types';
 import { type WideAsk, WideEvents } from '../interaction/wide-events';
 import { getLocalDateKey, reachesFullDay } from '../utils/dates';
-import { calendarEntityIds, getCacheDuration, processEvents } from '../utils/events';
+import {
+  calendarEntityIds,
+  getCacheDuration,
+  keepWellFormedEvents,
+  processEvents,
+} from '../utils/events';
 import * as Visibility from '../utils/visibility';
 import * as Zone from '../utils/zone';
 
@@ -93,6 +98,10 @@ const beginsOn = ({ start, _source }: CalendarEventData): string => {
   const { date, dateTime } = _source?.start ?? start;
   return dateTime ? getLocalDateKey(Zone.parse(dateTime)) : (date ?? '');
 };
+
+/** The day an event ends on or, all day, the one after it. */
+const endsOn = ({ end }: CalendarEventData): string =>
+  end.dateTime ? getLocalDateKey(Zone.parse(end.dateTime)) : (end.date ?? '');
 
 /** The calendars a year has still to hear from. */
 const waitingIn = ({ load }: Shown): string[] =>
@@ -361,6 +370,33 @@ export class YearEvents {
       return before
         ? events.filter((event) => !before.has(event._entityId ?? '') || beginsOn(event) >= from)
         : events;
+    });
+  }
+
+  /**
+   * What the years shown hold of some days, for whoever draws them before their own answer is in. It
+   * may not be all there is, though each calendar answered: one may send fewer days than it was asked for.
+   *
+   * @param from - The first day
+   * @param until - The day after the last
+   * @returns It, as Home Assistant sent it but for what the card repairs, each event once
+   */
+  heldIn(from: Date, until: Date): CalendarEventData[] {
+    const those = this._shown.filter(
+      ({ ask: { window } }) => window.start < until && window.end > from,
+    );
+    const [first, end] = [getLocalDateKey(from), getLocalDateKey(until)];
+    return those.flatMap(({ ask, load }, at) => {
+      const before = those[at - 1]?.load.answered;
+      const start = getLocalDateKey(ask.window.start);
+      return [...load.answered].flatMap(([id, events]) =>
+        keepWellFormedEvents(events).filter(
+          (event) =>
+            beginsOn(event) < end &&
+            endsOn(event) >= first &&
+            (!before?.has(id) || beginsOn(event) >= start),
+        ),
+      );
     });
   }
 

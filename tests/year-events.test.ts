@@ -357,6 +357,61 @@ it('counts a day by the wall clock', () => {
   expect(lastsADay(DENTIST)).toBe(false);
 });
 
+describe('what the years hold of some days', () => {
+  const config = configOf('calendar.family', 'calendar.office');
+  const LATE = allDay('Late', '2027-11-20', '2027-12-05');
+  const held = (from: Date, until: Date) =>
+    years.heldIn(from, until).map(({ summary, _entityId }) => `${_entityId} ${summary}`);
+  const january = () => held(new Date(2027, 0, 1), new Date(2027, 1, 1));
+
+  it('is what each calendar that answered sent of them', async () => {
+    show(config);
+    expect(january()).toEqual([]);
+    const [family, office] = asked.splice(0);
+    await family.answer([TRIP, LATE]);
+    expect(january()).toEqual(['calendar.family Trip']);
+    await office.fail();
+    expect(january()).toEqual(['calendar.family Trip']);
+    expect(held(new Date(2027, 5, 1), new Date(2027, 6, 1))).toEqual([]);
+    // Days past the year's last, which nobody asked for.
+    expect(held(new Date(2027, 11, 1), new Date(2028, 0, 1))).toEqual([]);
+    expect(held(new Date(2027, 10, 1), new Date(2027, 11, 5))).toEqual(['calendar.family Late']);
+  });
+
+  it.each([
+    ['null', { end: null }],
+    ['absent', { end: undefined }],
+    ['empty', { end: {} }],
+    ['before its start', { end: { dateTime: '2026-12-15T09:00:00' } }],
+  ])(
+    'has an event whose end is %s at its start, as the card does everywhere',
+    async (_name, end) => {
+      show(config);
+      await answerAll([
+        { ...DENTIST, ...end },
+        { ...TRIP, ...end },
+        { summary: 'Nowhere', start: null, end: null },
+      ]);
+      expect(january()).toEqual(['calendar.family Dentist', 'calendar.office Dentist']);
+      const [dentist] = years.heldIn(new Date(2027, 0, 1), new Date(2027, 1, 1));
+      expect(dentist.end).toEqual({ dateTime: dentist.start.dateTime });
+    },
+  );
+
+  it('has an event two of them were sent once', async () => {
+    const ask = { hass, config };
+    years.show([
+      { ...ask, window: window(2026) },
+      { ...ask, window: window(2027) },
+    ]);
+    await answerAll([LATE]);
+    expect(held(new Date(2027, 10, 1), new Date(2028, 0, 1))).toEqual([
+      'calendar.family Late',
+      'calendar.office Late',
+    ]);
+  });
+});
+
 describe('two years on screen', () => {
   const ask = (config: Config, year: number) => ({ hass, config, window: window(year) });
 

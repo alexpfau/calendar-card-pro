@@ -678,6 +678,9 @@ class CalendarCardPro extends LitElement {
   /** Whether the page shown lacks a calendar still to answer. */
   private _pagePartial = false;
 
+  /** Whether the page shown is drawn with what another view holds of it, its own events still on their way (`_drawAhead`). */
+  private _pageAhead = false;
+
   /**
    * The calendars a cold load is still waiting for, and the request it belongs to; null while no
    * cold load is out. Named under the days once the load has waited a while (`_waitingShown`).
@@ -2362,8 +2365,11 @@ class CalendarCardPro extends LitElement {
       closeOpenedDay: () => this._day.closeDay(),
       yearName: () => Localize.getTranslations(this.effectiveLanguage).viewYear,
       yearNameOf: (first) => this._year.yearNameOf(first),
-      queueArrival: () => this._swipe.queueBodyArrival(),
+      yearDrawsAgain: () => this._year.yearDrawsAgain,
       playStep: (into, at, stood) => this._swipe.playStep(into, at, stood),
+      drawAhead: () => this._drawAhead(),
+      pageAhead: () => this._pageAhead,
+      stepPlace: (element) => this._swipe.stepPlace(element),
       measureAgain: () => this.requestUpdate(),
       atRest: (run) => this._swipe.atRest(run),
       cardDayKey: (now) => this._dayKey(now),
@@ -2372,7 +2378,7 @@ class CalendarCardPro extends LitElement {
       kept: (stored) => this._kept(stored),
       detailsParams: (event, color, origin) => this._detailsParams(event, color, origin),
       drawnHidden: () => this._calendarFilter.drawnHidden,
-      stands: () => this._swipe.stands,
+      standsNow: () => this._swipe.standsNow(),
       viewArrives: () => this._swipe.moves,
       momentForDays: (now) => this._nextDay.momentForDays(now),
       momentInMode: (now, config) => this._nextDay.momentInMode(now, config),
@@ -2483,7 +2489,7 @@ class CalendarCardPro extends LitElement {
         this._openDayPanel(from, anchor, false, false, { events, title }),
       monthOpener: () =>
         this._switcher.switcherLayouts.includes('month') && !this._isBeingEdited
-          ? (first, keyboard) => this._visit.openMonth(first, keyboard)
+          ? (first, keyboard, from) => this._visit.openMonth(first, keyboard, from)
           : undefined,
       yearDrawsDates: () => this._year.yearDrawsDates,
       yearNarrow: () => this._year.yearNarrow,
@@ -3865,6 +3871,7 @@ class CalendarCardPro extends LitElement {
    * day has none. A failed calendar the filter or its conditions hide takes nothing from a day.
    */
   private get _emptyDays(): MonthRender.EmptyDays {
+    if (this._pageAhead) return 'unknown';
     if (this._failedEntities.length === 0 || this._shownFailures.length === 0) return 'known';
     if (!this._shownCalendarAnswered()) return 'unknown';
     const hidden = this._addEventHiddenIds;
@@ -5955,10 +5962,14 @@ class CalendarCardPro extends LitElement {
     super.scheduleUpdate();
   }
 
-  /** Draws the card, and measures it, with a day's opening or closing motion out of the way, or begins it. */
+  /**
+   * Draws the card, and measures it, with the step into a day or a month or out of it out of the way, or
+   * begins it.
+   */
   protected override performUpdate(): void {
     this._swipe.atRest(() => super.performUpdate());
     this._day.playStep();
+    this._visit.playStep();
     this._swipe.syncPieces();
   }
 
@@ -12059,6 +12070,7 @@ class CalendarCardPro extends LitElement {
       this._failureCountHint += 1;
       this._setFailures(EventUtils.calendarEntityIds(config.entities));
       this._pagePartial = false;
+      this._pageAhead = false;
       this.isLoading = false;
       this.isInitialLoad = false;
       this._scheduleRefresh(
@@ -12093,6 +12105,7 @@ class CalendarCardPro extends LitElement {
 
     this.events = [...(result.events ?? [])];
     this._pagePartial = false;
+    this._pageAhead = false;
     this._eventsInstanceId = instanceId;
     this._pages.pageShown = page;
     this._recordLoadedWindow(loaded);
@@ -12242,12 +12255,7 @@ class CalendarCardPro extends LitElement {
         return;
       }
       if (!this._partialDrawsAnEvent(pending.partial.events, pending.page)) return;
-      this.events = [...pending.partial.events];
-      this._pagePartial = true;
-      this._drawnRaw = pending.partial.raw ?? [];
-      this._drawnLoadedAt = pending.partial.lastSuccess ?? {};
-      this._eventsInstanceId = pending.instanceId;
-      this._pages.pageShown = pending.page;
+      this._drawPart(pending);
       // A wider load from the same first day keeps the days drawn until every calendar has
       // answered, since one still out may have events on the days it adds. A load starting
       // elsewhere, the next month above all, is measured against its own window: against the
@@ -12260,10 +12268,59 @@ class CalendarCardPro extends LitElement {
       ) {
         this._recordLoadedWindow(pending.loaded);
       }
-      this._eventsFetchedAt = pending.partial.fetchedAt;
-      this._setFailures([]);
-      this.isInitialLoad = false;
     }, 0);
+  }
+
+  /** Puts events on the card that are not all of their page. */
+  private _drawPart({
+    partial,
+    instanceId,
+    page,
+  }: {
+    readonly partial: Types.EventFetchResult;
+    readonly instanceId: string;
+    readonly page: string | null;
+  }): void {
+    if (page !== this._pages.pageShown) this._pageAhead = false;
+    this.events = [...partial.events];
+    this._pagePartial = true;
+    this._drawnRaw = partial.raw ?? [];
+    this._drawnLoadedAt = partial.lastSuccess ?? {};
+    this._eventsInstanceId = instanceId;
+    this._pages.pageShown = page;
+    this._eventsFetchedAt = partial.fetchedAt;
+    this._setFailures([]);
+    this.isInitialLoad = false;
+  }
+
+  /**
+   * Draws the page asked for at once, where its events are still on their way: for whoever comes from
+   * Year, who never saw the page Month was on. It holds what the year does, and says of no day that it
+   * is empty before its own events are in.
+   */
+  private _drawAhead(): void {
+    const page = this._pages.pageRequested;
+    const hass = this.safeHass;
+    if (!hass || page === this._pages.pageShown) return;
+    const loaded = this._pages.loadConfigForPage(page);
+    const { start, days } = this._pages.loadWindow();
+    const raw = this._year.yearHolds(start, Dates.addDays(start, days));
+    const now = Date.now();
+    const none = {
+      events: [],
+      failedEntities: [],
+      lastSuccess: {},
+      fetchedAt: now,
+      loadedAt: now,
+      nextAttemptAt: now,
+    };
+    this._drawPart({
+      partial: EventUtils.withAddedEvents(hass, loaded, none, raw, {}),
+      instanceId: this._pages.instanceIdForPage(page),
+      page,
+    });
+    this._recordLoadedWindow(loaded);
+    this._pageAhead = true;
   }
 
   /**

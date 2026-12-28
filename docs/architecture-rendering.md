@@ -285,7 +285,8 @@ place over it.
   The region is clipped there as well as masked, since a mask leaves what it hides to be pressed; its scroll
   bars stay whole. Year's Month Columns alone use that room, for a glimpse of the months on either side.
 - **A focus ring at the end.** While a key has something focused, Column List's fade reaches no further than
-  the room after its last whole column (`trailFocused`), so the ring of an event there stays whole.
+  the room after its last whole column (`trailFocused`), so the ring of an event there stays whole. What
+  takes focus is kept clear by that same room from the start, as a browser scrolls for it before `focusin`.
 - **Something held.** A mask pales whatever is drawn in the region, on top or not, so Grid draws no
   fade while a press moves or draws an event (`holdEdges`).
 - **A line instead.** Under forced colors, more contrast or less transparency, `.edge-line`, one box
@@ -753,8 +754,9 @@ state on the card and nowhere else.
   line (`GridRoom.fitHead`, `Config._gridLow`), told from what they took at full height for these days at
   this width, so what the one line changes never brings them back.
 - **The step.** A day grows out of the date pressed, and the view behind settles back around it, over
-  `TIMING.STEP` (`utils/switch-motion.ts` › `step`), as full size grows out of what opened it. Every way
-  in and out runs through `_open` and `_leave`, which note the step. It begins right after the draw, in
+  `TIMING.STEP` (`utils/switch-motion.ts` › `step`), as full size grows out of what opened it. A month
+  opened out of Year has the same step, out of its name and around it. Every way
+  in and out runs through `_open` and `_leave`, which ask for the step (`owed-step.ts`). It begins right after the draw, in
   the same task (`CalendarCardPro.performUpdate` › `playStep`), so no frame can paint the day at rest
   first, whatever asked for the draw. Where the lists beside the calendar come or go with it, they are in
   what grows or settles, around the card's title where that stays in its place. A scaled box measures
@@ -786,7 +788,11 @@ as its arrow where its words would wrap the title (`_syncTitleRoom`).
 **A month opened out of Year** (`opened-month.ts`) is a visit, not a pick: Month is drawn through
 `_viewChoice` without being remembered, so a reload finds the year. It holds the choice, the page and
 the scroll place it was opened from, and has a level of its own in the browser's history, under a
-day opened in it. Picking Year in the switcher goes back, picking Month stays, and any other layout,
+day opened in it. It opens and closes by a day's step: around the name of the month last shown, or the
+middle where the year names none. The month pressed is drawn at once, before Month has loaded it, since the
+page Month was on is one nobody there has seen (`_drawAhead`): with every event the year holds of its days
+(`YearEvents.heldIn`), and with nothing said of a day without any until Month's own answer is in, since a
+calendar may send a year fewer days than it was asked for. Its own events then take their place. Picking Year in the switcher goes back, picking Month stays, and any other layout,
 a reset, To-do or editing ends it.
 
 **A view joins** by what its days carry, so the controller knows no view by name:

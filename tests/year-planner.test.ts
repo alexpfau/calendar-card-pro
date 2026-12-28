@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
+import { todayTileFill } from '../src/rendering/month-marks';
 import * as Localize from '../src/translations/localize';
 import { monthHeadingText } from '../src/utils/paging';
 import { weekdayForms } from '../src/utils/weekday-forms';
@@ -192,6 +193,78 @@ describe('a year’s name', () => {
 });
 
 describe('today’s tile over its days', () => {
+  const NAMES = ['.current > .year-name > b', '.current > .year-name > .year-month-name > b'];
+  const COLUMNS = NAMES.map((name) => name.replace('.year-name', '.columns-name'));
+  /** The rules a selector is in, outside at-rules or in every one of them. */
+  const drawn = (selector: string, everywhere = false) =>
+    declarations(yearStyles.cssText).filter(
+      ({ at, selectors }) =>
+        (everywhere || at.length === 0) &&
+        !at.some((each) => each.includes('forced-colors')) &&
+        selectors.includes(selector),
+    );
+
+  it.each([...NAMES, ...COLUMNS, '.year-item-today'])(
+    'has one look with today’s date, its letters included: %s',
+    (name) => {
+      const look = (selector: string) =>
+        drawn(selector, true).filter(({ property }) =>
+          /^(background.*|border-radius|color)$/.test(property),
+        );
+      expect(look('.year-date.today > b').length).toBeGreaterThan(4);
+      expect(look(name)).toEqual(look('.year-date.today > b'));
+    },
+  );
+
+  it('hides what is behind it, and has light letters only with a color for them to be on', () => {
+    const tight = (value: string) => value.replace(/\s+/g, ' ').replace(/([(]) | (?=[)])/g, '$1');
+    const of = (property: string) =>
+      drawn('.year-date.today > b', true)
+        .filter((each) => each.property === property && !/^@supports not/.test(each.at[0]))
+        .map(({ value }) => tight(value));
+    // The accent darkened as Month's tile has it, for which `today-tile.test.ts` reads white on it.
+    expect(of('background-color')).toEqual([
+      `oklab(from ${tight(todayTileFill.cssText)} l a b / 1)`,
+    ]);
+    // All of the one, none of the other: but without the other the whole of it is invalid.
+    expect(of('color')).toEqual([
+      'color-mix(in srgb, var(--text-primary-color, #fff) 100%, var(--calendar-card-today-indicator-color))',
+    ]);
+  });
+
+  it.each([...NAMES, ...COLUMNS])(
+    'is outlined in forced colors, which take its fill, and leaves a focus ring its place: %s',
+    (name) => {
+      const forced = declarations(yearStyles.cssText).filter(
+        ({ at, property }) =>
+          at.some((each) => each.includes('forced-colors')) && property === 'outline',
+      );
+      const own = name
+        .replace(/^\.current > \.columns/, '.columns-month.current > .columns')
+        .replace('.year-month-name', '.year-month-name:not(:focus-visible)');
+      expect(forced.filter(({ selectors }) => selectors.includes(own))).toHaveLength(1);
+      expect(forced.some(({ selectors }) => selectors.includes(name) && own !== name)).toBe(false);
+    },
+  );
+
+  it.each(NAMES)(
+    'hangs out of a month’s name before and above it, and ends in its column: %s',
+    (name) => {
+      const of = Object.fromEntries(drawn(name).map(({ property, value }) => [property, value]));
+      const sides = (value: string) => value.split(' ').map((side) => parseFloat(side) || 0);
+      expect(sides(of['margin-block'])).toEqual(sides(of['padding-block']).map((side) => -side));
+      expect([of['margin-inline'], of['padding-inline']]).toEqual(['-0.33em 0', '0.33em 0']);
+      // The letters whole, then as much air as is left.
+      expect(of).toMatchObject({
+        display: 'grid',
+        'grid-template-columns': 'auto minmax(0, 0.33em)',
+        'min-width': 'min-content',
+        'max-width': '100%',
+        'white-space': 'nowrap',
+      });
+    },
+  );
+
   it('is no wider than its column, but for a number that is, and gives up the air beside it first', () => {
     const own = declarations(yearStyles.cssText).filter(({ at }) => at.length === 0);
     const of = (selector: string) =>

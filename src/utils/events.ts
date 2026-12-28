@@ -1427,7 +1427,7 @@ function sourceEvent(event: Types.CalendarEventData): Types.SourceEvent {
  * @param events Events to check
  * @returns Events with matching, parseable endpoints and string-valued text
  */
-function keepWellFormedEvents(
+export function keepWellFormedEvents(
   events: ReadonlyArray<Types.CalendarEventData>,
 ): Types.CalendarEventData[] {
   let repaired = 0;
