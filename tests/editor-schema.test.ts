@@ -1003,6 +1003,8 @@ describe('editor: applicability', () => {
       lane_separator_color: ['column', 'list'],
       min_lane_width: ['grid', 'list'],
       lanes_fallback: ['list'],
+      // Day Cards and Grid stand their days side by side and turn to the next.
+      scroll: ['list', 'month'],
       // The line through a day's items: a grid's events sit on its hours and a month's in its
       // cells, with no run of rows to join.
       day_line: ['column', 'list'],
@@ -1385,7 +1387,6 @@ describe('editor: displayed view and the Layout panel', () => {
         'start',
         'modes',
         'weeks',
-        'scroll',
         'narrow_scroll',
         'weekend_background_color',
         'today_background_color',
@@ -2929,7 +2930,7 @@ describe('editor: the Card & Header panel', () => {
     const narrow = [
       'starting_layout',
       ...['narrow', 'view'],
-      ...['year', 'sources', 'start', 'modes', 'scroll', 'months', 'start_month', 'max_rows'],
+      ...['year', 'sources', 'start', 'modes', 'scrolling', 'months', 'start_month', 'max_rows'],
       ...['countdown', 'countdown_allday'],
     ];
     for (const view of VIEWS) {
@@ -5371,6 +5372,7 @@ describe('editor: enumerated options offer their whole vocabulary', () => {
     // A list option whose dropdown is exactly the union: `scroll` is the shipped fallback
     // rather than an absent value.
     lanes_fallback: { field: 'lanes_fallback' },
+    scroll: { field: 'scroll' },
   };
 
   /**

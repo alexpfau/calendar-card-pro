@@ -244,7 +244,7 @@ export class MonthController {
   /** Whether that height was read. */
   private _besideRead = false;
 
-  /** The same of the list under them on a wide card (`_underOnWide`). */
+  /** The same of the list under them on a wide card (`_wideUnder`). */
   private _underFits = true;
   private _underJudged = false;
 
@@ -303,7 +303,7 @@ export class MonthController {
       this.monthStartsAtWeek &&
       !this.monthNarrow &&
       this._host.wantsNavigation() &&
-      ViewConfig.monthScroll(this._host.config()) !== 'off'
+      ViewConfig.scrollsOn(this._host.config(), 'month')
     );
   }
 
@@ -461,25 +461,21 @@ export class MonthController {
    */
   private get _underAsked(): boolean {
     if (!this.monthNarrow || this.listsBeside) return false;
-    // Weeks told not to scroll turn page by page in every form.
+    // Weeks told to stop there turn page by page in every form.
     const weeks = this.monthStartsAtWeek;
-    if (weeks && ViewConfig.monthScroll(this._host.config()) === 'off') return false;
+    if (weeks && !ViewConfig.scrollsOn(this._host.config(), 'month')) return false;
     const config = ViewConfig.smallMonthConfig(this._host.config());
     const byItself =
-      this._host.overlayFrame() !== undefined || (this._underOnWide && this._underFits);
+      this._host.overlayFrame() !== undefined ||
+      (this._wideUnder && this._listScrollsOn && this._underFits);
     return ViewConfig.monthNarrowScroll(config, byItself);
   }
 
   /**
-   * Whether the card is wide itself, so that the list running on beside the weeks does so under them as
-   * well, height aside. A wide card too low for it lists one day, whether or not the to-do lists are
+   * Whether the card is wide itself and draws the small month, so that the list running on beside the
+   * weeks does so under them as well. Too low for it, it lists one day, whether or not the to-do lists are
    * open.
    */
-  private get _underOnWide(): boolean {
-    return this._wideUnder && this._scrollAsked !== 'off';
-  }
-
-  /** Whether the card is wide itself and draws the small month. */
   private get _wideUnder(): boolean {
     return this.monthNarrow && !this._cardForm.narrow;
   }
@@ -513,7 +509,7 @@ export class MonthController {
     const mode = ViewConfig.monthMode(config);
     if (mode === 'full_month') return !this._fullMonthLowAlone;
     if (mode !== 'weeks') return false;
-    return ViewConfig.monthScroll(config) === 'off' || !this._host.wantsNavigation();
+    return !ViewConfig.scrollsOn(config, 'month') || !this._host.wantsNavigation();
   }
 
   /** Whether the Day List does. */
@@ -542,8 +538,13 @@ export class MonthController {
   }
 
   /** What `scroll` says of the Day List, from its own block where it stands in for another mode. */
-  private get _scrollAsked(): 'auto' | 'on' | 'off' {
-    return ViewConfig.monthScroll(ViewConfig.smallMonthConfig(this._host.config()));
+  private get _listScrollsOn(): boolean {
+    return ViewConfig.scrollsOn(ViewConfig.smallMonthConfig(this._host.config()), 'month');
+  }
+
+  /** Whether it says so for a low card too. */
+  private get _listScrollsLow(): boolean {
+    return ViewConfig.monthScrollsLow(ViewConfig.smallMonthConfig(this._host.config()));
   }
 
   /**
@@ -570,7 +571,7 @@ export class MonthController {
 
   /** Whether the list runs through every day, rather than holding the selected one. */
   private get _runs(): boolean {
-    return this.listsBeside ? this._scrollAsked !== 'off' : this.listsUnder;
+    return this.listsBeside ? this._listScrollsOn : this.listsUnder;
   }
 
   /**
@@ -1651,7 +1652,7 @@ export class MonthController {
   private _weeksFitIn(px: number, holds: boolean): boolean {
     const config = this._host.config();
     const asked =
-      ViewConfig.monthScroll(config) === 'on' ||
+      ViewConfig.monthScrollsLow(config) ||
       this._host.overlayFrame() !== undefined ||
       this._host.inPanelView();
     const line = asked ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;
@@ -1672,7 +1673,7 @@ export class MonthController {
    */
   private _underFitsIn(px: number, holds: boolean): boolean {
     const held = this._underJudged ? this._underFits : holds;
-    const line = this._scrollAsked === 'on' ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;
+    const line = this._listScrollsLow ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;
     const drawn =
       this._host.renderRoot().querySelector('.month-under, .month-day-list-rows.scrolls') !== null;
     const given = [this._host.config(), this._monthWidthPx];
@@ -1717,7 +1718,7 @@ export class MonthController {
       if (lacks > 0) this._besideLeast = { by, px: px + lacks };
       else if (px < (this._besideLeast?.px ?? 0)) this._besideLeast = null;
     }
-    const line = this._scrollAsked === 'on' ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;
+    const line = this._listScrollsLow ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;
     const least = this._besideLeast && this._besideLeast.px + (held ? 0 : line.enter - line.stay);
     this._besideRead = true;
     const fits = EventsRoom.hasRoom(px, held, line) && (least === null || px >= least);
