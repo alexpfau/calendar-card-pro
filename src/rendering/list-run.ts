@@ -50,6 +50,8 @@ const RUN = {
   track: 8000,
   /** From how few columns before its ends it is laid anew at rest. */
   margin: 500,
+  /** How many columns a hand finds past the last one, where the end can't move while it scrolls. */
+  beyond: 40,
   /** How few columns may be left drawn on either side of those in view. */
   spare: 1,
   /** How tall a row or a date is taken for until it was measured, in pixels. */
@@ -198,6 +200,11 @@ export class ListRun {
   /** Whether a hand has them. */
   get held(): boolean {
     return this._track.held;
+  }
+
+  /** Whether a finger is on them or a hand has them. */
+  get grasped(): boolean {
+    return this._track.grasped;
   }
 
   //---------------------------------------------------------------------------
@@ -683,9 +690,14 @@ export class ListRun {
     return Math.min(last, Math.max(first, top));
   }
 
-  /** How far the area may be scrolled, in pixels: as far as there are columns. */
-  get reach(): number {
-    return this._ends.last * this._step;
+  /**
+   * How far the area may be scrolled, in pixels: as far as there are columns.
+   *
+   * @param held - Whether that stays while a hand has them, which leaves room for those still to come
+   */
+  reach(held: boolean): number {
+    const room = held && this._known!.after.edge === 'more' ? RUN.beyond : 0;
+    return (this._ends.last + room) * this._step;
   }
 
   //---------------------------------------------------------------------------
@@ -837,7 +849,7 @@ export class ListRun {
       if (column) column.stood = true;
     }
     // Laid anew they are scrolled to once drawn there, with as far to go as that takes.
-    if (!this._track.held && this._relay()) return;
+    if (!this._track.grasped && this._relay()) return;
     this._payOwed();
     this._track.syncTrack(this._top);
     if (!this._wide && this._widens === undefined) {

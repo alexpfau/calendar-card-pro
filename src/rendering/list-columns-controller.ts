@@ -18,7 +18,7 @@
 
 import { ColumnsFit, type ColumnsFitHost, PANEL_HEIGHT, columnsSize } from './columns-fit';
 import type { FadePins } from './edge-fade';
-import { drawnScale, measureEdges } from './edge-fade';
+import { drawnScale, inSizeRound, measureEdges } from './edge-fade';
 import {
   type DrawnPart,
   type ListColumnsDraw,
@@ -131,7 +131,7 @@ interface PageRead {
 export class ListColumnsController {
   constructor(private readonly _host: ListColumnsHost) {}
 
-  private readonly _fitting = new ColumnsFit(this._host, () => this.refit());
+  private readonly _fitting = new ColumnsFit(this._host, () => this._resized());
   private _layout: Layout | null = null;
   /** The columns on their track, where they scroll on. */
   private _run: ListRun | null = null;
@@ -459,6 +459,12 @@ export class ListColumnsController {
     if (!this._fit()) this._settleAll();
   }
 
+  /** Heard from a resize observer. */
+  private _resized(): void {
+    inSizeRound();
+    this.refit();
+  }
+
   private _settleAll(): void {
     if (this._onTrack) this._settleRun(this._onTrack);
     else this._settle();
@@ -642,18 +648,40 @@ export class ListColumnsController {
     this._stale.clear();
   }
 
+  /** How far the track goes while a hand has it from right to left, and the sizes that was for. */
+  private _end: { readonly px: number; readonly of: string } | null = null;
+
+  /**
+   * How far the area scrolls. From right to left Chromium scrolls from the other end while a hand does:
+   * an end moved then, for days that came in, takes the reader along by as much. So it moves once the
+   * columns rest.
+   */
+  private _endOf(run: ListRun, step: number, wide: number): number {
+    const of = `${step} ${wide}`;
+    const stays = this._host.cardRightToLeft();
+    const held = stays && run.grasped && this._end?.of === of && this._end;
+    // One short of where the reader was put since is none to hold on to.
+    if (held && run.top * step + wide <= held.px) return held.px;
+    this._end = { px: run.reach(stays) + wide, of };
+    return this._end.px;
+  }
+
   /** Writes where the columns drawn stand on their track, and how far that goes. */
   private _writeRun(list: HTMLElement, run: ListRun, wide: number): void {
     const { width, room } = run.size!;
     const step = width + Columns.COLUMN_GAP;
     const { columns, days, run: drawn } = this._drawn!;
     const before = drawn!.from * step;
-    const own = PAD.start + columns.length * step;
+    const drawnPx = PAD.start + columns.length * step;
+    const end = this._endOf(run, step, wide);
+    // Drawn past an end that is held, they add nothing to it.
+    const own = Math.min(drawnPx, end - before);
+    put(list, 'overflow-x', own < drawnPx ? 'clip' : '');
     // Of one width to whatever lays the card out, as in `_write`. Read before anything is written: laid
     // out with half of it, the track would end before where the reader is, and take them back there.
     const counted = this._host.calendarPx() - 2 * (PAD.start + PAD.end);
     const reach = list.querySelector<HTMLElement>(':scope > .list-reach');
-    if (reach) put(reach, 'inset-inline-start', `${run.reach + wide - before - 1}px`);
+    if (reach) put(reach, 'inset-inline-start', `${end - before - 1}px`);
     put(list, 'width', `${own}px`);
     put(list, 'margin-inline-start', `${before}px`);
     put(list, 'margin-inline-end', `${counted - before - own}px`);
@@ -961,7 +989,7 @@ export class ListColumnsController {
     if (typeof ResizeObserver === 'undefined') return;
     const watch = (this._watch ??= new ResizeObserver((boxes) => {
       for (const { target } of boxes) this._stale.add(target);
-      this.refit();
+      this._resized();
     }));
     const now = new Set<Element>(list.querySelectorAll(':scope > .list-part'));
     for (const each of this._watched) if (!now.has(each)) watch.unobserve(each);

@@ -234,6 +234,11 @@ export class MonthTrack {
     return this._hand;
   }
 
+  /** Whether a finger is on the weeks or a hand has them, a finger that has not moved them yet too. */
+  get grasped(): boolean {
+    return this._hand || this._touched;
+  }
+
   private readonly _scrolled = (): void => {
     const box = this._box;
     if (!box || this._week === 0) return;

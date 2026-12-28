@@ -14,6 +14,7 @@ import {
   type FadeOptions,
   fadeEdges,
   holdEdges,
+  inSizeRound,
   measureEdges,
   speakEdges,
 } from '../src/rendering/edge-fade';
@@ -372,6 +373,33 @@ describe('what a fade leaves alone', () => {
     // Up and down it is drawn at once.
     to(600, 200);
     expect(written()).not.toEqual(atEnd);
+  });
+
+  it('is read at once where a size observer had the card draw, which hears of nothing further out', async () => {
+    const watched: Element[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = (element: Element) => void watched.push(element);
+        unobserve = () => undefined;
+        disconnect = () => undefined;
+      },
+    );
+    const redraw = async () => {
+      const host = document.createElement('div');
+      document.body.append(host);
+      render(html`<section ${fadeEdges(DOWN)}></section>`, host);
+      const drawn = host.querySelector<HTMLElement>('section')!;
+      Object.defineProperty(drawn, 'clientHeight', { value: 300 });
+      Object.defineProperty(drawn, 'scrollHeight', { value: 900 });
+      await Promise.resolve();
+      return [watched.includes(drawn), mask(drawn) !== ''];
+    };
+    expect(await redraw()).toEqual([true, false]);
+    inSizeRound();
+    expect(await redraw()).toEqual([false, true]);
+    vi.runAllTimers();
+    expect(await redraw()).toEqual([true, false]);
   });
 
   it('is not drawn while something held over the region follows a pointer', () => {

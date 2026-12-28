@@ -448,6 +448,9 @@ measured for it, and it is written by a move of the card's alone, never under a 
   in fills the columns from it.
 - **What is in view stays.** The two ways to fill cut a day at different rows, so columns that stood on the page
   are kept while they hold what there is and still fit (`_keepInView`), and only those around them are filled anew.
+- **From right to left, the track's end stays while a hand has it** (`ListColumnsController._endOf`). Chromium counts
+  the scroll position from that end then, so an end moved for days that came in would take the reader along. It is
+  laid some columns past the last one for that, as long as more may come.
 - **Heights are kept by the day,** and only a part that was never read, or draws something else, is measured. The
   columns around those in view are drawn once the browser has painted.
 - **The days** (`rendering/list-days.ts` › `ListDays`) are the card's page and loads on either side

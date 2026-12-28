@@ -477,6 +477,45 @@ describe('what is in view', () => {
   });
 });
 
+describe('from right to left', () => {
+  it('end where they did for as long as a hand has them, whatever comes in', async () => {
+    const card = await mount();
+    vi.spyOn(
+      card as unknown as { _cardRightToLeft: boolean },
+      '_cardRightToLeft',
+      'get',
+    ).mockReturnValue(true);
+    const box = area(card);
+    box.scrollLeft = -box.scrollLeft;
+    card.requestUpdate();
+    await settle(card, 220);
+    /** The track's end, which Chromium counts from while a hand scrolls, in pixels. */
+    const end = () => {
+      const list = area(card).querySelector<HTMLElement>('.list-columns')!;
+      const reach = list.querySelector<HTMLElement>('.list-reach')!;
+      return parseFloat(list.style.marginInlineStart) + parseFloat(reach.style.insetInlineStart);
+    };
+    const last = () => Math.max(...track(card).keys());
+    const finger = (type: string) => {
+      const event = new Event(type, { bubbles: true, composed: true });
+      const changedTouches = [{ identifier: 1, target: box }];
+      box.dispatchEvent(Object.assign(event, { changedTouches }));
+    };
+    const [held, drawn] = [end(), last()];
+    finger('touchstart');
+    for (let step = 1; step <= 12; step += 1) {
+      box.scrollLeft -= STEP;
+      box.dispatchEvent(new Event('scroll'));
+      await settle(card);
+      expect(end()).toBe(held);
+    }
+    expect(last()).toBeGreaterThan(drawn + 10);
+    finger('touchend');
+    await settle(card, 220);
+    expect(end()).toBeGreaterThan(held);
+  });
+});
+
 describe('a day opened from its date', () => {
   const day = (card: Card) =>
     (card as unknown as { _day: { dayDrawn: Date | null; leaveDay(keyboard?: boolean): void } })

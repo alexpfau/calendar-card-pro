@@ -254,6 +254,20 @@ function gradient(
   return `linear-gradient(${way}, ${stops.join(', ')})`;
 }
 
+let inRound = false;
+
+/**
+ * Said by a resize observer whose callback may have the card draw, inside a region or on it. What the
+ * browser hears of then has to be further in than what it told of first, so a region observed again
+ * there would be put off to the next frame, with an error on the page ("ResizeObserver loop completed
+ * with undelivered notifications"). Until the round is over, regions are measured at once instead.
+ */
+export function inSizeRound(): void {
+  if (inRound) return;
+  inRound = true;
+  setTimeout(() => (inRound = false), 0);
+}
+
 /** One region that scrolls, and its fade. */
 class Region {
   private _options!: FadeOptions;
@@ -316,6 +330,10 @@ class Region {
     for (const child of this._children) if (!children.includes(child)) sizes.unobserve(child);
     for (const child of children) if (!this._children.includes(child)) sizes.observe(child);
     this._children = children;
+    if (inRound) {
+      this.measure();
+      return;
+    }
     sizes.unobserve(element);
     sizes.observe(element);
   }

@@ -369,6 +369,22 @@ describe('a card without the line', () => {
       june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     });
 
+    it('draws them on a card `narrow` starts in Agenda, with no switcher to it', async () => {
+      const card = await mount(undefined, {
+        view: 'month',
+        narrow: { view: 'agenda', below: 1000 },
+        agenda: { mode: 'list' },
+        toolbar: { show: true, view_switcher: false, mode_button: true },
+      });
+      await openMenu(card);
+      expect(rows(card)).toEqual(IN_ONE);
+      expect(inColumns(card)).toBe(false);
+      $(card, '[data-mode="column_list"]')!.click();
+      await settle(card);
+      expect(rows(card)).toEqual(IN_COLUMNS);
+      expect(inColumns(card)).toBe(true);
+    });
+
     it('is offered on every card, which draws nothing for it until then', async () => {
       const card = await mount({});
       await openMenu(card);
@@ -1001,6 +1017,25 @@ describe('the columns', () => {
       await settle(slotted);
       expect(beside(slotted)).toBe(there);
     }
+  });
+
+  it('come back with the height at any width they hold at, and with the width past its band', async () => {
+    size.width = 390;
+    const card = await mount({ columns: 'auto' }, { grid_options: { rows: 8 } });
+    card.layout = 'grid';
+    await settle(card);
+    expect(beside(card)).toBe(true);
+    const at = async (width: number, height: number) => {
+      Object.assign(size, { width, height });
+      await redraw(card);
+      return beside(card);
+    };
+    // A phone turned on its side, and back.
+    expect(await at(780, 380)).toBe(false);
+    expect(await at(390, 600)).toBe(true);
+    expect(await at(370, 600)).toBe(false);
+    expect(await at(390, 600)).toBe(false);
+    expect(await at(408, 600)).toBe(true);
   });
 
   it('stay in a card a neighbor or a box of a fixed height stretches past its few days', async () => {
