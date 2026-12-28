@@ -1490,7 +1490,7 @@ describe('the gate table', () => {
       },
       year_scroll: {
         kind: 'gate',
-        fields: ['card:year.scroll'],
+        fields: ['card:year.scrolling'],
         requires: [
           p(
             'card:year.modes',

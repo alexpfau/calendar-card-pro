@@ -1213,7 +1213,7 @@ export function yearFormBlock(config: Readonly<Types.Config>): Record<string, un
     start: block.start ?? LayoutLines.opensUnnamed('year', asRaw(config)),
     modes: block.modes ?? LayoutLines.offeredIn('year', asRaw(config)),
     // What the card says for every layout reaches the Planner as well.
-    scroll: ViewConfig.scrolling(block.scroll ?? config.scroll),
+    scrolling: ViewConfig.scrolling(block.scrolling ?? config.scroll),
     months: String(block.months ?? 'auto'),
     start_month: Number(month) === 1 ? 'january' : String(month),
     max_rows: block.max_rows === 0 ? ROWS_ALL : String(block.max_rows ?? YEAR_ROWS),

@@ -738,7 +738,7 @@ const APPROVED_MAP: ReadonlyArray<
     [
       'card:year.start E',
       'card:year.modes A',
-      'card:year.scroll A',
+      'card:year.scrolling A',
       'card:year.months A',
       'card:year.start_month E',
     ],

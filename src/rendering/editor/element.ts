@@ -21549,7 +21549,7 @@ export class CalendarCardProEditor extends LitElement {
       ...(asksYear ? ['year.sources', ...(answers.layout === 'year' ? ['year.start'] : [])] : []),
       ...(asksYear && firstMonth !== undefined ? ['year.start_month'] : []),
       // The row of the layouts says it, as All twelve months in view.
-      ...(wholeYear ? ['year.scroll'] : []),
+      ...(wholeYear ? ['year.scrolling'] : []),
       ...(asksDays ? ['now_next'] : []),
       ...(shared === undefined ? [] : ['idle_return']),
     ]);

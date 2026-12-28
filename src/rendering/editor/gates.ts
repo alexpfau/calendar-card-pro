@@ -458,7 +458,7 @@ export const GATES: Readonly<Record<string, Gate>> = {
   },
   // Whether the Planner scrolls, once Year offers it.
   year_scroll: {
-    fields: ['card:year.scroll'],
+    fields: ['card:year.scrolling'],
     requires: [
       phrased(
         {

@@ -2411,12 +2411,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'year.modes.helper':
     'What the button beside the date offers. The mode the year opens in is always offered.',
   // The Planner's own: whether it runs on through the years or shows one at a time.
-  'year.scroll': 'Scroll Through Months',
-  'year.scroll.aliases': 'vertical scroll, endless, all twelve months, whole year',
-  'year.scroll.helper':
+  'year.scrolling': 'Scroll Through Months',
+  'year.scrolling.aliases': 'vertical scroll, endless, all twelve months, whole year',
+  'year.scrolling.helper':
     'The months go on up and down inside the card, in rows that read well. Off shows one year at a time, all twelve months in the card’s height, for a wall that should show the year at a glance.',
-  'year.scroll.option.auto.label': 'On',
-  'year.scroll.option.off.label': 'One Year at a Time',
+  'year.scrolling.option.auto.label': 'On',
+  'year.scrolling.option.off.label': 'One Year at a Time',
   'year.months': 'Months Side by Side',
   'year.months.aliases': 'columns, how many months, wall calendar',
   'year.months.helper':

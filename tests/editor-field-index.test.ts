@@ -159,8 +159,8 @@ describe('field ids', () => {
     // Layout, on a page of its own (764), and whether the list under a small month goes on (776).
     // Then full size's Day Tap Action (764). Then whether List's columns scroll on (989).
     // Without the height in one column, once Column List was a mode. Then whether a Summary scrolls on
-    // (backlog item 1014).
-    expect(EVERY_FIELD.size).toBe(337);
+    // (backlog item 1014). Then these two and Month's became one, for every layout (1022).
+    expect(EVERY_FIELD.size).toBe(335);
   });
 
   it('do not depend on the editor language', () => {
