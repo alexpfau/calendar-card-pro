@@ -9184,7 +9184,9 @@ class CalendarCardPro extends LitElement {
     const releases = scope.entityIds.flatMap(
       (entityId) => LiveCalendars.hold(hass, entityId, scope.window) ?? [],
     );
-    for (const release of this._liveReleases) release(0);
+    // Days a reader scrolls on from follow the page they leave from the next draw on (`ListDays`).
+    const linger = this._daysRun?.runs ? LiveCalendars.DISCONNECT_LINGER : 0;
+    for (const release of this._liveReleases) release(linger);
     this._liveReleases = releases;
     this._liveCalendars = new Set(scope.entityIds);
 

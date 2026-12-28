@@ -933,12 +933,11 @@ export class PagesController {
     const store = page === null ? 'persistent' : 'page';
     const held = EventUtils.readEventSnapshot(hass, config, instanceId, store);
     if (!held || (page !== null && held.outdated)) return false;
-
     Logger.debug(`Reading on in ${page ?? 'home'}`);
     this.pageRequested = page;
     this.carriedDay = null;
     this._host.settleSearchRing();
-    // Home after a write while away is due (`EventUtils.expireStoredCalendars`), and so asked again.
+    // Home from before a write or a refresh is due (`EventUtils.readStoredEntry`), and so asked again.
     if (page === null) this._host.setHomeStale(false);
     this._host.updateEvents('page');
     this.leaveUnsaid();
