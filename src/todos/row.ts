@@ -26,6 +26,7 @@ import { ringMarks } from './ring';
 import { beginPress, endPress, isRowsClick } from './row-body';
 import type { Session } from './session';
 import { dueText } from './text';
+import { SLIDES, followTitleLine } from './title-line';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 
 /** What a row does when pressed, and where its ids start. */
@@ -306,8 +307,8 @@ export function rowTemplate(
       data-key=${row.key}
       aria-busy=${busy ? 'true' : nothing}
       style="--calendar-card-todo-ring:${list.ring}"
-      @pointerenter=${options.info ? markTitleLine : nothing}
-      @focusin=${options.info ? markTitleLine : nothing}
+      @pointerenter=${options.info ? followTitleLine : nothing}
+      @focusin=${options.info ? followTitleLine : nothing}
       @focusout=${options.info ? stillOnBlur : nothing}
     >
       ${
@@ -353,8 +354,8 @@ export function rowTemplate(
       data-key=${row.key}
       aria-busy=${busy ? 'true' : nothing}
       style="--calendar-card-todo-ring:${list.ring}"
-      @pointerenter=${options.info ? markTitleLine : nothing}
-      @focusin=${options.info ? markTitleLine : nothing}
+      @pointerenter=${options.info ? followTitleLine : nothing}
+      @focusin=${options.info ? followTitleLine : nothing}
       @focusout=${options.info ? stillOnBlur : nothing}
     >
       <button
@@ -376,8 +377,8 @@ export function rowTemplate(
     data-key=${row.key}
     aria-busy=${busy ? 'true' : nothing}
     style="--calendar-card-todo-ring:${list.ring}"
-    @pointerenter=${options.info ? markTitleLine : nothing}
-    @focusin=${options.info ? markTitleLine : nothing}
+    @pointerenter=${options.info ? followTitleLine : nothing}
+    @focusin=${options.info ? followTitleLine : nothing}
     @focusout=${options.info ? stillOnBlur : nothing}
   >
     <label class="todo-check"
@@ -409,9 +410,6 @@ export function rowTemplate(
  * A mouse at rest does not move at all; a hand meaning to move travels more than this in one event.
  */
 const HOLD_SLOP = 4;
-
-/** Where a row's faces slide aside for its (i), as the stylesheet asks. */
-const SLIDES = '(hover: hover) and (pointer: fine)';
 
 /**
  * Holds a row's (i) out of the pointer's reach while a pointer that came onto the row's faces from
@@ -445,23 +443,6 @@ export function holdInfo(ev: PointerEvent): void {
   };
   row.addEventListener('pointermove', release);
   row.addEventListener('pointerleave', release);
-}
-
-/**
- * Tells the stylesheet where a row's title line ends, as the (i) comes over the row's end: the text
- * fades beside it on that line alone, and the notes below stay readable. Its height is the font's,
- * and a short row stands in the middle of its own, so only the page as laid out knows.
- *
- * @param ev - The pointer or the keyboard's focus arriving in the row
- */
-export function markTitleLine(ev: Event): void {
-  // Only a fine pointer that hovers slides anything (styles.ts).
-  if (!window.matchMedia?.(SLIDES).matches) return;
-  const inside = (ev.currentTarget as Element).querySelector<HTMLElement>('.todo-body');
-  const words = inside?.querySelector('.todo-title');
-  if (!inside || !words) return;
-  const end = words.getBoundingClientRect().bottom - inside.getBoundingClientRect().top;
-  inside.style.setProperty('--todo-fade-until', `${Math.round(end)}px`);
 }
 
 /**

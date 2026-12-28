@@ -3094,8 +3094,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
         /* Where the (i) and the faces stand on the title's line (Rings Beside Words), only that
            line fades: a second layer keeps what lies below it, the notes above all, whole. It
-           starts where the line ends, which the row measures as the (i) comes (row.ts ›
-           markTitleLine), and without that at the body's end, so all of it fades. The title can't
+           starts where the line ends, which is followed while the (i) is drawn (title-line.ts), and
+           without that at the body's end, so all of it fades. The title can't
            carry the mask itself: it ends with the row's longest words, wherever that is, and
            nothing in the stylesheet says how far that is from the body's end. */
         @supports (grid-template-rows: subgrid) and (not (-moz-appearance: none)) {
