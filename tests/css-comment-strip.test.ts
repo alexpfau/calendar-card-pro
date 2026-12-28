@@ -280,9 +280,8 @@ describe('stripComments', () => {
 
     expect(saved).toBeGreaterThan(26_000);
     expect(saved).toBeLessThan(375_000);
-    // From 373,000 for the room over a date at the top of its day, a box of two font sizes, and what brings
-    // a Summary's number and first line level: neither says so in its declarations.
-    //
+    // The notes on the room over a date at the top of its day and on a Summary's date (backlog item 1021)
+    // move it to 375,000.
     // The notes on what covers rows at rest (backlog item 1015) and on a Summary that scrolls on (1014)
     // move it to 373,000.
     // The notes on columns that scroll on, beside those on the Planner at every width, move it to 371,000.
