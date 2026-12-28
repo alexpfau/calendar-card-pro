@@ -105,6 +105,7 @@ import { NowNextController } from './rendering/now-next-controller';
 import { OpenedDayController, type OpenedDayHost } from './rendering/opened-day';
 import { OpenedMonthController, type OpenedMonthHost } from './rendering/opened-month';
 import type * as Overlay from './rendering/overlay';
+import { PageSteps, type PageStepsHost } from './rendering/page-steps';
 import { type LoadedWindow, PagesController, type PagesHost } from './rendering/pages-controller';
 import { holdPicture, settlePictures } from './rendering/picture';
 import * as PointerFeedback from './rendering/pointer-feedback';
@@ -2319,6 +2320,7 @@ class CalendarCardPro extends LitElement {
     DayCardsFitHost &
     ReadingPlaceHost &
     SummaryRunHost &
+    PageStepsHost &
     YearControllerHost {
     return {
       activeHiddenCalendars: () => this._calendarFilter.activeHiddenCalendars,
@@ -2495,7 +2497,12 @@ class CalendarCardPro extends LitElement {
       columnsPart: (pressed) => this._listColumns?.partGoingOn(pressed) ?? null,
       columnsPartControl: (part) => this._listColumns?.partControl(part),
       columnsShow: (day) => this._listColumns?.bringBack(day),
-      columnsToStart: () => this._daysRun?.toStart(),
+      columnsToStart: () => {
+        this._steps.forget();
+        this._daysRun?.toStart();
+      },
+      slidePage: (turn) => this._pages.slidePage(turn),
+      stepRead: () => this._reading.stepped(),
       columnsRun: () => this._daysRun?.runs === true,
       summaryRuns: () => this._summaryRun?.runs === true,
       summaryStoodOver: (day) => this._summaryRun?.stoodOver(day) === true,
@@ -2610,7 +2617,8 @@ class CalendarCardPro extends LitElement {
       columnListConfig: () => this._modes.columnListConfig,
       listColumnsPins: () => this._listColumns?.pins,
       listColumnsScroll: () => this._listColumns?.scrolls === true,
-      turnColumns: (direction) => this._daysRun?.turnColumns(direction) === true,
+      turnColumns: (direction) =>
+        this._daysRun?.turnColumns(direction) === true || this._steps.turn(direction),
       turnWholePage: (direction) => this._pages.turnWholePage(direction),
       laneCalendars: (lane) => this._lanes.laneCalendars(lane),
       lanesDrawnIn: (view) => this._layoutView === view && lanesOn(this._layoutConfig, view),
@@ -2947,6 +2955,8 @@ class CalendarCardPro extends LitElement {
   private get _daysRun(): SummaryRun | ListColumnsController | undefined {
     return this._summaryRun?.runs ? this._summaryRun : this._listColumns;
   }
+  /** ‹ and › on a page of List that is higher than its room. */
+  private readonly _steps = new PageSteps(this._viewHost);
   /** What the calendar filter hides, remembers and draws. */
   private readonly _calendarFilter = new FilterController(this._viewHost);
   /** Which lanes a day draws, and how List draws them. */
@@ -6133,6 +6143,7 @@ class CalendarCardPro extends LitElement {
     this._scroll.stopHeadPinObserver();
     this._listColumns?.release();
     this._summaryRun?.rest();
+    this._steps.forget();
     this._dayCards.release();
     this._gridRoom.release();
     this._lanes.laneScrollArea?.removeEventListener('scroll', this._lanes.markLanesBefore);
@@ -8243,6 +8254,8 @@ class CalendarCardPro extends LitElement {
       this._month.noteMonthForm();
       this._month.syncMonthRoom();
       if (!this._listColumns?.unsettled) this._reading.give();
+      if (this._listColumns?.beside || summaryRuns) this._steps.forget();
+      else this._steps.sync();
       // Before the height is judged, which opens Day Cards on the day in view.
       this._scrollToStart();
       this._dayCards.judge();
@@ -13933,7 +13946,10 @@ class CalendarCardPro extends LitElement {
           Localize.getTranslations(language).separator,
         )
       : range;
-    const said = this._day.dayReturned(range) ?? this._modes.sayRange(dates);
+    const { said: seen } = this._steps;
+    const said =
+      this._day.dayReturned(range) ??
+      this._modes.sayRange(seen ? Paging.rangeLabel(seen, language, now) : dates);
 
     return {
       text: Paging.monthHeadingParts(this._headerMonth(page), language, form),

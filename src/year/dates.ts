@@ -30,6 +30,7 @@ import {
 } from '../rendering/presentation';
 import { renderRowLock } from '../rendering/private-lock';
 import { renderCardContent } from '../rendering/render';
+import { type StepDays, StepScroll, type Stepped, spansIn } from '../rendering/step-scroll';
 import { stopCardGesture } from '../rendering/toolbar';
 import { getTranslations } from '../translations/localize';
 import { ownSize } from '../utils/content-box';
@@ -40,7 +41,7 @@ import { deepActiveElement } from '../utils/focus';
 import { formatLasts } from '../utils/format';
 import { sayHeld } from '../utils/label-names';
 import { verticalScrollerOf } from '../utils/page-scroll';
-import { monthHeading, rangeLabel, todayWord } from '../utils/paging';
+import { type PageRange, monthHeading, rangeLabel, todayWord } from '../utils/paging';
 import { focusOn } from '../utils/press-focus';
 import { inLanguageDirection, languageMark } from '../utils/text-direction';
 import * as Zone from '../utils/zone';
@@ -209,6 +210,15 @@ export class YearDates {
   /** The line just pressed, and where on the screen it stood: its rows open and close under it. */
   private _pin: { readonly line: HTMLElement; readonly top: number } | undefined;
   private _scroller: Element | Window | undefined;
+  private readonly _steps = new StepScroll(
+    (area) => this._measureSteps(area),
+    () => this._leftSteps(),
+  );
+  private _said: PageRange | undefined;
+  /** The way the year asked for was turned to, until it has opened. */
+  private _opens: -1 | 1 | undefined;
+  /** Whether a year was asked for that is still to be drawn. */
+  private _asked = false;
   private _frame = 0;
   /** Draws again while a countdown reads in hours or minutes. */
   private _tick: ReturnType<typeof setTimeout> | undefined;
@@ -227,6 +237,10 @@ export class YearDates {
     this._reveal = this._to = day;
     this._isRead = false;
     this._movesPage = movesPage;
+    this._said = undefined;
+    this._steps.leave();
+    this._opens = undefined;
+    this._asked = true;
   }
 
   /**
@@ -363,6 +377,8 @@ export class YearDates {
     clearTimeout(this._tick);
     this._endBlur();
     this._watch(undefined);
+    this._steps.leave();
+    this._said = undefined;
     this._held = undefined;
     this.forget();
   }
@@ -732,6 +748,7 @@ export class YearDates {
 
   /** Brings the day asked for into view, or keeps the reader's place among rows that changed. */
   updated(): void {
+    this._asked = false;
     const list = this._list;
     if (list) this._settle(list);
     this.keepFocus();
@@ -749,7 +766,15 @@ export class YearDates {
     } else if (reveal) {
       // Until every row is in, the day is brought back as others come in, unless somebody scrolls.
       const settled = !this._loading;
-      this._bring(list, reveal, settled);
+      const opens = this._opens;
+      const stepped = opens && this._area && this._steps.open(this._area, opens < 0);
+      if (!stepped) this._bring(list, reveal, settled);
+      else if (settled) {
+        this._isRead = opens < 0;
+        this._sayRows(stepped);
+        this._host.requestUpdate();
+      }
+      if (settled) this._opens = undefined;
       this._put = this._position;
       if (settled) this._reveal = undefined;
     } else if (isBack && this._area) {
@@ -837,6 +862,84 @@ export class YearDates {
     this._scrollBy(top - this._portTop() - clear);
   }
 
+  /**
+   * Goes on or back in the list where it is higher than the card's own events area, to the first row not
+   * wholly in view.
+   *
+   * @param by - -1 for back, 1 for on
+   * @returns Whether there was more of it that way
+   */
+  step(by: -1 | 1): boolean {
+    const stepped = this._steps.step(this._area, by);
+    if (!stepped) return false;
+    this._reveal = undefined;
+    this._isRead = true;
+    this._sayRows(stepped);
+    this._host.requestUpdate();
+    return true;
+  }
+
+  /**
+   * Has the year asked for last open where the one it was turned from ends: at its top, or on the way
+   * back at its end.
+   *
+   * @param by - -1 for back, 1 for on
+   */
+  turned(by: -1 | 1): void {
+    this._opens = by;
+  }
+
+  /** Whether there is more of the list that way in the card's own events area. */
+  leadsOn(by: -1 | 1): boolean {
+    return this._steps.leadsOn(this._area, by);
+  }
+
+  /** Somebody scrolled on from there: ‹ and › may lead elsewhere now. */
+  private _leftSteps(): void {
+    this._said = undefined;
+    this._host.requestUpdate();
+  }
+
+  /** Whether all of the year asked for is drawn. */
+  get isSure(): boolean {
+    return !this._asked && !this._loading;
+  }
+
+  /** The days `step` brought into view. */
+  get said(): PageRange | undefined {
+    return this._said;
+  }
+
+  private _sayRows({ first, last }: Stepped): void {
+    const drawn = this._dayRows();
+    const rows = this._stops().slice(first, last + 1);
+    const seen = rows.flatMap((row) => drawn.find(({ key }) => key === keyOf(row)) ?? []);
+    const [start, end] = [seen[0], seen[seen.length - 1]];
+    this._said = start &&
+      end && {
+        start: start.first,
+        days: getCalendarDayDiff(start.first, end.first) + 1,
+      };
+  }
+
+  /** What the list is stepped through by: its rows, and the line of what repeats in a month. */
+  private _stops(): HTMLElement[] {
+    return [...(this._list?.querySelectorAll<HTMLElement>(`${ROW}, ${OFTEN}`) ?? [])];
+  }
+
+  /** The rows as they are laid out, each with the room its month's name takes over it. */
+  private _measureSteps(area: HTMLElement): StepDays {
+    const span = spansIn(area);
+    const name = this.pinned;
+    const days = this._stops().map((row, at, rows) => {
+      const { from, to } = span(row);
+      const month = row.closest('.year-dates-month')!;
+      const isFirst = !month.contains(rows[at - 1] ?? null);
+      return { from: isFirst ? span(month).from : from - name, to };
+    });
+    return { days, top: 0 };
+  }
+
   private _rows(list: HTMLElement | null = this._list): HTMLElement[] {
     return list ? [...list.querySelectorAll<HTMLElement>(ROW)] : [];
   }
@@ -846,8 +949,8 @@ export class YearDates {
   }
 
   /** The card's own events area, where that is what scrolls the list. */
-  private get _area(): Element | null {
-    const area = this._list?.closest('.content-container') ?? null;
+  private get _area(): HTMLElement | null {
+    const area = this._list?.closest<HTMLElement>('.content-container') ?? null;
     return area === this._scroller ? area : null;
   }
 

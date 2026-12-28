@@ -95,7 +95,8 @@ beforeEach(() => {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     if (this === area) return new DOMRect(0, 0, 300, 200);
     const all = boxes();
-    const at = all.indexOf(this);
+    // A month begins with its name.
+    const at = all.indexOf(this.matches('section') ? this.firstElementChild! : this);
     return new DOMRect(
       0,
       heights(all.slice(0, Math.max(0, at))) - area.scrollTop,
@@ -117,6 +118,29 @@ afterEach(() => {
 it('opens at what comes next, at its top', () => {
   draw(EVENTS);
   expect([titles()[0], area.scrollTop]).toEqual(['2027-01-10', 0]);
+});
+
+it("goes on by the rows in view, says which, and turns at the year's end alone", () => {
+  area.scrollTo = (({ top }: ScrollToOptions) => (area.scrollTop = top!)) as typeof area.scrollTo;
+  draw(EVENTS);
+  // The fold is 40px, a month 110: the second one was cut, and goes to the top with its name.
+  expect([dates.step(1), area.scrollTop]).toEqual([true, 150]);
+  expect(dates.said).toEqual({ start: new Date(2027, 1, 10), days: 29 });
+  let steps = 1;
+  while (steps < 40 && dates.step(1)) steps += 1;
+  expect(area.scrollTop).toBe(area.scrollHeight - 200);
+  expect(steps).toBe(7);
+  expect([dates.leadsOn(1), dates.leadsOn(-1)]).toEqual([false, true]);
+});
+
+it('opens the year before at its end, on the way back', () => {
+  area.scrollTo = (({ top }: ScrollToOptions) => (area.scrollTop = top!)) as typeof area.scrollTo;
+  draw(EVENTS);
+  dates.show(new Date(2026, 10, 30));
+  dates.turned(-1);
+  expect(dates.isSure).toBe(false);
+  draw([...EVENTS]);
+  expect([dates.isSure, area.scrollTop]).toEqual([true, area.scrollHeight - 200]);
 });
 
 it.each([
