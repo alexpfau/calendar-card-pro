@@ -1416,3 +1416,90 @@ describe('the Event | To-do switch’s shape', () => {
     expect(at(sheet, pressed, 'outline-offset', forced)).toEqual(['-2px']);
   });
 });
+
+describe('the labels of the form’s fields', () => {
+  /** Everyone's calendar and lists, so the form draws Priority and Assigned to as well. */
+  const PROFILES_CARD = {
+    config_version: 8,
+    entities: undefined,
+    profiles: [
+      { id: 'anna', name: 'Anna', calendars: [ANNA], todo_lists: [CHORES] },
+      { id: 'ben', name: 'Ben', todo_lists: [SHOPPING] },
+    ],
+    view: 'todos',
+    toolbar: { show: true },
+  };
+
+  /**
+   * Every label drawn: whatever words follow a field's icon, by the markup alone, so a label with a
+   * class of its own is found too. A due or an event's time is no label (`.when`), nor is a place.
+   */
+  const labels = (root: ShadowRoot) =>
+    [...root.querySelectorAll('.cell .field-icon')]
+      .map((icon) => icon.nextElementSibling as HTMLElement)
+      .filter((each) => text(each) && !each.matches('.text') && !each.querySelector('.when'))
+      .map((each) => {
+        const { fontSize, fontWeight, fontFamily } = getComputedStyle(each);
+        return { words: text(each)!, font: `${fontSize} ${fontWeight} ${fontFamily}` };
+      });
+
+  /** The labels drawn, once each one is held to the panel's own text. */
+  const alike = (root: ShadowRoot, state: string) => {
+    const panel = getComputedStyle(root.querySelector('.panel')!);
+    const font = `${panel.fontSize} ${panel.fontWeight} ${panel.fontFamily}`;
+    expect(panel.fontSize).toBe('15px');
+    const drawn = labels(root);
+    expect(
+      drawn.filter((each) => each.font !== font),
+      state,
+    ).toEqual([]);
+    return drawn.map((each) => each.words);
+  };
+
+  it('draws every one in the panel’s own text, on, off, open and folded', async () => {
+    const at = home();
+    const card = await mount(PROFILES_CARD, at);
+    await press(card, '.toolbar-start .add-event-button');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    const click = async (selector: string, index = 0) => {
+      root.querySelectorAll<HTMLElement>(selector)[index].click();
+      await settle([popover, card]);
+    };
+    const rest = ['List', 'Priority', 'Assigned to'];
+    expect(alike(root, 'no due date')).toEqual(['Due date', ...rest]);
+    await click('.todo-due .switch');
+    expect(alike(root, 'a due date')).toEqual(['Due date', 'Time', ...rest]);
+    await click('.todo-due .switch', 1);
+    expect(alike(root, 'a time')).toEqual(['Due date', 'Time', ...rest]);
+    await click('.todo-due button.done');
+    expect(alike(root, 'folded')).toEqual(rest);
+
+    modeButton(root, 'Event').click();
+    await settle([popover, card]);
+    expect(alike(root, 'an event')).toEqual(['Calendar']);
+    await click('button.cell.time');
+    expect(alike(root, 'its times')).toEqual(['All day', 'Start', 'End', 'Repeat', 'Calendar']);
+    choose(root, '.bounds ~ .row', 'monthly');
+    await settle([popover, card]);
+    expect(alike(root, 'repeating')).toHaveLength(8);
+    await click('.time .switch');
+    expect(alike(root, 'all day')).toHaveLength(8);
+  });
+
+  it('draws them so in a to-do’s details', async () => {
+    const at = home();
+    const card = await mount(PROFILES_CARD, at, 1200, [pushed('w1', 'Water the plants')]);
+    await press(card, '.todo-row .todo-info');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    const rest = ['List', 'Priority', 'Assigned to'];
+    expect(alike(root, 'undated')).toEqual(['Due date', ...rest]);
+    dueRow(root)!.click();
+    await settle([popover, card]);
+    expect(alike(root, 'open')).toEqual(['Due date', ...rest]);
+    root.querySelector<HTMLElement>('.todo-due .switch')!.click();
+    await settle([popover, card]);
+    expect(alike(root, 'dated')).toEqual(['Due date', 'Time', ...rest]);
+  });
+});

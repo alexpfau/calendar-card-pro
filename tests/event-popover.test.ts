@@ -3178,7 +3178,7 @@ describe('its fields, in a to-do’s order', () => {
     const of = (selector: string, property: string) =>
       rules.find((rule) => rule.selectors.includes(selector) && rule.property === property)?.value;
     expect(of('.bounds', 'display')).toBe('grid');
-    expect(of('.bounds', 'grid-template-columns')).toBe('24px minmax(0, auto) minmax(0, 1fr)');
+    expect(of('.bounds', 'grid-template-columns')).toBe('27px minmax(0, auto) minmax(0, 1fr)');
     // The rows' boxes are gone, so their parts are the grid's own.
     expect(of('.bounds > .row', 'display')).toBe('contents');
   });
