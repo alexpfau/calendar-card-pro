@@ -1019,10 +1019,14 @@ describe('a card in another layout', () => {
   it.each(['agenda', 'time_grid'])(
     'stays on its days in %s as a month would widen',
     async (view) => {
-      const card = await mount({ mode: 'full_month', day_list: { narrow_scroll: 'on' } }, 548, {
-        view,
-        days_to_show: 3,
-      });
+      const card = await mount(
+        { mode: 'full_month', day_list: { narrow_card_height: '760px' } },
+        548,
+        {
+          view,
+          days_to_show: 3,
+        },
+      );
       await turn(card, 'next');
       const page = card._pages.pageShown;
       expect(page).not.toBeNull();
@@ -1033,7 +1037,10 @@ describe('a card in another layout', () => {
   );
 
   it('is no Month, which goes to the month of the day read', async () => {
-    const card = await mount({ mode: 'full_month', day_list: { narrow_scroll: 'on' } }, 548);
+    const card = await mount(
+      { mode: 'full_month', day_list: { narrow_card_height: '760px' } },
+      548,
+    );
     await turn(card, 'next');
     for (const heard of lab.widths) heard(820);
     await settle(card);

@@ -51,7 +51,7 @@ import * as Chips from './chips';
 import * as Colors from './colors';
 import * as CreateInHa from './create-in-ha';
 import * as Deprecated from './deprecated';
-import { docsUrl } from './docs-pages';
+import { docsUrl, settingDocsUrl } from './docs-pages';
 import * as Entities from './entities';
 import {
   type FieldId,
@@ -225,6 +225,7 @@ import { parseTimeOfDay } from '../../utils/grid-hours';
 import * as Helpers from '../../utils/helpers';
 import * as Logger from '../../utils/logger';
 import * as PersonPictures from '../../utils/person-pictures';
+import { sectionRows } from '../../utils/sections';
 import * as TemplateValues from '../../utils/template-values';
 import * as Templates from '../../utils/templates';
 import { filterMatchOf } from '../../utils/word-match';
@@ -6059,7 +6060,7 @@ export class CalendarCardProEditor extends LitElement {
               ${show.open ? draw(field, show) : show.line}
               ${
                 head.help
-                  ? ShownView.settingHelp(head.help.id, fieldHelper(field, ctx)!, head.help.open)
+                  ? this._renderHelp(id, head.help, fieldHelper(field, ctx)!, head.label, ctx)
                   : nothing
               }
             </div>`,
@@ -9634,8 +9635,8 @@ export class CalendarCardProEditor extends LitElement {
                   ? this._renderLaneSpaces(ctx)
                   : heading.extras?.includes('other-starts')
                     ? this._renderOtherStarts(ctx)
-                    : heading.extras?.includes('endless-columns')
-                      ? this._renderEndlessColumns(ctx)
+                    : heading.extras?.includes('scrolls-on')
+                      ? [this._renderEndlessColumns(ctx), this._renderNoHeight(ctx)]
                       : nothing,
       other,
     );
@@ -11469,6 +11470,55 @@ export class CalendarCardProEditor extends LitElement {
         ? this._string(ctx, 'hint.endless_columns_own')
         : this._string(ctx, 'hint.endless_columns'),
     );
+  }
+
+  /**
+   * A setting's helper, with the way to the documentation under it while it is shown and leaves something
+   * to that.
+   *
+   * @param id - The setting's field
+   * @param help - What its head says of the helper
+   * @param said - The helper
+   * @param label - The setting's name
+   * @param ctx - Schema context
+   * @returns The template
+   */
+  private _renderHelp(
+    id: string,
+    help: { readonly id: string; readonly open: boolean },
+    said: string,
+    label: string,
+    ctx: SchemaCtx,
+  ): TemplateResult {
+    const text = ShownView.settingHelp(help.id, said, help.open);
+    const href = help.open ? settingDocsUrl(id) : undefined;
+    if (href === undefined) return text;
+    return html`${text}${ShownView.helpDocs({ href, label, text: this._string(ctx, 'nav.docs') })}`;
+  }
+
+  /**
+   * Under After These Days, that a List or a Summary without a height ends with them: on its own page,
+   * and on Agenda's and Layout Defaults' of a card that opens in it.
+   *
+   * @param ctx - Schema context
+   * @returns The line, or nothing
+   */
+  private _renderNoHeight(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const { workspace = ctx.view, place } = ctx;
+    const scope = Workspace.scopeOf(workspace);
+    if (this._onlyApart || (scope !== 'agenda' && scope !== 'shared')) return nothing;
+    const mode = place?.mode ?? LayoutLines.opensIn('agenda', this._rawConfig!);
+    if (!['list', 'summary'].includes(mode ?? '')) return nothing;
+    const config = LayoutLines.asDrawn(this._config as unknown as Record<string, unknown>, {
+      layout: 'agenda',
+      mode,
+    }) as unknown as Types.Config;
+    const hasHeight =
+      typeof sectionRows(config) === 'number' ||
+      ViewConfig.resolveCardSize(config, 'list').height !== 'auto' ||
+      ViewConfig.resolveEffectiveConfig(config, 'list').height !== 'auto';
+    if (hasHeight || !ViewConfig.scrollsOn(config, 'list')) return nothing;
+    return PageView.pageLine(this._string(ctx, 'hint.scroll_no_height'));
   }
 
   /**

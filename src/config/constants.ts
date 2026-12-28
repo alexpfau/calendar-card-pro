@@ -544,9 +544,11 @@ export const UI = {
 
   /**
    * What Home Assistant keeps of the screen's height around a card that is as tall as it can be,
-   * in CSS pixels: its header, 56px, and 16px of padding (`utils/events-room.ts`).
+   * in CSS pixels: its header, 56px, and 16px of padding (`utils/events-room.ts`). A Sections
+   * dashboard starts its sections 16px lower.
    */
   SCREEN_CHROME: 72,
+  SECTIONS_SCREEN_CHROME: 88,
 
   /**
    * The events area a form that scrolls inside the card needs, in CSS pixels: to be drawn, and to
@@ -579,8 +581,8 @@ export const UI = {
   DAY_CARDS_WIDE_ROOM_STAY: 104,
 
   /**
-   * The events area a Day List asked to scroll in any height (`month → scroll: on`) needs, in CSS
-   * pixels: the weekday names and two weeks beside a day's name and two rows.
+   * The events area a month that scrolls needs in a height the card was given, in CSS pixels: the
+   * weekday names and two weeks beside a day's name and two rows.
    */
   SCROLL_ROOM_ENTER: 144,
   SCROLL_ROOM_STAY: 128,

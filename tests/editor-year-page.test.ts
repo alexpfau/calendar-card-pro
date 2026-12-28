@@ -356,7 +356,7 @@ describe('what the page says beside a setting', () => {
     expect(valueOf(on, SCROLL)).toBe('auto');
     const dates = await yearPage(card({ year: { mode: 'dates', modes: ['dates'] } }));
     expect(text($(dates, `.setting-gated[data-field="${SCROLL}"]`))).toBe(
-      'Scroll Through Months Appears once viewers can pick Planner.',
+      'After These Months Appears once viewers can pick Planner.',
     );
   });
 

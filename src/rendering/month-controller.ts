@@ -28,6 +28,7 @@ import * as EventUtils from '../utils/events';
 import * as EventsRoom from '../utils/events-room';
 import * as FormatUtils from '../utils/format';
 import * as Logger from '../utils/logger';
+import { isPhone, onPhoneChange } from '../utils/media';
 import * as MonthDay from '../utils/month-day';
 import { WEEKS_DRAWN } from '../utils/month-follow';
 import * as MonthListFit from '../utils/month-list-fit';
@@ -96,6 +97,8 @@ export interface MonthHost {
     returnToAnchor?: boolean,
   ): void;
   overlayFrame(): Overlay.OverlayFrame | undefined;
+  /** Whether the card is drawn as full size draws it: in its overlay, or in the editor's preview of it. */
+  drawnFullSize(): boolean;
   /** Whether a tap on a day of a month too low for its list lists the day in the Day Panel. */
   monthTapLists(): boolean;
   /** Hears that Full Month gave way to a height too low for it, or came back. */
@@ -466,11 +469,10 @@ export class MonthController {
     // Weeks told to stop there turn page by page in every form.
     const weeks = this.monthStartsAtWeek;
     if (weeks && !ViewConfig.scrollsOn(this._host.config(), 'month')) return false;
-    const config = ViewConfig.smallMonthConfig(this._host.config());
-    const byItself =
-      this._host.overlayFrame() !== undefined ||
-      (this._wideUnder && this._listScrollsOn && this._underFits);
-    return ViewConfig.monthNarrowScroll(config, byItself);
+    if (!this._listScrollsOn) return false;
+    return (
+      this._host.drawnFullSize() || (this._wideUnder ? this._underFits : this._isGiven('narrow'))
+    );
   }
 
   /**
@@ -479,7 +481,15 @@ export class MonthController {
    * open.
    */
   private get _wideUnder(): boolean {
-    return this.monthNarrow && !this._cardForm.narrow;
+    return this.monthNarrow && !this._cardForm.narrow && !this._leavesToPage;
+  }
+
+  /**
+   * Whether a finger on the list is to scroll the page: on a phone, on its side as well, but at full size,
+   * which has no page behind it. The list then keeps to one day, under the weeks.
+   */
+  private get _leavesToPage(): boolean {
+    return isPhone() && !this._host.drawnFullSize();
   }
 
   /**
@@ -544,9 +554,21 @@ export class MonthController {
     return ViewConfig.scrollsOn(ViewConfig.smallMonthConfig(this._host.config()), 'month');
   }
 
-  /** Whether it says so for a low card too. */
-  private get _listScrollsLow(): boolean {
-    return ViewConfig.monthScrollsLow(ViewConfig.smallMonthConfig(this._host.config()));
+  /**
+   * Whether the card was given a height to go on in, rather than having Month's own: its author's, the
+   * rows of a Sections dashboard, or full size. A low one will do then, and a narrow card goes on in no
+   * other. None is on a phone, whose page is to scroll.
+   */
+  private _isGiven(form: ViewConfig.MonthCardForm): boolean {
+    return this._host.drawnFullSize() || (!this._leavesToPage && this._hasHeight(form));
+  }
+
+  /** Whether its author or a Sections dashboard gave it a height. */
+  private _hasHeight(form: ViewConfig.MonthCardForm): boolean {
+    return (
+      this._host.holdsSectionsSlot() ||
+      ViewConfig.resolveCardSize(this._host.config(), 'month', form).height !== 'auto'
+    );
   }
 
   /**
@@ -562,6 +584,7 @@ export class MonthController {
     return (
       this.drawnMode === 'day_list' &&
       !this._besideForm.narrow &&
+      !this._leavesToPage &&
       (ViewConfig.monthMode(this._host.config()) === 'day_list' || !this._form.narrow)
     );
   }
@@ -1547,6 +1570,7 @@ export class MonthController {
    * it at every height. Called after every update that draws the calendar.
    */
   syncMonthRoom(): void {
+    this._hearPhone();
     if (!this._host.isConnected() || this._host.effectiveView() !== 'month') return;
     const config = this._host.config();
     const fills = this._host.holdsSectionsSlot();
@@ -1556,7 +1580,8 @@ export class MonthController {
     const judged = !this._form.narrow && given;
     const alone = given && this._narrowForLists;
     const lowMonth = asked === 'full_month' && judged;
-    const besideOpen = !this._besideForm.narrow && (asked === 'day_list' || lowMonth);
+    const besideOpen =
+      !this._besideForm.narrow && !this._leavesToPage && (asked === 'day_list' || lowMonth);
     const weeksAsked = this._weeksAsked;
     const underOpen = this._wideUnder;
     let fits = true;
@@ -1647,17 +1672,16 @@ export class MonthController {
   }
 
   /**
-   * Whether weeks have the height to scroll: a page's worth on a dashboard, and where they are asked to
-   * or have the whole screen, two rows. And all of them always, each a date and a line, so the weeks in
+   * Whether weeks have the height to scroll: a page's worth on a dashboard, and where the card was given
+   * a height or has the whole screen, two rows. And all of them always, each a date and a line, so the weeks in
    * view, the dates said and what the arrows turn are the same ones.
    */
   private _weeksFitIn(px: number, holds: boolean): boolean {
     const config = this._host.config();
-    const asked =
-      ViewConfig.monthScrollsLow(config) ||
-      this._host.overlayFrame() !== undefined ||
-      this._host.inPanelView();
-    const line = asked ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;
+    const line =
+      this._isGiven('wide') || this._host.inPanelView()
+        ? EventsRoom.SCROLL_ROOM_LINE
+        : EventsRoom.ROOM_LINE;
     const root = this._host.renderRoot();
     const names = root.querySelector<HTMLElement>('.month-container > .month-weekdays');
     const rows = this.monthPageDays / 7;
@@ -1675,7 +1699,7 @@ export class MonthController {
    */
   private _underFitsIn(px: number, holds: boolean): boolean {
     const held = this._underJudged ? this._underFits : holds;
-    const line = this._listScrollsLow ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;
+    const line = this._isGiven('narrow') ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;
     const drawn =
       this._host.renderRoot().querySelector('.month-under, .month-day-list-rows.scrolls') !== null;
     const given = [this._host.config(), this._monthWidthPx];
@@ -1720,7 +1744,7 @@ export class MonthController {
       if (lacks > 0) this._besideLeast = { by, px: px + lacks };
       else if (px < (this._besideLeast?.px ?? 0)) this._besideLeast = null;
     }
-    const line = this._listScrollsLow ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;
+    const line = this._isGiven('narrow') ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;
     const least = this._besideLeast && this._besideLeast.px + (held ? 0 : line.enter - line.stay);
     this._besideRead = true;
     const fits = EventsRoom.hasRoom(px, held, line) && (least === null || px >= least);
@@ -2118,6 +2142,37 @@ export class MonthController {
   /** Lets go of what the height is read with, as the card leaves the page. */
   stopMonthRoom(): void {
     this._room.release();
+    this._phoneLeft = isPhone();
+    this._deafen();
+  }
+
+  /** Stops hearing of a phone, while it does. */
+  private _stopPhone?: () => void;
+  /** Whether it was on one as it left the page, for a card put back. */
+  private _phoneLeft?: boolean;
+
+  private _deafen(): void {
+    this._stopPhone?.();
+    this._stopPhone = undefined;
+  }
+
+  /** Hears the window become a phone's or stop being one, while what the month draws goes by that. */
+  private _hearPhone(): void {
+    const { _host: host } = this;
+    const goesByIt =
+      host.isConnected() &&
+      host.effectiveView() === 'month' &&
+      !host.drawnFullSize() &&
+      (this._listScrollsOn || ViewConfig.scrollsOn(host.config(), 'month')) &&
+      // Without a height a narrow card lists one day anywhere, and a wide month has no list.
+      (this._hasHeight(this._cardForm.narrow ? 'narrow' : 'wide') ||
+        (this.monthNarrow && !this._cardForm.narrow));
+    if (!goesByIt) this._deafen();
+    else if (!this._stopPhone) {
+      this._stopPhone = onPhoneChange(() => host.requestUpdate());
+      if (this._phoneLeft !== undefined && this._phoneLeft !== isPhone()) host.requestUpdate();
+    }
+    this._phoneLeft = undefined;
   }
 
   /**

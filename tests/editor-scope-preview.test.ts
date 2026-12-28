@@ -16,6 +16,8 @@ type FakeCard = HTMLElement & {
   calls: unknown[];
   setLayoutPreviewSwitching: (enabled: boolean) => void;
   switching: boolean;
+  setPreviewFullSize: (full: boolean) => void;
+  full: boolean;
 };
 
 /**
@@ -37,6 +39,10 @@ function fakeCard(): FakeCard {
   card.setLayoutPreviewSwitching = (enabled) => {
     card.switching = enabled;
   };
+  card.full = false;
+  card.setPreviewFullSize = (full) => {
+    card.full = full;
+  };
   return card;
 }
 
@@ -55,6 +61,23 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('the preview of the layout being edited', () => {
   const written = { type: 'custom:calendar-card-pro', view: 'grid', days_to_show: 3 };
+
+  it('tells the card that it is drawn as full size, while it is, and writes nothing for it', () => {
+    document.body.innerHTML = '';
+    const parent = document.createElement('div');
+    document.body.append(parent);
+    const card = fakeCard();
+    parent.append(card);
+    const preview = new ScopePreview(firstIn(parent));
+    const want = { view: 'month', config: written, authored: written } as const;
+    preview.sync({ ...want, fullSize: true });
+    expect([card.full, card.calls]).toEqual([true, [{ ...written, view: 'month' }]]);
+    preview.sync({ ...want, view: 'list' });
+    expect(card.full).toBe(false);
+    preview.sync({ ...want, fullSize: true });
+    preview.stop();
+    expect(card.full).toBe(false);
+  });
 
   it('draws the layout asked for, once, and the card as written again once released', () => {
     document.body.innerHTML = '';

@@ -105,7 +105,7 @@ describe('the weeks browsed by hand', () => {
 
   it('are browsed as much where they are a number of weeks, whose list stays', async () => {
     lab.areaPx = 900;
-    const weeks = { mode: 'weeks', weeks: 4, day_list: { narrow_scroll: 'on' } };
+    const weeks = { mode: 'weeks', weeks: 4, day_list: { narrow_card_height: '760px' } };
     const card = await mount(weeks, 390);
     expect(seen(card)[2]).toBe('2026-11-16');
     expect($(card, '.month-browses')).not.toBeNull();
@@ -680,7 +680,7 @@ describe('the weeks browsed by hand', () => {
 });
 
 describe('a list that runs on under the weeks', () => {
-  const ON = { day_list: { narrow_scroll: 'on' } };
+  const ON = { day_list: { narrow_card_height: '760px' } };
   const fold = (card: CardUnderTest) => card.shadowRoot!.querySelector<HTMLElement>('.month-fold');
   /** What the button says, and how many weeks a screen reader finds from which. */
   const over = (card: CardUnderTest) => {
@@ -701,8 +701,8 @@ describe('a list that runs on under the weeks', () => {
     await settle(card);
   };
 
-  it.each([{}, { day_list: { narrow_scroll: 'off' } }])(
-    'is asked for on a dashboard, where one day is listed otherwise and the page scrolls: %j',
+  it.each([{}, { day_list: { scroll: 'off', narrow_card_height: '760px' } }])(
+    'takes a height the card was given on a dashboard, where one day is listed otherwise and the page scrolls: %j',
     async (month) => {
       lab.areaPx = 900;
       const card = await mount(month, 390);
@@ -712,11 +712,28 @@ describe('a list that runs on under the weeks', () => {
     },
   );
 
+  it('takes a height the card was given, and on a phone none but full size’s', async () => {
+    lab.areaPx = 900;
+    const runs = async (rest: Record<string, unknown>, month = {}) => {
+      const card = await mount(month, 390, rest);
+      const isRun = list(card) !== null;
+      card.remove();
+      return isRun;
+    };
+    expect(await runs({})).toBe(false);
+    expect(await runs({ card_height: '700px' })).toBe(true);
+    expect(await runs({ card_height: '700px' }, { day_list: { scroll: 'off' } })).toBe(false);
+    // Only a height: a maximum lets the card be as tall as its day.
+    expect(await runs({ card_max_height: '700px' })).toBe(false);
+    vi.stubGlobal('innerWidth', 390);
+    expect(await runs({ card_height: '700px' })).toBe(false);
+  });
+
   it('takes the whole month along, as beside it, or the one week being read', async () => {
     lab.areaPx = 900;
     const card = await mount(ON, 390);
-    // The card has a height for it: at most the screen's.
-    expect(card._cardSize('month').height).toBe('min(760px, 100svh - 72px)');
+    // The card has a height for it, as it was given.
+    expect(card._cardSize('month').height).toBe('760px');
     expect(over(card)).toEqual(['Show week', 6, '2026-10-26']);
     expect(fold(card)!.getAttribute('aria-expanded')).toBe('true');
     await read(card, '2026-11-19', '2026-12-07');
@@ -1039,6 +1056,23 @@ describe('a list under the weeks of a card that is wide itself', () => {
     return card;
   };
 
+  it('keeps to one day under them on a phone on its side, whose page a finger scrolls', async () => {
+    lab.areaPx = 900;
+    const card = await withLists({ mode: 'day_list' });
+    await toggleLists(card);
+    expect(form(card)).toBe('under');
+    vi.stubGlobal('innerWidth', 844);
+    vi.stubGlobal('screen', { width: 844, height: 390 });
+    window.dispatchEvent(new Event('resize'));
+    await settle(card);
+    expect(form(card)).toBe('one day');
+    expect(card.shadowRoot!.querySelectorAll('.month-day-list')).toHaveLength(1);
+    expect($(card, '.month-day-list-rows.scrolls')).toBeNull();
+    // And with them closed, where it stands beside the month elsewhere.
+    await toggleLists(card);
+    expect(form(card)).toBe('one day');
+  });
+
   it('goes on under them while the to-do lists are open, and keeps the day read as they close', async () => {
     lab.areaPx = 900;
     const card = await withLists({ mode: 'day_list' });
@@ -1140,7 +1174,7 @@ describe('a list under the weeks of a card that is wide itself', () => {
     expect(keyOf(cells(card)[0] ?? $(card, '.month-day'))).toBe('2026-11-30');
   });
 
-  const CAP = 'min(760px, 100svh - 72px)';
+  const CAP = 'min(760px, 100svh - var(--calendar-card-screen-chrome, 72px))';
 
   it.each([
     ['Full Month', { mode: 'full_month' }, ['760px', 'none', '760px']],
@@ -1224,7 +1258,7 @@ describe('a list under the weeks of a card that is wide itself', () => {
     { mode: 'day_list', scroll: 'off' },
     { mode: 'full_month', scroll: 'off' },
     { mode: 'weeks', scroll: 'off' },
-    { mode: 'day_list', day_list: { narrow_scroll: 'off' } },
+    { mode: 'day_list', day_list: { scroll: 'off' } },
   ])('shows one day where the dates are not to scroll: %j', async (month) => {
     lab.areaPx = 900;
     const card = await withLists(month);
@@ -1357,7 +1391,7 @@ describe('today’s overdue entry in the heading of a list under the weeks', () 
     const states = { ...own.states, ...fake.hass.states };
     lab.given = { ...fake.hass, callApi: own.callApi, states } as never;
     lab.areaPx = 900;
-    const card = await mount({ day_list: { narrow_scroll: 'on' } }, 390, {
+    const card = await mount({ day_list: { narrow_card_height: '760px' } }, 390, {
       profiles: [{ ...CONFIG.profiles[0], todo_lists: [CHORES] }],
     });
     fake.push(CHORES, [pushed('1', 'Buy milk', { due: '2026-11-16' })]);

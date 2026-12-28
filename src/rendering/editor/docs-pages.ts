@@ -35,6 +35,22 @@ export const PAGE_DOCS: Readonly<Record<DocsPage, string>> = {
   profile: '/features/people',
 };
 
+/** The settings whose help leaves its exceptions to the site, by field, as a path and anchor there. */
+export const SETTING_DOCS: Readonly<Record<string, string>> = {
+  'layout:scroll': '/features/layout-appearance#scrolling-on',
+};
+
+/**
+ * The absolute address of what a setting's help leaves to the site.
+ *
+ * @param id - The setting's field
+ * @returns Its address, undefined for a help that says it all
+ */
+export function settingDocsUrl(id: string): string | undefined {
+  const path = SETTING_DOCS[id];
+  return path === undefined ? undefined : `${DOCS_SITE}${path}`;
+}
+
 /**
  * The absolute address of a page's documentation.
  *

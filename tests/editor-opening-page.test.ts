@@ -57,9 +57,7 @@ describe('a setting the starting mode doesn’t read', () => {
 
   it('is not what the small month draws, which every mode can come down to', async () => {
     const editor = await opening('month');
-    for (const id of ['layout:month.scroll', 'layout:month.narrow_scroll'] as FieldId[]) {
-      expect(factsOf(editor, id).join()).not.toContain('Only in');
-    }
+    expect(factsOf(editor, 'layout:scroll' as FieldId).join()).not.toContain('Only in');
   });
 });
 

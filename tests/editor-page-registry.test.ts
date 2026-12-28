@@ -173,7 +173,6 @@ const APPROVED_MAP: ReadonlyArray<
       'layout:month.start E M',
       'layout:month.modes A M',
       'layout:month.weeks A M',
-      'layout:month.narrow_scroll A M',
     ],
   ],
   // How wide a column of Column List is.
@@ -940,8 +939,8 @@ describe('the page registry places every built field exactly once', () => {
     // Then whether a Summary does (backlog item 1014).
     // Then when Grid goes on to the next day, and its time (backlog item 1029).
     // Then whether List's columns, a Summary and Month scroll on is one (backlog item 1022).
-    expect(BUILT.size).toBe(348);
-    expect(PLACED).toHaveLength(348);
+    expect(BUILT.size).toBe(347);
+    expect(PLACED).toHaveLength(347);
   });
 
   it('has no field built but unplaced', () => {
@@ -1265,8 +1264,6 @@ describe('the page registry is consistent with itself', () => {
   it('draws each extra where it belongs, the own buttons over their own rows', () => {
     const extras = HEADINGS.flatMap((heading) => heading.extras ?? []);
     expect(extras.sort()).toEqual([
-      // Under Days To Show, on How It Opens.
-      'endless-columns',
       'full-size-lines',
       'full-size-link',
       'lane-spaces',
@@ -1275,6 +1272,8 @@ describe('the page registry is consistent with itself', () => {
       'other-starts',
       'own-buttons',
       'rules',
+      // Under Days To Show and After These Days, on How It Opens.
+      'scrolls-on',
       'split',
       'start-modes',
       'start-widths',
