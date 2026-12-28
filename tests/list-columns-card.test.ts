@@ -703,6 +703,27 @@ describe('a card without the line', () => {
       expect([rows(card), inColumns(card)]).toEqual([IN_COLUMNS, true]);
     });
 
+    it('is List’s row where the card is too narrow and offers no List, and back at once', async () => {
+      const card = await mount(undefined, {
+        agenda: { mode: 'column_list', modes: ['column_list', 'summary'] },
+      });
+      const resize = async (width: number) => {
+        size.width = width;
+        card.fitToWidth(width);
+        controller(card)?.refit();
+        await settle(card);
+      };
+      await resize(360);
+      await openMenu(card);
+      expect(rows(card)).toEqual(['✓list']);
+      await pick(card, 'summary');
+      expect(rows(card)).toEqual(['list']);
+      await pick(card, 'list');
+      expect(rows(card)).toEqual(['✓list']);
+      await resize(960);
+      expect([rows(card), inColumns(card)]).toEqual([['✓column_list'], true]);
+    });
+
     it('is List, whatever a test build kept of its columns on a device', async () => {
       const card = await mount({});
       // Any choice, for the record to put this one in.

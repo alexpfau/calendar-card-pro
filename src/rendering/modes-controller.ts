@@ -1288,6 +1288,13 @@ export class ModesController {
         (mode === 'dates' && layout === 'year' && this._yearAddsDates),
     );
     const drawable = offered.filter((each) => each === drawn || this._draws(each));
+    // Without the room Column List is List, which a card may offer under that name alone: then the row
+    // is List's while it is, and asks for Column List.
+    const isListInstead =
+      offered.includes('column_list') &&
+      !offered.includes('list') &&
+      !drawable.includes('column_list');
+    const rows = isListInstead ? (['list', ...drawable] as const) : drawable;
     const open = this._host.modeMenuOpen();
     if (!open) {
       this._countHeld = null;
@@ -1298,7 +1305,7 @@ export class ModesController {
     const lanes = this._lanes(drawn);
     const view = this._host.effectiveView();
     const ownLanes = this._host.lanesDrawnIn(view) ? this._ownLanes(view) : undefined;
-    if (drawable.length < 2 && !count) {
+    if (rows.length < 2 && !count) {
       if (!(lanes || ownLanes) || !this._offersLanesAlone(drawn)) return undefined;
     }
 
@@ -1328,14 +1335,15 @@ export class ModesController {
       alone: true,
       // Twice as long as List's, whose place it takes: chips that stand beside that one would fold.
       ...(drawn === 'column_list' && { yields: true }),
-      rows: drawable.length < 2 ? [] : drawable.map((each) => this._row(each, each === drawn)),
+      rows: rows.length < 2 ? [] : rows.map((each) => this._row(each, each === drawn)),
       ...(count && { count }),
       ...(lanes && { lanes }),
       ...(ownLanes && { ownLanes }),
       ...(needs.length > 0 && { missing: needs }),
       said: open && this._said ? this.sayRange(this._pages.rangeShown()) : '',
       onOpen: () => this._host.judgeListColumns(),
-      onPick: (mode) => this._pick(mode as PickableMode),
+      onPick: (mode) =>
+        this._pick(isListInstead && mode === 'list' ? 'column_list' : (mode as PickableMode)),
       onStep: (by) => this._askFor(drawn, this._numberOf(drawn) + by),
       onAuto: () => this._askFor(drawn, undefined),
       onLanes: () => {
