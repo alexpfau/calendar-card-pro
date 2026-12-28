@@ -280,6 +280,8 @@ In the To-do view, a press on a to-do edits it where it is. A press anywhere els
 changed. In the notes, **Return** starts a new line. What is completed, or can't be changed, opens its
 details instead.
 
+A web address in the notes opens in a new tab here too. A press beside it edits.
+
 ::: details When a Change Does Not Save
 
 - **Not saved** says why Home Assistant refused it.

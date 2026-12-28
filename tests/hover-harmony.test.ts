@@ -281,6 +281,9 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | .todo-row:has(> .todo-faces-hold:active) | wash',
       'todos | .todo-row > .todo-body:hover | clear',
       'todos | .todo-row > .todo-body:active | clear',
+      // A link in its notes answers for itself, and its row rests under it (backlog item 1026).
+      'todos | .todo-row:has(> .todo-body .event-link:hover) | clear',
+      'todos | .todo-row:has(> .todo-body .event-link:active) | clear',
       // Every checkbox draws a disc behind its ring in its list's color, and a dense ring no longer
       // previews its check (backlog items 731 and 732).
       "todos | label.todo-check:hover > input.todo-ring:not([aria-disabled='true'])::after | disc",
