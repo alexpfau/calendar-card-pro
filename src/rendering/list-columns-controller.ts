@@ -1438,7 +1438,7 @@ export class ListColumnsController {
     this._read(this._area!);
     const date = this._find(list, { day: part.day, row: 0 });
     const found = this._find(list, part);
-    if (!date || !found || date.column >= this._firstOfPage) return undefined;
+    if (!date || !found || date.column >= this._reading) return undefined;
     return focusables(found.row)[0] as HTMLElement | undefined;
   }
 
