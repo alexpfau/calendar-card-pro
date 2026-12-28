@@ -2359,8 +2359,9 @@ class CalendarCardPro extends LitElement {
       closeOpenedDay: () => this._day.closeDay(),
       yearName: () => Localize.getTranslations(this.effectiveLanguage).viewYear,
       yearNameOf: (first) => this._year.yearNameOf(first),
-      queueArrival: () => this._swipe.queueBodyArrival(),
-      playStep: (into, at, stood) => this._swipe.playStep(into, at, stood),
+      yearDrawsAgain: () => this._year.yearDrawsAgain,
+      playStep: (into, at, stood, isReady) => this._swipe.playStep(into, at, stood, isReady),
+      stepPlace: (element) => this._swipe.stepPlace(element),
       measureAgain: () => this.requestUpdate(),
       atRest: (run) => this._swipe.atRest(run),
       cardDayKey: (now) => this._dayKey(now),
@@ -2369,7 +2370,7 @@ class CalendarCardPro extends LitElement {
       kept: (stored) => this._kept(stored),
       detailsParams: (event, color, origin) => this._detailsParams(event, color, origin),
       drawnHidden: () => this._calendarFilter.drawnHidden,
-      stands: () => this._swipe.stands,
+      standsNow: () => this._swipe.standsNow(),
       viewArrives: () => this._swipe.moves,
       drawsDay: () => this._day.dayDrawn !== null,
       effectiveConfig: () => this.effectiveConfig,
@@ -2478,7 +2479,7 @@ class CalendarCardPro extends LitElement {
         this._openDayPanel(from, anchor, false, false, { events, title }),
       monthOpener: () =>
         this._switcher.switcherLayouts.includes('month') && !this._isBeingEdited
-          ? (first, keyboard) => this._visit.openMonth(first, keyboard)
+          ? (first, keyboard, from) => this._visit.openMonth(first, keyboard, from)
           : undefined,
       yearDrawsDates: () => this._year.yearDrawsDates,
       yearNarrow: () => this._year.yearNarrow,
@@ -5916,10 +5917,14 @@ class CalendarCardPro extends LitElement {
     super.scheduleUpdate();
   }
 
-  /** Draws the card, and measures it, with a day's opening or closing motion out of the way, or begins it. */
+  /**
+   * Draws the card, and measures it, with the step into a day or a month or out of it out of the way, or
+   * begins it.
+   */
   protected override performUpdate(): void {
     this._swipe.atRest(() => super.performUpdate());
     this._day.playStep();
+    this._visit.playStep();
     this._swipe.syncPieces();
   }
 

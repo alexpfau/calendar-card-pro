@@ -59,8 +59,8 @@ describe('a change of view', () => {
     const dealt = Array.from({ length: WALK_SHARDS }, (_, at) => shardWalks(at + 1)).flat();
     expect(dealt).toHaveLength(WALKS.length);
     expect(new Set(dealt)).toEqual(new Set(WALKS));
-    // One from each of the twelve modes, and two for each card with lists.
-    expect(WALKS).toHaveLength(18);
+    // One from each of the twelve modes, two for each card with lists, and each card's months out of Year.
+    expect(WALKS).toHaveLength(22);
   });
 
   it.each([['the whole month', 'month', 'full_month']])(
@@ -219,7 +219,7 @@ describe('where the lists come or go with it', () => {
     ]);
   });
 
-  it('the way back from a month to its year fades them in as well, where nothing played', async () => {
+  it('the year settles around a month’s name, the lists it came with in the same block', async () => {
     const card = await mounted('open', 1000);
     await pickEntry(card, 'year');
     const today = new Date();
@@ -230,7 +230,14 @@ describe('where the lists come or go with it', () => {
     inside(card)._visit.leaveMonth();
     inside(card)._sidebarShown = true;
     await rest(card);
-    expect(taken()).toMatchObject([{ part: 'todo-dock', from: 'in place at 0.25', ms: 220 }]);
+    expect(taken()).toMatchObject([
+      {
+        part: 'todo-dock',
+        from: `scale(${UI.STEP_OUT_SCALE}) at 0.25`,
+        ms: TIMING.STEP,
+        held: true,
+      },
+    ]);
   });
 });
 
@@ -334,6 +341,33 @@ describe('the start of a motion', () => {
     expect(motion.playState).toBe('paused');
     frame(90);
     expect(at.now - motion.startTime!).toBe(TIMING.FRAME);
+  });
+
+  it('holds that frame until what it leads to is there, and counts from the first with it', () => {
+    const { motion, at, frame } = clock();
+    let isThere = false;
+    fromFirstFrame(motion as unknown as Animation, () => isThere);
+    for (let each = 0; each < 20; each += 1) frame(16);
+    expect(motion.playState).toBe('paused');
+    isThere = true;
+    frame(130);
+    expect(motion.playState).toBe('paused');
+    frame(90);
+    expect(at.now - motion.startTime!).toBe(TIMING.FRAME);
+  });
+
+  it('plays over what is there where that takes longer than half a second', () => {
+    const { motion, at, frames, frame } = clock();
+    fromFirstFrame(motion as unknown as Animation, () => false);
+    frame(480);
+    vi.advanceTimersByTime(TIMING.FIRST_FRAME_WAIT - 1);
+    expect(motion.startTime).toBeNull();
+    vi.advanceTimersByTime(1);
+    // From its start, which WebKit does only where it is told when that was.
+    expect([motion.startTime, motion.play.mock.calls.length]).toEqual([at.now, 0]);
+    motion.playState = 'running';
+    frame(16);
+    expect(frames).toEqual([]);
   });
 
   it('loses nothing to a fast one, and leaves one canceled meanwhile as it is', () => {

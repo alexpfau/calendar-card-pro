@@ -12,6 +12,9 @@ import { type SwitchSide, arrive, arriveFrom, step } from '../utils/switch-motio
 /** What stands under the toolbar's row: To-do, the calendar beside its lists, or the days alone. */
 const BODY = 'ha-card > :is(.todo-view, .todo-dock, .content-container)';
 
+/** The days alone. */
+const DAYS = '.content-container';
+
 /** Where the card's title starts, in from the card's inline start and top edges. */
 interface TitlePlace {
   readonly start: number;
@@ -194,7 +197,7 @@ export class SwipeController {
   /** The motion last started on the content container: a spring-back or an arrival. */
   swipeMotion: Motion | null = null;
 
-  /** The step into a day or out of one while it plays (`playStep`). */
+  /** The step into what was opened or out of it while it plays (`playStep`). */
   private _step: Motion | null = null;
 
   /** The change of view last begun, what moves in it, and how it begins again (`syncPieces`). */
@@ -450,10 +453,46 @@ export class SwipeController {
     return this._host.renderRoot()?.querySelector<HTMLElement>('.card-header') ?? null;
   }
 
+  /**
+   * The middle of something in the days, or the nearest place in them where it lies outside. A line as
+   * wide as its list has its words at its start.
+   *
+   * @param element - It
+   * @returns The place, or null where either has no box
+   */
+  stepPlace(element: HTMLElement): StepPlace | null {
+    const days = this._host.renderRoot()?.querySelector<HTMLElement>(DAYS);
+    return days ? atEnd(this.swipeMotion, () => this._placeInDays(days, element)) : null;
+  }
+
+  private _placeInDays(days: HTMLElement, element: HTMLElement): StepPlace | null {
+    const area = days.getBoundingClientRect();
+    const card = days.closest('ha-card')?.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    if (area.width <= 0 || box.width <= 0) return null;
+    const within = (at: number, size: number) => Math.round(Math.min(Math.max(at, 0), size));
+    const inset = Math.min(box.width / 2, Constants.UI.STEP_WORDS);
+    const x = this._host.cardRightToLeft() ? box.right - inset : box.left + inset;
+    return {
+      x: within(x - area.left, area.width),
+      y: within((box.top + box.bottom) / 2 - area.top, area.height),
+      days: { left: area.left - (card?.left ?? 0), top: area.top - (card?.top ?? 0) },
+    };
+  }
+
   /** What stands now: read before a change, it says afterwards what is new. */
   get stands(): Stood {
     const title = this._title;
     return { body: this._body, title: atEnd(this.swipeMotion, () => this._placeOf(title)) };
+  }
+
+  /**
+   * What stands as a step is asked for. A change of view still at its first frame is over with that: a
+   * draw before the step plays begins it no more.
+   */
+  standsNow(): Stood {
+    this._begun = null;
+    return this.stands;
   }
 
   /** Where the title starts on the card. How it wraps from there is not its place. */
@@ -597,14 +636,20 @@ export class SwipeController {
   }
 
   /**
-   * Plays the step into a day or out of one, over the days just drawn, the lists beside them with it
-   * where they came or went (`_arriving`).
+   * Plays the step into what was opened in the card, a day or a month out of Year, or back out of it,
+   * over the days just drawn, the lists beside them with it where they came or went (`_arriving`).
    *
-   * @param into - Whether a day was opened
+   * @param into - Whether it was opened
    * @param at - Where in the days, or null for the middle
    * @param stood - What stood before (`stands`)
+   * @param isReady - Whether what it leads to is there, which its first frame waits for a while for
    */
-  playStep(into: boolean, at: StepPlace | null, stood: Stood): void {
+  playStep(
+    into: boolean,
+    at: StepPlace | null,
+    stood: Stood,
+    isReady?: (() => boolean) | undefined,
+  ): void {
     this.bodyArrival = undefined;
     if (this._host.isBeingEdited()) return;
     const begun = this._begin(
@@ -612,9 +657,10 @@ export class SwipeController {
       false,
       (part, whole) => {
         const within = at && this._body !== stood.body ? this._placeIn(whole, at) : at;
-        return step(part, into, part === whole ? within : pointIn(part, whole, within));
+        const point = part === whole ? within : pointIn(part, whole, within);
+        return step(part, into, point, isReady);
       },
-      () => this.playStep(into, at, stood),
+      () => this.playStep(into, at, stood, isReady),
     );
     this._step = begun?.motion ?? null;
     if (!begun) return;

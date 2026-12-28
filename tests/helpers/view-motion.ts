@@ -11,6 +11,7 @@ import { aroundTitle } from './around-title';
 import { $, ANNA, CHORES, type Card, home, mount, useDockMonthHarness, widen } from './dock-month';
 import { shardIndices, shardOf } from './file-shards';
 import { settle } from './zero-impact';
+import { TIMING, UI } from '../../src/config/constants';
 import { setYearImporter } from '../../src/utils/year-loader';
 import * as YearFile from '../../src/year/index';
 
@@ -341,6 +342,53 @@ async function walk(card: Card, offered: ReadonlyArray<string>, pairs: Pairs): P
   return wrong;
 }
 
+/** The modes of Year whose months have a name that opens them. */
+const NAMED = ['planner', 'month_columns'];
+
+/**
+ * Opens a month out of Year in each of Month's modes, from each of Year's that names its months, and goes
+ * back, holding both to the rule: a step into the card grows, and one back out of it settles.
+ *
+ * @param card - The card
+ * @param offered - The modes it offers
+ * @returns The steps that moved otherwise
+ */
+async function visit(card: Card, offered: ReadonlyArray<string>): Promise<string[]> {
+  const wrong: string[] = [];
+  const press = async (selector: string, step: string, scale: number, over: Entry) => {
+    const docked = $(card, '.todo-dock') !== null;
+    taken();
+    $(card, selector)!.click();
+    await rest(card);
+    const dock = $(card, '.todo-dock') !== null;
+    const rule: Played = {
+      part: dock !== docked && dock ? 'todo-dock' : 'content-container',
+      title: 'still',
+      from: `scale(${scale}) at 0.25`,
+      ms: TIMING.STEP,
+      easing: 'cubic-bezier(0.33, 1, 0.68, 1)',
+      held: true,
+      over,
+    };
+    const was = JSON.stringify(taken());
+    if (was !== JSON.stringify([rule])) wrong.push(`${step}: ${was}`);
+  };
+  const months = MODES.month.filter((mode) => offered.includes(mode));
+  expect(months.length).toBeGreaterThan(0);
+  for (const month of months) {
+    await pickEntry(card, 'month');
+    if (months.length > 1) expect(await pickMode(card, month)).toBe(true);
+    await pickEntry(card, 'year');
+    for (const year of NAMED) {
+      expect(await pickMode(card, year)).toBe(true);
+      const pair = `year.${year} into month.${month}`;
+      await press('.year-month-name', pair, UI.STEP_INTO_SCALE, 'month');
+      await press('.day-way-back', `${pair}, and back`, UI.STEP_OUT_SCALE, 'year');
+    }
+  }
+  return wrong;
+}
+
 /** What a card offers that has the room for all of it, in the menus' order. */
 const WIDE = [...MODES.agenda, ...MODES.time_grid, ...MODES.month, ...MODES.year];
 /** What a phone offers, too narrow for more than one of Month's modes. */
@@ -351,7 +399,8 @@ interface Walk {
   readonly lists: 'open' | 'closed' | 'none';
   readonly width: number;
   readonly offered: ReadonlyArray<string>;
-  readonly pairs: Pairs;
+  /** The pairs it walks, or nothing for the months opened out of Year. */
+  readonly pairs?: Pairs;
 }
 
 const within: Pairs = ([from], [to]) => from === to;
@@ -359,7 +408,8 @@ const between: Pairs = (from, to, isFirst) => from[0] !== to[0] && isFirst(from)
 
 /**
  * Every pair there is on a card without lists, a walk for each mode it starts from; and with lists, wide
- * and on a phone, the modes of each layout among each other, and one mode of it to the others'.
+ * and on a phone, the modes of each layout among each other, and one mode of it to the others'. Each of
+ * these cards also opens months out of Year.
  */
 export const WALKS: ReadonlyArray<Walk> = [
   ...WIDE.map((mode): Walk => ({
@@ -378,7 +428,9 @@ export const WALKS: ReadonlyArray<Walk> = [
   ).flatMap(([name, lists, width, offered]): Walk[] => [
     { name: `from mode to mode, ${name}`, lists, width, offered, pairs: within },
     { name: `from layout to layout, ${name}`, lists, width, offered, pairs: between },
+    { name: `out of Year into a month, ${name}`, lists, width, offered },
   ]),
+  { name: 'out of Year into a month', lists: 'none', width: 1000, offered: WIDE },
 ];
 
 /** The walks' files, `view-motion-walk-<n>.test.ts`. */
@@ -401,7 +453,8 @@ export function walkShard(url: string): void {
     it.each(walks.map((each) => [each.name, each] as const))(
       '%s',
       async (_name, { lists, width, offered, pairs }) => {
-        expect(await walk(await mounted(lists, width), offered, pairs)).toEqual([]);
+        const card = await mounted(lists, width);
+        expect(await (pairs ? walk(card, offered, pairs) : visit(card, offered))).toEqual([]);
       },
       60_000,
     );

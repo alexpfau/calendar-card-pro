@@ -198,7 +198,7 @@ export const TIMING = {
   /** A frame of the browser's at 60 a second: how far in a motion is as its second frame shows. */
   FRAME: 16,
 
-  /** Half the longest a motion waits for its first frame before it plays without one. */
+  /** Half the longest a motion waits for its first frame, and the longest for what it leads to. */
   FIRST_FRAME_WAIT: 500,
 
   VISIBILITY_REFRESH_THRESHOLD: 300000, // 5 minutes

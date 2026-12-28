@@ -118,10 +118,16 @@ the configuration.
   (`SwipeController.syncSwipeArrival`); a page asked for since takes it with it. Starting it cancels the dim's
   opacity transition (`.page-pending`), which Chromium and WebKit otherwise ran on after the dim's
   class had gone, so the days flashed dim as the arrival ended. Keyboard paging slides nothing.
-- **From the first painted frame.** Every arrival, and a day's step, is held at its first frame until
+- **A step deeper or back out.** What is opened inside the card, a day over any view or a month out of
+  Year, grows out of what was pressed, and what is behind it settles back around that
+  (`SwipeController.playStep`; see [The step](/architecture-rendering#an-opened-day)). Every pair of a
+  mode of Year and one of Month is walked beside the switcher's (`tests/helpers/view-motion.ts`).
+- **From the first painted frame.** Every arrival, and every step, is held at its first frame until
   that has been painted and counts from there (`switch-motion.ts` › `fromFirstFrame`). In WebKit a
   motion's clock runs while its view is still laid out and painted, so a view that takes 130 ms for that
   spent most of its 220 ms unseen, and a slower one appeared at rest. Give a new motion over a fresh draw the same start.
+  A month opened out of Year is held there for its events as well, half a second at most: until they are in,
+  Month draws the page it was on, which is another month's.
 - **A view switch carries the date in view** (`PagesController.dateInView`, `PagesController.openOnDate` in `SwitcherController.chooseLayout`): a
   month's selected day, else its own (today where it holds today, else its 1st), or the other
   views' page's first day, in time order even for a list read latest first, so those three switch
@@ -178,7 +184,7 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   starting at `UI.ARRIVAL_OPACITY` over `TIMING.SWIPE_ARRIVAL`; from the collapsed switcher's menu,
   from the side its button would be on (`entrySide`). A mode's pick and Reset fade in place,
   told by the mode on screen (`ModesController.modeDrawn`), since the configuration may stay the same.
-- **What is new** is told by comparing, in one place for every change, a day's step included
+- **What is new** is told by comparing, in one place for every change, a step included
   (`SwipeController._arriving`): all that stands under the toolbar's row where another element took its
   place, as to or from To-do or as the lists beside the calendar come or go, else the days alone.
   What is the same words in the same place stands still, which is the card's title over the heading: it

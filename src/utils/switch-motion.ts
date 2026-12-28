@@ -26,12 +26,18 @@ const staysStill = (element: HTMLElement): boolean =>
  * for none. The second frame starts the clock, at most one frame in: what lies between the two is what
  * the first took.
  *
+ * Where what it leads to is still on its way, as a month's page may be, the first frame is held for that
+ * too, but no longer than `FIRST_FRAME_WAIT`: then it plays over what is there.
+ *
  * @param motion - A motion just made
+ * @param isReady - Whether what it leads to is there; always, where left out
  */
-export function fromFirstFrame(motion: Animation): void {
+export function fromFirstFrame(motion: Animation, isReady?: () => boolean): void {
   if (typeof motion.pause !== 'function' || document.hidden) return;
   motion.pause();
   let first: number | null = null;
+  /** Whether a frame came, but not yet what it leads to. */
+  let isEarly = false;
   let late: ReturnType<typeof setTimeout> | undefined;
   const now = () => document.timeline?.currentTime as number | null | undefined;
   /** Whether it is still to start: canceled meanwhile, it stays so, and a frame asked for does nothing. */
@@ -52,13 +58,25 @@ export function fromFirstFrame(motion: Animation): void {
   // A page that gets no frame, as in a window that is covered, must not keep a view half faded. Asked
   // twice, since a page that was only busy that long gets its frame in between.
   late = setTimeout(() => {
-    late = setTimeout(start, TIMING.FIRST_FRAME_WAIT);
+    if (!isEarly) {
+      late = setTimeout(start, TIMING.FIRST_FRAME_WAIT);
+      return;
+    }
+    // From now on: WebKit counts what it waited in where it is only told to play.
+    first = now() ?? null;
+    start();
   }, TIMING.FIRST_FRAME_WAIT);
-  requestAnimationFrame(() => {
+  const look = () => {
     if (!waits()) return;
+    isEarly = isReady?.() === false;
+    if (isEarly) {
+      requestAnimationFrame(look);
+      return;
+    }
     first = now() ?? null;
     requestAnimationFrame(start);
-  });
+  };
+  requestAnimationFrame(look);
   motion.finished?.then(rest, rest);
 }
 
@@ -70,11 +88,12 @@ function begin(
   element: HTMLElement,
   frames: Keyframe[],
   options: KeyframeAnimationOptions,
+  isReady?: () => boolean,
 ): Animation {
   // WebKit can paint a frame a moment before the start, which would show the view at rest.
   const motion = element.animate(frames, { ...options, fill: 'backwards' });
   motion.finished?.catch(() => undefined);
-  fromFirstFrame(motion);
+  fromFirstFrame(motion, isReady);
   for (const running of element.getAnimations?.() ?? []) {
     if ((running as Partial<CSSTransition>).transitionProperty === 'opacity') running.cancel();
   }
@@ -109,12 +128,14 @@ export function arrive(
  * @param element - What is drawn now
  * @param into - Whether the step is one deeper
  * @param at - The point, in the element's own pixels, or null for its middle
+ * @param isReady - Whether what is drawn is what it leads to (`fromFirstFrame`)
  * @returns The motion, or undefined where none plays
  */
 export function step(
   element: HTMLElement,
   into: boolean,
   at: { readonly x: number; readonly y: number } | null,
+  isReady?: () => boolean,
 ): Animation | undefined {
   if (staysStill(element)) return undefined;
   const transformOrigin = at ? `${at.x}px ${at.y}px` : 'center';
@@ -129,6 +150,7 @@ export function step(
       { transform: 'scale(1)', opacity: 1, transformOrigin },
     ],
     { duration: TIMING.STEP, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' },
+    isReady,
   );
 }
 
