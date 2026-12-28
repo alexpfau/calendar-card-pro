@@ -13,6 +13,7 @@ import { ownSize } from './content-box';
 import { addDays, fullDaySpan, getCalendarDayDiff, getLocalDateKey, reachesFullDay } from './dates';
 import { entityColors, isAccentTextSentinel } from './entity-colors';
 import {
+  allDayOverAt,
   calendarEntityIds,
   dayPassesWeekFilter,
   entryOf,
@@ -23,6 +24,7 @@ import {
   processEvents,
   resolveDaysOfWeek,
   resolveEntityLabel,
+  retiresAllDay,
 } from './events';
 import { withoutPadding } from './events-room';
 import { deepActiveElement } from './focus';
@@ -92,6 +94,7 @@ const cardKit = () => ({
   repeat,
   COVERED: Activation.COVERED,
   addDays,
+  allDayOverAt,
   buildEventPresentation,
   calendarName,
   daySlot: Activation.daySlot,
@@ -167,6 +170,7 @@ const cardKit = () => ({
   resolveDaysOfWeek,
   resolveEntityLabel,
   resolveLabelType,
+  retiresAllDay,
   ringTargetOf,
   sayHeld,
   todayTileFill,

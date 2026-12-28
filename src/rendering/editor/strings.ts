@@ -1909,7 +1909,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'entity.starts_before.helper': 'Earlier than Starts At or After, the hours run past midnight.',
   'entity.allday_expires_at': 'All-Day Events Expire At',
   'entity.allday_expires_at.helper':
-    'When this calendar’s all-day events stop counting as upcoming on their last day. Only while past events are hidden.',
+    'When this calendar’s all-day events count as over on their last day: gone where past events are hidden, dimmed where they are shown.',
   'entity.days_of_week': 'Days of the Week',
   'entity.days_of_week.option.inherit.label': 'Every day',
   'entity.days_of_week.option.weekdays.label': 'Every day except the weekend',

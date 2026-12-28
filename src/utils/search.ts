@@ -103,7 +103,10 @@ export interface SearchRow {
    * private entry's event.
    */
   folded: { title: FoldedText; location: FoldedText; unmarked: string };
-  /** When it starts and ends, in epoch milliseconds; an all-day event at local midnights. */
+  /**
+   * When it starts and ends, in epoch milliseconds; an all-day event at local midnights, or on its
+   * last day from its calendar's `allday_expires_at` on.
+   */
   start: number;
   end: number;
   /** Its own local start day, `YYYY-MM-DD`: the day a pick pages to. */

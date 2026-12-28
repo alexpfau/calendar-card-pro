@@ -392,6 +392,36 @@ describe('the band plan', () => {
     expect(one.rows).toBe(1);
   });
 
+  it('counts events that folded on a day without room for that and its to-dos', () => {
+    const day = { todos: [todo('a'), todo('b')], entry: false, extra: 0 };
+    // Under the pills while a row is left, on the last pill's row where none is.
+    expect(planGridBand([day], [], 3, [false], [true]).columns[0]).toMatchObject({
+      pills: [{ row: 1 }, { row: 2 }],
+      more: { todos: 0, row: 3 },
+    });
+    expect(planGridBand([day], [], 2, [false], [true]).columns[0]).toMatchObject({
+      pills: [{ row: 1 }],
+      more: { todos: 1, row: 2 },
+    });
+  });
+
+  it('counts them under an event the day before has pushed down a row, with its to-dos in the free one', () => {
+    const under = (count: number, rows: number) => {
+      const day = { todos: [todo('a'), todo('b')].slice(0, count), entry: false, extra: 0 };
+      const trip = [{ column: 0, span: 1, row: 2 }];
+      return planGridBand([day], trip, rows, [false], [true]).columns[0];
+    };
+    expect(under(0, 3)).toMatchObject({ pills: [], more: { todos: 0, row: 3 } });
+    expect(under(1, 3)).toMatchObject({ pills: [{ row: 1 }], more: { todos: 0, row: 3 } });
+    expect(under(2, 4)).toMatchObject({
+      pills: [{ row: 1 }, { row: 3 }],
+      more: { todos: 0, row: 4 },
+    });
+    // No row under it: the free one, which a to-do gives up.
+    expect(under(0, 2)).toMatchObject({ pills: [], more: { todos: 0, row: 1 } });
+    expect(under(1, 2)).toMatchObject({ pills: [], more: { todos: 1, row: 1 } });
+  });
+
   it('gives the entry’s row to the day’s to-dos where that alone fits them all (backlog item 648)', () => {
     // One row, the entry and one pill: the entry goes to the date, the pill takes the row, and
     // nothing asks for a "+N more" or a kept row.
@@ -742,6 +772,44 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     const card = await mount();
     expect($$(card, '.todo-grid-marker')).toHaveLength(0);
     expect(mores(card)).toEqual(['0/3 +4 more', '1/2 +1 more']);
+  });
+
+  it('keeps a day’s to-dos as its all-day events that are over fold, and counts both under them', async () => {
+    const today = (summary: string) => ({
+      calendar: ANNA,
+      summary,
+      start: { date: '2026-06-17' },
+      end: { date: '2026-06-18' },
+    });
+    moreEvents = ['Glass', 'Metal'].map(today);
+    const config = {
+      entities: [{ entity: ANNA, allday_expires_at: '11:00' }, BEN],
+      time_grid: { allday_band_max_rows: 5 },
+    };
+    const card = await mount(config);
+    const drawn = () => [
+      ...$$(card, '.grid-banner-title').map(text),
+      ...pills(card).filter((pill) => pill.startsWith('2/')),
+      ...mores(card).filter((more) => more.startsWith('0/')),
+    ];
+    expect(drawn()).toEqual([
+      'Camp',
+      'Glass',
+      'Metal',
+      '2/3 1 overdue',
+      '2/4 Call the dentist',
+      '0/5 +4 more',
+    ]);
+
+    vi.setSystemTime(new Date('2026-06-17T11:00:00Z'));
+    card.requestUpdate();
+    await play(card);
+    expect(drawn()).toEqual(['Camp', '2/1 1 overdue', '2/2 Call the dentist', '0/3 +6 more']);
+    expect($(card, '.grid-more')!.getAttribute('aria-label')).toContain('2 events, 4 to-dos');
+
+    // With no to-do to count, it still leaves theirs the rows above it.
+    await push(card, CHORES, [pushed('g1', 'Call the dentist', { due: '2026-06-17' })]);
+    expect(drawn()).toEqual(['Camp', '2/1 Call the dentist', '0/2 +2 more']);
   });
 
   it('keeps the counts of events and of to-dos in the order of the days, whichever comes or goes', async () => {

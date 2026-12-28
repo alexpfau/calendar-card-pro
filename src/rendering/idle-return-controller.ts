@@ -12,8 +12,9 @@
  * - **On a reload**, before the first draw.
  *
  * Grid asks here as well whether somebody is there, before it goes on to the next day by itself
- * (`quietIn`, `next-day-controller.ts`), in full size too, where nothing ever returns. A card that asks for neither has no listener, no timer and no
- * clock here.
+ * (`quietIn`, `next-day-controller.ts`) and before its all-day band gets lower
+ * (`GridController.decideBand`), in full size too, where nothing ever returns. A card that asks for
+ * none of these has no listener, no timer and no clock here.
  */
 
 import {

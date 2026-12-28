@@ -9,10 +9,17 @@ import type { CalendarEventData, Config, EntityConfig, Hass } from '../config/ty
 import { resolveAvatar } from '../rendering/avatar';
 import type { AvatarData } from '../todos/avatar';
 import { getTranslations } from '../translations/localize';
+import { getCalendarDayDiff } from '../utils/dates';
 import { entityColors } from '../utils/entity-colors';
-import { getEntityAccentColorWithOpacity, resolveEntityLabel } from '../utils/events';
+import {
+  allDayOverAt,
+  getEntityAccentColorWithOpacity,
+  resolveEntityLabel,
+  retiresAllDay,
+} from '../utils/events';
 import { isGlyphLabel, resolveLabelType } from '../utils/helpers';
 import { type HeldBy, heldBy } from '../utils/label-names';
+import * as Zone from '../utils/zone';
 
 /**
  * What Year draws of one event carries the event's calendar, set as a property and so without a trace
@@ -32,6 +39,24 @@ export interface EventLook {
   readonly icon: AvatarData;
   /** Whose it is, as its day's name says it. */
   readonly by: HeldBy;
+}
+
+/**
+ * Whether an event is over though its last day is today, as its calendar's `allday_expires_at` has it
+ * (backlog item 1035). The day itself is not over, and nothing of the year moves. On a card that sets no
+ * such time the days alone say what is over.
+ *
+ * @param event - The event
+ * @param config - How the card reads it
+ * @returns True once it is, a timed one with its last day
+ */
+export function isOver(event: CalendarEventData, config: Config): boolean {
+  if (!retiresAllDay(config)) return false;
+  const { dateTime } = event.end;
+  if (!dateTime) return allDayOverAt(event, config).getTime() <= Date.now();
+  // One that ends at midnight has the day before for its last.
+  const last = new Date(Zone.parse(dateTime).getTime() - 1);
+  return getCalendarDayDiff(last, new Date()) > 0;
 }
 
 /** The looks of one draw. */
@@ -71,6 +96,26 @@ export class YearLooks {
   private _id(entry: unknown): number {
     if (!this._ids.has(entry)) this._ids.set(entry, this._ids.size);
     return this._ids.get(entry)!;
+  }
+
+  /**
+   * Whether everything a mark stands for is over ({@link isOver}).
+   *
+   * @param events - What it stands for
+   * @returns False while one of them is still on
+   */
+  areOver(events: ReadonlyArray<CalendarEventData>): boolean {
+    return events.every((event) => isOver(event, this._config));
+  }
+
+  /**
+   * How many of some events are over, for what is drawn again only where that is another number.
+   *
+   * @param events - The events
+   * @returns The number
+   */
+  countOver(events: ReadonlyArray<CalendarEventData>): number {
+    return events.filter((event) => isOver(event, this._config)).length;
   }
 
   /** Everything read so far, as text two draws can be compared by. */

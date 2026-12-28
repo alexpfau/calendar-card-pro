@@ -52,6 +52,17 @@ export interface MonthPlan {
   readonly days: ReadonlyArray<YearDay>;
 }
 
+/**
+ * Everything a month draws.
+ *
+ * @param plan - The month
+ * @returns Its events, one of several days once
+ */
+export const eventsOf = ({ runs, tints, days }: MonthPlan): CalendarEventData[] => [
+  ...[...runs, ...tints].map(({ event }) => event),
+  ...days.flatMap(({ once, repeats }) => [...once, ...repeats]),
+];
+
 /** How the card reads its events. */
 export interface PlanAsk {
   /** The configuration as it applies to Year. */

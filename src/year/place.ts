@@ -116,6 +116,7 @@ export interface PlacedIcons {
 /** The name of what repeats, once a month. */
 export interface PlacedName {
   readonly day: number;
+  readonly event: CalendarEventData;
   readonly text: string;
   readonly x: number;
 }
@@ -532,7 +533,7 @@ function placeNames(
       if (!free(x, x + width)) continue;
       said.add(text);
       taken.push([x - gap, x + width + gap]);
-      names.push({ day: index + 1, text, x });
+      names.push({ day: index + 1, event, text, x });
     }
   });
   return names;

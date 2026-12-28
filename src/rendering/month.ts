@@ -1789,7 +1789,7 @@ function renderWeek(
       more,
       todoLeaves(todo)?.more(todo, count - onMore, onMore),
       ends,
-      counted.filter((event) => Presentation.isEventPast(event)).length,
+      counted.filter((event) => Presentation.isEventPast(event, config)).length,
     );
   };
 
@@ -2740,10 +2740,12 @@ function renderNarrowMonth(
 }
 
 /** What a held month's rows depend on beside its lists: how many of its events began or ended by now. */
-function passedIn(lists: MonthLists, now: number): number {
+function passedIn(lists: MonthLists, now: number, config: Types.Config): number {
   let passed = 0;
   for (const day of lists.days) {
-    for (const { start, end } of day) {
+    for (const event of day) {
+      const { start, end } = event;
+      if (end.date && EventUtils.allDayOverAt(event, config).getTime() <= now) passed += 1;
       for (const at of [start.dateTime, end.dateTime]) {
         if (at !== undefined && Zone.parse(at).getTime() <= now) passed += 1;
       }
@@ -2843,7 +2845,7 @@ function renderMonthDays(
               lists && narrow.todoRows === undefined
                 ? [
                     lists,
-                    passedIn(lists, now),
+                    passedIn(lists, now, config),
                     today,
                     config,
                     language,
