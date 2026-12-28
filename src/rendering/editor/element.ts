@@ -11189,7 +11189,8 @@ export class CalendarCardProEditor extends LitElement {
   private _modeHelp(place: Place, layout: string, ctx: SchemaCtx): string {
     const t = this._t(ctx);
     const mode = this._modeName(place, ctx);
-    const taker = LayoutLines.takerOf(this._rawConfig, place);
+    const opensFullSize = QuickSetup.opensFullSize(this._rawConfig);
+    const taker = LayoutLines.takerOf(this._rawConfig, place, opensFullSize);
     const scope =
       taker === undefined
         ? t('modes.one_help', { mode })
