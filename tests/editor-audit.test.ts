@@ -35,6 +35,8 @@ import { EDITOR_LANGUAGE_STRINGS } from '../src/rendering/editor/translations/in
 import { WORKSPACES } from '../src/rendering/editor/workspace';
 import { isConfigBlock } from '../src/utils/helpers';
 
+const mapSet = Map.prototype.set;
+
 type Editor = Awaited<ReturnType<typeof mountEditor>>;
 
 const VERSION = Config.CURRENT_CONFIG_VERSION;
@@ -573,6 +575,26 @@ describe('Stored Settings, its groups', () => {
     },
     30_000,
   );
+
+  it('keeps no path the YAML made up once it is read', () => {
+    const made = { made_up_one: 1, list: { made_up_two: 2 }, weather: { made_up_three: 3 } };
+    const raw = { ...made, days_to_show: 5 };
+    const read = () =>
+      Audit.auditGroups({ raw, config: Config.DEFAULT_CONFIG, entryKeys: [] } as never);
+    const kept = new Set<string>();
+    const set = vi.spyOn(Map.prototype, 'set').mockImplementation(function (
+      this: Map<unknown, unknown>,
+      key,
+      value,
+    ) {
+      if (String(key).includes('made_up') && Array.isArray(value)) kept.add(String(key));
+      return Reflect.apply(mapSet, this, [key, value]);
+    });
+    const groups = read();
+    set.mockRestore();
+    expect(JSON.stringify(groups)).toContain('made_up_three');
+    expect([...kept]).toEqual([]);
+  });
 
   it('owns each layout’s own weather under its layout, never as kept', () => {
     const raw = {

@@ -236,12 +236,27 @@ const FORM_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Whether a workspace's form shows an option of the card as {@link shownOption} reads it, with no
+ * wording or block of the form's own.
+ *
+ * @param name - A member of the card's own form
+ * @returns True where the two agree
+ */
+export const isPlainOption = (name: string): boolean => !FORM_KEYS.has(name);
+
+/** The card as one workspace reads it, without the other layouts' blocks. */
+const readIn = Helpers.memoizeByIdentity(
+  (config: Readonly<Types.Config>, workspace: EditorWorkspace): Types.Config =>
+    resolveWorkspace(config, workspace, LayoutLines.pagedIn(config, viewForWorkspace(workspace))),
+);
+
+/**
  * One option as a workspace's form shows it, without the rest of the form: a page of rows asks this of
- * a configuration for each of them.
+ * a configuration for each of them, and a page of settings asks many of one configuration.
  *
  * @param config - Raw merged configuration
  * @param workspace - Editing workspace
- * @param name - A member of the card's own form
+ * @param name - A plain option ({@link isPlainOption})
  * @returns What {@link workspaceFormData} holds under that name
  */
 export function shownOption(
@@ -249,9 +264,7 @@ export function shownOption(
   workspace: EditorWorkspace,
   name: string,
 ): unknown {
-  if (FORM_KEYS.has(name)) return workspaceFormData(config, workspace)[name];
-  const read = LayoutLines.pagedIn(config, viewForWorkspace(workspace));
-  return resolveWorkspace(config, workspace, read)[name as keyof Types.Config];
+  return readIn(config, workspace)[name as keyof Types.Config];
 }
 
 /**
