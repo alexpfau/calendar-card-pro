@@ -377,11 +377,18 @@ describe('a Summary in a height it is given', () => {
     const press = async (key: string) => {
       const keydown = { key, bubbles: true, composed: true, cancelable: true };
       area(card).dispatchEvent(new KeyboardEvent('keydown', keydown));
-      area(card).dispatchEvent(new Event('scroll'));
       await settle(card, SETTLED);
     };
     await press('End');
     expect(inView(card)['2026-06-30']).toBe(0);
+    await press('End');
+    expect(inView(card)['2026-07-31']).toBe(0);
+    // Further back than days are drawn.
+    await press('Home');
+    expect(inView(card)['2026-07-01']).toBe(0);
+    await press('Home');
+    expect(inView(card)['2026-06-01']).toBe(0);
+    await press('End');
     area(card).focus();
     await press('Enter');
     const day = root(card).activeElement!.closest<HTMLElement>('.summary-part')!.dataset.day;

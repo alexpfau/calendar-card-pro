@@ -640,6 +640,38 @@ export class SummaryRun {
   }
 
   /**
+   * To the first day of the month being read, or its last, and from there to the month's before or after,
+   * whether or not they are drawn, or loaded.
+   */
+  private _toMonthEnd(end: boolean): void {
+    const { known, stands } = this._drawn!;
+    const dates = known.days.map(dayKey);
+    const dayOf = (month: string): string => {
+      const next = keyOf(addDays(Paging.pageStart(`${month}-28`), 4)).slice(0, 7);
+      const last = addDays(Paging.pageStart(`${next}-01`), -1);
+      const isKnown = end
+        ? known.end > last || known.after.edge !== 'more'
+        : keyOf(known.first) <= `${month}-01` || known.before.edge !== 'more';
+      const own = dates.filter((date) => date.startsWith(month));
+      const day = isKnown ? own[end ? own.length - 1 : 0] : undefined;
+      return day ?? (end ? keyOf(last) : `${month}-01`);
+    };
+    let day = dayOf(stands.slice(0, 7));
+    if (day === stands && this._list.isAtTop(day)) {
+      const beside = dates[dates.indexOf(stands) + (end ? 1 : -1)] as string | undefined;
+      if (beside === undefined) return;
+      day = dayOf(beside.slice(0, 7));
+    }
+    const { from, until } = this._drawn!;
+    const at = dates.indexOf(day);
+    // One drawn with a view of days under it is scrolled to, as ‹ and › do.
+    if (at >= from && at + this._view < until && this._list.slideTo(day)) {
+      this._going = day;
+      this._host.requestUpdate();
+    } else this.toDay(day);
+  }
+
+  /**
    * The keys on the days, as on the Day List: Home and End to the first and the last day of the month
    * being read, and on the area itself Enter to the first item in view. The rest scroll it.
    *
@@ -660,7 +692,7 @@ export class SummaryRun {
       if (!first) return false;
       first.focus({ preventScroll: true });
     } else if (ev.key === 'Home' || ev.key === 'End') {
-      this._list.toMonthEnd(this._read, ev.key === 'End');
+      this._toMonthEnd(ev.key === 'End');
     } else return false;
     ev.preventDefault();
     ev.stopPropagation();

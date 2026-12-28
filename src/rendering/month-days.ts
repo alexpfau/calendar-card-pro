@@ -368,8 +368,10 @@ export class MonthDays {
   even(): void {
     const box = this._place?.box;
     const first = this._laid?.days[0];
-    if (box && first && !this._touched && !this.scrolls && box.scrollTop < this._lead - 1) {
-      if (this._host.before?.(first, 1).count === 0) this._scrollTo(box, this._lead);
+    // Where the first day rests when it is the one read.
+    const start = this._lead - (this._host.parts?.under ?? 0);
+    if (box && first && !this._touched && !this.scrolls && box.scrollTop < start - 1) {
+      if (this._host.before?.(first, 1).count === 0) this._scrollTo(box, start);
     }
     const lead = this.begins ? 0 : LEAD_PX;
     const more = lead - this._lead;
@@ -401,6 +403,18 @@ export class MonthDays {
     box.scrollTo?.({ top: tops[index], behavior });
     this._settle();
     return true;
+  }
+
+  /**
+   * Whether a day drawn stands right at the top.
+   *
+   * @param day - The day, `YYYY-MM-DD`
+   */
+  isAtTop(day: string): boolean {
+    const box = this.box;
+    if (!box) return false;
+    const { days, tops } = this._laid ?? this._measure(box);
+    return Math.abs(box.scrollTop - tops[days.indexOf(day)]) < 1;
   }
 
   /**
