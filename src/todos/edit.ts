@@ -7,6 +7,7 @@
  * Pure but for the layout a press is read against: nothing here holds state.
  */
 
+import { graphemes } from './avatar';
 import type { Due } from './due';
 import type { TodoKit } from './kit';
 import type { DueDraft } from './popover';
@@ -25,23 +26,35 @@ export type EditPart =
  */
 const BESIDE = 2;
 
+/** Reads which way a text runs from its first letter (`TodoKit.titleDirection`). */
+type Reads = TodoKit['titleDirection'];
+
+/** What runs its own way whatever stands beside it: a letter by its script, a digit from the left. */
+const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
+
 /**
- * Whether the text runs from right to left at a letter, read from where the letters before and after
- * it stand: in one line a word can run the other way than the words around it, and each line of
- * notes its own way.
+ * Whether the text runs from right to left at a character. A letter and a digit say so themselves:
+ * in one line a word can run the other way than the words around it, and each line of notes its own
+ * way. Anything else, as a space, a mark or an emoji, runs as the characters before and after it do,
+ * read from where they stand.
  *
- * @param rect - The letter
- * @param next - The one after it in the text, if any
- * @param previous - The one before it, if any
+ * @param char - The character
+ * @param rect - Where it stands
+ * @param next - Where the one after it in the text stands, if any
+ * @param previous - Where the one before it stands, if any
  * @param otherwise - The answer where neither stands beside it
+ * @param reads - Reads a text's direction
  * @returns Whether it does
  */
 function runsLeft(
+  char: string,
   rect: DOMRect,
   next: DOMRect | undefined,
   previous: DOMRect | undefined,
   otherwise: boolean,
+  reads: Reads,
 ): boolean {
+  if (LETTER_OR_DIGIT.test(char)) return reads(char) === 'rtl';
   const beside = (left: DOMRect, right: DOMRect) =>
     left.top < right.bottom &&
     right.top < left.bottom &&
@@ -56,9 +69,6 @@ function runsLeft(
   }
   return otherwise;
 }
-
-/** Reads which way a text runs from its first letter (`TodoKit.titleDirection`). */
-type Reads = TodoKit['titleDirection'];
 
 /**
  * Whether a line of an element's text begins at its right.
@@ -75,23 +85,26 @@ function lineRunsLeft(element: Element, at: number, reads: Reads): boolean {
   return ((unicodeBidi === 'plaintext' && reads(line)) || direction) === 'rtl';
 }
 
-/** One character on the line pressed. */
+/** One character on the line pressed, as a reader counts them: an emoji or an accented letter whole. */
 interface Hit {
-  readonly node: Text;
-  readonly i: number;
-  /** Where it stands in the caret's count, and in the element's own text. */
+  readonly char: string;
+  /** Where it begins in the caret's count, and in the element's own text. */
   readonly offset: number;
   readonly place: number;
   readonly rect: DOMRect;
+  /** Where the characters after and before it stand. */
+  readonly next: () => DOMRect | undefined;
+  readonly previous: () => DOMRect | undefined;
 }
 
 /**
  * The character a point falls on in an element's text, and which side of it: the offset of the
- * caret a press there means, counted in the element's text. A press beside a line means its start
- * or its end, and stays on it: before its line break, and before the space it wraps at. A
- * descendant marked `data-at` starts its count there, so a part drawn from pieces of a longer text,
- * as a board card's note lines are, maps back into that text. Text a screen reader alone reads
- * (`.todo-visually-hidden`) is skipped. Undefined where the point is on no line of the text.
+ * caret a press there means, counted in the element's text and never inside a character. A press
+ * beside a line means its start or its end, and stays on it: before its line break, and before the
+ * space it wraps at. A descendant marked `data-at` starts its count there, so a part drawn from
+ * pieces of a longer text, as a board card's note lines are, maps back into that text. Text a
+ * screen reader alone reads (`.todo-visually-hidden`) is skipped. Undefined where the point is on
+ * no line of the text.
  *
  * @param element - The element pressed
  * @param x - The press, in client pixels
@@ -107,12 +120,6 @@ export function caretOffset(
 ): number | undefined {
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
-  const rectAt = (node: Text, i: number): DOMRect | undefined => {
-    if (i < 0 || i >= node.data.length) return undefined;
-    range.setStart(node, i);
-    range.setEnd(node, i + 1);
-    return range.getBoundingClientRect();
-  };
   const line: Hit[] = [];
   let count = 0;
   let place = 0;
@@ -123,41 +130,54 @@ export function caretOffset(
     if (parent?.closest('.todo-visually-hidden')) continue;
     const marked = parent?.closest<HTMLElement>('[data-at]');
     const base = marked && element.contains(marked) ? Number(marked.dataset.at) : count;
-    for (let i = 0; i < node.data.length; i += 1) {
-      const rect = rectAt(node, i)!;
-      if (!rect.height || y < rect.top || y > rect.bottom) continue;
-      line.push({ node, i, offset: base + i, place: start + i, rect });
-    }
     count = base + node.data.length;
+    const text = node;
+    const chars = graphemes(text.data);
+    const rectAt = (i: number, from: number): DOMRect | undefined => {
+      if (!chars[i]) return undefined;
+      range.setStart(text, from);
+      range.setEnd(text, from + chars[i].length);
+      return range.getBoundingClientRect();
+    };
+    let from = 0;
+    chars.forEach((char, i) => {
+      const at = from;
+      from += char.length;
+      const rect = rectAt(i, at)!;
+      if (!rect.height || y < rect.top || y > rect.bottom) return;
+      line.push({
+        char,
+        offset: base + at,
+        place: start + at,
+        rect,
+        next: () => rectAt(i + 1, at + char.length),
+        previous: () => rectAt(i - 1, at - (chars[i - 1]?.length ?? 0)),
+      });
+    });
   }
   if (!line.length) return undefined;
   const away = ({ rect }: Hit) => Math.max(rect.left - x, x - rect.right, 0);
   let hit = line.reduce((best, each) => (away(each) < away(best) ? each : best));
+  const fromRight = lineRunsLeft(element, hit.place, reads);
   let after: boolean;
   if (away(hit)) {
-    after = x > hit.rect.right !== lineRunsLeft(element, hit.place, reads);
+    after = x > hit.rect.right !== fromRight;
     // Of its own line alone: whole pixels can have two lines share one.
     const { top, bottom } = hit.rect;
     const own = line.filter(({ rect }) => rect.top < bottom - BESIDE && top < rect.bottom - BESIDE);
     hit = own[after ? own.length - 1 : 0];
   } else {
-    const { node, i, rect } = hit;
-    const rtl = runsLeft(
-      rect,
-      rectAt(node, i + 1),
-      rectAt(node, i - 1),
-      lineRunsLeft(element, hit.place, reads),
-    );
+    const { char, rect, next, previous } = hit;
     const center = rect.left + rect.width / 2;
+    const rtl = runsLeft(char, rect, next(), previous(), fromRight, reads);
     after = rtl ? x < center : x > center;
   }
   // After its line break, or the space it wraps at, the caret would stand on the next line.
-  const last = hit.node.data[hit.i];
-  if (after && /\s/.test(last)) {
-    const next = rectAt(hit.node, hit.i + 1);
-    after = last !== '\n' && !(next?.height && next.top >= hit.rect.bottom - BESIDE);
+  if (after && /^\s/.test(hit.char)) {
+    const next = hit.next();
+    after = !/[\r\n]/.test(hit.char) && !(next?.height && next.top >= hit.rect.bottom - BESIDE);
   }
-  return hit.offset + (after ? 1 : 0);
+  return hit.offset + (after ? hit.char.length : 0);
 }
 
 /**
