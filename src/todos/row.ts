@@ -158,6 +158,11 @@ export function rowTemplate(
   const notesId = notes ? `${id}-notes` : undefined;
   const noteText = notesId ? drawNotes(session, notes, notesId, options.noteLines) : undefined;
   const linked = !!noteText?.links;
+  const notesClass = options.noteLines
+    ? 'todo-notes todo-note-lines'
+    : linked && notes!.split('\n').length > NOTES_SHOWN
+      ? 'todo-notes todo-notes-more'
+      : 'todo-notes';
   // Beside links the body is no button, so what its name and description say is not read twice.
   const unread = linked ? 'true' : nothing;
   const described = [aboutText && `${id}-about`, notesId, statusId].filter(Boolean).join(' ');
@@ -277,7 +282,7 @@ export function rowTemplate(
       style=${avatarSize === undefined ? nothing : `--ccp-avatar-size: ${avatarSize}`}
       >${labeled ? html`${label}${title}` : title}</span
     >
-    ${notes ? html`<span class=${options.noteLines ? 'todo-notes todo-note-lines' : 'todo-notes'} id=${linked && options.noteLines ? nothing : notesId!} dir="auto">${noteText!.drawn}</span>${line}` : line}
+    ${notes ? html`<span class=${notesClass} id=${linked && options.noteLines ? nothing : notesId!} dir="auto">${noteText!.drawn}</span>${line}` : line}
     ${status ? html`<span class=${statusQuiet ? 'todo-line-status todo-line-quiet' : 'todo-line-status'} id=${statusId!}>${status}</span>` : nothing}`
       : html`<span class="todo-title-line" aria-hidden=${unread}
         ><span
@@ -286,7 +291,7 @@ export function rowTemplate(
           >${labeled ? html`${label}${title}` : title}</span
         >${options.source}</span
       >
-    ${notes ? html`<span class=${options.noteLines ? 'todo-notes todo-note-lines' : 'todo-notes'} id=${linked && options.noteLines ? nothing : notesId!} dir="auto">${noteText!.drawn}</span>${line}` : line}
+    ${notes ? html`<span class=${notesClass} id=${linked && options.noteLines ? nothing : notesId!} dir="auto">${noteText!.drawn}</span>${line}` : line}
     ${status ? html`<span class=${statusQuiet ? 'todo-line-status todo-line-quiet' : 'todo-line-status'} id=${statusId!}>${status}</span>` : nothing}`;
   // Notes that hold a web address make the body a box, the button that opens the to-do lying under
   // its text and each address standing over it: a link in a button is no link to the keyboard, to a
@@ -457,6 +462,9 @@ export function stillOnBlur(ev: FocusEvent): void {
     once: true,
   });
 }
+
+/** The most lines of a row's notes drawn whole, as the stylesheet cuts them (`.todo-notes`). */
+const NOTES_SHOWN = 8;
 
 /** A row's notes as drawn, and whether a web address among them is a link. */
 interface DrawnNotes {

@@ -1200,6 +1200,27 @@ describe('a web address in a to-do’s notes', () => {
     expect(out + back).toBe(0);
   });
 
+  it('gives notes of more lines than are drawn the row’s width in WebKit, and no others', async () => {
+    const { at, card } = await linked();
+    const wide = async (lines: number, last = HREF) => {
+      const description = [...Array(lines - 1).fill('Short'), last].join('\n');
+      at.fake.push(CHORES, [pushed('p1', 'Call the plumber', { description })]);
+      await settle([card]);
+      return row(card, CHORES, 'p1')!.querySelector('.todo-text > .todo-notes-more') !== null;
+    };
+    expect([await wide(8), await wide(9), await wide(9, 'No address')]).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    const grown = declarations(todoStyles(css).cssText).filter((each) =>
+      each.selectors.some((selector) => selector.includes('.todo-notes-more')),
+    );
+    expect(grown.map((each) => [each.at.join(), each.property, each.value])).toEqual([
+      ['@supports (font: -apple-system-body)', 'flex-grow', '1'],
+    ]);
+  });
+
   it('gives the row no press that began or ended on it', async () => {
     for (const [list, uid] of [
       [CHORES, 'p1'],

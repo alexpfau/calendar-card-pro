@@ -1870,6 +1870,16 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       overflow: clip;
     }
 
+    /* WebKit draws an address that ends cut notes at the end of the last line, after its shortened
+       words, though the text is only as wide as its longest line, so the address ran out of it.
+       Such notes have the row's whole width there. Only they do: elsewhere a press beside short
+       words is the row's, not theirs. */
+    @supports (font: -apple-system-body) {
+      div.todo-body > .todo-text:has(> .todo-notes-more) {
+        flex-grow: 1;
+      }
+    }
+
     /* A link the keyboard is on shows whole, though its lines were cut (as an event's does). */
     .todo-notes:has(> .event-link:focus-visible) {
       -webkit-line-clamp: none;
