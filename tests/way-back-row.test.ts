@@ -22,14 +22,13 @@ vi.mock('../src/utils/logger', () => ({
 type Card = Awaited<ReturnType<typeof cardWithDays>>;
 
 /** The card's width, and how wide each letter of the way back's name is. */
-const layout = { card: 900, letter: 8 };
+const layout = { card: 900, letter: 8, week: 30 };
 
 /** Everything in the heading's row besides its dates, in pixels: the arrows, and the button's forms. */
 const NAVIGATION = 80;
 const MODE = { full: 60, brief: 60, icon: 50 } as const;
 const CHIP = 60;
 const CHIP_GAP = 5;
-const WEEK = 30;
 
 const letters = (part: Element) => part.textContent!.trim().length;
 
@@ -52,14 +51,14 @@ function widthOf(part: HTMLElement): number | undefined {
     return part.children.length * (CHIP + CHIP_GAP) - CHIP_GAP;
   }
   if (classList.contains('legend-chip')) return CHIP;
-  if (classList.contains('week-number')) return WEEK;
+  if (classList.contains('week-number')) return layout.week;
   if (classList.contains('toolbar-month')) return 146;
   return undefined;
 }
 
 answerNullForFocusElsewhere();
 beforeEach(() => {
-  Object.assign(layout, { card: 900, letter: 8 });
+  Object.assign(layout, { card: 900, letter: 8, week: 30 });
   startDays();
   const proto = HTMLElement.prototype;
   const rect = proto.getBoundingClientRect;
@@ -195,16 +194,18 @@ describe('the way back from an opened day', () => {
     },
   );
 
-  it('has a day of another year leave out its year before the button its words', async () => {
+  it('has a day of another year leave out its year before anything else gives way', async () => {
     const card = await open(TWO);
     card.element._day.slideToDay(new Date(2027, 0, 1));
     await card.settle();
     const drawn = () =>
       card.root.querySelector('.toolbar-month-text [aria-hidden]')?.textContent?.trim();
-    await resize(card, 403);
-    expect([row(card), drawn()]).toEqual(['alone - - -', 'Fri, Jan 1, 2027']);
-    await resize(card, 330);
-    expect([row(card), drawn()]).toEqual(['alone - - -', 'Fri, Jan 1']);
+    await resize(card, 470);
+    expect([row(card), drawn()]).toEqual([' mode - -', 'Fri, Jan 1, 2027']);
+    for (const width of [450, 403, 330]) {
+      await resize(card, width);
+      expect(drawn(), String(width)).toBe('Fri, Jan 1');
+    }
     expect(card.root.querySelector('.toolbar-month-button')!.getAttribute('title')).toContain(
       '2027',
     );
@@ -258,9 +259,54 @@ describe('beside the filter’s chips', () => {
     expect(await at(400)).toEqual(['alone - - -', 'folded']);
   });
 
-  it('counts what stands beside the date, so a strip scrolls rather than being cut', async () => {
-    layout.card = 790;
-    expect(strip(await open(chips(6, { show_week_numbers: 'iso' })))).toBe('scroll');
+  /** Whether the date is in full, and whether the row leaves the week number its room. */
+  const date = (card: Card) => [
+    /^Thursday/.test(card.root.querySelector('.toolbar-month-text')!.textContent!.trim()),
+    parseFloat(card.root.querySelector<HTMLElement>('.day-facts')!.style.maxWidth) >=
+      layout.week + 10,
+  ];
+
+  it('gives way in one order, and nothing comes back in a narrower row', async () => {
+    const card = await open(chips(6, { show_week_numbers: 'iso' }));
+    const seen: string[] = [];
+    for (let width = 1180; width >= 252; width -= 16) {
+      await resize(card, width);
+      card.element._calendarFilter.scheduleLegendFit();
+      await vi.advanceTimersByTimeAsync(50);
+      await card.settle();
+      const [long, week] = date(card);
+      const at = [
+        long ? 'long' : 'short',
+        strip(card),
+        week ? 'week' : '-',
+        ...row(card).split(' ').slice(0, -2),
+      ].join(' ');
+      if (seen[seen.length - 1] !== at) seen.push(at);
+    }
+    expect(seen).toEqual([
+      'long all week  mode',
+      'short all week  mode',
+      'short scroll week  mode',
+      'short folded week  mode',
+      'short folded -  mode',
+      'short folded - alone -',
+      'short folded - alone brief -',
+    ]);
+  });
+
+  it('fits the date and the chips anew as a forecast comes in beside the date', async () => {
+    // Spent twice, the room the date and the chips took cut the last chip off, with no way to it.
+    layout.card = 990;
+    const card = await open(chips(6, { show_week_numbers: 'iso' }));
+    expect([...date(card), strip(card)]).toEqual([true, true, 'all']);
+    layout.week = 60;
+    card.element.requestUpdate();
+    await card.settle();
+    expect([...date(card), strip(card)]).toEqual([false, true, 'all']);
+    layout.week = 260;
+    card.element.requestUpdate();
+    await card.settle();
+    expect([...date(card), strip(card)]).toEqual([false, true, 'scroll']);
   });
 });
 

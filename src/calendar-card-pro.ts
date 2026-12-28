@@ -231,6 +231,9 @@ const WAY_BACK_PADDING = 26;
 const WAY_BACK_GAP = 8;
 const WAY_BACK_LINE = 21;
 
+/** The gap before each of what an opened day says beside its date (`styles/opened-day.ts`). */
+const DAY_FACTS_GAP = 10;
+
 /** The least its arrow alone takes, and the padding beside that. */
 const WAY_BACK_LEAST = 36;
 const WAY_BACK_ARROW_PADDING = 20;
@@ -2409,6 +2412,7 @@ class CalendarCardPro extends LitElement {
       inPreview: () => this._isBeingEdited && !this._editedInPlace,
       isBeingEdited: () => this._isBeingEdited,
       modeWord: () => this._modeWord,
+      openedChipsRoom: () => this._openedChipsRoom,
       isConnected: () => this.isConnected,
       isExpanded: () => this.isExpanded,
       isHidden: () => this.hidden !== false,
@@ -13590,7 +13594,7 @@ class CalendarCardPro extends LitElement {
     // Without a mode button the date is weighed alone, once it is short or the way back joins it.
     const shared =
       step ?? (this._monthFormShort() || this._wayBackName ? this._headingStep() : undefined);
-    const form = chipsShown ? 'long' : (shared?.month ?? 'long');
+    const form = chipsShown && !this._wayBackName ? 'long' : (shared?.month ?? 'long');
     const range = Paging.rangeLabel(this._month.weeksSaid ?? page, language, now);
     // A page of List's columns can open inside a day the page before began (backlog item 784).
     const inside = this._listColumns?.opensInside;
@@ -13711,6 +13715,9 @@ class CalendarCardPro extends LitElement {
   /** What the heading row shares out while something is open inside the card. */
   private _openedRow?: HeadingFit.OpenedRow;
 
+  /** All the filter's chips as they were last drawn, in pixels, with the gaps around them. */
+  private _chipsPx = 0;
+
   /** Whether a title without a toolbar leaves the way back no room for its words. */
   private _titleCrowds = false;
 
@@ -13753,6 +13760,16 @@ class CalendarCardPro extends LitElement {
     if (!step.alone || !fit.fits || !Menu.hasOpenMenu(this.renderRoot, 'mode')) return step;
     const beside = headingPx - room.arrow - WAY_BACK_LINE;
     return { ...step, brief: true, ...HeadingFit.headingStep(beside, fit.fits), alone: false };
+  }
+
+  /** What the row leaves the filter's chips beside a day or a month opened (`FilterHost`). */
+  private get _openedChipsRoom(): number | null | undefined {
+    if (!this._wayBackName) return undefined;
+    const [step, row] = [this._openedStep(), this._openedRow];
+    if (!step || !row) return null;
+    const { months, facts } = row;
+    const date = months[step.month] - months[this._day.dayIsOpen ? 'bare' : 'short'];
+    return step.over - facts - Math.max(0, date) - Constants.UI.LEGEND_ROW_GAP;
   }
 
   /** What the mode button says, which its width and so the date's room follow. */
@@ -13886,17 +13903,27 @@ class CalendarCardPro extends LitElement {
     const now = () => JSON.stringify([this._headingStep(), this._openedStep()]);
     const was = now();
     const back = row.querySelector<HTMLElement>('.day-way-back > span');
+    const before = this._wayBackName ? this._openedRow : undefined;
+    this._openedRow = before;
     if (back && short !== undefined) {
       this._wayBackRoom = this._wayBackWidths(back);
       const chips = row.querySelector('.toolbar-legend:not([data-motion]) .legend-chips');
+      // The gaps beside them, and as much again as keeps them apart from an opened day's name.
+      const chipsPx = chips ? widthOf(chips) + 3 * Constants.UI.LEGEND_ROW_GAP : this._chipsPx;
+      const day = this._day.dayIsOpen;
+      const facts = [...row.querySelectorAll('.day-facts > *')];
+      const factsPx = facts.reduce((sum, fact) => sum + widthOf(fact) + DAY_FACTS_GAP, 0);
       this._openedRow = {
         months: { long, short, bare },
-        mode: kept ? (this._openedRow?.mode ?? 0) : word && word + between,
+        // The most any day said since one was opened, so a day without a forecast between two with
+        // one folds and unfolds nothing.
+        facts: day ? Math.max(before?.facts ?? 0, factsPx) : 0,
+        // Left out, or gone with a narrow month's only mode, it takes what it took.
+        mode: kept || !word ? (before?.mode ?? 0) : word + between,
         rest,
         nav: navigationRoom,
-        // The gaps beside them, and as much again as keeps them apart from an opened day's name:
-        // the row's own, whichever a strip widens them to.
-        chips: chips ? widthOf(chips) + 3 * Constants.UI.LEGEND_ROW_GAP : 0,
+        // Folded, they need what they did as they were drawn.
+        chips: this._calendarFilter.wantsLegendChips ? (this._chipsPx = chipsPx) : 0,
         tight: navigation ? HEADING_TIGHT : 0,
       };
     }

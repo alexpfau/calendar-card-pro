@@ -108,6 +108,11 @@ export const modeMenuStyles = css`
     flex-basis: 100%;
   }
 
+  /* A date larger than the card's width goes on in a second line rather than lose its day or month. */
+  .toolbar-heading.wraps .toolbar-month-label {
+    white-space: normal;
+  }
+
   .toolbar-heading.wraps > .toolbar-heading-end {
     margin-block-end: 0;
     margin-inline-start: auto;

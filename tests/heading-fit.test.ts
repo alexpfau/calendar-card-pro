@@ -80,6 +80,7 @@ describe('the row of an opened month', () => {
     mode: 70,
     rest: 100,
     nav: 80,
+    facts: 0,
     chips: 0,
     tight: 20,
   };
@@ -90,14 +91,13 @@ describe('the row of an opened month', () => {
     return [step.month, ...flags].join(' ');
   };
 
-  it('keeps its year until the way back is an arrow, and stands under it last', () => {
-    expect(
-      [480, 479, 400, 399, 310, 309, 290, 289, 264, 263, 244, 243, 184, 183].map((w) => at(w)),
-    ).toEqual([
+  it('keeps its year until the way back is an arrow, and stands over it last', () => {
+    const widths = [480, 479, 400, 399, 310, 309, 290, 289, 264, 263, 244, 243, 184, 183];
+    expect(widths.map((width) => at(width))).toEqual([
       'long',
       'short',
       'short',
-      'long alone',
+      'short alone',
       'short alone',
       'short alone tight',
       'short alone tight',
@@ -111,13 +111,19 @@ describe('the row of an opened month', () => {
     ]);
   });
 
-  it('is named in full beside the filter’s chips, which take what is left', () => {
-    expect([700, 480, 479, 390].map((width) => at(width, { chips: 200 }))).toEqual([
+  it('is short before the filter’s chips or what a day says beside it give way', () => {
+    expect([680, 679, 400].map((width) => at(width, { chips: 200 }))).toEqual([
       'long',
-      'long',
-      'long alone',
-      'long alone',
+      'short',
+      'short',
     ]);
+    expect([770, 769].map((width) => at(width, { chips: 200, facts: 90 }))).toEqual([
+      'long',
+      'short',
+    ]);
+    // What all of them have to share out, whichever is drawn.
+    const over = (width: number) => openedStep(width, row, back, false, true).over;
+    expect([500, 400, 390].map(over)).toEqual([100, 0, -10]);
   });
 });
 

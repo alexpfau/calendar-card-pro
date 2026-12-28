@@ -794,7 +794,11 @@ export class OpenedDayController {
    */
   dayHeading(
     short: boolean,
-    step?: HeadingStep & { readonly wraps: boolean; readonly tight: boolean },
+    step?: HeadingStep & {
+      readonly wraps: boolean;
+      readonly tight: boolean;
+      readonly over?: number;
+    },
   ): Toolbar.MonthHeading | undefined {
     const day = this.dayAsked;
     if (!day) return undefined;
@@ -820,7 +824,7 @@ export class OpenedDayController {
       said,
       unsaid: this._pages.datesUnsaid(said),
       languageMark: TextDirection.languageMark(language, this._host.hass()),
-      after: this._facts(day, language),
+      after: this._facts(day, language, step?.over),
     };
   }
 
@@ -858,9 +862,10 @@ export class OpenedDayController {
    *
    * @param day - The day
    * @param language - The card's language
+   * @param over - The room the row leaves it, once that is measured (`heading-fit.ts` › `openedStep`)
    * @returns The line, or undefined where there is nothing to say
    */
-  private _facts(day: Date, language: string): TemplateResult | undefined {
+  private _facts(day: Date, language: string, over?: number): TemplateResult | undefined {
     const config = this.dayConfig;
     if (!config) return undefined;
     const weather = Leaves.renderDateWeather(day, config, this._host.weatherForecasts());
@@ -874,7 +879,8 @@ export class OpenedDayController {
           );
     const secondary = MonthRender.monthDaySecondary(day, language, config);
     if (weather === nothing && week === null && !secondary) return undefined;
-    return html`<div class="day-facts">
+    const room = over === undefined ? nothing : `max-width: ${Math.max(0, over).toFixed(2)}px`;
+    return html`<div class="day-facts" style=${room}>
       ${weather}${week === null ? nothing : html`<div class="week-number">${week}</div>`}${
         secondary ? html`<span class="day-facts-date">${secondary.text}</span>` : nothing
       }

@@ -1283,27 +1283,32 @@ const frameStyles = css`
   }
 
   /* One height for all that can be pressed in the row but the month itself: the arrows, home, the mode
-     button, the way back and the chips. 24px, and as tall as a line of their words where text is
-     larger, whether a theme or the device enlarged it. */
+     button, the way back and the chips. The row's own, 24px, and as tall as a line of their words where
+     text is larger, whether a theme or the device enlarged it. An em, so it is read in each control's own
+     text size, whatever unit or keyword a theme gives that in; and since only they have that size, what
+     a control is taller than the row's it reaches past it on both sides (margin-block), and nothing
+     around them has to know. */
   .toolbar-heading,
   .header-container:has(> .day-way-back) {
+    --calendar-card-heading-line: 24px;
     --calendar-card-heading-control: max(
-      24px,
-      calc(1.2 * var(--calendar-card-text-zoom, 1) * var(--ha-font-size-m, 14px))
+      var(--calendar-card-heading-line),
+      calc(1.2 * var(--calendar-card-text-em, 1em))
     );
   }
 
   .toolbar-heading.large-controls {
-    --calendar-card-heading-control: max(
-      32px,
-      calc(1.2 * var(--calendar-card-text-zoom, 1) * var(--ha-font-size-m, 14px))
-    );
+    --calendar-card-heading-line: 32px;
   }
 
   /* Beside Close alone, or in a title's row, which hold the action row's buttons, it is theirs. */
   .toolbar-heading.no-month,
   .todo-title-end {
-    --calendar-card-heading-control: 36px;
+    --calendar-card-heading-line: 36px;
+    --calendar-card-heading-control: max(
+      var(--calendar-card-heading-line),
+      calc(1.2 * var(--calendar-card-text-em, 1em))
+    );
   }
 
   /* Without the chips it takes everything the arrows leave, so a long title has that much room
@@ -1323,7 +1328,7 @@ const frameStyles = css`
 
   .toolbar-heading > .toolbar-heading-end {
     margin-block-end: calc(
-      var(--calendar-card-heading-middle, 15px) - var(--calendar-card-heading-control, 24px) / 2
+      var(--calendar-card-heading-middle, 15px) - var(--calendar-card-heading-line, 24px) / 2
     );
   }
 
@@ -1523,7 +1528,7 @@ const frameStyles = css`
     flex: none;
     align-items: center;
     gap: 4px;
-    height: var(--calendar-card-heading-control, 24px);
+    height: var(--calendar-card-heading-line, 24px);
   }
 
   .date-navigation-segment,
@@ -1641,6 +1646,13 @@ const frameStyles = css`
     white-space: nowrap;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  .date-navigation-segment,
+  .mode-control {
+    margin-block: calc(
+      (var(--calendar-card-heading-line, 24px) - var(--calendar-card-heading-control, 24px)) / 2
+    );
   }
 
   /* The commands are icons, never words: a round button, named by its tooltip. */
@@ -1885,8 +1897,7 @@ const frameStyles = css`
   .large-controls .toolbar-legend {
     margin: -6px -4px;
     margin-block-end: calc(
-      var(--calendar-card-heading-middle, 15px) - var(--calendar-card-heading-control, 24px) / 2 -
-        6px
+      var(--calendar-card-heading-middle, 15px) - var(--calendar-card-heading-line, 24px) / 2 - 6px
     );
     padding: 6px 4px;
   }
@@ -2123,8 +2134,7 @@ const frameStyles = css`
     overflow: hidden;
     margin: -10px -4px;
     margin-block-end: calc(
-      var(--calendar-card-heading-middle, 15px) - var(--calendar-card-heading-control, 24px) / 2 -
-        10px
+      var(--calendar-card-heading-middle, 15px) - var(--calendar-card-heading-line, 24px) / 2 - 10px
     );
     padding: 10px 4px;
     cursor: default;
@@ -2146,6 +2156,9 @@ const frameStyles = css`
     box-sizing: border-box;
     height: var(--calendar-card-heading-control, 24px);
     margin: 0;
+    margin-block: calc(
+      (var(--calendar-card-heading-line, 24px) - var(--calendar-card-heading-control, 24px)) / 2
+    );
     padding: 0 12px;
     border: none;
     border-radius: 999px;

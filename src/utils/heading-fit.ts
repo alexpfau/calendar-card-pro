@@ -89,7 +89,9 @@ export interface OpenedRow {
   readonly rest: number;
   /** The arrows and the gap before them, which `rest` counts too. */
   readonly nav: number;
-  /** All the filter's chips and the gaps around them, which the date's long form gives way to, or 0. */
+  /** What a day says beside its date, or 0. */
+  readonly facts: number;
+  /** All the filter's chips and the gaps around them, drawn or folded, or 0 where it has none. */
   readonly chips: number;
   /** What the gaps give up where the row closes up. */
   readonly tight: number;
@@ -113,15 +115,21 @@ export interface OpenedStep {
   readonly tight: boolean;
   /** Whether the controls stand under the date. */
   readonly wraps: boolean;
+  /**
+   * What the shortest date, the mode button and the way back leave over, below 0 where they don't fit.
+   * What stands beside the date has it first, and the chips have what that leaves.
+   */
+  readonly over: number;
 }
 
 /**
  * How a row this wide takes the way back in, always as a button in the line of the arrows. What
- * gives way, in turn: the date's long form, the filter's chips, which are never counted and scroll or
- * fold in what is left, the mode button, the spacing, and last the button's words. What stands beside the date has only what is
- * over (`.day-facts`). Every step is taken by the widest date there is, without the year a day of
- * another one has, so turning from day to day never moves the button or changes it. Where not even the
- * arrow fits, the controls stand under the date, as they do beside a mode button.
+ * gives way, in turn: the date's long form, the filter's chips, which scroll and then fold, what a day
+ * says beside its date, the mode button, the spacing, and last the button's words. All of it is taken
+ * from the one room `over`, whatever is drawn, so nothing that gave way comes back in a narrower row.
+ * Every step is taken by the widest date there is, without the year a day of another one has, so turning
+ * from day to day never moves the button or changes it. Where not even the arrow fits, the controls
+ * stand under the date, which has a line to itself then, and the button its words.
  *
  * @param widthPx - The row's width
  * @param row - What it holds
@@ -137,30 +145,30 @@ export function openedStep(
   day: boolean,
   lined: boolean,
 ): OpenedStep {
-  const { months, mode, chips, tight } = row;
+  const { months, tight } = row;
   const room = widthPx - row.rest;
-  // Beside the chips a month is always named in full.
-  const shortest = day ? 'bare' : chips > 0 ? 'long' : 'short';
-  const step = (free: number, over: Partial<OpenedStep> = {}): OpenedStep => ({
-    month: free >= months.long ? 'long' : free >= months.short ? 'short' : shortest,
+  const shortest = day ? 'bare' : 'short';
+  const least = months[shortest];
+  const over = room - least - row.mode - back.lined;
+  const holds = (month: HeadingForm) => over >= months[month] - least + row.facts + row.chips;
+  const step = (more: Partial<OpenedStep> = {}): OpenedStep => ({
+    month: holds('long') ? 'long' : holds('short') ? 'short' : shortest,
     alone: true,
     brief: false,
     tight: false,
     wraps: false,
-    ...over,
+    over,
+    ...more,
   });
-  const least = months[shortest];
-  if (lined && room >= least + mode + back.lined) {
-    return step(room - chips - mode - back.lined, { alone: false });
-  }
-  if (room >= least + back.words) return step(room - chips - back.words);
-  if (room >= least + back.words - tight) return step(room - back.words + tight, { tight: true });
-  if (room >= least + back.arrow) return step(room - back.arrow, { brief: true });
+  if (lined && over >= 0) return step({ alone: false });
+  if (room >= least + back.words) return step();
+  if (room >= least + back.words - tight) return step({ tight: true });
+  if (room >= least + back.arrow) return step({ brief: true });
   const closed = { brief: true, tight: tight > 0 };
-  if (room >= least + back.arrow - tight) return step(room - back.arrow + tight, closed);
-  if (room >= months.bare + back.arrow - tight) return step(0, { ...closed, month: 'bare' });
+  if (room >= least + back.arrow - tight) return step(closed);
+  if (room >= months.bare + back.arrow - tight) return step({ ...closed, month: 'bare' });
   const line = room + row.nav;
-  return step(line, {
+  return step({
     wraps: true,
     brief: line < back.words + row.nav,
     ...(line < least && { month: 'bare', tight: tight > 0 }),

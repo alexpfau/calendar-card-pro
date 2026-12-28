@@ -35,7 +35,9 @@ export const openedDayStyles: CSSResult = css`
     gap: 4px;
     box-sizing: border-box;
     height: var(--calendar-card-heading-control, 24px);
-    margin-block: 0;
+    margin-block: calc(
+      (var(--calendar-card-heading-line, 24px) - var(--calendar-card-heading-control, 24px)) / 2
+    );
     margin-inline: 0 29px;
     padding-block: 0;
     padding-inline: 9px 13px;
@@ -177,11 +179,11 @@ export const openedDayStyles: CSSResult = css`
 
   /* Centered on the title's first line. */
   .card-header + .day-way-back {
-    margin-block: 4px;
+    margin-block: calc((32px - var(--calendar-card-heading-control, 24px)) / 2);
   }
 
   .card-header-placeholder + .day-way-back {
-    margin-block-end: 4px;
+    margin-block: 0 4px;
   }
 
   .header-container:has(> .day-way-back) > .now-next {
@@ -210,11 +212,14 @@ export const openedDayStyles: CSSResult = css`
     align-content: flex-start;
     gap: 0 10px;
     min-width: 0;
-    height: 24px;
+    height: var(--calendar-card-heading-control, 24px);
+    margin-block: calc(
+      (var(--calendar-card-heading-line, 24px) - var(--calendar-card-heading-control, 24px)) / 2
+    );
     overflow: hidden;
     color: var(--secondary-text-color);
     font-size: var(--ha-font-size-m, 14px);
-    line-height: 24px;
+    line-height: var(--calendar-card-heading-control, 24px);
     white-space: nowrap;
   }
 
@@ -223,7 +228,7 @@ export const openedDayStyles: CSSResult = css`
      whose last pixels that would take. */
   .day-facts::before {
     width: 0;
-    height: 24px;
+    height: var(--calendar-card-heading-control, 24px);
     content: '';
   }
 
