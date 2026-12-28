@@ -790,6 +790,18 @@ describe('lists that leave a mode no room (backlog item 763)', () => {
     expect(allows()).toBe(false);
   });
 
+  it('takes it back where the card gets too narrow for the lists and its mode stays', async () => {
+    const grid = { view: 'time_grid', days_to_show: 3, time_grid: { min_day_width: 330 } };
+    const card = await mount(closed(grid), home());
+    await widen([card], 820);
+    const show = vi.spyOn(DialogsLoader.dialogsNow()!, 'showNotice').mockReturnValue(true);
+    await toggle(card);
+    const [{ allows }, { text }] = show.mock.calls[0];
+    expect([text, offered(card), allows()]).toEqual([GOES('2 Days'), ['day* days', true], true]);
+    await widen([card], 500);
+    expect([drawn(card).sidebar, allows()]).toEqual([false, false]);
+  });
+
   it('says nothing of a Planner, which stays with what its menu offers', async () => {
     const file = async () => ({ STAMP: 'YEAR_STAMP', install: () => YearFile });
     setYearImporter(file as unknown as Parameters<typeof setYearImporter>[0]);
