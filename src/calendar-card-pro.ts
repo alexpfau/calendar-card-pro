@@ -86,7 +86,7 @@ import {
   needsIdentityStyles,
   syncIdentityStyles,
 } from './rendering/identity-styles';
-import { IdleReturnController } from './rendering/idle-return-controller';
+import { IdleReturnController, isFocusVisible } from './rendering/idle-return-controller';
 import * as LaneRender from './rendering/lanes';
 import { type LaneFailures, LanesController, type LanesHost } from './rendering/lanes-controller';
 import * as Leaves from './rendering/leaves';
@@ -178,7 +178,7 @@ import * as MonthDay from './utils/month-day';
 import * as MonthLineFit from './utils/month-line-fit';
 import { noticeTime } from './utils/notice-time';
 import { isOnNow, nowAndNext } from './utils/now-next';
-import { isNoted } from './utils/open-dialogs';
+import { dialogsAbove, isNoted } from './utils/open-dialogs';
 import * as Paging from './utils/paging';
 import * as PersonPictures from './utils/person-pictures';
 import { refuseStalePresses } from './utils/press-focus';
@@ -2381,6 +2381,7 @@ class CalendarCardPro extends LitElement {
       momentForDays: (now) => this._nextDay.momentForDays(now),
       momentInMode: (now, config) => this._nextDay.momentInMode(now, config),
       drawsDay: () => this._day.dayDrawn !== null,
+      inUse: () => this._inUse(),
       effectiveConfig: () => this.effectiveConfig,
       effectiveConfigCache: () => this._effectiveConfigCache,
       effectiveLanguage: () => this.effectiveLanguage,
@@ -3049,10 +3050,28 @@ class CalendarCardPro extends LitElement {
     owesReturn: () => this._choosing !== null && DeviceChoices.leavesOut(this._choosing),
   });
 
-  /** Whether a dialog the card opens keeps it, or the card it is the full size of, from returning. */
+  /**
+   * Whether a dialog the card opens keeps it, or the card it is the full size of, from returning, or
+   * Grid's all-day band from changing its rows (`GridController.bandAt`).
+   */
   private get _tellsDialogs(): boolean {
     const root = this.getRootNode();
-    return this._idleReturn.looksAfter || (root instanceof ShadowRoot && isNoted(root.host));
+    return (
+      this._idleReturn.looksAfter ||
+      EventUtils.retiresAllDay(this.config) ||
+      (root instanceof ShadowRoot && isNoted(root.host))
+    );
+  }
+
+  /**
+   * Whether somebody has something of the card in hand: a press on it, an event being written where
+   * it was dropped, the keyboard's focus on an all-day event, or a dialog open above it.
+   */
+  private _inUse(): boolean {
+    if (this._activePointerId !== null || this._edits.newShown !== null) return true;
+    const focused = this._focusedInCard();
+    if (focused?.closest('.grid-banner') && isFocusVisible(focused)) return true;
+    return dialogsAbove(this).length > 0;
   }
 
   /**
@@ -3752,7 +3771,7 @@ class CalendarCardPro extends LitElement {
 
   /**
    * One-shot timer for the next moment a timed event starts or ends, or `allday_expires_at`
-   * retires an all-day one, held in list and column view and in a grid without its now line,
+   * retires an all-day one, held in list, column and month view and in a grid without its now line,
    * and the instant it is set for.
    *
    * Those views otherwise repaint only when something they draw changes, so an event could keep
@@ -6606,7 +6625,7 @@ class CalendarCardPro extends LitElement {
     // An armed timer computed from these same events is still right until it fires: no
     // boundary lies between the moment it was computed and the one it waits for, and a
     // later moment cannot add one. So the renders in between skip the scan.
-    const next =
+    const boundary =
       wanted &&
       this._nowBoundaryTimerId !== null &&
       this._nowBoundaryEvents === events &&
@@ -6617,6 +6636,11 @@ class CalendarCardPro extends LitElement {
         : wanted
           ? EventUtils.nextEventBoundary(events, Date.now(), config)
           : null;
+    // While Grid's band waits for a hand or a dialog to go, it is asked about again each minute.
+    const next =
+      wanted && this._grid.bandWaits
+        ? Math.min(boundary ?? Infinity, Date.now() + Constants.TIMING.NOW_LINE_INTERVAL)
+        : boundary;
 
     if (next === null) {
       this._stopNowBoundaryTimer();
@@ -12682,6 +12706,7 @@ class CalendarCardPro extends LitElement {
           ),
           this._dayPresses.hours !== 'card',
           this._lanes.namedLanes(lanes),
+          this._grid.bandAt(this._shownEvents, this.effectiveConfig),
         );
       }
 

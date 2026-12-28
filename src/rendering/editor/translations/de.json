@@ -901,7 +901,7 @@
   "entity.starts_before": "Beginnt vor",
   "entity.starts_before.helper": "Liegt diese Uhrzeit vor der unter „Beginnt um oder nach“ eingestellten Uhrzeit, reicht der Zeitraum über Mitternacht hinaus.",
   "entity.allday_expires_at": "Ganztägige Termine enden um",
-  "entity.allday_expires_at.helper": "Wann die ganztägigen Termine dieses Kalenders an ihrem letzten Tag nicht mehr als bevorstehend gelten. Nur solange vergangene Termine ausgeblendet sind.",
+  "entity.allday_expires_at.helper": "Ab wann die ganztägigen Termine dieses Kalenders an ihrem letzten Tag als vergangen gelten: Sie verschwinden, wo vergangene Termine ausgeblendet sind, und werden abgedunkelt, wo sie angezeigt werden.",
   "entity.days_of_week": "Wochentage",
   "entity.days_of_week.option.inherit.label": "Jeden Tag",
   "entity.days_of_week.option.weekdays.label": "Jeden Tag außer am Wochenende",

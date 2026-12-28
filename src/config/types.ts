@@ -2202,8 +2202,8 @@ export interface CalendarEventData {
    * consulted. Removing it from those two therefore breaks no test — it records provenance
    * there, not behavior, and the alternative is a flag that lies about half its subjects.
    *
-   * Carried into the display copies alongside `_isMultiDaySegment` for symmetry, though
-   * only the expiry filter reads it today — that filter runs before the copies are built.
+   * Carried into the display copies, whose all-day look has to follow the same rule where past
+   * events are shown (`EventUtils.allDayOverAt`).
    */
   _splitFromTimedEvent?: boolean;
   /**
@@ -2211,9 +2211,17 @@ export interface CalendarEventData {
    * bar across its days: an all-day event, or a timed one it draws as a banner. The model splits
    * it as List does, and each day of it is then past only once the whole event is, read from
    * `_sourceEnd`, as a bar's days are, so a day's panel and the narrow day list hold what the
-   * day's cell draws under `show_past_events: false`. Read by the past-event filter only.
+   * day's cell draws under `show_past_events: false`. Where past events are shown, a day drawn as
+   * past stays its own but for its calendar's `allday_expires_at`, which counts on the event's
+   * last day alone (`EventUtils.allDayOverAt`).
    */
   _pastAsWhole?: boolean;
+  /**
+   * The `allday_expires_at` of every copy `filter_duplicates` collapsed into this all-day row, set
+   * where they differ: the row is over once the last copy is (`EventUtils.allDayOverAt`). Unlike
+   * `_mergedFrom`, a merge within one calendar listed twice sets it too.
+   */
+  _expiresAt?: ReadonlyArray<string | undefined>;
   /**
    * Where the event came in the list Home Assistant sent, stamped by `processEvents`. Only for a
    * calendar listed more than once, `groupEventsByDay` puts that calendar's events back in this

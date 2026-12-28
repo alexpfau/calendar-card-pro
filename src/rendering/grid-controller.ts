@@ -70,6 +70,8 @@ export interface GridHost {
   /** The card itself. */
   element(): HTMLElement;
   hass(): Types.Hass | undefined;
+  /** Whether somebody has something of the card in hand, or open above it. */
+  inUse(): boolean;
   isConnected(): boolean;
   measureTitleScroll(titles?: Iterable<HTMLElement>): void;
   renderRoot(): HTMLElement | DocumentFragment;
@@ -180,6 +182,33 @@ export class GridController {
    */
   nowLineTimerId: number | null = null;
   nowLineDayKey: string | null = null;
+
+  /** The moment the all-day band's rows were last decided for. */
+  private _bandAt: number | null = null;
+
+  /** Whether an event ended or was over since, and the band waits to be laid out for it. */
+  bandWaits = false;
+
+  /**
+   * The moment the all-day band's rows are decided for, on a card whose calendars retire all-day
+   * events during the day: now, but the last one still while somebody has the card in hand or an
+   * event's details open, so none changes its place under a finger. What is over is dimmed either way.
+   *
+   * @param events - The events drawn
+   * @param config - Card configuration, resolved for grid view
+   * @returns Epoch milliseconds, or undefined on any other card
+   */
+  bandAt(events: ReadonlyArray<Types.CalendarEventData>, config: Types.Config): number | undefined {
+    this.bandWaits = false;
+    if (!EventUtils.retiresAllDay(config)) return undefined;
+    const now = Date.now();
+    if (this._bandAt === null || !this._host.inUse()) this._bandAt = now;
+    else {
+      const next = EventUtils.nextEventBoundary(events, this._bandAt, config);
+      this.bandWaits = next !== null && next <= now;
+    }
+    return this._bandAt;
+  }
 
   /**
    * Whether the card is currently drawing a now line that needs repainting.

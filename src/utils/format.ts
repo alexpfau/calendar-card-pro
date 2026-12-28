@@ -862,8 +862,9 @@ export function formatDayOfEvent(day: number, days: number, language: string): s
  * reads "tomorrow". An event with no duration is its own last moment. An all-day event's end
  * date is exclusive, so its last moment falls on the date before.
  *
- * "Ended" is `isEventPast`'s, so a row counts up exactly when it is drawn as past: a timed event
- * once its end instant has gone by, an all-day one from the date after its last.
+ * "Ended" is `isEventPast`'s, so a row counts up when it is drawn as past: a timed event once its
+ * end instant has gone by, an all-day one from the date after its last. One that is over earlier,
+ * by its calendar's `allday_expires_at`, counts nothing that day: it is counted in dates.
  *
  * @param event Calendar event
  * @param now The instant to read it at

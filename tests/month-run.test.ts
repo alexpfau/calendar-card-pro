@@ -832,6 +832,23 @@ describe('a month held beside the page', () => {
     expect(over()).toBe(true);
   });
 
+  it('dims an all-day event that is over at its set time', async () => {
+    vi.setSystemTime(new Date('2027-01-18T08:58:00Z'));
+    lab.ben = [{ summary: 'Glass', start: { date: '2027-01-18' }, end: { date: '2027-01-19' } }];
+    const bins = { entity: 'calendar.ben', allday_expires_at: '09:00' };
+    const card = await mount({}, 900, {
+      profiles: [CONFIG.profiles[0], { id: 'ben', name: 'Ben', calendars: [bins] }],
+    });
+    scroll(card, '2027-02-01');
+    await settle(card, REST);
+    const over = () => words(dayOf(card, '2027-01-18').querySelector('.past-event'));
+    expect(over()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    card.requestUpdate();
+    await settle(card);
+    expect(over()).toContain('Glass');
+  });
+
   it('says nothing of its days where it could not be loaded, and keeps what it has', async () => {
     const card = await mount();
     lab.answers = false;

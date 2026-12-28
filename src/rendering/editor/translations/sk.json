@@ -900,7 +900,7 @@
   "entity.starts_before": "Začína pred",
   "entity.starts_before.helper": "Ak je tento čas skorší ako čas v poli „Začína od“, časový interval prechádza cez polnoc.",
   "entity.allday_expires_at": "Celodenné udalosti končia o",
-  "entity.allday_expires_at.helper": "Kedy celodenné udalosti z tohto kalendára v posledný deň prestanú platiť za nadchádzajúce. Len keď sú minulé udalosti skryté.",
+  "entity.allday_expires_at.helper": "Odkedy sa celodenné udalosti z tohto kalendára v posledný deň považujú za minulé: zmiznú tam, kde sú minulé udalosti skryté, a stlmia sa tam, kde sa zobrazujú.",
   "entity.days_of_week": "Dni v týždni",
   "entity.days_of_week.option.inherit.label": "Každý deň",
   "entity.days_of_week.option.weekdays.label": "Každý deň okrem víkendu",

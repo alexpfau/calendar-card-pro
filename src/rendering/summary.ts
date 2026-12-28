@@ -166,7 +166,7 @@ function renderSnippet(
       : null;
   // What stands once is over when the whole of it is, on whichever of its days it stands.
   const unseen = once?.at === 'away' || once?.at === 'later';
-  const isPast = once ? Presentation.isEventPast(wholeOf(event)) : presentation.isPastEvent;
+  const isPast = once ? Presentation.isEventPast(wholeOf(event), config) : presentation.isPastEvent;
   const names = Presentation.lineNames(event, presentation);
   const { labels, titleColor } = EventLine.lineLabels(
     event,
@@ -370,19 +370,22 @@ function isAppointment(event: Types.CalendarEventData): boolean {
  * Where Now & Next says what is on, the appointment that comes next keeps the place.
  *
  * @param events - The day's events as they are drawn, those of more than a week last
+ * @param config - Card configuration, resolved for List
  * @param hass - Home Assistant, whose registry names Google's Birthdays calendar
  * @param shownAbove - Whether Now & Next says an event
  * @returns The order
  */
 export function placesOf(
   events: ReadonlyArray<Types.CalendarEventData>,
+  config: Types.Config,
   hass?: Types.Hass | null,
   shownAbove?: SummaryDays['shownAbove'],
 ): SummaryOrder {
   let next = -1;
   let starts = Infinity;
   events.forEach((event, at) => {
-    if (!isAppointment(event) || Presentation.isEventPast(event) || shownAbove?.(event)) return;
+    if (!isAppointment(event) || Presentation.isEventPast(event, config) || shownAbove?.(event))
+      return;
     const start = Zone.parse(event.start.dateTime!).getTime();
     if (start < starts) [next, starts] = [at, start];
   });
@@ -478,7 +481,7 @@ export function renderSummaryCell(
       .calendarCardSummary=${wordsOf(
         day,
         count,
-        placesOf(events, hass, summary.shownAbove),
+        placesOf(events, config, hass, summary.shownAbove),
         ended,
         language,
         hass,

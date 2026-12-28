@@ -17,9 +17,10 @@
  *
  * - It reads the event's **last** day, so a multi-day all-day event retires on the morning
  *   it ends rather than the morning it began.
- * - It does nothing while `show_past_events` is on, because that option decides *whether*
+ * - It hides nothing while `show_past_events` is on, because that option decides *whether*
  *   past events are shown and this one decides *when* an event becomes past. Two
- *   independent visibility rules over the same events is a card nobody can predict.
+ *   independent visibility rules over the same events is a card nobody can predict. What it
+ *   does there, dimming the event, is `allday-over.test.ts`'s.
  * - It leaves timed events alone, which already have an end instant and already expire.
  * - An unparseable value falls back to the default rather than to never, so a typo leaves
  *   the card behaving as though the option were absent.

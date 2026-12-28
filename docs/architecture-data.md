@@ -438,7 +438,11 @@ The card arms one refresh timer (`startRefreshTimer`) and reconciles four displa
   (`ViewConfig.loadConfig`).
 - **Event boundary** (`_syncNowBoundaryTimer`, `nextEventBoundary`). In list, column, and grid
   without its now line: repaints at the next start or end of a timed event, or the moment
-  `allday_expires_at` retires an all-day one. Never loads.
+  `allday_expires_at` retires an all-day one, which is gone or dimmed from then on
+  (`EventUtils.allDayOverAt`). Never loads. In Grid such an event also gives its row in a full
+  all-day band to one still on (`giveWay` in `rendering/grid.ts`), but not while somebody has the
+  card in hand or a dialog open over it: `GridController.bandAt` then keeps the last moment the rows
+  were decided for, and this timer asks again each minute.
 - **Clock** (`_syncClockTimer`). Without a now line: repaints for countdowns, time left, progress
   bars and the day change, asking each event's own countdown options
   (`Presentation.movingCountdownWords`), so a calendar's setting starts or stops the minute tick.

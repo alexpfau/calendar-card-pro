@@ -744,6 +744,33 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     expect(mores(card)).toEqual(['0/3 +4 more', '1/2 +1 more']);
   });
 
+  it('leaves the to-dos where they are as an all-day event that is over gives its row up', async () => {
+    const today = (calendar: string, summary: string) => ({
+      calendar,
+      summary,
+      start: { date: '2026-06-17' },
+      end: { date: '2026-06-18' },
+    });
+    moreEvents = [
+      ...['Glass', 'Metal', 'Paper'].map((summary) => today(ANNA, summary)),
+      today(BEN, 'Visitors'),
+    ];
+    const card = await mount({
+      entities: [{ entity: ANNA, allday_expires_at: '11:00' }, BEN],
+      time_grid: { allday_band_max_rows: 3 },
+    });
+    const banners = () => $$(card, '.grid-banner-title').map(text);
+    const before = { pills: pills(card), mores: mores(card) };
+    expect(banners()).toEqual(['Camp', 'Glass', 'Metal']);
+    expect(before.pills).toEqual(['3/1 Pack the swim bag']);
+
+    vi.setSystemTime(new Date('2026-06-17T11:00:00Z'));
+    card.requestUpdate();
+    await play(card);
+    expect(banners()).toEqual(['Camp', 'Glass', 'Visitors']);
+    expect({ pills: pills(card), mores: mores(card) }).toEqual(before);
+  });
+
   it('keeps the counts of events and of to-dos in the order of the days, whichever comes or goes', async () => {
     const fairs = (day: number, count: number) =>
       Array.from({ length: count }, (_, index) => ({

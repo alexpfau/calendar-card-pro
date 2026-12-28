@@ -899,7 +899,7 @@
   "entity.starts_before": "Prasideda prieš",
   "entity.starts_before.helper": "Jei laikas ankstesnis nei nurodytas lauke „Prasideda nuo“, laiko intervalas apima vidurnaktį.",
   "entity.allday_expires_at": "Visos dienos įvykiai baigiasi",
-  "entity.allday_expires_at.helper": "Kada šio kalendoriaus visos dienos įvykiai paskutinę savo dieną nustoja būti laikomi būsimais. Galioja tik tada, kai praėję įvykiai paslėpti.",
+  "entity.allday_expires_at.helper": "Nuo kada šio kalendoriaus visos dienos įvykiai paskutinę savo dieną laikomi praėjusiais: jie dingsta ten, kur praėję įvykiai paslėpti, ir pritemdomi ten, kur jie rodomi.",
   "entity.days_of_week": "Savaitės dienos",
   "entity.days_of_week.option.inherit.label": "Kiekvieną dieną",
   "entity.days_of_week.option.weekdays.label": "Kiekvieną dieną, išskyrus savaitgalį",

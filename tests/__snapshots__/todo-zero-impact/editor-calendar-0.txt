@@ -1066,7 +1066,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-entry_0_calendar_allday_expires_at" hidden="">
                 #comment "?lit$#$"
-                #text "When this calendar’s all-day events stop counting as upcoming on their last day. Only while past events are hidden."
+                #text "When this calendar’s all-day events count as over on their last day: gone where past events are hidden, dimmed where they are shown."
               #text "\n            "
             #comment ""
             #comment ""

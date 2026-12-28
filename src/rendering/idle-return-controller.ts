@@ -436,7 +436,7 @@ export class IdleReturnController {
 }
 
 /** Whether focus shows on an element, as the keyboard's does and a tap's does not. */
-function isFocusVisible(element: Element): boolean {
+export function isFocusVisible(element: Element): boolean {
   try {
     return element.matches(':focus-visible');
   } catch {

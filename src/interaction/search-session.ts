@@ -427,7 +427,12 @@ export class SearchSession implements SearchSource {
             : '',
         },
         start: start.getTime(),
-        end: end.getTime(),
+        end: endPoint.date
+          ? EventUtils.allDayOverAt(
+              { ...event, start: startPoint, end: endPoint },
+              host.viewConfig,
+            ).getTime()
+          : end.getTime(),
         day,
         monthKey: startDay.slice(0, 7),
         month: cached(months, startDay.slice(0, 7), () => Paging.monthHeading(start, language)),

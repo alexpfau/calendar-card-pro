@@ -899,7 +899,7 @@
   "entity.starts_before": "Algab enne",
   "entity.starts_before.helper": "Kui see kellaaeg on varasem kui väljal „Algab alates“ määratud, ulatub ajavahemik üle südaöö.",
   "entity.allday_expires_at": "Terve päeva sündmused aeguvad kell",
-  "entity.allday_expires_at.helper": "Millal selle kalendri terve päeva sündmusi ei loeta nende viimasel päeval enam eelseisvaks. Ainult siis, kui möödunud sündmused on peidetud.",
+  "entity.allday_expires_at.helper": "Millest alates loetakse selle kalendri terve päeva sündmused nende viimasel päeval möödunuks: need kaovad seal, kus möödunud sündmused on peidetud, ja tuhmuvad seal, kus neid näidatakse.",
   "entity.days_of_week": "Nädalapäevad",
   "entity.days_of_week.option.inherit.label": "Iga päev",
   "entity.days_of_week.option.weekdays.label": "Iga päev peale nädalavahetuse",

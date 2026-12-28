@@ -154,6 +154,9 @@ time_grid:
 - **A banner** shows a label and a title, and with [`show_duration`](/features/event-content#event-duration) how long it is.
 - **A [to-do](/features/todos#on-calendar-days)** without a time takes a row there too.
 - **On one day with [lanes](/features/lanes),** each lane has its own.
+- **One that is over early,** by its calendar's
+  [`allday_expires_at`](/features/filtering#retiring-all-day-events-during-the-day), is dimmed from then on. On a full day it
+  goes into "+2 more", and one still on takes its row. An event over several days keeps its row.
 
 ### Long Timed Events as Banners
 
