@@ -356,7 +356,7 @@ describe('the touch that opened it', () => {
       .dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
     await el.updateComplete;
     await Promise.resolve();
-    const notes = root.querySelector('textarea.notes');
+    const notes = root.querySelector('textarea.notes:not([hidden])');
     expect(notes).not.toBeNull();
     expect(root.activeElement).toBe(notes);
   });
@@ -1952,7 +1952,7 @@ describe('an event that counts its years', () => {
   const sent = ({ writes }: Opened) =>
     writes()[0].event as { summary: string; description: string };
   const editNotes = async (popover: Opened, words: string) => {
-    if (!popover.root.querySelector('textarea.notes')) {
+    if (!popover.root.querySelector('textarea.notes:not([hidden])')) {
       await popover.press(popover.root.querySelector('.cell.notes')!);
     }
     await popover.type('textarea.notes', words);
@@ -2907,7 +2907,8 @@ describe('its fields, in a to-do’s order', () => {
       rows: Array.from(root.querySelector('.panel-body')!.children)
         .filter((el) => el.matches('.group, .cell'))
         .map(name),
-      tile: Array.from(root.querySelector('.group > .stack > .joined')!.children).map(name),
+      // Not the notes' field, which waits hidden under their text.
+      tile: Array.from(root.querySelectorAll('.group > .stack > .joined > :not([hidden])'), name),
     };
   };
 
@@ -3279,10 +3280,43 @@ describe('links', () => {
       .querySelector<HTMLAnchorElement>('.notes a')!
       .addEventListener('click', (ev) => ev.preventDefault());
     await press(root.querySelector('.notes a')!);
-    expect(root.querySelector('textarea.notes')).toBeNull();
+    expect(root.querySelector('textarea.notes:not([hidden])')).toBeNull();
 
     await press(root.querySelector('.notes')!);
-    expect(root.querySelector<HTMLTextAreaElement>('textarea.notes')?.value).toBe(description);
+    expect(root.querySelector<HTMLTextAreaElement>('textarea.notes:not([hidden])')?.value).toBe(
+      description,
+    );
+  });
+
+  it('keeps the notes’ field under their text, for Undo in it, and reads what was typed as written', async () => {
+    const { el, root, type, press, writes } = await open({
+      entry: { ...SWIM, description: 'Bring\r\ngoggles' },
+      display: { title: 'Swim', location: '', description: 'Bring\r\ngoggles' },
+    });
+    const field = root.querySelector<HTMLTextAreaElement>('textarea.notes')!;
+    expect(field.hidden).toBe(true);
+    await press(root.querySelector('.notes')!);
+    expect([field.hidden, field.value, root.activeElement]).toEqual([
+      false,
+      'Bring\ngoggles',
+      field,
+    ]);
+    const TYPED = 'Bring\ngoggles, https://example.org/r?id=2&copy=1 and <https://example.org/b>';
+    await type('textarea.notes', TYPED);
+    field.dispatchEvent(new Event('blur'));
+    await el.updateComplete;
+    expect(root.querySelector('textarea.notes')).toBe(field);
+    expect(field.hidden).toBe(true);
+    const lines = root.querySelector('.notes .lines')!;
+    expect(lines.textContent).toBe(TYPED.replace('\n', '\r\n'));
+    expect(Array.from(lines.querySelectorAll('a'), (link) => link.getAttribute('href'))).toEqual([
+      'https://example.org/r?id=2&copy=1',
+      'https://example.org/b',
+    ]);
+    save(el);
+    await vi.waitFor(() => expect(writes()).toHaveLength(1));
+    // The line break is the one it came with.
+    expect(writes()[0].event).toMatchObject({ description: TYPED.replace('\n', '\r\n') });
   });
 
   it('links the location of an event it may not change', async () => {
@@ -3709,7 +3743,7 @@ describe('a panel taller than the screen', () => {
       expect(shrinking()).toEqual([]);
 
       await press(root.querySelector('.notes')!);
-      holds('textarea.notes');
+      holds('textarea.notes:not([hidden])');
       expect(shrinking()).toEqual([]);
 
       await press(button('Delete'));
@@ -4108,7 +4142,9 @@ describe('the keyboard', () => {
     expect(edit.getAttribute('aria-label')).toBe('Edit: Notes');
     edit.click();
     await el.updateComplete;
-    expect(root.querySelector<HTMLTextAreaElement>('textarea.notes')?.value).toBe('Bring goggles');
+    expect(root.querySelector<HTMLTextAreaElement>('textarea.notes:not([hidden])')?.value).toBe(
+      'Bring goggles',
+    );
   });
 });
 
@@ -5049,15 +5085,15 @@ describe('a press that leaves a field', () => {
     pointer(add, 'pointerdown');
     notes.dispatchEvent(new Event('blur'));
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBe(notes);
+    expect(root.querySelector('textarea.notes:not([hidden])')).toBe(notes);
     // Let go, the press is not over until its click: a browser may look again for what was
     // pressed as it comes up.
     pointer(add, 'pointerup');
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBe(notes);
+    expect(root.querySelector('textarea.notes:not([hidden])')).toBe(notes);
 
     await press(add);
-    expect(root.querySelector('textarea.notes')).toBeNull();
+    expect(root.querySelector('textarea.notes:not([hidden])')).toBeNull();
     expect(root.querySelector('.notes')?.textContent).toContain('Bring the book');
     await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
     expect(writes()[0].event).toMatchObject({ summary: 'Piano', description: 'Bring the book' });
@@ -5074,10 +5110,10 @@ describe('a press that leaves a field', () => {
       add.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, composed: true, detail: 1 }));
       notes.dispatchEvent(new Event('blur'));
       await el.updateComplete;
-      expect(root.querySelector('textarea.notes')).toBe(notes);
+      expect(root.querySelector('textarea.notes:not([hidden])')).toBe(notes);
       click(add);
       await el.updateComplete;
-      expect(root.querySelector('textarea.notes')).toBeNull();
+      expect(root.querySelector('textarea.notes:not([hidden])')).toBeNull();
       await vi.waitFor(() => expect(writes()).toHaveLength(1));
     },
   );
@@ -5089,10 +5125,10 @@ describe('a press that leaves a field', () => {
     notes.dispatchEvent(new Event('blur'));
     pointer(panel, 'pointerup');
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBe(notes);
+    expect(root.querySelector('textarea.notes:not([hidden])')).toBe(notes);
     click(panel);
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBeNull();
+    expect(root.querySelector('textarea.notes:not([hidden])')).toBeNull();
   });
 
   it("holds through another pointer's press, which this one's release still ends", async () => {
@@ -5109,12 +5145,12 @@ describe('a press that leaves a field', () => {
     pointer(panel, 'pointerup', finger);
     click(panel);
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBe(notes);
+    expect(root.querySelector('textarea.notes:not([hidden])')).toBe(notes);
 
     pointer(add, 'pointerup');
     click(add);
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBeNull();
+    expect(root.querySelector('textarea.notes:not([hidden])')).toBeNull();
   });
 
   it('holds nothing for the middle or the right button, which end in no click', async () => {
@@ -5122,7 +5158,7 @@ describe('a press that leaves a field', () => {
     pointer(button('Add'), 'pointerdown', { button: 1 });
     notes.dispatchEvent(new Event('blur'));
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBeNull();
+    expect(root.querySelector('textarea.notes:not([hidden])')).toBeNull();
 
     // Nothing waits on it either: a press into the description again keeps it.
     await press(root.querySelector('.notes')!);
@@ -5131,7 +5167,7 @@ describe('a press that leaves a field', () => {
     pointer(again, 'pointerup');
     click(again);
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBe(again);
+    expect(root.querySelector('textarea.notes:not([hidden])')).toBe(again);
   });
 
   it('follows a press to its end outside the popover, over a dialog opened above it', async () => {
@@ -5142,7 +5178,7 @@ describe('a press that leaves a field', () => {
     pointer(above, 'pointerup');
     click(above);
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBeNull();
+    expect(root.querySelector('textarea.notes:not([hidden])')).toBeNull();
   });
 
   it('keeps a field open that the focus came back to before the press ended', async () => {
@@ -5154,7 +5190,7 @@ describe('a press that leaves a field', () => {
     pointer(panel, 'pointerup');
     click(panel);
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBe(notes);
+    expect(root.querySelector('textarea.notes:not([hidden])')).toBe(notes);
   });
 
   it('gives a location its map back only once the press that left it ends', async () => {
@@ -5180,7 +5216,7 @@ describe('a press that leaves a field', () => {
     const { el, root, notes } = await describing();
     notes.dispatchEvent(new Event('blur'));
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBeNull();
+    expect(root.querySelector('textarea.notes:not([hidden])')).toBeNull();
   });
 
   it('takes a key for the end of a press no click followed, such as a finger held long', async () => {
@@ -5192,7 +5228,7 @@ describe('a press that leaves a field', () => {
     );
     notes.dispatchEvent(new Event('blur'));
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBeNull();
+    expect(root.querySelector('textarea.notes:not([hidden])')).toBeNull();
   });
 });
 

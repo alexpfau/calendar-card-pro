@@ -1656,7 +1656,7 @@ export function itemSession(
                           if (draft.description === undefined) draftedFrom = shown.description;
                           draft = { ...draft, description: value };
                         },
-                        { typed: typedNotes },
+                        { typed: typedNotes && !holdsMarkup(session, notesOf(row) ?? '') },
                       )
                     : shown.description
                       ? html`<div class="cell notes" dir="auto">
@@ -2717,6 +2717,22 @@ function drawPieces(
       ? html`<a href=${piece.href} target="_blank" rel="noopener noreferrer">${piece.text}</a>`
       : html`${piece.text}`,
   )}`;
+}
+
+/**
+ * Whether notes read otherwise than they are written: markup in them is taken out, and their
+ * character references are read. Such notes are read so while they are edited, too.
+ *
+ * @param session - The host's session
+ * @param text - The notes as stored
+ * @returns Whether they do
+ */
+function holdsMarkup(session: Session, text: string): boolean {
+  const read = session.kit
+    .linkText(text)
+    .map((piece) => piece.text)
+    .join('');
+  return read.replace(/\s/g, '') !== text.replace(/\s/g, '');
 }
 
 /**

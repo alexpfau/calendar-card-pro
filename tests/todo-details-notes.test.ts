@@ -173,9 +173,18 @@ describe('a to-do’s notes in its details', () => {
     expect(notesIn(root)).toBe('Two coats');
   });
 
-  it('reads notes typed here as written, and stored ones without their markup', async () => {
-    const { at, root, edit, field, type, draw, press } = await open('f6');
+  it('reads notes stored with markup without it, edited too', async () => {
+    const { root, edit, type, draw } = await open('f6');
     expect(notesIn(root)).toBe('Bring the ladder');
+    const box = await edit();
+    await type('textarea.notes', 'Bring the <b>ladder</b> &amp; Ben');
+    box.blur();
+    await draw();
+    expect(notesIn(root)).toBe('Bring the ladder & Ben');
+  });
+
+  it('reads notes typed here as written', async () => {
+    const { at, root, edit, field, type, draw, press } = await open();
     const box = await edit();
     const TYPED = `See ${MAP}?a=2&copy=1 and <${MAP}>`;
     await type('textarea.notes', TYPED);
@@ -190,7 +199,7 @@ describe('a to-do’s notes in its details', () => {
     expect(field()).toBe(box);
     box.blur();
     await press('Save');
-    expect(updates(at)).toEqual([{ item: 'f6', description: TYPED }]);
+    expect(updates(at)).toEqual([{ item: 'f1', description: TYPED }]);
   });
 
   it('keeps a draft, its field and its focus through a list update, and saves it', async () => {

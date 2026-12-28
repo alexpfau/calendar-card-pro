@@ -80,18 +80,21 @@
             <div class="joined-rule">
             #text "\n                    "
             #comment "?lit$#$"
+            #comment "?lit$#$"
             <div class="cell notes dim">
-              #text "\n            "
+              #text "\n              "
               <button class="btn reveal" aria-label="Edit: Notes">
-                #text "\n              "
+                #text "\n                "
                 #comment "?lit$#$"
                 #text "Edit"
-                #text "\n            "
-              #text "\n            "
+                #text "\n              "
+              #text "\n              "
               <span class="lines">
                 #comment "?lit$#$"
                 #text "Notes"
-              #text "\n          "
+              #text "\n            "
+            <textarea class="cell notes" rows="3" hidden="" aria-label="Notes" placeholder="Notes">
+              @value ""
             #comment "?"
             #text "\n          "
           #text "\n        "

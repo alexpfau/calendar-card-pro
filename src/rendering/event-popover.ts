@@ -226,6 +226,20 @@ function fitHeight(box: HTMLTextAreaElement | null): void {
  */
 const ownDirection = (text: string) => (text ? 'auto' : nothing);
 
+/**
+ * Whether a text reads otherwise than it is written: markup in it is taken out, and its character
+ * references are read.
+ *
+ * @param text - The text
+ * @param read - What it reads as (`linkText`)
+ * @returns Whether it does
+ */
+const holdsMarkup = (text: string, read: ReadonlyArray<{ text: string }>): boolean =>
+  read
+    .map((piece) => piece.text)
+    .join('')
+    .replace(/\s/g, '') !== text.replace(/\s/g, '');
+
 /** What makes a text more than its punctuation. */
 const WORD = /[\p{L}\p{N}]/u;
 
@@ -3103,7 +3117,7 @@ export class EventPopover extends Shell.PopoverShell {
           rows=${written.split('\n').length}
           dir=${ownDirection(text)}
           ?hidden=${read}
-          .value=${written}
+          .value=${read ? Model.oneBreakEach(this._draft?.location ?? '') : written}
           placeholder=${this._t('location')}
           aria-label=${this._t('location')}
           @focus=${enter}
@@ -3114,7 +3128,7 @@ export class EventPopover extends Shell.PopoverShell {
           class="plain"
           dir=${ownDirection(text)}
           ?hidden=${read}
-          .value=${text}
+          .value=${read ? (this._draft?.location ?? '') : text}
           placeholder=${this._t('location')}
           aria-label=${this._t('location')}
           @focus=${enter}
@@ -3153,9 +3167,10 @@ export class EventPopover extends Shell.PopoverShell {
     const read = ev.currentTarget as Element;
     const text = read.querySelector('.lines');
     const stored = this._draft?.[cell] ?? '';
-    // Shown other than stored, as with a replacement or markup, a place in it is none in the field.
+    // Shown other than stored, as with a replacement or markup, a place in it is none in the field;
+    // a year's marker after it leaves it one.
     const at =
-      ev.detail > 0 && !pressed.closest('button') && text?.textContent === stored
+      ev.detail > 0 && !pressed.closest('button') && text && stored.startsWith(text.textContent!)
         ? caretOffset(text, ev.clientX, ev.clientY, titleDirection)
         : undefined;
     // A field counts each line break as one character, however it is stored.
@@ -3294,56 +3309,74 @@ export class EventPopover extends Shell.PopoverShell {
    */
   private _notesHeight?: number;
 
+  /**
+   * Whether the notes shown were typed here, so they are read as written: what looks like markup is
+   * what somebody wrote. Notes stored with markup are read without it, edited too.
+   */
+  private get _notesTyped(): boolean {
+    const [now, stored] = [this._draft, this._original].map(
+      (each) => EventAge.splitNotes(each?.description ?? '').body,
+    );
+    return now !== stored && !holdsMarkup(stored, Links.linkText(stored));
+  }
+
   private _renderDescription(): TemplateResult | typeof nothing {
     const text = this._displayed('description');
-    if (!this._editable || this._editing !== 'description') {
-      if (!text && !this._editable) return nothing;
-      const pieces = Links.linkText(text);
-      const enter = (ev: MouseEvent) => this._editBeside(ev, 'description', 'textarea.notes');
-      // The text stays text, so its links are links to every reader. A press beside them edits
-      // it; the keyboard reaches the same through a button that shows once it has focus.
-      return this._editable
-        ? html`<div
-            class="cell notes ${text ? '' : 'dim'}"
-            style=${this._notesHeight ? `max-height:${this._notesHeight}px;overflow-y:auto` : nothing}
-            ${this._notesHeight ? fadeEdges({ axis: 'y', name: this._card('eventNotes') }) : nothing}
-            @click=${enter}
-          >
-            <button
-              class="btn reveal"
-              aria-label=${`${this._t('edit')}: ${this._card('eventNotes')}`}
-            >
-              ${this._t('edit')}
-            </button>
-            <span class="lines" dir=${ownDirection(text)}
-              >${text ? this._pieces(pieces) : this._card('eventNotes')}</span
+    const read = this._editing !== 'description';
+    const name = this._card('eventNotes');
+    if (!this._editable) {
+      return text
+        ? html`<div class="cell notes">
+            <span class="lines" dir="auto"
+              >${this._lock('description')}${this._pieces(Links.linkText(text))}</span
             >
           </div>`
-        : html`<div class="cell notes">
-            <span class="lines" dir="auto"
-              >${this._lock('description')}${this._pieces(pieces)}</span
-            >
-          </div>`;
+        : nothing;
     }
-    return html`<textarea
-      class="cell notes"
-      dir=${ownDirection(text)}
-      rows="3"
-      aria-label=${this._card('eventNotes')}
-      .value=${text}
-      placeholder=${this._card('eventNotes')}
-      @focus=${() => this._enterCell('description')}
-      @blur=${(ev: Event) => {
-        this._notesHeight = (ev.target as HTMLElement).offsetHeight;
-        this._leaveCell('description');
-      }}
-      @input=${(ev: Event) => {
-        // The year says what stands here from now on, whatever its field held.
-        this._yearNotes = undefined;
-        this._yearTyped = undefined;
-        this._update({ description: (ev.target as HTMLTextAreaElement).value });
-      }}
-    ></textarea>`;
+    const pieces = () => (this._notesTyped ? Links.linkPlainText(text) : Links.linkText(text));
+    const stored = this._draft?.description ?? '';
+    // The text stays text, so its links are links to every reader. A press beside them edits it;
+    // the keyboard reaches the same through a button that shows once it has focus. Its field stays
+    // under it, hidden, so that Undo in it still takes back what was typed there.
+    return html`${
+        read
+          ? html`<div
+              class="cell notes ${text ? '' : 'dim'}"
+              style=${this._notesHeight ? `max-height:${this._notesHeight}px;overflow-y:auto` : nothing}
+              ${this._notesHeight ? fadeEdges({ axis: 'y', name }) : nothing}
+              @click=${(ev: MouseEvent) => this._editBeside(ev, 'description', 'textarea.notes')}
+            >
+              <button class="btn reveal" aria-label=${`${this._t('edit')}: ${name}`}>
+                ${this._t('edit')}
+              </button>
+              <span class="lines" dir=${ownDirection(text)}
+                >${text ? this._pieces(pieces()) : name}</span
+              >
+            </div>`
+          : nothing
+      }<textarea
+        class="cell notes"
+        dir=${ownDirection(stored)}
+        rows="3"
+        ?hidden=${read}
+        aria-label=${name}
+        .value=${Model.oneBreakEach(stored)}
+        placeholder=${name}
+        @focus=${() => this._enterCell('description')}
+        @blur=${(ev: Event) => {
+          this._notesHeight = (ev.target as HTMLElement).offsetHeight;
+          this._leaveCell('description');
+        }}
+        @input=${(ev: Event) => {
+          // The year says what stands here from now on, whatever its field held.
+          this._yearNotes = undefined;
+          this._yearTyped = undefined;
+          const { value } = ev.target as HTMLTextAreaElement;
+          this._update({
+            description: Model.keepLineBreaks(this._draft?.description ?? '', value),
+          });
+        }}
+      ></textarea>`;
   }
 
   private _pieces(pieces: Links.TextPiece[]): TemplateResult {
