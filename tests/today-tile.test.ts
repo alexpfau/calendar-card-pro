@@ -237,7 +237,12 @@ describe("Month's filled tile", () => {
     // Both fills redefine the ink their digits read inline, in the same rule as the fill, and
     // set no color of their own, which would outrank a color named for the digits.
     const shared = body.slice(body.indexOf(`${WIDE}, ${NARROW} {`)).split('}')[0];
-    expect(shared).toMatch(/--calendar-card-today-indicator-ink: #fff;/);
+    // White, and only with a color to be on: without one all of it is invalid, and the digits are the text's.
+    expect(shared).toContain(
+      '--calendar-card-today-indicator-ink: color-mix(in srgb, #fff 100%, var(--calendar-card-today-indicator-color));',
+    );
+    // The card would show through a see-through color, as white as the digits.
+    expect(shared).toMatch(/max\(l, [\d.]+\)\) \/ 1 \);/);
     expect(shared).not.toMatch(/[;{] color:/);
   });
 
