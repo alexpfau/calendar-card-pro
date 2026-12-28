@@ -544,9 +544,11 @@ export const UI = {
 
   /**
    * What Home Assistant keeps of the screen's height around a card that is as tall as it can be,
-   * in CSS pixels: its header, 56px, and 16px of padding (`utils/events-room.ts`).
+   * in CSS pixels: its header, 56px, and 16px of padding (`utils/events-room.ts`). A Sections
+   * dashboard starts its sections 16px lower.
    */
   SCREEN_CHROME: 72,
+  SECTIONS_SCREEN_CHROME: 88,
 
   /**
    * The events area a form that scrolls inside the card needs, in CSS pixels: to be drawn, and to

@@ -13,6 +13,12 @@
 
 import { UI } from '../config/constants';
 
+/** What the card says of the screen it can't have, where that is not `UI.SCREEN_CHROME`. */
+export const SCREEN_CHROME_PROPERTY = '--calendar-card-screen-chrome';
+
+/** What the screen leaves a card, inside a CSS calculation. */
+const SCREEN = `100svh - var(${SCREEN_CHROME_PROPERTY}, ${UI.SCREEN_CHROME}px)`;
+
 /**
  * The most a card without a height of its own takes, as a CSS length: a month's default height, or
  * what the screen leaves. `svh`, so a phone's sliding browser bars never change it.
@@ -21,11 +27,11 @@ import { UI } from '../config/constants';
  * @returns The length
  */
 export function screenCap(toolbar: boolean): string {
-  return `min(${UI.MONTH_CARD_HEIGHT[toolbar ? 'toolbar' : 'plain']}, 100svh - ${UI.SCREEN_CHROME}px)`;
+  return `min(${UI.MONTH_CARD_HEIGHT[toolbar ? 'toolbar' : 'plain']}, ${SCREEN})`;
 }
 
 /** What the screen leaves a card, for a view that is as high as it needs up to there. */
-export const SCREEN_ROOM = `calc(100svh - ${UI.SCREEN_CHROME}px)`;
+export const SCREEN_ROOM = `calc(${SCREEN})`;
 
 /**
  * A card's height as its author wrote it, or the most it takes by itself, as one CSS length.

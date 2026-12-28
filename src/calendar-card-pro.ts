@@ -158,6 +158,7 @@ import * as DialogsLoader from './utils/dialogs-loader';
 import { editorModuleUrl } from './utils/editor-url';
 import * as EntityColors from './utils/entity-colors';
 import * as EventUtils from './utils/events';
+import * as EventsRoom from './utils/events-room';
 import { focusIsLostAround } from './utils/focus';
 import { FontProbe } from './utils/font-probe';
 import * as FormatUtils from './utils/format';
@@ -7855,6 +7856,7 @@ class CalendarCardPro extends LitElement {
       this._adoptLanguage();
       return;
     }
+    if (changedProps.has('layout')) this._tellScreenChrome();
     this._readSourcelessChoices();
     this._idleReturn.returnOnReload(this.hasUpdated);
     // Editing ended, which a card just made was never told.
@@ -8988,6 +8990,14 @@ class CalendarCardPro extends LitElement {
       BesideLists.keepsColumns(cardPx, calendarPx),
     );
     return docked && shown ? this._besideSidebar(cardPx, 'list') : cardPx;
+  }
+
+  /** Has a card as tall as the screen end on it in a section too, which starts lower. */
+  private _tellScreenChrome(): void {
+    const property = EventsRoom.SCREEN_CHROME_PROPERTY;
+    if (this.layout === 'grid') {
+      this.style.setProperty(property, `${Constants.UI.SECTIONS_SCREEN_CHROME}px`);
+    } else this.style.removeProperty(property);
   }
 
   /** The declarations a view writes for the card's own height. */

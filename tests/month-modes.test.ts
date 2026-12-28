@@ -734,10 +734,21 @@ describe('the Day List beside the weeks', () => {
       await mount(DAY_LIST, width, rest);
       return written.mock.results[written.mock.results.length - 1].value.height;
     };
-    expect(await height(900)).toBe('min(632px, 100svh - 72px)');
+    expect(await height(900)).toBe('min(632px, 100svh - var(--calendar-card-screen-chrome, 72px))');
     expect(await height(900, { card_height: '500px' })).toBe('500px');
     // Below the line it is the month's own height again.
     expect(await height(400)).toBe('632px');
+  });
+
+  it('leaves 16 px more of the screen on a Sections dashboard, which starts lower', async () => {
+    const kept = (card: CardUnderTest) =>
+      card.style.getPropertyValue('--calendar-card-screen-chrome');
+    const card = await mount(DAY_LIST, 900, { grid_options: { rows: 'auto' } }, 'grid');
+    expect(kept(card)).toBe('88px');
+    expect(kept(await mount(DAY_LIST, 900))).toBe('');
+    card.layout = undefined;
+    await card.updateComplete;
+    expect(kept(card)).toBe('');
   });
 
   it('lists the month and those on either side of it, each day under its name, today at the top', async () => {

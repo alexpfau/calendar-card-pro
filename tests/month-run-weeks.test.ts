@@ -1157,7 +1157,7 @@ describe('a list under the weeks of a card that is wide itself', () => {
     expect(keyOf(cells(card)[0] ?? $(card, '.month-day'))).toBe('2026-11-30');
   });
 
-  const CAP = 'min(760px, 100svh - 72px)';
+  const CAP = 'min(760px, 100svh - var(--calendar-card-screen-chrome, 72px))';
 
   it.each([
     ['Full Month', { mode: 'full_month' }, ['760px', 'none', '760px']],

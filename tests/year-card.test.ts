@@ -1083,17 +1083,23 @@ describe('a year as a list of dates', () => {
   it('takes no more of the page than a month does, unless its height is written or given', async () => {
     const most = async (more: Record<string, unknown> = {}) =>
       (await dates(more)).one('ha-card')!.style.maxHeight;
-    expect(await most()).toBe('min(760px, 100svh - 72px)');
-    expect(await most({ toolbar: { show: false } })).toBe('min(632px, 100svh - 72px)');
+    expect(await most()).toBe('min(760px, 100svh - var(--calendar-card-screen-chrome, 72px))');
+    expect(await most({ toolbar: { show: false } })).toBe(
+      'min(632px, 100svh - var(--calendar-card-screen-chrome, 72px))',
+    );
     expect(await most({ card_height: '900px' })).toBe('');
     expect(await most({ card_max_height: '70em' })).toBe('70em');
     expect(await most({ height: '900px' })).toBe('');
     expect(await most({ max_height: '1200px' })).toBe('');
     // The Planner is as high as its twelve months, up to what the screen leaves; a year alone always is.
-    expect(await most({ year: { mode: 'planner' } })).toBe('calc(100svh - 72px)');
+    expect(await most({ year: { mode: 'planner' } })).toBe(
+      'calc(100svh - var(--calendar-card-screen-chrome, 72px))',
+    );
     expect(await most({ year: { mode: 'planner', planner: { scroll: 'off' } } })).toBe('');
     widthPx = 380;
-    expect(await most({ year: { mode: 'planner' } })).toBe('min(760px, 100svh - 72px)');
+    expect(await most({ year: { mode: 'planner' } })).toBe(
+      'min(760px, 100svh - var(--calendar-card-screen-chrome, 72px))',
+    );
   });
 
   it('says what repeats in one line a month, which a press unfolds', async () => {

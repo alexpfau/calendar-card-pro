@@ -98,7 +98,9 @@ describe('weeks that scroll', () => {
     // From the first week of the month, which a viewer can go to by the mode button, then from where
     // that load ends, and the eight weeks before the page as far as they are not in it.
     expect(lab.asked).toEqual(['2026-10-26', '2026-12-14', '2026-09-21']);
-    expect(card._cardSize('month').height).toBe('min(760px, 100svh - 72px)');
+    expect(card._cardSize('month').height).toBe(
+      'min(760px, 100svh - var(--calendar-card-screen-chrome, 72px))',
+    );
   });
 
   it('rest on whole weeks, whose first is the card’s page then and names the month all along', async () => {
