@@ -251,6 +251,8 @@ what you added last.
 From an hour pressed or a length drawn in Grid, or a day with [`day_tap_action → action: add-event`](/features/actions#tapping-a-day-to-add-an-event),
 the to-do is due then. Switching between the two keeps the title, the notes and the day.
 
+Web addresses in a to-do's notes become links once you leave the field. A press beside one edits the notes again.
+
 ### Adding From a List
 
 **Add to-do** at the end of a list opens a line right there. Type a title and press **Return** to add it and go on with

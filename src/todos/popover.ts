@@ -21,7 +21,7 @@ import {
 import type { Intent, Press } from './checkoff';
 import { isComposing } from './composition';
 import { type Due, type DueState, NO_DUE, dueState, timeFieldStep } from './due';
-import { caretOffset } from './edit';
+import { caretOffset, editAt, keepLineBreaks, oneBreakEach, placeInField } from './field-text';
 import {
   ICON_CHEVRON,
   ICON_CLOCK,
@@ -970,8 +970,6 @@ export function itemSession(
   /** The item's list as last seen, drawn while a configuration that drops it is read-only. */
   let lastList: ListModel | undefined;
   let dueOpen = false;
-  /** Whether the notes are edited, in their field; else they are read, as text with its links. */
-  let notesOpen = false;
   let touched = false;
   let gone = false;
   let last: RowModel | undefined;
@@ -1037,67 +1035,7 @@ export function itemSession(
     }
     return found;
   };
-  /** Whether a press in the popover is under way, and whether the notes were left during it. */
-  let pressing = false;
-  let notesLeft = false;
-  /** Draws the notes as text again, scrolled to where their field was. */
-  const readNotes = () => {
-    notesLeft = false;
-    notesOpen = false;
-    const top = drawnIn?.querySelector('textarea.notes')?.scrollTop ?? 0;
-    updateThen((root) => {
-      const read = root.querySelector('.todo-notes-read');
-      if (read) read.scrollTop = top;
-    });
-  };
-  /**
-   * Follows a press in the popover until its click, its pointer-cancel or the next key. Notes left
-   * during one stay a field until it ends, as an event's do: the field and the text can differ in
-   * height, and a press on Save would end beside a button that moved under it.
-   */
-  const followPress = (ev: Event) => {
-    pressing = ev.type === 'pointerdown';
-    if (!pressing && notesLeft) readNotes();
-  };
-  /** The notes' field has the focus: they are edited until it leaves. */
-  const enterNotes = () => {
-    notesLeft = false;
-    if (notesOpen) return;
-    notesOpen = true;
-    update();
-  };
-  /** The notes' field lost the focus: they are read again, once any press under way has ended. */
-  const leaveNotes = (ev: Event) => {
-    // The window lost it, not the field, which has it back with the window.
-    if (drawnIn?.activeElement === ev.target) return;
-    if (pressing) notesLeft = true;
-    else readNotes();
-  };
-  /**
-   * A press beside a link in the notes, or the button the keyboard reaches: edits them, with the
-   * caret where the press fell, as a row edited in place takes it, and the text where it was.
-   *
-   * @param ev - The click
-   * @param stored - The notes as their field will hold them
-   */
-  const editNotes = (ev: MouseEvent, stored: string) => {
-    const pressed = ev.target as Element;
-    if (pressed.closest('a')) return;
-    const read = ev.currentTarget as HTMLElement;
-    const lines = read.querySelector('.lines');
-    // Markup shows as its words alone, so a place in them is none in the notes as written.
-    const at =
-      ev.detail > 0 && !pressed.closest('button') && lines?.textContent === stored
-        ? caretOffset(lines, ev.clientX, ev.clientY, session.kit.titleDirection)
-        : undefined;
-    const top = read.scrollTop;
-    notesOpen = true;
-    updateFocusing('textarea.notes', (field) => {
-      const caret = at ?? stored.length;
-      (field as HTMLTextAreaElement).setSelectionRange(caret, caret);
-      if (at !== undefined) field.scrollTop = top;
-    });
-  };
+  const notesCell = notesIn(session, () => drawnIn, updateThen);
 
   // Taken as it is pressed, so a change before the popover first draws freezes it on this item
   // rather than opening it on the one that took its place.
@@ -1431,8 +1369,7 @@ export function itemSession(
       open = true;
       drawnIn = root;
       session.attach(root);
-      root.addEventListener('pointerdown', followPress, true);
-      for (const type of PRESS_ENDS) window.addEventListener(type, followPress, true);
+      notesCell.follow(root);
     },
     get label() {
       const { row } = find();
@@ -1451,8 +1388,7 @@ export function itemSession(
       update = () => {};
       openDate = undefined;
       open = false;
-      drawnIn?.removeEventListener('pointerdown', followPress, true);
-      for (const type of PRESS_ENDS) window.removeEventListener(type, followPress, true);
+      notesCell.follow(undefined);
       held.input = undefined;
       held.step = undefined;
     },
@@ -1523,10 +1459,11 @@ export function itemSession(
         target && draft.due === undefined ? placeholderTime(item.due, target.mask) : undefined;
       const dueDraft = draft.due ?? draftOf(restored ?? item.due, new Date(clock.now));
       const moveDue = target ? (restored ?? dueFrom(dueDraft, target)) : undefined;
+      const typedNotes = draftedNotes !== undefined && (draftedNotes || null) !== notesOf(row);
       const dirty =
         Object.keys(picked(row, shape)).length > 0 ||
         (draft.summary !== undefined && draft.summary.trim() !== item.summary) ||
-        (draftedNotes !== undefined && (draftedNotes || null) !== notesOf(row)) ||
+        typedNotes ||
         (draft.due !== undefined && !sameDue(dueFrom(draft.due, list) ?? NO_DUE, item.due)) ||
         !!target ||
         chosenGone;
@@ -1565,7 +1502,7 @@ export function itemSession(
         }
       }
       const editsNotes = editable(FEATURE.notes) && !busy;
-      if (!editsNotes) notesOpen = false;
+      if (!editsNotes) notesCell.close();
       const intent = row.intent;
       const check = (ev: Event) => {
         const box = ev.target as HTMLInputElement;
@@ -1712,48 +1649,23 @@ export function itemSession(
               ${
                 target && !target.keeps.notes
                   ? nothing
-                  : editsNotes && !notesOpen && readable(session, shown.description)
-                    ? html`<div
-                        class="cell notes todo-notes-read"
-                        dir="auto"
-                        ${session.kit.fade.edges({ axis: 'y', name: strings.notes })}
-                        @click=${(ev: MouseEvent) => editNotes(ev, shown.description ?? '')}
-                      >
-                        <button
-                          class="btn reveal"
-                          dir="auto"
-                          aria-label=${`${session.ha('ui.common.edit', 'Edit')}: ${strings.notes}`}
-                        >
-                          ${session.ha('ui.common.edit', 'Edit')}
-                        </button>
-                        <span class="lines"
-                          >${linksAsWritten(session, shown.description ?? '')}</span
-                        >
-                      </div>`
-                    : editsNotes
-                      ? html`<textarea
-                          class="cell notes todo-grow"
-                          dir=${shown.description ? 'auto' : nothing}
-                          .value=${shown.description ?? ''}
-                          placeholder=${session.strings().notes}
-                          aria-label=${session.strings().notes}
-                          @focus=${enterNotes}
-                          @blur=${leaveNotes}
-                          @input=${(ev: Event) => {
-                            if (draft.description === undefined) draftedFrom = shown.description;
-                            draft = {
-                              ...draft,
-                              description: (ev.target as HTMLTextAreaElement).value,
-                            };
-                            grow(ev.target as HTMLTextAreaElement);
-                            update();
-                          }}
-                        ></textarea>`
-                      : shown.description
-                        ? html`<div class="cell notes" dir="auto">
-                            <span class="lines">${links(session, shown.description)}</span>
-                          </div>`
-                        : nothing
+                  : editsNotes
+                    ? notesCell.draw(
+                        shown.description ?? '',
+                        (value) => {
+                          if (draft.description === undefined) draftedFrom = shown.description;
+                          draft = { ...draft, description: value };
+                        },
+                        {
+                          stored: notesOf(row) ?? '',
+                          typed: typedNotes && !holdsMarkup(session, notesOf(row) ?? ''),
+                        },
+                      )
+                    : shown.description
+                      ? html`<div class="cell notes" dir="auto">
+                          <span class="lines">${links(session, shown.description)}</span>
+                        </div>`
+                      : nothing
               }
             </div>
           </div>
@@ -2113,18 +2025,22 @@ export function addSession(
   /** The popover's root, once attached, where its growing fields are measured. */
   let drawnIn: ShadowRoot | undefined;
   let listId: string | undefined = seed.listId;
+  /** Draws again, then does something with what was drawn. */
+  const updateThen = (then: (root: ShadowRoot) => void) => {
+    update();
+    const root = drawnIn;
+    void (root?.host as { updateComplete?: Promise<unknown> } | undefined)?.updateComplete?.then(
+      () => root && then(root),
+    );
+  };
   /**
    * Draws again, then focuses what took the pressed control's place (spec §13.3).
    *
    * @param selector - The control to focus, in the popover
    */
-  const updateFocusing = (selector: string) => {
-    update();
-    const root = drawnIn;
-    void (root?.host as { updateComplete?: Promise<unknown> } | undefined)?.updateComplete?.then(
-      () => root?.querySelector<HTMLElement>(selector)?.focus(),
-    );
-  };
+  const updateFocusing = (selector: string) =>
+    updateThen((root) => root.querySelector<HTMLElement>(selector)?.focus());
+  const notesCell = notesIn(session, () => drawnIn, updateThen);
   // "Which list?": the lists offered as choices, and none chosen yet (RD8 §3).
   const asks = seed.listId === undefined && !!seed.choices?.length;
   let assignees: readonly string[] = seed.assignees ?? [];
@@ -2351,6 +2267,7 @@ export function addSession(
       openDate = picker;
       drawnIn = root;
       session.attach(root);
+      notesCell.follow(root);
     },
     preview(shown) {
       previews = shown;
@@ -2385,6 +2302,7 @@ export function addSession(
       disposed = true;
       session.watchers.delete(watch);
       session.filterWatchers.delete(watch);
+      notesCell.follow(undefined);
       update = () => {};
       repaint();
       openDate = undefined;
@@ -2450,19 +2368,13 @@ export function addSession(
               ${form?.keeps.notes ? html`<div class="todo-joined-rule"></div>` : nothing}
               ${
                 form?.keeps.notes
-                  ? html`<textarea
-                      class="cell notes todo-grow"
-                      dir=${notes ? 'auto' : nothing}
-                      .value=${notes}
-                      ?disabled=${!editing}
-                      placeholder=${session.strings().notes}
-                      aria-label=${session.strings().notes}
-                      @input=${(ev: Event) => {
-                        notes = (ev.target as HTMLTextAreaElement).value;
-                        grow(ev.target as HTMLTextAreaElement);
-                        update();
-                      }}
-                    ></textarea>`
+                  ? notesCell.draw(
+                      notes,
+                      (value) => {
+                        notes = value;
+                      },
+                      { stored: '', typed: true, field: true, locked: !editing },
+                    )
                   : nothing
               }
             </div>
@@ -2606,16 +2518,183 @@ export function addSession(
   };
 }
 
+/** A to-do's notes in a popover: read as text whose web addresses are links, edited in their field. */
+interface NotesCell {
+  /** Follows the presses in the popover's root from now on, or, without one, no longer. */
+  follow(root: ShadowRoot | undefined): void;
+  /** Has the notes read, not edited, from the next draw on. */
+  close(): void;
+  /**
+   * The notes as they stand: their field while they are edited or have nothing to read, else their
+   * text. The field stays under it, so that Undo still takes back what was typed there.
+   *
+   * @param text - The notes
+   * @param change - Takes what is typed
+   * @param how - How they are drawn
+   * @returns The cell
+   */
+  draw(text: string, change: (value: string) => void, how: NotesDrawn): TemplateResult;
+}
+
+/** How a to-do's notes are drawn in a popover. */
+interface NotesDrawn {
+  /** The notes as stored, whose line breaks stay as they are. */
+  readonly stored: string;
+  /** Whether they were typed here, so they are read as written: no markup, no character reference. */
+  readonly typed: boolean;
+  /** Whether they stay their field unless they hold a web address. */
+  readonly field?: boolean;
+  /** Whether they can't be edited now. */
+  readonly locked?: boolean;
+}
+
 /**
- * Whether notes show any words once drawn as text: markup alone, or blanks, would draw as nothing,
- * so those stay in their field.
+ * The notes of a to-do's details and of its add form.
  *
  * @param session - The host's session
- * @param text - The notes
- * @returns Whether they do
+ * @param drawnIn - The popover's root, once attached
+ * @param updateThen - Draws the popover again, then does something with what was drawn
+ * @returns Their cell
  */
-function readable(session: Session, text: string | null): boolean {
-  return session.kit.linkText(text).some((piece) => piece.text.trim() !== '');
+function notesIn(
+  session: Session,
+  drawnIn: () => ShadowRoot | undefined,
+  updateThen: (then: (root: ShadowRoot) => void) => void,
+): NotesCell {
+  /** Whether they are edited, in their field; else they are read, as text with its links. */
+  let open = false;
+  /** Whether a press in the popover is under way, and whether they were left during it. */
+  let pressing = false;
+  let left = false;
+  let followed: ShadowRoot | undefined;
+  /** Draws them as text again, scrolled to where their field was. */
+  const read = () => {
+    left = false;
+    open = false;
+    const top = drawnIn()?.querySelector('textarea.notes')?.scrollTop ?? 0;
+    updateThen((root) => {
+      const text = root.querySelector('.todo-notes-read');
+      if (text) text.scrollTop = top;
+    });
+  };
+  /**
+   * Follows a press in the popover until its click, its pointer-cancel or the next key. Notes left
+   * during one stay a field until it ends, as an event's do: the field and the text can differ in
+   * height, and a press on Save would end beside a button that moved under it.
+   */
+  const followPress = (ev: Event) => {
+    pressing = ev.type === 'pointerdown';
+    if (!pressing && left) read();
+  };
+  /** Their field has the focus: they are edited until it leaves. */
+  const enter = () => {
+    left = false;
+    if (open) return;
+    open = true;
+    updateThen(() => {});
+  };
+  /** Their field lost the focus: they are read again, once any press under way has ended. */
+  const leave = (ev: Event) => {
+    // The window lost it, not the field, which has it back with the window.
+    if (drawnIn()?.activeElement === ev.target) return;
+    if (pressing) left = true;
+    else read();
+  };
+  /**
+   * A press beside a link in them, or the button the keyboard reaches: edits them, with the caret
+   * where the press fell, as a row edited in place takes it, and the text where it was.
+   *
+   * @param ev - The click
+   * @param stored - The notes as their field will hold them
+   */
+  const edit = (ev: MouseEvent, stored: string) => {
+    const pressed = ev.target as Element;
+    if (pressed.closest('a')) return;
+    const cell = ev.currentTarget as HTMLElement;
+    const lines = cell.querySelector('.lines');
+    const text = oneBreakEach(stored);
+    const at =
+      ev.detail > 0 && !pressed.closest('button') && lines
+        ? caretOffset(lines, ev.clientX, ev.clientY, session.kit.titleDirection)
+        : undefined;
+    // Markup shows as its words alone, so a place in them is none in the notes as written.
+    const caret = at === undefined ? at : placeInField(lines!.textContent!, at, text);
+    const was = { top: cell.scrollTop, pressed: ev.clientY - cell.getBoundingClientRect().top };
+    open = true;
+    updateThen((root) => {
+      const field = root.querySelector<HTMLTextAreaElement>('textarea.notes');
+      if (!field) return;
+      grow(field);
+      editAt(
+        field,
+        caret ?? text.length,
+        () => field.focus(),
+        caret === undefined ? undefined : was,
+      );
+    });
+  };
+  return {
+    follow(root) {
+      followed?.removeEventListener('pointerdown', followPress, true);
+      for (const type of PRESS_ENDS) window.removeEventListener(type, followPress, true);
+      followed = root;
+      if (!root) return;
+      root.addEventListener('pointerdown', followPress, true);
+      for (const type of PRESS_ENDS) window.addEventListener(type, followPress, true);
+    },
+    close() {
+      open = false;
+    },
+    draw(text, change, { stored, typed, field = false, locked = false }) {
+      const { html, nothing } = session.kit.lit;
+      const { notes: name } = session.strings();
+      const says = session.ha('ui.common.edit', 'Edit');
+      const pieces = typed ? session.kit.linkPlainText(text) : session.kit.linkText(text);
+      const reading =
+        !open && pieces.some((piece) => (field ? piece.href : piece.text.trim() !== ''));
+      return html`${
+          reading
+            ? html`<div
+                class="cell notes todo-notes-read"
+                dir="auto"
+                ${session.kit.fade.edges({ axis: 'y', name })}
+                @click=${(ev: MouseEvent) => {
+                  if (!locked) edit(ev, text);
+                }}
+              >
+                <button
+                  class="btn reveal"
+                  dir="auto"
+                  ?disabled=${locked}
+                  aria-label=${`${says}: ${name}`}
+                >
+                  ${says}
+                </button>
+                <span class="lines"
+                  >${typed ? linksAsTyped(session, text) : linksAsWritten(session, text)}</span
+                >
+              </div>`
+            : nothing
+        }<textarea
+          class=${reading ? 'cell notes todo-grow under' : 'cell notes todo-grow'}
+          dir=${text ? 'auto' : nothing}
+          tabindex=${reading ? '-1' : nothing}
+          aria-hidden=${reading ? 'true' : nothing}
+          .value=${oneBreakEach(text)}
+          ?disabled=${locked}
+          placeholder=${name}
+          aria-label=${name}
+          @focus=${enter}
+          @blur=${leave}
+          @input=${(ev: Event) => {
+            const box = ev.target as HTMLTextAreaElement;
+            change(keepLineBreaks(stored, text, box.value));
+            grow(box);
+            updateThen(() => {});
+          }}
+        ></textarea>`;
+    },
+  };
 }
 
 /**
@@ -2626,14 +2705,58 @@ function readable(session: Session, text: string | null): boolean {
  * @returns Their pieces
  */
 function links(session: Session, text: string): TemplateResult {
+  return drawPieces(session, session.kit.linkText(text));
+}
+
+/**
+ * Pieces of text and links.
+ *
+ * @param session - The host's session
+ * @param pieces - The pieces
+ * @returns Them, each web address a link
+ */
+function drawPieces(
+  session: Session,
+  pieces: ReadonlyArray<{ readonly text: string; readonly href?: string }>,
+): TemplateResult {
   const { html } = session.kit.lit;
-  return html`${session.kit
+  return html`${pieces.map((piece) =>
+    piece.href
+      ? html`<a href=${piece.href} target="_blank" rel="noopener noreferrer">${piece.text}</a>`
+      : html`${piece.text}`,
+  )}`;
+}
+
+/**
+ * Whether notes read otherwise than they are written: markup in them is taken out, and their
+ * character references are read. Such notes are read so while they are edited, too.
+ *
+ * @param session - The host's session
+ * @param text - The notes as stored
+ * @returns Whether they do
+ */
+function holdsMarkup(session: Session, text: string): boolean {
+  const read = session.kit
     .linkText(text)
-    .map((piece) =>
-      piece.href
-        ? html`<a href=${piece.href} target="_blank" rel="noopener noreferrer">${piece.text}</a>`
-        : html`${piece.text}`,
-    )}`;
+    .map((piece) => piece.text)
+    .join('');
+  return read.replace(/\s/g, '') !== text.replace(/\s/g, '');
+}
+
+/**
+ * Notes typed here and their links, as their field shows them: what looks like markup or a
+ * character reference is what somebody wrote, and an address opens as it will be saved.
+ *
+ * @param session - The host's session
+ * @param text - The notes
+ * @returns Their pieces
+ */
+function linksAsTyped(session: Session, text: string): TemplateResult {
+  const { html, nothing } = session.kit.lit;
+  // A line break at the very end opens a line in a field, but none in text.
+  return html`${drawPieces(session, session.kit.linkPlainText(text))}${
+    text.endsWith('\n') ? html`<br />` : nothing
+  }`;
 }
 
 /**

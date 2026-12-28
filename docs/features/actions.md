@@ -298,7 +298,8 @@ It works in Firefox, and in Chrome and Edge from version 156, on a computer; old
 ### Maps & Locations
 
 A place that names one of your Home Assistant zones, or a town, has a small map under it, from Home Assistant 2026.10 on.
-Any other has a pin. A press on either searches for it in Google Maps.
+Any other has a pin, unless it is only a web address, such as a video call. A press on the map or the pin searches for the
+place in Google Maps.
 
 ::: info What Leaves Your Home
 To find a town, your browser asks [Open-Meteo](https://open-meteo.com) when you open such an event, and keeps the answer for a
@@ -317,7 +318,8 @@ after Open-Meteo couldn't be reached, and each time where it may not store anyth
 
 ### Links
 
-Web addresses in the description are links, as is one in a place you can't edit.
+Web addresses in the description and the place are links, each opening in a new tab. A press beside one edits the field.
+From the keyboard, **Edit** before the text does.
 
 ## 🔗 Links in Events
 
