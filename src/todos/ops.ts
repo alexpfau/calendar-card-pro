@@ -208,8 +208,8 @@ export interface AddRequest {
   readonly claim?: Claim;
   /**
    * Whether an item is the add's own, by every field it sent: all a move's copy is attributed by.
-   * An ordinary add is attributed without it, and with it knows whether that is sure, and which of
-   * two adds of one title an item is.
+   * An ordinary add is attributed without it, and with it, which of two adds of one title an item
+   * is.
    */
   readonly matches?: (item: TodoItem) => boolean;
   /** Told each time the add moves on, or is attributed. */
@@ -232,8 +232,6 @@ export interface AddOperation {
    * and leaves the add unresolved.
    */
   readonly fallback: boolean;
-  /** Whether the item attributed is the add's own by every field it sent, not by its title alone. */
-  readonly sure: boolean;
   /**
    * Whether it may still land: sent, not refused, and not attributed by its title or its exact
    * payload. One the fallback attributed stays unresolved until an item of its title lands, since
@@ -324,7 +322,6 @@ class Add implements AddOperation {
   code?: string;
   uid?: string;
   fallback = false;
-  sure = false;
   unresolved = false;
   /**
    * The ledger's clock when it went to the transport: only a snapshot shown later can attribute
@@ -388,15 +385,13 @@ class Add implements AddOperation {
    *
    * @param uid - The new item's uid
    * @param fallback - Whether only the single-uid rule matched it
-   * @param sure - Whether it is the add's own by every field sent
    */
-  attribute(uid: string, fallback: boolean, sure: boolean): void {
+  attribute(uid: string, fallback: boolean): void {
     this.uid = uid;
     this.fallback = fallback;
-    this.sure = sure;
     if (!fallback) this.unresolved = false;
     if (this.outcome === 'sending') this.seen = true;
-    else if (this.outcome === 'acknowledged') this.move('confirmed');
+    if (this.outcome === 'acknowledged') this.move('confirmed');
     else this.request.onChange?.(this);
     this.letGo();
     this.moved(this);
@@ -922,7 +917,6 @@ export class TodoOps {
     const given = add.uid;
     if (given === undefined) return false;
     add.uid = undefined;
-    add.sure = false;
     this.attributed.get(add.listId)?.delete(given);
     return true;
   }
@@ -1139,7 +1133,7 @@ export class TodoOps {
       const uid = item.uid as string;
       if (!add.unresolved || (taken(uid) && !(add.fallback && add.uid === uid))) return;
       given.add(uid);
-      add.attribute(uid, fallback, !fallback && (add.request.matches?.(item) ?? false));
+      add.attribute(uid, fallback);
     };
     // New to the first add, and given to none, unless only by the fallback to one of `adds`.
     const fresh = (adds: readonly Add[]) =>

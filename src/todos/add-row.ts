@@ -79,6 +79,7 @@ import {
 } from './popover';
 import { encodeId } from './row';
 import type { Session } from './session';
+import type { TodoItem } from './store';
 import type { TodoStrings } from './strings';
 import {
   dayName,
@@ -109,6 +110,8 @@ interface Pending {
   failed?: string;
   /** Set once its outcome was left uncertain: the row goes once the list next changes. */
   uncertainAt?: number;
+  /** Whether an item, as it stands, is this send's by every field sent. */
+  readonly own: (item: TodoItem) => boolean;
   /** The add itself, which knows the item that landed as it. */
   add?: AddOperation;
 }
@@ -919,6 +922,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
       );
     let fields = written();
     const sent = { summary: title, due, description: null as string | null };
+    const own = matcherFor(sent);
     const s = session.strings();
     // The row first: the coordinator tells of the add before `add` returns, a refusal included.
     const entry: Pending = {
@@ -929,6 +933,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
       timeChosen: draft.timeChosen,
       assignees: draft.assignees,
       priority: draft.priority,
+      own,
     };
     pending.set(rowKey, [...(pending.get(rowKey) ?? []), entry]);
     entry.add = ops.add({
@@ -941,7 +946,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
         sent.description = (fields.data.description as string | undefined) ?? null;
         return fields;
       },
-      matches: matcherFor(sent),
+      matches: own,
       gate: limitedGate(
         session.host.hass(),
         list.id,
@@ -950,8 +955,11 @@ export function createAddRows(parts: AddRowParts): AddRows {
       ),
       onChange: (add) => {
         const left = (pending.get(rowKey) ?? []).filter((each) => each !== entry);
-        // Home Assistant's yes ends it, or an item surely its own; never an item of another's.
-        if (add.outcome === 'confirmed' || add.sure) {
+        // Home Assistant's yes ends it, or once its wait is over its item, as that stands now.
+        const over = add.outcome === 'unknown' || add.outcome === 'unconfirmed';
+        const landed = () =>
+          ops.list(list.id)?.items.some((item) => item.uid === add.uid && own(item));
+        if (add.outcome === 'confirmed' || (over && landed())) {
           pending.set(rowKey, left);
         } else if (add.outcome === 'rejected' || add.outcome === 'blocked') {
           entry.failed = reasonText(add.reason, session.strings());
@@ -959,10 +967,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
           session.announce(
             `${title}: ${fill(session.strings().saveFailed, { reason: entry.failed })}`,
           );
-        } else if (
-          (add.outcome === 'unknown' || add.outcome === 'unconfirmed') &&
-          entry.uncertainAt === undefined
-        ) {
+        } else if (over && entry.uncertainAt === undefined) {
           entry.uncertainAt = parts.changes() + 1;
           session.announce(`${title}: ${session.strings().notConfirmed}`);
         }
@@ -1943,14 +1948,14 @@ export function createAddRows(parts: AddRowParts): AddRows {
 
   /**
    * A row's sends still to draw. Home Assistant's own lists show a new item before they answer, and
-   * from then on the item is drawn alone: only where it is surely the send's, and one of the rows
-   * drawn above, since a send must never go without its to-do in sight. Refused after all, the add
-   * gives the item back.
+   * from then on the item is drawn alone: only while one of the rows drawn above is it, as it
+   * stands on this draw, since a send must never go without its to-do in sight. Refused after all,
+   * the add gives the item back.
    */
   const copiesOf = (rowKey: string, drawn: readonly RowModel[]): readonly Pending[] =>
     (pending.get(rowKey) ?? []).filter(
-      ({ add, listId }) =>
-        !add?.sure || !drawn.some((row) => row.listId === listId && row.item.uid === add.uid),
+      ({ add, listId, own }) =>
+        !drawn.some((row) => row.listId === listId && row.item.uid === add?.uid && own(row.item)),
     );
 
   /** A pending send's line: its due where it has one, then how it stands. */

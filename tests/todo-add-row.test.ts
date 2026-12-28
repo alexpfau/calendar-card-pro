@@ -3011,6 +3011,15 @@ describe('where the add row sits (backlog item 848)', () => {
     at.fake.push(CHORES, landing(today));
     await settle([card]);
     expect(copies(card)).toEqual(['Bins in Tomorrow · Adding…']);
+    // Today's item moved to another day before the answer is not today's any more.
+    at.fake.push(
+      CHORES,
+      landing(pushed('t1', 'Bins in', { due: '2026-11-22', description: 'Red bag' })),
+    );
+    await settle([card]);
+    expect(copies(card)).toEqual(['Bins in Tomorrow · Adding…', 'Bins in Today · Adding…']);
+    at.fake.push(CHORES, landing(today));
+    await settle([card]);
     // Its own answer ends today's, and tomorrow's waits on for its item.
     at.fake.calls[1].resolve();
     await settle([card]);
@@ -3018,6 +3027,62 @@ describe('where the add row sits (backlog item 848)', () => {
     at.fake.push(CHORES, landing(today, tomorrow));
     await settle([card]);
     expect(copies(card)).toEqual([]);
+  });
+
+  it('looks at the item as it stands on each draw, and as the wait ends', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    await open(card);
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    // Its item, which the list changes before it answers: what is drawn is no longer the to-do.
+    at.fake.push(CHORES, landing(pushed('b1', 'Bins in')));
+    await settle([card]);
+    expect(copies(card)).toEqual([]);
+    at.fake.push(CHORES, landing(pushed('b1', 'Paper towels')));
+    await settle([card]);
+    expect(copies(card)).toEqual(['Bins in Adding…']);
+    // Put right, it is again.
+    at.fake.push(CHORES, landing(pushed('b1', 'Bins in')));
+    await settle([card]);
+    expect(copies(card)).toEqual([]);
+    at.fake.push(CHORES, landing(pushed('b1', 'Paper towels')));
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(15_000);
+    await settle([card]);
+    expect(copies(card)).toEqual(['Bins in Not confirmed yet']);
+  });
+
+  it('ends quietly where its own item stands as the wait ends', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    await open(card);
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    at.fake.push(CHORES, landing(pushed('b1', 'Bins in')));
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(15_000);
+    await settle([card]);
+    expect(copies(card)).toEqual([]);
+    at.fake.push(CHORES, landing(pushed('b1', 'Bins in for good')));
+    await settle([card]);
+    expect(copies(card)).toEqual([]);
+  });
+
+  it('draws a card’s copy away as another card’s refused add gives it the item', async () => {
+    const at = home();
+    const cards = [await onList(CHORES, at), await onList(CHORES, at)];
+    for (const card of cards) {
+      await open(card);
+      await type(card, field(card), 'Bins in');
+      await key(card, field(card), 'Enter');
+    }
+    at.fake.push(CHORES, landing(pushed('b1', 'Bins in')));
+    await settle(cards);
+    expect(cards.map(copies)).toEqual([[], ['Bins in Adding…']]);
+    at.fake.calls[0].reject({ code: 'invalid', message: 'Locked' });
+    await settle(cards);
+    expect(cards.map(copies)).toEqual([['Bins in Not saved: Locked'], []]);
   });
 
   it('keeps the copy on All until the answer, where the tile does not draw its item', async () => {
