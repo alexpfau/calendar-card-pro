@@ -2652,11 +2652,7 @@ class CalendarCardPro extends LitElement {
       pressMonthCell: (day, cell, keyboard) => this._pressMonthCell(day, cell, keyboard),
       openEventPopover: (params) => this._openPopover(params),
       offersView: (view) => this._modes.offersView(view),
-      overdueUnsaid: () => {
-        if (this._todoSetup.kind === 'none' || this._drawsTodosButton) return undefined;
-        const chrome = this._todos?.chrome?.(this._todoHost);
-        return chrome?.overdue ? chrome.overdueText : undefined;
-      },
+      overdueOnEntry: () => this._overdueOn('entry'),
       overlayFrame: () => this.overlayFrame,
       pagePartial: () => this._pagePartial,
       adoptPage: (day) => {
@@ -4846,17 +4842,30 @@ class CalendarCardPro extends LitElement {
     // The calendar body's, whichever body shows: one fold plan serves both (spec §7.10), and the
     // To-dos body draws its rail's `◧` in its place (`_todosBodyToolbar`).
     if (!this._drawsTodosButton) return undefined;
-    const name = this._haString('panel.todo') ?? 'To-do lists';
-    // Its dot while the sidebar is closed and a shown list holds an overdue to-do (spec §9.1).
-    const chrome = this._sidebarShown ? undefined : this._todos?.chrome?.(this._todoHost);
     return {
       pressed: this._sidebarShown,
-      name: chrome?.overdue ? `${name}, ${chrome.overdueText}` : name,
-      overdue: chrome?.overdue,
+      name: this._haString('panel.todo') ?? 'To-do lists',
+      overdue: this._overdueOn('button'),
       controls: 'todo-sidebar',
       inert: this._isBeingEdited,
       onActivate: () => this._toggleLeft(),
     };
+  }
+
+  /**
+   * The overdue to-dos in the shown lists, "2 overdue", for the one control that says them and
+   * carries their dot (spec §9.1, backlog item 1028): whatever opens the to-dos, which is `◧` where
+   * it is drawn and the switcher's To-do otherwise, in every form either takes. Neither does while
+   * the sidebar or the To-dos view is open.
+   *
+   * @param control - Who asks: `◧`, or the switcher for its To-do
+   * @returns The words, or undefined where that control has none to say
+   */
+  private _overdueOn(control: 'button' | 'entry'): string | undefined {
+    if (this._todoSetup.kind === 'none' || this._showsTodos || this._drawsSidebar) return undefined;
+    if (control !== (this._drawsTodosButton ? 'button' : 'entry')) return undefined;
+    const chrome = this._todos?.chrome?.(this._todoHost);
+    return chrome?.overdue ? chrome.overdueText : undefined;
   }
 
   /**
