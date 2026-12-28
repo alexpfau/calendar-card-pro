@@ -94,9 +94,11 @@ profiles:
 Write the time in quotes; one the card can't read is midnight. It counts on the event's last day, or on each of its days where
 [every day is an event of its own](/features/multi-day-events).
 
-A List and Day Cards hide past events by themselves, so there it is gone. Grid and Month keep it, dimmed like any other
+A List and Day Cards hide past events by themselves, so there it is gone. Grid, Month and Year keep it, dimmed like any other
 event that is over. In Grid, several of them on a day [fold into one line](/features/grid-view#all-day-events), such as
-"+4 more". To have them gone there too, add `show_past_events: false` to the card.
+"+4 more". To have them gone from Grid and Month too, add `show_past_events: false` to the card.
+
+Where [several calendars share the event](#filtering-duplicate-events), the latest of their times on its last day counts.
 
 ### Showing a Calendar on Weekdays Only
 

@@ -162,6 +162,7 @@ time_grid:
 
 - A single one keeps its row, unless one still on has none.
 - They stay folded on that day, for the rest of the week and later.
+- The line stands under every banner of its day, or in a free row above one where the band has none left.
 - The band gets lower once nobody has touched the card for a minute and nothing is open over it, and only as far as the
   fullest day lets it.
 - An event over several days keeps its row, and so does one of a calendar without a time.

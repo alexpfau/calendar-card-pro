@@ -13,7 +13,8 @@ const allDay = (summary: string, start: string, end: string) => ({
   start: { date: `2026-12-${start}` },
   end: { date: `2026-12-${end}` },
 });
-const TEN_PAST = { allday_expires_at: '10:30' };
+/** Sooner than the card loads its events again by itself, which draws everything anew. */
+const TEN_PAST = { allday_expires_at: '10:05' };
 /** The clock stands at 10:00 on December 9, 2026. */
 const bins = (...titles: string[]) => titles.map((title) => allDay(title, '09', '10'));
 
@@ -59,7 +60,7 @@ describe.each(GRIDS)('in %s, %j', (mode, year) => {
     expect(scrolls).toBe(mode === 'planner' && !('scroll' in year));
     const today = () => card.shadowRoot!.querySelectorAll('.today').length;
     const before = today();
-    await passMinutes(31);
+    await passMinutes(6);
     expect([over(card, mark), over(card, bar)]).toEqual([
       [true, false],
       [true, false],
@@ -70,7 +71,7 @@ describe.each(GRIDS)('in %s, %j', (mode, year) => {
   it('stays as it is while a mark stands for one still on as well', async () => {
     const events = { 'calendar.anna': bins('Glass'), 'calendar.ben': bins('Visitors') };
     const card = await mountYear(mode, { calendar: TEN_PAST, events, year });
-    await passMinutes(31);
+    await passMinutes(6);
     expect(over(card, mark)).toEqual([false]);
 
     const both = await mountYear(mode, {
@@ -86,7 +87,7 @@ describe.each(GRIDS)('in %s, %j', (mode, year) => {
     const card = await mountYear(mode, { events, year });
     const { _nowBoundaryTimerId } = card as unknown as { _nowBoundaryTimerId: unknown };
     expect(_nowBoundaryTimerId).toBeNull();
-    await passMinutes(31);
+    await passMinutes(6);
     expect(over(card, mark)).toEqual([false]);
   });
 });
@@ -100,7 +101,7 @@ it('dims what repeats', async () => {
   const dim = async (mode: string, selector: string) => {
     const card = await mountYear(mode, { calendar: TEN_PAST, events });
     const before = over(card, selector).filter(Boolean).length;
-    await passMinutes(31);
+    await passMinutes(6);
     vi.setSystemTime(new Date(2026, 11, 9, 10));
     return [before, over(card, selector).filter(Boolean).length];
   };
@@ -126,14 +127,14 @@ describe('in Dates', () => {
     expect(rows(card)).toEqual(['Glass', 'Visitors', 'Metal']);
     const folded = earlier(card);
     expect(folded).toContain('1');
-    await passMinutes(31);
+    await passMinutes(6);
     expect(rows(card)).toEqual(['Glass, over', 'Visitors', 'Metal']);
     expect(earlier(card)).toBe(folded);
   });
 
   it('stays as it is without a time', async () => {
     const card = await mountYear('dates', { events: { 'calendar.anna': bins('Glass') } });
-    await passMinutes(31);
+    await passMinutes(6);
     expect(rows(card)).toEqual(['Glass']);
   });
 });
