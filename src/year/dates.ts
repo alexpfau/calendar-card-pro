@@ -101,7 +101,7 @@ interface Place {
 }
 
 /** A row as drawn, with its key: never in the page's markup, since it holds what is private. */
-type RowElement = HTMLElement & { calendarCardYearRow?: string };
+type RowElement = HTMLElement & { calendarCardYearRow?: string; calendarCardYearOften?: string };
 
 /** The line of what repeats in a month, with that month. */
 type OftenElement = HTMLElement & { calendarCardYearOften?: string };
@@ -213,6 +213,13 @@ export class YearDates {
   private readonly _steps = new StepScroll(
     (area) => this._measureSteps(area),
     () => this._leftSteps(),
+    (stepped) => {
+      const was = this._said;
+      if (!was) return;
+      this._sayRows(stepped);
+      const { start, days } = this._said ?? {};
+      if (+(start ?? 0) !== +was.start || days !== was.days) this._host.requestUpdate();
+    },
   );
   private _said: PageRange | undefined;
   /** The way the year asked for was turned to, until it has opened. */
@@ -471,6 +478,7 @@ export class YearDates {
   private readonly _toggle = (): void => {
     this._open = !this._open;
     this._keeps = false;
+    this._steps.letGo();
     this._host.requestUpdate();
   };
 
@@ -478,6 +486,7 @@ export class YearDates {
   private _toggleOften({ month }: DatesMonth, line: HTMLElement): void {
     const key = monthKey(month);
     this._pin = { line, top: line.getBoundingClientRect().top };
+    this._steps.letGo();
     // Whoever reads here isn't taken back to a day as other calendars come in.
     this._reveal = undefined;
     if (!this._unfolded.delete(key)) this._unfolded.add(key);
@@ -751,6 +760,7 @@ export class YearDates {
     this._asked = false;
     const list = this._list;
     if (list) this._settle(list);
+    this._steps.keep();
     this._nameSteps();
     this.keepFocus();
   }
@@ -812,6 +822,7 @@ export class YearDates {
     const width = this._list?.offsetWidth ?? 0;
     if (width === 0) return;
     if (width !== this._width) this._restore();
+    this._steps.keep();
     this._remember();
   }
 
@@ -948,7 +959,11 @@ export class YearDates {
       const month = row.closest('.year-dates-month')!;
       const isFirst = !month.contains(rows[at - 1] ?? null);
       const { from, to } = span(row);
-      return { from: isFirst ? span(month).from + name : from, to };
+      return {
+        key: keyOf(row) || String((row as RowElement).calendarCardYearOften),
+        from: isFirst ? span(month).from + name : from,
+        to,
+      };
     });
     return { days, top: name, areLines: true };
   }

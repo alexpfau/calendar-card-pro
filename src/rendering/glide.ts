@@ -12,15 +12,20 @@ const eased = (part: number): number => 1 - (1 - part) ** 3.5;
  * Scrolls a box, or puts it there at once for who wants less motion.
  *
  * @param box - The box
- * @param to - Where
+ * @param to - Where, asked again with every frame
  * @param ms - How long it takes
  * @param done - Hears that it is there
  * @returns Ends it where it is, unheard
  */
-export function glide(box: HTMLElement, to: number, ms: number, done: () => void): () => void {
-  const from = box.scrollTop - to;
+export function glide(
+  box: HTMLElement,
+  to: () => number,
+  ms: number,
+  done: () => void,
+): () => void {
+  const from = box.scrollTop - to();
   if (prefersReducedMotion() || typeof requestAnimationFrame !== 'function') {
-    box.scrollTop = to;
+    box.scrollTop = to();
     // Not before whoever asked holds what ends it.
     queueMicrotask(done);
     return () => undefined;
@@ -29,7 +34,7 @@ export function glide(box: HTMLElement, to: number, ms: number, done: () => void
   let frame = 0;
   const step = (): void => {
     const part = Math.min(1, (performance.now() - start) / ms);
-    box.scrollTop = to + from * (1 - eased(part));
+    box.scrollTop = to() + from * (1 - eased(part));
     if (part < 1) frame = requestAnimationFrame(step);
     else done();
   };

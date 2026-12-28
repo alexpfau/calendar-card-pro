@@ -15,6 +15,7 @@ interface Card extends HTMLElement {
   requestUpdate(): void;
   _returnToStart(parts: ReadonlySet<string>, reload: boolean): void;
   readonly updateComplete: Promise<boolean>;
+  refreshEvents(): Promise<void>;
   readonly _day: { openDay(day: Date): void; leaveDay(): void };
   readonly _pages: { pageRequested: string | null; pageShown: string | null };
   readonly _reading: { readonly row: { readonly day: string } | null };
@@ -24,6 +25,10 @@ const DAY = 100;
 const ROOM = 250;
 let room = ROOM;
 let restore: Array<() => void> = [];
+/** The days with nothing on them, how high a day is, and how the browser rounds what it is scrolled to. */
+let empty: string[] = [];
+let high = DAY;
+let round = (y: number) => y;
 /** What a request waits for. */
 let waits: () => Promise<void> | null = () => null;
 
@@ -69,6 +74,7 @@ const hass = {
     await waits();
     const events: unknown[] = [];
     for (; day < to; day.setDate(day.getDate() + 1)) {
+      if (empty.includes(keyOf(day))) continue;
       const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9);
       events.push({
         summary: keyOf(day),
@@ -112,6 +118,9 @@ beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 5, 17, 6) });
   waits = () => null;
   room = ROOM;
+  empty = [];
+  high = DAY;
+  round = (y) => y;
   const isArea = (each: Element) => each.matches('.content-container');
   const define = (on: object, name: string, descriptor: PropertyDescriptor) => {
     const was = Object.getOwnPropertyDescriptor(on, name);
@@ -128,7 +137,14 @@ beforeEach(() => {
   });
   define(HTMLElement.prototype, 'scrollHeight', {
     get(this: HTMLElement) {
-      return isArea(this) ? this.querySelectorAll('.day-table').length * DAY : 0;
+      return isArea(this) ? this.querySelectorAll('.day-table').length * high : 0;
+    },
+  });
+  const { get, set } = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')!;
+  define(Element.prototype, 'scrollTop', {
+    get,
+    set(this: Element, to: number) {
+      set!.call(this, isArea(this) ? round(to) : to);
     },
   });
   define(Element.prototype, 'scrollTo', {
@@ -143,7 +159,7 @@ beforeEach(() => {
       const list = this.closest('.content-container');
       if (!day || !list) return new DOMRect(0, 0, 800, isArea(this) ? room : 0);
       const at = [...list.querySelectorAll('.day-table')].indexOf(day);
-      return new DOMRect(0, at * DAY - list.scrollTop, 800, DAY);
+      return new DOMRect(0, at * high - list.scrollTop, 800, high);
     },
   });
 });
@@ -249,6 +265,99 @@ describe('a page higher than its card', () => {
     card.requestUpdate();
     await settle(card, 300);
     expect(area(card).scrollTop).toBe(0);
+  });
+
+  it('aims at a day, which stays at the top as one above it goes, under way or after', async () => {
+    const card = await mount({ show_empty_days: false, days_to_show: 9 });
+    const read = () => {
+      const top = Math.round(area(card).scrollTop / high);
+      return [days(card)[top].querySelector('.event-title')!.textContent!.trim(), said(card)];
+    };
+    const without = async (...gone: string[]) => {
+      empty = gone;
+      await card.refreshEvents();
+      await settle(card, 300);
+      return read();
+    };
+    arrow(card, 1).click();
+    await halfway(card);
+    expect(await without('2026-06-17')).toEqual(['2026-06-19', 'Jun 19 – 20']);
+    expect(await without('2026-06-17', '2026-06-18')).toEqual(['2026-06-19', 'Jun 19 – 20']);
+    // Its own day gone, the next one stands there.
+    expect(await without('2026-06-19')).toEqual(['2026-06-20', 'Jun 20 – 21']);
+  });
+
+  it('keeps to a day whose events go, where it is still drawn', async () => {
+    const card = await mount({ show_empty_days: true, days_to_show: 7 });
+    await press(card, 1);
+    empty = ['2026-06-19', '2026-06-20'];
+    high = 90;
+    await card.refreshEvents();
+    await settle(card, 300);
+    expect([area(card).scrollTop, said(card)]).toEqual([180, 'Jun 19 – 20']);
+  });
+
+  it('gets there though the card was hidden on the way', async () => {
+    const card = await mount();
+    arrow(card, 1).click();
+    await halfway(card);
+    room = 0;
+    round = () => 0;
+    await settle(card, 300);
+    room = ROOM;
+    round = (y) => y;
+    card.requestUpdate();
+    await settle(card, 300);
+    expect([area(card).scrollTop, said(card)]).toEqual([200, 'Jun 19 – 20']);
+  });
+
+  it('keeps that day as the days are another height, and says those in view then', async () => {
+    const card = await mount();
+    arrow(card, 1).click();
+    await halfway(card);
+    high = 60;
+    card.requestUpdate();
+    await settle(card, 300);
+    // As far as five days of 60 go in 250px.
+    expect([area(card).scrollTop, said(card)]).toEqual([50, 'Jun 18 – 21']);
+    high = 110;
+    card.requestUpdate();
+    await settle(card, 300);
+    expect([area(card).scrollTop, said(card)]).toEqual([220, 'Jun 19 – 20']);
+  });
+
+  it.each(['wheel', 'find'])('holds it there no longer once scrolled: %s', async (by) => {
+    const card = await mount();
+    await press(card, 1);
+    if (by === 'wheel') area(card).dispatchEvent(new Event(by));
+    area(card).scrollTop = 30;
+    area(card).dispatchEvent(new Event('scroll'));
+    high = 90;
+    card.requestUpdate();
+    await settle(card, 300);
+    expect(area(card).scrollTop).toBe(30);
+  });
+
+  it('stops as focus goes into the days, and leaves them where the browser brings it', async () => {
+    const card = await mount();
+    arrow(card, 1).click();
+    await halfway(card);
+    const stood = area(card).scrollTop;
+    days(card)[0].dispatchEvent(new Event('focusin', { bubbles: true }));
+    await settle(card, 300);
+    expect([area(card).scrollTop, said(card)]).toEqual([stood, 'Jun 17 – 21']);
+  });
+
+  it('takes where a browser that rounds has it for where it was put', async () => {
+    round = (y) => Math.max(0, Math.floor(y) - 2);
+    const card = await mount();
+    await press(card, 1);
+    await settle(card, 300);
+    expect([area(card).scrollTop, said(card)]).toEqual([198, 'Jun 19 – 20']);
+    high = 110;
+    card.requestUpdate();
+    await settle(card, 300);
+    expect([area(card).scrollTop, said(card)]).toEqual([218, 'Jun 19 – 20']);
   });
 
   it('goes the way pressed in a card too low for what fades', async () => {
