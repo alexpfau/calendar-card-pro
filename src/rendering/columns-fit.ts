@@ -155,7 +155,9 @@ export class ColumnsFit {
     }
     const was = this.fits;
     this._form.fit(px, COLUMNS_LINE, enough);
-    if (!elsewhere) this._form.seen(area.querySelector('.day-table'));
+    // One taken away for the height alone, as on a phone turned on its side, comes back as soon as that
+    // does: the width's band is for the width.
+    if (!elsewhere && enough) this._form.seen(area.querySelector('.day-table'));
     this._fits = !this._form.narrow;
     if (this._taken) this._held = this._fits;
     const wasLow = this._low;

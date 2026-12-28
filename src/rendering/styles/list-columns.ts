@@ -38,8 +38,10 @@ export const listColumnsStyles: CSSResult = css`
 
   /* Where the columns scroll on, the card's own script brings them to rest on whole ones
      (month-track.ts): a snap point would hold on to a column that is exchanged under it. How far they
-     go is said by an element of its own, since those drawn are only a few. */
+     go is said by an element of its own, since those drawn are only a few. It stands beside them: in
+     them it would slide along, and take the end with it. */
   ha-card.list-in-columns.columns-run .content-container {
+    position: relative;
     scroll-snap-type: none;
     overflow-anchor: none;
   }

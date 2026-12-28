@@ -144,6 +144,7 @@ export class MonthTrack {
    * @param _line - Which way the track runs
    * @param _rests - Where the weeks come to rest from a week a hand left on top, which may be past the
    *   last one there is
+   * @param _lifted - Hears that the last finger went and left the weeks where they rest
    */
   constructor(
     private readonly _find: () => HTMLElement | null,
@@ -153,6 +154,7 @@ export class MonthTrack {
     private readonly _before: (top: number) => number = () => 0,
     private readonly _line: TrackLine = DOWN,
     private readonly _rests: (top: number) => number = (top) => top,
+    private readonly _lifted: () => void = () => undefined,
   ) {}
 
   /**
@@ -179,7 +181,9 @@ export class MonthTrack {
         watchFingers(box, signal, (down) => {
           if (down) this._taken = false;
           this._touched = down;
-          if (!down && this._hand) this._rest();
+          if (down) return;
+          if (this._hand) this._rest();
+          else this._lifted();
         });
       }
     }
@@ -232,6 +236,11 @@ export class MonthTrack {
   /** Whether a hand has the weeks, which then come to rest later. */
   get held(): boolean {
     return this._hand;
+  }
+
+  /** Whether a finger is on the weeks or a hand has them, a finger that has not moved them yet too. */
+  get grasped(): boolean {
+    return this._hand || this._touched;
   }
 
   private readonly _scrolled = (): void => {

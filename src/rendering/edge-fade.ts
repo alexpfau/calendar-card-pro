@@ -260,6 +260,27 @@ function gradient(
   return `linear-gradient(${way}, ${stops.join(', ')})`;
 }
 
+let inRound = false;
+
+/** The regions first drawn in that round, which are observed once it is over. */
+const unobserved = new Set<() => void>();
+
+/**
+ * Said by a resize observer whose callback may have the card draw, inside a region or on it. What the
+ * browser hears of then has to be further in than what it told of first, so a region observed again
+ * there would be put off to the next frame, with an error on the page ("ResizeObserver loop completed
+ * with undelivered notifications"). Until the round is over, regions are measured at once instead.
+ */
+export function inSizeRound(): void {
+  if (inRound) return;
+  inRound = true;
+  setTimeout(() => {
+    inRound = false;
+    for (const observe of unobserved) observe();
+    unobserved.clear();
+  }, 0);
+}
+
 /** One region that scrolls, and its fade. */
 class Region {
   private _options!: FadeOptions;
@@ -295,6 +316,8 @@ class Region {
   private _children: Element[] = [];
   private _due = false;
   private _sizes?: ResizeObserver;
+  /** Whether the region's own box is among what that observes. */
+  private _observed = false;
 
   constructor(private readonly _element: HTMLElement) {}
 
@@ -322,9 +345,21 @@ class Region {
     for (const child of this._children) if (!children.includes(child)) sizes.unobserve(child);
     for (const child of children) if (!this._children.includes(child)) sizes.observe(child);
     this._children = children;
+    if (inRound) {
+      this.measure();
+      if (!this._observed) unobserved.add(this._observe);
+      return;
+    }
+    this._observed = true;
     sizes.unobserve(element);
     sizes.observe(element);
   }
+
+  /** Observes the region itself, once the round it was first drawn in is over. */
+  private readonly _observe = (): void => {
+    this._observed = true;
+    this._sizes!.observe(this._element);
+  };
 
   /** Reads the region's sizes and draws its fade for them. */
   measure(): void {
@@ -386,6 +421,8 @@ class Region {
   /** Stops watching it, as it leaves the page. A return measures it anew (`update`). */
   release(): void {
     this._sizes?.disconnect();
+    this._observed = false;
+    unobserved.delete(this._observe);
     if (this._named && told.get(this._named)?.delete(this)) tell(this._named);
     this._children = [];
     clearTimeout(this._settling);
