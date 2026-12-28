@@ -207,6 +207,20 @@ describe('a month opened out of Year and the browser’s Back', () => {
   });
   afterEach(() => expect(history.trapped).toBe(0));
 
+  it('leads back to the year though the month could not be drawn ahead of its events', async () => {
+    const card = await cardWithDays(YEAR);
+    const { index } = history;
+    vi.spyOn(card.element._year, 'yearHolds').mockImplementation(() => {
+      throw new Error('unreadable');
+    });
+    expect(() => card.element._visit.openMonth(new Date(2026, 5, 1), false)).toThrow('unreadable');
+    await vi.advanceTimersByTimeAsync(20);
+    await card.settle();
+    expect([card.marked(), history.index]).toEqual(['Month', index + 1]);
+    await step(card, -1);
+    expect([card.marked(), back(card), history.index]).toEqual(['Year', undefined, index]);
+  });
+
   it('closes one after the other, and opens them again on Forward', async () => {
     const card = await cardWithDays(YEAR);
     const { index } = history;

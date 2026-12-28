@@ -153,6 +153,7 @@ src/
 │   ├── day-panel.ts              # The day panel a month's "+N more" opens: List's rows
 │   ├── opened-day.ts             # A day opened inside the card: Grid laid over the view behind it
 │   ├── opened-month.ts           # A month opened out of Year: a visit, with the year behind it
+│   ├── owed-step.ts              # The step into an opened day or month and out, until it plays
 │   ├── column.ts                 # The column view
 │   ├── grid.ts                   # The timed grid and spanning all-day band
 │   ├── grid-controller.ts        # Grid's part of the card: fitting its blocks, its scale, its now line's clock

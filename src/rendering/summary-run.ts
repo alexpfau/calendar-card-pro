@@ -47,6 +47,8 @@ export interface SummaryRunHost extends ListDaysHost {
   loadPage(): void;
   pageRequested(): string | null;
   pageShown(): string | null;
+  /** Whether that page is drawn before its own events are in. */
+  pageAhead(): boolean;
   renderRoot(): HTMLElement | DocumentFragment;
   /** Has the card drawn for other days of the Summary alone, whose days that stay are as they were. */
   requestMove(): void;
