@@ -6112,6 +6112,7 @@ class CalendarCardPro extends LitElement {
     this._listenToUrl(false);
 
     this._stopWidthObserver();
+    this._syncStartWatch();
     this._sidebarResize?.cancel();
     this._flushSidebarWidth();
     for (const surface of this._todoSurfaces.values()) surface.dispose();
@@ -6351,6 +6352,41 @@ class CalendarCardPro extends LitElement {
       this._widthSettleTimerId = null;
       this._handleWidthMeasured(widthPx, false, true);
     }, Constants.TIMING.WIDTH_SETTLE_DELAY);
+  }
+
+  /** What hears how wide the card is drawn while its start waits for that (`_syncStartWatch`). */
+  private _startWatch: { readonly boxes: ResizeObserver; readonly card: Element } | null = null;
+  private _startTimer?: ReturnType<typeof setTimeout>;
+
+  /**
+   * Has a card whose own element has no box, as `display: contents` leaves it, start by the width of
+   * what is drawn in it: its own is 0 for good, and a start that waits for one would never come. The
+   * inner box is asked for this alone, and has to settle as the card's own does.
+   */
+  private _syncStartWatch(): void {
+    const card =
+      this._modes.startOpen &&
+      this.isConnected &&
+      this.shadowRoot?.querySelector<HTMLElement>('ha-card');
+    if (card && this._startWatch?.card === card) return;
+    this._startWatch?.boxes.disconnect();
+    this._startWatch = null;
+    clearTimeout(this._startTimer);
+    if (!card || typeof ResizeObserver === 'undefined') return;
+    const boxes = new ResizeObserver(() => {
+      clearTimeout(this._startTimer);
+      this._startTimer = setTimeout(() => {
+        if (this.offsetWidth > 0 || !this._modes.decideStart(card.offsetWidth)) return;
+        this._modes.settleShown();
+        // Drawn as any card without a width of its own is, with every day it is configured for.
+        this._redrawFit(
+          ViewConfig.resolveColumnFit(this.requestedView, this._fitConfig, null, null),
+        );
+        this.requestUpdate();
+      }, Constants.TIMING.WIDTH_SETTLE_DELAY);
+    });
+    boxes.observe(card);
+    this._startWatch = { boxes, card };
   }
 
   /** Whether the width in use was read before the dashboard settled (`_drawsAtFirstWidth`). */
@@ -8015,6 +8051,7 @@ class CalendarCardPro extends LitElement {
   updated(changedProps: PropertyValues) {
     TextDirection.markCardLanguage(this, this.effectiveLanguage);
     if (this._futureConfig) return;
+    this._syncStartWatch();
     // Before the pointer's answers, which rewrite every sheet the root has adopted.
     this._syncIdentitySheet();
     this._drawPointerFeedback();

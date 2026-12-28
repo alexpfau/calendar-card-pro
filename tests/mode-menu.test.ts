@@ -2012,6 +2012,63 @@ describe('`narrow`', () => {
       expect(await widen(await appear(raw), 820)).toBe(layout);
     });
 
+    /** Hands a card whose own element has no box the width of what is drawn in it. */
+    const boxless = async (raw: Raw, width: number) => {
+      const told: Array<{ box: Element; changed: () => void }> = [];
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(private readonly _changed: () => void) {}
+          observe = (box: Element) => void told.push({ box, changed: this._changed });
+          unobserve = () => undefined;
+          disconnect = () => undefined;
+        },
+      );
+      const size = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.localName === 'ha-card' ? width : 0;
+        });
+      const card = await appear(raw);
+      const before = find(card, '.day-table, .month-week, .grid-day-body') !== null;
+      const inner = told.filter(({ box }) => box.localName === 'ha-card');
+      for (const { changed } of inner) changed();
+      await new Promise((resolve) => setTimeout(resolve, Constants.TIMING.WIDTH_SETTLE_DELAY + 20));
+      await settle(card);
+      size.mockRestore();
+      vi.unstubAllGlobals();
+      return [before, card.effectiveView, inner.length];
+    };
+
+    it.each([
+      [820, 'list'],
+      [1000, 'month'],
+    ])('starts by what is drawn in it where the card has no box: %ipx', async (width, view) => {
+      const raw = config({
+        config_version: 8,
+        view: 'month',
+        narrow: { view: 'agenda', below: 900 },
+      });
+      expect(await boxless(raw, width)).toEqual([false, view, 1]);
+      // With one start it waits for nothing, and nothing is watched for it.
+      const plain = config({ config_version: 8, view: 'month' });
+      expect(await boxless(plain, width)).toEqual([true, 'month', 0]);
+    });
+
+    it('takes what was kept by it, too', async () => {
+      const raw = config({
+        config_version: 8,
+        view: 'month',
+        views: ['month', 'agenda'],
+        agenda: { mode: 'day_cards', modes: ['day_cards'] },
+        narrow: { view: 'agenda', mode: 'summary', below: 900 },
+      });
+      writeRaw(choiceKey(raw), 'view', 'agenda');
+      writeRaw(choiceKey(raw), 'mode.agenda', 'summary');
+      expect(await boxless(raw, 820)).toEqual([false, 'list', 1]);
+      expect(await boxless(raw, 1000)).toEqual([false, 'column', 1]);
+    });
+
     it('draws no mode that the width takes back', async () => {
       const raw = config({
         config_version: 8,
