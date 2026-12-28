@@ -371,10 +371,7 @@ describe('Pick From Preview', () => {
     $(editor, '[data-focus="nav:full_size"]')!.click();
     await settle(editor, card);
     const last = () => configure.mock.calls[configure.mock.calls.length - 1]?.[0];
-    // With what full size settles by itself said for the preview, which is no overlay.
-    expect(last()).toEqual({
-      ...composeFullSize(migrate(CONFIG)),
-    });
+    expect(last()).toEqual(composeFullSize(migrate(CONFIG)));
     expect(text($(editor, '.scope-preview-text'))).toBe(
       'Preview shows the full-size view, as wide as this dialog. Full size adds Close.',
     );
