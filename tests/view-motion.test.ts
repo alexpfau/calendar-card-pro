@@ -108,11 +108,8 @@ afterEach(() => {
 const ENTRIES = ['agenda', 'time_grid', 'month', 'year', 'todos'] as const;
 type Entry = (typeof ENTRIES)[number];
 
-/** List in Columns, as the menu names its row. */
-const COLUMNS = 'column_list';
-
 const MODES: Readonly<Record<Entry, ReadonlyArray<string>>> = {
-  agenda: ['list', COLUMNS, 'day_cards', 'summary'],
+  agenda: ['list', 'column_list', 'day_cards', 'summary'],
   time_grid: ['day', 'days'],
   month: ['full_month', 'weeks', 'day_list'],
   year: ['planner', 'month_columns', 'dates'],
@@ -130,10 +127,7 @@ const card$ = (lists: 'open' | 'closed' | 'none', extra: Record<string, unknown>
   ...Object.fromEntries(
     Object.entries(MODES)
       .filter(([layout]) => layout !== 'todos')
-      .map(([layout, modes]) => [
-        layout,
-        { mode: modes[0], modes: modes.filter((mode) => mode !== COLUMNS) },
-      ]),
+      .map(([layout, modes]) => [layout, { mode: modes[0], modes }]),
   ),
   ...(lists !== 'none' && { todos: { sidebar: lists } }),
   toolbar: { show: true, view_switcher: true },
@@ -287,11 +281,31 @@ async function walk(card: Card, offered: ReadonlyArray<string>, only?: Entry): P
 describe('a change of view', () => {
   const YEAR = ['planner', 'month_columns', 'dates'];
   const WIDE = [
-    ...['list', COLUMNS, 'day_cards', 'summary', 'day', 'days', 'full_month', 'weeks', 'day_list'],
+    ...[
+      'list',
+      'column_list',
+      'day_cards',
+      'summary',
+      'day',
+      'days',
+      'full_month',
+      'weeks',
+      'day_list',
+    ],
     ...YEAR,
   ];
-  // A phone is too narrow for List's columns, and for more than one of Month's modes.
-  const NARROW = ['list', 'day_cards', 'summary', 'day', 'days', 'full_month', ...YEAR, 'todos'];
+  // A phone is too narrow for more than one of Month's modes.
+  const NARROW = [
+    'list',
+    'column_list',
+    'day_cards',
+    'summary',
+    'day',
+    'days',
+    'full_month',
+    ...YEAR,
+    'todos',
+  ];
 
   it.each(['agenda', 'time_grid', 'month', 'year'] as const)(
     'moves what is new, once, by one rule, from every mode of a layout to every other there is: %s',
@@ -313,23 +327,23 @@ describe('a change of view', () => {
     60_000,
   );
 
-  it.each([
-    ['the days in columns', 'agenda', COLUMNS],
-    ['the whole month', 'month', 'full_month'],
-  ])('fades in what a pick draws that closes the lists: %s', async (_name, view, mode) => {
-    const card = await mounted('open', 820, { view, views: undefined });
-    expect($(card, '.todo-dock')).not.toBeNull();
-    taken();
-    expect(await pickMode(card, mode)).toBe(true);
-    expect($(card, '.todo-dock')).toBeNull();
-    expect(taken().filter(({ ms }) => ms === 220)).toMatchObject([
-      { part: 'content-container', from: 'in place at 0.25' },
-    ]);
-  });
+  it.each([['the whole month', 'month', 'full_month']])(
+    'fades in what a pick draws that closes the lists: %s',
+    async (_name, view, mode) => {
+      const card = await mounted('open', 820, { view, views: undefined });
+      expect($(card, '.todo-dock')).not.toBeNull();
+      taken();
+      expect(await pickMode(card, mode)).toBe(true);
+      expect($(card, '.todo-dock')).toBeNull();
+      expect(taken().filter(({ ms }) => ms === 220)).toMatchObject([
+        { part: 'content-container', from: 'in place at 0.25' },
+      ]);
+    },
+  );
 
   it.each([
     ['Year', 'year', ['dates', 'month_columns', 'planner', 'dates']],
-    ['List and its columns', 'agenda', [COLUMNS, 'list', COLUMNS]],
+    ['List and its columns', 'agenda', ['column_list', 'list', 'column_list']],
     ['Month', 'month', ['weeks', 'day_list', 'full_month']],
   ])(
     'fades every mode in on a card nobody picked anything on before: %s',
