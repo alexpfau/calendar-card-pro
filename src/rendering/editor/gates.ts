@@ -1078,11 +1078,13 @@ export function applyFieldEdit(
   if (field === undefined) return undefined;
 
   // The frame holds this one field, so its part of the form is all a change is told by.
-  const [head] = field.dataPath;
-  const data =
-    head === undefined
-      ? { [name]: Routing.shownOption(config, workspace, name) }
-      : { [head]: from.data()[head] };
+  const [head = name] = field.dataPath;
+  const data = {
+    [head]:
+      head === name && Routing.isPlainOption(name)
+        ? Routing.shownOption(config, workspace, name)
+        : from.data()[head],
+  };
   const incoming = withValue(data, field.dataPath, name, value);
   return Routing.applyWorkspaceChange(
     config,
