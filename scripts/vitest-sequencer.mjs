@@ -76,6 +76,9 @@ import { relative, sep } from 'node:path';
  * `font-size-nesting`, which lets each card go once it has read it: its time before, by what it took
  * locally before and after.
  *
+ * `editor-warm-up`, which left its walk over the corpus to the corpus files: the median of runs
+ * 52218141221, 52217096975 and 52214362628, less that test, by the speed of its job's corpus files.
+ *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
  * table, read the files from the summary of CI's `lint-build` job, which lists every one that took
@@ -170,7 +173,7 @@ export const WEIGHTS = {
   'tests/todo-add.test.ts': 22,
   'tests/toolbar-search.test.ts': 22,
   'tests/month-narrow.test.ts': 21,
-  'tests/editor-warm-up.test.ts': 21,
+  'tests/editor-warm-up.test.ts': 14,
   'tests/editor-split-review.test.ts': 21,
   'tests/todo-assignee-surfaces.test.ts': 21,
   'tests/year-card.test.ts': 50,
