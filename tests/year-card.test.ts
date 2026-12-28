@@ -379,6 +379,11 @@ describe('a card that opens in Year', () => {
   });
 
   describe('today’s month', () => {
+    const WINTER = {
+      summary: 'Winter break',
+      start: { date: '2026-12-23' },
+      end: { date: '2027-01-07' },
+    };
     const planner = (width: number) => {
       widthPx = width;
       return { narrow: { view: 'year', mode: 'planner' }, views: ['month', 'year'] };
@@ -391,11 +396,14 @@ describe('a card that opens in Year', () => {
       const texts = (selector: string) =>
         [...root.querySelectorAll(selector)].map(
           (each) =>
-            each.getAttribute('aria-label') ?? (each.querySelector('b') ?? each).textContent,
+            each.getAttribute('aria-label') ??
+            (each.querySelector('b') ?? each).textContent!.trim(),
         );
       return {
-        drawn: texts('.current > :is(.year-name, .columns-name) > :is(b, button)'),
-        said: texts('[aria-current="date"]:is(.year-name, .columns-name, .year-month-name)'),
+        drawn: texts('.current > :is(.year-name, .columns-name) > :is(b, button), .year-dates-now'),
+        said: texts(
+          '[aria-current="date"]:is(.year-name, .columns-name, .year-month-name, .year-dates-name, .year-dates-open)',
+        ),
       };
     };
 
@@ -412,50 +420,60 @@ describe('a card that opens in Year', () => {
       expect(marked(year)).toEqual(both('January 2027'));
     });
 
-    it('is marked by its name in Month Columns too, over midnight', async () => {
-      vi.setSystemTime(new Date(2026, 11, 31, 23, 59));
-      const year = await mount({ views: ['month', 'year'], year: { mode: 'month_columns' } });
-      expect(marked(year)).toEqual(both('December 2026'));
-      await vi.advanceTimersByTimeAsync(2 * 60_000);
-      await year.settle();
-      expect(marked(year)).toEqual(both('January 2027'));
-    });
+    it.each(['month_columns', 'dates'])(
+      'is marked by its name in %s, over midnight',
+      async (mode) => {
+        answers = () => [WINTER];
+        vi.setSystemTime(new Date(2026, 11, 31, 23, 59));
+        const year = await mount({ views: ['month', 'year'], year: { mode } });
+        expect(marked(year)).toEqual(both('December 2026'));
+        await vi.advanceTimersByTimeAsync(2 * 60_000);
+        await year.settle();
+        expect(marked(year)).toEqual(both('January 2027'));
+      },
+    );
 
     it.each([
       ['planner', 'Dec', 'Dec'],
       ['month_columns', 'December', 'December 2026'],
+      ['dates', 'December 2026', 'December 2026'],
     ])('is said once where its name opens nothing: %s', async (mode, drawn, said) => {
+      answers = () => [WINTER];
       const year = await mount({ views: ['agenda', 'year'], year: { mode } });
-      expect(year.one('.year-month-name')).toBeNull();
+      expect(year.one('.year-month-name, .year-dates-open')).toBeNull();
       expect(marked(year)).toEqual({ drawn: [drawn], said: [said] });
     });
 
-    it('goes with the time zone the card is read in', async () => {
-      const shipped = SERVER_ZONE.enabled;
-      SERVER_ZONE.enabled = true;
-      setZoneImporter(() => Promise.resolve(ZoneModule));
-      try {
-        // Still the year before in Honolulu.
-        vi.setSystemTime(new Date('2027-01-01T05:00:00Z'));
-        const year = await mount(planner(1000));
-        expect(marked(year)).toEqual(both('January 2027'));
-        const { hass: here } = year.card;
-        const inZone = async (time_zone: string) => {
-          year.card.hass = {
-            ...here,
-            locale: { ...here.locale, time_zone },
-            config: { ...here.config, time_zone: 'Pacific/Honolulu' },
+    it.each(['planner', 'dates'])(
+      'goes with the time zone the card is read in: %s',
+      async (mode) => {
+        answers = () => [WINTER];
+        const shipped = SERVER_ZONE.enabled;
+        SERVER_ZONE.enabled = true;
+        setZoneImporter(() => Promise.resolve(ZoneModule));
+        try {
+          // Still the year before in Honolulu.
+          vi.setSystemTime(new Date('2027-01-01T05:00:00Z'));
+          const year = await mount({ views: ['month', 'year'], year: { mode } });
+          expect(marked(year)).toEqual(both('January 2027'));
+          const { hass: here } = year.card;
+          const inZone = async (time_zone: string) => {
+            year.card.hass = {
+              ...here,
+              locale: { ...here.locale, time_zone },
+              config: { ...here.config, time_zone: 'Pacific/Honolulu' },
+            };
+            await year.settle();
+            return marked(year);
           };
-          await year.settle();
-          return marked(year);
-        };
-        expect(await inZone('server')).toEqual(both('December 2026'));
-        expect(await inZone('local')).toEqual(both('January 2027'));
-      } finally {
-        SERVER_ZONE.enabled = shipped;
-        setZoneImporter(undefined);
-      }
-    });
+          expect(await inZone('server')).toEqual(both('December 2026'));
+          expect(await inZone('local')).toEqual(both('January 2027'));
+        } finally {
+          SERVER_ZONE.enabled = shipped;
+          setZoneImporter(undefined);
+        }
+      },
+    );
   });
 
   it('is headed by its years alone on a narrow card, and is a list of dates there', async () => {
@@ -1357,6 +1375,59 @@ describe('a year as a list of dates', () => {
     await year.settle();
     expect(titleOf(deep())).toBe('Far');
     expect(shown).toHaveBeenCalledOnce();
+  });
+
+  describe('a month’s name', () => {
+    const offered = { views: ['month', 'year'] };
+    const focused = ({ card }: Mounted) =>
+      (card.shadowRoot.activeElement as HTMLElement | null)?.textContent!.trim();
+    const reload = async (year: Mounted, events: unknown[]) => {
+      answers = () => events;
+      year.card._year.refreshYear();
+      await vi.advanceTimersByTimeAsync(500);
+      await year.settle();
+    };
+
+    it('is a button over its rows that opens the month, by pointer and by key, and has focus again', async () => {
+      const year = await dates(offered);
+      const controls = year.all('.year-list button').map((each) => each.className.split(' ')[0]);
+      // Each comes before its rows' own.
+      expect(controls.indexOf('year-dates-open')).toBe(controls.indexOf('year-earlier') + 1);
+      expect(year.all('h3 > .year-dates-open')).toHaveLength(2);
+      const open = vi.spyOn(year.card._visit, 'openMonth');
+      for (const detail of [1, 0]) {
+        const [, january] = year.all('.year-dates-open');
+        january.focus();
+        january.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail }));
+        await year.settle();
+        expect(open.mock.lastCall!.slice(0, 2)).toEqual([new Date(2027, 0, 1), detail === 0]);
+        expect([heading(year), year.one('.year-list')]).toEqual(['January 2027', null]);
+        year.card._visit.leaveMonth(true);
+        await year.settle();
+        expect(focused(year)).toBe('January 2027');
+      }
+    });
+
+    it('comes back to the next month with something in it from one without', async () => {
+      const year = await dates(offered);
+      await reload(year, [...BUSY, allDay('Far', '2027-04-03', '2027-04-04')]);
+      year.all('.year-dates-open')[1].click();
+      await year.settle();
+      await year.press('.date-navigation button[aria-label^="Next"]');
+      expect(heading(year)).toBe('February 2027');
+      year.card._visit.leaveMonth(true);
+      await year.settle();
+      expect(focused(year)).toBe('April 2027');
+    });
+
+    it('keeps focus as its rows change, and hands it to the next month’s where it goes', async () => {
+      const year = await dates(offered);
+      year.all('.year-dates-open')[0].focus();
+      await reload(year, [allDay('New', '2026-12-08', '2026-12-09'), ...BUSY]);
+      expect(focused(year)).toBe('December 2026');
+      await reload(year, [allDay('Far', '2027-04-03', '2027-04-04')]);
+      expect(focused(year)).toBe('April 2027');
+    });
   });
 
   it('shares no class with the Planner, whose rules would reach its rows', async () => {

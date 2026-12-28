@@ -148,7 +148,7 @@ export const datesStyles = css`
     ${PINNED_GROUND}
   }
 
-  /* A month's name opens the month: a button as tall as a finger needs, on the room it had. */
+  /* A month's name opens the month: a button as tall as the room it had. */
   .year-dates-open {
     display: block;
     max-width: 100%;

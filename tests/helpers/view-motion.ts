@@ -235,7 +235,16 @@ export async function mounted(
 ): Promise<Card> {
   // List's columns go by what the card and its calendar are laid out at.
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(width);
-  const card = await mount(card$(lists, extra), home());
+  // A year as a list of dates names a month only over something in it, and a walk comes by several.
+  const fairs = [2025, 2026, 2027].map((year) => ({
+    uid: `fair-${year}`,
+    summary: 'Fair',
+    start: { date: `${year}-11-21` },
+    end: { date: `${year}-11-22` },
+  }));
+  const callApi = () => Promise.resolve(fairs);
+  const hass = { ...home(), callApi } as unknown as Parameters<typeof mount>[1];
+  const card = await mount(card$(lists, extra), hass);
   await widen([card], width);
   await rest(card);
   return card;

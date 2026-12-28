@@ -47,6 +47,7 @@ const draw = (events: ReadonlyArray<CalendarEventData>, turned = 0, by = config)
       loading: false,
       failed: false,
       empty: 'Nothing',
+      openMonth: undefined,
     }),
     area,
   );

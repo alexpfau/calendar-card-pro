@@ -140,6 +140,8 @@ year:
   Wed, Jan 6 · lasts 15 days". One that runs on into another month is named there too.
 - **What repeats** more than twelve times a year stands in one line at the end of each month, with its dates: "Recycling
   17, 31". Past five in a month they are counted, "Class 14×". A press on the line gives each date a row.
+- **This month** has a tile around its name. A press on any month's name
+  [goes to that month](#looking-closer).
 - **What is over** is folded away behind "Earlier" at the top.
 - **A press on an event** opens its details, and the calendar button beside it [its day](/features/actions#opening-a-day).
 

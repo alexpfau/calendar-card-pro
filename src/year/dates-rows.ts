@@ -78,7 +78,8 @@ export interface RowsAsk {
 }
 
 /** What tells a month from every other. */
-export const monthKey = ({ year, month }: Pick<YearMonth, 'year' | 'month'>): string => `${year}-${month + 1}`;
+export const monthKey = ({ year, month }: Pick<YearMonth, 'year' | 'month'>): string =>
+  `${year}-${month + 1}`;
 
 /** An event over several days, with every run of it in the year. */
 interface Long {
