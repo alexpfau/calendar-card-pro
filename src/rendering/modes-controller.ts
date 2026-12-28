@@ -889,13 +889,15 @@ export class ModesController {
 
   /**
    * Whether closing the lists would draw the mode they took again, with as many days as it is named
-   * for: that it is still what is asked for, and that the card, by its width now, has the room.
+   * for: that it is still what is asked for, and that the card, by its width now, has the room. Not
+   * under an opened day, which stays when they close.
    */
   comesBack({ mode, name }: LeftToLists): boolean {
     const now = this._drawnMode;
     return (
       now !== undefined &&
       now !== mode &&
+      !this._host.dayIsOpen() &&
       this.modeOf(this._host.requestedView()) === mode &&
       this._drawsAlone(mode) &&
       this._nameOf(mode, true) === name

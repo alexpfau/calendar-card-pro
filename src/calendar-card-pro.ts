@@ -99,7 +99,7 @@ import * as Menu from './rendering/menu';
 import { type LeftToLists, ModesController, type ModesHost } from './rendering/modes-controller';
 import * as MonthRender from './rendering/month';
 import { MonthController, type MonthHost } from './rendering/month-controller';
-import type { Notice, NoticeHost } from './rendering/notice';
+import type { CardNotice, Notice, NoticeHost } from './rendering/notice';
 import { type NowNextContent, nowNextTakesPresses, renderNowNext } from './rendering/now-next';
 import { NowNextController } from './rendering/now-next-controller';
 import { OpenedDayController, type OpenedDayHost } from './rendering/opened-day';
@@ -9540,22 +9540,28 @@ class CalendarCardPro extends LitElement {
     (here ?? this).dispatchEvent(notification);
   }
 
-  /** What the card says the open lists took, for as long as closing them brings it back. */
-  private _leftToLists: LeftToLists | undefined;
+  /** What the card says the open lists took, until it isn't true or its time is up. */
+  private _listsLine: { readonly took: LeftToLists; readonly holds: () => boolean } | undefined;
 
-  /** Says so once the card is drawn beside them, and takes it back as soon as it isn't true. */
+  /**
+   * Says so once the card is drawn beside them, and takes it back as soon as closing them wouldn't
+   * bring it back: asked only while the message stands, since Grid fits its days for the answer.
+   */
   private _sayWhatListsTook(): void {
     const took = this._modes.modeLeftToLists();
-    if (!took) {
-      if (this._leftToLists && !this._modes.comesBack(this._leftToLists)) {
-        this._leftToLists = undefined;
-      }
+    if (took) {
+      // A card that left the page has no lists to close, and its opener's are its own.
+      const holds = () => this.isConnected && this._listsLine?.holds === holds;
+      this._listsLine = { took, holds };
+      this._notify({ text: this._modes.listsOver(took), holds });
       return;
     }
-    this._leftToLists = took;
-    // A card that left the page has no lists to close, and its opener's are its own.
-    const holds = () => this.isConnected && this._leftToLists === took;
-    this._notify({ text: this._modes.listsOver(took), holds });
+    const line = this._listsLine;
+    if (!line) return;
+    const said = this.renderRoot.querySelector<CardNotice>(DialogNames.NOTICE_TAG)?.says;
+    if (said?.holds !== line.holds || !this._modes.comesBack(line.took)) {
+      this._listsLine = undefined;
+    }
   }
 
   /**

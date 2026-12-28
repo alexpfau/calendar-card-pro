@@ -249,33 +249,24 @@ describe('one at a time', () => {
   });
 
   /** A line said only while it is true, as what opening the lists took. */
-  const whileTrue = () => {
-    const is = { true: true };
-    return { is, line: { ...LINE, holds: () => is.true } };
-  };
-  /** A card that asks a line whether it is true, as the real one does. */
-  const asking = () => {
-    const on = host();
-    const { tell } = on;
-    on.tell = (notice, left) => {
-      if (notice.holds?.() !== false) tell(notice, left);
-    };
-    return on;
-  };
+  const WHILE_TRUE: Notice = { ...LINE, holds: () => true };
 
   it.each<[string, Notice]>([
     ['an Undo', MOVED],
     ['what didn’t work', { text: en.eventGone, failed: true, about: 'dentist' }],
-  ])('lets %s go before a line that can wait', async (_what, first) => {
-    const [on, other] = [asking(), host()];
+  ])('leaves a line that is said while it is true unsaid for %s', async (_what, first) => {
+    const [on, other] = [host(), host()];
     showNotice(other, first, 4000);
     await pass(500);
-    expect(showNotice(on, whileTrue().line, 4000)).toBe(true);
+    // Taken, so that nobody else says it either.
+    expect(showNotice(on, WHILE_TRUE, 4000)).toBe(true);
     await pass(3000);
     expect([noticeOf(other.card)?.text, noticeOf(on.card)]).toEqual([first.text, undefined]);
     await pass(1000);
-    expect([noticeOf(other.card), noticeOf(on.card)?.text]).toEqual([undefined, LINE.text]);
-    // And takes its place from it.
+    expect([noticeOf(other.card), noticeOf(on.card)]).toEqual([undefined, undefined]);
+    // And one that stands makes way for good.
+    showNotice(on, WHILE_TRUE, 4000);
+    expect(noticeOf(on.card)?.text).toBe(LINE.text);
     showNotice(other, first, 4000);
     await pass(300);
     expect([noticeOf(other.card)?.text, noticeOf(on.card)]).toEqual([first.text, undefined]);
@@ -283,28 +274,15 @@ describe('one at a time', () => {
     expect([noticeOf(other.card), noticeOf(on.card)]).toEqual([undefined, undefined]);
   });
 
-  it('lets an Undo that made way go before it as well', async () => {
-    const on = asking();
+  it('leaves it unsaid for an Undo that waits as well', async () => {
+    const on = host();
     showNotice(on, MOVED, 8000);
     showNotice(on, { text: 'Another' }, 4000);
-    showNotice(on, whileTrue().line, 4000);
+    showNotice(on, WHILE_TRUE, 4000);
     expect(noticeOf(on.card)?.text).toBe('Another');
     await pass(4300);
     expect(noticeOf(on.card)?.text).toBe('Moved to 11:00');
     await pass(8000);
-    expect(noticeOf(on.card)?.text).toBe(LINE.text);
-  });
-
-  it('never says a line that is no longer true once its turn comes', async () => {
-    const on = asking();
-    const { is, line } = whileTrue();
-    showNotice(on, MOVED, 4000);
-    showNotice(on, line, 4000);
-    is.true = false;
-    await pass(4300);
-    expect(noticeOf(on.card)).toBeUndefined();
-    showNotice(on, LINE, 4000);
-    await pass(4300);
     expect(noticeOf(on.card)).toBeUndefined();
   });
 });

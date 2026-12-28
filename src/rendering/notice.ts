@@ -46,8 +46,9 @@ export interface Notice {
   /** The event a drag moved, by where it stands now, and as its calendar returned it. */
   readonly moved?: { readonly key: MoveKey; readonly event: Types.CalendarEventData };
   /**
-   * Whether it is still true; it goes at once when it isn't. Such a line can wait, so one with a
-   * button and one of something that didn't work go before it.
+   * Whether it is still true; it goes at once when it isn't. Such a line isn't said at all while one
+   * with a button stands, or waits, or one of something that didn't work: late, it would come out of
+   * nowhere.
    */
   readonly holds?: () => boolean;
 }
@@ -212,9 +213,6 @@ let standing: CardNotice | undefined;
 /** An Undo a mere line took the place of, for once that line has gone. */
 let kept: { readonly host: NoticeHost; readonly notice: Notice; readonly left: number } | undefined;
 
-/** A line that is said only while it is true, for once nothing that goes before it is left. */
-let behind: typeof kept;
-
 /** What a screen reader was told already, which isn't told again as it comes back. */
 const heard = new WeakSet<Notice>();
 
@@ -239,7 +237,7 @@ for (const end of ['pointerup', 'pointercancel']) {
  *
  * What stands makes way. An Undo comes back once a line without a button has gone, unless the line is
  * about the same event, whose Undo is void by then (`event-moves.ts`). A line that is only said
- * while it is true (`Notice.holds`) waits for an Undo, and for what didn't work, instead.
+ * while it is true (`Notice.holds`) is left unsaid for an Undo, and for what didn't work.
  *
  * @param host - The card
  * @param notice - What it says
@@ -250,10 +248,7 @@ export function showNotice(host: NoticeHost, notice: Notice, stands: number): bo
   const root = host.card.shadowRoot;
   if (!root || typeof HTMLElement.prototype.showPopover !== 'function') return false;
   const now = standing?.says;
-  if (notice.holds && (kept || now?.action || now?.failed)) {
-    behind = { host, notice, left: stands };
-    return true;
-  }
+  if (notice.holds && (kept || now?.action || now?.failed)) return true;
   const before = standing?.leave();
   if (notice.action || (kept && kept.notice.about === notice.about)) kept = undefined;
   if (before?.notice.action && !notice.action && before.notice.about !== notice.about) {
@@ -269,16 +264,12 @@ export function showNotice(host: NoticeHost, notice: Notice, stands: number): bo
   return true;
 }
 
-/** Lets an Undo that made way go on, once nothing stands, and then a line that waited. */
+/** Lets an Undo that made way go on, once nothing stands. */
 function goOn(): void {
   standing = undefined;
-  while (!standing && (kept || behind)) {
-    const next = (kept ?? behind)!;
-    if (kept) kept = undefined;
-    else behind = undefined;
-    // Its card says nothing of what isn't true by now.
-    next.host.tell(next.notice, Math.max(BACK_FOR, next.left));
-  }
+  const next = kept;
+  kept = undefined;
+  next?.host.tell(next.notice, Math.max(BACK_FOR, next.left));
 }
 
 //-----------------------------------------------------------------------------
