@@ -1,69 +1,69 @@
 # editor: search index
-shared · no key: 381 rows, 25fbe675049d4bcb, difference 1
-shared · todo_lists: []: 381 rows, 25fbe675049d4bcb, difference 1
-shared · todo_lists: null: 381 rows, 25fbe675049d4bcb, difference 1
-shared · todo_lists: [calendar.family]: 381 rows, 25fbe675049d4bcb, difference 1
-shared · todo_lists: [{ name }]: 381 rows, 25fbe675049d4bcb, difference 1
-shared · todos: block: 381 rows, 25fbe675049d4bcb, difference 1
-shared · toolbar.todos: 381 rows, 25fbe675049d4bcb, difference 1
-shared · overlay.todo_lists: 381 rows, 25fbe675049d4bcb, difference 1
-shared · overlay.todos: 381 rows, 25fbe675049d4bcb, difference 1
-shared · overlay.toolbar.todos: 381 rows, 25fbe675049d4bcb, difference 1
-shared · view: todos: 381 rows, 25fbe675049d4bcb, difference 1
-shared · switcher names todos: 381 rows, cf3c041c1b79f52e, difference 2
-shared · todos: policy and lock: 381 rows, 25fbe675049d4bcb, difference 1
-list · no key: 383 rows, 6cffda1cea6092ad, difference 1
-list · todo_lists: []: 383 rows, 6cffda1cea6092ad, difference 1
-list · todo_lists: null: 383 rows, 6cffda1cea6092ad, difference 1
-list · todo_lists: [calendar.family]: 383 rows, 6cffda1cea6092ad, difference 1
-list · todo_lists: [{ name }]: 383 rows, 6cffda1cea6092ad, difference 1
-list · todos: block: 383 rows, 6cffda1cea6092ad, difference 1
-list · toolbar.todos: 383 rows, 6cffda1cea6092ad, difference 1
-list · overlay.todo_lists: 383 rows, 6cffda1cea6092ad, difference 1
-list · overlay.todos: 383 rows, 6cffda1cea6092ad, difference 1
-list · overlay.toolbar.todos: 383 rows, 6cffda1cea6092ad, difference 1
-list · view: todos: 383 rows, 6cffda1cea6092ad, difference 1
-list · switcher names todos: 383 rows, 4c1344a44cc97151, difference 2
-list · todos: policy and lock: 383 rows, 6cffda1cea6092ad, difference 1
-column · no key: 383 rows, dfdb5743e49cc2cb, difference 1
-column · todo_lists: []: 383 rows, dfdb5743e49cc2cb, difference 1
-column · todo_lists: null: 383 rows, dfdb5743e49cc2cb, difference 1
-column · todo_lists: [calendar.family]: 383 rows, dfdb5743e49cc2cb, difference 1
-column · todo_lists: [{ name }]: 383 rows, dfdb5743e49cc2cb, difference 1
-column · todos: block: 383 rows, dfdb5743e49cc2cb, difference 1
-column · toolbar.todos: 383 rows, dfdb5743e49cc2cb, difference 1
-column · overlay.todo_lists: 383 rows, dfdb5743e49cc2cb, difference 1
-column · overlay.todos: 383 rows, dfdb5743e49cc2cb, difference 1
-column · overlay.toolbar.todos: 383 rows, dfdb5743e49cc2cb, difference 1
-column · view: todos: 383 rows, dfdb5743e49cc2cb, difference 1
-column · switcher names todos: 383 rows, 7cde87e8d4710a12, difference 2
-column · todos: policy and lock: 383 rows, dfdb5743e49cc2cb, difference 1
-grid · no key: 381 rows, 7ffd740194be2aab, difference 1
-grid · todo_lists: []: 381 rows, 7ffd740194be2aab, difference 1
-grid · todo_lists: null: 381 rows, 7ffd740194be2aab, difference 1
-grid · todo_lists: [calendar.family]: 381 rows, 7ffd740194be2aab, difference 1
-grid · todo_lists: [{ name }]: 381 rows, 7ffd740194be2aab, difference 1
-grid · todos: block: 381 rows, 7ffd740194be2aab, difference 1
-grid · toolbar.todos: 381 rows, 7ffd740194be2aab, difference 1
-grid · overlay.todo_lists: 381 rows, 7ffd740194be2aab, difference 1
-grid · overlay.todos: 381 rows, 7ffd740194be2aab, difference 1
-grid · overlay.toolbar.todos: 381 rows, 7ffd740194be2aab, difference 1
-grid · view: todos: 381 rows, 7ffd740194be2aab, difference 1
-grid · switcher names todos: 381 rows, dc786f51e18dbd71, difference 2
-grid · todos: policy and lock: 381 rows, 7ffd740194be2aab, difference 1
-month · no key: 377 rows, 4337520ed8ea5423, difference 1
-month · todo_lists: []: 377 rows, 4337520ed8ea5423, difference 1
-month · todo_lists: null: 377 rows, 4337520ed8ea5423, difference 1
-month · todo_lists: [calendar.family]: 377 rows, 4337520ed8ea5423, difference 1
-month · todo_lists: [{ name }]: 377 rows, 4337520ed8ea5423, difference 1
-month · todos: block: 377 rows, 4337520ed8ea5423, difference 1
-month · toolbar.todos: 377 rows, 4337520ed8ea5423, difference 1
-month · overlay.todo_lists: 377 rows, 4337520ed8ea5423, difference 1
-month · overlay.todos: 377 rows, 4337520ed8ea5423, difference 1
-month · overlay.toolbar.todos: 377 rows, 4337520ed8ea5423, difference 1
-month · view: todos: 377 rows, 4337520ed8ea5423, difference 1
-month · switcher names todos: 377 rows, dcd5bd4c767a3176, difference 3
-month · todos: policy and lock: 377 rows, 4337520ed8ea5423, difference 1
+shared · no key: 381 rows, c7fb91c46b27105c, difference 1
+shared · todo_lists: []: 381 rows, c7fb91c46b27105c, difference 1
+shared · todo_lists: null: 381 rows, c7fb91c46b27105c, difference 1
+shared · todo_lists: [calendar.family]: 381 rows, c7fb91c46b27105c, difference 1
+shared · todo_lists: [{ name }]: 381 rows, c7fb91c46b27105c, difference 1
+shared · todos: block: 381 rows, c7fb91c46b27105c, difference 1
+shared · toolbar.todos: 381 rows, c7fb91c46b27105c, difference 1
+shared · overlay.todo_lists: 381 rows, c7fb91c46b27105c, difference 1
+shared · overlay.todos: 381 rows, c7fb91c46b27105c, difference 1
+shared · overlay.toolbar.todos: 381 rows, c7fb91c46b27105c, difference 1
+shared · view: todos: 381 rows, c7fb91c46b27105c, difference 1
+shared · switcher names todos: 381 rows, 4b6fb175fb73a028, difference 2
+shared · todos: policy and lock: 381 rows, c7fb91c46b27105c, difference 1
+list · no key: 383 rows, c01eaeebb7cefe0a, difference 1
+list · todo_lists: []: 383 rows, c01eaeebb7cefe0a, difference 1
+list · todo_lists: null: 383 rows, c01eaeebb7cefe0a, difference 1
+list · todo_lists: [calendar.family]: 383 rows, c01eaeebb7cefe0a, difference 1
+list · todo_lists: [{ name }]: 383 rows, c01eaeebb7cefe0a, difference 1
+list · todos: block: 383 rows, c01eaeebb7cefe0a, difference 1
+list · toolbar.todos: 383 rows, c01eaeebb7cefe0a, difference 1
+list · overlay.todo_lists: 383 rows, c01eaeebb7cefe0a, difference 1
+list · overlay.todos: 383 rows, c01eaeebb7cefe0a, difference 1
+list · overlay.toolbar.todos: 383 rows, c01eaeebb7cefe0a, difference 1
+list · view: todos: 383 rows, c01eaeebb7cefe0a, difference 1
+list · switcher names todos: 383 rows, e64abb132653065f, difference 2
+list · todos: policy and lock: 383 rows, c01eaeebb7cefe0a, difference 1
+column · no key: 383 rows, 6cc5c4cdc68a42bd, difference 1
+column · todo_lists: []: 383 rows, 6cc5c4cdc68a42bd, difference 1
+column · todo_lists: null: 383 rows, 6cc5c4cdc68a42bd, difference 1
+column · todo_lists: [calendar.family]: 383 rows, 6cc5c4cdc68a42bd, difference 1
+column · todo_lists: [{ name }]: 383 rows, 6cc5c4cdc68a42bd, difference 1
+column · todos: block: 383 rows, 6cc5c4cdc68a42bd, difference 1
+column · toolbar.todos: 383 rows, 6cc5c4cdc68a42bd, difference 1
+column · overlay.todo_lists: 383 rows, 6cc5c4cdc68a42bd, difference 1
+column · overlay.todos: 383 rows, 6cc5c4cdc68a42bd, difference 1
+column · overlay.toolbar.todos: 383 rows, 6cc5c4cdc68a42bd, difference 1
+column · view: todos: 383 rows, 6cc5c4cdc68a42bd, difference 1
+column · switcher names todos: 383 rows, 1927321618e1f61b, difference 2
+column · todos: policy and lock: 383 rows, 6cc5c4cdc68a42bd, difference 1
+grid · no key: 381 rows, f59f50dfe6b3e596, difference 1
+grid · todo_lists: []: 381 rows, f59f50dfe6b3e596, difference 1
+grid · todo_lists: null: 381 rows, f59f50dfe6b3e596, difference 1
+grid · todo_lists: [calendar.family]: 381 rows, f59f50dfe6b3e596, difference 1
+grid · todo_lists: [{ name }]: 381 rows, f59f50dfe6b3e596, difference 1
+grid · todos: block: 381 rows, f59f50dfe6b3e596, difference 1
+grid · toolbar.todos: 381 rows, f59f50dfe6b3e596, difference 1
+grid · overlay.todo_lists: 381 rows, f59f50dfe6b3e596, difference 1
+grid · overlay.todos: 381 rows, f59f50dfe6b3e596, difference 1
+grid · overlay.toolbar.todos: 381 rows, f59f50dfe6b3e596, difference 1
+grid · view: todos: 381 rows, f59f50dfe6b3e596, difference 1
+grid · switcher names todos: 381 rows, 44d4f903447a3107, difference 2
+grid · todos: policy and lock: 381 rows, f59f50dfe6b3e596, difference 1
+month · no key: 377 rows, 93d8e647de48d3ed, difference 1
+month · todo_lists: []: 377 rows, 93d8e647de48d3ed, difference 1
+month · todo_lists: null: 377 rows, 93d8e647de48d3ed, difference 1
+month · todo_lists: [calendar.family]: 377 rows, 93d8e647de48d3ed, difference 1
+month · todo_lists: [{ name }]: 377 rows, 93d8e647de48d3ed, difference 1
+month · todos: block: 377 rows, 93d8e647de48d3ed, difference 1
+month · toolbar.todos: 377 rows, 93d8e647de48d3ed, difference 1
+month · overlay.todo_lists: 377 rows, 93d8e647de48d3ed, difference 1
+month · overlay.todos: 377 rows, 93d8e647de48d3ed, difference 1
+month · overlay.toolbar.todos: 377 rows, 93d8e647de48d3ed, difference 1
+month · view: todos: 377 rows, 93d8e647de48d3ed, difference 1
+month · switcher names todos: 377 rows, e1ea606d6f3016e2, difference 3
+month · todos: policy and lock: 377 rows, 93d8e647de48d3ed, difference 1
 ## rows: shared · no key
 {"target":{"kind":"overview","block":"calendars"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Profiles","yamlPath":"entities","crumbs":["Overview"],"value":"Entries: 2","text":"47292da637b7"}
 {"target":{"kind":"page","page":"opening"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"How It Opens","yamlPath":"","crumbs":["Settings"],"text":"4fa7db0a1a02"}
@@ -77,7 +77,7 @@ month · todos: policy and lock: 377 rows, 4337520ed8ea5423, difference 1
 {"target":{"kind":"field","id":"layout:month.weeks","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["month"]},"label":"Weeks Shown","yamlPath":"month.weeks.count","crumbs":["How It Opens","Modes"],"value":"4","tag":"Only in Month","text":"d5d6e1df9f60"}
 {"target":{"kind":"field","id":"layout:list.column_width","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list"]},"label":"Column Width","yamlPath":"agenda.column_list.column_width","crumbs":["How It Opens","Column List"],"value":"Not Set","tag":"Only in Column List","text":"2847bae0559d"}
 {"target":{"kind":"field","id":"content:days_to_show","page":"opening"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Days To Show","yamlPath":"days_to_show","crumbs":["How It Opens","Date Range"],"value":"3","text":"5f14553bb288"}
-{"target":{"kind":"field","id":"layout:scroll","page":"opening"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"After These Days","yamlPath":"scroll","crumbs":["How It Opens","Date Range"],"value":"Scroll on, where the card has a height","text":"28fb907c3e96"}
+{"target":{"kind":"field","id":"layout:scroll","page":"opening"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"After These Days","yamlPath":"scroll","crumbs":["How It Opens","Date Range"],"value":"Scroll on, where the card has a height","text":"588a4bbf2573"}
 {"target":{"kind":"field","id":"layout:time_grid.start_time","page":"opening"},"tier":0,"essential":true,"status":{"kind":"other-layout","views":["grid"]},"label":"First Hour","yamlPath":"time_grid.start_time","crumbs":["How It Opens","Hours"],"value":"07:00","tag":"Only in Grid","text":"858182b5b1f9"}
 {"target":{"kind":"field","id":"layout:time_grid.end_time","page":"opening"},"tier":0,"essential":true,"status":{"kind":"other-layout","views":["grid"]},"label":"Last Hour","yamlPath":"time_grid.end_time","crumbs":["How It Opens","Hours"],"value":"22:00","tag":"Only in Grid","text":"b46c263f3e56"}
 {"target":{"kind":"field","id":"layout:next_day_mode","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Go to the Next Day","yamlPath":"time_grid.next_day_at","crumbs":["How It Opens","Hours"],"value":"At midnight","tag":"Only in Grid","text":"be37a49c9e7c"}
@@ -229,7 +229,7 @@ month · todos: policy and lock: 377 rows, 4337520ed8ea5423, difference 1
 {"target":{"kind":"field","id":"events:progress_bar_height","page":"events"},"tier":0,"essential":false,"status":{"kind":"gated","by":"events:show_progress_bar"},"label":"Progress Bar Height","yamlPath":"progress_bar_height","crumbs":["Event Appearance","Countdown & Progress"],"value":"0.75em","tag":"Needs Show Progress Bar","needs":"Show Progress Bar","text":"417e3a69701b"}
 {"target":{"kind":"field","id":"events:progress_bar_width","page":"events"},"tier":0,"essential":false,"status":{"kind":"gated","by":"events:show_progress_bar"},"label":"Progress Bar Width","yamlPath":"progress_bar_width","crumbs":["Event Appearance","Countdown & Progress"],"value":"Not Set","tag":"Needs Show Progress Bar","needs":"Show Progress Bar","text":"5502af36e58b"}
 {"target":{"kind":"page","page":"size_spacing"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Size & Spacing","yamlPath":"","crumbs":["Settings"],"text":"0e25be556258"}
-{"target":{"kind":"field","id":"layout:height_mode","page":"size_spacing"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Card Height","yamlPath":"card_height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"Fit content","text":"5e3a485de4e3"}
+{"target":{"kind":"field","id":"layout:height_mode","page":"size_spacing"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Card Height","yamlPath":"card_height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"Fit content","words":"Set","text":"d734a9193676"}
 {"target":{"kind":"field","id":"layout:fixed_height","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"gated","by":"layout:height_mode"},"label":"Height","yamlPath":"card_height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"Not Set","tag":"Needs Card Height","needs":"Card Height","text":"0d48143e2c33"}
 {"target":{"kind":"field","id":"layout:maximum_height","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"gated","by":"layout:height_mode"},"label":"Maximum Height","yamlPath":"card_max_height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"Not Set","tag":"Needs Card Height","needs":"Card Height","text":"636e8cd8b0c4"}
 {"target":{"kind":"field","id":"layout:height","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"live"},"label":"Events Area Height","yamlPath":"height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"auto","text":"3ec3b94fcbab"}
@@ -459,7 +459,7 @@ month · todos: policy and lock: 377 rows, 4337520ed8ea5423, difference 1
 {"target":{"kind":"field","id":"layout:month.weeks","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["month"]},"label":"Weeks Shown","yamlPath":"month.weeks.count","crumbs":["How It Opens","Modes"],"value":"4","tag":"Only in Month","text":"d5d6e1df9f60"}
 {"target":{"kind":"field","id":"layout:list.column_width","page":"opening"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Column Width","yamlPath":"agenda.column_list.column_width","crumbs":["How It Opens","Column List"],"value":"Not Set","text":"2847bae0559d"}
 {"target":{"kind":"field","id":"content:days_to_show","page":"opening"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Days To Show","yamlPath":"agenda.list.days_to_show","crumbs":["How It Opens","Date Range"],"value":"3","text":"8ed16e0294b6"}
-{"target":{"kind":"field","id":"layout:scroll","page":"opening"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"After These Days","yamlPath":"agenda.list.scroll","crumbs":["How It Opens","Date Range"],"value":"Scroll on, where the card has a height","text":"3c52ee5b2ce4"}
+{"target":{"kind":"field","id":"layout:scroll","page":"opening"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"After These Days","yamlPath":"agenda.list.scroll","crumbs":["How It Opens","Date Range"],"value":"Scroll on, where the card has a height","text":"d3b539bb66a2"}
 {"target":{"kind":"field","id":"layout:time_grid.start_time","page":"opening"},"tier":0,"essential":true,"status":{"kind":"other-layout","views":["grid"]},"label":"First Hour","yamlPath":"time_grid.start_time","crumbs":["How It Opens","Hours"],"value":"07:00","tag":"Only in Grid","text":"858182b5b1f9"}
 {"target":{"kind":"field","id":"layout:time_grid.end_time","page":"opening"},"tier":0,"essential":true,"status":{"kind":"other-layout","views":["grid"]},"label":"Last Hour","yamlPath":"time_grid.end_time","crumbs":["How It Opens","Hours"],"value":"22:00","tag":"Only in Grid","text":"b46c263f3e56"}
 {"target":{"kind":"field","id":"layout:next_day_mode","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Go to the Next Day","yamlPath":"time_grid.next_day_at","crumbs":["How It Opens","Hours"],"value":"At midnight","tag":"Only in Grid","text":"be37a49c9e7c"}
@@ -611,7 +611,7 @@ month · todos: policy and lock: 377 rows, 4337520ed8ea5423, difference 1
 {"target":{"kind":"field","id":"events:progress_bar_height","page":"events"},"tier":0,"essential":false,"status":{"kind":"gated","by":"events:show_progress_bar"},"label":"Progress Bar Height","yamlPath":"agenda.list.progress_bar_height","crumbs":["Event Appearance","Countdown & Progress"],"value":"0.75em","tag":"Needs Show Progress Bar","needs":"Show Progress Bar","text":"d33ae7a256c4"}
 {"target":{"kind":"field","id":"events:progress_bar_width","page":"events"},"tier":0,"essential":false,"status":{"kind":"gated","by":"events:show_progress_bar"},"label":"Progress Bar Width","yamlPath":"agenda.list.progress_bar_width","crumbs":["Event Appearance","Countdown & Progress"],"value":"Not Set","tag":"Needs Show Progress Bar","needs":"Show Progress Bar","text":"73c40c8d95b8"}
 {"target":{"kind":"page","page":"size_spacing"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Size & Spacing","yamlPath":"","crumbs":["Settings"],"text":"0e25be556258"}
-{"target":{"kind":"field","id":"layout:height_mode","page":"size_spacing"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Card Height","yamlPath":"agenda.list.card_height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"Fit content","text":"ef79f57c9932"}
+{"target":{"kind":"field","id":"layout:height_mode","page":"size_spacing"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Card Height","yamlPath":"agenda.list.card_height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"Fit content","words":"From Layout Defaults","text":"88b23302171d"}
 {"target":{"kind":"field","id":"layout:fixed_height","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"gated","by":"layout:height_mode"},"label":"Height","yamlPath":"agenda.list.card_height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"Not Set","tag":"Needs Card Height","needs":"Card Height","text":"f0ad84601de3"}
 {"target":{"kind":"field","id":"layout:maximum_height","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"gated","by":"layout:height_mode"},"label":"Maximum Height","yamlPath":"agenda.list.card_max_height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"Not Set","tag":"Needs Card Height","needs":"Card Height","text":"668b31e221fa"}
 {"target":{"kind":"field","id":"layout:height","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"live"},"label":"Events Area Height","yamlPath":"agenda.list.height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"auto","text":"5dc92e0f8bf1"}
@@ -843,7 +843,7 @@ month · todos: policy and lock: 377 rows, 4337520ed8ea5423, difference 1
 {"target":{"kind":"field","id":"layout:month.weeks","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["month"]},"label":"Weeks Shown","yamlPath":"month.weeks.count","crumbs":["How It Opens","Modes"],"value":"4","tag":"Only in Month","text":"d5d6e1df9f60"}
 {"target":{"kind":"field","id":"layout:list.column_width","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list"]},"label":"Column Width","yamlPath":"agenda.column_list.column_width","crumbs":["How It Opens","Column List"],"value":"Not Set","tag":"Only in Column List","text":"2847bae0559d"}
 {"target":{"kind":"field","id":"content:days_to_show","page":"opening"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Days To Show","yamlPath":"agenda.day_cards.days_to_show","crumbs":["How It Opens","Date Range"],"value":"3","text":"4d5cc52d890f"}
-{"target":{"kind":"field","id":"layout:scroll","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list","month"]},"label":"After These Days","yamlPath":"agenda.list.scroll","crumbs":["How It Opens","Date Range"],"value":"Scroll on, where the card has a height","tag":"Only in List, Column List, Summary, and Month","text":"7155151fca3d"}
+{"target":{"kind":"field","id":"layout:scroll","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list","month"]},"label":"After These Days","yamlPath":"agenda.list.scroll","crumbs":["How It Opens","Date Range"],"value":"Scroll on, where the card has a height","tag":"Only in List, Column List, Summary, and Month","text":"ec23d22f931a"}
 {"target":{"kind":"field","id":"layout:time_grid.start_time","page":"opening"},"tier":0,"essential":true,"status":{"kind":"other-layout","views":["grid"]},"label":"First Hour","yamlPath":"time_grid.start_time","crumbs":["How It Opens","Hours"],"value":"07:00","tag":"Only in Grid","text":"858182b5b1f9"}
 {"target":{"kind":"field","id":"layout:time_grid.end_time","page":"opening"},"tier":0,"essential":true,"status":{"kind":"other-layout","views":["grid"]},"label":"Last Hour","yamlPath":"time_grid.end_time","crumbs":["How It Opens","Hours"],"value":"22:00","tag":"Only in Grid","text":"b46c263f3e56"}
 {"target":{"kind":"field","id":"layout:next_day_mode","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Go to the Next Day","yamlPath":"time_grid.next_day_at","crumbs":["How It Opens","Hours"],"value":"At midnight","tag":"Only in Grid","text":"be37a49c9e7c"}
@@ -995,7 +995,7 @@ month · todos: policy and lock: 377 rows, 4337520ed8ea5423, difference 1
 {"target":{"kind":"field","id":"events:progress_bar_height","page":"events"},"tier":0,"essential":false,"status":{"kind":"gated","by":"events:show_progress_bar"},"label":"Progress Bar Height","yamlPath":"agenda.day_cards.progress_bar_height","crumbs":["Event Appearance","Countdown & Progress"],"value":"0.75em","tag":"Needs Show Progress Bar","needs":"Show Progress Bar","text":"dfa094437299"}
 {"target":{"kind":"field","id":"events:progress_bar_width","page":"events"},"tier":0,"essential":false,"status":{"kind":"gated","by":"events:show_progress_bar"},"label":"Progress Bar Width","yamlPath":"agenda.day_cards.progress_bar_width","crumbs":["Event Appearance","Countdown & Progress"],"value":"Not Set","tag":"Needs Show Progress Bar","needs":"Show Progress Bar","text":"57b9dea94c64"}
 {"target":{"kind":"page","page":"size_spacing"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Size & Spacing","yamlPath":"","crumbs":["Settings"],"text":"0e25be556258"}
-{"target":{"kind":"field","id":"layout:height_mode","page":"size_spacing"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Card Height","yamlPath":"agenda.day_cards.card_height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"Fit content","text":"3e5aa02c3818"}
+{"target":{"kind":"field","id":"layout:height_mode","page":"size_spacing"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Card Height","yamlPath":"agenda.day_cards.card_height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"Fit content","words":"From Layout Defaults","text":"c3dd6611e0f8"}
 {"target":{"kind":"field","id":"layout:fixed_height","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"gated","by":"layout:height_mode"},"label":"Height","yamlPath":"agenda.day_cards.card_height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"Not Set","tag":"Needs Card Height","needs":"Card Height","text":"bdc111bd8576"}
 {"target":{"kind":"field","id":"layout:maximum_height","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"gated","by":"layout:height_mode"},"label":"Maximum Height","yamlPath":"agenda.day_cards.card_max_height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"Not Set","tag":"Needs Card Height","needs":"Card Height","text":"36e4ff6876dc"}
 {"target":{"kind":"field","id":"layout:height","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"live"},"label":"Events Area Height","yamlPath":"agenda.day_cards.height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"auto","text":"deaaa4bcab3b"}
@@ -1227,7 +1227,7 @@ month · todos: policy and lock: 377 rows, 4337520ed8ea5423, difference 1
 {"target":{"kind":"field","id":"layout:month.weeks","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["month"]},"label":"Weeks Shown","yamlPath":"month.weeks.count","crumbs":["How It Opens","Modes"],"value":"4","tag":"Only in Month","text":"d5d6e1df9f60"}
 {"target":{"kind":"field","id":"layout:list.column_width","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list"]},"label":"Column Width","yamlPath":"agenda.column_list.column_width","crumbs":["How It Opens","Column List"],"value":"Not Set","tag":"Only in Column List","text":"2847bae0559d"}
 {"target":{"kind":"field","id":"content:days_to_show","page":"opening"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Days To Show","yamlPath":"time_grid.days_to_show","crumbs":["How It Opens","Date Range"],"value":"3","text":"62d44fe72490"}
-{"target":{"kind":"field","id":"layout:scroll","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list","month"]},"label":"After These Days","yamlPath":"agenda.list.scroll","crumbs":["How It Opens","Date Range"],"value":"Scroll on, where the card has a height","tag":"Only in List, Column List, Summary, and Month","text":"7155151fca3d"}
+{"target":{"kind":"field","id":"layout:scroll","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list","month"]},"label":"After These Days","yamlPath":"agenda.list.scroll","crumbs":["How It Opens","Date Range"],"value":"Scroll on, where the card has a height","tag":"Only in List, Column List, Summary, and Month","text":"ec23d22f931a"}
 {"target":{"kind":"field","id":"layout:time_grid.start_time","page":"opening"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"First Hour","yamlPath":"time_grid.start_time","crumbs":["How It Opens","Hours"],"value":"07:00","text":"858182b5b1f9"}
 {"target":{"kind":"field","id":"layout:time_grid.end_time","page":"opening"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Last Hour","yamlPath":"time_grid.end_time","crumbs":["How It Opens","Hours"],"value":"22:00","text":"b46c263f3e56"}
 {"target":{"kind":"field","id":"layout:next_day_mode","page":"opening"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Go to the Next Day","yamlPath":"time_grid.next_day_at","crumbs":["How It Opens","Hours"],"value":"At midnight","text":"be37a49c9e7c"}
@@ -1379,7 +1379,7 @@ month · todos: policy and lock: 377 rows, 4337520ed8ea5423, difference 1
 {"target":{"kind":"field","id":"events:progress_bar_height","page":"events"},"tier":0,"essential":false,"status":{"kind":"gated","by":"events:show_progress_bar"},"label":"Progress Bar Height","yamlPath":"time_grid.progress_bar_height","crumbs":["Event Appearance","Countdown & Progress"],"value":"0.75em","tag":"Needs Show Progress Bar","needs":"Show Progress Bar","text":"1cb08780da5c"}
 {"target":{"kind":"field","id":"events:progress_bar_width","page":"events"},"tier":0,"essential":false,"status":{"kind":"gated","by":"events:show_progress_bar"},"label":"Progress Bar Width","yamlPath":"time_grid.progress_bar_width","crumbs":["Event Appearance","Countdown & Progress"],"value":"100%","tag":"Needs Show Progress Bar","needs":"Show Progress Bar","text":"def28aa9a27f"}
 {"target":{"kind":"page","page":"size_spacing"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Size & Spacing","yamlPath":"","crumbs":["Settings"],"text":"0e25be556258"}
-{"target":{"kind":"field","id":"layout:height_mode","page":"size_spacing"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Card Height","yamlPath":"time_grid.card_height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"Fit content","text":"50dd0bdafc7e"}
+{"target":{"kind":"field","id":"layout:height_mode","page":"size_spacing"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Card Height","yamlPath":"time_grid.card_height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"Fit content","words":"From Layout Defaults","text":"562bef11a9d5"}
 {"target":{"kind":"field","id":"layout:fixed_height","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"gated","by":"layout:height_mode"},"label":"Height","yamlPath":"time_grid.card_height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"Not Set","tag":"Needs Card Height","needs":"Card Height","text":"0d62cc204e93"}
 {"target":{"kind":"field","id":"layout:maximum_height","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"gated","by":"layout:height_mode"},"label":"Maximum Height","yamlPath":"time_grid.card_max_height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"Not Set","tag":"Needs Card Height","needs":"Card Height","text":"ebdddab8e5c6"}
 {"target":{"kind":"field","id":"layout:height","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"live"},"label":"Events Area Height","yamlPath":"time_grid.height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"auto","text":"f2c6e3f0c600"}
@@ -1760,7 +1760,7 @@ month · todos: policy and lock: 377 rows, 4337520ed8ea5423, difference 1
 {"target":{"kind":"field","id":"events:progress_bar_height","page":"events"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list","column","grid"]},"label":"Progress Bar Height","yamlPath":"agenda.list.progress_bar_height","crumbs":["Event Appearance","Countdown & Progress"],"value":"0.75em","tag":"Only in List, Column List, Day Cards, and Grid","text":"7dc92fc16050"}
 {"target":{"kind":"field","id":"events:progress_bar_width","page":"events"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list","column","grid"]},"label":"Progress Bar Width","yamlPath":"agenda.list.progress_bar_width","crumbs":["Event Appearance","Countdown & Progress"],"value":"Not Set","tag":"Only in List, Column List, Day Cards, and Grid","text":"9c852c274488"}
 {"target":{"kind":"page","page":"size_spacing"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Size & Spacing","yamlPath":"","crumbs":["Settings"],"text":"0e25be556258"}
-{"target":{"kind":"field","id":"layout:height_mode","page":"size_spacing"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Card Height","yamlPath":"month.card_height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"Default height","text":"0278af89d2e6"}
+{"target":{"kind":"field","id":"layout:height_mode","page":"size_spacing"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Card Height","yamlPath":"month.card_height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"Month’s own height","words":"From Layout Defaults","text":"0cb91762bd99"}
 {"target":{"kind":"field","id":"layout:fixed_height","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"gated","by":"layout:height_mode"},"label":"Height","yamlPath":"month.card_height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"Not Set","tag":"Needs Card Height","needs":"Card Height","text":"357b2afe1482"}
 {"target":{"kind":"field","id":"layout:maximum_height","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"gated","by":"layout:height_mode"},"label":"Maximum Height","yamlPath":"month.card_max_height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"Not Set","tag":"Needs Card Height","needs":"Card Height","text":"084ba3091a3d"}
 {"target":{"kind":"field","id":"layout:height","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list","column","grid"]},"label":"Events Area Height","yamlPath":"agenda.list.height","crumbs":["Size & Spacing","Card Size & Spacing"],"value":"auto","tag":"Only in Agenda and Grid","text":"1c8c3a9adbaa"}
