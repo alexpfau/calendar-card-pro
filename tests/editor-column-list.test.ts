@@ -65,6 +65,9 @@ describe('its place', () => {
     const editor = await topic(card(), 'opening', mode);
     expect(headings(editor)).toContain('heading_column_list');
     await changeField(editor, WIDTH, '320px');
+    expect((await resetButtons(editor)).map((each) => each.textContent!.trim())).toContain(
+      'Reset (260px)',
+    );
     await changeField(editor, SCROLL, 'off');
     expect(agendaOf(editor)).toEqual({ column_list: { column_width: '320px', scroll: 'off' } });
     await changeField(editor, SCROLL, 'auto');

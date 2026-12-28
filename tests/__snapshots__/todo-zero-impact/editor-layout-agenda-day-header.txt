@@ -211,7 +211,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:date_vertical_alignment" data-field="day_header:date_vertical_alignment" aria-expanded="false" aria-label="Vertical Alignment, List · Column List · Summary, Middle">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:date_vertical_alignment" data-field="day_header:date_vertical_alignment" aria-expanded="false" aria-label="Vertical Alignment, List · Summary, Middle">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -253,7 +253,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "List · Column List · Summary"
+                      #text "List · Summary"
                   #comment ""
                   #text "\n  "
                 #text "\n    "

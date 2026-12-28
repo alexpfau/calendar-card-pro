@@ -2576,7 +2576,8 @@ class CalendarCardPro extends LitElement {
       offersColumnList: () => this._modes.offersColumnList,
       columnsPx: () => this._columnsWidth,
       columnsAlonePx: () => this.offsetWidth,
-      listColumnsFitAlone: () => this._listColumns?.fitsAlone ?? isWideAt(this.offsetWidth, false, COLUMNS_LINE),
+      listColumnsFitAlone: () =>
+        this._listColumns?.fitsAlone ?? isWideAt(this.offsetWidth, false, COLUMNS_LINE),
       listsYield: () => this._drawsSidebar && this._drawsTodosButton && !this._isBeingEdited,
       closeLists: (keyed) => this._closeLists(keyed),
       authoredConfig: () => this._modes.authored ?? this.config,

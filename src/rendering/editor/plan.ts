@@ -2195,7 +2195,11 @@ export function resetOutcome(field: IndexedField, ctx: PlanCtx): ResetOutcome | 
       : { kind: 'layout', place, value, ...likeStored(field, left) };
   }
   if (divergent(field, view, ctx.raw)) return { kind: 'layout-default', view, value };
-  if (!topStored(field, ctx)) return { kind: 'default', value };
+  if (!topStored(field, ctx)) {
+    // Empty, it names the width the columns have then.
+    const isWidth = field.node.name === 'column_width';
+    return { kind: 'default', value: isWidth ? ViewConfig.COLUMN_LIST_WIDTH : value };
+  }
   return place === undefined ? { kind: 'all-layouts', value } : { kind: 'card-line', place, value };
 }
 
