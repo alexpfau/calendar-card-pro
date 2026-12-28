@@ -153,7 +153,7 @@ export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
         like: 'list',
       },
       day_cards: { view: 'column', own: [...COLUMN_V8_KEYS, ...COLUMN_ONLY_KEYS] },
-      summary: { view: 'list', own: ['lines', 'scroll'], skips: SUMMARY_IGNORED_KEYS },
+      summary: { view: 'list', own: ['lines'], skips: SUMMARY_IGNORED_KEYS },
     },
     opens: 'list',
     shared: ['weather'],
@@ -175,12 +175,10 @@ export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
     opens: 'full_month',
     shared: [
       'weather',
-      'scroll',
       ...without(MONTH_ONLY_KEYS, [
         'start',
         'modes',
         'weeks',
-        'scroll',
         'narrow_scroll',
         ...NARROW_CARD_KEYS,
       ]),
@@ -189,10 +187,17 @@ export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
   },
   year: {
     modes: {
-      planner: { view: 'year', own: ['scroll'], reads: COUNTDOWNS },
-      month_columns: { view: 'year', own: ['months'], reads: COUNTDOWNS },
+      // It alone goes by `scroll`, whose line `year` or the card may write for it.
+      planner: { view: 'year', own: ['scroll'], reads: [...COUNTDOWNS, 'scroll'] },
+      month_columns: { view: 'year', own: ['months'], reads: COUNTDOWNS, skips: ['scroll'] },
       // A narrow card draws it whatever is offered; a wide one has the year on one page instead.
-      dates: { view: 'year', own: [], reads: COUNTDOWNS, skips: ['max_rows'], named: true },
+      dates: {
+        view: 'year',
+        own: [],
+        reads: COUNTDOWNS,
+        skips: ['max_rows', 'scroll'],
+        named: true,
+      },
     },
     opens: 'planner',
     shared: ['start_month', 'sources', 'max_rows'],

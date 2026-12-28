@@ -11459,7 +11459,7 @@ export class CalendarCardProEditor extends LitElement {
     ) as unknown as Types.Config;
     const { show, navigation } = Config.resolveToolbar(config);
     const endless =
-      ViewConfig.listScroll(config.list?.scroll) === 'auto' &&
+      ViewConfig.scrollsOn(config, 'list') &&
       show &&
       navigation &&
       !ViewConfig.listKeepsPages(ViewConfig.resolveEffectiveConfig(config, 'list'));
@@ -21550,7 +21550,7 @@ export class CalendarCardProEditor extends LitElement {
       ...(asksYear ? ['year.sources', ...(answers.layout === 'year' ? ['year.start'] : [])] : []),
       ...(asksYear && firstMonth !== undefined ? ['year.start_month'] : []),
       // The row of the layouts says it, as All twelve months in view.
-      ...(wholeYear ? ['year.scroll'] : []),
+      ...(wholeYear ? ['year.scrolling'] : []),
       ...(asksDays ? ['now_next'] : []),
       ...(shared === undefined ? [] : ['idle_return']),
     ]);

@@ -31,7 +31,7 @@ import { isConfigBlock } from '../../utils/helpers';
 import { toValidNumber } from '../config';
 import type { TodoKind } from '../todo-config';
 import type * as Types from '../types';
-import { QUIET_MONTH_RULE, VIEW_BLOCKS, hasDivergentDefault } from '../view';
+import { QUIET_MONTH_RULE, VIEW_BLOCKS, hasDivergentDefault, scrolling } from '../view';
 import { DRAWN_VIEWS, VIEWS } from '../views';
 
 /**
@@ -122,8 +122,6 @@ export function viewBlock(
   if (place.mode === 'summary') {
     Object.assign(block, SUMMARY_LEAVES_OUT, { mode: 'summary' });
     take('lines');
-    const scroll = nearest(config, place, 'scroll');
-    if (scroll) block.summary_scroll = scroll.value;
     const isSaid = (key: string) => nearest(config, place, key)?.value != null;
     for (const key of Object.keys(SUMMARY_DEFAULTS)) {
       if (!isSaid(key)) block[key] = SUMMARY_DEFAULTS[key];
@@ -225,7 +223,7 @@ export interface YearOptions {
   readonly sources: ReadonlyArray<string> | undefined;
   /** The months side by side in Month Columns: `auto`, or a number. */
   readonly months: unknown;
-  /** Whether the Planner goes on through the years as it is scrolled, inside the card. */
+  /** Whether the Planner goes on through the years as it is scrolled, inside the card (`scroll`). */
   readonly scrolls: boolean;
   /** The most rows of trips a month draws, 0 for as many as it has. */
   readonly maxRows: number;
@@ -260,7 +258,7 @@ export function yearOptions(config: Raw, mode: Mode = placeOf(config, 'year').mo
     countdowns: Object.fromEntries(own),
     startMonth: line('start_month'),
     months: line('months'),
-    scrolls: line('scroll') !== 'off',
+    scrolls: scrolling(line('scroll')) !== 'off',
     sources: Array.isArray(sources)
       ? (sources as unknown[]).filter((each) => typeof each === 'string')
       : undefined,

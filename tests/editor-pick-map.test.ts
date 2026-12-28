@@ -506,7 +506,7 @@ describe('Pick From Preview part map', () => {
       '.grid-today layout:time_grid.today_background_color',
       '.grid-day-body layout:time_grid.hour_height',
       '.month-narrow-marks, .month-narrow .month-day layout:month.min_day_width',
-      '.month-days-back, .month-days-status layout:month.scroll',
+      '.month-days-back, .month-days-status layout:scroll',
       '.month-foot, .month-fold layout:month.narrow_scroll',
       '.month-day-list-more, .month-day-list-rows, .month-day-list layout:month.narrow_card_height',
       '.year-pill, .columns-pill card:year.max_rows',

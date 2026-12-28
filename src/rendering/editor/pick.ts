@@ -298,9 +298,9 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
     '.month-days-back, .month-days-status',
     {
       page: 'opening',
-      heading: 'heading_month_modes',
+      heading: 'heading.date_range',
       scope: 'month',
-      field: 'layout:month.scroll',
+      field: 'layout:scroll',
     },
   ],
   // The day's name under a small month whose list goes on, and the button that folds the month there.

@@ -345,7 +345,7 @@ describe('what the page says beside a setting', () => {
   });
 
   it('writes whether the Planner scrolls under it, and shows it while viewers can pick the Planner', async () => {
-    const SCROLL = field('scroll');
+    const SCROLL = field('scrolling');
     const editor = await yearPage(card());
     await changeField(editor, SCROLL, 'off');
     expect(lastConfig(editor)).toEqual(card({ year: { planner: { scroll: 'off' } } }));
@@ -358,6 +358,16 @@ describe('what the page says beside a setting', () => {
     expect(text($(dates, `.setting-gated[data-field="${SCROLL}"]`))).toBe(
       'Scroll Through Months Appears once viewers can pick Planner.',
     );
+  });
+
+  it.each<[string, Raw]>([
+    ['the Planner’s', { planner: { scroll: null } }],
+    ['Year’s', { scroll: null }],
+  ])('shows what %s empty line for it comes to, and leaves it there', async (_name, year) => {
+    const editor = await yearPage(card({ scroll: 'off', year }));
+    expect(valueOf(editor, field('scrolling'))).toBe('auto');
+    await changeField(editor, field('start_month'), 'january');
+    expect(lastConfig(editor)).toMatchObject({ scroll: 'off', year });
   });
 
   it('offers Months Side by Side while viewers can pick Month Columns', async () => {
@@ -376,7 +386,7 @@ describe('what the page says beside a setting', () => {
 
 describe('one mode of Year', () => {
   it.each([
-    ['planner', ['sources', 'scroll', 'start_month', 'max_rows']],
+    ['planner', ['sources', 'scrolling', 'start_month', 'max_rows']],
     ['month_columns', ['sources', 'months', 'start_month', 'max_rows']],
     ['dates', ['sources', 'start_month', 'countdown', 'countdown_allday']],
   ])('%s has what it reads, whoever can pick it', async (mode, settings) => {
@@ -389,7 +399,7 @@ describe('one mode of Year', () => {
   it.each<[string, string, unknown, Raw]>([
     ['planner', 'start_month', 'january', { planner: { start_month: 'january' } }],
     ['planner', 'max_rows', 'all', { planner: { max_rows: 0 } }],
-    ['planner', 'scroll', 'off', { planner: { scroll: 'off' } }],
+    ['planner', 'scrolling', 'off', { planner: { scroll: 'off' } }],
     ['month_columns', 'max_rows', '6', { month_columns: { max_rows: 6 } }],
     ['month_columns', 'months', '3', { month_columns: { months: 3 } }],
     ['dates', 'start_month', '9', { dates: { start_month: 9 } }],

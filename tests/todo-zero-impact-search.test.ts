@@ -51,6 +51,9 @@
  * 999): that row's value and text hash and the workspace hashes change, and nothing else of any row.
  * Go to the Next Day and its time (backlog item 1029) add two rows per workspace, under Hours on Grid's
  * How It Opens, and update each workspace's count and hash; every prior row is unchanged.
+ * Whether days scroll on is then one setting, After These Days (backlog item 1022), in place of one each
+ * for Column List, Summary and Month: two rows fewer per workspace. Year's own of that kind is another
+ * field by name, and Day List Under the Month names its neighbor anew. Nothing else of any row changes.
  *
  * Every name is invented.
  */

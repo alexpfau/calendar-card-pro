@@ -49,7 +49,7 @@ import {
 } from './resolve';
 import { placeOf } from './runtime';
 import { V8_CONFIG_VERSION, shapeOf, splitLines } from './shape';
-import type { Mode, View } from './types';
+import { type Mode, V8_KEYS, type View } from './types';
 import { hasOwn, isConfigBlock } from '../../utils/helpers';
 import { canonicalJson } from '../../utils/view-choice';
 import {
@@ -287,6 +287,24 @@ function settleOneDay(
 // NEW PLACES
 //-----------------------------------------------------------------------------
 
+/** What List reads since v8, which a line of v7's `list` never meant. */
+const V8_LIST_KEYS: ReadonlyArray<string> = ['scroll'] satisfies Array<keyof Types.ListOverrides>;
+
+/**
+ * A card, and its `overlay`, without the lines of its `list` that v7 never read and v8 would.
+ *
+ * @param from - The card, in v7's shape
+ * @returns A copy; the input is not changed
+ */
+function withoutAsleep(from: Block): Block {
+  const out = { ...from };
+  if (V8_LIST_KEYS.some((key) => hasOwn(block(from.list), key))) {
+    out.list = without(block(from.list), V8_LIST_KEYS);
+  }
+  if (isConfigBlock(from.overlay)) out.overlay = withoutAsleep(from.overlay);
+  return out;
+}
+
 /**
  * The layouts' blocks of the card or of `overlay`, in their new places. An option List and Columns
  * say alike goes to all of Agenda, and so does one only List reads. A key that would mean something
@@ -448,10 +466,10 @@ function oldLine(config: Raw, view: Types.BlockView, key: string, newOrder: bool
   return rooted ? { by: 'line', value: config[key] } : { by: 'nothing', value: undefined };
 }
 
-/** The line only v8 reads that reaches an option of a mode, if any. */
+/** The line only v8 reads that reaches an option of a mode, if any: at the root, where v7 has no such option. */
 function newLine(added: Raw, place: Place, key: string) {
   const line = nearest(added, place, key);
-  return line?.from === 'card' ? undefined : line;
+  return line?.from === 'card' && !hasOwn(V8_KEYS.root, key) ? undefined : line;
 }
 
 /** Whether a line only v8 reads says a forecast for Agenda. */
@@ -925,7 +943,7 @@ export function upgrade(input: Raw): Upgrade {
   const tree = step.config;
   const kind = kindOf(tree);
   // What follows never reads who the card shows, which on a large card is most of it.
-  let old = withoutAnswered(clone(without(tree, ['profiles'])), added);
+  let old = withoutAsleep(withoutAnswered(clone(without(tree, ['profiles'])), added));
   const on = oldCard(old, kind);
   const oldFull = overlayConfig(old);
   const full = oldFullSize(old, oldFull, kind, on);

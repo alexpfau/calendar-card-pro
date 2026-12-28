@@ -130,6 +130,9 @@ const COMPACT = ['Compact Height', 'Compact Maximum Height'];
  */
 const LANES = ['Calendar Lanes'];
 
+/** Whether the days go on after the last: built in every layout too, and withheld the same way. */
+const SCROLL = ['After These Days'];
+
 function layoutOutline(view: Types.EffectiveView, overrides: Partial<Types.Config> = {}): string[] {
   const config = buildConfig({ view, entities: [{ entity: 'calendar.anna' }], ...overrides });
   const ctx: SchemaCtx = { config, view, language: 'en' };
@@ -173,6 +176,7 @@ describe('Layout panel structure', () => {
       ...COMPACT,
       ...EVENTS_AREA,
       ...DENSITY,
+      ...SCROLL,
       ...LANES,
     ]);
     // Lanes on: how narrow one may be, and what List does once they no longer fit, which the
@@ -210,13 +214,19 @@ describe('Layout panel structure', () => {
       'Opens In',
       'Viewers Can Pick',
       'Lines per Day',
-      'Scroll Through Dates in Summary',
       'Column Width',
-      'Scroll Through Dates',
+      ...SCROLL,
       ...LANES,
     ]);
     const [fit, ...rest] = DENSITY;
-    expect(layoutOutline('column')).toEqual([...expected, fit, 'Rows of Days', ...rest, ...LANES]);
+    expect(layoutOutline('column')).toEqual([
+      ...expected,
+      fit,
+      'Rows of Days',
+      ...rest,
+      ...SCROLL,
+      ...LANES,
+    ]);
   });
 });
 
