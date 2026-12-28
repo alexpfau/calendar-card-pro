@@ -3599,12 +3599,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       grid-template-columns: 20px minmax(0, 1fr) auto;
     }
 
-    /* Undated, Due date and its switch stand for the closed row, open in the details as well, so its
-       label is the other rows' size until it is switched on. */
-    .todo-due.open > label.row:first-child:has(> .switch:not(:checked)) > .key {
-      font-size: 15px;
-    }
-
     .todo-due.open > .row > .key:empty {
       display: none;
     }
