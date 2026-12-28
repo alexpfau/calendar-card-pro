@@ -924,7 +924,7 @@ describe('what an opened day shows', () => {
     expect(card.root.querySelector('.grid-container')!.textContent).toContain('Dentist');
   });
 
-  it('keeps its date row, with the way back over it, on a card without a heading', async () => {
+  it('keeps its date row, with the way back over its end, on a card without a heading', async () => {
     const card = await cardWithDays({ view: 'list', toolbar: { show: false }, ...OPENS });
     await card.pressDate(19);
     expect(card.root.querySelector('.day-way-back')!.textContent!.trim()).toBe('Agenda');

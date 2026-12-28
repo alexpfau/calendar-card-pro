@@ -41,8 +41,9 @@ day_tap_action:
 - **In Year** a press always opens the day, whatever `day_tap_action` says, but for `day-panel`.
 - **In the day,** ‹ and ›, or a swipe, turn a day at a time, and the day's name picks another date. **Lanes** give each
   [profile](/features/lanes) a place where two or more fit.
-- **On a phone** the way back takes the place of the mode button, and on the narrowest it stands over the date. To turn lanes
-  on or off for an opened day there, do it in the mode menu of Grid's Day.
+- **The way back** is the button before ‹, named after the layout it leads to. On a narrow card it takes the place of the
+  mode button, and on the narrowest it is an arrow alone. To turn lanes on or off for an opened day there, do it in the mode
+  menu of Grid's Day.
 
 ::: warning Cards With a tap_action
 A card whose `tap_action` does something keeps it on its days too. To open days there all the same, write
