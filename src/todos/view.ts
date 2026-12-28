@@ -19,7 +19,7 @@
 import type { TemplateResult } from 'lit';
 
 import { sharedAdd } from './add';
-import { type SectionList, createAddRows } from './add-row';
+import { type DrawAddRow, type SectionList, createAddRows } from './add-row';
 import { type BoardMetrics, boardColumns, boardFloor, columnsFit, planBoard } from './board-plan';
 import {
   type PressResult,
@@ -1195,7 +1195,7 @@ export function createView(
     group: string,
     meta: (row: RowModel) => TemplateResult | string,
     side: 'open' | 'done' = 'open',
-    add?: TemplateResult,
+    add?: DrawAddRow,
   ): TemplateResult => {
     let shown = pages.get(group) ?? PAGE_ROWS;
     if (revealKey !== undefined) {
@@ -1239,7 +1239,7 @@ export function createView(
             side,
             run > 1 && !!owner && rowDrag.reorderable(owner, row, group),
           ),
-      )}${add ?? nothing}
+      )}${add?.(drawn) ?? nothing}
       ${
         rest > 0
           ? html`<button
@@ -1379,7 +1379,7 @@ export function createView(
       name: string,
       rows: readonly RowModel[],
       meta: (row: RowModel) => TemplateResult | string,
-      add: TemplateResult | undefined,
+      add: DrawAddRow | undefined,
       heading = 'todo-group-heading',
       foot?: TemplateResult,
     ) =>
