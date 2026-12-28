@@ -87,6 +87,8 @@
   "timeLeft": "dar {duration}",
   "noEvents": "Nėra įvykių",
   "noEventsLoaded": "Nėra įvykių iš įkeltų kalendorių",
+  "noEventsUntil": "Įvykių nerasta (iki: {month})",
+  "noEventsSince": "Įvykių nerasta (nuo: {month})",
   "laneEmpty": "Nieko nesuplanuota",
   "yearEmpty": "Šiuose kalendoriuose nėra visos dienos ar kelių dienų įvykių",
   "yearEarlier": "Anksčiau ({count})",

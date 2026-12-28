@@ -110,7 +110,9 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   the one a browser derives from the gesture that just ended, which `_derivedClick` swallows.
 - **Ghost clicks.** The card refuses the `touchend` of a finger that opened the popover
   (`_swallowTouchEnd`), and for a moment after a touch or pen opened it the popover swallows clicks
-  that arrive before its own first pointer-down (`_ghostGuard`).
+  that arrive before its own first pointer-down (`_ghostGuard`), and gives back the focus they bring
+  (`_ghostFocus`). A click without a pointer, a key's or a screen reader's, goes through at once, and
+  what it focuses keeps the focus.
 - **Focus.** A pointer press that runs something leaves no focus in the card
   (`_releasePressFocus`), so Home Assistant's focus restore does not ring it.
 - **Events stop nothing**, so Home Assistant's edit-mode drag works on them as anywhere.
@@ -584,6 +586,9 @@ path changes.
 - **Gated fields.** Every input follows the list's live feature bits and the lock: a field the lock
   withholds is plain text, one the list cannot write says "Read only", and an item that vanishes
   while its details are open says so.
+- **Notes.** Notes that can be edited are drawn as text with its links until pressed, then as their
+  field until it loses focus, as an event's description is. Left during a press, the field stays
+  until that press ends, so nothing moves under it.
 - **List selection.** The Add and Move pickers keep the draft's list when availability changes.
   `listPicker` keys options by list and sets the native select's value after the options update,
   so the shown choice is also the destination the form writes to. An unavailable choice stays

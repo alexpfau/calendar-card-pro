@@ -87,6 +87,8 @@
   "timeLeft": "termina em {duration}",
   "noEvents": "Nenhum evento",
   "noEventsLoaded": "Nenhum evento dos calendários carregados",
+  "noEventsUntil": "Nenhum evento encontrado até {month}",
+  "noEventsSince": "Nenhum evento encontrado desde {month}",
   "laneEmpty": "Nada agendado",
   "yearEmpty": "Nenhum evento de dia inteiro ou de vários dias destes calendários",
   "yearEarlier": "Antes ({count})",

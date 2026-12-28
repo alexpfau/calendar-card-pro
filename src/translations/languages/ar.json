@@ -92,6 +92,8 @@
   "timeLeft": "الوقت المتبقي: {duration}",
   "noEvents": "لا توجد أحداث",
   "noEventsLoaded": "لا توجد أحداث في التقويمات التي تم تحميلها",
+  "noEventsUntil": "لم يتم العثور على أحداث حتى {month}",
+  "noEventsSince": "لم يتم العثور على أحداث منذ {month}",
   "laneEmpty": "لا شيء مجدول",
   "yearEmpty": "لا توجد أحداث طوال اليوم أو لعدة أيام في هذه التقويمات",
   "yearEarlier": "سابقًا ({count})",

@@ -48,6 +48,8 @@ export interface ReadingPlaceHost {
   anchors(): readonly unknown[];
   /** Has an item's column stand first, where List's days stand side by side; whether they do. */
   columnFirst(item: Element | null): boolean;
+  /** Whether they stand on a track of their own, whose place is never written from outside. */
+  columnsRun(): boolean;
   /**
    * The row that stands first there, null where that is the page's own first, and undefined where the
    * days don't stand side by side. A page may be drawn from a later day on, with nothing scrolled.
@@ -389,6 +391,14 @@ export class ReadingPlace {
     this._noteKeyed();
   }
 
+  /** The page is another only because a reader scrolled on into it: nobody turned to it. */
+  follow(): void {
+    this._page = this._host.pageRequested();
+    this._anchors = this._host.anchors();
+    this._stands.clear();
+    this._mark(this._area, null);
+  }
+
   /** Nothing is read any more, as the card goes back to its start. */
   forget(): void {
     this._row = this._place = this._given = null;
@@ -557,7 +567,7 @@ export class ReadingPlace {
 
   /** Takes back what the view before had scrolled, but for the hours, which Grid has placed by now. */
   private _toTop(area: HTMLElement): void {
-    area.scrollLeft = 0;
+    if (!this._host.columnsRun()) area.scrollLeft = 0;
     if (!this._host.hours()) area.scrollTop = 0;
   }
 
@@ -579,7 +589,7 @@ export class ReadingPlace {
         const item = listed && this._find(row);
         if (item) this._host.bringItem(item, down);
       }
-      area.scrollLeft = back.across;
+      if (!this._host.columnsRun()) area.scrollLeft = back.across;
       // Grid has put its hours back by itself.
       if (!hours) area.scrollTop = back.top;
       return true;
@@ -931,7 +941,7 @@ export class ReadingPlace {
   private _reveal(target: HTMLElement, downToo = true): void {
     const area = target.closest('.content-container');
     const [across, down] = this._past(target) ?? [0, 0];
-    if (area && across) area.scrollLeft += across;
+    if (area && across && !this._host.columnsRun()) area.scrollLeft += across;
     if (area && down && downToo) area.scrollTop += down;
   }
 

@@ -79,6 +79,8 @@
   "timeLeft": "{duration} kvar",
   "noEvents": "Inga händelser",
   "noEventsLoaded": "Inga händelser från de kalendrar som lästes in",
+  "noEventsUntil": "Inga händelser hittades till och med {month}",
+  "noEventsSince": "Inga händelser hittades sedan {month}",
   "laneEmpty": "Inget schemalagt",
   "yearEmpty": "Inga heldags- eller flerdagshändelser från de här kalendrarna",
   "yearEarlier": "Tidigare ({count})",
