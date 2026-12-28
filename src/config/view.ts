@@ -1619,7 +1619,7 @@ export const SUMMARY_LINES: ReadonlyArray<Types.SummaryLines> = [1, 2, 3, 0];
 
 /**
  * The rule a month's name stands on where its author draws none: a Summary's, and a Column List's where
- * no date says which year it is. As quiet as the rules between a Column List's columns.
+ * no date says which year it is. A hairline in the divider's color, with the name in secondary text.
  */
 export const QUIET_MONTH_RULE = {
   month_separator_label: true,

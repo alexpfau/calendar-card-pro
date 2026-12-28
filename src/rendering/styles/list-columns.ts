@@ -18,13 +18,14 @@ export const listColumnsStyles: CSSResult = css`
     margin-bottom: 0;
   }
 
-  /* The events area spans the card, so the next column runs under its edge, and its foot takes
-     the card's padding, where a scroll bar has room under the columns. What starts a column keeps
-     List's own place: 8px in, where the date column's own padding begins. */
+  /* The next column is cut where the card's room at its end begins, as everything else on the card
+     ends there. The area's foot takes the card's padding, where a scroll bar has room under the
+     columns, and its start does, where the date that goes on has its rule. What starts a column
+     keeps List's own place: 8px in, where the date column's own padding begins. */
   ha-card.list-in-columns .content-container {
     align-self: stretch;
     width: auto;
-    margin-inline: -8px -16px;
+    margin-inline: -8px 0;
     margin-bottom: -12px;
     padding-bottom: 12px;
     overflow: hidden;
@@ -55,7 +56,7 @@ export const listColumnsStyles: CSSResult = css`
   }
 
   /* A flex box wrapped by its breaks alone: each takes a whole line of it, as wide as the room
-     between two columns, with the rule in its middle. The controller writes its size and each
+     between two columns, which alone keeps them apart. The controller writes its size and each
      part's width on the elements themselves, never as custom properties, which every row under
      them would inherit and be styled anew for. */
   .list-columns.beside {
@@ -95,16 +96,7 @@ export const listColumnsStyles: CSSResult = css`
 
   .list-break {
     flex: 0 0 100%;
-    position: relative;
     width: 16px;
-  }
-
-  .list-break::before {
-    content: '';
-    position: absolute;
-    inset-block: 2px 4px;
-    inset-inline-start: 7.5px;
-    border-inline-start: 1px solid var(--divider-color);
   }
 
   /* While columns are drawn a date stands at the top, where its day begins, whatever
