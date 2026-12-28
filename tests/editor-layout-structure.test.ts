@@ -208,7 +208,7 @@ describe('Layout panel structure', () => {
       'Opens In',
       'Viewers Can Pick',
       'Lines per Day',
-      'Scroll Through Summary',
+      'Scroll Through Dates in Summary',
       'Column Width',
       'Scroll Through Dates',
       ...LANES,

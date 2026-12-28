@@ -2058,7 +2058,7 @@
   "list.lines.option.2.label": "Fino a 2",
   "list.lines.option.3.label": "Fino a 3",
   "list.lines.option.all.label": "Quante ne servono",
-  "list.summary_scroll": "Scorri nel riepilogo",
+  "list.summary_scroll": "Scorri tra i giorni in Riepilogo",
   "list.summary_scroll.aliases": "scorrere riepilogo, giorni senza fine, riempire la scheda, spazio vuoto",
   "list.summary_scroll.helper": "Automatico: su una scheda con altezza fissa, Riepilogo la riempie di giorni e prosegue in tutti. Senza altezza fissa mostra «Giorni da mostrare». Disattivato: sempre quei giorni, una pagina alla volta. Va a pagine anche una scheda senza «Navigazione per date», o con «Salta i primi eventi», «Prima i più recenti» o «Eventi in modalità compatta» di un calendario.",
   "list.summary_scroll.option.auto.label": "Automatico",

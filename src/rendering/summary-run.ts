@@ -105,7 +105,19 @@ export interface SummaryRunContext {
   readonly onlyMoved: boolean;
 }
 
+/**
+ * Where a reader asked to go that the days known don't reach yet: so many turns on or back, or an end of
+ * a month, the one being read or the one beside it.
+ */
+type Wish = { readonly turns: number } | { readonly monthEnd: -1 | 1 };
+
 const keyOf = (day: Date): string => getLocalDateKey(day);
+
+/** The last day of a month, `YYYY-MM`. */
+const lastOf = (month: string): Date => {
+  const next = keyOf(addDays(Paging.pageStart(`${month}-01`), 31)).slice(0, 7);
+  return addDays(Paging.pageStart(`${next}-01`), -1);
+};
 
 /** One card's Summary where it scrolls on. */
 export class SummaryRun {
@@ -120,7 +132,7 @@ export class SummaryRun {
     },
     read: (day) => this._readDay(day),
     before: (day, count) => this._daysBefore(day, count),
-    settled: () => this._settled(),
+    settled: (arrived) => this._settled(arrived),
     resized: () => this._host.requestUpdate(),
   });
 
@@ -136,9 +148,10 @@ export class SummaryRun {
   private _byHand = false;
   private _moved = false;
   private _onward: -1 | 1 = 1;
-  /** How many turns are still to come once their days are there, and the end of a month to go to alike. */
-  private _owes = 0;
-  private _monthEnd: Date | null = null;
+  /** What waits for its days: one thing at most, the last one asked for (`_goes`). */
+  private _wish: Wish | null = null;
+  /** The page asked for as last seen: another one goes before what waits. */
+  private _asked: string | null | undefined;
   /** The card's page as last followed, undefined before any, and the day it opened on then. */
   private _page: string | null | undefined;
   private _home = '';
@@ -269,11 +282,11 @@ export class SummaryRun {
   /** A scroll came to a day at the top. */
   private _readDay(day: string): boolean {
     this._byHand = true;
+    // Read on the way to where the card itself goes, else by a hand, which goes before what waits.
+    if (this._going === null) this._wish = null;
     const { stands } = this._drawn ?? {};
     if (!stands || day === stands) return false;
     this._onward = day < stands ? -1 : 1;
-    if (this._going === null) this._owes = 0;
-    this._monthEnd = null;
     const month = this._read.slice(0, 7);
     this._read = day;
     this._drawn = { ...this._drawn!, stands: day };
@@ -292,23 +305,39 @@ export class SummaryRun {
     return { day: days[to] ? dayKey(days[to]) : day, count: at - to };
   }
 
-  private _settled(): void {
+  /**
+   * A scroll came to rest.
+   *
+   * @param arrived - Whether where the card was going; a hand on the way there goes before what waits
+   */
+  private _settled(arrived: boolean): void {
     const turned = this._going !== null;
-    this._going = null;
+    this._goes(null, arrived ? this._wish : null);
     if (!turned) this._host.leaveDatesUnsaid();
     this._host.requestUpdate();
+  }
+
+  /**
+   * The one place that says where the card goes next. What was asked for last goes before all that was
+   * asked for earlier; days that come, a size that changes and a redraw ask for nothing, and leave the
+   * day being read where it is (`month-days.ts`).
+   *
+   * @param going - The day it is on its way to, `YYYY-MM-DD`, or null
+   * @param wish - What waits for its days after that
+   */
+  private _goes(going: string | null, wish: Wish | null = null): void {
+    this._going = going;
+    this._wish = wish;
   }
 
   /** Puts a day at the top, everything filled anew around it. */
   private _startAt(day: string): void {
     this._days.startAt(day);
     this._read = day;
-    this._going = null;
+    this._goes(null);
     this._put = {};
     this._byHand = this._moved = false;
     this._onward = 1;
-    this._owes = 0;
-    this._monthEnd = null;
     this._edges = null;
   }
 
@@ -321,7 +350,7 @@ export class SummaryRun {
     if (!this._drawn) return false;
     const { known, from, until } = this._drawn;
     // A turn that waits takes a whole view more.
-    const least = this._owes === 0 ? RUN.spare : RUN.beyond;
+    const least = this._wish ? RUN.beyond : RUN.spare;
     const spare = this._wide ? least * this._view : 0;
     const after = known.days.length - (at + this._view);
     return at - from >= Math.min(spare, at) && until - (at + this._view) >= Math.min(spare, after);
@@ -342,6 +371,8 @@ export class SummaryRun {
       this._fresh = true;
     }
     if (turned || this._page === undefined) this._page = page;
+    if (host.pageRequested() !== this._asked) this._goes(this._going);
+    this._asked = host.pageRequested();
 
     const known = this._days.daysAround(this._read);
     const { days } = known;
@@ -453,6 +484,8 @@ export class SummaryRun {
     const page = this._settles() ? Paging.pageStart(this._read) : null;
     if (this._days.hold(this._read, this._onward, page)) host.requestUpdate();
     if (page && host.adoptPage(page)) this._page = host.pageShown();
+    // One the card's page follows the reader to is no other place to go.
+    this._asked = host.pageRequested();
   }
 
   /**
@@ -574,9 +607,11 @@ export class SummaryRun {
       const screens = hurries ? RUN.onward : RUN.behind;
       const left = direction > 0 ? days.length - at - this._view : at;
       const past = direction > 0 ? getCalendarDayDiff(read, end) : getCalendarDayDiff(first, read);
-      // On a quiet calendar a screen may be years, of which one is far enough ahead, unless a turn waits.
-      const isFar = past > RUN_LOADS.quiet && this._owes * direction <= 0;
-      const isShort = direction > 0 && this._monthEnd !== null && end <= this._monthEnd;
+      // On a quiet calendar a screen may be years, of which one is far enough ahead, unless what was asked
+      // for lies there.
+      const isWished = this._wishes === direction;
+      const isFar = past > RUN_LOADS.quiet && !isWished;
+      const isShort = isWished && 'monthEnd' in this._wish!;
       if (isShort || left < 0 || (left < screens * this._view && !isFar)) {
         this._days.extend(direction, perDay, hurries);
       }
@@ -599,6 +634,7 @@ export class SummaryRun {
   /** Lets go of the page as the Summary is no longer drawn; it stands where it did when it is again. */
   rest(): void {
     if (!this._area && !this._drawn) return;
+    this._read = this._dayRead;
     clearTimeout(this._widens);
     this._widens = undefined;
     this._tabs = null;
@@ -609,8 +645,7 @@ export class SummaryRun {
     this._drawn = null;
     this._parts = new Map();
     this._edges = null;
-    this._going = null;
-    this._owes = 0;
+    this._goes(null);
     this._wide = false;
     this._fresh = true;
   }
@@ -629,34 +664,48 @@ export class SummaryRun {
     if (!this._drawn || !this.runs || this._host.isBeingEdited()) return false;
     this._onward = direction;
     this._moved = true;
-    if (this._owes !== 0 || !this._turn(direction)) this._owes += direction;
+    const owed = this._wish && 'turns' in this._wish ? this._wish.turns : 0;
+    const day = owed === 0 ? this._turn(direction) : null;
+    if (day) this._goes(day);
+    else this._goes(this._going, owed + direction === 0 ? null : { turns: owed + direction });
     this._host.requestUpdate();
     return true;
   }
 
-  private _turn(direction: -1 | 1): boolean {
+  /** Slides on by the days in view, and says to which; null where they are still to come. */
+  private _turn(direction: -1 | 1): string | null {
     const { known, until } = this._drawn!;
     const isLast = until === known.days.length && known.after.edge !== 'more';
-    const day = this._list.turnDays(direction, isLast);
-    if (day !== null) this._going = day;
-    return day !== null;
+    return this._list.turnDays(direction, isLast);
   }
 
-  /** Goes on by the turns still owed, as far as days came in since. */
+  /** Which way what waits lies, 0 for none. */
+  private get _wishes(): -1 | 0 | 1 {
+    const wish = this._wish;
+    if (!wish) return 0;
+    if ('monthEnd' in wish) return wish.monthEnd;
+    return wish.turns > 0 ? 1 : -1;
+  }
+
+  /** Goes where was asked for, as far as the days that came in since reach. */
   private _pay(): void {
-    const { known } = this._drawn!;
-    const last = this._monthEnd;
-    if (last && (known.end > last || known.after.edge !== 'more')) {
-      const day = known.days[this._indexOf(keyOf(addDays(last, 1))) - 1];
-      this._monthEnd = null;
-      if (day) this.toDay(dayKey(day));
+    const wish = this._wish;
+    const direction = this._wishes;
+    if (!wish || direction === 0) return;
+    // Not under way to another day, which goes first; End takes the days from a hand's last scroll.
+    if (this._list.scrolls && (this._going !== null || 'turns' in wish)) return;
+    const { before, after } = this._drawn!.known;
+    const isMore = (direction > 0 ? after : before).edge === 'more';
+    if ('monthEnd' in wish) {
+      const day = this._monthEnd(direction);
+      if (day) this.toDay(day);
+      else if (!isMore) this._goes(null);
       return;
     }
-    if (this._owes === 0 || this._list.scrolls) return;
-    const direction = this._owes > 0 ? 1 : -1;
-    const { before, after } = this._drawn!.known;
-    if (this._turn(direction)) this._owes -= direction;
-    else if ((direction > 0 ? after : before).edge !== 'more') this._owes = 0;
+    const day = this._turn(direction);
+    const left = wish.turns - direction;
+    if (day) this._goes(day, left === 0 ? null : { turns: left });
+    else if (!isMore) this._goes(null);
   }
 
   /** Back to where the card opens, its page being the card's own already. */
@@ -664,9 +713,8 @@ export class SummaryRun {
     if (!this._drawn || this._host.pageRequested() !== null) return;
     const { days } = this._drawn.known;
     const home = this._indexOf(this._home);
-    this._owes = 0;
     const isNear = Math.abs(home - this._indexOf(this._read)) <= this._view;
-    if (isNear && days[home] && this._list.slideTo(dayKey(days[home]))) this._going = this._home;
+    if (isNear && days[home] && this._list.slideTo(dayKey(days[home]))) this._goes(this._home);
     else this._startAt(this._home);
     this._host.requestUpdate();
   }
@@ -722,35 +770,33 @@ export class SummaryRun {
   }
 
   /**
-   * To the first day of the month being read, or its last, and from there to the month's before or after,
-   * whether or not they are drawn, or loaded.
+   * The first day of the month being read, or its last with something on it, and from there the month's
+   * before or after.
+   *
+   * @param direction - `-1` for the first, `1` for the last
+   * @returns The day, `YYYY-MM-DD`, or null where the days known don't tell yet, or there is none
    */
-  private _toMonthEnd(end: boolean): void {
+  private _monthEnd(direction: -1 | 1): string | null {
     const { known, stands } = this._drawn!;
-    const dates = known.days.map(dayKey);
-    const at = dates.indexOf(stands);
-    const lastOf = (month: string): Date => {
-      const next = keyOf(addDays(Paging.pageStart(`${month}-01`), 31)).slice(0, 7);
-      return addDays(Paging.pageStart(`${next}-01`), -1);
+    const { days, end, after } = known;
+    const at = this._indexOf(stands);
+    const isThere = (day: number) => day === at && this._list.offRest < 1;
+    const inMonth = (month: string): string | null => {
+      if (direction < 0) {
+        // Those before it may be unknown, and are filled in around it.
+        const first = `${month}-01`;
+        return isThere(this._indexOf(first)) && first >= keyOf(known.first) ? null : first;
+      }
+      const last = lastOf(month);
+      if (end <= last && after.edge === 'more') return null;
+      const day = this._indexOf(keyOf(addDays(last, 1))) - 1;
+      return days[day] && !isThere(day) ? dayKey(days[day]) : null;
     };
-    let month = stands.slice(0, 7);
-    const target = end
-      ? this._indexOf(keyOf(addDays(lastOf(month), 1))) - 1
-      : this._indexOf(`${month}-01`);
-    if (target === at && this._list.offRest < 1) {
-      const beside = dates[at + (end ? 1 : -1)] as string | undefined;
-      if (beside === undefined) return;
-      month = beside.slice(0, 7);
-    }
-    if (!end) {
-      this.toDay(`${month}-01`);
-      return;
-    }
-    // Its last day with something is known once the month is.
-    this._monthEnd = lastOf(month);
-    this._onward = 1;
-    this._moved = true;
-    this._host.requestUpdate();
+    const month = stands.slice(0, 7);
+    const day = inMonth(month);
+    if (day || (direction > 0 && end <= lastOf(month) && after.edge === 'more')) return day;
+    const beside = days[at + direction] as Types.EventsByDay | undefined;
+    return beside ? inMonth(dayKey(beside).slice(0, 7)) : null;
   }
 
   /**
@@ -776,7 +822,10 @@ export class SummaryRun {
       if (!first) return false;
       first.focus({ preventScroll: true });
     } else if (ev.key === 'Home' || ev.key === 'End') {
-      this._toMonthEnd(ev.key === 'End');
+      this._onward = ev.key === 'End' ? 1 : -1;
+      this._moved = true;
+      this._goes(this._going, { monthEnd: this._onward });
+      this._host.requestUpdate();
     } else return false;
     ev.preventDefault();
     ev.stopPropagation();

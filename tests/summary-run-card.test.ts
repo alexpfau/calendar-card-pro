@@ -48,6 +48,7 @@ interface Card extends HTMLElement {
     readonly _days: { _grouped: unknown; daysAround(day: string): Known };
   };
   readonly _summary: { readonly _places: Map<string, string> };
+  readonly _reading: { _given: object | null; settle(): void };
   readonly _pages: {
     pageRequested: string | null;
     goToPickedDate(day: string): void;
@@ -66,6 +67,8 @@ const keyOf = (day: Date) =>
 
 /** What a day holds, by its date: each title an hour long, from 8:00 on. */
 let onDay: (date: string) => ReadonlyArray<string> = () => [];
+/** The hour one of them begins at, by its place among them. */
+let startsAt: (at: number) => number = (at) => 8 + at;
 /** All-day events of more than one day: their first day, and the one after their last. */
 let trips: ReadonlyArray<readonly [from: string, to: string]> = [];
 /** Every request, by its first day; whether one fails, and what it waits for. */
@@ -80,7 +83,7 @@ function answer(from: Date, to: Date): Types.CalendarEventData[] {
   for (; day < to; day.setDate(day.getDate() + 1)) {
     const date = keyOf(day);
     onDay(date).forEach((summary, at) => {
-      const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 8 + at);
+      const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), startsAt(at));
       events.push({
         summary,
         uid: `${date} ${summary}`,
@@ -211,6 +214,7 @@ beforeEach(() => {
   localStorage.clear();
   EventUtils.clearPageStore();
   onDay = () => ['Yoga'];
+  startsAt = (at) => 8 + at;
   trips = [];
   asked = [];
   fails = () => false;
@@ -446,6 +450,126 @@ describe('a Summary in a height it is given', () => {
   });
 });
 
+describe('where the card goes, and who may say so', () => {
+  const press = (card: Card, key: string) =>
+    area(card).dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }),
+    );
+  const segment = (card: Card, at: 0 | 1 | 2) =>
+    root(card).querySelectorAll<HTMLElement>('.date-navigation-segment')[at].click();
+  /** Picks another of Agenda's modes in the menu. */
+  const mode = async (card: Card, name: string) => {
+    root(card).querySelector<HTMLElement>('.mode-button')!.click();
+    await settle(card);
+    root(card).querySelector<HTMLElement>(`.mode-menu [data-mode="${name}"]`)!.click();
+    await settle(card, 20);
+  };
+  const ASKS = {
+    End: (card: Card) => press(card, 'End'),
+    Home: (card: Card) => press(card, 'Home'),
+    '›': (card: Card) => segment(card, 2),
+    '‹': (card: Card) => segment(card, 0),
+    Today: (card: Card) => segment(card, 1),
+    'a day picked': (card: Card) => card._pages.goToPickedDate('2026-09-09'),
+    'a hand': (card: Card) => scroll(card, 10, false),
+    'List and back': async (card: Card) => {
+      await mode(card, 'list');
+      await mode(card, 'summary');
+    },
+    'nothing else': () => undefined,
+  } as const;
+  type Ask = keyof typeof ASKS;
+
+  // June 1 to 4 are there, and in view June 1 to 3. The rest comes once all was asked for.
+  it.each<readonly [first: Ask, then: Ask, day: string, days?: number]>([
+    ['End', 'nothing else', '2026-06-29'],
+    ['End', 'nothing else', '2026-06-29', 1],
+    ['End', 'Today', '2026-06-01'],
+    ['End', '›', '2026-06-04'],
+    ['End', 'Home', '2026-05-01'],
+    ['End', 'a day picked', '2026-09-09'],
+    ['End', 'a hand', '2026-06-01'],
+    ['End', 'List and back', '2026-06-01'],
+    ['Home', 'nothing else', '2026-05-01'],
+    ['Home', 'nothing else', '2026-05-01', 1],
+    ['Home', 'Today', '2026-06-01'],
+    ['Home', 'End', '2026-06-29'],
+    ['›', 'nothing else', '2026-06-04', 1],
+    ['›', 'End', '2026-06-29', 1],
+    ['›', 'Today', '2026-06-01', 1],
+    ['›', '‹', '2026-06-01', 1],
+    ['›', '›', '2026-06-07', 1],
+    ['›', 'a hand', '2026-06-01'],
+    ['‹', 'nothing else', '2026-05-29'],
+    ['‹', 'End', '2026-06-29'],
+    ['‹', 'Today', '2026-06-01'],
+  ])('goes by the last thing asked for: %s, then %s', async (one, other, day, days = 4) => {
+    size.area = 3 * size.day;
+    const { shut, open } = gate();
+    waits = (from) => (from === '2026-06-01' ? null : shut);
+    onDay = (date) => (date === '2026-06-30' ? [] : ['Yoga']);
+    const card = await mount({
+      start_date: '2026-06-01',
+      days_to_show: days,
+      toolbar: { show: true, view_switcher: false, mode_button: true },
+    });
+    await ASKS[one!](card);
+    await settle(card);
+    await ASKS[other!](card);
+    await settle(card, 20);
+    open();
+    await settle(card, 3 * SETTLED);
+    expect(first(card)).toBe(day);
+  });
+
+  it('has its place written by nobody else, as one read in another mode is given back', async () => {
+    const card = await mount({
+      toolbar: { show: true, view_switcher: false, mode_button: true },
+    });
+    for (const by of [0, 5 * size.day]) {
+      if (by) await scroll(card, by);
+      const was = inView(card);
+      await mode(card, 'list');
+      await mode(card, 'summary');
+      expect(inView(card)).toEqual(was);
+      // What is pinned comes to rest a moment later, and has the place given once more, with no
+      // draw of the card to put the days right after.
+      const { _reading: reading } = card;
+      expect(reading._given).not.toBeNull();
+      reading._given = { ...reading._given, covered: -1, at: -Infinity, exact: false };
+      reading.settle();
+      await settle(card, SETTLED);
+      expect(inView(card)).toEqual(was);
+    }
+  });
+
+  it('goes on under a finger that reached the first day before those above it came in', async () => {
+    const { shut, open } = gate();
+    waits = (from) => (from < '2026-06-17' ? shut : null);
+    const card = await mount();
+    const box = area(card);
+    const finger = (type: string) => {
+      const touch = { identifier: 1, target: box };
+      box.dispatchEvent(Object.assign(new Event(type), { changedTouches: [touch] }));
+    };
+    finger('touchstart');
+    await scroll(card, -90, false);
+    expect(box.scrollTop).toBe(0);
+    const was = inView(card);
+    const under = was['2026-06-17']! + 5 * size.day;
+    open();
+    await settle(card, 50);
+    // Nothing in view moved for them, and there is something to scroll into.
+    expect(inView(card)).toMatchObject(was);
+    expect(box.scrollTop).toBeGreaterThan(5 * size.day);
+    await scroll(card, -5 * size.day, false);
+    expect(inView(card)['2026-06-17']).toBe(under);
+    finger('touchend');
+    await settle(card, SETTLED);
+    expect(inView(card)['2026-06-17']).toBe(under);
+  });
+});
+
 describe('what changes around the reader', () => {
   /** Another height for the events area, as a window or a slot gives it. */
   const grow = async (card: Card, height: number) => {
@@ -620,6 +744,23 @@ describe('what changes around the reader', () => {
     _days._grouped = null;
     expect(says(_days.daysAround(_drawn.stands).days)).toEqual(added);
     expect(added.length).toBeGreaterThan(60);
+  });
+
+  it('lists events that start together as they came in, after a refresh as well', async () => {
+    let titles = ['Yoga', 'Choir'];
+    onDay = () => titles;
+    startsAt = () => 8;
+    const card = await mount({ agenda: { summary: { lines: 3 } } });
+    const listed = () =>
+      parts(card).map((part) =>
+        [...part.querySelectorAll('.summary-snippet')].map((each) => each.textContent!.trim()),
+      );
+    const [says] = listed();
+    expect(says[0]).toContain('Yoga');
+    titles = ['Choir', 'Yoga'];
+    await card.refreshEvents();
+    await settle(card, SETTLED);
+    expect(listed().every(([one, other]) => /Choir/.test(one) && /Yoga/.test(other))).toBe(true);
   });
 
   it('forgets where the events of days no longer held stood', async () => {

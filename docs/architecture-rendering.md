@@ -612,7 +612,7 @@ ask whichever of the two runs (`_daysRun`), and it owns little beside what it jo
   it can be, the last thing drawn leaves the day read enough room to stand at the top (`_fill`). A test layout for
   this has to clamp as a browser does (`tests/helpers/summary-run-layout.ts`).
 - **No scroll reaches what isn't loaded.** The room above is what the days known but not drawn there take, by the height
-  of those drawn (`_above`), with a line saying "Loading" in view while it shows. A bound set once the scroll had come too far
+  of those drawn (`_above`), with a line saying "Loading" in view while it shows, cut to that room. A bound set once the scroll had come too far
   would be too late in Safari, which scrolls before the page hears of it. Past the first day known the days go along (`_bound`).
 - **Drawn are the days in view,** and one and a half views on either side once the browser has painted. The heights
   are the browser's, so nothing is measured beforehand; how many a taller card holds is told from those drawn (`holds`).
@@ -627,9 +627,14 @@ ask whichever of the two runs (`_daysRun`), and it owns little beside what it jo
 - **A scroll costs what it brings.** Where only the days drawn have changed (`requestMove`), those that stay are left
   alone (`_parts`, `noChange`), and a load groups the days it adds, handing on the others as the objects they were
   (`ListDays`, `standOnce`), so that they are neither drawn nor fitted again.
-- **A turn waits for its days** (`_owes`): ‹ and › pressed before a load came in are made once it has. A scroll by
-  hand drops them. End waits alike for the end of its month, whose last day with something is known only then
-  (`_monthEnd`).
+- **One thing at most waits for its days** (`_wish`): turns by ‹ and › that no load reaches yet, or Home or End, whose
+  day is known only once its month is. What was asked for last goes before it, whatever that is: another key or turn,
+  Today, a day picked, another layout, a scroll by hand. All of them go through `_goes`.
+- **Only the run says where the days stand.** Days that come in, a size that changes and a redraw keep the day read
+  where it is. `ReadingPlace`, which gives a place back in every other layout, scrolls the events area through one
+  function that leaves it to the run (`_put`): what is written over it would read as a hand's.
+- **Never scrolled under a finger, but at a start it can't go past.** A finger that reached the first day known has the
+  browser say nothing more of it, so once earlier days are in, the card gives it room to go on (`_keepPlace`, `even`).
 - **A height of nothing,** such as a percentage in a card that grows, has no room for a day, and the card keeps its
   pages there. As the card changes its size, whether there is room by then is measured without drawing (`_refuse`),
   in a panel by what the panel leaves, since pages are as tall as their days there.

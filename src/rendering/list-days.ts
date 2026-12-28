@@ -356,19 +356,21 @@ export class ListDays {
       (load) => ((load as LoadedDays).failed?.length ?? 0) > 0,
     );
     if (hasFailed || first > was.first || end < was.end) return null;
-    const before = new Set(was.events);
-    const came = events.filter((event) => !before.delete(event));
-    if (before.size > 0) {
+    const known = new Set(was.events);
+    const stay = events.filter((event) => known.has(event));
+    // Those that start together are drawn in the order they came in, so that counts as well.
+    if (stay.length < was.events.length) {
       // A page made of the loads there has the same again, each as another object.
-      const says = ({ _entityId, _source, start, end: until }: Types.CalendarEventData): string =>
-        JSON.stringify([_entityId, _source, start, until]);
-      const isSame = +first === +was.first && +end === +was.end && before.size === came.length;
-      return isSame && [...before].map(says).sort().join() === came.map(says).sort().join()
-        ? was.events
-        : null;
+      const says = (all: Types.CalendarEventData[]): string =>
+        JSON.stringify(all.map((each) => [each._entityId, each._source, each.start, each.end]));
+      const isSame = +first === +was.first && +end === +was.end;
+      return isSame && says(was.events) === says(events) ? was.events : null;
     }
+    if (!same(stay, was.events)) return null;
     const span = { start: was.first.getTime(), end: was.end.getTime() };
-    return came.some((event) => EventUtils.fallsIn(event, span)) ? null : events;
+    return events.some((event) => !known.has(event) && EventUtils.fallsIn(event, span))
+      ? null
+      : events;
   }
 
   /**

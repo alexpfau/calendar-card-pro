@@ -380,6 +380,11 @@ export const summaryStyles: CSSResult = css`
     overscroll-behavior-y: contain;
   }
 
+  /* No taller than the room, where the line would stand over the days. */
+  .summary-run-room {
+    clip-path: inset(0);
+  }
+
   .summary-run-room > div {
     position: sticky;
     top: 0;

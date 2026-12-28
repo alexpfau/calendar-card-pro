@@ -2058,7 +2058,7 @@
   "list.lines.option.2.label": "Gehienez 2",
   "list.lines.option.3.label": "Gehienez 3",
   "list.lines.option.all.label": "Behar adina",
-  "list.summary_scroll": "Korritu laburpenean zehar",
+  "list.summary_scroll": "Korritu egunetan zehar Laburpenean",
   "list.summary_scroll.aliases": "laburpena korritu, amaierarik gabeko egunak, bete txartela, toki hutsa",
   "list.summary_scroll.helper": "Automatikoa: altuera finkoa duen txartelean, Laburpenak egunez betetzen du eta egun guztietan zehar jarraitzen du. Altuera finkorik gabe «Erakutsi beharreko egunak» erakusten ditu. Desaktibatuta: beti egun horiek, orriz orri. Orriz orri doa, halaber, «Datetako nabigazioa» gabeko txartela, edo «Saltatu lehen gertaerak», «Berrienak lehenik» edo egutegi baten «Gertaerak modu trinkoan» dituena.",
   "list.summary_scroll.option.auto.label": "Automatikoa",

@@ -48,7 +48,7 @@ export interface ReadingPlaceHost {
   anchors(): readonly unknown[];
   /** Has an item's column stand first, where List's days stand side by side; whether they do. */
   columnFirst(item: Element | null): boolean;
-  /** Whether they stand on a track of their own, whose place is never written from outside. */
+  /** Whether days that scroll on by themselves are drawn, beside each other or one under another. */
   columnsRun(): boolean;
   /**
    * The row that stands first there, null where that is the page's own first, and undefined where the
@@ -83,6 +83,8 @@ export interface ReadingPlaceHost {
   /** Whether a page a layout was on may begin with another day by now. */
   pageMoved(on: PageStand): boolean;
   pageStand(): PageStand;
+  /** Whether those are Summary's, one under another. */
+  summaryRuns(): boolean;
   pageRequested(): string | null;
   renderRoot(): HTMLElement | DocumentFragment;
   /** The day of the search result ringed now, `YYYY-MM-DD`, or null. */
@@ -426,7 +428,7 @@ export class ReadingPlace {
     const wins = !place || (place.anchors && !same(place.anchors, anchors));
     // Another page of Agenda starts at its top, where the one before was scrolled away.
     const turned = page !== this._page && this._page !== undefined && AGENDA.test(form);
-    if (area && wins && turned && !this._host.ringedDay()) area.scrollTop = 0;
+    if (area && wins && turned && !this._host.ringedDay()) this._put(area, 0);
     if (!place && page !== this._page) this._passOn(form);
     this._keyed = null;
     this._page = page;
@@ -565,10 +567,23 @@ export class ReadingPlace {
     return (item && this._rowOf(item)) || { day, page: this._host.pageRequested() };
   }
 
+  /**
+   * Scrolls the events area, the only thing here that does. Days that scroll on by themselves have a place
+   * of their own, which nothing writes but they (`list-run.ts`, `summary-run.ts`): what is written over it
+   * would read as a hand's.
+   *
+   * @param area - The area
+   * @param top - How far down, or null for as it is
+   * @param across - How far sideways, alike
+   */
+  private _put(area: Element, top: number | null, across: number | null = null): void {
+    if (top !== null && !this._host.summaryRuns()) area.scrollTop = top;
+    if (across !== null && !this._host.columnsRun()) area.scrollLeft = across;
+  }
+
   /** Takes back what the view before had scrolled, but for the hours, which Grid has placed by now. */
   private _toTop(area: HTMLElement): void {
-    if (!this._host.columnsRun()) area.scrollLeft = 0;
-    if (!this._host.hours()) area.scrollTop = 0;
+    this._put(area, this._host.hours() ? null : 0, 0);
   }
 
   /**
@@ -589,9 +604,8 @@ export class ReadingPlace {
         const item = listed && this._find(row);
         if (item) this._host.bringItem(item, down);
       }
-      if (!this._host.columnsRun()) area.scrollLeft = back.across;
       // Grid has put its hours back by itself.
-      if (!hours) area.scrollTop = back.top;
+      this._put(area, hours ? null : back.top, back.across);
       return true;
     }
     // The year finds its own place where it is new, and knows nothing of this one.
@@ -605,8 +619,7 @@ export class ReadingPlace {
     if (this._host.columnFirst(at)) return false;
     if (again && grid) {
       // Its hours stand where they stood, whatever is on them.
-      if (!hours) area.scrollTop = share * area.scrollHeight;
-      area.scrollLeft = across;
+      this._put(area, hours ? null : share * area.scrollHeight, across);
       return false;
     }
     if (!at) return false;
@@ -623,7 +636,7 @@ export class ReadingPlace {
     // Where it stood here itself, if it did, and clear of what stays at the top.
     const stood = back?.marks.find((mark) => mark.row === row && row.key)?.down;
     const clear = again ? under : Math.max(covered(area), (stood ?? 0) - (back?.top ?? 0));
-    area.scrollTop += this._from(area, at) - clear;
+    this._put(area, area.scrollTop + this._from(area, at) - clear);
     if (!again) this._reveal(at);
     return false;
   }
@@ -941,8 +954,12 @@ export class ReadingPlace {
   private _reveal(target: HTMLElement, downToo = true): void {
     const area = target.closest('.content-container');
     const [across, down] = this._past(target) ?? [0, 0];
-    if (area && across && !this._host.columnsRun()) area.scrollLeft += across;
-    if (area && down && downToo) area.scrollTop += down;
+    if (!area) return;
+    this._put(
+      area,
+      down && downToo ? area.scrollTop + down : null,
+      across ? area.scrollLeft + across : null,
+    );
   }
 
   private _dateOn(control: Element): string | undefined {

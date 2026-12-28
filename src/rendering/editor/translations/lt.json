@@ -2060,7 +2060,7 @@
   "list.lines.option.2.label": "Iki 2",
   "list.lines.option.3.label": "Iki 3",
   "list.lines.option.all.label": "Kiek reikia",
-  "list.summary_scroll": "Slinkti per santrauką",
+  "list.summary_scroll": "Slinkti per dienas santraukoje",
   "list.summary_scroll.aliases": "slinkti santrauką, begalinės dienos, užpildyti kortelę, tuščia vieta",
   "list.summary_scroll.helper": "„Automatinis“: nustatyto aukščio kortelę „Santrauka“ užpildo dienomis ir slenka toliau per visas. Be nustatyto aukščio ji rodo rodomų dienų skaičių. „Išjungta“: visada tiek dienų, puslapis po puslapio. Puslapiais rodo ir kortelė be „Naršymas pagal datas“ arba su „Praleisti pirmuosius įvykius“, „Naujausi pirmiausia“ ar kalendoriaus „Rodomi įvykiai suglaudintame režime“.",
   "list.summary_scroll.option.auto.label": "Automatinis",

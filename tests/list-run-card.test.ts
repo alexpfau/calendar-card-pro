@@ -52,6 +52,8 @@ const keyOf = (day: Date) =>
 
 /** What a day holds, by its date and calendar: titles, each 50px, or as many as `@…` says. */
 let onDay: (date: string, whose?: string) => ReadonlyArray<string> = () => [];
+/** Whether a day's items begin at the same time. */
+let together = false;
 /** All-day events of more than one day: their first day, the one after their last, and whose. */
 let trips: ReadonlyArray<readonly [from: string, to: string, whose?: string]> = [];
 /** Every request, by its first day and how many it asks for. */
@@ -72,7 +74,13 @@ function answer(from: Date, to: Date, whose: string): Types.CalendarEventData[] 
   for (; day < to; day.setDate(day.getDate() + 1)) {
     const date = keyOf(day);
     onDay(date, whose).forEach((summary, at) => {
-      const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 8, at);
+      const start = new Date(
+        day.getFullYear(),
+        day.getMonth(),
+        day.getDate(),
+        8,
+        together ? 0 : at,
+      );
       events.push({
         summary,
         uid: `${date} ${summary}`,
@@ -228,6 +236,7 @@ beforeEach(() => {
   resetSize();
   localStorage.clear();
   EventUtils.clearPageStore();
+  together = false;
   onDay = each(4);
   trips = [];
   asked = [];
@@ -673,6 +682,22 @@ describe('where the card opens', () => {
       expect.stringMatching(/^1Jul:1 22Aug:1/),
       null,
     ]);
+  });
+
+  it('lists events that start together as they came in, after a refresh as well', async () => {
+    let titles = ['Yoga', 'Choir'];
+    onDay = () => titles;
+    together = true;
+    const card = await mount();
+    const listed = () =>
+      [...area(card).querySelectorAll('.list-part')].map((part) =>
+        [...part.querySelectorAll('.event-title')].map((each) => each.textContent!.trim()).join(),
+      );
+    expect(new Set(listed())).toEqual(new Set(['Yoga,Choir']));
+    titles = ['Choir', 'Yoga'];
+    await card.refreshEvents();
+    await settle(card, 250);
+    expect(new Set(listed())).toEqual(new Set(['Choir,Yoga']));
   });
 
   it('says what it said once Today is pressed on a card without any event', async () => {

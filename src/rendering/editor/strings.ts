@@ -2082,7 +2082,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'list.lines.option.2.label': 'Up to 2',
   'list.lines.option.3.label': 'Up to 3',
   'list.lines.option.all.label': 'As many as needed',
-  'list.summary_scroll': 'Scroll Through Summary',
+  'list.summary_scroll': 'Scroll Through Dates in Summary',
   'list.summary_scroll.aliases': 'summary scroll, endless days, fill the card, empty space',
   'list.summary_scroll.helper':
     'Automatic: on a card with a set height, Summary fills it with days and scrolls on through them. Without one it shows Days To Show. Off: always Days To Show, page by page. So does a card without Date Navigation, or with Skip First Events, Latest First or a calendar’s own Compact Events to Show.',

@@ -499,13 +499,13 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:list.summary_scroll" data-field="layout:list.summary_scroll" aria-expanded="false" aria-label="Scroll Through Summary, Only in Summary. Agenda opens in List., Automatic">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:list.summary_scroll" data-field="layout:list.summary_scroll" aria-expanded="false" aria-label="Scroll Through Dates in Summary, Only in Summary. Agenda opens in List., Automatic">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
                     <span class="setting-label" lang="en">
                       #comment "?lit$#$"
-                      #text "Scroll Through Summary"
+                      #text "Scroll Through Dates in Summary"
                   #comment "?lit$#$"
                   <bdi class="setting-value">
                     #comment "?lit$#$"
@@ -523,7 +523,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                   #text "\n      "
                   #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-layout_list_summary_scroll" aria-label="About Scroll Through Summary">
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-layout_list_summary_scroll" aria-label="About Scroll Through Dates in Summary">
                     #text "\n              "
                     #comment "?lit$#$"
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
