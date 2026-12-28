@@ -31,6 +31,7 @@ import {
   previousFor,
 } from './reorder';
 import { inFlight } from './row';
+import { type HeldLink, ROW_BUTTON, bodyAt, heldLink, linkAgain } from './row-body';
 import type { Session } from './session';
 import { fill } from './text';
 import { notesToSend, reorderWrite } from './writes';
@@ -39,7 +40,7 @@ import { notesToSend, reorderWrite } from './writes';
 export type RunMode = 'none' | 'undated' | 'all';
 
 /** The controls of a row that can hold focus, as a render that moves the row gives it back. */
-const ROW_CONTROLS = ['.todo-body', 'input.todo-ring', '.todo-info'];
+const ROW_CONTROLS = [ROW_BUTTON, 'input.todo-ring', '.todo-info'];
 
 /** Where a surface draws its rows, and what it does for a drag. */
 export interface RowDragOptions {
@@ -218,7 +219,9 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
    */
   let focusedRow: string | undefined;
   /** Which of that row's controls held focus: its checkbox, its body or its details button. */
-  let focusedPart = '.todo-body';
+  let focusedPart = ROW_BUTTON;
+  /** The link in its notes that held it instead, by its address. */
+  let focusedLink: HeldLink | undefined;
   /** What a drop that did not land says, until the next press. */
   let notice: string | undefined;
   /** Whether a pointer holds a row lifted. */
@@ -660,7 +663,7 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
     if (!row || !list || !uid) return;
     const element = options
       .root()
-      ?.querySelector<HTMLElement>(`[data-key="${CSS.escape(source.key)}"] .todo-body`);
+      ?.querySelector<HTMLElement>(`[data-key="${CSS.escape(source.key)}"] ${ROW_BUTTON}`);
     if (dropped.kind === 'list') {
       if (element) dropOnList(row, dropped.listId, element);
       return;
@@ -791,7 +794,7 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
    * @param ev - The key
    */
   const keydown = (ev: KeyboardEvent) => {
-    const body = (ev.target as Element | null)?.closest?.<HTMLElement>('.todo-body');
+    const body = bodyAt(ev.target);
     const element = body?.closest<HTMLElement>('[data-key]');
     if (grab) {
       if (element?.dataset.key !== grab.key) return;
@@ -913,7 +916,7 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
       // The grab's keys are its body's: focus leaving the body, for the row's own checkbox too,
       // puts it back.
       const rowOf = (element: EventTarget | null) =>
-        (element as Element | null)?.closest?.('.todo-body')?.closest<HTMLElement>('[data-key]');
+        bodyAt(element)?.closest<HTMLElement>('[data-key]');
       if (
         rowOf(ev.target)?.dataset.key === held.key &&
         rowOf(ev.relatedTarget)?.dataset.key !== held.key
@@ -925,8 +928,9 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
     beforeRender(): void {
       const active = deepActive();
       const part = ROW_CONTROLS.find((each) => active?.matches(each));
+      focusedLink = heldLink(active);
       focusedRow =
-        part && options.root()?.contains(active)
+        (part || focusedLink) && options.root()?.contains(active)
           ? (active!.closest<HTMLElement>('[data-key]')?.dataset.key ?? undefined)
           : undefined;
       if (part) focusedPart = part;
@@ -974,13 +978,16 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
       // A row that held focus and was moved by this render gets it back; focus that left the row
       // on its own stays where it went.
       const held = focusedRow;
-      focusedRow = undefined;
+      const link = focusedLink;
+      focusedRow = focusedLink = undefined;
       if (held !== undefined && !grab) {
         const active = deepActive();
-        if (!active || active === document.body || active === session.focusTarget()) {
-          surface
-            .querySelector<HTMLElement>(`[data-key="${CSS.escape(held)}"] ${focusedPart}`)
-            ?.focus({ preventScroll: true });
+        const row = surface.querySelector<HTMLElement>(`[data-key="${CSS.escape(held)}"]`);
+        const lost = !active || active === document.body || active === session.focusTarget();
+        // A link keeps focus as its notes change, and may name another address by then.
+        if (row && (lost || (link && heldLink(active) && row.contains(active)))) {
+          const target = link ? linkAgain(row, link) : row.querySelector<HTMLElement>(focusedPart);
+          if (target !== active) target?.focus({ preventScroll: true });
         }
       }
     },

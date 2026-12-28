@@ -84,6 +84,7 @@ import {
   whichList,
 } from './profile-groups';
 import { encodeId, inFlight, rowTemplate, whenEnded } from './row';
+import { ROW_BUTTON } from './row-body';
 import { type RunMode, createRowDrag, findRow, inRun } from './row-drag';
 import type { Session } from './session';
 import { profileTotals } from './sidebar-model';
@@ -3223,7 +3224,7 @@ export function createView(
         );
         const row = [...rows].find((candidate) => !leaving(candidate));
         const info = row?.querySelector('.todo-info');
-        const body = row?.querySelector<HTMLElement>('.todo-body');
+        const body = row?.querySelector<HTMLElement>(ROW_BUTTON);
         // The open row went with the button a key had pressed: the row's own button takes focus,
         // which the details give back to it once they close.
         if (modality.keyboard && focusLost()) body?.focus({ preventScroll: true });
@@ -3347,7 +3348,7 @@ export function createView(
           );
           const button = (key: string | undefined) =>
             key
-              ? surface.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"] .todo-body`)
+              ? surface.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"] ${ROW_BUTTON}`)
               : null;
           const target =
             button(memo.order.slice(at + 1).find((key) => button(key))) ??
@@ -3391,7 +3392,7 @@ export function createView(
       }
       if (focusPaged !== undefined) {
         surface
-          .querySelector<HTMLElement>(`[data-key="${CSS.escape(focusPaged)}"] .todo-body`)
+          .querySelector<HTMLElement>(`[data-key="${CSS.escape(focusPaged)}"] ${ROW_BUTTON}`)
           ?.focus({ preventScroll: true });
         focusPaged = undefined;
       }

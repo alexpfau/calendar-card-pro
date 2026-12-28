@@ -45,7 +45,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 258;
+export const KIT_VERSION = 259;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -126,6 +126,11 @@ export interface TodoKit {
    * `linkText`), so a to-do's notes link as an event's description does.
    */
   linkText(raw: string | null | undefined): ReadonlyArray<{ text: string; href?: string }>;
+  /**
+   * Text as written with its web addresses found (`utils/links.ts` › `linkPlainText`): its pieces
+   * join to the text, so a row's notes link without a word of them changing.
+   */
+  linkPlainText(text: string): ReadonlyArray<{ text: string; href?: string }>;
   /**
    * The locales the card hands `Intl` for a language (`translations/intl-locales.ts` ›
    * `intlLocales`), so `todos.js` falls back as the card does.

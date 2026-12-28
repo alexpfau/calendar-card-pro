@@ -118,6 +118,14 @@ export const todoSeamStyles: CSSResult = css`
     inset-inline-end: 3px;
   }
 
+  /* At a segment's round end the dot's halo runs into the keyboard's ring, which goes round the dot
+     as it is. On ◧ it stays inside the ring. */
+  @media (forced-colors: none) {
+    .view-switcher-segment.overdue:focus-visible::after {
+      box-shadow: none;
+    }
+  }
+
   /* A hairline before To-dos, inside its start padding, so it costs the switcher no width. */
   .view-switcher-segment.todos-entry {
     position: relative;
