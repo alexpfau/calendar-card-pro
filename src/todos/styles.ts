@@ -1488,7 +1488,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       }
 
       /* A link in its notes answers for itself, so the row stays as it is under it. */
-      .todo-row:has(> .todo-body .event-link:is(:hover, :active)) {
+      .todo-row:has(> .todo-body .event-link:hover),
+      .todo-row:has(> .todo-body .event-link:active) {
         background-color: transparent;
       }
     }
@@ -1864,7 +1865,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     /* Cut notes stay where they are: a box that hides what runs over still scrolls to a link the
        pointer drags or the keyboard reaches, and stayed scrolled. Browsers without clip keep hidden. */
-    div.todo-body :is(.todo-notes, .todo-note-line) {
+    div.todo-body .todo-notes,
+    div.todo-body .todo-note-line {
       overflow: clip;
     }
 
