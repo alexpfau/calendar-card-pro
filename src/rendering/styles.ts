@@ -5410,6 +5410,14 @@ const contentStyles = css`
     -webkit-line-clamp: none;
   }
 
+  /* WebKit takes a link that ends cut text for the text's "more" link, and draws it after the
+     ellipsis, over the last line's words. A zero-width space ends the text in its place, so it is
+     cut as text without a link. */
+  .location span:has(> .event-link)::after,
+  .description span:has(> .event-link)::after {
+    content: '\\200B';
+  }
+
   /* A press on a link is the link's, so the card's ripple stays still over it, as it does over
      an event that is a button of its own; the gesture recognizer marks the press itself with
      data-own-press, as it marks a press on an event or a day. */

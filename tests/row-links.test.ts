@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW } from './fixtures';
+import { declarations } from './helpers/css-declarations';
 import { expectTapControl } from './tap-control';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
+import { cardStyles } from '../src/rendering/styles';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -188,6 +190,22 @@ describe('open_links: what a row draws', () => {
       expect(rowText(card)).toEqual(words);
     },
   );
+
+  it('ends each text that holds a link in a space of no width, so WebKit cuts it as any other', async () => {
+    // Its own cut draws a link that ends the text after the ellipsis, over the last line's words.
+    const ended = declarations(cardStyles.cssText)
+      .filter((rule) => rule.property === 'content' && rule.value === "'\\200B'")
+      .flatMap((rule) => rule.selectors)
+      .filter((selector) => /^\.(location|description) .*::after$/.test(selector))
+      .map((selector) => selector.replace('::after', ''));
+    const { card } = await mount({ view: 'list', ...LINKS, description_max_lines: 2 });
+    const spans = all(card, '.location span, .description span');
+    const linked = spans.filter((span) => span.querySelector('a'));
+    expect([spans.length, linked.length]).toEqual([4, 2]);
+    expect(spans.filter((span) => ended.some((selector) => span.matches(selector)))).toEqual(
+      linked,
+    );
+  });
 
   it('never links an address that is not http or https', async () => {
     const { card } = await mount(LINKS);
