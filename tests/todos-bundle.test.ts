@@ -324,6 +324,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   259: ['78dbd2c9db3c0953'],
   // What a fade cuts at its end, and how far it reaches beside a focus ring.
   260: ['3d3340896d114766'],
+  // The text scale of a to-do that begins a List day, which its date is level with.
+  261: ['e9e0024d67060122'],
 };
 
 describe('the kit version', () => {

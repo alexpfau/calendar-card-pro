@@ -927,6 +927,17 @@ describe('the columns', () => {
     expect(list.getAttribute('style')).not.toContain('--');
   });
 
+  it('count what a date keeps above it, whatever the texts’ sizes make of it', async () => {
+    june = { 17: 1 };
+    const tall = async () =>
+      $(await mount({ columns: 2 }, { days_to_show: 1, event_spacing: '0px' }), '.list-columns')!
+        .style.height;
+    // An event of 50px beside a date of 46.
+    expect(await tall()).toBe('51px');
+    size.overDate = 20;
+    expect(await tall()).toBe('67px');
+  });
+
   it('wrap at their breaks alone, even where a day comes out taller than measured', async () => {
     const rule = (selector: string) =>
       Object.fromEntries(
@@ -934,8 +945,10 @@ describe('the columns', () => {
           .filter(({ selectors }) => selectors.includes(selector))
           .map(({ property, value }) => [property, value]),
       );
-    // What a date keeps above it is counted (`DATE_TOP`); under it there is nothing to count.
-    expect(rule('.beside .day-table td.date-column')['padding-block']).toBe('4px 0');
+    // What a date keeps above it is counted; under it there is nothing to count.
+    expect(rule('.beside .day-table td.date-column')['padding-block']).toBe(
+      'var(--calendar-card-event-spacing) 0',
+    );
     // And the last day of a column may be 24px over before it would wrap past the others.
     // Never lower than that, or a day alone in its column would take no room after its break.
     expect(rule('.beside > .ends-column')).toEqual({

@@ -279,7 +279,9 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(373_000);
+    expect(saved).toBeLessThan(375_000);
+    // The notes on the room over a date at the top of its day and on a Summary's date (backlog item 1021)
+    // move it to 375,000.
     // The notes on what covers rows at rest (backlog item 1015) and on a Summary that scrolls on (1014)
     // move it to 373,000.
     // The notes on columns that scroll on, beside those on the Planner at every width, move it to 371,000.

@@ -56,9 +56,6 @@ const START = 8;
 /** How much less than the calendar's the width is that the columns count for (`_write`). */
 const LESS = 48;
 
-/** What a date at the top of its day keeps above it (`.date-column` in `styles/list-columns.ts`). */
-const DATE_TOP = 4;
-
 /** How often a drawing may be measured and drawn again before it stays as it is. */
 const MOST_PASSES = 5;
 
@@ -873,7 +870,7 @@ export class ListColumnsController {
       boxes[parts.findIndex(({ day }) => day === today)]?.querySelector<HTMLElement>(
         '.date-column',
       );
-    if (cell) put(cell, '--today-date-height', `${height + DATE_TOP}px`);
+    if (cell) put(cell, '--today-date-height', `${height}px`);
   }
 
   /** Writes a column's width on everything that takes one, and what cuts an item taller than it. */
@@ -1703,7 +1700,7 @@ function readPart(box: HTMLElement, scale: number, gapWas: number) {
   const gap = between ? between.getBoundingClientRect().height / scale : gapWas;
   const frame = table.getBoundingClientRect();
   const cell = table.querySelector<HTMLElement>('.date-column');
-  const date = cell ? contentHeight(cell) / scale + DATE_TOP : 0;
+  const date = cell ? contentHeight(cell, scale) / scale : 0;
   const heights = drawn.map((row) => row.getBoundingClientRect().height / scale);
   const sum = heights.reduce((all, each) => all + each, 0) + gap * (drawn.length - 1);
   const rows =
@@ -1726,17 +1723,25 @@ const focusables = (within: Element): Element[] =>
     (each) => !each.closest('[aria-hidden="true"]') && Helpers.isShown(each),
   );
 
-/** How tall a date cell's content is: the date, with the forecast and the entry under it. */
-function contentHeight(cell: HTMLElement): number {
+/** How tall a date cell's content is: the date, the room over it, and the forecast and the entry under it. */
+function contentHeight(cell: HTMLElement, scale: number): number {
   let top = Infinity;
   let bottom = -Infinity;
+  let over = 0;
   for (const each of cell.children) {
     if (each.matches('.today-indicator-container, .label-name')) continue;
     const box = each.getBoundingClientRect();
+    if (each.matches('.date-level')) {
+      // The cell's own room over it, the event's beside it, which the box takes back (`.date-level`).
+      const beside = cell.nextElementSibling;
+      const kept = beside ? computedPx(getComputedStyle(beside).paddingTop) : 0;
+      over = box.height + (kept + computedPx(getComputedStyle(each).marginTop)) * scale;
+      continue;
+    }
     top = Math.min(top, box.top);
     bottom = Math.max(bottom, box.bottom);
   }
-  return Math.max(0, bottom - top);
+  return Math.max(0, bottom - top) + over;
 }
 
 /** A row's own height, whatever its day's date stretches it to, or undefined where unreadable. */

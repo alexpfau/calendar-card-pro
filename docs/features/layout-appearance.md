@@ -184,6 +184,8 @@ How far things stand apart, and where the date stands beside its events.
 | `date_vertical_alignment`       | string | `middle`              | In a List and a Summary: the date at the `top`, `middle` or `bottom` of its events |
 | `event_icon_vertical_alignment` | string | `top`                 | Where an icon stands beside text of several lines: `top`, `middle` or `bottom`     |
 
+At the `top`, the weekday stands level with the title of the day's first event.
+
 ### Gaps Between Events
 
 In a List, events touch, so a day reads as one block. With `event_gap` each stands apart, with a bar of its own:
