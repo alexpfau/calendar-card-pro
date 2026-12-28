@@ -1003,6 +1003,25 @@ describe('the columns', () => {
     }
   });
 
+  it('come back with the height at any width they hold at, and with the width past its band', async () => {
+    size.width = 390;
+    const card = await mount({ columns: 'auto' }, { grid_options: { rows: 8 } });
+    card.layout = 'grid';
+    await settle(card);
+    expect(beside(card)).toBe(true);
+    const at = async (width: number, height: number) => {
+      Object.assign(size, { width, height });
+      await redraw(card);
+      return beside(card);
+    };
+    // A phone turned on its side, and back.
+    expect(await at(780, 380)).toBe(false);
+    expect(await at(390, 600)).toBe(true);
+    expect(await at(370, 600)).toBe(false);
+    expect(await at(390, 600)).toBe(false);
+    expect(await at(408, 600)).toBe(true);
+  });
+
   it('stay in a card a neighbor or a box of a fixed height stretches past its few days', async () => {
     // 1100px of card around 120px of days: what is left empty is no toolbar's.
     const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;

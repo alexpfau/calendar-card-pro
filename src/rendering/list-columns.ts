@@ -396,18 +396,18 @@ export function renderListColumns(
     }
   });
   return html`<div class=${classMap({ 'list-columns': true, beside: draw.beside })}>
-    ${repeat(
-      items,
-      ({ key }) => key,
-      (item) =>
-        'part' in item
-          ? renderPart(item, days, context, run?.starts)
-          : 'foot' in item
-            ? renderFoot(item.foot, item.column, context)
-            : 'note' in item
-              ? renderNote(item.note, item.earlier, context)
-              : html`<div class="list-break"></div>`,
-    )}
-    ${run ? html`<div class="list-reach"></div>` : nothing}
-  </div>`;
+      ${repeat(
+        items,
+        ({ key }) => key,
+        (item) =>
+          'part' in item
+            ? renderPart(item, days, context, run?.starts)
+            : 'foot' in item
+              ? renderFoot(item.foot, item.column, context)
+              : 'note' in item
+                ? renderNote(item.note, item.earlier, context)
+                : html`<div class="list-break"></div>`,
+      )}
+    </div>
+    ${run ? html`<div class="list-reach"></div>` : nothing}`;
 }
