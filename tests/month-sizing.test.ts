@@ -494,6 +494,8 @@ interface CardUnderTest extends HTMLElement {
   layout?: string;
   readonly updateComplete: Promise<boolean>;
   updateEvents(force?: boolean): Promise<void>;
+  readonly effectiveView: Types.EffectiveView;
+  _cardSize(view: Types.EffectiveView): Record<string, string>;
 }
 
 /** Answers the resize observers the card starts, with any width a test reports. */
@@ -562,10 +564,14 @@ async function mount(
   return card;
 }
 
-/** The height and the cap written on the card's `ha-card`, `''` where none is. */
+/**
+ * The height and the cap written on the card's `ha-card`, `''` where none is. A month that scrolls inside
+ * its card writes both as one `min()`, which happy-dom drops, so that one is read before it is written.
+ */
 const written = (card: CardUnderTest): [string, string] => {
   const style = card.shadowRoot!.querySelector<HTMLElement>('ha-card')!.style;
-  return [style.height, style.maxHeight];
+  const { height } = card._cardSize(card.effectiveView);
+  return [height?.startsWith('min(') ? height : style.height, style.maxHeight];
 };
 
 describe('the height a month writes on its card', () => {
@@ -612,19 +618,20 @@ describe('the height a month writes on its card', () => {
       900,
       ['632px', 'none'],
     ],
-    // Each form's keys, the narrow one following the wide one where unset.
+    // Each form's keys, the narrow one following the wide one where unset. In a height it was given a
+    // narrow month's list goes on, which needs no cap beside it.
     [
       'wide, set',
       { month: { card_height: '50rem', card_max_height: '40rem' } },
       900,
       ['50rem', '40rem'],
     ],
-    ['narrow, following wide', { month: { card_height: '50rem' } }, 375, ['50rem', 'none']],
+    ['narrow, following wide', { month: { card_height: '50rem' } }, 375, ['50rem', '']],
     [
       'narrow, set',
       { month: { card_height: '50rem', narrow_card_height: '30rem' } },
       375,
-      ['30rem', 'none'],
+      ['30rem', ''],
     ],
     // With no height of its own under a cap, a narrow month grows with its list up to the cap,
     // its own or the wide one it follows; the wide month is capped at its own height.
@@ -645,7 +652,7 @@ describe('the height a month writes on its card', () => {
       'narrow, a height under a cap',
       { month: { narrow_card_height: '30rem', narrow_card_max_height: '40rem' } },
       375,
-      ['30rem', '40rem'],
+      ['min(30rem, 40rem)', ''],
     ],
     [
       'narrow, its cap taken off',
@@ -759,7 +766,7 @@ describe('the height a month writes on its card', () => {
       }
       await vi.advanceTimersByTimeAsync(0);
       await card.updateComplete;
-      expect(written(card)).toEqual(['30rem', '300px']);
+      expect(written(card)).toEqual(['min(30rem, 300px)', '']);
       expect(size()).toEqual([undefined, undefined]);
     } finally {
       document.removeEventListener('show-dialog', listen);
