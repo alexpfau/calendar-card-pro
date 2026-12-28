@@ -225,6 +225,15 @@ it('brings every title into view in a card hardly higher than the name, both way
   expect([walk(1), walk(-1)]).toEqual([all, all]);
 });
 
+it('says nothing of a step any more once what is over is opened', () => {
+  draw(EVENTS);
+  step(1);
+  expect(dates.said).toBeDefined();
+  area.querySelector<HTMLElement>('.year-earlier')!.click();
+  draw([...EVENTS]);
+  expect(dates.said).toBeUndefined();
+});
+
 it('ends a step still under way as Today leads back to its top', () => {
   draw(EVENTS);
   dates.step(1);

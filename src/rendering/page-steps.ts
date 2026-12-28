@@ -6,12 +6,14 @@
  * (`summary-run.ts`, `list-run.ts`), and a card as tall as its days turns as it always has.
  */
 
-import { daySlotOn } from './activation';
+import { daySlotOn, tapTargetOn } from './activation';
+import { ITEMS } from './reading-place';
 import { type StepDays, StepScroll, type Stepped, spansIn } from './step-scroll';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
 import { getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
+import { eventKey } from '../utils/event-key';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from '../utils/head-pin';
 import * as Paging from '../utils/paging';
 
@@ -61,6 +63,8 @@ export class PageSteps {
   );
   /** How many presses wait for the page asked for, less than 0 for those back. */
   private _owed = 0;
+  /** The page as last drawn or asked for, whose days a step holds. */
+  private _page: string | null = null;
   /** The page turned to, and whether it is to open at its end. */
   private _turned: { readonly page: string | null; readonly atEnd: boolean } | null = null;
   /** The days a press brought into view, and on which page. */
@@ -129,6 +133,9 @@ export class PageSteps {
       return;
     }
     const page = this._host.pageRequested();
+    // Another page's days are not looked for in this one, whoever asked for it.
+    if (page !== this._page) this._scroll.letGo();
+    this._page = page;
     const turned = this._turned;
     if (turned && turned.page !== page) {
       this._turned = null;
@@ -214,7 +221,9 @@ export class PageSteps {
         to: span(day).to,
         rows: () =>
           day instanceof HTMLTableElement
-            ? [...day.rows].filter((row) => !row.matches('.event-gap-row')).map(span)
+            ? [...day.rows]
+                .filter((row) => !row.matches('.event-gap-row'))
+                .map((row) => ({ ...span(row), key: keyOf(row) }))
             : [],
       };
     });
@@ -224,6 +233,13 @@ export class PageSteps {
     };
   }
 }
+
+/** What a row draws, however its day's others come and go. */
+const keyOf = (row: Element): string | undefined => {
+  const item = row.querySelector<HTMLElement>(ITEMS);
+  const event = tapTargetOn(item)?.event;
+  return event ? eventKey(event) : item?.dataset.key;
+};
 
 const dateOf = (day: Element): Date => {
   const slot = daySlotOn(day);

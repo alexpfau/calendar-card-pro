@@ -17,7 +17,11 @@ interface Card extends HTMLElement {
   readonly updateComplete: Promise<boolean>;
   refreshEvents(): Promise<void>;
   readonly _day: { openDay(day: Date): void; leaveDay(): void };
-  readonly _pages: { pageRequested: string | null; pageShown: string | null };
+  readonly _pages: {
+    pageRequested: string | null;
+    pageShown: string | null;
+    goToPickedDate(day: string): void;
+  };
   readonly _reading: { readonly row: { readonly day: string } | null };
 }
 
@@ -309,6 +313,15 @@ describe('a page higher than its card', () => {
     card.requestUpdate();
     await settle(card, 300);
     expect([area(card).scrollTop, said(card)]).toEqual([200, 'Jun 19 – 20']);
+  });
+
+  it('opens a page asked for otherwise at its top, whatever a step stood at', async () => {
+    const card = await mount();
+    await press(card, 1);
+    card._pages.goToPickedDate('2026-07-14');
+    await settle(card, 300);
+    expect(card._pages.pageRequested).not.toBeNull();
+    expect(area(card).scrollTop).toBe(0);
   });
 
   it('keeps that day as the days are another height, and says those in view then', async () => {

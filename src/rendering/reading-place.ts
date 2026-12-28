@@ -24,7 +24,7 @@ import * as Zone from '../utils/zone';
 /** An event a press opens (`tapTargetOn`). */
 const EVENT = '.event-interactive';
 /** An event as drawn, or a to-do among them by its list and uid. */
-const ITEMS = `${EVENT}, [data-todo-day][data-key]`;
+export const ITEMS = `${EVENT}, [data-todo-day][data-key]`;
 /** A date a press opens (`dayControlOn`): one button, or the date beside one that adds an event. */
 const DATES = ['.day-add-button', '.day-opens-apart'];
 /** A day as each form draws it, with its slot on it (`daySlotOn`). */
