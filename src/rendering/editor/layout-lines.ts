@@ -1894,10 +1894,30 @@ export const drawn = <T extends object>(config: T): T => projection(config, 'dra
  */
 export const paged = <T extends object>(config: T): T => projection(config, 'paged');
 
-function projection<T extends object>(config: T, as: 'drawn' | 'paged'): T {
+/**
+ * The same with one view's block alone, or with none, for reading an option of the card there: the
+ * others stand as they do in {@link HELD}'s form and say nothing.
+ *
+ * @param config - The configuration as the editor holds it, merged with the defaults or as stored
+ * @param view - The view, or `undefined` for the whole card
+ * @returns The configuration to read that view from
+ */
+export const pagedIn = <T extends object>(config: T, view: Types.EffectiveView | undefined): T =>
+  projection(
+    config,
+    'paged',
+    VIEWS.filter((each) => each === view),
+  );
+
+function projection<T extends object>(
+  config: T,
+  as: 'drawn' | 'paged',
+  views: ReadonlyArray<Types.BlockView> = VIEWS,
+): T {
   if (projected.has(config)) return config;
   const known = projections[as].get(config);
   if (known !== undefined) return known as T;
+  if (views.length === 0) return config;
   const from = config as Raw;
   const seen = seenAs(from);
   const place = oneMode(seen);
@@ -1909,7 +1929,7 @@ function projection<T extends object>(config: T, as: 'drawn' | 'paged'): T {
         ? sharedOf(layoutsOf(from), 'month')
         : layoutsOf(from);
   const out: Block = { ...from };
-  for (const view of VIEWS) {
+  for (const view of views) {
     const { key } = OLD_BLOCKS[view];
     const isSeen = seen !== undefined && viewsOf(seen).includes(view);
     // List's page is List's on a card whose Agenda draws its Summary in the same view, too.
@@ -1940,6 +1960,7 @@ function projection<T extends object>(config: T, as: 'drawn' | 'paged'): T {
     }
     if (Object.keys(read).length > 0 || !same(own, block(from[key]))) out[key] = own;
   }
+  if (views !== VIEWS) return out as T;
   projections[as].set(config, out);
   projected.add(out);
   return out as T;
