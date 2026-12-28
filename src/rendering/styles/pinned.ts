@@ -19,13 +19,6 @@ export const PINNED_GROUND = css`background-color: var(--calendar-card-pinned-gr
 // prettier-ignore
 export const PINNED_REACH = css`box-shadow: 0 2px var(--calendar-card-pinned-ground, transparent);`;
 
-/**
- * The ground of what covers rows at rest too, with nothing scrolled: the card's own background, or
- * the opaque color it is drawn in where that is see-through (surface.ts, groundCovers).
- */
-// prettier-ignore
-export const OPAQUE_GROUND = css`background: var(--calendar-card-cover-ground, var(--calendar-card-background-color, var(--card-background-color)));`;
-
 /** The pinned ground, switched on. */
 // prettier-ignore
 const GROUND_ON = css`--calendar-card-pinned-ground: var(
@@ -77,6 +70,81 @@ export const pinnedGroundStyles = css`
   @supports not selector(:has(a)) {
     .month-foot {
       ${GROUND_ON}
+    }
+  }
+
+  /* ----- What covers rows at rest -----
+
+     The way back to a day over a month's weeks, Show all under List in columns and a lane's message
+     in Grid lie over rows with nothing scrolled as well, so each is opaque by itself, in three
+     layers: the card's background as the theme writes it, an image or a shorthand included; the page's
+     color under it; and under that, as a theme for a wallpaper has both see-through, black under light
+     text and white under dark, as under the pinned rows (surface.ts). The browser works all of it out,
+     so a theme, a fade or a change of its color scheme needs no script to follow it. One without
+     relative colors takes the bottom layer from the color scheme, and so does any for a text color
+     that is none: the scheme's stands by itself, since a value that is no color takes the whole
+     declaration it is in along. */
+  .month-return,
+  .list-show-all,
+  .grid-lane-says > div {
+    --calendar-card-cover-ink: var(--primary-text-color, CanvasText);
+    isolation: isolate;
+    background-color: Canvas;
+    background-image: linear-gradient(
+      var(--calendar-card-ground-under, var(--primary-background-color, transparent)) 0 0
+    );
+  }
+
+  /* Its words are in the accent. By name, as Chrome before 131 reads no relative color of
+     currentColor. */
+  .list-show-all {
+    --calendar-card-cover-ink: var(--primary-color, CanvasText);
+  }
+
+  .month-return::before,
+  .list-show-all::before,
+  .grid-lane-says > div::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--calendar-card-background-color, var(--card-background-color));
+  }
+
+  /* It draws the button's border as well, which it would cover. */
+  .month-return::before {
+    inset: -1px;
+    box-sizing: border-box;
+    border: 1px solid var(--divider-color);
+  }
+
+  /* Gated as the all-day badge's relative-color tier is. Rounded to one or the other: a gray text
+     lies on black or on white, never on a gray between them. */
+  @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+    (width: round(1px, 1px)) {
+    .month-return,
+    .list-show-all,
+    .grid-lane-says > div {
+      background-image:
+        linear-gradient(
+          var(--calendar-card-ground-under, var(--primary-background-color, transparent)) 0 0
+        ),
+        linear-gradient(lab(from var(--calendar-card-cover-ink) round(up, 50 - l, 100) 0 0 / 1) 0 0);
+    }
+  }
+
+  @media (forced-colors: active) {
+    .month-return,
+    .list-show-all,
+    .grid-lane-says > div {
+      background-image: none;
+    }
+
+    .month-return::before,
+    .list-show-all::before,
+    .grid-lane-says > div::before {
+      content: none;
     }
   }
 `;

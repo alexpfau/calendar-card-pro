@@ -696,7 +696,11 @@ const frameStyles = css`
      again. */
   ha-card.swipe-head,
   ha-card.swipe-head .grid-head,
-  ha-card.swipe-head .grid-head *,
+  ha-card.swipe-head .grid-head * {
+    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
+  }
+
   ha-card.swipe-head .grid-allday-row:not(:has(.grid-band-lanes)) * {
     touch-action: pan-y;
     touch-action: pan-y pinch-zoom;
@@ -1038,7 +1042,10 @@ const frameStyles = css`
     }
   }
 
-  ha-card:focus-visible,
+  ha-card:focus-visible {
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+  }
+
   ha-card:has(> .card-tap-control:focus-visible) {
     outline: 2px solid var(--calendar-card-focus-ring-color);
   }
@@ -2924,10 +2931,14 @@ const frameStyles = css`
 
   /* The row rings, not the box inside it, so the whole calendar reads as the focused one. A ring
      inside its own edge, as Show all's and Hide all's are, never crosses into the next control. */
-  .legend-menu-row:has(.legend-menu-check:focus-visible),
   .legend-menu-action:focus-visible,
   .custom-menu-row:focus-visible,
   .layout-menu-row:focus-visible {
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    outline-offset: -2px;
+  }
+
+  .legend-menu-row:has(.legend-menu-check:focus-visible) {
     outline: 2px solid var(--calendar-card-focus-ring-color);
     outline-offset: -2px;
   }

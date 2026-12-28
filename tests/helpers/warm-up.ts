@@ -5,9 +5,9 @@
  * The walk visits every page in every corpus state, so it is most of the warm-up's cost: about ten
  * minutes on CI's runner in one file, where a file's tests run one after another. Split into
  * `tests/editor-warm-up-corpus-<n>.test.ts`, each a twelfth of the corpus on an editor of its own,
- * the shards run side by side, in one run's workers or across CI's test jobs. What needs every
- * state at once stays in `tests/editor-warm-up.test.ts`, which also checks that each shard has its
- * file and that the shards take every state once.
+ * the shards run side by side, in one run's workers or across CI's test jobs.
+ * `tests/editor-warm-up.test.ts` checks that each shard has its file and that the shards take every
+ * state once.
  */
 
 import { setTimeout as nodeTimeout } from 'node:timers';
@@ -28,6 +28,7 @@ import type { HaFormSchema } from '../../src/rendering/editor/ha-form';
 import { VALUE_SELECTORS } from '../../src/rendering/editor/hass-key';
 import { PANELS } from '../../src/rendering/editor/panels';
 import { ENTITY_PATH } from '../../src/rendering/editor/schemas/calendars';
+import { chassisSchemas } from '../../src/rendering/editor/subforms';
 
 /** An editor. */
 export type Editor = Awaited<ReturnType<typeof mountEditor>>;
@@ -296,8 +297,10 @@ export async function applyState(editor: Editor, state: CorpusState): Promise<vo
 
 /**
  * The corpus walk for the shard a file's name gives: every page visited in each of its states with
- * every setting shown, and what the warm-up holds compared with what the forms draw. Called once by
- * each `tests/editor-warm-up-corpus-<n>.test.ts`, which hold nothing else.
+ * every setting shown, and what the warm-up holds compared with what the forms draw. Over the
+ * shard's states it is also exactly what the builders build, read off the schemas and no page: as
+ * that holds for each shard, it holds for the corpus. Called once by each
+ * `tests/editor-warm-up-corpus-<n>.test.ts`, which hold nothing else.
  *
  * @param url - The calling file's `import.meta.url`
  */
@@ -324,16 +327,25 @@ export function corpusShard(url: string): void {
       const taken = shardStates(shard);
       expect(taken.length, 'a shard that takes no state proves nothing').toBeGreaterThan(0);
       const editor = await mountEditor(ANNA);
+      const warmedAll = new Set<string>();
+      const builtAll = new Set(elements(Object.values(chassisSchemas('en'))));
+      let values = 0;
       for (const index of taken) {
         const state = CORPUS_STATES[index]!;
         await applyState(editor, state);
         const warm = warmed(editor);
         const held = warmValues(editor);
+        for (const tag of warm) warmedAll.add(tag);
+        for (const tag of builtElements(state)) builtAll.add(tag);
+        values += held.length;
         const label = `${state.workspace} ${state.display} ${state.gate ?? 'fresh'}`;
-        const { tags, values } = await drawnBoth(editor);
+        const { tags, values: drawnThere } = await drawnBoth(editor);
         expect(warm, label).toEqual(tags);
-        expect(held, label).toEqual(values);
+        expect(held, label).toEqual(drawnThere);
       }
+      expect(warmedAll.size).toBeGreaterThan(3);
+      expect(values).toBeGreaterThan(0);
+      expect([...warmedAll].sort()).toEqual([...builtAll].sort());
     }, 180_000);
   });
 }

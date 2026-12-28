@@ -6,7 +6,7 @@
 
 import { type CSSResult, css } from 'lit';
 
-import { OPAQUE_GROUND, PINNED_GROUND } from './pinned';
+import { PINNED_GROUND } from './pinned';
 import {
   EVENT_WASH_HOVER,
   EVENT_WASH_HOVER_WITHOUT_COLOR_MIX,
@@ -1707,15 +1707,15 @@ export const monthStyles: CSSResult = css`
   /* The way back to the day being read, at the foot of the weeks someone scrolled away from it: under
      the last week's marks where there is room, else in that week's place (MonthRun._makeRoom). */
   .month-return {
+    position: relative;
     grid-area: 1 / 1;
     place-self: end start;
     z-index: 2;
     min-height: 32px;
     margin: 0 6px 1px;
     padding-inline: 12px;
-    border: 1px solid var(--divider-color);
+    border: 1px solid transparent;
     border-radius: 16px;
-    ${OPAQUE_GROUND}
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
     font: inherit;
     font-size: var(--calendar-card-font-size-time);
