@@ -2107,7 +2107,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // `scroll` in Month's words, which has a height of its own and no Days To Show.
   'month.scroll': 'After These Days',
   'month.scroll.helper':
-    'Where the card is tall enough, Weeks scroll on through the coming weeks and the Day List through every day. Stop there turns Weeks page by page and shows one day at a time. Full Month always turns month by month.',
+    'Where the card is tall enough, Weeks scroll on through the coming weeks and the Day List through every day. Stop there turns Weeks page by page and shows one day at a time. Full Month always turns month by month. On a phone the Day List shows one day at a time, except at full size.',
   'month.scroll.aliases':
     'scroll through dates, day list under the month, endless, reading on, fold the month',
 
@@ -2119,7 +2119,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // What comes after them, right under it.
   scroll: 'After These Days',
   'scroll.helper':
-    'A card with a height fills it with days and scrolls on, unless with Latest first or without Date Navigation. A height is a fixed Card Height, rows set on the dashboard or full size, and Column List always has one. Without a height, the card is as tall as its Days To Show. Stop there: it ends with them, and the arrows turn to the next. On a phone, a list ends there either way, and the page scrolls on.',
+    'A card with a height fills it with days and, with few exceptions, scrolls on. A height is a fixed Card Height, rows set on the dashboard or full size, and Column List always has one. Without a height, the card is as tall as its Days To Show. Stop there: it ends with them, and the arrows turn to the next. On a phone, a list ends there either way, and the page scrolls on.',
   'scroll.aliases':
     'scroll through dates, summary scroll, endless days, infinite scroll, fill the card, empty space, only these days, only today, list in columns',
   'scroll.option.auto.label': 'Scroll on, where the card has a height',

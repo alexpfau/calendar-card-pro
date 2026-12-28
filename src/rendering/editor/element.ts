@@ -51,7 +51,7 @@ import * as Chips from './chips';
 import * as Colors from './colors';
 import * as CreateInHa from './create-in-ha';
 import * as Deprecated from './deprecated';
-import { docsUrl } from './docs-pages';
+import { docsUrl, settingDocsUrl } from './docs-pages';
 import * as Entities from './entities';
 import {
   type FieldId,
@@ -6060,7 +6060,7 @@ export class CalendarCardProEditor extends LitElement {
               ${show.open ? draw(field, show) : show.line}
               ${
                 head.help
-                  ? ShownView.settingHelp(head.help.id, fieldHelper(field, ctx)!, head.help.open)
+                  ? this._renderHelp(id, head.help, fieldHelper(field, ctx)!, head.label, ctx)
                   : nothing
               }
             </div>`,
@@ -11470,6 +11470,30 @@ export class CalendarCardProEditor extends LitElement {
         ? this._string(ctx, 'hint.endless_columns_own')
         : this._string(ctx, 'hint.endless_columns'),
     );
+  }
+
+  /**
+   * A setting's helper, with the way to the documentation under it while it is shown and leaves something
+   * to that.
+   *
+   * @param id - The setting's field
+   * @param help - What its head says of the helper
+   * @param said - The helper
+   * @param label - The setting's name
+   * @param ctx - Schema context
+   * @returns The template
+   */
+  private _renderHelp(
+    id: string,
+    help: { readonly id: string; readonly open: boolean },
+    said: string,
+    label: string,
+    ctx: SchemaCtx,
+  ): TemplateResult {
+    const text = ShownView.settingHelp(help.id, said, help.open);
+    const href = help.open ? settingDocsUrl(id) : undefined;
+    if (href === undefined) return text;
+    return html`${text}${ShownView.helpDocs({ href, label, text: this._string(ctx, 'nav.docs') })}`;
   }
 
   /**

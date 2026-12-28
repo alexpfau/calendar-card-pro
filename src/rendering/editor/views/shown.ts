@@ -23,6 +23,7 @@ import {
   mdiTimelineClockOutline,
   mdiToggleSwitchOffOutline,
   mdiViewColumnOutline,
+  mdiOpenInNew,
 } from '@mdi/js';
 import { type TemplateResult, html, nothing } from 'lit';
 
@@ -384,6 +385,32 @@ export function referenceRow(row: ReferenceRow): TemplateResult {
  */
 export function settingHelp(id: string, text: string, open: boolean): TemplateResult {
   return html`<p class="hint setting-help" id=${id} ?hidden=${!open}>${text}</p>`;
+}
+
+/** The way from a helper to the documentation, for what it leaves out. */
+export interface HelpDocs {
+  readonly href: string;
+  readonly text: string;
+  /** The setting's own name, which tells it from the page's link. */
+  readonly label: string;
+}
+
+/**
+ * The link under a setting's helper while that is shown, beside the description rather than in it.
+ *
+ * @param docs - Where it leads
+ * @returns The link
+ */
+export function helpDocs({ href, text, label }: HelpDocs): TemplateResult {
+  return html`<a
+    class="docs-link"
+    style="margin-inline-start: 16px"
+    href=${href}
+    target="_blank"
+    rel="noopener noreferrer"
+    aria-label=${`${text}: ${label}`}
+    >${icon(mdiOpenInNew)} ${text}</a
+  >`;
 }
 
 /**

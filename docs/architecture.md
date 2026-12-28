@@ -320,7 +320,7 @@ src/
     ├── content-box.ts            # A clipping text box's width without its inline room
     ├── typography-watch.ts       # What the fitting passes listen to for a change of type
     ├── font-probe.ts             # Grid's font sizes only the page can resolve, in pixels
-    ├── media.ts                  # Media queries, where a browser may not answer
+    ├── media.ts                  # Media queries, and whether the card is on a phone
     ├── format.ts                 # Date and text formatting
     ├── dates.ts                  # Day arithmetic: midnights, day steps, date keys, full days
     ├── week.ts                   # The home's weekend and first weekday, from HA's settings

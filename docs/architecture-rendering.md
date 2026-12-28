@@ -107,12 +107,15 @@ the warning names a fault to fix.
   (`PagesController.adoptPage`), so home, the add button, a refresh and live updates are the reader's.
   Where the card turns no pages (`_runsOn`), the list ends with the page's six weeks, and they stand.
 - **The same list under the weeks** (`MonthController.listsUnder`)
-  runs on at full size, in a height the card was given (`_isGiven`, on a phone in none), and on a card that is wide itself
+  runs on at full size, in a height the card was given (`_isGiven`), and on a card that is wide itself
   (`_wideUnder`) and as tall as the list beside them asks (`_underFitsIn`), so an open to-do sidebar changes where the list stands and not what it does. The card keeps its height with it: Full Month's own where
   that only waits for the lists to close (`keepsHeight`), else what the screen leaves. As they close, the month turns to the day
   read (`_keepReading`), and weeks that scroll stand on its week before its events are there (`_backOn`). Where the author
   has one day at a time, that day scrolls under the weeks of such a card as it does beside them (`_dayScrolls`), as long as
-  the weeks leave it a row; "+N more" is a narrow card's. It is drawn by the same three modules: a run knows how many weeks it shows, six or the one being read
+  the weeks leave it a row; "+N more" is a narrow card's. On a phone (`utils/media.ts` › `isPhone`) neither list runs on but at full size, and the
+  one day stands under the weeks at every width, so a finger scrolls the page (`_leavesToPage`); `onPhoneChange` tells a card whose own box
+  stays as the window around it becomes a phone's. The editor's preview of full size says that it is one
+  (`setPreviewFullSize`). It is drawn by the same three modules: a run knows how many weeks it shows, six or the one being read
   (`MonthRun.foldRun`), and every rule takes that number. There the box is as tall as its weeks, which
   are as tall as their days and measured once for a width and a font (`weekPx`). `_syncUnder` reads the
   room the card's own height leaves, never what is drawn: whether all six weeks leave the list a row,

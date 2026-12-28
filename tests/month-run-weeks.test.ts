@@ -1056,6 +1056,23 @@ describe('a list under the weeks of a card that is wide itself', () => {
     return card;
   };
 
+  it('keeps to one day under them on a phone on its side, whose page a finger scrolls', async () => {
+    lab.areaPx = 900;
+    const card = await withLists({ mode: 'day_list' });
+    await toggleLists(card);
+    expect(form(card)).toBe('under');
+    vi.stubGlobal('innerWidth', 844);
+    vi.stubGlobal('screen', { width: 844, height: 390 });
+    window.dispatchEvent(new Event('resize'));
+    await settle(card);
+    expect(form(card)).toBe('one day');
+    expect(card.shadowRoot!.querySelectorAll('.month-day-list')).toHaveLength(1);
+    expect($(card, '.month-day-list-rows.scrolls')).toBeNull();
+    // And with them closed, where it stands beside the month elsewhere.
+    await toggleLists(card);
+    expect(form(card)).toBe('one day');
+  });
+
   it('goes on under them while the to-do lists are open, and keeps the day read as they close', async () => {
     lab.areaPx = 900;
     const card = await withLists({ mode: 'day_list' });
