@@ -891,6 +891,12 @@ export interface TimeGridOverrides extends SharedViewOverrides {
   /** @see start_time */
   end_time?: string;
 
+  /**
+   * When Grid starts with the next day instead of today: `midnight`, `end_time` for the end of the
+   * hours shown, or a time as `HH:mm`. Read through `nextDayMinute`.
+   */
+  next_day_at?: string;
+
   /** Spacing of the axis rules. Density only — it does not change the scale. */
   slot_minutes?: TimeGridSlotMinutes;
 

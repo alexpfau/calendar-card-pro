@@ -54,6 +54,8 @@ export interface PagesHost {
   homeStale(): boolean;
   isBeingEdited(): boolean;
   listLaneMode(): ViewConfig.ListLaneMode | null;
+  /** The moment to work out home's days at (`NextDayController.momentForDays`). */
+  momentForDays(now: Date): Date;
   openPageDatePicker(button: HTMLElement, pressed: Toolbar.ButtonPress | undefined): void;
   /** Hears a press begin on the date picker's button, whose click is its own then. */
   pressPageDatePicker(): void;
@@ -192,6 +194,9 @@ export class PagesController {
     if (view === 'list' && resolved.lanes && this._host.listLaneMode() === 'list') {
       return { ...resolved, lanes: false, list: { ...resolved.list, lanes: false } };
     }
+    if (view === 'grid' && page === null && this._host.momentForDays(now) !== now) {
+      return { ...resolved, start_date: Paging.pageKey(this.homeWindowStart(now)) };
+    }
     if (view !== 'month') return resolved;
     return {
       ...resolved,
@@ -206,7 +211,7 @@ export class PagesController {
    * How many of a view's days, from its first, the events loaded cover.
    *
    * A load that does not span a month starts where every view does, at `start_date`, so its
-   * length is the answer, as it always was. A month's load starts on a first day of its own,
+   * length is the answer, but for a Grid that starts with the next day already. A month's load starts on a first day of its own,
    * before the view's first day wherever the month's weeks begin earlier, so the days between
    * the two are taken off.
    *
@@ -222,7 +227,17 @@ export class PagesController {
     view: Types.EffectiveView,
     now: Date,
   ): number {
-    if (!loaded.spansMonth || loaded.startDate === undefined) return loaded.days;
+    if (!loaded.spansMonth || loaded.startDate === undefined) {
+      if (page !== null || this._host.momentForDays(now) === now) return loaded.days;
+      const { start } = EventUtils.getTimeWindow(
+        loaded.days,
+        loaded.startDate,
+        this._host.cardFirstWeekday(),
+        now,
+      );
+      const ahead = FormatUtils.getCalendarDayDiff(start, this.homeWindowStart(now));
+      return Math.max(1, loaded.days - ahead);
+    }
     const viewStart =
       view === 'month'
         ? this._month.monthRowsStart(page, now)
@@ -453,10 +468,11 @@ export class PagesController {
    * Memoized per local day and per the options that decide it, because resolving a relative
    * `start_date` logs, and this is read on every render while the date navigation is on.
    *
-   * @param now - The current moment
+   * @param clock - The current moment
+   * @param now - The one its days are worked out at, where another mode of Grid's is asked about
    * @returns The configured window's first day
    */
-  homeWindowStart(now: Date): Date {
+  homeWindowStart(clock: Date, now = this._host.momentForDays(clock)): Date {
     const firstDayOfWeek = this._host.cardFirstWeekday();
     const key = [
       FormatUtils.getLocalDateKey(now),
@@ -471,6 +487,7 @@ export class PagesController {
         this._host.config().days_to_show,
         this._host.config().start_date,
         firstDayOfWeek,
+        now,
       );
       this._homeWindowCache = { key, start };
     }
@@ -490,13 +507,9 @@ export class PagesController {
     if (this._host.effectiveView() === 'month') {
       return { start: this._month.monthRowsStart(null, now), days: this._month.monthPageDays };
     }
-    if (this.turnsByWeek) return Paging.homeWeekPage(this.weekWindow(now), this._weekColumns, now);
-    return Paging.homeRange(
-      this.homeWindowStart(now),
-      this.viewDays,
-      this._host.shedColumns(),
-      now,
-    );
+    const at = this._host.momentForDays(now);
+    if (this.turnsByWeek) return Paging.homeWeekPage(this.weekWindow(now), this._weekColumns, at);
+    return Paging.homeRange(this.homeWindowStart(now), this.viewDays, this._host.shedColumns(), at);
   }
 
   /**
@@ -524,10 +537,11 @@ export class PagesController {
    * layout on screen shows.
    *
    * @param now - The current moment
+   * @param at - As {@link homeWindowStart} takes it
    * @returns The window
    */
-  weekWindow(now: Date = new Date()): Paging.PageRange {
-    return { start: this.homeWindowStart(now), days: this.viewDays };
+  weekWindow(now: Date = new Date(), at?: Date): Paging.PageRange {
+    return { start: this.homeWindowStart(now, at), days: this.viewDays };
   }
 
   /** Days a page of the weekly windows draws: every day, or the columns drawn while some drop. */
@@ -613,14 +627,16 @@ export class PagesController {
    * today where its days hold it.
    *
    * @param now - The current moment
+   * @param at - The one home's days are worked out at in the mode it opens in
+   *   (`NextDayController.momentInMode`), where that is not the one on screen
    * @returns The day, at its first moment
    */
-  dayForOneDay(now: Date = new Date()): Date {
+  dayForOneDay(now: Date = new Date(), at = this._host.momentForDays(now)): Date {
     const day = this.dateInView(now);
     if (day !== null) return day;
     return this.turnsByWeek
-      ? Paging.homeWeekPage(this.weekWindow(now), 1, now).start
-      : Paging.homeRange(this.homeWindowStart(now), this.viewDays, 1, now).start;
+      ? Paging.homeWeekPage(this.weekWindow(now, at), 1, at).start
+      : Paging.homeRange(this.homeWindowStart(now, at), this.viewDays, 1, at).start;
   }
 
   /**
