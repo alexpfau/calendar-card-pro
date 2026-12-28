@@ -291,6 +291,7 @@ export class YearController {
   yearHeading(short: boolean): Toolbar.MonthHeading {
     const language = this._host.effectiveLanguage();
     const now = { text: String(Zone.year(new Date())), month: true };
+    const said = this._view?.said;
     const name = this._view?.heading ?? { full: [now], short: [now], range: now.text };
     return {
       text: short ? name.short : name.full,
@@ -300,6 +301,7 @@ export class YearController {
       short,
       shorter: [[name.short], [name.short]],
       range: name.range,
+      ...(said && { said: Paging.rangeLabel(said, language, new Date()) }),
       languageMark: TextDirection.languageMark(language, this._host.safeHass()),
     };
   }
@@ -361,6 +363,21 @@ export class YearController {
   yearToDay(day: Date): void {
     if (this._view) this._view.showDay(day);
     else this._toDay = day;
+  }
+
+  /**
+   * The same on the way back from a month.
+   *
+   * @param first - Any day of the month, or undefined where the year stands as it did
+   */
+  yearFromMonth(first: Date | undefined): void {
+    if (this._view) this._view.comesBack(first);
+    else if (first) this._toDay = first;
+  }
+
+  /** Whether a month's name may still come into the year drawn, which is a list of dates. */
+  get yearLoadsDates(): boolean {
+    return this._shown && this._view?.loadsDates === true;
   }
 
   /**

@@ -11,6 +11,7 @@
 
 import { TIMING } from '../config/constants';
 import * as Dates from '../utils/dates';
+import { dayAt } from '../utils/day-steps';
 import { watchFingers } from '../utils/fingers';
 import * as FormatUtils from '../utils/format';
 import { prefersReducedMotion } from '../utils/media';
@@ -110,27 +111,6 @@ interface Laid {
 
 /** A day of the list as drawn, by its place among them. */
 const dayOf = (section: Element): string => (section as HTMLElement).dataset.day ?? '';
-
-/**
- * The day a height of the list falls in, by its place among them.
- *
- * @param tops - Where each day begins, and after the last where it ends
- * @param y - The height
- * @returns The last day that begins there or before, or the first
- */
-function dayAt(tops: ReadonlyArray<number>, y: number): number {
-  let index = 0;
-  for (let from = 0, to = tops.length - 2; from <= to;) {
-    const middle = (from + to) >> 1;
-    if (tops[middle] <= y) {
-      index = middle;
-      from = middle + 1;
-    } else {
-      to = middle - 1;
-    }
-  }
-  return index;
-}
 
 /** The line of a day's name while the way back stands over it: the name, and a to-do entry in it. */
 export const COVERED_NAME =

@@ -14,6 +14,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import { type DatesList, type DatesMonth, type DatesRow, listYear, monthKey } from './dates-rows';
 import { yearFaces } from './faces';
+import { type GridPress, opensMonth } from './grid-parts';
 import { YearLooks } from './looks';
 import type { YearMonth } from './months';
 import { planYear } from './plan';
@@ -30,6 +31,7 @@ import {
 } from '../rendering/presentation';
 import { renderRowLock } from '../rendering/private-lock';
 import { renderCardContent } from '../rendering/render';
+import { type StepDays, StepScroll, type Stepped, spansIn } from '../rendering/step-scroll';
 import { stopCardGesture } from '../rendering/toolbar';
 import { getTranslations } from '../translations/localize';
 import { ownSize } from '../utils/content-box';
@@ -40,7 +42,7 @@ import { deepActiveElement } from '../utils/focus';
 import { formatLasts } from '../utils/format';
 import { sayHeld } from '../utils/label-names';
 import { verticalScrollerOf } from '../utils/page-scroll';
-import { monthHeading, rangeLabel, todayWord } from '../utils/paging';
+import { type PageRange, monthHeading, rangeLabel, todayWord } from '../utils/paging';
 import { focusOn } from '../utils/press-focus';
 import { inLanguageDirection, languageMark } from '../utils/text-direction';
 import * as Zone from '../utils/zone';
@@ -77,6 +79,8 @@ export interface DatesDraw {
    * none loaded, which the card's notice says.
    */
   readonly empty: string | undefined;
+  /** Opens a month in Month from its name, or undefined where that isn't offered. */
+  readonly openMonth: GridPress['month'];
 }
 
 /** The rows as worked out, and what from. */
@@ -94,13 +98,15 @@ interface Place {
   readonly rows: ReadonlyArray<string>;
   readonly at: number;
   readonly top: number;
+  /** The month that stood there instead, where the list had no row. */
+  readonly month?: string;
   /** What scrolled it, and where on the screen that began. */
   readonly scroller: Element | Window | undefined;
   readonly port: number;
 }
 
 /** A row as drawn, with its key: never in the page's markup, since it holds what is private. */
-type RowElement = HTMLElement & { calendarCardYearRow?: string };
+type RowElement = HTMLElement & { calendarCardYearRow?: string; calendarCardYearOften?: string };
 
 /** The line of what repeats in a month, with that month. */
 type OftenElement = HTMLElement & { calendarCardYearOften?: string };
@@ -113,6 +119,8 @@ interface Held {
   readonly control: string;
   /** Where a month's line has it: the month, and the dates the line stands for. */
   readonly often?: { readonly month: string; readonly keys: ReadonlyArray<string> };
+  /** Where a month's name has it, which goes by the month and by no row. */
+  readonly name?: string;
 }
 
 /** The row whose day is open, and that day. */
@@ -137,13 +145,33 @@ const DIALOG_OPENS = 500;
 
 const ROW = '.year-item';
 
+/** A month of the list, with what tells it from the others. */
+type MonthElement = HTMLElement & { calendarCardYearMonth?: string };
+const MONTH = '.year-dates-month';
+/** Its name as a button. */
+const NAME = '.year-dates-open';
+
+const monthOf = (day: Date): string => monthKey({ year: Zone.year(day), month: Zone.month(day) });
+
+/** The first day of a month, from what tells it from the others. */
+const firstOf = (month: string): Date => {
+  const [year, at] = month.split('-').map(Number);
+  return Zone.at(year, at - 1, 1);
+};
+
+/** Where a month comes among the others, from what tells it from them. */
+const orderOf = (month: string): number => {
+  const [year, at] = month.split('-').map(Number);
+  return year * 12 + at;
+};
+
 /** What a row's keys and presses reach. */
 const DAY = '.year-item-day';
 const FOLD = '.year-earlier';
 const OFTEN = '.year-often';
 const CONTROLS = ['.event-button', DAY];
 /** Where focus is still the list's, or a dialog's that gives it back. */
-const HOLDS = `dialog, ${ROW}, ${OFTEN}, ${FOLD}`;
+const HOLDS = `dialog, ${ROW}, ${OFTEN}, ${NAME}, ${FOLD}`;
 
 const keyOf = (row: HTMLElement): string => (row as RowElement).calendarCardYearRow ?? '';
 
@@ -186,6 +214,13 @@ export class YearDates {
   private _reveal: Date | undefined;
   /** The day last brought into view. */
   private _to: Date | undefined;
+  /** Whether it is its month that was asked for, whose name leads whatever is under it. */
+  private _byMonth = false;
+  /**
+   * The way back from a month: `step` until it is first drawn, which may move the page, then `late` until
+   * every calendar has answered. The page stays then: its reader may be somewhere else on it.
+   */
+  private _comes: 'step' | 'late' | undefined;
   /** Whether that may scroll the page, where nothing in the card scrolls the list. */
   private _movesPage = true;
   private _place: Place | undefined;
@@ -209,6 +244,22 @@ export class YearDates {
   /** The line just pressed, and where on the screen it stood: its rows open and close under it. */
   private _pin: { readonly line: HTMLElement; readonly top: number } | undefined;
   private _scroller: Element | Window | undefined;
+  private readonly _steps = new StepScroll(
+    (area) => this._measureSteps(area),
+    () => this._leftSteps(),
+    (stepped) => {
+      const was = this._said;
+      if (!was) return;
+      this._sayRows(stepped);
+      const { start, days } = this._said ?? {};
+      if (+(start ?? 0) !== +was.start || days !== was.days) this._host.requestUpdate();
+    },
+  );
+  private _said: PageRange | undefined;
+  /** The way the year asked for was turned to, until it has opened. */
+  private _opens: -1 | 1 | undefined;
+  /** Whether a year was asked for that is still to be drawn. */
+  private _asked = false;
   private _frame = 0;
   /** Draws again while a countdown reads in hours or minutes. */
   private _tick: ReturnType<typeof setTimeout> | undefined;
@@ -225,8 +276,23 @@ export class YearDates {
    */
   show(day: Date, movesPage = true): void {
     this._reveal = this._to = day;
+    this._byMonth = false;
     this._isRead = false;
     this._movesPage = movesPage;
+    this._said = undefined;
+    this._steps.leave();
+    this._opens = undefined;
+    this._asked = true;
+  }
+
+  /** Has the year asked for last open with a month in view, or the next one that has something in it. */
+  showMonth(): void {
+    this._byMonth = true;
+  }
+
+  /** Somebody comes back from a month. */
+  comesBack(): void {
+    this._comes = 'step';
   }
 
   /**
@@ -237,6 +303,7 @@ export class YearDates {
   dayInView(): Date | undefined {
     // As last read, since a card that takes another form is another width already.
     const place = this._place;
+    if (place?.month !== undefined) return firstOf(place.month);
     const key = place?.rows[place.at];
     for (const month of this._worked?.list.months ?? []) {
       const row = month.rows.find((each) => this._keyOf(month, each) === key);
@@ -286,6 +353,34 @@ export class YearDates {
     return row?.querySelector<HTMLElement>(DAY) ?? undefined;
   }
 
+  /**
+   * Where focus goes on the way back from a month: to its name or, where the list has nothing of that
+   * month, to that of the next one it has something of, else of the last.
+   *
+   * @param first - The month's first day
+   * @returns The name, or undefined where none is a button, or while the month's own may still come
+   */
+  nameOf(first: Date): HTMLElement | undefined {
+    const month = monthOf(first);
+    const at = this._monthNear(month);
+    if (this._loading && at?.calendarCardYearMonth !== month) return undefined;
+    return at?.querySelector<HTMLElement>(NAME) ?? undefined;
+  }
+
+  /** A month as drawn: itself, else the next one, else the last. */
+  private _monthNear(month: string): MonthElement | undefined {
+    const those = [...(this._list?.querySelectorAll<MonthElement>(MONTH) ?? [])];
+    const from = orderOf(month);
+    return (
+      those.find((each) => orderOf(each.calendarCardYearMonth!) >= from) ?? those[those.length - 1]
+    );
+  }
+
+  /** Whether a calendar has still to answer. */
+  get loads(): boolean {
+    return this._loading;
+  }
+
   /** The day the list was brought to last. */
   get asked(): Date | undefined {
     return this._to;
@@ -293,9 +388,8 @@ export class YearDates {
 
   /** Whether the row of that day is in sight, so that nobody has gone on from it. */
   get showsAsked(): boolean {
-    const found = this._to && this._worked && this._rowFor(this._worked.list, this._to);
     const rows = this._byKey();
-    const row = found && rows.get(this._keyOf(found.month, found.row));
+    const row = this._byMonth ? this._nameAsked(this._to) : this._rowAsked(this._to);
     // Nor is there anything to go on in before the first row.
     if (!row) return rows.size === 0;
     const { top, bottom } = row.getBoundingClientRect();
@@ -303,8 +397,20 @@ export class YearDates {
     return bottom > this._portTop() + this.pinned && top < Math.min(end, window.innerHeight);
   }
 
-  /** The day of the row that has focus. */
+  private _rowAsked(day: Date | undefined): HTMLElement | undefined {
+    const found = day && this._worked && this._rowFor(this._worked.list, day);
+    return found && this._byKey().get(this._keyOf(found.month, found.row));
+  }
+
+  private _nameAsked(day: Date | undefined): HTMLElement | undefined {
+    const month = day && this._monthNear(monthOf(day));
+    return month?.querySelector<HTMLElement>('.year-dates-name') ?? undefined;
+  }
+
+  /** The day of the row that has focus, or the first of the month whose name has it. */
   get heldDay(): Date | undefined {
+    const name = this._held?.name;
+    if (name !== undefined) return firstOf(name);
     const key = this._held?.rows[this._held.at];
     return key === undefined ? undefined : this._dayRows().find((each) => each.key === key)?.day;
   }
@@ -363,8 +469,11 @@ export class YearDates {
     clearTimeout(this._tick);
     this._endBlur();
     this._watch(undefined);
+    this._steps.leave();
+    this._said = undefined;
     this._held = undefined;
     this.forget();
+    this._comes = undefined;
   }
 
   /** The year's events leave memory, and what was worked out from them with them. */
@@ -400,8 +509,7 @@ export class YearDates {
               : nothing
         }`;
     }
-    const reveal = this._reveal && this._rowFor(list, this._reveal);
-    if (list.current && reveal?.row.over) this._open = true;
+    if (list.current && this._revealsOver(list)) this._open = true;
     const folded = list.earlier > 0 && !this._open;
     const months = folded
       ? list.months.flatMap((each) => {
@@ -455,6 +563,7 @@ export class YearDates {
   private readonly _toggle = (): void => {
     this._open = !this._open;
     this._keeps = false;
+    this._letStepsGo();
     this._host.requestUpdate();
   };
 
@@ -462,6 +571,7 @@ export class YearDates {
   private _toggleOften({ month }: DatesMonth, line: HTMLElement): void {
     const key = monthKey(month);
     this._pin = { line, top: line.getBoundingClientRect().top };
+    this._letStepsGo();
     // Whoever reads here isn't taken back to a day as other calendars come in.
     this._reveal = undefined;
     if (!this._unfolded.delete(key)) this._unfolded.add(key);
@@ -509,12 +619,19 @@ export class YearDates {
 
   private _renderMonth(
     of: DatesMonth,
-    { config }: DatesDraw,
+    { config, openMonth }: DatesDraw,
     language: string,
     hass: Hass | null | undefined,
   ): TemplateResult {
     const id = `year-dates-${monthKey(of.month)}`;
-    const name = monthHeading(Zone.at(of.month.year, of.month.month, 1), language);
+    const first = Zone.at(of.month.year, of.month.month, 1);
+    const now = new Date();
+    const isNow = Zone.year(now) === of.month.year && Zone.month(now) === of.month.month;
+    const current = isNow ? 'date' : nothing;
+    const name = inLanguageDirection(monthHeading(first, language), languageMark(language, hass));
+    const word = html`<span class=${isNow ? 'year-dates-word year-dates-now' : 'year-dates-word'}
+      >${name}</span
+    >`;
     // A day's rows under one another may say one countdown once, as a day's events do anywhere.
     const once = new Set<DatesRow>();
     for (let from = 0, to = 0; from < of.rows.length; from = to) {
@@ -533,9 +650,25 @@ export class YearDates {
               (row) => this._renderRow(of, row, config, language, hass, once.has(row)),
             )}
           </div>`;
-    return html`<section class="year-dates-month" aria-labelledby=${id}>
-      <h3 class="year-dates-name" id=${id}>
-        ${inLanguageDirection(name, languageMark(language, hass))}
+    return html`<section
+      class="year-dates-month"
+      aria-labelledby=${id}
+      .calendarCardYearMonth=${monthKey(of.month)}
+    >
+      <h3 class="year-dates-name" id=${id} aria-current=${openMonth ? nothing : current}>
+        ${
+          openMonth
+            ? html`<button
+                class="year-dates-open"
+                type="button"
+                aria-current=${current}
+                @pointerdown=${stopCardGesture}
+                @click=${opensMonth(openMonth, first)}
+              >
+                ${word}
+              </button>`
+            : word
+        }
       </h3>
       ${rowsOf(of.rows.filter(({ often }) => !often))}${
         of.often.length > 0 ? this._renderOften(of, config, language, hass) : nothing
@@ -732,9 +865,13 @@ export class YearDates {
 
   /** Brings the day asked for into view, or keeps the reader's place among rows that changed. */
   updated(): void {
+    this._asked = false;
     const list = this._list;
     if (list) this._settle(list);
+    this._steps.keep();
+    this._nameSteps();
     this.keepFocus();
+    if (this._comes) this._comes = this._loading ? 'late' : undefined;
   }
 
   private _settle(list: HTMLElement): void {
@@ -749,13 +886,23 @@ export class YearDates {
     } else if (reveal) {
       // Until every row is in, the day is brought back as others come in, unless somebody scrolls.
       const settled = !this._loading;
-      this._bring(list, reveal, settled);
+      const opens = this._opens;
+      const stepped = opens && this._area && this._steps.open(this._area, opens < 0);
+      if (!stepped) this._bring(list, reveal, settled);
+      else if (settled) {
+        this._isRead = opens < 0;
+        this._sayRows(stepped);
+        this._host.requestUpdate();
+      }
+      if (settled) this._opens = undefined;
       this._put = this._position;
       if (settled) this._reveal = undefined;
     } else if (isBack && this._area) {
       // Another layout, or a day opened over the year, left the events area where it was read.
       if (this._place) this._restore();
       else this._area.scrollTop = 0;
+    } else if (isBack && this._comes === 'late') {
+      // On the page the place is one from before.
     } else if (this._keeps || list.offsetWidth !== this._width) this._restore();
     this._keeps = this._back = false;
     this._remember();
@@ -786,6 +933,7 @@ export class YearDates {
     const width = this._list?.offsetWidth ?? 0;
     if (width === 0) return;
     if (width !== this._width) this._restore();
+    this._steps.keep();
     this._remember();
   }
 
@@ -808,26 +956,36 @@ export class YearDates {
     return last;
   }
 
+  /** Whether what is asked for is over, and folded away with the rest that is. */
+  private _revealsOver(list: DatesList): boolean {
+    const day = this._reveal;
+    if (!day) return false;
+    if (!this._byMonth) return this._rowFor(list, day)?.row.over === true;
+    const from = orderOf(monthOf(day));
+    if (from >= orderOf(monthOf(new Date()))) return false;
+    const month = list.months.find((each) => orderOf(monthKey(each.month)) >= from);
+    return month !== undefined && [...month.rows, ...month.often].every(({ over }) => over);
+  }
+
   /**
    * Scrolls a day's row to the top: with its month's name where it is the month's first, and the
-   * list's own top where it is the first of all.
+   * list's own top where it is the first of all. A month asked for is led by its name, whatever is in it.
    */
   private _bring(list: HTMLElement, day: Date, settled: boolean): void {
-    const found = this._worked && this._rowFor(this._worked.list, day);
-    if (!found) return;
-    const key = this._keyOf(found.month, found.row);
-    const row = this._rows(list).find((each) => keyOf(each) === key);
+    const row = this._byMonth ? this._nameAsked(day) : this._rowAsked(day);
     if (!row) return;
     const area = this._area;
-    const name = row.closest('.year-dates-month')?.querySelector<HTMLElement>('.year-dates-name');
-    const first = row === row.parentElement?.firstElementChild;
-    if (row === this._rows(list)[0]) {
+    const month = row.closest(MONTH);
+    const name = month?.querySelector<HTMLElement>('.year-dates-name');
+    const first = row === name || row === row.parentElement?.firstElementChild;
+    const isTop = row === name ? month === list.querySelector(MONTH) : row === this._rows(list)[0];
+    if (isTop) {
       if (area) area.scrollTop = 0;
       // A page is left where it is for a list that begins with what was asked for.
       return;
     }
     if (!area) {
-      if (!this._movesPage) return;
+      if (!this._movesPage || this._comes === 'late') return;
       const { top, bottom } = row.getBoundingClientRect();
       // Nor for a row that is in sight already.
       if (!settled || (top >= PAGE_TOP && bottom <= window.innerHeight)) return;
@@ -835,6 +993,106 @@ export class YearDates {
     const top = (first && name ? name : row).getBoundingClientRect().top;
     const clear = first ? 0 : ownSize(name).height;
     this._scrollBy(top - this._portTop() - clear);
+  }
+
+  /**
+   * Goes on or back in the list where it is higher than the card's own events area, to the first row not
+   * wholly in view.
+   *
+   * @param by - -1 for back, 1 for on
+   * @returns Whether there was more of it that way
+   */
+  step(by: -1 | 1): boolean {
+    const stepped = this._steps.step(this._area, by);
+    if (!stepped) return false;
+    this._reveal = undefined;
+    this._isRead = true;
+    this._sayRows(stepped);
+    this._host.requestUpdate();
+    return true;
+  }
+
+  /**
+   * Has the year asked for last open where the one it was turned from ends: at its top, or on the way
+   * back at its end.
+   *
+   * @param by - -1 for back, 1 for on
+   */
+  turned(by: -1 | 1): void {
+    this._steps.leave();
+    this._opens = by;
+  }
+
+  /** Whether there is more of the list that way in the card's own events area. */
+  leadsOn(by: -1 | 1): boolean {
+    return this._steps.leadsOn(this._area, by);
+  }
+
+  /** What ‹ and › were last named by: whether there was more of the list each way. */
+  private _named = '';
+
+  /** Has ‹ and › named anew as an end of the list is reached or left, and at no other scroll. */
+  private _nameSteps(): void {
+    const named = `${this.leadsOn(-1)} ${this.leadsOn(1)}`;
+    if (named === this._named) return;
+    this._named = named;
+    this._host.requestUpdate();
+  }
+
+  /** Rows are about to open or close under the reader: neither where a step stood nor what it brought holds. */
+  private _letStepsGo(): void {
+    this._steps.letGo();
+    this._said = undefined;
+  }
+
+  /** Somebody scrolled on from there: ‹ and › may lead elsewhere now. */
+  private _leftSteps(): void {
+    this._said = undefined;
+    this._host.requestUpdate();
+  }
+
+  /** Whether all of the year asked for is drawn. */
+  get isSure(): boolean {
+    return !this._asked && !this._loading;
+  }
+
+  /** The days `step` brought into view. */
+  get said(): PageRange | undefined {
+    return this._said;
+  }
+
+  private _sayRows({ first, last }: Stepped): void {
+    const drawn = this._dayRows();
+    const rows = this._stops().slice(first, last + 1);
+    const seen = rows.flatMap((row) => drawn.find(({ key }) => key === keyOf(row)) ?? []);
+    const [start, end] = [seen[0], seen[seen.length - 1]];
+    this._said = start &&
+      end && {
+        start: start.first,
+        days: getCalendarDayDiff(start.first, end.first) + 1,
+      };
+  }
+
+  /** What the list is stepped through by: its rows, and the line of what repeats in a month. */
+  private _stops(): HTMLElement[] {
+    return [...(this._list?.querySelectorAll<HTMLElement>(`${ROW}, ${OFTEN}`) ?? [])];
+  }
+
+  /** The rows as they are laid out under the name that stays over them, each month's first with its own. */
+  private _measureSteps(area: HTMLElement): StepDays {
+    const span = spansIn(area);
+    const name = this.pinned;
+    const days = this._stops().map((row, at, rows) => {
+      const month = row.closest('.year-dates-month')!;
+      const isFirst = !month.contains(rows[at - 1] ?? null);
+      const { from, to } = span(row);
+      return {
+        key: keyOf(row) || String((row as RowElement).calendarCardYearOften),
+        from: isFirst ? span(month).from + name : from,
+        to,
+      };
+    });
+    return { days, top: name, areLines: true };
   }
 
   private _rows(list: HTMLElement | null = this._list): HTMLElement[] {
@@ -846,8 +1104,8 @@ export class YearDates {
   }
 
   /** The card's own events area, where that is what scrolls the list. */
-  private get _area(): Element | null {
-    const area = this._list?.closest('.content-container') ?? null;
+  private get _area(): HTMLElement | null {
+    const area = this._list?.closest<HTMLElement>('.content-container') ?? null;
     return area === this._scroller ? area : null;
   }
 
@@ -869,14 +1127,17 @@ export class YearDates {
     if (!this._isRead) this._put = this._position;
   }
 
-  /** The row being read: the one with focus where it is in view, else the first wholly in view. */
+  /**
+   * The row being read: the one with focus where it is in view, else the first wholly in view. Where all
+   * the list has is what repeats, the month being read.
+   */
   private _read(): Place | undefined {
     const list = this._list;
     const rows = this._rows(list);
     const line = this._portTop() + this.pinned;
     // At its top the list stays there, whatever comes in above its first row.
-    if (!list || rows.length === 0 || list.getBoundingClientRect().top >= this._portTop())
-      return undefined;
+    if (!list || list.getBoundingClientRect().top >= this._portTop()) return undefined;
+    if (rows.length === 0) return this._readMonth(list);
     const topOf = (at: number) => rows[at].getBoundingClientRect().top;
     let at = rows.length - 1;
     for (let from = 0, to = at; from <= to;) {
@@ -899,16 +1160,29 @@ export class YearDates {
     };
   }
 
+  /** The first month that begins in view, else the last one that began before. */
+  private _readMonth(list: HTMLElement): Place | undefined {
+    const port = this._portTop();
+    // Of the month and not of its name, which stays at the top while the rest passes under it.
+    const those = [...list.querySelectorAll<MonthElement>(MONTH)].map((each) => ({
+      month: each.calendarCardYearMonth!,
+      top: each.getBoundingClientRect().top - port,
+    }));
+    const read = those.find(({ top }) => top >= -1) ?? those[those.length - 1];
+    return read && { rows: [], at: 0, ...read, scroller: this._scroller, port };
+  }
+
   private _remember(): void {
     this._place = this._read();
     this._width = this._list?.offsetWidth ?? 0;
   }
 
-  /** Puts the row that was being read back where it stood, or the nearest one that is left. */
+  /** Puts the row, or the month, that was being read back where it stood, or the nearest one that is left. */
   private _restore(): void {
     const place = this._place;
     if (!place) return;
-    const row = nearest(place, this._byKey());
+    const row =
+      place.month === undefined ? nearest(place, this._byKey()) : this._monthNear(place.month);
     // A list that grew past the card's height scrolls in it from here on, and no more on the page.
     const port = place.scroller === this._scroller ? this._portTop() : place.port;
     if (row) this._scrollBy(row.getBoundingClientRect().top - port - place.top);
@@ -945,6 +1219,9 @@ export class YearDates {
         control: OFTEN,
         often: { month, keys: this._oftenIn(month) },
       };
+    } else if (at.closest(NAME)) {
+      const name = at.closest<MonthElement>(MONTH)!.calendarCardYearMonth;
+      this._held = { rows: [], at: 0, control: NAME, name };
     } else if (control && row) {
       const own = CONTROLS[+control.matches(DAY)];
       this._held = { rows: rows.map(keyOf), at: rows.indexOf(row), control: own };
@@ -968,8 +1245,9 @@ export class YearDates {
   /**
    * Has focus go on where its row went: to the same control of the nearest one left, else of the
    * first, to what unfolds it, or to the card's heading where the list itself is gone. A month's line
-   * and the rows it stands for take it from each other. Never away from anything else that has taken
-   * it since, nor once somebody has let go of it.
+   * and the rows it stands for take it from each other. A month's name gives it to the next month's,
+   * else to the last one's. Never away from anything else that has taken it since, nor once somebody has
+   * let go of it.
    */
   keepFocus(): void {
     const held = this._held;
@@ -979,17 +1257,31 @@ export class YearDates {
     const list = this._list;
     const rows = this._byKey(list);
     const fold = list?.querySelector<HTMLElement>(FOLD);
-    const { often } = held;
+    const { often, name } = held;
     const own = held.rows[held.at];
-    const stays = often ? !!this._lineOf(often.month) : held.at < 0 ? !!fold : rows.has(own);
+    const month = name === undefined ? undefined : this._monthNear(name);
+    const stays = name
+      ? month?.calendarCardYearMonth === name
+      : often
+        ? !!this._lineOf(often.month)
+        : held.at < 0
+          ? !!fold
+          : rows.has(own);
     if (stays || !isLost) {
       if (isLost ? !this._blur : !now.closest(HOLDS)) this._held = undefined;
       else if (stays && often) {
         this._held = { ...held, often: { ...often, keys: this._oftenIn(often.month) } };
-      } else if (stays && held.at >= 0) {
+      } else if (stays && !name && held.at >= 0) {
         const keys = [...rows.keys()];
         this._held = { ...held, rows: keys, at: keys.indexOf(own) };
       }
+      return;
+    }
+    const next = month?.querySelector<HTMLElement>(NAME);
+    if (next) {
+      this._held = undefined;
+      focusOn(next);
+      this._inSight(next);
       return;
     }
     const [first] = rows.values();
@@ -1014,6 +1306,15 @@ export class YearDates {
         fold ??
         this._heading,
     );
+  }
+
+  /** Scrolls a name that took focus into what shows the list, unless it is there. */
+  private _inSight(name: HTMLElement): void {
+    const area = this._area;
+    if (!area) return;
+    const { top, bottom } = name.getBoundingClientRect();
+    const port = area.getBoundingClientRect();
+    if (top < port.top - 1 || bottom > port.bottom) this._scrollBy(top - this._portTop());
   }
 
   /** What takes focus where the list has nothing that could: the card's heading, else what it says. */
@@ -1044,6 +1345,7 @@ export class YearDates {
         this._reveal = undefined;
         this._isRead = true;
       }
+      this._nameSteps();
       this._remember();
     });
   };

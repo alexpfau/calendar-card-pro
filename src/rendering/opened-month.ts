@@ -26,9 +26,20 @@ import {
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { type HistoryDay, dayHistory } from '../interaction/day-history';
+import { deepActiveElement } from '../utils/focus';
 import * as Logger from '../utils/logger';
 import * as Paging from '../utils/paging';
 import { focusOn, guardPress } from '../utils/press-focus';
+
+/** What says that somebody goes on. */
+const GOES_ON = ['pointerdown', 'touchmove', 'wheel', 'keydown'];
+
+/** How far an element reaches out of a box that scrolls, up or down. */
+function outside(box: Element, element: Element): number {
+  const [port, own] = [box.getBoundingClientRect(), element.getBoundingClientRect()];
+  if (own.top < port.top) return own.top - port.top;
+  return Math.max(0, Math.min(own.bottom - port.bottom, own.top - port.top));
+}
 
 /** What a visited month asks of the card. */
 export interface OpenedMonthHost extends OwedStepHost {
@@ -56,11 +67,16 @@ export interface OpenedMonthHost extends OwedStepHost {
   setViewChoice(choice: Types.EffectiveView | null): void;
   /** Whether the year is drawn once more before it stands where it stays. */
   yearDrawsAgain(): boolean;
+  /** Whether the year is a list of dates, which goes back to its place by itself. */
+  yearDrawsDates(): boolean;
+  /** Whether a month's name may still come into the year, a list of dates that waits for a calendar. */
+  yearLoadsDates(): boolean;
   /** What the switcher calls Year. */
   yearName(): string;
   /** The name of a month in the year drawn, which opens it. */
   yearNameOf(first: Date): HTMLElement | undefined;
-  yearToDay(day: Date): void;
+  /** Has the year shown with a month in view, or as it stood where none is given. */
+  yearFromMonth(first: Date | undefined): void;
 }
 
 /** One card's visited month. */
@@ -97,7 +113,12 @@ export class OpenedMonthController {
     readonly first: Date;
     readonly ring: boolean;
     readonly at?: { readonly top: number; readonly left: number };
+    /** What has it until the name is drawn, which a list of dates may only be once a calendar answers. */
+    readonly meanwhile?: HTMLElement | null;
   } | null = null;
+
+  /** Stops hearing whether somebody goes on while the name is still to come. */
+  private _unheard?: () => void;
 
   /** Ends the guard against what the press that opened or left the month still sends. */
   private _unguard?: () => void;
@@ -157,7 +178,7 @@ export class OpenedMonthController {
       opened: null,
     };
     this._at = location.pathname;
-    this._focus = null;
+    this._forgetFocus();
     this._switcher.redraw(
       () => {
         this._host.setViewChoice(this._host.config().view === 'month' ? null : 'month');
@@ -199,7 +220,7 @@ export class OpenedMonthController {
     this._putBack();
     this._pages.sayDates();
     this._pages.goToPage(page === null ? null : Paging.pageStart(page));
-    if (!stands) this._host.yearToDay(shown);
+    this._host.yearFromMonth(stands ? undefined : shown);
     this._focus = { first: shown, ring: keyboard, ...(stands && { at: { top, left } }) };
     this._step.askStep(false, null);
     this._guard(keyboard);
@@ -264,7 +285,8 @@ export class OpenedMonthController {
   /** One the browser went back from may still be come forward to; it is over now. */
   private _isOver(): void {
     dayHistory.closed(this._inHistory);
-    this._last = this._focus = null;
+    this._last = null;
+    this._forgetFocus();
   }
 
   /**
@@ -294,39 +316,89 @@ export class OpenedMonthController {
     this._step.playStep();
   }
 
-  /** Puts focus on the month's name once the year is drawn. After every update. */
+  /**
+   * Puts focus on the month's name once the year is drawn. After every update. Where the name may still
+   * come, something else has it until then, or for good once somebody goes on from there.
+   */
   monthUpdated(): void {
     if (this._behind) this._step.stepDrawn();
     const focus = this._focus;
-    if (!focus || this._host.layoutView() !== 'year') return;
+    if (!focus) return;
+    const { meanwhile, at } = focus;
+    const goesOn = meanwhile?.isConnected && deepActiveElement() !== meanwhile;
+    if (this._host.layoutView() !== 'year' || goesOn) {
+      if (meanwhile !== undefined) this._forgetFocus();
+      return;
+    }
     const area = this._area;
     // The year's file may still be on its way, as after a while on another page.
     if (!area?.querySelector('.year') || this._host.yearDrawsAgain()) return;
-    this._focus = null;
-    if (focus.at) {
-      area.scrollTop = focus.at.top;
-      area.scrollLeft = focus.at.left;
-    }
     const name = this._host.yearNameOf(focus.first);
-    if (name && !focus.at) name.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
-    // Narrowed meanwhile, the year is a list of dates, whose months are no buttons.
+    if (!name && this._host.yearLoadsDates()) {
+      if (meanwhile === undefined) {
+        this._focus = { ...focus, meanwhile: this._instead };
+        focusOn(this._instead, focus.ring);
+        this._hearOn();
+        this._cameFrom = null;
+        this._step.stepDrawn();
+      }
+      return;
+    }
+    this._forgetFocus();
+    // A list of dates went back by its rows, which may stand elsewhere by now.
+    const isPlaced = this._host.yearDrawsDates();
+    if (at && !isPlaced) {
+      area.scrollTop = at.top;
+      area.scrollLeft = at.left;
+    }
+    // The page moves as the step back is taken and never for an answer that comes later.
+    if (name && meanwhile !== undefined) area.scrollTop += outside(area, name);
+    else if (name && (!at || isPlaced)) {
+      name.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+    }
+    focusOn(name ?? this._instead, focus.ring);
+    this._cameFrom = name ? this._step.settleAround(name) : null;
+    this._step.stepDrawn();
+  }
+
+  /** What takes focus where the year has no name for it: it may be a list of dates with nothing in it. */
+  private get _instead(): HTMLElement | null {
     const root = this._host.renderRoot();
-    const instead = [
+    const those = [
       '.toolbar-month-button',
       '.view-switcher .selected, .view-switcher-pill',
       'ha-card',
-    ]
-      .map((each) => root?.querySelector<HTMLElement>(each))
-      .find((each) => each);
-    focusOn(name ?? instead ?? null, focus.ring);
-    this._cameFrom = name ? this._step.settleAround(name) : null;
-    this._step.stepDrawn();
+    ].map((each) => root?.querySelector<HTMLElement>(each));
+    return those.find((each) => each) ?? null;
+  }
+
+  /** Lets the name go without focus once somebody presses, scrolls or types, on the card or beside it. */
+  private _hearOn(): void {
+    const goOn = () => this._forgetFocus();
+    const options = { capture: true, passive: true };
+    for (const each of GOES_ON) window.addEventListener(each, goOn, options);
+    // By the scroll bar too, but not as the page gives way to a year still empty, which it does first.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => document.addEventListener('scroll', goOn, options));
+    });
+    this._unheard = () => {
+      cancelAnimationFrame(frame);
+      for (const each of GOES_ON) window.removeEventListener(each, goOn, options);
+      document.removeEventListener('scroll', goOn, options);
+    };
+  }
+
+  private _forgetFocus(): void {
+    this._focus = null;
+    this._unheard?.();
+    this._unheard = undefined;
   }
 
   /** Lets go of the page's keys as the card leaves it, as an opened day does. */
   monthDetached(): void {
     const kept = dayHistory.detached(this._inHistory);
     if (this._behind && !kept && location.pathname !== this._at) this.dropMonth();
+    if (this._focus?.meanwhile !== undefined) this._forgetFocus();
     ignoreEscape(this._opened);
   }
 

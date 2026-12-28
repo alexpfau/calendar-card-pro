@@ -12,6 +12,7 @@
  */
 
 import { dayControlOn, daySlotOn, tapTargetOn } from './activation';
+import { offRest } from './edge-fade';
 import type * as Types from '../config/types';
 import { computedPx } from '../utils/content-box';
 import { getLocalDateKey } from '../utils/dates';
@@ -23,7 +24,7 @@ import * as Zone from '../utils/zone';
 /** An event a press opens (`tapTargetOn`). */
 const EVENT = '.event-interactive';
 /** An event as drawn, or a to-do among them by its list and uid. */
-const ITEMS = `${EVENT}, [data-todo-day][data-key]`;
+export const ITEMS = `${EVENT}, [data-todo-day][data-key]`;
 /** A date a press opens (`dayControlOn`): one button, or the date beside one that adds an event. */
 const DATES = ['.day-add-button', '.day-opens-apart'];
 /** A day as each form draws it, with its slot on it (`daySlotOn`). */
@@ -391,6 +392,11 @@ export class ReadingPlace {
     this._around = around;
     this.aim();
     this._noteKeyed();
+  }
+
+  /** The card scrolled the days on for somebody, who reads on where that leads. */
+  stepped(): void {
+    if (this._left) this._left.moved = true;
   }
 
   /** The page is another only because a reader scrolled on into it: nobody turned to it. */
@@ -811,7 +817,10 @@ export class ReadingPlace {
     const row = this._host.columnRow();
     if (row !== undefined) return row && this._rowIn(row);
     if (area.scrollTop <= 1 && Math.abs(area.scrollLeft) <= 1) return null;
-    const view = this._clear(area);
+    const clear = this._clear(area);
+    // A day that rests at the top has no fade over it.
+    const rests = offRest.get(area)?.() === 0 ? fadeOf(area) * drawnAt(area) : 0;
+    const view = { ...clear, top: clear.top - rests };
     const whole = ({ top, bottom, left: start, right, height }: DOMRect) =>
       height > 0 &&
       top >= view.top - 1 &&
@@ -994,8 +1003,9 @@ function drawnAt(area: HTMLElement): number {
 
 /** How much of the area's top is covered: by the rows pinned there, as measured, and the fade under them. */
 const covered = (area: HTMLElement): number =>
-  computedPx(area.style.getPropertyValue(PINNED_HEAD_HEIGHT_PROPERTY)) +
-  computedPx(getComputedStyle(area).scrollPaddingTop);
+  computedPx(area.style.getPropertyValue(PINNED_HEAD_HEIGHT_PROPERTY)) + fadeOf(area);
+
+const fadeOf = (area: HTMLElement): number => computedPx(getComputedStyle(area).scrollPaddingTop);
 
 /** What decides where a scroll stands: the room, and how much there is to scroll through. */
 const sizeOf = ({ clientWidth, clientHeight, scrollWidth, scrollHeight }: Element): string =>

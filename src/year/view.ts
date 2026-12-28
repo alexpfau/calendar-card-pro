@@ -35,11 +35,11 @@ import type { YearOptions } from '../config/v8/runtime';
 import type { DayAddButtons } from '../rendering/activation';
 import { renderCalendarsHidden } from '../rendering/render';
 import { getTranslations } from '../translations/localize';
-import { getLocalDateKey } from '../utils/dates';
+import { addDays, getLocalDateKey } from '../utils/dates';
 import { deepActiveElement } from '../utils/focus';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from '../utils/head-pin';
 import { heldBy } from '../utils/label-names';
-import { rangeLabel } from '../utils/paging';
+import { type PageRange, rangeLabel } from '../utils/paging';
 import { isRingTarget, ringTargetOf } from '../utils/search';
 import { inLanguageDirection, languageMark } from '../utils/text-direction';
 import { configEntryHidden } from '../utils/visibility';
@@ -309,6 +309,11 @@ export class YearView {
     return yearHeading(this._months(), this._host.language());
   }
 
+  /** The days ‹ or › brought into view in a year's dates, which are said in place of its name. */
+  get said(): PageRange | undefined {
+    return this.drawsDates ? this._dates.said : undefined;
+  }
+
   /**
    * What ‹ or › leads to.
    *
@@ -317,6 +322,8 @@ export class YearView {
    */
   beside(by: -1 | 1): string | undefined {
     if (this._tracked) return this._tracked.beside(by);
+    // More of the same year, which has no name of its own.
+    if (this.drawsDates && this._dates.leadsOn(by)) return undefined;
     return yearHeading(this._months(this._turned + by), this._host.language()).range;
   }
 
@@ -339,13 +346,19 @@ export class YearView {
       if (!this._waits(by, () => this.turn(by, glides))) this._tracked.turn(by, glides);
       return false;
     }
-    this._go(this._turned + by);
+    const isList = this.drawsDates;
+    if (isList && this._waits(by, () => void this._host.turnYear(by))) return false;
+    if (isList && this._dates.step(by)) return false;
+    // Back to the year before where it goes over into this one.
+    const [first] = this._months();
+    this._go(this._turned + by, isList && by < 0 ? addDays(firstOf(first), -1) : undefined);
+    this._dates.turned(by);
     this._isTurned = true;
     return true;
   }
 
   /**
-   * Has a turn wait where it isn't sure yet what the months in view are. One the other way takes back
+   * Has a turn wait where it isn't sure yet what is in view. One the other way takes back
    * the last of those that wait.
    *
    * @param by - -1 for back, 1 for on
@@ -353,11 +366,16 @@ export class YearView {
    * @returns Whether it waits
    */
   private _waits(by: -1 | 1, run: () => void): boolean {
-    if (!this._tracked || (this._turns.length === 0 && this._tracked.isSure)) return false;
+    if (this._turns.length === 0 && this._isSure) return false;
     if (this._turns[this._turns.length - 1]?.by === -by) this._turns.pop();
     else this._turns.push({ by, run });
     this._host.requestUpdate();
     return true;
+  }
+
+  /** Whether what a turn goes on from is drawn: the months on a track, or a year's dates. */
+  private get _isSure(): boolean {
+    return this._tracked ? this._tracked.isSure : !this.drawsDates || this._dates.isSure;
   }
 
   private _forgetTurns(): void {
@@ -367,6 +385,16 @@ export class YearView {
   /** How many turns wait: less than 0 for those back, more for those on. */
   get turnsWaiting(): number {
     return this._turns.reduce((sum, { by }) => sum + by, 0);
+  }
+
+  /** The same in a year's dates, which the next year's come after. */
+  private _turnDates(): void {
+    if (this._turns.length === 0 || !this._dates.isSure) return;
+    const [{ run }, ...later] = this._turns;
+    this._forgetTurns();
+    run();
+    this._turns = later;
+    if (later.length > 0) this._host.requestUpdate();
   }
 
   /** Makes the next of the turns that wait, once it is sure where it leads. */
@@ -445,6 +473,25 @@ export class YearView {
   }
 
   /**
+   * On the way back from a month: a list of dates opens at its name, or at the next month that has something
+   * in it, unless the year is to stand as it did.
+   *
+   * @param first - Any day of the month, or undefined where the year stands as it did
+   */
+  comesBack(first: Date | undefined): void {
+    if (first) {
+      this.showDay(first);
+      this._dates.showMonth();
+    }
+    this._dates.comesBack();
+  }
+
+  /** Whether a list of dates is still to hear from a calendar, so that a month may be missing from it. */
+  get loadsDates(): boolean {
+    return this.drawsDates && this._dates.loads;
+  }
+
+  /**
    * Shows the year that holds a day somebody picked, which another layout goes on from.
    *
    * @param day - Any moment of it
@@ -478,6 +525,7 @@ export class YearView {
 
   /** The name of a month, as a control of its own, where the year drawn has one. */
   nameOf(first: Date): HTMLElement | undefined {
+    if (this._as === 'dates') return this._dates.nameOf(first);
     // On a track it may be out of sight, and what asks for it is about to focus it.
     this._tracked?.reach(first, true);
     return this._focus.name(first);
@@ -1069,6 +1117,7 @@ export class YearView {
           failed: !sure,
           says: said(false),
           empty: this._emptyWords(words, says),
+          openMonth: month,
         })}
       </div>`;
     }
@@ -1307,6 +1356,7 @@ export class YearView {
     }
     if (area && this._drawnAs === 'dates') {
       this._dates.updated();
+      this._turnDates();
       const from = this._toFocus;
       if (from) {
         const took = this._dates.focusDay(new Date(from.at), this._gave?.on);
