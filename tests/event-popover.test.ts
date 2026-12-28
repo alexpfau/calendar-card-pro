@@ -3340,32 +3340,40 @@ describe('links', () => {
       }
     });
 
-    it('puts the caret where the press fell, unless the card shows other words than are stored', async () => {
-      // Each letter 10px wide, on one line.
-      const read = vi.spyOn(Range.prototype, 'getBoundingClientRect').mockImplementation(function (
-        this: Range,
-      ) {
-        const from = this.startContainer.parentElement?.localName === 'a' ? 1000 : 0;
-        return new DOMRect(from + this.startOffset * 10, 0, 10, 20);
-      });
-      onTestFinished(() => read.mockRestore());
-      for (const [shown, caret] of [
-        [MIXED, 5],
-        [`Lane 4, ${CALL}`, MIXED.length],
-      ] as const) {
-        const { el, root } = await open({
-          entry: { ...SWIM, location: MIXED },
-          display: { title: 'Swim', location: shown, description: '' },
-        });
-        cellOf(root).lines!.dispatchEvent(
-          new MouseEvent('click', { bubbles: true, detail: 1, clientX: 52, clientY: 10 }),
-        );
-        await el.updateComplete;
-        const field = cellOf(root).input!;
-        expect([field.value, field.selectionStart], shown).toEqual([MIXED, caret]);
-        el.remove();
-      }
-    });
+    it.each([
+      ['location', '.with-pin .lines', '.with-pin input'],
+      ['description', '.notes .lines', 'textarea.notes'],
+    ] as const)(
+      'puts the caret where the press fell in the %s, unless the card shows other words than are stored',
+      async (field, lines, input) => {
+        // Each letter 10px wide, on one line.
+        const read = vi
+          .spyOn(Range.prototype, 'getBoundingClientRect')
+          .mockImplementation(function (this: Range) {
+            const from = this.startContainer.parentElement?.localName === 'a' ? 1000 : 0;
+            return new DOMRect(from + this.startOffset * 10, 0, 10, 20);
+          });
+        onTestFinished(() => read.mockRestore());
+        for (const [shown, caret] of [
+          [MIXED, 5],
+          [`Lane 4, ${CALL}`, MIXED.length],
+        ] as const) {
+          const { el, root } = await open({
+            entry: { ...SWIM, [field]: MIXED },
+            display: { title: 'Swim', location: '', description: '', [field]: shown },
+          });
+          root
+            .querySelector(lines)!
+            .dispatchEvent(
+              new MouseEvent('click', { bubbles: true, detail: 1, clientX: 52, clientY: 10 }),
+            );
+          await el.updateComplete;
+          const edited = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(input)!;
+          expect([edited.value, edited.selectionStart], shown).toEqual([MIXED, caret]);
+          el.remove();
+        }
+      },
+    );
 
     it('is a link again once its field is left, with what was typed kept', async () => {
       const { el, root, type } = await at('Pool');

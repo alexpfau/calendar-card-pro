@@ -3089,7 +3089,7 @@ export class EventPopover extends Shell.PopoverShell {
     const read = linked && this._editing !== 'location';
     return html`<div
       class="cell with-pin field"
-      @click=${read ? (ev: MouseEvent) => this._editLocation(ev) : nothing}
+      @click=${read ? (ev: MouseEvent) => this._editBeside(ev, 'location', '.with-pin > input') : nothing}
     >
       ${fieldIcon(mdiMapMarkerOutline)}${
         read
@@ -3116,26 +3116,31 @@ export class EventPopover extends Shell.PopoverShell {
   }
 
   /**
-   * A press beside a link in the place, or the button the keyboard reaches: edits it, with the
-   * caret where the press fell.
+   * A press beside a link in the place or the notes, or the button the keyboard reaches: edits
+   * them, with the caret where the press fell, and the text where it was.
    *
    * @param ev - The click
+   * @param cell - Which of the two
+   * @param selector - Its field
    */
-  private _editLocation(ev: MouseEvent): void {
+  private _editBeside(ev: MouseEvent, cell: 'location' | 'description', selector: string): void {
     const pressed = ev.target as Element;
     if (pressed.closest('a')) return;
-    const text = (ev.currentTarget as Element).querySelector('.lines');
-    const stored = this._draft?.location ?? '';
-    // Shown with a replacement applied, a place in it is none in the place as stored.
+    const read = ev.currentTarget as Element;
+    const text = read.querySelector('.lines');
+    const stored = this._draft?.[cell] ?? '';
+    // Shown other than stored, as with a replacement or markup, a place in it is none in the field.
     const at =
       ev.detail > 0 && !pressed.closest('button') && text?.textContent === stored
         ? caretOffset(text, ev.clientX, ev.clientY, titleDirection)
         : undefined;
-    this._editing = 'location';
+    const top = read.scrollTop;
+    this._editing = cell;
     void this.updateComplete.then(() => {
-      const field = this.renderRoot.querySelector<HTMLInputElement>('.with-pin > input');
+      const field = this.renderRoot.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector);
       this._focusOnPurpose(field);
       field?.setSelectionRange(at ?? stored.length, at ?? stored.length);
+      if (field && at !== undefined) field.scrollTop = top;
     });
   }
 
@@ -3267,13 +3272,7 @@ export class EventPopover extends Shell.PopoverShell {
     if (!this._editable || this._editing !== 'description') {
       if (!text && !this._editable) return nothing;
       const pieces = Links.linkText(text);
-      const enter = (ev: Event) => {
-        if ((ev.target as Element)?.closest?.('a')) return;
-        this._editing = 'description';
-        void this.updateComplete.then(() =>
-          this._focusOnPurpose(this.renderRoot.querySelector('textarea.notes')),
-        );
-      };
+      const enter = (ev: MouseEvent) => this._editBeside(ev, 'description', 'textarea.notes');
       // The text stays text, so its links are links to every reader. A press beside them edits
       // it; the keyboard reaches the same through a button that shows once it has focus.
       return this._editable
