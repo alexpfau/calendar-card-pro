@@ -628,6 +628,32 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
   before "+N" beside the date there, or on the items' last line where the date leaves too little
   (`data-on-line`).
 
+### How a Scroll Comes to Rest
+
+`rendering/landing.ts` has every list of days, weeks and columns come to rest in one way: Summary, the Day List, a page of
+List, a year's Dates, Weeks, the weeks beside a Day List and Column List. The Planner and Month Columns, whose months the
+browser snaps itself, need none of it. Grid's hours, lanes sideways, the to-do lists and panels stay where they are left.
+
+- **Where** is the view's to say (`restNear`, `landsOn`). What moves by lines, weeks or columns always rests on one, so the
+  first in view is never cut. A day of a List may be longer than the card: it is rested on where a scroll ends no more
+  than `LANDING.near` before its start, the way it goes. One that ends past a start stays, however close. A list's own
+  top and its end are rests as well.
+- **A finger's movement is carried on.** `Landing` reads its speed as it dies down, and takes over as soon as its own slide
+  goes on at that speed, so nothing stops first and none is cut short: it rests on what is nearest to where it would have
+  ended. An iPhone's and an iPad's goes twice as far as others' (`MOMENTUM`), and only a real finger shows that, neither
+  of the test browsers. A box can't be scrolled for some frames then (`_brake`): that is what ends a browser's own movement,
+  which it would add to wherever the box is put. A list that springs back from its end is left alone.
+- **Anything else is waited for:** a wheel, a trackpad, keys and a finger that stood, whose last way still counts. A
+  quarter of the way to the next one is enough to go on to it (`LANDING.lean`).
+- **What is drawn may change on the way.** A rest is asked for again at every frame (`Rest`, `glide`), so days that come in
+  above move it along. Weeks and columns stand on a track and slide by a transform instead (`MonthTrack.moveTo`).
+- **A hand ends it where it is seen.** A track's box stands at the end of its way from the start, so `MonthTrack._catch`
+  puts it where the weeks are drawn, and the hand goes on from there. Lifted without a move, it comes to rest from there
+  too (`Landing.takenOver`). WebKit drops a wheel's notch that comes in a frame the card scrolled in: `keepNotch` waits some
+  frames for it and scrolls it then. With reduced motion a scroll rests at once.
+- **A timer is no proof of rest.** On a busy page it may come before the scrolls there were in the meantime are told of,
+  so `Landing` looks where the box stands, and waits once more where it has moved or the timer came late.
+
 ### A Page Higher Than Its Room
 
 Wherever List or Summary keeps to pages, ‹ and › show the rest of a page before they turn it, and coming back shows its
@@ -638,8 +664,7 @@ grow past, written or not, so theirs always count as bound.
 - **How far a step goes** is `utils/day-steps.ts`'s, by heights alone: on to the first day not wholly in view, back so
   that what was cut off or hidden above comes whole. A day taller than the room goes on by its rows, clear of the fade,
   and always by a good part of the room, however low the card.
-- **What scrolls it** is `rendering/step-scroll.ts`, which reads the days at each press and watches nothing before the
-  first. A press during a scroll goes on from where that ends. It scrolls frame by frame (`rendering/glide.ts`), since
+- **What scrolls it** is `rendering/step-scroll.ts`, which reads the days at each press. A press during a scroll goes on from where that ends. It scrolls frame by frame (`rendering/glide.ts`), since
   a browser's own smooth scroll can't be ended for good: Chromium went on with it in the page drawn next, and after Today.
   A year's Dates use the same.
 - **A step aims at a day, or a place in a tall one, never at a pixel.** Under way and at rest it is held there until
@@ -651,13 +676,19 @@ grow past, written or not, so theirs always count as bound.
   rows wholly in view, and what another layout goes on from
   (`ReadingPlace.stepped`). The heading's month stays the page's.
 
-### A Summary That Scrolls On
+### A List or a Summary That Scrolls On
 
-In a height it is given a Summary fills it with days and scrolls on without an end (`scroll`), or
-keeps its pages: with `off`, without a set height, without navigation, and with what counts from a page's first day
-(`SummaryRun.runs`, `ViewConfig.listCountsFromPage`). A `card_max_height` is no set height: the card would always be as tall as it.
-`rendering/summary-run.ts` › `SummaryRun` answers the same calls as Column List's columns, so the card and the pages
-ask whichever of the two runs (`_daysRun`), and it owns little beside what it joins:
+In a height it is given a List or a Summary fills it with days and scrolls on without an end (`scroll`), or
+keeps its pages: with `off`, without a set height, in lanes, and with what counts from a page's first day
+(`DaysRun.runs`, `ViewConfig.listCountsFromPage`). A `card_max_height` is no set height: the card would always be as tall as it.
+On a phone (`isPhone`) both keep pages as well, but at full size: a list without an end would keep every finger from the
+dashboard around it, and a page's end hands it on. ‹ and › lead on from there as on any page (`page-steps.ts`).
+
+**One draws the list.** Column List has it while its columns stand or have the room (`ListColumnsController.columnsStand`),
+and else the days one under another, whose width goes on being judged for columns (`_yield`).
+
+`rendering/days-run.ts` › `DaysRun` answers the same calls as Column List's columns, so the card and the pages
+ask whichever of the two runs (`_endless`), and it owns little beside what it joins:
 
 - **The days are `ListDays`,** the page and the loads around it, as the columns have them, with the same bounds.
 - **What scrolls them is `MonthDays`,** the Day List's. It keeps the day being read where it is as days come and go
@@ -665,8 +696,8 @@ ask whichever of the two runs (`_daysRun`), and it owns little beside what it jo
   `DayParts` says what differs from a month's days: which elements they are, no pinned names, and that the room is
   written on the elements themselves. A property the days inherit would have all of them styled again at every change.
 - **What stays is the day itself,** not the rule over it (`Laid.bodies`), which the day before may bring. The day the
-  card opens on keeps the rule it opened with, whatever comes in before it. Where a month begins with that day the
-  heading names it, so its rule comes in with the day before and stands between the two (`monthRule`).
+  card opens on keeps the rule it opened with, whatever comes in before it. What parts it from the day before, a line or
+  a month the heading named, comes in with that day and stands between the two (`ledRule`).
 - **The browser moves a list too,** and that is no scroll of the reader's: one that became shorter, or taller itself, is
   moved up to its new end. `_isCut` tells it from a hand by whether a size changed, and the place is taken again. So that
   it can be, the last thing drawn leaves the day read enough room to stand at the top (`_fill`). A test layout for
@@ -674,8 +705,15 @@ ask whichever of the two runs (`_daysRun`), and it owns little beside what it jo
 - **No scroll reaches what isn't loaded.** The room above is what the days known but not drawn there take, by the height
   of those drawn (`_above`), with a line saying "Loading" in view while it shows, cut to that room. A bound set once the scroll had come too far
   would be too late in Safari, which scrolls before the page hears of it. Past the first day known the days go along (`_bound`).
-- **Drawn are the days in view,** and one and a half views on either side once the browser has painted. The heights
-  are the browser's, so nothing is measured beforehand; how many a taller card holds is told from those drawn (`holds`).
+- **Drawn are the days in view,** and one and a half views on either side once the browser has painted (`afterPaint`). The
+  heights are the browser's, so nothing is measured beforehand; how many a taller card holds is told from those drawn
+  (`holds`). List's days are about six times as tall as a Summary's, so it begins with fewer (`IN_VIEW`), and as one may
+  be as tall as ten others, how far those drawn reach is checked in pixels too (`_isShort`).
+- **Nothing beside the page is asked for before somebody comes,** as a pointer or focus does (`_wake`), but for days that
+  are to be in view. A card nobody touches asks for no more than one that keeps pages.
+- **A day of List's may be taller than the card.** ‹ and › go through it by its rows (`MonthDays._turnThrough`), a scroll in
+  it stays where it was left, and that row is what another layout or an opened day comes back to (`into`).
+- **Without the toolbar's arrows a button leads back** (`_wayBack`), while the card isn't where it opens.
   A quiet calendar's view may span years, so the loads ahead are bounded by days too (`RUN_LOADS.quiet`).
 - **Tab goes through the days that were in view as it came** (`_tabs`), then on past them. Each it brings into view would
   otherwise bring the next. The set is made anew once focus has left the days or was scrolled out of view, and as a

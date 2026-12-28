@@ -122,7 +122,9 @@ for every layout.
 - **A set height** is a [`card_height`](/features/layout-appearance#card-dimensions-scrolling) or `height`, the rows
   chosen in a Sections dashboard's **Layout** tab, a panel view, or full size.
 - **Only a height the card is given makes it scroll on;** a maximum just limits how tall its days make it. Without a set
-  height a summary shows the days of `days_to_show`, on a phone as on a wide card.
+  height a summary shows the days of `days_to_show`.
+- **On a phone** it ends at the last of those days in either case, and then the page scrolls. ‹ and › lead further.
+- **A scroll comes to rest on a day,** so the first one in view is never cut.
 - **The heading** names the month you are in. ‹ and › turn by as many as fit, **Today** comes back to where the card opens,
   and a day picked, or one a search found, goes to the top. A day picked that has nothing on it leads to the next one
   that has.
@@ -130,8 +132,8 @@ for every layout.
   December 2027". With `show_empty_days` the days go on. If a calendar couldn't be loaded there, the line names it
   instead, with **Retry**.
 
-A card with `skip_first_events`, `latest_first` or a calendar's own `compact_events_to_show` keeps pages, and so
-does one without the toolbar's [date navigation](/features/header-toolbar#paging-through-dates).
+A card with `skip_first_events`, `latest_first` or a calendar's own `compact_events_to_show` keeps pages. One without the
+toolbar shows a small **Today** button once you have scrolled away.
 
 ::: details Keys & Long Events
 

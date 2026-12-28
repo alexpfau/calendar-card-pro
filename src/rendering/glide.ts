@@ -5,8 +5,14 @@
 
 import { prefersReducedMotion } from '../utils/media';
 
-/** The curve by the part of the time that is over, close to the one the weeks slide on (`month-track.ts`). */
-const eased = (part: number): number => 1 - (1 - part) ** 3.5;
+/** How steeply it begins, by the way it goes over the time it takes. */
+export const STEEP = 3.5;
+
+/** How tall a line is that a wheel says to scroll, in pixels. */
+const LINE_PX = 16;
+
+/** The curve by the part of the time that is over, close to `LANDING_CURVE`. */
+const eased = (part: number): number => 1 - (1 - part) ** STEEP;
 
 /**
  * Scrolls a box, or puts it there at once for who wants less motion.
@@ -15,29 +21,82 @@ const eased = (part: number): number => 1 - (1 - part) ** 3.5;
  * @param to - Where, asked again with every frame
  * @param ms - How long it takes
  * @param done - Hears that it is there
- * @returns Ends it where it is, unheard
+ * @returns Ends it where it is, unheard, and says where it put the box last
  */
 export function glide(
   box: HTMLElement,
   to: () => number,
   ms: number,
   done: () => void,
-): () => void {
+): () => number {
   const from = box.scrollTop - to();
   if (prefersReducedMotion() || typeof requestAnimationFrame !== 'function') {
     box.scrollTop = to();
     // Not before whoever asked holds what ends it.
     queueMicrotask(done);
-    return () => undefined;
+    return () => box.scrollTop;
   }
   const start = performance.now();
   let frame = 0;
+  let last = box.scrollTop;
   const step = (): void => {
     const part = Math.min(1, (performance.now() - start) / ms);
     box.scrollTop = to() + from * (1 - eased(part));
+    last = box.scrollTop;
     if (part < 1) frame = requestAnimationFrame(step);
     else done();
   };
   frame = requestAnimationFrame(step);
-  return () => cancelAnimationFrame(frame);
+  return () => {
+    cancelAnimationFrame(frame);
+    return last;
+  };
+}
+
+/** For how many frames a wheel's own scroll is waited for. */
+const NOTCH = 4;
+
+type Axis = 'scrollTop' | 'scrollLeft';
+
+/**
+ * How far a wheel says to scroll a box.
+ *
+ * @param box - The box
+ * @param ev - What a hand did
+ * @param axis - Which way it scrolls
+ * @returns The pixels, 0 for anything but a wheel
+ */
+export function notchOf(box: HTMLElement, ev: Event | undefined, axis: Axis = 'scrollTop'): number {
+  if (typeof WheelEvent === 'undefined' || !(ev instanceof WheelEvent)) return 0;
+  const across = ev.deltaX || (ev.shiftKey ? ev.deltaY : 0);
+  const unit = [1, LINE_PX, box.clientHeight][ev.deltaMode] ?? 1;
+  return (axis === 'scrollTop' ? ev.deltaY : across) * unit;
+}
+
+/**
+ * Scrolls a box by what a wheel said, where the browser doesn't: WebKit drops a notch in whose frame the
+ * card scrolled the box itself.
+ *
+ * @param box - The box
+ * @param ev - What a hand did
+ * @param last - Where the card put it last, before that: moved by now, it has had the notch
+ * @param axis - Which way it scrolls
+ */
+export function keepNotch(
+  box: HTMLElement,
+  ev: Event | undefined,
+  last: number,
+  axis: Axis = 'scrollTop',
+): void {
+  const by = notchOf(box, ev, axis);
+  const at = box[axis];
+  if (by === 0 || typeof requestAnimationFrame !== 'function' || Math.abs(at - last) >= 1) return;
+  let left = NOTCH;
+  const look = (): void => {
+    if (Math.abs(box[axis] - at) >= 1) return;
+    left -= 1;
+    if (left > 0) requestAnimationFrame(look);
+    else box[axis] = at + by;
+  };
+  requestAnimationFrame(look);
 }

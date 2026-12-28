@@ -1,14 +1,16 @@
 /**
- * Scrolls a list of days by ‹ and › in the room it has, for a list that has an end: a page of List or
- * Summary, and a year's dates. What there is to see is read off the page at each press
- * (`utils/day-steps.ts` says how far a step goes), and nothing is watched before the first.
+ * Scrolls a list of days in the room it has, for a list that has an end: a page of List or Summary, and
+ * a year's dates. ‹ and › go by what is in view (`utils/day-steps.ts` says how far), and a hand's scroll
+ * comes to rest as in any other view (`landing.ts`). What there is to see is read off the page at a press
+ * and as a scroll begins.
  */
 
 import { FADE, drawnScale, offRest } from './edge-fade';
-import { glide } from './glide';
+import { glide, keepNotch, notchOf } from './glide';
+import { LANDING, Landing, type Way, restNear } from './landing';
 import { TIMING } from '../config/constants';
 import { type DaySpan, SLACK, type Span, stepBack, stepOn } from '../utils/day-steps';
-import { FOLLOW } from '../utils/month-follow';
+import { watchFingers } from '../utils/fingers';
 
 /** The room a focus ring keeps beyond the fade, which a row that a tall day goes on with has as well. */
 const RING = 4;
@@ -32,7 +34,11 @@ export interface StepDays {
   readonly days: ReadonlyArray<StepDay>;
   /** How much of the area's top is covered by what stays there. */
   readonly top: number;
-  /** Whether each is a line or two, so that only one wholly in view is said to be. */
+  /** Where a scroll may rest, where that is not each of the days: the months of a year's dates. */
+  readonly rests?: ReadonlyArray<number>;
+  /** Whether each day is a line or two, so that a scroll always rests on one. */
+  readonly bySteps?: boolean;
+  /** Whether each is a row of its own, so that only one wholly in view is said to be. */
   readonly areLines?: boolean;
 }
 
@@ -74,8 +80,8 @@ export class StepScroll {
   private _area: HTMLElement | null = null;
   /** Where a step under way ends, which the next one goes on from. */
   private _aim: number | null = null;
-  /** Ends its scroll where it is. */
-  private _glides: (() => void) | null = null;
+  /** Ends its scroll where it is, or one's to where it comes to rest. */
+  private _glides: (() => number) | null = null;
   /** Where the list was put last, and whether that is a day's own start, whose first line no fade pales. */
   private _put = 0;
   private _rests = false;
@@ -86,6 +92,28 @@ export class StepScroll {
   private _sizes: ResizeObserver | null = null;
   private _sized = new WeakSet<Element>();
   private _settling?: ReturnType<typeof setTimeout>;
+  /** The days as last read, for as long as a scroll goes on in what is drawn. */
+  private _read: StepDays | null = null;
+  private _listens = new AbortController();
+  private readonly _landing = new Landing({
+    box: () => this._area,
+    at: () => this._area?.scrollTop ?? 0,
+    rests: (end, way, isStill) => {
+      const area = this._area;
+      if (!area || this._aim !== null) return null;
+      const read = (this._read ??= this._measure(area));
+      const { days, top, bySteps = false } = read;
+      const starts = read.rests ?? days.map(({ from }) => from);
+      const tops = [...starts, days[days.length - 1]?.to ?? 0].map((from) => from - top);
+      const [room, most] = [area.clientHeight - top, area.scrollHeight - area.clientHeight];
+      const day = restNear({ tops, room, most, bySteps }, area.scrollTop, end, way, isStill);
+      return day < 0 ? null : () => tops[day];
+    },
+    land: (rest, ms) => {
+      const there = (): void => this._left();
+      this._go(this._area!, this._read!, rest(), ms, { there });
+    },
+  });
 
   /**
    * @param _measure - Reads the days of an area as they are laid out
@@ -134,7 +162,7 @@ export class StepScroll {
     const rest = most - at;
     const wasSeen = rest <= LITTLE && at + read.top + rest + fade <= view.to;
     if (direction > 0 && (rest <= SLACK || wasSeen)) at = most;
-    this._go(area, read, at, true);
+    this._go(area, read, at, LANDING.slide);
     return this._stepped(area, read, at);
   }
 
@@ -150,8 +178,31 @@ export class StepScroll {
     if (area.clientHeight <= 0 || most <= 1) return null;
     const at = atEnd ? most : 0;
     const read = this._measure(area);
-    this._go(area, read, at, false, atEnd);
+    this._go(area, read, at, 0, { atEnd });
     return this._stepped(area, read, at);
+  }
+
+  /**
+   * Hears a list's scrolls from here on, after every update that may have drawn others.
+   *
+   * @param area - What scrolls
+   */
+  watch(area: HTMLElement): void {
+    this._read = null;
+    if (area === this._area) return;
+    this.leave();
+    this._area = area;
+    this._put = area.scrollTop;
+    const { signal } = this._listens;
+    area.addEventListener('scroll', this._scrolled, { passive: true, signal });
+    for (const type of HANDS) area.addEventListener(type, this._hand, { passive: true, signal });
+    watchFingers(area, signal, (down) => {
+      if (down) this._catch();
+      this._landing.finger(down);
+    });
+    offRest.set(area, () =>
+      this._rests && Math.abs(area.scrollTop - this._put) < 1 ? 0 : Infinity,
+    );
   }
 
   /**
@@ -162,28 +213,45 @@ export class StepScroll {
    */
   toStart(area: HTMLElement | null): boolean {
     if (!this.leadsOn(area, -1)) return false;
-    this._go(area!, this._measure(area!), 0, true);
+    this._go(area!, this._measure(area!), 0, LANDING.slide);
     return true;
   }
 
-  /** Has a step under way end where it is. */
+  private _stop(): void {
+    this._halt();
+    this._landing.stop();
+  }
+
+  /** Has the list stay where it is, whatever scrolls it by itself. */
   private _halt(): void {
     this._glides?.();
     this._glides = this._aim = null;
   }
 
+  /** A hand takes the list on its way somewhere, or anywhere else. */
+  private _catch(ev?: Event): void {
+    const area = this._area;
+    const [aim, last] = [this._aim, this._glides?.()];
+    this._halt();
+    if (!area || aim === null || last === undefined) return;
+    this._landing.takenOver(Math.sign(notchOf(area, ev) || aim - area.scrollTop) as Way);
+    keepNotch(area, ev, last);
+  }
+
   /** Lets go of the list. */
   leave(): void {
-    this._halt();
     clearTimeout(this._settling);
     this._settling = undefined;
     this.letGo();
-    const area = this._area;
-    if (!area) return;
+    this._stop();
+    this._landing.leave();
+    this._read = null;
+    this._rests = false;
+    if (!this._area) return;
+    this._listens.abort();
+    this._listens = new AbortController();
+    offRest.delete(this._area);
     this._area = null;
-    area.removeEventListener('scroll', this._scrolled);
-    for (const type of HANDS) area.removeEventListener(type, this._hand);
-    offRest.delete(area);
   }
 
   /** Has the list stay wherever it is from here on, whatever is drawn. */
@@ -288,34 +356,32 @@ export class StepScroll {
     return first < 0 ? { first: most, last: most } : { first, last: counts.lastIndexOf(true) };
   }
 
-  private _go(area: HTMLElement, read: StepDays, at: number, smooth: boolean, atEnd = false): void {
+  private _go(
+    area: HTMLElement,
+    read: StepDays,
+    at: number,
+    ms: number,
+    { atEnd = false, there = () => this._settle() }: { atEnd?: boolean; there?: () => void } = {},
+  ): void {
+    this.watch(area);
     this.letGo();
-    if (area !== this._area) {
-      this.leave();
-      this._area = area;
-      area.addEventListener('scroll', this._scrolled, { passive: true });
-      for (const type of HANDS) area.addEventListener(type, this._hand, { passive: true });
-      offRest.set(area, () =>
-        this._rests && Math.abs(area.scrollTop - this._put) < 1 ? 0 : Infinity,
-      );
-    }
-    this._halt();
+    this._stop();
     this._goal = atEnd ? { keys: [], within: { px: 0, part: 0 } } : this._goalAt(read, at);
     this._put = this._aimed = at;
     this._rests = isStart(area, read, at);
     this._watchSizes(area);
-    if (smooth) {
+    if (ms > 0) {
       this._aim = at;
       this._glides = glide(
         area,
         () => this._aim ?? at,
-        FOLLOW.glide,
+        ms,
         () => {
           this._set(area, this._aim ?? at);
           this._glides = this._aim = null;
           // One that rounds may have stood there for some frames: the fade over a day at rest goes.
           if (Math.abs(this._put - this._aimed) >= 1) area.dispatchEvent(new Event('scroll'));
-          this._settle();
+          there();
         },
       );
     } else this._set(area, at);
@@ -328,18 +394,29 @@ export class StepScroll {
     this._put = area.clientHeight > 0 ? area.scrollTop : NaN;
   }
 
-  /** A hand takes over from a step, or focus does from one under way, which would carry it out of view. */
+  /**
+   * A hand takes over from a step or from the way to where a scroll rests, and focus from either under
+   * way, which would carry it out of view.
+   */
   private readonly _hand = (ev: Event): void => {
     if (ev.type === 'pointerdown' && ev.target !== this._area) return;
     if (ev.type === 'focusin' && !this._glides) return;
-    this._halt();
+    if (ev.type === 'focusin') this._stop();
+    else this._catch(ev);
     this.letGo();
+    if (ev.type !== 'touchmove' && ev.type !== 'focusin') this._landing.byHand();
   };
 
   private readonly _scrolled = (ev: Event): void => {
     if (ev.target !== this._area) return;
-    // Something else in the card may have put it back in its place, too.
-    if (!this._glides && Math.abs(this._area!.scrollTop - this._put) > 1) this.keep();
+    if (!this._glides) {
+      // Something else in the card may have put it back in its place, too.
+      if (Math.abs(this._area!.scrollTop - this._put) > 1) this.keep();
+      if (!this._goal) {
+        this._rests = false;
+        this._landing.scrolled();
+      }
+    }
     this._settle();
   };
 
@@ -349,6 +426,7 @@ export class StepScroll {
       this._settling = undefined;
       if (this._glides) return;
       const area = this._area;
+      this._read = null;
       if (area && Math.abs(area.scrollTop - this._put) > 1) this._left();
     }, TIMING.READING_SETTLED);
   }

@@ -3,7 +3,7 @@
  * the page before they turn it, so that no day of it is passed over, and coming back shows its end first
  * (`step-scroll.ts`). It holds wherever such a list ends: with lanes or without, at full size, folded,
  * and where its limits count from a page's first day. Days that scroll on turn by themselves
- * (`summary-run.ts`, `list-run.ts`), and a card as tall as its days turns as it always has.
+ * (`days-run.ts`, `list-run.ts`), and a card as tall as its days turns as it always has.
  */
 
 import { daySlotOn, tapTargetOn } from './activation';
@@ -141,9 +141,10 @@ export class PageSteps {
       this._turned = null;
       this._owed = 0;
     }
+    const area = this._area;
+    if (area && this._host.isConnected()) this._scroll.watch(area);
     if (this._isAway || !this._host.isConnected()) return;
     this._scroll.keep();
-    const area = this._area;
     if (this._turned && area) {
       // Until every calendar has answered its end moves on.
       if (!this._host.pagePartial()) this._turned = null;
@@ -230,6 +231,7 @@ export class PageSteps {
     return {
       days,
       top: computedPx(area.style.getPropertyValue(PINNED_HEAD_HEIGHT_PROPERTY)),
+      bySteps: ViewConfig.summaryLines(this._host.config()) !== undefined,
     };
   }
 }

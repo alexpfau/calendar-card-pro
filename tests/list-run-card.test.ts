@@ -6,7 +6,7 @@
  * How a column is filled is `columns-flow.test.ts`'s, the columns kept to pages
  * `list-columns-card.test.ts`'s. That a swipe is never written over was checked in Chromium and WebKit.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { layOut, resetSize, rowsIn, size } from './helpers/columns-layout';
 import type * as Types from '../src/config/types';
@@ -41,6 +41,7 @@ interface Card extends HTMLElement {
     pageRequested: string | null;
     goToPickedDate(day: string): void;
   };
+  readonly _switcher: { chooseLayout(view: string, side?: undefined, mode?: string): void };
 }
 
 /** Wednesday, June 17, 2026. */
@@ -204,11 +205,12 @@ async function scroll(card: Card, by: number, rests = true): Promise<void> {
   const box = area(card);
   const steps = Math.ceil(Math.abs(by) / 2);
   for (let step = 0; step < steps; step += 1) {
+    box.dispatchEvent(new Event('wheel'));
     box.scrollLeft += (by / steps) * STEP;
     box.dispatchEvent(new Event('scroll'));
     await settle(card);
   }
-  if (rests) await settle(card, 220);
+  if (rests) await settle(card, 400);
 }
 
 /** Presses ‹ (0), the home button (1) or › (2). */
@@ -266,6 +268,25 @@ describe('columns that scroll on', () => {
     expect(columns).toContain('15Jun:4 16Jun:4');
     expect(columns).toContain('25Jun:4 26Jun:4');
     expect(card._pages.pageRequested).toBeNull();
+  });
+
+  it('have the list to themselves in a height it is given, until a viewer picks List', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.matches('.content-container') ? 500 : 0;
+      },
+    });
+    onTestFinished(() => void Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight'));
+    const card = await mount({}, { card_height: '600px' });
+    const down = () => area(card).querySelector('.days-run') !== null;
+    expect([runs(card), down()]).toEqual([true, false]);
+    card._switcher.chooseLayout('list', undefined, 'list');
+    await settle(card, 50);
+    expect([runs(card), down()]).toEqual([false, true]);
+    card._switcher.chooseLayout('list', undefined, 'column_list');
+    await settle(card, 50);
+    expect([runs(card), down()]).toEqual([true, false]);
   });
 
   it('go as far as they are scrolled to before they are, which a browser would cut short', async () => {
@@ -587,6 +608,7 @@ describe('what is in view', () => {
     let seen = 0;
     // Under a hand all the way, over everything that is loaded meanwhile.
     for (const by of [2, 2, 2, 2, -2, -2, -2, -2, -2, -2, -2, -2, 1, 1, 6, -9, 3]) {
+      box.dispatchEvent(new Event('wheel'));
       box.scrollLeft += by * STEP;
       const before = inView(card);
       box.dispatchEvent(new Event('scroll'));

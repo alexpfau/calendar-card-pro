@@ -1,5 +1,5 @@
 /**
- * A layout for a Summary that scrolls on, which happy-dom gives nothing: every day a row of its own,
+ * A layout for a Summary or a List that scrolls on, which happy-dom gives nothing: every day a row of its own,
  * one under another in the events area, under the room the area leaves above them. As in a browser the
  * area is never scrolled past what it holds: one that became shorter, or taller itself, is moved up, and
  * says so with the next frame as for a hand.
@@ -7,9 +7,10 @@
 
 /**
  * A day's height, with the room to the next, what one takes besides, by its date, a note's, that of a
- * month's rule outside the days, and the area's.
+ * month's rule outside the days, and the area's. A List's days are as tall as their rows, where those have
+ * a height, and the room.
  */
-const SIZE = { day: 40, gap: 8, note: 32, rule: 30, area: 400, width: 800 };
+const SIZE = { day: 40, gap: 8, note: 32, rule: 30, area: 400, width: 800, row: 0 };
 export const size = { ...SIZE, tall: new Map<string, number>() };
 
 /** Gives them back their sizes. */
@@ -19,11 +20,12 @@ const pxOf = (each: Element | null, name: string): number =>
   parseFloat((each as HTMLElement | null)?.style.getPropertyValue(name) ?? '') || 0;
 
 const heightOf = (each: Element): number => {
-  if (each.matches('.summary-part')) {
+  if (each.matches('.days-part')) {
+    if (size.row > 0) return each.querySelectorAll('.day-table tr').length * size.row + size.gap;
     return size.day + (size.tall.get((each as HTMLElement).dataset.day!) ?? 0);
   }
-  if (each.matches('.summary-run-room')) return pxOf(each, 'height');
-  if (each.matches('.summary-run > .month-separator')) return size.rule;
+  if (each.matches('.days-run-room')) return pxOf(each, 'height');
+  if (each.matches('.days-run > :is(.month-separator, .separator)')) return size.rule;
   const holds = each.matches('.list-note') || each.querySelector('.list-note') !== null;
   return holds ? size.note : 0;
 };
@@ -39,7 +41,7 @@ const scrolls = new WeakMap<Element, number>();
 
 /** How far down the area's content one of the run's boxes begins. */
 export function topOf(part: Element): number {
-  const run = part.closest('.summary-run')!;
+  const run = part.closest('.days-run')!;
   let top = pxOf(run, 'margin-top');
   for (const each of run.children) {
     if (each === part) break;
@@ -56,7 +58,7 @@ const PAGED = { head: 100, area: 160 };
 /** The height of the card's box or its events area, from outside: a page's own where the card has none. */
 const outerHeight = (each: HTMLElement): number => {
   const card = each.closest<HTMLElement>('ha-card')!;
-  const isPaged = card.style.height === '' && !card.querySelector('.summary-run');
+  const isPaged = card.style.height === '' && !card.querySelector('.days-run');
   const area = isPaged ? PAGED.area : size.area;
   return each === card ? PAGED.head + area : area;
 };
@@ -73,17 +75,34 @@ export function layOut(): () => void {
   const get = (name: string, value: (this: HTMLElement) => number) =>
     define(element, name, { get: value });
   get('offsetTop', function () {
-    const part = this.closest('.summary-part, .summary-run-end, .summary-run > .month-separator');
+    const part = this.closest(
+      '.days-part, .days-run-end, .days-run > :is(.month-separator, .separator)',
+    );
     return part ? topOf(part) : 0;
   });
   get('offsetHeight', function () {
     if (isArea(this) || this.matches('ha-card')) return outerHeight(this);
-    const part = this.closest('.summary-part');
+    const part = this.closest('.days-part');
     if (part && part !== this) {
+      if (size.row > 0) return heightOf(part) - size.gap;
       const { day } = (part as HTMLElement).dataset;
       return size.day + (size.tall.get(day!) ?? 0) - size.gap;
     }
-    return this.closest('.summary-run') ? heightOf(this) : 0;
+    return this.closest('.days-run') ? heightOf(this) : 0;
+  });
+  const box = any.getBoundingClientRect;
+  define(any, 'getBoundingClientRect', {
+    writable: true,
+    value(this: Element) {
+      const part = size.row > 0 ? this.closest('.days-part') : null;
+      const area = this.closest('.content-container');
+      if (size.row === 0 || !area || (this !== area && !part)) return box.call(this);
+      if (this === area) return new DOMRect(0, 0, size.width, size.area);
+      const row = this.closest('tr');
+      const rows = [...part!.querySelectorAll('.day-table tr')];
+      const top = topOf(part!) - area.scrollTop + (row ? rows.indexOf(row) * size.row : 0);
+      return new DOMRect(0, top, size.width, row ? size.row : heightOf(part!) - size.gap);
+    },
   });
   get('offsetWidth', () => size.width);
   get('clientHeight', function () {
@@ -91,7 +110,7 @@ export function layOut(): () => void {
   });
   get('clientWidth', () => size.width);
   get('scrollHeight', function () {
-    const last = isArea(this) && this.querySelector(':scope > .summary-run')?.lastElementChild;
+    const last = isArea(this) && this.querySelector(':scope > .days-run')?.lastElementChild;
     if (!last) return 0;
     const room = pxOf(last.parentElement, 'padding-bottom');
     return Math.max(size.area, topOf(last) + heightOf(last) + room);

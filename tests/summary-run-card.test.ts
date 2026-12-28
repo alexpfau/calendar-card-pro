@@ -10,6 +10,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { headingDatePicker } from './helpers/heading-date-picker';
 import { layOut, resetSize, resized, size, topOf } from './helpers/summary-run-layout';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
@@ -38,7 +39,7 @@ interface Card extends HTMLElement {
   requestUpdate(): void;
   refreshEvents(): Promise<void>;
   _endedOn(timestamp: number): number;
-  readonly _summaryRun: {
+  readonly _daysRun: {
     readonly daysInView: { readonly days: number } | null;
     readonly _drawn: { readonly stands: string; readonly known: Known };
     readonly _list: {
@@ -64,8 +65,9 @@ interface Card extends HTMLElement {
 /** Wednesday, June 17, 2026. */
 const NOW = new Date(2026, 5, 17, 6, 0);
 
-/** How long a scroll takes to count as at rest. */
+/** How long a scroll takes to count as at rest, and a hand's, which first slides there. */
 const SETTLED = 220;
+const LANDED = 600;
 
 const pad = (part: number) => String(part).padStart(2, '0');
 const keyOf = (day: Date) =>
@@ -142,7 +144,7 @@ async function settle(card: Card, ms = 0): Promise<void> {
 /** Lines of a card's own over the test's. */
 type More = { readonly agenda?: object } & Readonly<Record<string, unknown>>;
 
-async function mount(more: More = {}, layout?: string): Promise<Card> {
+async function mount(more: More = {}, layout?: string, comes = true): Promise<Card> {
   const card = document.createElement('calendar-card-pro-dev') as unknown as Card;
   card.setConfig({
     type: 'custom:calendar-card-pro-dev',
@@ -160,14 +162,22 @@ async function mount(more: More = {}, layout?: string): Promise<Card> {
   document.body.append(card);
   // The days around those in view are drawn once the browser has painted.
   await settle(card, 5);
+  // Those beside them are asked for as somebody comes.
+  if (comes) await come(card);
   return card;
+}
+
+/** Somebody's finger or pointer comes to the card. */
+async function come(card: Card): Promise<void> {
+  haCard(card).dispatchEvent(new Event('pointerenter'));
+  await settle(card, 5);
 }
 
 const root = (card: Card) => card.shadowRoot!;
 const haCard = (card: Card) => root(card).querySelector<HTMLElement>('ha-card')!;
 const area = (card: Card) => root(card).querySelector<HTMLElement>('.content-container')!;
-const runs = (card: Card) => haCard(card).matches('.summary-runs');
-const parts = (card: Card) => [...area(card).querySelectorAll<HTMLElement>('.summary-part')];
+const runs = (card: Card) => haCard(card).matches('.days-run-on');
+const parts = (card: Card) => [...area(card).querySelectorAll<HTMLElement>('.days-part')];
 const dates = (card: Card) => parts(card).map((part) => part.dataset.day!);
 const notes = (card: Card) =>
   [...area(card).querySelectorAll('.list-note')].map((note) =>
@@ -185,16 +195,25 @@ function inView(card: Card): Record<string, number> {
 }
 const first = (card: Card) => Object.keys(inView(card))[0];
 
+/** Puts a finger on the days, under which nothing comes to rest, or lifts it. */
+function finger(card: Card, type: 'touchstart' | 'touchend'): void {
+  const box = area(card);
+  const changedTouches = [{ identifier: 1, target: box }];
+  box.dispatchEvent(Object.assign(new Event(type), { changedTouches }));
+}
+
 /** Scrolls by a hand, and lets the days come to rest or not. */
 async function scroll(card: Card, by: number, rests = true): Promise<void> {
   const box = area(card);
   const steps = Math.ceil(Math.abs(by) / 240);
   for (let step = 0; step < steps; step += 1) {
+    // A finger is heard as it comes down, any other hand as it moves them.
+    box.dispatchEvent(new Event('wheel'));
     box.scrollTop += by / steps;
     box.dispatchEvent(new Event('scroll'));
     await settle(card);
   }
-  if (rests) await settle(card, SETTLED);
+  if (rests) await settle(card, LANDED);
 }
 
 /** Presses ‹ (0), the home button (1) or › (2). */
@@ -270,7 +289,7 @@ describe('a Summary in a height it is given', () => {
     await scroll(card, -22 * size.day);
     // Still under way, where a scroll of the card's own would stop a finger's momentum, for as long as
     // this takes: a slow machine would have it come to rest meanwhile.
-    const { _list } = card._summaryRun;
+    const { _list } = card._daysRun;
     area(card).scrollTop -= size.day;
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(_list.scrolls).toBe(true);
@@ -296,18 +315,33 @@ describe('a Summary in a height it is given', () => {
 
   it('has the card’s page follow the reader once at rest, and the heading at once', async () => {
     const card = await mount();
-    area(card).scrollTop += 16 * size.day;
+    area(card).scrollTop += 15 * size.day;
     area(card).dispatchEvent(new Event('scroll'));
     await card.updateComplete;
-    expect(first(card)).toBe('2026-07-03');
+    expect(first(card)).toBe('2026-07-02');
     expect(heading(card)).toBe('July 2026');
     expect(card._pages.pageRequested).toBeNull();
     await settle(card, SETTLED);
-    expect(card._pages.pageRequested).toBe('2026-07-03');
-    expect(inView(card)['2026-07-03']).toBe(0);
+    expect(card._pages.pageRequested).toBe('2026-07-02');
+    expect(inView(card)['2026-07-02']).toBe(0);
     await turn(card, 1);
     expect(card._pages.pageRequested).toBeNull();
     expect(inView(card)['2026-06-17']).toBe(0);
+  });
+
+  it('leaves a date picker open that somebody opened before the scroll came to rest', async () => {
+    const card = await mount();
+    await scroll(card, 14, false);
+    expect(card._pages.pageRequested).toBeNull();
+    const close = vi.fn();
+    headingDatePicker(card).attach!(close);
+    await settle(card, LANDED);
+    expect(card._pages.pageRequested).toBe('2026-06-18');
+    expect(close).not.toHaveBeenCalled();
+    // Not on a page that was asked for since.
+    card._pages.goToPickedDate('2026-08-01');
+    await settle(card);
+    expect(close).toHaveBeenCalled();
   });
 
   it('comes back with Today from a scroll that has not come to rest', async () => {
@@ -368,16 +402,16 @@ describe('a Summary in a height it is given', () => {
 
   it('keeps the place through a refresh and another height', async () => {
     const card = await mount();
-    await scroll(card, 10 * size.day + 15);
+    await scroll(card, 10 * size.day);
     const was = inView(card);
-    expect(was['2026-06-27']).toBe(-15);
+    expect(was['2026-06-27']).toBe(0);
     await card.refreshEvents();
     await settle(card, 20);
     expect(inView(card)).toEqual(was);
     size.area = 300;
     card.requestUpdate();
     await settle(card, 20);
-    expect(inView(card)['2026-06-27']).toBe(-15);
+    expect(inView(card)['2026-06-27']).toBe(0);
   });
 
   it('counts what is over today, and lists it on the days before', async () => {
@@ -457,7 +491,7 @@ describe('a Summary in a height it is given', () => {
     await press('End');
     area(card).focus();
     await press('Enter');
-    const day = root(card).activeElement!.closest<HTMLElement>('.summary-part')!.dataset.day;
+    const day = root(card).activeElement!.closest<HTMLElement>('.days-part')!.dataset.day;
     expect(day).toBe('2026-06-30');
   });
 
@@ -597,7 +631,7 @@ describe('where the card goes, and who may say so', () => {
   ])('stands where it stood once a day opened is left: %s', async (_name, day, turns, top) => {
     // Four days are a page, of which this is none of the first.
     const card = await mount();
-    await scroll(card, 2 * size.day + 15);
+    await scroll(card, 2 * size.day);
     const [was, page] = [inView(card), card._pages.pageRequested];
     expect(was[day]).toBeGreaterThan(0);
     const [year, month, date] = day.split('-').map(Number);
@@ -643,8 +677,8 @@ describe('where the card goes, and who may say so', () => {
     segment(card, 2);
     area(card).dispatchEvent(new Event('wheel'));
     await stop();
-    await settle(card, SETTLED);
-    expect(first(card)).toBe('2026-07-01');
+    await settle(card, LANDED);
+    expect(inView(card)['2026-07-01']).toBe(0);
   });
 
   it('goes on under a finger that reached the first day before those above it came in', async () => {
@@ -652,11 +686,7 @@ describe('where the card goes, and who may say so', () => {
     waits = (from) => (from < '2026-06-17' ? shut : null);
     const card = await mount();
     const box = area(card);
-    const finger = (type: string) => {
-      const touch = { identifier: 1, target: box };
-      box.dispatchEvent(Object.assign(new Event(type), { changedTouches: [touch] }));
-    };
-    finger('touchstart');
+    finger(card, 'touchstart');
     await scroll(card, -90, false);
     expect(box.scrollTop).toBe(0);
     const was = inView(card);
@@ -668,9 +698,11 @@ describe('where the card goes, and who may say so', () => {
     expect(box.scrollTop).toBeGreaterThan(5 * size.day);
     await scroll(card, -5 * size.day, false);
     expect(inView(card)['2026-06-17']).toBe(under);
-    finger('touchend');
-    await settle(card, SETTLED);
-    expect(inView(card)['2026-06-17']).toBe(under);
+    // It comes to rest on the day it had nearly reached.
+    finger(card, 'touchend');
+    await settle(card, LANDED);
+    expect(under % size.day).not.toBe(0);
+    expect(inView(card)['2026-06-17']! % size.day).toBe(0);
   });
 });
 
@@ -695,8 +727,9 @@ describe('what changes around the reader', () => {
     await settle(card, SETTLED);
     expect(inView(card)['2026-06-17']).toBe(0);
     expect(card._pages.pageRequested).toBeNull();
-    // And where a hand left it, within a day.
+    // And where a hand has it, within a day.
     await grow(card, 120);
+    finger(card, 'touchstart');
     await scroll(card, 5 * size.day + 15);
     await grow(card, 1200);
     expect(inView(card)['2026-06-22']).toBe(-15);
@@ -720,6 +753,7 @@ describe('what changes around the reader', () => {
     const { shut, open } = gate();
     waits = (from) => (from < '2026-06-17' ? shut : null);
     const card = await mount();
+    finger(card, 'touchstart');
     for (let step = 0; step < 5; step += 1) {
       area(card).scrollTop -= 180;
       await new Promise((resolve) => setTimeout(resolve, 1));
@@ -741,7 +775,7 @@ describe('what changes around the reader', () => {
     resized();
     await settle(card);
     expect(runs(card)).toBe(false);
-    expect(haCard(card).className).not.toContain('summary-runs');
+    expect(haCard(card).className).not.toContain('days-run-on');
     await grow(card, 400);
     expect(runs(card)).toBe(true);
     expect(Object.keys(inView(card))).toHaveLength(10);
@@ -817,6 +851,7 @@ describe('what changes around the reader', () => {
         part.querySelector('.summary-snippet[tabindex="0"]') ? [part.dataset.day!] : [],
       );
     const before = open();
+    finger(card, 'touchstart');
     area(card).scrollTop += Math.floor(size.day * 0.4);
     await settle(card, SETTLED);
     expect(first(card)).toBe(before[0]);
@@ -839,7 +874,7 @@ describe('what changes around the reader', () => {
     size.area = 8 * size.day - size.gap;
     const card = await mount();
     expect(Object.keys(inView(card))).toHaveLength(8);
-    expect(card._summaryRun.daysInView).toMatchObject({ days: 8 });
+    expect(card._daysRun.daysInView).toMatchObject({ days: 8 });
     await turn(card, 2);
     expect(inView(card)['2026-06-25']).toBe(0);
     await turn(card, 0);
@@ -903,10 +938,10 @@ describe('what changes around the reader', () => {
     await scroll(card, -80);
     expect(isRead()).toBe(true);
     // As far up as the area is tall, and more: under the last day in view.
-    await scroll(card, -size.area);
+    await scroll(card, -size.area - size.day);
     expect(Object.keys(inView(card))).not.toContain('2026-07-01');
     expect(isRead()).toBe(false);
-    await scroll(card, 200);
+    await scroll(card, 200 + size.day);
     expect(isRead()).toBe(true);
     await scroll(card, 600);
     expect(isRead()).toBe(false);
@@ -929,7 +964,7 @@ describe('what changes around the reader', () => {
     const { scrollTop: least } = area(card);
     open();
     await settle(card, 50);
-    const above = card._summaryRun._drawn.known.days.findIndex(
+    const above = card._daysRun._drawn.known.days.findIndex(
       ({ timestamp }) => new Date(timestamp).getDate() === 17,
     );
     expect(least).toBeLessThanOrEqual(size.note);
@@ -957,7 +992,7 @@ describe('what changes around the reader', () => {
     ];
     const card = await mount();
     for (const by of [30, -60, 80]) await scroll(card, by * size.day);
-    const { _days, _drawn } = card._summaryRun;
+    const { _days, _drawn } = card._daysRun;
     const says = (days: ReadonlyArray<Types.EventsByDay>) =>
       days.map(({ timestamp, events }) => [
         keyOf(new Date(timestamp)),
@@ -993,7 +1028,7 @@ describe('what changes around the reader', () => {
     ];
     const card = await mount();
     const held = () =>
-      card._summaryRun._drawn.known.days.flatMap(({ events }) =>
+      card._daysRun._drawn.known.days.flatMap(({ events }) =>
         events.flatMap(({ _standsOnce: once }) => (once ? [once.key] : [])),
       );
     // Given by a layout, which there is none of here.
@@ -1067,7 +1102,7 @@ describe('a Summary that keeps pages', () => {
   const paged = async (more: More, layout?: string) => {
     const card = await mount(more, layout);
     expect(runs(card)).toBe(false);
-    expect(area(card).querySelector('.summary-run')).toBeNull();
+    expect(area(card).querySelector('.days-run')).toBeNull();
     return card;
   };
 
@@ -1078,8 +1113,6 @@ describe('a Summary that keeps pages', () => {
     ['a bare `off`', { agenda: { summary: { scroll: false } } }],
     ['events skipped', { skip_first_events: 1 }],
     ['the latest day first', { event_order: 'latest_first' }],
-    ['no arrows', { toolbar: { show: true, navigation: false } }],
-    ['no toolbar', { toolbar: { show: false } }],
     [
       'a calendar’s own limit',
       { profiles: [{ calendars: [{ entity: 'calendar.anna', compact_events_to_show: 3 }] }] },
@@ -1106,7 +1139,7 @@ describe('a Summary that keeps pages', () => {
     const card = await mount({ card_height: undefined, height: '100%' });
     expect(runs(card)).toBe(false);
     expect(area(card).querySelectorAll('.summary-day')).toHaveLength(4);
-    expect(area(card).querySelector('.summary-run-room')).toBeNull();
+    expect(area(card).querySelector('.days-run-room')).toBeNull();
   });
 });
 

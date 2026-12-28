@@ -876,6 +876,7 @@ export class YearDates {
 
   private _settle(list: HTMLElement): void {
     this._watch(verticalScrollerOf(list) ?? window);
+    if (this._area) this._steps.watch(this._area);
     const isBack = this._back || list !== this._seen;
     this._seen = list;
     const reveal = this._reveal;
@@ -1092,7 +1093,10 @@ export class YearDates {
         to,
       };
     });
-    return { days, top: name, areLines: true };
+    // A month may be longer than what is in view, and is where a scroll comes to rest.
+    const months = [...area.querySelectorAll('.year-dates-month')];
+    const rests = months.map((month) => span(month).from + name);
+    return { days, top: name, rests, areLines: true };
   }
 
   private _rows(list: HTMLElement | null = this._list): HTMLElement[] {

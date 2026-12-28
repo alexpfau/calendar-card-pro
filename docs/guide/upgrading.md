@@ -113,7 +113,7 @@ Both keep their look but for long events, low cards, lanes and dates at the top 
 - **A List with a height [scrolls on](/features/layout-appearance#scrolling-on).** A `card_height`, a `height`, the rows of a
   Sections dashboard and full size are filled with days, back and forward without an end, where the list stopped at the last
   of its `days_to_show`. So a card with a height and `days_to_show: 1` shows tomorrow too. `scroll: 'off'` ends the list there
-  again.
+  again. On a card without the toolbar a small **Today** button leads back once somebody has scrolled away.
 - **On a phone** such a list still ends at the last of its days, and then the page scrolls.
 - **Each day of a long event says which one it is,** "Day 2 of 3" in place of "All day", where a card shows the event
   [on every day](/features/multi-day-events#how-each-day-is-shown): in Day Cards, and in a List with

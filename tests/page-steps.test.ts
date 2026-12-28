@@ -105,6 +105,8 @@ async function mount(config: Record<string, unknown> = {}): Promise<Card> {
     days_to_show: 5,
     toolbar: { show: true, navigation: true },
     card_height: '350px',
+    // One with a height goes on past its days otherwise.
+    scroll: 'off',
     ...config,
   });
   document.body.append(card);
@@ -218,8 +220,17 @@ describe('a page higher than its card', () => {
     area(card).dispatchEvent(new Event('wheel'));
     area(card).scrollTop = 60;
     area(card).dispatchEvent(new Event('scroll'));
-    await settle(card, 300);
-    expect(said(card)).toBe('Jun 22 – 26');
+    // Once it has come to rest, on the next day's start.
+    await settle(card, 400);
+    expect([area(card).scrollTop, said(card)]).toEqual([DAY, 'Jun 22 – 26']);
+  });
+
+  it('is not pulled back by a wheel that a browser says only once it has scrolled', async () => {
+    const card = await mount();
+    area(card).scrollTop = DAY + 20;
+    for (const heard of ['wheel', 'scroll']) area(card).dispatchEvent(new Event(heard));
+    await settle(card, 400);
+    expect(area(card).scrollTop).toBe(DAY + 20);
   });
 
   it('has the arrow keep focus, and another layout go on with the day it brought to the top', async () => {

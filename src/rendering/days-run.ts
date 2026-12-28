@@ -1,24 +1,32 @@
 /**
- * Agenda's Summary as it fills a height it is given and scrolls on through the days without an end
- * (`scroll`): which days are drawn around the one being read, where ‹, › and Today lead,
+ * Agenda's List and its Summary as they fill a height they are given and scroll on through the days
+ * without an end (`scroll`): which days are drawn around the one being read, where ‹, › and Today lead,
  * and how the card's page follows the reader.
  *
  * The days are `list-days.ts`'s, as Column List's columns have them, and what scrolls them, keeping
  * what a reader sees where it is, is the Day List's (`month-days.ts`). A day looks as it does on a page
- * (`summary.ts`), and `summary-controller.ts` lays out those drawn before this places them.
+ * (`render.ts`, `summary.ts`), and `summary-controller.ts` lays out a Summary's before this places them.
+ * Where the days end, as on a phone, they are a page, which `page-steps.ts` goes through.
  */
 
 import { type TemplateResult, html, noChange, nothing } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 
 import type * as Activation from './activation';
-import { offRest } from './edge-fade';
+import { drawnScale, offRest } from './edge-fade';
 import { dayKey, renderNote } from './list-columns';
 import { type KnownDays, ListDays, type ListDaysHost, RUN_LOADS, type RunEdge } from './list-days';
-import { MonthDays, READ } from './month-days';
+import { type DayParts, MonthDays, READ } from './month-days';
 import { gatherPage } from './months-held';
-import { type ListDayLead, acrossYears, listDayLead, renderDay } from './render';
+import {
+  type ListDayLead,
+  acrossYears,
+  listDayLead,
+  renderDay,
+  renderDaySeparator,
+} from './render';
 import { type SummaryDays, summaryDates } from './summary';
+import { stopCardGesture } from './toolbar';
 import { FOCUSABLE, veil } from './veil';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -26,10 +34,11 @@ import * as Localize from '../translations/localize';
 import { addDays, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
 import { PANEL_HEIGHT } from '../utils/events-room';
 import * as Helpers from '../utils/helpers';
+import { isPhone, onPhoneChange } from '../utils/media';
 import * as Paging from '../utils/paging';
 
 /** What the run asks of the card. */
-export interface SummaryRunHost extends ListDaysHost {
+export interface DaysRunHost extends ListDaysHost {
   /** Makes a day the start of the card's page without turning to it (`PagesController.adoptPage`). */
   adoptPage(day: Date): boolean;
   config(): Types.Config;
@@ -50,11 +59,18 @@ export interface SummaryRunHost extends ListDaysHost {
   /** Whether that page is drawn before its own events are in. */
   pageAhead(): boolean;
   renderRoot(): HTMLElement | DocumentFragment;
-  /** Has the card drawn for other days of the Summary alone, whose days that stay are as they were. */
+  /** Has the card drawn for other days of the run alone, whose days that stay are as they were. */
   requestMove(): void;
   /** Takes back a page asked for that is still to come. */
   stayOnPage(): void;
-  /** Whether the card has the arrows, so that a reader finds the way back. */
+  /** Whether List's days stand in columns, or will: `list-columns-controller.ts` has them then. */
+  columnsStand(): boolean;
+  /** Whether the card is drawn at full size, with no page behind it that waits to be scrolled. */
+  drawnFullSize(): boolean;
+  listLaneMode(): ViewConfig.ListLaneMode | null;
+  /** Goes home as a press on its button does. */
+  turnHome(): void;
+  /** Whether the card has the arrows, and with them a way back of its own. */
   wantsNavigation(): boolean;
 }
 
@@ -67,16 +83,26 @@ const RUN = {
   onward: 2,
   behind: 1,
   kept: 3,
-  /** How many are taken to be in view until they were counted, and the least. */
-  first: 16,
-  least: 4,
+} as const;
+
+/** How many are taken to be in view until they were counted, and the least. */
+const IN_VIEW = {
+  lines: { first: 16, least: 4 },
+  /** List's, about six times as tall: no more than its page draws. */
+  days: { first: 5, least: 1 },
 } as const;
 
 /** The least height the days can be scrolled in, in pixels: about one of them. */
 const LEAST_PX = 24;
 
+/** How far into a day of List's it is read on, in pixels, and no longer from its start. */
+const READ_ON = 32;
+
 /** What a hand scrolls with. */
 const HANDS = ['wheel', 'touchmove', 'pointerdown'] as const;
+
+/** What comes before that, and before a press on an arrow. */
+const WAKES = ['pointerenter', 'pointerdown', 'wheel', 'focusin'] as const;
 
 /** The keys that scroll what has focus. */
 const SCROLL_KEYS = /^(Arrow(Up|Down)|Page(Up|Down)| )$/;
@@ -99,19 +125,21 @@ type DrawnFrom = readonly [
   day: Types.EventsByDay,
   before: Types.EventsByDay | undefined,
   namesMonth: boolean,
-  /** Whether the card opens on it and the day before it is drawn, with the month's rule between. */
+  /** Whether the card opens on it and the day before it is drawn, with the rule between. */
   isLed: boolean,
 ];
 
 /** What the days are drawn with. */
-export interface SummaryRunContext {
+export interface DaysRunContext {
   readonly config: Types.Config;
   readonly language: string;
   readonly hass?: Types.Hass | null;
   readonly eventsTappable: boolean;
   readonly dayAdd?: Activation.DayAddButtons;
   readonly headingMonth?: Date;
-  readonly summary: SummaryDays;
+  /** What a Summary has beside its events; none for List. */
+  readonly summary?: SummaryDays;
+  readonly weather?: Types.WeatherForecasts;
   readonly failed: (ids: ReadonlyArray<string>) => { names: string; retry: () => void };
   /** Whether nothing but which days are drawn has changed since they last were. */
   readonly onlyMoved: boolean;
@@ -134,30 +162,55 @@ type Wish = Way & { readonly page: string | null };
 
 const keyOf = (day: Date): string => getLocalDateKey(day);
 
+/** How far down in a box something in it is laid out. */
+const offsetIn = (each: Element, box: Element): number => {
+  const [one, other] = [each, box].map((element) => element.getBoundingClientRect().top);
+  return (one - other) / drawnScale(box as HTMLElement) + box.scrollTop;
+};
+
+/** How long after its first frame a card draws the days beside those in view, in milliseconds. */
+const REST_FOLLOWS = 30;
+
+/** The same where a browser draws no frame, as in a tab behind another one. */
+const NO_FRAME = 250;
+
+/**
+ * Does something once what was just drawn is on the screen.
+ *
+ * @param then - What
+ * @returns Has it left undone
+ */
+function afterPaint(then: () => void): () => void {
+  let timer = setTimeout(then, NO_FRAME);
+  const frame = requestAnimationFrame(() => {
+    clearTimeout(timer);
+    timer = setTimeout(then, REST_FOLLOWS);
+  });
+  return () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+  };
+}
+
 /** The last day of a month, `YYYY-MM`. */
 const lastOf = (month: string): Date => {
   const next = keyOf(addDays(Paging.pageStart(`${month}-01`), 31)).slice(0, 7);
   return addDays(Paging.pageStart(`${next}-01`), -1);
 };
 
-/** One card's Summary where it scrolls on. */
-export class SummaryRun {
+/** One card's List or Summary where it scrolls on. */
+export class DaysRun {
   private readonly _days: ListDays;
   private readonly _list = new MonthDays({
     root: () => this._host.renderRoot(),
-    parts: {
-      box: '.content-container',
-      days: ':scope > .summary-run > [data-day]',
-      top: ':scope > :is(.week-row-table, .month-separator-labeled, .day-table)',
-      name: 32,
-    },
+    parts: this._partsOf(),
     read: (day) => this._readDay(day),
     before: (day, count) => this._daysBefore(day, count),
     settled: (arrived) => this._settled(arrived),
     resized: () => this._host.requestUpdate(),
   });
 
-  constructor(private readonly _host: SummaryRunHost) {
+  constructor(private readonly _host: DaysRunHost) {
     this._days = new ListDays({ ..._host, requestUpdate: () => _host.requestMove() });
   }
 
@@ -167,6 +220,8 @@ export class SummaryRun {
   /** Where the card put the reader last, by identity, and whether a scroll has read a day since. */
   private _put: object = {};
   private _byHand = false;
+  /** How far into its day that is. */
+  private _into = 0;
   private _moved = false;
   private _onward: -1 | 1 = 1;
   /** What waits for its days: one thing at most, the last one asked for (`_goes`). */
@@ -182,10 +237,15 @@ export class SummaryRun {
   private _parts: ReadonlyMap<string, DrawnFrom> = new Map();
   /** The first day drawn and the last, by their dates, and how many are in view. */
   private _edges: readonly [string, string] | null = null;
-  private _view: number = RUN.first;
+  private _view = 0;
+  private _viewOf?: typeof IN_VIEW.lines | typeof IN_VIEW.days;
+  /** How many more than those beside them are drawn before and after, where the next ones are lower. */
+  private _more = [0, 0];
+  /** Whether anybody came to the card: no day is asked for before that none in view needs. */
+  private _isAwake = false;
   /** Whether more than those in view are drawn by now. */
   private _wide = false;
-  private _widens?: ReturnType<typeof setTimeout>;
+  private _widens: (() => void) | null = null;
   /** The dates in view as the heading was last drawn with them. */
   private _said = '';
   /** Whether the days are drawn anew, so that what was read in another layout may still be brought here. */
@@ -201,21 +261,47 @@ export class SummaryRun {
   /** A reader scrolls, and those days are to be the ones then in view: until focus next moves on at rest. */
   private _follows = false;
 
+  /** Where the days stand. */
+  private _partsOf(): DayParts {
+    const areLines = (): boolean => this._areLines;
+    return {
+      box: '.content-container',
+      days: ':scope > .days-run > [data-day]',
+      top: ':scope > :is(.week-row-table, .month-separator-labeled, .day-table)',
+      name: 32,
+      get bySteps() {
+        return areLines();
+      },
+    };
+  }
+
   //---------------------------------------------------------------------------
   // WHETHER IT RUNS
   //---------------------------------------------------------------------------
 
-  /** Whether the Summary scrolls on: in a height it is given, unless its limits count from a page's first day. */
+  /** Whether the days are a Summary's, of a line or two each. */
+  private get _areLines(): boolean {
+    return ViewConfig.summaryLines(this._host.config()) !== undefined;
+  }
+
+  /**
+   * Whether the days scroll on: in a height the card is given, unless its limits count from a page's first
+   * day. On a phone they end with the page, which hands a finger on to the dashboard, but at full size.
+   */
   get runs(): boolean {
+    return this._may && (!isPhone() || this._host.drawnFullSize());
+  }
+
+  /** The same, whatever the screen is. */
+  private get _may(): boolean {
     const host = this._host;
     const config = host.config();
     return (
-      ViewConfig.summaryLines(config) !== undefined &&
       host.effectiveView() === 'list' &&
       !host.dayIsOpen() &&
       ViewConfig.scrollsOn(config, 'list') &&
-      (host.holdsSectionsSlot() || host.inPanelView() || this._isSized(config)) &&
-      host.wantsNavigation() &&
+      (host.holdsSectionsSlot() || this._isSized(config) || this._hasScreen) &&
+      (this._areLines || this._isOneColumn) &&
       !ViewConfig.listCountsFromPage(
         ViewConfig.resolveEffectiveConfig(config, 'list'),
         (entry) => host.entryHidden(entry),
@@ -223,6 +309,17 @@ export class SummaryRun {
       ) &&
       this._boundless !== config
     );
+  }
+
+  /** Whether a dashboard's panel gives it the screen, which a List there takes only if its author says so. */
+  private get _hasScreen(): boolean {
+    return this._areLines && this._host.inPanelView();
+  }
+
+  /** Whether List draws its days one under another, without lanes. */
+  private get _isOneColumn(): boolean {
+    const lanes = this._host.listLaneMode();
+    return (lanes === null || lanes === 'list') && !this._host.columnsStand();
   }
 
   /** Whether the card's author gave it or its events area a height. */
@@ -255,9 +352,10 @@ export class SummaryRun {
     return this._going ?? this._read;
   }
 
-  /** Whether the card stands where it opens. */
+  /** Whether the card stands where it opens: a day of List's may be read on without leaving it. */
   get atStart(): boolean {
-    return this._indexOf(this._dayRead) === this._indexOf(this._home);
+    const isDay = this._indexOf(this._dayRead) === this._indexOf(this._home);
+    return isDay && (this._going !== null || this._areLines || this._list.into < READ_ON);
   }
 
   /** The day a switch to another view carries, or null on the first. */
@@ -345,6 +443,7 @@ export class SummaryRun {
       // Stopped by no hand (`_hand`), as where the card got another width on the way: put there at once.
       this._read = going;
       this._put = {};
+      this._into = 0;
       this._byHand = false;
     }
     if (going === null) this._host.leaveDatesUnsaid();
@@ -357,7 +456,7 @@ export class SummaryRun {
     this._follows = true;
     if (this._going === null) return;
     this._goes(null);
-    this._list.halt(ev.type === 'wheel');
+    this._list.halt(ev);
   };
 
   /**
@@ -390,6 +489,7 @@ export class SummaryRun {
     this._going = null;
     this._wish = wish;
     this._put = {};
+    this._into = 0;
     this._byHand = this._moved = false;
     this._onward = 1;
     this._edges = null;
@@ -433,11 +533,13 @@ export class SummaryRun {
     const edges = this._edges?.map((date) => this._indexOf(date));
     if (edges) this._drawn = { ...this._drawn, from: edges[0], until: edges[1] + 1 };
     if (!edges || edges[1] >= days.length || !this._isEnough(at)) {
+      if (edges) this._more = [0, 0];
       const beyond = this._wide ? Math.ceil(RUN.beyond * this._view) : 0;
+      const [before, after] = this._more;
       this._drawn = {
         ...this._drawn,
-        from: Math.max(0, at - beyond),
-        until: Math.min(days.length, at + this._view + Math.max(1, beyond)),
+        from: Math.max(0, at - beyond - before),
+        until: Math.min(days.length, at + this._view + Math.max(1, beyond) + after),
       };
     }
     const { from, until } = this._drawn;
@@ -456,9 +558,23 @@ export class SummaryRun {
    */
   draw(
     ring: (days: Types.EventsByDay[]) => Types.EventsByDay[],
-    context: SummaryRunContext,
+    context: DaysRunContext,
   ): TemplateResult {
     const { config, language, headingMonth } = context;
+    const areLines = this._areLines;
+    const inView = areLines ? IN_VIEW.lines : IN_VIEW.days;
+    if (this._viewOf !== inView) {
+      // List in the Summary's place, or the other way around, is another list on the same day.
+      this.rest();
+      this._view = inView.first;
+    }
+    this._viewOf = inView;
+    if (this._area && this._drawn && this._seen === null && this._area.clientHeight > 0) {
+      // As it was first drawn, the card's own box had no height yet: with the dates in view known now, the
+      // heading says them in this draw, and needs none of its own.
+      this._stand();
+      this._noteDates();
+    }
     if (this._area) this._list.beforeDraw();
     const held = this._host.focusedInCard();
     this._focused = held && this._area?.contains(held) ? held : null;
@@ -468,7 +584,7 @@ export class SummaryRun {
     const days = [...known.days];
     const isBare = days.length === 0 || this._indexOf(this._read) === days.length;
     const start = this._indexOf(this._home);
-    const dates = summaryDates(days, config, language, headingMonth, start);
+    const dates = areLines ? summaryDates(days, config, language, headingMonth, start) : undefined;
     const drawn = ring(days.slice(from, until));
     const note = (edge: RunEdge, day: Date, earlier: boolean) =>
       renderNote({ ...edge, day }, earlier, context);
@@ -478,24 +594,47 @@ export class SummaryRun {
     const shown = drawn.map((day, index) => {
       const at = from + index;
       const isLed = at === start && index > 0;
-      const of: DrawnFrom = [day, days[at - 1], dates[at].namesMonth, isLed];
+      const of: DrawnFrom = [day, days[at - 1], dates?.[at].namesMonth === true, isLed];
       const was = context.onlyMoved && this._parts.get(dayKey(day));
       parts.set(dayKey(day), of);
       if (was && was.every((each, nth) => each === of[nth])) return noChange;
-      return renderPart(day, days[at - 1], at === start, isLed, dates[at], context);
+      return renderPart(day, days[at - 1], at === start, isLed, dates?.[at], context);
     });
     this._parts = parts;
-    return html`<div class="summary-run">
-      <div class="summary-run-room" aria-hidden="true"><div>${loading}</div></div>
-      ${from === 0 && days.length > 0 ? note(known.before, known.first, true) : nothing}
-      ${repeat(drawn, dayKey, (_day, index) => shown[index])}
-      ${
-        until < days.length
-          ? nothing
-          : html`<div class="summary-run-end" data-day=${isBare ? stands : nothing}>
-              ${note(after, addDays(known.end, -1), false)}
-            </div>`
-      }
+    return html`<div class="days-run">
+        <div class="days-run-room" aria-hidden="true"><div>${loading}</div></div>
+        ${from === 0 && days.length > 0 ? note(known.before, known.first, true) : nothing}
+        ${repeat(drawn, dayKey, (_day, index) => shown[index])}
+        ${
+          until < days.length
+            ? nothing
+            : html`<div class="days-run-end" data-day=${isBare ? stands : nothing}>
+                ${note(after, addDays(known.end, -1), false)}
+              </div>`
+        }
+      </div>
+      ${this._wayBack(language)}`;
+  }
+
+  /** The way back to where the card opens, on one without a toolbar's, once somebody went from there. */
+  private _wayBack(language: string): TemplateResult | typeof nothing {
+    const host = this._host;
+    if (host.wantsNavigation() || host.isBeingEdited() || this.atStart) return nothing;
+    const now = new Date();
+    const home = { start: host.homeWindowStart(now), days: host.daysConfig().days_to_show };
+    return html`<div class="days-run-back">
+      <button
+        class="month-return"
+        type="button"
+        @pointerdown=${stopCardGesture}
+        @click=${(ev: Event) => {
+          stopCardGesture(ev);
+          host.turnHome();
+        }}
+      >
+        <span aria-hidden="true">${this._dayRead >= this._home ? '\u2191' : '\u2193'}</span>
+        ${Paging.homeButtonName(home, language, now)}
+      </button>
     </div>`;
   }
 
@@ -507,31 +646,25 @@ export class SummaryRun {
   sync(): void {
     const host = this._host;
     const area = host.renderRoot().querySelector<HTMLElement>('.content-container');
-    if (!this._drawn || !area?.querySelector(':scope > .summary-run')) return;
+    if (!this._drawn || !area?.querySelector(':scope > .days-run')) return;
     if (area.clientWidth > 0 && area.clientHeight < LEAST_PX) {
       this._refuse(area);
       return;
     }
     this._bind(area);
     this._fresh = false;
-    this._list.sync(this._byHand ? READ : null, this._put, this._drawn.stands);
-    this._list.even();
+    this._stand();
     this._say(area);
     // Under a scroll no fewer, so that a day that comes in doesn't draw them all anew.
     const { holds, scrolls } = this._list;
-    this._view = Math.max(scrolls ? this._view : RUN.least, holds);
-    if (!this._isEnough(this._indexOf(this._read))) host.requestMove();
+    this._view = Math.max(scrolls ? this._view : this._viewOf!.least, holds);
+    if (!this._isEnough(this._indexOf(this._read)) || this._isShort()) host.requestMove();
     this._keepFocus(area);
-    if (!this._wide && this._widens === undefined) {
-      this._widens = setTimeout(() => {
-        this._widens = undefined;
-        this._wide = true;
-        host.requestMove();
-      }, 0);
-    }
+    if (!this._wide) this._widens ??= afterPaint(() => this._widen());
     this._headDates();
-    // What is in view is painted before anything beside it is asked for.
-    if (!this._wide || host.isInitialLoad()) return;
+    // What is in view is painted before anything beside it is asked for, but for what is to be in view.
+    const isFull = this._indexOf(this._read) + this._view <= this._drawn.known.days.length;
+    if ((!this._wide && isFull) || host.isInitialLoad()) return;
     this._pay();
     this._ask();
     const page = this._settles() ? Paging.pageStart(this._read) : null;
@@ -540,6 +673,29 @@ export class SummaryRun {
     if (page && host.adoptPage(page)) this._page = host.pageShown();
     // A page that follows the reader is no other place to go.
     if (due) this._goes(this._going, due);
+  }
+
+  /**
+   * Whether the days drawn end too close by though there are more, as those after a long one are many to a
+   * screen; more of them are drawn then.
+   */
+  private _isShort(): boolean {
+    if (!this._wide) return false;
+    const { known, from, until } = this._drawn!;
+    const [above, below] = this._list.beyond;
+    const least = this._due ? RUN.beyond : RUN.spare;
+    const short = [from > 0 && above < least, until < known.days.length && below < least];
+    if (!short.includes(true)) return false;
+    this._more = this._more.map((count, side) => count + (short[side] ? this._view + 2 : 0));
+    this._edges = null;
+    return true;
+  }
+
+  /** Puts the days drawn where they stand. */
+  private _stand(): void {
+    const { stands } = this._drawn!;
+    this._list.sync(this._byHand ? READ : null, this._put, stands, false, this._into);
+    this._list.even();
   }
 
   /**
@@ -568,7 +724,7 @@ export class SummaryRun {
         room = card.offsetHeight - taken;
         style.height = height;
       } else {
-        card.classList.add('summary-runs');
+        card.classList.add('days-run-on');
         room = area.clientHeight;
         card.className = className;
       }
@@ -592,11 +748,34 @@ export class SummaryRun {
     this._area?.removeAttribute(GOES_ON);
     this._area = area;
     if (area) offRest.set(area, () => this._list.offRest);
+    for (const type of WAKES) this._card?.removeEventListener(type, this._wake);
+    this._card = this._isAwake ? null : (area?.closest('ha-card') ?? null);
+    for (const type of WAKES) this._card?.addEventListener(type, this._wake, { passive: true });
     area?.addEventListener('scroll', this._list.scrolled, { passive: true });
     area?.addEventListener('focusin', this._came);
     area?.addEventListener('focusout', this._left);
     for (const type of HANDS) area?.addEventListener(type, this._hand, { passive: true });
   }
+
+  /** Has those beside the days in view drawn as well. */
+  private _widen(): void {
+    this._widens?.();
+    this._widens = null;
+    this._wide = true;
+    this._host.requestMove();
+  }
+
+  /** Somebody is about to go somewhere, so the days around those in view are asked for. */
+  private readonly _wake = (): void => {
+    if (this._isAwake) return;
+    this._isAwake = true;
+    for (const type of WAKES) this._card?.removeEventListener(type, this._wake);
+    this._card = null;
+    this._widen();
+  };
+
+  /** What hears of them, while nobody has come yet. */
+  private _card: Element | null = null;
 
   /** The browser scrolls to what takes focus, which is no reader's scroll. */
   private readonly _came = (): void => {
@@ -625,8 +804,10 @@ export class SummaryRun {
       }
       for (const [day] of days)
         veil(day, this._tabs.has(day.dataset.day!) || day.contains(focused));
-      // The one rule outside the days (`monthRule`).
-      const rule = area.querySelector<HTMLElement>(':scope > .summary-run > .month-separator');
+      // The one rule outside the days (`ledRule`).
+      const rule = area.querySelector<HTMLElement>(
+        ':scope > .days-run > :is(.month-separator, .week-separator, .week-row-table, .separator)',
+      );
       if (rule) {
         const top = rule.offsetTop - area.scrollTop;
         veil(rule, top + rule.offsetHeight > 1 && top < area.clientHeight - 1);
@@ -641,13 +822,17 @@ export class SummaryRun {
    * days scroll, a new month draws it (`_readDay`).
    */
   private _headDates(): void {
-    if (this._list.scrolls) return;
+    if (!this._list.scrolls && this._noteDates()) this._host.requestUpdate();
+  }
+
+  /** Notes the days in view, and says whether they are others than the heading was drawn with. */
+  private _noteDates(): boolean {
     const range = this.daysInView;
     this._seen = range;
     const said = range ? `${keyOf(range.start)} ${range.days}` : '';
-    if (said === this._said) return;
+    if (said === this._said) return false;
     this._said = said;
-    this._host.requestUpdate();
+    return true;
   }
 
   /** What had focus and left the page with its day hands it to the days themselves. */
@@ -673,6 +858,8 @@ export class SummaryRun {
     const at = this._indexOf(this._read);
     const read = Paging.pageStart(this._read);
     const perDay = days.length / Math.max(1, getCalendarDayDiff(first, end)) / this._view;
+    // Those after a long one of List's may be many to a screen.
+    const view = Math.max(this._view, IN_VIEW.days.first);
     for (const direction of [this._onward, this._onward > 0 ? -1 : 1] as const) {
       const hurries = this._moved && direction === this._onward;
       const screens = hurries ? RUN.onward : RUN.behind;
@@ -683,7 +870,8 @@ export class SummaryRun {
       const isWished = this._wishes === direction && !this._awaitsPage;
       const isFar = past > RUN_LOADS.quiet && !isWished;
       const isShort = isWished && 'monthEnd' in this._wish!;
-      if (isShort || left < 0 || (left < screens * this._view && !isFar)) {
+      if (!this._isAwake && !this._moved && left >= 0) continue;
+      if (isShort || left < 0 || (left < screens * view && !isFar)) {
         this._days.extend(direction, perDay, hurries);
       }
     }
@@ -702,12 +890,36 @@ export class SummaryRun {
     );
   }
 
-  /** Lets go of the page as the Summary is no longer drawn; it stands where it did when it is again. */
+  /**
+   * Has the card drawn as its window becomes a phone's or stops being one, which its days end on.
+   *
+   * @param isDrawn - Whether the card draws its calendar now
+   */
+  watchScreen(isDrawn: boolean): void {
+    const hears = isDrawn && this._may;
+    if (hears) this._unwatch ??= onPhoneChange(() => this._host.requestUpdate());
+    else this._stopWatch();
+  }
+
+  private _unwatch?: () => void;
+
+  private _stopWatch(): void {
+    this._unwatch?.();
+    this._unwatch = undefined;
+  }
+
+  /** Lets go of everything as the card leaves the page. */
+  release(): void {
+    this._stopWatch();
+    this.rest();
+  }
+
+  /** Lets go of the page as the days are drawn otherwise; they stand where they did when they are again. */
   rest(): void {
     if (!this._area && !this._drawn) return;
     this._read = this._dayRead;
-    clearTimeout(this._widens);
-    this._widens = undefined;
+    this._widens?.();
+    this._widens = null;
     this._tabs = null;
     if (this._area) this._list.clear();
     this._list.leave();
@@ -811,7 +1023,15 @@ export class SummaryRun {
     if (this.atStart || !this._area) return null;
     // Where the card is on its way to, if it is.
     const day = this._drawn?.known.days[this._indexOf(this._dayRead)];
-    return day ? this._area.querySelector(`[data-day="${dayKey(day)}"] > .day-table tr`) : null;
+    const rows = day
+      ? [...this._area.querySelectorAll<HTMLElement>(`[data-day="${dayKey(day)}"] > .day-table tr`)]
+      : [];
+    const isIn = this._going === null && !this._areLines && this._list.into >= READ_ON;
+    const top = isIn ? this._area.scrollTop : -Infinity;
+    // The first whole one of a day read on, or its last.
+    return (
+      rows.find((row) => offsetIn(row, this._area!) >= top - 1) ?? rows[rows.length - 1] ?? null
+    );
   }
 
   /**
@@ -824,14 +1044,21 @@ export class SummaryRun {
   }
 
   /**
-   * Has the day of what was read in another layout stand at the top, as the days are drawn anew.
+   * Has the day of what was read in another layout stand at the top, as the days are drawn anew, and in a
+   * day of List's that very row.
    *
    * @param item - What was read, as drawn here, or something in its day
    */
   dayFirst(item: Element | null): void {
-    const day = item?.closest<HTMLElement>('.summary-run > [data-day]')?.dataset.day;
-    if (!this._fresh || !day || day === this._drawn?.stands) return;
+    const part = item?.closest<HTMLElement>('.days-run > [data-day]');
+    const day = part?.dataset.day;
+    if (!this._fresh || !day) return;
+    const row = this._areLines ? null : item!.closest<HTMLElement>('.day-table tr');
+    const isFirst = !row || row === row.parentElement?.firstElementChild;
+    const into = isFirst ? 0 : offsetIn(row, part!) - offsetIn(part!.lastElementChild!, part!);
+    if (day === this._drawn?.stands && into === 0) return;
     this._startAt(day);
+    this._into = into;
     this._host.requestUpdate();
   }
 
@@ -904,7 +1131,7 @@ export class SummaryRun {
       // Those a scroll still under way brought in as well.
       for (const day of seen) veil(day, true);
       const items = seen.flatMap((day) => [
-        ...day.querySelectorAll<HTMLElement>(`.summary-cell :is(${FOCUSABLE})`),
+        ...day.querySelectorAll<HTMLElement>(`:is(.summary-cell, .event) :is(${FOCUSABLE})`),
       ]);
       const first = items.find((item) => Helpers.isShown(item));
       if (!first) return false;
@@ -926,18 +1153,25 @@ export class SummaryRun {
 }
 
 /**
- * The rule of the month that begins with the day the card opens on, where the heading names it and the
- * day itself has none ({@link renderPart}). It comes in with the day before it and stands outside both,
- * so the day stays at the top as it was.
+ * What parts the day the card opens on from the one before it, which comes in with that one: that day
+ * begins as a page's first does, with no line over it. It stands outside both, so the day stays at the top
+ * as it was. Under what that day says over itself by then, its week's number or its month's name, there is
+ * nothing more to say but the month, where the toolbar named it and the day didn't.
  */
-function monthRule(
+function ledRule(
   before: Types.EventsByDay,
   day: Types.EventsByDay,
-  { config, language, hass, headingMonth }: SummaryRunContext,
+  own: ListDayLead['separator'],
+  { config, language, hass, headingMonth }: DaysRunContext,
 ): ListDayLead['separator'] {
+  const pair = [acrossYears(before, day), day];
+  if (own === nothing) {
+    const { separator, boundaryInfo } = listDayLead(pair, 1, config, language, hass);
+    return separator === nothing ? renderDaySeparator(config, before, boundaryInfo) : separator;
+  }
   if (!headingMonth) return nothing;
   const alone = { ...config, show_week_numbers: null, week_separator_width: '0px' };
-  return listDayLead([acrossYears(before, day), day], 1, alone, language, hass).separator;
+  return listDayLead(pair, 1, alone, language, hass).separator;
 }
 
 /** One day of the run, with the rule that parts it from the day before. */
@@ -946,19 +1180,20 @@ function renderPart(
   before: Types.EventsByDay | undefined,
   isStart: boolean,
   isLed: boolean,
-  date: ReturnType<typeof summaryDates>[number],
-  context: SummaryRunContext,
+  date: ReturnType<typeof summaryDates>[number] | undefined,
+  context: DaysRunContext,
 ): TemplateResult {
-  const { config, language, hass, eventsTappable, dayAdd, summary, headingMonth } = context;
+  const { config, language, hass, eventsTappable, dayAdd, summary, weather, headingMonth } =
+    context;
   // Where the card opens, with what a page's first day has, such as its week's number, and that for
   // good: a day before it that comes in later, in another week or month, changes nothing over it.
   const heading = headingMonth && new Date(day.timestamp);
   const lead = isStart
     ? listDayLead([day], 0, config, language, hass, heading)
     : listDayLead([before ? acrossYears(before, day) : day, day], 1, config, language, hass);
-  const rule = isLed && before ? monthRule(before, day, context) : nothing;
+  const rule = isLed && before ? ledRule(before, day, lead.separator, context) : nothing;
   return html`${rule}
-    <div class="summary-part" data-day=${dayKey(day)}>
+    <div class="days-part" data-day=${dayKey(day)}>
       ${lead.separator}
       ${renderDay(
         day,
@@ -966,7 +1201,7 @@ function renderPart(
         language,
         isStart ? undefined : before,
         lead.boundaryInfo,
-        undefined,
+        weather,
         hass,
         eventsTappable,
         dayAdd,

@@ -105,7 +105,7 @@ describe('weeks that scroll', () => {
 
   it('rest on whole weeks, whose first is the card’s page then and names the month all along', async () => {
     const card = await wide();
-    await scroll(card, 130, 0);
+    await scroll(card, 110, 0);
     expect(said(card)).toEqual(['November 2026', 'Nov 16 – Dec 13']);
     expect(card._pages.pageShown).toBeNull();
     await settle(card, REST);
