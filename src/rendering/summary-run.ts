@@ -150,6 +150,7 @@ export class SummaryRun {
       days: ':scope > .summary-run > [data-day]',
       top: ':scope > :is(.week-row-table, .month-separator-labeled, .day-table)',
       name: 32,
+      bySteps: true,
     },
     read: (day) => this._readDay(day),
     before: (day, count) => this._daysBefore(day, count),

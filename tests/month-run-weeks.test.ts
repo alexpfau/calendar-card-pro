@@ -75,7 +75,7 @@ describe('the weeks browsed by hand', () => {
   it('are named by the month most of them is in from the first move on, while the list stays', async () => {
     const card = await mount();
     const at = list(card).scrollTop;
-    await browse(card, 1.4, 0);
+    await browse(card, 1.2, 0);
     expect(words($(card, '.toolbar-month-text'))).toBe('November 2026');
     expect(words(chip(card))).toBe('↑ Back to calendar Wed, Nov 18');
     await settle(card, REST);
@@ -428,9 +428,9 @@ describe('the weeks browsed by hand', () => {
     await lower(80);
     expect([found(card), range()]).toEqual([['2026-11-23', 5], 'Nov 23 – Dec 27']);
     finger(track(card), 'touchstart', 1);
-    await browse(card, 0.3);
+    await browse(card, 0.2);
     await lower(46);
-    expect([track(card).scrollTop % 100, range()]).toEqual([30, 'Nov 23 – Dec 27']);
+    expect([track(card).scrollTop % 100, range()]).toEqual([20, 'Nov 23 – Dec 27']);
     finger(track(card), 'touchend', 1);
     await settle(card, REST);
     expect(range()).toBe('Nov 23 – Jan 3');
@@ -507,7 +507,7 @@ describe('the weeks browsed by hand', () => {
   it('stay where a hand has them as the card gets another height, and at midnight', async () => {
     const card = await mount();
     finger(track(card), 'touchstart', 1);
-    await browse(card, 9.3, 0);
+    await browse(card, 9.2, 0);
     const heading = () => words($(card, '.toolbar-month-text'));
     expect(heading()).toBe('January 2027');
     const at = track(card).scrollTop / 100;

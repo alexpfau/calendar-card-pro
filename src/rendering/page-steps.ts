@@ -141,9 +141,10 @@ export class PageSteps {
       this._turned = null;
       this._owed = 0;
     }
+    const area = this._area;
+    if (area && this._host.isConnected()) this._scroll.watch(area);
     if (this._isAway || !this._host.isConnected()) return;
     this._scroll.keep();
-    const area = this._area;
     if (this._turned && area) {
       // Until every calendar has answered its end moves on.
       if (!this._host.pagePartial()) this._turned = null;
@@ -230,6 +231,7 @@ export class PageSteps {
     return {
       days,
       top: computedPx(area.style.getPropertyValue(PINNED_HEAD_HEIGHT_PROPERTY)),
+      bySteps: ViewConfig.summaryLines(this._host.config()) !== undefined,
     };
   }
 }

@@ -5,8 +5,11 @@
 
 import { prefersReducedMotion } from '../utils/media';
 
-/** The curve by the part of the time that is over, close to the one the weeks slide on (`month-track.ts`). */
-const eased = (part: number): number => 1 - (1 - part) ** 3.5;
+/** How steeply it begins, by the way it goes over the time it takes. */
+export const STEEP = 3.5;
+
+/** The curve by the part of the time that is over, close to `LANDING_CURVE`. */
+const eased = (part: number): number => 1 - (1 - part) ** STEEP;
 
 /**
  * Scrolls a box, or puts it there at once for who wants less motion.
