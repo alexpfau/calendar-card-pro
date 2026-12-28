@@ -219,12 +219,12 @@ function addButtonOf(toolbar: Omit<HeaderToolbar, 'labeled'>): AddEventButton | 
 export interface TodosButton {
   /** Pressed while the sidebar, or the To-dos view's rail, shows. */
   pressed: boolean;
-  /** "To-do lists", and ", 2 overdue" while the dot shows. */
+  /** "To-do lists". */
   name: string;
   /** The id of the region it shows and hides. */
   controls: string;
-  /** While the sidebar is closed and a shown list holds an overdue to-do. */
-  overdue?: boolean;
+  /** Overdue to-dos in words, which it says and marks with a dot, where it is what does. */
+  overdue?: string;
   /** True while the card is being edited: drawn, and pressing it does nothing. */
   inert: boolean;
   onActivate: () => void;
@@ -276,7 +276,7 @@ export interface ViewSwitcher {
    * layout, so it has no menu and never collapses.
    */
   fixed?: boolean;
-  /** Overdue to-dos in words, which the To-do entry beside the pill says and marks with a dot. */
+  /** Overdue to-dos in words, which the To-do entry says and marks with a dot, where it does. */
   overdue?: string;
   onSelect: (view: View, side?: SwitchSide) => void;
   /**
@@ -880,9 +880,19 @@ function renderStartGroup(toolbar: HeaderToolbar): unknown {
 type Keyed = [string, TemplateResult | typeof nothing];
 
 /**
+ * The name of a control that opens the to-dos: its own, and the overdue ones it says.
+ *
+ * @param name - Its name
+ * @param overdue - The overdue to-dos in words, where it is what says them
+ * @returns "To-do", or "To-do, 2 overdue"
+ */
+const withOverdue = (name: string, overdue: string | undefined): string =>
+  overdue === undefined ? name : `${name}, ${overdue}`;
+
+/**
  * Render `◧`, the to-do sidebar's button: the toolbar's round command with a docked-sidebar
  * glyph, mirrored on a right-to-left dashboard, pressed while the sidebar shows, with the
- * filter's dot while a shown list holds an overdue to-do and the sidebar is closed.
+ * filter's dot while it is what says the overdue to-dos.
  *
  * @param button - Button description from the card
  * @returns The button
@@ -892,11 +902,12 @@ function renderTodosButton(button: TodosButton): TemplateResult {
     ev.stopPropagation();
     if (!button.inert) button.onActivate();
   };
+  const name = withOverdue(button.name, button.overdue);
   return html`<button
     type="button"
     class=${`toolbar-button todos-button${button.pressed ? ' pressed' : ''}${button.overdue ? ' overdue' : ''}`}
-    aria-label=${button.name}
-    title=${button.name}
+    aria-label=${name}
+    title=${name}
     aria-expanded=${button.pressed ? 'true' : 'false'}
     aria-controls=${button.controls}
     @pointerdown=${stopCardGesture}
@@ -1152,39 +1163,59 @@ function renderViewSwitcher(switcher: ViewSwitcher, labeled: boolean): TemplateR
     @pointerdown=${(ev: PointerEvent) => swipeView(ev, switcher)}
     @click=${stopCardGesture}
   >
-    ${switcher.views.map((option) => {
-      const pressed = option.view === switcher.selected;
-      const className = [
-        'view-switcher-segment',
-        pressed ? 'selected' : '',
-        labeled ? '' : 'icon-only',
-        // The hairline before To-dos, which sets it apart from the layouts at no width.
-        option.view === 'todos' ? 'todos-entry' : '',
-      ]
-        .filter((cls) => cls !== '')
-        .join(' ');
-      const onClick = (ev: Event) => {
-        ev.stopPropagation();
-        switcher.onSelect(option.view, switcherSide(ev.currentTarget));
-      };
-
-      return html`<button
-        type="button"
-        class=${className}
-        data-view=${option.view}
-        aria-pressed=${pressed ? 'true' : 'false'}
-        aria-label=${labeled ? nothing : option.label}
-        title=${labeled ? nothing : option.label}
-        @click=${onClick}
-      >
-        ${
-          labeled
-            ? html`<span class="toolbar-button-label">${option.label}</span>`
-            : renderEntryPictogram(option)
-        }${pressed ? SURFACE_PROBES : nothing}
-      </button>`;
-    })}
+    ${switcher.views.map((option) => renderSegment(switcher, option, labeled))}
   </div>`;
+}
+
+/**
+ * Render one entry of the switcher as a segment of its track: every entry of the switcher in full,
+ * or To-do beside the pill of a collapsed one. To-do says the overdue to-dos and carries their dot,
+ * in a word's segment as in a pictogram's, where it is what does; the dot takes no room.
+ *
+ * @param switcher - Switcher description from the card
+ * @param option - The entry
+ * @param labeled - Whether it is drawn as its word
+ * @returns The segment
+ */
+function renderSegment(
+  switcher: ViewSwitcher,
+  option: ViewOption,
+  labeled: boolean,
+): TemplateResult {
+  const pressed = option.view === switcher.selected;
+  const todos = option.view === 'todos';
+  const overdue = todos ? switcher.overdue : undefined;
+  const name = labeled && overdue === undefined ? nothing : withOverdue(option.label, overdue);
+  const className = [
+    'view-switcher-segment',
+    pressed ? 'selected' : '',
+    labeled ? '' : 'icon-only',
+    // The hairline before To-dos, which sets it apart from the layouts at no width.
+    todos ? 'todos-entry' : '',
+    overdue === undefined ? '' : 'overdue',
+  ]
+    .filter((cls) => cls !== '')
+    .join(' ');
+  const onClick = (ev: Event) => {
+    ev.stopPropagation();
+    switcher.onSelect(option.view, switcherSide(ev.currentTarget));
+  };
+
+  return html`<button
+    type="button"
+    class=${className}
+    data-view=${option.view}
+    aria-pressed=${pressed ? 'true' : 'false'}
+    aria-label=${name}
+    title=${name}
+    @click=${onClick}
+  >
+    ${
+      labeled
+        ? html`<span class="toolbar-button-label">${option.label}</span>`
+        : renderEntryPictogram(option)
+    }${pressed ? SURFACE_PROBES : nothing}
+  </button>`;
 }
 
 /** Swipe through the offered order, even when the track has folded into a menu button. */
@@ -1457,12 +1488,6 @@ const popupWhile = directive(
 function renderSplitSwitcher(switcher: ViewSwitcher, todos: ViewOption): TemplateResult {
   const showing = switcher.selected === 'todos';
   const layout = switcher.layout ?? switcher.selected;
-  const overdue = showing ? undefined : switcher.overdue;
-  const name = overdue === undefined ? todos.label : `${todos.label}, ${overdue}`;
-  const onClick = (ev: Event) => {
-    ev.stopPropagation();
-    switcher.onSelect('todos', switcherSide(ev.currentTarget));
-  };
   return html`<div
     class=${showing ? 'view-switcher split returns' : 'view-switcher split'}
     role="group"
@@ -1478,17 +1503,7 @@ function renderSplitSwitcher(switcher: ViewSwitcher, todos: ViewOption): Templat
         pillPressed: showing ? 'false' : 'true',
       },
       showing,
-    )}<button
-      type="button"
-      class=${`view-switcher-segment icon-only todos-entry${showing ? ' selected' : ''}${overdue === undefined ? '' : ' overdue'}`}
-      data-view="todos"
-      aria-pressed=${showing ? 'true' : 'false'}
-      aria-label=${name}
-      title=${name}
-      @click=${onClick}
-    >
-      ${renderEntryPictogram(todos)}${showing ? SURFACE_PROBES : nothing}
-    </button>
+    )}${renderSegment(switcher, todos, false)}
   </div>`;
 }
 

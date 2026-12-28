@@ -97,7 +97,8 @@ export const todoSeamStyles: CSSResult = css`
     transform: scaleX(-1);
   }
 
-  /* On ◧, and where a narrow card has no ◧ on the To-do half of its folded switcher. */
+  /* On whatever opens the to-dos: ◧, or the switcher's To-do where no ◧ is drawn, in every form it
+     takes. Out of the flow, so a word's segment is as wide with it as without. */
   .todos-button.overdue::after,
   .view-switcher-segment.overdue::after {
     content: '';

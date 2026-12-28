@@ -70,8 +70,8 @@ export interface SwitcherHost {
   settleShown(): void;
   /** Whether viewers can bring a view on screen. */
   offersView(view: Types.EffectiveView): boolean;
-  /** "2 overdue", where no other part of the card says so. */
-  overdueUnsaid(): string | undefined;
+  /** "2 overdue", where To-do is what says so (`CalendarCardPro._overdueOn`). */
+  overdueOnEntry(): string | undefined;
   /** Whether the editor lets its preview switch layouts, and the one it draws. */
   previewCanSwitch(): boolean;
   previewLayout(): Types.EffectiveView;
@@ -145,6 +145,7 @@ export class SwitcherController {
       currentName: translations.layoutCurrent.replace('{view}', () => label),
       inert: this._host.isBeingEdited(),
       fixed: true,
+      overdue: this._host.overdueOnEntry(),
       onSelect: (view, side) => {
         const todos = view === 'todos';
         if (!this._host.isBeingEdited() && todos !== this._host.showsTodos()) {
@@ -284,7 +285,7 @@ export class SwitcherController {
       name: translations.layout,
       currentName: translations.layoutCurrent.replace('{view}', () => current),
       inert: this._host.isBeingEdited() && !this._host.previewCanSwitch(),
-      overdue: this._host.overdueUnsaid(),
+      overdue: this._host.overdueOnEntry(),
       onSelect: (view, side) => this._chooseEntry(view, side),
       onReturn: (side) => this._host.showTodosBody(false, side),
     };
