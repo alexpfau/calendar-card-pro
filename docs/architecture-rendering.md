@@ -174,7 +174,8 @@ the warning names a fault to fix.
   that answers a tap in any of them. The order of `PIECES` is the cascade, and a
   view may have several: List's day table and date column come before the shared rules for what a day
   draws, which refine them, and each view's main piece comes after. A new piece needs its place
-  chosen. **`accent-text.ts`** pairs each
+  chosen. A selector with `:has()` never shares a list with one that does without: Chrome before 105 drops
+  the whole rule for it, so each has a rule of its own (`tests/has-selector-lists.test.ts`). **`accent-text.ts`** pairs each
   color the `accent` sentinel governs with its custom property and imports no CSS, so the editor can
   read it.
 
@@ -318,8 +319,6 @@ where that is see-through, as the menus are (`surface.ts`).
   under List in columns and the way back over a wide month's weeks, is opaque by itself, in
   CSS alone: the card's background over the page's color over black or white, whichever the theme's text can be
   read on. A new one joins the three in `styles/pinned.ts`.
-- **`:has()` never shares a list with other selectors here**: a browser without it drops the whole
-  rule, and every pinned row its ground.
 - **Two pixels past a row a fade begins at** (`PINNED_REACH`). The row's foot and the mask's edge are
   each rounded to the screen's pixels, up to two apart, and what scrolls would show unfaded between
   them. A new pinned row with a fade under it takes this too, and tells the fade its height with
