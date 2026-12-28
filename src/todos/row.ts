@@ -23,7 +23,7 @@ import {
 } from './people';
 import { checkoffText } from './popover';
 import { ringMarks } from './ring';
-import { bodyAt } from './row-body';
+import { beginPress, endPress, isRowsClick } from './row-body';
 import type { Session } from './session';
 import { dueText } from './text';
 import type { TodoPopoverSession } from '../interaction/popover-model';
@@ -319,8 +319,10 @@ export function rowTemplate(
       }
       <div
         class=${row.checkable ? 'todo-body' : 'todo-body todo-body-whole'}
+        @pointerdown=${beginPress}
+        @pointerup=${endPress}
         @click=${(ev: MouseEvent) => {
-          if (bodyAt(ev.target)) open(ev.currentTarget as Element, ev);
+          if (isRowsClick(ev)) open(ev.currentTarget as Element, ev);
         }}
       >
         <button

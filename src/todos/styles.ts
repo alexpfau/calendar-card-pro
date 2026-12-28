@@ -1870,16 +1870,23 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       overflow: clip;
     }
 
-    /* WebKit draws a link that ends cut text after the ellipsis, over the last line's words. A
-       zero-width space after the notes is what ends them, so they are cut as notes without one. */
-    div.todo-body .todo-notes:not(.todo-note-lines)::after {
-      content: '\\200B';
-    }
-
     /* A link the keyboard is on shows whole, though its lines were cut (as an event's does). */
     .todo-notes:has(> .event-link:focus-visible) {
       -webkit-line-clamp: none;
       line-clamp: none;
+    }
+
+    /* Its ring stands out past its words, and past the box where they begin or end it. */
+    .todo-notes:has(.event-link:focus-visible),
+    .todo-note-line:has(> .event-link:focus-visible) {
+      overflow: visible;
+    }
+
+    /* The mask that fades the body beside the (i) hides what stands out of it, so the body starts
+       before the ring does. No word moves. */
+    div.todo-body:has(.event-link:focus-visible) {
+      margin-inline-start: -3px;
+      padding-inline-start: 3px;
     }
 
     .todo-note-line:has(> .event-link:focus-visible) {

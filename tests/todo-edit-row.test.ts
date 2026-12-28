@@ -1154,6 +1154,82 @@ describe('a web address in a to-do’s notes', () => {
     await settle([card]);
     expect(card.shadowRoot!.activeElement).toBe(linksIn(row(card, CHORES, 'p1'))[0]);
   });
+
+  it('keeps its focus on the same address, whatever comes before it', async () => {
+    const { at, card } = await linked();
+    const [a, b, c] = ['a', 'b', 'c'].map((name) => `https://example.org/${name}`);
+    const drawn = () => row(card, CHORES, 'p1')!;
+    const held = () => card.shadowRoot!.activeElement;
+    const push = async (description: string, first = false) => {
+      const plumber = pushed('p1', 'Call the plumber', { description });
+      at.fake.push(CHORES, first ? [plumber, CHORE_ITEMS[0]] : [CHORE_ITEMS[0], plumber]);
+      await settle([card]);
+    };
+    await push(`See ${a} and ${b}, or ${a}`);
+    linksIn(drawn())[1].focus();
+    await push(`See ${a} and ${b}, or ${a}`, true);
+    expect([held()?.getAttribute('href'), held()]).toEqual([b, linksIn(drawn())[1]]);
+    // One put in before it takes its place in the notes, and with it the link it was.
+    await push(`Not ${c}: see ${a} and ${b}, or ${a}`, true);
+    expect([held()?.getAttribute('href'), held()]).toEqual([b, linksIn(drawn())[2]]);
+    // Of two links to one address, the one it was on.
+    linksIn(drawn())[3].focus();
+    await push(`See ${a} and ${b}, or ${a}`);
+    expect(held()).toBe(linksIn(drawn())[2]);
+    // Gone, the row has it, as a row with a link and as one without.
+    await push(`See ${b}`);
+    expect(held()).toBe(drawn().querySelector('.todo-press'));
+    linksIn(drawn())[0].focus();
+    await push('Nothing to see');
+    expect(held()).toBe(drawn().querySelector('button.todo-body'));
+  });
+
+  it('leaves room around it for the keyboard’s ring', () => {
+    // Each box around a link cuts what stands out of it, the body by its mask.
+    const all = declarations(todoStyles(css).cssText);
+    const set = (selector: string, property: string) =>
+      all.find((each) => each.selectors.includes(selector) && each.property === property)?.value;
+    const on = '.event-link:focus-visible';
+    expect(set(`.todo-notes:has(${on})`, 'overflow')).toBe('visible');
+    expect(set(`.todo-note-line:has(> ${on})`, 'overflow')).toBe('visible');
+    const body = `div.todo-body:has(${on})`;
+    const [out, back] = ['margin-inline-start', 'padding-inline-start'].map((property) =>
+      parseFloat(set(body, property)!),
+    );
+    expect(out).toBeLessThanOrEqual(-2);
+    expect(out + back).toBe(0);
+  });
+
+  it('gives the row no press that began or ended on it', async () => {
+    for (const [list, uid] of [
+      [CHORES, 'p1'],
+      [LOCKED, 'l1'],
+    ]) {
+      const { card } = await linked(`list:${list}`);
+      const drawn = row(card, list, uid)!;
+      const link = linksIn(drawn)[0];
+      const [title, notes] = ['.todo-title', '.todo-notes'].map((part) =>
+        drawn.querySelector(part)!,
+      );
+      // A browser clicks what holds both ends of the press.
+      const press = async (from: Element, to: Element, on: Element) => {
+        const init = { bubbles: true, composed: true, pointerId: 4, isPrimary: true, button: 0 };
+        from.dispatchEvent(new PointerEvent('pointerdown', init));
+        to.dispatchEvent(new PointerEvent('pointerup', init));
+        on.dispatchEvent(new MouseEvent('click', { ...init, detail: 1 }));
+        await settle([card]);
+        return editRow(card) !== null || requests.length > 0;
+      };
+      expect(await press(link, notes, notes), list).toBe(false);
+      expect(await press(link, title, drawn.querySelector('.todo-body')!), list).toBe(false);
+      expect(await press(notes, link, notes), list).toBe(false);
+      // A press the browser took back clicks nothing, and leaves the next one, or a key's, alone.
+      link.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+      expect(await press(notes, notes, notes), list).toBe(true);
+      card.remove();
+      requests.length = 0;
+    }
+  });
 });
 
 describe('where a press puts the caret (`caretOffset`)', () => {
