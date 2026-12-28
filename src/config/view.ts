@@ -30,8 +30,9 @@ import {
 import { HA_CARD_KEYS, UI } from './constants';
 import * as Types from './types';
 import { DRAWN_VIEWS, VIEWS } from './views';
-import { addDays, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
+import { addDays, getCalendarDayDiff, getLocalDateKey, nextNoon } from '../utils/dates';
 import * as EntityColors from '../utils/entity-colors';
+import { NEXT_DAY_AT, isNextDayAt, nextDayMinute, resolveBand } from '../utils/grid-hours';
 import * as Helpers from '../utils/helpers';
 import * as Lanes from '../utils/lanes';
 import * as Logger from '../utils/logger';
@@ -229,6 +230,7 @@ export const TIME_GRID_ONLY_KEYS = [
   'min_days_fallback',
   'start_time',
   'end_time',
+  'next_day_at',
   'slot_minutes',
   'weekend_background_color',
   'today_background_color',
@@ -1158,6 +1160,7 @@ export const TIME_GRID_DEFAULTS = {
 
   start_time: '07:00',
   end_time: '22:00',
+  next_day_at: NEXT_DAY_AT.midnight,
   slot_minutes: 60,
   weekend_background_color: 'color-mix(in srgb, var(--primary-text-color) 4%, transparent)',
   today_background_color: 'transparent',
@@ -1374,6 +1377,8 @@ export function normalizeTimeGridValue(
     return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
   }
 
+  if (key === 'next_day_at') return isNextDayAt(value) ? value : fallback;
+
   // Times are validated as a pair, not individually — see the docblock.
   if (key === 'start_time' || key === 'end_time') {
     // Keep numeric input editable but invalid; replacing it with one endpoint's
@@ -1424,6 +1429,24 @@ export function resolveTimeGridOption<K extends keyof typeof TIME_GRID_DEFAULTS>
   }
 
   return TIME_GRID_DEFAULTS[key] as TimeGridOptionValue<K>;
+}
+
+/**
+ * The minute of the day from which Grid starts with the next day (`next_day_at`).
+ *
+ * @param config - Merged configuration, defaults already applied
+ * @returns The minute, or null where it does at midnight, as every other layout
+ */
+export function gridNextDayMinute(config: Types.Config): number | null {
+  const at = resolveTimeGridOption(config, 'next_day_at');
+  if (at === NEXT_DAY_AT.midnight) return null;
+  return nextDayMinute(
+    at,
+    resolveBand(
+      resolveTimeGridOption(config, 'start_time'),
+      resolveTimeGridOption(config, 'end_time'),
+    ),
+  );
 }
 
 /**
@@ -1596,7 +1619,7 @@ export const SUMMARY_LINES: ReadonlyArray<Types.SummaryLines> = [1, 2, 3, 0];
 
 /**
  * The rule a month's name stands on where its author draws none: a Summary's, and a Column List's where
- * no date says which year it is. As quiet as the rules between a Column List's columns.
+ * no date says which year it is. A hairline in the divider's color, with the name in secondary text.
  */
 export const QUIET_MONTH_RULE = {
   month_separator_label: true,
@@ -4827,7 +4850,23 @@ export function loadConfig(
 ): Types.Config {
   const days = loadedDaysToShow(config);
   const views = reachableViews(config);
+  // Where Grid starts with the next day before midnight, home reaches as far as it will tomorrow, all
+  // day long: what Grid then shows is there, and nothing is asked for at that moment.
+  const nextEnd =
+    home && views.includes('grid') && gridNextDayMinute(config) !== null
+      ? getTimeWindow(days, config.start_date, firstDayOfWeek, nextNoon(now)).end
+      : null;
   if (!views.includes('month')) {
+    if (nextEnd !== null) {
+      const { start, end } = getTimeWindow(days, config.start_date, firstDayOfWeek, now);
+      const load = {
+        ...config,
+        days_to_show: getCalendarDayDiff(start, nextEnd > end ? nextEnd : end),
+      };
+      // Named by the window as configured, as a month's is: a week reaches further on its last day.
+      loadIdentities.set(load, { startDate: config.start_date, days, variant: '+next' });
+      return load;
+    }
     return !Number.isFinite(days) || days === config.days_to_show
       ? config
       : { ...config, days_to_show: days };
@@ -4851,7 +4890,8 @@ export function loadConfig(
   const monthEnd = wholeMonth ? addDays(monthRows, MONTH_DAYS) : weeksEnd;
   const rowsEnd = getCalendarDayDiff(weeksEnd, monthEnd) > 0 ? monthEnd : weeksEnd;
   const from = others && getCalendarDayDiff(window.start, rows) > 0 ? window.start : rows;
-  const until = others && getCalendarDayDiff(rowsEnd, window.end) > 0 ? window.end : rowsEnd;
+  const end = nextEnd !== null && nextEnd > window.end ? nextEnd : window.end;
+  const until = others && getCalendarDayDiff(rowsEnd, end) > 0 ? end : rowsEnd;
 
   const load = {
     ...config,
@@ -4868,7 +4908,7 @@ export function loadConfig(
     loadIdentities.set(load, {
       startDate: config.start_date,
       days: others ? days : pageDays,
-      variant: `_month${others ? '' : 'only'}${firstDayOfWeek}${weeks}`,
+      variant: `_month${others ? '' : 'only'}${firstDayOfWeek}${weeks}${nextEnd === null ? '' : '+next'}`,
     });
   }
   return load;

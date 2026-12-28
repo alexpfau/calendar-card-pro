@@ -66,7 +66,7 @@ export class Sideways {
   readonly fades = () =>
     fadeEdges({
       axis: 'x',
-      pins: () => ({ lead: LEAD }),
+      pins: () => ({ lead: LEAD, cutEnd: this._across?.room }),
       says: '.year-planner',
       follows: this._brings,
     });
@@ -169,8 +169,7 @@ export class Sideways {
     const view = this._view(element);
     const left = Math.max(0, DATES * across.day - view - at);
     const first = Math.ceil((at + Math.min(at, LEAD) - 1) / across.day) + 1;
-    // What follows the 31st fades like a day, so the fade is measured from where the scroller ends.
-    const last = Math.floor((at + element.clientWidth - Math.min(left, FADE) + 1) / across.day);
+    const last = Math.floor((at + view - Math.min(left, FADE) + 1) / across.day);
     return [first, Math.max(first, Math.min(DATES, last))];
   }
 
