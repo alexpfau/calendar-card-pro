@@ -33,17 +33,16 @@ export function fromFirstFrame(motion: Animation): void {
   motion.pause();
   let first: number | null = null;
   let late: ReturnType<typeof setTimeout> | undefined;
-  let frame: number | undefined;
   const now = () => document.timeline?.currentTime as number | null | undefined;
-  /** Lets go of the wait: it is over, or the motion canceled before it was. */
+  /** Whether it is still to start: canceled meanwhile, it stays so, and a frame asked for does nothing. */
+  const waits = () => motion.playState === 'paused';
   const rest = () => {
     if (late !== undefined) clearTimeout(late);
-    if (frame !== undefined) cancelAnimationFrame(frame);
-    late = frame = undefined;
+    late = undefined;
   };
   const start = () => {
     rest();
-    if (motion.playState !== 'paused') return;
+    if (!waits()) return;
     const at = now();
     // Less motion may have been asked for since.
     if (wantsLess()) motion.finish();
@@ -55,12 +54,10 @@ export function fromFirstFrame(motion: Animation): void {
   late = setTimeout(() => {
     late = setTimeout(start, TIMING.FIRST_FRAME_WAIT);
   }, TIMING.FIRST_FRAME_WAIT);
-  frame = requestAnimationFrame(() => {
+  requestAnimationFrame(() => {
+    if (!waits()) return;
     first = now() ?? null;
-    frame = requestAnimationFrame(() => {
-      frame = undefined;
-      start();
-    });
+    requestAnimationFrame(start);
   });
   motion.finished?.then(rest, rest);
 }
