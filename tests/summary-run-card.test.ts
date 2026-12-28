@@ -413,6 +413,9 @@ describe('what changes around the reader', () => {
   /** Another height for the events area, as a window or a slot gives it. */
   const grow = async (card: Card, height: number) => {
     size.area = height;
+    // The browser moves the days up at once, and may say so before anything hears of the height.
+    void area(card).scrollTop;
+    await new Promise((resolve) => setTimeout(resolve, 2));
     resized();
     await settle(card, 20);
   };
@@ -420,10 +423,10 @@ describe('what changes around the reader', () => {
   it('stays on its day in a taller card, as the browser would move it up', async () => {
     size.area = 120;
     const card = await mount();
-    await grow(card, 900);
+    await grow(card, 2400);
     expect(inView(card)['2026-06-17']).toBe(0);
     // As many days as it holds now, and more under them.
-    expect(Object.keys(inView(card)).length).toBeGreaterThan(20);
+    expect(Object.keys(inView(card))).toHaveLength(60);
     await settle(card, SETTLED);
     expect(inView(card)['2026-06-17']).toBe(0);
     expect(card._pages.pageRequested).toBeNull();

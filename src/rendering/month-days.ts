@@ -329,6 +329,8 @@ export class MonthDays {
   }
 
   private _note(box: HTMLElement): void {
+    // Whichever hears of it first: a scroll the browser made for it, or the observer.
+    if (this._tall[0] > 0 && box.clientHeight !== this._tall[0]) this._host.resized?.();
     this._tall = [box.clientHeight, box.scrollHeight];
   }
 
@@ -721,10 +723,8 @@ export class MonthDays {
     const run = box?.firstElementChild;
     if (!box || !run || typeof ResizeObserver === 'undefined') return;
     this._watch ??= new ResizeObserver(() => {
-      const isTaller = box.clientHeight !== this._tall[0];
       if (this._hidden) this.sync(...this._hidden);
       else this._keep();
-      if (isTaller) this._host.resized?.();
     });
     this._watch.observe(box);
     this._watch.observe(run);
