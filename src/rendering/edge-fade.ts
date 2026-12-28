@@ -89,6 +89,8 @@ export interface FadePins {
   readonly lead?: number;
   /** The same at its inline end: the room after the last whole column in view. */
   readonly trail?: number;
+  /** The same while a key has something focused in it, whose ring the fade would pale. */
+  readonly trailFocused?: number;
   /**
    * The room what is scrolled into view keeps from the top besides the fade: `top`, unless what
    * scrolls keeps it by a scroll margin of its own.
@@ -184,10 +186,46 @@ interface Measured {
   /** How long a fade is at most at its inline start and end, or Infinity where nothing says. */
   readonly lead: number;
   readonly trail: number;
+  readonly trailFocused: number;
   readonly footSays: boolean;
   /** The scroll bars it draws beside its content: the upright one's width, the level one's height. */
   readonly barX: number;
   readonly barY: number;
+}
+
+/**
+ * A region but for a strip at either side, where nothing is drawn: without its scroll bars, which stand
+ * at the far side of a strip or run under both.
+ *
+ * @param cut - How wide each strip is, the left one first
+ * @param bars - How wide the upright scroll bar is at either side, 0 for the one without
+ * @param level - How high the level one is
+ * @returns The shape, or nothing where no strip is cut
+ */
+function uncut(
+  cut: readonly [number, number],
+  bars: readonly [number, number],
+  level: number,
+): string {
+  if (!cut[0] && !cut[1]) return '';
+  const end = (length: number) => (length ? `calc(100% - ${px(length)})` : '100%');
+  const [left, right] = [px(cut[0] + bars[0]), end(cut[1] + bars[1])];
+  const [barLeft, barRight, foot] = [px(bars[0]), end(bars[1]), end(level)];
+  const corners = [
+    [left, '0px'],
+    [right, '0px'],
+    [right, foot],
+    [barRight, foot],
+    [barRight, '0px'],
+    ['100%', '0px'],
+    ['100%', '100%'],
+    ['0px', '100%'],
+    ['0px', '0px'],
+    [barLeft, '0px'],
+    [barLeft, foot],
+    [left, foot],
+  ];
+  return `polygon(${corners.map((corner) => corner.join(' ')).join(', ')})`;
 }
 
 /** Where more waits past the regions that say so on one element, as one inside another does. */
@@ -412,6 +450,7 @@ class Region {
       cutEnd,
       lead: stays.lead ?? Infinity,
       trail: stays.trail ?? Infinity,
+      trailFocused: Math.min(stays.trail ?? Infinity, stays.trailFocused ?? Infinity),
       footSays: stays.footSays ?? false,
       barX: Math.max(0, element.offsetWidth - element.clientWidth),
       barY: Math.max(0, element.offsetHeight - element.clientHeight),
@@ -596,6 +635,7 @@ class Region {
         wait.left = m.rtl ? m.maxX - from : from;
         wait.right = m.maxX - wait.left;
       }
+      const focused = this._roomX !== Infinity;
       for (const side of SIDES) {
         if (wait[side] <= EDGE_TOLERANCE || this._held) continue;
         const most =
@@ -607,7 +647,7 @@ class Region {
             ? Math.min(m.before ?? Infinity, offRest.get(this._element)?.() ?? Infinity)
             : side === 'bottom'
               ? (m.after ?? Infinity)
-              : m[(side === 'right') === m.rtl ? 'lead' : 'trail'];
+              : m[(side === 'right') === m.rtl ? 'lead' : focused ? 'trailFocused' : 'trail'];
         long[side] = Math.min(wait[side], most, kept);
       }
     }
@@ -674,7 +714,10 @@ class Region {
     }
   };
 
-  /** Masks the region, or takes its mask away where no edge fades. */
+  /**
+   * Masks the region, or takes its mask away where no edge fades. What it cuts is clipped as well: a mask
+   * hides what stands there and leaves it to be pressed.
+   */
   private _mask(
     m: Measured | null,
     long: Readonly<Record<Side, number>>,
@@ -684,6 +727,7 @@ class Region {
     const places: string[] = [];
     const sizes: string[] = [];
     const joins: string[] = [];
+    let clip = '';
     const layer = (image: string, place = '0 0', size = '100% 100%', join = 'add') => {
       layers.push(image);
       places.push(place);
@@ -695,10 +739,10 @@ class Region {
       // Right to left the upright scroll bar stands at the left, before the gradient's first side.
       const barLeft = rtl ? m.barX : 0;
       const barRight = rtl ? 0 : m.barX;
-      const cut = [m.cut, m.cutEnd];
-      if (rtl) cut.reverse();
+      const cut: [number, number] = rtl ? [m.cutEnd, m.cut] : [m.cut, m.cutEnd];
       if (wait.left <= EDGE_TOLERANCE) cut[0] = 0;
       if (wait.right <= EDGE_TOLERANCE) cut[1] = 0;
+      clip = uncut(cut, [barLeft, barRight], m.barY);
       const y = long.top || long.bottom;
       const x = long.left || long.right || cut[0] || cut[1];
       if (y || x) {
@@ -727,6 +771,8 @@ class Region {
       }
     }
     const { style } = this._element;
+    if (clip) style.setProperty('clip-path', clip);
+    else style.removeProperty('clip-path');
     const write = (property: string, value: string, prefixed = value) => {
       // The prefixed name first: browsers that know both keep the standard one, written last.
       for (const [name, set] of [

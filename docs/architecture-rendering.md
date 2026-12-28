@@ -282,7 +282,10 @@ place over it.
 - **What scrolls sideways ends where the card's room at its side begins**, as the toolbar and every row do.
   Column List's area stops there. Day Cards' and the Planner's take some of it in, for a wash or a dot past the
   last day, and say how much (`cut` before what stays, `cutEnd`): nothing shows in it but at rest at that end.
-  Year's Month Columns alone use it, for a glimpse of the months on either side.
+  The region is clipped there as well as masked, since a mask leaves what it hides to be pressed; its scroll
+  bars stay whole. Year's Month Columns alone use that room, for a glimpse of the months on either side.
+- **A focus ring at the end.** While a key has something focused, Column List's fade reaches no further than
+  the room after its last whole column (`trailFocused`), so the ring of an event there stays whole.
 - **Something held.** A mask pales whatever is drawn in the region, on top or not, so Grid draws no
   fade while a press moves or draws an event (`holdEdges`).
 - **A line instead.** Under forced colors, more contrast or less transparency, `.edge-line`, one box

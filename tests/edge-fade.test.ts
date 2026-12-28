@@ -233,6 +233,101 @@ describe('what a fade leaves alone', () => {
     expect(drawn.nextElementSibling!.getAttribute('style')).toContain('width: 284px');
   });
 
+  describe('what it cuts at its sides', () => {
+    // 300 px wide with a scroll bar of 12 px beside its content and one of 10 px under it.
+    const sizes = (rtl: boolean): Sizes => ({
+      client: [288, 290],
+      offset: [300, 300],
+      scroll: [900, 290],
+      rtl,
+    });
+    const cuts = { axis: 'x', pins: () => ({ start: 8, cut: 8, cutEnd: 16 }) } as const;
+
+    /** Whether a point of the region takes a press, by the shape it is clipped to. */
+    function takes(element: HTMLElement, x: number, y: number): boolean {
+      const shape = element.style.getPropertyValue('clip-path');
+      if (!shape) return true;
+      const size = [300, 300];
+      const corners = shape
+        .slice('polygon('.length, -1)
+        .split(', ')
+        .map((corner) =>
+          [...corner.matchAll(/calc\(100% - ([\d.]+)px\)|100%|([\d.]+)px/g)].map((at, axis) =>
+            at[2] === undefined ? size[axis] - Number(at[1] ?? 0) : Number(at[2]),
+          ),
+        );
+      let inside = false;
+      corners.forEach(([x1, y1], at) => {
+        const [x2, y2] = corners[(at + 1) % corners.length];
+        if (y1 > y !== y2 > y && x < x1 + ((y - y1) * (x2 - x1)) / (y2 - y1)) inside = !inside;
+      });
+      return inside;
+    }
+
+    it.each([
+      ['left to right', false],
+      ['right to left', true],
+    ])('takes no press where nothing is drawn, and does right beside it: %s', (_way, rtl) => {
+      const element = region(cuts, sizes(rtl));
+      /** A point by how far it is from the content's inline start, or from its inline end. */
+      const start = (px: number) => (rtl ? 300 - px : px);
+      const end = (px: number) => (rtl ? 12 + px : 288 - px);
+      const press = (x: number, y = 100) => takes(element, x, y);
+      const scroll = (px: number) => scrollTo(element, 0, rtl ? -px : px);
+
+      // At the start only the end is cut.
+      expect([start(4), end(15), end(8), end(1), end(17)].map((x) => press(x))).toEqual([
+        true,
+        false,
+        false,
+        false,
+        true,
+      ]);
+      scroll(300);
+      expect([start(4), start(7), start(9), end(8), end(17)].map((x) => press(x))).toEqual([
+        false,
+        false,
+        true,
+        false,
+        true,
+      ]);
+      // The scroll bars take theirs all along, under and beside the strips.
+      const bar = rtl ? 6 : 294;
+      expect([press(bar), press(bar, 296), press(start(4), 296), press(end(8), 296)]).toEqual([
+        true,
+        true,
+        true,
+        true,
+      ]);
+      scroll(612);
+      expect([start(4), end(8), end(1)].map((x) => press(x))).toEqual([false, true, true]);
+      // As far under a line in the fade's place.
+      lines.on = true;
+      for (const changed of lines.changed) changed();
+      scroll(300);
+      expect([start(4), start(9), end(8), end(17)].map((x) => press(x))).toEqual([
+        false,
+        true,
+        false,
+        true,
+      ]);
+    });
+  });
+
+  it('fades no further at its end than after its last column while a key has something focused', () => {
+    const element = region(
+      { axis: 'x', pins: () => ({ trailFocused: 2 }) },
+      { scroll: [900, 300] },
+    );
+    expect(mask(element)).toContain('#000 calc(100% - 32px)');
+    const button = element.querySelector('button')!;
+    vi.spyOn(button, 'matches').mockImplementation((selector) => selector === ':focus-visible');
+    button.dispatchEvent(new Event('focusin', { bubbles: true }));
+    expect(mask(element)).toContain('#000 calc(100% - 2px)');
+    button.dispatchEvent(new Event('focusout', { bubbles: true }));
+    expect(mask(element)).toContain('#000 calc(100% - 32px)');
+  });
+
   it('leaves what stays at the top whole sideways, and fades it downward as ever', () => {
     const element = region(
       { axis: 'both', pins: () => ({ top: 50, still: 40, start: 70 }) },
