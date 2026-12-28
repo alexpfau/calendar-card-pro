@@ -117,7 +117,7 @@ todos:
 - **The calendar gets what is left.** Grid and Day Cards may show fewer days beside it, and Month may turn
   [narrow](/features/month-view#the-narrow-month). Where Day Cards or Grid would turn into a list, there is no sidebar.
 - **Where opening it leaves a mode no room,** as Full Month on a card of 800 pixels, a message at the foot of the screen says
-  which mode comes back once the lists are closed, and goes as soon as they are. The [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)
+  which mode comes back once the lists are closed, for as long as that is so. The [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)
   goes on offering it, and picking it closes them. Year's Planner stays, and its days
   [scroll sideways](/features/year-view#on-a-narrow-card).
 

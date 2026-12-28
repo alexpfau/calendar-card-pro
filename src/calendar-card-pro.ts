@@ -96,7 +96,7 @@ import { type ListColumnsDraw, renderListColumns } from './rendering/list-column
 import { ListColumnsController, type ListColumnsHost } from './rendering/list-columns-controller';
 import type { LoadedDays } from './rendering/list-days';
 import * as Menu from './rendering/menu';
-import { ModesController, type ModesHost } from './rendering/modes-controller';
+import { type LeftToLists, ModesController, type ModesHost } from './rendering/modes-controller';
 import * as MonthRender from './rendering/month';
 import { MonthController, type MonthHost } from './rendering/month-controller';
 import type { Notice, NoticeHost } from './rendering/notice';
@@ -8189,12 +8189,7 @@ class CalendarCardPro extends LitElement {
     // Where that move is still to come, focus waits for it, and goes there once.
     if (!this.isUpdatePending) this._day.settleBack();
     this._pages.datesWereDrawn(!this.isUpdatePending);
-    const leftToLists = this.isUpdatePending ? undefined : this._modes.modeLeftToLists();
-    if (leftToLists) {
-      const beside = this._modes.modeDrawn;
-      const holds = () => this._drawsSidebar && this._modes.modeDrawn === beside;
-      this._notify({ text: leftToLists, holds });
-    }
+    if (!this.isUpdatePending) this._sayWhatListsTook();
     // The fold plan is the calendar body's, which the To-dos body reuses unchanged (spec §7.10).
     if (calendarShown) this._syncStartFoldFit();
     // After the fit check, which may fold the row again and bring the menu back.
@@ -9545,6 +9540,24 @@ class CalendarCardPro extends LitElement {
     };
     const here = this.isConnected ? this : document.querySelector('home-assistant');
     (here ?? this).dispatchEvent(notification);
+  }
+
+  /** What the card says the open lists took, for as long as closing them brings it back. */
+  private _leftToLists: LeftToLists | undefined;
+
+  /** Says so once the card is drawn beside them, and takes it back as soon as it isn't true. */
+  private _sayWhatListsTook(): void {
+    const took = this._modes.modeLeftToLists();
+    if (!took) {
+      if (this._leftToLists && !this._modes.comesBack(this._leftToLists)) {
+        this._leftToLists = undefined;
+      }
+      return;
+    }
+    this._leftToLists = took;
+    // A card that left the page has no lists to close, and its opener's are its own.
+    const holds = () => this.isConnected && this._leftToLists === took;
+    this._notify({ text: this._modes.listsOver(took), holds });
   }
 
   /**

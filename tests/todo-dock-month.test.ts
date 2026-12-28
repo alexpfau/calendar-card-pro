@@ -771,35 +771,60 @@ describe('lists that leave a mode no room (backlog item 763)', () => {
     expect(shown).toEqual([GOES('Full Month'), GOES('Full Month')]);
   });
 
-  it.each<[string, (card: Card) => Promise<void>]>([
-    ['a mode picked closes them', (card) => pickMode(card, 'full_month')],
-    ['◧ does', toggle],
-    ['another mode takes its place', (card) => pickMode(card, 'weeks')],
-  ])('takes back what it said once %s', async (_when, act) => {
-    const card = await mount(closed({ view: 'month' }), home());
-    await widen([card], 800);
+  /** Opens the lists of a card, and says what it said and whether it still would. */
+  const opens = async (config: Record<string, unknown>, width: number) => {
+    const card = await mount(closed(config), home());
+    await widen([card], width);
     const show = vi.spyOn(DialogsLoader.dialogsNow()!, 'showNotice').mockReturnValue(true);
     await toggle(card);
-    expect(show.mock.calls.map(([, { text }]) => text)).toEqual([GOES('Full Month')]);
-    const [{ allows }] = show.mock.calls[0];
+    const calls = show.mock.calls.map(([{ allows }, { text }]) => ({ allows, text }));
+    return { card, texts: calls.map(({ text }) => text), stands: () => calls[0].allows() };
+  };
+  const TWO_DAYS = { view: 'time_grid', days_to_show: 3, time_grid: { min_day_width: 330 } };
+  const THREE_DAYS = {
+    ...TWO_DAYS,
+    time_grid: { min_day_width: 240 },
+    todos: { sidebar: 'closed', sidebar_width: 440 },
+  };
+  const MONTH = { view: 'month' };
+
+  it.each<[string, Record<string, unknown>, string, (card: Card) => Promise<void>, string]>([
+    ['the mode picked closes them', MONTH, 'Full Month', (c) => pickMode(c, 'full_month'), '-'],
+    ['◧ does', MONTH, 'Full Month', toggle, '-'],
+    ['another mode is picked', MONTH, 'Full Month', (c) => pickMode(c, 'weeks'), 'weeks*'],
+    ['the Day List drawn is', MONTH, 'Full Month', (c) => pickMode(c, 'day_list'), 'day_list*'],
+    ['the days drawn are', TWO_DAYS, '2 Days', (c) => pickMode(c, 'day'), 'day*'],
+    ['the card has room for fewer', THREE_DAYS, '3 Days', (c) => widen([c], 760), 'days*'],
+    ['the card has one day’s room', TWO_DAYS, '2 Days', (c) => widen([c], 730), 'one'],
+    ['the card has no room for them', TWO_DAYS, '2 Days', (c) => widen([c], 500), '-'],
+  ])('takes back what it said once %s', async (_when, config, mode, act, stays) => {
+    const { card, texts, stands } = await opens(config, 820);
+    expect(texts).toEqual([GOES(mode)]);
     card.hass = { ...card.hass! };
     await settle([card]);
-    expect(allows()).toBe(true);
+    expect(stands()).toBe(true);
     await act(card);
     await settle([card]);
-    expect(allows()).toBe(false);
+    expect([stands(), drawn(card).sidebar]).toEqual([false, stays !== '-']);
+    if (stays === '-') return;
+    // Closing them draws what is drawn now, as it said no longer. One mode to have is no choice.
+    await toggle(card);
+    expect(offered(card)[0] || 'one').toContain(stays);
   });
 
-  it('takes it back where the card gets too narrow for the lists and its mode stays', async () => {
-    const grid = { view: 'time_grid', days_to_show: 3, time_grid: { min_day_width: 330 } };
-    const card = await mount(closed(grid), home());
-    await widen([card], 820);
-    const show = vi.spyOn(DialogsLoader.dialogsNow()!, 'showNotice').mockReturnValue(true);
+  it('keeps it through widths at which closing them still brings the mode back', async () => {
+    const { card, stands } = await opens(TWO_DAYS, 820);
+    await widen([card], 780);
+    expect([stands(), offered(card)]).toEqual([true, ['day* days', true]]);
     await toggle(card);
-    const [{ allows }, { text }] = show.mock.calls[0];
-    expect([text, offered(card), allows()]).toEqual([GOES('2 Days'), ['day* days', true], true]);
-    await widen([card], 500);
-    expect([drawn(card).sidebar, allows()]).toEqual([false, false]);
+    expect(offered(card)[0]).toBe('day days*');
+  });
+
+  it('takes it back where the card leaves the page, as one opened full size does', async () => {
+    const { card, stands } = await opens(MONTH, 820);
+    expect(stands()).toBe(true);
+    card.remove();
+    expect(stands()).toBe(false);
   });
 
   it('says nothing of a Planner, which stays with what its menu offers', async () => {

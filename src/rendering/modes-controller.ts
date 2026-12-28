@@ -75,6 +75,8 @@ export interface ModesHost {
   gridWidthPx(): number | null;
   effectiveLanguage(): string;
   effectiveView(): Types.EffectiveView;
+  /** The layout asked for, whatever the width makes of it. */
+  requestedView(): Types.EffectiveView;
   fitConfig(): Types.Config;
   /** Whether Column List has the room for its columns, or would have once it is picked. */
   listColumnsFit(): boolean;
@@ -117,6 +119,12 @@ export interface ModesHost {
   /** Starts the card on the To-dos view, or in the calendar, where nothing on this device says. */
   startOnTodos(todos: boolean, goes: boolean): void;
   todoSetup(): TodoConfig.TodoSetup;
+}
+
+/** What the to-do lists took as they opened: the mode drawn until then, by its name on screen. */
+export interface LeftToLists {
+  readonly mode: PickableMode;
+  readonly name: string;
 }
 
 const NO_LANE_KEYS: ReadonlyArray<string> = Object.freeze([]);
@@ -189,7 +197,7 @@ export class ModesController {
   } | null = null;
 
   /** The mode the lists were opened beside, and its name then, until the card has drawn itself again. */
-  private _besideLists: { readonly mode: PickableMode; readonly name: string } | null = null;
+  private _besideLists: LeftToLists | null = null;
 
   //---------------------------------------------------------------------------
   // THE CONFIGURATION
@@ -869,17 +877,34 @@ export class ModesController {
   }
 
   /**
-   * What to say once the card is drawn beside the lists just opened: where they left its mode no room,
-   * and another took its place, how it comes back. Asked once.
+   * The mode the lists just opened left no room, once the card is drawn beside them. Asked once.
    *
-   * @returns The sentence, or undefined where the mode stayed
+   * @returns It, or undefined where the mode stayed or closing them wouldn't bring it back
    */
-  modeLeftToLists(): string | undefined {
+  modeLeftToLists(): LeftToLists | undefined {
     const was = this._besideLists;
     this._besideLists = null;
+    return was && this.comesBack(was) ? was : undefined;
+  }
+
+  /**
+   * Whether closing the lists would draw the mode they took again, with as many days as it is named
+   * for: that it is still what is asked for, and that the card, by its width now, has the room.
+   */
+  comesBack({ mode, name }: LeftToLists): boolean {
     const now = this._drawnMode;
-    if (!was || now === undefined || now === was.mode) return undefined;
-    return this._words.listsOver.replace('{mode}', () => was.name);
+    return (
+      now !== undefined &&
+      now !== mode &&
+      this.modeOf(this._host.requestedView()) === mode &&
+      this._drawsAlone(mode) &&
+      this._nameOf(mode, true) === name
+    );
+  }
+
+  /** What is said of it. */
+  listsOver({ name }: LeftToLists): string {
+    return this._words.listsOver.replace('{mode}', () => name);
   }
 
   private get _words(): Types.Translations {
@@ -1071,11 +1096,11 @@ export class ModesController {
     return this._host.yearMonths(asked ?? yearOptions(this._authored, 'month_columns').months);
   }
 
-  /** How many days, weeks or months a mode is drawn with, or would be. */
-  private _numberOf(mode: PickableMode): number {
+  /** How many days, weeks or months a mode is drawn with, or would be, or with the lists closed. */
+  private _numberOf(mode: PickableMode, alone = false): number {
     if (mode === 'month_columns') return this._months?.count ?? 1;
     if (mode === this._drawnMode && mode !== 'weeks') return this._host.shownColumnCount();
-    if (mode !== 'weeks') return Math.max(1, this._fitOf(mode).columns);
+    if (mode !== 'weeks') return Math.max(1, this._fitOf(mode, undefined, alone).columns);
     const asked = this._activePicks.counts?.weeks;
     if (asked !== undefined) return asked;
     return ViewConfig.monthWeekRows(this._askedFor(this._startCard!, AUTHORS_WEEKS));
@@ -1130,8 +1155,13 @@ export class ModesController {
   // THE MENU
   //---------------------------------------------------------------------------
 
-  /** A mode's name on the button and in the menu: with its number, where it goes by one. */
-  private _nameOf(mode: PickableMode): string {
+  /**
+   * A mode's name on the button and in the menu: with its number, where it goes by one.
+   *
+   * @param mode - The mode
+   * @param alone - Whether with the to-do lists beside the calendar closed
+   */
+  private _nameOf(mode: PickableMode, alone = false): string {
     const words = this._words;
     const { name, counted } = modeRow(mode);
     if (counted === undefined || !this._hasNumber(mode)) {
@@ -1139,7 +1169,7 @@ export class ModesController {
     }
     return countedText(
       words[counted] as string,
-      this._numberOf(mode),
+      this._numberOf(mode, alone),
       this._host.effectiveLanguage(),
     );
   }
