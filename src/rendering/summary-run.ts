@@ -462,8 +462,12 @@ export class SummaryRun {
     return seen;
   }
 
-  /** Has the heading drawn again where it was drawn with other dates than are in view. */
+  /**
+   * Has the heading drawn again at rest where it was drawn with other dates than are in view. While the
+   * days scroll, a new month draws it (`_readDay`).
+   */
   private _headDates(): void {
+    if (this._list.scrolls) return;
     const range = this.daysInView;
     const said = range ? `${keyOf(range.start)} ${range.days}` : '';
     if (said === this._said) return;

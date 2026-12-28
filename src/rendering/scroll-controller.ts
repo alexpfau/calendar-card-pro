@@ -523,9 +523,11 @@ export class ScrollController {
       ? this._host.renderRoot().querySelector<HTMLElement>('.content-container')
       : null;
     // The loading and error notices are a line each and never scroll, so a card still loading
-    // watches nothing.
+    // watches nothing. A Summary that scrolls on is a stop anyway, and has days to look through.
     const candidate =
-      area !== null && !area.querySelector(':scope > .calendar-card') && !holdsFocusable(area);
+      area !== null &&
+      !area.querySelector(':scope > :is(.calendar-card, .summary-run)') &&
+      !holdsFocusable(area);
     this._watchArea(candidate ? area : null);
     const alone = candidate && area.scrollHeight - area.clientHeight > 1;
     if (alone === this.areaScrollsAlone) return;
