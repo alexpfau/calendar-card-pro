@@ -12,10 +12,12 @@ import { memoryStorage } from './memory-storage';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
 import { setYearImporter } from '../src/utils/year-loader';
+import { SERVER_ZONE, setZoneImporter } from '../src/utils/zone-loader';
 import { datesStyles } from '../src/year/dates-styles';
 import * as YearFile from '../src/year/index';
 import * as Planner from '../src/year/planner';
 import { yearStyles } from '../src/year/styles';
+import * as ZoneModule from '../src/zone/index';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -373,6 +375,71 @@ describe('a card that opens in Year', () => {
     await year.settle();
     expect(heading(year)).toBe('2027');
     expect(year.one('.year-day.today')!.getAttribute('aria-label')).toContain('January 1, 2027');
+  });
+
+  describe('today’s month', () => {
+    const planner = (width: number) => {
+      widthPx = width;
+      return { narrow: { view: 'year', mode: 'planner' }, views: ['month', 'year'] };
+    };
+    /** The names drawn in a month or a row that is today's, and what is read as today's. */
+    const marked = ({ card }: Mounted) => {
+      const root: ShadowRoot = card.shadowRoot;
+      const texts = (selector: string) =>
+        [...root.querySelectorAll(selector)].map(
+          (each) => each.getAttribute('aria-label') ?? each.querySelector('b')!.textContent,
+        );
+      return {
+        drawn: texts('.current > .year-name'),
+        said: texts('.year-name[aria-current="date"], .year-month-name[aria-current="date"]'),
+      };
+    };
+
+    it.each([
+      ['wide', 1000],
+      ['with days that scroll sideways', 390],
+    ])('is marked by its name, over midnight too: %s', async (_name, width) => {
+      vi.setSystemTime(new Date(2026, 11, 31, 23, 59));
+      const year = await mount(planner(width));
+      expect(year.one('.year-planner.sideways') !== null).toBe(width < 500);
+      expect(marked(year)).toEqual({ drawn: ['Dec'], said: ['December 2026'] });
+      await vi.advanceTimersByTimeAsync(2 * 60_000);
+      await year.settle();
+      expect(marked(year)).toEqual({ drawn: ['Jan'], said: ['January 2027'] });
+    });
+
+    it('is said once where its name opens nothing', async () => {
+      const year = await mount({ views: ['agenda', 'year'] });
+      expect(year.one('.year-month-name')).toBeNull();
+      expect(marked(year)).toEqual({ drawn: ['Dec'], said: ['Dec'] });
+    });
+
+    it('goes with the time zone the card is read in', async () => {
+      const shipped = SERVER_ZONE.enabled;
+      SERVER_ZONE.enabled = true;
+      setZoneImporter(() => Promise.resolve(ZoneModule));
+      try {
+        // Still the year before in Honolulu.
+        vi.setSystemTime(new Date('2027-01-01T05:00:00Z'));
+        const year = await mount(planner(1000));
+        expect(marked(year).drawn).toEqual(['Jan']);
+        const { hass: here } = year.card;
+        const inZone = async (time_zone: string) => {
+          year.card.hass = {
+            ...here,
+            locale: { ...here.locale, time_zone },
+            config: { ...here.config, time_zone: 'Pacific/Honolulu' },
+          };
+          await year.settle();
+          return marked(year);
+        };
+        expect(await inZone('server')).toEqual({ drawn: ['Dec'], said: ['December 2026'] });
+        expect(await inZone('local')).toEqual({ drawn: ['Jan'], said: ['January 2027'] });
+      } finally {
+        SERVER_ZONE.enabled = shipped;
+        setZoneImporter(undefined);
+      }
+    });
   });
 
   it('is headed by its years alone on a narrow card, and is a list of dates there', async () => {

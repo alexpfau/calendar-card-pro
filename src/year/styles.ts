@@ -129,15 +129,21 @@ export const yearStyles = css`
     min-width: min-content;
     max-width: 100%;
     padding-block: 0.2em;
-    border-radius: 0.45em;
-    background: var(--calendar-card-today-indicator-color);
-    background: ${todayTileFill};
-    color: ${todayTileInk};
     font-weight: 700;
   }
 
   .year-date.today > b::before {
     content: '';
+  }
+
+  /* Today's date and the name of its month. The fill leaves a pointer's wash over it. */
+  .year-date.today > b,
+  .current > .year-name > b,
+  .current > .year-name > .year-month-name > b {
+    border-radius: 0.45em;
+    background-color: var(--calendar-card-today-indicator-color);
+    background-color: ${todayTileFill};
+    color: ${todayTileInk};
   }
 
   .year-month {
@@ -196,6 +202,19 @@ export const yearStyles = css`
     line-height: 1.15;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* As tall for its letters as today's over the days, which are set a line of 1em high: 1.4em. It hangs
+     out of the name's own box on every side, so the name stands where the others do. */
+  .current > .year-name > b,
+  .current > .year-name > .year-month-name > b {
+    margin: -0.125em -0.33em;
+    padding: 0.125em 0.33em;
+  }
+
+  .current > .year-name > b {
+    align-self: start;
+    max-width: calc(100% - 4px);
   }
 
   .year-name > span > .year-unnamed {
@@ -591,6 +610,8 @@ export const yearStyles = css`
   /* Fill alone says where a trip ends and which day is today, and forced colors take it away. */
   @media (forced-colors: active) {
     .year-date.today > b,
+    .current > .year-name > b,
+    .current > .year-name > .year-month-name:not(:focus-visible) > b,
     .year-items > .year-bar {
       outline: 1px solid CanvasText;
       outline-offset: -1px;

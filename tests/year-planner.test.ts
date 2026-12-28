@@ -192,6 +192,34 @@ describe('a year’s name', () => {
 });
 
 describe('today’s tile over its days', () => {
+  const NAMES = ['.current > .year-name > b', '.current > .year-name > .year-month-name > b'];
+  /** The rules a selector is in outside at-rules, one entry per declaration. */
+  const drawn = (selector: string) =>
+    declarations(yearStyles.cssText).filter(
+      ({ at, selectors }) => at.length === 0 && selectors.includes(selector),
+    );
+
+  it.each(NAMES)(
+    'gives today’s month the same ground, corners and ink, by one rule: %s',
+    (name) => {
+      const LOOK = ['background-color', 'border-radius', 'color'];
+      const look = (selector: string) =>
+        drawn(selector).filter(({ property }) => LOOK.includes(property));
+      expect(
+        look('.year-date.today > b')
+          .map(({ property }) => property)
+          .sort(),
+      ).toEqual(['background-color', ...LOOK].sort());
+      expect(look(name)).toEqual(look('.year-date.today > b'));
+    },
+  );
+
+  it.each(NAMES)('hangs out of a month’s name by what it is wider and taller: %s', (name) => {
+    const of = Object.fromEntries(drawn(name).map(({ property, value }) => [property, value]));
+    const sides = (value: string) => value.split(' ').map(parseFloat);
+    expect(sides(of.margin)).toEqual(sides(of.padding).map((side) => -side));
+  });
+
   it('is no wider than its column, but for a number that is, and gives up the air beside it first', () => {
     const own = declarations(yearStyles.cssText).filter(({ at }) => at.length === 0);
     const of = (selector: string) =>
