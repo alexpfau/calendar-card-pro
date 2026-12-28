@@ -18,12 +18,12 @@ import {
   mdiClose,
   mdiFormatListBulleted,
   mdiInformationOutline,
+  mdiOpenInNew,
   mdiRestore,
   mdiSubdirectoryArrowRight,
   mdiTimelineClockOutline,
   mdiToggleSwitchOffOutline,
   mdiViewColumnOutline,
-  mdiOpenInNew,
 } from '@mdi/js';
 import { type TemplateResult, html, nothing } from 'lit';
 
