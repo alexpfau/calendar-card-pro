@@ -132,7 +132,7 @@ you were.
 | --------------------------- | ------ | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `month → day_list → scroll` | string | `auto`  | `auto` goes on where the card is tall enough, `'on'` a little lower too. `'off'` shows the chosen day alone, beside the month |
 
-In the visual editor it is **Scroll Through Dates**, under **Modes** on Month's **How It Opens**.
+In the visual editor it is **After These Days**, on Month's **How It Opens**.
 
 ::: details When the List Goes Under the Month
 

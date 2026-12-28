@@ -49,7 +49,7 @@ import {
 } from './resolve';
 import { placeOf } from './runtime';
 import { V8_CONFIG_VERSION, shapeOf, splitLines } from './shape';
-import type { Mode, View } from './types';
+import { type Mode, V8_KEYS, type View } from './types';
 import { hasOwn, isConfigBlock } from '../../utils/helpers';
 import { canonicalJson } from '../../utils/view-choice';
 import {
@@ -466,10 +466,10 @@ function oldLine(config: Raw, view: Types.BlockView, key: string, newOrder: bool
   return rooted ? { by: 'line', value: config[key] } : { by: 'nothing', value: undefined };
 }
 
-/** The line only v8 reads that reaches an option of a mode, if any. */
+/** The line only v8 reads that reaches an option of a mode, if any: at the root, where v7 has no such option. */
 function newLine(added: Raw, place: Place, key: string) {
   const line = nearest(added, place, key);
-  return line?.from === 'card' ? undefined : line;
+  return line?.from === 'card' && !hasOwn(V8_KEYS.root, key) ? undefined : line;
 }
 
 /** Whether a line only v8 reads says a forecast for Agenda. */

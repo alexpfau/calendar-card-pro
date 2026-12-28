@@ -52,8 +52,8 @@ agenda:
 | `agenda → column_list → column_width` | string | `260px` | How wide each column is: any CSS length from 160px but a percentage. Larger text makes them wider |
 | `agenda → column_list → scroll`       | string | `auto`  | `auto` scrolls on without an end. `off` shows the days of `days_to_show`, page by page            |
 
-In the visual editor both are under **Column List**, on Agenda's **How It Opens**. A width wider than the card
-gives one column as wide as the card.
+In the visual editor the width is under **Column List**, on Agenda's **How It Opens**, and the scrolling is **After These
+Days**, under **Days To Show** there. A width wider than the card gives one column as wide as the card.
 
 ## 🗓️ A Fixed Number of Days
 
