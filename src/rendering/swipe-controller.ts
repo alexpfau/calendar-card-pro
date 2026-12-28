@@ -12,11 +12,117 @@ import { type SwitchSide, arrive, arriveFrom, step } from '../utils/switch-motio
 /** What stands under the toolbar's row: To-do, the calendar beside its lists, or the days alone. */
 const BODY = 'ha-card > :is(.todo-view, .todo-dock, .content-container)';
 
+/** Where the card's title starts, in from the card's inline start and top edges. */
+interface TitlePlace {
+  readonly start: number;
+  readonly top: number;
+}
+
+/** What stood before a change of view, which says afterwards what of it is new. */
+export interface Stood {
+  /** What stood under the toolbar's row; none on a card not drawn yet, as at full size on a day. */
+  readonly body: Element | null;
+  readonly title: TitlePlace | null;
+}
+
+/** Motions that play as one, each on a part of what moves. */
+interface Motion {
+  readonly playState: AnimationPlayState;
+  currentTime: Animation['currentTime'];
+  readonly finished: Promise<unknown> | undefined;
+  cancel(): void;
+}
+
+/**
+ * Has motions begun together be read, held and ended as one.
+ *
+ * @param motions - The motions, all of the same length
+ * @returns Them as one, or null without any
+ */
+function together(motions: ReadonlyArray<Animation>): Motion | null {
+  const [first] = motions;
+  if (motions.length < 2) return first ?? null;
+  return {
+    get playState() {
+      return first.playState;
+    },
+    get currentTime() {
+      return first.currentTime;
+    },
+    set currentTime(at) {
+      for (const motion of motions) motion.currentTime = at;
+    },
+    get finished() {
+      return Promise.all(motions.map((motion) => motion.finished));
+    },
+    cancel: () => {
+      for (const motion of motions) motion.cancel();
+    },
+  };
+}
+
+/**
+ * Reads the card with a motion held where it ends, so everything has its own size and place, and lets
+ * the motion go on from where it was. No frame is painted in between.
+ *
+ * @param motion - The motion, if one plays or waits
+ * @param read - What reads
+ * @returns What was read
+ */
+function atEnd<T>(motion: Motion | null, read: () => T): T {
+  const at =
+    motion?.playState === 'running' || motion?.playState === 'paused' ? motion.currentTime : null;
+  if (!motion || at === null) return read();
+  // The longest of them; past its end a shorter one is at rest as well.
+  motion.currentTime = Constants.TIMING.STEP;
+  try {
+    return read();
+  } finally {
+    if (motion.playState !== 'idle') motion.currentTime = at;
+  }
+}
+
+/**
+ * Everything of a part of the card but one element in it, in as few pieces as hold none of it.
+ *
+ * @param whole - The part of the card
+ * @param still - What is left out
+ * @returns The pieces
+ */
+function around(whole: HTMLElement, still: HTMLElement): HTMLElement[] {
+  const parts: HTMLElement[] = [];
+  for (let at = still; at !== whole; at = at.parentElement!) {
+    for (const each of at.parentElement!.children) {
+      if (each !== at) parts.push(each as HTMLElement);
+    }
+  }
+  return parts;
+}
+
 /** A place in the days, in their own pixels, and where the days stood on the card as it was read. */
 export interface StepPlace {
   readonly x: number;
   readonly y: number;
   readonly days: { readonly left: number; readonly top: number };
+}
+
+/**
+ * A point of what moves in one of its parts, so all of them grow out of the same one.
+ *
+ * @param part - The part
+ * @param whole - What moves
+ * @param at - The point, in the whole's own pixels, or null for its middle
+ * @returns The point in the part's own pixels, which may lie outside it
+ */
+function pointIn(
+  part: HTMLElement,
+  whole: HTMLElement,
+  at: { readonly x: number; readonly y: number } | null,
+): { x: number; y: number } {
+  const { left, top, width, height } = whole.getBoundingClientRect();
+  const own = part.getBoundingClientRect();
+  const { x, y } = at ?? { x: width / 2, y: height / 2 };
+  return { x: Math.round(left + x - own.left), y: Math.round(top + y - own.top) };
 }
 
 /**
@@ -86,10 +192,18 @@ export class SwipeController {
   private _swipeNudge: { element: HTMLElement; offset: number } | null = null;
 
   /** The motion last started on the content container: a spring-back or an arrival. */
-  swipeMotion: Animation | null = null;
+  swipeMotion: Motion | null = null;
 
   /** The step into a day or out of one while it plays (`playStep`). */
-  private _step: Animation | null = null;
+  private _step: Motion | null = null;
+
+  /** The change of view last begun, what moves in it, and how it begins again (`syncPieces`). */
+  private _begun: {
+    readonly motion: Motion;
+    readonly parts: ReadonlyArray<HTMLElement>;
+    readonly pieces: () => ReadonlyArray<HTMLElement>;
+    readonly again: () => void;
+  } | null = null;
 
   /**
    * The page a swipe asked for, until it is drawn, and the side its days arrive from: `1` from
@@ -99,10 +213,10 @@ export class SwipeController {
   swipeArrival: { page: string | null; from: -1 | 1; step?: true; edge?: true } | null = null;
   /**
    * What the next draw has arrive: the side it comes from, none for a fade in place, and what stood
-   * under the toolbar's row as it was asked for (`_arriving`); `whole` where all of that is new though
-   * it still stands.
+   * as it was asked for (`_arriving`); `whole` where all under the toolbar's row is new though it still
+   * stands.
    */
-  bodyArrival?: { side?: SwitchSide; stood: Element | null; whole: boolean };
+  bodyArrival?: { side?: SwitchSide; stood: Stood; whole: boolean };
 
   /**
    * Whether the next update fades in the form a month just took as the sidebar beside it opened or
@@ -323,15 +437,33 @@ export class SwipeController {
     const offset =
       arrival.from *
       (arrival.step ? Constants.UI.STEP_ARRIVAL_OFFSET : Constants.UI.SWIPE_ARRIVAL_OFFSET);
-    this._play(arrive(element, offset));
+    this._play([element], (part) => arrive(part, offset));
   }
 
-  /**
-   * What stands under the toolbar's row now: read before a change, it says afterwards what is new. Null
-   * on a card not drawn yet, as one at full size that opens on a day.
-   */
-  get body(): HTMLElement | null {
+  /** What stands under the toolbar's row now, if the card is drawn. */
+  private get _body(): HTMLElement | null {
     return this._host.renderRoot()?.querySelector<HTMLElement>(BODY) ?? null;
+  }
+
+  /** The card's title as it is drawn now, over the heading or alone. */
+  private get _title(): HTMLElement | null {
+    return this._host.renderRoot()?.querySelector<HTMLElement>('.card-header') ?? null;
+  }
+
+  /** What stands now: read before a change, it says afterwards what is new. */
+  get stands(): Stood {
+    const title = this._title;
+    return { body: this._body, title: atEnd(this.swipeMotion, () => this._placeOf(title)) };
+  }
+
+  /** Where the title starts on the card. How it wraps from there is not its place. */
+  private _placeOf(title: HTMLElement | null): TitlePlace | null {
+    const card = title?.closest('ha-card');
+    if (!title || !card) return null;
+    const on = card.getBoundingClientRect();
+    const own = title.getBoundingClientRect();
+    const rtl = getComputedStyle(card).direction === 'rtl';
+    return { start: rtl ? on.right - own.right : own.left - on.left, top: own.top - on.top };
   }
 
   /** Whether a change of view is on its way in, its first frame still to come included. */
@@ -345,21 +477,98 @@ export class SwipeController {
    * toolbar's row where another part took its place, as to or from To-do or as the lists beside the
    * calendar come or go, and the days alone where it is the one that stood there.
    *
-   * @param stood - What stood there before the change
+   * @param stood - What stood there before the change, or null where all of it is new
    * @returns What moves, if the card draws any of it
    */
   private _arriving(stood: Element | null): HTMLElement | null {
-    const { body } = this;
+    const { _body: body } = this;
     return body !== stood
       ? body
       : this._host.renderRoot().querySelector<HTMLElement>('.content-container');
   }
 
-  /** Has a motion take the place of whatever still plays or waits. */
-  private _play(motion: Animation | undefined): void {
+  /**
+   * The pieces a change of view moves in: all of what moves as one, or everything around the title
+   * where that is drawn in it and starts where it did. Words that were there already stand still; in
+   * another place they are as new as the heading under them, and come with it.
+   *
+   * @param stood - What stood before the change
+   * @param whole - What moves
+   * @returns The pieces
+   */
+  private _pieces(stood: Stood, whole: HTMLElement): HTMLElement[] {
+    const now = this._title;
+    if (!stood.title || !now || !whole.contains(now)) return [whole];
+    const { start, top } = this._placeOf(now)!;
+    const near = (a: number, b: number) => Math.abs(a - b) < 0.5;
+    return near(start, stood.title.start) && near(top, stood.title.top)
+      ? around(whole, now)
+      : [whole];
+  }
+
+  /**
+   * Begins a change of view over what is drawn now.
+   *
+   * @param stood - What stood before it
+   * @param all - Whether all under the toolbar's row is new, though it still stands
+   * @param play - Plays it on one piece of what moves
+   * @param again - Begins it once more, where a draw before its first frame changes the pieces
+   * @returns What moves, and the motion, or null where none plays
+   */
+  private _begin(
+    stood: Stood,
+    all: boolean,
+    play: (part: HTMLElement, whole: HTMLElement) => Animation | undefined,
+    again: () => void,
+  ): { whole: HTMLElement; motion: Motion } | null {
+    const moving = () => this._arriving(all ? null : stood.body);
+    const whole = moving();
+    if (!whole) return null;
+    this.swipeMotion?.cancel();
+    const parts = this._pieces(stood, whole);
+    const motion = this._play(parts, (part) => play(part, whole));
+    if (!motion) return null;
+    const pieces = () => {
+      const now = moving();
+      return now ? this._pieces(stood, now) : [];
+    };
+    this._begun = { motion, parts, pieces, again };
+    return { whole, motion };
+  }
+
+  /**
+   * Begins a change of view again where a draw before its first frame changed what moves in it: To-do
+   * drops its rail there on a card too low for it, and the title with that starts somewhere else.
+   */
+  syncPieces(): void {
+    const begun = this._begun;
+    if (!begun) return;
+    if (begun.motion !== this.swipeMotion || begun.motion.playState !== 'paused') {
+      this._begun = null;
+      return;
+    }
+    const pieces = atEnd(begun.motion, begun.pieces);
+    const { parts } = begun;
+    if (pieces.length === parts.length && pieces.every((part, at) => part === parts[at])) return;
+    begun.again();
+  }
+
+  /**
+   * Has a motion take the place of whatever still plays or waits.
+   *
+   * @param parts - What moves, in the pieces it moves in
+   * @param play - Plays it on one of them
+   * @returns The motion, or null where none plays
+   */
+  private _play(
+    parts: ReadonlyArray<HTMLElement>,
+    play: (part: HTMLElement) => Animation | undefined,
+  ): Motion | null {
     this.swipeArrival = null;
     this.swipeMotion?.cancel();
-    this.swipeMotion = motion ?? null;
+    const motions = parts.map(play);
+    this.swipeMotion = together(motions.filter((motion) => motion !== undefined));
+    return this.swipeMotion;
   }
 
   /**
@@ -371,7 +580,7 @@ export class SwipeController {
    */
   queueBodyArrival(side?: SwitchSide, whole = false): void {
     this.swipeArrival = null;
-    const { stood } = this.bodyArrival ?? { stood: this.body };
+    const { stood } = this.bodyArrival ?? { stood: this.stands };
     this.bodyArrival = { side, stood, whole };
   }
 
@@ -381,10 +590,10 @@ export class SwipeController {
     if (!arrival) return false;
     this.bodyArrival = undefined;
     if (this._host.isBeingEdited()) return false;
-    const pane = this._arriving(arrival.whole ? null : arrival.stood);
-    if (!pane) return false;
-    this._play(arriveFrom(pane, arrival.side));
-    return true;
+    const { side, stood, whole } = arrival;
+    const begin = (): boolean =>
+      this._begin(stood, whole, (part) => arriveFrom(part, side), begin) !== null;
+    return begin();
   }
 
   /**
@@ -393,17 +602,23 @@ export class SwipeController {
    *
    * @param into - Whether a day was opened
    * @param at - Where in the days, or null for the middle
-   * @param stood - What stood under the toolbar's row before (`body`)
+   * @param stood - What stood before (`stands`)
    */
-  playStep(into: boolean, at: StepPlace | null, stood: Element | null): void {
+  playStep(into: boolean, at: StepPlace | null, stood: Stood): void {
     this.bodyArrival = undefined;
     if (this._host.isBeingEdited()) return;
-    const pane = this._arriving(stood);
-    if (!pane) return;
-    const motion = step(pane, into, at && this.body !== stood ? this._placeIn(pane, at) : at);
-    this._play(motion);
-    this._step = motion ?? null;
-    if (!motion) return;
+    const begun = this._begin(
+      stood,
+      false,
+      (part, whole) => {
+        const within = at && this._body !== stood.body ? this._placeIn(whole, at) : at;
+        return step(part, into, part === whole ? within : pointIn(part, whole, within));
+      },
+      () => this.playStep(into, at, stood),
+    );
+    this._step = begun?.motion ?? null;
+    if (!begun) return;
+    const { whole: pane, motion } = begun;
     // What measures between two draws, as a font that arrives does, measures again at rest.
     const rest = () => {
       if (this._step === motion) this._step = null;
@@ -434,16 +649,7 @@ export class SwipeController {
    * @param run - What measures
    */
   atRest(run: () => void): void {
-    const motion = this._step;
-    const at =
-      motion?.playState === 'running' || motion?.playState === 'paused' ? motion.currentTime : null;
-    if (!motion || at === null) return run();
-    motion.currentTime = Constants.TIMING.STEP;
-    try {
-      run();
-    } finally {
-      if (motion.playState !== 'idle') motion.currentTime = at;
-    }
+    atEnd(this._step, run);
   }
 
   /**
@@ -456,6 +662,6 @@ export class SwipeController {
     this.formFade = false;
     const element = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
     if (!element || this._host.isBeingEdited()) return;
-    this._play(arrive(element));
+    this._play([element], (part) => arrive(part));
   }
 }
