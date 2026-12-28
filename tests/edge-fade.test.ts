@@ -312,6 +312,22 @@ describe('what a fade leaves alone', () => {
         true,
       ]);
     });
+
+    it('cuts the side it scrolled to beside something focused that is wider than its room', () => {
+      const element = region(cuts, sizes(false));
+      const button = element.querySelector('button')!;
+      Object.defineProperty(button, 'offsetWidth', { value: 460 });
+      vi.spyOn(button, 'matches').mockImplementation((selector) => selector === ':focus-visible');
+      button.dispatchEvent(new Event('focusin', { bubbles: true }));
+      const cut = () => [4, 284].map((x) => !takes(element, x, 100));
+      // No fade is drawn anywhere here, so only the cut tells one place from another.
+      scrollTo(element, 0, 0);
+      expect(cut()).toEqual([false, true]);
+      scrollTo(element, 0, 300);
+      expect(cut()).toEqual([true, true]);
+      scrollTo(element, 0, 612);
+      expect(cut()).toEqual([true, false]);
+    });
   });
 
   it('fades no further at its end than after its last column while a key has something focused', () => {
