@@ -666,7 +666,7 @@ export class ListRun {
   }
 
   private get _inner(): number {
-    return this._size!.room - Columns.COLUMN_FOOT;
+    return this._size!.room;
   }
 
   private _heightOf({ parts }: Column): number {

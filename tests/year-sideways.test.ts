@@ -3,8 +3,10 @@
  * (`src/year/planner-fit.ts`), and where they are scrolled to (`src/year/sideways.ts`).
  */
 
+import { html, render } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { measureEdges } from '../src/rendering/edge-fade';
 import { plannerHeights } from '../src/year/heights';
 import { fitPlanner } from '../src/year/planner-fit';
 import { Sideways } from '../src/year/sideways';
@@ -159,8 +161,25 @@ describe('where the days are scrolled', () => {
     sideways.place(whole, across);
     scroll(sideways, days, 90);
     vi.advanceTimersByTime(200);
-    // The 18th ends 4 px before the fade, which lies on the last 32 of the scroller.
-    expect(sideways.sight).toEqual([7, 18]);
+    // The 17th ends 18 px before the fade, which lies on the last 32 before the room at the end.
+    expect(sideways.sight).toEqual([7, 17]);
+  });
+
+  it('ends its fade where the card’s room begins, before what is drawn around the 31st', () => {
+    const { whole } = planner();
+    const sideways = at();
+    sideways.place(whole, across);
+    const host = document.createElement('div');
+    render(html`<div ${sideways.fades()}></div>`, host);
+    const region = host.querySelector('div')!;
+    for (const [name, value] of [
+      ['clientWidth', clientWidth],
+      ['scrollWidth', 31 * DAY + across.room],
+    ] as const) {
+      Object.defineProperty(region, name, { value });
+    }
+    measureEdges(region);
+    expect(region.style.getPropertyValue('mask-image')).toMatch(/#0000 calc\(100% - 6px\)\)$/);
   });
 
   it('has every day in sight where all of them are in view', () => {

@@ -2929,7 +2929,7 @@ describe('editor: the Card & Header panel', () => {
     const narrow = [
       'starting_layout',
       ...['narrow', 'view'],
-      ...['year', 'sources', 'start', 'modes', 'scroll', 'months', 'start_month', 'max_rows'],
+      ...['year', 'sources', 'start', 'modes', 'scrolling', 'months', 'start_month', 'max_rows'],
       ...['countdown', 'countdown_allday'],
     ];
     for (const view of VIEWS) {

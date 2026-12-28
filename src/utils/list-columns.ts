@@ -14,7 +14,7 @@
 
 import { type WideLine, wideLineFrom } from './wide-line';
 
-/** Between two columns, in CSS pixels, the rule in its middle. */
+/** Between two columns, in CSS pixels: free, as nothing is drawn there. */
 export const COLUMN_GAP = 16;
 
 /**
@@ -23,14 +23,10 @@ export const COLUMN_GAP = 16;
  */
 export const COLUMNS_LINE: WideLine = wideLineFrom(380);
 
-/** Kept free under every column where they scroll, for the line saying that a day goes on. */
-export const COLUMN_FOOT = 18;
-
-/** The columns' own box: how wide it is, and what it keeps clear at each end. */
+/** The columns' own box: how wide it is, and what it keeps clear at its start. */
 export interface ColumnsBox {
   readonly width: number;
   readonly start: number;
-  readonly end: number;
 }
 
 /**
@@ -43,9 +39,7 @@ export interface ColumnsBox {
  * @returns The count, at least one
  */
 export function columnsIn(box: ColumnsBox, width: number): number {
-  // The last one may take the room kept at the end, where a box is just too narrow for both.
-  const room = box.width - box.start;
-  return Math.max(1, Math.floor((room + COLUMN_GAP) / (width + COLUMN_GAP)));
+  return Math.max(1, Math.floor((box.width - box.start + COLUMN_GAP) / (width + COLUMN_GAP)));
 }
 
 /** One day's heights at the columns' width, in CSS pixels. */
@@ -248,15 +242,14 @@ export function planInView(
 }
 
 /**
- * The days in as many columns as they take, each filled to the room there is above the line at its
- * foot.
+ * The days in as many columns as they take, each filled to the room there is.
  *
  * @param days - The days' heights at the width the columns have where they scroll
- * @param room - How tall a column may be, its foot included
+ * @param room - How tall a column may be
  * @returns The plan
  */
 export function planScrolling(days: readonly DayHeights[], room: number): ColumnsPlan {
-  const { columns } = arrange(days, room - COLUMN_FOOT)!;
+  const { columns } = arrange(days, room)!;
   return { scrolls: true, columns, height: room };
 }
 

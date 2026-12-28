@@ -69,8 +69,8 @@ agenda:
 In the visual editor that is **After These Days**, under **Days To Show**. A `scroll: 'off'` under `list:` counts here as
 well, [as other values do](#what-it-takes-from-list).
 
-The card is then as low as its events allow. Where they need more columns than are in view, a line at the foot says
-so, such as "Fri continues ›", and the arrows turn to the first day you haven't seen in full.
+The card is then as low as its events allow. Where they need more columns than are in view, they scroll sideways, and the
+arrows turn to the first day you haven't seen in full.
 
 A card with any compact limit, `skip_first_events` or `latest_first` shows its days this way too, and so does one without
 the toolbar's [date navigation](/features/header-toolbar#paging-through-dates).
