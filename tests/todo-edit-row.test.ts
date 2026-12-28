@@ -1053,6 +1053,24 @@ describe('where a press puts the caret (`caretOffset`)', () => {
     expect([press(32, 0), press(38, 0)]).toEqual([2, 1]);
   });
 
+  it('reads a letter or a digit that stands alone in a Hebrew line from the left', () => {
+    for (const alone of ['A', '5']) {
+      const press = drawn(`אב ${alone} גד`, [[6, 5, 4, 3, 2, 1, 0]]);
+      expect([press(32, 0), press(38, 0)], alone).toEqual([3, 4]);
+    }
+  });
+
+  it('puts it at either side of an emoji or an accented letter, never inside', () => {
+    // Every unit of one of these has the whole character's box, as a browser gives it.
+    const bread = drawn('אב 🍞 גד', [[7, 6, 5, 3, 2, 1, 0]], { 4: [30, 0] });
+    expect([bread(32, 0), bread(38, 0)]).toEqual([5, 3]);
+    const plain = drawn('a 🍞 b', [[0, 1, 2, 4, 5]], { 3: [20, 0] });
+    expect([plain(22, 0), plain(28, 0)]).toEqual([2, 4]);
+    const family = '👩‍👧';
+    expect(drawn(family, [[0]])(8, 0)).toBe(family.length);
+    expect(drawn('cafe\u0301', [[0, 1, 2, 3]], { 4: [40, 0] })(38, 0)).toBe(5);
+  });
+
   it('means the start or the end of the line for a press beside it, by the way the line runs', () => {
     const press = drawn(
       'ab אב\nגד\nab',
