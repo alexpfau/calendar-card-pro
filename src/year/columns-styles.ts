@@ -2,7 +2,6 @@
 
 import { css } from 'lit';
 
-import { todayTileFill, todayTileInk } from '../rendering/month-marks';
 import { PINNED_GROUND } from '../rendering/styles/pinned';
 import { EVENT_WASH_HOVER, WASH_GROUND } from '../rendering/styles/wash';
 
@@ -174,10 +173,6 @@ export const columnsStyles = css`
   .columns-month.current > .columns-name > .year-month-name > b {
     margin-inline: -0.4em 0;
     padding: 0.2em 0.4em;
-    border-radius: 0.45em;
-    background: var(--calendar-card-today-indicator-color);
-    background: ${todayTileFill};
-    color: ${todayTileInk};
   }
 
   /* Shades lie behind the days, and events over them. */
@@ -499,6 +494,8 @@ export const columnsStyles = css`
   /* Fill alone says where a trip ends and which day is today, and forced colors take it away. */
   @media (forced-colors: active) {
     .columns-day.today,
+    .columns-month.current > .columns-name > b,
+    .columns-month.current > .columns-name > .year-month-name:not(:focus-visible) > b,
     .columns-items > .columns-bar {
       outline: 1px solid CanvasText;
       outline-offset: -1px;

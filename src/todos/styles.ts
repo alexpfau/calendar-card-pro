@@ -3092,6 +3092,27 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
           mask: var(--todo-fade) no-repeat left top / calc(100% + var(--todo-fade-end)) 100%;
         }
 
+        /* Where the (i) and the faces stand on the title's line (Rings Beside Words), only that
+           line fades: a second layer keeps what lies below it, the notes above all, whole. It
+           starts where the line ends, which is followed while the (i) is drawn (title-line.ts), and
+           without that at the body's end, so all of it fades. The title can't
+           carry the mask itself: it ends with the row's longest words, wherever that is, and
+           nothing in the stylesheet says how far that is from the body's end. */
+        @supports (grid-template-rows: subgrid) and (not (-moz-appearance: none)) {
+          .todo-view-surface .todo-row > .todo-body {
+            --todo-below: linear-gradient(
+              transparent var(--todo-fade-until, 100%),
+              #000 var(--todo-fade-until, 100%)
+            );
+            -webkit-mask:
+              var(--todo-fade) no-repeat left top / calc(100% + var(--todo-fade-end)) 100%,
+              var(--todo-below) no-repeat left top / 100% 100%;
+            mask:
+              var(--todo-fade) no-repeat left top / calc(100% + var(--todo-fade-end)) 100%,
+              var(--todo-below) no-repeat left top / 100% 100%;
+          }
+        }
+
         .todo-view-surface .todo-row:dir(rtl) > .todo-body {
           --todo-fade: linear-gradient(
             to right,

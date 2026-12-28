@@ -91,7 +91,7 @@ export interface YearHost {
   /** Turns a year, as ‹ and › do. */
   turnYear(by: -1 | 1): boolean;
   /** Opens a month in Month, or undefined where viewers can't go there. */
-  openMonth(): ((first: Date, keyboard: boolean) => void) | undefined;
+  openMonth(): ((first: Date, keyboard: boolean, from: HTMLElement) => void) | undefined;
   /** Shows every calendar the filter hides. */
   showCalendars(): void;
   /** The width the calendar has, in pixels, or null before it is measured. */
@@ -734,6 +734,17 @@ export class YearView {
     return this._events.events(filtered ? viewer : { ...viewer, hidden: new Set() });
   }
 
+  /**
+   * What the years shown hold of some days ({@link YearEvents.heldIn}).
+   *
+   * @param from - The first day
+   * @param until - The day after the last
+   * @returns It
+   */
+  heldIn(from: Date, until: Date): CalendarEventData[] {
+    return this._events.heldIn(from, until);
+  }
+
   /** A day's cell in a year drawn as a grid, where focus comes back to. */
   cellOf(day: Date): HTMLElement | undefined {
     return this._focus.cell(day);
@@ -1256,8 +1267,12 @@ export class YearView {
     }
   }
 
+  /** Whether it is about to be drawn once more in the size it just read, and stands only then. */
+  drawsAgain = false;
+
   /** Reads what the year was drawn in, and draws it again where that says otherwise. */
   updated(): void {
+    this.drawsAgain = false;
     this._readDrawn();
     this._countedBy.clear();
   }
@@ -1273,7 +1288,7 @@ export class YearView {
         this._focus.settle();
         this._focus.keep();
         this._turnOn(track);
-      }
+      } else this.drawsAgain = true;
       if (this._drawnAs === 'rows') this._measured = this._rows.look ?? this._measured;
       const { shown } = track.years;
       for (const [turned, holds] of this._yearHolds) {
@@ -1319,6 +1334,7 @@ export class YearView {
     const was = this._look;
     if (!was || (Object.keys(look) as Array<keyof Look>).some((key) => look[key] !== was[key])) {
       this._look = look;
+      this.drawsAgain = true;
       this._host.requestUpdate();
       return;
     }

@@ -112,6 +112,8 @@ export interface MonthHost {
   pageRange(page: string | null, now?: Date): Paging.PageRange;
   pageRequested(): string | null;
   pageShown(): string | null;
+  /** Whether that page is drawn before its own events are in. */
+  pageAhead(): boolean;
   writtenConfig(): Readonly<Record<string, unknown>>;
   renderRoot(): HTMLElement | DocumentFragment;
   requestUpdate(): void;

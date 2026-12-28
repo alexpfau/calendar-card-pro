@@ -17,6 +17,7 @@ import { pinnedGroundStyles } from '../src/rendering/styles/pinned';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
 import { avatarStyles } from '../src/todos/avatar';
 import { todoStyles } from '../src/todos/styles';
+import { yearStyles } from '../src/year/styles';
 
 /**
  * Safari 16.4 to 17.6 parse a relative color whose origin is a color-mix() by handing the mix
@@ -138,6 +139,8 @@ const SHEETS: Readonly<Record<string, string>> = {
   [join('rendering', 'popover-shell.ts')]: shellStyles.cssText,
   [join('rendering', 'event-popover.ts')]: (EventPopover.styles as { cssText: string }).cssText,
   [join('rendering', 'editor', 'styles.ts')]: editorStyles.cssText,
+  // Year's one use, today's tile, as its stylesheet has it.
+  [join('year', 'today-tile.ts')]: yearStyles.cssText,
 };
 
 describe('relative colors on Safari 16.4 to 17.6 (#731) and Chrome 119 to 124 (#742)', () => {
@@ -181,6 +184,7 @@ describe('relative colors on Safari 16.4 to 17.6 (#731) and Chrome 119 to 124 (#
     const fill = todayTileFill.cssText;
     expect(SHEETS[join('rendering', 'styles.ts')]).toContain(fill);
     expect(SHEETS[join('rendering', 'date-picker.ts')]).toContain(fill);
+    expect(yearStyles.cssText).toContain(fill);
     expect(cardStyles.cssText).toContain(monthStyles.cssText);
     expect(cardStyles.cssText).toContain(pinnedGroundStyles.cssText);
     const elsewhere = sourceFiles(root)

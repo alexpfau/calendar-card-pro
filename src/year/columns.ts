@@ -27,6 +27,7 @@ import {
   type MonthName,
   dayName,
   eachOnce,
+  isNameButton,
   markPress,
   monthName,
   renderMonthName,
@@ -470,17 +471,19 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
       const { text, year } = headOf(firstOf(own), hasYear, badge);
       const name: MonthName = monthName(own, text, placed);
       const hasDays = isDrawn(at);
+      const isCurrent = day !== null;
       // A month out of sight has no cells and so no column, until its name or a day of it has focus.
-      return html`<section class=${classesOf('columns-month', { current: day !== null })}>
+      return html`<section class=${classesOf('columns-month', { current: isCurrent })}>
         <div
           class="columns-name"
           role=${hasDays ? 'columnheader' : nothing}
           id=${idOf(at)}
           aria-colindex=${hasDays ? column : nothing}
           aria-label=${hasDays ? monthHeading(firstOf(own), language) : nothing}
+          aria-current=${isCurrent && !isNameButton(by, name) ? 'date' : nothing}
           aria-hidden=${hasDays ? nothing : 'true'}
         >
-          ${renderMonthName({ press, language, separator, more }, name)}${
+          ${renderMonthName({ press, language, separator, more }, name, isCurrent)}${
             year ? html` <span>${year}</span>` : nothing
           }${renderUnnamed(by, name)}
         </div>
