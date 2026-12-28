@@ -60,6 +60,7 @@ import {
 } from './icons';
 import { type ListModel, type RowModel, notesOf } from './model';
 import { GLIDE_EASING, GLIDE_MS, leaving, motionAllowed } from './motion';
+import { matcherFor } from './move';
 import { type Priority, sameAssigneeOrder } from './notes-line';
 import type { AddOperation, Operation } from './ops';
 import { drawsPeople, faces, peopleNames, personTile, priorityMarks } from './people';
@@ -108,10 +109,7 @@ interface Pending {
   failed?: string;
   /** Set once its outcome was left uncertain: the row goes once the list next changes. */
   uncertainAt?: number;
-  /**
-   * The add itself. Home Assistant's own lists show the new item before they answer, and from then
-   * on the item is drawn, not its copy as well: refused after all, the add gives the item back.
-   */
+  /** The add itself, which knows the item that landed as it. */
   add?: AddOperation;
 }
 
@@ -431,15 +429,18 @@ export interface AddRowParts {
   readonly changes: () => number;
 }
 
+/** An add row, drawn with the rows its block draws above it. */
+export type DrawAddRow = (drawn: readonly RowModel[]) => TemplateResult;
+
 /** A view's add rows. */
 export interface AddRows {
   /** A list's add row, with its pending rows under it. */
-  render(list: ListModel, place?: AddRowPlace): TemplateResult;
+  render(list: ListModel, place?: AddRowPlace): DrawAddRow;
   /**
    * A Today section's add row, on the list its draft was begun on, else the one the card's
    * section rows last chose, else the first that takes the section's; none where no list can.
    */
-  section(place: SectionPlace): TemplateResult | undefined;
+  section(place: SectionPlace): DrawAddRow | undefined;
   /**
    * Whether a row holds a draft, a pending add or focus, which keeps it drawn past its section's
    * last hour.
@@ -917,6 +918,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
         ),
       );
     let fields = written();
+    const sent = { summary: title, due, description: null as string | null };
     const s = session.strings();
     // The row first: the coordinator tells of the add before `add` returns, a refusal included.
     const entry: Pending = {
@@ -935,8 +937,11 @@ export function createAddRows(parts: AddRowParts): AddRows {
       ...fields,
       compose: () => {
         session.seeNow();
-        return (fields = written());
+        fields = written();
+        sent.description = (fields.data.description as string | undefined) ?? null;
+        return fields;
       },
+      matches: matcherFor(sent),
       gate: limitedGate(
         session.host.hass(),
         list.id,
@@ -945,7 +950,8 @@ export function createAddRows(parts: AddRowParts): AddRows {
       ),
       onChange: (add) => {
         const left = (pending.get(rowKey) ?? []).filter((each) => each !== entry);
-        if (add.uid !== undefined || add.outcome === 'confirmed') {
+        // Home Assistant's yes ends it, or an item surely its own; never an item of another's.
+        if (add.outcome === 'confirmed' || add.sure) {
           pending.set(rowKey, left);
         } else if (add.outcome === 'rejected' || add.outcome === 'blocked') {
           entry.failed = reasonText(add.reason, session.strings());
@@ -953,7 +959,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
           session.announce(
             `${title}: ${fill(session.strings().saveFailed, { reason: entry.failed })}`,
           );
-        } else if (add.outcome === 'unknown' || add.outcome === 'unconfirmed') {
+        } else if (
+          (add.outcome === 'unknown' || add.outcome === 'unconfirmed') &&
+          entry.uncertainAt === undefined
+        ) {
           entry.uncertainAt = parts.changes() + 1;
           session.announce(`${title}: ${session.strings().notConfirmed}`);
         }
@@ -1932,10 +1941,16 @@ export function createAddRows(parts: AddRowParts): AddRows {
     return { kind: 'time', text: fill(s.timePassed, { when: timeText(due.at, clock) }) };
   };
 
-  /** A row's sends still to draw: those refused, and those whose item the list does not show yet. */
-  const copiesOf = (rowKey: string): readonly Pending[] =>
+  /**
+   * A row's sends still to draw. Home Assistant's own lists show a new item before they answer, and
+   * from then on the item is drawn alone: only where it is surely the send's, and one of the rows
+   * drawn above, since a send must never go without its to-do in sight. Refused after all, the add
+   * gives the item back.
+   */
+  const copiesOf = (rowKey: string, drawn: readonly RowModel[]): readonly Pending[] =>
     (pending.get(rowKey) ?? []).filter(
-      (entry) => entry.failed !== undefined || entry.add?.uid === undefined,
+      ({ add, listId }) =>
+        !add?.sure || !drawn.some((row) => row.listId === listId && row.item.uid === add.uid),
     );
 
   /** A pending send's line: its due where it has one, then how it stands. */
@@ -1967,6 +1982,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
   const draw = (
     list: ListModel,
     rowKey: string,
+    drawn: readonly RowModel[],
     seedDue: Due | undefined,
     section?: SectionPlace,
   ): TemplateResult => {
@@ -2021,7 +2037,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     // A draft's sent copies stand above its row, where the to-dos they become are drawn as the
     // row is last in its block (backlog item 848), so none moves across the row when it lands.
     return html`<div class="todo-pending">
-        ${copiesOf(rowKey).map((entry) => {
+        ${copiesOf(rowKey, drawn).map((entry) => {
           const meta = pendingMeta(list, entry);
           const ring = html`<span class="todo-check"
             ><span class="todo-ring pending" style="--calendar-card-todo-ring:${list.ring}"></span
@@ -2747,10 +2763,12 @@ export function createAddRows(parts: AddRowParts): AddRows {
     );
   };
 
-  const render = (list: ListModel, place: AddRowPlace = {}): TemplateResult =>
-    draw(list, place.key ?? list.id, place.due);
+  const render =
+    (list: ListModel, place: AddRowPlace = {}): DrawAddRow =>
+    (drawn) =>
+      draw(list, place.key ?? list.id, drawn, place.due);
 
-  const section = (place: SectionPlace): TemplateResult | undefined => {
+  const section = (place: SectionPlace): DrawAddRow | undefined => {
     const begunOn = book().drafts.get(place.key)?.listId;
     const takes = place.lists.filter((each) => !each.reason).map((each) => each.list);
     const list =
@@ -2760,7 +2778,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
           session.model().lists.find((each) => each.id === begunOn))) ??
       takes.find((each) => each.id === book().remembered) ??
       takes[0];
-    return list ? draw(list, place.key, place.due, place) : undefined;
+    return list ? (drawn) => draw(list, place.key, drawn, place.due, place) : undefined;
   };
 
   return {

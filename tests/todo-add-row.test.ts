@@ -2950,6 +2950,99 @@ describe('where the add row sits (backlog item 848)', () => {
     expect(body.scrollTop).toBe(40);
   });
 
+  /** The list as the fakes deliver it, then what is new on it. */
+  const landing = (...items: ReturnType<typeof pushed>[]) => [
+    pushed('w1', 'Water the plants'),
+    pushed('d1', 'Dust the shelves'),
+    ...items,
+  ];
+  const copies = (card: Card) => $$(card, '.todo-pending-row').map(text);
+
+  it('keeps the copy beside a new item of another’s, and says it was not confirmed', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    await open(card);
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    at.fake.push(CHORES, landing(pushed('p1', 'Paper towels')));
+    await settle([card]);
+    expect(copies(card)).toEqual(['Bins in Adding…']);
+    // No answer ever comes.
+    await vi.advanceTimersByTimeAsync(15_000);
+    await settle([card]);
+    expect(copies(card)).toEqual(['Bins in Not confirmed yet']);
+    at.fake.push(CHORES, landing(pushed('p1', 'Paper towels'), pushed('b1', 'Bins in')));
+    await settle([card]);
+    expect(copies(card)).toEqual([]);
+  });
+
+  it('keeps the copy beside a new item of its title that is not its own', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    await open(card);
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    at.fake.push(CHORES, landing(pushed('b1', 'Bins in', { due: '2026-11-21' })));
+    await settle([card]);
+    expect(copies(card)).toEqual(['Bins in Adding…']);
+    at.fake.push(CHORES, landing(pushed('b1', 'Bins in', { status: 'completed' })));
+    await settle([card]);
+    expect(copies(card)).toEqual(['Bins in Adding…']);
+    at.fake.calls[0].resolve();
+    await settle([card]);
+    expect(copies(card)).toEqual([]);
+  });
+
+  it('gives each of two sends of one title its own item, whichever lands first', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    await open(card);
+    for (const [day, words] of [
+      ['Tomorrow', 'Blue bag'],
+      ['Today', 'Red bag'],
+    ]) {
+      await type(card, field(card), 'Bins in');
+      await type(card, notes(card)!, words);
+      await choose(card, 'date', day);
+      await key(card, field(card), 'Enter');
+    }
+    const today = pushed('t1', 'Bins in', { due: '2026-11-20', description: 'Red bag' });
+    const tomorrow = pushed('m1', 'Bins in', { due: '2026-11-21', description: 'Blue bag' });
+    at.fake.push(CHORES, landing(today));
+    await settle([card]);
+    expect(copies(card)).toEqual(['Bins in Tomorrow · Adding…']);
+    // Its own answer ends today's, and tomorrow's waits on for its item.
+    at.fake.calls[1].resolve();
+    await settle([card]);
+    expect(copies(card)).toEqual(['Bins in Tomorrow · Adding…']);
+    at.fake.push(CHORES, landing(today, tomorrow));
+    await settle([card]);
+    expect(copies(card)).toEqual([]);
+  });
+
+  it('keeps the copy on All until the answer, where the tile does not draw its item', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    const full = Array.from({ length: 23 }, (_, i) => pushed(`o${i}`, `Task ${i}`));
+    at.fake.push(CHORES, full);
+    $(card, '.todo-tile[data-at="all"]')!.click();
+    await settle([card]);
+    const tile = $(card, `.todo-board-card[data-group="board:${CHORES}"]`)!;
+    const title = tile.querySelector<HTMLTextAreaElement>('.todo-add-field')!;
+    title.focus();
+    title.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
+    await settle([card]);
+    await type(card, title, 'Bins in');
+    await key(card, title, 'Enter');
+    at.fake.push(CHORES, [...full, pushed('b1', 'Bins in')]);
+    await settle([card]);
+    expect(tile.querySelectorAll('.todo-row[data-key]').length).toBeLessThan(23);
+    expect(copies(card)).toEqual(['Bins in Adding…']);
+    at.fake.calls[0].resolve();
+    await settle([card]);
+    expect(copies(card)).toEqual([]);
+  });
+
   it('draws the copy again, refused, where the item that took its place was another’s', async () => {
     const at = home();
     const card = await onList(CHORES, at);

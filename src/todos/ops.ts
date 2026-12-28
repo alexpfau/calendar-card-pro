@@ -206,7 +206,11 @@ export interface AddRequest {
    * (spec §3.5, §12.3).
    */
   readonly claim?: Claim;
-  /** Whether an item is the add's own, exactly: a move's payload match. */
+  /**
+   * Whether an item is the add's own, by every field it sent: all a move's copy is attributed by.
+   * An ordinary add is attributed without it, and with it knows whether that is sure, and which of
+   * two adds of one title an item is.
+   */
   readonly matches?: (item: TodoItem) => boolean;
   /** Told each time the add moves on, or is attributed. */
   readonly onChange?: (add: AddOperation) => void;
@@ -228,6 +232,8 @@ export interface AddOperation {
    * and leaves the add unresolved.
    */
   readonly fallback: boolean;
+  /** Whether the item attributed is the add's own by every field it sent, not by its title alone. */
+  readonly sure: boolean;
   /**
    * Whether it may still land: sent, not refused, and not attributed by its title or its exact
    * payload. One the fallback attributed stays unresolved until an item of its title lands, since
@@ -318,6 +324,7 @@ class Add implements AddOperation {
   code?: string;
   uid?: string;
   fallback = false;
+  sure = false;
   unresolved = false;
   /**
    * The ledger's clock when it went to the transport: only a snapshot shown later can attribute
@@ -381,10 +388,12 @@ class Add implements AddOperation {
    *
    * @param uid - The new item's uid
    * @param fallback - Whether only the single-uid rule matched it
+   * @param sure - Whether it is the add's own by every field sent
    */
-  attribute(uid: string, fallback: boolean): void {
+  attribute(uid: string, fallback: boolean, sure: boolean): void {
     this.uid = uid;
     this.fallback = fallback;
+    this.sure = sure;
     if (!fallback) this.unresolved = false;
     if (this.outcome === 'sending') this.seen = true;
     else if (this.outcome === 'acknowledged') this.move('confirmed');
@@ -913,6 +922,7 @@ export class TodoOps {
     const given = add.uid;
     if (given === undefined) return false;
     add.uid = undefined;
+    add.sure = false;
     this.attributed.get(add.listId)?.delete(given);
     return true;
   }
@@ -1099,9 +1109,9 @@ export class TodoOps {
   }
 
   /**
-   * Gives each new uid in a snapshot to at most one add (spec §3.5): adds of the same title in
-   * send order take the new items of that title in provider order, as many as landed, and only
-   * where no more landed than were sent and each item is new to the add it would go to, against
+   * Gives each new uid in a snapshot to at most one add (spec §3.5): adds of the same title take
+   * the new items of that title, as many as landed, each the first sent whose every field it has,
+   * and what is left over in send and provider order; only where no more landed than were sent and each item is new to the add it would go to, against
    * that add's own list at send; otherwise the title stays unresolved. Failing that, the one new
    * item goes to the list's one unmatched add, as a fallback: shown as its, and never resolving
    * it, so an item of its title landing later still does, the one it showed included. Only this
@@ -1125,10 +1135,11 @@ export class TodoOps {
       given.has(uid) ||
       this.overlap().some((ledger) => ledger.attributed.get(listId)?.has(uid) ?? false);
     // Each uid given only where no ledger has given it since the pass began, to an add still open.
-    const give = (add: Add, uid: string, fallback: boolean) => {
+    const give = (add: Add, item: TodoItem, fallback: boolean) => {
+      const uid = item.uid as string;
       if (!add.unresolved || (taken(uid) && !(add.fallback && add.uid === uid))) return;
       given.add(uid);
-      add.attribute(uid, fallback);
+      add.attribute(uid, fallback, !fallback && (add.request.matches?.(item) ?? false));
     };
     // New to the first add, and given to none, unless only by the fallback to one of `adds`.
     const fresh = (adds: readonly Add[]) =>
@@ -1144,7 +1155,7 @@ export class TodoOps {
     for (const add of pending.filter((each) => each.request.claim)) {
       const exact = fresh([add]).filter((item) => add.request.matches?.(item) ?? false);
       if (exact.length !== 1) continue;
-      give(add, exact[0].uid as string, false);
+      give(add, exact[0], false);
     }
     const ordinary = pending.filter((add) => !add.request.claim);
     const titles = [...new Set(ordinary.map((add) => folded(add.title)))];
@@ -1152,9 +1163,19 @@ export class TodoOps {
       const same = ordinary.filter((add) => folded(add.title) === title);
       const matches = fresh(same).filter((item) => folded(item.summary) === title);
       if (matches.length === 0 || matches.length > same.length) continue;
+      const known = (add: Add, item: TodoItem) => add.uidsAtSend.has(item.uid as string);
+      const open = [...same];
+      const others: TodoItem[] = [];
+      const pairs = matches.flatMap((item): Array<[Add, TodoItem]> => {
+        const at = open.findIndex((add) => !known(add, item) && add.request.matches?.(item));
+        if (at >= 0) return [[open.splice(at, 1)[0], item]];
+        others.push(item);
+        return [];
+      });
+      others.forEach((item, index) => pairs.push([open[index], item]));
       // An item already on the list when a later add was sent cannot be that add's.
-      if (matches.some((item, index) => same[index].uidsAtSend.has(item.uid as string))) continue;
-      matches.forEach((item, index) => give(same[index], item.uid as string, false));
+      if (pairs.some(([add, item]) => known(add, item))) continue;
+      for (const [add, item] of pairs) give(add, item, false);
     }
     // An add the fallback already showed an item for is matched for this rule, and keeps the item
     // it showed.
@@ -1162,7 +1183,7 @@ export class TodoOps {
     // A move's copy is never taken by the fallback: only its own exact match confirms it.
     if (left.length === 1 && !left[0].request.claim) {
       const candidates = fresh(left);
-      if (candidates.length === 1) give(left[0], candidates[0].uid as string, true);
+      if (candidates.length === 1) give(left[0], candidates[0], true);
     }
     for (const add of pending) if (!add.unresolved) this.forgetAdd(add);
   }
