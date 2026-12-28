@@ -27,11 +27,18 @@ import type { MonthController } from './month-controller';
 import type { PagesController } from './pages-controller';
 import type { StepPlace } from './swipe-controller';
 import * as Toolbar from './toolbar';
-import { type Opened, hearEscape, ignoreEscape, leaveOnEscape, renderWayBack } from './way-back';
+import {
+  type Opened,
+  type WayBackForm,
+  hearEscape,
+  ignoreEscape,
+  leaveOnEscape,
+  renderWayBack,
+} from './way-back';
 import { TIMING, UI } from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
-import { type HistoryDay, dayHistory, handsDialogLevels } from '../interaction/day-history';
+import { type HistoryDay, dayHistory } from '../interaction/day-history';
 import * as Localize from '../translations/localize';
 import { computedPx } from '../utils/content-box';
 import * as Dates from '../utils/dates';
@@ -101,8 +108,6 @@ export interface OpenedDayHost {
   /** The view behind the day, and what the switcher calls it. */
   layoutView(): Types.EffectiveView;
   layoutName(): string;
-  /** Whether this is the card opened full size, a dialog of Home Assistant's. */
-  inFullSize(): boolean;
   /** Whether the page Month is on is the day's own month (`month-controller.ts`). */
   monthHolds(day: Date): boolean;
   /** Has Year show the year that holds a day, with the day in view. */
@@ -230,8 +235,6 @@ export class OpenedDayController {
   /** This card's day, to the browser's history (`day-history.ts`). */
   readonly inHistory: HistoryDay = {
     isConnected: () => this._host.isConnected(),
-    inFullSize: () => this._host.inFullSize(),
-    dialogLevels: () => handsDialogLevels(this._host.hass()?.config?.version),
     showAgain: () => {
       if (!this.dayIsOpen && this._last) this._open(this._last, false);
     },
@@ -782,31 +785,38 @@ export class OpenedDayController {
    */
   dayHeading(
     short: boolean,
-    step?: HeadingStep & { readonly wraps: boolean; readonly tight: boolean },
+    step?: HeadingStep & {
+      readonly wraps: boolean;
+      readonly tight: boolean;
+      readonly doubled?: boolean;
+      readonly over?: number;
+    },
   ): Toolbar.MonthHeading | undefined {
     const day = this.dayAsked;
     if (!day) return undefined;
     const now = new Date();
     const language = this._host.effectiveLanguage();
-    const shortest = Paging.dayHeadings(language, 'short', now, day);
+    const form = step && step.month !== 'long' ? step.month : short ? 'short' : 'long';
     const range = MonthRender.monthDayTitle(day, language);
     const said = this._opening ? this._openedWords(day, language) : range;
     return {
-      text: Paging.dayHeadingParts(day, language, short ? 'short' : 'long', now),
-      ...(short && {
+      text: Paging.dayHeadingParts(day, language, form, now),
+      ...(form !== 'long' && {
         spoken: Paging.monthHeadingText(Paging.dayHeadingParts(day, language, 'long', now)),
       }),
       reserve: [],
       full: Paging.dayHeadings(language, 'long', now, day),
-      short,
-      // A day has no shorter form than the short one.
-      shorter: [shortest, shortest],
-      ...(step && { wraps: step.wraps, tight: step.tight }),
+      short: form !== 'long',
+      shorter: [
+        Paging.dayHeadings(language, 'short', now, day),
+        Paging.dayHeadings(language, 'bare', now, day),
+      ],
+      ...(step && { wraps: step.wraps, tight: step.tight, doubled: step.doubled }),
       range,
       said,
       unsaid: this._pages.datesUnsaid(said),
       languageMark: TextDirection.languageMark(language, this._host.hass()),
-      after: this._facts(day, language),
+      after: this._facts(day, language, step?.over),
     };
   }
 
@@ -844,9 +854,10 @@ export class OpenedDayController {
    *
    * @param day - The day
    * @param language - The card's language
+   * @param over - The room the row leaves it, once that is measured (`heading-fit.ts` › `openedStep`)
    * @returns The line, or undefined where there is nothing to say
    */
-  private _facts(day: Date, language: string): TemplateResult | undefined {
+  private _facts(day: Date, language: string, over?: number): TemplateResult | undefined {
     const config = this.dayConfig;
     if (!config) return undefined;
     const weather = Leaves.renderDateWeather(day, config, this._host.weatherForecasts());
@@ -860,7 +871,8 @@ export class OpenedDayController {
           );
     const secondary = MonthRender.monthDaySecondary(day, language, config);
     if (weather === nothing && week === null && !secondary) return undefined;
-    return html`<div class="day-facts">
+    const room = over === undefined ? nothing : `max-width: ${Math.max(0, over).toFixed(2)}px`;
+    return html`<div class="day-facts" style=${room}>
       ${weather}${week === null ? nothing : html`<div class="week-number">${week}</div>`}${
         secondary ? html`<span class="day-facts-date">${secondary.text}</span>` : nothing
       }
@@ -893,18 +905,17 @@ export class OpenedDayController {
   /**
    * The way back.
    *
-   * @param inRow - Where it stands (`renderWayBack`)
-   * @param alone - Whether that is in the mode button's place
-   * @param headed - Whether a heading over it says the day
+   * @param form - How it is drawn (`renderWayBack`)
+   * @param headed - Whether a heading beside it says the day
    * @returns The button, or undefined while no day is open
    */
-  wayBack(inRow: boolean, alone = false, headed = true): TemplateResult | undefined {
+  wayBack(form: WayBackForm, headed: boolean): TemplateResult | undefined {
     if (!this.dayIsOpen) return undefined;
     const back = this._host.haString('ui.common.back');
     // It has focus as the day opens, and says it; one turned to since the heading says, where drawn.
     const day = this._opening || !headed ? this.dayAsked : null;
     const says = day ? this._openedWords(day, this._host.effectiveLanguage()) : undefined;
-    return renderWayBack(this._opened, this._host.layoutName(), inRow, back, alone, says);
+    return renderWayBack(this._opened, this._host.layoutName(), form, back, says);
   }
 
   /**

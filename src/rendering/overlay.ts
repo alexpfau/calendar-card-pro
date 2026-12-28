@@ -30,7 +30,6 @@ import { layWindow } from './surface';
 import { CLOSE_BUTTON_CLASS } from './toolbar';
 import { DOCK_MIN_WIDTH, type OverlayTodos } from '../config/todo-config';
 import type * as Types from '../config/types';
-import { type HistoryDay, dayHistory } from '../interaction/day-history';
 import type * as Model from '../interaction/popover-model';
 import type { ChoosingCard } from '../utils/device-choices';
 
@@ -71,8 +70,6 @@ export interface OverlayCard extends HTMLElement {
   openOn(day: Date | null, headingDay?: Date, opened?: boolean, read?: ReadingRow): void;
   /** Goes back from a day opened in the card, and says whether one was open. */
   leaveOpenedDay?(): boolean;
-  /** Its opened day, to the browser's history (`day-history.ts`). */
-  readonly dayInHistory?: HistoryDay;
   /** Fits the card to its width at once, rather than once its width has settled. */
   fitToWidth(widthPx: number): void;
   readonly updateComplete: Promise<boolean>;
@@ -178,8 +175,8 @@ const EDGE_TO_EDGE = {
 //-----------------------------------------------------------------------------
 
 /**
- * The overlay. Home Assistant's dialog manager creates it, hands it `hass`, calls `showDialog`
- * before attaching it, and calls `closeDialog` for Back.
+ * The overlay. Home Assistant's dialog manager creates it, hands it `hass`, and calls
+ * `showDialog` before attaching it.
  */
 export class CardOverlay extends Shell.PopoverShell {
   @state() private _params?: OverlayParams;
@@ -243,55 +240,25 @@ export class CardOverlay extends Shell.PopoverShell {
     this._onClosed = params.closed;
     this._ghostPossible = params.lifted === true;
     this._entering = true;
-    this._wantOpen = true;
-    this._at = location.pathname;
-    window.addEventListener('location-changed', this._onPageChanged);
-    this.requestUpdate();
+    this._opens();
   }
 
-  /**
-   * Closes the overlay for Home Assistant's Back, or as it navigates. A day opened in it is a level
-   * of its own, which Back closes alone from Home Assistant 2027.1 on.
-   *
-   * @param state - The entry the browser arrived on, where that is one of the dialog's levels
-   * @returns Whether it closes
-   */
-  public closeDialog(state?: unknown): boolean {
-    const day = this._card?.dayInHistory;
-    if (day && !this._closing && dayHistory.frameKeepsOpen(day, state)) return false;
-    this._close();
-    return true;
+  /** One of the card's own, such as its calendar filter's. */
+  protected override get _openMenu(): HTMLDialogElement | null | undefined {
+    return this._card?.shadowRoot?.querySelector<HTMLDialogElement>('dialog[open]');
   }
 
   /** Closes the overlay, once, playing its way out. */
   private _close(): void {
     if (this._closing || !this._params) return;
-    const day = this._card?.dayInHistory;
-    if (day) dayHistory.frameCloses(day);
     this._finish();
   }
 
-  /** Closed for a card that returns to its start: a day opened in it takes its entry along. */
+  /** Closed for a card that returns to its start, or by Back; a day opened in it goes along. */
   protected override _dismiss(): boolean {
     this._close();
     return true;
   }
-
-  public override disconnectedCallback(): void {
-    window.removeEventListener('location-changed', this._onPageChanged);
-    super.disconnectedCallback();
-  }
-
-  /** The address it was opened at. */
-  private _at = '';
-
-  /**
-   * Closes it over a page navigated to from inside it. Home Assistant does so itself but over a day
-   * opened in it, whose entry it reads as the dialog's own.
-   */
-  private readonly _onPageChanged = (): void => {
-    if (location.pathname !== this._at) this._close();
-  };
 
   //---------------------------------------------------------------------------
   // THE SHELL'S HOOKS

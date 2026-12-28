@@ -674,17 +674,25 @@ state on the card and nowhere else.
   [An Opened Day & the Browser's Back](/architecture-interaction#an-opened-day-the-browsers-back).
 
 **The way back** (`way-back.ts`) is one button for the day and for a month opened out of Year. The
-card measures what it takes (`_wayBackRoom`) and draws it before the mode button, in the heading's
-row, where the date's short form and the mode button in full still fit beside it (`_wayBackInRow`);
-the date is then fitted to what is left (`_headingWidthPx`). A narrower card draws it over the
-heading, in the title's place.
+card always draws it in the heading's row, before the mode button, and measures what it takes
+(`_wayBackRoom`) and what else the row holds (`_openedRow`). `heading-fit.ts` › `openedStep` then says
+what gives way: the date's long form, the filter's chips, which scroll or fold in what is left, the
+week number and the forecast, the mode button, whose place the button takes, the spacing, and last the
+button's words, which leaves its arrow. All of it is told from one figure, the room the shortest date
+and the controls leave over (`over`), so nothing is given out twice: the date takes a longer form only
+where the chips fit whole beside it, and the week number and the forecast have what the date and the
+chips leave. Every step is decided by the widest day there can be (`probeWidth`), without the year a
+day of another year has, and by the most any day said since one was opened, so turning from day to day
+never moves the button or changes it. Where not even the arrow fits, the controls stand under the date.
+A day too wide for that line goes on in a second, and every day then keeps two (`doubled`), so turning
+doesn't move them up or down either. Without a toolbar the button stands at the end of the title's line,
+as its arrow where its words would wrap the title (`_syncTitleRoom`).
 
 **A month opened out of Year** (`opened-month.ts`) is a visit, not a pick: Month is drawn through
 `_viewChoice` without being remembered, so a reload finds the year. It holds the choice, the page and
 the scroll place it was opened from, and has a level of its own in the browser's history, under a
 day opened in it. Picking Year in the switcher goes back, picking Month stays, and any other layout,
-a reset, To-do or editing ends it. At full size, where Home Assistant hands a dialog one level at most,
-it has none: Back closes full size, and Escape goes back to the year.
+a reset, To-do or editing ends it.
 
 **A view joins** by what its days carry, so the controller knows no view by name:
 
@@ -845,9 +853,9 @@ arrives, takes the renderer's own path, untouched.
   entry, its rows the sidebar's Overdue section's. In an open Day Panel's head it turns that
   panel's body to the peek instead (`DayPanelHandle.open`), a back button drawn above the head
   through a directive on the panel (`beforeHead`), which adds no node until a page is turned;
-  Escape turns the page back before it closes the panel, and Home Assistant's Back closes the panel
-  with its page: Back has taken the panel's one history entry by then, and an entry of the panel's
-  own would either be skipped by the browser or outlive a reload (`closeDialog`). While the peek is open, the entry keeps its place at its
+  Escape and the browser's Back turn the page back before they close the panel (`_closeInside`), without
+  an entry of its own: the panel stays, and the page goes
+  [forward onto the panel's](/architecture-interaction#a-dialog-the-browsers-back). While the peek is open, the entry keeps its place at its
   last count (`entryHolds` in `calendar.ts`), so the peek keeps its anchor through the last
   check-off, as the sidebar keeps a block's "+N more" line. Its line keeps its place while a
   check-off can still be taken back (`CalendarDay.entryPlace`), so no press moves a line under the

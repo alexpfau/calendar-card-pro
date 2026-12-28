@@ -13,7 +13,14 @@ import type { TemplateResult } from 'lit';
 import type { MonthController } from './month-controller';
 import type { PagesController } from './pages-controller';
 import type { SwitcherController } from './switcher-controller';
-import { type Opened, hearEscape, ignoreEscape, leaveOnEscape, renderWayBack } from './way-back';
+import {
+  type Opened,
+  type WayBackForm,
+  hearEscape,
+  ignoreEscape,
+  leaveOnEscape,
+  renderWayBack,
+} from './way-back';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { type HistoryDay, dayHistory } from '../interaction/day-history';
@@ -28,7 +35,6 @@ export interface OpenedMonthHost {
   closeOpenedDay(): void;
   fitConfig(): Types.Config;
   haString(key: string): string | undefined;
-  inFullSize(): boolean;
   isBeingEdited(): boolean;
   isConnected(): boolean;
   layoutDrawn(): ViewConfig.ColumnFit;
@@ -93,9 +99,6 @@ export class OpenedMonthController {
   /** This card's visit, to the browser's history, where it is a level as an opened day is one. */
   private readonly _inHistory: HistoryDay = {
     isConnected: () => this._host.isConnected(),
-    inFullSize: () => this._host.inFullSize(),
-    // Home Assistant's dialog knows one level inside full size, the day's.
-    dialogLevels: () => false,
     showAgain: () => {
       if (!this._behind && this._last && this._host.layoutView() === 'year') {
         this._open(this._last, false);
@@ -103,7 +106,7 @@ export class OpenedMonthController {
     },
     hide: () => {
       if (!this._behind) return;
-      // The browser went back past both, and tells the one under first.
+      // The browser may have gone back past both.
       this._host.closeOpenedDay();
       if (this._host.isConnected()) this._leave(false);
       else this._putBack();
@@ -250,14 +253,13 @@ export class OpenedMonthController {
   /**
    * The way back.
    *
-   * @param inRow - Where it stands (`renderWayBack`)
-   * @param alone - Whether that is in the mode button's place
+   * @param form - How it is drawn (`renderWayBack`)
    * @returns The button, or undefined while no month is visited
    */
-  wayBack(inRow: boolean, alone = false): TemplateResult | undefined {
+  wayBack(form: WayBackForm): TemplateResult | undefined {
     if (!this._behind) return undefined;
     const back = this._host.haString('ui.common.back');
-    return renderWayBack(this._opened, this._host.yearName(), inRow, back, alone);
+    return renderWayBack(this._opened, this._host.yearName(), form, back);
   }
 
   /**

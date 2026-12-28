@@ -230,9 +230,6 @@ How a layout is drawn, how many days or weeks of it, and its lanes, chosen besid
   is one of the card's height where that is given, by a Sections slot, a panel or `card_height`, and
   counts for nothing on a card as high as its days. Whatever is drawn in the end is what is said aloud
   (`ModesController.sayRange`).
-- **Its name yields to the filter's chips.** It is twice as long as List's, whose place it takes, so
-  the chips are measured beside its pictogram, and the name is said where they leave it the room
-  (`FilterController.modeForm`).
 - **List and Summary are one view,** `list`, whose block says which of them it draws. So a pick between
   them changes the configuration and not the view: `SwitcherController.chooseLayout` takes the mode
   as well, and `ModesController._drawnMode` reads it back from `ViewConfig.summaryLines`.

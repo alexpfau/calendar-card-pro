@@ -2320,7 +2320,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const rowKey = editKey(row.key);
     if (openKey === rowKey) return;
     // Read before anything draws: where the press was, in the row as it stands.
-    const part = pressedPart(ev, list.keeps.date);
+    const part = pressedPart(ev, list.keeps.date, kit.titleDirection);
     commitEdit();
     const opened: EditValues = {
       title: row.item.summary,

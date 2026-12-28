@@ -7,6 +7,8 @@
 import { vi } from 'vitest';
 
 interface Entry {
+  /** What the browser calls it, whatever is written into it. */
+  readonly key: string;
   state: unknown;
   path: string;
   search: string;
@@ -14,7 +16,7 @@ interface Entry {
 
 export class FakeHistory {
   /** Every step, a frame's too: that one is the page's own entry again. */
-  entries: Entry[] = [{ state: null, path: '/before', search: '' }];
+  entries: Entry[] = [{ key: 'first', state: null, path: '/before', search: '' }];
   index = 0;
   /** Entries added while a `popstate` was being answered, which none may be. */
   trapped = 0;
@@ -24,6 +26,10 @@ export class FakeHistory {
   takes = Infinity;
   /** How many the browser keeps. */
   keeps = Infinity;
+  /** Whether the length is the old one for a moment after an entry was added, as WebKit's may be. */
+  countsLate = false;
+  private _counted?: number;
+  private _named = 0;
   private _answering = false;
 
   /** The page's own entries, as the Navigation API lists them. */
@@ -34,7 +40,7 @@ export class FakeHistory {
     return this.entries[this.index].state;
   }
   get length(): number {
-    return this.entries.length;
+    return this._counted ?? this.entries.length;
   }
   get path(): string {
     return this.entries[this.index].path;
@@ -44,6 +50,10 @@ export class FakeHistory {
   }
 
   private _add(entry: Entry): void {
+    if (this.countsLate) {
+      this._counted ??= this.entries.length;
+      setTimeout(() => (this._counted = undefined), 7);
+    }
     this.entries.splice(this.index + 1);
     this.entries.push(entry);
     this.index += 1;
@@ -71,7 +81,8 @@ export class FakeHistory {
   pushState(state: unknown, _title: string, url?: string): void {
     this._count();
     if (this._answering) this.trapped += 1;
-    this._add({ state: structuredClone(state), ...this._at(url) });
+    const key = `entry ${(this._named += 1)}`;
+    this._add({ key, state: structuredClone(state), ...this._at(url) });
   }
 
   replaceState(state: unknown, _title: string, url?: string): void {
@@ -129,7 +140,8 @@ export function fakeHistory(state: unknown = { from: '/before' }, says = true): 
     says
       ? {
           get currentEntry() {
-            return { index: fake.own.indexOf(fake.entries[fake.index]) };
+            const entry = fake.entries[fake.index];
+            return { index: fake.own.indexOf(entry), key: entry.key };
           },
           entries: () =>
             fake.own.map(({ path, search }) => ({ url: `http://localhost${path}${search}` })),
