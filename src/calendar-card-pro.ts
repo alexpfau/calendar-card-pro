@@ -2496,6 +2496,8 @@ class CalendarCardPro extends LitElement {
       columnsToStart: () => this._daysRun?.toStart(),
       columnsRun: () => this._daysRun?.runs === true,
       summaryRuns: () => this._summaryRun?.runs === true,
+      summaryStoodOver: (day) => this._summaryRun?.stoodOver(day) === true,
+      stayOnPage: () => this._pages.stayOnPage(),
       requestMove: () => {
         this._movingDays = true;
         this.requestUpdate();

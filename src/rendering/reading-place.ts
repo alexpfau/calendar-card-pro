@@ -728,6 +728,8 @@ export class ReadingPlace {
     const keyed = this._keyed;
     const now = this._host.focusedInCard();
     if (!keyed || (now ? now !== keyed.on : keyed.on.isConnected)) return;
+    // Days that scroll on have some drawn before those in view, and take the keyboard themselves.
+    if (this._host.summaryRuns()) return;
     const listed = form.startsWith('list');
     if (now && (!listed || this._rowOf(now)?.day === keyed.day)) {
       this._reveal(now as HTMLElement, !DATES.some((on) => now.matches(on)));
@@ -773,7 +775,9 @@ export class ReadingPlace {
       // A month or a year that draws it no more has a place of its own for focus.
       const listed = /^(month|year)/.test(this._host.form())
         ? undefined
-        : all(`.content-container ${EVENT}`).find((each) => tapTargetOn(each));
+        : all(`.content-container ${EVENT}`).find(
+            (each) => tapTargetOn(each) && (!this._host.summaryRuns() || this._shows(each)),
+          );
       go(this._find(place.event) ?? now ?? listed);
     } else if (place.date !== undefined) {
       go(

@@ -48,6 +48,12 @@ interface Card extends HTMLElement {
     readonly _days: { _grouped: unknown; daysAround(day: string): Known };
   };
   readonly _summary: { readonly _places: Map<string, string> };
+  readonly _day: {
+    readonly dayIsOpen: boolean;
+    openDay(day: Date): void;
+    turnDay(direction: -1 | 1): boolean;
+    leaveDay(): void;
+  };
   readonly _reading: { _given: object | null; settle(): void };
   readonly _pages: {
     pageRequested: string | null;
@@ -414,6 +420,24 @@ describe('a Summary in a height it is given', () => {
     expect(area(card).tabIndex).toBe(0);
   });
 
+  it('keeps the keyboard among the days in view as Today leaves the day it was on', async () => {
+    const card = await mount();
+    card._pages.goToPickedDate('2026-09-09');
+    await settle(card, SETTLED);
+    const seen = root(card).querySelector<HTMLElement>('[data-day="2026-09-09"] .summary-snippet')!;
+    seen.focus();
+    const matches = vi.spyOn(seen, 'matches');
+    matches.mockImplementation(
+      (of) => of === ':focus-visible' || Element.prototype.matches.call(seen, of),
+    );
+    card.requestUpdate();
+    await settle(card);
+    root(card).querySelectorAll<HTMLElement>('.date-navigation-segment')[1].click();
+    await settle(card, SETTLED);
+    expect(first(card)).toBe('2026-06-17');
+    expect(root(card).activeElement).toBe(area(card));
+  });
+
   it('goes by months with Home and End, and to the first item in view with Enter', async () => {
     const card = await mount();
     const press = async (key: string) => {
@@ -503,6 +527,14 @@ describe('where the card goes, and who may say so', () => {
     ['‹', 'nothing else', '2026-05-29'],
     ['‹', 'End', '2026-06-29'],
     ['‹', 'Today', '2026-06-01'],
+    // All that is asked for as a page comes in counts from there.
+    ['a day picked', 'nothing else', '2026-09-09'],
+    ['a day picked', '›', '2026-09-12'],
+    ['a day picked', '‹', '2026-09-06'],
+    ['a day picked', 'End', '2026-09-30'],
+    ['a day picked', 'Home', '2026-09-01'],
+    ['a day picked', 'Today', '2026-06-01'],
+    ['a day picked', 'a hand', '2026-06-01'],
   ])('goes by the last thing asked for: %s, then %s', async (one, other, day, days = 4) => {
     size.area = 3 * size.day;
     const { shut, open } = gate();
@@ -541,6 +573,71 @@ describe('where the card goes, and who may say so', () => {
       await settle(card, SETTLED);
       expect(inView(card)).toEqual(was);
     }
+  });
+
+  it('goes on from a page that could not be loaded', async () => {
+    const card = await mount();
+    fails = (from) => from >= '2026-09-01' && from < '2026-09-14';
+    card._pages.goToPickedDate('2026-09-09');
+    await settle(card, SETTLED);
+    expect(card._pages.pageRequested).toBe('2026-09-09');
+    segment(card, 2);
+    await settle(card, SETTLED);
+    fails = () => false;
+    await card.refreshEvents();
+    await settle(card, 3 * SETTLED);
+    expect(first(card) >= '2026-09-09').toBe(true);
+    expect(inView(card)[first(card)]).toBe(0);
+  });
+
+  it.each([
+    ['one in view', '2026-06-25', 0, null],
+    ['one in view, turned to another', '2026-06-25', -1, null],
+    ['one turned out of view', '2026-06-25', 9, '2026-07-04'],
+  ])('stands where it stood once a day opened is left: %s', async (_name, day, turns, top) => {
+    // Four days are a page, of which this is none of the first.
+    const card = await mount();
+    await scroll(card, 2 * size.day + 15);
+    const [was, page] = [inView(card), card._pages.pageRequested];
+    expect(was[day]).toBeGreaterThan(0);
+    const [year, month, date] = day.split('-').map(Number);
+    card._day.openDay(new Date(year, month - 1, date));
+    await settle(card, 20);
+    expect(card._day.dayIsOpen).toBe(true);
+    for (let turn = 0; turn < Math.abs(turns); turn += 1) card._day.turnDay(turns < 0 ? -1 : 1);
+    await settle(card, 20);
+    card._day.leaveDay();
+    await settle(card, SETTLED);
+    if (top) expect(inView(card)[top]).toBe(0);
+    else expect([inView(card), card._pages.pageRequested]).toEqual([was, page]);
+  });
+
+  it('gets to where it was going though something else than a hand stopped it', async () => {
+    size.area = 3 * size.day;
+    const card = await mount();
+    const stop = async () => {
+      // Focus that goes into the days has the browser scroll, and another width does.
+      area(card).scrollTop -= 60;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    };
+    segment(card, 2);
+    await stop();
+    await settle(card, SETTLED);
+    expect(inView(card)['2026-06-20']).toBe(0);
+    // What is asked for by then goes before it, and has nothing loaded that it needn't.
+    const count = asked.length;
+    segment(card, 2);
+    await stop();
+    press(card, 'End');
+    await settle(card, SETTLED);
+    expect(inView(card)['2026-06-30']).toBe(0);
+    expect(asked.length).toBeLessThanOrEqual(count + 2);
+    // A hand does stop it.
+    segment(card, 2);
+    area(card).dispatchEvent(new Event('wheel'));
+    await stop();
+    await settle(card, SETTLED);
+    expect(first(card)).toBe('2026-07-01');
   });
 
   it('goes on under a finger that reached the first day before those above it came in', async () => {

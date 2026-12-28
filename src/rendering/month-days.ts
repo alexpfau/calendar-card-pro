@@ -486,6 +486,11 @@ export class MonthDays {
     return true;
   }
 
+  /** Has a scroll of the card's own end nowhere any more: a hand has the list. */
+  halt(): void {
+    this._slides = null;
+  }
+
   /** How far the list is scrolled once a scroll of the card's own has ended. */
   private _heads(box: HTMLElement): number {
     const { days, tops } = this._laid!;

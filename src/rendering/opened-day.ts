@@ -135,6 +135,9 @@ export interface OpenedDayHost {
   requestUpdate(): void;
   setSwipeArrival(value: { page: string | null; from: -1 | 1; step?: true } | null): void;
   shownEvents(): Types.CalendarEventData[];
+  /** Whether a Summary that scrolls on is behind the day, and whether it had a day wholly in view. */
+  summaryRuns(): boolean;
+  summaryStoodOver(day: Date): boolean;
   weatherForecasts(): Types.WeatherForecasts;
 }
 
@@ -477,8 +480,16 @@ export class OpenedDayController {
    * @param keyboard - Whether a key asked for it
    */
   revealDay(day: Date, keyboard = false): void {
-    this.carryDay(day);
-    this._focus = { day: FormatUtils.getLocalDateKey(day), ring: keyboard };
+    const key = FormatUtils.getLocalDateKey(day);
+    const behind = this._behind;
+    if (behind && this._host.summaryRuns()) {
+      // Days that scroll on stand where they stood, whatever page this one needed loaded. One turned to
+      // that is not among them goes to the top, as a date picked does.
+      if (behind.day !== key && !this._host.summaryStoodOver(day)) this._pages.goToDay(day);
+      else this._pages.goToPage(behind.page === null ? null : Paging.pageStart(behind.page));
+      this._host.requestUpdate();
+    } else this.carryDay(day);
+    this._focus = { day: key, ring: keyboard };
   }
 
   /**
@@ -1103,7 +1114,8 @@ export class OpenedDayController {
     if (area && behind && returned && stood) {
       // As in `GridRoom.placeHours`: what is pinned only once measured would take the place along with it.
       area.style.setProperty('overflow-anchor', 'none');
-      area.scrollTop = behind.top;
+      // Days that scroll on put themselves there.
+      if (!this._host.summaryRuns()) area.scrollTop = behind.top;
       area.scrollLeft = behind.left;
       this._room.leaveScroll();
       requestAnimationFrame(() =>

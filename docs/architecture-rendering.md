@@ -629,9 +629,15 @@ ask whichever of the two runs (`_daysRun`), and it owns little beside what it jo
 - **One thing at most waits for its days** (`_wish`): turns by ‹ and › that no load reaches yet, or Home or End, whose
   day is known only once its month is. What was asked for last goes before it, whatever that is: another key or turn,
   Today, a day picked, another layout, a scroll by hand. All of them go through `_goes`.
+- **A page still to come is part of it.** What is asked for while a date picked loads counts from that date, so it
+  remembers the page asked for then (`_due`) and waits for it. A scroll by hand takes the page back (`stayOnPage`).
+- **Only a hand ends a slide on its way** (`_hand`). Focus that goes into the days or another width stops the browser's
+  scroll as well, and the days are put where it was going once that rests. A key pressed meanwhile counts from there.
 - **Only the run says where the days stand.** Days that come in, a size that changes and a redraw keep the day read
   where it is. `ReadingPlace`, which gives a place back in every other layout, scrolls the events area through one
   function that leaves it to the run (`_put`): what is written over it would read as a hand's.
+- **An opened day turns no page behind it** (`OpenedDayController.revealDay`). It may need one loaded, but the way back
+  leads to the page and the place the Summary had. A day turned to that wasn't in view (`stoodOver`) goes to the top.
 - **Never scrolled under a finger, but at a start it can't go past.** A finger that reached the first day known has the
   browser say nothing more of it, so once earlier days are in, the card gives it room to go on (`_keepPlace`, `even`).
 - **A height of nothing,** such as a percentage in a card that grows, has no room for a day, and the card keeps its
