@@ -144,9 +144,10 @@ const layoutOf = (card: Card): string => {
   const at = $(card, '.view-switcher [aria-pressed="true"]');
   return at?.getAttribute('data-view') ?? '';
 };
+/** Draws what a press asked for, and what that asks for at once: no frame, whose draws tell nothing here. */
 const rest = async (card: Card) => {
-  await vi.advanceTimersByTimeAsync(50);
-  await settle([card]);
+  await vi.advanceTimersByTimeAsync(0);
+  await settle([card], 2);
 };
 const pickEntry = async (card: Card, entry: string) => {
   $(card, `.view-switcher-segment[data-view="${entry}"]`)!.click();
@@ -203,10 +204,11 @@ type State = readonly [Entry, string];
  *
  * @param card - The card
  * @param offered - The modes it offers
- * @param every - Every pair, or each layout's modes among each other and one mode of it to the others'
+ * @param only - The layout every pair is walked from; without one, each layout's modes among each
+ *   other and one mode of it to the others'
  * @returns The presses that moved otherwise, or drew something else than was picked
  */
-async function walk(card: Card, offered: ReadonlyArray<string>, every: boolean): Promise<string[]> {
+async function walk(card: Card, offered: ReadonlyArray<string>, only?: Entry): Promise<string[]> {
   const wrong: string[] = [];
   const last: Partial<Record<Entry, string>> = {};
   const states: State[] = [];
@@ -231,8 +233,8 @@ async function walk(card: Card, offered: ReadonlyArray<string>, every: boolean):
   const left = new Map<string, readonly [State, State]>();
   for (const from of states)
     for (const to of states) {
-      const between = from[0] !== to[0];
-      if (from === to || (between && !every && !(isFirst(from) && isFirst(to)))) continue;
+      const taken = only ? from[0] === only : from[0] === to[0] || (isFirst(from) && isFirst(to));
+      if (from === to || !taken) continue;
       left.set(named(from, to), [from, to]);
     }
   // A mode the width has no room for is no pair, and one missing by mistake is a failure.
@@ -288,21 +290,42 @@ describe('a change of view', () => {
     ...['list', COLUMNS, 'day_cards', 'summary', 'day', 'days', 'full_month', 'weeks', 'day_list'],
     ...YEAR,
   ];
-  // Too narrow for List's columns, and for more than one of Month's modes.
-  const NARROW = ['list', 'day_cards', 'summary', 'day', 'days', 'full_month', ...YEAR];
-  it.each([
-    ['with its lists open beside it', 'open', 1000, [...WIDE, 'todos'], true],
-    ['with its lists closed', 'closed', 1000, [...WIDE, 'todos'], false],
-    ['on a card without lists', 'none', 1000, WIDE, true],
-    ['where the lists leave little room', 'open', 820, [...NARROW, 'todos'], false],
-    ['on a phone', 'open', 390, [...NARROW, 'todos'], false],
-  ] as const)(
-    'moves what is new, once, by one rule, from layout to layout and mode to mode: %s',
-    async (_name, lists, width, offered, every) => {
-      expect(await walk(await mounted(lists, width), offered, every)).toEqual([]);
+  // A phone is too narrow for List's columns, and for more than one of Month's modes.
+  const NARROW = ['list', 'day_cards', 'summary', 'day', 'days', 'full_month', ...YEAR, 'todos'];
+
+  it.each(['agenda', 'time_grid', 'month', 'year'] as const)(
+    'moves what is new, once, by one rule, from every mode of a layout to every other there is: %s',
+    async (entry) => {
+      expect(await walk(await mounted('none', 1000), WIDE, entry)).toEqual([]);
     },
     60_000,
   );
+
+  it.each([
+    ['with its lists open beside it', 'open', 1000, [...WIDE, 'todos']],
+    ['with its lists closed', 'closed', 1000, [...WIDE, 'todos']],
+    ['on a phone', 'open', 390, NARROW],
+  ] as const)(
+    'moves by it from layout to layout and mode to mode: %s',
+    async (_name, lists, width, offered) => {
+      expect(await walk(await mounted(lists, width), offered)).toEqual([]);
+    },
+    60_000,
+  );
+
+  it.each([
+    ['the days in columns', 'agenda', COLUMNS],
+    ['the whole month', 'month', 'full_month'],
+  ])('fades in what a pick draws that closes the lists: %s', async (_name, view, mode) => {
+    const card = await mounted('open', 820, { view, views: undefined });
+    expect($(card, '.todo-dock')).not.toBeNull();
+    taken();
+    expect(await pickMode(card, mode)).toBe(true);
+    expect($(card, '.todo-dock')).toBeNull();
+    expect(taken().filter(({ ms }) => ms === 220)).toMatchObject([
+      { part: 'content-container', from: 'in place at 0.25' },
+    ]);
+  });
 
   it.each([
     ['Year', 'year', ['dates', 'month_columns', 'planner', 'dates']],
@@ -312,7 +335,13 @@ describe('a change of view', () => {
     'fades every mode in on a card nobody picked anything on before: %s',
     async (_name, view, modes) => {
       // Picks made before in another layout give the card another configuration, which hid this.
-      const card = await mounted('none', 1000, { view, views: undefined });
+      // The other layouts' modes left out too: what is written for them is resolved again with a pick.
+      const only = { agenda: undefined, time_grid: undefined, month: undefined, year: undefined };
+      const written = card$('none') as Record<string, unknown>;
+      const card = await mounted('none', 1000, {
+        ...{ ...only, [view]: written[view] },
+        ...{ view, views: undefined },
+      });
       for (const mode of modes) {
         const before = drawnAs(card);
         taken();

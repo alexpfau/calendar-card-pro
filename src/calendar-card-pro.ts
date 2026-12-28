@@ -2689,7 +2689,7 @@ class CalendarCardPro extends LitElement {
       },
       settleSearchRing: () => this._settleSearchRing(),
       settleShown: () => this._modes.settleShown(),
-      modeDrawn: () => this._modes.modeDrawn,
+      drawnIn: () => `${this._modes.modeDrawn} ${this._drawsSidebar}`,
       shadowRoot: () => this.shadowRoot,
       shedColumns: () => this._shedColumns,
       shownColumnCount: () => this._shownColumnCount,
