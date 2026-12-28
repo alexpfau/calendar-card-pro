@@ -135,7 +135,7 @@ describe('what a page asks many times over', () => {
         const form = Routing.workspaceFormData(config, workspace);
         // A copy, which nothing kept for the form answers for.
         const copy = { ...(config as object) } as never;
-        for (const name of Object.keys(form)) {
+        for (const name of Object.keys(form).filter(Routing.isPlainOption)) {
           asked++;
           const one = Routing.shownOption(copy, workspace, name);
           if (JSON.stringify(one) !== JSON.stringify(form[name])) wrong.add(`${workspace} ${name}`);
@@ -144,6 +144,21 @@ describe('what a page asks many times over', () => {
     }
     expect(asked).toBeGreaterThan(10_000);
     expect([...wrong]).toEqual([]);
+  });
+
+  it('works a card out once for all the options of a page', () => {
+    const { _config: config } = editorOf(V8_HAND[0]) as unknown as { _config: object };
+    let read = 0;
+    const counted = Object.defineProperty({ ...config }, 'title', {
+      enumerable: true,
+      get: () => void read++,
+    }) as never;
+    const options = ['event_font_size', 'show_location', 'day_spacing', 'show_past_events'];
+    Routing.shownOption(counted, 'month', options[0]);
+    const once = read;
+    expect(once).toBeGreaterThan(0);
+    for (const option of options) Routing.shownOption(counted, 'month', option);
+    expect(read).toBe(once);
   });
 
   it('keeps the search’s index from one letter to the next', async () => {
