@@ -31,8 +31,8 @@ export interface DayHolds {
 export interface GridPress {
   key(ev: KeyboardEvent): void;
   focus(ev: FocusEvent): void;
-  /** Opens a month in Month, or undefined where that isn't offered. */
-  month?(first: Date, keyboard: boolean): void;
+  /** Opens a month in Month from its name, or undefined where that isn't offered. */
+  month?(first: Date, keyboard: boolean, from: HTMLElement): void;
   /** Lists what had no row, or what one mark stands for; `at` is where a press on it was, whose day focus comes back to. */
   more(
     events: ReadonlyArray<CalendarEventData>,
@@ -181,6 +181,7 @@ const spaceOn = new WeakSet<EventTarget>();
  *
  * @param grid - The words, and what a press runs
  * @param name - The name
+ * @param isCurrent - Whether the button says that it is today's month
  * @returns A button, or the name alone where there is nothing to open or list
  */
 export function renderMonthName(
@@ -191,6 +192,7 @@ export function renderMonthName(
     more,
   }: Pick<GridWords, 'language' | 'separator' | 'more'> & { readonly press: GridPress },
   { first, days, text, hidden }: MonthName,
+  isCurrent = false,
 ) {
   if (!isNameButton({ press }, { hidden })) return html`<b>${text}</b>`;
   const list = (from: HTMLElement) => press.more(hidden, first, days, from);
@@ -204,6 +206,7 @@ export function renderMonthName(
     class="year-month-name"
     type="button"
     tabindex="-1"
+    aria-current=${isCurrent ? 'date' : nothing}
     aria-label=${[monthHeading(first, language), hidden.length ? more(hidden.length) : '']
       .filter(Boolean)
       .join(separator)}
@@ -213,8 +216,9 @@ export function renderMonthName(
     @keyup=${(ev: KeyboardEvent) => space(ev, (on) => spaceOn.delete(on) && list(on))}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);
-      if (press.month) press.month(first, ev.detail === 0);
-      else list(ev.currentTarget as HTMLElement);
+      const from = ev.currentTarget as HTMLElement;
+      if (press.month) press.month(first, ev.detail === 0, from);
+      else list(from);
     }}
   >
     <b>${text}</b>

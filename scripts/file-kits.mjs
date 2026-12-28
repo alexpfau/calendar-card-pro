@@ -85,6 +85,7 @@ export const YEAR = {
     'src/year/sideways.ts',
     'src/year/styles.ts',
     'src/year/targets.ts',
+    'src/year/today-tile.ts',
     'src/year/track-form.ts',
     'src/year/view.ts',
     'src/year/weekdays.ts',
