@@ -269,6 +269,22 @@ describe('markup, which must strip exactly as it did before #576', () => {
     expect(renderedInBrowser('5 &lt; 10 and 20 &gt; 3')).toBe('5 < 10 and 20 > 3');
   });
 
+  it.each([
+    ['https://example.org/r?id=2&copy=1&region=west&lt=3'],
+    ['AT&T, B&B; Q&A & more &'],
+    ['5 &lt 10, &#8217 and &#x2019'],
+  ])('reads %s as it is written: a reference has its semicolon', (text) => {
+    expect(renderedInBrowser(text)).toBe(text);
+  });
+
+  it('decodes a reference beside an ampersand that begins none', () => {
+    expect(renderedInBrowser('R&D &amp; Q&copy &#8217;&#x2019;&copy;')).toBe(
+      'R&D & Q&copy \u2019\u2019\u00a9',
+    );
+    // Written as text, a reference is text.
+    expect(renderedInBrowser('?id=2&amp;copy=1 &amp;amp;')).toBe('?id=2&copy=1 &amp;');
+  });
+
   it('strips a comment whole even when one sits inside it', () => {
     // The one place the fix deliberately reads better than the code it replaced. The old
     // regex stopped at the first `>` and left `Before  b --> After` on the card; a browser
