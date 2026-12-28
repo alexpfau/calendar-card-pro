@@ -479,7 +479,9 @@ describe('a day read in the list, through another layout', () => {
     readonly _switcher: { chooseLayout(view: string): void };
     readonly _month: { monthSelectedDay(): Date };
   };
-  const both = { views: ['month', 'agenda'], agenda: { mode: 'list' }, days_to_show: 7 };
+  // A List as tall as its days, which has pages.
+  const agenda = { mode: 'list', card_height: 'auto' };
+  const both = { views: ['month', 'agenda'], agenda, days_to_show: 7 };
   const show = async (card: CardUnderTest, view: string) => {
     (card as Reads)._switcher.chooseLayout(view);
     await settle(card, REST);
@@ -1042,6 +1044,8 @@ describe('a card in another layout', () => {
         {
           view,
           days_to_show: 3,
+          // As tall as its days, a List has pages.
+          card_height: 'auto',
         },
       );
       await turn(card, 'next');

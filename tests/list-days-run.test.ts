@@ -314,14 +314,19 @@ describe('a card without a toolbar', () => {
 describe('a List that keeps pages', () => {
   const laneOf = (name: string) => ({ name, calendars: ['calendar.anna'] });
 
-  it('does in a panel, where nobody gave it a height', async () => {
-    const card = await mount({ card_height: undefined }, (made) => (made.layout = 'panel'));
-    expect(runs(card)).toBe(false);
-    expect(haCard(card).style.height).toBe('');
+  it('does in a panel as tall as its days, and goes on in one it fills by itself', async () => {
+    const inPanel = (height?: string) =>
+      mount({ card_height: height }, (made) => (made.layout = 'panel'));
+    const old = await inPanel('auto');
+    expect(runs(old)).toBe(false);
+    expect(haCard(old).style.height).toBe('');
+    const card = await inPanel();
+    expect(runs(card)).toBe(true);
+    expect(haCard(card).style.height).toContain('100svh');
   });
 
   it.each([
-    ['no height', { card_height: undefined }],
+    ['no height', { card_height: 'auto' }],
     ['a height that is only a most', { card_height: undefined, card_max_height: '500px' }],
     ['`off`', { scroll: 'off' }],
     ['events skipped', { skip_first_events: 1 }],

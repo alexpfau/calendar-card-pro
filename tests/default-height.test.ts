@@ -298,26 +298,27 @@ describe('a window that becomes a phone’s', () => {
   });
 
   it('is heard only by a card whose height goes by it, while it is on the page', async () => {
-    const add = vi.spyOn(window, 'addEventListener');
-    const remove = vi.spyOn(window, 'removeEventListener');
-    const heard = (spy: typeof add) => spy.mock.calls.filter(([type]) => type === 'resize').length;
+    // The window's one listener is everybody's, a List that scrolls on among them (`onPhoneChange`).
+    const hears = (card: Card) =>
+      (card as unknown as { _ownHeight: { _stopPhone?: object } })._ownHeight._stopPhone !==
+      undefined;
     for (const config of [
       { ...NEW, card_height: 'auto' },
       { ...NEW, view: 'month' },
       { entities: ['calendar.anna'] },
     ]) {
-      await mount(config);
+      expect(hears(await mount(config))).toBe(false);
     }
-    expect(heard(add)).toBe(0);
     const card = await mount(NEW);
-    expect(heard(add)).toBe(1);
+    expect(hears(card)).toBe(true);
     card.setConfig({ ...NEW, card_height: '400px' });
-    expect(heard(remove)).toBe(1);
+    expect(hears(card)).toBe(false);
     card.setConfig(NEW);
+    expect(hears(card)).toBe(true);
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
     card.remove();
-    expect([heard(add), heard(remove)]).toEqual([2, 2]);
-    add.mockRestore();
-    remove.mockRestore();
+    await card.updateComplete;
+    expect(hears(card)).toBe(false);
   });
 });
 
