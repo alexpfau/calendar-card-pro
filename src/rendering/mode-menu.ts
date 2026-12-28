@@ -115,10 +115,10 @@ export interface ModeMenu {
   readonly said: string;
   /** Called as the menu is about to open. */
   readonly onOpen?: () => void;
-  readonly onPick: (mode: string) => void;
+  readonly onPick: (mode: string, keyed: boolean) => void;
   readonly onStep: (by: -1 | 1) => void;
   readonly onAuto: () => void;
-  readonly onLanes: () => void;
+  readonly onLanes: (keyed: boolean) => void;
 }
 
 const MODE_MENU: Menu.MenuParts = {
@@ -198,7 +198,10 @@ function renderCount(count: NonNullable<ModeMenu['count']>, menu: ModeMenu): Tem
 }
 
 /** The switch for lanes, and under it why it can't be turned on here. */
-function renderLanesSwitch({ label, on, note }: ModeSwitch, press: () => void): TemplateResult {
+function renderLanesSwitch(
+  { label, on, note }: ModeSwitch,
+  press: (keyed: boolean) => void,
+): TemplateResult {
   return html`<button
       type="button"
       class="custom-menu-row mode-switch"
@@ -207,9 +210,9 @@ function renderLanesSwitch({ label, on, note }: ModeSwitch, press: () => void): 
       aria-checked=${on ? 'true' : 'false'}
       aria-disabled=${note === undefined ? nothing : 'true'}
       aria-describedby=${note === undefined ? nothing : 'mode-switch-lanes'}
-      @click=${(ev: Event) => {
+      @click=${(ev: MouseEvent) => {
         ev.stopPropagation();
-        if (note === undefined) press();
+        if (note === undefined) press(ev.detail === 0);
       }}
     >
       <span class="custom-menu-label">${label}</span>
@@ -360,7 +363,7 @@ export function renderModeMenu(menu: ModeMenu): TemplateResult {
         Menu.closeMenu(dialog, 'picked', ev.detail > 0);
         if (ev.detail === 0 && opener instanceof HTMLElement) opener.focus({ preventScroll: true });
       }
-      menu.onPick(mode);
+      menu.onPick(mode, ev.detail === 0);
     };
   return html`<div class="mode-menu-slot">
     <button

@@ -6715,12 +6715,14 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     /* In the list beside a small month the entry has a line of its own under today's name, which
-       stays at the top while it scrolls away. */
+       stays at the top while it scrolls away under it. */
     .month-days .month-day-list:has(> .todo-dl-after) {
       display: block;
     }
 
     .month-days .month-day-list > .todo-dl-after {
+      position: relative;
+      z-index: 0;
       margin-block: 6px 4px;
       margin-inline-start: 0;
     }

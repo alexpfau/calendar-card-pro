@@ -2830,7 +2830,7 @@ function renderMonthDays(
     lang=${language}
     tabindex=${eventsTappable || dayAdd ? nothing : '0'}
     @scroll=${beside.scrolled}
-    ${fadeEdges({ axis: 'y', pins: dayNamePin, before: 0 })}
+    ${fadeEdges({ axis: 'y', pins: dayNamePin, ground: besideMonth, before: 0 })}
   >
     <div class="month-days-run">
       ${repeat(
@@ -2871,6 +2871,9 @@ function renderMonthDays(
 const dayNamePin = (region: HTMLElement) => ({
   top: ownSize(region.querySelector('.month-day-list-heading')).height,
 });
+
+/** What holds the days' list and the foot over it, which stand on one ground. */
+const besideMonth = (region: HTMLElement) => region.closest<HTMLElement>('.month-beside');
 
 //-----------------------------------------------------------------------------
 // THE DAY LIST
