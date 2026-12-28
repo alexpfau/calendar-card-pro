@@ -96,10 +96,10 @@ import { renderListColumns } from './rendering/list-columns';
 import { ListColumnsController, type ListColumnsHost } from './rendering/list-columns-controller';
 import type { LoadedDays } from './rendering/list-days';
 import * as Menu from './rendering/menu';
-import { ModesController, type ModesHost } from './rendering/modes-controller';
+import { type LeftToLists, ModesController, type ModesHost } from './rendering/modes-controller';
 import * as MonthRender from './rendering/month';
 import { MonthController, type MonthHost } from './rendering/month-controller';
-import type { Notice, NoticeHost } from './rendering/notice';
+import type { CardNotice, Notice, NoticeHost } from './rendering/notice';
 import { type NowNextContent, nowNextTakesPresses, renderNowNext } from './rendering/now-next';
 import { NowNextController } from './rendering/now-next-controller';
 import { OpenedDayController, type OpenedDayHost } from './rendering/opened-day';
@@ -8309,8 +8309,7 @@ class CalendarCardPro extends LitElement {
     // Where that move is still to come, focus waits for it, and goes there once.
     if (!this.isUpdatePending) this._day.settleBack();
     this._pages.datesWereDrawn(!this.isUpdatePending);
-    const leftToLists = this.isUpdatePending ? undefined : this._modes.modeLeftToLists();
-    if (leftToLists) this._notify({ text: leftToLists });
+    if (!this.isUpdatePending) this._sayWhatListsTook();
     // The fold plan is the calendar body's, which the To-dos body reuses unchanged (spec §7.10).
     if (calendarShown) this._syncStartFoldFit();
     // After the fit check, which may fold the row again and bring the menu back.
@@ -9639,9 +9638,10 @@ class CalendarCardPro extends LitElement {
     if (!this.isConnected && this.overlayFrame?.tell) {
       return this.overlayFrame.tell(notice, left);
     }
-    const { text, action, event, moved } = notice;
+    const { text, action, event, moved, holds } = notice;
     // An event is named, and its Undo offered, for as long as the card would.
-    const allows = () => !moved || !(event || action) || this._edits.offersMove(moved.event);
+    const allows = () =>
+      (!holds || holds()) && (!moved || !(event || action) || this._edits.offersMove(moved.event));
     if (!allows()) return;
     const host: NoticeHost = {
       card: this,
@@ -9663,6 +9663,30 @@ class CalendarCardPro extends LitElement {
     };
     const here = this.isConnected ? this : document.querySelector('home-assistant');
     (here ?? this).dispatchEvent(notification);
+  }
+
+  /** What the card says the open lists took, until it isn't true or its time is up. */
+  private _listsLine: { readonly took: LeftToLists; readonly holds: () => boolean } | undefined;
+
+  /**
+   * Says so once the card is drawn beside them, and takes it back as soon as closing them wouldn't
+   * bring it back: asked only while the message stands, since Grid fits its days for the answer.
+   */
+  private _sayWhatListsTook(): void {
+    const took = this._modes.modeLeftToLists();
+    if (took) {
+      // A card that left the page has no lists to close, and its opener's are its own.
+      const holds = () => this.isConnected && this._listsLine?.holds === holds;
+      this._listsLine = { took, holds };
+      this._notify({ text: this._modes.listsOver(took), holds });
+      return;
+    }
+    const line = this._listsLine;
+    if (!line) return;
+    const said = this.renderRoot.querySelector<CardNotice>(DialogNames.NOTICE_TAG)?.says;
+    if (said?.holds !== line.holds || !this._modes.comesBack(line.took)) {
+      this._listsLine = undefined;
+    }
   }
 
   /**
