@@ -132,8 +132,9 @@ toolbar:
 ```
 
 What needs more room is named at the foot of the menu, such as "Needs a wider card: Column List". What an open
-[to-do sidebar](/features/todos#the-sidebar) alone leaves no room is offered all the same, and closes the sidebar. Where the filter's
-chips leave no room for its name, the button shows its pictogram.
+[to-do sidebar](/features/todos#the-sidebar) alone leaves no room is offered all the same, and closes the sidebar. On a narrow card
+the filter's chips give way first: they scroll, then fold into the filter's button. Only then does the button shorten its
+name to a pictogram.
 
 There is no button where there is nothing to choose, as on a card too narrow for a second mode. Where lanes would be the only choice, it is there only on a
 v8 card with a `lanes` line.

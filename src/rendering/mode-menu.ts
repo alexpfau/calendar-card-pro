@@ -82,8 +82,6 @@ export interface ModeMenu {
   readonly brief?: string;
   readonly pictogram: ReadonlyArray<PictogramRect>;
   readonly form: ModeForm;
-  /** Whether its name gives way to the filter's chips, which leave it its pictogram (`FilterController`). */
-  readonly yields?: boolean;
   /** "Mode: Day Cards", the button's name and its tooltip while it draws a pictogram. */
   readonly name: string;
   /** True while the card is being edited: the button is drawn, and opens nothing. */

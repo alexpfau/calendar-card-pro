@@ -2249,13 +2249,29 @@ describe('card stylesheet', () => {
   describe('an opened day’s facts beside its date', () => {
     it('wrap away whole where there is no room, the first of them too', () => {
       // A flex line keeps its first item however little room it has, so the week number was cut
-      // under the way back (backlog item 1003). What stands first takes no room, its gap included.
+      // under the way back (backlog item 1003). What stands first takes no room, and the gap before
+      // the first of them goes with it, or it would cut the date by as much.
       expect(declared('.day-facts', 'flex-wrap')).toBe('wrap');
-      expect(declared('.day-facts', 'height')).toBe('24px');
+      expect(declared('.day-facts', 'height')).toBe('var(--calendar-card-heading-control, 24px)');
       expect(declared('.day-facts', 'gap')).toBe('0 10px');
       expect(declared('.day-facts::before', 'content')).toBe("''");
       expect(declared('.day-facts::before', 'width')).toBe('0');
-      expect(declared('.day-facts::before', 'margin-inline-end')).toBe('-10px');
+      expect(declared('.day-facts::before', 'margin-inline-end')).toBe('');
+      expect(declared('.toolbar-day', 'gap')).toBe('');
+    });
+
+    it('stand beside a way back whose arrow alone is a target for a finger', () => {
+      expect(declared('.day-way-back.brief', 'min-width')).toBe('36px');
+    });
+
+    it('leave a date larger than the card’s width a second line rather than cut it', () => {
+      expect(declared('.toolbar-heading.wraps .toolbar-month-label', 'white-space')).toBe('normal');
+      expect(declared('.toolbar-month-label', 'white-space')).toBe('nowrap');
+      // Two lines of its own text, with a shorter day's on the first, so what is under them stays.
+      const kept = '.toolbar-heading.two-lines .toolbar-month';
+      expect(declared('.toolbar-month', 'line-height')).toBe('1.2');
+      expect(declared(kept, 'min-height')).toBe('calc(2.4 * var(--calendar-card-text-em, 1em))');
+      expect(declared(kept, 'align-content')).toBe('start');
     });
 
     it('keep the week number’s pill within the line, whatever size the weeks have', () => {
@@ -4065,8 +4081,17 @@ describe('the legend and refresh', () => {
 });
 
 describe('the toolbar layout', () => {
+  /** The height all that can be pressed in the heading row has, at the usual text size. */
+  const CONTROL = 'var(--calendar-card-heading-control, 24px)';
+  /** The height the row itself gives them, which larger text reaches past. */
+  const LINE = 'var(--calendar-card-heading-line, 24px)';
+  const usual = (row: string) => Number.parseFloat(declared(row, '--calendar-card-heading-line'));
   /** A length in px, as a number. */
-  const px = (value: string): number => {
+  const px = (value: string, control = 24): number => {
+    const share = /^calc\((\d?\.?\d+) \* var\(--calendar-card-heading-control, 24px\)\)$/.exec(
+      flat(value),
+    );
+    if (value === CONTROL || value === LINE || share) return control * Number(share?.[1] ?? 1);
     const match = /^(-?\d*\.?\d+)px$/.exec(value);
     expect(match, `${value} is not in px`).not.toBeNull();
     return Number(match![1]);
@@ -4081,16 +4106,15 @@ describe('the toolbar layout', () => {
     // The row aligns its items' feet, and the card writes how far the middle of the month's
     // capitals stands above that foot; each control is raised by that, less half its height.
     expect(declared('.card-toolbar.toolbar-heading', 'align-items')).toBe('flex-end');
-    const half = (selector: string) => px(declared(selector, 'height')) / 2;
     expect(flat(declared('.toolbar-heading > .toolbar-heading-end', 'margin-block-end'))).toBe(
-      `calc(var(--calendar-card-heading-middle, 15px) - ${half('.date-navigation')}px)`,
+      `calc(var(--calendar-card-heading-middle, 15px) - ${LINE} / 2)`,
     );
     // The chips' box is padded to hold their touch targets, and pulled back by as much, so the
     // padding comes off the same distance too.
     const [padBlock, padInline] = declared('.toolbar-legend', 'padding').split(' ');
     expect(padInline).toBe('4px');
     expect(flat(declared('.toolbar-legend', 'margin-block-end'))).toBe(
-      `calc(var(--calendar-card-heading-middle, 15px) - ${half('.legend-chip') + px(padBlock)}px)`,
+      `calc(var(--calendar-card-heading-middle, 15px) - ${LINE} / 2 - ${padBlock})`,
     );
     expect(declared('.toolbar-legend', 'margin')).toBe(`-${padBlock} -${padInline}`);
     // The card reads the capitals from a box one capital tall, standing on the month's baseline,
@@ -4103,15 +4127,50 @@ describe('the toolbar layout', () => {
   it("draws the heading row's controls smaller than the action row's, the icons in proportion", () => {
     expect(declared('.toolbar-button', 'height')).toBe('36px');
     expect(declared('.view-switcher', 'height')).toBe('36px');
-    expect(declared('.date-navigation', 'height')).toBe('24px');
-    expect(declared('.legend-chip', 'height')).toBe('24px');
+    expect(px(declared('.date-navigation', 'height'))).toBe(24);
+    expect(px(declared('.legend-chip', 'height'))).toBe(24);
     // A chevron is half its icon box tall, so the arrows fill 44% of their button; the house,
     // which fills more of its box, is as tall as they are.
     const arrow = px(declared('.date-navigation-segment .date-navigation-direction', 'width'));
     expect(arrow / 2 / px(declared('.date-navigation', 'height'))).toBeCloseTo(0.44, 2);
-    expect(declared('.date-navigation-segment .toolbar-button-icon', 'width')).toBe('15px');
+    expect(px(declared('.date-navigation-segment .toolbar-button-icon', 'width'))).toBe(15);
     // The chips keep Home Assistant's control text size.
     expect(declared('.legend-chip', 'font-size')).toBe('var(--ha-font-size-m, 14px)');
+  });
+
+  it('gives all that can be pressed in the heading row one height, at every text size', () => {
+    // Backlog item 1016: the way back stood 4px taller than what is beside it, and with larger text
+    // each of them had another height.
+    const pressed = ['.date-navigation-segment', '.mode-control', '.day-way-back', '.legend-chip'];
+    expect(pressed.map((each) => declared(each, 'height'))).toEqual(pressed.map(() => CONTROL));
+    for (const each of [...pressed, '.mode-button']) {
+      expect(declared(each, 'min-height'), each).toBe('');
+      expect(declared(`.large-controls ${each}`, 'height'), each).toBe('');
+    }
+    expect(declared('.mode-button', 'height')).toBe('');
+    expect([usual('.toolbar-heading'), usual('.toolbar-heading.large-controls')]).toEqual([24, 32]);
+    // A line of their words, enlarged by a theme or by the device: in an em, so it is read in the
+    // size of each control's own text, which a theme may give as a percentage or a keyword.
+    const token = flat(declared('.toolbar-heading', '--calendar-card-heading-control'));
+    expect(token).toBe(
+      'max(var(--calendar-card-heading-line), calc(1.2 * var(--calendar-card-text-em, 1em)))',
+    );
+    expect(token).not.toContain('--ha-font-size');
+    // Every one that reads it says that size itself, and takes no more of the row than the rest.
+    for (const each of pressed) {
+      expect(declared(each, 'font-size'), each).toBe('var(--ha-font-size-m, 14px)');
+      expect(
+        flat(declared(each, 'margin-block')).replace(/\( | \)/g, (at) => at.trim()),
+        each,
+      ).toBe(`calc((${LINE} - ${CONTROL}) / 2)`);
+    }
+    expect(px(declared('.date-navigation', 'height'))).toBe(24);
+    // Beside the action row's own buttons, theirs.
+    const command = declared('.toolbar-button', 'height');
+    for (const row of ['.toolbar-heading.no-month', '.todo-title-end']) {
+      expect(declared(row, '--calendar-card-heading-line')).toBe(command);
+      expect(flat(declared(row, '--calendar-card-heading-control'))).toBe(token);
+    }
   });
 
   it("shrinks the title to a label, and hands the title's size and color to the month", () => {
@@ -4379,9 +4438,9 @@ describe('the toolbar layout', () => {
   it('draws the arrows as three round buttons apart, each a pill of its own', () => {
     expect(declared('.date-navigation', 'background')).toBe('');
     expect(declared('.date-navigation', 'gap')).toBe('4px');
-    expect(declared('.date-navigation-segment', 'width')).toBe('24px');
-    expect(declared('.date-navigation-segment', 'height')).toBe('24px');
-    expect(declared('.date-navigation-segment', 'border-radius')).toBe('12px');
+    expect(declared('.date-navigation-segment', 'width')).toBe(CONTROL);
+    expect(declared('.date-navigation-segment', 'height')).toBe(CONTROL);
+    expect(declared('.date-navigation-segment', 'border-radius')).toBe('999px');
     expect(declared('.date-navigation-segment', 'background')).toBe(
       'var(--calendar-card-toolbar-fill)',
     );
@@ -4400,8 +4459,9 @@ describe('the toolbar layout', () => {
     expect(declared('.toolbar-button::before', 'inset')).toBe('-4px');
     expect(tall('.toolbar-button')).toBe(44);
     expect(px(declared('.card-toolbar.toolbar-actions', 'gap'))).toBeGreaterThanOrEqual(2 * 4);
-    // The 24px chips: 10px up and down, 2px across, inside their 5px gaps.
+    // The 24px chips: 10px up and down, 2px across, inside their 5px gaps. The way back beside them.
     expect(tall('.legend-chip')).toBe(44);
+    expect(declared('.day-way-back::before', 'inset')).toBe('-10px -4px');
     expect(declared('.legend-chip::before', 'inset-inline')).toBe('-2px');
     expect(px(declared('.legend-chips', 'gap'))).toBeGreaterThanOrEqual(2 * 2);
     // The switcher's segments on their track: up and down to 44px, across only at the track's
@@ -4438,29 +4498,19 @@ describe('the toolbar layout', () => {
 
   describe('under toolbar.size: large', () => {
     const L = '.large-controls';
-    const height = (selector: string) => px(declared(selector, 'height'));
-    /** The action row's buttons, whose spacing and icons the large controls take. */
-    const button = () => height('.toolbar-button');
+    /** Its controls' height, the one thing here they are drawn by. */
+    const large = usual(`.toolbar-heading${L}`);
 
     it('draws the arrows, home and the chips between their usual size and the action row', () => {
-      const large = height(`${L} .date-navigation-segment`);
-      expect(large).toBe(32);
-      expect(large).toBeGreaterThan(height('.date-navigation-segment'));
-      expect(large).toBeLessThan(button());
-      expect(px(declared(`${L} .date-navigation-segment`, 'width'))).toBe(large);
-      expect(height(`${L} .date-navigation`)).toBe(large);
-      expect(height(`${L} .legend-chip`)).toBe(large);
-      expect(declared(`${L} .date-navigation-segment`, 'border-radius')).toBe(`${large / 2}px`);
-      expect(declared(`${L} .legend-chip`, 'border-radius')).toBe(`${large / 2}px`);
-      // The way back stands before them, taller by as much as at the usual size.
-      const over = (row: string) => px(declared(`${row}.day-way-back.in-row`, 'min-height'));
-      expect(over(`${L} `) - large).toBe(over('') - height('.date-navigation-segment'));
+      // The action row's buttons, whose spacing and icons the large controls take.
+      expect(large).toBeGreaterThan(usual('.toolbar-heading'));
+      expect(large).toBeLessThan(px(declared('.toolbar-button', 'height')));
       // The chips keep their text size. Nothing else in either row changes size.
       expect(declared(`${L} .legend-chip`, 'font-size')).toBe('');
       const enlarged = RULES.flatMap((rule) => rule.selectors).filter((s) => s.includes(L));
       expect(
         enlarged.every((s) =>
-          /\.(date-navigation|mode-control|mode-button|legend-chip|toolbar-legend|toolbar-heading-end|day-way-back)/.test(
+          /\.(date-navigation|mode-control|mode-button|legend-chip|toolbar-legend|toolbar-heading-end|day-way-back)|^\.toolbar-heading\.large-controls$/.test(
             s,
           ),
         ),
@@ -4475,8 +4525,10 @@ describe('the toolbar layout', () => {
         `${L} .date-navigation-segment .toolbar-button-icon`,
         `${L} .date-navigation-segment .date-navigation-direction`,
       ]) {
-        expect(declared(selector, 'width')).toBe(icon);
-        expect(declared(selector, 'height')).toBe(icon);
+        const drawn = (property: string) =>
+          declared(selector, property) || declared(selector.replace(`${L} `, ''), property);
+        expect(`${px(drawn('width'), large)}px`).toBe(icon);
+        expect(`${px(drawn('height'), large)}px`).toBe(icon);
       }
       const gap = declared('.toolbar-end', 'gap');
       expect(declared(`${L} .date-navigation`, 'gap')).toBe(gap);
@@ -4484,13 +4536,10 @@ describe('the toolbar layout', () => {
     });
 
     it("centers them on the month's capitals by half their own height, as at the usual size", () => {
-      const half = (selector: string) => height(`${L} ${selector}`) / 2;
-      expect(
-        flat(declared(`.toolbar-heading${L} > .toolbar-heading-end`, 'margin-block-end')),
-      ).toBe(`calc(var(--calendar-card-heading-middle, 15px) - ${half('.date-navigation')}px)`);
+      expect(rulesFor(`.toolbar-heading${L} > .toolbar-heading-end`)).toEqual([]);
       const [padBlock, padInline] = declared(`${L} .toolbar-legend`, 'padding').split(' ');
       expect(flat(declared(`${L} .toolbar-legend`, 'margin-block-end'))).toBe(
-        `calc(var(--calendar-card-heading-middle, 15px) - ${half('.legend-chip') + px(padBlock)}px)`,
+        `calc(var(--calendar-card-heading-middle, 15px) - ${LINE} / 2 - ${padBlock})`,
       );
       expect(declared(`${L} .toolbar-legend`, 'margin')).toBe(`-${padBlock} -${padInline}`);
     });
@@ -4507,7 +4556,7 @@ describe('the toolbar layout', () => {
         inline: -px(declared(selector, 'inset-inline')),
       }));
       for (const reach of reaches) {
-        expect(height(`${L} .date-navigation-segment`) + 2 * reach.block).toBe(44);
+        expect(large + 2 * reach.block).toBe(44);
         expect(reach.inline).toBe(across);
       }
       // Two neighbors, each reaching across their gap, never overlap: between the arrows,
