@@ -445,6 +445,27 @@ export class YearView {
   }
 
   /**
+   * The same for a month, on the way back from it: a list of dates opens at its name, or at the next month
+   * that has something in it.
+   *
+   * @param first - Any day of the month
+   */
+  showMonth(first: Date): void {
+    this.showDay(first);
+    this._dates.showMonth();
+  }
+
+  /** Whether a list of dates is still to hear from a calendar, so that a month may be missing from it. */
+  get loadsDates(): boolean {
+    return this.drawsDates && this._dates.loads;
+  }
+
+  /** Whether what is drawn goes back to its place by itself, as a list of dates does by its rows. */
+  get keepsPlace(): boolean {
+    return this.drawsDates && this._dates.hasRows;
+  }
+
+  /**
    * Shows the year that holds a day somebody picked, which another layout goes on from.
    *
    * @param day - Any moment of it

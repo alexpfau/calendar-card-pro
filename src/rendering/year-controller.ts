@@ -364,6 +364,26 @@ export class YearController {
   }
 
   /**
+   * The same on the way back from a month.
+   *
+   * @param first - Any day of the month
+   */
+  yearToMonth(first: Date): void {
+    if (this._view) this._view.showMonth(first);
+    else this._toDay = first;
+  }
+
+  /** Whether a month's name may still come into the year drawn, which is a list of dates. */
+  get yearLoadsDates(): boolean {
+    return this._shown && this._view?.loadsDates === true;
+  }
+
+  /** Whether the year drawn goes back to its place by itself. */
+  get yearKeepsPlace(): boolean {
+    return this._view?.keepsPlace === true;
+  }
+
+  /**
    * The day a viewer went to in the year, by scrolling or turning it, for another layout to go on
    * from; null where nobody did since it was last brought to a day.
    */

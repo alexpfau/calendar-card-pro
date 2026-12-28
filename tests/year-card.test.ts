@@ -1428,6 +1428,147 @@ describe('a year as a list of dates', () => {
       await reload(year, [allDay('Far', '2027-04-03', '2027-04-04')]);
       expect(focused(year)).toBe('April 2027');
     });
+
+    /** A month's days from the 1st on, one event each. */
+    const days = (year: number, month: number, count: number, title?: string) =>
+      Array.from({ length: count }, (_, at) => {
+        const day = (of: number) => `${year}-${pad(month)}-${pad(of)}`;
+        return allDay(title ?? `Visit ${day(at + 1)}`, day(at + 1), day(at + 2));
+      });
+    const openMonth = async (year: Mounted, name: string) => {
+      year
+        .all('.year-dates-open')
+        .find((each) => each.textContent!.trim() === name)!
+        .click();
+      await year.settle();
+    };
+    const back = async (year: Mounted) => {
+      year.card._visit.leaveMonth(true);
+      await year.settle();
+    };
+    const next = (year: Mounted) => year.press('.date-navigation button[aria-label^="Next"]');
+
+    it('leaves the list where it went back to by its rows, not by what was scrolled past before', async () => {
+      const year = await dates(offered);
+      const area = year.one('.content-container')!;
+      area.scrollTop = 120;
+      await openMonth(year, 'January 2027');
+      const written: number[] = [];
+      Object.defineProperty(area, 'scrollTop', {
+        configurable: true,
+        get: () => 40,
+        set: (to: number) => void written.push(to),
+      });
+      await back(year);
+      expect(focused(year)).toBe('January 2027');
+      expect(written).not.toContain(120);
+      // With the only event folded away, what repeats is all there is, and no row to go by.
+      Reflect.deleteProperty(area, 'scrollTop');
+      await reload(year, [BUSY[0], ...days(2027, 3, 19, 'Practice')]);
+      expect([year.all('.year-item').length, year.all('.year-often').length]).toEqual([0, 1]);
+      area.scrollTop = 120;
+      await openMonth(year, 'March 2027');
+      area.scrollTop = 0;
+      await back(year);
+      expect([focused(year), area.scrollTop]).toEqual(['March 2027', 120]);
+    });
+
+    describe('in a year still to hear from', () => {
+      /** Back from December 2027, turned to from November, whose year is asked for only then. */
+      const intoNextYear = async () => {
+        answers = () => [allDay('Far', '2027-11-20', '2027-11-21')];
+        const year = await dates(offered);
+        await openMonth(year, 'November 2027');
+        await next(year);
+        expect(heading(year)).toBe('December 2027');
+        answers = null;
+        await back(year);
+        expect(year.one('.year-dates-open')).toBeNull();
+        expect(year.card.shadowRoot.activeElement).toBe(year.one('.toolbar-month-button'));
+        return year;
+      };
+      const answerWith = async (year: Mounted, events: unknown[]) => {
+        for (const each of asked) each.answer(events);
+        await year.settle();
+      };
+      const DECEMBER = [
+        allDay('Early', '2027-12-04', '2027-12-05'),
+        allDay('Later', '2028-02-04', '2028-02-05'),
+      ];
+
+      it('has its name take focus once it is drawn', async () => {
+        const year = await intoNextYear();
+        await answerWith(year, DECEMBER);
+        expect(focused(year)).toBe('December 2027');
+      });
+
+      it('has the next one take it where the month turns out empty, and the heading keep it in an empty year', async () => {
+        const year = await intoNextYear();
+        await answerWith(year, DECEMBER.slice(1));
+        expect(focused(year)).toBe('February 2028');
+        document.body.replaceChildren();
+        forgetAll();
+        const none = await intoNextYear();
+        const kept = none.card.shadowRoot.activeElement;
+        await answerWith(none, []);
+        expect(none.card.shadowRoot.activeElement).toBe(kept);
+        expect(none.card._visit._focus).toBeNull();
+      });
+
+      it.each(['pointerdown', 'wheel', 'keydown'])(
+        'leaves focus where it is once somebody goes on: %s',
+        async (type) => {
+          const year = await intoNextYear();
+          const kept = year.card.shadowRoot.activeElement;
+          kept.dispatchEvent(new Event(type, { bubbles: true, composed: true }));
+          await answerWith(year, DECEMBER);
+          expect(year.card.shadowRoot.activeElement).toBe(kept);
+        },
+      );
+
+      it('leaves it to whatever took it meanwhile', async () => {
+        const year = await intoNextYear();
+        const other = year.one('.view-switcher-segment')!;
+        other.focus();
+        await answerWith(year, DECEMBER);
+        expect(year.card.shadowRoot.activeElement).toBe(other);
+      });
+    });
+
+    describe('of a month with nothing in it but what repeats', () => {
+      const JANUARY = days(2027, 1, 3);
+      const MARCH = days(2027, 3, 19, 'Practice');
+      const APRIL = days(2027, 4, 3);
+
+      it('is where the way back from an empty month leads, and what is brought into view', async () => {
+        answers = () => [...JANUARY, ...MARCH, ...APRIL];
+        const year = await dates(offered);
+        await openMonth(year, 'January 2027');
+        await next(year);
+        expect(heading(year)).toBe('February 2027');
+        const list = year.card._year._view._dates;
+        const brought = vi.spyOn(list, '_nameAsked');
+        await back(year);
+        expect(focused(year)).toBe('March 2027');
+        expect(brought.mock.results.map(({ value }) => value.textContent.trim())).toContain(
+          'March 2027',
+        );
+      });
+
+      it('gives focus to the next month as it goes, not to the first', async () => {
+        answers = () => [...BUSY, ...MARCH];
+        const year = await dates(offered);
+        year.all('.year-dates-open')[2].focus();
+        expect(focused(year)).toBe('March 2027');
+        // Those after it have come in since.
+        await reload(year, [...BUSY, ...MARCH, ...APRIL, ...days(2027, 5, 3)]);
+        expect(focused(year)).toBe('March 2027');
+        await reload(year, [...BUSY, ...APRIL, ...days(2027, 5, 3)]);
+        expect(focused(year)).toBe('April 2027');
+        await reload(year, BUSY);
+        expect(focused(year)).toBe('January 2027');
+      });
+    });
   });
 
   it('shares no class with the Planner, whose rules would reach its rows', async () => {
