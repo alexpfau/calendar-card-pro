@@ -623,6 +623,9 @@ grow past, written or not, so theirs always count as bound.
   first. A press during a scroll goes on from where that ends. It scrolls frame by frame (`rendering/glide.ts`), since
   a browser's own smooth scroll can't be ended for good: Chromium went on with it in the page drawn next, and after Today.
   A year's Dates use the same.
+- **A step aims at a day, or a place in a tall one, never at a pixel.** Under way and at rest it is held there until
+  somebody scrolls (`StepScroll.keep`): a card made wider, another mode or an event gone above it moves the day, and the
+  list goes with it. What is then in view is said again. Focus that goes into the days ends a step under way.
 - **Presses made while a page is on its way wait for it,** one after another, since what it holds is not known before.
   That goes for every card with a height, those whose pages fit it too: whether the next one does isn't known either.
 - **What a step brought into view is what is said,** by the days drawn and clear, in Dates by the

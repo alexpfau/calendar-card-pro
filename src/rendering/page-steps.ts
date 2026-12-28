@@ -11,7 +11,7 @@ import { type StepDays, StepScroll, type Stepped, spansIn } from './step-scroll'
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
-import { getCalendarDayDiff } from '../utils/dates';
+import { getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from '../utils/head-pin';
 import * as Paging from '../utils/paging';
 
@@ -55,6 +55,9 @@ export class PageSteps {
   private readonly _scroll = new StepScroll(
     (area) => this._measure(area),
     () => this._forgetSaid(),
+    (stepped) => {
+      if (this._said && this._say(stepped)) this._host.requestUpdate();
+    },
   );
   /** How many presses wait for the page asked for, less than 0 for those back. */
   private _owed = 0;
@@ -132,6 +135,7 @@ export class PageSteps {
       this._owed = 0;
     }
     if (this._isAway || !this._host.isConnected()) return;
+    this._scroll.keep();
     const area = this._area;
     if (this._turned && area) {
       // Until every calendar has answered its end moves on.
@@ -205,6 +209,7 @@ export class PageSteps {
         if (lead.matches(LEADS)) ({ from } = span(lead));
       }
       return {
+        key: getLocalDateKey(dateOf(day)),
         from,
         to: span(day).to,
         rows: () =>
