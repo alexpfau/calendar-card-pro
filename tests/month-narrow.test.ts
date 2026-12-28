@@ -1500,8 +1500,8 @@ describe('the list fitted to its room', () => {
       'flex: var(--calendar-card-month-content-flex, 1 1 0)',
     );
     // Nothing a month draws scrolls on its own on a dashboard, so the card's height scrolls the
-    // whole. The one scroller is the list in the overlay, which scrolls its rows alone, keeps a
-    // scroll that reaches its end, and is ringed where it takes focus.
+    // whole. The one scroller is a day's list in the overlay or on a card that is wide itself, which
+    // scrolls its rows alone, and is ringed where it takes focus.
     const scrolls = declarations(cardStyles.cssText).filter(
       (d) =>
         d.selectors.some((selector) => selector.includes('month-day-list')) &&
@@ -1513,7 +1513,6 @@ describe('the list fitted to its room', () => {
     ]);
     expect(rule('.month-day-list-rows.scrolls')).toEqual([
       'overflow: hidden auto',
-      'overscroll-behavior: contain',
       'clip-path: none',
       'padding-block-end: var(--calendar-card-overlay-foot, 0px)',
     ]);

@@ -110,7 +110,9 @@ the warning names a fault to fix.
   runs on by itself at full size, and on a card that is wide itself (`_underOnWide`) and as tall as the list beside them
   asks (`_underFitsIn`), so an open to-do sidebar changes where the list stands and not what it does. The card keeps its height with it: Full Month's own where
   that only waits for the lists to close (`keepsHeight`), else what the screen leaves. As they close, the month turns to the day
-  read (`_keepReading`), and weeks that scroll stand on its week before its events are there (`_backOn`). It is drawn by the same three modules: a run knows how many weeks it shows, six or the one being read
+  read (`_keepReading`), and weeks that scroll stand on its week before its events are there (`_backOn`). Where the author
+  has one day at a time, that day scrolls under the weeks of such a card as it does beside them (`_dayScrolls`), as long as
+  the weeks leave it a row; "+N more" is a narrow card's. It is drawn by the same three modules: a run knows how many weeks it shows, six or the one being read
   (`MonthRun.foldRun`), and every rule takes that number. There the box is as tall as its weeks, which
   are as tall as their days and measured once for a width and a font (`weekPx`). `_syncUnder` reads the
   room the card's own height leaves, never what is drawn: whether all six weeks leave the list a row,
@@ -310,6 +312,14 @@ where that is see-through, as the menus are (`surface.ts`).
   beside a small month, `month-days.ts` marks the one day whose name stays over its rows.
 - **A new pinned box** paints `PINNED_GROUND` and is added to the rule that sets
   `--calendar-card-pinned-ground`. What it draws around itself, as a date's tail, inherits it.
+- **A button over what scrolls** needs a ground under its tint too, as the toolbar's fills are
+  see-through. "Show week" and the way back stand beside the list under the month, so that list's
+  `ground` has the color written on the box around both. One over rows at rest as well, as "Show all"
+  under List in columns and the way back over a wide month's weeks, takes the card's own
+  background, and on a see-through card the opaque color it is drawn in (`OPAQUE_GROUND`,
+  `groundCovers` in `surface.ts`).
+- **`:has()` never shares a list with other selectors here**: a browser without it drops the whole
+  rule, and every pinned row its ground.
 - **Two pixels past a row a fade begins at** (`PINNED_REACH`). The row's foot and the mask's edge are
   each rounded to the screen's pixels, up to two apart, and what scrolls would show unfaded between
   them. A new pinned row with a fade under it takes this too, and tells the fade its height with
@@ -685,7 +695,8 @@ state on the card and nowhere else.
   `TIMING.STEP` (`utils/switch-motion.ts` › `step`), as full size grows out of what opened it. Every way
   in and out runs through `_open` and `_leave`, which note the step. It begins right after the draw, in
   the same task (`CalendarCardPro.performUpdate` › `playStep`), so no frame can paint the day at rest
-  first, whatever asked for the draw. A scaled box measures otherwise, so a later draw finds the step held
+  first, whatever asked for the draw. Where the lists beside the calendar come or go with it, they are in
+  what grows or settles. A scaled box measures otherwise, so a later draw finds the step held
   where it ends (`SwipeController.atRest`), and the card draws once more when it is over. Without motion
   the day and the view are simply there, and a full-size card that opens on a day grows by itself.
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
@@ -933,7 +944,8 @@ the card's whole body.
   waiting out a tap's quiet window. A successful sidebar Add releases its own hold before the
   form's closing animation.
   A sidebar made again for the card, on the way back from the To-dos view, after a reset or a
-  reconnect, starts from the card's last reading and draws its plan in its first frame. A card's
+  reconnect, starts from the card's last reading and draws its plan in its first frame. One closed and
+  opened again stands where it was scrolled to as well (`lastSpots`). A card's
   first sidebar takes its reading before its first frame is painted: at once where it is laid out,
   else as the observer first reports it, which comes after layout and before the paint and
   corrects a reading taken at once where the layout reads otherwise, as on a scaled card; later
@@ -1023,7 +1035,8 @@ the card's whole body.
   as its form opens and closes, laid out as it ends and clipped meanwhile (`add-row.ts` ›
   `updated`); where it stood is read only on a draw that opens or closes it. A layout, sidebar
   mode or To-dos destination change uses the card's page arrival (`utils/switch-motion.ts`),
-  passed to `todos.js` through the kit. One animation moves the arriving block; no outgoing
+  passed to `todos.js` through the kit. The To-dos view settles its panes from its body's height before
+  its first paint, since the height it knew may be another layout's. One animation moves the arriving block; no outgoing
   copy is retained. The To-dos rail and title menu use their controls' rendered positions:
   different rows slide vertically, and tiles in one row slide horizontally. A change with no
   comparable controls fades in place.

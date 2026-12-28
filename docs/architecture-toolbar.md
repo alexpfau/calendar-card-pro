@@ -118,6 +118,10 @@ the configuration.
   (`SwipeController.syncSwipeArrival`); a page asked for since takes it with it. Starting it cancels the dim's
   opacity transition (`.page-pending`), which Chromium and WebKit otherwise ran on after the dim's
   class had gone, so the days flashed dim as the arrival ended. Keyboard paging slides nothing.
+- **From the first painted frame.** Every arrival, and a day's step, is held at its first frame until
+  that has been painted and counts from there (`switch-motion.ts` › `fromFirstFrame`). In WebKit a
+  motion's clock runs while its view is still laid out and painted, so a view that takes 130 ms for that
+  spent most of its 220 ms unseen, and a slower one appeared at rest. Give a new motion over a fresh draw the same start.
 - **A view switch carries the date in view** (`PagesController.dateInView`, `PagesController.openOnDate` in `SwitcherController.chooseLayout`): a
   month's selected day, else its own (today where it holds today, else its 1st), or the other
   views' page's first day, in time order even for a list read latest first, so those three switch
@@ -170,11 +174,14 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   (`requestedView`) and drawn once there is room, so a switcher never strands a layout and a phone
   always has the way back from Month. Where Agenda is not offered, the pick stays marked, as nothing
   else could be. Reset counts a held pick whatever it draws (`_viewChoiceShows`).
-- **A pick uses the page turn.** The arriving body, or just the calendar days if the sidebar
-  stays docked, moves `UI.STEP_ARRIVAL_OFFSET` from its button's side, starting at
-  `UI.ARRIVAL_OPACITY` over `TIMING.SWIPE_ARRIVAL`. Menu picks and Reset fade in place.
-  A pick the width still draws as List animates nothing. Switching between a calendar layout
-  and To-dos animates the whole body once. Reset fades in only what it draws anew: the other body, or the days on
+- **A pick uses the page turn.** What is new moves `UI.STEP_ARRIVAL_OFFSET` from its button's side,
+  starting at `UI.ARRIVAL_OPACITY` over `TIMING.SWIPE_ARRIVAL`; from the collapsed switcher's menu,
+  from the side its button would be on (`entrySide`). A mode's pick and Reset fade in place.
+- **What is new** is told by comparing, in one place for every change, a day's step included
+  (`SwipeController._arriving`): all that stands under the toolbar's row where another element took its
+  place, as to or from To-do or as the lists beside the calendar come or go, else the days alone.
+  A pick the width still draws as List animates nothing. Reset fades in only what it draws anew: the
+  other body, or the days on
   another layout or page, never the calendars it only shows again.
 - **What a pick draws.** The days a fresh load draws at that width. The band a view on screen
   keeps admits only the view, at its floor, where a fresh load would fall back to the list; it
@@ -236,6 +243,13 @@ How a layout is drawn, how many days or weeks of it, and its lanes, chosen besid
 - **The button comes with the switcher** (`resolveToolbar` › `modeButton`, `toolbar.mode_button`).
   Without it `ModesController.keepsPicks` is false: stored picks are not read, a layout a device
   picked opens in the author's mode, and only the modes the layouts open in are loaded for.
+- **Open to-do lists take no mode away.** The menu offers what fits beside them (`ModesController._draws`) and
+  what would fit with them closed (`_drawsAlone`), asked of the card's own width: `MonthController.modeFitsAlone`,
+  `ColumnsFit.fitsAlone`, and Grid and Day Cards fitted anew. A pick of the second kind closes the lists in the
+  same step as `◧` would (`_closeLists`), says so to a screen reader and hands focus on to the mode button, drawn anew
+  over the whole card (`_handFocusToMode`); one that fits beside them leaves them open.
+  The Lanes switch goes by the same two questions (`_lanesFit`, `_lanesFitAlone`).
+  A layout added here answers both. Where the lists have no `◧`, only the first kind is offered.
 - **What Month draws** is Month's to say: `MonthController.drawnMode`, and `modeFits` for what a mode
   lacks, width or height, which the menu's last lines name.
 - **What a configuration can't say** goes along as `_shown`: the views a pick can reach and the days

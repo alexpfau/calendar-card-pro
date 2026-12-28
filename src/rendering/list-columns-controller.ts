@@ -250,6 +250,11 @@ export class ListColumnsController {
     return this._fitting.fits;
   }
 
+  /** Whether they would with the to-do lists closed. */
+  get fitsAlone(): boolean {
+    return this._fitting.fitsAlone;
+  }
+
   /** Whether nothing but the height keeps them out. */
   get low(): boolean {
     return this._fitting.low;

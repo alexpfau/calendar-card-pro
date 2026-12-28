@@ -113,11 +113,12 @@ todos:
 - **Today** and **Lists** are at its top; a swipe across the sidebar changes between them.
 - **"+2 more"** opens the rest of a list in a panel.
 - **A list's name** opens it in the [To-do view](#the-to-do-view), and the **+** beside it adds to it.
-- **Each device remembers** whether it is open, and on what.
+- **Each device remembers** whether it is open, and on what. Open it again, and it is scrolled to where you left it.
 - **The calendar gets what is left.** Grid and Day Cards may show fewer days beside it, and Month may turn
   [narrow](/features/month-view#the-narrow-month). Where Day Cards or Grid would turn into a list, there is no sidebar.
 - **Where opening it leaves a mode no room,** as Full Month on a card of 800 pixels, a message at the foot of the screen says
-  which mode comes back once the lists are closed. Year's Planner stays, and its days
+  which mode comes back once the lists are closed. The [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)
+  goes on offering it, and picking it closes them. Year's Planner stays, and its days
   [scroll sideways](/features/year-view#on-a-narrow-card).
 
 ### The List Switcher

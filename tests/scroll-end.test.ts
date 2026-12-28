@@ -25,7 +25,6 @@ const OVER_THE_PAGE = [
   '.custom-menu-list',
   '.layout-menu-list',
   '.todo-menu .todo-menu-choices',
-  '.month-day-list-rows.scrolls',
 ];
 
 const rules = [cardStyles, todoStyles(css), yearStyles, datesStyles, columnsStyles].flatMap(
@@ -49,6 +48,7 @@ describe('a scroll that reaches its end', () => {
     '.month-container:not(.month-tall) > .month-weeks',
     '.month-track',
     '.month-days',
+    '.month-day-list-rows.scrolls',
     '.year-track',
     '.todo-rail-scroll',
     '.todo-pane-body',
