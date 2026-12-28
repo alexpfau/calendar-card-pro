@@ -72,7 +72,6 @@ describe('the month block', () => {
       'start',
       'modes',
       'weeks',
-      'scroll',
       'narrow_scroll',
       'weekend_background_color',
       'today_background_color',
@@ -89,8 +88,6 @@ describe('the month block', () => {
       // Viewers can pick every mode.
       modes: ['month', 'week', 'day_list'],
       weeks: 6,
-      // The Day List beside its weeks runs through every day where the card is tall enough.
-      scroll: 'auto',
       narrow_scroll: 'auto',
       // Grid's two tints, under Grid's defaults.
       weekend_background_color: 'color-mix(in srgb, var(--primary-text-color) 4%, transparent)',
@@ -107,7 +104,7 @@ describe('the month block', () => {
     );
   });
 
-  it('overrides column’s shared options but the forty-eight it draws nothing for or pins, and the bars', () => {
+  it('overrides column’s shared options but the forty-eight it draws nothing for or pins, the bars and `scroll`', () => {
     const ignored = [
       'height',
       'max_height',
@@ -143,7 +140,7 @@ describe('the month block', () => {
     const month: ReadonlyArray<string> = ViewConfig.MONTH_OVERRIDE_KEYS;
     const column: ReadonlyArray<string> = ViewConfig.COLUMN_OVERRIDE_KEYS;
     expect(column.filter((key) => !month.includes(key)).sort()).toEqual([...ignored].sort());
-    expect(month.filter((key) => !column.includes(key))).toEqual(['multiday_banners']);
+    expect(month.filter((key) => !column.includes(key))).toEqual(['multiday_banners', 'scroll']);
   });
 
   it('is not a view that fits its width by shedding days', () => {
@@ -244,6 +241,7 @@ describe('the options month reads', () => {
       'event_spacing',
       'multiday_banners',
       'open_links',
+      'scroll',
       'show_location_allday',
       'show_now_indicator',
       'show_single_allday_time',
@@ -480,12 +478,11 @@ describe('a month-only option', () => {
     expect(['', 'many', null, Number.NaN].map(weeks)).toEqual([6, 6, 6, 6]);
   });
 
-  it('reads `scroll` as `auto`, `on` or `off`, a bare YAML `on` or `off` among them', () => {
-    const scroll = (value: unknown) =>
-      ViewConfig.monthScroll(buildConfig({ month: { scroll: value } } as never));
-    expect(['on', true].map(scroll)).toEqual(['on', 'on']);
-    expect(['off', false].map(scroll)).toEqual(['off', 'off']);
-    expect(['auto', undefined, 'On', 1].map(scroll)).toEqual(['auto', 'auto', 'auto', 'auto']);
+  it('scrolls on in a low card where `scroll` is `on`, a bare YAML `on` among them', () => {
+    const low = (value: unknown) =>
+      ViewConfig.monthScrollsLow(buildConfig({ month: { scroll: value } } as never));
+    expect(['on', true].map(low)).toEqual([true, true]);
+    expect(['off', false, 'auto', undefined, 'On', 1].map(low)).toEqual(Array(6).fill(false));
   });
 
   it('runs a list on under the weeks where it does by itself, unless `narrow_scroll` says otherwise', () => {

@@ -3738,7 +3738,8 @@ const NO_EFFECT_LISTS = [
   { heading: '### In Summary', layout: 'agenda', mode: 'summary' },
   { heading: '### In Day Cards', layout: 'agenda', mode: 'day_cards' },
   { heading: '### In Grid', layout: 'time_grid', mode: 'days' },
-  { heading: '### In Month', layout: 'month', mode: 'full_month' },
+  // Weeks and the Day List read what Full Month doesn't, so the list is what none of the three does.
+  { heading: '### In Month', layout: 'month' },
 ];
 
 /**
@@ -3785,8 +3786,11 @@ function checkNoEffectLists({ LAYOUTS, displayOptions, appliesToMode }) {
   );
   let reconciled = 0;
   for (const { heading, layout, mode } of NO_EFFECT_LISTS) {
-    const inert = new Set([...every].filter((key) => !appliesToMode(key, { layout, mode })));
-    assertFound(inert, `options ${mode} leaves out`, VIEW_TS);
+    const modes = mode ? [mode] : Object.keys(LAYOUTS[layout].modes);
+    const inert = new Set(
+      [...every].filter((key) => !modes.some((each) => appliesToMode(key, { layout, mode: each }))),
+    );
+    assertFound(inert, `options ${mode ?? layout} leaves out`, VIEW_TS);
     reconciled += inert.size;
     const body = sectionBody(reference, heading, refRel);
     if (body === null) continue;

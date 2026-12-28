@@ -44,6 +44,7 @@ function isBlank(value: unknown): boolean {
 export function normalizeRootValue(key: string, value: unknown): unknown {
   if (key === 'past_event_opacity') return Config.toValidPercentage(value);
   if (value === undefined || value === null) return value;
+  if (key === 'scroll') return ViewConfig.scrolling(value);
   // A cleared entity picker hands back an empty string, which names no entity.
   if (key === 'weather_entity' && isBlank(value)) return undefined;
   // A whole card's height folds what it cannot use to its default, so a blank, the box cleared to

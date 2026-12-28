@@ -285,8 +285,7 @@ const DAY_LINES = ['1', '2', '3', 'all'] as const;
 
 /**
  * What Agenda alone writes: the mode it opens in and those viewers can pick, how many lines a day of
- * its Summary takes and whether that scrolls on, and Column List's own: how wide a column is, and
- * whether they scroll on without an end.
+ * its Summary takes, and how wide a column of its Column List is.
  *
  * @param blockKey - Config key holding this view's override block
  * @param language - Effective language code
@@ -299,9 +298,7 @@ function listFields(blockKey: string, language: string): HaFormSchema[] {
       startSelect('start', modeOptions(language, 'agenda', modes)),
       multiSelect(language, 'modes', modes, `${blockKey}.start`),
       select(language, 'lines', [...DAY_LINES], `${blockKey}.lines`),
-      select(language, 'summary_scroll', ['auto', 'off'], `${blockKey}.summary_scroll`),
       text('column_width'),
-      select(language, 'scroll', ['auto', 'off'], `${blockKey}.scroll`),
     ]),
   ];
 }
@@ -309,8 +306,7 @@ function listFields(blockKey: string, language: string): HaFormSchema[] {
 /**
  * Everything the `month:` block owns that has no top-level counterpart: the whole card's height and
  * its cap in the narrow form, the day width below which the narrow form draws, the mode it opens in,
- * how many weeks Weeks shows, whether the Day List runs through its days, the weekend's and today's
- * shading, and the font sizes of the wide month's days. The wide form's pair is the card's own
+ * how many weeks Weeks shows, the weekend's and today's shading, and the font sizes of the wide month's days. The wide form's pair is the card's own
  * Card Height, which the panel builds for every layout.
  *
  * @param blockKey - Config key holding this view's override block
@@ -330,13 +326,11 @@ function monthFields(blockKey: string, language: string): HaFormSchema[] {
       },
       startSelect('start', modeOptions(language, 'month', modesOf('month'))),
       multiSelect(language, 'modes', ViewConfig.MONTH_DEFAULTS.modes, `${blockKey}.start`),
-      // Weeks Shown and the list's scrolling in every mode: a viewer can pick another than it opens in,
-      // and a card too low for its month draws the Day List.
+      // Weeks Shown in every mode: a viewer can pick another than it opens in.
       {
         name: 'weeks',
         selector: { number: { min: 1, max: ViewConfig.MONTH_ROWS, step: 1, mode: 'box' } },
       },
-      select(language, 'scroll', ['auto', 'on', 'off'], `${blockKey}.scroll`),
       select(language, 'narrow_scroll', ['auto', 'on', 'off'], `${blockKey}.narrow_scroll`),
       color('weekend_background_color'),
       color('today_background_color'),
@@ -444,6 +438,11 @@ const layoutSchema = Helpers.memoizeLast(
     if (view === 'month' && blockKey !== undefined) {
       schema.push(...monthFields(blockKey, language));
     }
+
+    // Whether the days go on past the last of them, built in every layout and withheld by `VIEW_SCOPE`
+    // where nothing does. Month explains it by its own modes.
+    const scroll = select(language, 'scroll', ['auto', 'off']);
+    schema.push(view === 'month' ? { ...scroll, titleKey: 'month.scroll' } : scroll);
 
     // A fixed place in every day per lane, built in every layout and withheld where it has no
     // effect by `VIEW_SCOPE`. How narrow a lane may be, what List does once its lanes no longer

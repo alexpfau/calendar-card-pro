@@ -178,6 +178,8 @@ Full size remembers more, and a press on a day does something else there.
 
 These hold for every layout.
 
+- **A `scroll` line counts now,** at the root of your card or under `month`. No version before v8 read one, so an old card
+  that holds it did nothing with it.
 - **What scrolls fades at its edge** where more waits, in place of a "+N more" floating over the narrow month's list.
   No setting changes it.
 - **A layout picked from the switcher's menu slides in,** as on a phone, from the side its button would be on. It

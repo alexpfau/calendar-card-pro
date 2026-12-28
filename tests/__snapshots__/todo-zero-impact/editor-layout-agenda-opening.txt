@@ -492,80 +492,6 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #text "How much of each day Summary shows. The rest is behind “+N”."
               #text "\n            "
             #comment ""
-            #comment ""
-            <div class="setting" data-setting="layout:list.summary_scroll">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head folds has-facts">
-                #text "\n    "
-                #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:list.summary_scroll" data-field="layout:list.summary_scroll" aria-expanded="false" aria-label="Scroll Through Dates in Summary, Only in Summary. Agenda opens in List., Automatic">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  <span class="setting-name">
-                    <span class="setting-label" lang="en">
-                      #comment "?lit$#$"
-                      #text "Scroll Through Dates in Summary"
-                  #comment "?lit$#$"
-                  <bdi class="setting-value">
-                    #comment "?lit$#$"
-                    #text "Automatic"
-                  #comment "?"
-                  #text "\n          "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
-                      #text "\n  "
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-layout_list_summary_scroll" aria-label="About Scroll Through Dates in Summary">
-                    #text "\n              "
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
-                      #text "\n  "
-                    #text "\n            "
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                <div class="setting-facts">
-                  #text "\n    "
-                  #comment "?lit$#$"
-                  #comment "?lit$#$"
-                  #comment "?lit$#$"
-                  #comment ""
-                  <span class="fact fact-layout">
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
-                      #text "\n  "
-                    <span>
-                      #comment "?lit$#$"
-                      #text "Only in Summary. Agenda opens in List."
-                  #comment ""
-                  #text "\n  "
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              <p class="hint setting-help" id="help-layout_list_summary_scroll" hidden="">
-                #comment "?lit$#$"
-                #text "Automatic: on a card with a set height, Summary fills it with days and scrolls on through them. Without one it shows Days To Show. Off: always Days To Show, page by page. So does a card without Date Navigation, or with Skip First Events, Latest First or a calendar’s own Compact Events to Show."
-              #text "\n            "
-            #comment ""
             #text " "
             #comment "?lit$#$"
             #text " "
@@ -663,80 +589,6 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #text "Every column is this wide on any card; a wider card shows more of them. Unset, it is 260px, and more with larger text. Any CSS length works, but not a percentage."
               #text "\n            "
             #comment ""
-            #comment ""
-            <div class="setting" data-setting="layout:list.scroll">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head folds has-facts">
-                #text "\n    "
-                #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:list.scroll" data-field="layout:list.scroll" aria-expanded="false" aria-label="Scroll Through Dates, Only in Column List. Agenda opens in List., Automatic">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  <span class="setting-name">
-                    <span class="setting-label" lang="en">
-                      #comment "?lit$#$"
-                      #text "Scroll Through Dates"
-                  #comment "?lit$#$"
-                  <bdi class="setting-value">
-                    #comment "?lit$#$"
-                    #text "Automatic"
-                  #comment "?"
-                  #text "\n          "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
-                      #text "\n  "
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-layout_list_scroll" aria-label="About Scroll Through Dates">
-                    #text "\n              "
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
-                      #text "\n  "
-                    #text "\n            "
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                <div class="setting-facts">
-                  #text "\n    "
-                  #comment "?lit$#$"
-                  #comment "?lit$#$"
-                  #comment "?lit$#$"
-                  #comment ""
-                  <span class="fact fact-layout">
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
-                      #text "\n  "
-                    <span>
-                      #comment "?lit$#$"
-                      #text "Only in Column List. Agenda opens in List."
-                  #comment ""
-                  #text "\n  "
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              <p class="hint setting-help" id="help-layout_list_scroll" hidden="">
-                #comment "?lit$#$"
-                #text "Automatic: the columns scroll on through every day, forward and back, whatever Days To Show says. Off: they show Days To Show, page by page."
-              #text "\n            "
-            #comment ""
             #text " "
             #comment "?lit$#$"
             #text " "
@@ -819,6 +671,80 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <p class="hint setting-help" id="help-content_days_to_show" hidden="">
                 #comment "?lit$#$"
                 #text "Each layout can set its own. The card loads the longest once, so switching layouts never reloads."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="layout:scroll">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:scroll" data-field="layout:scroll" aria-expanded="false" aria-label="After These Days, List · Column List · Summary, Scroll on, where the card has a height">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "After These Days"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "Scroll on, where the card has a height"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-layout_scroll" aria-label="About After These Days">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-layout">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "List · Column List · Summary"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-layout_scroll" hidden="">
+                #comment "?lit$#$"
+                #text "A card with a height fills it with days and scrolls on, forward and back, past Days To Show. A height is a fixed Card Height, rows set on the dashboard or full size, and Column List always has one. Without a height, the card is as tall as its Days To Show. Stop there: it ends with them, and the arrows turn to the next."
               #text "\n            "
             #comment ""
             #comment ""
