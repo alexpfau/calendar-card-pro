@@ -12691,7 +12691,7 @@ class CalendarCardPro extends LitElement {
           ),
           this._dayPresses.hours !== 'card',
           this._lanes.namedLanes(lanes),
-          this._grid.decideBand(this._shownEvents, this.effectiveConfig),
+          this._grid.decideBand(() => this._shownEvents),
         );
       }
 

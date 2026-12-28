@@ -199,19 +199,16 @@ export class GridController {
    * has touched the card for a minute, and nothing is open above it. A Grid drawn first after such a
    * moment folds at once. What is over is dimmed either way.
    *
-   * @param events - The events drawn
-   * @param config - Card configuration, resolved for grid view
+   * @param events - Gives the events drawn, asked only on a card that needs them
    * @returns Epoch milliseconds, or undefined
    */
-  decideBand(
-    events: ReadonlyArray<Types.CalendarEventData>,
-    config: Types.Config,
-  ): number | undefined {
+  decideBand(events: () => ReadonlyArray<Types.CalendarEventData>): number | undefined {
     this.bandWait = null;
+    const config = this._host.config();
     if (!EventUtils.retiresAllDay(config)) return (this.bandAt = undefined);
     const now = Date.now();
     if (this.bandAt !== undefined) {
-      const allDay = events.filter(({ start }) => !start.dateTime);
+      const allDay = events().filter(({ start }) => !start.dateTime);
       const next = EventUtils.nextEventBoundary(allDay, this.bandAt, config);
       const wait = next !== null && next <= now ? this._host.quietIn() : 0;
       if (wait > 0) {
