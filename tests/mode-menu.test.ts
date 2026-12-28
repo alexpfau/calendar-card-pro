@@ -1879,6 +1879,259 @@ describe('`narrow`', () => {
     expect(entries(await mount(lists, { width: 1000 }))).toEqual(['Agenda', 'Month']);
   });
 
+  describe('with no switcher to its layout', () => {
+    const AGENDA = { view: 'agenda', below: 900 };
+    const base = {
+      config_version: 8,
+      view: 'month',
+      narrow: AGENDA,
+      agenda: { mode: 'list' },
+      toolbar: { show: true, view_switcher: false, mode_button: true },
+    };
+    /** One calendar, over a Month nobody can change: nothing on the wide card is ever chosen. */
+    const ALONE = {
+      ...base,
+      profiles: [{ calendars: ['calendar.anna'] }],
+      month: { mode: 'full_month', modes: ['full_month'] },
+    };
+    /** The view and the mode the menu checks. */
+    const drawn = async (card: CardUnderTest) => {
+      await open(card);
+      const state = [card.effectiveView, rows(card).find(({ on }) => on)?.mode];
+      await press(card, '.mode-button[aria-haspopup]');
+      return state;
+    };
+    const load = async (raw: Raw, width = 835) => {
+      document.body.replaceChildren();
+      return mount(raw, { width });
+    };
+    const choose = async (card: CardUnderTest, mode: string) => {
+      await open(card);
+      await pick(card, mode);
+    };
+
+    it.each([
+      ['with several profiles', config(base)],
+      ['with one calendar over a Month of one mode', config(ALONE)],
+    ])('draws what is picked in its menu, now and on the next load, %s', async (_of, raw) => {
+      let card = await load(raw);
+      expect(card.effectiveView).toBe('list');
+      for (const [mode, view] of [
+        ['summary', 'list'],
+        ['day_cards', 'column'],
+        ['list', 'list'],
+        ['day_cards', 'column'],
+      ]) {
+        await choose(card, mode);
+        expect(await drawn(card)).toEqual([view, mode]);
+        card = await load(raw);
+        expect(await drawn(card)).toEqual([view, mode]);
+      }
+      // A wide card starts as it always does, and leaves the narrow one's choice alone.
+      expect((await load(raw, 1000)).effectiveView).toBe('month');
+      expect(await drawn(await load(raw))).toEqual(['column', 'day_cards']);
+    });
+
+    it.each([
+      ['summary', 'list', 'day_cards', 'column'],
+      ['day_cards', 'column', 'summary', 'list'],
+    ])(
+      'keeps %s where `narrow` alone offers it, picked again after another',
+      async (own, ownView, other, otherView) => {
+        const raw = config({
+          ...base,
+          narrow: { ...AGENDA, mode: own },
+          agenda: { mode: other, modes: [other] },
+        });
+        let card = await load(raw);
+        expect(await drawn(card)).toEqual([ownView, own]);
+        await choose(card, other);
+        expect(await drawn((card = await load(raw)))).toEqual([otherView, other]);
+        await choose(card, own);
+        expect(await drawn(await load(raw))).toEqual([ownView, own]);
+        expect((await load(raw, 1000)).effectiveView).toBe('month');
+        // With a switcher the wide card opens in Agenda as well, in the one mode it has there.
+        const switched = { ...raw, toolbar: { show: true } };
+        await choose((card = await load(switched)), other);
+        await choose(card, own);
+        expect(await drawn(await load(switched))).toEqual([ownView, own]);
+        expect((await load(switched, 1000)).effectiveView).toBe(otherView);
+        expect(await drawn(await load(switched))).toEqual([ownView, own]);
+      },
+    );
+
+    it('opens in the mode picked before the card had a start of its own there', async () => {
+      // As Agenda's own card kept it, which an edit since made a narrow card's start: without a layout.
+      const raw = config(base);
+      writeRaw(choiceKey(raw), 'mode.agenda', 'day_cards');
+      expect(await drawn(await load(raw))).toEqual(['column', 'day_cards']);
+      expect((await load(raw, 1000)).effectiveView).toBe('month');
+    });
+  });
+
+  describe('before the width is known', () => {
+    /** Has a card appear with no width yet, as on a tab that is still hidden. */
+    const appear = async (raw: Raw) => {
+      document.body.replaceChildren();
+      const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+      card.setConfig(raw);
+      card.hass = hass();
+      document.body.appendChild(card);
+      await settle(card);
+      return card;
+    };
+    const widen = async (card: CardUnderTest, width: number) => {
+      card.fitToWidth(width);
+      await settle(card);
+      return card.effectiveView;
+    };
+    const entry = (view: string) => `.view-switcher-segment[data-view="${view}"]`;
+
+    it.each([
+      ['the author’s own start', 'month', { view: 'month', mode: 'weeks', below: 900 }],
+      ['a layout `narrow` doesn’t start in', 'month', { view: 'agenda', below: 900 }],
+    ])('keeps what is pressed meanwhile over what was kept: %s', async (_of, layout, narrow) => {
+      const raw = config({
+        config_version: 8,
+        view: 'month',
+        views: ['month', 'time_grid', 'agenda'],
+        narrow,
+      });
+      writeView(choiceKey(raw), 'grid');
+      const card = await appear(raw);
+      // Its first widths, while the dashboard still sizes it.
+      (
+        card as unknown as { _handleWidthMeasured(px: number, view: false, settled: false): void }
+      )._handleWidthMeasured(820, false, false);
+      await settle(card);
+      expect(card.effectiveView).toBe('grid');
+      await press(card, entry(layout));
+      expect(card.effectiveView).toBe(layout);
+      expect(await widen(card, 820)).toBe(layout);
+      // And stays what is kept.
+      expect(await widen(await appear(raw), 820)).toBe(layout);
+    });
+
+    /** Hands a card whose own element has no box the width of what is drawn in it. */
+    const boxless = async (raw: Raw, ...widths: number[]) => {
+      type Changed = (entries: object[]) => void;
+      const told: Array<{ box: Element; changed: Changed }> = [];
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(private readonly _changed: Changed) {}
+          observe = (box: Element) => void told.push({ box, changed: this._changed });
+          unobserve = () => undefined;
+          disconnect = () => undefined;
+        },
+      );
+      const size = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(0);
+      const card = await appear(raw);
+      const before = find(card, '.day-table, .month-week, .grid-day-body') !== null;
+      const inner = told.filter(({ box }) => box.localName === 'ha-card');
+      for (const width of widths) {
+        // Its frame is 2px wide, whatever is inside.
+        const entry = {
+          contentRect: { width: width - 2 },
+          borderBoxSize: [{ inlineSize: width }],
+        };
+        for (const { changed } of inner) changed([entry]);
+        await new Promise((resolve) =>
+          setTimeout(resolve, Constants.TIMING.WIDTH_SETTLE_DELAY + 20),
+        );
+        await settle(card);
+      }
+      size.mockRestore();
+      vi.unstubAllGlobals();
+      return [before, card.effectiveView, inner.length];
+    };
+
+    it.each([
+      [820, 'list'],
+      [899.75, 'list'],
+      [900, 'month'],
+      [1000, 'month'],
+    ])('starts by what is drawn in it where the card has no box: %spx', async (width, view) => {
+      const raw = config({
+        config_version: 8,
+        view: 'month',
+        narrow: { view: 'agenda', below: 900 },
+      });
+      expect(await boxless(raw, width)).toEqual([false, view, 1]);
+      // With one start it waits for nothing, and nothing is watched for it.
+      const plain = config({ config_version: 8, view: 'month' });
+      expect(await boxless(plain, width)).toEqual([true, 'month', 0]);
+    });
+
+    it('waits while there is room for no more than its frame', async () => {
+      const raw = config({
+        config_version: 8,
+        view: 'month',
+        narrow: { view: 'agenda', below: 900 },
+      });
+      expect(await boxless(raw, 2, 1060)).toEqual([false, 'month', 1]);
+      expect(await boxless(raw, 2, 820)).toEqual([false, 'list', 1]);
+    });
+
+    it('takes what was kept by it, too', async () => {
+      const raw = config({
+        config_version: 8,
+        view: 'month',
+        views: ['month', 'agenda'],
+        agenda: { mode: 'day_cards', modes: ['day_cards'] },
+        narrow: { view: 'agenda', mode: 'summary', below: 900 },
+      });
+      writeRaw(choiceKey(raw), 'view', 'agenda');
+      writeRaw(choiceKey(raw), 'mode.agenda', 'summary');
+      expect(await boxless(raw, 820)).toEqual([false, 'list', 1]);
+      expect(await boxless(raw, 1000)).toEqual([false, 'column', 1]);
+    });
+
+    it('draws no mode that the width takes back', async () => {
+      const raw = config({
+        config_version: 8,
+        profiles: [{ calendars: ['calendar.anna'] }],
+        view: 'agenda',
+        agenda: { mode: 'list', modes: ['list'] },
+        narrow: { view: 'agenda', mode: 'summary', below: 900 },
+        toolbar: { show: true, view_switcher: false, mode_button: true },
+      });
+      const key = choiceKey(raw);
+      writeRaw(key, 'view', 'agenda');
+      writeRaw(key, 'mode.agenda', 'summary');
+      const card = await appear(raw);
+      expect(find(card, '.day-table')).toBeNull();
+      await widen(card, 820);
+      expect(find(card, '.day-table, .summary')).not.toBeNull();
+      await open(card);
+      expect(rows(card).find(({ on }) => on)?.mode).toBe('summary');
+    });
+  });
+
+  it('opens in a layout picked here over To-dos, unless those were picked, or only a mode', async () => {
+    const raw = config({
+      config_version: 8,
+      profiles: [...PEOPLE, { id: 'house', todo_lists: ['todo.house'] }],
+      view: 'month',
+      views: ['agenda', 'month'],
+      narrow: { view: 'todos', below: 900 },
+      toolbar: { show: true, view_switcher: false, mode_button: true },
+    });
+    const key = choiceKey(raw);
+    const starts = async (width = 820) => {
+      document.body.replaceChildren();
+      const card = await mount(raw, { width });
+      return find(card, '.todo-view') ? 'todos' : card.effectiveView;
+    };
+    writeRaw(key, 'mode.agenda', 'day_cards');
+    expect(await starts()).toBe('todos');
+    writeRaw(key, 'view', 'agenda');
+    expect(await starts()).toBe('column');
+    expect(await starts(1060)).toBe('month');
+    writeRaw(key, 'surface', 'todos');
+    expect(await starts()).toBe('todos');
+  });
+
   const HOUSE = [...PEOPLE, { id: 'house', todo_lists: ['todo.house'] }];
   const segment = (view: string) => `.view-switcher-segment[data-view="${view}"]`;
   const pressed = (card: CardUnderTest) =>
