@@ -214,6 +214,21 @@ describe('today’s tile over its days', () => {
     },
   );
 
+  it.each([...NAMES, ...NAMES.map((each) => each.replace('.year-name', '.columns-name'))])(
+    'is outlined in forced colors, which take its fill, and leaves a focus ring its place: %s',
+    (name) => {
+      const forced = declarations(yearStyles.cssText).filter(
+        ({ at, property }) =>
+          at.some((each) => each.includes('forced-colors')) && property === 'outline',
+      );
+      const own = name
+        .replace(/^\.current > \.columns/, '.columns-month.current > .columns')
+        .replace('.year-month-name', '.year-month-name:not(:focus-visible)');
+      expect(forced.filter(({ selectors }) => selectors.includes(own))).toHaveLength(1);
+      expect(forced.some(({ selectors }) => selectors.includes(name) && own !== name)).toBe(false);
+    },
+  );
+
   it.each(NAMES)('hangs out of a month’s name by what it is wider and taller: %s', (name) => {
     const of = Object.fromEntries(drawn(name).map(({ property, value }) => [property, value]));
     const sides = (value: string) => value.split(' ').map(parseFloat);

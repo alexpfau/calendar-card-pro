@@ -499,6 +499,8 @@ export const columnsStyles = css`
   /* Fill alone says where a trip ends and which day is today, and forced colors take it away. */
   @media (forced-colors: active) {
     .columns-day.today,
+    .columns-month.current > .columns-name > b,
+    .columns-month.current > .columns-name > .year-month-name:not(:focus-visible) > b,
     .columns-items > .columns-bar {
       outline: 1px solid CanvasText;
       outline-offset: -1px;
