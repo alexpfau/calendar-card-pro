@@ -51,7 +51,7 @@ import * as Chips from './chips';
 import * as Colors from './colors';
 import * as CreateInHa from './create-in-ha';
 import * as Deprecated from './deprecated';
-import { docsUrl } from './docs-pages';
+import { docsUrl, settingDocsUrl } from './docs-pages';
 import * as Entities from './entities';
 import {
   type FieldId,
@@ -6061,7 +6061,7 @@ export class CalendarCardProEditor extends LitElement {
               ${show.open ? draw(field, show) : show.line}
               ${
                 head.help
-                  ? ShownView.settingHelp(head.help.id, fieldHelper(field, ctx)!, head.help.open)
+                  ? this._renderHelp(id, head.help, fieldHelper(field, ctx)!, head.label, ctx)
                   : nothing
               }
             </div>`,
@@ -11476,6 +11476,30 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * A setting's helper, with the way to the documentation under it while it is shown and leaves something
+   * to that.
+   *
+   * @param id - The setting's field
+   * @param help - What its head says of the helper
+   * @param said - The helper
+   * @param label - The setting's name
+   * @param ctx - Schema context
+   * @returns The template
+   */
+  private _renderHelp(
+    id: string,
+    help: { readonly id: string; readonly open: boolean },
+    said: string,
+    label: string,
+    ctx: SchemaCtx,
+  ): TemplateResult {
+    const text = ShownView.settingHelp(help.id, said, help.open);
+    const href = help.open ? settingDocsUrl(id) : undefined;
+    if (href === undefined) return text;
+    return html`${text}${ShownView.helpDocs({ href, label, text: this._string(ctx, 'nav.docs') })}`;
+  }
+
+  /**
    * Under After These Days, that a List or a Summary without a height ends with them: on its own page,
    * and on Agenda's and Layout Defaults' of a card that opens in it. A card nobody gave one has the one
    * it has by itself (`utils/default-height.ts`), but on a phone, which the setting's help speaks of.
@@ -11505,8 +11529,9 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Under Card Height on a layout's page, that the rows the card has by itself on a Sections dashboard
-   * hold the layout as well: a slot is sized once, by the layout the card opens in.
+   * Under Card Height on a layout's page, that the rows the card has by itself in a section hold the
+   * layout as well: a slot is sized once, by the layout the card opens in. Read off the preview's card,
+   * which alone knows whether it stands in a section or in a stack there, and on a phone.
    *
    * @param ctx - Schema context
    * @returns The line, or nothing
@@ -11514,9 +11539,8 @@ export class CalendarCardProEditor extends LitElement {
   private _renderOwnRows(ctx: SchemaCtx): TemplateResult | typeof nothing {
     const { workspace = ctx.view } = ctx;
     if (this._onlyApart || Workspace.scopeOf(workspace) === 'shared') return nothing;
-    if (!['fixed', 'maximum'].includes(Synthetic.heightMode(ctx.config))) return nothing;
-    const { rows, byItself } = ownHeight(this._rawConfig!, false);
-    if (rows === undefined || !byItself) return nothing;
+    const rows = this._previewReading?.rows;
+    if (rows === undefined || Synthetic.heightMode(ctx.config) === 'default') return nothing;
     return PageView.pageLine(this._string(ctx, 'hint.own_rows', { rows }));
   }
 

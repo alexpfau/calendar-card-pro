@@ -321,6 +321,44 @@ describe('a window that becomes a phone’s', () => {
   });
 });
 
+describe('the rows of a section a card has by itself and holds', () => {
+  const rowsOf = async (says: Record<string, unknown>, layout?: string) =>
+    ((await mount({ ...NEW, ...says }, layout)) as unknown as { rowsHeld?: number }).rowsHeld;
+  const GRID = { time_grid: { card_height: '400px' } };
+
+  it('are there only where it stands in one by itself, off a phone', async () => {
+    expect(await rowsOf(GRID, 'grid')).toBe(10);
+    // A stack in a section tells its cards of none.
+    expect(await rowsOf(GRID)).toBeUndefined();
+    expect(await rowsOf(GRID, 'panel')).toBeUndefined();
+    const month = { ...GRID, view: 'month', toolbar: { show: true } };
+    expect(await rowsOf(month, 'grid')).toBe(12);
+    screenIs(...SCREENS.phone);
+    expect(await rowsOf(GRID, 'grid')).toBeUndefined();
+    expect(await rowsOf(month, 'grid')).toBe(12);
+  });
+
+  it('are none its author gave it, or gave up', async () => {
+    for (const rows of [7, 'auto']) {
+      expect(await rowsOf({ ...GRID, grid_options: { rows } }, 'grid')).toBeUndefined();
+    }
+    expect(await rowsOf({ card_height: 'auto', ...GRID }, 'grid')).toBeUndefined();
+  });
+
+  it('come and go with the window', async () => {
+    const card = (await mount({ ...NEW, ...GRID }, 'grid')) as Card & { rowsHeld?: number };
+    for (const [windowPx, rows] of [
+      [599, undefined],
+      [600, 10],
+    ] as const) {
+      screenIs(1920, 1080, windowPx);
+      window.dispatchEvent(new Event('resize'));
+      card.getGridOptions();
+      expect(card.rowsHeld).toBe(rows);
+    }
+  });
+});
+
 describe('a layout the editor tries in its preview', () => {
   /** What sizes the card: whether it fills a height, and which one it draws from. */
   const sized = (card: Card) => [fills(card), resolveCardSize(card.config, 'grid').height];
@@ -392,10 +430,45 @@ describe('a card that waits for its width to say where it starts', () => {
       '',
     ],
     ['as tall as its days', { card_height: 'auto', narrow: { view: 'time_grid' } }, ''],
+    // Folded, a List has a height of its own, which Day Cards don't fold to.
+    [
+      'a List folded to less',
+      {
+        card_height: '700px',
+        agenda: { mode: 'day_cards', compact_events_to_show: 4, compact_card_height: '300px' },
+        narrow: { view: 'agenda', mode: 'list' },
+      },
+      '',
+    ],
+    [
+      'folded in both',
+      {
+        card_height: '700px',
+        agenda: { mode: 'summary', compact_events_to_show: 4, compact_card_height: '700px' },
+        narrow: { view: 'agenda', mode: 'list' },
+      },
+      '700px',
+    ],
+    [
+      'two maximums',
+      {
+        card_height: '700px',
+        card_max_height: '60vh',
+        narrow: { view: 'month' },
+        month: { card_max_height: '500px' },
+      },
+      '',
+    ],
   ])('has the height it will have from its first frame: %s', async (_name, says, height) => {
     const card = await mount(start(says));
     expect(card.shadowRoot!.querySelector('.content-container')).toBeNull();
     expect(written(card).height).toBe(height);
+  });
+
+  it('is held to its maximum as well', async () => {
+    const most = { card_height: '700px', card_max_height: '60vh', narrow: { view: 'time_grid' } };
+    const { height, maxHeight } = written(await mount(start(most)));
+    expect([height, maxHeight]).toEqual(['700px', '60vh']);
   });
 
   it('leaves that to its slot in a section', async () => {

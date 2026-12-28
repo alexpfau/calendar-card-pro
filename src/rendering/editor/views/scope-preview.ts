@@ -40,6 +40,7 @@ type ConfigurableCard = HTMLElement & {
   given?: { readonly config: unknown };
   setLayoutPreviewSwitching?: (enabled: boolean) => void;
   keepWrittenHeight?: (on: boolean) => void;
+  setPreviewFullSize?: (full: boolean) => void;
 };
 
 /** What the preview should show other than the card as written. */
@@ -140,6 +141,7 @@ export class ScopePreview {
   private _letGo(): void {
     this._restore();
     this._card?.setLayoutPreviewSwitching?.(false);
+    this._card?.setPreviewFullSize?.(false);
     this._card = this._given = this._wrote = undefined;
   }
 
@@ -186,6 +188,7 @@ export class ScopePreview {
       }
     }
     card.setLayoutPreviewSwitching?.(this._switching);
+    card.setPreviewFullSize?.(want?.fullSize === true);
   };
 
   /**

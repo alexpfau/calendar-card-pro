@@ -12,9 +12,17 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { type MountedEditor, goEntry, goPage, keysOf, mountEditor } from './helpers/editor-host';
+import {
+  type MountedEditor,
+  goEntry,
+  goPage,
+  keysOf,
+  mountEditor,
+  openPageOf,
+} from './helpers/editor-host';
 import * as Config from '../src/config/config';
-import { PAGE_DOCS, docsUrl } from '../src/rendering/editor/docs-pages';
+import { PAGE_DOCS, SETTING_DOCS, docsUrl } from '../src/rendering/editor/docs-pages';
+import type { FieldId } from '../src/rendering/editor/field-index';
 import { PAGES } from '../src/rendering/editor/pages';
 import { DOCS_SITE } from '../src/rendering/editor/stories';
 
@@ -90,6 +98,22 @@ describe('the Documentation link', () => {
     expect(unresolved('/features/no-such-page')).toBeDefined();
     const wrong = Object.values(PAGE_DOCS).map(unresolved).filter(Boolean);
     expect(wrong).toEqual([]);
+  });
+
+  it('follows a help that leaves its exceptions to the site, while that is shown', async () => {
+    expect(Object.values(SETTING_DOCS).map(unresolved).filter(Boolean)).toEqual([]);
+    editor = await mountEditor({ config_version: 8, profiles: [{ calendars: ['calendar.anna'] }] });
+    await openPageOf(editor, 'layout:scroll' as FieldId);
+    const row = () => editor!.shadowRoot!.querySelector('[data-setting="layout:scroll"]')!;
+    const link = () => row().querySelector<HTMLAnchorElement>('.docs-link');
+    expect(link()).toBeNull();
+    row().querySelector<HTMLElement>('.setting-info')!.click();
+    await editor.updateComplete;
+    expect(link()?.getAttribute('href')).toBe(`${DOCS_SITE}${SETTING_DOCS['layout:scroll']}`);
+    expect(link()?.getAttribute('aria-label')).toBe('Documentation: After These Days');
+    expect([link()?.target, link()?.rel]).toEqual(['_blank', 'noopener noreferrer']);
+    // It is no part of the description, which says what the setting does.
+    expect(link()?.closest('.setting-help')).toBeNull();
   });
 
   it('is an absolute address on the site', () => {

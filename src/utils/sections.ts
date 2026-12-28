@@ -47,6 +47,20 @@ export function sectionRows(config: Types.Config, asked: CardGridOptions): unkno
 }
 
 /**
+ * Whether a card stands in a section, by itself or in a stack there. Home Assistant tells the card a
+ * section holds, by its `layout`, and a stack tells none of its own: the wrapper around the stack knows.
+ *
+ * @param card - The card, in its place
+ * @returns True where it does
+ */
+export function standsInSection(card: Node): boolean {
+  for (let at: Node | null = card; at; at = at.parentNode ?? (at as ShadowRoot).host ?? null) {
+    if ((at as { layout?: unknown }).layout === 'grid') return true;
+  }
+  return false;
+}
+
+/**
  * Whether the card fills a slot a Sections dashboard gives it: laid out on its grid, which Home
  * Assistant says by setting `layout` to `grid`, with a number of rows.
  *

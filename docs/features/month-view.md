@@ -137,6 +137,7 @@ In the visual editor it is **After These Days**, on Month's **How It Opens**.
 ::: details When the List Goes Under the Month
 
 - Where the card has less than about 320 pixels for it, or 145 in a height you gave it.
+- On a phone, on its side as well, but for full size. It then shows one day at a time, so that a finger scrolls the page.
 - Beside an open [to-do sidebar](/features/todos#the-sidebar), on a card narrower than about 870 pixels. It
   [goes on there](#reading-on-under-the-month) as it does beside the month, and keeps the day you are reading.
 - Without the toolbar's [date navigation](/features/header-toolbar#paging-through-dates) it stays beside the month, and

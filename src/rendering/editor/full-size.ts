@@ -20,14 +20,7 @@ import {
 import { toNested, toWorking } from './profiles';
 import { interpolate } from './strings';
 import { SWITCHER_LAYOUTS, type SwitcherLayout, switcherLayout } from './workspace';
-import {
-  DEFAULT_CONFIG,
-  asksForToolbar,
-  mergeConfig,
-  resolveToolbar,
-  toValidNumber,
-} from '../../config/config';
-import { UI } from '../../config/constants';
+import { DEFAULT_CONFIG, mergeConfig, resolveToolbar, toValidNumber } from '../../config/config';
 import { overlayConfig, overlayView, pressActionReaches } from '../../config/overlay';
 import { resolveTodoSetup } from '../../config/todo-config';
 import type * as Types from '../../config/types';
@@ -232,23 +225,6 @@ export function fullSizeStartsOnTodos(
 }
 
 /**
- * The full-size card with Month's own height given to its small month, which is as tall as it was: a list
- * under a small month goes on in a height it was given, as full size is, and the preview's card has no
- * overlay's frame to tell it.
- *
- * @param full - The composed card, in v8's shape
- * @returns The configuration the preview's card is handed
- */
-function asOpened(full: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  const month = isConfigBlock(full.month) ? full.month : {};
-  const list = isConfigBlock(month.day_list) ? month.day_list : {};
-  const merged = mergeConfig(DEFAULT_CONFIG as unknown as Record<string, unknown>, { ...full });
-  const toolbar = asksForToolbar(merged as unknown as Types.Config);
-  const height = UI.MONTH_CARD_HEIGHT[toolbar ? 'toolbar' : 'plain'];
-  return { ...full, month: { ...month, day_list: { ...list, narrow_card_height: height } } };
-}
-
-/**
  * What the preview draws on Full-Size Settings: the card as full size opens it (`fullSizeCard`), in
  * the layout it opens in, at the height it takes there with nothing to fill. A card that starts on
  * To-dos opens full size on it where full size offers it, which `start` says; the layout To-dos
@@ -272,11 +248,11 @@ export const fullSizePreview = memoizeLast(
     const view = fullSizeView(raw);
     const full = composeFullSize(toNested(raw));
     if (!fullSizeStartsOnTodos(raw, full)) {
-      return { view, config: toWorking(asOpened(full)) };
+      return { view, config: toWorking(full) };
     }
     const views = Array.isArray(full.views) ? (full.views as unknown[]) : VIEW_NAMES;
     const first = { ...full, views: [...new Set([full.view, ...views])] };
-    return { view, config: toWorking(asOpened(first)), start: 'todos' };
+    return { view, config: toWorking(first), start: 'todos' };
   },
 );
 

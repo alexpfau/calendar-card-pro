@@ -33,7 +33,7 @@ import type * as Types from '../src/config/types';
 import { migrate } from '../src/config/v8/migrate';
 import { composeFullSize } from '../src/config/v8/overlay';
 import { toRuntime } from '../src/config/v8/runtime';
-import { resolveCardSize, scrollsOn, smallMonthConfig } from '../src/config/view';
+import { scrollsOn, smallMonthConfig } from '../src/config/view';
 import { DRAWN_VIEWS } from '../src/config/views';
 import {
   fullSizeLayoutsOwn,
@@ -997,11 +997,7 @@ describe('the preview on Full-Size Settings', () => {
     const shown = previewed(editor)!;
     expect(shown).toMatchObject({ view: 'grid', fullSize: true });
     expect(Object.keys(shown).sort()).toEqual(['authored', 'config', 'fullSize', 'view']);
-    // The preview is no overlay, so it is told what full size settles by itself.
-    expect(toNested(shown.config)).toEqual({
-      ...composeFullSize(migrate(LEAN)),
-      month: { day_list: { narrow_card_height: '760px' } },
-    });
+    expect(toNested(shown.config)).toEqual(composeFullSize(migrate(LEAN)));
     expect(toNested(shown.authored!)).toEqual(migrate(LEAN));
     expect(line(editor)).toBe(SAYS);
 
@@ -1034,8 +1030,6 @@ describe('the preview on Full-Size Settings', () => {
     });
     const drawn = toRuntime(toNested(fullSizePreview(raw).config)) as unknown as Types.Config;
     expect(scrollsOn(smallMonthConfig(drawn), 'month')).toBe(runs);
-    // Month's own height, given to it: what the list goes on in.
-    expect(resolveCardSize(drawn, 'month', 'narrow').height).toBe('760px');
   });
 
   it('takes the opener’s lists and body, as the full-size card does', async () => {

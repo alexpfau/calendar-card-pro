@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   type EditorElement,
+  besidePreview,
   changeField,
   editLayout,
   entry,
@@ -23,7 +24,7 @@ import {
 import type { FieldId } from '../src/rendering/editor/field-index';
 import type { Route } from '../src/rendering/editor/navigation';
 import { PICK_PARTS } from '../src/rendering/editor/pick';
-import type { PickedPart } from '../src/rendering/editor/views/pick';
+import { CARD_TAG, type PickedPart } from '../src/rendering/editor/views/pick';
 
 const GAP = 'layout:event_gap' as FieldId;
 const STARTS = 'layout:list.start' as FieldId;
@@ -519,44 +520,37 @@ describe('Card Height on a mode’s page', () => {
     },
   );
 
-  it.each<[string, object, string, string, string | null]>([
+  it.each<[string, object, string, number | undefined, string | null]>([
+    ['a height', card({}, { time_grid: { card_height: '400px' } }), 'grid', 10, '10'],
+    ['a maximum', card({}, { time_grid: { card_max_height: '400px' } }), 'grid', 10, '10'],
+    ['Fit content', card({}, { time_grid: { card_height: 'auto' } }), 'grid', 10, '10'],
+    ['no height', card(), 'grid', 10, null],
     [
-      'Grid on a card that opens in Agenda',
+      'a card that holds none',
       card({}, { time_grid: { card_height: '400px' } }),
       'grid',
-      'all',
-      '10',
-    ],
-    ['a maximum', card({}, { time_grid: { card_max_height: '400px' } }), 'grid', 'all', '10'],
-    [
-      'Agenda on a card that opens in Month',
-      card({ card_height: '400px' }, { view: 'month', toolbar: { show: true } }),
-      'agenda',
-      'all',
-      '12',
-    ],
-    ['no height', card(), 'grid', 'all', null],
-    ['the layout it opens in', card({ card_height: '400px' }), 'agenda', 'all', null],
-    [
-      'a card as tall as its days',
-      card({}, { card_height: 'auto', time_grid: { card_height: '400px' } }),
-      'grid',
-      'all',
+      undefined,
       null,
     ],
-    [
-      'rows its author gave it',
-      card({}, { grid_options: { rows: 7 }, time_grid: { card_height: '400px' } }),
-      'grid',
-      'all',
-      null,
-    ],
-  ])('says that a section keeps its rows: %s', async (_name, config, layout, mode, rows) => {
-    const editor = await topic(config, 'size_spacing', layout);
-    if (mode !== 'all') await press(editor, `mode:${mode}`);
-    const said = /this card is (\d+) rows tall/.exec(text(editor.shadowRoot as unknown as Element));
-    expect(said?.[1] ?? null).toBe(rows);
-  });
+  ])(
+    'says that the card keeps its section’s rows: %s',
+    async (_name, config, layout, rows, said) => {
+      const editor = await topic(config, 'size_spacing', layout);
+      await besidePreview(editor);
+      // Which rows it holds is the preview's card's to say (`default-height.test.ts`).
+      const preview = (editor.getRootNode() as ShadowRoot).querySelector(CARD_TAG)!;
+      Object.defineProperty(preview, 'offsetWidth', { value: 400 });
+      Object.assign(preview, { rowsHeld: rows });
+      await vi.waitFor(() =>
+        expect((editor as unknown as { _previewReading?: object })._previewReading).toBeDefined(),
+      );
+      await editor.updateComplete;
+      const line = /this card is (\d+) rows tall/.exec(
+        text(editor.shadowRoot as unknown as Element),
+      );
+      expect(line?.[1] ?? null).toBe(said);
+    },
+  );
 });
 
 describe('a calendar’s page', () => {

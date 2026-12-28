@@ -8,8 +8,13 @@
  */
 
 import type * as Types from '../config/types';
-import { type Around, defaultHeight, withDefaultHeight } from '../utils/default-height';
-import { isPhone } from '../utils/media';
+import {
+  type Around,
+  defaultHeight,
+  gridOptions,
+  withDefaultHeight,
+} from '../utils/default-height';
+import { isPhone, onPhoneChange } from '../utils/media';
 import * as Sections from '../utils/sections';
 
 /** What it asks of the card. */
@@ -35,8 +40,8 @@ export class DefaultHeightController {
   private _kept?: { readonly card: Types.Config; readonly yearStops: boolean };
   /** What the card last answered the dashboard, until it is configured again. */
   private _asked?: Sections.CardGridOptions;
-  /** Whether it was a phone when that was last looked at, while the height goes by it. */
-  private _phone?: boolean;
+  /** Stops hearing of the window, while the height goes by it. */
+  private _stopPhone?: () => void;
 
   /** Answers the dashboard. */
   answer(): Sections.CardGridOptions {
@@ -56,8 +61,11 @@ export class DefaultHeightController {
    * @param on - Whether to
    */
   keep(on: boolean): void {
-    if (!on) this._kept = undefined;
-    else this._kept ??= { card: this._host.authoredCard(), yearStops: this._host.yearStops() };
+    if (on === (this._kept !== undefined)) return;
+    const { _host: host } = this;
+    this._kept = on ? { card: host.authoredCard(), yearStops: host.yearStops() } : undefined;
+    // The layout tried is configured next, and draws the card by itself.
+    if (!on) host.requestUpdate();
   }
 
   /** The configuration that says how tall the card is. */
@@ -77,6 +85,13 @@ export class DefaultHeightController {
   get holdsSlot(): boolean {
     const { _host: host } = this;
     return Sections.holdsSlot(host.layout(), this._card, this._asked ?? this._now);
+  }
+
+  /** The rows of that slot, where they are the ones the card has by itself and not its author's. */
+  get rowsHeld(): number | undefined {
+    const { rows } = this._asked ?? this._now;
+    const isOwn = this.holdsSlot && gridOptions(this._card).rows === undefined;
+    return isOwn && typeof rows === 'number' ? rows : undefined;
   }
 
   /** What {@link drawn} goes by beside the configuration, as one word. */
@@ -114,22 +129,15 @@ export class DefaultHeightController {
     if (!host.isConnected() || host.inFullSize()) return;
     const height = (phone: boolean) => defaultHeight(this._card, this._around(phone))?.rows;
     if (height(true) === height(false)) return;
-    this._phone = isPhone();
-    window.addEventListener('resize', this._resized);
+    this._stopPhone = onPhoneChange(() => {
+      if (host.layout() === 'grid') host.rowsChanged();
+      host.requestUpdate();
+    });
   }
 
   /** The card leaves the page. */
   release(): void {
-    if (this._phone === undefined) return;
-    this._phone = undefined;
-    window.removeEventListener('resize', this._resized);
+    this._stopPhone?.();
+    this._stopPhone = undefined;
   }
-
-  private readonly _resized = (): void => {
-    const phone = isPhone();
-    if (phone === this._phone) return;
-    this._phone = phone;
-    if (this._host.layout() === 'grid') this._host.rowsChanged();
-    this._host.requestUpdate();
-  };
 }

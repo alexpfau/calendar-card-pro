@@ -744,7 +744,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-layout_scroll" hidden="">
                 #comment "?lit$#$"
-                #text "A card with a height fills it with days and scrolls on, unless with Latest first or without Date Navigation. A height is the 10 rows a card has by itself anywhere but on a phone, a fixed Card Height, rows set on the dashboard or full size, and Column List always has one. Without a height, the card is as tall as its Days To Show. Stop there: it ends with them, and the arrows turn to the next. On a phone, a list ends there either way, and the page scrolls on."
+                #text "A card with a height fills it with days and, with few exceptions, scrolls on. A height is a fixed Card Height, rows set on the dashboard or full size, and Column List always has one. Without a height, the card is as tall as its Days To Show. Stop there: it ends with them, and the arrows turn to the next. On a phone, a list ends there either way, and the page scrolls on."
               #text "\n            "
             #comment ""
             #comment ""
@@ -898,7 +898,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             <p class="page-line">
               <span>
                 #comment "?lit$#$"
-                #text "This card is as tall as its Days To Show. With a height, it fills with days and scrolls on."
+                #text "Without a height, this card is as tall as its Days To Show. With one, it fills with days and scrolls on."
             #comment ""
             #text " "
             #comment "?lit$#$"
