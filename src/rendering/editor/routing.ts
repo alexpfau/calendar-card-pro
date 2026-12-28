@@ -144,22 +144,33 @@ export function pendingKey(
 }
 
 /**
- * Resolves the values schema builders and synthetic controls should describe.
+ * Resolves the values schema builders and synthetic controls should describe, once for each
+ * configuration and workspace: the plan asks it of every option of a page or of the search. The
+ * result is shared, so nothing may change it.
  *
  * @param config - Authored configuration merged with root defaults
  * @param workspace - Editing workspace
  * @returns A separate effective configuration; the authored one is untouched
  */
-export function workspaceConfig(
+export const workspaceConfig: (
   config: Readonly<Types.Config>,
   workspace: EditorWorkspace,
+) => Types.Config = Helpers.memoizeByIdentity((config, workspace) =>
+  resolveWorkspace(config, workspace),
+);
+
+/** What {@link workspaceConfig} answers, worked out anew. */
+function resolveWorkspace(
+  config: Readonly<Types.Config>,
+  workspace: EditorWorkspace,
+  read: object = LayoutLines.paged(config),
 ): Types.Config {
   const root = Config.normalizeLengthOptions(
     Config.normalizeNumericOptions({
       ...Config.DEFAULT_CONFIG,
       // Where a reset has taken the day's line away, what stands in for it.
       ...Value.dayTapShown(config as unknown as Record<string, unknown>),
-      ...LayoutLines.paged(config),
+      ...read,
     }),
   );
   // Shared shows the base itself, so no block is resolved over it and `view` keeps the
@@ -215,6 +226,34 @@ export const startingLayout = (config: Readonly<Types.Config>): SwitcherLayout |
     ? 'todos'
     : switcherLayout(switcherStart(config));
 
+/** What {@link workspaceFormData} has another value for than the option's own. */
+const FORM_KEYS: ReadonlySet<string> = new Set([
+  ...BLOCK_KEYS,
+  ...Object.keys(Synthetic.SYNTHETIC_FIELDS),
+  ...['weather', 'weather_entity', 'toolbar', 'overlay', 'idle_return', 'todos', 'starting_layout'],
+  Value.NARROW_KEY,
+  LayoutLines.YEAR_KEY,
+]);
+
+/**
+ * One option as a workspace's form shows it, without the rest of the form: a page of rows asks this of
+ * a configuration for each of them.
+ *
+ * @param config - Raw merged configuration
+ * @param workspace - Editing workspace
+ * @param name - A member of the card's own form
+ * @returns What {@link workspaceFormData} holds under that name
+ */
+export function shownOption(
+  config: Readonly<Types.Config>,
+  workspace: EditorWorkspace,
+  name: string,
+): unknown {
+  if (FORM_KEYS.has(name)) return workspaceFormData(config, workspace)[name];
+  const read = LayoutLines.pagedIn(config, viewForWorkspace(workspace));
+  return resolveWorkspace(config, workspace, read)[name as keyof Types.Config];
+}
+
 /**
  * Builds full form data while leaving write destinations to the router.
  *
@@ -256,6 +295,11 @@ export function workspaceFormData(
     const key = pendingKey(name, workspace);
     if (pending[key] !== undefined) held[name] = pending[key];
   }
+  // Worked out as they are first read: each composes the card anew, and most readers want one field
+  // that is in none of them.
+  let overlay: Record<string, unknown> | undefined;
+  let narrow: Record<string, unknown> | undefined;
+  let year: Record<string, unknown> | undefined;
   let data: Record<string, unknown> = {
     ...projected,
     ...blocks,
@@ -265,9 +309,15 @@ export function workspaceFormData(
     // The card's own `view`, not the layout the page projects: the switcher always offers the
     // layout the card opens in, whatever layout is being edited.
     toolbar: Value.toolbarFormBlock({ ...projected, view: switcherStart(config) }),
-    overlay: Value.overlayFormBlock(projected),
-    [Value.NARROW_KEY]: Value.narrowFormBlock(projected),
-    [LayoutLines.YEAR_KEY]: Value.yearFormBlock(config),
+    get overlay() {
+      return (overlay ??= Value.overlayFormBlock(projected));
+    },
+    get [Value.NARROW_KEY]() {
+      return (narrow ??= Value.narrowFormBlock(projected));
+    },
+    get [LayoutLines.YEAR_KEY]() {
+      return (year ??= Value.yearFormBlock(config));
+    },
     idle_return: idleReturnFormBlock((projected as { idle_return?: unknown }).idle_return),
     // The To-dos page's settings, each at the value the card reads, on a card with lists alone.
     ...(todosApply(config) ? { todos: Value.todosFormBlock(projected) } : {}),
