@@ -178,6 +178,8 @@ const APPROVED_MAP: ReadonlyArray<
       'layout:month.narrow_scroll A M',
     ],
   ],
+  // How wide a column of Column List is, and whether they scroll on.
+  ['How It Opens', 'Column List', '', ['layout:list.column_width A L', 'layout:list.scroll A L']],
   // Start Date's home is Events, Weather & Language; its copy here is in BORROWED_MAP.
   ['How It Opens', 'Date Range', '', ['content:days_to_show E SLCG']],
   // Grid's hours bound which events it draws, as the dates do.
@@ -533,13 +535,6 @@ const APPROVED_MAP: ReadonlyArray<
       'layout:time_grid.hour_height A G',
       'layout:additional_card_spacing A',
     ],
-  ],
-  // How many columns a wide List's days run in, and the card's height while they stand in one.
-  [
-    'Size & Spacing',
-    'List in Columns',
-    '',
-    ['layout:list.columns A L', 'layout:list.scroll A L', 'layout:list.narrow_card_height A L'],
   ],
   // A List card's height while it is compact, which takes Card Height while its own are unset.
   [
@@ -937,10 +932,10 @@ describe('the page registry places every built field exactly once', () => {
     // Then Starting Layout, which stood on the overview until it had a page (764).
     // Then whether Year's Planner scrolls (978).
     // Then what a tap on a day does at full size (764).
-    // Then whether List's columns scroll on (backlog item 989).
+    // Then whether List's columns scroll on (backlog item 989), and without the height in one column.
     // Then whether a Summary does (backlog item 1014).
-    expect(BUILT.size).toBe(349);
-    expect(PLACED).toHaveLength(349);
+    expect(BUILT.size).toBe(348);
+    expect(PLACED).toHaveLength(348);
   });
 
   it('has no field built but unplaced', () => {
@@ -1460,12 +1455,7 @@ describe('the registry heads what the builders used to', () => {
         spacing.indexOf('heading_card_size') + 1,
         spacing.indexOf('heading_hour_labels'),
       ),
-    ).toEqual([
-      'heading_list_columns',
-      'heading_compact_card',
-      'heading_narrow_month',
-      'heading_event_rows',
-    ]);
+    ).toEqual(['heading_compact_card', 'heading_narrow_month', 'heading_event_rows']);
     expect(under('day_header', 'weekend_colors')).toContain(
       'layout:time_grid.weekend_background_color',
     );

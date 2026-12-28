@@ -330,18 +330,17 @@ where that is see-through, as the menus are (`surface.ts`).
   `--calendar-card-ground-under`, which the card's own ground then lies over, so nothing stands out
   inside it. An opaque theme's window is left to the stylesheet.
 
-## 📰 List in Columns
+## 📰 Column List
 
-`agenda.list.columns` lets a wide List run its days in columns. `rendering/list-columns-controller.ts`
+`agenda.mode: column_list` runs List's days in columns. `rendering/list-columns-controller.ts`
 measures the days where they stand, `utils/list-columns.ts` decides on those heights alone what goes
-where, and `rendering/list-columns.ts` draws it, List's own rows throughout (`renderDay`). A card
-without the option draws what it always has until its viewer picks List in Columns; only a card
-whose menu could offer that makes a controller, which measures nothing but whether they fit. That choice is a pick beside the modes (`Picks.columns`), kept out of the
-configuration drawn but for List's lanes ([Mode Menu](/architecture-toolbar#mode-menu)): the controller
-asks for it (`listColumnsChoice`) and lets the days go to one
-column as on a narrow card, so the row read stays where it was.
+where, and `rendering/list-columns.ts` draws it, List's own rows throughout (`renderDay`). In List a
+card makes a controller only where its menu could offer Column List, and it measures nothing but whether
+the columns fit. A viewer's pick of either, and a card too narrow or too low for the columns, change the
+mode in the configuration drawn ([Mode Menu](/architecture-toolbar#mode-menu)); the controller goes on
+with one column, so the row read stays where it was.
 
-The columns come in two kinds. Kept to pages (`agenda.list.scroll: off`, a limit, `skip_first_events`,
+The columns come in two kinds. Kept to pages (`agenda.column_list.scroll: off`, a limit, `skip_first_events`,
 `latest_first`, no date navigation) they hold the card's page. All others scroll on without an end, which has
 [its own section](#columns-without-an-end); what follows holds for both but where it says so.
 
@@ -438,6 +437,10 @@ weeks use (`month-track.ts` › `MonthTrack`, told by a `TrackLine` that this on
 a right-to-left language). The scroll position is a column's number times that width, so nothing drawn is ever
 measured for it, and it is written by a move of the card's alone, never under a finger.
 
+- **Every column is as wide as the others,** whatever the card's width: `column_width`, larger where the reader's text
+  is (`utils/text-zoom.ts` › `textLengthIn`), and no wider than the card. `columnsIn` counts those that stand whole,
+  which ‹ and › turn by. What is left beside them shows as much of the next as it holds, under the one fade. The mode
+  has a line of its own, `COLUMNS_LINE`: one column and about a third of the next.
 - **Filled outward from one row** (`utils/columns-flow.ts`): downward after it, upward before it. The day the
   card opens on starts a column whichever way it is come to. A column before the reader is drawn once it is full;
   one after may be drawn while more is on its way, since nothing in view moves as it fills.
@@ -594,19 +597,23 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
 In a height it is given a Summary fills it with days and scrolls on without an end (`agenda.summary.scroll`), or
 keeps its pages: with `off`, without a set height, without navigation, and with what counts from a page's first day
 (`SummaryRun.runs`, `ViewConfig.listCountsFromPage`). A `card_max_height` is no set height: the card would always be as tall as it.
-`rendering/summary-run.ts` › `SummaryRun` answers the same calls as List's endless columns, so the card and the pages
+`rendering/summary-run.ts` › `SummaryRun` answers the same calls as Column List's columns, so the card and the pages
 ask whichever of the two runs (`_daysRun`), and it owns little beside what it joins:
 
 - **The days are `ListDays`,** the page and the loads around it, as the columns have them, with the same bounds.
 - **What scrolls them is `MonthDays`,** the Day List's. It keeps the day being read where it is as days come and go
   above it by the room it leaves over the first, never by a scroll of its own, which would stop a finger's momentum.
-  `DayParts` says what differs from a month's days: which elements they are, and no pinned names.
+  `DayParts` says what differs from a month's days: which elements they are, no pinned names, and that the room is
+  written on the elements themselves. A property the days inherit would have all of them styled again at every change.
+- **What stays is the day itself,** not the rule over it (`Laid.bodies`), which the day before may bring. The day the
+  card opens on keeps the rule it opened with, whatever comes in before it.
 - **The browser moves a list too,** and that is no scroll of the reader's: one that became shorter, or taller itself, is
   moved up to its new end. `_isCut` tells it from a hand by whether a size changed, and the place is taken again. So that
-  it can be, the last thing drawn is made as tall as the day read needs to stand at the top (`_fill`). A test layout for
+  it can be, the last thing drawn leaves the day read enough room to stand at the top (`_fill`). A test layout for
   this has to clamp as a browser does (`tests/helpers/summary-run-layout.ts`).
-- **Before the first day known there is no empty room.** While more are on their way the days go along with a scroll past
-  the first (`_bound`), and what comes in is added above them.
+- **No scroll reaches what isn't loaded.** The room above is what the days known but not drawn there take, by the height
+  of those drawn (`_above`), with a line saying "Loading" in view while it shows. A bound set once the scroll had come too far
+  would be too late in Safari, which scrolls before the page hears of it. Past the first day known the days go along (`_bound`).
 - **Drawn are the days in view,** and one and a half views on either side once the browser has painted. The heights
   are the browser's, so nothing is measured beforehand; how many a taller card holds is told from those drawn (`holds`).
   A quiet calendar's view may span years, so the loads ahead are bounded by days too (`RUN_LOADS.quiet`).
@@ -616,11 +623,16 @@ ask whichever of the two runs (`_daysRun`), and it owns little beside what it jo
   has none, and the card opens as a page does.
 - **A day is what a page draws** (`renderDay`), with its own rule before it. Which lines an event over several days may
   stand on is worked out over all the days known, whether or not they are drawn (`SummaryController.places`), and goes
-  with the days (`onceHeld`).
+  with the days (`keepPlaces`).
+- **A scroll costs what it brings.** Where only the days drawn have changed (`requestMove`), those that stay are left
+  alone (`_parts`, `noChange`), and a load groups the days it adds, handing on the others as the objects they were
+  (`ListDays`, `standOnce`), so that they are neither drawn nor fitted again.
 - **A turn waits for its days** (`_owes`): ‹ and › pressed before a load came in are made once it has. A scroll by
-  hand drops them.
+  hand drops them. End waits alike for the end of its month, whose last day with something is known only then
+  (`_monthEnd`).
 - **A height of nothing,** such as a percentage in a card that grows, has no room for a day, and the card keeps its
-  pages there. As the card changes its size, whether there is room by then is measured without drawing (`_refuse`).
+  pages there. As the card changes its size, whether there is room by then is measured without drawing (`_refuse`),
+  in a panel by what the panel leaves, since pages are as tall as their days there.
 
 ## ⏭️ Now & Next
 

@@ -3,7 +3,7 @@
  * (`agenda.summary.scroll`): which days are drawn around the one being read, where ‹, › and Today lead,
  * and how the card's page follows the reader.
  *
- * The days are `list-days.ts`'s, as List's endless columns have them, and what scrolls them, keeping
+ * The days are `list-days.ts`'s, as Column List's columns have them, and what scrolls them, keeping
  * what a reader sees where it is, is the Day List's (`month-days.ts`). A day looks as it does on a page
  * (`summary.ts`), and `summary-controller.ts` lays out those drawn before this places them.
  */

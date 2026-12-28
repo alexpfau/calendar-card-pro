@@ -4,16 +4,16 @@
  *
  * They scroll on without an end where nothing keeps them to a page (`list-run.ts`), which then says
  * which columns there are and where they stand. All that is said of pages here is for the others:
- * `agenda.list.scroll: off`, and a card whose limits count from a page's first day.
+ * `agenda.column_list.scroll: off`, and a card whose limits count from a page's first day.
  *
  * What the list draws is `list-columns.ts`'s, and where a day goes is decided on heights alone, in
  * `utils/list-columns.ts`. This reads those heights from the rows on the page, which are as tall in
  * any column as in another, so the days are drawn once, measured where they stand, and drawn again
  * only where that puts a day in another place. All of it happens before the browser paints.
  *
- * A card without `agenda.list.columns`, whose viewer has not picked List in Columns, draws none of
- * this. Where its menu could offer them, all it asks is whether they would fit (`columns-fit.ts`);
- * any other card makes no controller.
+ * They are Agenda's Column List, one of three modes the list draws. In List, a card whose menu could
+ * offer it asks no more than whether the columns would fit (`columns-fit.ts`); any other card makes no
+ * controller.
  */
 
 import { ColumnsFit, type ColumnsFitHost, PANEL_HEIGHT, columnsSize } from './columns-fit';
@@ -45,6 +45,7 @@ import { prefersReducedMotion } from '../utils/media';
 import { scrollBehind, verticalScrollerOf } from '../utils/page-scroll';
 import * as Paging from '../utils/paging';
 import { focusOn, guardPress } from '../utils/press-focus';
+import { textLengthIn } from '../utils/text-zoom';
 
 /** The card's own padding beside the events area, which the columns run into, in CSS pixels. */
 const PAD = { start: 8, end: 16 } as const;
@@ -57,9 +58,6 @@ const MOST_PASSES = 5;
 
 /** The same where the columns scroll on, each of which may bring days that were never measured. */
 const MOST_RUN_PASSES = 16;
-
-/** How many widths' rows are remembered: a layout tries three. */
-const MOST_WIDTHS = 6;
 
 const NEAREST = { block: 'nearest' } as const;
 
@@ -78,8 +76,8 @@ export interface ListColumnsHost extends ColumnsFitHost, ListRunHost {
   isBeingEdited(): boolean;
   isConnected(): boolean;
   modeMenuOpen(): boolean;
-  /** Whether the menu has List in Columns, or says what it waits for. */
-  offersColumns(): boolean;
+  /** Whether the menu has Column List, or says what it waits for. */
+  offersColumnList(): boolean;
   listLaneMode(): ViewConfig.ListLaneMode | null;
   /** Whether a calendar of the page shown has still to answer. */
   pagePartial(): boolean;
@@ -141,14 +139,11 @@ export class ListColumnsController {
   private _stood = false;
   /** What `draw` last handed the list. */
   private _drawn: ListColumnsDraw | null = null;
-  /** The count of columns drawn last, in view and scrolling, each held near its line. */
-  private _held = { inView: 0, scrolls: 0 };
   /** What stands above a day, by what parts it from the day before, as last measured. */
   private _leads = new Map<string, number>();
   private _leadsOf: Types.Config | null = null;
   private _gap = 0;
-  /** Each day's rows at every width tried, and its date, whole and going on. */
-  private readonly _rows = new Map<number, number[][]>();
+  /** Each day's date, whole and going on. */
   private _dates: number[] = [];
   private _againDates: number[] = [];
   /** The width written on the parts, or null for none. */
@@ -211,38 +206,24 @@ export class ListColumnsController {
   // WHETHER THERE ARE COLUMNS
   //---------------------------------------------------------------------------
 
-  /** The most columns the author lets this card draw: no limit where no line says, or for `auto`. */
-  get most(): number {
-    return this._written ?? Infinity;
+  /** Whether the list is drawn from Column List's lines, which it is where that has the room. */
+  private get _asked(): boolean {
+    return ViewConfig.isColumnList(this._host.config());
   }
 
-  private get _written(): number | undefined {
-    return Columns.columnsLimit(this._host.config().list?.columns);
-  }
-
-  /** Whether they are off: the viewer's choice, else the author's line. */
-  private get _off(): boolean {
-    return !(this._host.listColumnsChoice() ?? this._written !== undefined);
-  }
-
-  /** Whether List is drawn, without lanes, which keep one column, and not as Agenda's Summary. */
-  private get _isPlainList(): boolean {
+  /** Whether the list drawn could have columns: without lanes, and not as Agenda's Summary. */
+  private get _possible(): boolean {
     if (this._elsewhere) return false;
     const lanes = this._host.listLaneMode();
     return lanes === null || lanes === 'list';
   }
 
   /**
-   * Whether the list may run in columns where it is wide enough. One a viewer switched off again
+   * Whether the list may run in columns where it is wide enough. One a viewer left for List again
    * stays, in one column, so that what they read stays where it is.
    */
   get active(): boolean {
-    return this._possible && (this._written !== undefined || this._switchedOn || !this._off);
-  }
-
-  /** Whether the list drawn could have columns, by the author's word. */
-  private get _possible(): boolean {
-    return this._isPlainList && this.most > 1;
+    return this._possible && (this._asked || this._switchedOn);
   }
 
   /** Whether two columns have the room, drawn or not (`ColumnsFit`). */
@@ -261,12 +242,12 @@ export class ListColumnsController {
   }
 
   /**
-   * Whether they would fit, while List can't have them at once. In lanes the menu's button may be
+   * Whether they would fit, while List's lanes or another mode keep them out. In lanes the menu's button may be
    * there for the answer; another of Agenda's modes needs it no sooner than the menu is open.
    */
   look(open = this._host.modeMenuOpen()): void {
     const elsewhere = this._elsewhere;
-    if (this._possible || !this._host.isConnected() || !this._host.offersColumns()) return;
+    if (this._possible || !this._host.isConnected() || !this._host.offersColumnList()) return;
     if (elsewhere && !open) this._fitting.forget();
     else this._fitting.judge(false, elsewhere);
   }
@@ -283,7 +264,7 @@ export class ListColumnsController {
   private get _runsOn(): boolean {
     return (
       this.active &&
-      !this._off &&
+      this._asked &&
       ViewConfig.listScroll(this._host.config().list?.scroll) === 'auto' &&
       this._host.wantsNavigation() &&
       !this._limits
@@ -313,7 +294,7 @@ export class ListColumnsController {
   /** Whether they do, or did when another view was laid over the list (`opened-day.ts`). */
   get stands(): boolean {
     if (this.active) return this.beside;
-    return this._stood && this.most > 1 && !this._off && this._host.dayIsOpen();
+    return this._stood && this._asked && this._host.dayIsOpen();
   }
 
   /** Whether what is on the page is about to be drawn again, so that nothing is placed on it yet. */
@@ -452,7 +433,7 @@ export class ListColumnsController {
     this._passes = this._again ? this._passes + 1 : 0;
     this._again = false;
     if (!this._possible || !this._host.isConnected()) {
-      this.release(this._host.isConnected() && this._host.offersColumns());
+      this.release(this._host.isConnected() && this._host.offersColumnList());
       this.look();
       return;
     }
@@ -461,7 +442,7 @@ export class ListColumnsController {
       this._fitting.judge(false);
       return;
     }
-    this._switchedOn ||= !this._off;
+    this._switchedOn ||= this._asked;
     if (!this._fit()) this._settleAll();
     this._stood = this.beside;
     this._pressAgain();
@@ -510,7 +491,6 @@ export class ListColumnsController {
     this._pressed = 0;
     this._layout = null;
     this._drawn = null;
-    this._rows.clear();
     this._width = null;
     this._arrive = this._focus = null;
     this._firstOfPage = 0;
@@ -539,7 +519,7 @@ export class ListColumnsController {
 
     const beside = list.classList.contains('beside');
     if (!this._fitting.judge(beside)) return false;
-    if (!this._fitting.fits || this._off) {
+    if (!this._fitting.fits || !this._asked) {
       const standing = run ?? this._layout;
       const left = standing && this._down(list);
       if (this._width !== null) {
@@ -563,7 +543,11 @@ export class ListColumnsController {
         this._arrive = left;
       }
       this._hold(list);
-      this._kept = { opening: this._opening, before: this._before, off: this._off };
+      this._kept = {
+        opening: this._opening,
+        before: this._before,
+        off: !this._host.asksColumnList(),
+      };
       this._layout = this._opening = null;
       this._before = [];
       return this._redraw();
@@ -584,7 +568,8 @@ export class ListColumnsController {
       }
     }
     const wide = beside ? area.clientWidth : area.clientWidth + PAD.start + PAD.end;
-    const worked = this._work(list, { width: wide, ...PAD }, room, fills);
+    const box = { width: wide, ...PAD };
+    const worked = this._work(list, box, this._columnPx(area, box), room, fills);
     // Rows that read a little differently in every place would have the days move for ever: they
     // stay as they are drawn.
     const stays = this._passes >= MOST_PASSES && !this._same(worked) && this._layout;
@@ -608,8 +593,8 @@ export class ListColumnsController {
     const beside = list.classList.contains('beside');
     const wide = beside ? area.clientWidth : area.clientWidth + PAD.start + PAD.end;
     const box = { width: wide, ...PAD };
-    const { count, width } = Columns.fitColumns(box, true, this.most, this._held.scrolls);
-    this._held.scrolls = count;
+    const width = this._columnPx(area, box);
+    const count = Columns.columnsIn(box, width);
     const to = wasLaid ? null : (this._arrive ?? this._comesBack(list, area));
     this._layout = this._opening = this._kept = null;
     this._wide = area.clientWidth;
@@ -746,57 +731,49 @@ export class ListColumnsController {
     return true;
   }
 
-  /** Measures the days at the widths they may have, and puts each where it goes. */
-  private _work(list: HTMLElement, box: Columns.ColumnsBox, room: number, fills: boolean): Layout {
-    const { days } = this._drawn!;
-    this._forget(list);
-    // The same rows in the same room, which most updates are, are measured once and left alone.
-    const now = [box.width, room, fills, this.most].join();
+  /**
+   * How wide a column is: as the author says, in step with the text, never so narrow that a date and
+   * its events have no room beside each other, and never wider than its box.
+   */
+  private _columnPx(area: HTMLElement, box: Columns.ColumnsBox): number {
+    const px =
+      textLengthIn(ViewConfig.columnListWidth(this._host.config()), area) ||
+      textLengthIn(ViewConfig.COLUMN_LIST_WIDTH, area)!;
+    const least = textLengthIn(ViewConfig.COLUMN_LIST_LEAST_WIDTH, area)!;
+    return Math.min(Math.round(Math.max(px, least)), box.width - box.start - box.end);
+  }
+
+  /** Measures the days at the width they have, and puts each where it goes. */
+  private _work(
+    list: HTMLElement,
+    box: Columns.ColumnsBox,
+    columnPx: number,
+    room: number,
+    fills: boolean,
+  ): Layout {
+    const width = this._saysNothing ? box.width - box.start - box.end : columnPx;
+    const heights = this._measure(list, width);
+    // The same rows in the same room, which most updates are, are left alone.
+    const now = [box.width, width, room, fills].join();
     const last = this._layout;
-    if (last && this._workedFor === now && this._same(last)) {
-      const heights = this._measure(list, last.width);
-      if (JSON.stringify(heights) === JSON.stringify(last.heights)) return last;
-    }
+    const isSame = last && this._workedFor === now && this._same(last);
+    if (isSame && JSON.stringify(heights) === JSON.stringify(last.heights)) return last;
     this._workedFor = now;
+    const { days } = this._drawn!;
     const opensAt = this._drawn!.columns[0]?.[0]?.from ?? 0;
     const known = days.map((day, at) => ({
       key: dayKey(day),
       rows: dayRowCount(day) - (at === 0 ? opensAt : 0),
     }));
-    const inView = Columns.fitColumns(box, false, this.most, this._held.inView);
-    this._held.inView = inView.count;
-    let { count: used } = inView;
-    // Columns nothing goes into leave their width to the others, as long as those still hold it all.
-    let filled: Layout | null = null;
-    for (;;) {
-      const wide = this._saysNothing
-        ? box.width - box.start - box.end
-        : Columns.columnWidth(box, used, false);
-      const measured = this._measure(list, wide);
-      const plan = Columns.planInView(measured, used, room, fills);
-      if (!plan) break;
-      filled = {
-        plan,
-        days: known,
-        heights: measured,
-        inView: inView.count,
-        width: wide,
-        tallest: room,
-      };
-      if (plan.columns.length === used || used === 1) break;
-      used = Math.max(1, plan.columns.length);
-    }
-    if (filled) return filled;
-    const { count, width } = Columns.fitColumns(box, true, this.most, this._held.scrolls);
-    this._held.scrolls = count;
-    const heights = this._measure(list, width);
+    const inView = Columns.columnsIn(box, width);
+    const plan = Columns.planInView(heights, inView, room, fills);
     return {
-      plan: Columns.planScrolling(heights, room),
+      plan: plan ?? Columns.planScrolling(heights, room),
       days: known,
       heights,
-      inView: count,
+      inView,
       width,
-      tallest: room - Columns.COLUMN_FOOT,
+      tallest: plan ? room : room - Columns.COLUMN_FOOT,
     };
   }
 
@@ -884,21 +861,12 @@ export class ListColumnsController {
   // MEASURING
   //---------------------------------------------------------------------------
 
-  /**
-   * Each day's heights at a width.
-   *
-   * Another width lays every row out again, so a width measured before is not tried again while the
-   * rows at the one drawn are as tall as they were then (`_forget`).
-   */
+  /** Each day's heights at a width. */
   private _measure(list: HTMLElement, width: number): Columns.DayHeights[] {
     const draw = this._drawn!;
     const { days } = draw;
-    let rows = this._rows.get(width);
-    if (!rows) {
-      this._setWidth(list, width);
-      this._rows.set(width, (rows = this._readRows(list)));
-      if (this._rows.size > MOST_WIDTHS) this._rows.delete(this._rows.keys().next().value!);
-    }
+    this._setWidth(list, width);
+    const rows = this._readRows(list);
     const { _dates: dates, _againDates: again } = this;
     const opens = (draw.columns[0]?.[0]?.from ?? 0) > 0;
     return days.map((_day, at): Columns.DayHeights => {
@@ -915,20 +883,6 @@ export class ListColumnsController {
         ...(at === 0 && opens && { goesOn: true }),
       };
     });
-  }
-
-  /** Reads the rows as drawn now, and forgets every other width's where any came out differently. */
-  private _forget(list: HTMLElement): void {
-    const width = this._width;
-    if (width === null) {
-      this._rows.clear();
-      return;
-    }
-    // What was just drawn may have no width yet.
-    this._setWidth(list, width);
-    const now = this._readRows(list);
-    if (JSON.stringify(now) !== JSON.stringify(this._rows.get(width))) this._rows.clear();
-    this._rows.set(width, now);
   }
 
   /**
@@ -1501,7 +1455,8 @@ export class ListColumnsController {
   /** Forgets the way back once another page was asked for than one turned to here, or another card. */
   private _turnedElsewhere(): void {
     const page = this._host.pageRequested();
-    const config = this._host.config();
+    // The card as its author has it: picked List or Column List, it is no other.
+    const config = this._host.authoredConfig();
     if (page === this._page && config === this._pagesOf) return;
     this._page = page;
     this._pagesOf = config;

@@ -270,7 +270,7 @@ function drawnCtx(editor: EditorElement, builds: (ctx: SchemaCtx) => boolean): S
   const layout = scopeFor(editor);
   const mode = MODE_OF[layout];
   if (mode !== undefined && !isTopic(openPage(editor) ?? '')) {
-    const ctx = reads._ctxIn(layout === 'summary' ? 'list' : layout, { layout: 'agenda', mode });
+    const ctx = reads._ctxIn(isWorkspace(layout) ? layout : 'list', { layout: 'agenda', mode });
     if (builds(ctx)) return ctx;
   }
   if (builds(reads._ctx)) return reads._ctx;
@@ -1115,19 +1115,22 @@ const scopes = new WeakMap<EditorElement, HarnessLayout>();
 
 /**
  * A layout as a test names it: one with a page of its own, Agenda as a whole, or one of its views, which
- * is Agenda's page turned to the mode that view draws, List or Day Cards.
+ * is Agenda's page turned to the mode that view draws, List or Day Cards; or another of List's.
  */
-export type HarnessLayout = EditorWorkspace | 'agenda' | 'summary';
+export type HarnessLayout = EditorWorkspace | 'agenda' | 'column_list' | 'summary';
 
 /** The mode Agenda's page is turned to for a view of it. */
 const MODE_OF: Readonly<Record<string, string | undefined>> = {
   list: 'list',
+  column_list: 'column_list',
   summary: 'summary',
   column: 'day_cards',
 };
 
 const scopeOf = (layout: HarnessLayout) =>
-  layout === 'agenda' || layout === 'summary' ? 'agenda' : scopeOfWorkspace(layout);
+  layout === 'agenda' || layout === 'column_list' || layout === 'summary'
+    ? 'agenda'
+    : scopeOfWorkspace(layout);
 
 /** The editor's internals the helpers read for the layout being edited. */
 interface ScopeReads {
@@ -1234,7 +1237,9 @@ export function editingLayout(editor: EditorElement): HarnessLayout {
  * @param layout - The layout, `shared` for Layout Defaults
  */
 export async function editLayout(editor: EditorElement, layout: string): Promise<void> {
-  if (layout !== 'agenda' && layout !== 'summary' && !isWorkspace(layout)) {
+  const isLayout = (each: string): each is HarnessLayout =>
+    each in MODE_OF || each === 'agenda' || isWorkspace(each);
+  if (!isLayout(layout)) {
     throw new Error(`'${layout}' is no layout the editor has a page for.`);
   }
   const scope = scopeOf(layout);
@@ -2843,7 +2848,8 @@ export function pagesOf(
   // The lines Agenda's modes share, which its page of all of them edits.
   if (Helpers.isConfigBlock(config.agenda)) {
     const shared: Record<string, unknown> = { ...config.agenda };
-    for (const key of ['mode', 'modes', 'list', 'summary', 'day_cards']) delete shared[key];
+    for (const key of ['mode', 'modes', 'list', 'column_list', 'summary', 'day_cards'])
+      delete shared[key];
     if (Object.keys(shared).length > 0) pages.agenda = shared;
   }
   // Which mode Agenda opens in and offers are the view and the switcher's list in the views' names.

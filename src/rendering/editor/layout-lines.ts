@@ -70,7 +70,6 @@ import {
   type COLUMN_DEFAULTS,
   DAY_LANE_PX,
   LIST_SUMMARY_KEYS,
-  LIST_V8_KEYS,
   type MONTH_DEFAULTS,
   type TIME_GRID_DEFAULTS,
   VIEW_BLOCKS,
@@ -221,6 +220,8 @@ const FIT: ReadonlyArray<string> = DAYS_FIT_KEYS;
 /** What Month's Day List alone reads, so its block is where each is written. */
 const NARROW: ReadonlyArray<string> = LAYOUTS.month.modes.day_list.own;
 const LIST_READS: ReadonlyArray<string> = LIST_READS_FOR_AGENDA;
+/** What Column List alone reads of Agenda's modes. */
+const COLUMN_LIST: ReadonlyArray<string> = LAYOUTS.agenda.modes.column_list.own;
 
 /**
  * Where a view's page writes an option that has no line of its own yet: in its mode's block, where
@@ -237,6 +238,7 @@ function homeOf(view: Types.EffectiveView, key: string): Path {
   if (view === 'grid') return FIT.includes(key) ? ['time_grid', 'days', key] : ['time_grid', key];
   if (view === 'column') return ['agenda', 'day_cards', key];
   if (key === 'summary_scroll') return ['agenda', 'summary', 'scroll'];
+  if (COLUMN_LIST.includes(key)) return ['agenda', 'column_list', key];
   return LIST_READS.includes(key) ? ['agenda', key] : ['agenda', 'list', key];
 }
 
@@ -249,7 +251,8 @@ function ownBlocks(
   if (view === 'column') return [[['agenda', 'day_cards'], () => true]];
   if (view === 'list') {
     return [
-      [['agenda', 'list'], () => true],
+      [['agenda', 'column_list'], (key) => COLUMN_LIST.includes(key)],
+      [['agenda', 'list'], (key) => !COLUMN_LIST.includes(key)],
       [['agenda'], (key) => LIST_READS.includes(key)],
       [[], (key) => LIST_ONLY.includes(key)],
     ];
@@ -318,7 +321,25 @@ export function homeMode(raw: Raw, drawn?: Mode): Mode | undefined {
   const written = (from: Raw) =>
     Object.keys(from).filter((key) => !ofModes.includes(key) && isWritten(from, key)).length;
   const shared = written(without(lines, [...frame, ...modesOf('agenda')]));
-  return written(block(lines[opens])) > shared ? opens : undefined;
+  // What Column List has from List is drawn there as well.
+  const { like } = LAYOUTS.agenda.modes[opens];
+  const own = { ...block(like && lines[like]), ...block(lines[opens]) };
+  return written(own) > shared ? opens : undefined;
+}
+
+/**
+ * The mode a viewer can have the card in that takes this one's values, as Column List takes List's.
+ *
+ * @param raw - The working form as stored
+ * @param place - The mode
+ * @returns It, or undefined where nothing else is set by this mode's lines
+ */
+export function takerOf(raw: Raw, { layout, mode }: Place): Place | undefined {
+  const { modes } = LAYOUTS[layout] as { readonly modes: Readonly<Record<string, ModeDef>> };
+  const taker = layoutModes(block(raw[HELD]), layout).offered.find(
+    (each) => modes[each].like === mode,
+  );
+  return taker && { layout, mode: taker };
 }
 
 /** The modes of Month in the word its page keeps for each, which names it (`month.start.option`). */
@@ -1542,6 +1563,7 @@ const OF_LAYOUT: ReadonlyArray<string> = ['mode', 'modes', 'start'];
 const OF_BLOCK: ReadonlyArray<string> = [
   ...OF_LAYOUT,
   ...LIST_ONLY,
+  ...COLUMN_LIST,
   'lines',
   'summary_scroll',
   LANES_SWITCH,
@@ -1549,7 +1571,7 @@ const OF_BLOCK: ReadonlyArray<string> = [
 
 /**
  * What a page keeps under another name than the YAML has in the mode's block: Weeks' count, and whether
- * Summary scrolls on, since List's columns have a `scroll` on the same page.
+ * Summary scrolls on, since Column List's columns have a `scroll` on the same page.
  */
 const RENAMED = [
   { mode: 'weeks', yaml: 'count', page: 'weeks' },
@@ -1959,8 +1981,8 @@ function answer(config: Raw, view: Types.EffectiveView, [key, ...rest]: Path): u
   const read = config as unknown as Types.Config;
   if (key === 'weather') return at(layoutWeather(read, view), rest);
   if (key === 'min_days_to_show') return resolveMinDaysToShow(read, view);
-  // What only List or Summary has, has no default to resolve: a line is what it says.
-  const ofMode: ReadonlyArray<string> = [...LIST_SUMMARY_KEYS, ...LIST_V8_KEYS];
+  // What only Column List or Summary has, has no default to resolve: a line is what it says.
+  const ofMode: ReadonlyArray<string> = [...LIST_SUMMARY_KEYS, ...COLUMN_LIST];
   if (view === 'list' && ofMode.includes(key)) {
     return block(config.list)[key] ?? null;
   }
@@ -2042,21 +2064,26 @@ export function saysSomething(
 
 /**
  * The line for all of Agenda that List's or Columns' page inherits for an option, or in one mode
- * ({@link seenIn}) the line for all of its layout, whichever layout that is.
+ * ({@link seenIn}) the line for all of its layout, whichever layout that is, or the one it takes from
+ * the mode it draws the same rows as.
  *
  * @param config - The configuration as the editor holds it
  * @param view - The page's view
  * @param key - The option
- * @returns Its value, or undefined where no such line reaches the view
+ * @returns Its value, and that mode where it is one of its lines, or undefined where none reaches the view
  */
 export function fromAgenda(
   config: Raw,
   view: Types.EffectiveView | undefined,
   key: string,
-): { readonly value: unknown } | undefined {
+): { readonly value: unknown; readonly like?: Place } | undefined {
   const seen = seenPlace(config);
   if (seen && viewOf(seen) === view) {
     const line = shared(config, seen, key);
+    if (line?.from === 'like') {
+      const mode = LAYOUTS[seen.layout].modes[seen.mode].like!;
+      return { value: line.value, like: { layout: seen.layout, mode } };
+    }
     return line?.from === 'layout' ? { value: line.value } : undefined;
   }
   if ((view !== 'list' && view !== 'column') || seenAs(config)) return undefined;

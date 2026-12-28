@@ -169,7 +169,7 @@ import { followKey } from './utils/held-key';
 import * as Helpers from './utils/helpers';
 import * as LabelNames from './utils/label-names';
 import { lanesOn } from './utils/lanes';
-import { columnsLimit } from './utils/list-columns';
+import { COLUMNS_LINE } from './utils/list-columns';
 import * as LiveCalendars from './utils/live-calendars';
 import { LogLevel, askedLogLevel } from './utils/log-level';
 import * as Logger from './utils/logger';
@@ -2542,7 +2542,6 @@ class CalendarCardPro extends LitElement {
           behavior: smooth && !prefersReducedMotion() ? 'smooth' : 'instant',
         });
       },
-      listColumnsChoice: () => this._modes.columnsPicked,
       roomForThreeDays: (held) =>
         ViewConfig.hasRoomForDays('column', this._widthConfig, this._measuredWidthPx, 3, held),
       pageDrawn: () => this._pages.pageShown === this._pages.pageRequested && !this.isLoading,
@@ -2595,14 +2594,16 @@ class CalendarCardPro extends LitElement {
         this._runListColumns(true);
         this._listColumns?.look(true);
       },
-      offersColumns: () => this._modes.offersColumns,
+      asksColumnList: () => this._modes.asksColumnList,
+      offersColumnList: () => this._modes.offersColumnList,
       columnsPx: () => this._columnsWidth,
       columnsAlonePx: () => this.offsetWidth,
-      listColumnsFitAlone: () => this._listColumns?.fitsAlone ?? isWideAt(this.offsetWidth, false),
+      listColumnsFitAlone: () =>
+        this._listColumns?.fitsAlone ?? isWideAt(this.offsetWidth, false, COLUMNS_LINE),
       listsYield: () => this._drawsSidebar && this._drawsTodosButton && !this._isBeingEdited,
       closeLists: (keyed) => this._closeLists(keyed),
       authoredConfig: () => this._modes.authored ?? this.config,
-      listConfig: () => this._modes.listConfig,
+      columnListConfig: () => this._modes.columnListConfig,
       listColumnsPins: () => this._listColumns?.pins,
       listColumnsScroll: () => this._listColumns?.scrolls === true,
       turnColumns: (direction) => this._daysRun?.turnColumns(direction) === true,
@@ -2711,6 +2712,7 @@ class CalendarCardPro extends LitElement {
       },
       settleSearchRing: () => this._settleSearchRing(),
       settleShown: () => this._modes.settleShown(),
+      drawnIn: () => `${this._modes.modeDrawn} ${this._drawsSidebar}`,
       shadowRoot: () => this.shadowRoot,
       shedColumns: () => this._shedColumns,
       shownColumnCount: () => this._shownColumnCount,
@@ -5187,7 +5189,7 @@ class CalendarCardPro extends LitElement {
       const cardPx = this.offsetWidth;
       return (
         this._todoSetup.kind !== 'mixed' ||
-        BesideLists.keepsListColumns(this._modes.asksColumns, this.config, cardPx, calendarPx)
+        BesideLists.keepsListColumns(this.config, cardPx, calendarPx)
       );
     }
     if (view !== 'column' && view !== 'grid') return true;
@@ -8866,28 +8868,27 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Has a Summary scroll on where it may, and List's days run in columns where the configuration drawn asks for them, or where this viewer
-   * may: a menu that could offer them has to hear when they would fit. What a viewer may is known
-   * once the card draws.
+   * Has a Summary scroll on where it may, and List's days run in columns where the configuration drawn
+   * is Column List's, or where this viewer may pick that: a menu that could offer it has to hear when
+   * they would fit. What a viewer may is known once the card draws.
    */
   private _runListColumns(drawing = false): void {
     if (ViewConfig.summaryLines(this.config) !== undefined) {
       this._summaryRun ??= new SummaryRun(this._viewHost);
     }
-    const written = columnsLimit(this.config.list?.columns);
-    if ((written ?? 1) <= 1 && !(drawing && this._modes.offersColumns)) return;
+    if (!this._modes.asksColumnList && !(drawing && this._modes.offersColumnList)) return;
     this._listColumns ??= new ListColumnsController(this._viewHost);
   }
 
   /**
-   * Whether List has room for its days in columns, or would have once they are picked. By the width
+   * Whether Column List has room for its columns, or would have once it is picked. By the width
    * alone where nothing was judged yet, as over a layout that isn't Agenda's.
    */
   private get _listColumnsFit(): boolean {
     const agenda = this.effectiveView === 'list' || this.effectiveView === 'column';
     return agenda && this._listColumns
       ? this._listColumns.fits
-      : isWideAt(this._columnsWidth, false);
+      : isWideAt(this._columnsWidth, false, COLUMNS_LINE);
   }
 
   /**
@@ -8921,7 +8922,7 @@ class CalendarCardPro extends LitElement {
       ...CardSize.cardSizeStyle(
         this.config,
         view,
-        this._drawnForm(view),
+        this._month.monthNarrow ? 'narrow' : 'wide',
         this._holdsSectionsSlot,
         !this.isExpanded,
         view === 'month' ? this._month.keepsHeight : false,
@@ -8929,12 +8930,6 @@ class CalendarCardPro extends LitElement {
       ...(panelHeight === undefined ? {} : { height: panelHeight, ...CardSize.FILL_CARD }),
       ...(most === undefined ? {} : { 'max-height': most }),
     };
-  }
-
-  /** The form a month draws, or whether List's days stand in columns (`wide`) or in one. */
-  private _drawnForm(view: Types.EffectiveView): ViewConfig.MonthCardForm {
-    const narrow = view === 'list' ? !this._listColumns?.stands : this._month.monthNarrow;
-    return narrow ? 'narrow' : 'wide';
   }
 
   /**
@@ -12387,14 +12382,7 @@ class CalendarCardPro extends LitElement {
       return true;
     }
 
-    if (
-      ViewConfig.compactHeightsApply(
-        this.config,
-        this.effectiveView,
-        this._holdsSectionsSlot,
-        this._drawnForm(this.effectiveView),
-      )
-    ) {
+    if (ViewConfig.compactHeightsApply(this.config, this.effectiveView, this._holdsSectionsSlot)) {
       return true;
     }
 
@@ -15971,9 +15959,10 @@ class CalendarCardPro extends LitElement {
     pressed: boolean,
   ): void {
     this._pages.sayDates();
-    // What the days were, to fade them in where another layout, page or body comes back.
+    // What the days were, to fade them in where another layout, mode, page or body comes back.
     const was = {
       view: this._effectiveView,
+      mode: this._modes.modeDrawn,
       page: this._pages.pageRequested,
       day: parts.has('view') ? this._day.dropDay() : null,
       todos: this._todosShown,
@@ -15998,12 +15987,13 @@ class CalendarCardPro extends LitElement {
       if (this._day.dayIsOpen) this._day.showDay(this._pages.dayForOneDay());
     }
     // The body switches without the motion a press makes, so the one drawn anew fades in here:
-    // another body, or the calendar on another layout or page. The calendars shown again alone do
+    // another body, or the calendar in another layout or mode, or on another page. The calendars shown again alone do
     // not.
     if (
       this._todosShown !== was.todos ||
       (!this._todosShown &&
         (this._effectiveView !== was.view ||
+          this._modes.modeDrawn !== was.mode ||
           this._pages.pageRequested !== was.page ||
           was.day !== null ||
           this._drawsSidebar !== was.dock ||

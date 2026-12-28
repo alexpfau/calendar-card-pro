@@ -784,19 +784,15 @@ export interface ListOverrides extends SharedViewOverrides {
 /** How Day Cards arrange their days: in one row, or in two where one has no room for them. */
 export type DayCardsArrange = 'strip' | 'two_rows';
 
-/** How many columns of days a wide List draws side by side; one where unwritten. */
-export type ListColumns = 'auto' | 1 | 2 | 3 | 4;
-
 /**
- * List's block as the views read it: its overrides, and the two options only v8's `agenda.list`
+ * List's block as the views read it: its overrides, and the options only v8's `agenda.column_list`
  * writes, which `config/v8/runtime.ts` hands over in it.
  */
 export interface ListBlock extends ListOverrides {
-  columns?: ListColumns;
+  /** How wide each of Column List's columns is. */
+  column_width?: string | number;
   /** Whether the columns scroll on past the page, without an end. */
   scroll?: 'auto' | 'off';
-  /** The card's height while it draws one column. */
-  narrow_card_height?: string;
 }
 
 /** How many lines a day of Agenda's Summary takes at most; 0 for as many as it needs. */
@@ -804,12 +800,13 @@ export type SummaryLines = 0 | 1 | 2 | 3;
 
 /**
  * What `config/v8/runtime.ts` hands List in its block beside that, where Agenda is drawn as its
- * Summary: that it is, and `agenda.summary`'s own options. No card in an older shape writes them.
+ * Summary or its Column List: which it is, and `agenda.summary`'s own options. No card in an older shape
+ * writes them.
  */
 export interface SummaryBlock {
-  mode?: 'summary';
+  mode?: 'summary' | 'column_list';
   lines?: SummaryLines;
-  /** `agenda.summary.scroll`, by a name of its own: List's columns have a `scroll` in this block too. */
+  /** `agenda.summary.scroll`, by a name of its own: Column List has a `scroll` in this block too. */
   summary_scroll?: 'auto' | 'off';
 }
 
@@ -2943,7 +2940,7 @@ export interface Translations {
   modeMonthCount: string;
   /** What each mode shows, in a line under its name. */
   lineList: string;
-  lineListColumns: string;
+  lineColumnList: string;
   lineDayCards: string;
   lineSummary: string;
   lineDay: string;
@@ -2955,8 +2952,8 @@ export interface Translations {
   lineDates: string;
   /** The menu's switch for a lane per person. */
   lanes: string;
-  /** List with its days in columns, a row of its own under List's. */
-  listColumns: string;
+  /** List with its days in columns. */
+  modeColumnList: string;
   /** Before the number of days in the menu, and the button that goes back to the author's. */
   days: string;
   auto: string;

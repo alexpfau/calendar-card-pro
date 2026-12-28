@@ -1052,7 +1052,7 @@ describe('Quick Setup', () => {
 
     // Another start asks for its own modes, and the switcher keeps it.
     await click(editor, '[role="radiogroup"] [value="agenda"]');
-    expect(choices(editor, mode)).toEqual(['✓ List', '○ Day Cards', '○ Summary']);
+    expect(choices(editor, mode)).toEqual(['✓ List', '○ Column List', '○ Day Cards', '○ Summary']);
     await click(editor, `${mode} [value="day_cards"]`);
     await click(editor, `${offers} [value="year"]`);
     expect(choices(editor, offers)).toEqual([

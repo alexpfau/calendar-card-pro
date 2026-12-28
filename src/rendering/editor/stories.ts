@@ -147,9 +147,8 @@ export const STORIES: ReadonlyArray<Story> = [
       },
       month: { mode: 'weeks' },
     },
-    // A wall that opens in List is read in order: the whole week in columns, which a lane per person
-    // would take the place of.
-    { shared: true, people: 'home', startingIn: { list: { columns: 'auto', lanes: false } } },
+    // A wall that opens in Column List is read in order, the whole week of it.
+    { shared: true, people: 'home', startingIn: { column_list: { days_to_show: 7 } } },
   ),
   story(
     'team_and_todos',
@@ -201,7 +200,7 @@ export const STORIES: ReadonlyArray<Story> = [
         overlay: true,
       },
       overlay: { view: 'month', toolbar: { legend: 'chips', add_event: true, search: true } },
-      agenda: { list: { columns: 'auto' } },
+      agenda: { mode: 'column_list' },
       // The four weeks from this one, in the column and full size.
       month: { mode: 'weeks' },
     },
@@ -224,7 +223,7 @@ export const STORIES: ReadonlyArray<Story> = [
       tap_action: { action: 'expand' },
       event_tap_action: { action: 'none' },
       event_hold_action: { action: 'details' },
-      agenda: { compact_events_to_show: 4, list: { columns: 'auto' } },
+      agenda: { mode: 'column_list', compact_events_to_show: 4 },
     },
   ),
   story('birthdays_and_holidays', '/guide/birthdays-and-holidays', ['#f06292', '#26a69a'], {
@@ -241,7 +240,7 @@ export const STORIES: ReadonlyArray<Story> = [
     tap_action: { action: 'overlay' },
     toolbar: { show: true, legend: false, add_event: false, refresh: false, view_switcher: false },
     overlay: { view: 'month' },
-    agenda: { list: { columns: 'auto', month_separator_label: true } },
+    agenda: { mode: 'column_list', list: { month_separator_label: true } },
   }),
   story('house_log', '/guide/house-log', ['#8d6e63'], {
     title: 'House Log',
@@ -252,7 +251,7 @@ export const STORIES: ReadonlyArray<Story> = [
     show_countdown: true,
     show_time: false,
     time_position: 'title',
-    agenda: { list: { columns: 'auto', event_order: 'latest_first' } },
+    agenda: { mode: 'column_list', list: { event_order: 'latest_first' } },
   }),
 ];
 

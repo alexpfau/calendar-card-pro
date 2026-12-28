@@ -13,6 +13,12 @@ import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
 import '../src/calendar-card-pro';
 
+// Two columns on a card 960px wide, whatever the default.
+vi.mock('../src/config/view', async (load) => ({
+  ...(await load<typeof import('../src/config/view')>()),
+  columnListWidth: () => size.column,
+}));
+
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
   error: vi.fn(),
@@ -454,8 +460,8 @@ describe('what is in view', () => {
     const card = await mount();
     await turn(card, 2);
     const read = inView(card);
-    size.width = 500;
-    card.fitToWidth(500);
+    size.width = 370;
+    card.fitToWidth(370);
     await settle(card, 5);
     expect(runs(card)).toBe(false);
     const dates = [...card.shadowRoot!.querySelectorAll('.day-table .day')].map((day) =>

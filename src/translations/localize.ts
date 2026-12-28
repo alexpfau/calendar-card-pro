@@ -61,7 +61,7 @@ export type CardTranslations = Types.Translations &
     moreLeft: string;
     moreRight: string;
     dayContinues: string;
-    listColumns: string;
+    modeColumnList: string;
     /**
      * Now & Next (backlog item 785). `comingNext` leads what comes next, before its time and title,
      * where "Now" stands before it, and `upNext` where nothing is on and it stands alone: a language

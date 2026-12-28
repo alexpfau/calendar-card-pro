@@ -102,10 +102,9 @@ const LIST_ONLY = [
   'weather:weather.event.own_line',
   // What a list does once its lanes no longer fit: Columns and Grid shed days instead.
   'layout:lanes_fallback',
-  // Its days in columns, and the card's height while they stand in one.
-  'layout:list.columns',
+  // Column List's: how wide a column is, and whether they scroll on.
+  'layout:list.column_width',
   'layout:list.scroll',
-  'layout:list.narrow_card_height',
   // Agenda's, which its page builds in its first view.
   'layout:list.start',
   'layout:list.modes',
@@ -487,8 +486,7 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   month_separator_label: [true, false],
   lanes: [true, false],
   // Anything but `week` reads as a calendar month, which draws no Weeks Shown.
-  // A number as text counts, and what is none of them reads as one column.
-  'list.columns': [undefined, 'auto', 1, 2, 3, 4, '3', 5],
+  'list.column_width': [undefined, '300px', '20em', '50%'],
   'list.scroll': [undefined, 'auto', 'off', false],
   'list.lines': [undefined, 0, 1, 2, 3, '2', 4],
   'list.summary_scroll': [undefined, 'auto', 'off', false],
@@ -1112,10 +1110,11 @@ describe('the universe', () => {
     // Then Year's eight, whole-card settings too (777).
     // Then full size's mode and those viewers can pick, and Grid's with Viewers Can Turn Lanes On & Off (764).
     // Then Full Size's Day Tap Action (764).
-    // List gained whether its columns scroll on (backlog item 989), then whether a Summary does (1014).
+    // List gained whether its columns scroll on (backlog item 989), and lost the height in one column
+    // as they became a mode. Then whether a Summary scrolls on (1014).
     expect(sizes).toEqual({
       shared: { card: 207, calendar: 40 },
-      list: { card: 245, calendar: 40 },
+      list: { card: 244, calendar: 40 },
       column: { card: 230, calendar: 39 },
       grid: { card: 230, calendar: 38 },
       month: { card: 174, calendar: 34 },

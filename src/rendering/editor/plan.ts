@@ -225,9 +225,20 @@ export interface StateWords {
     /** On List's and Day Cards' pages: the line for all of Agenda, which both read. */
     | { readonly kind: 'from-agenda' }
     /** On one mode's page: written for that mode alone; `same` where its layout says no other. */
-    | { readonly kind: 'set-mode'; readonly place: Place; readonly same: boolean }
+    | {
+        readonly kind: 'set-mode';
+        readonly place: Place;
+        readonly same: boolean;
+        /** The mode a reset goes back to, where that is one it draws the same rows as. */
+        readonly like?: Place;
+      }
     /** On one mode's page: the line all of its layout shares. */
-    | { readonly kind: 'from-layout'; readonly place: Place }
+    | {
+        readonly kind: 'from-layout';
+        readonly place: Place;
+        /** The mode it takes the value from, where that is one it draws the same rows as. */
+        readonly like?: Place;
+      }
     | { readonly kind: 'set-entry'; readonly shared: boolean }
     | { readonly kind: 'follows-card'; readonly value: unknown }
     /** Under `overlay:`: stored there, for the card opened full size. */
@@ -382,7 +393,12 @@ export type ResetOutcome =
     }
   | { readonly kind: 'agenda' | 'all-layouts'; readonly value: unknown }
   /** On one mode's page: what the line above it says, its layout's or the card's. */
-  | { readonly kind: 'layout' | 'card-line'; readonly place: Place; readonly value: unknown }
+  | {
+      readonly kind: 'layout' | 'card-line';
+      readonly place: Place;
+      readonly value: unknown;
+      readonly like?: Place;
+    }
   | { readonly kind: 'default'; readonly value: unknown }
   /** `differs`: the card's layouts hold different values, so the calendar follows each one's. */
   | { readonly kind: 'card'; readonly value: unknown; readonly differs?: boolean };
@@ -914,6 +930,26 @@ function agendaStored(
     const line = LayoutLines.fromAgenda(ctx.raw, view, key);
     return line !== undefined && holdsFor(field, key, line.value);
   });
+}
+
+/**
+ * The mode whose line decides a setting of one that draws the same rows, as List's does in Column List.
+ *
+ * @param field - The field
+ * @param seen - The configuration seen in the mode, and the mode's workspace
+ * @returns The mode, or nothing where the line is the layout's
+ */
+export function likeStored(
+  field: IndexedField,
+  { raw, workspace }: Pick<PlanCtx, 'raw' | 'workspace'>,
+): { readonly like?: Place } {
+  const view = viewForWorkspace(workspace);
+  const [group] = field.dataPath;
+  const keys = group === 'weather' ? [group] : field.configKeys;
+  const like = keys
+    .map((key) => LayoutLines.fromAgenda(raw, view, key))
+    .find((line) => line !== undefined)?.like;
+  return like === undefined ? {} : { like };
 }
 
 /**
@@ -1909,7 +1945,10 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
         deepEqual(shownValue(ctx.config, ctx.workspace, field, ctx.pending), unset.value),
     };
   } else if (agendaStored(field, ctx)) {
-    words = place === undefined ? { kind: 'from-agenda' } : { kind: 'from-layout', place };
+    words =
+      place === undefined
+        ? { kind: 'from-agenda' }
+        : { kind: 'from-layout', place, ...likeStored(field, ctx) };
   } else if (divergent(field, view, ctx.raw)) {
     words = { kind: 'layout-default', view };
   } else if (topStored(field, ctx)) {
@@ -2008,7 +2047,15 @@ function setInMode(field: IndexedField, place: Place, ctx: PlanCtx): StateWords[
   // One no other mode reads has a single line, on the layout's page and here.
   if (isOnlyOf(field, place)) return { kind: 'set' };
   const shown = shownValue(ctx.config, ctx.workspace, field, ctx.pending);
-  return { kind: 'set-mode', place, same: deepEqual(shown, valueAfterReset(field, ctx)) };
+  const after = withoutLine(field, ctx);
+  const value = shownValue(after.config, ctx.workspace, field, after.pending);
+  const left = { ...ctx, raw: after.config as unknown as PlanCtx['raw'] };
+  return {
+    kind: 'set-mode',
+    place,
+    same: deepEqual(shown, value),
+    ...(place.layout !== 'year' && likeStored(field, left)),
+  };
 }
 
 /**
@@ -2141,24 +2188,19 @@ export function resetOutcome(field: IndexedField, ctx: PlanCtx): ResetOutcome | 
   }
   const view = viewForWorkspace(ctx.workspace);
   if (view === undefined || !hasLayoutCopy(field)) return { kind: 'default', value };
-  if (agendaStored(field, { ...ctx, raw: after.config as unknown as PlanCtx['raw'] })) {
-    return place === undefined ? { kind: 'agenda', value } : { kind: 'layout', place, value };
+  const left = { ...ctx, raw: after.config as unknown as PlanCtx['raw'] };
+  if (agendaStored(field, left)) {
+    return place === undefined
+      ? { kind: 'agenda', value }
+      : { kind: 'layout', place, value, ...likeStored(field, left) };
   }
   if (divergent(field, view, ctx.raw)) return { kind: 'layout-default', view, value };
-  if (!topStored(field, ctx)) return { kind: 'default', value };
+  if (!topStored(field, ctx)) {
+    // Empty, it names the width the columns have then.
+    const isWidth = field.node.name === 'column_width';
+    return { kind: 'default', value: isWidth ? ViewConfig.COLUMN_LIST_WIDTH : value };
+  }
   return place === undefined ? { kind: 'all-layouts', value } : { kind: 'card-line', place, value };
-}
-
-/**
- * What a field shows once its line here is gone.
- *
- * @param field - A card field
- * @param ctx - Plan context
- * @returns The value its form would show
- */
-function valueAfterReset(field: IndexedField, ctx: PlanCtx): unknown {
-  const state = withoutLine(field, ctx);
-  return shownValue(state.config, ctx.workspace, field, state.pending);
 }
 
 /**

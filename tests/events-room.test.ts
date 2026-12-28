@@ -130,9 +130,11 @@ describe('the room', () => {
       vi.spyOn(area, 'getBoundingClientRect').mockReturnValue({ bottom: 300 } as DOMRect);
       Object.defineProperty(card, 'offsetHeight', { value: 700 });
       document.body.append(card);
-      expect(unusedUnder(area, card)).toBe(0);
-      area.style.maxHeight = maxHeight;
+      expect(unusedUnder(area, card, true)).toBe(0);
+      // Stretched by a neighbor or the box around it, with no cap on the area at all.
       expect(unusedUnder(area, card)).toBe(400);
+      area.style.maxHeight = maxHeight;
+      expect(unusedUnder(area, card, true)).toBe(400);
       card.remove();
     },
   );

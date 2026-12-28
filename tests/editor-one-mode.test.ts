@@ -112,9 +112,9 @@ const blockOf = (place: Place) => VIEW_BLOCKS[viewOf(place)!]!.blockKey;
 /** Where a field's line stands under its mode: a layout's own options by name, Weeks' count by its. */
 const lineOf = (place: Place, { node, dataPath }: Pick<IndexedField, 'node' | 'dataPath'>) => {
   if (dataPath[0] !== blockOf(place)) return [...dataPath, node.name];
-  // Summary's own `scroll`, beside that of List's columns: to the other mode, an option it has none of.
+  // Summary's own `scroll`, beside Column List's: to the other mode, an option it has none of.
   if (node.name === 'summary_scroll') return [place.mode === 'summary' ? 'scroll' : 'lines'];
-  if (node.name === 'scroll' && place.mode === 'summary') return ['columns'];
+  if (node.name === 'scroll' && place.mode === 'summary') return ['column_width'];
   return [place.layout === 'month' && node.name === 'weeks' ? 'count' : node.name];
 };
 
@@ -185,6 +185,7 @@ describe('one mode of a layout, edited by itself', () => {
   it('is every mode a view draws', () => {
     expect(MODES_TO_EDIT.map(name)).toEqual([
       'agenda.list',
+      'agenda.column_list',
       'agenda.day_cards',
       'agenda.summary',
       'time_grid.day',
@@ -252,79 +253,81 @@ describe('one mode of a layout, edited by itself', () => {
     }
   });
 
-  it(
-    'writes the mode’s own line and no other, and a reset takes it out',
+  // A test per mode: all of them at once ran past the limit on a slow runner.
+  it.each(MODES_TO_EDIT.map((place) => [name(place), place] as const))(
+    'writes %s’s own line and no other, and a reset takes it out',
     { timeout: 120_000 },
-    () => {
+    (_, place) => {
       let written = 0;
       for (const [round, card] of CARDS.entries()) {
         const { state, saved } = open(card);
         const before = saved(state);
-        for (const place of MODES_TO_EDIT) {
-          const workspace = viewOf(place)!;
-          for (const [at, field] of fieldsOf(place).entries()) {
-            // A quarter of the fields on each card, so every one is written on several.
-            if ((at + round) % 4 !== 0) continue;
-            const { node, dataPath } = field;
-            let picked: unknown;
-            const shownIn = (of: WriteState) => {
-              const seen = stateIn(of, place);
-              const data = Routing.workspaceFormData(seen.config, workspace, seen.pending);
-              return Routing.atPath(data, dataPath, node.name);
-            };
-            const change = (seen: WriteState): WriteState => {
-              const data = Routing.workspaceFormData(seen.config, workspace, seen.pending);
-              const value = another(field, Routing.atPath(data, dataPath, node.name));
-              if (value === undefined) return seen;
-              picked = value;
-              const incoming = Routing.writePath(data, dataPath, node.name, value);
-              const schema = Routing.nestedSchema(node, dataPath);
-              const frame = { workspace, schema, data };
-              return { ...seen, ...Routing.applyWorkspaceChange(seen.config, frame, incoming, {}) };
-            };
-            const after = inMode(state, place, change);
-            const yaml = saved(after);
-            const lines = moved(before, yaml);
-            if (Object.keys(lines).length === 0) continue;
-            written += 1;
-            const line = lineOf(place, field);
-            const block = blockFor(before, place, line[0]);
-            const path = [...block, ...line].join('.');
-            // A mode's first line for the forecast takes along what its layout says of it.
-            const forecast = `${name(place)}.weather.`;
-            const others = Object.keys(lines).filter((line) => line !== path);
-            const along = others.filter(
-              (line) =>
-                line.startsWith(forecast) &&
-                lines[line] ===
-                  line
-                    .slice(forecast.length)
-                    .split('.')
-                    .reduce<unknown>(
-                      (at, key) => (at as Raw)?.[key],
-                      before[place.layout]?.weather,
-                    ),
-            );
-            // Set to the default, a value of the forecast needs no line once the others are taken along.
-            expect([card, path in lines || along.length > 0, others]).toEqual([card, true, along]);
-            // The page shows it, and the card takes it there, whatever its other lines say. One the
-            // mode would have without it, and nobody wrote so, is no line of its own.
-            expect([path, shownIn(after)]).toEqual([path, picked]);
-            if (lines[path] === undefined) continue;
-            const from = block.length === 2 ? 'mode' : 'layout';
-            expect([path, nearest(yaml, place, line[0])?.from]).toEqual([path, from]);
+        const workspace = viewOf(place)!;
+        for (const [at, field] of fieldsOf(place).entries()) {
+          // A quarter of the fields on each card, so every one is written on several.
+          if ((at + round) % 4 !== 0) continue;
+          const { node, dataPath } = field;
+          let picked: unknown;
+          const shownIn = (of: WriteState) => {
+            const seen = stateIn(of, place);
+            const data = Routing.workspaceFormData(seen.config, workspace, seen.pending);
+            return Routing.atPath(data, dataPath, node.name);
+          };
+          const change = (seen: WriteState): WriteState => {
+            const data = Routing.workspaceFormData(seen.config, workspace, seen.pending);
+            const value = another(field, Routing.atPath(data, dataPath, node.name));
+            if (value === undefined) return seen;
+            picked = value;
+            const incoming = Routing.writePath(data, dataPath, node.name, value);
+            const schema = Routing.nestedSchema(node, dataPath);
+            const frame = { workspace, schema, data };
+            return { ...seen, ...Routing.applyWorkspaceChange(seen.config, frame, incoming, {}) };
+          };
+          const after = inMode(state, place, change);
+          const yaml = saved(after);
+          const lines = moved(before, yaml);
+          if (Object.keys(lines).length === 0) continue;
+          written += 1;
+          const line = lineOf(place, field);
+          const block = blockFor(before, place, line[0]);
+          const path = [...block, ...line].join('.');
+          // A mode's first line for the forecast takes along what its layout says of it.
+          const forecast = `${name(place)}.weather.`;
+          // Full size keeps what it says of the layout, which the mode's first line would go over.
+          const ofFull = (before.overlay?.[place.layout] as Raw | undefined)?.[line[0]];
+          const others = Object.keys(lines).filter(
+            (line) =>
+              line !== path &&
+              !(line === `overlay.${path}` && ofFull !== undefined && lines[line] === ofFull),
+          );
+          const along = others.filter(
+            (line) =>
+              line.startsWith(forecast) &&
+              lines[line] ===
+                line
+                  .slice(forecast.length)
+                  .split('.')
+                  .reduce<unknown>((at, key) => (at as Raw)?.[key], before[place.layout]?.weather),
+          );
+          // Set to the default, a value of the forecast needs no line once the others are taken along.
+          expect([card, path in lines || along.length > 0, others]).toEqual([card, true, along]);
+          // The page shows it, and the card takes it there, whatever its other lines say. One the
+          // mode would have without it, and nobody wrote so, is no line of its own.
+          expect([path, shownIn(after)]).toEqual([path, picked]);
+          if (lines[path] === undefined) continue;
+          const from = block.length === 2 ? 'mode' : 'layout';
+          expect([path, nearest(yaml, place, line[0])?.from]).toEqual([path, from]);
 
-            const cleared = inMode(
-              after,
-              place,
-              (seen) => reset(seen, { kind: 'field', field, workspace }).state,
-            );
-            // A line that stood there before goes as well, which is what a reset is for.
-            expect([path, moved(yaml, saved(cleared))]).toEqual([path, { [path]: undefined }]);
-          }
+          const cleared = inMode(
+            after,
+            place,
+            (seen) => reset(seen, { kind: 'field', field, workspace }).state,
+          );
+          // A line that stood there before goes as well, which is what a reset is for.
+          expect([path, moved(yaml, saved(cleared))]).toEqual([path, { [path]: undefined }]);
         }
       }
-      expect(written).toBeGreaterThan(1500);
+      expect(written).toBeGreaterThan(500);
     },
   );
 
@@ -439,6 +442,9 @@ describe('one mode of a layout, edited by itself', () => {
     expect(held.length).toBeGreaterThan(200);
     // What full size takes from nowhere, or a mode from its own block alone.
     expect(left.sort()).toEqual([
+      'agenda.column_list.height',
+      'agenda.column_list.max_height',
+      'agenda.column_list.scroll',
       'agenda.day_cards.arrange',
       'agenda.day_cards.day_header_gap',
       'agenda.day_cards.day_header_separator_color',
@@ -447,10 +453,8 @@ describe('one mode of a layout, edited by itself', () => {
       'agenda.day_cards.max_height',
       'agenda.day_cards.min_day_width',
       'agenda.day_cards.min_days_to_show',
-      'agenda.list.columns',
       'agenda.list.height',
       'agenda.list.max_height',
-      'agenda.list.scroll',
       'agenda.summary.height',
       'agenda.summary.lines',
       'agenda.summary.max_height',
@@ -551,7 +555,7 @@ describe('one mode of a layout, edited by itself', () => {
         { weather: { position: 'event' } },
       ]);
     }
-    expect(checked).toBe(7);
+    expect(checked).toBe(8);
   });
 
   it('inherits from its layout before the card, and says where a line stands', () => {

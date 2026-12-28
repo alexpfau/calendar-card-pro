@@ -21,6 +21,12 @@ import * as EventUtils from '../src/utils/events';
 import * as Loader from '../src/utils/todos-loader';
 import '../src/calendar-card-pro';
 
+// Two columns on a card 960px wide, whatever the default.
+vi.mock('../src/config/view', async (load) => ({
+  ...(await load<typeof import('../src/config/view')>()),
+  columnListWidth: () => size.column,
+}));
+
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
   error: vi.fn(),
@@ -206,7 +212,7 @@ const controller = (card: CardUnderTest) =>
     }
   )._listColumns;
 
-const beside = (card: CardUnderTest) => $(card, '.list-columns')!.classList.contains('beside');
+const beside = (card: CardUnderTest) => $(card, '.list-columns.beside') !== null;
 
 /** Picks a row of the menu beside the date, which the caller opened. */
 async function pick(card: CardUnderTest, mode: string): Promise<void> {
@@ -291,20 +297,20 @@ describe('a card without the line', () => {
     }
   });
 
-  it('is Summary, whatever List says of its columns', async () => {
-    const agenda = { mode: 'summary', list: { columns: 2 } };
+  it('is Summary, whatever Column List says of its columns', async () => {
+    const agenda = { mode: 'summary', column_list: { column_width: '300px' } };
     const card = await mount(undefined, { agenda });
     expect($(card, '.summary-day')).not.toBeNull();
     expect($(card, '.list-columns')).toBeNull();
     expect(controller(card)?.active).toBe(false);
   });
 
-  it('is Day Cards until a viewer picks List in Columns', async () => {
+  it('is Day Cards until a viewer picks Column List', async () => {
     june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const agenda = {
       mode: 'day_cards',
-      modes: ['list', 'day_cards'],
-      list: { columns: 2, scroll: 'off' },
+      modes: ['list', 'column_list', 'day_cards'],
+      column_list: { scroll: 'off' },
     };
     const card = await mount(undefined, { agenda });
     card.fitToWidth(size.width);
@@ -312,17 +318,16 @@ describe('a card without the line', () => {
     expect($(card, '.list-columns')).toBeNull();
     $(card, '.mode-button[aria-haspopup]')!.click();
     await settle(card);
-    await pick(card, 'list_columns');
+    await pick(card, 'column_list');
     expect(columns(card)).toEqual(['17:9', '18:9', '19:9', '20:9']);
     await pick(card, 'day_cards');
     expect($(card, '.list-columns')).toBeNull();
-    // List is one column, whatever the author's line says of the other row.
     await pick(card, 'list');
     expect(beside(card)).toBe(false);
   });
 
   it.each([
-    ['one column kept', { columns: 1 }, {}],
+    ['Column List left out', undefined, { agenda: { modes: ['list', 'day_cards'] } }],
     ['no menu', {}, { toolbar: { show: true, view_switcher: false } }],
     ['no toolbar', {}, { toolbar: undefined }],
   ])('asks nothing with %s', async (_name, list, more) => {
@@ -340,11 +345,11 @@ describe('a card without the line', () => {
     };
     /** The menu's rows for the list: which are there, and which is checked. */
     const rows = (card: CardUnderTest) =>
-      all(card, '.mode-menu [data-mode^="list"]').map(
+      all(card, '.mode-menu :is([data-mode="list"], [data-mode="column_list"])').map(
         (row) => (row.getAttribute('aria-checked') === 'true' ? '✓' : '') + row.dataset.mode,
       );
-    const IN_COLUMNS = ['list', '✓list_columns'];
-    const IN_ONE = ['✓list', 'list_columns'];
+    const IN_COLUMNS = ['list', '✓column_list'];
+    const IN_ONE = ['✓list', 'column_list'];
     const missing = (card: CardUnderTest) =>
       all(card, '.mode-menu > .mode-note').map((note) => note.textContent);
     const lanesSwitch = (card: CardUnderTest) =>
@@ -365,71 +370,75 @@ describe('a card without the line', () => {
       june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     });
 
-    it('draws auto on a card without the line, which draws nothing for it until then', async () => {
+    it('is offered on every card, which draws nothing for it until then', async () => {
       const card = await mount({});
       await openMenu(card);
       expect(rows(card)).toEqual(IN_ONE);
-      const row = $(card, '[data-mode="list_columns"]')!;
+      const row = $(card, '[data-mode="column_list"]')!;
       expect(row.querySelector('.layout-menu-label')!.textContent).toBe(
-        'List in ColumnsRuns on, column by column',
+        'Column ListRuns on, column by column',
       );
       expect([row.getAttribute('role'), row.getAttribute('aria-label')]).toEqual([
         'menuitemradio',
         null,
       ]);
       expect(controller(card)!.active).toBe(false);
-      await pick(card, 'list_columns');
+      await pick(card, 'column_list');
       expect(rows(card)).toEqual(IN_COLUMNS);
       expect(columns(card)).toEqual(['17:9', '18:9', '19:9', '20:9']);
-      expect($(card, '.mode-button')!.getAttribute('aria-label')).toBe('Mode: List in Columns');
-      expect($(card, '.toolbar-range-text')!.textContent).toMatch(/^List in Columns, /);
+      expect($(card, '.mode-button')!.getAttribute('aria-label')).toBe('Mode: Column List');
+      expect($(card, '.toolbar-range-text')!.textContent).toMatch(/^Column List, /);
       // Kept on this device, and off again as the card has it.
-      expect(kept('columns')).toBe('"picked"');
+      expect(kept('mode.agenda')).toBe('"column_list"');
       card.remove();
       const again = await mountAgain({});
       again.fitToWidth(size.width);
       await settle(again);
       expect(inColumns(again)).toBe(true);
       await pick(again, 'list');
-      expect([rows(again), inColumns(again), kept('columns')]).toEqual([IN_ONE, false, undefined]);
+      expect([rows(again), inColumns(again), kept('mode.agenda')]).toEqual([
+        IN_ONE,
+        false,
+        undefined,
+      ]);
       again.remove();
       expect(inColumns(await mountAgain({}))).toBe(false);
     });
 
-    it('leaves the author’s columns for one, and never draws more than they allow', async () => {
+    it('leaves the author’s columns for one, and has them back', async () => {
       size.width = 1200;
       const card = await mount({ columns: 2 });
       await openMenu(card);
       expect(rows(card)).toEqual(IN_COLUMNS);
       const both = columns(card);
       await pick(card, 'list');
-      expect([rows(card), inColumns(card), kept('columns')]).toEqual([IN_ONE, false, 'false']);
-      await pick(card, 'list_columns');
+      expect([rows(card), inColumns(card), kept('mode.agenda')]).toEqual([IN_ONE, false, '"list"']);
+      await pick(card, 'column_list');
       expect([rows(card), columns(card)]).toEqual([IN_COLUMNS, both]);
-      // What the line says is no pick.
-      expect(kept('columns')).toBeUndefined();
+      // What the author says is no pick.
+      expect(kept('mode.agenda')).toBeUndefined();
     });
 
     it('comes and goes with the room alone, as the columns do', async () => {
       for (const list of [{}, { columns: 'auto' }]) {
-        Object.assign(size, { width: 560, height: 600, screen: 600 });
+        Object.assign(size, { width: 360, height: 600, screen: 600 });
         const card = await mount(list);
         const there = async (sized: Partial<typeof size>) => {
           Object.assign(size, sized);
           // As the card hears of its own size, or the probe of the screen's.
           controller(card)!.refit();
           await settle(card);
-          const offered = $(card, '[data-mode="list_columns"]') !== null;
+          const offered = $(card, '[data-mode="column_list"]') !== null;
           if ('columns' in list) expect(inColumns(card)).toBe(offered);
           return offered || missing(card)[0];
         };
-        const wider = 'Needs a wider card: List in Columns';
-        const taller = 'Needs a taller card: List in Columns';
+        const wider = 'Needs a wider card: Column List';
+        const taller = 'Needs a taller card: Column List';
         expect(await there({})).toBe(wider);
-        expect(await there({ width: 621 })).toBe(wider);
-        expect(await there({ width: 622 })).toBe(true);
-        expect(await there({ width: 594 })).toBe(true);
-        expect(await there({ width: 593 })).toBe(wider);
+        expect(await there({ width: 407 })).toBe(wider);
+        expect(await there({ width: 408 })).toBe(true);
+        expect(await there({ width: 380 })).toBe(true);
+        expect(await there({ width: 379 })).toBe(wider);
         expect(await there({ width: 960 })).toBe(true);
         expect(missing(card)).toEqual([]);
         expect(await there({ height: 390, screen: 390 })).toBe(taller);
@@ -445,7 +454,7 @@ describe('a card without the line', () => {
       async (list) => {
         // 335px without the button, 295 with it, on a card that has it for the columns alone.
         Object.assign(size, { height: 370, screen: 370, chrome: 35, button: 40 });
-        const agenda = { modes: ['list'], list };
+        const agenda = { modes: ['list', 'column_list'], list };
         const card = await mount(undefined, { agenda, views: ['agenda'] });
         const asked = vi.spyOn(card, 'requestUpdate');
         await redraw(card);
@@ -502,7 +511,7 @@ describe('a card without the line', () => {
       expect(rest).not.toEqual(home);
       await pick(card, 'list');
       expect(inColumns(card)).toBe(false);
-      await pick(card, 'list_columns');
+      await pick(card, 'column_list');
       expect(columns(card)).toEqual(rest);
       await turn(card, 0);
       expect(columns(card)).toEqual(home);
@@ -510,11 +519,11 @@ describe('a card without the line', () => {
 
     it('stands before the lanes, which List has again', async () => {
       const { profiles } = LANES;
-      for (const list of [{ lanes: true }, { lanes: true, columns: 'auto' }]) {
+      for (const list of [{ lanes: true }]) {
         const card = await mount(list, { profiles });
         await openMenu(card);
         expect([rows(card), lanesDrawn(card), lanesSwitch(card)]).toEqual([IN_ONE, true, 'true']);
-        await pick(card, 'list_columns');
+        await pick(card, 'column_list');
         expect([rows(card), inColumns(card), lanesDrawn(card)]).toEqual([IN_COLUMNS, true, false]);
         // No switch beside them, for lanes or for anything else.
         expect($(card, '.mode-switch')).toBeNull();
@@ -526,7 +535,7 @@ describe('a card without the line', () => {
         await pick(card, 'list');
         expect([rows(card), lanesDrawn(card), lanesSwitch(card)]).toEqual([IN_ONE, true, 'true']);
         // As its author starts it, so nothing is kept.
-        expect([kept('columns'), kept('lanes.list')]).toEqual([undefined, undefined]);
+        expect([kept('mode.agenda'), kept('lanes.list')]).toEqual([undefined, undefined]);
         card.remove();
       }
     });
@@ -564,9 +573,9 @@ describe('a card without the line', () => {
         card.remove();
         return { inTwo, inOne };
       };
-      // Beside 200px for the date and the arrows, 300 for the chips and 150 for the whole name.
-      expect(await drawn(650)).toEqual({ inTwo: [true, 'full'], inOne: [true, 'full'] });
-      expect(await drawn(649)).toEqual({ inTwo: [false, 'full'], inOne: [true, 'full'] });
+      // Beside 200px for the date and the arrows, 300 for the chips and 110 for the whole name.
+      expect(await drawn(610)).toEqual({ inTwo: [true, 'full'], inOne: [true, 'full'] });
+      expect(await drawn(609)).toEqual({ inTwo: [false, 'full'], inOne: [true, 'full'] });
     });
 
     /** What the menu says of columns on a card that opens in a mode, and what a pick of them draws. */
@@ -575,9 +584,9 @@ describe('a card without the line', () => {
       if (layout) card.layout = layout;
       await settle(card);
       await openMenu(card);
-      const offered = $(card, '[data-mode="list_columns"]') !== null;
-      const named = missing(card).some((note) => note!.includes('List in Columns'));
-      if (offered) await pick(card, 'list_columns');
+      const offered = $(card, '[data-mode="column_list"]') !== null;
+      const named = missing(card).some((note) => note!.includes('Column List'));
+      if (offered) await pick(card, 'column_list');
       const drawn = inColumns(card);
       card.remove();
       return { offered, named, drawn };
@@ -646,20 +655,20 @@ describe('a card without the line', () => {
       },
     );
 
-    it('goes by List’s own lines from another mode, not by that mode’s', async () => {
+    it('goes by its own lines and List’s from another mode, not by that mode’s', async () => {
       const summary = { max_height: '200px' };
       const card = await mount(undefined, { agenda: { mode: 'summary', summary } });
       await openMenu(card);
-      expect(rows(card)).toEqual(['list', 'list_columns']);
+      expect(rows(card)).toEqual(['list', 'column_list']);
     });
 
     it('says what was drawn, where a pick comes to one column after all', async () => {
       const card = await mount({}, { agenda: { mode: 'summary' } });
       await openMenu(card);
-      expect(rows(card)).toEqual(['list', 'list_columns']);
+      expect(rows(card)).toEqual(['list', 'column_list']);
       // The room goes with the pick, as a rule from outside can have it.
       Object.assign(size, { height: 300, screen: 300 });
-      await pick(card, 'list_columns');
+      await pick(card, 'column_list');
       expect(inColumns(card)).toBe(false);
       expect($(card, '.toolbar-range-text')!.textContent).toMatch(/^List, /);
     });
@@ -669,23 +678,23 @@ describe('a card without the line', () => {
       const card = await mount({}, { agenda: { day_cards: { min_day_width: 800 } } });
       await openMenu(card);
       expect(rows(card)).toEqual(['✓list']);
-      const both = ['Needs a wider card: Day Cards', 'Needs a taller card: List in Columns'];
+      const both = ['Needs a wider card: Day Cards', 'Needs a taller card: Column List'];
       expect(missing(card)).toEqual(both);
       // The menu is described by the two of them.
       const ids = $(card, '.mode-menu [role="menu"]')!.getAttribute('aria-describedby')!;
       expect(ids.split(' ').map((id) => $(card, `#${id}`)!.textContent)).toEqual(both);
     });
 
-    it('gives way to the lanes on a card too narrow for it', async () => {
+    it('gives way to List on a card too narrow for it, lanes and all', async () => {
       const card = await mount({ lanes: true }, { profiles: LANES.profiles });
       await openMenu(card);
-      await pick(card, 'list_columns');
-      size.width = 560;
-      card.fitToWidth(560);
+      await pick(card, 'column_list');
+      size.width = 360;
+      card.fitToWidth(360);
       controller(card)!.refit();
       await settle(card);
       expect([rows(card), lanesDrawn(card), lanesSwitch(card)]).toEqual([['✓list'], true, 'true']);
-      // Switched there, they are List's: List in Columns still waits for a wider card.
+      // Switched there, they are List's: Column List still waits for a wider card.
       await flipLanes(card);
       expect(lanesDrawn(card)).toBe(false);
       size.width = 960;
@@ -695,52 +704,46 @@ describe('a card without the line', () => {
       expect([rows(card), inColumns(card)]).toEqual([IN_COLUMNS, true]);
     });
 
-    it('is not what List comes to as its lanes are turned off', async () => {
-      const { profiles } = LANES;
-      const card = await mount({ lanes: true, columns: 'auto' }, { profiles });
+    it('is List’s row where the card is too narrow and offers no List, and back at once', async () => {
+      const card = await mount(undefined, {
+        agenda: { mode: 'column_list', modes: ['column_list', 'summary'] },
+      });
+      const resize = async (width: number) => {
+        size.width = width;
+        card.fitToWidth(width);
+        controller(card)?.refit();
+        await settle(card);
+      };
+      await resize(360);
       await openMenu(card);
-      await flipLanes(card);
-      expect([rows(card), inColumns(card), lanesSwitch(card)]).toEqual([IN_ONE, false, 'false']);
-      expect([kept('columns'), kept('lanes.list')]).toEqual(['false', 'false']);
-      await flipLanes(card);
-      expect([rows(card), lanesDrawn(card)]).toEqual([IN_ONE, true]);
-      expect([kept('columns'), kept('lanes.list')]).toEqual([undefined, undefined]);
+      expect(rows(card)).toEqual(['✓list']);
+      await pick(card, 'summary');
+      expect(rows(card)).toEqual(['list']);
+      await pick(card, 'list');
+      expect(rows(card)).toEqual(['✓list']);
+      // The row it is becomes Column List's, and keeps the focus it has.
+      const row = $(card, '[data-mode="list"]')!;
+      row.focus();
+      await resize(960);
+      expect([rows(card), inColumns(card)]).toEqual([['✓column_list'], true]);
+      expect(row.dataset.mode).toBe('column_list');
+      expect(card.shadowRoot!.activeElement).toBe(row);
     });
 
-    it.each<[name: string, list: object, chosen: object, drawn: 'columns' | 'lanes' | 'list']>([
-      ['on', {}, { columns: true }, 'columns'],
-      ['on, under lanes', {}, { columns: true, 'lanes.list': true }, 'lanes'],
-      ['on, under the author’s lanes', { lanes: true }, { columns: true }, 'lanes'],
-      ['on, their lanes off', { lanes: true }, { columns: true, 'lanes.list': false }, 'columns'],
-      ['off', { columns: 'auto' }, { columns: false }, 'list'],
-      ['off, under lanes', { columns: 'auto' }, { columns: false, 'lanes.list': true }, 'lanes'],
-    ])('draws what the switch before it left on a device: %s', async (_, list, chosen, drawn) => {
-      const { profiles } = LANES;
-      const card = await mount(list, { profiles });
-      // Any choice, for the record to put these in.
+    it('is List, whatever a test build kept of its columns on a device', async () => {
+      const card = await mount({});
+      // Any choice, for the record to put this one in.
       await openMenu(card);
       await pick(card, 'day_cards');
       card.remove();
       for (const [key, text] of Object.entries({ ...localStorage })) {
-        const put = (value: unknown): unknown => {
-          if (typeof value !== 'object' || value === null) return value;
-          if ('mode.agenda' in value) {
-            return Object.fromEntries(Object.entries(chosen).map(([k, v]) => [k, { value: v }]));
-          }
-          return Array.isArray(value)
-            ? value.map(put)
-            : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, put(v)]));
-        };
-        localStorage.setItem(key, JSON.stringify(put(JSON.parse(text as string))));
+        const now = (text as string).split('"mode.agenda"').join('"columns"');
+        localStorage.setItem(key, now.split('"day_cards"').join('"picked"'));
       }
-      const again = await mountAgain(list, { profiles });
+      const again = await mountAgain({});
       again.fitToWidth(size.width);
       await settle(again);
-      expect([inColumns(again), lanesDrawn(again)]).toEqual([
-        drawn === 'columns',
-        drawn === 'lanes',
-      ]);
-      expect(rows(again)).toEqual(drawn === 'columns' ? IN_COLUMNS : IN_ONE);
+      expect(rows(again)).toEqual(IN_ONE);
     });
 
     it.each(['day_cards', 'summary'])(
@@ -756,32 +759,26 @@ describe('a card without the line', () => {
         $(card, 'dialog.mode-menu')!.dispatchEvent(new Event('close'));
         await openMenu(card);
         expect(rows(card)).toEqual(['list']);
-        expect(missing(card)).toEqual(['Needs a taller card: List in Columns']);
+        expect(missing(card)).toEqual(['Needs a taller card: Column List']);
         Object.assign(size, { height: 600, screen: 600 });
         controller(card)!.refit();
         await settle(card);
-        await pick(card, 'list_columns');
+        await pick(card, 'column_list');
         expect([rows(card), inColumns(card)]).toEqual([IN_COLUMNS, true]);
       },
     );
 
     it.each([
-      ['a card too narrow for two', {}, {}, { width: 560 }],
+      ['a card too narrow for them', {}, {}, { width: 360 }],
       ['a card too low for them', {}, {}, { height: 300, screen: 300 }],
-      ['one column asked for', { columns: 1 }, {}, {}],
-      [
-        'List left out of the modes',
-        undefined,
-        { agenda: { modes: ['day_cards', 'summary'] } },
-        {},
-      ],
+      ['it left out of the modes', undefined, { agenda: { modes: ['list', 'summary'] } }, {}],
     ])('is not there with %s', async (_name, list, more, sized) => {
       Object.assign(size, sized);
       const low = 'height' in sized && { card_height: '300px' };
       const card = await mount(list, { ...more, ...low });
       await openMenu(card);
-      expect($(card, '[data-mode="list_columns"]')).toBeNull();
-      const named = missing(card).some((note) => note!.includes('List in Columns'));
+      expect($(card, '[data-mode="column_list"]')).toBeNull();
+      const named = missing(card).some((note) => note!.includes('Column List'));
       expect(named).toBe(Object.keys(sized).length > 0);
     });
   });
@@ -796,6 +793,7 @@ describe('a card without the line', () => {
 
 describe('the columns', () => {
   it('are filled to their end, one after the other, as low as all of it fits', async () => {
+    size.column = '300px';
     const card = await mount();
     expect(columns(card)).toEqual(['17:4', '18:3 19:2', '20:3']);
     expect($(card, 'ha-card')!.className).toContain('list-in-columns');
@@ -803,32 +801,40 @@ describe('the columns', () => {
     expect($(card, '.list-foot')).toBeNull();
   });
 
-  it('leave the width of a column nothing goes into to the others', async () => {
-    // Three have the room, and two items make one column of 400px.
+  it('leave a date and its events room beside each other, whatever is written', async () => {
+    for (const least of ['1px', '159px']) {
+      size.column = least;
+      expect($(await mount(), '.list-part')!.style.width).toBe('160px');
+    }
+    size.column = '180px';
+    expect($(await mount(), '.list-part')!.style.width).toBe('180px');
+  });
+
+  it('are of one width, however few there are and however wide the card is', async () => {
+    const width = async () => $(await mount(), '.list-part')!.style.width;
     june = { 17: 2 };
-    const card = await mount();
-    expect(columns(card)).toEqual(['17:2']);
-    expect($(card, '.list-part')!.style.width).toBe('400px');
+    expect(await width()).toBe('436px');
     june = { 17: 4, 18: 4, 19: 4 };
-    expect($(await mount(), '.list-part')!.style.width).toBe('301px');
+    size.width = 1400;
+    expect(await width()).toBe('436px');
+    // But never wider than the card, less what it keeps clear.
+    size.width = 400;
+    expect(await width()).toBe('376px');
   });
 
   it('are filled one after the other in a height that is set, down one alone too', async () => {
     size.height = 600;
+    size.column = '300px';
     const set = { columns: 'auto', card_height: '600px' };
     expect(columns(await mount(set))).toEqual(['17:4 18:3 19:2', '20:3']);
     june = { 17: 4, 18: 3 };
     expect(columns(await mount(set))).toEqual(['17:4 18:3']);
   });
 
-  it('are no more than the author allows', async () => {
-    expect(columns(await mount({ columns: 2 }))).toEqual(['17:4 18:3', '19:2 20:3']);
-  });
-
-  it('need the wide line, and 320px of height, or 304 to stay', async () => {
-    size.width = 593;
+  it('need 380px, and 320px of height, or 304 to stay', async () => {
+    size.width = 379;
     expect(beside(await mount())).toBe(false);
-    size.width = 594;
+    size.width = 380;
     expect(beside(await mount())).toBe(true);
     size.screen = 419;
     expect(beside(await mount())).toBe(false);
@@ -911,6 +917,7 @@ describe('the columns', () => {
       'min-height': '25px',
       'margin-bottom': '-24px',
     });
+    size.column = '300px';
     const card = await mount();
     const ends = all(card, '.list-part').map((part) => part.classList.contains('ends-column'));
     expect(ends).toEqual([true, false, true, true]);
@@ -997,6 +1004,27 @@ describe('the columns', () => {
     }
   });
 
+  it('stay in a card a neighbor or a box of a fixed height stretches past its few days', async () => {
+    // 1100px of card around 120px of days: what is left empty is no toolbar's.
+    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (this.localName === 'ha-card') return 1100;
+        if (this.classList.contains('content-container')) return 120;
+        return height.get!.call(this) as number;
+      },
+    });
+    const box = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const isDays = this.matches('.content-container');
+      if (!isDays && !this.querySelector('.content-container')) return box.call(this);
+      return { top: 0, bottom: isDays ? 220 : 1100, height: isDays ? 120 : 1100 } as DOMRect;
+    };
+    const card = await mount({ columns: 'auto', scroll: 'off' });
+    expect(beside(card)).toBe(true);
+  });
+
   it('are given up for good where a height from outside has each form read itself', async () => {
     // As `height` on the card in someone's own CSS leaves it: the area is as tall as what it holds.
     const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;
@@ -1024,18 +1052,20 @@ describe('the columns', () => {
 });
 
 describe('the card’s height', () => {
-  const heights = { columns: 'auto', card_height: '500px', narrow_card_height: '300px' };
   const height = (card: CardUnderTest) => $(card, 'ha-card')!.style.height;
 
-  it('is narrow_card_height in one column, and card_height in several', async () => {
-    const card = await mount(heights);
+  it('is List’s in one column, and its own in several', async () => {
+    const agenda = {
+      mode: 'column_list',
+      list: { card_height: '300px' },
+      column_list: { card_height: '500px', scroll: 'off' },
+    };
+    const card = await mount(undefined, { agenda });
     expect(height(card)).toBe('500px');
-    size.width = 500;
+    size.width = 370;
     await redraw(card);
     expect(height(card)).toBe('300px');
-    // On a card that never draws columns too, since it is a list of one.
-    expect(height(await mount({ ...heights, columns: 1 }))).toBe('300px');
-    // And card_height in both where the narrow one is not written.
+    // List's in both where Column List has none.
     expect(height(await mount({ columns: 'auto', card_height: '500px' }))).toBe('500px');
   });
 
@@ -1066,7 +1096,7 @@ describe('the card’s height', () => {
     card.layout = 'panel';
     await redraw(card);
     expect(height(card)).toBe('calc(100svh - var(--header-height, 56px))');
-    const written = await mount(heights);
+    const written = await mount({ columns: 'auto', card_height: '500px' });
     written.layout = 'panel';
     await redraw(written);
     expect(height(written)).toBe('500px');
@@ -1098,7 +1128,7 @@ describe('to-dos', () => {
     const drawn = titles(card);
     expect(drawn).toHaveLength(14);
     expect(new Set(drawn).size).toBe(14);
-    size.width = 500;
+    size.width = 370;
     await redraw(card);
     expect(beside(card)).toBe(false);
     expect(titles(card)).toEqual(drawn);
@@ -1118,42 +1148,29 @@ describe('to-dos', () => {
     expect(opened.mock.calls[0][0].detail.dialogParams.entry.summary).toBe('Camp @900');
   });
 
-  it('open no sidebar by themselves where it would take the columns', async () => {
-    const open = (card: CardUnderTest) => $(card, '.todo-sidebar') !== null;
-    const wide = await mount({ columns: 'auto' }, people);
-    await loaded(wide);
-    expect(open(wide)).toBe(true);
-    size.width = 768;
-    const narrow = await mount({ columns: 'auto' }, people);
-    await loaded(narrow);
-    expect(open(narrow)).toBe(false);
-    expect(beside(narrow)).toBe(true);
-    // A list of one column has none to lose.
-    const one = await mount({ columns: 1 }, people);
-    await loaded(one);
-    expect(open(one)).toBe(true);
-  });
-
   it.each([{}, { columns: 2 }])(
     'keep a height that holds them as the lists open and close (%j)',
     async (list) => {
-      const row = (card: CardUnderTest) => $(card, '[data-mode="list_columns"]') !== null;
+      const row = (card: CardUnderTest) => $(card, '[data-mode="column_list"]') !== null;
       const columnsDrawn = (card: CardUnderTest) => $(card, '.list-columns.beside') !== null;
       size.width = 768;
-      const card = await mount(list, { ...people, todos: { sidebar: 'closed' } });
+      const card = await mount(list, {
+        ...people,
+        todos: { sidebar: 'closed' },
+      });
       await loaded(card);
       const written = 'columns' in list;
       // Less than they need to begin with, and more than they need to stay.
       Object.assign(size, { height: 410, screen: 410 });
       await redraw(card);
       expect([row(card), columnsDrawn(card)]).toEqual([true, written]);
-      for (const open of [true, false]) {
+      for (let press = 0; press < 2; press++) {
         $(card, '.todos-button')!.click();
         await redraw(card);
         await redraw(card);
-        expect([row(card), columnsDrawn(card)]).toEqual([true, written && !open]);
+        expect([row(card), columnsDrawn(card)]).toEqual([true, written]);
       }
-      await pick(card, 'list_columns');
+      await pick(card, 'column_list');
       expect(columnsDrawn(card)).toBe(true);
       // Given up for want of height, they wait for the height that begins them.
       Object.assign(size, { height: 400, screen: 400 });
@@ -1165,28 +1182,21 @@ describe('to-dos', () => {
     },
   );
 
-  it('are offered beside a sidebar that opens by itself, which gives way to them', async () => {
+  it('stand beside a sidebar that opens by itself, and are offered there', async () => {
     const open = (card: CardUnderTest) => $(card, '.todo-sidebar') !== null;
     const row = (card: CardUnderTest) =>
-      $(card, '[data-mode="list_columns"]')?.getAttribute('aria-checked');
+      $(card, '[data-mode="column_list"]')?.getAttribute('aria-checked');
     size.width = 768;
     const card = await mount({}, people);
     await loaded(card);
-    // It leaves the days no room for two columns, and would leave them all of the card.
     expect([open(card), row(card)]).toEqual([true, 'false']);
-    await pick(card, 'list_columns');
-    expect([open(card), row(card), beside(card)]).toEqual([false, 'true', true]);
-    await pick(card, 'list');
-    expect([open(card), row(card)]).toEqual([true, 'false']);
+    await pick(card, 'column_list');
+    expect([open(card), row(card), beside(card)]).toEqual([true, 'true', true]);
     card.remove();
-    // One its author keeps open closes for them as well, and stays closed until ◧ is pressed.
-    const kept = await mount({}, { ...people, todos: { sidebar: 'open' } });
+    // One its author keeps open leaves them their room as well.
+    const kept = await mount({ columns: 'auto' }, { ...people, todos: { sidebar: 'open' } });
     await loaded(kept);
-    expect([open(kept), row(kept)]).toEqual([true, 'false']);
-    await pick(kept, 'list_columns');
-    expect([open(kept), row(kept), beside(kept)]).toEqual([false, 'true', true]);
-    await pick(kept, 'list');
-    expect(open(kept)).toBe(false);
+    expect([open(kept), beside(kept)]).toEqual([true, true]);
     kept.remove();
     // Where closing them would not do, the menu names what is missing.
     Object.assign(size, { height: 300, screen: 300 });
@@ -1196,10 +1206,10 @@ describe('to-dos', () => {
     expect([open(low), row(low), missing]).toEqual([
       true,
       undefined,
-      ['Needs a taller card: List in Columns'],
+      ['Needs a taller card: Column List'],
     ]);
     low.remove();
-    // Nor on one the lists leave the width.
+    // Nor on one with width to spare.
     size.width = 1200;
     const wide = await mount({}, { ...people, todos: { sidebar: 'open' } });
     await loaded(wide);
@@ -1356,6 +1366,19 @@ describe('paging', () => {
     expect(area(card).scrollLeft).toBe(STEP);
   });
 
+  it('goes on with the first day cut off by a card grown a scroll bar narrower', async () => {
+    june = { 17: 9, 18: 9, 19: 9, 20: 9, 21: 9 };
+    // Three of 260px need 8 + 3 * 260 + 2 * 16.
+    Object.assign(size, { column: '260px', width: 820 });
+    const card = await mount();
+    size.width = 805;
+    card.fitToWidth(805);
+    controller(card)!.refit();
+    await settle(card);
+    await turn(card, 2);
+    expect(page(card)).toBe('2026-06-19');
+  });
+
   it('turns to the next window once this one’s end is in view', async () => {
     const card = await mount();
     await turn(card, 2);
@@ -1403,13 +1426,14 @@ describe('paging', () => {
 
   it('counts what is in view at the width the card has, told of it or not', async () => {
     june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    size.column = '300px';
     const card = await mount();
     expect(controller(card)!._layout!.inView).toBe(3);
     size.width = 700;
     await turn(card, 2);
     expect(page(card)).toBe('2026-06-19');
     // And one too narrow for columns turns its whole page.
-    size.width = 500;
+    size.width = 370;
     await turn(card, 2);
     expect(page(card)).toBe('2026-06-23');
   });
@@ -1449,7 +1473,7 @@ describe('paging', () => {
     vi.setSystemTime(NOW);
 
     const narrow = await inside();
-    size.width = 500;
+    size.width = 370;
     await redraw(narrow);
     expect(columns(narrow)).toEqual(['17:24 18:24 19:1']);
     size.width = 960;
@@ -1671,7 +1695,7 @@ describe('paging', () => {
       const release = hold(card);
       await turn(card, 2);
       await turn(card, 2);
-      size.width = 560;
+      size.width = 360;
       await redraw(card);
       await release();
       expect(page(card)).toBe('2026-06-23');
@@ -1848,7 +1872,8 @@ describe('reading on', () => {
       from,
       from + 1 + chance(3),
     ]);
-    Object.assign(size, { width: 594 + chance(900), screen: 440 + chance(320) });
+    const [width, column] = [380 + chance(1100), `${200 + chance(300)}px`];
+    Object.assign(size, { width, column, screen: 440 + chance(320) });
     const kind = seed % 6;
     return {
       days,
@@ -1977,7 +2002,7 @@ describe('from columns to one and back', () => {
     const card = await mount({ columns: 2 });
     await press(card, 'End');
     expect(down(card, '19-0')).toBe(100);
-    size.width = 560;
+    size.width = 360;
     await redraw(card);
     expect(beside(card)).toBe(false);
     expect(down(card, '19-0')).toBe(100);
@@ -1994,12 +2019,13 @@ describe('from columns to one and back', () => {
     // Low enough that the row read leaves it on the way up to the toolbar.
     vi.stubGlobal('innerHeight', 520);
     june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    size.column = '300px';
     const card = await mount({}, { profiles: LANES.profiles });
     card.fitToWidth(size.width);
     await settle(card);
     $(card, '.mode-button[aria-haspopup]')!.click();
     await settle(card);
-    await pick(card, 'list_columns');
+    await pick(card, 'column_list');
     await press(card, 'End');
     // Three fit, so the second day is the first in view.
     const { scrollLeft } = area(card);
@@ -2014,7 +2040,7 @@ describe('from columns to one and back', () => {
     expect(card.shadowRoot!.activeElement?.closest('tr')?.textContent).toContain('18-0');
     // Back up to the toolbar, to have them again.
     size.scrolled = 0;
-    await pick(card, 'list_columns');
+    await pick(card, 'column_list');
     expect(area(card).scrollLeft).toBe(scrollLeft);
   });
 
@@ -2095,7 +2121,7 @@ describe('from columns to one and back', () => {
     screen();
     june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2 });
-    size.width = 560;
+    size.width = 360;
     await redraw(card);
     size.scrolled = 100 + 20 * 50;
     size.width = 960;
@@ -2302,7 +2328,7 @@ describe('what stays as the columns move', () => {
       .focus();
     const title = focused();
     expect(title).toContain('17-10');
-    size.width = 500;
+    size.width = 370;
     await redraw(card);
     expect(beside(card)).toBe(false);
     expect(focused()).toBe(title);
@@ -2315,7 +2341,7 @@ describe('what stays as the columns move', () => {
   it('is a whole day’s own element', async () => {
     const card = await mount();
     const tables = all(card, '.day-table');
-    size.width = 500;
+    size.width = 370;
     await redraw(card);
     expect(beside(card)).toBe(false);
     expect(all(card, '.day-table')).toEqual(tables);

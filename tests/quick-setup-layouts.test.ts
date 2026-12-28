@@ -69,14 +69,14 @@ describe('what a wide card opens in', () => {
       return `${id}: ${layout} · ${mode}`;
     });
     expect(starts).toEqual([
-      'simple_agenda: agenda · list',
+      'simple_agenda: agenda · column_list',
       'family_hub: time_grid · days',
       'team_and_todos: agenda · day_cards',
       'year_on_the_wall: year · planner',
-      'small_card_big_picture: agenda · list',
-      'now_and_next: agenda · list',
-      'birthdays_and_holidays: agenda · list',
-      'house_log: agenda · list',
+      'small_card_big_picture: agenda · column_list',
+      'now_and_next: agenda · column_list',
+      'birthdays_and_holidays: agenda · column_list',
+      'house_log: agenda · column_list',
     ]);
   });
 
@@ -97,7 +97,7 @@ describe('what a wide card opens in', () => {
 
     const cards = written(CARD, 'simple_agenda', (answers) => ({ ...answers, mode: 'day_cards' }));
     expect(cards).not.toHaveProperty('view');
-    expect(cards.agenda).toEqual({ mode: 'day_cards', list: { columns: 'auto' } });
+    expect(cards.agenda).toEqual({ mode: 'day_cards' });
 
     const agenda = written(CARD, 'family_hub', (answers, opening) =>
       withLayout(opening, answers, 'agenda'),
@@ -129,8 +129,8 @@ describe('every start a story can be given', () => {
         const answers = withLayout(opening, initialAnswers(opening, id, {}), layout);
         return modesToOpenIn(opening, answers).map((mode) => ({ ...answers, mode }));
       });
-      // Three of Agenda's, Grid's two, three of Month's and three of Year's.
-      expect(starts).toHaveLength(11);
+      // Four of Agenda's, Grid's two, three of Month's and three of Year's.
+      expect(starts).toHaveLength(12);
       for (const answers of starts) {
         const yaml = Profiles.toNested(buildQuickSetupConfig(opening, answers));
         const at = `${answers.layout} ${answers.mode}`;
@@ -159,13 +159,17 @@ describe('a wall', () => {
     },
   };
 
-  it('reads in order where the Family Hub opens in List, and compares days in Day Cards', () => {
-    const agenda = (mode: 'list' | 'day_cards') =>
+  it('reads the whole week where the Family Hub opens in Column List, and compares days in Day Cards', () => {
+    const agenda = (mode: 'list' | 'column_list' | 'day_cards') =>
       written(CARD, 'family_hub', (answers, opening) => ({
         ...withLayout(opening, answers, 'agenda'),
         mode,
       })).agenda as Raw;
-    expect(agenda('list').list).toEqual({ columns: 'auto', lanes: false });
+    expect(agenda('column_list')).toMatchObject({
+      list: { days_to_show: 3 },
+      column_list: { days_to_show: 7 },
+    });
+    expect(agenda('list')).not.toHaveProperty('column_list');
     expect(agenda('day_cards')).toMatchObject({ lanes: true, list: { days_to_show: 3 } });
     // The card's own seven days.
     expect(written(CARD, 'family_hub').days_to_show).toBe(7);

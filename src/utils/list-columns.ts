@@ -12,37 +12,19 @@
  * DOM-free, and it changes nothing it is given.
  */
 
+import { type WideLine, wideLineFrom } from './wide-line';
+
 /** Between two columns, in CSS pixels, the rule in its middle. */
 export const COLUMN_GAP = 16;
 
 /**
- * How much of the next column shows where the columns scroll, up to the card's edge, in CSS pixels;
- * up to one more for each column in view, whose widths are whole.
+ * The narrowest calendar that has columns: one, and about a third of the next, which says that they go
+ * on. Under it a plain List has more of the width.
  */
-export const COLUMN_PEEK = 48;
-
-/**
- * The width no column goes past: with more room there is one more, which leaves each at least 250px.
- */
-export const COLUMN_MAX = 400;
-
-/** How far under the width a column came in at the card keeps it, so a scroll bar never flips it. */
-const COUNT_HOLD = 16;
+export const COLUMNS_LINE: WideLine = wideLineFrom(380);
 
 /** Kept free under every column where they scroll, for the line saying that a day goes on. */
 export const COLUMN_FOOT = 18;
-
-/**
- * The most columns `agenda.list.columns` allows.
- *
- * @param value - The option as written
- * @returns 1 to 4, no limit for `auto`, or undefined where nothing usable is written
- */
-export function columnsLimit(value: unknown): number | undefined {
-  if (value === 'auto') return Infinity;
-  const count = typeof value === 'string' ? Number(value) : value;
-  return typeof count === 'number' && [1, 2, 3, 4].includes(count) ? count : undefined;
-}
 
 /** The columns' own box: how wide it is, and what it keeps clear at each end. */
 export interface ColumnsBox {
@@ -51,52 +33,19 @@ export interface ColumnsBox {
   readonly end: number;
 }
 
-/** What one count of columns leaves each. */
-export interface ColumnFit {
-  readonly count: number;
-  readonly width: number;
-}
-
-function widthOf(box: ColumnsBox, count: number, scrolls: boolean): number {
-  const gaps = scrolls ? count * COLUMN_GAP + COLUMN_PEEK : (count - 1) * COLUMN_GAP + box.end;
-  return (box.width - box.start - gaps) / count;
-}
-
 /**
- * How many columns stand in a box, and how wide: the fewest that keep each within
- * {@link COLUMN_MAX}, at least two. Width no column can take stays at the inline end.
+ * How many columns stand whole in a box. They are all of one width, which no box changes: what is left
+ * beside them shows as much of the next as it holds, or stays free. One counted that is cut would be
+ * paged over with its end unread, so no count is kept for a box that shrank.
  *
  * @param box - The box
- * @param scrolls - Whether they scroll sideways, and so show {@link COLUMN_PEEK} of the next
- * @param most - The most the author allows
- * @param held - How many it draws now, or 0; kept a little under the width it came in at
- * @returns The count and the width
+ * @param width - A column's width
+ * @returns The count, at least one
  */
-export function fitColumns(box: ColumnsBox, scrolls: boolean, most: number, held = 0): ColumnFit {
-  const fewest = (width: number): number => {
-    const at = { ...box, width };
-    let count = 2;
-    while (count < most && widthOf(at, count, scrolls) > COLUMN_MAX) count += 1;
-    return count;
-  };
-  const now = fewest(box.width);
-  const count = held > now ? Math.min(held, fewest(box.width + COUNT_HOLD)) : now;
-  return { count, width: columnWidth(box, count, scrolls) };
-}
-
-/**
- * How wide each of a number of columns is. Where they scroll they share all there is, so that the
- * next one always shows about as much as {@link COLUMN_PEEK} says: an author who allows fewer than would
- * fit then has them wider than {@link COLUMN_MAX}.
- *
- * @param box - Their box
- * @param count - How many
- * @param scrolls - Whether they scroll sideways
- * @returns The width, in whole pixels so that no text is drawn between two
- */
-export function columnWidth(box: ColumnsBox, count: number, scrolls: boolean): number {
-  const width = widthOf(box, count, scrolls);
-  return Math.floor(scrolls ? width : Math.min(COLUMN_MAX, width));
+export function columnsIn(box: ColumnsBox, width: number): number {
+  // The last one may take the room kept at the end, where a box is just too narrow for both.
+  const room = box.width - box.start;
+  return Math.max(1, Math.floor((room + COLUMN_GAP) / (width + COLUMN_GAP)));
 }
 
 /** One day's heights at the columns' width, in CSS pixels. */

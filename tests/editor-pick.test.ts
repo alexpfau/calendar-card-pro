@@ -583,6 +583,36 @@ describe('Pick From Preview', () => {
     }
   });
 
+  it('opens a Column List’s title in Column List, where its size is List’s or its own', async () => {
+    const own = (agenda: Record<string, unknown>) => ({
+      ...CONFIG,
+      view: 'agenda',
+      config_version: 8,
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+      entities: undefined,
+      agenda: { mode: 'column_list', event_font_size: '15px', ...agenda },
+    });
+    const size = { event_font_size: '18px' };
+    for (const [agenda, title] of [
+      [{ list: size }, 'Event Appearance · Column List'],
+      [{ column_list: size }, 'Event Appearance · Column List'],
+      [{ day_cards: size }, 'Event Appearance'],
+    ] as const) {
+      const { editor, card } = await dialog({ card: own(agenda), editor: own(agenda) });
+      pickButton(editor)!.click();
+      await settle(editor, card);
+      // Without a width, the test's card has given way to List.
+      const { config } = card as unknown as { config: { list: object } };
+      const drawn = { ...config, list: { ...config.list, mode: 'column_list' } };
+      Object.defineProperty(card, 'config', { get: () => drawn, configurable: true });
+      fire(card.shadowRoot!.querySelector('.event-title')!, 'click');
+      await settle(editor, card);
+      expect(text($(editor, '.page-title'))).toBe(title);
+      document.body.replaceChildren();
+      vi.restoreAllMocks();
+    }
+  });
+
   it('switches to Grid for a part only Grid’s scope holds, and says so', async () => {
     const { editor, card } = await dialog({ card: { ...CONFIG, view: 'grid' } });
     pickButton(editor)!.click();

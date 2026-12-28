@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 251816 5cfbb96b41eb6cd7
+      #adopted 251660 e6a19aef4dcaf224
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -2439,7 +2439,7 @@ todos: policy and lock: dom 1, activity 1
     #shadow-root
       #adopted 6807 71678ef25d0bc473
       #adopted 1617 1289ff5a29fb5f1c
-      #adopted 251816 5cfbb96b41eb6cd7
+      #adopted 251660 e6a19aef4dcaf224
       #adopted 4014 e7254b92a0ac6805
       #adopted 17480 d818a60ac6fa884b
       #comment ""
@@ -2868,7 +2868,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 251816 5cfbb96b41eb6cd7
+      #adopted 251660 e6a19aef4dcaf224
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -3866,7 +3866,7 @@ todos: policy and lock: dom 1, activity 1
                   #comment ""
                   <div class="mode-note" id="mode-menu-missing">
                     #comment "?lit$#$"
-                    #text "Needs a wider card: List in Columns"
+                    #text "Needs a wider card: Column List"
                   #comment ""
                   #text "\n      "
                   <span class="toolbar-range-text" role="status">

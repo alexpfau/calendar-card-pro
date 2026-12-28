@@ -221,13 +221,15 @@ import * as LanguageCodes from '../../translations/language-codes';
 import { configuredCalendarName } from '../../utils/calendar-names';
 import * as EntityColors from '../../utils/entity-colors';
 import * as Helpers from '../../utils/helpers';
-import { columnsLimit } from '../../utils/list-columns';
 import * as Logger from '../../utils/logger';
 import * as PersonPictures from '../../utils/person-pictures';
 import * as TemplateValues from '../../utils/template-values';
 import * as Templates from '../../utils/templates';
 import { filterMatchOf } from '../../utils/word-match';
 import * as ZoneLoader from '../../utils/zone-loader';
+
+/** Agenda's Column List, whose columns can scroll on past Days To Show. */
+const COLUMN_LIST = { layout: 'agenda', mode: 'column_list' } as const;
 
 /** The avatar's own stylesheet, shared with the card and `todos.js` (`todos/avatar.ts`). */
 const PROFILE_AVATAR_STYLES = avatarStyles(css);
@@ -3202,9 +3204,9 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * The mode whose lines a picked part is drawn by, where its page has one: the mode drawn where it sets
-   * one of the part's settings for itself, or in Agenda most of what the card says
-   * (`layout-lines.ts` › `homeMode`). A change for all of the layout would leave the part as it is in
-   * the first.
+   * one of the part's settings for itself or takes one from another mode, as Column List does from List,
+   * or in Agenda most of what the card says (`layout-lines.ts` › `homeMode`). A change for all of the
+   * layout would leave the part as it is in the first two.
    *
    * @param drawn - The mode that draws it
    * @param target - Where it opens
@@ -3219,7 +3221,14 @@ export class CalendarCardProEditor extends LitElement {
       ({ field, edited }) =>
         edited?.layout === drawn.layout && edited.mode === drawn.mode && ids.includes(field!),
     );
-    if (isSet) return drawn.mode;
+    const workspace = Modes.workspaceOf(drawn);
+    const { fields } = universeIndex('en', workspace);
+    const { raw } = this._seen(drawn);
+    const takes = ids.some((id) => {
+      const field = fields.get(id);
+      return field !== undefined && Plan.likeStored(field, { raw, workspace }).like !== undefined;
+    });
+    if (isSet || takes) return drawn.mode;
     return drawn.layout === 'agenda'
       ? LayoutLines.homeMode(this._rawConfig, drawn.mode)
       : undefined;
@@ -8460,23 +8469,25 @@ export class CalendarCardProEditor extends LitElement {
     // What another layout opens in and offers at full size, in that layout's words.
     const said = FullSize.fullSizeModeWords(line, t);
     if (said) return said;
+    const own = line.text.slice(`${FullSize.FULL_SIZE_KEY}.`.length);
+    const place = by.place ?? Audit.columnListPlace(own);
+    const id = by.field ?? (place && Audit.agendaField(own.split('.').slice(2).join('.')));
     const field =
-      by.field === undefined
+      id === undefined
         ? undefined
         : (universeIndex(
             ctx.language,
             by.view === undefined || by.view === 'agenda' ? 'shared' : by.view,
-          ).fields.get(by.field) ?? Audit.anyField(by.field, ctx.language));
-    const own = line.text.slice(`${FullSize.FULL_SIZE_KEY}.`.length);
+          ).fields.get(id) ?? Audit.anyField(id, ctx.language));
     const name = field === undefined ? own : fieldLabel(field, ctx.language);
     const label =
-      by.view === undefined || field === undefined
+      (by.view === undefined && place === undefined) || field === undefined
         ? name
         : t('audit.in_layout', {
             label: name,
             layout:
-              by.place !== undefined
-                ? this._modeName(by.place, ctx)
+              place !== undefined
+                ? this._modeName(place, ctx)
                 : by.mode !== undefined
                   ? this._monthModeName(by.mode, ctx)
                   : t(`view.option.${by.view}.label`),
@@ -11159,12 +11170,7 @@ export class CalendarCardProEditor extends LitElement {
       choices,
       one: place !== undefined,
     })}${ModeBar.modeLine(
-      place === undefined
-        ? t('modes.all_help')
-        : t(this._isHome(place) ? 'modes.home_help' : 'modes.one_help', {
-            mode: this._modeName(place, ctx),
-            layout,
-          }),
+      place === undefined ? t('modes.all_help') : this._modeHelp(place, layout, ctx),
       place === undefined
         ? undefined
         : {
@@ -11175,6 +11181,18 @@ export class CalendarCardProEditor extends LitElement {
             },
           },
     )}`;
+  }
+
+  /** What a change on one mode's page applies in, and why the page opened on that mode if it did by itself. */
+  private _modeHelp(place: Place, layout: string, ctx: SchemaCtx): string {
+    const t = this._t(ctx);
+    const mode = this._modeName(place, ctx);
+    const taker = LayoutLines.takerOf(this._rawConfig, place);
+    const scope =
+      taker === undefined
+        ? t('modes.one_help', { mode })
+        : t('modes.like_help', { mode, other: this._modeName(taker, ctx) });
+    return this._isHome(place) ? t('modes.home_help', { scope, mode, layout }) : scope;
   }
 
   /**
@@ -11417,8 +11435,8 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Under Days To Show, that List in Columns doesn't go by it, on a card whose List has columns that
-   * scroll on.
+   * Under Days To Show, that Column List doesn't go by it where it scrolls on: on its own page, and on
+   * Agenda's of a card that opens in it.
    *
    * @param ctx - Schema context
    * @returns The line, or nothing
@@ -11427,17 +11445,26 @@ export class CalendarCardProEditor extends LitElement {
     const { workspace = ctx.view, place } = ctx;
     const scope = Workspace.scopeOf(workspace);
     if (scope !== 'agenda' && scope !== 'shared') return nothing;
-    if (place && (this._onlyApart || !Modes.readsLine('columns', place))) return nothing;
-    const config = LayoutLines.drawn(this._config!);
+    if (place && (this._onlyApart || place.mode !== COLUMN_LIST.mode)) return nothing;
+    if (!place && LayoutLines.opensIn('agenda', this._rawConfig!) !== COLUMN_LIST.mode) {
+      return nothing;
+    }
+    const config = LayoutLines.asDrawn(
+      this._config as unknown as Record<string, unknown>,
+      COLUMN_LIST,
+    ) as unknown as Types.Config;
     const { show, navigation } = Config.resolveToolbar(config);
     const endless =
-      (columnsLimit(config.list?.columns) ?? 1) > 1 &&
       ViewConfig.listScroll(config.list?.scroll) === 'auto' &&
       show &&
       navigation &&
       !ViewConfig.listKeepsPages(ViewConfig.resolveEffectiveConfig(config, 'list'));
     if (!endless) return nothing;
-    return PageView.pageLine(this._string(ctx, 'hint.endless_columns'));
+    return PageView.pageLine(
+      place
+        ? this._string(ctx, 'hint.endless_columns_own')
+        : this._string(ctx, 'hint.endless_columns'),
+    );
   }
 
   /**
@@ -20722,7 +20749,7 @@ export class CalendarCardProEditor extends LitElement {
               checked: each === mode,
             })),
             notes:
-              layout === 'agenda' && modes.length === 3
+              layout === 'agenda' && modes.length === modesOf('agenda').length
                 ? [
                     {
                       id: 'quick-setup-modes',

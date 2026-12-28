@@ -443,6 +443,11 @@
  * List's columns that scroll on without an end (backlog item 989) change the card's stylesheet
  * fingerprint alone in every card's record. The editor's page of List's sizes has their setting, Scroll
  * Through Dates, and the search one row more for it in each workspace.
+ *
+ * Column List becoming a mode (backlog item 1013) changes one line of the cards' records: the menu says
+ * that it needs a wider card, where that was List in Columns. The editor's bar on Agenda's topics and its
+ * lists of modes have it, How It Opens a section for its two settings, which leave the page of sizes with
+ * the height in one column, and a setting that List and Day Cards read says that it reads it too.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

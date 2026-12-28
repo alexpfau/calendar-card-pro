@@ -145,6 +145,13 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #text "\n          "
               #comment ""
               #comment ""
+              <button type="button" class="mode-choice" data-focus="mode:column_list" aria-pressed="false">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "Column List"
+                #text "\n          "
+              #comment ""
+              #comment ""
               <button type="button" class="mode-choice" data-focus="mode:day_cards" aria-pressed="false">
                 #text "\n            "
                 #comment "?lit$#$"
@@ -268,6 +275,30 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       <span class="display-description" id="start-layout-list-start-list-line">
                         #comment "?lit$#$"
                         #text "Events in order"
+                      #text "\n            "
+                    #text "\n          "
+                  #comment ""
+                  #comment ""
+                  <label class="display-choice">
+                    #text "\n            "
+                    <input type="radio" name="start-layout-list-start" value="column_list" data-focus="layout:list.start:column_list" aria-label="Column List" aria-describedby="start-layout-list-start-column_list-line">
+                      @checked false
+                      @value "column_list"
+                      @indeterminate false
+                    #text "\n            "
+                    #comment "?lit$#$"
+                    <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2220%22%20height%3D%224.5%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2226%22%20y%3D%223%22%20width%3D%2220%22%20height%3D%224.5%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2210.25%22%20width%3D%2217%22%20height%3D%224.5%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2226%22%20y%3D%2210.25%22%20width%3D%2220%22%20height%3D%224.5%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2217.5%22%20width%3D%2220%22%20height%3D%224.5%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2226%22%20y%3D%2217.5%22%20width%3D%2213%22%20height%3D%224.5%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2224.75%22%20width%3D%2213%22%20height%3D%224.5%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2226%22%20y%3D%2224.75%22%20width%3D%2217%22%20height%3D%224.5%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
+                    #text "\n            "
+                    <span class="display-text">
+                      #text "\n              "
+                      <span class="display-label">
+                        #comment "?lit$#$"
+                        #text "Column List"
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      <span class="display-description" id="start-layout-list-start-column_list-line">
+                        #comment "?lit$#$"
+                        #text "Runs on, column by column"
                       #text "\n            "
                     #text "\n          "
                   #comment ""
@@ -533,6 +564,177 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <p class="hint setting-help" id="help-layout_list_summary_scroll" hidden="">
                 #comment "?lit$#$"
                 #text "Automatic: on a card with a set height, Summary fills it with days and scrolls on through them. Without one it shows Days To Show. Off: always Days To Show, page by page. So does a card without Date Navigation, or with Skip First Events, Latest First or a calendar’s own Compact Events to Show."
+              #text "\n            "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #comment ""
+          <section class="page-group" data-heading="heading_column_list">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Column List"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting" data-setting="layout:list.column_width">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:list.column_width" data-field="layout:list.column_width" aria-expanded="false" aria-label="Column Width, Only in Column List. Agenda opens in List., 260px">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Column Width"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "260px"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-layout_list_column_width" aria-label="About Column Width">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-layout">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Only in Column List. Agenda opens in List."
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-layout_list_column_width" hidden="">
+                #comment "?lit$#$"
+                #text "Every column is this wide on any card; a wider card shows more of them. Unset, it is 260px, and more with larger text. Any CSS length works, but not a percentage."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="layout:list.scroll">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:list.scroll" data-field="layout:list.scroll" aria-expanded="false" aria-label="Scroll Through Dates, Only in Column List. Agenda opens in List., Automatic">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Scroll Through Dates"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "Automatic"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-layout_list_scroll" aria-label="About Scroll Through Dates">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-layout">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Only in Column List. Agenda opens in List."
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-layout_list_scroll" hidden="">
+                #comment "?lit$#$"
+                #text "Automatic: the columns scroll on through every day, forward and back, whatever Days To Show says. Off: they show Days To Show, page by page."
               #text "\n            "
             #comment ""
             #text " "

@@ -125,7 +125,7 @@ describe('the forms', () => {
 
   it('hold what a mode of its own arranges its days by', () => {
     const own = [
-      ['agenda', 'list', 'columns'],
+      ['agenda', 'column_list', 'column_width'],
       ['agenda', 'day_cards', 'arrange'],
     ] as const;
     for (const [layout, mode, key] of own) {

@@ -164,6 +164,7 @@ describe('what each mode reads', () => {
         'AgendaBlock',
         {
           list: 'AgendaListBlock',
+          column_list: 'AgendaColumnListBlock',
           day_cards: 'AgendaDayCardsBlock',
           summary: 'AgendaSummaryBlock',
         },
@@ -375,7 +376,7 @@ describe('what opens, and what is offered', () => {
     }
     // Its own values, and no other layout's modes.
     expect(placeOf({ days_to_show: 1 }, 'grid').mode).toBe('day');
-    expect(layoutModes({ days_to_show: 1 }, 'agenda').offered).toHaveLength(3);
+    expect(layoutModes({ days_to_show: 1 }, 'agenda').offered).toHaveLength(4);
   });
 
   it('a narrow card has a start of its own', () => {

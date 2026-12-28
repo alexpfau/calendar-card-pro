@@ -369,8 +369,8 @@ src/
 The card renders the same agenda in one of four layouts, and this is the structural fact most
 worth holding on to before changing anything under `rendering/`:
 
-- **`view: list`** stacks days vertically, each day a row. It is the default. A wide one may run them
-  in columns instead (`agenda.list.columns`), the same rows in the same order.
+- **`view: list`** stacks days vertically, each day a row. It is the default. As Agenda's Column List
+  a wide one runs them in columns instead, the same rows in the same order.
 - **`view: column`** lays days side by side, one column each.
 - **`view: grid`** positions timed events against a shared hour axis, with all-day events in a
   band above it.

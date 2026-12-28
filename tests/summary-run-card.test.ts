@@ -43,6 +43,7 @@ interface Card extends HTMLElement {
     readonly _drawn: { readonly stands: string; readonly known: Known };
     readonly _days: { _grouped: unknown; daysAround(day: string): Known };
   };
+  readonly _summary: { readonly _places: Map<string, string> };
   readonly _pages: {
     pageRequested: string | null;
     goToPickedDate(day: string): void;
@@ -606,6 +607,28 @@ describe('what changes around the reader', () => {
     expect(added.length).toBeGreaterThan(60);
   });
 
+  it('forgets where the events of days no longer held stood', async () => {
+    trips = [
+      ['2026-06-19', '2026-06-23'],
+      ['2026-12-18', '2026-12-22'],
+    ];
+    const card = await mount();
+    const held = () =>
+      card._summaryRun._drawn.known.days.flatMap(({ events }) =>
+        events.flatMap(({ _standsOnce: once }) => (once ? [once.key] : [])),
+      );
+    // Given by a layout, which there is none of here.
+    const { _places } = card._summary;
+    const [first] = held();
+    _places.set(first, '2026-06-20');
+    await scroll(card, size.day);
+    expect([...card._summary._places.keys()]).toEqual([first]);
+    card._pages.goToPickedDate('2026-12-16');
+    await settle(card, SETTLED);
+    expect(held().join()).toContain('2026-12-18');
+    expect(card._summary._places.size).toBe(0);
+  });
+
   it('draws only the days that come as it scrolls, and all of them for anything else', async () => {
     const card = await mount();
     // On far enough for days that are loaded and not drawn.
@@ -709,8 +732,8 @@ describe('a Summary that keeps pages', () => {
 });
 
 describe('the option', () => {
-  it('is not that of List’s columns', async () => {
-    const card = await mount({ agenda: { list: { scroll: 'off' } } });
+  it('is not that of Column List', async () => {
+    const card = await mount({ agenda: { column_list: { scroll: 'off' } } });
     expect(runs(card)).toBe(true);
   });
 });

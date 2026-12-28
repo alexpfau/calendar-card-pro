@@ -10,13 +10,20 @@
  * option, and the compiler holds the table to every mode.
  */
 
-import type { Layout, Mode, ModeOf, SummaryIgnoredKeys, View } from './types';
+import type {
+  ColumnListIgnoredKeys,
+  Layout,
+  Mode,
+  ModeOf,
+  SummaryIgnoredKeys,
+  View,
+} from './types';
 import type * as Types from '../types';
 import {
+  COLUMN_LIST_KEYS,
   COLUMN_ONLY_KEYS,
   COLUMN_V8_KEYS,
   LIST_OVERRIDE_KEYS,
-  LIST_V8_KEYS,
   MONTH_ONLY_KEYS,
   TIME_GRID_ONLY_KEYS,
   VIEW_BLOCKS,
@@ -33,6 +40,11 @@ export interface ModeDef {
   readonly reads?: ReadonlyArray<string>;
   /** What the layout's other modes share, or the view reads, and this mode doesn't. */
   readonly skips?: ReadonlyArray<string>;
+  /**
+   * Another mode of the layout whose lines it takes where it has none of its own, before the layout's:
+   * the one it draws the same rows as.
+   */
+  readonly like?: Mode;
   /** Whether viewers can pick it only where the layout's `mode` or `modes` names it. */
   readonly named?: boolean;
 }
@@ -110,6 +122,15 @@ export const SUMMARY_IGNORED_KEYS = [
   'event_icon_vertical_alignment',
 ] as const satisfies ReadonlyArray<SummaryIgnoredKeys>;
 
+/** What Agenda's modes share and Column List leaves out: a column of days is no lane of someone's. */
+export const COLUMN_LIST_IGNORED_KEYS = [
+  'lanes',
+  'lane_separator_width',
+  'lane_separator_color',
+  'min_lane_width',
+  'lanes_fallback',
+] as const satisfies ReadonlyArray<ColumnListIgnoredKeys>;
+
 /** What Year takes of the display options. */
 const COUNTDOWNS = ['show_countdown', 'show_countdown_allday'] as const;
 
@@ -123,7 +144,14 @@ const FRAME = ['mode', 'modes'];
 export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
   agenda: {
     modes: {
-      list: { view: 'list', own: LIST_V8_KEYS },
+      list: { view: 'list', own: [] },
+      // List's days in columns: whoever has set his List up finds it as he left it.
+      column_list: {
+        view: 'list',
+        own: COLUMN_LIST_KEYS,
+        skips: COLUMN_LIST_IGNORED_KEYS,
+        like: 'list',
+      },
       day_cards: { view: 'column', own: [...COLUMN_V8_KEYS, ...COLUMN_ONLY_KEYS] },
       summary: { view: 'list', own: ['lines', 'scroll'], skips: SUMMARY_IGNORED_KEYS },
     },
@@ -177,6 +205,11 @@ type AssertNever<T extends never> = T;
 /** An option Summary's block leaves out and the list above doesn't fails here, naming it. */
 export type _AssertSummaryIgnoresWhatItsTypeOmits = AssertNever<
   Exclude<SummaryIgnoredKeys, (typeof SUMMARY_IGNORED_KEYS)[number]>
+>;
+
+/** The same for Column List's. */
+export type _AssertColumnListIgnoresWhatItsTypeOmits = AssertNever<
+  Exclude<ColumnListIgnoredKeys, (typeof COLUMN_LIST_IGNORED_KEYS)[number]>
 >;
 
 /** The layouts, in the switcher's order. */

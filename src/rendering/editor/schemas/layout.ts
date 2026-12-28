@@ -268,20 +268,13 @@ function gridModeFields(
   ];
 }
 
-/**
- * What List's Columns offers: `one`, where no line says and viewers may turn columns on, and last the
- * `1` that keeps them from it.
- */
-const LIST_COLUMNS = ['one', 'auto', '2', '3', '4', '1'] as const;
-
 /** What Summary's Lines per Day offers, `all` for the `0` that shows a whole day. */
 const DAY_LINES = ['1', '2', '3', 'all'] as const;
 
 /**
  * What Agenda alone writes: the mode it opens in and those viewers can pick, how many lines a day of
- * its Summary takes and whether that scrolls on, and `agenda.list`'s own: how many columns the days run in, whether those scroll on
- * without an end, and the card's height
- * while they stand in one, which a viewer may turn the columns of any card on and off for.
+ * its Summary takes and whether that scrolls on, and Column List's own: how wide a column is, and
+ * whether they scroll on without an end.
  *
  * @param blockKey - Config key holding this view's override block
  * @param language - Effective language code
@@ -295,9 +288,8 @@ function listFields(blockKey: string, language: string): HaFormSchema[] {
       multiSelect(language, 'modes', modes, `${blockKey}.start`),
       select(language, 'lines', [...DAY_LINES], `${blockKey}.lines`),
       select(language, 'summary_scroll', ['auto', 'off'], `${blockKey}.summary_scroll`),
-      select(language, 'columns', [...LIST_COLUMNS], `${blockKey}.columns`),
+      text('column_width'),
       select(language, 'scroll', ['auto', 'off'], `${blockKey}.scroll`),
-      text('narrow_card_height'),
     ]),
   ];
 }
@@ -353,7 +345,7 @@ function monthFields(blockKey: string, language: string): HaFormSchema[] {
  * @param language - Effective language code
  * @param lanes - Whether the layout draws lanes (`lanes`), which Minimum Lane Width sizes and,
  *   in List, When Lanes Don't Fit follows
- * @param ownColumns - Whether the page has List's columns, which only its own does
+ * @param ownColumns - Whether the page has Agenda's own, which only its own does
  * @param gridModes - The modes Grid can draw, joined, on its own page
  * @returns The panel's schema
  */
@@ -486,7 +478,7 @@ export function buildLayoutSchema(ctx: SchemaCtx): HaFormSchema[] {
     ctx.language,
     drawsLanes(ctx),
     // The shared page is built as List's, and has no block to store them in.
-    ViewConfig.isBlockOnly('columns', view) && ctx.workspace !== 'shared',
+    ViewConfig.isBlockOnly('column_width', view) && ctx.workspace !== 'shared',
     view === 'grid'
       ? everyMode('time_grid', ctx.config as unknown as Record<string, unknown>).join(' ')
       : '',

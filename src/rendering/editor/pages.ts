@@ -127,7 +127,7 @@ export function isBorrowed(appearance: Appearance): appearance is 'copy' | 'refe
  * page, drawn while a tap or a hold opens it; `todos-full-size-link` is the same line, drawn while
  * Offered On keeps the To-dos view for the card opened full size and something opens it;
  * `lane-spaces` says how several things that are no person take one lane, while some have lanes apart;
- * `endless-columns` that List in Columns goes by no number of days, on a card whose List has them;
+ * `endless-columns` that Column List goes by no number of days, where it scrolls on;
  * `todo-facts` is what a to-do list can do, read from Home Assistant; `rules` is a calendar entry's
  * rules (`rules.ts`).
  */
@@ -272,6 +272,14 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['layout:month.weeks', A],
           ['layout:month.scroll', A],
           ['layout:month.narrow_scroll', A],
+        ],
+      },
+      {
+        // Column List's columns, right under the modes it is one of.
+        key: 'heading_column_list',
+        fields: [
+          ['layout:list.column_width', A],
+          ['layout:list.scroll', A],
         ],
       },
       {
@@ -736,16 +744,6 @@ export const PAGES: ReadonlyArray<PageDef> = [
           // Grid's height, set per hour, beside the Card Height a fixed one fits it into.
           ['layout:time_grid.hour_height', A],
           ['layout:additional_card_spacing', A],
-        ],
-      },
-      {
-        // A wide List's days in columns, and what Card Height is while they stand in one. Right under
-        // the card's size, which the columns fill, and before what only a folded card takes.
-        key: 'heading_list_columns',
-        fields: [
-          ['layout:list.columns', A],
-          ['layout:list.scroll', A],
-          ['layout:list.narrow_card_height', A],
         ],
       },
       {
