@@ -1073,6 +1073,7 @@
   "lanes": "Kalenderspuren",
   "lanes.helper": "Jeder Kalender behält seinen eigenen Abschnitt jedes Tages; Kalender mit derselben Spur teilen sich einen.",
   "hint.scroll_no_height": "Diese Karte ist so hoch wie ihre angezeigten Tage. Mit einer Höhe füllt sie sich mit Tagen und scrollt weiter.",
+  "hint.own_rows": "In einer Abschnittsansicht ist diese Karte in jedem Layout {rows} Zeilen hoch, egal was du hier einstellst.",
   "hint.endless_columns": "Die Spaltenliste läuft endlos weiter und nutzt „Angezeigte Tage“ nicht. Schmale Karten, die eine Liste zeigen, nutzen es weiter.",
   "hint.endless_columns_own": "Die Spaltenliste nutzt „Angezeigte Tage“ nur, wenn sie Seite für Seite blättert. Solange sie endlos weiterläuft, zeigt sie alle Tage.",
   "hint.lane_spaces": "Nicht alles braucht eine Spur. Was keine Person ist, etwa die Müllabfuhr, kommt in einen gemeinsamen Bereich wie „Haushalt“, oder zwei teilen sich eine Spur:",

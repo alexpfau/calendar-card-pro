@@ -88,6 +88,7 @@ import * as MoveCopy from './move-copy';
 import * as Navigation from './navigation';
 import { foldsWhileTyped, optionPath } from './normalize';
 import { inMode, stateIn } from './one-mode';
+import { ownHeight } from './own-height';
 import {
   type Appearance,
   CALENDARS_BLOCK,
@@ -226,7 +227,6 @@ import { parseTimeOfDay } from '../../utils/grid-hours';
 import * as Helpers from '../../utils/helpers';
 import * as Logger from '../../utils/logger';
 import * as PersonPictures from '../../utils/person-pictures';
-import { cardGridOptions, sectionRows } from '../../utils/sections';
 import * as TemplateValues from '../../utils/template-values';
 import * as Templates from '../../utils/templates';
 import { filterMatchOf } from '../../utils/word-match';
@@ -9638,7 +9638,9 @@ export class CalendarCardProEditor extends LitElement {
                     ? this._renderOtherStarts(ctx)
                     : heading.extras?.includes('scrolls-on')
                       ? [this._renderEndlessColumns(ctx), this._renderNoHeight(ctx)]
-                      : nothing,
+                      : heading.extras?.includes('own-rows')
+                        ? this._renderOwnRows(ctx)
+                        : nothing,
       other,
     );
     // The tables of what a width draws follow Minimum Day Width, so a mode without one has none.
@@ -11488,22 +11490,34 @@ export class CalendarCardProEditor extends LitElement {
     const mode = place?.mode ?? LayoutLines.opensIn('agenda', this._rawConfig!);
     if (!['list', 'summary'].includes(mode ?? '')) return nothing;
     const card = this._config as unknown as Record<string, unknown>;
-    const authored = {
-      ...Config.DEFAULT_CONFIG,
-      ...LayoutLines.asOpened(this._rawConfig!),
-    } as unknown as Types.Config;
-    const around = { phone: false, yearStops: false, panel: false };
+    const own = ownHeight(this._rawConfig!, false);
     const config = withDefaultHeight(
       LayoutLines.asDrawn(card, { layout: 'agenda', mode }) as unknown as Types.Config,
-      authored,
-      around,
+      own.card,
+      { ...own.around, panel: false },
     );
     const hasHeight =
-      typeof sectionRows(authored, cardGridOptions(authored, around)) === 'number' ||
+      own.rows !== undefined ||
       ViewConfig.resolveCardSize(config, 'list').height !== 'auto' ||
       ViewConfig.resolveEffectiveConfig(config, 'list').height !== 'auto';
     if (hasHeight || !ViewConfig.scrollsOn(config, 'list')) return nothing;
     return PageView.pageLine(this._string(ctx, 'hint.scroll_no_height'));
+  }
+
+  /**
+   * Under Card Height on a layout's page, that the rows the card has by itself on a Sections dashboard
+   * hold the layout as well: a slot is sized once, by the layout the card opens in.
+   *
+   * @param ctx - Schema context
+   * @returns The line, or nothing
+   */
+  private _renderOwnRows(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const { workspace = ctx.view } = ctx;
+    if (this._onlyApart || Workspace.scopeOf(workspace) === 'shared') return nothing;
+    if (!['fixed', 'maximum'].includes(Synthetic.heightMode(ctx.config))) return nothing;
+    const { rows, byItself } = ownHeight(this._rawConfig!, false);
+    if (rows === undefined || !byItself) return nothing;
+    return PageView.pageLine(this._string(ctx, 'hint.own_rows', { rows }));
   }
 
   /**

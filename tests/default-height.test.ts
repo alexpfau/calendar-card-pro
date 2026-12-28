@@ -9,6 +9,8 @@ import { buildConfig } from './fixtures';
 import type * as Types from '../src/config/types';
 import { upgrade } from '../src/config/v8/migrate';
 import { resolveCardSize } from '../src/config/view';
+import { open } from '../src/rendering/editor/profiles';
+import { ScopePreview } from '../src/rendering/editor/views/scope-preview';
 import { type Around, defaultHeight, withDefaultHeight } from '../src/utils/default-height';
 import { isPhone } from '../src/utils/media';
 import type { CardGridOptions } from '../src/utils/sections';
@@ -316,5 +318,88 @@ describe('a window that becomes a phone’s', () => {
     expect([heard(add), heard(remove)]).toEqual([2, 2]);
     add.mockRestore();
     remove.mockRestore();
+  });
+});
+
+describe('a layout the editor tries in its preview', () => {
+  /** What sizes the card: whether it fills a height, and which one it draws from. */
+  const sized = (card: Card) => [fills(card), resolveCardSize(card.config, 'grid').height];
+
+  it.each<[string, Record<string, unknown>, number | 'auto']>([
+    ['a height for Agenda', { agenda: { card_height: '400px' } }, 'auto'],
+    ['Agenda ending with its days', { agenda: { scroll: 'off' } }, 'auto'],
+    ['Agenda as tall as its days', { agenda: { card_height: 'auto' } }, 'auto'],
+    ['a height for Grid', { time_grid: { card_height: '400px' } }, 10],
+    [
+      'the same in rows that fit',
+      { time_grid: { card_height: '400px' }, grid_options: { rows: 'auto' } },
+      10,
+    ],
+    ['no height at all', {}, 10],
+  ])('is as tall as a card switched to it: %s', async (_name, says, rows) => {
+    const config = { ...NEW, toolbar: { show: true, view_switcher: true }, ...says };
+    for (const layout of ['grid', undefined]) {
+      const switched = await mount(config, layout);
+      (
+        switched as unknown as { _switcher: { chooseLayout(view: string): void } }
+      )._switcher.chooseLayout('grid');
+      await switched.updateComplete;
+
+      const card = await mount(config, layout);
+      const before = [fills(card), written(card).height];
+      const preview = new ScopePreview(() => ({ card, roots: [] }));
+      const { working } = open(config);
+      const authored = working as unknown as Record<string, unknown>;
+      preview.sync({ view: 'grid', config: authored, authored });
+      await card.updateComplete;
+      expect(card.config.view).toBe('grid');
+      expect([layout, ...sized(card)]).toEqual([layout, ...sized(switched)]);
+      // A section that asks meanwhile is told what the card on the dashboard says.
+      expect(card.getGridOptions().rows).toBe(rows);
+      preview.stop();
+      await card.updateComplete;
+      expect([fills(card), written(card).height]).toEqual(before);
+      card.remove();
+      switched.remove();
+    }
+  });
+
+  it('goes by its own configuration again once Home Assistant configures it', async () => {
+    const card = await mount(NEW, 'grid');
+    const preview = new ScopePreview(() => ({ card, roots: [] }));
+    const authored = open(NEW).working as unknown as Record<string, unknown>;
+    preview.sync({ view: 'grid', config: authored, authored });
+    card.setConfig({ ...NEW, card_height: 'auto' });
+    preview.sync(undefined);
+    expect(card.getGridOptions().rows).toBe('auto');
+  });
+});
+
+describe('a card that waits for its width to say where it starts', () => {
+  const start = (says: Record<string, unknown>) => ({
+    ...NEW,
+    toolbar: { show: true },
+    ...says,
+  });
+
+  it.each<[string, Record<string, unknown>, string]>([
+    ['Month, or a List', { view: 'month', narrow: { view: 'agenda', mode: 'list' } }, '760px'],
+    ['Agenda, or Grid', { narrow: { view: 'time_grid' } }, '632px'],
+    ['a height of its own', { card_height: '500px', narrow: { view: 'time_grid' } }, '500px'],
+    [
+      'two heights',
+      { agenda: { card_height: '400px' }, narrow: { view: 'time_grid' }, card_height: '500px' },
+      '',
+    ],
+    ['as tall as its days', { card_height: 'auto', narrow: { view: 'time_grid' } }, ''],
+  ])('has the height it will have from its first frame: %s', async (_name, says, height) => {
+    const card = await mount(start(says));
+    expect(card.shadowRoot!.querySelector('.content-container')).toBeNull();
+    expect(written(card).height).toBe(height);
+  });
+
+  it('leaves that to its slot in a section', async () => {
+    const card = await mount(start({ narrow: { view: 'time_grid' } }), 'grid');
+    expect(written(card).height).toBe('');
   });
 });

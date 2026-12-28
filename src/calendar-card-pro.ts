@@ -3614,6 +3614,17 @@ class CalendarCardPro extends LitElement {
     this.requestUpdate();
   }
 
+  /**
+   * Has the card keep the height it has as written while the paired editor draws another layout in it
+   * (`DefaultHeightController.keep`).
+   *
+   * @param on - Whether to
+   */
+  keepWrittenHeight(on: boolean): void {
+    this._ownHeight.keep(on);
+    this.requestUpdate();
+  }
+
   private get _previewCanSwitch(): boolean {
     return this.preview && this.editMode && this._previewSwitching;
   }
@@ -9035,6 +9046,20 @@ class CalendarCardPro extends LitElement {
     return docked && shown ? this._besideSidebar(cardPx, 'list') : cardPx;
   }
 
+  /**
+   * The height of a card that waits for its width to say where it starts (`narrow`): the one it has
+   * either way, so that what stands under it stays put. None where the two differ, or a dashboard's slot
+   * holds the card.
+   */
+  private _startSize(): Record<string, string> | false {
+    if (this._holdsSectionsSlot) return false;
+    const [wide, narrow] = this._modes.starts.map(({ config, view = this.requestedView }, at) =>
+      CardSize.cardSizeStyle(config, view, at === 0 ? 'wide' : 'narrow', false),
+    );
+    const height = wide?.height;
+    return height !== undefined && height !== 'auto' && height === narrow?.height && { height };
+  }
+
   /** Has a card as tall as the screen end on it in a section too, which starts lower. */
   private _tellScreenChrome(): void {
     const property = EventsRoom.SCREEN_CHROME_PROPERTY;
@@ -12644,8 +12669,11 @@ class CalendarCardPro extends LitElement {
     // A card that starts elsewhere where it is narrow shows no layout before its width has settled.
     const waits = this._futureConfig ? 'futureConfig' : this._modes.startOpen && 'loading';
     if (waits) {
+      const size = waits === 'loading' && this._startSize();
       return html`
-        <ha-card>${Render.renderCardContent(waits, this.effectiveLanguage, this.hass)}</ha-card>
+        <ha-card style=${size ? styleMap(size) : nothing}
+          >${Render.renderCardContent(waits, this.effectiveLanguage, this.hass)}</ha-card
+        >
       `;
     }
     const customStyles = this.getCustomStyles();

@@ -2204,6 +2204,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Under After These Days on a card without a height, where nothing scrolls on.
   'hint.scroll_no_height':
     'This card is as tall as its Days To Show. With a height, it fills with days and scrolls on.',
+  'hint.own_rows':
+    'On a Sections dashboard, this card is {rows} rows tall in every layout, whatever you set here.',
   'hint.endless_columns':
     'Column List doesn’t use Days To Show, since it scrolls on. Narrow cards, which draw List, still do.',
   'hint.endless_columns_own':

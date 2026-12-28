@@ -144,6 +144,7 @@ export type HeadingExtra =
   | 'todos-full-size-link'
   | 'lane-spaces'
   | 'scrolls-on'
+  | 'own-rows'
   | 'todo-facts';
 
 /** One heading of a page, and the fields under it in order. */
@@ -730,6 +731,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
         key: 'heading_card_size',
         // Month's Card Height is both forms' until the Narrow Month's own is set, below.
         helperKeyByView: { month: 'heading_card_size.month_note' },
+        extras: ['own-rows'],
         fields: [
           // The whole card's height, in every layout.
           ['layout:height_mode', E],

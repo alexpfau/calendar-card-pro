@@ -31,6 +31,8 @@ export interface DefaultHeightHost {
 export class DefaultHeightController {
   constructor(private readonly _host: DefaultHeightHost) {}
 
+  /** What the height goes by while the editor's preview tries a layout ({@link keep}). */
+  private _kept?: { readonly card: Types.Config; readonly yearStops: boolean };
   /** What the card last answered the dashboard, until it is configured again. */
   private _asked?: Sections.CardGridOptions;
   /** Whether it was a phone when that was last looked at, while the height goes by it. */
@@ -45,24 +47,42 @@ export class DefaultHeightController {
     return this._asked;
   }
 
+  /**
+   * Has the height go by the card as it is now, whatever it is configured with next, or by its
+   * configuration again. The editor draws the layout whose page is open in the preview's card, which
+   * then opens in that layout, and the card on the dashboard doesn't: its height is still the one of the
+   * layout it opens in, and so are the rows its section gave it.
+   *
+   * @param on - Whether to
+   */
+  keep(on: boolean): void {
+    if (!on) this._kept = undefined;
+    else this._kept ??= { card: this._host.authoredCard(), yearStops: this._host.yearStops() };
+  }
+
+  /** The configuration that says how tall the card is. */
+  private get _card(): Types.Config {
+    return this._kept?.card ?? this._host.authoredCard();
+  }
+
   private get _now(): Sections.CardGridOptions {
-    return Sections.cardGridOptions(this._host.authoredCard(), this._around());
+    return Sections.cardGridOptions(this._card, this._around());
   }
 
   private _around(phone = isPhone()): Around {
-    return { phone, yearStops: this._host.yearStops() };
+    return { phone, yearStops: this._kept?.yearStops ?? this._host.yearStops() };
   }
 
   /** Whether the card fills a slot of its own on a Sections dashboard. */
   get holdsSlot(): boolean {
     const { _host: host } = this;
-    return Sections.holdsSlot(host.layout(), host.authoredCard(), this._asked ?? this._now);
+    return Sections.holdsSlot(host.layout(), this._card, this._asked ?? this._now);
   }
 
   /** What {@link drawn} goes by beside the configuration, as one word. */
   get place(): string {
     const layout = this._host.inFullSize() ? 'grid' : this._host.layout();
-    return layout === 'grid' ? layout : `${layout === 'panel'} ${isPhone()}`;
+    return `${this._kept !== undefined} ${layout === 'grid' ? layout : `${layout === 'panel'} ${isPhone()}`}`;
   }
 
   /**
@@ -75,15 +95,15 @@ export class DefaultHeightController {
   drawn(config: Types.Config): Types.Config {
     const host = this._host;
     if (host.inFullSize() || host.layout() === 'grid') return config;
-    return withDefaultHeight(config, host.authoredCard(), {
+    return withDefaultHeight(config, this._card, {
       ...this._around(),
       panel: host.layout() === 'panel',
     });
   }
 
-  /** The card is configured anew: the dashboard asks again. */
+  /** The card is configured anew: the dashboard asks again, but not for a layout only tried. */
   configured(): void {
-    this._asked = undefined;
+    if (this._kept === undefined) this._asked = undefined;
     this.watch();
   }
 
@@ -92,8 +112,7 @@ export class DefaultHeightController {
     this.release();
     const host = this._host;
     if (!host.isConnected() || host.inFullSize()) return;
-    const height = (phone: boolean) =>
-      defaultHeight(host.authoredCard(), this._around(phone))?.rows;
+    const height = (phone: boolean) => defaultHeight(this._card, this._around(phone))?.rows;
     if (height(true) === height(false)) return;
     this._phone = isPhone();
     window.addEventListener('resize', this._resized);

@@ -1070,6 +1070,7 @@
   "lanes": "Pasy kalendarzy",
   "lanes.helper": "Każdy kalendarz zachowuje własny fragment każdego dnia; kalendarze z tym samym pasem dzielą jeden.",
   "hint.scroll_no_height": "Ta karta jest tak wysoka jak jej dni. Z wysokością wypełnia się dniami i przewija się dalej.",
+  "hint.own_rows": "W panelu z sekcjami ta karta ma w każdym układzie {rows} wierszy wysokości, niezależnie od tego ustawienia.",
   "hint.endless_columns": "Lista kolumnowa nie korzysta z „Dni do wyświetlenia”, bo przewija się bez końca. Wąskie karty, które pokazują listę, nadal z nich korzystają.",
   "hint.endless_columns_own": "Lista kolumnowa korzysta z „Dni do wyświetlenia” tylko wtedy, gdy przechodzi strona po stronie. Dopóki przewija się bez końca, pokazuje wszystkie dni.",
   "hint.lane_spaces": "Nie wszystko potrzebuje pasa. To, co nie jest osobą, na przykład wywóz śmieci, może trafić do wspólnej przestrzeni, takiej jak „Dom”, albo dwa profile mogą mieć wspólny pas:",

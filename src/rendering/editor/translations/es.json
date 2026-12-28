@@ -1134,6 +1134,7 @@
   "lanes": "Carriles de calendario",
   "lanes.helper": "Cada calendario mantiene su propio lugar en cada día; los calendarios con el mismo Carril comparten uno.",
   "hint.scroll_no_height": "Esta tarjeta es tan alta como sus días. Con una altura, se llena de días y sigue desplazándose.",
+  "hint.own_rows": "En un panel Sections, esta tarjeta mide {rows} filas de alto en todos los diseños, elijas lo que elijas aquí.",
   "hint.endless_columns": "Lista en columnas no usa «Días que mostrar», porque se desplaza sin fin. Las tarjetas estrechas, que muestran una lista, sí.",
   "hint.endless_columns_own": "Lista en columnas usa «Días que mostrar» solo cuando pasa página a página. Mientras se desplaza sin fin, muestra todos los días.",
   "hint.lane_spaces": "No todo necesita un carril. Lo que no es una persona, como la recogida de basura, puede ir en un espacio compartido como «Hogar», o dos pueden compartir un carril:",

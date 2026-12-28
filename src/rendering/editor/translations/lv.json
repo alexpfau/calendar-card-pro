@@ -1071,6 +1071,7 @@
   "lanes": "Kalendāru joslas",
   "lanes.helper": "Katrs kalendārs katrā dienā saglabā savu daļu; kalendāri ar vienu joslu to izmanto kopīgi.",
   "hint.scroll_no_height": "Šī karte ir tik augsta, cik tās rādāmās dienas. Ar augstumu tā piepildās ar dienām un ritinās tālāk.",
+  "hint.own_rows": "Sadaļu infopanelī šī karte visos izkārtojumos ir {rows} rindu augsta neatkarīgi no šeit iestatītā.",
   "hint.endless_columns": "Kolonnu saraksts neizmanto „Rādāmo dienu skaits“, jo ritinās bez gala. Šauras kartes, kas rāda sarakstu, to izmanto.",
   "hint.endless_columns_own": "Kolonnu saraksts izmanto „Rādāmo dienu skaits“ tikai tad, kad to šķir lapu pa lapai. Kamēr tas ritinās bez gala, tas rāda visas dienas.",
   "hint.lane_spaces": "Ne visam vajag joslu. Kas nav cilvēks, piemēram, atkritumu izvešana, var būt kopīgā telpā, tādā kā „Mājas“, vai arī divi var dalīt vienu joslu:",

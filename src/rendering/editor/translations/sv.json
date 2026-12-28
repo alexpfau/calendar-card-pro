@@ -1072,6 +1072,7 @@
   "lanes": "Kalenderbanor",
   "lanes.helper": "Varje kalender behåller sin egen del av varje dag; kalendrar med samma bana delar en.",
   "hint.scroll_no_height": "Det här kortet är så högt som Dagar att visa. Med en höjd fylls det med dagar och rullar vidare.",
+  "hint.own_rows": "I en kontrollpanel med sektioner är det här kortet {rows} rader högt i alla layouter, vad du än väljer här.",
   "hint.endless_columns": "Kolumnlista använder inte ”Dagar att visa”, eftersom den rullar vidare utan slut. Smala kort, som visar en lista, gör det fortfarande.",
   "hint.endless_columns_own": "Kolumnlista använder ”Dagar att visa” bara när den bläddrar sida för sida. Så länge den rullar vidare utan slut visar den alla dagar.",
   "hint.lane_spaces": "Allt behöver inte en bana. Det som inte är en person, till exempel sophämtning, kan ligga i ett gemensamt utrymme som ”Hushåll”, eller så kan två dela en bana:",

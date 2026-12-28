@@ -82,6 +82,9 @@ agenda:
     card_max_height: 320px
 ```
 
+**On a Sections dashboard,** the card keeps the rows of the layout it opens in. While that layout has 10 rows by itself, a height
+for another layout does nothing there.
+
 ### Height in Day Cards
 
 Day Cards are as tall as the fullest day. The dates stay at the top while the events scroll. On a card with few rows, they

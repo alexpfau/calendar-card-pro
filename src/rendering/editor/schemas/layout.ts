@@ -13,7 +13,6 @@ import * as ViewConfig from '../../../config/view';
 import { intlLocales } from '../../../translations/intl-locales';
 import * as Helpers from '../../../utils/helpers';
 import { isPhone } from '../../../utils/media';
-import { cardGridOptions, sectionRows } from '../../../utils/sections';
 import { WIDE_LINE, isWideAt } from '../../../utils/wide-line';
 import {
   TODOS_PICTOGRAM,
@@ -26,6 +25,7 @@ import {
   LANES_SWITCH,
   asDrawn,
   everyMode,
+  fromAgenda,
   modeNameKey,
   narrowPlace,
   offeredIn,
@@ -34,6 +34,7 @@ import {
   wordOf,
 } from '../layout-lines';
 import { humanize, lookup } from '../localize';
+import { ownHeight } from '../own-height';
 import type { FitSummaryRow, PanelExtra, SchemaCtx, WidthTableRow } from '../panels';
 import { interpolate } from '../strings';
 import { SUMMARY_SEPARATOR } from '../summary';
@@ -473,16 +474,19 @@ const layoutSchema = Helpers.memoizeLast(
 );
 
 /**
- * Whether Card Height can be left to the card here: always in Layout Defaults, and on a layout's page
- * while the whole card says no height, which the layout would take in its place.
+ * Whether Card Height can be left to the card here: always in Layout Defaults, and on a layout's or a
+ * mode's page while nothing it would take in its place says a height, the layout, List for Column List
+ * and the whole card among it.
  *
  * @param ctx - Schema context
  * @returns True where it can
  */
-function offersAutomatic({ config, rawConfig, workspace }: SchemaCtx): boolean {
+function offersAutomatic({ config, rawConfig, view, workspace }: SchemaCtx): boolean {
   if (workspace === 'shared') return true;
-  const { card_height: height, card_max_height: most } = rawConfig ?? config;
-  return height === undefined && (most === undefined || most === 'none');
+  const raw = (rawConfig ?? config) as unknown as Record<string, unknown>;
+  const taken = (key: string) => (fromAgenda(raw, view, key) ?? { value: raw[key] }).value;
+  const most = taken('card_max_height');
+  return taken('card_height') === undefined && (most === undefined || most === 'none');
 }
 
 /**
@@ -555,11 +559,12 @@ function translate(
  * fills a slot, so its days never take a second row.
  *
  * @param config - Merged configuration
+ * @param ctx - Schema context, for the card as stored
  * @returns The configuration, marked where it does
  */
-function asPlaced(config: Types.Config): Types.Config {
-  const asked = cardGridOptions(config, { phone: isPhone(), yearStops: false });
-  return typeof sectionRows(config, asked) === 'number'
+function asPlaced(config: Types.Config, ctx: SchemaCtx): Types.Config {
+  const raw = (ctx.rawConfig ?? ctx.config) as unknown as Record<string, unknown>;
+  return ownHeight(raw, isPhone()).rows !== undefined
     ? { ...config, _shown: { ...config._shown, hosted: true } }
     : config;
 }
@@ -568,6 +573,7 @@ function asPlaced(config: Types.Config): Types.Config {
 const tableConfig = (ctx: SchemaCtx): Types.Config =>
   asPlaced(
     cardConfig(ctx, ctx.view === 'grid' ? { layout: 'time_grid', mode: 'days' } : undefined),
+    ctx,
   );
 
 /**
@@ -711,14 +717,15 @@ function yearCell(ctx: SchemaCtx, mode: Mode, isDrawn: boolean): string {
 export function fitSummary(
   ctx: SchemaCtx,
 ): Extract<PanelExtra, { kind: 'fit-summary' }> | undefined {
-  const config = asPlaced(cardConfig(ctx));
+  const config = asPlaced(cardConfig(ctx), ctx);
   const layouts = summaryLayouts(config);
   const raw = (ctx.rawConfig ?? ctx.config) as unknown as Record<string, unknown>;
   const sidebar = todoSetupOf(config, raw);
   const format = new Intl.NumberFormat(intlLocales(ctx.language));
   // A narrow card may open its layout in another mode. A page of one mode says what that one fits.
   const { place, below } = narrowPlace(raw);
-  const narrow = place && oneMode(ctx.edited) === undefined && asPlaced(cardConfig(ctx, place));
+  const narrow =
+    place && oneMode(ctx.edited) === undefined && asPlaced(cardConfig(ctx, place), ctx);
   const configFor = (view: Types.EffectiveView, width: number): Types.Config =>
     narrow && width < below && viewOf(place) === view ? narrow : config;
   let isBeside = false as boolean;

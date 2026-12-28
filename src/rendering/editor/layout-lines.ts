@@ -63,7 +63,13 @@ import {
   nearest,
   unwrittenModes,
 } from '../../config/v8/resolve';
-import { namedLayouts, openingView, placeOf, viewBlock } from '../../config/v8/runtime';
+import {
+  namedLayouts,
+  openingView,
+  placeOf,
+  viewBlock,
+  yearOptions,
+} from '../../config/v8/runtime';
 import { V8_CONFIG_VERSION } from '../../config/v8/shape';
 import { reachableModes } from '../../config/v8/shown';
 import type { Layout, Mode, View } from '../../config/v8/types';
@@ -2358,6 +2364,14 @@ export function asOpened(raw: Raw): Raw {
   const lines = layoutsOf(raw);
   return asDrawn(raw, placeOf(lines, openingView(lines)));
 }
+
+/**
+ * Whether Year ends with its dates, in the mode it opens in.
+ *
+ * @param raw - The working form, as stored or as a page sees it
+ * @returns True where it does
+ */
+export const yearStops = (raw: Raw): boolean => !yearOptions(layoutsOf(raw)).scrolls;
 
 /**
  * The mode a surface opens a layout in, as the card reads it.

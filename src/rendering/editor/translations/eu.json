@@ -1135,6 +1135,7 @@
   "lanes": "Egutegi-erreiak",
   "lanes.helper": "Egutegi bakoitzak bere lekua mantentzen du egun bakoitzean; errei bera duten egutegiek bakarra partekatzen dute.",
   "hint.scroll_no_height": "Txartel hau bere egunak bezain altua da. Altuera batekin, egunez betetzen da eta korritzen jarraitzen du.",
+  "hint.own_rows": "Sections aginte-panel batean, txartel honek {rows} errenkadako altuera du diseinu guztietan, hemen edozer ezarrita ere.",
   "hint.endless_columns": "Zutabe-zerrendak ez du «Erakutsi beharreko egunak» erabiltzen, amaierarik gabe korritzen baita. Txartel estuek, zerrenda erakusten dutenek, bai.",
   "hint.endless_columns_own": "Zutabe-zerrendak orriz orri doanean bakarrik erabiltzen du «Erakutsi beharreko egunak». Amaierarik gabe korritzen den bitartean, egun guztiak erakusten ditu.",
   "hint.lane_spaces": "Denak ez du errei bat behar. Pertsona ez dena, zabor-bilketa adibidez, “Etxea” bezalako gune partekatu batean joan daiteke, edo bik errei bat parteka dezakete:",

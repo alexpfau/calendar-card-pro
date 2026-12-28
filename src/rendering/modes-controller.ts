@@ -522,6 +522,24 @@ export class ModesController {
   }
 
   /**
+   * What a card with a narrow start of its own draws in either, wide first, for as long as its width
+   * hasn't said which: each with the view it opens in, or none where this device picked one.
+   */
+  get starts(): ReadonlyArray<{ config: Types.Config; view?: Types.EffectiveView }> {
+    const { _card: card, _activePicks: picks } = this;
+    if (!card || !this._narrow) return [];
+    const lanes = this._laneKeys(card, picks);
+    const narrow = this._narrow.config;
+    return [
+      { from: card, config: this._config },
+      { from: this._narrowCard(card, narrow), config: narrow },
+    ].map(({ from, config }) => ({
+      config: this._host.withOwnHeight(shownConfig({ card: from, config, picks, lanes })),
+      ...(this._start !== 'picked' && { view: from.view as Types.EffectiveView }),
+    }));
+  }
+
+  /**
    * Whether the menu ever has something to choose on this card, whatever fits now: a second mode, a
    * number of days or weeks, or lanes, which an opened day offers over any layout.
    */

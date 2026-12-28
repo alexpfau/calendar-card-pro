@@ -1073,6 +1073,7 @@
   "lanes": "Kalenderbaner",
   "lanes.helper": "Hver kalender beholder sin egen del av hver dag; kalendere med samme bane deler én.",
   "hint.scroll_no_height": "Dette kortet er så høyt som Dager å vise. Med en høyde fylles det med dager og ruller videre.",
+  "hint.own_rows": "I en seksjonsvisning er dette kortet {rows} rader høyt i alle layouter, uansett hva du velger her.",
   "hint.endless_columns": "Kolonneliste bruker ikke «Dager å vise», siden den ruller videre uten slutt. Smale kort, som viser en liste, gjør det fortsatt.",
   "hint.endless_columns_own": "Kolonneliste bruker «Dager å vise» bare når den blar side for side. Så lenge den ruller videre uten slutt, viser den alle dagene.",
   "hint.lane_spaces": "Ikke alt trenger en bane. Det som ikke er en person, som søppeltømming, kan ligge i et fellesområde som «Husholdning», eller to kan dele en bane:",
