@@ -291,6 +291,8 @@ export function rowTemplate(
       data-key=${row.key}
       aria-busy=${busy ? 'true' : nothing}
       style="--calendar-card-todo-ring:${list.ring}"
+      @pointerenter=${options.info ? markTitleLine : nothing}
+      @focusin=${options.info ? markTitleLine : nothing}
       @focusout=${options.info ? stillOnBlur : nothing}
     >
       <button
@@ -312,6 +314,8 @@ export function rowTemplate(
     data-key=${row.key}
     aria-busy=${busy ? 'true' : nothing}
     style="--calendar-card-todo-ring:${list.ring}"
+    @pointerenter=${options.info ? markTitleLine : nothing}
+    @focusin=${options.info ? markTitleLine : nothing}
     @focusout=${options.info ? stillOnBlur : nothing}
   >
     <label class="todo-check"
@@ -379,6 +383,23 @@ export function holdInfo(ev: PointerEvent): void {
   };
   row.addEventListener('pointermove', release);
   row.addEventListener('pointerleave', release);
+}
+
+/**
+ * Tells the stylesheet where a row's title line ends, as the (i) comes over the row's end: the text
+ * fades beside it on that line alone, and the notes below stay readable. Its height is the font's,
+ * and a short row stands in the middle of its own, so only the page as laid out knows.
+ *
+ * @param ev - The pointer or the keyboard's focus arriving in the row
+ */
+export function markTitleLine(ev: Event): void {
+  // Only a fine pointer that hovers slides anything (styles.ts).
+  if (!window.matchMedia?.(SLIDES).matches) return;
+  const button = (ev.currentTarget as Element).querySelector<HTMLElement>('.todo-body');
+  const words = button?.querySelector('.todo-title');
+  if (!button || !words) return;
+  const end = words.getBoundingClientRect().bottom - button.getBoundingClientRect().top;
+  button.style.setProperty('--todo-fade-until', `${Math.round(end)}px`);
 }
 
 /**

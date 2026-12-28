@@ -7,11 +7,11 @@
  */
 
 import { css } from 'lit';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
 import { REVEALS, selectorWords } from '../src/rendering/pointer-feedback';
-import { holdInfo, stillOnBlur } from '../src/todos/row';
+import { holdInfo, markTitleLine, stillOnBlur } from '../src/todos/row';
 import { todoStyles } from '../src/todos/styles';
 
 const all = declarations(todoStyles(css).cssText);
@@ -144,6 +144,48 @@ describe('the (i)’s slide (DESIGN A35)', () => {
     ]);
     // As far in as the fade reaches, less the body's own end padding.
     expect(against[0].value).toBe('calc(var(--todo-fade-end) - 8px)');
+  });
+});
+
+describe('the fade beside the (i)', () => {
+  it('ends with the title’s line, where the (i) stands on it', () => {
+    const at = '@supports (grid-template-rows: subgrid) and (not (-moz-appearance: none))';
+    const body = '.todo-view-surface .todo-row > .todo-body';
+    const beside = all.filter(
+      (each) => inFine(each.at) && each.at.includes(at) && each.selectors.includes(body),
+    );
+    const layers = beside.find((each) => each.property === 'mask')!.value.split(/,\s*(?=var\(--)/);
+    expect(layers).toHaveLength(2);
+    // The second keeps all below the line; not measured yet, there is nothing below it.
+    expect(layers[1]).toMatch(/^var\(--todo-below\) no-repeat left top \/ 100% 100%$/);
+    const below = beside.find((each) => each.property === '--todo-below')!.value;
+    expect(below.replace(/\s+/g, '')).toBe(
+      'linear-gradient(transparentvar(--todo-fade-until,100%),#000var(--todo-fade-until,100%))',
+    );
+  });
+
+  it('is told where that line ends as the pointer or the keyboard reaches the row', () => {
+    const row = document.createElement('div');
+    row.innerHTML = '<button class="todo-body"><span class="todo-title">Water</span></button>';
+    const button = row.querySelector<HTMLElement>('.todo-body')!;
+    const place = (element: Element, top: number, height: number) =>
+      vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, top, 100, height));
+    place(button, 200.4, 80);
+    place(row.querySelector('.todo-title')!, 204.4, 16);
+    const until = () => button.style.getPropertyValue('--todo-fade-until');
+    const media = vi.spyOn(window, 'matchMedia');
+    onTestFinished(() => void vi.restoreAllMocks());
+    for (const type of ['pointerenter', 'focusin']) {
+      row.addEventListener(type, markTitleLine);
+      // A touch screen slides nothing, and asks the layout nothing.
+      media.mockReturnValue({ matches: false } as MediaQueryList);
+      row.dispatchEvent(new Event(type));
+      expect(until(), type).toBe('');
+      media.mockReturnValue({ matches: true } as MediaQueryList);
+      row.dispatchEvent(new Event(type));
+      expect(until(), type).toBe('20px');
+      button.removeAttribute('style');
+    }
   });
 });
 
