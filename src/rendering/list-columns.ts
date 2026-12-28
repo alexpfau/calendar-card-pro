@@ -14,7 +14,7 @@ import { repeat } from 'lit/directives/repeat.js';
 
 import type * as Activation from './activation';
 import type { RunEdge } from './list-days';
-import { type ListDayLead, listDayLead, renderDay } from './render';
+import { type ListDayLead, acrossYears, listDayLead, renderDay } from './render';
 import { todoLeaves } from './todo-seam';
 import { stopCardGesture } from './toolbar';
 import type * as Types from '../config/types';
@@ -268,18 +268,20 @@ function runDayLead(
     ? {
         ...config,
         month_separator_label: true,
-        // Where the author draws no rule there, one as quiet as those between the columns.
-        ...(ViewConfig.isZeroLength(config.month_separator_width) && {
-          month_separator_width: '1px',
-          month_separator_color: 'var(--divider-color)',
-          month_separator_label_color: 'var(--secondary-text-color)',
-        }),
+        ...(ViewConfig.isZeroLength(config.month_separator_width) && ViewConfig.QUIET_MONTH_RULE),
       }
     : config;
   if (start) return listDayLead([day], 0, drawn, language, hass, says ? undefined : start);
-  // By its number alone the same month of another year would be no other.
-  const other = isNewYear ? { ...before!, monthNumber: NaN } : before!;
-  return listDayLead([other, day], 1, drawn, language, hass, undefined, false, top);
+  return listDayLead(
+    [acrossYears(before!, day), day],
+    1,
+    drawn,
+    language,
+    hass,
+    undefined,
+    false,
+    top,
+  );
 }
 
 /** A part of a day, or a whole one, with what stands above it. */

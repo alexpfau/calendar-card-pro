@@ -60,6 +60,7 @@ describe('the shape of a card', () => {
     ['nothing at all', {}, 'old'],
     ['no number, a new key', { profiles: PROFILES, agenda: { mode: 'list' } }, 'v8'],
     ['no number, a new view', { profiles: PROFILES, view: 'time_grid' }, 'v8'],
+    ['no number, a new line in Grid', { time_grid: { next_day_at: '21:00' } }, 'v8'],
     ['a quoted number counts as none', { config_version: '7', agenda: {} }, 'v8'],
     ['and so does a broken one', { config_version: 7.5, views: ['month'] }, 'v8'],
     ['7 with one new key', { config_version: 7, profiles: PROFILES, agenda: {} }, 'mixed'],

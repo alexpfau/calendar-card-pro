@@ -20,11 +20,13 @@ import {
   layoutDays,
   narrowFit,
   resolveMinDaysToShow,
+  resolveTimeGridOption,
 } from '../../config/view';
 import { eventActionKind } from '../../interaction/event-action-kind';
 import { CARD_LANGUAGES } from '../../translations/language-codes';
 import { getLocalDateKey } from '../../utils/dates';
 import * as EntityColors from '../../utils/entity-colors';
+import { MINUTES_PER_DAY, NEXT_DAY_AT, parseTimeOfDay } from '../../utils/grid-hours';
 import * as Helpers from '../../utils/helpers';
 import * as StartDate from '../../utils/start-date';
 import * as AccentText from '../accent-text';
@@ -83,6 +85,9 @@ const FIXED_DATE_PATTERN = /^(\d{4}-\d{2}-\d{2})(?:[T\s].*)?$/;
 const FALLBACK_BOUNDED_HEIGHT = '300px';
 
 const INITIAL_OFFSET = '+0';
+
+/** What a time to start with the next day at begins as, where the hours shown run until midnight. */
+const INITIAL_NEXT_DAY = '21:00';
 
 const INITIAL_INDICATOR_ICON = 'mdi:calendar-today';
 
@@ -244,6 +249,17 @@ export function modeFor<T extends string>(
   derive: (config: Readonly<Types.Config>) => T,
 ): T {
   return (ctx.presentation?.[name] as T | undefined) ?? derive(ctx.config);
+}
+
+/**
+ * When Grid starts with the next day, as its page offers it: one of the option's two words, or a time.
+ *
+ * @param config - Current configuration
+ * @returns The choice
+ */
+export function nextDayMode(config: Readonly<Types.Config>): string {
+  const at = resolveTimeGridOption(config, 'next_day_at');
+  return at === NEXT_DAY_AT.midnight || at === NEXT_DAY_AT.lastHour ? at : 'time';
 }
 
 /**
@@ -530,6 +546,38 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
       return text === ''
         ? { changes: {}, pending: { maximum_height: text } }
         : { changes: { card_max_height: text }, pending: { maximum_height: null } };
+    },
+  },
+
+  // Go to the Next Day: the option's two words and a time of one's own, which starts from the last
+  // hour shown, so choosing it moves nothing yet. Midnight is written like the others, since a mode
+  // without it takes Grid's time; the save leaves it out where it says nothing (`saysSomething`).
+  next_day_mode: {
+    configKeys: ['next_day_at'],
+    derive: (config, view) => (view === 'grid' ? nextDayMode(config) : ''),
+    apply: (value, config) => {
+      const last = resolveTimeGridOption(config as Types.Config, 'end_time');
+      const minute = parseTimeOfDay(last);
+      const time = minute === null || minute === MINUTES_PER_DAY ? INITIAL_NEXT_DAY : last;
+      return {
+        changes: { next_day_at: value === 'time' ? time : value },
+        pending: { next_day_time: null },
+      };
+    },
+  },
+
+  // Emptied on the way to another time, it writes nothing, or the field would leave under the cursor.
+  next_day_time: {
+    configKeys: ['next_day_at'],
+    derive: (config, view) =>
+      view === 'grid' && nextDayMode(config) === 'time'
+        ? resolveTimeGridOption(config as Types.Config, 'next_day_at')
+        : '',
+    apply: (value): SyntheticApplyResult => {
+      const text = String(value ?? '').slice(0, 5);
+      return parseTimeOfDay(text) === null
+        ? { changes: {}, pending: { next_day_time: text } }
+        : { changes: { next_day_at: text }, pending: { next_day_time: null } };
     },
   },
 

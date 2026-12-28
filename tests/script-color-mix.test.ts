@@ -551,8 +551,6 @@ describe('color-mix() the card writes from script, where Safari before 16.2 has 
       'rendering/grid.ts: weekend_background_color',
       'rendering/lanes.ts: lane_separator_color',
       'rendering/leaves.ts: week_separator_color',
-      // Writes one alone, the quiet rule over a new year's first day.
-      'rendering/list-columns.ts: month_separator_color',
       'rendering/month.ts: today_background_color',
       'rendering/month.ts: weekend_background_color',
       'rendering/render.ts: month_separator_color',

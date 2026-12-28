@@ -75,6 +75,42 @@ Hours that run past midnight aren't possible.
 
 :::
 
+### Going On to the Next Day
+
+From the last hour until midnight a wall tablet has today in half of the card, though its hours are over. Have Grid start
+with tomorrow by then:
+
+```yaml
+time_grid:
+  end_time: '22:00'
+  next_day_at: end_time
+```
+
+| Option                    | Type   | Default    | Description                                                                                  |
+| ------------------------- | ------ | ---------- | -------------------------------------------------------------------------------------------- |
+| `time_grid → next_day_at` | string | `midnight` | When it does: `midnight`, `end_time` for after the last hour, or a time in quotes, `'21:00'` |
+
+Two days, Monday and Tuesday, are Tuesday and Wednesday from 22:00 on, and midnight changes nothing more. In the visual
+editor it is **Go to the Next Day**, under **Hours** on Grid's How It Opens.
+
+- **The arrows and the home button** lead where they will after midnight. Today is one press on ‹ away.
+- **While somebody is at the card, it waits:** until nobody has touched it for a minute and nothing is open above it, at most
+  until midnight.
+- **The other layouts stay on today,** so Agenda still lists what is on at 23:00.
+- **A set time can come before the last hour.** With `'18:00'`, a dinner at 19:00 is one press on ‹ away. A time that
+  isn't after `start_time` counts as midnight.
+
+::: details Start Dates, Turned Pages & Opened Days
+
+- A card that starts with [today or tomorrow](/features/start-date-offset) goes on by a day. One that starts with
+  the week goes on to the next on the week's last evening. A fixed date stays.
+- Days you turned to stay, and so does a day you opened. A card that
+  [returns to its start](/features/header-toolbar#returning-to-the-start-by-itself) goes to the days it starts with by
+  then.
+- With hours until `24:00`, `end_time` is midnight.
+
+:::
+
 ## 📏 How Tall an Hour Is
 
 `hour_height` sets it, `48px` by default, and the card grows with the hours it shows:

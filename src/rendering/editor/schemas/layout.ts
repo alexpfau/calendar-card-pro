@@ -148,6 +148,9 @@ export const startSelect = (name: string, choices: SelectOption[]): SelectorSche
   selector: { select: { mode: 'list', options: choices } },
 });
 
+/** When Grid starts with the next day, in the order the choices read: the default first. */
+export const NEXT_DAY_CHOICES = ['midnight', 'end_time', 'time'] as const;
+
 /** When Too Narrow's choices, in the order they read: the default first. */
 export const NARROW_FIT_CHOICES = ['fewer', 'list', 'cramp'] as const;
 
@@ -215,12 +218,21 @@ function densityFields(
  * dropping the `time_grid.` prefix their translations are filed under, in all nine languages at
  * once.
  *
+ * When Grid starts with the next day stands before it: a choice of three and the time the third one
+ * takes, both over one option (`Synthetic.SYNTHETIC_FIELDS.next_day_mode`), and top-level fields as
+ * When Too Narrow is.
+ *
  * @param blockKey - Config key holding this view's override block
  * @param language - Effective language code
+ * @param nextDay - When it does as the configuration reads (`Synthetic.nextDayMode`)
  * @returns The fields, in the view's own block
  */
-function timeAxisFields(blockKey: string, language: string): HaFormSchema[] {
+function timeAxisFields(blockKey: string, language: string, nextDay: string): HaFormSchema[] {
   return [
+    select(language, 'next_day_mode', [...NEXT_DAY_CHOICES]),
+    ...(nextDay === 'time'
+      ? [{ name: 'next_day_time', selector: { text: { type: 'time' as const } } }]
+      : []),
     blockScope(blockKey, [
       { name: 'start_time', selector: { text: { type: 'time' } } },
       { name: 'end_time', selector: { text: { type: 'time' } } },
@@ -360,6 +372,7 @@ const layoutSchema = Helpers.memoizeLast(
     lanes: boolean,
     ownColumns: boolean,
     gridModes: string,
+    nextDay: string,
   ): HaFormSchema[] => {
     // Grid keeps none of them: `event_spacing` and `event_gap` are inert there and withheld
     // by `VIEW_SCOPE`, and `day_spacing` is the column gutter rather than vertical space
@@ -403,7 +416,7 @@ const layoutSchema = Helpers.memoizeLast(
       view === 'grid' && blockKey !== undefined
         ? [
             ...gridModeFields(blockKey, language, gridModes.split(' ') as Mode[]),
-            ...timeAxisFields(blockKey, language),
+            ...timeAxisFields(blockKey, language, nextDay),
             ...cardBox,
           ]
         : [...spacing, ...cardBox];
@@ -482,6 +495,7 @@ export function buildLayoutSchema(ctx: SchemaCtx): HaFormSchema[] {
     view === 'grid'
       ? everyMode('time_grid', ctx.config as unknown as Record<string, unknown>).join(' ')
       : '',
+    view === 'grid' ? Synthetic.nextDayMode(ctx.config) : '',
   );
 }
 
