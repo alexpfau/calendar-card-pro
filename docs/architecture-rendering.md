@@ -316,9 +316,9 @@ where that is see-through, as the menus are (`surface.ts`).
 - **A button over what scrolls** needs a ground under its tint too, as the toolbar's fills are
   see-through. "Show week" and the way back stand beside the list under the month, so that list's
   `ground` has the color written on the box around both. One over rows at rest as well, as "Show all"
-  under List in columns and the way back over a wide month's weeks, takes the card's own
-  background, and on a see-through card the opaque color it is drawn in (`OPAQUE_GROUND`,
-  `groundCovers` in `surface.ts`).
+  under List in columns and the way back over a wide month's weeks, is opaque by itself, in
+  CSS alone: the card's background over the page's color over black or white, whichever the theme's text can be
+  read on. A new one joins the three in `styles/pinned.ts`.
 - **Two pixels past a row a fade begins at** (`PINNED_REACH`). The row's foot and the mask's edge are
   each rounded to the screen's pixels, up to two apart, and what scrolls would show unfaded between
   them. A new pinned row with a fade under it takes this too, and tells the fade its height with

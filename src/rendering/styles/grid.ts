@@ -7,7 +7,7 @@
 
 import { type CSSResult, css } from 'lit';
 
-import { OPAQUE_GROUND, PINNED_GROUND } from './pinned';
+import { PINNED_GROUND } from './pinned';
 import {
   EVENT_WASH_HOVER,
   EVENT_WASH_HOVER_WITHOUT_COLOR_MIX,
@@ -1123,7 +1123,6 @@ export const gridStyles: CSSResult = css`
     padding: 2px 6px;
     box-sizing: border-box;
     border-radius: 14px;
-    ${OPAQUE_GROUND}
   }
 
   .grid-lane-says .lane-name {

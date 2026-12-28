@@ -122,7 +122,6 @@ import * as Styles from './rendering/styles';
 import type { SummaryDays } from './rendering/summary';
 import { SummaryController, type SummaryHost } from './rendering/summary-controller';
 import { SummaryRun, type SummaryRunHost } from './rendering/summary-run';
-import { groundCovers } from './rendering/surface';
 import { SwipeController, type SwipeHost } from './rendering/swipe-controller';
 import { SwitcherController, type SwitcherHost } from './rendering/switcher-controller';
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
@@ -8321,7 +8320,6 @@ class CalendarCardPro extends LitElement {
     Legend.markShortenedChips(this.renderRoot);
     Menu.repositionMenus(this.renderRoot);
     Toolbar.paintSelectedView(this.renderRoot);
-    groundCovers(this.renderRoot.querySelector('ha-card'));
     this._syncDockRadius();
 
     this._scrollToStart();
