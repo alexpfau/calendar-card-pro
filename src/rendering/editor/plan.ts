@@ -23,6 +23,7 @@ import {
   type EntryAcross,
   type FieldId,
   type FieldIndex,
+  type FieldLookup,
   type IndexedField,
   buildFieldIndex,
   entityFieldIndex,
@@ -140,7 +141,7 @@ export interface PlanCtx {
   /** The configuration as stored. */
   readonly raw: Readonly<Record<string, unknown>>;
   /** What the builders build for this configuration and workspace: the card's, or an entry's. */
-  readonly present: FieldIndex;
+  readonly present: FieldLookup;
   readonly universe: FieldIndex;
   /** Field ids, `family:<id>`, `entry:<key>:<id>`, `entry:<key>:family:<id>`. */
   readonly added: ReadonlySet<string>;
@@ -1313,7 +1314,7 @@ export function fieldState(id: FieldId, appearance: Appearance, ctx: PlanCtx): F
 export function fieldsInDrawOrder(
   heading: HeadingDef,
   workspace: EditorWorkspace,
-  present: ReadonlyMap<FieldId, IndexedField>,
+  present: FieldLookup['fields'],
 ): HeadingDef['fields'] {
   if (viewForWorkspace(workspace) !== 'month') return heading.fields;
   const late = ([id]: HeadingDef['fields'][number]): boolean => {
@@ -1666,7 +1667,7 @@ export function planEntry(
   entry: string | Types.EntityConfig,
   key: number,
   ctx: PlanCtx,
-  present?: FieldIndex,
+  present?: FieldLookup,
 ): HeadingPlan[] {
   const own = entryCtx(entry, key, ctx);
   return planHeadings(ENTRY_GROUPS, present === undefined ? own : { ...own, present });
