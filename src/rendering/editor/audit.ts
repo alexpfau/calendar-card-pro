@@ -284,8 +284,13 @@ function ownersIn(workspace: EditorWorkspace | 'calendar'): Owners {
   const offers = (id: FieldId) => scopes.some((each) => universeIndex('en', each).fields.has(id));
   const found = new Map<string, FieldId[]>();
   const of = (path: string): ReadonlyArray<FieldId> => {
-    let ids = found.get(path);
-    if (ids === undefined) found.set(path, (ids = (named.get(path) ?? []).filter(offers)));
+    const known = found.get(path);
+    if (known) return known;
+    // Kept as long as the page lives, so never a path the YAML made up.
+    const writing = named.get(path);
+    if (writing === undefined) return [];
+    const ids = writing.filter(offers);
+    found.set(path, ids);
     return ids;
   };
   const made: Owners = {
