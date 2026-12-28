@@ -236,6 +236,7 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_ctxMemos',
     '_seenMemos',
     '_formDataMemos',
+    '_auditEntryFields',
     '_describe',
     '_addButton',
     '_openQuickSetup',

@@ -34,6 +34,7 @@ import * as ColorMix from '../utils/color-mix';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Links from '../utils/links';
+import { WEEKS_DRAWN } from '../utils/month-follow';
 import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
 import * as Zone from '../utils/zone';
@@ -329,7 +330,8 @@ export function releaseCardItself(card: HTMLElement | null): void {
  * fades (`edge-fade.ts`)
  * @param listColumns Whether List's days stand in columns (`list-in-columns`), or in more of them
  * than are in view, which the events area scrolls sideways (`columns-scroll`), as they are held to
- * pages (`scroll`) or scroll on without an end (`run`, `columns-run`)
+ * pages (`scroll`) or scroll on without an end (`run`, `columns-run`); or that Agenda's Summary does,
+ * down the area (`summary`, `summary-runs`)
  * @param nowNext Now & Next above the days (`now-next.ts`), null where the page on screen has
  * none, and undefined on a card without it, which keeps the header's nodes as they are
  * @param holdControl The button that runs the card's hold for the keyboard, where no other control does
@@ -385,7 +387,7 @@ export function renderMainCardStructure(
   areaName?: string,
   unknownEmptyDays: boolean = false,
   areaPins?: FadeOptions['pins'],
-  listColumns?: 'beside' | 'scroll' | 'run',
+  listColumns?: 'beside' | 'scroll' | 'run' | 'summary',
   nowNext?: TemplateResult | typeof nothing | null,
   holdControl?: Leaves.KeyControl,
   skipControl?: Leaves.KeyControl,
@@ -453,7 +455,8 @@ export function renderMainCardStructure(
   // where it scrolls up and down with nothing in it that takes focus (backlog item 759). Named as a
   // group there, so a screen reader says what the stop is, and wherever more waits past an edge.
   const columnsScroll = listColumns === 'scroll' || listColumns === 'run';
-  const scrollsHere = daysScroll || lanesScroll || columnsScroll || scrollsAlone;
+  const summaryRuns = listColumns === 'summary';
+  const scrollsHere = daysScroll || lanesScroll || columnsScroll || summaryRuns || scrollsAlone;
   const scrollStop = scrollsHere ? '0' : nothing;
   const fades = fadeEdges({
     axis: columnsScroll ? 'x' : daysScroll || lanesScroll ? 'both' : 'y',
@@ -462,6 +465,7 @@ export function renderMainCardStructure(
     // A card that is a button itself holds no landmark.
     region: !isCardButton,
     pins: areaPins,
+    ...(summaryRuns && { before: WEEKS_DRAWN.before }),
   });
   // `viewCssClass` returns '' for list view, so the filter is what keeps a stray
   // separator out of the class attribute. `swipe-paging` only while a swipe pages the card,
@@ -474,7 +478,7 @@ export function renderMainCardStructure(
     weatherStale ? 'weather-stale' : '',
     lanesScroll ? 'lanes-scroll' : '',
     daysScroll ? 'days-scroll' : '',
-    listColumns ? 'list-in-columns' : '',
+    summaryRuns ? 'summary-runs' : listColumns ? 'list-in-columns' : '',
     columnsScroll ? 'columns-scroll' : '',
     listColumns === 'run' ? 'columns-run' : '',
   ]

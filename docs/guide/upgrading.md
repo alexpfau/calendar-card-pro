@@ -70,6 +70,8 @@ The toolbar names the layouts anew, and has one button more. A card without a to
 - **A button beside the arrows** says how the layout is drawn, such as "List" or "5 Days". It holds the
   [ways to draw it](/features/header-toolbar#choosing-how-a-layout-is-drawn), the number of days or weeks,
   and [lanes](/features/lanes): on or off, and [who has one](/features/header-toolbar#choosing-who-has-a-lane). `toolbar → mode_button: false` removes it.
+- **[Summary](/features/summary-view)** is new, Agenda's third mode, with a line or a few for each day. On a card with a set
+  height it [scrolls on through the days](/features/summary-view#scrolling-through-the-days), whatever `days_to_show` says.
 - **[Year](/features/year-view)** is new. Nothing of it loads until someone opens it. To leave it out, name
   the others in `views`. A card that names its layouts in `view_switcher_layouts` never gets it by itself.
 - **To-dos has another pictogram,** a clipboard. On a phone it stands beside the button the other layouts fold into, and has

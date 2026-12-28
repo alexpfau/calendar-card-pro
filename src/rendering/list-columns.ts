@@ -207,11 +207,16 @@ function renderFoot(
 /**
  * What lies past the days at one end: that more are on their way, that none came for a long time, as
  * far as was looked and no further, or which calendars failed.
+ *
+ * @param note - What lies there, and the outermost day looked at
+ * @param earlier - Whether that is before the days
+ * @param context - The card's language, and what to say of calendars that failed
+ * @returns The line
  */
-function renderNote(
-  { edge, failed: ids, day }: EdgeNote,
+export function renderNote(
+  { edge, failed: ids, day }: RunEdge & Pick<EdgeNote, 'day'>,
   earlier: boolean,
-  { language, hass, failed }: ListColumnsContext,
+  { language, hass, failed }: Pick<ListColumnsContext, 'language' | 'hass' | 'failed'>,
 ): TemplateResult {
   const strings = Localize.getTranslations(language);
   const says = (text: string) =>

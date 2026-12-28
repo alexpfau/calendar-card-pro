@@ -64,6 +64,7 @@ import {
   entrySchemaAcross,
   fieldHelper,
   fieldLabel,
+  fieldLookup,
   parseFieldId,
   schemaCtx,
   todoListFieldIndex,
@@ -5422,12 +5423,13 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _modeOwn(id: FieldId, places: ReadonlyArray<Place>, ctx: SchemaCtx): Search.OwnValue[] {
     const lines = places.length === 0 ? [] : this._modeLines(this._rawConfig, this._config!);
-    if (lines.length === 0) return [];
-    const colors = this._cardColors(ctx).specs;
     // A color drawn inside its mode's control has no row of its own.
-    const isIts = (each: FieldId | undefined): boolean =>
-      each === id ||
-      (each !== undefined && colors.get(each)?.value === each && colors.get(each)?.mode === id);
+    const isIts = (each: FieldId | undefined): boolean => {
+      if (each === id) return true;
+      if (each === undefined || id !== `${each}_mode`) return false;
+      const spec = this._cardColors(ctx).specs.get(each);
+      return spec?.value === each && spec.mode === id;
+    };
     return lines
       .filter((line) => isIts(line.field))
       .flatMap((line) => {
@@ -11187,7 +11189,8 @@ export class CalendarCardProEditor extends LitElement {
   private _modeHelp(place: Place, layout: string, ctx: SchemaCtx): string {
     const t = this._t(ctx);
     const mode = this._modeName(place, ctx);
-    const taker = LayoutLines.takerOf(this._rawConfig, place);
+    const opensFullSize = QuickSetup.opensFullSize(this._rawConfig);
+    const taker = LayoutLines.takerOf(this._rawConfig, place, opensFullSize);
     const scope =
       taker === undefined
         ? t('modes.one_help', { mode })
@@ -22547,6 +22550,12 @@ export class CalendarCardProEditor extends LitElement {
     });
   }
 
+  /** A calendar's fields for its lines on Stored Settings, which stand together. */
+  private _auditEntryFields = Helpers.memoizeLast(
+    (entry: string | Types.EntityConfig, ctx: SchemaCtx) =>
+      entityFieldIndex(entrySchemaAcross(entry, ctx).schema),
+  );
+
   /**
    * One line of Stored Settings, as its row: label and value, its YAML path with Show YAML
    * Option Names on, and what is worth knowing about it ("Same as the Default", "Not in Use until
@@ -22667,10 +22676,7 @@ export class CalendarCardProEditor extends LitElement {
       entry === undefined ? this._ctxIn(workspace, line.edited ?? this._editedFor(workspace)) : ctx;
     const isRead = place === undefined || Modes.readsLine(line.path[1], place);
     const stored = entry === undefined ? undefined : this._entryOf(entry);
-    const present =
-      stored === undefined
-        ? buildFieldIndex(wctx)
-        : entityFieldIndex(entrySchemaAcross(stored, wctx).schema);
+    const present = stored === undefined ? fieldLookup(wctx) : this._auditEntryFields(stored, wctx);
     const field = present.fields.get(line.field) ?? Audit.anyField(line.field, ctx.language);
     if (field === undefined) return kept();
     const pctx: Plan.PlanCtx = {
@@ -22716,8 +22722,17 @@ export class CalendarCardProEditor extends LitElement {
           (Audit.outsideOptions(field.node, held)
             ? t('value.from_yaml', { value: String(line.value) })
             : this._auditWord(field, held, ctx)));
-    const state = Plan.stateOf(field, pctx);
-    const outcome = Plan.resetOutcome(field, pctx);
+    // Of its facts the row says what is each layout's own, which a calendar's line has none of.
+    const state = entry === undefined ? Plan.stateOf(field, pctx) : undefined;
+    // What a reset would leave, which a layout's own line and a calendar's have no use for here.
+    const isDefault = (): boolean => {
+      if (entry !== undefined) return false;
+      const outcome = Plan.resetOutcome(field, pctx);
+      return (
+        (outcome?.kind === 'default' || outcome?.kind === 'layout-default') &&
+        Value.deepEqual(outcome.value, line.value)
+      );
+    };
     const entryData =
       stored === undefined
         ? undefined
@@ -22833,8 +22848,7 @@ export class CalendarCardProEditor extends LitElement {
             ? state.words.sameAsDefault
               ? [t('audit.same')]
               : []
-            : (outcome?.kind === 'default' || outcome?.kind === 'layout-default') &&
-                Value.deepEqual(outcome.value, line.value)
+            : isDefault()
               ? [t('audit.same')]
               : [],
       lines: own,

@@ -594,6 +594,62 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
   before "+N" beside the date there, or on the items' last line where the date leaves too little
   (`data-on-line`).
 
+### A Summary That Scrolls On
+
+In a height it is given a Summary fills it with days and scrolls on without an end (`agenda.summary.scroll`), or
+keeps its pages: with `off`, without a set height, without navigation, and with what counts from a page's first day
+(`SummaryRun.runs`, `ViewConfig.listCountsFromPage`). A `card_max_height` is no set height: the card would always be as tall as it.
+`rendering/summary-run.ts` › `SummaryRun` answers the same calls as Column List's columns, so the card and the pages
+ask whichever of the two runs (`_daysRun`), and it owns little beside what it joins:
+
+- **The days are `ListDays`,** the page and the loads around it, as the columns have them, with the same bounds.
+- **What scrolls them is `MonthDays`,** the Day List's. It keeps the day being read where it is as days come and go
+  above it by the room it leaves over the first, never by a scroll of its own, which would stop a finger's momentum.
+  `DayParts` says what differs from a month's days: which elements they are, no pinned names, and that the room is
+  written on the elements themselves. A property the days inherit would have all of them styled again at every change.
+- **What stays is the day itself,** not the rule over it (`Laid.bodies`), which the day before may bring. The day the
+  card opens on keeps the rule it opened with, whatever comes in before it.
+- **The browser moves a list too,** and that is no scroll of the reader's: one that became shorter, or taller itself, is
+  moved up to its new end. `_isCut` tells it from a hand by whether a size changed, and the place is taken again. So that
+  it can be, the last thing drawn leaves the day read enough room to stand at the top (`_fill`). A test layout for
+  this has to clamp as a browser does (`tests/helpers/summary-run-layout.ts`).
+- **No scroll reaches what isn't loaded.** The room above is what the days known but not drawn there take, by the height
+  of those drawn (`_above`), with a line saying "Loading" in view while it shows, cut to that room. A bound set once the scroll had come too far
+  would be too late in Safari, which scrolls before the page hears of it. Past the first day known the days go along (`_bound`).
+- **Drawn are the days in view,** and one and a half views on either side once the browser has painted. The heights
+  are the browser's, so nothing is measured beforehand; how many a taller card holds is told from those drawn (`holds`).
+  A quiet calendar's view may span years, so the loads ahead are bounded by days too (`RUN_LOADS.quiet`).
+- **Tab goes through the days that were in view as it came** (`_tabs`), then on past them. Each it brings into view would
+  otherwise bring the next. The set is made anew once focus has left the days or was scrolled out of view, and as a
+  reader scrolls (`_follows`): by wheel, finger, scroll bar or keys, until focus next moves.
+- **The fade over the days grows with the one that is cut** (`edge-fade.ts` › `offRest`), so a day that rests at the top
+  has none, and the card opens as a page does.
+- **A day is what a page draws** (`renderDay`), with its own rule before it. Which lines an event over several days may
+  stand on is worked out over all the days known, whether or not they are drawn (`SummaryController.places`), and goes
+  with the days (`keepPlaces`).
+- **A scroll costs what it brings.** Where only the days drawn have changed (`requestMove`), those that stay are left
+  alone (`_parts`, `noChange`), and a load groups the days it adds, handing on the others as the objects they were
+  (`ListDays`, `standOnce`), so that they are neither drawn nor fitted again.
+- **One thing at most waits for its days** (`_wish`): turns by ‹ and › that no load reaches yet, or Home or End, whose
+  day is known only once its month is. What was asked for last goes before it, whatever that is: another key or turn,
+  Today, a day picked, another layout, a scroll by hand. All of them go through `_goes`.
+- **A page still to come is part of it.** What is asked for while a date picked loads counts from that date, so it
+  remembers the page asked for then (`_due`) and waits for it. A scroll by hand takes the page back (`stayOnPage`).
+- **Only a hand ends a slide on its way** (`_hand`). Focus that goes into the days or another width stops the browser's
+  scroll as well, and the days are put where it was going once that rests. A key pressed meanwhile counts from there.
+  A wheel stops the slide itself, as browsers ignore one until it has ended. Chromium adds a last step of a slide under way
+  to a position written meanwhile, so one is checked with the next scroll event (`_aim`).
+- **Only the run says where the days stand.** Days that come in, a size that changes and a redraw keep the day read
+  where it is. `ReadingPlace`, which gives a place back in every other layout, scrolls the events area through one
+  function that leaves it to the run (`_put`): what is written over it would read as a hand's.
+- **An opened day turns no page behind it** (`OpenedDayController.revealDay`). It may need one loaded, but the way back
+  leads to the page and the place the Summary had. A day turned to that wasn't in view (`stoodOver`) goes to the top.
+- **Never scrolled under a finger, but at a start it can't go past.** A finger that reached the first day known has the
+  browser say nothing more of it, so once earlier days are in, the card gives it room to go on (`_keepPlace`, `even`).
+- **A height of nothing,** such as a percentage in a card that grows, has no room for a day, and the card keeps its
+  pages there. As the card changes its size, whether there is room by then is measured without drawing (`_refuse`),
+  in a panel by what the panel leaves, since pages are as tall as their days there.
+
 ## ⏭️ Now & Next
 
 Two lines between the header and the days, outside what scrolls (`now_next`). `_nowNext` decides

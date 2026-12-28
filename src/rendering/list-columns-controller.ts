@@ -32,6 +32,7 @@ import {
 import { ListRun, type ListRunHost } from './list-run';
 import { gatherPage } from './months-held';
 import { slideMonth } from './toolbar';
+import { FOCUSABLE, veil } from './veil';
 import { asksForToolbar } from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -57,8 +58,6 @@ const MOST_PASSES = 5;
 
 /** The same where the columns scroll on, each of which may bring days that were never measured. */
 const MOST_RUN_PASSES = 16;
-
-const FOCUSABLE = '[tabindex]:not([tabindex^="-"]), button, a[href], input';
 
 const NEAREST = { block: 'nearest' } as const;
 
@@ -716,23 +715,7 @@ export class ListColumnsController {
     for (const box of list.children) {
       if (box.matches('.list-break')) column += 1;
       const isIn = (column >= run.top && column < end) || box.contains(focused);
-      if (isIn || column === end) box.removeAttribute('aria-hidden');
-      else box.setAttribute('aria-hidden', 'true');
-      if (isIn) {
-        for (const each of box.querySelectorAll<HTMLElement>('[data-tab]')) {
-          const { tab } = each.dataset;
-          delete each.dataset.tab;
-          if (tab) each.setAttribute('tabindex', tab);
-          else each.removeAttribute('tabindex');
-        }
-      } else {
-        for (const each of box.querySelectorAll<HTMLElement>(FOCUSABLE)) {
-          const tab = each.getAttribute('tabindex') ?? '';
-          if (tab.startsWith('-')) continue;
-          each.dataset.tab = tab;
-          each.setAttribute('tabindex', '-1');
-        }
-      }
+      veil(box, isIn, isIn || column === end);
     }
     this._veiled = run.top;
   }

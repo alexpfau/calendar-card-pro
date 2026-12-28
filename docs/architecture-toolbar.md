@@ -244,7 +244,8 @@ How a layout is drawn, how many days or weeks of it, and its lanes, chosen besid
   `ColumnsFit.fitsAlone`, and Grid and Day Cards fitted anew. A pick of the second kind closes the lists in the
   same step as `◧` would (`_closeLists`), says so to a screen reader and hands focus on to the mode button, drawn anew
   over the whole card (`_handFocusToMode`); one that fits beside them leaves them open.
-  The Lanes switch goes by the same two questions (`_lanesFit`, `_lanesFitAlone`).
+  The Lanes switch goes by the same two questions (`_lanesFit`, `_lanesFitAlone`), and an opened day's in
+  `OpenedDayController` (`_lanesFit`, `lanesNeedLists`), by the `min_lane_width` of Grid's Day.
   A layout added here answers both. Where the lists have no `◧`, only the first kind is offered.
 - **What Month draws** is Month's to say: `MonthController.drawnMode`, and `modeFits` for what a mode
   lacks, width or height, which the menu's last lines name.

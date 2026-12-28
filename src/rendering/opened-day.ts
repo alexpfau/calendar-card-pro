@@ -105,6 +105,8 @@ export interface OpenedDayHost {
   isInitialLoad(): boolean;
   /** Whether this viewer or the author wants a day in lanes; undefined where neither says for Grid. */
   laneChoice(): boolean | undefined;
+  /** The author's `min_lane_width` for Grid's Day: its own, Grid's or the card's; undefined for none. */
+  dayLaneWidth(): number | undefined;
   /** The view behind the day, and what the switcher calls it. */
   layoutView(): Types.EffectiveView;
   layoutName(): string;
@@ -120,6 +122,10 @@ export interface OpenedDayHost {
   /** Reads what stays over the events area again, which what is scrolled into view keeps clear of. */
   measureArea(): void;
   measuredWidthPx(): number | null;
+  /** The card's own width, open to-do lists beside the calendar or not. */
+  cardWidthPx(): number | null;
+  /** Whether there are open to-do lists beside the calendar that a press may close. */
+  listsYield(): boolean;
   openDayPanel(
     day: Date,
     anchor: HTMLElement,
@@ -135,6 +141,9 @@ export interface OpenedDayHost {
   requestUpdate(): void;
   setSwipeArrival(value: { page: string | null; from: -1 | 1; step?: true } | null): void;
   shownEvents(): Types.CalendarEventData[];
+  /** Whether a Summary that scrolls on is behind the day, and whether it had a day wholly in view. */
+  summaryRuns(): boolean;
+  summaryStoodOver(day: Date): boolean;
   weatherForecasts(): Types.WeatherForecasts;
 }
 
@@ -477,8 +486,16 @@ export class OpenedDayController {
    * @param keyboard - Whether a key asked for it
    */
   revealDay(day: Date, keyboard = false): void {
-    this.carryDay(day);
-    this._focus = { day: FormatUtils.getLocalDateKey(day), ring: keyboard };
+    const key = FormatUtils.getLocalDateKey(day);
+    const behind = this._behind;
+    if (behind && this._host.summaryRuns()) {
+      // Days that scroll on stand where they stood, whatever page this one needed loaded. One turned to
+      // that is not among them goes to the top, as a date picked does.
+      if (behind.day !== key && !this._host.summaryStoodOver(day)) this._pages.goToDay(day);
+      else this._pages.goToPage(behind.page === null ? null : Paging.pageStart(behind.page));
+      this._host.requestUpdate();
+    } else this.carryDay(day);
+    this._focus = { day: key, ring: keyboard };
   }
 
   /**
@@ -674,7 +691,7 @@ export class OpenedDayController {
         ...config,
         ...own,
         start_date: day,
-        time_grid: { ...blockOf(config), ...own, ...hours },
+        time_grid: { ...this._dayBlock(config), ...own, ...hours },
       } as Types.Config,
       'grid',
     );
@@ -726,10 +743,19 @@ export class OpenedDayController {
     return this._namesLanes(config) && this._lanesFit;
   }
 
-  /** Whether the opened day draws lanes, or undefined where fewer than two would. */
+  /**
+   * Whether the opened day draws lanes, or undefined where fewer than two would, even with the to-do
+   * lists beside it closed.
+   */
   get dayLanes(): boolean | undefined {
-    if (!this.dayIsOpen || !this._lanesFit) return undefined;
-    return this._namesLanes(this._host.config());
+    if (!this.dayIsOpen) return undefined;
+    if (this._lanesFit) return this._namesLanes(this._host.config());
+    return this.lanesNeedLists ? false : undefined;
+  }
+
+  /** Whether only the open to-do lists leave the day no room for lanes. */
+  get lanesNeedLists(): boolean {
+    return !this._lanesFit && this._host.listsYield() && this._lanesFitIn(this._host.cardWidthPx());
   }
 
   /** Whether the day is asked for in lanes. */
@@ -743,13 +769,25 @@ export class OpenedDayController {
     );
   }
 
-  /** Whether there are two lanes or more, and room for two: any more scroll into view. */
+  /** Grid's block as the day reads it: its lanes are as wide as Day's, whatever mode Grid is in. */
+  private _dayBlock(config: Types.Config): Record<string, unknown> {
+    const block: Record<string, unknown> = { ...blockOf(config) };
+    delete block.min_lane_width;
+    const width = this._host.dayLaneWidth();
+    return width === undefined ? block : { ...block, min_lane_width: width };
+  }
+
   private get _lanesFit(): boolean {
+    return this._lanesFitIn(this._host.measuredWidthPx());
+  }
+
+  /** Whether there are two lanes or more, and room for two in a width: any more scroll into view. */
+  private _lanesFitIn(widthPx: number | null): boolean {
     const fit = this._host.fitConfig();
-    const day = { ...fit, lanes: true, time_grid: { ...blockOf(fit), lanes: true } };
+    const day = { ...fit, lanes: true, time_grid: { ...this._dayBlock(fit), lanes: true } };
     return (
       Lanes.laneUniverse(day, 'grid').length >= 2 &&
-      ViewConfig.dayHoldsLanes(day as Types.Config, this._host.measuredWidthPx())
+      ViewConfig.dayHoldsLanes(day as Types.Config, widthPx)
     );
   }
 
@@ -1103,7 +1141,8 @@ export class OpenedDayController {
     if (area && behind && returned && stood) {
       // As in `GridRoom.placeHours`: what is pinned only once measured would take the place along with it.
       area.style.setProperty('overflow-anchor', 'none');
-      area.scrollTop = behind.top;
+      // Days that scroll on put themselves there.
+      if (!this._host.summaryRuns()) area.scrollTop = behind.top;
       area.scrollLeft = behind.left;
       this._room.leaveScroll();
       requestAnimationFrame(() =>

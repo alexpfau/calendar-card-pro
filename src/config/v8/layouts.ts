@@ -153,7 +153,7 @@ export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
         like: 'list',
       },
       day_cards: { view: 'column', own: [...COLUMN_V8_KEYS, ...COLUMN_ONLY_KEYS] },
-      summary: { view: 'list', own: ['lines'], skips: SUMMARY_IGNORED_KEYS },
+      summary: { view: 'list', own: ['lines', 'scroll'], skips: SUMMARY_IGNORED_KEYS },
     },
     opens: 'list',
     shared: ['weather'],

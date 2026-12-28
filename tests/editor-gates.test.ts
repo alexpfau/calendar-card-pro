@@ -110,6 +110,7 @@ const LIST_ONLY = [
   'layout:list.modes',
   // Summary's, which is drawn as its first view is.
   'layout:list.lines',
+  'layout:list.summary_scroll',
 ];
 
 /** Offered only in Columns. */
@@ -488,6 +489,7 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   'list.column_width': [undefined, '300px', '20em', '50%'],
   'list.scroll': [undefined, 'auto', 'off', false],
   'list.lines': [undefined, 0, 1, 2, 3, '2', 4],
+  'list.summary_scroll': [undefined, 'auto', 'off', false],
   'column.arrange': [undefined, 'strip', 'two_rows', 'three_rows'],
   'month.start': [undefined, 'month', 'week', 'day_list', 'Week'],
   'month.modes': [undefined, ['week'], ['day_list', 'month'], [], 'week'],
@@ -1109,10 +1111,10 @@ describe('the universe', () => {
     // Then full size's mode and those viewers can pick, and Grid's with Viewers Can Turn Lanes On & Off (764).
     // Then Full Size's Day Tap Action (764).
     // List gained whether its columns scroll on (backlog item 989), and lost the height in one column
-    // as they became a mode.
+    // as they became a mode. Then whether a Summary scrolls on (1014).
     expect(sizes).toEqual({
       shared: { card: 207, calendar: 40 },
-      list: { card: 243, calendar: 40 },
+      list: { card: 244, calendar: 40 },
       column: { card: 230, calendar: 39 },
       grid: { card: 230, calendar: 38 },
       month: { card: 174, calendar: 34 },

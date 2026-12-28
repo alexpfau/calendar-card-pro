@@ -2592,6 +2592,13 @@ the card's rule above, with four consequences for new code and tests:
   by design. A selector found reading `states` belongs in `LIVE_SELECTORS`.
   `tests/editor-hass-read-set.test.ts` records every `hass` read the editor makes from its first
   render on, through both feeds, and fails on one outside the key.
+- **Which fields a layout has is asked without the gate corpus** (`universe.ts`): the corpus is some
+  1,250 cards, and it once ran on a user's first press. A gate names what it withholds
+  (`Gate.fields`), and only the cards those gates open are built, each as it is needed. So a field
+  a fresh card doesn't draw is missing there until its gate names it, or `OPENED` does for one only a
+  card with to-do lists draws; `tests/editor-universe.test.ts` holds every workspace to the whole
+  corpus. Look a field up rather
+  than list them, and use `writersIn` for what each field writes, which builds nothing.
 - **A page draws only its own fields, and a toolbar button's row draws its forms only while it is
   open**, in the update its toggle asks for. A test reaches a form as a user does, through
   `tests/helpers/editor-host.ts` by field id and owner: `openPageOf` clicks the overview's row for
