@@ -115,6 +115,7 @@ export interface ModesHost {
   modeMenuOpen(): boolean;
   /** The moment home's days are worked out at in a mode of Grid's (`NextDayController.momentInMode`). */
   momentInMode(now: Date, config: Types.Config): Date;
+  requestUpdate(): void;
   previewCanSwitch(): boolean;
   /** Day columns drawn, 0 for none. */
   shownColumnCount(): number;
@@ -1517,7 +1518,12 @@ export class ModesController {
       ...(ownLanes && { ownLanes }),
       ...(needs.length > 0 && { missing: needs }),
       said: open && this._said ? this.sayRange(this._pages.rangeShown()) : '',
-      onOpen: () => this._host.judgeListColumns(),
+      onOpen: () => {
+        this._host.judgeListColumns();
+        // Day's hours may be over since the card was drawn, and no timer runs for a mode not on screen.
+        const day = rows.find(({ mode }) => mode === 'day');
+        if (day && day.label !== this._row('day', day.checked).label) this._host.requestUpdate();
+      },
       onPick: (mode, keyed) => this._pick(mode as PickableMode, keyed),
       onStep: (by) => this._askFor(drawn, this._numberOf(drawn) + by),
       onAuto: () => this._askFor(drawn, undefined),
