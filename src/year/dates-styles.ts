@@ -2,7 +2,6 @@
 
 import { css } from 'lit';
 
-import { todayTileFill, todayTileInk } from '../rendering/month-marks';
 import { PINNED_GROUND } from '../rendering/styles/pinned';
 
 export const datesStyles = css`
@@ -251,10 +250,6 @@ export const datesStyles = css`
     display: inline-block;
     margin-inline-end: 0.25em;
     padding: 0 0.45em;
-    border-radius: 0.45em;
-    background: var(--calendar-card-today-indicator-color);
-    background: ${todayTileFill};
-    color: ${todayTileInk};
     font-weight: 700;
   }
 

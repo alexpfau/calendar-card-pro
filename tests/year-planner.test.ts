@@ -14,6 +14,7 @@ import { yearHeading } from '../src/year/heading';
 import { type HeightsAsk, plannerHeights } from '../src/year/heights';
 import { yearMonths } from '../src/year/months';
 import { yearStyles } from '../src/year/styles';
+import { DARK_FROM } from '../src/year/today-tile';
 import { fittingForm } from '../src/year/weekdays';
 
 const QUIET = Array.from({ length: 12 }, () => 1);
@@ -193,28 +194,53 @@ describe('a year’s name', () => {
 
 describe('today’s tile over its days', () => {
   const NAMES = ['.current > .year-name > b', '.current > .year-name > .year-month-name > b'];
-  /** The rules a selector is in outside at-rules, one entry per declaration. */
-  const drawn = (selector: string) =>
+  const COLUMNS = NAMES.map((name) => name.replace('.year-name', '.columns-name'));
+  /** The rules a selector is in, outside at-rules or in every one of them. */
+  const drawn = (selector: string, everywhere = false) =>
     declarations(yearStyles.cssText).filter(
-      ({ at, selectors }) => at.length === 0 && selectors.includes(selector),
+      ({ at, selectors }) =>
+        (everywhere || at.length === 0) &&
+        !at.some((each) => each.includes('forced-colors')) &&
+        selectors.includes(selector),
     );
 
-  it.each(NAMES)(
-    'gives today’s month the same ground, corners and ink, by one rule: %s',
+  it.each([...NAMES, ...COLUMNS, '.year-item-today'])(
+    'has one look with today’s date, letters that read on any color included: %s',
     (name) => {
-      const LOOK = ['background-color', 'border-radius', 'color'];
       const look = (selector: string) =>
-        drawn(selector).filter(({ property }) => LOOK.includes(property));
-      expect(
-        look('.year-date.today > b')
-          .map(({ property }) => property)
-          .sort(),
-      ).toEqual(['background-color', ...LOOK].sort());
+        drawn(selector, true).filter(({ property }) =>
+          /^(background.*|border-radius|color)$/.test(property),
+        );
+      expect(look('.year-date.today > b').length).toBeGreaterThan(4);
       expect(look(name)).toEqual(look('.year-date.today > b'));
     },
   );
 
-  it.each([...NAMES, ...NAMES.map((each) => each.replace('.year-name', '.columns-name'))])(
+  it('has white letters where they read on it, else the text’s own, however see-through its color', () => {
+    // As the stylesheet decides it, on a white card with dark text, painted as a browser lays colors
+    // over one another.
+    const linear = (at: number) => (at <= 0.04045 ? at / 12.92 : ((at + 0.055) / 1.055) ** 2.4);
+    const channel = (at: number) =>
+      at <= 0.0031308 ? at * 12.92 : 1.055 * at ** (1 / 2.4) - 0.055;
+    const light = (gray: number) =>
+      0.2126 * linear(gray) + 0.7152 * linear(gray) + 0.0722 * linear(gray);
+    const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    const text = light(0x21 / 255);
+    const least = { white: Infinity, text: Infinity };
+    for (let l = 0; l <= 1.0001; l += 0.02) {
+      for (let alpha = 0; alpha <= 1.0001; alpha += 0.02) {
+        const shown = Math.min(l, 0.54);
+        const isWhite = alpha * (1 - 1.5 * shown ** 2) >= Number(DARK_FROM.cssText);
+        const under = light(channel(shown ** 3) * alpha + (1 - alpha));
+        const own = isWhite ? 'white' : 'text';
+        least[own] = Math.min(least[own], ratio(under, isWhite ? 1 : text));
+      }
+    }
+    expect(least.white).toBeGreaterThan(3.5);
+    expect(least.text).toBeGreaterThan(3.5);
+  });
+
+  it.each([...NAMES, ...COLUMNS])(
     'is outlined in forced colors, which take its fill, and leaves a focus ring its place: %s',
     (name) => {
       const forced = declarations(yearStyles.cssText).filter(
@@ -229,11 +255,23 @@ describe('today’s tile over its days', () => {
     },
   );
 
-  it.each(NAMES)('hangs out of a month’s name by what it is wider and taller: %s', (name) => {
-    const of = Object.fromEntries(drawn(name).map(({ property, value }) => [property, value]));
-    const sides = (value: string) => value.split(' ').map(parseFloat);
-    expect(sides(of.margin)).toEqual(sides(of.padding).map((side) => -side));
-  });
+  it.each(NAMES)(
+    'hangs out of a month’s name before and above it, and ends in its column: %s',
+    (name) => {
+      const of = Object.fromEntries(drawn(name).map(({ property, value }) => [property, value]));
+      const sides = (value: string) => value.split(' ').map((side) => parseFloat(side) || 0);
+      expect(sides(of['margin-block'])).toEqual(sides(of['padding-block']).map((side) => -side));
+      expect([of['margin-inline'], of['padding-inline']]).toEqual(['-0.33em 0', '0.33em 0']);
+      // The letters whole, then as much air as is left.
+      expect(of).toMatchObject({
+        display: 'grid',
+        'grid-template-columns': 'auto minmax(0, 0.33em)',
+        'min-width': 'min-content',
+        'max-width': '100%',
+        'white-space': 'nowrap',
+      });
+    },
+  );
 
   it('is no wider than its column, but for a number that is, and gives up the air beside it first', () => {
     const own = declarations(yearStyles.cssText).filter(({ at }) => at.length === 0);
