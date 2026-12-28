@@ -505,7 +505,6 @@ describe('the start of a motion', () => {
     const frames: Array<() => void> = [];
     let cancel = () => {};
     vi.stubGlobal('requestAnimationFrame', (run: () => void) => frames.push(run));
-    vi.stubGlobal('cancelAnimationFrame', (handle: number) => void (frames[handle - 1] = () => {}));
     Object.defineProperty(document, 'timeline', {
       configurable: true,
       value: {
@@ -571,7 +570,7 @@ describe('the start of a motion', () => {
     expect(motion.startTime).toBeNull();
   });
 
-  it('lets go of its timer and its frame as it is canceled', async () => {
+  it('lets go of its timer as it is canceled, and asks for no further frame', async () => {
     const { motion, frames, cancel } = clock();
     const before = vi.getTimerCount();
     fromFirstFrame(motion as unknown as Animation);
@@ -581,7 +580,6 @@ describe('the start of a motion', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(vi.getTimerCount()).toBe(before);
-    // The frame it waited for does nothing, and asks for no other.
     for (const run of frames.splice(0)) run();
     expect(frames).toEqual([]);
   });
