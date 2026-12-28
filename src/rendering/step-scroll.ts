@@ -1,0 +1,377 @@
+/**
+ * Scrolls a list of days by ‹ and › in the room it has, for a list that has an end: a page of List or
+ * Summary, and a year's dates. What there is to see is read off the page at each press
+ * (`utils/day-steps.ts` says how far a step goes), and nothing is watched before the first.
+ */
+
+import { FADE, drawnScale, offRest } from './edge-fade';
+import { glide } from './glide';
+import { TIMING } from '../config/constants';
+import { type DaySpan, SLACK, type Span, stepBack, stepOn } from '../utils/day-steps';
+import { FOLLOW } from '../utils/month-follow';
+
+/** The room a focus ring keeps beyond the fade, which a row that a tall day goes on with has as well. */
+const RING = 4;
+
+/** The most of a list a step goes on to show with the rest, rather than leave it for another. */
+const LITTLE = 2 * (FADE + RING);
+
+/** The least room a step goes by: a line of a list, where less than that is left under what stays. */
+const LINE = 24;
+
+/** What a hand scrolls with, and what has the browser scroll: focus coming in. */
+const HANDS = ['wheel', 'touchmove', 'pointerdown', 'keydown', 'focusin'] as const;
+
+/** A day with what it is known by, however the list is drawn. */
+export interface StepDay extends DaySpan {
+  readonly key: string;
+}
+
+/** What a list says of its days. */
+export interface StepDays {
+  readonly days: ReadonlyArray<StepDay>;
+  /** How much of the area's top is covered by what stays there. */
+  readonly top: number;
+  /** Whether each is a line or two, so that only one wholly in view is said to be. */
+  readonly areLines?: boolean;
+}
+
+/** What is in view once a step has ended: the first of the days and the last, by their places. */
+export interface Stepped {
+  readonly first: number;
+  readonly last: number;
+}
+
+/** What a step brings to the top: a day or a place in it, not so many pixels, which change with what is drawn. */
+interface Goal {
+  /** The day and those after it, for one that is gone by then; none for the list's end. */
+  readonly keys: ReadonlyArray<string>;
+  readonly within: Within;
+  /** Which of a tall day's rows that is in: by what it draws, else as one of how many. */
+  readonly row?: {
+    readonly key?: string;
+    readonly at: number;
+    readonly of: number;
+    readonly within: Within;
+  };
+}
+
+/** How far into something, in pixels before it and as a part of it from there on. */
+interface Within {
+  readonly px: number;
+  readonly part: number;
+}
+
+const within = ({ from, to }: Span, y: number): Within => ({
+  px: Math.min(SLACK, y - from),
+  part: y - from > SLACK ? (y - from) / (to - from) : 0,
+});
+const placeIn = ({ from, to }: Span, { px, part }: Within): number =>
+  from + (part > 0 ? part * (to - from) : px);
+
+/** One list's steps. */
+export class StepScroll {
+  private _area: HTMLElement | null = null;
+  /** Where a step under way ends, which the next one goes on from. */
+  private _aim: number | null = null;
+  /** Ends its scroll where it is. */
+  private _glides: (() => void) | null = null;
+  /** Where the list was put last, and whether that is a day's own start, whose first line no fade pales. */
+  private _put = 0;
+  private _rests = false;
+  /** What it was put at, until somebody scrolls it, and how far down that was as last laid out. */
+  private _goal: Goal | null = null;
+  private _aimed = 0;
+  /** Hears that what is drawn is another size, and of what. */
+  private _sizes: ResizeObserver | null = null;
+  private _sized = new WeakSet<Element>();
+  private _settling?: ReturnType<typeof setTimeout>;
+
+  /**
+   * @param _measure - Reads the days of an area as they are laid out
+   * @param _left - Hears that the list was scrolled on from where a step had put it
+   * @param _again - Hears what is in view where that was put in its place again, as something else is drawn
+   */
+  constructor(
+    private readonly _measure: (area: HTMLElement) => StepDays,
+    private readonly _left: () => void,
+    private readonly _again: (stepped: Stepped) => void,
+  ) {}
+
+  /** Where the list stands, or will once a step under way has ended. */
+  private _at(area: HTMLElement): number {
+    return this._area === area && this._aim !== null ? this._aim : area.scrollTop;
+  }
+
+  /**
+   * Whether there is more of the list that way.
+   *
+   * @param area - What scrolls
+   * @param direction - `-1` for back, `1` for on
+   */
+  leadsOn(area: HTMLElement | null, direction: -1 | 1): boolean {
+    if (!area || area.clientHeight <= 0) return false;
+    const at = this._at(area);
+    return direction < 0 ? at > 1 : at < area.scrollHeight - area.clientHeight - 1;
+  }
+
+  /**
+   * Goes on or back in the list.
+   *
+   * @param area - What scrolls
+   * @param direction - `-1` for back, `1` for on
+   * @returns What is in view then, or null at that end of it
+   */
+  step(area: HTMLElement | null, direction: -1 | 1): Stepped | null {
+    if (!area || !this.leadsOn(area, direction)) return null;
+    const read = this._measure(area);
+    const { view, fade } = this._view(area, read, this._at(area));
+    const step = direction > 0 ? stepOn : stepBack;
+    const to = step(read.days, view, fade + Math.min(RING, fade / 4), read.top) - read.top;
+    const most = area.scrollHeight - area.clientHeight;
+    let at = Math.min(Math.max(0, to), most);
+    // Not a last press for a line or two, where all that cuts off at the top has just been in view.
+    const rest = most - at;
+    const wasSeen = rest <= LITTLE && at + read.top + rest + fade <= view.to;
+    if (direction > 0 && (rest <= SLACK || wasSeen)) at = most;
+    this._go(area, read, at, true);
+    return this._stepped(area, read, at);
+  }
+
+  /**
+   * Puts a list just drawn at its top or, as somebody comes back to it from what follows, at its end.
+   *
+   * @param area - What scrolls
+   * @param atEnd - Whether at its end
+   * @returns What is in view there, or null where all of the list is
+   */
+  open(area: HTMLElement, atEnd: boolean): Stepped | null {
+    const most = area.scrollHeight - area.clientHeight;
+    if (area.clientHeight <= 0 || most <= 1) return null;
+    const at = atEnd ? most : 0;
+    const read = this._measure(area);
+    this._go(area, read, at, false, atEnd);
+    return this._stepped(area, read, at);
+  }
+
+  /**
+   * Scrolls the list back to its top.
+   *
+   * @param area - What scrolls
+   * @returns Whether it does
+   */
+  toStart(area: HTMLElement | null): boolean {
+    if (!this.leadsOn(area, -1)) return false;
+    this._go(area!, this._measure(area!), 0, true);
+    return true;
+  }
+
+  /** Has a step under way end where it is. */
+  private _halt(): void {
+    this._glides?.();
+    this._glides = this._aim = null;
+  }
+
+  /** Lets go of the list. */
+  leave(): void {
+    this._halt();
+    clearTimeout(this._settling);
+    this._settling = undefined;
+    this.letGo();
+    const area = this._area;
+    if (!area) return;
+    this._area = null;
+    area.removeEventListener('scroll', this._scrolled);
+    for (const type of HANDS) area.removeEventListener(type, this._hand);
+    offRest.delete(area);
+  }
+
+  /** Has the list stay wherever it is from here on, whatever is drawn. */
+  letGo(): void {
+    this._goal = null;
+    this._sizes?.disconnect();
+    this._sizes = null;
+  }
+
+  /**
+   * Puts the list back where a step had put it, or has the one under way go there, as its days are drawn
+   * anew or are another size: before anything is painted, and with what is in view then said again.
+   */
+  keep(): void {
+    const area = this._area;
+    if (!area || !this._goal || area.clientHeight <= 0) return;
+    const read = this._measure(area);
+    const at = this._placeOf(this._goal, area, read);
+    const hasMoved = Math.abs(at - this._aimed) >= 1;
+    if (this._glides) this._aim = at;
+    else if (hasMoved || Number.isNaN(this._put)) this._set(area, at);
+    // Something else in the card scrolled it.
+    else if (Math.abs(area.scrollTop - this._put) > 1) {
+      this.letGo();
+      return;
+    }
+    this._aimed = at;
+    this._rests = isStart(area, read, at);
+    this._watchSizes(area);
+    this._again(this._stepped(area, read, at));
+  }
+
+  private _watchSizes(area: HTMLElement): void {
+    if (typeof ResizeObserver === 'undefined') return;
+    if (!this._sizes) {
+      this._sizes = new ResizeObserver(() => this.keep());
+      this._sized = new WeakSet();
+    }
+    for (const each of [area, ...area.children]) {
+      if (this._sized.has(each)) continue;
+      this._sized.add(each);
+      this._sizes.observe(each);
+    }
+  }
+
+  private _goalAt({ days, top }: StepDays, at: number): Goal | null {
+    const y = at + top;
+    const day = days.findIndex(({ to }) => to > y + 1);
+    if (day < 0) return null;
+    const rows = days[day].rows?.() ?? [];
+    const row = y - days[day].from > SLACK ? rows.findIndex(({ to }) => to > y + 1) : -1;
+    return {
+      keys: days.slice(day).map(({ key }) => key),
+      within: within(days[day], y),
+      row:
+        row < 0
+          ? undefined
+          : { key: rows[row].key, at: row, of: rows.length, within: within(rows[row], y) },
+    };
+  }
+
+  private _placeOf({ keys, within, row }: Goal, area: HTMLElement, read: StepDays): number {
+    const most = area.scrollHeight - area.clientHeight;
+    const { days, top } = read;
+    const key = keys.find((each) => days.some((day) => day.key === each));
+    const day = days.find((each) => each.key === key);
+    if (!day) return most;
+    let y = key === keys[0] ? placeIn(day, within) : day.from;
+    const rows = row && key === keys[0] ? (day.rows?.() ?? []) : [];
+    if (row && rows.length > 0) {
+      // One that is gone may have stood before it: rather some of it again than a row passed over.
+      const at = Math.max(0, row.at - Math.max(0, row.of - rows.length));
+      const own = row.key === undefined ? undefined : rows.find(({ key }) => key === row.key);
+      y = placeIn(own ?? rows[at], row.within);
+    }
+    return Math.min(Math.max(0, y - top), most);
+  }
+
+  /** What is in view under what stays at the top, and the fade at either end of that. */
+  private _view(area: HTMLElement, { top }: StepDays, at: number): { view: Span; fade: number } {
+    const room = Math.max(LINE, area.clientHeight - top);
+    // As long as `edge-fade.ts` draws it. At the foot a day counts as read to where half of it shows.
+    const fade = Math.min(FADE, room / 3);
+    return { view: { from: at + top, to: at + top + room - fade / 2 }, fade };
+  }
+
+  /** What is drawn and clear once the list stands somewhere. */
+  private _stepped(area: HTMLElement, read: StepDays, at: number): Stepped {
+    const { days, areLines } = read;
+    const { view, fade } = this._view(area, read, at);
+    const isEnd = at >= area.scrollHeight - area.clientHeight - 1;
+    const [top, foot] = [view.from, isEnd ? Infinity : view.to];
+    const seen = days.map(({ from, to }) => Math.min(to, foot) - Math.max(from, top));
+    const counts = days.map(({ from, to }, day) => {
+      if (from >= top - SLACK) return to <= foot + 1;
+      // The rest of a day that began above.
+      return !areLines && seen[day] > fade;
+    });
+    const first = counts.indexOf(true);
+    // Where none is whole, the one there is most of.
+    const most = seen.indexOf(Math.max(...seen));
+    return first < 0 ? { first: most, last: most } : { first, last: counts.lastIndexOf(true) };
+  }
+
+  private _go(area: HTMLElement, read: StepDays, at: number, smooth: boolean, atEnd = false): void {
+    this.letGo();
+    if (area !== this._area) {
+      this.leave();
+      this._area = area;
+      area.addEventListener('scroll', this._scrolled, { passive: true });
+      for (const type of HANDS) area.addEventListener(type, this._hand, { passive: true });
+      offRest.set(area, () =>
+        this._rests && Math.abs(area.scrollTop - this._put) < 1 ? 0 : Infinity,
+      );
+    }
+    this._halt();
+    this._goal = atEnd ? { keys: [], within: { px: 0, part: 0 } } : this._goalAt(read, at);
+    this._put = this._aimed = at;
+    this._rests = isStart(area, read, at);
+    this._watchSizes(area);
+    if (smooth) {
+      this._aim = at;
+      this._glides = glide(
+        area,
+        () => this._aim ?? at,
+        FOLLOW.glide,
+        () => {
+          this._set(area, this._aim ?? at);
+          this._glides = this._aim = null;
+          // One that rounds may have stood there for some frames: the fade over a day at rest goes.
+          if (Math.abs(this._put - this._aimed) >= 1) area.dispatchEvent(new Event('scroll'));
+          this._settle();
+        },
+      );
+    } else this._set(area, at);
+    this._settle();
+  }
+
+  /** Puts the list somewhere, and notes where a browser that rounds has it then: nowhere while it is hidden. */
+  private _set(area: HTMLElement, at: number): void {
+    area.scrollTop = at;
+    this._put = area.clientHeight > 0 ? area.scrollTop : NaN;
+  }
+
+  /** A hand takes over from a step, or focus does from one under way, which would carry it out of view. */
+  private readonly _hand = (ev: Event): void => {
+    if (ev.type === 'pointerdown' && ev.target !== this._area) return;
+    if (ev.type === 'focusin' && !this._glides) return;
+    this._halt();
+    this.letGo();
+  };
+
+  private readonly _scrolled = (ev: Event): void => {
+    if (ev.target !== this._area) return;
+    // Something else in the card may have put it back in its place, too.
+    if (!this._glides && Math.abs(this._area!.scrollTop - this._put) > 1) this.keep();
+    this._settle();
+  };
+
+  private _settle(): void {
+    clearTimeout(this._settling);
+    this._settling = setTimeout(() => {
+      this._settling = undefined;
+      if (this._glides) return;
+      const area = this._area;
+      if (area && Math.abs(area.scrollTop - this._put) > 1) this._left();
+    }, TIMING.READING_SETTLED);
+  }
+}
+
+/** Whether a day's own start is at the top there, and can be: at the list's end it seldom is. */
+function isStart(area: HTMLElement, { days, top }: StepDays, at: number): boolean {
+  const most = area.scrollHeight - area.clientHeight;
+  return days.some(({ from }) => Math.abs(from - top - at) < 1 && at > 0 && from - top <= most);
+}
+
+/**
+ * A box in the list as laid out, whatever transform draws the card scaled.
+ *
+ * @param area - What scrolls
+ * @returns Reads a box from the list's own top
+ */
+export function spansIn(area: HTMLElement): (box: Element) => Span {
+  const scale = drawnScale(area);
+  const top = area.getBoundingClientRect().top;
+  const at = (y: number): number => (y - top) / scale + area.scrollTop;
+  return (box) => {
+    const { top: from, bottom: to } = box.getBoundingClientRect();
+    return { from: at(from), to: at(to) };
+  };
+}

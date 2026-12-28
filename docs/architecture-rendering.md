@@ -618,6 +618,29 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
   before "+N" beside the date there, or on the items' last line where the date leaves too little
   (`data-on-line`).
 
+### A Page Higher Than Its Room
+
+Wherever List or Summary keeps to pages, ‹ and › show the rest of a page before they turn it, and coming back shows its
+end first. `rendering/page-steps.ts` › `PageSteps` decides that, and only where something other than the days sets the
+card's height (`_isBound`): any other card turns at once, as it always did. A year's Dates have a height they never
+grow past, written or not, so theirs always count as bound.
+
+- **How far a step goes** is `utils/day-steps.ts`'s, by heights alone: on to the first day not wholly in view, back so
+  that what was cut off or hidden above comes whole. A day taller than the room goes on by its rows, clear of the fade,
+  and always by a good part of the room, however low the card.
+- **What scrolls it** is `rendering/step-scroll.ts`, which reads the days at each press and watches nothing before the
+  first. A press during a scroll goes on from where that ends. It scrolls frame by frame (`rendering/glide.ts`), since
+  a browser's own smooth scroll can't be ended for good: Chromium went on with it in the page drawn next, and after Today.
+  A year's Dates use the same.
+- **A step aims at a day, or a place in a tall one, never at a pixel.** Under way and at rest it is held there until
+  somebody scrolls (`StepScroll.keep`): a card made wider, another mode or an event gone above it moves the day, and the
+  list goes with it. What is then in view is said again. Focus that goes into the days ends a step under way.
+- **Presses made while a page is on its way wait for it,** one after another, since what it holds is not known before.
+  That goes for every card with a height, those whose pages fit it too: whether the next one does isn't known either.
+- **What a step brought into view is what is said,** by the days drawn and clear, in Dates by the
+  rows wholly in view, and what another layout goes on from
+  (`ReadingPlace.stepped`). The heading's month stays the page's.
+
 ### A Summary That Scrolls On
 
 In a height it is given a Summary fills it with days and scrolls on without an end (`scroll`), or

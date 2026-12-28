@@ -1,6 +1,6 @@
 /**
- * Today's tile in Year: today's date over the Planner, the name of its month there and in Month
- * Columns, and "Today" in Dates. One ground and one ink for all of them.
+ * Today's tile in Year: today's date over the Planner, the name of its month in every mode, and "Today"
+ * in Dates. One ground and one ink for all of them.
  */
 
 import { css } from 'lit';
@@ -12,10 +12,8 @@ const TILES = css`.year-date.today > b,
   .current > .year-name > .year-month-name > b,
   .current > .columns-name > b,
   .current > .columns-name > .year-month-name > b,
+  .year-dates-word.year-dates-now,
   .year-item-today`;
-
-/** The accent as Month's tile darkens it, hiding what is behind it, so light letters read on it however see-through it is. */
-const GROUND = css`oklab(from ${todayTileFill} l a b / 1)`;
 
 /** Month's letters, which go with the accent: without a color there is no tile, and they are the text's own. */
 const INK = css`color-mix(
@@ -36,7 +34,7 @@ export const todayTileStyles = css`
   @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
     (width: round(1px, 1px)) {
     ${TILES} {
-      background-color: ${GROUND};
+      background-color: ${todayTileFill};
       color: ${INK};
     }
   }

@@ -25,6 +25,9 @@ describe('a phone', () => {
     ['a tablet', 820, [820, 1180], false],
     ['a narrow window on a desktop', 599, [1920, 1080], true],
     ['one a pixel wider', 600, [1920, 1080], false],
+    ['a wall tablet of the smallest kind', 1024, [1024, 600], false],
+    ['a tablet with another app beside the window', 507, [1180, 820], true],
+    ['a screen that says nothing yet', 1280, [0, 0], false],
   ])('is told by the shorter side of the screen or the window’s width: %s', (_name, ...given) => {
     const [width, screen, phone] = given;
     size(width, screen);
