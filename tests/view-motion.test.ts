@@ -343,33 +343,6 @@ describe('the start of a motion', () => {
     expect(at.now - motion.startTime!).toBe(TIMING.FRAME);
   });
 
-  it('holds that frame until what it leads to is there, and counts from the first with it', () => {
-    const { motion, at, frame } = clock();
-    let isThere = false;
-    fromFirstFrame(motion as unknown as Animation, () => isThere);
-    for (let each = 0; each < 20; each += 1) frame(16);
-    expect(motion.playState).toBe('paused');
-    isThere = true;
-    frame(130);
-    expect(motion.playState).toBe('paused');
-    frame(90);
-    expect(at.now - motion.startTime!).toBe(TIMING.FRAME);
-  });
-
-  it('plays over what is there where that takes longer than half a second', () => {
-    const { motion, at, frames, frame } = clock();
-    fromFirstFrame(motion as unknown as Animation, () => false);
-    for (let each = 0; each < 30; each += 1) frame(16);
-    vi.advanceTimersByTime(TIMING.FIRST_FRAME_WAIT - 1);
-    expect(motion.startTime).toBeNull();
-    vi.advanceTimersByTime(1);
-    // From its start, which WebKit does only where it is told when that was.
-    expect([motion.startTime, motion.play.mock.calls.length]).toEqual([at.now, 0]);
-    motion.playState = 'running';
-    frame(16);
-    expect(frames).toEqual([]);
-  });
-
   it('loses nothing to a fast one, and leaves one canceled meanwhile as it is', () => {
     const { motion, at, frame } = clock();
     fromFirstFrame(motion as unknown as Animation);

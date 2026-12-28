@@ -74,8 +74,6 @@ const seen = (area: Element) =>
       : 'view';
 /** Whether a test is about a month out of Year, and tells the two apart. */
 let visiting = false;
-/** Whether what plays waits for its first frame, as in a browser. */
-let waits = false;
 
 /** Notes what the events area plays. */
 function animate(
@@ -98,10 +96,6 @@ function animate(
     playState: 'running',
     currentTime: 90,
     finished: new Promise<void>((resolve) => (ends = resolve)),
-    ...(waits && {
-      pause: () => void (motion.playState = 'paused'),
-      play: () => void (motion.playState = 'running'),
-    }),
   };
   if (holds(this, 'content-container')) step = motion;
   return motion as unknown as Animation;
@@ -112,7 +106,7 @@ beforeEach(() => {
   played = [];
   step = null;
   measured = [];
-  calm = visiting = waits = false;
+  calm = visiting = false;
   placing = undefined;
   vi.stubGlobal('matchMedia', () => ({
     matches: calm,
@@ -456,23 +450,78 @@ describe('a month opened out of Year', () => {
     expect(taken()).toEqual([]);
   });
 
-  it('holds its first frame until the month asked for is there, not another one', async () => {
-    waits = true;
-    const card = await year();
-    const answers: Array<() => void> = [];
+  /** Has the calendar answer after so long. */
+  const answerAfter = (card: Card, wait: number) => {
     const { callApi } = card.element.hass;
-    card.element.hass = {
-      ...card.element.hass,
-      callApi: (...of: unknown[]) =>
-        new Promise((answer) => answers.push(() => answer(callApi(...of)))),
-    };
-    await card.clickOn(name(card));
-    expect(card.element._pages.drawsOtherPage).toBe(true);
-    expect([taken().length, step!.playState]).toEqual([1, 'paused']);
-    for (const answer of answers) answer();
-    await vi.advanceTimersByTimeAsync(100);
+    const slow = vi.fn(async (...of: unknown[]) => {
+      await new Promise((answer) => setTimeout(answer, wait));
+      return callApi(...of);
+    });
+    card.element.hass = { ...card.element.hass, callApi: slow };
+    return slow;
+  };
+  /** The heading's month, what a day of the days drawn says, and whether they are dimmed. */
+  const drawn = (card: Card, day: string) => [
+    card.heading()!.match(/[A-Z][a-z]+ \d{4}$/)?.[0],
+    [...card.root.querySelectorAll('.month-day')]
+      .map((each) => each.getAttribute('aria-label')!)
+      .find((label) => label.includes(day)),
+    card.root.querySelector('.page-pending') !== null,
+  ];
+
+  it.each([0, 300, 700, 1500])(
+    'grows with its own days and what the year holds of them, its events %i ms away',
+    async (wait) => {
+      const card = await year();
+      const asked = answerAfter(card, wait);
+      const april = ['April 2026', 'Wednesday, April 8, 2026, 1 event, Standup', false];
+      await card.clickOn(name(card, 'April 2026'));
+      expect([drawn(card, 'April 8'), taken().length]).toEqual([april, 1]);
+      for (const more of [100, 200, 400, 1000]) {
+        await vi.advanceTimersByTimeAsync(more);
+        await card.settle();
+        expect([drawn(card, 'April 8'), taken().length]).toEqual([april, 0]);
+      }
+      expect(asked).toHaveBeenCalledTimes(1);
+      expect(card.element._pagePartial).toBe(false);
+    },
+  );
+
+  it.each([
+    ['full_month', 'June 2026'],
+    // Its four weeks start on May 11.
+    ['weeks', 'May 2026'],
+    ['day_list', 'June 2026'],
+  ])(
+    'says of no day that it is empty before every calendar has said so: %s',
+    async (mode, heading) => {
+      const card = await cardWithDays({ ...YEAR, month: { mode } });
+      const day = 'Wednesday, June 3, 2026';
+      // The year has still to hear from its calendar.
+      vi.spyOn(card.element._year, 'yearHolds').mockReturnValue({ raw: [], isWhole: false });
+      answerAfter(card, 700);
+      await card.clickOn(name(card));
+      expect(drawn(card, day)).toEqual([heading, day, false]);
+      await vi.advanceTimersByTimeAsync(300);
+      expect(drawn(card, day)).toEqual([heading, day, false]);
+      await vi.advanceTimersByTimeAsync(3000);
+      await card.settle();
+      expect(drawn(card, day)).toEqual([heading, `${day}, No events`, false]);
+      expect(card.element._pagePartial).toBe(false);
+    },
+  );
+
+  it('has a month loaded whose days other weeks hold in part, though it is drawn already', async () => {
+    const card = await cardWithDays({ ...YEAR, month: { mode: 'weeks' } });
+    vi.spyOn(card.element._year, 'yearHolds').mockReturnValue({ raw: [], isWhole: false });
+    answerAfter(card, 700);
+    // Room for the weeks to scroll, which makes a page of what the weeks around today have loaded.
+    card.element._month._weeksFit = true;
+    const day = 'Wednesday, May 6, 2026';
+    await card.clickOn(name(card, 'May 2026'));
+    expect(drawn(card, day)).toEqual(['April 2026', day, false]);
+    await vi.advanceTimersByTimeAsync(3000);
     await card.settle();
-    expect(card.element._pages.drawsOtherPage).toBe(false);
-    expect([taken().length, step!.playState]).toEqual([0, 'running']);
+    expect(drawn(card, day)).toEqual(['April 2026', `${day}, No events`, false]);
   });
 });

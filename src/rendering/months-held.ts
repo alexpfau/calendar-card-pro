@@ -195,6 +195,8 @@ export function joinPage(host: JoinHost, load: PageLoad): Promise<boolean> | nul
 export function gatherPage(
   host: JoinHost & {
     loadPage(): void;
+    /** Whether the page shown is drawn before its own events are in. */
+    pageAhead(): boolean;
     pageRequested(): string | null;
     pageShown(): string | null;
   },
@@ -204,7 +206,8 @@ export function gatherPage(
   void joined
     ?.catch(() => false)
     .then(() => {
-      const waits = host.pageRequested() === page && host.pageShown() !== page;
+      const waits =
+        host.pageRequested() === page && (host.pageShown() !== page || host.pageAhead());
       if (waits) host.loadPage();
     });
   return joined !== null;
