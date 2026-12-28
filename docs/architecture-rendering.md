@@ -765,8 +765,8 @@ the scroll place it was opened from, and has a level of its own in the browser's
 day opened in it. It opens and closes by a day's step: around the name of the month last shown, or the
 middle where the year names none. The month pressed is drawn at once, before Month has loaded it, since the
 page Month was on is one nobody there has seen (`_drawAhead`): with every event the year holds of its days
-(`YearEvents.heldIn`), and with nothing said of a day without any until its calendars have answered,
-unless the year heard from all of them. Its own events then take their place. Picking Year in the switcher goes back, picking Month stays, and any other layout,
+(`YearEvents.heldIn`), and with nothing said of a day without any until Month's own answer is in, since a
+calendar may send a year fewer days than it was asked for. Its own events then take their place. Picking Year in the switcher goes back, picking Month stays, and any other layout,
 a reset, To-do or editing ends it.
 
 **A view joins** by what its days carry, so the controller knows no view by name:

@@ -233,17 +233,14 @@ export class YearController {
   }
 
   /**
-   * What the year holds of some days, as Home Assistant sent it.
+   * What the year holds of some days, which may not be all there is.
    *
    * @param from - The first day
    * @param until - The day after the last
-   * @returns It, and whether it is all there is
+   * @returns It, before the card reads it
    */
-  yearHolds(
-    from: Date,
-    until: Date,
-  ): { readonly raw: ReadonlyArray<Types.CalendarEventData>; readonly isWhole: boolean } {
-    return this._view?.heldIn(from, until) ?? { raw: [], isWhole: false };
+  yearHolds(from: Date, until: Date): Types.CalendarEventData[] {
+    return this._view?.heldIn(from, until) ?? [];
   }
 
   /** The cell of a day in a year drawn as a grid, where focus comes back to. */

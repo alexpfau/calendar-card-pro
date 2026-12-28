@@ -15,7 +15,12 @@ import * as Profiles from '../config/profiles';
 import type { CalendarEventData, Config, EntityConfig } from '../config/types';
 import { type WideAsk, WideEvents } from '../interaction/wide-events';
 import { getLocalDateKey, reachesFullDay } from '../utils/dates';
-import { calendarEntityIds, getCacheDuration, processEvents } from '../utils/events';
+import {
+  calendarEntityIds,
+  getCacheDuration,
+  keepWellFormedEvents,
+  processEvents,
+} from '../utils/events';
 import * as Visibility from '../utils/visibility';
 import * as Zone from '../utils/zone';
 
@@ -97,12 +102,6 @@ const beginsOn = ({ start, _source }: CalendarEventData): string => {
 /** The day an event ends on or, all day, the one after it. */
 const endsOn = ({ end }: CalendarEventData): string =>
   end.dateTime ? getLocalDateKey(Zone.parse(end.dateTime)) : (end.date ?? '');
-
-/** What the years hold of some days. */
-export interface HeldDays {
-  readonly raw: ReadonlyArray<CalendarEventData>;
-  readonly isWhole: boolean;
-}
 
 /** The calendars a year has still to hear from. */
 const waitingIn = ({ load }: Shown): string[] =>
@@ -375,23 +374,23 @@ export class YearEvents {
   }
 
   /**
-   * What the years shown hold of some days, as Home Assistant sent it, for whoever draws them before
-   * their own answer is in.
+   * What the years shown hold of some days, for whoever draws them before their own answer is in. It
+   * may not be all there is, though each calendar answered: one may send fewer days than it was asked for.
    *
    * @param from - The first day
    * @param until - The day after the last
-   * @returns It, each event once, and whether it is all there is: every calendar answered for every day
+   * @returns It, as Home Assistant sent it but for what the card repairs, each event once
    */
-  heldIn(from: Date, until: Date): HeldDays {
+  heldIn(from: Date, until: Date): CalendarEventData[] {
     const those = this._shown.filter(
       ({ ask: { window } }) => window.start < until && window.end > from,
     );
     const [first, end] = [getLocalDateKey(from), getLocalDateKey(until)];
-    const raw = those.flatMap(({ ask, load }, at) => {
+    return those.flatMap(({ ask, load }, at) => {
       const before = those[at - 1]?.load.answered;
       const start = getLocalDateKey(ask.window.start);
       return [...load.answered].flatMap(([id, events]) =>
-        events.filter(
+        keepWellFormedEvents(events).filter(
           (event) =>
             beginsOn(event) < end &&
             endsOn(event) >= first &&
@@ -399,14 +398,6 @@ export class YearEvents {
         ),
       );
     });
-    const isWhole = those.every(
-      ({ ask: { config, window }, load }, at) =>
-        window.start <= (those[at - 1]?.ask.window.end ?? from) &&
-        load.failed.size + load.retried.size === 0 &&
-        calendarEntityIds(config.entities).every((id) => load.answered.has(id)),
-    );
-    const last = those[those.length - 1];
-    return { raw, isWhole: isWhole && last !== undefined && last.ask.window.end >= until };
   }
 
   private _eventsOf({ ask, load }: Shown, { hidden, visibility }: YearViewer): CalendarEventData[] {

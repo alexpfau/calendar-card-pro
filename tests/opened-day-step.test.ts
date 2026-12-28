@@ -493,12 +493,10 @@ describe('a month opened out of Year', () => {
     ['weeks', 'May 2026'],
     ['day_list', 'June 2026'],
   ])(
-    'says of no day that it is empty before every calendar has said so: %s',
+    'says of no day that it is empty before its own events are in, though the year has it so: %s',
     async (mode, heading) => {
       const card = await cardWithDays({ ...YEAR, month: { mode } });
       const day = 'Wednesday, June 3, 2026';
-      // The year has still to hear from its calendar.
-      vi.spyOn(card.element._year, 'yearHolds').mockReturnValue({ raw: [], isWhole: false });
       answerAfter(card, 700);
       await card.clickOn(name(card));
       expect(drawn(card, day)).toEqual([heading, day, false]);
@@ -513,7 +511,6 @@ describe('a month opened out of Year', () => {
 
   it('has a month loaded whose days other weeks hold in part, though it is drawn already', async () => {
     const card = await cardWithDays({ ...YEAR, month: { mode: 'weeks' } });
-    vi.spyOn(card.element._year, 'yearHolds').mockReturnValue({ raw: [], isWhole: false });
     answerAfter(card, 700);
     // Room for the weeks to scroll, which makes a page of what the weeks around today have loaded.
     card.element._month._weeksFit = true;

@@ -8,7 +8,7 @@ import { guard } from 'lit/directives/guard.js';
 
 import { type ColumnsHost, YearColumns } from './columns';
 import { YearDates } from './dates';
-import { type HeldDays, YearEvents, type YearRead, type YearViewer, isSource } from './events';
+import { YearEvents, type YearRead, type YearViewer, isSource } from './events';
 import { GridFocus, type Held } from './grid-focus';
 import { yearsOn } from './grid-keys';
 import type { GridPress } from './grid-parts';
@@ -741,7 +741,7 @@ export class YearView {
    * @param until - The day after the last
    * @returns It
    */
-  heldIn(from: Date, until: Date): HeldDays {
+  heldIn(from: Date, until: Date): CalendarEventData[] {
     return this._events.heldIn(from, until);
   }
 
