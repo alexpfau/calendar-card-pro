@@ -31,7 +31,7 @@ import { type Opened, hearEscape, ignoreEscape, leaveOnEscape, renderWayBack } f
 import { TIMING, UI } from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
-import { type HistoryDay, dayHistory, handsDialogLevels } from '../interaction/day-history';
+import { type HistoryDay, dayHistory } from '../interaction/day-history';
 import * as Localize from '../translations/localize';
 import { computedPx } from '../utils/content-box';
 import * as Dates from '../utils/dates';
@@ -101,8 +101,6 @@ export interface OpenedDayHost {
   /** The view behind the day, and what the switcher calls it. */
   layoutView(): Types.EffectiveView;
   layoutName(): string;
-  /** Whether this is the card opened full size, a dialog of Home Assistant's. */
-  inFullSize(): boolean;
   /** Whether the page Month is on is the day's own month (`month-controller.ts`). */
   monthHolds(day: Date): boolean;
   /** Has Year show the year that holds a day, with the day in view. */
@@ -230,8 +228,6 @@ export class OpenedDayController {
   /** This card's day, to the browser's history (`day-history.ts`). */
   readonly inHistory: HistoryDay = {
     isConnected: () => this._host.isConnected(),
-    inFullSize: () => this._host.inFullSize(),
-    dialogLevels: () => handsDialogLevels(this._host.hass()?.config?.version),
     showAgain: () => {
       if (!this.dayIsOpen && this._last) this._open(this._last, false);
     },

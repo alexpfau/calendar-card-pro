@@ -121,6 +121,7 @@
   "undo": "Kumoa",
   "notAddedTo": "Ei lisätty – {calendars}: {reason}",
   "notConfirmedIn": "Ei vielä vahvistettu: {calendars}",
+  "addedTo": "Lisätty – {calendars}",
   "eventSeriesChanged": "Tätä sarjaa muutettiin muualla. Tätä muutosta ei tallennettu.",
   "eventSeriesUnchecked": "Tätä sarjaa ei voitu tarkistaa, joten mitään ei tallennettu. Yritä uudelleen.",
   "eventSeriesBound": "Tulevien tapahtumien muuttaminen tästä päivästä alkaen voi poistaa muita päiviä. Valitse ”{choice}”.",

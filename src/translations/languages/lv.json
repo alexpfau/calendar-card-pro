@@ -108,6 +108,7 @@
   "undo": "Atsaukt",
   "notAddedTo": "Nav pievienots – {calendars}: {reason}",
   "notConfirmedIn": "Vēl nav apstiprināts: {calendars}",
+  "addedTo": "Pievienots – {calendars}",
   "eventSeriesChanged": "Šī sērija tika mainīta citur. Šīs izmaiņas netika saglabātas.",
   "eventSeriesUnchecked": "Šo sēriju neizdevās pārbaudīt, tāpēc nekas netika saglabāts. Mēģiniet vēlreiz.",
   "eventSeriesBound": "Mainot turpmākos notikumus no šī datuma, var tikt noņemti citi datumi. Izvēlieties “{choice}”.",

@@ -315,6 +315,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   255: ['3fe21e7495f53662'],
   // The fade writes the ground on a box around its region too, for a button beside it (backlog item 1015).
   256: ['4d3d71028f7a6a38'],
+  // The word for the calendars a new event did go to, once its add form was left behind.
+  257: ['902e84bbe60b0dcf'],
   // Column List's name and line, where List in Columns had them.
   258: ['a051ea42ab909f4e'],
 };

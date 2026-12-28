@@ -100,6 +100,7 @@
   "undo": "Zpět",
   "notAddedTo": "Nepřidáno – {calendars}: {reason}",
   "notConfirmedIn": "Zatím nepotvrzeno: {calendars}",
+  "addedTo": "Přidáno – {calendars}",
   "eventSeriesChanged": "Tato řada byla změněna jinde. Tato změna nebyla uložena.",
   "eventSeriesUnchecked": "Tuto řadu se nepodařilo ověřit, proto nebylo nic uloženo. Zkuste to znovu.",
   "eventSeriesBound": "Změna budoucích událostí od tohoto data by mohla odstranit jiná data. Vyberte „{choice}“.",

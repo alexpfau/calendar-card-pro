@@ -100,6 +100,7 @@
   "undo": "Скасувати",
   "notAddedTo": "Не додано – {calendars}: {reason}",
   "notConfirmedIn": "Ще не підтверджено: {calendars}",
+  "addedTo": "Додано – {calendars}",
   "eventSeriesChanged": "Цю серію змінено в іншому місці. Цю зміну не збережено.",
   "eventSeriesUnchecked": "Не вдалося перевірити цю серію, тому нічого не збережено. Спробуйте ще раз.",
   "eventSeriesBound": "Зміна майбутніх подій від цієї дати може вилучити інші дати. Виберіть «{choice}».",

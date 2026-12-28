@@ -100,6 +100,7 @@
   "undo": "Geri al",
   "notAddedTo": "Eklenmedi – {calendars}: {reason}",
   "notConfirmedIn": "Henüz onaylanmadı: {calendars}",
+  "addedTo": "Eklendi – {calendars}",
   "eventSeriesChanged": "Bu seri başka bir yerde değiştirildi. Bu değişiklik kaydedilmedi.",
   "eventSeriesUnchecked": "Bu seri denetlenemedi, bu yüzden hiçbir şey kaydedilmedi. Lütfen yeniden deneyin.",
   "eventSeriesBound": "Gelecekteki etkinlikleri bu tarihten itibaren değiştirmek başka tarihleri kaldırabilir. “{choice}” seçeneğini seçin.",

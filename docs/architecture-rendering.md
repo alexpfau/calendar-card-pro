@@ -686,8 +686,7 @@ heading, in the title's place.
 `_viewChoice` without being remembered, so a reload finds the year. It holds the choice, the page and
 the scroll place it was opened from, and has a level of its own in the browser's history, under a
 day opened in it. Picking Year in the switcher goes back, picking Month stays, and any other layout,
-a reset, To-do or editing ends it. At full size, where Home Assistant hands a dialog one level at most,
-it has none: Back closes full size, and Escape goes back to the year.
+a reset, To-do or editing ends it.
 
 **A view joins** by what its days carry, so the controller knows no view by name:
 
@@ -848,9 +847,9 @@ arrives, takes the renderer's own path, untouched.
   entry, its rows the sidebar's Overdue section's. In an open Day Panel's head it turns that
   panel's body to the peek instead (`DayPanelHandle.open`), a back button drawn above the head
   through a directive on the panel (`beforeHead`), which adds no node until a page is turned;
-  Escape turns the page back before it closes the panel, and Home Assistant's Back closes the panel
-  with its page: Back has taken the panel's one history entry by then, and an entry of the panel's
-  own would either be skipped by the browser or outlive a reload (`closeDialog`). While the peek is open, the entry keeps its place at its
+  Escape and the browser's Back turn the page back before they close the panel (`_closeInside`), without
+  an entry of its own: the panel stays, and the page goes
+  [forward onto the panel's](/architecture-interaction#a-dialog-the-browsers-back). While the peek is open, the entry keeps its place at its
   last count (`entryHolds` in `calendar.ts`), so the peek keeps its anchor through the last
   check-off, as the sidebar keeps a block's "+N more" line. Its line keeps its place while a
   check-off can still be taken back (`CalendarDay.entryPlace`), so no press moves a line under the

@@ -108,6 +108,7 @@
   "undo": "Anuliuoti",
   "notAddedTo": "Nepridėta – {calendars}: {reason}",
   "notConfirmedIn": "Dar nepatvirtinta: {calendars}",
+  "addedTo": "Pridėta – {calendars}",
   "eventSeriesChanged": "Ši serija pakeista kitur. Šis pakeitimas neišsaugotas.",
   "eventSeriesUnchecked": "Šios serijos nepavyko patikrinti, todėl niekas neišsaugota. Bandykite dar kartą.",
   "eventSeriesBound": "Keičiant būsimus įvykius nuo šios datos, gali būti pašalintos kitos datos. Pasirinkite „{choice}“.",
