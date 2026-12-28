@@ -178,6 +178,7 @@ src/
 │   ├── list-days.ts              # The days they are filled from, beside the card's page
 │   ├── summary-run.ts            # Agenda's Summary as it scrolls on through those days in a set height
 │   ├── page-steps.ts             # ‹ and › on a page of List or Summary higher than its room
+│   ├── glide.ts                  # Scrolls a box somewhere frame by frame, so that it can be ended
 │   ├── step-scroll.ts            # How such a list, and a year's dates, are scrolled by what is in view
 │   ├── veil.ts                   # What is drawn out of view, taken from Tab and a screen reader
 │   ├── reading-place.ts          # The row being read, and focus, kept as the days are drawn another way

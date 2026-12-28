@@ -620,11 +620,13 @@ grow past, written or not, so theirs always count as bound.
   that what was cut off or hidden above comes whole. A day taller than the room goes on by its rows, clear of the fade,
   and always by a good part of the room, however low the card.
 - **What scrolls it** is `rendering/step-scroll.ts`, which reads the days at each press and watches nothing before the
-  first. A press during a scroll goes on from where that ends, and a page is turned only once that scroll has been
-  stopped (`_halt`): a browser goes on with it in the page after. A year's Dates use the same.
+  first. A press during a scroll goes on from where that ends. It scrolls frame by frame (`rendering/glide.ts`), since
+  a browser's own smooth scroll can't be ended for good: Chromium went on with it in the page drawn next, and after Today.
+  A year's Dates use the same.
 - **Presses made while a page is on its way wait for it,** one after another, since what it holds is not known before.
   That goes for every card with a height, those whose pages fit it too: whether the next one does isn't known either.
-- **What a step brought into view is what is said,** by the days drawn and clear, and what another layout goes on from
+- **What a step brought into view is what is said,** by the days drawn and clear, in Dates by the
+  rows wholly in view, and what another layout goes on from
   (`ReadingPlace.stepped`). The heading's month stays the page's.
 
 ### A Summary That Scrolls On

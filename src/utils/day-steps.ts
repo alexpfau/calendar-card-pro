@@ -13,8 +13,6 @@ export interface Span {
 /** A day, with the rows a step may stop at inside one too tall for the room. */
 export interface DaySpan extends Span {
   readonly rows?: () => ReadonlyArray<Span>;
-  /** Its own line, where what stays at the top may cover it though the day begins above that. */
-  readonly line?: Span;
 }
 
 /** What one position may differ from another by and still be the same, as positions are rounded. */
@@ -69,15 +67,21 @@ export function stepOn(days: ReadonlyArray<DaySpan>, view: Span, keep: number): 
  * @param days - The days, in order
  * @param view - What of them is in view
  * @param keep - How much at the top of what is in view is covered inside a tall day
- * @returns Where what is in view then begins, or 0 for the list's own top
+ * @param start - Where what is in view begins at the list's own top
+ * @returns Where what is in view then begins
  */
-export function stepBack(days: ReadonlyArray<DaySpan>, view: Span, keep: number): number {
+export function stepBack(
+  days: ReadonlyArray<DaySpan>,
+  view: Span,
+  keep: number,
+  start = 0,
+): number {
   const room = view.to - view.from;
   let to = days.findIndex((day) => day.to > view.from + SAME);
   if (to < 0) to = days.length - 1;
   // One cut at the top is the first to come whole.
   if (days[to] && days[to].from >= view.from - SLACK) to -= 1;
-  if (to < 0) return 0;
+  if (to < 0) return start;
   const last = days[to];
   let end = last.to;
   if (last.to - last.from > room) {
@@ -90,5 +94,6 @@ export function stepBack(days: ReadonlyArray<DaySpan>, view: Span, keep: number)
   }
   if (end - last.from > room) return end - room;
   while (to > 0 && end - days[to - 1].from <= room) to -= 1;
-  return to === 0 ? 0 : days[to].from;
+  // With what stands over the first one, if that fits as well.
+  return to === 0 && end - start <= room ? start : days[to].from;
 }

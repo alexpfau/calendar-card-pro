@@ -12,6 +12,8 @@ import '../src/calendar-card-pro';
 interface Card extends HTMLElement {
   setConfig(config: unknown): void;
   hass: unknown;
+  requestUpdate(): void;
+  _returnToStart(parts: ReadonlySet<string>, reload: boolean): void;
   readonly updateComplete: Promise<boolean>;
   readonly _day: { openDay(day: Date): void; leaveDay(): void };
   readonly _pages: { pageRequested: string | null; pageShown: string | null };
@@ -103,7 +105,7 @@ async function mount(config: Record<string, unknown> = {}): Promise<Card> {
 
 async function press(card: Card, direction: -1 | 1): Promise<void> {
   arrow(card, direction).click();
-  await settle(card, 250);
+  await settle(card, 300);
 }
 
 beforeEach(() => {
@@ -196,7 +198,7 @@ describe('a page higher than its card', () => {
     area(card).dispatchEvent(new Event('wheel'));
     area(card).scrollTop = 60;
     area(card).dispatchEvent(new Event('scroll'));
-    await settle(card, 250);
+    await settle(card, 300);
     expect(said(card)).toBe('Jun 22 – 26');
   });
 
@@ -208,36 +210,45 @@ describe('a page higher than its card', () => {
     expect(card._reading.row?.day).toBe('2026-06-19');
   });
 
+  /** Has a step get about half of its way. */
+  const halfway = async (card: Card) => {
+    await vi.advanceTimersByTimeAsync(60);
+    expect(area(card).scrollTop % DAY).not.toBe(0);
+  };
+
   it('goes on from where a press before leads, though the scroll there is still under way', async () => {
     const card = await mount();
-    const calls = vi.fn();
-    area(card).scrollTo = calls as never;
     arrow(card, 1).click();
-    arrow(card, 1).click();
-    expect(calls.mock.calls.map(([{ top }]) => top)).toEqual([200, 250]);
+    await halfway(card);
+    await press(card, 1);
+    expect([card._pages.pageRequested, area(card).scrollTop]).toEqual([null, 250]);
   });
 
-  it('ends a scroll still under way where it is before the page turns, not in the page after', async () => {
+  it('ends a scroll still under way as the page turns, and as Today leads back', async () => {
     const card = await mount();
-    const list = area(card);
-    const jump = Element.prototype.scrollTo;
-    const calls: unknown[] = [];
-    // One that glides is a third of the way there by the next press.
-    list.scrollTo = ((to: ScrollToOptions) => {
-      calls.push([card._pages.pageRequested, to.top, to.behavior]);
-      if (to.behavior === 'instant') Reflect.apply(jump, list, [to]);
-      else list.scrollTop += Math.round((to.top! - list.scrollTop) / 3);
-    }) as typeof list.scrollTo;
-    for (let presses = 0; presses < 3; presses += 1) arrow(card, 1).click();
-    await settle(card, 250);
-    const under = 67 + Math.round((250 - 67) / 3);
-    expect(calls).toEqual([
-      [null, 200, 'smooth'],
-      [null, 250, 'smooth'],
-      [null, under, 'instant'],
-      ['2026-06-22', 0, 'instant'],
-    ]);
-    expect(list.scrollTop).toBe(0);
+    arrow(card, 1).click();
+    await halfway(card);
+    arrow(card, 1).click();
+    await vi.advanceTimersByTimeAsync(30);
+    await press(card, 1);
+    expect([card._pages.pageRequested, area(card).scrollTop]).toEqual(['2026-06-22', 0]);
+
+    await press(card, -1);
+    arrow(card, -1).click();
+    await halfway(card);
+    card.shadowRoot!.querySelectorAll<HTMLElement>('.date-navigation button')[1].click();
+    await settle(card, 300);
+    expect([card._pages.pageRequested, area(card).scrollTop]).toEqual([null, 0]);
+  });
+
+  it('ends one as the card goes back by itself, left alone', async () => {
+    const card = await mount();
+    arrow(card, 1).click();
+    await halfway(card);
+    card._returnToStart(new Set(['today']), false);
+    card.requestUpdate();
+    await settle(card, 300);
+    expect(area(card).scrollTop).toBe(0);
   });
 
   it('goes the way pressed in a card too low for what fades', async () => {
@@ -260,13 +271,13 @@ describe('a page higher than its card', () => {
     const card = await mount();
     await press(card, 1);
     card.shadowRoot!.querySelectorAll<HTMLElement>('.date-navigation button')[1].click();
-    await settle(card, 250);
+    await settle(card, 300);
     expect([area(card).scrollTop, said(card)]).toEqual([0, 'Jun 17 – 21']);
 
     card._day.openDay(new Date(2026, 5, 18));
-    await settle(card, 250);
+    await settle(card, 300);
     card._day.leaveDay();
-    await settle(card, 250);
+    await settle(card, 300);
     expect(said(card)).toBe('Agenda, Jun 17 – 21');
     await press(card, 1);
     expect(said(card)).toBe('Jun 19 – 20');
@@ -291,7 +302,7 @@ describe('a page higher than its card', () => {
     await press(card, 1);
     await press(card, 1);
     presses();
-    await settle(card, 250);
+    await settle(card, 300);
     expect(stands()).toEqual(['2026-06-22', null, 250]);
     for (const answer of asked) answer();
     await settle(card, 300);
@@ -301,7 +312,7 @@ describe('a page higher than its card', () => {
     await press(card, -1);
     expect(stands()).toEqual([null, null, 250]);
     presses();
-    await settle(card, 250);
+    await settle(card, 300);
     expect(stands()).toEqual(['2026-06-22', '2026-06-22', 200]);
   });
 });
@@ -310,6 +321,6 @@ it('turns at once on a card as tall as its days', async () => {
   const card = await mount({ card_height: 'auto' });
   arrow(card, 1).click();
   arrow(card, 1).click();
-  await settle(card, 250);
+  await settle(card, 300);
   expect(card._pages.pageRequested).toBe('2026-06-27');
 });

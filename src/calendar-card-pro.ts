@@ -2555,6 +2555,7 @@ class CalendarCardPro extends LitElement {
         }
         // Days that scroll on go there by themselves.
         if (this._summaryRun?.runs) return;
+        if (smooth && this._steps.toStart()) return;
         this.renderRoot.querySelector('.content-container')?.scrollTo?.({
           top: 0,
           // Lanes that scroll are people, not days.
@@ -16290,6 +16291,7 @@ class CalendarCardPro extends LitElement {
    */
   private _scrollToStart(): void {
     if (!this._scrollsToStart) return;
+    this._steps.forget();
     this._daysRun?.toStart();
     const placed =
       this._yearDrawn || this._daysRun?.runs
