@@ -63,6 +63,8 @@ export interface ModesHost {
   dayIsOpen(): boolean;
   /** Whether the opened day draws lanes, or undefined where fewer than two have room. */
   dayLanes(): boolean | undefined;
+  /** Whether only the open to-do lists leave the opened day no room for lanes. */
+  dayLanesNeedLists(): boolean;
   /** Whether the card itself is a narrow one for Year, whatever its lists take of it. */
   yearNarrow(): boolean;
   /** How many months Year has side by side for a number asked for, and could; undefined before it can say. */
@@ -1341,15 +1343,18 @@ export class ModesController {
       onPick: () => undefined,
       onStep: () => undefined,
       onAuto: () => undefined,
-      onLanes: () =>
+      onLanes: (keyed) => {
+        const closes = !on && this._host.dayLanesNeedLists();
         this._switcher.redraw(
           () => {
+            if (closes) this._host.closeLists(keyed);
             const picks = this._activePicks;
             this._keep({ ...picks, lanes: { ...picks.lanes, day: !on } });
             this.settleShown();
           },
           { fade: true },
-        ),
+        );
+      },
     };
   }
 

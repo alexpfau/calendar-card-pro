@@ -65,6 +65,7 @@ import {
 } from '../../config/v8/resolve';
 import { namedLayouts, openingView, placeOf, viewBlock } from '../../config/v8/runtime';
 import { V8_CONFIG_VERSION } from '../../config/v8/shape';
+import { reachableModes } from '../../config/v8/shown';
 import type { Layout, Mode, View } from '../../config/v8/types';
 import {
   type COLUMN_DEFAULTS,
@@ -326,18 +327,34 @@ export function homeMode(raw: Raw, drawn?: Mode): Mode | undefined {
 }
 
 /**
- * The mode a viewer can have the card in that takes this one's values, as Column List takes List's.
+ * The mode that takes this one's values, as Column List takes List's, where the card can be drawn in it:
+ * the card itself, a narrow one with a start of its own, or full size. A surface counts where it opens in
+ * that mode or its own toolbar leads there, so a mode Agenda allows does not where nothing offers Agenda
+ * or its modes.
  *
  * @param raw - The working form as stored
  * @param place - The mode
+ * @param opensFullSize - Whether something on the card opens it full size
  * @returns It, or undefined where nothing else is set by this mode's lines
  */
-export function takerOf(raw: Raw, { layout, mode }: Place): Place | undefined {
+export function takerOf(
+  raw: Raw,
+  { layout, mode }: Place,
+  opensFullSize: boolean,
+): Place | undefined {
   const { modes } = LAYOUTS[layout] as { readonly modes: Readonly<Record<string, ModeDef>> };
-  const taker = layoutModes(block(raw[HELD]), layout).offered.find(
-    (each) => modes[each].like === mode,
+  const taker = modesOf(layout).find((each) => modes[each].like === mode);
+  if (taker === undefined) return undefined;
+  const yaml = toLayouts(raw);
+  const surfaces = [
+    yaml,
+    narrowStart(yaml).config,
+    ...(opensFullSize ? [composeFullSize(yaml)] : []),
+  ];
+  const isDrawn = surfaces.some((each) =>
+    (reachableModes(each as unknown as Types.Config, each) as ReadonlyArray<Mode>).includes(taker),
   );
-  return taker && { layout, mode: taker };
+  return isDrawn ? { layout, mode: taker } : undefined;
 }
 
 /** The modes of Month in the word its page keeps for each, which names it (`month.start.option`). */
@@ -1877,10 +1894,30 @@ export const drawn = <T extends object>(config: T): T => projection(config, 'dra
  */
 export const paged = <T extends object>(config: T): T => projection(config, 'paged');
 
-function projection<T extends object>(config: T, as: 'drawn' | 'paged'): T {
+/**
+ * The same with one view's block alone, or with none, for reading an option of the card there: the
+ * others stand as they do in {@link HELD}'s form and say nothing.
+ *
+ * @param config - The configuration as the editor holds it, merged with the defaults or as stored
+ * @param view - The view, or `undefined` for the whole card
+ * @returns The configuration to read that view from
+ */
+export const pagedIn = <T extends object>(config: T, view: Types.EffectiveView | undefined): T =>
+  projection(
+    config,
+    'paged',
+    VIEWS.filter((each) => each === view),
+  );
+
+function projection<T extends object>(
+  config: T,
+  as: 'drawn' | 'paged',
+  views: ReadonlyArray<Types.BlockView> = VIEWS,
+): T {
   if (projected.has(config)) return config;
   const known = projections[as].get(config);
   if (known !== undefined) return known as T;
+  if (views.length === 0) return config;
   const from = config as Raw;
   const seen = seenAs(from);
   const place = oneMode(seen);
@@ -1892,7 +1929,7 @@ function projection<T extends object>(config: T, as: 'drawn' | 'paged'): T {
         ? sharedOf(layoutsOf(from), 'month')
         : layoutsOf(from);
   const out: Block = { ...from };
-  for (const view of VIEWS) {
+  for (const view of views) {
     const { key } = OLD_BLOCKS[view];
     const isSeen = seen !== undefined && viewsOf(seen).includes(view);
     // List's page is List's on a card whose Agenda draws its Summary in the same view, too.
@@ -1923,6 +1960,7 @@ function projection<T extends object>(config: T, as: 'drawn' | 'paged'): T {
     }
     if (Object.keys(read).length > 0 || !same(own, block(from[key]))) out[key] = own;
   }
+  if (views !== VIEWS) return out as T;
   projections[as].set(config, out);
   projected.add(out);
   return out as T;

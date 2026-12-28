@@ -1308,6 +1308,11 @@ let placements: ReadonlyMap<FieldId, Placement> | undefined;
  * @returns The placement, or `undefined` for an id the registry does not place
  */
 export function placementOf(id: FieldId): Placement | undefined {
+  return placed().get(id);
+}
+
+/** Every field some page draws, with its home, in the registry's order. */
+export function placed(): ReadonlyMap<FieldId, Placement> {
   if (!placements) {
     const map = new Map<FieldId, Placement>();
     // A copy or a reference draws a setting placed elsewhere, so neither is a placement.
@@ -1329,7 +1334,7 @@ export function placementOf(id: FieldId): Placement | undefined {
     );
     placements = map;
   }
-  return placements.get(id);
+  return placements;
 }
 
 /**

@@ -25,10 +25,10 @@ import {
   type FieldIndex,
   type FieldLookup,
   type IndexedField,
-  buildFieldIndex,
   entityFieldIndex,
   entrySchemaAcross,
   entryViews,
+  fieldLookup,
   parseFieldId,
   schemaCtx,
 } from './field-index';
@@ -91,7 +91,7 @@ import {
   todosApply,
   todosMixed,
 } from './todos';
-import { universeIndex } from './universe';
+import { type Writer, universeIndex, writersIn } from './universe';
 import { dayTapShown, deepEqual, storedBlock, toStoredConfig, yearFormBlock } from './value';
 import {
   type EditorWorkspace,
@@ -585,7 +585,12 @@ function shownValue(
   field: Pick<IndexedField, 'node' | 'dataPath'>,
   pending?: Readonly<Record<string, string>>,
 ): unknown {
-  return Routing.atPath(formData(config, workspace, pending), field.dataPath, field.node.name);
+  const { dataPath, node } = field;
+  const isHeld = pending !== undefined && Object.keys(pending).length > 0;
+  if (dataPath.length === 0 && !isHeld && !formDataCache.get(config)?.has(workspace)) {
+    return Routing.shownOption(config, workspace, node.name);
+  }
+  return Routing.atPath(formData(config, workspace, pending), dataPath, node.name);
 }
 
 /**
@@ -1137,8 +1142,6 @@ function gateData(ctx: PlanCtx): GateData {
 }
 
 /** Per universe, the options its fields write, so another id writing one of them is not new here. */
-const writtenCache = new WeakMap<FieldIndex, ReadonlySet<string>>();
-
 /**
  * What a field writes, independent of its id: `card:<key>` for each root key, `card:<path>` for a
  * nested field, `calendar:<key>` for a calendar entry's field.
@@ -1146,25 +1149,10 @@ const writtenCache = new WeakMap<FieldIndex, ReadonlySet<string>>();
  * @param field - The field
  * @returns Its written options
  */
-function writes(field: IndexedField): string[] {
-  if (isEntryField(field.id)) return field.configKeys.map((key) => `calendar:${key}`);
-  if (field.dataPath.length > 0) return [`card:${[...field.dataPath, field.node.name].join('.')}`];
-  return field.configKeys.map((key) => `card:${key}`);
-}
-
-/**
- * Every option a universe's fields write.
- *
- * @param universe - Universe
- * @returns The written options
- */
-function writtenIn(universe: FieldIndex): ReadonlySet<string> {
-  let written = writtenCache.get(universe);
-  if (!written) {
-    written = new Set([...universe.fields.values()].flatMap(writes));
-    writtenCache.set(universe, written);
-  }
-  return written;
+function writes({ id, dataPath, name, configKeys }: Writer): string[] {
+  if (isEntryField(id)) return configKeys.map((key) => `calendar:${key}`);
+  if (dataPath.length > 0) return [`card:${[...dataPath, name].join('.')}`];
+  return configKeys.map((key) => `card:${key}`);
 }
 
 /**
@@ -1191,9 +1179,14 @@ function otherLayouts(id: FieldId, ctx: PlanCtx): Types.EffectiveView[] {
   // A calendar's option has one id in every layout, so a card field writing the same option here
   // says nothing about it.
   if (built.length > 0) return views;
-  const field = universeIndex('en', views[0]).fields.get(id)!;
-  const here = writtenIn(ctx.universe);
-  return writes(field).some((option) => here.has(option)) ? [] : views;
+  const options = writersIn(views[0])
+    .filter((field) => field.id === id)
+    .flatMap(writes);
+  const isWrittenHere = writersIn(ctx.workspace).some(
+    (field) =>
+      writes(field).some((option) => options.includes(option)) && ctx.universe.fields.has(field.id),
+  );
+  return isWrittenHere ? [] : views;
 }
 
 /**
@@ -2264,7 +2257,7 @@ function afterReset(ctx: PlanCtx, result: Reset.ResetResult): PlanCtx {
     entryKeys: state.entryKeys,
   };
   if (ctx.entry === undefined) {
-    return { ...next, present: buildFieldIndex(schemaCtx(config, ctx.workspace, 'en')) };
+    return { ...next, present: fieldLookup(schemaCtx(config, ctx.workspace, 'en')) };
   }
   const place = entryPlace(next);
   const entry = place === undefined ? undefined : config.entities[place.index];
