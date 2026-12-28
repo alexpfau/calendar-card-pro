@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
+import { todayTileFill } from '../src/rendering/month-marks';
 import * as Localize from '../src/translations/localize';
 import { monthHeadingText } from '../src/utils/paging';
 import { weekdayForms } from '../src/utils/weekday-forms';
@@ -14,7 +15,6 @@ import { yearHeading } from '../src/year/heading';
 import { type HeightsAsk, plannerHeights } from '../src/year/heights';
 import { yearMonths } from '../src/year/months';
 import { yearStyles } from '../src/year/styles';
-import { DARK_FROM } from '../src/year/today-tile';
 import { fittingForm } from '../src/year/weekdays';
 
 const QUIET = Array.from({ length: 12 }, () => 1);
@@ -205,7 +205,7 @@ describe('today’s tile over its days', () => {
     );
 
   it.each([...NAMES, ...COLUMNS, '.year-item-today'])(
-    'has one look with today’s date, letters that read on any color included: %s',
+    'has one look with today’s date, its letters included: %s',
     (name) => {
       const look = (selector: string) =>
         drawn(selector, true).filter(({ property }) =>
@@ -216,28 +216,20 @@ describe('today’s tile over its days', () => {
     },
   );
 
-  it('has white letters where they read on it, else the text’s own, however see-through its color', () => {
-    // As the stylesheet decides it, on a white card with dark text, painted as a browser lays colors
-    // over one another.
-    const linear = (at: number) => (at <= 0.04045 ? at / 12.92 : ((at + 0.055) / 1.055) ** 2.4);
-    const channel = (at: number) =>
-      at <= 0.0031308 ? at * 12.92 : 1.055 * at ** (1 / 2.4) - 0.055;
-    const light = (gray: number) =>
-      0.2126 * linear(gray) + 0.7152 * linear(gray) + 0.0722 * linear(gray);
-    const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-    const text = light(0x21 / 255);
-    const least = { white: Infinity, text: Infinity };
-    for (let l = 0; l <= 1.0001; l += 0.02) {
-      for (let alpha = 0; alpha <= 1.0001; alpha += 0.02) {
-        const shown = Math.min(l, 0.54);
-        const isWhite = alpha * (1 - 1.5 * shown ** 2) >= Number(DARK_FROM.cssText);
-        const under = light(channel(shown ** 3) * alpha + (1 - alpha));
-        const own = isWhite ? 'white' : 'text';
-        least[own] = Math.min(least[own], ratio(under, isWhite ? 1 : text));
-      }
-    }
-    expect(least.white).toBeGreaterThan(3.5);
-    expect(least.text).toBeGreaterThan(3.5);
+  it('hides what is behind it, and has light letters only with a color for them to be on', () => {
+    const tight = (value: string) => value.replace(/\s+/g, ' ').replace(/([(]) | (?=[)])/g, '$1');
+    const of = (property: string) =>
+      drawn('.year-date.today > b', true)
+        .filter((each) => each.property === property && !/^@supports not/.test(each.at[0]))
+        .map(({ value }) => tight(value));
+    // The accent darkened as Month's tile has it, for which `today-tile.test.ts` reads white on it.
+    expect(of('background-color')).toEqual([
+      `oklab(from ${tight(todayTileFill.cssText)} l a b / 1)`,
+    ]);
+    // All of the one, none of the other: but without the other the whole of it is invalid.
+    expect(of('color')).toEqual([
+      'color-mix(in srgb, var(--text-primary-color, #fff) 100%, var(--calendar-card-today-indicator-color))',
+    ]);
   });
 
   it.each([...NAMES, ...COLUMNS])(
