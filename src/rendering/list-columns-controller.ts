@@ -17,6 +17,7 @@
  */
 
 import { ColumnsFit, type ColumnsFitHost, PANEL_HEIGHT, columnsSize } from './columns-fit';
+import { DATE_LEVEL } from './date-level';
 import type { FadePins } from './edge-fade';
 import { drawnScale, inSizeRound, measureEdges } from './edge-fade';
 import {
@@ -37,7 +38,7 @@ import { asksForToolbar } from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
-import { drawnLength, roomHeight } from '../utils/events-room';
+import { drawnLength, lengthIn, roomHeight } from '../utils/events-room';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Columns from '../utils/list-columns';
@@ -49,9 +50,6 @@ import { textLengthIn } from '../utils/text-zoom';
 
 /** The card's own padding beside the events area, which the columns run into, in CSS pixels. */
 const PAD = { start: 8, end: 16 } as const;
-
-/** What a date at the top of its day keeps above it (`.date-column` in `styles/list-columns.ts`). */
-const DATE_TOP = 4;
 
 /** How often a drawing may be measured and drawn again before it stays as it is. */
 const MOST_PASSES = 5;
@@ -143,6 +141,8 @@ export class ListColumnsController {
   private _leads = new Map<string, number>();
   private _leadsOf: Types.Config | null = null;
   private _gap = 0;
+  /** What each date keeps above it, in pixels (`date-level.ts`). */
+  private _dateTop = 0;
   /** Each day's date, whole and going on. */
   private _dates: number[] = [];
   private _againDates: number[] = [];
@@ -560,6 +560,7 @@ export class ListColumnsController {
     }
 
     const { roomPx: room, fixed: fills } = this._fitting.taken!;
+    this._dateTop = lengthIn(DATE_LEVEL.cssText, area, null) ?? 0;
     if (this._runsOn) return this._fitRun(list, area, room);
     if (this._run?.laid) this._run.resize(null, null);
     if (!this._layout) {
@@ -635,7 +636,7 @@ export class ListColumnsController {
         index += 1;
         const day = days[part.day];
         if (!box || !(this._stale.has(box) || run.isUnread(day, part.from, part.to))) continue;
-        const read = readPart(box, scale, run.gap);
+        const read = readPart(box, scale, run.gap, this._dateTop);
         if (!read) continue;
         run.takeGap(read.gap);
         run.takeRows(day, part.from, read.rows, part.from === 0 ? read.date : undefined);
@@ -871,7 +872,7 @@ export class ListColumnsController {
       boxes[parts.findIndex(({ day }) => day === today)]?.querySelector<HTMLElement>(
         '.date-column',
       );
-    if (cell) put(cell, '--today-date-height', `${height + DATE_TOP}px`);
+    if (cell) put(cell, '--today-date-height', `${height + this._dateTop}px`);
   }
 
   /** Writes a column's width on everything that takes one, and what cuts an item taller than it. */
@@ -944,7 +945,7 @@ export class ListColumnsController {
       for (const part of parts) {
         const box = boxes[index];
         index += 1;
-        const read = box ? readPart(box, scale, this._gap) : null;
+        const read = box ? readPart(box, scale, this._gap, this._dateTop) : null;
         if (!read) continue;
         const { frame } = read;
         this._gap = read.gap;
@@ -1700,7 +1701,7 @@ function sameColumns(one: ListColumnsDraw, other: ListColumnsDraw): boolean {
  * A row is as tall in any column as in another. Only a day lower than its date stretches its rows, and
  * those are read by what they hold.
  */
-function readPart(box: HTMLElement, scale: number, gapWas: number) {
+function readPart(box: HTMLElement, scale: number, gapWas: number, dateTop: number) {
   const table = box.querySelector<HTMLTableElement>(':scope > .day-table');
   if (!table) return null;
   const drawn = [...table.rows].filter((row) => !row.classList.contains('event-gap-row'));
@@ -1708,7 +1709,7 @@ function readPart(box: HTMLElement, scale: number, gapWas: number) {
   const gap = between ? between.getBoundingClientRect().height / scale : gapWas;
   const frame = table.getBoundingClientRect();
   const cell = table.querySelector<HTMLElement>('.date-column');
-  const date = cell ? contentHeight(cell) / scale + DATE_TOP : 0;
+  const date = cell ? contentHeight(cell) / scale + dateTop : 0;
   const heights = drawn.map((row) => row.getBoundingClientRect().height / scale);
   const sum = heights.reduce((all, each) => all + each, 0) + gap * (drawn.length - 1);
   const rows =

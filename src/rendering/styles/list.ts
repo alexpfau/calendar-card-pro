@@ -12,6 +12,7 @@ import {
   EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX,
   STATE_INK,
 } from './wash';
+import { DATE_LEVEL } from '../date-level';
 
 /** An untinted event's washes in List (AN UNTINTED EVENT'S WASHES in `styles.ts`). */
 export const listWashStyles: CSSResult = css`
@@ -193,6 +194,12 @@ export const listStyles: CSSResult = css`
     --date-pair-max: max(-3px, calc(var(--date-room) - 6px));
     --date-marker-radius: calc(var(--calendar-card-today-indicator-size) / 2);
     padding-inline: var(--date-pad-start) var(--date-pad-end);
+  }
+
+  /* A date at the top, as date_vertical_alignment has it, stands level with its first event's title
+     (date-level.ts). A Summary has a level of its own. */
+  .dates-on-top .date-column {
+    padding-top: ${DATE_LEVEL};
   }
 
   /* The marker measures from the padded cell, the pair from its content. Keep the pair's

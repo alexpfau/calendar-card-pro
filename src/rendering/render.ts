@@ -484,6 +484,11 @@ export function renderMainCardStructure(
   ]
     .filter((cls) => cls !== '')
     .join(' ');
+  // Where List's dates stand at the top of their days, for the level they have there (`date-level.ts`).
+  const topClass =
+    effectiveView === 'list' && customStyles[Styles.DATE_ALIGNMENT] === 'top'
+      ? ' dates-on-top'
+      : '';
   // Whether List's or Columns' events are tinted, which keeps their washes and rings to the event's
   // own box; untinted, they start before its edge, the accent bar inside them (backlog items 864
   // and 870). Read off the inset a tint writes for its bars, so the layout's configuration is not
@@ -513,7 +518,7 @@ export function renderMainCardStructure(
     // Focusable from script on a card with lists, the end of every focus chain (spec §13.3), through
     // its own focus rather than a tabindex (`focusCardItself`).
     return html`<ha-card
-      class=${`${todo.className ? `${cardClasses} ${todo.className}` : cardClasses}${tintClass}`}
+      class=${`${todo.className ? `${cardClasses} ${todo.className}` : cardClasses}${topClass}${tintClass}`}
       style=${styleMap({ ...customStyles, ...todo.style })}
       tabindex=${hasTapAction && tapButton === nothing ? '0' : nothing}
       .focus=${focusCardItself}
@@ -565,7 +570,7 @@ export function renderMainCardStructure(
   // prettier-ignore
   return html`
     <ha-card
-      class=${cardClasses + tintClass}
+      class=${cardClasses + topClass + tintClass}
       style=${styleMap(customStyles)}
       tabindex=${hasTapAction && tapButton === nothing ? '0' : nothing}
       role=${isCardButton ? 'button' : nothing}

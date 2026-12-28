@@ -6,6 +6,8 @@
 
 import { type CSSResult, css } from 'lit';
 
+import { DATE_LEVEL } from '../date-level';
+
 export const listColumnsStyles: CSSResult = css`
   /* Each day has a box of its own here, so every table is the last of its type in its box and
      would drop the room under it (table:last-of-type in list.ts). In one column the boxes are
@@ -108,10 +110,11 @@ export const listColumnsStyles: CSSResult = css`
   }
 
   /* While columns are drawn a date stands at the top, where its day begins, whatever
-     date_vertical_alignment says. The controller counts these 4px, and nothing under it. */
+     date_vertical_alignment says, level with its first event's title (date-level.ts). The controller
+     counts that room, and nothing under it. */
   .beside .day-table td.date-column {
     vertical-align: top;
-    padding-block: 4px 0;
+    padding-block: ${DATE_LEVEL} 0;
   }
 
   /* A dot is placed within the date's own height, which is where it stands beside it, not within

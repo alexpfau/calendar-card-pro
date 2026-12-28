@@ -917,6 +917,23 @@ describe('the columns', () => {
     expect(list.getAttribute('style')).not.toContain('--');
   });
 
+  it('count what a date keeps above it, whatever the texts’ sizes make of it', async () => {
+    june = { 17: 1 };
+    const tall = async () =>
+      $(await mount({ columns: 2 }, { days_to_show: 1 }), '.list-columns')!.style.height;
+    // An event of 50px beside a date of 46.
+    expect(await tall()).toBe('51px');
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((box, pseudo) => {
+      const style = computed(box, pseudo);
+      if (!(box as HTMLElement).style.maxHeight.includes('font-size-weekday')) return style;
+      return new Proxy(style, {
+        get: (of, key) => (key === 'maxHeight' ? '20px' : Reflect.get(of, key, of)),
+      });
+    });
+    expect(await tall()).toBe('67px');
+  });
+
   it('wrap at their breaks alone, even where a day comes out taller than measured', async () => {
     const rule = (selector: string) =>
       Object.fromEntries(
@@ -924,8 +941,8 @@ describe('the columns', () => {
           .filter(({ selectors }) => selectors.includes(selector))
           .map(({ property, value }) => [property, value]),
       );
-    // What a date keeps above it is counted (`DATE_TOP`); under it there is nothing to count.
-    expect(rule('.beside .day-table td.date-column')['padding-block']).toBe('4px 0');
+    // What a date keeps above it is counted; under it there is nothing to count.
+    expect(rule('.beside .day-table td.date-column')['padding-block']).toMatch(/^max\(.*\) 0$/);
     // And the last day of a column may be 24px over before it would wrap past the others.
     // Never lower than that, or a day alone in its column would take no room after its break.
     expect(rule('.beside > .ends-column')).toEqual({
