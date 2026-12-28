@@ -181,6 +181,7 @@ const spaceOn = new WeakSet<EventTarget>();
  *
  * @param grid - The words, and what a press runs
  * @param name - The name
+ * @param isCurrent - Whether the button says that it is today's month
  * @returns A button, or the name alone where there is nothing to open or list
  */
 export function renderMonthName(
@@ -191,6 +192,7 @@ export function renderMonthName(
     more,
   }: Pick<GridWords, 'language' | 'separator' | 'more'> & { readonly press: GridPress },
   { first, days, text, hidden }: MonthName,
+  isCurrent = false,
 ) {
   if (!isNameButton({ press }, { hidden })) return html`<b>${text}</b>`;
   const list = (from: HTMLElement) => press.more(hidden, first, days, from);
@@ -204,6 +206,7 @@ export function renderMonthName(
     class="year-month-name"
     type="button"
     tabindex="-1"
+    aria-current=${isCurrent ? 'date' : nothing}
     aria-label=${[monthHeading(first, language), hidden.length ? more(hidden.length) : '']
       .filter(Boolean)
       .join(separator)}
