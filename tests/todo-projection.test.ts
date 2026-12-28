@@ -6094,7 +6094,11 @@ describe('a linked list’s to-dos at its calendar’s text_scale (backlog item 
       const top = { date_vertical_alignment: 'top', view: 'list', days_to_show: 7 };
       const card = await mount({ ...scaled, ...extra, ...top }, 1200);
       for (const over of card.shadowRoot!.querySelectorAll<HTMLElement>('.date-level')) {
-        const row = over.closest('table, .lane-day')!.querySelector<HTMLElement>('td.event')!;
+        // What the lanes share stands above them, wherever it is in the markup.
+        const day = over.closest('table, .lane-day')!;
+        const row =
+          day.querySelector<HTMLElement>('.lane-shared td.event') ??
+          day.querySelector<HTMLElement>('td.event')!;
         const size = over.style.getPropertyValue(SIZE);
         expect(size).toBe(row.style.getPropertyValue(SIZE));
         begun.push(`${row.matches('.todo-cell') ? 'to-do' : 'event'} ${size}`);
@@ -6102,6 +6106,43 @@ describe('a linked list’s to-dos at its calendar’s text_scale (backlog item 
       card.remove();
     }
     expect(new Set(begun)).toEqual(new Set(['event 21px', 'event ', 'to-do 21px', 'to-do ']));
+  });
+
+  it.each([
+    ['a calendar at its own size', { shared: BEN, larger: ANNA }, 'event '],
+    ['a calendar drawn larger', { shared: ANNA, larger: ANNA }, 'event 21px'],
+    ['a list drawn larger', { shared: CHORES, larger: CHORES }, 'to-do 21px'],
+  ])('sizes it by the row the lanes share, above them: %s', async (_, of, first) => {
+    const profile = (entity: string) => ({
+      name: entity,
+      ...(of.shared === entity && { lane: false }),
+      [entity === CHORES ? 'todo_lists' : 'calendars']: [
+        { entity, ...(of.larger === entity && { text_scale: 1.5 }) },
+      ],
+    });
+    const card = await mount(
+      {
+        config_version: 8,
+        entities: undefined,
+        todo_lists: undefined,
+        profiles: [ANNA, BEN, ...(of.shared === CHORES ? [CHORES] : [])].map(profile),
+        todos: { sidebar: 'closed' },
+        view: 'agenda',
+        agenda: { mode: 'list', lanes: true, date_vertical_alignment: 'top' },
+        days_to_show: 7,
+      },
+      1200,
+    );
+    // Every day with a shared row and another size in a lane below it.
+    const begun = [...card.shadowRoot!.querySelectorAll('.lane-day')].flatMap((day) => {
+      const size = (row: HTMLElement) => row.style.getPropertyValue(SIZE);
+      const [top] = day.querySelectorAll<HTMLElement>('.lane-shared td.event');
+      const below = [...day.querySelectorAll<HTMLElement>('.lane-cell:not(.lane-across) td.event')];
+      if (!top || !below.some((row) => size(row) !== size(top))) return [];
+      expect(size(day.querySelector<HTMLElement>('.date-level')!)).toBe(size(top));
+      return `${top.matches('.todo-cell') ? 'to-do' : 'event'} ${size(top)}`;
+    });
+    expect(new Set(begun)).toEqual(new Set([first]));
   });
 
   it('draws the Day Panel’s and the Day List’s at it too', async () => {

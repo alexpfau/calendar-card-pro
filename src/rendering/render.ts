@@ -1872,12 +1872,16 @@ function renderLaneDay(
   const dayLabelId = eventsTappable || dayAdd ? Activation.dayLabelId(day.timestamp) : undefined;
   const { lanes, rest } = LaneRender.eventsByLane(day.events, heads, config);
   const keys = heads.map((head) => head.key);
-  // What the first lane with anything on the day begins with, the date's own line.
+  const shared = LaneRender.holdsShared(day, rest, keys);
+  // The date stands level with the topmost row: of what the lanes share, which is drawn above them,
+  // or else of the first lane with anything on the day.
   const own = todoLeaves(day.todos);
-  const begins = [...lanes, rest]
+  const inLanes = lanes.map((events, at) => ({ events, lane: keys[at] }));
+  const across = { events: rest, lane: '' };
+  const begins = (shared ? [across, ...inLanes] : [...inLanes, across])
     .map(
-      (events, at) =>
-        own?.scaleAt(day.todos, { events, lane: keys[at] ?? '', lanes: keys }, 0) ??
+      ({ events, lane }) =>
+        own?.scaleAt(day.todos, { events, lane, lanes: keys }, 0) ??
         (events.length > 0 ? TextScale.textScaleOf(events[0], config) : undefined),
     )
     .find((scale) => scale !== undefined);
@@ -1894,7 +1898,6 @@ function renderLaneDay(
     begins,
   );
   const over = lanes.every((events) => events.length === 0);
-  const shared = LaneRender.holdsShared(day, rest, keys);
 
   // The date's parts keep the lines their bindings always had: joined onto one, as Prettier would
   // have them now each is short, the text between them changes on a card without lists.
