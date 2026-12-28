@@ -121,7 +121,7 @@ month_separator_width: 2px
   January 1.
 - **`show_current_week_number: false`** leaves out the number of the first week shown, which has often begun already.
 - **Lines** between days, weeks and months have a `width`, `0px` by default but `1px` between Grid's days, and a `color` each: `day_separator_`,
-  `week_separator_` and `month_separator_`. Where two would meet, a month's
+  `week_separator_` and `month_separator_`. A Summary draws a month's by default. Where two would meet, a month's
   goes before a week's, and that before a day's. In a List they lie between the
   days, and in Day Cards and Grid they stand.
 - **The week begins** on the day set in your Home Assistant profile. `first_day_of_week: monday` or `sunday` changes it for
@@ -140,7 +140,8 @@ agenda:
   month_separator_label: true
 ```
 
-A List and a Summary do this. `month_separator_label_color` and `month_separator_label_font_size` style it.
+A List and a Summary do this, and for a Summary it is
+[the default](/features/summary-view#where-a-month-begins). `month_separator_label_color` and `month_separator_label_font_size` style it.
 
 ### Week Numbers in Day Cards
 
@@ -170,7 +171,7 @@ today_day_color: '#03a9f4'
 
 - **Colors** are the whole card's. A weekend without one of its own takes the ordinary one, and today the weekend's or the
   ordinary one. On the [date tile](#the-date-tile) today's number has a shade of the tile's.
-- **`show_month: false`** leaves the month out.
+- **`show_month: false`** leaves the month out, as a Summary does by default.
 - **For all your cards,** set them [in your theme](/features/theming#date-colors-from-your-theme).
 
 ### A Second Calendar
