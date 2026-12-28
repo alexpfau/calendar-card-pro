@@ -313,6 +313,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   254: ['b7f831506edd62f7'],
   // How far List's endless columns looked for events, at either end (backlog item 989).
   255: ['3fe21e7495f53662'],
+  // The word for the calendars a new event did go to, once its add form was left behind.
+  256: ['3f28b77ad2684f06'],
 };
 
 describe('the kit version', () => {
