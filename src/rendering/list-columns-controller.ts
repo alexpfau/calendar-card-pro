@@ -607,7 +607,7 @@ export class ListColumnsController {
 
   /** The same for columns that scroll on, whose heights are read where they were not yet. */
   private _fitRun(list: HTMLElement, area: HTMLElement, room: number): boolean {
-    const run = (this._run ??= new ListRun(this._host, () => this._showFoot()));
+    const run = (this._run ??= new ListRun(this._host, () => this._veilOthers()));
     const wasLaid = run.laid;
     const beside = list.classList.contains('beside');
     const wide = beside ? area.clientWidth : area.clientWidth + START;
@@ -702,20 +702,14 @@ export class ListColumnsController {
     put(list, 'margin-inline-start', `${before}px`);
     put(list, 'margin-inline-end', `${counted - before - own}px`);
     put(list, 'height', `${room}px`);
-    for (const foot of list.querySelectorAll<HTMLElement>(':scope > .list-foot')) {
-      const at = START + (Number(foot.dataset.column) - drawn!.from) * step;
-      put(foot, 'inset-inline-start', `${at}px`);
-    }
     const today = days.findIndex((day) => dayKey(day) === todayKey());
     if (today >= 0) this._writeToday(list, today, run.dateOf(todayKey()));
   }
 
-  /** Reads which columns are in view, and shows the line at the last one's foot. */
-  private _showFoot(): void {
+  /** Keeps Tab and a screen reader to the columns in view, once others are than before. */
+  private _veilOthers(): void {
     const run = this._onTrack;
-    if (!run || !this._area) return;
-    this._markFoot(this._area, run.top + run.size!.inView - 1);
-    if (this._list && this._veiled !== run.top) this._veil(this._list, run);
+    if (run && this._list && this._veiled !== run.top) this._veil(this._list, run);
   }
 
   /** The first column in view as those around it were last kept from Tab. */
@@ -746,7 +740,7 @@ export class ListColumnsController {
     this._arrive = null;
     run.sync();
     this._veiled = null;
-    this._showFoot();
+    this._veilOthers();
     const month = run.dayRead.slice(0, 7);
     if (this._monthRead && month !== this._monthRead) {
       slideMonth(this._host.renderRoot(), month > this._monthRead);
@@ -818,7 +812,7 @@ export class ListColumnsController {
       heights,
       inView,
       width,
-      tallest: plan ? room : room - Columns.COLUMN_FOOT,
+      tallest: room,
     };
   }
 
@@ -869,10 +863,6 @@ export class ListColumnsController {
     const counted = this._host.calendarPx() - LESS;
     put(list, 'margin-inline-end', `${counted - wide - scrolled}px`);
     put(list, 'height', `${height}px`);
-    for (const foot of list.querySelectorAll<HTMLElement>(':scope > .list-foot')) {
-      const at = START + Number(foot.dataset.column) * (width + Columns.COLUMN_GAP);
-      put(foot, 'inset-inline-start', `${at}px`);
-    }
     if (today >= 0) this._writeToday(list, today, layout.heights[today].date);
   }
 
@@ -897,7 +887,7 @@ export class ListColumnsController {
       put(box, 'width', value);
       put(box, 'max-height', cut === undefined ? '' : `${cut}px`);
     });
-    for (const each of list.querySelectorAll<HTMLElement>(':scope > :is(.list-foot, .list-note)')) {
+    for (const each of list.querySelectorAll<HTMLElement>(':scope > .list-note')) {
       put(each, 'width', value);
     }
   }
@@ -1191,7 +1181,7 @@ export class ListColumnsController {
     if (ev.target === this._area && this._area!.clientWidth === this._wide) this._read(this._area!);
   };
 
-  /** Reads which column is first in view, and shows the line at the last one's foot. */
+  /** Reads which column is first in view. */
   private _read(area: HTMLElement): void {
     if (this._onTrack) return;
     const layout = this._layout;
@@ -1207,16 +1197,6 @@ export class ListColumnsController {
       this._toGo = toGo;
     }
     this._firstOfPage = Math.min(this._mostScrolled, Math.round(Math.abs(area.scrollLeft) / step));
-    this._markFoot(area, this._firstOfPage + layout.inView - 1);
-  }
-
-  private _markFoot(area: HTMLElement, last: number): void {
-    for (const foot of area.querySelectorAll<HTMLElement>('.list-foot')) {
-      const shown = foot.dataset.column === String(last);
-      if (foot.classList.contains('last-in-view') !== shown) {
-        foot.classList.toggle('last-in-view', shown);
-      }
-    }
   }
 
   private _scrollTo(column: number, animated = true): void {

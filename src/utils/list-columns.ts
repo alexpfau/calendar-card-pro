@@ -23,9 +23,6 @@ export const COLUMN_GAP = 16;
  */
 export const COLUMNS_LINE: WideLine = wideLineFrom(380);
 
-/** Kept free under every column where they scroll, for the line saying that a day goes on. */
-export const COLUMN_FOOT = 18;
-
 /** The columns' own box: how wide it is, and what it keeps clear at its start. */
 export interface ColumnsBox {
   readonly width: number;
@@ -245,15 +242,14 @@ export function planInView(
 }
 
 /**
- * The days in as many columns as they take, each filled to the room there is above the line at its
- * foot.
+ * The days in as many columns as they take, each filled to the room there is.
  *
  * @param days - The days' heights at the width the columns have where they scroll
- * @param room - How tall a column may be, its foot included
+ * @param room - How tall a column may be
  * @returns The plan
  */
 export function planScrolling(days: readonly DayHeights[], room: number): ColumnsPlan {
-  const { columns } = arrange(days, room - COLUMN_FOOT)!;
+  const { columns } = arrange(days, room)!;
   return { scrolls: true, columns, height: room };
 }
 
