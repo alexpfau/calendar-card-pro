@@ -89,17 +89,17 @@ A card-level change to an option in `PROCESSING_TIME_KEYS` reprocesses like a pe
 
 Each store has one owner and one scope. Only the `localStorage` stores outlive a reload.
 
-| Store         | Where                                      | Holds                                                            | Kept                                                              |
-| ------------- | ------------------------------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Event cache   | `localStorage`, `utils/events.ts`          | the home window, its failures and deadlines                      | due after `refresh_interval`; drawn until 24 h old                |
-| Held entries  | memory, the 16 used last (`heldEntries`)   | windows `localStorage` refused                                   | as the event cache; expired by any later write                    |
-| Page store    | memory, the 16 used last (`pageStore`)     | windows away from home                                           | dropped on read if fetched before a write                         |
-| Search load   | memory, on the card's `SearchSession`      | a year back and a year ahead                                     | see [Search](/architecture-interaction#search)                    |
-| Card memory   | `localStorage`, `utils/card-memory.ts`     | what viewers chose on each card, and the cards of each dashboard | until its setting is edited; `MAX_CARDS`, `MAX_PLACES`            |
-| To-do lists   | memory, `todos/store.ts`                   | each list's last snapshot, per connection                        | while a card holds the list, then `LINGER`                        |
-| To-do cache   | `localStorage`, `todos/cache.ts`           | each list's last snapshot, per instance and user                 | rewritten at every snapshot; drawn until 24 h old                 |
-| Live support  | `localStorage`, `utils/live-calendars.ts`  | that a Home Assistant pushes calendar changes                    | until its URL or version changes, or it answers `unknown_command` |
-| Place lookups | `localStorage`, `interaction/event-map.ts` | a location's coordinates                                         | 30 days, a miss 7 days, a failure an hour; 300 names              |
+| Store         | Where                                      | Holds                                                            | Kept                                                                        |
+| ------------- | ------------------------------------------ | ---------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Event cache   | `localStorage`, `utils/events.ts`          | the home window, its failures and deadlines                      | due after `refresh_interval`, or once refreshed since; drawn until 24 h old |
+| Held entries  | memory, the 16 used last (`heldEntries`)   | windows `localStorage` refused                                   | as the event cache; expired by any later write                              |
+| Page store    | memory, the 16 used last (`pageStore`)     | windows away from home                                           | dropped on read if fetched before a write                                   |
+| Search load   | memory, on the card's `SearchSession`      | a year back and a year ahead                                     | see [Search](/architecture-interaction#search)                              |
+| Card memory   | `localStorage`, `utils/card-memory.ts`     | what viewers chose on each card, and the cards of each dashboard | until its setting is edited; `MAX_CARDS`, `MAX_PLACES`                      |
+| To-do lists   | memory, `todos/store.ts`                   | each list's last snapshot, per connection                        | while a card holds the list, then `LINGER`                                  |
+| To-do cache   | `localStorage`, `todos/cache.ts`           | each list's last snapshot, per instance and user                 | rewritten at every snapshot; drawn until 24 h old                           |
+| Live support  | `localStorage`, `utils/live-calendars.ts`  | that a Home Assistant pushes calendar changes                    | until its URL or version changes, or it answers `unknown_command`           |
+| Place lookups | `localStorage`, `interaction/event-map.ts` | a location's coordinates                                         | 30 days, a miss 7 days, a failure an hour; 300 names                        |
 
 No Home Assistant calendar searches text, or limits how many days it is asked for, so the search
 load asks for its whole window, one request per calendar, and the card searches the events itself.
