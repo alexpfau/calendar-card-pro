@@ -360,6 +360,79 @@ describe('columns that scroll on', () => {
     expect(said(card)).toContain('17Jun:4');
   });
 
+  it('have the start as it was last heard from, back there after a refresh', async () => {
+    size.width = 520;
+    const [first, second] = ['2026-06-17', '2026-06-23'];
+    let moved = false;
+    onDay = (date, whose) => {
+      if (whose === 'ben') return date === first ? ['Ben'] : [];
+      const own = Array.from({ length: 5 }, (_item, at) => `${date.slice(-2)} ${at}`);
+      return moved
+        ? date === first
+          ? own.slice(1)
+          : date === second
+            ? [...own, '17 0']
+            : own
+        : own;
+    };
+    const card = await mount(
+      {},
+      {
+        ...BOTH,
+        days_to_show: 7,
+        show_past_events: true,
+        toolbar: { show: true, view_switcher: false },
+      },
+    );
+    await settle(card, 250);
+    await turn(card, 2);
+    await settle(card, 250);
+    moved = true;
+    fails = (_from, _to, whose) => whose === 'ben';
+    await card.refreshEvents();
+    await settle(card, 250);
+    const has = () => {
+      const { events } = card as unknown as { events: Types.CalendarEventData[] };
+      return events.filter(({ summary }) => summary === '17 0').map(({ uid }) => uid);
+    };
+    await turn(card, 0);
+    await settle(card, 250);
+    expect(card._pages.pageRequested).toBeNull();
+    expect(has()).toEqual([`${second} 17 0`]);
+    // And Retry is there while Ben still fails.
+    const retry = card.shadowRoot!.querySelector('.fetch-error-retry');
+    expect(retry?.getAttribute('aria-label')).toBe('Retry, Ben');
+    // Asked for once, and there for the next time.
+    const count = asked.length;
+    await turn(card, 2);
+    await turn(card, 0);
+    await settle(card, 250);
+    expect(asked.length).toBe(count);
+  });
+
+  it('stay where a reader goes on to while the start is asked for', async () => {
+    size.width = 520;
+    onDay = each(5);
+    const card = await mount({}, { days_to_show: 7, show_past_events: true });
+    await settle(card, 250);
+    await turn(card, 2);
+    await settle(card, 250);
+    await card.refreshEvents();
+    await settle(card, 250);
+    let come = () => {};
+    line = new Promise<void>((resolve) => (come = resolve));
+    await turn(card, 0);
+    await settle(card, 250);
+    expect(inView(card)[0]).toMatch(/^17Jun:/);
+    await scroll(card, 2);
+    const stood = inView(card);
+    expect(stood[0]).not.toMatch(/^17Jun:/);
+    line = null;
+    come();
+    await settle(card, 250);
+    expect(inView(card)).toEqual(stood);
+  });
+
   it('put a day picked first', async () => {
     const card = await mount();
     card._pages.goToPickedDate('2026-10-05');

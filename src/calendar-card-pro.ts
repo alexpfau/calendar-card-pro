@@ -1194,8 +1194,9 @@ class CalendarCardPro extends LitElement {
    * store drops what was fetched before a write.
    */
   private _markHomeStaleIfAway(): void {
-    if (this._pages.pageRequested !== null || this._pages.pageShown !== null)
-      this._homeStale = true;
+    if (this._pages.pageRequested === null && this._pages.pageShown === null) return;
+    this._homeStale = true;
+    this._pages.homeChanged();
   }
 
   /**
