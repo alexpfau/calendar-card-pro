@@ -13,11 +13,13 @@
  *
  * An `UNTIL` is always sent: up to 14.4 one kept in a time zone can't be left out.
  *
- * **Only what is certain is changed.** Everything else goes as the draft writes it: where the dates
- * read don't make up the count, whether one was deleted or the answer was short; a series kept in
- * another time zone than Home Assistant's; a rule with more than one time a day; one the popover
- * can't show, moved to another day; one with a count, changed the day after another of its dates;
- * and an end or a count chosen anew. A wrong guess here would delete dates.
+ * **Only what is certain is changed.** Everything else goes as the draft writes it. A count is
+ * changed only where each of its dates was read as a row of its own: none deleted, none changed
+ * alone or from a day on, none missing from the answer, and none in the two days before the one
+ * changed. Nor is one made of whole days or of times now, one kept from UTC+12 on, a series in
+ * another time zone than Home Assistant's, a rule with more than one time a day, one the popover
+ * can't show, or an end or a count chosen anew. A wrong guess here deletes dates, or brings deleted
+ * ones back.
  */
 
 import * as Times from './event-times';
@@ -128,6 +130,7 @@ function nthDay(rule: RRule.RepeatRule, from: number, nth: number): number | und
  * @param at - The event as it stands
  * @param start - Its new start
  * @param alike - Whether it goes on repeating as it does, on the same days
+ * @param days - The days its dates were read on
  * @returns The day, or undefined where the end sent covers what it should
  */
 function lastOfUntil(
@@ -136,12 +139,15 @@ function lastOfUntil(
   at: Wall,
   start: Wall,
   alike: boolean,
+  days: readonly (number | undefined)[],
 ): number | undefined {
   const [held, sends] = [covered(stored, at.clock), covered(sent, start.clock)];
   const early = held < stored.day;
   // Any other end before its day's event is somebody's own, or a date lost earlier.
   if (early && secondsOf(at.clock) - secondsOf(stored.clock) !== 1) return undefined;
   let last = alike || (early && sends > held) ? held : sends;
+  // A last date that isn't there was deleted, and would come back at a new time.
+  if (last > sends && !days.includes(last)) return undefined;
   // Moved past its end, the event itself would be gone.
   last = Math.max(last, start.day);
   return last === sends ? undefined : last;
@@ -173,37 +179,32 @@ function lastOfCount(
   const before = RRule.parseRRule(stored);
   const held = Number(partOf(stored, 'COUNT'));
   const own = rows.filter(({ uid }) => uid === row.uid);
-  const ruled = own.filter(({ rrule }) => rrule === stored).map((each) => written(startOf(each)));
-  const alone = own.filter(({ rrule }) => !rrule).map((each) => written(each.recurrence_id));
-  const days = [...ruled, ...alone].map((each) => each?.day ?? NaN);
+  // Up to 14.4 the store refuses a count for a series a file keeps in a time zone, which no row
+  // tells, and takes an end. So whatever that would do to other dates of it has to be ruled out: a
+  // deleted one came back at the new time, as its exclusion names the old one.
+  if (!held || own.some(({ rrule }) => rrule !== stored)) return undefined;
+  const days = [...new Set(own.map((each) => written(startOf(each))?.day ?? NaN))];
+  if (days.length !== held) return undefined;
+  // A file may exclude a date at another time, which no row shows, and a whole day would match it.
+  if (!at.clock !== !start.clock) return undefined;
+  // And the part before it then ends a day before the change by the clock Home Assistant's process
+  // runs on. That may be 26 hours ahead, and a day or more behind from UTC+12 on, where the date
+  // changed would stay beside the new one.
+  if (days.includes(at.day - 1) || days.includes(at.day - 2)) return undefined;
+  if (/\+1[2-4]:?\d\d$/.test(startOf(row))) return undefined;
   const [first, last] = [Math.min(...days), Math.max(...days)];
   // From its first date on, every version takes a count as it is sent.
-  if (Number.isNaN(first) || first === at.day) return undefined;
-
-  // Up to 14.4 a date changed alone stays beside the series' own. The last one is right there with
-  // a count one short, and with an end before it would be lost from 14.5 on.
-  if (!held || alone.some((each) => each?.day === last)) return undefined;
-  // Up to 14.4 a series a file keeps in a time zone can't be split with a count: nothing is written.
-  // With an end it can, and may lose the day before the change. No row tells such a series.
-  if (days.includes(at.day - 1)) return undefined;
-  // One before all others may be of a part changed earlier.
-  const parts = own.some(({ rrule }) => rrule && rrule !== stored);
-  if (parts && !ruled.some((each) => each?.day === first)) return undefined;
-
-  if (next.kind !== 'rule') {
-    // Kept as it came: not to be followed, but all of it is there, on days it keeps at another time.
-    return start.day === at.day && new Set(days).size === held ? last : undefined;
-  }
+  if (first === at.day || next.kind !== 'rule') return undefined;
   if (before.kind !== 'rule' || before.rule.freq !== next.rule.freq) return undefined;
   const { rule } = before;
+  // A date a file adds may stand in for a deleted one.
   if (!days.every((day) => RRule.repeatsOn(rule, at.day, day))) return undefined;
-  const [gone, left] = [daysBetween(rule, first, at.day), daysBetween(rule, at.day, last + 1)];
-  if (gone + left !== held) return undefined;
+  if (daysBetween(rule, first, last + 1) !== held) return undefined;
   // Moved to a day it doesn't repeat on, or among several, how many are left is anyone's guess.
   if (!RRule.repeatsOn(next.rule, start.day, start.day)) return undefined;
   if (alike && start.day !== at.day && next.rule.weekdays.length > 1) return undefined;
   // As many as it had before the change, or fewer, can't be meant of the whole.
-  const more = left + asked - held;
+  const more = days.filter((day) => day >= at.day).length + asked - held;
   return more < 1 ? undefined : nthDay(next.rule, start.day, more);
 }
 
@@ -267,7 +268,8 @@ export function futureRule(
     const same = alike && start.day === at.day;
     const on = next.kind === 'rule' && RRule.repeatsOn(next.rule, start.day, start.day);
     if (!same && !on) return sent;
-    last = lastOfUntil(end, until, at, start, same);
+    const days = stands.map((each) => each?.day);
+    last = lastOfUntil(end, until, at, start, same, days);
   }
   if (last === undefined) return sent;
   const day = new Date(last * DAY).toISOString().slice(0, 10).replace(/-/g, '');

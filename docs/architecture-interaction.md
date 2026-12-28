@@ -409,12 +409,15 @@ event, by `event-moves.ts` (`moveEvent`). Every write then goes through
   version takes as it is. An `UNTIL` is changed only where the one the draft writes would cover
   other days than the series has.
 
-  A wrong guess here deletes dates, so whatever isn't certain goes as the draft writes it: dates
-  read that don't make up the count, a count changed the day after another of its dates, a rule with
-  more than one time a day, one the popover can't show on another day, a series kept in another time
-  zone, an end chosen anew, and every other integration. Keep it that way. No row tells how a file
-  stores its series: not its identifier either, and up to 14.4 one kept in a zone, which refuses a
-  `COUNT`, would take an `UNTIL` and lose the day before.
+  A wrong guess here deletes dates or brings deleted ones back, so whatever isn't certain goes as
+  the draft writes it. A count is changed only where each of its dates was read as a row of its own,
+  none deleted or changed before, and none in the two days before the one changed. Nor is one made
+  all-day or timed, or one from UTC+12 on, a series kept in another time zone, a rule with more than
+  one time a day, one the popover can't show, an end chosen anew, or any other integration's. Keep it
+  that way. No row tells how a file stores its series, not its identifier either. Up to 14.4 the
+  store refuses a `COUNT` for one kept in a zone, and writes nothing; it takes an `UNTIL`, and then
+  ends the part before on the clock Home Assistant's process runs on, brings a deleted date back at a
+  new time, and leaves out a date the file excludes at that time.
   `tests/popover-series-end.test.ts` names the versions tried.
 
 - **`calendar-changes.ts`** announces a write on `window`, naming the calendar, with the write's

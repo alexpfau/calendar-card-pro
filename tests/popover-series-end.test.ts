@@ -206,7 +206,6 @@ describe(`a series that ends, kept by ical ${TRIED.join(', ')}`, () => {
     ],
     ['an earlier time', nine(), 1, earlier, 9, 10, 9, `${OPEN};UNTIL=20261229T235959`],
     ['another day', nine(), 1, nextDay, 9, 10, 9, 'FREQ=WEEKLY;BYDAY=WE;UNTIL=20261230T235959'],
-    ['all day', nine(), 1, wholeDay, 'failed', 10, 9, `${OPEN};UNTIL=20261229`],
     ['one date more', nine(), 1, times(10), 10, 11, 10, `${OPEN};UNTIL=20270105T235959`],
     ['one date less', nine(), 1, times(8), 8, 9, 8, `${OPEN};UNTIL=20261222T235959`],
     [
@@ -280,7 +279,7 @@ describe(`a series that ends, kept by ical ${TRIED.join(', ')}`, () => {
   });
 
   it.each<[string, string, string[], number, Change, string]>([
-    ['every other day', 'FREQ=DAILY;INTERVAL=2', every('2026-11-03', 2, 9), 2, later, '20261119'],
+    ['every third day', 'FREQ=DAILY;INTERVAL=3', every('2026-11-03', 3, 9), 2, later, '20261127'],
     [
       'on two weekdays, every other week',
       'FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,SU',
@@ -330,20 +329,18 @@ describe(`a series that ends, kept by ical ${TRIED.join(', ')}`, () => {
     const second = 'FREQ=MONTHLY;BYDAY=TU;BYSETPOS=2';
     const days = ['2026-11-10', '2026-12-08', '2027-01-12'];
 
-    it('ends on its last date with another time', async () => {
+    it('keeps its count for another title alone', async () => {
       const rows = series(`${second};COUNT=3`, days);
-      expect((await send(rows, 1, later)).rrule).toBe(`${second};UNTIL=20270112T235959`);
+      expect((await send(rows, 1, later)).rrule).toBe(`${second};COUNT=3`);
       expect(await send(rows, 1, title)).not.toHaveProperty('rrule');
-    });
-
-    it('is sent as it is where a date is missing, since its last may be another', async () => {
-      const rows = series(`${second};COUNT=4`, days);
-      expect((await send(rows, 1, later)).rrule).toBe(`${second};COUNT=4`);
     });
 
     it('keeps its last date where it ends at a time', async () => {
       const rows = series(`${second};UNTIL=20270112T160000`, days);
       expect((await send(rows, 1, later)).rrule).toBe(`${second};UNTIL=20270112T235959`);
+      // Deleted, it would be back.
+      const rest = without(rows, 2);
+      expect((await send(rest, 1, later)).rrule).toBe(`${second};UNTIL=20270112T160000`);
     });
   });
 
@@ -359,6 +356,9 @@ describe(`a series that ends, kept by ical ${TRIED.join(', ')}`, () => {
   describe('sends what the draft writes, as for any other calendar', () => {
     const FIVE = 'FREQ=DAILY;COUNT=5;BYDAY=MO,TU,WE,TH,FR';
     const DAILY = 'FREQ=DAILY;COUNT=5';
+    const OTHER = 'FREQ=DAILY;INTERVAL=2;COUNT=9';
+    const FIVE_LEFT = NINE.replace('9', '5');
+    const REST = series(FIVE_LEFT, TUESDAYS.slice(4));
     const week = ['2027-03-01', '2027-03-02', '2027-03-03', '2027-03-04', '2027-03-05'];
     const FIRST_MONDAYS = 'FREQ=MONTHLY;COUNT=4;BYDAY=MO;BYSETPOS=1';
     const mondays = ['2027-03-01', '2027-04-05', '2027-05-03', '2027-06-07'];
@@ -383,6 +383,30 @@ describe(`a series that ends, kept by ical ${TRIED.join(', ')}`, () => {
       // Up to 14.4.0 a file's series kept in a zone would lose the day before, instead of failing.
       ['days on end', series(DAILY, week), 2, later, DAILY],
       ['days on end, one date more', series(DAILY, week), 2, times(6), DAILY.replace('5', '6')],
+      // Nor the date two days before, where its process runs on a clock 25 hours ahead.
+      ['every other day', series(OTHER, every('2027-03-01', 2, 9)), 3, later, OTHER],
+      // Up to 14.4.0 a file's series was refused, and with an end the deleted Tuesday came back.
+      // Nor a date a file excludes at another time, which nothing shows.
+      ['all day', nine(), 1, wholeDay, NINE],
+      ['a date deleted after it', without(nine(), 6), 3, later, NINE],
+      ['a date deleted before it', without(nine(), 1), 3, later, NINE],
+      ['a date changed alone after it', alone(nine(), 6), 3, later, NINE],
+      ['a date changed alone before it', alone(nine(), 1), 3, later, NINE],
+      [
+        'a part of a series changed before',
+        [...nine(PART).slice(0, 4), ...REST],
+        6,
+        later,
+        FIVE_LEFT,
+      ],
+      // One a file adds a week after the last makes up for one deleted.
+      [
+        'a date deleted and another added',
+        without(series(NINE, every('2026-11-03', 7, 10)), 6),
+        3,
+        later,
+        NINE,
+      ],
       ['the last date deleted', without(nine(), 8), 1, later, NINE],
       ['the first date deleted', without(nine(), 0), 1, later, NINE],
       ['a deleted anniversary', without(allDay(series(SEVEN, years(7))), 6), 1, nextDay, SEVEN],
@@ -403,6 +427,15 @@ describe(`a series that ends, kept by ical ${TRIED.join(', ')}`, () => {
         earlier,
         hundred,
         { most: 750 },
+      ],
+      // Up to 14.4.0 the date changed would stay too, where its process runs a day behind.
+      [
+        'a series far east',
+        series(NINE, TUESDAYS, '+13:00'),
+        1,
+        later,
+        NINE,
+        { timeZone: 'Pacific/Tongatapu' },
       ],
       ['an answer without the event', nine(), 1, later, NINE, { most: 20 }],
       ['a zone the browser doesn’t know', nine(), 1, later, NINE, { timeZone: 'Nowhere/Town' }],
