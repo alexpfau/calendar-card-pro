@@ -80,7 +80,8 @@ export interface GridBandPlan {
 /**
  * The band rows a day's to-dos take (spec §4.4): each day's entry first, then its pills in order,
  * on the rows no banner holds in its column, from the top, up to `maxRows`; and the day's "+N more",
- * where anything of the day is not drawn, on the lowest row left, as Month's takes its last line.
+ * where anything of the day is not drawn, on the lowest row left, as Month's takes its last line, or
+ * under every banner of the day where it counts events that are over (`folded`).
  *
  * A day whose band keeps its last row for "+N more" (`reserved`), as the card keeps it for the
  * all-day events it has no row for, draws its to-dos above that row. A day with no row left for
@@ -90,6 +91,7 @@ export interface GridBandPlan {
  * @param banners - The banners as the band placed them, every one drawn
  * @param maxRows - `allday_band_max_rows`
  * @param reserved - By column, whether the band keeps its last row for the day's "+N more"
+ * @param folded - By column, whether that counts events though no row is kept for it
  * @returns The plan
  */
 export function planGridBand(
@@ -97,12 +99,14 @@ export function planGridBand(
   banners: readonly BannerRow[],
   maxRows: number,
   reserved: readonly boolean[] = [],
+  folded: readonly boolean[] = [],
 ): GridBandPlan {
   const last = Math.max(1, Math.floor(maxRows));
   let rows = 0;
   const columns = days.map((day, column): GridBandColumn | undefined => {
     if (!day) return undefined;
     const kept = reserved[column] === true;
+    const counts = kept || folded[column] === true;
     const taken = new Set(
       banners
         .filter((banner) => column >= banner.column && column < banner.column + banner.span)
@@ -116,7 +120,7 @@ export function planGridBand(
     // One row for the entry and one pill would leave none for "+N more", and ask the card to keep
     // one, where the entry would then go to the date anyway: it goes there now, and the pill takes
     // the row, as Month's does.
-    const entryFalls = !kept && day.extra === 0 && free.length === 1 && day.todos.length === 1;
+    const entryFalls = !counts && day.extra === 0 && free.length === 1 && day.todos.length === 1;
     const entryRow = day.entry && !entryFalls && next < free.length ? free[next++] : undefined;
     const pills: Array<{ todo: DayTodo; row: number }> = [];
     for (const todo of day.todos) {
@@ -126,8 +130,11 @@ export function planGridBand(
     let left = day.todos.length - pills.length;
     let more: { todos: number; row: number } | undefined;
     let reserve = false;
-    if (kept || left > 0 || day.extra > 0) {
-      let row: number | undefined = kept ? last : free[next];
+    if (counts || left > 0 || day.extra > 0) {
+      // What is over counts under everything the day draws, wherever a row above it is free.
+      const open = free.slice(next);
+      const under = open.find((at) => at > Math.max(0, ...taken)) ?? open[open.length - 1];
+      let row: number | undefined = kept ? last : folded[column] ? under : open[0];
       if (row === undefined && pills.length > 0) {
         row = pills.pop()!.row;
         left += 1;

@@ -1821,6 +1821,103 @@ function allDayExpiryInstant(endDate: Date, configured: unknown): Date {
 }
 
 /**
+ * Whether any calendar on the card retires its all-day events during the day (`allday_expires_at`).
+ *
+ * @param config Card configuration
+ * @returns True where one does
+ */
+export function retiresAllDay(config: Types.Config): boolean {
+  return config.entities.some(
+    (entry) => typeof entry === 'object' && Boolean(entry.allday_expires_at),
+  );
+}
+
+/**
+ * The instant from which an all-day row counts as past: gone where past events are hidden, drawn as
+ * one where they are shown (`Presentation.isEventPast`).
+ *
+ * Its calendar's `allday_expires_at` on its last day, midnight after that without one. The last day
+ * is the whole event's where the row is a day of something drawn across its days, as in Grid's band
+ * and Month's bars and the lists of their days, and the row's own where List splits an event, whose
+ * days end one at a time.
+ *
+ * A row `filter_duplicates` merged is past once every copy of it is, since that is when the last of
+ * them leaves a card that hides past events. Only the copies that hold on that last day count, all of
+ * them where none does, and days in view have no say in it (`expiriesOf`).
+ *
+ * 🚨 A segment split out of a **timed** event reads as all-day — splitting rewrites the middle days
+ * as `start: { date }` — so it reaches this too, and the configured time must not be applied to it.
+ * `allday_expires_at` is a statement about all-day events; a conference running Monday to Wednesday
+ * is not one, and retiring its Tuesday at 10:00 deleted a day out of the middle of an event still in
+ * progress. Midnight after the segment's own day is the right answer for it, not none: a window
+ * reaching back would otherwise keep the middle days of last week's meetings.
+ *
+ * @param event An all-day row, or the whole of an all-day event
+ * @param config Card configuration, for the entry of an event that carries none
+ * @returns The instant
+ */
+export function allDayOverAt(event: Types.CalendarEventData, config: Types.Config): Date {
+  const whole = event._pastAsWhole ? event._sourceEnd?.date : undefined;
+  const end = event._gridSource?.end.date ?? whole ?? event.end.date ?? '';
+  const lastDay = Dates.addDays(FormatUtils.parseAllDayDate(end), -1);
+  const copies = event._expiresAt ?? [];
+  const holding = copies.filter(({ on }) => !on || on.includes(Zone.day(lastDay)));
+  const times = event._splitFromTimedEvent
+    ? [undefined]
+    : copies.length > 0
+      ? (holding.length > 0 ? holding : copies).map(({ time }) => time)
+      : [getEntitySetting(event._entityId, 'allday_expires_at', config, event)];
+  const [first, ...others] = times.map((time) => allDayExpiryInstant(lastDay, time));
+  return others.reduce((latest, at) => (at > latest ? at : latest), first);
+}
+
+/**
+ * When each copy of an all-day event is over, for the events whose copies disagree
+ * (`CalendarEventData._expiresAt`).
+ *
+ * Read from the whole events before any day is left out. A day's own copies can't say it: with one
+ * entry of a calendar for weekends, an event from Friday to Saturday would be over at one time on a
+ * page that begins on Friday, and at another on one that begins on Saturday.
+ *
+ * Where past events are hidden each copy goes at its own time, so whichever still stands is on.
+ *
+ * @param events Every event the view reads
+ * @param config Configuration resolved for the view
+ * @param mergedBy What an event is merged by, and after it what else is merged into its row
+ * @param hass Home Assistant, whose country and language decide which days are the weekend
+ * @returns What says it for an event, undefined where its own calendar does
+ */
+function expiriesOf(
+  events: ReadonlyArray<Types.CalendarEventData>,
+  config: Types.Config,
+  mergedBy: (event: Types.CalendarEventData) => ReadonlyArray<string>,
+  hass?: FormatUtils.WeekendSource | null,
+): (event: Types.CalendarEventData) => ReadonlyArray<Types.CopyExpiry> | undefined {
+  if (!config.filter_duplicates || !config.show_past_events || !retiresAllDay(config)) {
+    return () => undefined;
+  }
+  const weekend = FormatUtils.getWeekendDays(hass);
+  const holdsOn = (filter: Types.DaysOfWeekFilter) =>
+    [0, 1, 2, 3, 4, 5, 6].filter((day) => weekend.includes(day) === (filter === 'weekends'));
+  const copies = new Map<string, Types.CopyExpiry[]>();
+  for (const event of events) {
+    if (event.start.dateTime) continue;
+    const filter = resolveDaysOfWeek(event._matchedConfig);
+    const copy = {
+      time: event._matchedConfig?.allday_expires_at,
+      ...(filter && { on: holdsOn(filter) }),
+    };
+    const [row] = mergedBy(event);
+    copies.set(row, [...(copies.get(row) ?? []), copy]);
+  }
+  return (event) => {
+    if (event.start.dateTime) return undefined;
+    const all = mergedBy(event).flatMap((row) => copies.get(row) ?? []);
+    return all.some(({ time }) => time !== all[0].time) ? all : undefined;
+  };
+}
+
+/**
  * Which days of the week one calendar may put a row on.
  *
  * Per-calendar only, and deliberately so. The request behind it (#225) is a school-holidays
@@ -1873,10 +1970,8 @@ export function dayPassesWeekFilter(
  *   where every reader takes them from.
  * - `_searchRing` is stamped after grouping, on a copy of the row the search panel picked
  *   (`Search.ringIn`), so no event reaching the copy carries one.
- * - `_pastAsWhole` is read by the past-event filter, which runs before the copy is made.
  */
-type LeftOffDisplayCopy =
-  'uid' | 'recurrence_id' | 'rrule' | 'status' | '_searchRing' | '_pastAsWhole';
+type LeftOffDisplayCopy = 'uid' | 'recurrence_id' | 'rrule' | 'status' | '_searchRing';
 
 /**
  * The location a row `filter_duplicates: merge_locations` merged draws: each listed location as
@@ -2092,7 +2187,21 @@ export function groupEventsByDay(
   // them all, its time with it (backlog item 970).
   const overLanes = (event: Types.CalendarEventData) =>
     lanesOn && effectiveView === 'grid' && Lanes.eventLaneKey(event, config) === NO_LANE;
-  const splitEvents = events.flatMap((event) => {
+  const expiries = expiriesOf(
+    events,
+    config,
+    (event) => {
+      const signature = generateEventSignature(event, ignoreLocation);
+      if (!lanesOn || !drawsInLane(event, effectiveView)) return [signature];
+      const inLane = (lane: string) => `${signature}\u0000${lane}`;
+      // A copy without a lane stands in the others' (`lanelessCopies`).
+      return [...new Set([Lanes.eventLaneKey(event, config), NO_LANE])].map(inLane);
+    },
+    hass,
+  );
+  const splitEvents = events.flatMap((source) => {
+    const expiry = expiries(source);
+    const event = expiry ? { ...source, _expiresAt: expiry } : source;
     const split = splitsForGrid
       ? Grid.splitGridEventByDay(event, referenceStart, windowEnd)
       : processMultiDayEvents([event], config);
@@ -2191,32 +2300,9 @@ export function groupEventsByDay(
 
       // The all-day half of the same rule, and the half that needs an instant computed for
       // it. `show_past_events` decides *whether* past events are shown; the expiry decides
-      // *when* an all-day event becomes past. With `show_past_events: true` there is
-      // nothing for either to do, which is why both sit inside this branch.
-      //
-      // 🚨 A segment split out of a **timed** event reads as all-day here — splitting
-      // rewrites the middle days as `start: { date }` — so it reaches this branch and the
-      // configured time must not be applied to it. `allday_expires_at` is a statement about
-      // all-day events; a conference running Monday to Wednesday is not one, and retiring
-      // its Tuesday at 10:00 deleted a day out of the middle of an event still in progress.
-      //
-      // The configured value is withheld rather than the whole branch skipped, which is the
-      // difference between fixing this and reopening the defect the option's **default**
-      // was introduced to close. Skipping outright would exempt these segments from expiry
-      // altogether, and a backwards window — `start_date: 'today-7'` — would then keep the
-      // middle days of last week's meetings on a card that hides past events. Midnight
-      // after the segment's own day is already the right answer for it.
-      const configuredExpiry = event._splitFromTimedEvent
-        ? undefined
-        : getEntitySetting(event._entityId, 'allday_expires_at', config, event);
-
-      const wholeEndDate = event._gridSource?.end.date ?? whole?.date;
-      const allDayEnd = wholeEndDate
-        ? Dates.addDays(FormatUtils.parseAllDayDate(wholeEndDate), -1)
-        : endDate;
-      if (isAllDayEvent && now >= allDayExpiryInstant(allDayEnd, configuredExpiry)) {
-        return false;
-      }
+      // *when* an all-day event becomes past. Where past events are shown, the same instant
+      // is when it is drawn as one (`Presentation.isEventPast`).
+      if (isAllDayEvent && now >= allDayOverAt(event, config)) return false;
     }
 
     const daysOfWeek = resolveDaysOfWeek(event._matchedConfig);
@@ -2499,6 +2585,8 @@ export function groupEventsByDay(
         _sourceStart: event._sourceStart,
         _sourceEnd: event._sourceEnd,
         _splitFromTimedEvent: event._splitFromTimedEvent,
+        _pastAsWhole: event._pastAsWhole,
+        _expiresAt: event._expiresAt,
         _arrival: event._arrival,
         _dayOfEvent: stampsDayOfEvent
           ? (resolveDayOfEvent(event, displayDate) ?? undefined)
@@ -4037,8 +4125,8 @@ export function isEventCurrentlyRunning(event: Types.CalendarEventData): boolean
  * `show_past_events: false`). So is the next local midnight while a timed event runs through
  * it, where a split event's segments hand over.
  *
- * An all-day event has a boundary of its own only where `allday_expires_at` retires it, with
- * past events hidden; the card shows nothing else that would draw it gone at that moment. Under
+ * An all-day event has a boundary of its own only where `allday_expires_at` retires it: gone
+ * where past events are hidden, drawn as one where they are shown. Under
  * `split_multiday_events` each day's row retires at that time on its own day, so the next such
  * moment still ahead counts, today's or tomorrow's, not only the last day's. Where the event is
  * drawn unsplit the earlier ones cost a repaint that changes nothing. Its other boundaries are
@@ -4065,7 +4153,7 @@ export function nextEventBoundary(
   for (const event of events) {
     if (event._isEmptyDay) continue;
 
-    if (config && !config.show_past_events && event.start?.date && event.end?.date) {
+    if (config && event.start?.date && event.end?.date) {
       const configured = getEntitySetting(event._entityId, 'allday_expires_at', config, event);
       if (parseTimeOfDay(configured)) {
         const lastDay = FormatUtils.parseAllDayDate(event.end.date);

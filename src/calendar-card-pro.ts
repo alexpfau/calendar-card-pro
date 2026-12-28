@@ -2386,6 +2386,7 @@ class CalendarCardPro extends LitElement {
       momentForDays: (now) => this._nextDay.momentForDays(now),
       momentInMode: (now, config) => this._nextDay.momentInMode(now, config),
       drawsDay: () => this._day.dayDrawn !== null,
+      quietIn: () => this._idleReturn.quietIn(),
       effectiveConfig: () => this.effectiveConfig,
       effectiveConfigCache: () => this._effectiveConfigCache,
       effectiveLanguage: () => this.effectiveLanguage,
@@ -3058,7 +3059,8 @@ class CalendarCardPro extends LitElement {
     returningCard: () => this,
     hass: () => this.hass,
     isBeingEdited: () => this._isBeingEdited,
-    asksForQuiet: () => mayStepEarly(this._upgrade.config.time_grid),
+    asksForQuiet: () =>
+      mayStepEarly(this._upgrade.config.time_grid) || EventUtils.retiresAllDay(this.config),
     answerFor: (key) => this._coreConditions.answer(key, this.hass),
     bodyMoves: () => this._swipe.moves,
     menuStandsOpen: () => Menu.hasOpenMenu(this.renderRoot),
@@ -3075,8 +3077,8 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Has the card's clock run, where it returns to its start by itself or goes on to the next day. In
-   * full size it has one of its own, for the next day alone.
+   * Has the card's clock run, where it returns to its start by itself, goes on to the next day or
+   * folds all-day events that are over. In full size it has one of its own, without the return.
    */
   private _watchIdle(): void {
     if (this._choosing !== null) this._idleReturn.watchCard(this._choosing.key);
@@ -3783,7 +3785,7 @@ class CalendarCardPro extends LitElement {
 
   /**
    * One-shot timer for the next moment a timed event starts or ends, or `allday_expires_at`
-   * retires an all-day one, held in list and column view and in a grid without its now line,
+   * retires an all-day one, held in list, column and month view and in a grid without its now line,
    * and the instant it is set for.
    *
    * Those views otherwise repaint only when something they draw changes, so an event could keep
@@ -6613,13 +6615,14 @@ class CalendarCardPro extends LitElement {
    * ends, and drops it under `show_past_events: false`. Grid does when its now line is off: the
    * line's minute tick is what otherwise repaints a finished event dim, or away under
    * show_past_events off. Under Now & Next it does as well, for an event that begins and ends
-   * within a minute.
+   * within a minute. Year draws no event by the hour, so only for an `allday_expires_at`.
    */
   private get _wantsNowBoundary(): boolean {
     return (
       this.effectiveView === 'list' ||
       this.effectiveView === 'column' ||
       this.effectiveView === 'month' ||
+      (this._yearDrawn && EventUtils.retiresAllDay(this.config)) ||
       (this.effectiveView === 'grid' && (!this._grid.wantsNowLine || this.config.now_next === true))
     );
   }
@@ -6635,13 +6638,16 @@ class CalendarCardPro extends LitElement {
     const wanted =
       this.isConnected && this._wantsNowBoundary && document.visibilityState !== 'hidden';
     // What is drawn, so a hidden calendar's events never wake the card.
-    const events = this._endless?.eventsHeld ?? this._shownEvents;
+    const events =
+      wanted && this._yearDrawn
+        ? this._year.yearEvents().filter(({ start }) => start.date)
+        : (this._endless?.eventsHeld ?? this._shownEvents);
     const config = this.effectiveConfig;
 
     // An armed timer computed from these same events is still right until it fires: no
     // boundary lies between the moment it was computed and the one it waits for, and a
     // later moment cannot add one. So the renders in between skip the scan.
-    const next =
+    const boundary =
       wanted &&
       this._nowBoundaryTimerId !== null &&
       this._nowBoundaryEvents === events &&
@@ -6652,6 +6658,12 @@ class CalendarCardPro extends LitElement {
         : wanted
           ? EventUtils.nextEventBoundary(events, Date.now(), config)
           : null;
+    // While Grid's band waits for nobody to be at the card, it asks again when it is told to.
+    const { bandWait } = this._grid;
+    const next =
+      wanted && bandWait !== null
+        ? Math.min(boundary ?? Infinity, Date.now() + bandWait)
+        : boundary;
 
     if (next === null) {
       this._stopNowBoundaryTimer();
@@ -8261,6 +8273,7 @@ class CalendarCardPro extends LitElement {
     // Reconciled after every update rather than acquired once: the view can change after
     // connection — a width fallback or an edit to `view` both flip it — so a timer taken
     // in `connectedCallback` would either never start or never stop.
+    this._grid.leaveBand();
     this._grid.syncNowLineTimer();
     this._syncMidnightTimer();
     this._nextDay.watchNextDay();
@@ -12731,6 +12744,7 @@ class CalendarCardPro extends LitElement {
           ),
           this._dayPresses.hours !== 'card',
           this._lanes.namedLanes(lanes),
+          this._grid.decideBand(() => this._shownEvents),
         );
       }
 
@@ -12925,6 +12939,7 @@ class CalendarCardPro extends LitElement {
           this._grid.cascadeThresholds,
           this._grid.overlaps,
           this._lanes.laneHeadings(this._lanes.lanesDrawn),
+          this._grid.bandAt,
         ) ||
         Render.drawsLink(this.effectiveView, drawnDays, this.effectiveConfig);
     }
@@ -15324,12 +15339,14 @@ class CalendarCardPro extends LitElement {
    * where what it finds of them changed, as after a write, a push or a list renamed in Home
    * Assistant (`SearchSession.todosChanged`). Both bodies find the same (backlog item 673). The
    * same for its events' faces, where a profile's name, color or picture changed
-   * (`SearchSession.facesChanged`, backlog item 850).
+   * (`SearchSession.facesChanged`, backlog item 850), and for what is over by now
+   * (`SearchSession.timePassed`).
    */
   private _syncSearchBody(): void {
     if (!this._search?.isOpen) return;
     this._search.todosChanged();
     this._search.facesChanged();
+    this._search.timePassed();
   }
 
   /** Ends a ring wherever it stands: at its end, at another pick, and on disconnect. */

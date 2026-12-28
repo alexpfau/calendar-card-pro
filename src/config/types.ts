@@ -2199,8 +2199,8 @@ export interface CalendarEventData {
    * consulted. Removing it from those two therefore breaks no test — it records provenance
    * there, not behavior, and the alternative is a flag that lies about half its subjects.
    *
-   * Carried into the display copies alongside `_isMultiDaySegment` for symmetry, though
-   * only the expiry filter reads it today — that filter runs before the copies are built.
+   * Carried into the display copies, whose all-day look has to follow the same rule where past
+   * events are shown (`EventUtils.allDayOverAt`).
    */
   _splitFromTimedEvent?: boolean;
   /**
@@ -2208,9 +2208,19 @@ export interface CalendarEventData {
    * bar across its days: an all-day event, or a timed one it draws as a banner. The model splits
    * it as List does, and each day of it is then past only once the whole event is, read from
    * `_sourceEnd`, as a bar's days are, so a day's panel and the narrow day list hold what the
-   * day's cell draws under `show_past_events: false`. Read by the past-event filter only.
+   * day's cell draws under `show_past_events: false`. Where past events are shown, a day drawn as
+   * past stays its own but for its calendar's `allday_expires_at`, which counts on the event's
+   * last day alone (`EventUtils.allDayOverAt`).
    */
   _pastAsWhole?: boolean;
+  /**
+   * When every copy `filter_duplicates` merges into this all-day event is over, set where they
+   * differ: the row is over once the last of them is that holds on its last day
+   * (`EventUtils.allDayOverAt`). Unlike `_mergedFrom` it is the same on each day of the event, a copy
+   * that `days_of_week` leaves out there included, and a merge within one calendar listed twice sets
+   * it too.
+   */
+  _expiresAt?: ReadonlyArray<CopyExpiry>;
   /**
    * Where the event came in the list Home Assistant sent, stamped by `processEvents`. Only for a
    * calendar listed more than once, `groupEventsByDay` puts that calendar's events back in this
@@ -2353,6 +2363,14 @@ export interface MergedCalendar {
    * item 861). Unset on a location `MergedLocation` lists.
    */
   copy?: CalendarEventData;
+}
+
+/** When one copy of an all-day event is over, and the days its calendar entry draws it on. */
+export interface CopyExpiry {
+  /** Its `allday_expires_at`. */
+  readonly time: string | undefined;
+  /** The weekdays `days_of_week` leaves it, 0 for Sunday; undefined for every day. */
+  readonly on?: ReadonlyArray<number>;
 }
 
 /**

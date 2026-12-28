@@ -299,7 +299,10 @@ function renderDays(draw: PlannerDraw, at: number, today: number | null, over: n
       >${weekdays.names[weekday]}</span
     >`;
     const own = icons.get(day);
-    const drawn = own && own.x === undefined ? renderIcons(draw, own, day <= over) : nothing;
+    const drawn =
+      own && own.x === undefined
+        ? renderIcons(draw, own, day <= over || draw.looks.areOver(own.events))
+        : nothing;
     const midnight = Zone.at(month.year, month.month, day).getTime();
     return html`<div
       class=${classes.filter(Boolean).join(' ') + washed(draw.plan[at], day)}
@@ -339,6 +342,7 @@ function renderIcons({ looks }: PlannerDraw, icons: PlacedIcons, over: boolean) 
 function renderItems(draw: PlannerDraw, at: number, over: number) {
   const { size, months } = draw.heights;
   const { bars, pills, marks, names, icons, tints } = draw.placed[at];
+  const { looks } = draw;
   const rows = Math.max(
     1,
     ...bars.map(({ row }) => row + 1),
@@ -372,16 +376,22 @@ function renderItems(draw: PlannerDraw, at: number, over: number) {
     months[at] - MONTH_LINE,
   );
   return html`<div class="year-items" aria-hidden="true">
-    ${tints.map((each) => renderTint(draw, each, tints, over, bottom))}${bars.map((bar) => renderBar(draw, bar, bar.run.to <= over, bottom(bar.row)))}${pills.map(
-      (pill) => renderPill(draw, at, pill, pill.to <= over, bottom(rows - 1)),
+    ${tints.map((each) => renderTint(draw, each, tints, over, bottom))}${bars.map((bar) => renderBar(draw, bar, bar.run.to <= over || looks.areOver([bar.run.event]), bottom(bar.row)))}${pills.map(
+      (pill) =>
+        renderPill(draw, at, pill, pill.to <= over || looks.areOver(pill.events), bottom(rows - 1)),
     )}${marks.map((mark, each) =>
-      renderMark(draw, at, mark, mark.day <= over, { ...line, target: targets[each] }),
+      renderMark(draw, at, mark, mark.day <= over || looks.areOver(mark.events), {
+        ...line,
+        target: targets[each],
+      }),
     )}${icons.map((each) =>
-      each.x === undefined ? nothing : renderIcons(draw, each, each.day <= over),
+      each.x === undefined
+        ? nothing
+        : renderIcons(draw, each, each.day <= over || looks.areOver(each.events)),
     )}${names.map(
-      ({ text, x, day }) =>
+      ({ text, x, day, event }) =>
         html`<span
-          class=${`year-repeat${washed(draw.plan[at], day)}${day <= over ? ' over' : ''}`}
+          class=${`year-repeat${washed(draw.plan[at], day)}${day <= over || looks.areOver([event]) ? ' over' : ''}`}
           .calendarCardDaySlot=${daySlot(midnightOf(draw, at, day))}
           style=${styleMap(start(x))}
           >${text}</span
@@ -421,7 +431,7 @@ function renderTint(
   const color = { '--year-color': look.color };
   const line = size.foot / (all.some((each) => each.tint.shared) ? LINES : 1);
   const tap = eventTapTarget(tint.event, look.color, tappable);
-  const past = tint.to <= over;
+  const past = tint.to <= over || looks.areOver([tint.event]);
   const more = `${tint.shared ? ' shared' : ''}${past ? ' over' : ''}`;
   // A cut between two stretches is no end of the range, so it leaves no gap.
   const start = (day: number) => (day - 1) * sizes.day + (day > tint.from || tint.before ? 0 : 1);

@@ -897,7 +897,7 @@
   "entity.starts_before": "Inizia prima delle",
   "entity.starts_before.helper": "Se l’orario è precedente a quello di «Inizia dalle», l’intervallo si estende oltre la mezzanotte.",
   "entity.allday_expires_at": "Fine eventi di tutto il giorno",
-  "entity.allday_expires_at.helper": "Quando gli eventi di tutto il giorno di questo calendario smettono di essere considerati futuri nel loro ultimo giorno. Solo quando gli eventi passati sono nascosti.",
+  "entity.allday_expires_at.helper": "Da quando gli eventi di tutto il giorno di questo calendario contano come passati nel loro ultimo giorno: scompaiono dove gli eventi passati sono nascosti e sono attenuati dove vengono mostrati.",
   "entity.days_of_week": "Giorni della settimana",
   "entity.days_of_week.option.inherit.label": "Tutti i giorni",
   "entity.days_of_week.option.weekdays.label": "Tutti i giorni tranne il fine settimana",

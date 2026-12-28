@@ -15,7 +15,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 import { type DatesList, type DatesMonth, type DatesRow, listYear, monthKey } from './dates-rows';
 import { yearFaces } from './faces';
 import { type GridPress, opensMonth } from './grid-parts';
-import { YearLooks } from './looks';
+import { YearLooks, isOver } from './looks';
 import type { YearMonth } from './months';
 import { planYear } from './plan';
 import type { CalendarEventData, Config, Hass } from '../config/types';
@@ -775,7 +775,7 @@ export class YearDates {
         >
       </span>`;
     return html`<div
-      class=${`year-item${tap ? ' event-tappable' : ''}${row.over ? ' is-over' : ''}`}
+      class=${`year-item${tap ? ' event-tappable' : ''}${row.over || isOver(event, config) ? ' is-over' : ''}`}
       role="listitem"
       .calendarCardYearRow=${this._keyOf(month, row)}
       .calendarCardSource=${event._entityId}
