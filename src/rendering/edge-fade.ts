@@ -350,10 +350,12 @@ class Region {
       if (!this._observed) unobserved.add(this._observe);
       return;
     }
+    this._observed = true;
     sizes.unobserve(element);
-    this._observe();
+    sizes.observe(element);
   }
 
+  /** Observes the region itself, once the round it was first drawn in is over. */
   private readonly _observe = (): void => {
     this._observed = true;
     this._sizes!.observe(this._element);
