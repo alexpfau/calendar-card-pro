@@ -322,6 +322,7 @@ export const V8_KEYS = {
     day: 'any',
     lanes_switch: 'any',
     lane_headers: 'any',
+    next_day_at: 'any',
   },
   month: {
     mode: 'any',
