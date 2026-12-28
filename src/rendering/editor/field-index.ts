@@ -74,6 +74,11 @@ export interface FieldIndex {
   readonly fields: ReadonlyMap<FieldId, IndexedField>;
 }
 
+/** The same, to be asked for a field and never listed. */
+export interface FieldLookup {
+  readonly fields: Pick<ReadonlyMap<FieldId, IndexedField>, 'get' | 'has'>;
+}
+
 /**
  * Builds a field's id.
  *
@@ -359,6 +364,24 @@ export function panelFieldIndex(ctx: SchemaCtx, panelId: string): FieldIndex {
 }
 
 /**
+ * The present index for a few questions about it: each panel is built once a field of it is asked for, so
+ * a caller that judges some lines of the YAML pays for the panels those are on alone.
+ *
+ * @param ctx - Schema context
+ * @returns The lookup, which cannot be listed
+ */
+export function fieldLookup(ctx: SchemaCtx): FieldLookup {
+  const panels = new Map<string, FieldIndex>();
+  const get = (id: FieldId): IndexedField | undefined => {
+    const { scope } = parseFieldId(id);
+    let index = panels.get(scope);
+    if (index === undefined) panels.set(scope, (index = panelFieldIndex(ctx, scope)));
+    return index.fields.get(id);
+  };
+  return { fields: { get, has: (id) => get(id) !== undefined } };
+}
+
+/**
  * Indexes one calendar entry's built schema.
  *
  * Its label path starts at `schemas/calendars.ts` › `ENTITY_PATH`, which is what today's
@@ -547,6 +570,18 @@ export function entryViews(
   return DRAWN_VIEWS.filter((view) => reachable.includes(view) || view === editing);
 }
 
+/** The context of each layout for a configuration's calendars, which is one for all of them. */
+const entryCtxs = new WeakMap<Types.Config, Map<string, SchemaCtx>>();
+
+function entryCtx(config: Types.Config, view: Types.EffectiveView, language: string): SchemaCtx {
+  let known = entryCtxs.get(config);
+  if (known === undefined) entryCtxs.set(config, (known = new Map()));
+  const key = `${view} ${language}`;
+  let ctx = known.get(key);
+  if (ctx === undefined) known.set(key, (ctx = schemaCtx(config, view, language)));
+  return ctx;
+}
+
 /** A calendar entry's fields across the layouts its page is built for. */
 export interface EntryAcross {
   /** Every field some layout builds, in the declared order. */
@@ -572,7 +607,7 @@ export function entrySchemaAcross(entry: string | Types.EntityConfig, ctx: Schem
   const layoutsOf = new Map<string, Types.EffectiveView[]>();
   const schema: HaFormSchema[] = [];
   for (const view of views) {
-    const built = entrySchema(entry, schemaCtx(config, view, ctx.language));
+    const built = entrySchema(entry, entryCtx(config, view, ctx.language));
     built.forEach((node, at) => {
       // Year draws little of what a calendar says, and counts for the options that name it alone.
       const isYears = entityConfigKeys(node.name).some((key) => entityScopeFor(key)?.has('year'));

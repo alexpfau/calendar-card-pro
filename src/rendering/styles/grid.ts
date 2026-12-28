@@ -74,7 +74,10 @@ export const gridDraftStyles: CSSResult = css`
     opacity: 0.35;
   }
 
-  .grid-event[data-move-origin='dropped'],
+  .grid-event[data-move-origin='dropped'] {
+    visibility: hidden;
+  }
+
   .grid-event-backdrop:has(+ .grid-event[data-move-origin='dropped']) {
     visibility: hidden;
   }

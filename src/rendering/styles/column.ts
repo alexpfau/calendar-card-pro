@@ -583,12 +583,15 @@ export const columnStyles: CSSResult = css`
     max-width: calc(100% - 9px - 0.5em);
   }
 
-  .column-events .time-actual .allday-badge + .time-text:has(> .time-countdown:first-child),
   .column-events .time-actual .allday-badge + .time-text > .time-countdown:first-child,
-  .lane-matrix .time-actual .allday-badge + .time-text:has(> .time-countdown:first-child),
   .lane-matrix .time-actual .allday-badge + .time-text > .time-countdown:first-child,
-  .time-beside-title .time-actual .allday-badge + .time-text:has(> .time-countdown:first-child),
   .time-beside-title .time-actual .allday-badge + .time-text > .time-countdown:first-child {
+    display: contents;
+  }
+
+  .column-events .time-actual .allday-badge + .time-text:has(> .time-countdown:first-child),
+  .lane-matrix .time-actual .allday-badge + .time-text:has(> .time-countdown:first-child),
+  .time-beside-title .time-actual .allday-badge + .time-text:has(> .time-countdown:first-child) {
     display: contents;
   }
 
