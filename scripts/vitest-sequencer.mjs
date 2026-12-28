@@ -76,7 +76,11 @@ import { relative, sep } from 'node:path';
  * `font-size-nesting`, which lets each card go once it has read it: its time before, by what it took
  * locally before and after.
  *
- * `view-motion-walk-<n>`, split from `view-motion`: its time before, by what each part takes locally.
+ * `editor-warm-up`, which left its walk over the corpus to the corpus files: the median of runs
+ * 52218141221, 52217096975 and 52214362628, less that test, by the speed of its job's corpus files.
+ *
+ * `view-motion` and `view-motion-walk-<n>`, split from it: run 52223760153, each by the speed of its
+ * job's corpus files.
  *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
@@ -118,6 +122,7 @@ export const WEIGHTS = {
   'tests/compact-payloads-emitted.dst.test.ts': 47,
   'tests/todo-dock-month-press-1.test.ts': 44,
   'tests/todo-zero-impact-cards-1.test.ts': 43,
+  'tests/view-motion-walk-3.test.ts': 42,
   'tests/tap-highlight.test.ts': 40,
   'tests/editor-field-index-walk-1.test.ts': 38,
   'tests/editor-gates.test.ts': 38,
@@ -133,6 +138,7 @@ export const WEIGHTS = {
   'tests/opened-day.test.ts': 35,
   'tests/todo-list-switcher.test.ts': 35,
   'tests/todo-move-popover.test.ts': 35,
+  'tests/view-motion-walk-4.test.ts': 34,
   'tests/editor-field-index-walk-2.test.ts': 34,
   'tests/editor-field-index-walk-3.test.ts': 34,
   'tests/todo-dock-month-press-2.test.ts': 33,
@@ -142,7 +148,9 @@ export const WEIGHTS = {
   'tests/editor-view-withholding.test.ts': 32,
   'tests/editor-one-mode.test.ts': 75,
   'tests/v8-card.test.ts': 32,
+  'tests/view-motion-walk-1.test.ts': 31,
   'tests/editor-field-index-lift-3.test.ts': 31,
+  'tests/view-motion-walk-5.test.ts': 30,
   'tests/only-filter.test.ts': 30,
   'tests/editor-layout-pages.test.ts': 29,
   'tests/v7-oracle.test.ts': 29,
@@ -153,19 +161,13 @@ export const WEIGHTS = {
   'tests/editor-audit.test.ts': 27,
   'tests/todo-overlay.test.ts': 26,
   'tests/todo-sidebar-drag.test.ts': 26,
-  'tests/view-motion-walk-1.test.ts': 25,
-  'tests/view-motion-walk-2.test.ts': 25,
-  'tests/view-motion-walk-3.test.ts': 25,
-  'tests/view-motion-walk-4.test.ts': 25,
-  'tests/view-motion-walk-5.test.ts': 25,
-  'tests/view-motion-walk-6.test.ts': 25,
-  'tests/view-motion.test.ts': 25,
   'tests/compact-payloads-emitted.test.ts': 25,
   'tests/editor-serialization-state.test.ts': 25,
   'tests/todo-projection-goldens.test.ts': 25,
   'tests/editor-field-index-lift-1.test.ts': 25,
   'tests/editor-tap-highlight.test.ts': 25,
   'tests/summary.test.ts': 25,
+  'tests/view-motion-walk-6.test.ts': 24,
   'tests/editor-field-index-lift-4.test.ts': 24,
   'tests/todo-search.test.ts': 24,
   'tests/editor-field-index-walk-5.test.ts': 23,
@@ -173,12 +175,13 @@ export const WEIGHTS = {
   'tests/todo-zero-impact-editor.test.ts': 23,
   'tests/month-cache-key.test.ts': 23,
   'tests/todo-drag.test.ts': 23,
+  'tests/view-motion-walk-2.test.ts': 22,
   'tests/todo-zero-impact-cards-4.test.ts': 22,
   'tests/editor-write-owners.test.ts': 22,
   'tests/todo-add.test.ts': 22,
   'tests/toolbar-search.test.ts': 22,
   'tests/month-narrow.test.ts': 21,
-  'tests/editor-warm-up.test.ts': 21,
+  'tests/editor-warm-up.test.ts': 14,
   'tests/editor-split-review.test.ts': 21,
   'tests/todo-assignee-surfaces.test.ts': 21,
   'tests/year-card.test.ts': 50,
@@ -186,6 +189,7 @@ export const WEIGHTS = {
   'tests/editor-layout-lines.test.ts': 19,
   'tests/month-modes.test.ts': 18,
   'tests/grid-release.test.ts': 30,
+  'tests/view-motion.test.ts': 18,
   'tests/grid-overflow-strip-sweep-1.test.ts': 18,
   'tests/grid-overflow-strip-sweep-2.test.ts': 18,
   'tests/grid-overflow-strip-sweep-3.test.ts': 18,
