@@ -220,11 +220,13 @@ import * as TodoConfig from '../../todos/config';
 import { loadIntlLocaleData } from '../../translations/intl-locale-data';
 import * as LanguageCodes from '../../translations/language-codes';
 import { configuredCalendarName } from '../../utils/calendar-names';
+import { withDefaultHeight } from '../../utils/default-height';
 import * as EntityColors from '../../utils/entity-colors';
 import { parseTimeOfDay } from '../../utils/grid-hours';
 import * as Helpers from '../../utils/helpers';
 import * as Logger from '../../utils/logger';
 import * as PersonPictures from '../../utils/person-pictures';
+import { cardGridOptions, sectionRows } from '../../utils/sections';
 import * as TemplateValues from '../../utils/template-values';
 import * as Templates from '../../utils/templates';
 import { filterMatchOf } from '../../utils/word-match';
@@ -9634,8 +9636,8 @@ export class CalendarCardProEditor extends LitElement {
                   ? this._renderLaneSpaces(ctx)
                   : heading.extras?.includes('other-starts')
                     ? this._renderOtherStarts(ctx)
-                    : heading.extras?.includes('endless-columns')
-                      ? this._renderEndlessColumns(ctx)
+                    : heading.extras?.includes('scrolls-on')
+                      ? [this._renderEndlessColumns(ctx), this._renderNoHeight(ctx)]
                       : nothing,
       other,
     );
@@ -11469,6 +11471,39 @@ export class CalendarCardProEditor extends LitElement {
         ? this._string(ctx, 'hint.endless_columns_own')
         : this._string(ctx, 'hint.endless_columns'),
     );
+  }
+
+  /**
+   * Under After These Days, that a List or a Summary without a height ends with them: on its own page,
+   * and on Agenda's and Layout Defaults' of a card that opens in it. A card nobody gave one has the one
+   * it has by itself (`utils/default-height.ts`), but on a phone, which the setting's help speaks of.
+   *
+   * @param ctx - Schema context
+   * @returns The line, or nothing
+   */
+  private _renderNoHeight(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const { workspace = ctx.view, place } = ctx;
+    const scope = Workspace.scopeOf(workspace);
+    if (this._onlyApart || (scope !== 'agenda' && scope !== 'shared')) return nothing;
+    const mode = place?.mode ?? LayoutLines.opensIn('agenda', this._rawConfig!);
+    if (!['list', 'summary'].includes(mode ?? '')) return nothing;
+    const card = this._config as unknown as Record<string, unknown>;
+    const authored = {
+      ...Config.DEFAULT_CONFIG,
+      ...LayoutLines.asOpened(this._rawConfig!),
+    } as unknown as Types.Config;
+    const around = { phone: false, yearStops: false, panel: false };
+    const config = withDefaultHeight(
+      LayoutLines.asDrawn(card, { layout: 'agenda', mode }) as unknown as Types.Config,
+      authored,
+      around,
+    );
+    const hasHeight =
+      typeof sectionRows(authored, cardGridOptions(authored, around)) === 'number' ||
+      ViewConfig.resolveCardSize(config, 'list').height !== 'auto' ||
+      ViewConfig.resolveEffectiveConfig(config, 'list').height !== 'auto';
+    if (hasHeight || !ViewConfig.scrollsOn(config, 'list')) return nothing;
+    return PageView.pageLine(this._string(ctx, 'hint.scroll_no_height'));
   }
 
   /**

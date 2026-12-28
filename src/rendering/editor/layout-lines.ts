@@ -2348,6 +2348,18 @@ export function asDrawn(raw: Raw, place = seenPlace(raw)): Raw {
 }
 
 /**
+ * The card as it opens, with what the mode it opens in says of its own: what its height goes by. To read
+ * from, never to write.
+ *
+ * @param raw - The working form, as stored
+ * @returns The configuration to read
+ */
+export function asOpened(raw: Raw): Raw {
+  const lines = layoutsOf(raw);
+  return asDrawn(raw, placeOf(lines, openingView(lines)));
+}
+
+/**
  * The mode a surface opens a layout in, as the card reads it.
  *
  * @param layout - The layout

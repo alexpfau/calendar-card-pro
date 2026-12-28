@@ -1735,7 +1735,7 @@ export const monthStyles: CSSResult = css`
 
   /* ----- The Day List that runs on under the weeks -----
 
-     Full size, on a wide card, and on any that asks for it (month -> day_list -> narrow_scroll): the
+     Full size, on a wide card, and on any that was given a height: the
      weeks over it are as tall as their days, six of them or, folded, the one being read, and the list has the
      rest (month-track.ts). What leads from one to the other stands in the line of the day's name,
      which leaves it room, so it takes none from the list. While the weeks are away from the day being

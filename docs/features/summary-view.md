@@ -115,12 +115,9 @@ agenda:
 card_height: 480px
 ```
 
-| Option                      | Type   | Default | Description                                                                                                                                        |
-| --------------------------- | ------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agenda → summary → scroll` | string | `auto`  | `auto` fills a height the card is given with days and scrolls on through them. `off` shows the days of `days_to_show`, page by page, in any height |
-
-In the visual editor it is **After These Days**, on Agenda's **How It Opens**, under **Days To Show**. Set it for
-**Summary** in the bar at the top to leave the other modes as they are.
+`scroll: 'off'` under `summary:` keeps it to the days of `days_to_show`, page by page. In the visual editor that is
+**After These Days**, on Agenda's **How It Opens**. [Scrolling On](/features/layout-appearance#scrolling-on) has the rule
+for every layout.
 
 - **A set height** is a [`card_height`](/features/layout-appearance#card-dimensions-scrolling) or `height`, the rows
   chosen in a Sections dashboard's **Layout** tab, a panel view, or full size.

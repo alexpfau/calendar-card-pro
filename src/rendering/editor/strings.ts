@@ -2111,16 +2111,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'month.scroll': 'After These Days',
   'month.scroll.helper':
     'Where the card is tall enough, Weeks scroll on through the coming weeks and the Day List through every day. Stop there turns Weeks page by page and shows one day at a time. Full Month always turns month by month.',
-  'month.scroll.aliases': 'scroll through dates, endless',
-
-  // Whether the list under a small month goes on day after day; its three answers.
-  'month.narrow_scroll': 'Day List Under the Month',
-  'month.narrow_scroll.aliases': 'reading on, scroll, wall tablet, fold the month, show week',
-  'month.narrow_scroll.helper':
-    'Whether the list goes on day after day, with the month folding to one week. Automatic does so at full size, and on a card with room for the list beside the month, also while an open to-do sidebar moves it under. Always does so on a narrow card too. The page then no longer scrolls under a finger there, so it suits a wall tablet whose page never scrolls. Otherwise the list shows one day at a time. With After These Days at Stop there, Automatic goes on at full size only, and Weeks never does.',
-  'month.narrow_scroll.option.auto.label': 'Automatic',
-  'month.narrow_scroll.option.on.label': 'Always',
-  'month.narrow_scroll.option.off.label': 'Never',
+  'month.scroll.aliases':
+    'scroll through dates, day list under the month, endless, reading on, fold the month',
 
   // --- Time Range & Content -------------------------------------------------
   days_to_show: 'Days To Show',
@@ -2130,7 +2122,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // What comes after them, right under it.
   scroll: 'After These Days',
   'scroll.helper':
-    'A card with a height fills it with days and scrolls on, forward and back, past Days To Show. A height is the 10 rows a card has by itself anywhere but on a phone, a fixed Card Height, rows set on the dashboard or full size, and Column List always has one. Without a height, the card is as tall as its Days To Show. Stop there: it ends with them, and the arrows turn to the next.',
+    'A card with a height fills it with days and scrolls on, forward and back, past Days To Show. A height is the 10 rows a card has by itself anywhere but on a phone, a fixed Card Height, rows set on the dashboard or full size, and Column List always has one. Without a height, the card is as tall as its Days To Show. Stop there: it ends with them, and the arrows turn to the next. On a phone, a list ends there either way, and the page scrolls on.',
   'scroll.aliases':
     'scroll through dates, summary scroll, endless days, infinite scroll, fill the card, empty space, only these days, only today, list in columns',
   'scroll.option.auto.label': 'Scroll on, where the card has a height',
@@ -2209,10 +2201,13 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Each calendar keeps its own place in every day; calendars given the same Lane share one.',
   // Under Calendar Lanes while several profiles that are no person's have lanes apart, before a link to
   // Profiles.
+  // Under After These Days on a card without a height, where nothing scrolls on.
+  'hint.scroll_no_height':
+    'This card is as tall as its Days To Show. With a height, it fills with days and scrolls on.',
   'hint.endless_columns':
-    'Not used by Column List, which scrolls on. List still goes by it, and so do narrow cards.',
+    'Column List doesn’t use Days To Show, since it scrolls on. Narrow cards, which draw List, still do.',
   'hint.endless_columns_own':
-    'Column List uses this only where it turns page by page. While it scrolls on, it shows every day.',
+    'Column List uses Days To Show only where it turns page by page. While it scrolls on, it shows every day.',
   'hint.lane_spaces':
     'Not everything needs a lane. What isn’t a person, such as trash collection, can go in a shared space like Household, or two can share a lane:',
   'lanes.aliases':
@@ -2425,12 +2420,13 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'year.modes.helper':
     'What the button beside the date offers. The mode the year opens in is always offered.',
   // The Planner's own: whether it runs on through the years or shows one at a time.
-  'year.scrolling': 'Scroll Through Months',
-  'year.scrolling.aliases': 'vertical scroll, endless, all twelve months, whole year',
+  'year.scrolling': 'After These Months',
+  'year.scrolling.aliases':
+    'scroll through months, vertical scroll, endless, all twelve months, whole year',
   'year.scrolling.helper':
-    'The months go on up and down inside the card, in rows that read well. Off shows one year at a time, all twelve months in the card’s height, for a wall that should show the year at a glance.',
-  'year.scrolling.option.auto.label': 'On',
-  'year.scrolling.option.off.label': 'One Year at a Time',
+    'The months go on up and down inside the card, in rows that read well. Stop there shows one year at a time, all twelve months in the card’s height, for a wall that should show the year at a glance.',
+  'year.scrolling.option.auto.label': 'Scroll on',
+  'year.scrolling.option.off.label': 'Stop there, one year at a time',
   'year.months': 'Months Side by Side',
   'year.months.aliases': 'columns, how many months, wall calendar',
   'year.months.helper':

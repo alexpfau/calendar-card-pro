@@ -396,6 +396,50 @@ describe('whether the days scroll on', () => {
     expect(text($(editor, ROW))).toContain('Scroll on');
   });
 
+  it.each<[string, Record<string, unknown>, Record<string, unknown>, string, boolean]>([
+    ['List', {}, { card_height: 'auto' }, 'all', true],
+    ['Summary', { mode: 'summary' }, { card_height: 'auto' }, 'all', true],
+    ['List by its own line', { list: { card_height: 'auto' } }, {}, 'all', true],
+    ['rows that fit the content', {}, { grid_options: { rows: 'auto' } }, 'all', true],
+    ['a maximum', {}, { card_max_height: '600px' }, 'all', true],
+    ['the height a card has by itself', {}, {}, 'all', false],
+    ['the same in Summary', { mode: 'summary' }, {}, 'summary', false],
+    ['Month’s own, which its List has too', {}, { view: 'month' }, 'list', false],
+    [
+      'Column List, which has a height of its own',
+      { mode: 'column_list' },
+      { card_height: 'auto' },
+      'all',
+      false,
+    ],
+    ['Day Cards', { mode: 'day_cards' }, { card_height: 'auto' }, 'all', false],
+    ['List on its own page', { mode: 'column_list' }, { card_height: 'auto' }, 'list', true],
+    [
+      'List beside a Summary sized by itself',
+      { mode: 'summary', summary: { card_height: '500px' } },
+      {},
+      'list',
+      true,
+    ],
+    ['a card height', {}, { card_height: '600px' }, 'all', false],
+    ['List’s own', { list: { card_height: '600px' } }, { card_height: 'auto' }, 'all', false],
+    ['a height for the events', {}, { card_height: 'auto', height: '400px' }, 'all', false],
+    [
+      'rows on a Sections dashboard',
+      {},
+      { card_height: 'auto', grid_options: { rows: 8 } },
+      'all',
+      false,
+    ],
+    ['Stop there', { scroll: 'off' }, { card_height: 'auto' }, 'all', false],
+  ])('says that days end without a height: %s', async (_name, agenda, rest, mode, said) => {
+    const editor = await topic(card(agenda, rest), 'opening');
+    if (mode !== 'all') await press(editor, `mode:${mode}`);
+    expect(text(editor.shadowRoot as unknown as Element).includes('With a height, it fills')).toBe(
+      said,
+    );
+  });
+
   it.each<[string, Record<string, unknown>, string]>([
     ['Summary’s', { mode: 'summary', summary: { scroll: null } }, 'summary'],
     ['Agenda’s', { scroll: null }, 'all'],

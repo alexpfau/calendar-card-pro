@@ -308,9 +308,9 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
     '.month-foot, .month-fold',
     {
       page: 'opening',
-      heading: 'heading_month_modes',
+      heading: 'heading.date_range',
       scope: 'month',
-      field: 'layout:month.narrow_scroll',
+      field: 'layout:scroll',
     },
   ],
   // The Day List, its room and its "+N more" open Narrow Month Height, whose room the list fits

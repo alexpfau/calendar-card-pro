@@ -1398,7 +1398,6 @@ describe('editor: displayed view and the Layout panel', () => {
         'start',
         'modes',
         'weeks',
-        'narrow_scroll',
         'weekend_background_color',
         'today_background_color',
         'cell_event_font_size',

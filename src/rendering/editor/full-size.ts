@@ -20,7 +20,14 @@ import {
 import { toNested, toWorking } from './profiles';
 import { interpolate } from './strings';
 import { SWITCHER_LAYOUTS, type SwitcherLayout, switcherLayout } from './workspace';
-import { DEFAULT_CONFIG, mergeConfig, resolveToolbar, toValidNumber } from '../../config/config';
+import {
+  DEFAULT_CONFIG,
+  asksForToolbar,
+  mergeConfig,
+  resolveToolbar,
+  toValidNumber,
+} from '../../config/config';
+import { UI } from '../../config/constants';
 import { overlayConfig, overlayView, pressActionReaches } from '../../config/overlay';
 import { resolveTodoSetup } from '../../config/todo-config';
 import type * as Types from '../../config/types';
@@ -225,9 +232,9 @@ export function fullSizeStartsOnTodos(
 }
 
 /**
- * The full-size card with what it settles by being full size said in words, since the preview's card
- * has no overlay's frame to tell it: a Day List under a small month, left automatic, runs on there
- * (`ViewConfig.monthNarrowScroll`).
+ * The full-size card with Month's own height given to its small month, which is as tall as it was: a list
+ * under a small month goes on in a height it was given, as full size is, and the preview's card has no
+ * overlay's frame to tell it.
  *
  * @param full - The composed card, in v8's shape
  * @returns The configuration the preview's card is handed
@@ -235,9 +242,10 @@ export function fullSizeStartsOnTodos(
 function asOpened(full: Readonly<Record<string, unknown>>): Record<string, unknown> {
   const month = isConfigBlock(full.month) ? full.month : {};
   const list = isConfigBlock(month.day_list) ? month.day_list : {};
-  const asked = list.narrow_scroll;
-  if (asked === 'on' || asked === 'off' || typeof asked === 'boolean') return { ...full };
-  return { ...full, month: { ...month, day_list: { ...list, narrow_scroll: 'on' } } };
+  const merged = mergeConfig(DEFAULT_CONFIG as unknown as Record<string, unknown>, { ...full });
+  const toolbar = asksForToolbar(merged as unknown as Types.Config);
+  const height = UI.MONTH_CARD_HEIGHT[toolbar ? 'toolbar' : 'plain'];
+  return { ...full, month: { ...month, day_list: { ...list, narrow_card_height: height } } };
 }
 
 /**

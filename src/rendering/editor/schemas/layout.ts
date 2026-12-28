@@ -332,7 +332,6 @@ function monthFields(blockKey: string, language: string): HaFormSchema[] {
         name: 'weeks',
         selector: { number: { min: 1, max: ViewConfig.MONTH_ROWS, step: 1, mode: 'box' } },
       },
-      select(language, 'narrow_scroll', ['auto', 'on', 'off'], `${blockKey}.narrow_scroll`),
       color('weekend_background_color'),
       color('today_background_color'),
       text('cell_event_font_size'),

@@ -106,9 +106,9 @@ the warning names a fault to fix.
   as another month is read and as one's events come. At rest the month read becomes the card's page
   (`PagesController.adoptPage`), so home, the add button, a refresh and live updates are the reader's.
   Where the card turns no pages (`_runsOn`), the list ends with the page's six weeks, and they stand.
-- **The same list under the weeks** (`MonthController.listsUnder`, `month → day_list → narrow_scroll`)
-  runs on by itself at full size, and on a card that is wide itself (`_wideUnder`) and as tall as the list beside them
-  asks (`_underFitsIn`), so an open to-do sidebar changes where the list stands and not what it does. The card keeps its height with it: Full Month's own where
+- **The same list under the weeks** (`MonthController.listsUnder`)
+  runs on at full size, in a height the card was given (`_isGiven`, on a phone in none), and on a card that is wide itself
+  (`_wideUnder`) and as tall as the list beside them asks (`_underFitsIn`), so an open to-do sidebar changes where the list stands and not what it does. The card keeps its height with it: Full Month's own where
   that only waits for the lists to close (`keepsHeight`), else what the screen leaves. As they close, the month turns to the day
   read (`_keepReading`), and weeks that scroll stand on its week before its events are there (`_backOn`). Where the author
   has one day at a time, that day scrolls under the weeks of such a card as it does beside them (`_dayScrolls`), as long as
