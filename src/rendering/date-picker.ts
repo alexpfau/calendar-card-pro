@@ -6,7 +6,13 @@ import { styleMap } from 'lit/directives/style-map.js';
 import { DATE_PICKER_TAG } from './dialog-names';
 import { fadeEdges, measureEdges } from './edge-fade';
 import { weekdayName } from './month';
-import { selectedDayFill, selectedDayInk, todayTileFill, todayTileInk } from './month-marks';
+import {
+  selectedDayFill,
+  selectedDayInk,
+  todayTileFill,
+  todayTileInk,
+  todayTileWhite,
+} from './month-marks';
 import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
 import * as Shell from './popover-shell';
 import { monthRowsStart } from '../config/view';
@@ -590,7 +596,7 @@ export class DatePicker extends Shell.PopoverShell {
         (width: round(1px, 1px)) {
         .day[aria-current='date'] span {
           background: ${todayTileFill};
-          color: #fff;
+          color: ${todayTileWhite};
         }
       }
       @media (hover: hover) {

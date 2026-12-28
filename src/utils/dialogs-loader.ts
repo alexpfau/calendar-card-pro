@@ -83,6 +83,7 @@ import {
   selectedDayInk,
   todayTileFill,
   todayTileInk,
+  todayTileWhite,
 } from '../rendering/month-marks';
 import { PICTURE_DECODE_WAIT_MS, picturesDecoded, renderPicture } from '../rendering/picture';
 import { inLayout, layoutNarrowerThan, readViewport } from '../rendering/pinch-zoom';
@@ -223,6 +224,7 @@ const cardKit = () => ({
   selectedDayInk,
   todayTileFill,
   todayTileInk,
+  todayTileWhite,
   PICTURE_DECODE_WAIT_MS,
   picturesDecoded,
   renderPicture,
