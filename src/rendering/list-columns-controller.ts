@@ -1231,7 +1231,10 @@ export class ListColumnsController {
     if (typeof column !== 'number') return;
     // Focus may come right after a scroll nothing has told of yet.
     this._read(area!);
-    this._showColumn(column, true);
+    // At once for a key on fixed pages: the area's edge brings what is focused clear itself
+    // (`edge-fade.ts`), which stops a scroll on its way. A press keeps its item under the finger.
+    const key = !this._onTrack && (ev.target as Element).matches(':focus-visible');
+    this._showColumn(column, !key);
   };
 
   /** The column something drawn stands in, or null for none. */
