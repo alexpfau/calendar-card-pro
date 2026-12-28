@@ -20,6 +20,8 @@ import {
   selectedDayInk,
   todayTileFill,
   todayTileInk,
+  todayTileOver,
+  todayTileUnder,
   todayTileWhite,
 } from '../month-marks';
 
@@ -1288,13 +1290,28 @@ export const monthStyles: CSSResult = css`
      as white as the digits. White then measures at least 4.7 to 1 on every sRGB color
      (tests/today-tile.test.ts sweeps them). The digits are white rather than the theme's text on
      its primary, because a theme that set that dark for a pale primary would now be drawing it on
-     a darkened fill. A browser without relative colors keeps the plain fill above. */
+     a darkened fill. A browser without relative colors keeps the plain fill above, over a ground of its
+     own that the card does not show through. */
   @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
     (width: round(1px, 1px)) {
     .month-container:not(.month-narrow) .month-date > .day.today-tile,
     .month-narrow .month-day.month-selected .month-date > .day.today-tile {
       background: ${todayTileFill};
       --calendar-card-today-indicator-ink: ${todayTileWhite};
+    }
+  }
+
+  @supports not (
+    (color: oklch(from red l c h)) and (content-visibility: auto) and (width: round(1px, 1px))
+  ) {
+    .month-container:not(.month-narrow) .month-date > .day.today-tile,
+    .month-narrow .month-day.month-selected .month-date > .day.today-tile {
+      ${todayTileUnder}
+    }
+
+    .month-container:not(.month-narrow) .month-date > .day.today-tile::before,
+    .month-narrow .month-day.month-selected .month-date > .day.today-tile::before {
+      ${todayTileOver}
     }
   }
 

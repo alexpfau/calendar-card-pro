@@ -246,6 +246,22 @@ describe("Month's filled tile", () => {
     expect(shared).not.toMatch(/[;{] color:/);
   });
 
+  it('has a ground of its own under the color where no relative color can make that opaque', () => {
+    const block = css.match(
+      /@supports not \( \(color: oklch\(from red l c h\)\)[^{]*\{(.*?\}) \}/,
+    )![1];
+    const of = (pseudo: string) =>
+      block.split('}').find((rule) => rule.includes(`${WIDE}${pseudo}, ${NARROW}${pseudo} {`))!;
+    // Two pixels in, so that an opaque color's rounded edge is painted as it is without it.
+    expect(of('')).toMatch(/padding: 2px; background: #000 content-box;/);
+    expect(of('')).toMatch(/isolation: isolate;/);
+    // The color as it is, behind the number, with a pointer's wash on it.
+    expect(of('::before')).toContain(
+      'background-color: var(--calendar-card-today-indicator-color);',
+    );
+    expect(of('::before')).toMatch(/z-index: -1;.*background-image: inherit;/);
+  });
+
   it('gives white digits at least 4.5 to 1 on every sRGB indicator color', () => {
     const cap = Number(css.match(/calc\(l \* ([\d.]+) \/ max\(l, \1\)\)/)?.[1]);
     expect(cap).toBeGreaterThan(0);
