@@ -122,6 +122,9 @@ export function useDockMonthHarness(): void {
     DrivenResizeObserver.live.clear();
     Object.defineProperty(ShadowRoot.prototype, 'activeElement', activeElement);
     vi.unstubAllGlobals();
+    // The card keeps its formatters, and one made under fake timers keeps their clock, with every
+    // timer left on it and the test's card with them.
+    vi.clearAllTimers();
     vi.useRealTimers();
   });
 }
