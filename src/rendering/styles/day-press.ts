@@ -26,8 +26,11 @@ export const dayPressStyles: CSSResult = css`
    * inside the card are invisible to the grid's structure observers, which an element added for
    * the wash would not be. The hour's wash is the body's ::before, which paints before the day's
    * plane and so under its events. */
-  .date-column:has(.day-add-button),
   .day-add-button {
+    cursor: pointer;
+  }
+
+  .date-column:has(.day-add-button) {
     cursor: pointer;
   }
 

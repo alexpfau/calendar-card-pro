@@ -5013,7 +5013,7 @@ describe('the time beside the title', () => {
     const twins = INNERMOST.filter((rule) =>
       rule.selectors.some((selector) => selector.startsWith('.time-beside-title .time-actual')),
     );
-    expect(twins).toHaveLength(4);
+    expect(twins).toHaveLength(5);
     for (const rule of twins) {
       const title = rule.selectors.filter((s) => s.startsWith('.time-beside-title .time-actual'));
       expect(rule.selectors.filter((s) => !title.includes(s))).toEqual([
