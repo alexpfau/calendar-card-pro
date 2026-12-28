@@ -1868,6 +1868,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       overflow: clip;
     }
 
+    /* WebKit draws a link that ends cut text after the ellipsis, over the last line's words. A
+       zero-width space after the notes is what ends them, so they are cut as notes without one. */
+    div.todo-body .todo-notes:not(.todo-note-lines)::after {
+      content: '\\200B';
+    }
+
     /* A link the keyboard is on shows whole, though its lines were cut (as an event's does). */
     .todo-notes:has(> .event-link:focus-visible) {
       -webkit-line-clamp: none;
