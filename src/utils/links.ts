@@ -68,6 +68,12 @@ const SENTENCE_END = /[.,;:!?'"]/;
 /** Markup that ends a line, kept as a line break so a description keeps its paragraphs. */
 const LINE_ENDING_MARKUP = /<br\s*\/?>|<\/(?:p|div|li|h[1-6]|tr)\s*>/gi;
 
+/** What opens a tag, or looks like it: the name after a `<`, up to a blank, a `/` or an angle bracket. */
+const TAG_OPENING = /<\/?([a-z][^\s<>/]*)/gi;
+
+/** A `&` that begins no character reference: none with its semicolon follows. */
+const BARE_AMPERSAND = /&(?!(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);)/gi;
+
 /** The private-use characters an anchor's mark is made of: the first and the last. */
 const PRIVATE_USE = [0xe000, 0xf8ff] as const;
 
@@ -231,18 +237,47 @@ function anchorPieces(href: string, words: string): TextPiece[] {
 }
 
 /**
+ * Whether a name after a `<` is an element's. One the browser knows is, and so is a namespaced or a
+ * custom one, as Office and Google Docs write; `https:` and somebody's `<upstairs>` are not.
+ *
+ * @param name - The name
+ * @returns Whether it is
+ */
+function isTagName(name: string): boolean {
+  if (/^[a-z][a-z\d]*[:-][a-z][\w:-]*$/i.test(name)) return true;
+  return (
+    /^[a-z][a-z\d]*$/i.test(name) && !(document.createElement(name) instanceof HTMLUnknownElement)
+  );
+}
+
+/**
+ * A text with what only looks like markup written as character references, so that reading its
+ * markup leaves it as it stands: `?id=2&copy=1` in an address, or an address in angle brackets.
+ *
+ * @param raw - The text as stored
+ * @returns The text, its markup untouched
+ */
+const keepPlain = (raw: string): string =>
+  raw
+    .replace(BARE_AMPERSAND, '&amp;')
+    .replace(TAG_OPENING, (opening, name: string) =>
+      isTagName(name) ? opening : `&lt;${opening.slice(1)}`,
+    );
+
+/**
  * A description or a location as pieces of text and links.
  *
  * Markup is removed as the card's rows remove it, with line-ending tags kept as line breaks,
  * except that an `<a href>` link keeps its address: the words of the link, linked. A link with
- * no words shows its address.
+ * no words shows its address. Only a real tag and a character reference with its semicolon are
+ * markup: anything else is read as it was written, so an address opens as it was saved.
  *
  * @param raw - The text as the calendar delivered it
  * @returns The pieces, in order
  */
 export function linkText(raw: string | null | undefined): TextPiece[] {
   if (!raw) return [];
-  const { marked: anchored, anchors, mark } = markOwnAnchors(raw);
+  const { marked: anchored, anchors, mark } = markOwnAnchors(keepPlain(raw));
   const marked = anchored.replace(LINE_ENDING_MARKUP, '\n');
   const plain = stripHtmlTags(marked).replace(/\n{3,}/g, '\n\n');
 

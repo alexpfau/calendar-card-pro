@@ -18,10 +18,10 @@ import {
   notesLimit,
   toggleAssignee,
 } from './assignees';
-import { caretOffset } from './caret';
 import type { Intent, Press } from './checkoff';
 import { isComposing } from './composition';
 import { type Due, type DueState, NO_DUE, dueState, timeFieldStep } from './due';
+import { caretOffset, editAt, keepLineBreaks, oneBreakEach, placeInField } from './field-text';
 import {
   ICON_CHEVRON,
   ICON_CLOCK,
@@ -1656,7 +1656,10 @@ export function itemSession(
                           if (draft.description === undefined) draftedFrom = shown.description;
                           draft = { ...draft, description: value };
                         },
-                        { typed: typedNotes && !holdsMarkup(session, notesOf(row) ?? '') },
+                        {
+                          stored: notesOf(row) ?? '',
+                          typed: typedNotes && !holdsMarkup(session, notesOf(row) ?? ''),
+                        },
                       )
                     : shown.description
                       ? html`<div class="cell notes" dir="auto">
@@ -2370,7 +2373,7 @@ export function addSession(
                       (value) => {
                         notes = value;
                       },
-                      { typed: true, field: true, locked: !editing },
+                      { stored: '', typed: true, field: true, locked: !editing },
                     )
                   : nothing
               }
@@ -2523,7 +2526,7 @@ interface NotesCell {
   close(): void;
   /**
    * The notes as they stand: their field while they are edited or have nothing to read, else their
-   * text. The field stays under it, hidden, so that Undo still takes back what was typed there.
+   * text. The field stays under it, so that Undo still takes back what was typed there.
    *
    * @param text - The notes
    * @param change - Takes what is typed
@@ -2535,6 +2538,8 @@ interface NotesCell {
 
 /** How a to-do's notes are drawn in a popover. */
 interface NotesDrawn {
+  /** The notes as stored, whose line breaks stay as they are. */
+  readonly stored: string;
   /** Whether they were typed here, so they are read as written: no markup, no character reference. */
   readonly typed: boolean;
   /** Whether they stay their field unless they hold a web address. */
@@ -2607,21 +2612,25 @@ function notesIn(
     if (pressed.closest('a')) return;
     const cell = ev.currentTarget as HTMLElement;
     const lines = cell.querySelector('.lines');
-    // Markup shows as its words alone, so a place in them is none in the notes as written.
+    const text = oneBreakEach(stored);
     const at =
-      ev.detail > 0 && !pressed.closest('button') && lines?.textContent === stored
+      ev.detail > 0 && !pressed.closest('button') && lines
         ? caretOffset(lines, ev.clientX, ev.clientY, session.kit.titleDirection)
         : undefined;
-    const top = cell.scrollTop;
+    // Markup shows as its words alone, so a place in them is none in the notes as written.
+    const caret = at === undefined ? at : placeInField(lines!.textContent!, at, text);
+    const was = { top: cell.scrollTop, pressed: ev.clientY - cell.getBoundingClientRect().top };
     open = true;
     updateThen((root) => {
       const field = root.querySelector<HTMLTextAreaElement>('textarea.notes');
-      if (field) grow(field);
-      const caret = at ?? stored.length;
-      // Before the focus, which brings the caret into sight; set after it, it stays out of sight.
-      field?.setSelectionRange(caret, caret);
-      field?.focus();
-      if (field && at !== undefined) field.scrollTop = top;
+      if (!field) return;
+      grow(field);
+      editAt(
+        field,
+        caret ?? text.length,
+        () => field.focus(),
+        caret === undefined ? undefined : was,
+      );
     });
   };
   return {
@@ -2636,7 +2645,7 @@ function notesIn(
     close() {
       open = false;
     },
-    draw(text, change, { typed, field = false, locked = false }) {
+    draw(text, change, { stored, typed, field = false, locked = false }) {
       const { html, nothing } = session.kit.lit;
       const { notes: name } = session.strings();
       const says = session.ha('ui.common.edit', 'Edit');
@@ -2667,10 +2676,11 @@ function notesIn(
               </div>`
             : nothing
         }<textarea
-          class="cell notes todo-grow"
+          class=${reading ? 'cell notes todo-grow under' : 'cell notes todo-grow'}
           dir=${text ? 'auto' : nothing}
-          ?hidden=${reading}
-          .value=${text}
+          tabindex=${reading ? '-1' : nothing}
+          aria-hidden=${reading ? 'true' : nothing}
+          .value=${oneBreakEach(text)}
           ?disabled=${locked}
           placeholder=${name}
           aria-label=${name}
@@ -2678,9 +2688,7 @@ function notesIn(
           @blur=${leave}
           @input=${(ev: Event) => {
             const box = ev.target as HTMLTextAreaElement;
-            // Words put in without the focus, as by a browser's own tools, never hide the field.
-            open = true;
-            change(box.value);
+            change(keepLineBreaks(stored, text, box.value));
             grow(box);
             updateThen(() => {});
           }}

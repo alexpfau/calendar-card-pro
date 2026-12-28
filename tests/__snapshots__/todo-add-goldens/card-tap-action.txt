@@ -93,7 +93,7 @@
                 #comment "?lit$#$"
                 #text "Notes"
               #text "\n            "
-            <textarea class="cell notes" rows="3" hidden="" aria-label="Notes" placeholder="Notes">
+            <textarea rows="3" class="cell notes under" tabindex="-1" aria-hidden="true" aria-label="Notes" placeholder="Notes">
               @value ""
             #comment "?"
             #text "\n          "

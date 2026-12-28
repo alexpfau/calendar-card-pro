@@ -52,7 +52,13 @@ import { type FoundEvent, eventWindow, findEvent, readEvents } from '../interact
 import * as RRule from '../interaction/rrule';
 import { ANSWER_WAIT, SaveAnswers, refusal } from '../interaction/save-answers';
 import type { AvatarData } from '../todos/avatar';
-import { caretOffset } from '../todos/caret';
+import {
+  caretOffset,
+  editAt,
+  keepLineBreaks,
+  oneBreakEach,
+  placeInField,
+} from '../todos/field-text';
 import * as Localize from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
 import * as EventAge from '../utils/event-age';
@@ -798,7 +804,7 @@ export class EventPopover extends Shell.PopoverShell {
   /** The title, and a place of several lines, as tall as its words, drawn or rewrapped at a new width (`fitHeight`). */
   protected _fitContent(): void {
     fitHeight(this.renderRoot.querySelector('textarea.title'));
-    fitHeight(this.renderRoot.querySelector('textarea.plain:not([hidden])'));
+    fitHeight(this.renderRoot.querySelector('textarea.plain:not(.under)'));
   }
 
   /**
@@ -3099,25 +3105,26 @@ export class EventPopover extends Shell.PopoverShell {
           </div>`
         : nothing;
     }
-    // A web address in it is a link while it is only read, as in the notes. Its field stays, hidden,
-    // so that Undo in it still takes back what was typed there; and so does the pin, for the
+    // A web address in it is a link while it is only read, as in the notes. Its field stays under
+    // it, so that Undo in it still takes back what was typed there; and so does the pin, for the
     // keyboard's focus to go on to it from the field.
     const read = linked && this._editing !== 'location';
     const enter = () => this._enterCell('location');
     const leave = () => this._leaveCell('location');
     const type = (ev: Event) => {
       const { value } = ev.target as HTMLInputElement | HTMLTextAreaElement;
-      this._update({ location: Model.keepLineBreaks(this._draft?.location ?? '', value) });
+      this._update({ location: this._asStored('location', value) });
     };
-    const written = Model.oneBreakEach(text);
+    const written = oneBreakEach(text);
     // A field of one line would drop the line breaks a place came with.
     const field = /[\r\n]/.test(this._original?.location ?? '')
       ? html`<textarea
-          class="plain"
+          class=${read ? 'plain under' : 'plain'}
           rows=${written.split('\n').length}
           dir=${ownDirection(text)}
-          ?hidden=${read}
-          .value=${read ? Model.oneBreakEach(this._draft?.location ?? '') : written}
+          tabindex=${read ? '-1' : nothing}
+          aria-hidden=${read ? 'true' : nothing}
+          .value=${read ? oneBreakEach(this._draft?.location ?? '') : written}
           placeholder=${this._t('location')}
           aria-label=${this._t('location')}
           @focus=${enter}
@@ -3125,9 +3132,10 @@ export class EventPopover extends Shell.PopoverShell {
           @input=${type}
         ></textarea>`
       : html`<input
-          class="plain"
+          class=${read ? 'plain under' : 'plain'}
           dir=${ownDirection(text)}
-          ?hidden=${read}
+          tabindex=${read ? '-1' : nothing}
+          aria-hidden=${read ? 'true' : nothing}
           .value=${read ? (this._draft?.location ?? '') : text}
           placeholder=${this._t('location')}
           aria-label=${this._t('location')}
@@ -3166,24 +3174,33 @@ export class EventPopover extends Shell.PopoverShell {
     if (pressed.closest('a')) return;
     const read = ev.currentTarget as Element;
     const text = read.querySelector('.lines');
-    const stored = this._draft?.[cell] ?? '';
-    // Shown other than stored, as with a replacement or markup, a place in it is none in the field;
-    // a year's marker after it leaves it one.
+    const stored = oneBreakEach(this._draft?.[cell] ?? '');
     const at =
-      ev.detail > 0 && !pressed.closest('button') && text && stored.startsWith(text.textContent!)
+      ev.detail > 0 && !pressed.closest('button') && text
         ? caretOffset(text, ev.clientX, ev.clientY, titleDirection)
         : undefined;
-    // A field counts each line break as one character, however it is stored.
-    const caret = Model.oneBreakEach(stored.slice(0, at)).length;
-    const top = read.scrollTop;
+    // Shown other than stored, as with a replacement or markup, a place in it is none in the field.
+    const caret = at === undefined ? at : placeInField(text!.textContent!, at, stored);
+    const was = {
+      top: read.scrollTop,
+      pressed: ev.clientY - read.getBoundingClientRect().top,
+    };
     this._editing = cell;
     void this.updateComplete.then(() => {
       const field = this.renderRoot.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector);
-      // Before the focus, which brings the caret into sight; set after it, it stays out of sight.
-      field?.setSelectionRange(caret, caret);
-      this._focusOnPurpose(field);
-      if (field && at !== undefined) field.scrollTop = top;
+      if (!field) return;
+      editAt(
+        field,
+        caret ?? stored.length,
+        () => this._focusOnPurpose(field),
+        caret === undefined ? undefined : was,
+      );
     });
+  }
+
+  /** What a field of the place or the notes holds, with its line breaks as they are stored. */
+  private _asStored(cell: 'location' | 'description', value: string): string {
+    return keepLineBreaks(this._original?.[cell] ?? '', this._draft?.[cell] ?? '', value);
   }
 
   private _renderCalendar(): TemplateResult {
@@ -3337,7 +3354,7 @@ export class EventPopover extends Shell.PopoverShell {
     const stored = this._draft?.description ?? '';
     // The text stays text, so its links are links to every reader. A press beside them edits it;
     // the keyboard reaches the same through a button that shows once it has focus. Its field stays
-    // under it, hidden, so that Undo in it still takes back what was typed there.
+    // under it, so that Undo in it still takes back what was typed there.
     return html`${
         read
           ? html`<div
@@ -3355,12 +3372,13 @@ export class EventPopover extends Shell.PopoverShell {
             </div>`
           : nothing
       }<textarea
-        class="cell notes"
+        class=${read ? 'cell notes under' : 'cell notes'}
         dir=${ownDirection(stored)}
         rows="3"
-        ?hidden=${read}
+        tabindex=${read ? '-1' : nothing}
+        aria-hidden=${read ? 'true' : nothing}
         aria-label=${name}
-        .value=${Model.oneBreakEach(stored)}
+        .value=${oneBreakEach(stored)}
         placeholder=${name}
         @focus=${() => this._enterCell('description')}
         @blur=${(ev: Event) => {
@@ -3373,7 +3391,7 @@ export class EventPopover extends Shell.PopoverShell {
           this._yearTyped = undefined;
           const { value } = ev.target as HTMLTextAreaElement;
           this._update({
-            description: Model.keepLineBreaks(this._draft?.description ?? '', value),
+            description: this._asStored('description', value),
           });
         }}
       ></textarea>`;
@@ -4055,6 +4073,19 @@ export class EventPopover extends Shell.PopoverShell {
     }
     textarea.notes {
       resize: vertical;
+    }
+    /* A field whose text is read instead (this form's and a to-do's), under that text: seen
+       and reached by nobody, but laid out, since Chromium's Undo in a field that isn't changes
+       nothing, and Redo then writes twice. */
+    .under {
+      position: absolute;
+      inline-size: 1px !important;
+      block-size: 1px !important;
+      min-block-size: 0 !important;
+      padding: 0;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
     }
     /* The title and the notes in one tile, a hairline between them that runs from the tile's own
        padding to its far edge, as a to-do's are drawn. Each keeps its own field; only the tile's

@@ -393,7 +393,7 @@ describe('the add form shared with a to-do', () => {
     const root = popover.shadowRoot!;
     modeButton(root, 'To-do').click();
     await settle([popover, card]);
-    const field = () => root.querySelector<HTMLTextAreaElement>('textarea.notes:not([hidden])');
+    const field = () => root.querySelector<HTMLTextAreaElement>('textarea.notes:not(.under)');
     const LINK = 'https://example.org/paint';
     type(root.querySelector<HTMLTextAreaElement>('textarea.title')!, 'Buy paint');
     // Empty, they are their field, and stay it while they are typed.
@@ -447,7 +447,11 @@ describe('the add form shared with a to-do', () => {
       await settle([popover, card]);
       expect(root.querySelector('textarea.notes')).toBe(box);
       const lines = root.querySelector('.notes .lines');
-      return [box.hidden, lines?.textContent, lines?.querySelector('a')?.getAttribute('href')];
+      return [
+        box.classList.contains('under'),
+        lines?.textContent,
+        lines?.querySelector('a')?.getAttribute('href'),
+      ];
     };
     const A = 'https://example.org/r?id=2&copy=1';
     expect(await written(`Go to ${A} after lunch`)).toEqual([true, `Go to ${A} after lunch`, A]);

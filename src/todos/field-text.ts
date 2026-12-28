@@ -1,7 +1,7 @@
 /**
- * Where the caret goes in a field that takes the place of a text: where the press on the text fell.
- * A to-do's row and its notes in `todos.js` read it, and an event's place in the dialogs' file, so
- * it imports nothing of either.
+ * A text that is read and the field it is edited in: where a press on the text puts the caret in
+ * the field, and what the field's text is as stored. A to-do's row and its notes in `todos.js` read
+ * it, and an event's place and notes in the dialogs' file, so it imports nothing of either.
  */
 
 import { graphemes } from './avatar';
@@ -170,4 +170,97 @@ export function caretOffset(
     after = !/[\r\n]/.test(hit.char) && !(next?.height && next.top >= hit.rect.bottom - BESIDE);
   }
   return hit.offset + (after ? hit.char.length : 0);
+}
+
+/**
+ * The place in a field's text that a place in the text shown means: before the same letter. The two
+ * may differ in their blanks, as a text that is read has no blanks around it and no run of empty
+ * lines, and the field may go on after what is shown, as with an event's year. Undefined where their
+ * letters differ, as where markup is read without its tags or a replacement is shown.
+ *
+ * @param shown - The text shown
+ * @param at - The place in it
+ * @param field - The field's text
+ * @returns The place in the field
+ */
+export function placeInField(shown: string, at: number, field: string): number | undefined {
+  const letters = (text: string) => text.replace(/\s+/g, '');
+  if (!letters(field).startsWith(letters(shown))) return undefined;
+  const before = letters(shown.slice(0, at)).length;
+  /** Where the letter of a number stands, the first being 0; the text's end where it has fewer. */
+  const letter = (number: number): number => {
+    let count = 0;
+    for (let i = 0; i < field.length; i++) {
+      if (!/\s/.test(field[i]) && count++ === number) return i;
+    }
+    return field.length;
+  };
+  if (at < shown.length && !/\s/.test(shown[at])) return letter(before);
+  // Beside a blank, as far past the letter before it as there.
+  const from = before ? letter(before - 1) + 1 : 0;
+  const past = oneBreakEach(shown.slice(0, at).match(/\s*$/)![0]).length;
+  return Math.min(from + past, letter(before));
+}
+
+/**
+ * A text as a field of several lines holds it: each line break one character.
+ *
+ * @param text - The text
+ * @returns It, its breaks as `\n`
+ */
+export const oneBreakEach = (text: string): string => text.replace(/\r\n?/g, '\n');
+
+/**
+ * What a field holds after a change, with its line breaks as they were stored: a field turns every
+ * break into `\n`, and nothing is written that nobody changed. Taken back to what is stored, it is
+ * that again.
+ *
+ * @param stored - The text as stored
+ * @param was - The text before this change
+ * @param typed - What the field holds now
+ * @returns The text to store
+ */
+export function keepLineBreaks(stored: string, was: string, typed: string): string {
+  if (typed === oneBreakEach(stored)) return stored;
+  if (stored.includes('\r') && !/\r(?!\n)|(?:^|[^\r])\n/.test(stored)) {
+    return typed.replace(/\n/g, '\r\n');
+  }
+  if (!was.includes('\r')) return typed;
+  // Breaks of several kinds: those around the change stay.
+  const units = was.match(/\r\n|[^]/g) ?? [];
+  const same = (i: number, j: number) => oneBreakEach(units[i]) === typed[j];
+  const most = Math.min(units.length, typed.length);
+  let start = 0;
+  while (start < most && same(start, start)) start++;
+  let end = 0;
+  while (end < most - start && same(units.length - 1 - end, typed.length - 1 - end)) end++;
+  return [
+    ...units.slice(0, start),
+    typed.slice(start, typed.length - end),
+    ...units.slice(units.length - end),
+  ].join('');
+}
+
+/** The room, in CSS pixels, a line pressed needs below its press to be in sight whole. */
+const LINE_BELOW = 16;
+
+/**
+ * Edits a text in its field: the caret where it is told, in sight, and the lines where they were
+ * where the one pressed stays in sight.
+ *
+ * @param field - The field, drawn
+ * @param caret - The caret's place in it
+ * @param focus - Gives the field the focus
+ * @param was - How far the text was scrolled, and how far down it the press fell
+ */
+export function editAt(
+  field: HTMLInputElement | HTMLTextAreaElement,
+  caret: number,
+  focus: () => void,
+  was?: { readonly top: number; readonly pressed: number },
+): void {
+  // Before the focus, which brings the caret into sight; set after it, it stays out of sight.
+  field.setSelectionRange(caret, caret);
+  focus();
+  if (was && was.pressed + LINE_BELOW <= field.clientHeight) field.scrollTop = was.top;
 }

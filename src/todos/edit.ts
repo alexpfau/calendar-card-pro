@@ -7,8 +7,8 @@
  * Pure but for the layout a press is read against: nothing here holds state.
  */
 
-import { type Reads, caretOffset } from './caret';
 import type { Due } from './due';
+import { type Reads, caretOffset } from './field-text';
 import type { DueDraft } from './popover';
 import { type Change, sameDue } from './writes';
 

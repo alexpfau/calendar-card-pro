@@ -836,35 +836,3 @@ export function spanParts(
   }
   return [`${day(times.start)} –`, ' ', day(times.end)];
 }
-
-/**
- * A text as a field of several lines holds it: each line break one character.
- *
- * @param text - The text
- * @returns It, its breaks as `\n`
- */
-export const oneBreakEach = (text: string): string => text.replace(/\r\n?/g, '\n');
-
-/**
- * What a field holds after a change, with the line breaks around the change as they were stored: a
- * field turns every break into `\n`, and nothing is written that nobody typed.
- *
- * @param stored - The text before the change, as stored
- * @param typed - What the field holds now
- * @returns The text to store
- */
-export function keepLineBreaks(stored: string, typed: string): string {
-  if (!stored.includes('\r')) return typed;
-  const was = stored.match(/\r\n|[^]/g) ?? [];
-  const same = (i: number, j: number) => oneBreakEach(was[i]) === typed[j];
-  const most = Math.min(was.length, typed.length);
-  let start = 0;
-  while (start < most && same(start, start)) start++;
-  let end = 0;
-  while (end < most - start && same(was.length - 1 - end, typed.length - 1 - end)) end++;
-  return [
-    ...was.slice(0, start),
-    typed.slice(start, typed.length - end),
-    ...was.slice(was.length - end),
-  ].join('');
-}
