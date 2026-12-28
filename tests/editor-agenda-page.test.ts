@@ -396,6 +396,25 @@ describe('whether the days scroll on', () => {
     expect(text($(editor, ROW))).toContain('Scroll on');
   });
 
+  it.each<[string, Record<string, unknown>, Record<string, unknown>, string, boolean]>([
+    ['List', {}, {}, 'all', true],
+    ['Summary', { mode: 'summary' }, {}, 'all', true],
+    ['Column List, which has a height of its own', { mode: 'column_list' }, {}, 'all', false],
+    ['Day Cards', { mode: 'day_cards' }, {}, 'all', false],
+    ['List on its own page', { mode: 'column_list' }, {}, 'list', true],
+    ['a card height', {}, { card_height: '600px' }, 'all', false],
+    ['List’s own', { list: { card_height: '600px' } }, {}, 'all', false],
+    ['a height for the events', {}, { height: '400px' }, 'all', false],
+    ['rows on a Sections dashboard', {}, { grid_options: { rows: 8 } }, 'all', false],
+    ['Stop there', { scroll: 'off' }, {}, 'all', false],
+  ])('says that days end without a height: %s', async (_name, agenda, rest, mode, said) => {
+    const editor = await topic(card(agenda, rest), 'opening');
+    if (mode !== 'all') await press(editor, `mode:${mode}`);
+    expect(
+      text(editor.shadowRoot as unknown as Element).includes('Without a height, this card'),
+    ).toBe(said);
+  });
+
   it.each<[string, Record<string, unknown>, string]>([
     ['Summary’s', { mode: 'summary', summary: { scroll: null } }, 'summary'],
     ['Agenda’s', { scroll: null }, 'all'],

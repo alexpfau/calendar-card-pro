@@ -41,8 +41,8 @@ function laidOut() {
 
 describe('the length to measure', () => {
   it('is a month’s default height, or what the screen leaves', () => {
-    expect(screenCap(true)).toBe('min(760px, 100svh - 72px)');
-    expect(screenCap(false)).toBe('min(632px, 100svh - 72px)');
+    expect(screenCap(true)).toBe('min(760px, 100svh - var(--calendar-card-screen-chrome, 72px))');
+    expect(screenCap(false)).toBe('min(632px, 100svh - var(--calendar-card-screen-chrome, 72px))');
   });
 
   it('is what the author wrote before that, capped by what they allow', () => {

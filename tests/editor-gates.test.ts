@@ -191,7 +191,6 @@ const MONTH_ONLY = [
   'layout:month.cell_time_font_size',
   'layout:month.min_day_width',
   'layout:month.modes',
-  'layout:month.narrow_scroll',
   'layout:month.start',
   'layout:month.weeks',
 ];
@@ -1119,13 +1118,13 @@ describe('the universe', () => {
     // as they became a mode. Then whether a Summary scrolls on (1014).
     // Then when Grid goes on to the next day, and its time (1029).
     // Then the three that said whether List and Month scroll on became one, which Layout Defaults
-    // has too (1022).
+    // has too, and Month's list under it went into it (1022).
     expect(sizes).toEqual({
       shared: { card: 208, calendar: 40 },
       list: { card: 243, calendar: 40 },
       column: { card: 230, calendar: 39 },
       grid: { card: 232, calendar: 38 },
-      month: { card: 174, calendar: 34 },
+      month: { card: 173, calendar: 34 },
     });
   });
 

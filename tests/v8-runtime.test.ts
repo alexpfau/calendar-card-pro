@@ -241,19 +241,10 @@ describe('what each mode reads', () => {
     expect(nearest({ month: { scroll: 'on' } }, full, 'scroll')).toBeUndefined();
   });
 
-  it('says on and off where YAML made them booleans', () => {
-    const scroll = (month: Raw, mode: Mode = 'weeks', key = 'scroll') =>
-      nearest({ month }, { layout: 'month', mode }, key)?.value;
-    expect([true, false, 'on', 'off', 'auto'].map((value) => scroll({ scroll: value }))).toEqual([
-      'on',
-      'off',
-      'on',
-      'off',
-      'auto',
-    ]);
-    const list = (value: unknown) =>
-      scroll({ day_list: { narrow_scroll: value } }, 'day_list', 'narrow_scroll');
-    expect([list(true), list(false), list('auto')]).toEqual(['on', 'off', 'auto']);
+  it('says off where YAML made it a boolean', () => {
+    const scroll = (value: unknown) =>
+      nearest({ month: { scroll: value } }, { layout: 'month', mode: 'weeks' }, 'scroll')?.value;
+    expect([false, 'off', 'auto'].map(scroll)).toEqual(['off', 'off', 'auto']);
     // No other option's booleans are touched.
     expect(
       nearest({ show_time: true }, { layout: 'month', mode: 'weeks' }, 'show_time')?.value,

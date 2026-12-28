@@ -98,7 +98,9 @@ describe('weeks that scroll', () => {
     // From the first week of the month, which a viewer can go to by the mode button, then from where
     // that load ends, and the eight weeks before the page as far as they are not in it.
     expect(lab.asked).toEqual(['2026-10-26', '2026-12-14', '2026-09-21']);
-    expect(card._cardSize('month').height).toBe('min(760px, 100svh - 72px)');
+    expect(card._cardSize('month').height).toBe(
+      'min(760px, 100svh - var(--calendar-card-screen-chrome, 72px))',
+    );
   });
 
   it('rest on whole weeks, whose first is the card’s page then and names the month all along', async () => {
@@ -640,12 +642,13 @@ describe('weeks that scroll', () => {
     expect(lab.asked).toHaveLength(1);
   });
 
-  it('scroll on a lower card too where asked to, as long as all of them fit', async () => {
+  it('scroll on a lower card too where it was given its height, as long as all of them fit', async () => {
     Object.assign(lab, { areaPx: 280, linePx: 20 });
-    const ON = { count: 4, scroll: 'on' };
-    expect(track(await wide({ weeks: ON }))).not.toBeNull();
+    expect(track(await wide({ weeks: { count: 4 } }))).toBeNull();
+    const given = { card_height: '400px' };
+    expect(track(await wide({ ...given, weeks: { count: 4 } }))).not.toBeNull();
     // Six of 40 px and what is seen of those around them don't.
-    const card = await wide({ weeks: { ...ON, count: 6 } });
+    const card = await wide({ ...given, weeks: { count: 6 } });
     expect($(card, '[data-scrolls]')).toBeNull();
     expect(said(card)[1]).toBe('Nov 16 – Dec 27');
     await turn(card, 'next');
@@ -654,7 +657,7 @@ describe('weeks that scroll', () => {
 });
 
 describe('a card’s own number of weeks over a list that runs on', () => {
-  const ON = { mode: 'weeks', weeks: 3, day_list: { narrow_scroll: 'on' } };
+  const ON = { mode: 'weeks', weeks: 3, day_list: { narrow_card_height: '760px' } };
   const over = (card: CardUnderTest) => [
     $(card, '.month-fold')?.getAttribute('aria-label') ?? null,
     ...cells(card, '.month-week:not([aria-hidden])').map((week) =>

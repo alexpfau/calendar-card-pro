@@ -41,19 +41,16 @@ export type Written = {
 // ONE OPTION
 //-----------------------------------------------------------------------------
 
-/** The keys that say `on` or `off`, which YAML 1.1 reads as booleans where they stand bare. */
-const SWITCHES: ReadonlyArray<string> = ['scroll', 'narrow_scroll'];
-
 /**
- * An option's value with a bare `on` or `off` as the word it was meant as.
+ * An option's value, with a bare `off` of `scroll`, which YAML 1.1 reads as a boolean, as the word it was
+ * meant as.
  *
  * @param key - The option
  * @param value - Its value, as YAML read it
- * @returns The word for one of the keys above, any other value as it is
+ * @returns The word, any other value as it is
  */
 export function spelledOut(key: string, value: unknown): unknown {
-  if (typeof value !== 'boolean' || !SWITCHES.includes(key)) return value;
-  return value ? 'on' : 'off';
+  return key === 'scroll' && value === false ? 'off' : value;
 }
 
 /**

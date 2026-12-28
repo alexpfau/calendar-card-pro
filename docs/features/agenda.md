@@ -18,7 +18,7 @@ agenda:
 
 ## 🗂️ List, Column List, Day Cards & Summary
 
-The four show the same events, and differ in how much of each they show. A Column List doesn't stop at `days_to_show`: it [scrolls on](/features/column-list) through every day, and so does a [Summary in a set height](/features/summary-view#scrolling-through-the-days).
+The four show the same events, and differ in how much of each they show. On a card with a height, all but Day Cards [scroll on](/features/layout-appearance#scrolling-on) past `days_to_show`, and a Column List always has one.
 
 | Mode                                 | `mode`        | Good for                                                               |
 | ------------------------------------ | ------------- | ---------------------------------------------------------------------- |
@@ -50,7 +50,7 @@ nearer one wins:
 
 ```yaml
 agenda:
-  days_to_show: 7 # every mode that doesn't scroll on by itself
+  days_to_show: 7 # and further, where a mode scrolls on
   show_location: true
   day_cards:
     show_location: false # Day Cards are narrow

@@ -371,11 +371,7 @@ describe('Pick From Preview', () => {
     $(editor, '[data-focus="nav:full_size"]')!.click();
     await settle(editor, card);
     const last = () => configure.mock.calls[configure.mock.calls.length - 1]?.[0];
-    // With what full size settles by itself said for the preview, which is no overlay.
-    expect(last()).toEqual({
-      ...composeFullSize(migrate(CONFIG)),
-      month: { day_list: { narrow_scroll: 'on' } },
-    });
+    expect(last()).toEqual(composeFullSize(migrate(CONFIG)));
     expect(text($(editor, '.scope-preview-text'))).toBe(
       'Preview shows the full-size view, as wide as this dialog. Full size adds Close.',
     );
@@ -414,7 +410,7 @@ describe('Pick From Preview', () => {
   });
 
   it('opens full size’s own line for a setting it has one for, not the card’s', async () => {
-    const on = { month: { day_list: { narrow_scroll: 'on' } } };
+    const on = { month: { day_list: { scroll: 'auto' } } };
     const pick = async (overlay: Record<string, unknown>) => {
       const config = { ...CONFIG, config_version: 8, view: 'month', ...on, overlay };
       const { editor, card } = await dialog({ card: config, editor: config });
@@ -435,7 +431,7 @@ describe('Pick From Preview', () => {
 
     const own = await pick({ view: 'month', ...on });
     expect($(own.editor, '.page')?.getAttribute('data-page')).toBe('full_size');
-    expect(own.focused).toBe('full-size:remove:overlay.month.day_list.narrow_scroll');
+    expect(own.focused).toBe('full-size:remove:overlay.month.day_list.scroll');
     expect(own.said).toContain('Showing Full-Size Settings › Also Set for Full Size.');
 
     // Without one, full size takes the card's, which is then the one to change.

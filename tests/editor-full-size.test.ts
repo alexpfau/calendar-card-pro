@@ -33,7 +33,7 @@ import type * as Types from '../src/config/types';
 import { migrate } from '../src/config/v8/migrate';
 import { composeFullSize } from '../src/config/v8/overlay';
 import { toRuntime } from '../src/config/v8/runtime';
-import { monthNarrowScroll, smallMonthConfig } from '../src/config/view';
+import { scrollsOn, smallMonthConfig } from '../src/config/view';
 import { DRAWN_VIEWS } from '../src/config/views';
 import {
   fullSizeLayoutsOwn,
@@ -997,11 +997,7 @@ describe('the preview on Full-Size Settings', () => {
     const shown = previewed(editor)!;
     expect(shown).toMatchObject({ view: 'grid', fullSize: true });
     expect(Object.keys(shown).sort()).toEqual(['authored', 'config', 'fullSize', 'view']);
-    // The preview is no overlay, so it is told what full size settles by itself.
-    expect(toNested(shown.config)).toEqual({
-      ...composeFullSize(migrate(LEAN)),
-      month: { day_list: { narrow_scroll: 'on' } },
-    });
+    expect(toNested(shown.config)).toEqual(composeFullSize(migrate(LEAN)));
     expect(toNested(shown.authored!)).toEqual(migrate(LEAN));
     expect(line(editor)).toBe(SAYS);
 
@@ -1023,17 +1019,17 @@ describe('the preview on Full-Size Settings', () => {
     ['auto', undefined, true],
     ['off', undefined, false],
     ['off', 'auto', true],
-    ['on', 'off', false],
+    ['auto', 'off', false],
   ])('runs its list on under a small month as full size does: %s, %s', (card, full, runs) => {
     const under = (value: unknown) =>
-      value === undefined ? {} : { month: { day_list: { narrow_scroll: value } } };
+      value === undefined ? {} : { month: { day_list: { scroll: value } } };
     const raw = toWorking({
       ...migrate(LEAN),
       ...under(card),
       overlay: { view: 'month', ...under(full) },
     });
     const drawn = toRuntime(toNested(fullSizePreview(raw).config)) as unknown as Types.Config;
-    expect(monthNarrowScroll(smallMonthConfig(drawn), false)).toBe(runs);
+    expect(scrollsOn(smallMonthConfig(drawn), 'month')).toBe(runs);
   });
 
   it('takes the opener’s lists and body, as the full-size card does', async () => {

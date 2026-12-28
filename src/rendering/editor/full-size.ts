@@ -225,22 +225,6 @@ export function fullSizeStartsOnTodos(
 }
 
 /**
- * The full-size card with what it settles by being full size said in words, since the preview's card
- * has no overlay's frame to tell it: a Day List under a small month, left automatic, runs on there
- * (`ViewConfig.monthNarrowScroll`).
- *
- * @param full - The composed card, in v8's shape
- * @returns The configuration the preview's card is handed
- */
-function asOpened(full: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  const month = isConfigBlock(full.month) ? full.month : {};
-  const list = isConfigBlock(month.day_list) ? month.day_list : {};
-  const asked = list.narrow_scroll;
-  if (asked === 'on' || asked === 'off' || typeof asked === 'boolean') return { ...full };
-  return { ...full, month: { ...month, day_list: { ...list, narrow_scroll: 'on' } } };
-}
-
-/**
  * What the preview draws on Full-Size Settings: the card as full size opens it (`fullSizeCard`), in
  * the layout it opens in, at the height it takes there with nothing to fill. A card that starts on
  * To-dos opens full size on it where full size offers it, which `start` says; the layout To-dos
@@ -264,11 +248,11 @@ export const fullSizePreview = memoizeLast(
     const view = fullSizeView(raw);
     const full = composeFullSize(toNested(raw));
     if (!fullSizeStartsOnTodos(raw, full)) {
-      return { view, config: toWorking(asOpened(full)) };
+      return { view, config: toWorking(full) };
     }
     const views = Array.isArray(full.views) ? (full.views as unknown[]) : VIEW_NAMES;
     const first = { ...full, views: [...new Set([full.view, ...views])] };
-    return { view, config: toWorking(asOpened(first)), start: 'todos' };
+    return { view, config: toWorking(first), start: 'todos' };
   },
 );
 

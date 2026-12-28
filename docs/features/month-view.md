@@ -72,10 +72,10 @@ month:
     count: 3
 ```
 
-| Option                   | Type   | Default | Description                                                                                                                                   |
-| ------------------------ | ------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `month → weeks → count`  | number | `4`     | How many weeks, `1` to `6`. Fewer are taller, so each day shows more                                                                          |
-| `month → weeks → scroll` | string | `auto`  | `auto` scrolls on, week after week, where the card is tall enough. `'on'` does so on a lower card too, and `'off'` turns page by page instead |
+| Option                   | Type   | Default | Description                                                                                           |
+| ------------------------ | ------ | ------- | ----------------------------------------------------------------------------------------------------- |
+| `month → weeks → count`  | number | `4`     | How many weeks, `1` to `6`. Fewer are taller, so each day shows more                                  |
+| `month → weeks → scroll` | string | `auto`  | `auto` scrolls on, week after week, where the card is tall enough. `'off'` turns page by page instead |
 
 - **The first week** is this one, or the one that holds `start_date`.
 - **The name on top** is the month of the first week's last day: the week from Monday, November 30 reads December.
@@ -97,8 +97,8 @@ month:
 
 ::: details When the Weeks Turn Page by Page
 
-- On a card with less than about 320 pixels for the weeks. With `'on'` a lower card will do, as long as each week has
-  room for its dates and one event.
+- On a card with less than about 320 pixels for the weeks. In a height you gave it a lower card will do, as long as each
+  week has room for its dates and one event.
 - On a [narrow card](#the-narrow-month), where they stand over the day's list, unless
   [that list goes on](#reading-on-under-the-month).
 - Without the toolbar's [date navigation](/features/header-toolbar#paging-through-dates), they stay where they are.
@@ -128,15 +128,16 @@ day you are reading and moves along. Scroll the month to look ahead: the name on
 in view belong to, and the other days are paler. A small button at its foot, such as "↑ Fri, Dec 25", leads back to where
 you were.
 
-| Option                      | Type   | Default | Description                                                                                                                   |
-| --------------------------- | ------ | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `month → day_list → scroll` | string | `auto`  | `auto` goes on where the card is tall enough, `'on'` a little lower too. `'off'` shows the chosen day alone, beside the month |
+| Option                      | Type   | Default | Description                                                                                                    |
+| --------------------------- | ------ | ------- | -------------------------------------------------------------------------------------------------------------- |
+| `month → day_list → scroll` | string | `auto`  | `auto` goes on where the card is tall enough. `'off'` shows the chosen day alone, beside the month or under it |
 
 In the visual editor it is **After These Days**, on Month's **How It Opens**.
 
 ::: details When the List Goes Under the Month
 
-- Where the card has less than about 320 pixels for it.
+- Where the card has less than about 320 pixels for it, or 145 in a height you gave it.
+- On a phone, on its side as well, but for full size. It then shows one day at a time, so that a finger scrolls the page.
 - Beside an open [to-do sidebar](/features/todos#the-sidebar), on a card narrower than about 870 pixels. It
   [goes on there](#reading-on-under-the-month) as it does beside the month, and keeps the day you are reading.
 - Without the toolbar's [date navigation](/features/header-toolbar#paging-through-dates) it stays beside the month, and
@@ -187,23 +188,18 @@ So it does on a card that is wide itself, while an open [to-do sidebar](/feature
 room beside the month. **Show week** folds the month to one week, so that most of the card is list, and **Show month**
 brings it back.
 
-A narrow card, such as one on a phone, shows one day at a time. Turn it on there for a wall tablet whose page never scrolls:
+A narrow card goes on too once it has a height, such as in a column on a wall tablet:
 
 ```yaml
 view: month
 month:
   mode: day_list
-  day_list:
-    narrow_scroll: 'on'
+  card_height: 700px
 ```
 
-| Option                             | Type   | Default | Description                                                                                      |
-| ---------------------------------- | ------ | ------- | ------------------------------------------------------------------------------------------------ |
-| `month → day_list → narrow_scroll` | string | `auto`  | `auto`: at full size and on a wide card. `'on'`: on a narrow one too. `'off'`: one day at a time |
-
-On a page that does scroll, a finger on the list then moves the list and not the page.
-
-In the visual editor it is **Day List Under the Month**, under **Modes** on Month's **How It Opens**.
+Rows chosen in a Sections dashboard's **Layout** tab are a height as well. On a phone the list shows one day at a time in
+any height but full size, so that a finger scrolls the page. `scroll: 'off'` under `day_list:` keeps it to one day
+everywhere.
 
 ::: details When a Card Counts as Wide
 
@@ -212,8 +208,8 @@ In the visual editor it is **Day List Under the Month**, under **Modes** on Mont
   list goes on, its small weeks scroll by hand, and a single long day scrolls.
 - On a dashboard, a scroll that reaches the end of a list or a day goes on to the page.
 - A wide card with less than about 320 pixels for the list, such as one on a phone held sideways, shows one day at a time,
-  with the sidebar open or closed. With `month → scroll: 'on'` the list goes on from about 145 pixels, and where a slot is
-  lower still, only the weeks are left.
+  with the sidebar open or closed. In a height you gave it, but for a phone, the list goes on from about 145 pixels, and
+  where a slot is lower still, only the weeks are left.
 - Opening or closing the sidebar leaves the card as tall as it is, unless you wrote a narrow month another height. Closing it brings back the week or the month of the day
   you were reading.
 - With `month → scroll: 'off'` a wide card shows one day at a time as well, under the month as beside it. A long day scrolls

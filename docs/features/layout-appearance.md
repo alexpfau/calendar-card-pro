@@ -27,8 +27,8 @@ Any CSS length does, such as `600px`, `40rem`, `80dvh` or a `calc()`, and a numb
 
 - **On a Sections dashboard,** the rows chosen in the dashboard's **Layout** tab win over all of these.
 - **To fill the screen** in a panel view: `card_height: calc(100dvh - var(--header-height, 56px))`.
-- **A Summary** in a set height [scrolls on through the days](/features/summary-view#scrolling-through-the-days). Under a
-  maximum alone it stays as tall as the days of `days_to_show`.
+- **In a height, the days [scroll on](#scrolling-on)** past `days_to_show`. Under a maximum alone the card stays as tall as
+  those days.
 - **A list that unfolds** has [heights of its own](/features/list-view#compact-expanded-heights).
 
 In the visual editor it is **Card Height**, on **Size & Spacing**.
@@ -62,6 +62,56 @@ wins. Month has only `card_height`. The visual editor shows these two only where
 ### Where More Waits
 
 What scrolls fades out at the edge where there is more.
+
+## 📜 Scrolling On
+
+Give the card a height, and it fills it with days and scrolls on. Without one, it is as tall as the days you choose.
+
+```yaml
+days_to_show: 7
+card_height: 600px
+```
+
+To end with the days you chose, turn it off. This card shows today and no more:
+
+```yaml
+days_to_show: 1
+card_height: 400px
+scroll: 'off'
+```
+
+| Option   | Type   | Default | Description                                                                                                                       |
+| -------- | ------ | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `scroll` | string | `auto`  | `auto` goes on past `days_to_show`, back and forward, without an end. `off` stops there; what doesn't fit still scrolls into view |
+
+In the visual editor it is **After These Days**, right under **Days To Show** on **How It Opens**.
+
+- **What counts as a height:** a `card_height`, a `height` for [the events area](#the-events-area), rows chosen in the
+  **Layout** tab of a Sections dashboard, and full size. A maximum doesn't, and a [Column List](/features/column-list) always
+  has one.
+- **‹, › and a swipe** go on from what is in view, so no day is skipped. **Today** comes back.
+- **On a phone** a List ends at the last of its `days_to_show`, and then the page scrolls. ‹ and › lead further.
+
+It may differ by layout or mode, and the nearest line wins:
+
+```yaml
+scroll: 'off' # every layout
+agenda:
+  summary:
+    scroll: auto # but Agenda's Summary
+```
+
+::: details What It Does in Each Layout
+
+- **List, Column List and Summary** go on through the days. With `event_order: latest_first`, `skip_first_events` or a
+  compact limit, the card's or a calendar's, they keep pages, as these count from a page's first day. So does a Summary
+  without the toolbar's [date navigation](/features/header-toolbar#paging-through-dates).
+- **[Month](/features/month-view)**: Weeks go on through the weeks, and the Day List through the days. Full Month turns by month.
+- **[Year](/features/year-view#all-twelve-months-at-once)**: the Planner goes on through the months; `off` shows one year at a
+  time. Month Columns and Dates don't use it.
+- **Day Cards and Grid** don't use it: their days stand side by side, and ‹ and › turn to the next.
+
+:::
 
 ## 🎨 Visual Styling & Colors
 
