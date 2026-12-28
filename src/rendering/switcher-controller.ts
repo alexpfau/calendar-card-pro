@@ -56,6 +56,8 @@ export interface SwitcherHost {
   /** Remembers the layout picked, where the card remembers anything. */
   keepView(view: Types.EffectiveView): void;
   measuredWidthPx(): number | null;
+  /** The mode on screen, as the menu marks it (`ModesController.modeDrawn`). */
+  modeDrawn(): string | undefined;
   /**
    * Notes which of a layout's modes a view is, or was picked as, for the way back to it, and says
    * whether that changed.
@@ -416,6 +418,7 @@ export class SwitcherController {
     const held = this._host.holdPlace(motion.day);
     const read = motion.day ? null : held;
     const before = this._host.layoutDrawn();
+    const mode = this._host.modeDrawn();
     const config = this._host.config();
     const load = this._pages.instanceIdForPage(this._pages.pageRequested);
     const byWeeks = this._month.monthStartsAtWeek;
@@ -458,7 +461,9 @@ export class SwitcherController {
     // A day or a page the caller asks for next is where the card goes, whatever was read.
     this._host.aimPlace();
     const configured = this._host.config() !== config;
-    if (motion.fade && (other || configured)) this._host.queueBodyArrival(motion.side);
+    if (motion.fade && (other || configured || this._host.modeDrawn() !== mode)) {
+      this._host.queueBodyArrival(motion.side);
+    }
     // More days than were loaded; a page asked for just now is loading already.
     if (
       configured &&

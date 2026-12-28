@@ -941,6 +941,14 @@ export class ModesController {
     return modeIn(this._authored, layout, this._activePicks);
   }
 
+  /**
+   * What the menu marks as drawn, for telling whether a press changed it. The configuration does not say:
+   * Year reads its mode apart from it, and List in Columns is List's.
+   */
+  get modeDrawn(): string | undefined {
+    return this._drawnChoice;
+  }
+
   /** What is on screen as the menu lists it: List in Columns apart from List. */
   private get _drawnChoice(): MenuChoice | undefined {
     const mode = this._drawnMode;
