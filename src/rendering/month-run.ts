@@ -568,7 +568,7 @@ export class MonthRun {
       named,
       dims,
       back: this._back,
-      scrolls: shown > 1 && !this._start,
+      scrolls: shown > 1,
       shown,
       from,
       weeks,

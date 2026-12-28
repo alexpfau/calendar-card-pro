@@ -218,7 +218,7 @@ function expectArrival(target: Element | null, offset = 0, axis = 'X') {
         ]
       : [{ opacity: 0.25 }, { opacity: 1 }],
   );
-  expect(played[0].options).toEqual({ duration: 220, easing: 'ease-out' });
+  expect(played[0].options).toEqual({ duration: 220, easing: 'ease-out', fill: 'backwards' });
 }
 
 /**
@@ -1280,7 +1280,7 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     expect(played[0].canceled).toBe(true);
   });
 
-  it('slides the two visible phone segments but not buried layouts in the menu', async () => {
+  it('slides the two visible phone segments, and a layout in the menu from where its own would be', async () => {
     const card = await mount(home());
     deliverWidth(card, 300);
     vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
@@ -1297,7 +1297,7 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     await pressFrame(card, '.view-switcher-pill');
     played.length = 0;
     await pressFrame(card, '.layout-menu-row[data-view="agenda"]');
-    expectArrival($(card, '.content-container'));
+    expectArrival($(card, '.content-container'), -20);
   });
 
   it('slides visible calendar layouts without loading the to-do module', async () => {

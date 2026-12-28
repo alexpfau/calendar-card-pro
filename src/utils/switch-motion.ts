@@ -16,9 +16,54 @@ const staysStill = (element: HTMLElement): boolean =>
   typeof element.animate !== 'function' ||
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
-/** A motion with nothing else fading the same content: a pending page's CSS dim can outlive its class. */
-function alone(element: HTMLElement, motion: Animation): Animation {
+/**
+ * Holds a motion at its first frame until that frame has been painted, and counts from there.
+ *
+ * In WebKit a motion's clock runs while the view it moves is still laid out and painted. A month beside
+ * the to-do lists takes 130 ms for that, so it was seen for 6 frames of its 14, and on a slower page
+ * for none. The second frame starts the clock, at most one frame in: what lies between the two is what
+ * the first took.
+ *
+ * @param motion - A motion just made
+ */
+export function fromFirstFrame(motion: Animation): void {
+  if (typeof motion.pause !== 'function' || document.hidden) return;
+  motion.pause();
+  let first: number | null = null;
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const now = () => document.timeline?.currentTime as number | null | undefined;
+  const start = () => {
+    clearTimeout(late);
+    // Canceled or ended meanwhile, it stays so.
+    if (motion.playState !== 'paused') return;
+    const at = now();
+    if (first === null || typeof at !== 'number') motion.play();
+    else motion.startTime = Math.max(first, at - TIMING.FRAME);
+  };
+  // A page that gets no frame, as in a window that is covered, must not keep a view half faded. Asked
+  // twice, since a page that was only busy that long gets its frame in between.
+  late = setTimeout(() => {
+    late = setTimeout(start, TIMING.FIRST_FRAME_WAIT);
+  }, TIMING.FIRST_FRAME_WAIT);
+  requestAnimationFrame(() => {
+    first = now() ?? null;
+    requestAnimationFrame(start);
+  });
+}
+
+/**
+ * Begins a motion from its first painted frame, with nothing else fading the same content: a pending
+ * page's CSS dim can outlive its class.
+ */
+function begin(
+  element: HTMLElement,
+  frames: Keyframe[],
+  options: KeyframeAnimationOptions,
+): Animation {
+  // WebKit can paint a frame a moment before the start, which would show the view at rest.
+  const motion = element.animate(frames, { ...options, fill: 'backwards' });
   motion.finished?.catch(() => undefined);
+  fromFirstFrame(motion);
   for (const running of element.getAnimations?.() ?? []) {
     if ((running as Partial<CSSTransition>).transitionProperty === 'opacity') running.cancel();
   }
@@ -33,7 +78,8 @@ export function arrive(
 ): Animation | undefined {
   if (staysStill(element)) return undefined;
 
-  const motion = element.animate(
+  return begin(
+    element,
     [
       {
         ...(offset && { transform: `translate${axis}(${offset}px)` }),
@@ -43,7 +89,6 @@ export function arrive(
     ],
     { duration: TIMING.SWIPE_ARRIVAL, easing: 'ease-out' },
   );
-  return alone(element, motion);
 }
 
 /**
@@ -62,7 +107,8 @@ export function step(
 ): Animation | undefined {
   if (staysStill(element)) return undefined;
   const transformOrigin = at ? `${at.x}px ${at.y}px` : 'center';
-  const motion = element.animate(
+  return begin(
+    element,
     [
       {
         transform: `scale(${into ? UI.STEP_INTO_SCALE : UI.STEP_OUT_SCALE})`,
@@ -71,14 +117,8 @@ export function step(
       },
       { transform: 'scale(1)', opacity: 1, transformOrigin },
     ],
-    {
-      duration: TIMING.STEP,
-      easing: 'cubic-bezier(0.33, 1, 0.68, 1)',
-      // WebKit can paint the first frame a moment before the start, which would show it at rest.
-      fill: 'backwards',
-    },
+    { duration: TIMING.STEP, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' },
   );
-  return alone(element, motion);
 }
 
 /** Plays a switch from its button's physical side or fades where there is no direction. */

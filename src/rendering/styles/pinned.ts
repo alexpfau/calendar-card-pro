@@ -19,6 +19,20 @@ export const PINNED_GROUND = css`background-color: var(--calendar-card-pinned-gr
 // prettier-ignore
 export const PINNED_REACH = css`box-shadow: 0 2px var(--calendar-card-pinned-ground, transparent);`;
 
+/**
+ * The ground of what covers rows at rest too, with nothing scrolled: the card's own background, or
+ * the opaque color it is drawn in where that is see-through (surface.ts, groundCovers).
+ */
+// prettier-ignore
+export const OPAQUE_GROUND = css`background: var(--calendar-card-cover-ground, var(--calendar-card-background-color, var(--card-background-color)));`;
+
+/** The pinned ground, switched on. */
+// prettier-ignore
+const GROUND_ON = css`--calendar-card-pinned-ground: var(
+      --calendar-card-ground,
+      var(--calendar-card-background-color, var(--card-background-color))
+    );`;
+
 /** Where it goes on. */
 export const pinnedGroundStyles = css`
   /* ----- Pinned ground -----
@@ -51,9 +65,18 @@ export const pinnedGroundStyles = css`
   .content-container[data-scrolled-beside] .column-grid > .lane-corner,
   .content-container[data-scrolled-beside] .lane-heads > .lane-corner,
   .content-container[data-scrolled-beside] .lane-day > .date-column {
-    --calendar-card-pinned-ground: var(
-      --calendar-card-ground,
-      var(--calendar-card-background-color, var(--card-background-color))
-    );
+    ${GROUND_ON}
+  }
+
+  /* The buttons beside that name go by it too. A rule of its own, since a browser without :has()
+     drops a whole list for it; there they have their ground at rest as well. */
+  .month-under:has(> .month-side .month-days-day[data-pinned]) > .month-foot {
+    ${GROUND_ON}
+  }
+
+  @supports not selector(:has(a)) {
+    .month-foot {
+      ${GROUND_ON}
+    }
   }
 `;

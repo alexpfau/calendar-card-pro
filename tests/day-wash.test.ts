@@ -331,6 +331,13 @@ describe("the day's wash (backlog items 842 and 854)", () => {
         WASH,
         'rgba(128, 128, 128, 0.16)',
       ],
+      // No wash, but the ground of the buttons over the list under a small month: which name scrolls
+      // under them takes :has() to tell, so they have it at rest there too (backlog item 1015).
+      [
+        ['.month-foot'],
+        '--calendar-card-pinned-ground',
+        'var( --calendar-card-ground, var(--calendar-card-background-color, var(--card-background-color)) )',
+      ],
     ]);
     // The scrolling lane date's ground is a color, so the image lies over it whatever its order.
     expect(block('.lane-matrix-scrolls > .lane-day > .date-column')['background-color']).toBe(

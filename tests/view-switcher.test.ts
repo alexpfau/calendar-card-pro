@@ -2133,6 +2133,44 @@ describe('collapsing on a narrow card', () => {
     expect(switcher(card)).toBeNull();
   });
 
+  it.each([
+    ['ltr', 1],
+    ['rtl', -1],
+  ])(
+    'has a pick from its menu slide in from the side its button would be on, reading %s',
+    async (reading, way) => {
+      const played: Array<string | undefined> = [];
+      const original = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
+      Object.defineProperty(Element.prototype, 'animate', {
+        configurable: true,
+        value(this: Element, [from]: Keyframe[]) {
+          if (this.matches('.content-container')) played.push(from.transform as string | undefined);
+          return { cancel: () => {} };
+        },
+      });
+      // A pick draws the reset button, which folds the start group and gives the switcher its room.
+      const card = await mount({ ...REPORTED, toolbar: { ...REPORTED.toolbar, reset: false } });
+      await measure(card, 300);
+      const picks: Array<[string, string[]]> = [];
+      const entries = rows(card).map((row) => row.dataset.view!);
+      const last = 'month';
+      for (const entry of [last, entries[1], entries[1], last, entries[0]]) {
+        pill(card)!.style.direction = reading;
+        await openMenu(card);
+        rows(card)
+          .find((row) => row.dataset.view === entry)!
+          .click();
+        await card.updateComplete;
+        picks.push([entry, played.splice(0) as string[]]);
+      }
+      if (original) Object.defineProperty(Element.prototype, 'animate', original);
+      else Reflect.deleteProperty(Element.prototype, 'animate');
+      const later = [`translateX(${20 * way}px)`];
+      const earlier = [`translateX(${-20 * way}px)`];
+      expect(picks.map(([, from]) => from)).toEqual([later, earlier, [], later, earlier]);
+    },
+  );
+
   it('names the switcher in either form, and the button by the view it holds', async () => {
     const card = await mount(REPORTED);
     await measure(card, 396);
