@@ -276,6 +276,26 @@ describe('a phone', () => {
     expect(runs(card)).toBe(true);
   });
 
+  it('is asked for by a card on the page alone, and is right again on one that comes back', async () => {
+    const card = await mount();
+    const added = vi.spyOn(window, 'addEventListener');
+    const removed = vi.spyOn(window, 'removeEventListener');
+    const heard = (spy: typeof added | typeof removed) =>
+      spy.mock.calls.filter(([type]) => type === 'resize').length;
+    card.requestUpdate();
+    card.remove();
+    await card.updateComplete;
+    expect(heard(removed) - heard(added)).toBe(1);
+    widen(390);
+    document.body.append(card);
+    await settle(card, 20);
+    expect(runs(card)).toBe(false);
+    widen(1000);
+    await settle(card, 20);
+    expect(runs(card)).toBe(true);
+    vi.restoreAllMocks();
+  });
+
   it('scrolls on at full size, with no page behind it', async () => {
     widen(390);
     const card = await mount({}, (made) => (made.overlayFrame = { close: () => {}, hidden: [] }));

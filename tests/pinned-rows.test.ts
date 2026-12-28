@@ -357,12 +357,12 @@ describe('the rows pinned in the other layouts (backlog item 402)', () => {
 
     const list = await mount({ view: 'list', card_height: '300px' }, '.event');
     expect(list.shadowRoot!.querySelector('[data-pinned]')).toBeNull();
-    // The area's fade alone (`edge-fade.ts`).
+    // The area's fade (`edge-fade.ts`), and the days it scrolls on through (`month-days.ts`).
     expect(
       RecordingResizeObserver.instances.filter(
         (observer) => observer.observed.includes(areaOf(list)) && !observer.disconnected,
       ),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
   });
 
   it('keeps what scrolls into view clear of the strip pinned at the area’s start', async () => {
