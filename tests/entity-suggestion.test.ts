@@ -50,7 +50,7 @@ const agenda = {
     show_location: false,
     show_month: false,
     tap_action: { action: 'overlay' },
-    agenda: { mode: 'column_list' },
+    agenda: { mode: 'column_list', scroll: 'off' },
   },
 };
 const tomorrow = {

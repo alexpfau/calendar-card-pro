@@ -47,11 +47,12 @@ tap_action:
   action: overlay
 agenda:
   mode: column_list
+  scroll: 'off'
 ```
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_1_basic_native.png" alt="Basic Configuration" width="600">
 
-It is plainer than what the editor starts with, which has a toolbar too. A tap on an event opens it, and a tap anywhere else on the card, a date included, opens it [full size](/features/actions#opening-the-card-full-size), on the week ahead. On a wide card, `mode: column_list` lets the days run on in a [second column](/features/column-list).
+It is plainer than what the editor starts with, which has a toolbar too. A tap on an event opens it, and a tap anywhere else on the card, a date included, opens it [full size](/features/actions#opening-the-card-full-size), on the week ahead. On a wide card, `mode: column_list` lets the days run on in a [second column](/features/column-list). `scroll: 'off'` ends the card with its three days, however tall those are. Without it, the card has [a height by itself](/features/layout-appearance#without-a-height) and scrolls on.
 
 The calendar is under a [profile](/features/people), which says whose it is. Give it a `name`, a `color` or a `person`, and add a profile for everybody else. `config_version: 8` says how the card reads its YAML, so [keep it on every card](/reference/configuration#why-every-card-says-8).
 

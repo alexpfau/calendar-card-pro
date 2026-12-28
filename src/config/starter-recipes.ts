@@ -5,8 +5,9 @@ export function simpleAgenda() {
     show_location: false,
     show_month: false,
     tap_action: { action: 'overlay' },
-    // As many columns as it has the width for; List itself keeps one.
-    agenda: { mode: 'column_list' },
+    // As many columns as it has the width for; List itself keeps one. It ends with its three days, which
+    // is as tall as it gets.
+    agenda: { mode: 'column_list', scroll: 'off' },
   };
 }
 

@@ -268,6 +268,7 @@ tap_action:
   action: overlay
 agenda:
   mode: column_list
+  scroll: 'off'
 ```
 
 Swap `calendar.family` for one of your own `calendar.*` entities and you have a working card. The
