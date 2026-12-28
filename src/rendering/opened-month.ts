@@ -31,8 +31,15 @@ import * as Logger from '../utils/logger';
 import * as Paging from '../utils/paging';
 import { focusOn, guardPress } from '../utils/press-focus';
 
-/** What says that somebody goes on in the card. */
-const GOES_ON = ['pointerdown', 'wheel', 'keydown'];
+/** What says that somebody goes on. */
+const GOES_ON = ['pointerdown', 'touchmove', 'wheel', 'keydown'];
+
+/** How far an element reaches out of a box that scrolls, up or down. */
+function outside(box: Element, element: Element): number {
+  const [port, own] = [box.getBoundingClientRect(), element.getBoundingClientRect()];
+  if (own.top < port.top) return own.top - port.top;
+  return Math.max(0, Math.min(own.bottom - port.bottom, own.top - port.top));
+}
 
 /** What a visited month asks of the card. */
 export interface OpenedMonthHost extends OwedStepHost {
@@ -60,16 +67,16 @@ export interface OpenedMonthHost extends OwedStepHost {
   setViewChoice(choice: Types.EffectiveView | null): void;
   /** Whether the year is drawn once more before it stands where it stays. */
   yearDrawsAgain(): boolean;
-  /** Whether the year goes back to its place by itself, as a list of dates does by its rows. */
-  yearKeepsPlace(): boolean;
+  /** Whether the year is a list of dates, which goes back to its place by itself. */
+  yearDrawsDates(): boolean;
   /** Whether a month's name may still come into the year, a list of dates that waits for a calendar. */
   yearLoadsDates(): boolean;
   /** What the switcher calls Year. */
   yearName(): string;
   /** The name of a month in the year drawn, which opens it. */
   yearNameOf(first: Date): HTMLElement | undefined;
-  /** Has the year shown with a month in view. */
-  yearToMonth(first: Date): void;
+  /** Has the year shown with a month in view, or as it stood where none is given. */
+  yearFromMonth(first: Date | undefined): void;
 }
 
 /** One card's visited month. */
@@ -213,7 +220,7 @@ export class OpenedMonthController {
     this._putBack();
     this._pages.sayDates();
     this._pages.goToPage(page === null ? null : Paging.pageStart(page));
-    if (!stands) this._host.yearToMonth(shown);
+    this._host.yearFromMonth(stands ? undefined : shown);
     this._focus = { first: shown, ring: keyboard, ...(stands && { at: { top, left } }) };
     this._step.askStep(false, null);
     this._guard(keyboard);
@@ -339,12 +346,16 @@ export class OpenedMonthController {
     }
     this._forgetFocus();
     // A list of dates went back by its rows, which may stand elsewhere by now.
-    const isPlaced = this._host.yearKeepsPlace();
+    const isPlaced = this._host.yearDrawsDates();
     if (at && !isPlaced) {
       area.scrollTop = at.top;
       area.scrollLeft = at.left;
     }
-    if (name && (!at || isPlaced)) name.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+    // The page moves as the step back is taken and never for an answer that comes later.
+    if (name && meanwhile !== undefined) area.scrollTop += outside(area, name);
+    else if (name && (!at || isPlaced)) {
+      name.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+    }
     focusOn(name ?? this._instead, focus.ring);
     this._cameFrom = name ? this._step.settleAround(name) : null;
     this._step.stepDrawn();
@@ -361,14 +372,19 @@ export class OpenedMonthController {
     return those.find((each) => each) ?? null;
   }
 
-  /** Lets the name go without focus once somebody presses, scrolls or types in the card. */
+  /** Lets the name go without focus once somebody presses, scrolls or types, on the card or beside it. */
   private _hearOn(): void {
-    const root = this._host.renderRoot();
     const goOn = () => this._forgetFocus();
     const options = { capture: true, passive: true };
-    for (const each of GOES_ON) root?.addEventListener(each, goOn, options);
+    for (const each of GOES_ON) window.addEventListener(each, goOn, options);
+    // By the scroll bar too, but not as the page gives way to a year still empty, which it does first.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => document.addEventListener('scroll', goOn, options));
+    });
     this._unheard = () => {
-      for (const each of GOES_ON) root?.removeEventListener(each, goOn, options);
+      cancelAnimationFrame(frame);
+      for (const each of GOES_ON) window.removeEventListener(each, goOn, options);
+      document.removeEventListener('scroll', goOn, options);
     };
   }
 

@@ -366,21 +366,16 @@ export class YearController {
   /**
    * The same on the way back from a month.
    *
-   * @param first - Any day of the month
+   * @param first - Any day of the month, or undefined where the year stands as it did
    */
-  yearToMonth(first: Date): void {
-    if (this._view) this._view.showMonth(first);
-    else this._toDay = first;
+  yearFromMonth(first: Date | undefined): void {
+    if (this._view) this._view.comesBack(first);
+    else if (first) this._toDay = first;
   }
 
   /** Whether a month's name may still come into the year drawn, which is a list of dates. */
   get yearLoadsDates(): boolean {
     return this._shown && this._view?.loadsDates === true;
-  }
-
-  /** Whether the year drawn goes back to its place by itself. */
-  get yearKeepsPlace(): boolean {
-    return this._view?.keepsPlace === true;
   }
 
   /**

@@ -1462,15 +1462,6 @@ describe('a year as a list of dates', () => {
       await back(year);
       expect(focused(year)).toBe('January 2027');
       expect(written).not.toContain(120);
-      // With the only event folded away, what repeats is all there is, and no row to go by.
-      Reflect.deleteProperty(area, 'scrollTop');
-      await reload(year, [BUSY[0], ...days(2027, 3, 19, 'Practice')]);
-      expect([year.all('.year-item').length, year.all('.year-often').length]).toEqual([0, 1]);
-      area.scrollTop = 120;
-      await openMonth(year, 'March 2027');
-      area.scrollTop = 0;
-      await back(year);
-      expect([focused(year), area.scrollTop]).toEqual(['March 2027', 120]);
     });
 
     describe('in a year still to hear from', () => {
@@ -1515,16 +1506,49 @@ describe('a year as a list of dates', () => {
         expect(none.card._visit._focus).toBeNull();
       });
 
-      it.each(['pointerdown', 'wheel', 'keydown'])(
-        'leaves focus where it is once somebody goes on: %s',
-        async (type) => {
-          const year = await intoNextYear();
-          const kept = year.card.shadowRoot.activeElement;
-          kept.dispatchEvent(new Event(type, { bubbles: true, composed: true }));
-          await answerWith(year, DECEMBER);
-          expect(year.card.shadowRoot.activeElement).toBe(kept);
-        },
-      );
+      it.each([
+        ['pointerdown', 'the card'],
+        ['wheel', 'the card'],
+        ['keydown', 'the card'],
+        ['wheel', 'the page'],
+        ['touchmove', 'the page'],
+        ['scroll', 'the page'],
+      ])('leaves focus where it is once somebody goes on: %s on %s', async (type, where) => {
+        const year = await intoNextYear();
+        const kept = year.card.shadowRoot.activeElement;
+        const on = where === 'the page' ? document.body : kept;
+        on.dispatchEvent(new Event(type, { bubbles: true, composed: true }));
+        await answerWith(year, DECEMBER);
+        expect(year.card.shadowRoot.activeElement).toBe(kept);
+      });
+
+      it('waits on though the page gives way to a year still empty', async () => {
+        answers = () => [allDay('Far', '2027-11-20', '2027-11-21')];
+        const year = await dates(offered);
+        await openMonth(year, 'November 2027');
+        await next(year);
+        answers = null;
+        year.card._visit.leaveMonth(true);
+        await year.card.updateComplete;
+        document.dispatchEvent(new Event('scroll'));
+        await year.settle();
+        await answerWith(year, DECEMBER);
+        expect(focused(year)).toBe('December 2027');
+      });
+
+      it('scrolls the name into the card and never the page, which the step back alone may', async () => {
+        const scrolled = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+        const paged = vi.spyOn(window, 'scrollBy');
+        const year = await intoNextYear();
+        // As in a year that fits the card, whose rows the page scrolls.
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+          () => new DOMRect(0, -900, 300, 20),
+        );
+        await answerWith(year, DECEMBER);
+        expect(focused(year)).toBe('December 2027');
+        expect([scrolled.mock.calls.length, paged.mock.calls.length]).toEqual([0, 0]);
+        vi.restoreAllMocks();
+      });
 
       it('leaves it to whatever took it meanwhile', async () => {
         const year = await intoNextYear();

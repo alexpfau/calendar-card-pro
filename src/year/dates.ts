@@ -97,6 +97,8 @@ interface Place {
   readonly rows: ReadonlyArray<string>;
   readonly at: number;
   readonly top: number;
+  /** The month that stood there instead, where the list had no row. */
+  readonly month?: string;
   /** What scrolled it, and where on the screen that began. */
   readonly scroller: Element | Window | undefined;
   readonly port: number;
@@ -149,6 +151,12 @@ const MONTH = '.year-dates-month';
 const NAME = '.year-dates-open';
 
 const monthOf = (day: Date): string => monthKey({ year: Zone.year(day), month: Zone.month(day) });
+
+/** The first day of a month, from what tells it from the others. */
+const firstOf = (month: string): Date => {
+  const [year, at] = month.split('-').map(Number);
+  return Zone.at(year, at - 1, 1);
+};
 
 /** Where a month comes among the others, from what tells it from them. */
 const orderOf = (month: string): number => {
@@ -207,6 +215,11 @@ export class YearDates {
   private _to: Date | undefined;
   /** Whether it is its month that was asked for, whose name leads whatever is under it. */
   private _byMonth = false;
+  /**
+   * The way back from a month: `step` until it is first drawn, which may move the page, then `late` until
+   * every calendar has answered. The page stays then: its reader may be somewhere else on it.
+   */
+  private _comes: 'step' | 'late' | undefined;
   /** Whether that may scroll the page, where nothing in the card scrolls the list. */
   private _movesPage = true;
   private _place: Place | undefined;
@@ -256,6 +269,11 @@ export class YearDates {
     this._byMonth = true;
   }
 
+  /** Somebody comes back from a month. */
+  comesBack(): void {
+    this._comes = 'step';
+  }
+
   /**
    * The day being read, for the year's other forms to go on from.
    *
@@ -264,6 +282,7 @@ export class YearDates {
   dayInView(): Date | undefined {
     // As last read, since a card that takes another form is another width already.
     const place = this._place;
+    if (place?.month !== undefined) return firstOf(place.month);
     const key = place?.rows[place.at];
     for (const month of this._worked?.list.months ?? []) {
       const row = month.rows.find((each) => this._keyOf(month, each) === key);
@@ -341,11 +360,6 @@ export class YearDates {
     return this._loading;
   }
 
-  /** Whether there is a row for the list to keep its place by. */
-  get hasRows(): boolean {
-    return this._rows().length > 0;
-  }
-
   /** The day the list was brought to last. */
   get asked(): Date | undefined {
     return this._to;
@@ -375,10 +389,7 @@ export class YearDates {
   /** The day of the row that has focus, or the first of the month whose name has it. */
   get heldDay(): Date | undefined {
     const name = this._held?.name;
-    if (name !== undefined) {
-      const [year, month] = name.split('-').map(Number);
-      return Zone.at(year, month - 1, 1);
-    }
+    if (name !== undefined) return firstOf(name);
     const key = this._held?.rows[this._held.at];
     return key === undefined ? undefined : this._dayRows().find((each) => each.key === key)?.day;
   }
@@ -437,7 +448,7 @@ export class YearDates {
     clearTimeout(this._tick);
     this._endBlur();
     this._watch(undefined);
-    this._held = undefined;
+    this._held = this._comes = undefined;
     this.forget();
   }
 
@@ -830,6 +841,7 @@ export class YearDates {
   updated(): void {
     const list = this._list;
     if (list) this._settle(list);
+    if (this._comes) this._comes = this._loading ? 'late' : undefined;
     this.keepFocus();
   }
 
@@ -852,6 +864,8 @@ export class YearDates {
       // Another layout, or a day opened over the year, left the events area where it was read.
       if (this._place) this._restore();
       else this._area.scrollTop = 0;
+    } else if (isBack && this._comes === 'late') {
+      // On the page the place is one from before.
     } else if (this._keeps || list.offsetWidth !== this._width) this._restore();
     this._keeps = this._back = false;
     this._remember();
@@ -933,7 +947,7 @@ export class YearDates {
       return;
     }
     if (!area) {
-      if (!this._movesPage) return;
+      if (!this._movesPage || this._comes === 'late') return;
       const { top, bottom } = row.getBoundingClientRect();
       // Nor for a row that is in sight already.
       if (!settled || (top >= PAGE_TOP && bottom <= window.innerHeight)) return;
@@ -975,14 +989,17 @@ export class YearDates {
     if (!this._isRead) this._put = this._position;
   }
 
-  /** The row being read: the one with focus where it is in view, else the first wholly in view. */
+  /**
+   * The row being read: the one with focus where it is in view, else the first wholly in view. Where all
+   * the list has is what repeats, the month being read.
+   */
   private _read(): Place | undefined {
     const list = this._list;
     const rows = this._rows(list);
     const line = this._portTop() + this.pinned;
     // At its top the list stays there, whatever comes in above its first row.
-    if (!list || rows.length === 0 || list.getBoundingClientRect().top >= this._portTop())
-      return undefined;
+    if (!list || list.getBoundingClientRect().top >= this._portTop()) return undefined;
+    if (rows.length === 0) return this._readMonth(list);
     const topOf = (at: number) => rows[at].getBoundingClientRect().top;
     let at = rows.length - 1;
     for (let from = 0, to = at; from <= to;) {
@@ -1005,16 +1022,29 @@ export class YearDates {
     };
   }
 
+  /** The first month that begins in view, else the last one that began before. */
+  private _readMonth(list: HTMLElement): Place | undefined {
+    const port = this._portTop();
+    // Of the month and not of its name, which stays at the top while the rest passes under it.
+    const those = [...list.querySelectorAll<MonthElement>(MONTH)].map((each) => ({
+      month: each.calendarCardYearMonth!,
+      top: each.getBoundingClientRect().top - port,
+    }));
+    const read = those.find(({ top }) => top >= -1) ?? those[those.length - 1];
+    return read && { rows: [], at: 0, ...read, scroller: this._scroller, port };
+  }
+
   private _remember(): void {
     this._place = this._read();
     this._width = this._list?.offsetWidth ?? 0;
   }
 
-  /** Puts the row that was being read back where it stood, or the nearest one that is left. */
+  /** Puts the row, or the month, that was being read back where it stood, or the nearest one that is left. */
   private _restore(): void {
     const place = this._place;
     if (!place) return;
-    const row = nearest(place, this._byKey());
+    const row =
+      place.month === undefined ? nearest(place, this._byKey()) : this._monthNear(place.month);
     // A list that grew past the card's height scrolls in it from here on, and no more on the page.
     const port = place.scroller === this._scroller ? this._portTop() : place.port;
     if (row) this._scrollBy(row.getBoundingClientRect().top - port - place.top);
