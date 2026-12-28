@@ -1267,8 +1267,15 @@ export function removeMarkup(text: string): string {
   return kept + text.slice(copied);
 }
 
+/** An `&` that begins no character reference: none with its semicolon follows. */
+const BARE_AMPERSAND = /&(?!(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);)/gi;
+
 /**
  * Strip HTML tags and decode HTML entities from a string, returning plain text
+ *
+ * Only a reference with its semicolon is decoded. A browser also decodes some hundred names
+ * without one, `&copy` and `&reg` among them, and in text even before a `=`, so an address with
+ * `?id=2&copy=1` read `?id=2©=1` and opened another page.
  *
  * @param text - Raw text as the calendar delivered it
  * @returns The same text with markup removed and character references decoded
@@ -1276,7 +1283,7 @@ export function removeMarkup(text: string): string {
 export function stripHtmlTags(text: string): string {
   if (!text) return '';
   const textarea = document.createElement('textarea');
-  textarea.innerHTML = removeMarkup(text);
+  textarea.innerHTML = removeMarkup(text).replace(BARE_AMPERSAND, '&amp;');
   return textarea.value.trim();
 }
 
