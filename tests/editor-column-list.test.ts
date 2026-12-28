@@ -144,13 +144,26 @@ describe('what it takes from List', () => {
     expect(factsOf(editor, GAP)).toEqual(['Set for Column List · same as List']);
   });
 
-  it('is said on List’s pages, while viewers can have it', async () => {
-    const helpOf = async (more: Raw, mode: string) =>
-      text((await topic(card({ ...agenda, ...more }), 'size_spacing', mode)).shadowRoot!);
+  it('is said on List’s pages, wherever the card can be drawn in it', async () => {
+    const helpOf = async (more: Raw, mode: string, root: Raw = {}) =>
+      text((await topic(card({ ...agenda, ...more }, root), 'size_spacing', mode)).shadowRoot!);
     const both = 'applies in List, and in Column List where that has no value of its own.';
     expect(await helpOf({}, 'list')).toContain(both);
     expect(await helpOf({}, 'column_list')).toContain('applies in Column List alone.');
-    expect(await helpOf({ modes: ['list', 'summary'] }, 'list')).toContain('in List alone.');
+    const without = { modes: ['list', 'summary'] };
+    expect(await helpOf(without, 'list')).toContain('in List alone.');
+    // A narrow card and full size draw it by List's values too, whatever the card itself offers.
+    const narrow = { view: 'agenda', mode: 'column_list', below: 900 };
+    expect(await helpOf(without, 'list', { narrow })).toContain(both);
+    expect(await helpOf(without, 'list', { narrow: { ...narrow, mode: 'summary' } })).toContain(
+      'in List alone.',
+    );
+    const full = (modes: string[]) => ({
+      overlay: { view: 'agenda', agenda: { mode: modes[0], modes } },
+    });
+    expect(await helpOf(without, 'list', full(['column_list']))).toContain(both);
+    expect(await helpOf({}, 'list', full(['list']))).toContain(both);
+    expect(await helpOf(without, 'list', full(['list']))).toContain('in List alone.');
   });
 
   it('is none of its lanes', async () => {

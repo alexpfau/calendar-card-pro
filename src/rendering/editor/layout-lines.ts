@@ -326,7 +326,8 @@ export function homeMode(raw: Raw, drawn?: Mode): Mode | undefined {
 }
 
 /**
- * The mode a viewer can have the card in that takes this one's values, as Column List takes List's.
+ * The mode that takes this one's values wherever the card can be drawn in it, as Column List takes List's:
+ * the card itself, a narrow one with a start of its own, or full size.
  *
  * @param raw - The working form as stored
  * @param place - The mode
@@ -334,10 +335,12 @@ export function homeMode(raw: Raw, drawn?: Mode): Mode | undefined {
  */
 export function takerOf(raw: Raw, { layout, mode }: Place): Place | undefined {
   const { modes } = LAYOUTS[layout] as { readonly modes: Readonly<Record<string, ModeDef>> };
-  const taker = layoutModes(block(raw[HELD]), layout).offered.find(
-    (each) => modes[each].like === mode,
-  );
-  return taker && { layout, mode: taker };
+  const taker = modesOf(layout).find((each) => modes[each].like === mode);
+  if (taker === undefined) return undefined;
+  const yaml = toLayouts(raw);
+  const surfaces = [() => yaml, () => narrowStart(yaml).config, () => composeFullSize(yaml)];
+  const isDrawn = surfaces.some((of) => layoutModes(of(), layout).offered.includes(taker));
+  return isDrawn ? { layout, mode: taker } : undefined;
 }
 
 /** The modes of Month in the word its page keeps for each, which names it (`month.start.option`). */
