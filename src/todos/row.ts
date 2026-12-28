@@ -26,6 +26,7 @@ import { ringMarks } from './ring';
 import { beginPress, endPress, isRowsClick } from './row-body';
 import type { Session } from './session';
 import { dueText } from './text';
+import { SLIDES, followTitleLine } from './title-line';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 
 /** What a row does when pressed, and where its ids start. */
@@ -306,6 +307,8 @@ export function rowTemplate(
       data-key=${row.key}
       aria-busy=${busy ? 'true' : nothing}
       style="--calendar-card-todo-ring:${list.ring}"
+      @pointerenter=${options.info ? followTitleLine : nothing}
+      @focusin=${options.info ? followTitleLine : nothing}
       @focusout=${options.info ? stillOnBlur : nothing}
     >
       ${
@@ -351,6 +354,8 @@ export function rowTemplate(
       data-key=${row.key}
       aria-busy=${busy ? 'true' : nothing}
       style="--calendar-card-todo-ring:${list.ring}"
+      @pointerenter=${options.info ? followTitleLine : nothing}
+      @focusin=${options.info ? followTitleLine : nothing}
       @focusout=${options.info ? stillOnBlur : nothing}
     >
       <button
@@ -372,6 +377,8 @@ export function rowTemplate(
     data-key=${row.key}
     aria-busy=${busy ? 'true' : nothing}
     style="--calendar-card-todo-ring:${list.ring}"
+    @pointerenter=${options.info ? followTitleLine : nothing}
+    @focusin=${options.info ? followTitleLine : nothing}
     @focusout=${options.info ? stillOnBlur : nothing}
   >
     <label class="todo-check"
@@ -403,9 +410,6 @@ export function rowTemplate(
  * A mouse at rest does not move at all; a hand meaning to move travels more than this in one event.
  */
 const HOLD_SLOP = 4;
-
-/** Where a row's faces slide aside for its (i), as the stylesheet asks. */
-const SLIDES = '(hover: hover) and (pointer: fine)';
 
 /**
  * Holds a row's (i) out of the pointer's reach while a pointer that came onto the row's faces from

@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { declarations } from './helpers/css-declarations';
 import { type SummaryLayout, layOutSummary } from './helpers/summary-geometry';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
@@ -14,6 +15,7 @@ import type * as Types from '../src/config/types';
 import { DAY_PANEL_TAG, type DayPanelParams } from '../src/rendering/day-panel';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import type { SearchPanelParams } from '../src/rendering/search-panel';
+import { cardStyles } from '../src/rendering/styles';
 import * as EventUtils from '../src/utils/events';
 import * as SummaryFit from '../src/utils/summary-fit';
 import * as Loader from '../src/utils/todos-loader';
@@ -872,6 +874,34 @@ describe('a Summary’s days', () => {
     expect(drawn(card, 9)).toHaveLength(2);
     await resize(card, 400);
     expect(all(card, '[data-bare], [data-stacked]')).toEqual([]);
+  });
+
+  it.each([
+    ['rules', {}, ['.separator', '.month-separator']],
+    ['rules and a week’s number', { show_week_numbers: 'iso' }, ['.separator', '.week-row-table']],
+  ])('begin where their %s do, with the date above their items', async (_, weeks, lines) => {
+    const card = await mount({ ...EVERY, day_separator_width: '1px', ...weeks });
+    const START = /^(?:margin|padding)-inline(?:-start)?$/;
+    const insets = declarations(cardStyles.cssText).filter(({ property }) => START.test(property));
+    await resize(card, 160);
+    expect(all(card, '.summary-day[data-stacked]')).toHaveLength(7);
+    // A copy, as happy-dom goes on answering for a drawn cell as before its date moved.
+    const days = all(card, '.content-container')[0].cloneNode(true) as HTMLElement;
+    /** Where the last rule that reaches each of them has it start, a day's those of this form alone. */
+    const starts = (selector: string) => [
+      ...new Set(
+        [...days.querySelectorAll(selector)].map((element) => {
+          const isDay = element.matches('td');
+          const reaches = (rule: string) =>
+            element.matches(rule) && (!isDay || rule.includes('[data-stacked]'));
+          const own = insets.filter(({ selectors }) => selectors.some(reaches));
+          return own.pop()?.value.split(' ')[0];
+        }),
+      ),
+    ];
+    for (const each of [...lines, '.summary-day .date-column', '.summary-day .summary-cell']) {
+      expect(starts(each), each).toEqual(['8px']);
+    }
   });
 });
 

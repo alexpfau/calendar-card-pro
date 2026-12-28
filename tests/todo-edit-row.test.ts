@@ -1106,6 +1106,60 @@ describe('a web address in a to-do’s notes', () => {
     expect(plain.querySelector('.todo-body')!.localName).toBe('button');
   });
 
+  it('fades beside the (i) on its title’s line alone, wherever that moves under the focus', async () => {
+    const { at, card } = await linked();
+    const media = vi.spyOn(window, 'matchMedia');
+    media.mockReturnValue({ matches: true } as MediaQueryList);
+    const told = new Map<Element, () => void>();
+    const Real = window.ResizeObserver;
+    window.ResizeObserver = class {
+      constructor(private readonly _told: () => void) {}
+      observe(element: Element) {
+        told.set(element, this._told);
+      }
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    let end = 0;
+    const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+    rects.mockImplementation(function (this: Element) {
+      return new DOMRect(0, 0, 100, this.matches('.todo-title') ? end : 44);
+    });
+    onTestFinished(() => {
+      media.mockRestore();
+      rects.mockRestore();
+      window.ResizeObserver = Real;
+    });
+    const body = (uid: string) =>
+      row(card, CHORES, uid)!.querySelector<HTMLElement>('.todo-body, .todo-press')!;
+    const laidOut = (uid: string, at: number) => {
+      end = at;
+      told.get(row(card, CHORES, uid)!.querySelector('.todo-title')!)?.();
+      return row(card, CHORES, uid)!
+        .querySelector<HTMLElement>('.todo-body')!
+        .style.getPropertyValue('--todo-fade-until');
+    };
+    // One without notes gets them, then a link among them, the focus resting on it.
+    body('d1').focus();
+    expect(laidOut('d1', 30)).toBe('30px');
+    for (const [description, height] of [
+      ['Use the side entrance', 23],
+      [`See ${HREF}`, 24],
+    ] as const) {
+      at.fake.push(CHORES, [pushed('d1', 'Dust the shelves', { description })]);
+      await settle([card]);
+      expect(laidOut('d1', height), description).toBe(`${height}px`);
+    }
+    // Escape gives the focus back while the row still closes, and its title moves on.
+    at.fake.push(CHORES, [pushed('d1', 'Dust the shelves')]);
+    await settle([card]);
+    await tap(card, body('d1'));
+    await key(card, editRow(card)!.querySelector('textarea')!, 'Escape');
+    expect(card.shadowRoot!.activeElement).toBe(body('d1'));
+    expect(laidOut('d1', 20)).toBe('20px');
+    expect(laidOut('d1', 30)).toBe('30px');
+  });
+
   it('takes a press for itself, while one beside it edits the row, its notes as text', async () => {
     const { at, card } = await linked();
     const drawn = () => row(card, CHORES, 'p1')!;
