@@ -150,9 +150,10 @@ describe('Layout panel structure', () => {
       'Opens In',
       'Viewers Can Pick',
       'Viewers Can Turn Lanes On & Off',
+      // Before the hours' block, being no field of it; the page draws it after them.
+      'Go to the Next Day',
       'First Hour',
       'Last Hour',
-      'Go to the Next Day',
       'Grid Lines Every',
       'Height Per Hour',
       'Hour Label Width',
