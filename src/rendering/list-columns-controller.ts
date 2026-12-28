@@ -53,9 +53,6 @@ import { textLengthIn } from '../utils/text-zoom';
  */
 const START = 8;
 
-/** The room a focus ring takes at a column's end. */
-const RING = 4;
-
 /** How much less than the calendar's the width is that the columns count for (`_write`). */
 const LESS = 48;
 
@@ -434,7 +431,7 @@ export class ListColumnsController {
     const { width, inView } = this._onTrack?.size ?? this._layout!;
     const step = width + Columns.COLUMN_GAP;
     const after = (this._area?.clientWidth ?? 0) - START - inView * step + Columns.COLUMN_GAP;
-    return { lead: START, trailFocused: Math.max(0, after - RING) };
+    return { lead: START, trailFocused: Math.max(0, after) };
   }
 
   //---------------------------------------------------------------------------
