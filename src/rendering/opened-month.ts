@@ -113,6 +113,7 @@ export class OpenedMonthController {
     showAgain: () => {
       if (!this._behind && this._last && this._host.layoutView() === 'year') {
         this._open(this._last, false, this._cameFrom);
+        this._host.drawAhead();
       }
     },
     hide: () => {
@@ -139,7 +140,9 @@ export class OpenedMonthController {
   openMonth(first: Date, keyboard: boolean, from?: HTMLElement): void {
     if (this._host.isBeingEdited() || this._behind) return;
     this._open(first, keyboard, from ? this._host.stepPlace(from) : null);
+    // First, so that Back leads to the year whatever becomes of the drawing.
     void dayHistory.opened(this._inHistory);
+    this._host.drawAhead();
   }
 
   private _open(first: Date, keyboard: boolean, at: StepPlace | null): void {
@@ -164,7 +167,6 @@ export class OpenedMonthController {
     );
     this._pages.sayDates();
     this._pages.goToDay(first);
-    this._host.drawAhead();
     this._behind.opened = this._pages.pageRequested;
     this._month.takeFocusOn(first);
     hearEscape(this._opened);

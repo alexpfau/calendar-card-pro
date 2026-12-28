@@ -676,11 +676,8 @@ class CalendarCardPro extends LitElement {
   /** Whether the page shown lacks a calendar still to answer. */
   private _pagePartial = false;
 
-  /**
-   * Whether the page shown is drawn with what another view holds of it while its own events are on
-   * their way (`_drawAhead`), and whether that is all there is of it; null where they came.
-   */
-  private _pageAhead: { readonly isWhole: boolean } | null = null;
+  /** Whether the page shown is drawn with what another view holds of it, its own events still on their way (`_drawAhead`). */
+  private _pageAhead = false;
 
   /**
    * The calendars a cold load is still waiting for, and the request it belongs to; null while no
@@ -2368,7 +2365,7 @@ class CalendarCardPro extends LitElement {
       yearDrawsAgain: () => this._year.yearDrawsAgain,
       playStep: (into, at, stood) => this._swipe.playStep(into, at, stood),
       drawAhead: () => this._drawAhead(),
-      pageAhead: () => this._pageAhead !== null,
+      pageAhead: () => this._pageAhead,
       stepPlace: (element) => this._swipe.stepPlace(element),
       measureAgain: () => this.requestUpdate(),
       atRest: (run) => this._swipe.atRest(run),
@@ -3846,7 +3843,7 @@ class CalendarCardPro extends LitElement {
    * day has none. A failed calendar the filter or its conditions hide takes nothing from a day.
    */
   private get _emptyDays(): MonthRender.EmptyDays {
-    if (this._pageAhead?.isWhole === false) return 'unknown';
+    if (this._pageAhead) return 'unknown';
     if (this._failedEntities.length === 0 || this._shownFailures.length === 0) return 'known';
     if (!this._shownCalendarAnswered()) return 'unknown';
     const hidden = this._addEventHiddenIds;
@@ -12025,7 +12022,7 @@ class CalendarCardPro extends LitElement {
       this._failureCountHint += 1;
       this._setFailures(EventUtils.calendarEntityIds(config.entities));
       this._pagePartial = false;
-      this._pageAhead = null;
+      this._pageAhead = false;
       this.isLoading = false;
       this.isInitialLoad = false;
       this._scheduleRefresh(
@@ -12060,7 +12057,7 @@ class CalendarCardPro extends LitElement {
 
     this.events = [...(result.events ?? [])];
     this._pagePartial = false;
-    this._pageAhead = null;
+    this._pageAhead = false;
     this._eventsInstanceId = instanceId;
     this._pages.pageShown = page;
     this._recordLoadedWindow(loaded);
@@ -12236,7 +12233,7 @@ class CalendarCardPro extends LitElement {
     readonly instanceId: string;
     readonly page: string | null;
   }): void {
-    if (page !== this._pages.pageShown) this._pageAhead = null;
+    if (page !== this._pages.pageShown) this._pageAhead = false;
     this.events = [...partial.events];
     this._pagePartial = true;
     this._drawnRaw = partial.raw ?? [];
@@ -12250,8 +12247,8 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Draws the page asked for at once, where its events are still on their way: for whoever comes from
-   * Year, who never saw the page Month was on. It holds what the year does, which is every event of
-   * the months it loaded, and its days say nothing of being empty where that may not be all.
+   * Year, who never saw the page Month was on. It holds what the year does, and says of no day that it
+   * is empty before its own events are in.
    */
   private _drawAhead(): void {
     const page = this._pages.pageRequested;
@@ -12259,7 +12256,7 @@ class CalendarCardPro extends LitElement {
     if (!hass || page === this._pages.pageShown) return;
     const loaded = this._pages.loadConfigForPage(page);
     const { start, days } = this._pages.loadWindow();
-    const { raw, isWhole } = this._year.yearHolds(start, Dates.addDays(start, days));
+    const raw = this._year.yearHolds(start, Dates.addDays(start, days));
     const now = Date.now();
     const none = {
       events: [],
@@ -12275,7 +12272,7 @@ class CalendarCardPro extends LitElement {
       page,
     });
     this._recordLoadedWindow(loaded);
-    this._pageAhead = { isWhole };
+    this._pageAhead = true;
   }
 
   /**

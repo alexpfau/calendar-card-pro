@@ -1471,6 +1471,21 @@ describe('the seams’ stylesheet', () => {
     );
   });
 
+  it('takes the dot’s halo out of the keyboard’s ring on the switcher, where the two meet', () => {
+    const halo = seams.filter(
+      (decl) =>
+        decl.property === 'box-shadow' && /overdue:focus-visible/.test(decl.selectors.join()),
+    );
+    // Not in forced colors, whose thin edge is what sets the dot apart there.
+    expect(halo.map((decl) => [decl.at, decl.selectors, decl.value])).toEqual([
+      [
+        ['@media (forced-colors: none)'],
+        ['.view-switcher-segment.overdue:focus-visible::after'],
+        'none',
+      ],
+    ]);
+  });
+
   it('says a pressed to-do control and the overdue dot in forced colors, where fills are dropped', () => {
     // The controls whose pressed state is a fill alone, the split's layout pill among them (backlog
     // item 713), and the dot that is one, in either sheet.

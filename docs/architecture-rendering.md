@@ -563,6 +563,9 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
 `mode: summary`, which `config/v8/runtime.ts` writes with what the mode leaves out, and
 `ViewConfig.summaryLines` reads: undefined for a List, else the most lines a day takes.
 
+- **What it takes without a line** is in `SUMMARY_DEFAULTS` (`config/v8/runtime.ts`): a smaller number, no month in
+  the date, and the month's rule with its name (`QUIET_MONTH_RULE`, which Column List draws too). Any line, the whole
+  card's too, goes before it.
 - **Its days are List's and those that are over.** `_summaryGrouped` counts what each day's panel
   lists (`MonthDay.monthDayLists`) and what List still has on; a day where nothing is, which List
   leaves out, joins the others (`utils/summary-days.ts`) and reads "2 ended". An event
@@ -612,7 +615,8 @@ ask whichever of the two runs (`_daysRun`), and it owns little beside what it jo
   `DayParts` says what differs from a month's days: which elements they are, no pinned names, and that the room is
   written on the elements themselves. A property the days inherit would have all of them styled again at every change.
 - **What stays is the day itself,** not the rule over it (`Laid.bodies`), which the day before may bring. The day the
-  card opens on keeps the rule it opened with, whatever comes in before it.
+  card opens on keeps the rule it opened with, whatever comes in before it. Where a month begins with that day the
+  heading names it, so its rule comes in with the day before and stands between the two (`monthRule`).
 - **The browser moves a list too,** and that is no scroll of the reader's: one that became shorter, or taller itself, is
   moved up to its new end. `_isCut` tells it from a hand by whether a size changed, and the place is taken again. So that
   it can be, the last thing drawn leaves the day read enough room to stand at the top (`_fill`). A test layout for
@@ -761,8 +765,8 @@ the scroll place it was opened from, and has a level of its own in the browser's
 day opened in it. It opens and closes by a day's step: around the name of the month last shown, or the
 middle where the year names none. The month pressed is drawn at once, before Month has loaded it, since the
 page Month was on is one nobody there has seen (`_drawAhead`): with every event the year holds of its days
-(`YearEvents.heldIn`), and with nothing said of a day without any until its calendars have answered,
-unless the year heard from all of them. Its own events then take their place. Picking Year in the switcher goes back, picking Month stays, and any other layout,
+(`YearEvents.heldIn`), and with nothing said of a day without any until Month's own answer is in, since a
+calendar may send a year fewer days than it was asked for. Its own events then take their place. Picking Year in the switcher goes back, picking Month stays, and any other layout,
 a reset, To-do or editing ends it.
 
 **A view joins** by what its days carry, so the controller knows no view by name:
