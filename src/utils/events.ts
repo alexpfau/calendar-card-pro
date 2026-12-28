@@ -1879,6 +1879,8 @@ export function allDayOverAt(event: Types.CalendarEventData, config: Types.Confi
  * entry of a calendar for weekends, an event from Friday to Saturday would be over at one time on a
  * page that begins on Friday, and at another on one that begins on Saturday.
  *
+ * Where past events are hidden each copy goes at its own time, so whichever still stands is on.
+ *
  * @param events Every event the view reads
  * @param config Configuration resolved for the view
  * @param mergedBy What an event is merged by, and after it what else is merged into its row
@@ -1891,7 +1893,9 @@ function expiriesOf(
   mergedBy: (event: Types.CalendarEventData) => ReadonlyArray<string>,
   hass?: FormatUtils.WeekendSource | null,
 ): (event: Types.CalendarEventData) => ReadonlyArray<Types.CopyExpiry> | undefined {
-  if (!config.filter_duplicates || !retiresAllDay(config)) return () => undefined;
+  if (!config.filter_duplicates || !config.show_past_events || !retiresAllDay(config)) {
+    return () => undefined;
+  }
   const weekend = FormatUtils.getWeekendDays(hass);
   const holdsOn = (filter: Types.DaysOfWeekFilter) =>
     [0, 1, 2, 3, 4, 5, 6].filter((day) => weekend.includes(day) === (filter === 'weekends'));
@@ -2298,9 +2302,7 @@ export function groupEventsByDay(
       // it. `show_past_events` decides *whether* past events are shown; the expiry decides
       // *when* an all-day event becomes past. Where past events are shown, the same instant
       // is when it is drawn as one (`Presentation.isEventPast`).
-      // Each copy leaves at its own time, whatever the others it is merged with say.
-      const own = event._expiresAt ? { ...event, _expiresAt: undefined } : event;
-      if (isAllDayEvent && now >= allDayOverAt(own, config)) return false;
+      if (isAllDayEvent && now >= allDayOverAt(event, config)) return false;
     }
 
     const daysOfWeek = resolveDaysOfWeek(event._matchedConfig);

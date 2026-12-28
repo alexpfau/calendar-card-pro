@@ -336,6 +336,26 @@ describe('a calendar listed twice, once for some of the week', () => {
     expect(drawn('10:01')).toEqual([[], ['Bridge']]);
     expect(drawn('12:01')).toEqual([[], []]);
   });
+
+  it.each([
+    ['grid', { time_grid: { show_past_events: false } }],
+    ['month', { month: { show_past_events: false } }],
+    ['list', {}],
+  ])('draws the copy that is left as on, where %s hides past events', async (view, more) => {
+    at('10:30');
+    const config = {
+      view,
+      start_date: view === 'month' ? '2026-06-01' : '2026-06-19',
+      days_to_show: view === 'month' ? 30 : 2,
+      show_past_events: false,
+      filter_duplicates: true,
+      entities: entitiesFor('weekdays'),
+      ...more,
+    };
+    const card = await mount(config, BRIDGE);
+    expect(card.shadowRoot.textContent).toContain('Bridge');
+    expect(dimmed(card, ['Bridge'])).toEqual([]);
+  });
 });
 
 describe('Grid’s all-day band', () => {
@@ -760,6 +780,17 @@ it('moves in a search left open, with nothing asked for and the result picked ke
       option.closest('.past') !== null,
       option.getAttribute('aria-selected') === 'true',
     ]);
+  // A list with room for one result, 40 px tall, the page's scroll left alone.
+  const list = panel.shadowRoot.querySelector('.results') as HTMLElement;
+  const rect = (top: number, height: number) => ({ top, height, bottom: top + height }) as DOMRect;
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    if (this === list) return rect(100, 40);
+    const at = [...list.querySelectorAll('[role="option"]')].indexOf(this);
+    return at < 0 ? rect(0, 0) : rect(100 + at * 40 - list.scrollTop, 40);
+  });
+  const page = vi.spyOn(Element.prototype, 'scrollIntoView');
   const asked = card.hass.callApi.mock.calls.length;
   expect(found()).toEqual([
     ['Glass', false, true],
@@ -774,6 +805,9 @@ it('moves in a search left open, with nothing asked for and the result picked ke
     ['Glass', true, true],
   ]);
   expect(card.hass.callApi.mock.calls).toHaveLength(asked);
+  // The one picked went under the other, and is in view again.
+  expect(list.scrollTop).toBeGreaterThanOrEqual(40);
+  expect(page).not.toHaveBeenCalled();
 
   // Closed, it waits for nothing: the clocks left are the card's own.
   const waiting = vi.getTimerCount();

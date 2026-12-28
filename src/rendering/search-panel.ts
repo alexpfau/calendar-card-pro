@@ -28,7 +28,7 @@ import { state } from 'lit/decorators.js';
 
 import { drawAvatarRun } from './avatar';
 import { SEARCH_PANEL_TAG } from './dialog-names';
-import { fadeEdges } from './edge-fade';
+import { FADE, fadeEdges } from './edge-fade';
 import { syncIdentityStyles } from './identity-styles';
 import { readViewport } from './pinch-zoom';
 import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
@@ -240,6 +240,22 @@ export function hangIn(hung: Hang, room: Shell.Room, height: number): Hung {
   return { place: { left, top, arrow }, maxHeight: Math.max(0, room.bottom - Shell.MARGIN - top) };
 }
 
+/**
+ * How far the result the keyboard is on stands outside the part of the list in sight.
+ *
+ * @param list - The results
+ * @returns That in pixels, less than 0 above it and 0 in it, and its height; undefined without one
+ */
+function chosenIn(list: HTMLElement): { out: number; height: number } | undefined {
+  const row = list.querySelector('[role="option"][aria-selected="true"]')?.getBoundingClientRect();
+  if (!row) return undefined;
+  const { top, bottom } = list.getBoundingClientRect();
+  return {
+    out: Math.min(0, row.top - top) || Math.max(0, row.bottom - bottom),
+    height: row.height,
+  };
+}
+
 /** Home Assistant's strings, and the English each falls back to for assistive technology alone. */
 const T = {
   search: ['ui.common.search', 'Search'],
@@ -419,9 +435,21 @@ export class SearchPanel extends Shell.PopoverShell {
   // FINDING
   //---------------------------------------------------------------------------
 
-  /** The card says what it finds changed: read the results again, and announce them anew. */
+  /**
+   * The card says what it finds changed: read the results again, and announce them anew. The result
+   * the keyboard is on, where it was in view, is brought into view again wherever it moved to, since
+   * Enter still picks it. Only the results scroll for it, never the page.
+   */
   private _changed(): void {
+    const list = this.renderRoot.querySelector<HTMLElement>('.results');
+    const was = list && chosenIn(list);
     this._version += 1;
+    if (list && was && Math.abs(was.out) < was.height) {
+      void this.updateComplete.then(() => {
+        const out = chosenIn(list)?.out;
+        if (out) list.scrollTop += out + Math.sign(out) * FADE;
+      });
+    }
     if (this._term.trim()) this._scheduleAnnounce();
   }
 
