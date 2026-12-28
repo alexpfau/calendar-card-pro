@@ -589,6 +589,12 @@ path changes.
   inline editor, the view carries the draft without saving and measures the closed row after
   redraw, before the closing glide changes its height. It uses the row's info button where
   available and its body otherwise.
+- **Links in a row's notes.** A web address in the notes the To-dos view draws is the card's own row link
+  (`.event-link`), whatever `open_links` says, which is an event's. A link may not stand in a button, so
+  such a row's body is a box, still `.todo-body`, with its button (`.todo-press`) under the text
+  (`row.ts` › `rowTemplate`); every other row keeps its button and its markup. A press on the link
+  is no press on the row: `row-body.ts` › `bodyAt` says so to the click, the drag and the keys that
+  move a row, and `ROW_BUTTON` finds what of either body holds focus.
 - **Gated fields.** Every input follows the list's live feature bits and the lock: a field the lock
   withholds is plain text, one the list cannot write says "Read only", and an item that vanishes
   while its details are open says so.

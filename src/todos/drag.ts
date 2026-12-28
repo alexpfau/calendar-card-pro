@@ -13,6 +13,7 @@
  */
 
 import { edgeSpeed, landing } from './reorder';
+import { bodyAt } from './row-body';
 
 /** How far a mouse or pen travels before a press becomes a drag, in px. */
 export const SLOP = 4;
@@ -324,7 +325,7 @@ export function attachDrag(
 
   const down = (ev: PointerEvent) => {
     if (gesture || !ev.isPrimary || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
-    const body = (ev.target as Element | null)?.closest?.<HTMLElement>('.todo-body');
+    const body = bodyAt(ev.target);
     const row = body?.closest<HTMLElement>('[data-key]');
     if (!body || !row || !surface.contains(row) || ev.ctrlKey || ev.metaKey) return;
     const source = hooks.source(row);

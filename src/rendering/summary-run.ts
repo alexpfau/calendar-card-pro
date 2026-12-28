@@ -18,7 +18,7 @@ import { dayKey, renderNote } from './list-columns';
 import { type KnownDays, ListDays, type ListDaysHost, RUN_LOADS, type RunEdge } from './list-days';
 import { MonthDays, READ } from './month-days';
 import { gatherPage } from './months-held';
-import { listDayLead, renderDay } from './render';
+import { type ListDayLead, acrossYears, listDayLead, renderDay } from './render';
 import { type SummaryDays, summaryDates } from './summary';
 import { FOCUSABLE, veil } from './veil';
 import type * as Types from '../config/types';
@@ -99,6 +99,8 @@ type DrawnFrom = readonly [
   day: Types.EventsByDay,
   before: Types.EventsByDay | undefined,
   namesMonth: boolean,
+  /** Whether the card opens on it and the day before it is drawn, with the month's rule between. */
+  isLed: boolean,
 ];
 
 /** What the days are drawn with. */
@@ -475,11 +477,12 @@ export class SummaryRun {
     const parts = new Map<string, DrawnFrom>();
     const shown = drawn.map((day, index) => {
       const at = from + index;
-      const of: DrawnFrom = [day, days[at - 1], dates[at].namesMonth];
+      const isLed = at === start && index > 0;
+      const of: DrawnFrom = [day, days[at - 1], dates[at].namesMonth, isLed];
       const was = context.onlyMoved && this._parts.get(dayKey(day));
       parts.set(dayKey(day), of);
       if (was && was.every((each, nth) => each === of[nth])) return noChange;
-      return renderPart(day, days[at - 1], at === start, dates[at], context);
+      return renderPart(day, days[at - 1], at === start, isLed, dates[at], context);
     });
     this._parts = parts;
     return html`<div class="summary-run">
@@ -608,9 +611,10 @@ export class SummaryRun {
   };
 
   /**
-   * Keeps Tab and a screen reader to the days in view, and a finger's scroll in the card where more come.
-   * While focus is on one of them, Tab goes through those that were in view as it came, or as a reader
-   * last scrolled: each it brings into view itself would bring the next, and it would never get past them.
+   * Keeps Tab and a screen reader to the days in view, the rule between two of them with them, and a
+   * finger's scroll in the card where more come. While focus is on one of them, Tab goes through those
+   * that were in view as it came, or as a reader last scrolled: each it brings into view itself would
+   * bring the next, and it would never get past them.
    */
   private _say(area: HTMLElement, focused = this._host.focusedInCard()): void {
     if (!this._list.scrolls) {
@@ -621,6 +625,12 @@ export class SummaryRun {
       }
       for (const [day] of days)
         veil(day, this._tabs.has(day.dataset.day!) || day.contains(focused));
+      // The one rule outside the days (`monthRule`).
+      const rule = area.querySelector<HTMLElement>(':scope > .summary-run > .month-separator');
+      if (rule) {
+        const top = rule.offsetTop - area.scrollTop;
+        veil(rule, top + rule.offsetHeight > 1 && top < area.clientHeight - 1);
+      }
     }
     const { before, after } = this._drawn!.known;
     area.toggleAttribute(GOES_ON, (area.scrollTop <= 1 ? before : after).edge === 'more');
@@ -915,34 +925,53 @@ export class SummaryRun {
   }
 }
 
+/**
+ * The rule of the month that begins with the day the card opens on, where the heading names it and the
+ * day itself has none ({@link renderPart}). It comes in with the day before it and stands outside both,
+ * so the day stays at the top as it was.
+ */
+function monthRule(
+  before: Types.EventsByDay,
+  day: Types.EventsByDay,
+  { config, language, hass, headingMonth }: SummaryRunContext,
+): ListDayLead['separator'] {
+  if (!headingMonth) return nothing;
+  const alone = { ...config, show_week_numbers: null, week_separator_width: '0px' };
+  return listDayLead([acrossYears(before, day), day], 1, alone, language, hass).separator;
+}
+
 /** One day of the run, with the rule that parts it from the day before. */
 function renderPart(
   day: Types.EventsByDay,
   before: Types.EventsByDay | undefined,
   isStart: boolean,
+  isLed: boolean,
   date: ReturnType<typeof summaryDates>[number],
-  { config, language, hass, eventsTappable, dayAdd, summary, headingMonth }: SummaryRunContext,
+  context: SummaryRunContext,
 ): TemplateResult {
+  const { config, language, hass, eventsTappable, dayAdd, summary, headingMonth } = context;
   // Where the card opens, with what a page's first day has, such as its week's number, and that for
   // good: a day before it that comes in later, in another week or month, changes nothing over it.
   const heading = headingMonth && new Date(day.timestamp);
   const lead = isStart
     ? listDayLead([day], 0, config, language, hass, heading)
-    : listDayLead([before ?? day, day], 1, config, language, hass);
-  return html`<div class="summary-part" data-day=${dayKey(day)}>
-    ${lead.separator}
-    ${renderDay(
-      day,
-      config,
-      language,
-      isStart ? undefined : before,
-      lead.boundaryInfo,
-      undefined,
-      hass,
-      eventsTappable,
-      dayAdd,
-      summary,
-      date,
-    )}
-  </div>`;
+    : listDayLead([before ? acrossYears(before, day) : day, day], 1, config, language, hass);
+  const rule = isLed && before ? monthRule(before, day, context) : nothing;
+  return html`${rule}
+    <div class="summary-part" data-day=${dayKey(day)}>
+      ${lead.separator}
+      ${renderDay(
+        day,
+        config,
+        language,
+        isStart ? undefined : before,
+        lead.boundaryInfo,
+        undefined,
+        hass,
+        eventsTappable,
+        dayAdd,
+        summary,
+        date,
+      )}
+    </div>`;
 }
