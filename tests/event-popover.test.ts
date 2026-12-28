@@ -11,6 +11,7 @@ import { PLACES_STORAGE_KEY, resetMapTilesToken } from '../src/interaction/event
 import type { PopoverParams } from '../src/interaction/popover-model';
 import { BEAK_EDGE, EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { keepInView, roomOf, shellStyles } from '../src/rendering/popover-shell';
+import { editAt, keepLineBreaks, placeInField } from '../src/todos/field-text';
 import * as Zone from '../src/utils/zone';
 import { createZoneEngine } from '../src/zone/engine';
 
@@ -356,7 +357,7 @@ describe('the touch that opened it', () => {
       .dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
     await el.updateComplete;
     await Promise.resolve();
-    const notes = root.querySelector('textarea.notes');
+    const notes = root.querySelector('textarea.notes:not(.under)');
     expect(notes).not.toBeNull();
     expect(root.activeElement).toBe(notes);
   });
@@ -1952,7 +1953,7 @@ describe('an event that counts its years', () => {
   const sent = ({ writes }: Opened) =>
     writes()[0].event as { summary: string; description: string };
   const editNotes = async (popover: Opened, words: string) => {
-    if (!popover.root.querySelector('textarea.notes')) {
+    if (!popover.root.querySelector('textarea.notes:not(.under)')) {
       await popover.press(popover.root.querySelector('.cell.notes')!);
     }
     await popover.type('textarea.notes', words);
@@ -2907,7 +2908,8 @@ describe('its fields, in a to-do’s order', () => {
       rows: Array.from(root.querySelector('.panel-body')!.children)
         .filter((el) => el.matches('.group, .cell'))
         .map(name),
-      tile: Array.from(root.querySelector('.group > .stack > .joined')!.children).map(name),
+      // Not the notes' field, which waits hidden under their text.
+      tile: Array.from(root.querySelectorAll('.group > .stack > .joined > :not(.under)'), name),
     };
   };
 
@@ -3279,10 +3281,84 @@ describe('links', () => {
       .querySelector<HTMLAnchorElement>('.notes a')!
       .addEventListener('click', (ev) => ev.preventDefault());
     await press(root.querySelector('.notes a')!);
-    expect(root.querySelector('textarea.notes')).toBeNull();
+    expect(root.querySelector('textarea.notes:not(.under)')).toBeNull();
 
     await press(root.querySelector('.notes')!);
-    expect(root.querySelector<HTMLTextAreaElement>('textarea.notes')?.value).toBe(description);
+    expect(root.querySelector<HTMLTextAreaElement>('textarea.notes:not(.under)')?.value).toBe(
+      description,
+    );
+  });
+
+  /** Whether a field lies under its text, where neither Tab nor a screen reader comes to it. */
+  const under = (field: HTMLElement) => [
+    field.classList.contains('under'),
+    field.tabIndex,
+    field.getAttribute('aria-hidden'),
+  ];
+
+  it('takes what Undo and Redo change in a field under its text, and shows it', async () => {
+    const CALL = 'https://example.org/b';
+    const { el, root, writes } = await open({
+      entry: { ...SWIM, location: `Gate 2 ${CALL}`, description: `Note ${CALL}` },
+      display: { title: 'Swim', location: `Gate 2 ${CALL}`, description: `Note ${CALL}` },
+    });
+    for (const [field, lines] of [
+      ['.with-pin .plain', '.with-pin .lines'],
+      ['textarea.notes', '.notes .lines'],
+    ]) {
+      const box = root.querySelector<HTMLInputElement>(field)!;
+      const stored = box.value;
+      const change = async (value: string) => {
+        box.value = value;
+        box.dispatchEvent(new InputEvent('input', { inputType: 'historyUndo' }));
+        await el.updateComplete;
+      };
+      await change(`${stored}/c`);
+      expect([...under(box), root.querySelector(lines)!.textContent]).toEqual([
+        true,
+        -1,
+        'true',
+        `${stored}/c`,
+      ]);
+      expect(root.querySelector('.foot .btn.primary')).not.toBeNull();
+      await change(stored);
+      expect(root.querySelector(lines)!.textContent).toBe(stored);
+      expect(root.querySelector('.foot .btn.primary')).toBeNull();
+    }
+    expect(writes()).toEqual([]);
+  });
+
+  it('keeps the notes’ field under their text, for Undo in it, and reads what was typed as written', async () => {
+    const { el, root, type, press, writes } = await open({
+      entry: { ...SWIM, description: 'Bring\r\ngoggles' },
+      display: { title: 'Swim', location: '', description: 'Bring\r\ngoggles' },
+    });
+    const field = root.querySelector<HTMLTextAreaElement>('textarea.notes')!;
+    expect(under(field)).toEqual([true, -1, 'true']);
+    await press(root.querySelector('.notes')!);
+    expect([...under(field), field.value, root.activeElement]).toEqual([
+      false,
+      0,
+      null,
+      'Bring\ngoggles',
+      field,
+    ]);
+    const TYPED = 'Bring\ngoggles, https://example.org/r?id=2&copy=1 and <https://example.org/b>';
+    await type('textarea.notes', TYPED);
+    field.dispatchEvent(new Event('blur'));
+    await el.updateComplete;
+    expect(root.querySelector('textarea.notes')).toBe(field);
+    expect(under(field)).toEqual([true, -1, 'true']);
+    const lines = root.querySelector('.notes .lines')!;
+    expect(lines.textContent).toBe(TYPED.replace('\n', '\r\n'));
+    expect(Array.from(lines.querySelectorAll('a'), (link) => link.getAttribute('href'))).toEqual([
+      'https://example.org/r?id=2&copy=1',
+      'https://example.org/b',
+    ]);
+    save(el);
+    await vi.waitFor(() => expect(writes()).toHaveLength(1));
+    // The line break is the one it came with.
+    expect(writes()[0].event).toMatchObject({ description: TYPED.replace('\n', '\r\n') });
   });
 
   it('links the location of an event it may not change', async () => {
@@ -3295,6 +3371,174 @@ describe('links', () => {
     expect(root.querySelector('.with-pin .text a')?.getAttribute('href')).toBe(
       'https://meet.example.com/swim',
     );
+  });
+
+  describe('in a place that can be changed', () => {
+    const CALL = 'https://meet.example.com/swim';
+    const MIXED = `Room 4, ${CALL}`;
+    const at = (location: string, params: Partial<PopoverParams> = {}) =>
+      open({
+        entry: { ...SWIM, location },
+        display: { title: 'Swim', location, description: '' },
+        ...params,
+      });
+    const cellOf = (root: ShadowRoot) => {
+      const cell = root.querySelector('.with-pin')!;
+      return {
+        input: cell.querySelector<HTMLInputElement | HTMLTextAreaElement>('.plain:not(.under)'),
+        link: cell.querySelector<HTMLAnchorElement>('.lines a'),
+        lines: cell.querySelector('.lines'),
+        edit: cell.querySelector<HTMLButtonElement>('.reveal'),
+        pin: cell.querySelector<HTMLAnchorElement>('a.pin'),
+        icon: cell.querySelector('.field-icon')!,
+      };
+    };
+
+    it('is a link, and a press beside it, on its icon or on Edit gives the field', async () => {
+      for (const part of ['lines', 'icon', 'edit'] as const) {
+        const { el, root, press } = await at(MIXED);
+        const { link, input } = cellOf(root);
+        expect(input).toBeNull();
+        expect(link!.getAttribute('href')).toBe(CALL);
+        link!.addEventListener('click', (ev) => ev.preventDefault());
+        await press(link!);
+        expect(cellOf(root).input).toBeNull();
+        expect(cellOf(root).edit!.getAttribute('aria-label')).toBe('Edit: Location');
+        cellOf(root)[part]!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        await el.updateComplete;
+        const field = cellOf(root).input!;
+        expect([field.value, root.activeElement, field.selectionStart], part).toEqual([
+          MIXED,
+          field,
+          MIXED.length,
+        ]);
+        el.remove();
+      }
+    });
+
+    it.each([
+      ['location', '.with-pin .lines', '.with-pin input'],
+      ['description', '.notes .lines', 'textarea.notes'],
+    ] as const)(
+      'puts the caret where the press fell in the %s, unless the card shows other words than are stored',
+      async (field, lines, input) => {
+        // Each letter 10px wide, on one line.
+        const read = vi
+          .spyOn(Range.prototype, 'getBoundingClientRect')
+          .mockImplementation(function (this: Range) {
+            const from = this.startContainer.parentElement?.localName === 'a' ? 1000 : 0;
+            return new DOMRect(from + this.startOffset * 10, 0, 10, 20);
+          });
+        onTestFinished(() => read.mockRestore());
+        for (const [shown, caret] of [
+          [MIXED, 5],
+          [`Lane 4, ${CALL}`, MIXED.length],
+        ] as const) {
+          const { el, root } = await open({
+            entry: { ...SWIM, [field]: MIXED },
+            display: { title: 'Swim', location: '', description: '', [field]: shown },
+          });
+          root
+            .querySelector(lines)!
+            .dispatchEvent(
+              new MouseEvent('click', { bubbles: true, detail: 1, clientX: 52, clientY: 10 }),
+            );
+          await el.updateComplete;
+          const edited = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(input)!;
+          expect([edited.value, edited.selectionStart], shown).toEqual([MIXED, caret]);
+          el.remove();
+        }
+      },
+    );
+
+    it('is a link again once its field is left, with what was typed kept', async () => {
+      const { el, root, type } = await at('Pool');
+      expect(cellOf(root).lines).toBeNull();
+      await type('.with-pin input', MIXED);
+      expect(cellOf(root).input).not.toBeNull();
+      cellOf(root).input!.dispatchEvent(new Event('blur'));
+      await el.updateComplete;
+      expect([cellOf(root).input, cellOf(root).link?.getAttribute('href')]).toEqual([null, CALL]);
+      expect(cellOf(root).lines!.textContent).toBe(MIXED);
+    });
+
+    it('keeps its pin, for the focus to go on to, and its field, for Undo in it, as they were', async () => {
+      const { el, root } = await at(MIXED);
+      const { pin, lines } = cellOf(root);
+      const field = root.querySelector('.with-pin .plain');
+      expect(pin).not.toBeNull();
+      lines!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await el.updateComplete;
+      expect([cellOf(root).pin, cellOf(root).input]).toEqual([pin, field]);
+      cellOf(root).input!.dispatchEvent(new Event('blur'));
+      await el.updateComplete;
+      expect(cellOf(root).pin).toBe(pin);
+    });
+
+    it('has the caret before the focus, which brings it into sight in a long place', async () => {
+      const { el, root } = await at(MIXED);
+      const field = root.querySelector<HTMLInputElement>('.with-pin input')!;
+      field.setSelectionRange(0, 0);
+      let caret: number | null = null;
+      field.addEventListener('focus', () => (caret = field.selectionStart));
+      cellOf(root).edit!.click();
+      await el.updateComplete;
+      expect(caret).toBe(MIXED.length);
+    });
+
+    it.each([
+      ['\n', 'with an address', CALL],
+      ['\r\n', 'with an address', CALL],
+      ['\r\n', 'with words alone', 'Second floor'],
+    ])('keeps the line breaks %j of a place %s through an edit', async (br, _, middle) => {
+      // Each line of its own, each letter 10px wide.
+      const read = vi.spyOn(Range.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Range,
+      ) {
+        const node = this.startContainer as Text;
+        const upTo = (node.previousSibling ? 'Room 32\n' + CALL : '') + node.data;
+        const before = (node.parentElement?.localName === 'a' ? 'Room 32\n' : '') + upTo;
+        const text = before.slice(0, before.length - node.data.length + this.startOffset);
+        const line = text.replace(/\r/g, '').split('\n');
+        return new DOMRect(line[line.length - 1].length * 10, (line.length - 1) * 20, 10, 20);
+      });
+      onTestFinished(() => read.mockRestore());
+      const PLACE = ['Room 32', middle, 'After lunch'].join(br);
+      const { el, root, writes } = await at(PLACE);
+      if (middle === CALL) {
+        const lines = cellOf(root).lines!;
+        expect(lines.textContent).toBe(PLACE);
+        lines.dispatchEvent(
+          new MouseEvent('click', { bubbles: true, detail: 1, clientX: 2, clientY: 50 }),
+        );
+        await el.updateComplete;
+      }
+      const field = cellOf(root).input!;
+      const shown = PLACE.replace(/\r/g, '');
+      expect(field.value).toBe(shown);
+      if (middle === CALL) expect(field.selectionStart).toBe(shown.indexOf('After'));
+      field.dispatchEvent(new Event('focus'));
+      field.value = shown.replace('After', 'ZAfter');
+      field.dispatchEvent(new Event('input'));
+      await el.updateComplete;
+      save(el);
+      await vi.waitFor(() => expect(writes()).toHaveLength(1));
+      expect(writes()[0].event).toMatchObject({ location: PLACE.replace('After', 'ZAfter') });
+    });
+
+    it.each([
+      [CALL, false],
+      [` ${CALL}, `, false],
+      [`${CALL} ${CALL}/2`, false],
+      [MIXED, true],
+      ['Pool', true],
+    ])('has a pin beside %j: %s, whether it can be changed or not', async (location, has) => {
+      for (const canEdit of [true, false]) {
+        const { el, root } = await at(location, { canEdit });
+        expect(cellOf(root).pin !== null, String(canEdit)).toBe(has);
+        el.remove();
+      }
+    });
   });
 });
 
@@ -3541,7 +3785,7 @@ describe('a panel taller than the screen', () => {
       expect(shrinking()).toEqual([]);
 
       await press(root.querySelector('.notes')!);
-      holds('textarea.notes');
+      holds('textarea.notes:not(.under)');
       expect(shrinking()).toEqual([]);
 
       await press(button('Delete'));
@@ -3940,7 +4184,9 @@ describe('the keyboard', () => {
     expect(edit.getAttribute('aria-label')).toBe('Edit: Notes');
     edit.click();
     await el.updateComplete;
-    expect(root.querySelector<HTMLTextAreaElement>('textarea.notes')?.value).toBe('Bring goggles');
+    expect(root.querySelector<HTMLTextAreaElement>('textarea.notes:not(.under)')?.value).toBe(
+      'Bring goggles',
+    );
   });
 });
 
@@ -4881,15 +5127,15 @@ describe('a press that leaves a field', () => {
     pointer(add, 'pointerdown');
     notes.dispatchEvent(new Event('blur'));
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBe(notes);
+    expect(root.querySelector('textarea.notes:not(.under)')).toBe(notes);
     // Let go, the press is not over until its click: a browser may look again for what was
     // pressed as it comes up.
     pointer(add, 'pointerup');
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBe(notes);
+    expect(root.querySelector('textarea.notes:not(.under)')).toBe(notes);
 
     await press(add);
-    expect(root.querySelector('textarea.notes')).toBeNull();
+    expect(root.querySelector('textarea.notes:not(.under)')).toBeNull();
     expect(root.querySelector('.notes')?.textContent).toContain('Bring the book');
     await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
     expect(writes()[0].event).toMatchObject({ summary: 'Piano', description: 'Bring the book' });
@@ -4906,10 +5152,10 @@ describe('a press that leaves a field', () => {
       add.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, composed: true, detail: 1 }));
       notes.dispatchEvent(new Event('blur'));
       await el.updateComplete;
-      expect(root.querySelector('textarea.notes')).toBe(notes);
+      expect(root.querySelector('textarea.notes:not(.under)')).toBe(notes);
       click(add);
       await el.updateComplete;
-      expect(root.querySelector('textarea.notes')).toBeNull();
+      expect(root.querySelector('textarea.notes:not(.under)')).toBeNull();
       await vi.waitFor(() => expect(writes()).toHaveLength(1));
     },
   );
@@ -4921,10 +5167,10 @@ describe('a press that leaves a field', () => {
     notes.dispatchEvent(new Event('blur'));
     pointer(panel, 'pointerup');
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBe(notes);
+    expect(root.querySelector('textarea.notes:not(.under)')).toBe(notes);
     click(panel);
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBeNull();
+    expect(root.querySelector('textarea.notes:not(.under)')).toBeNull();
   });
 
   it("holds through another pointer's press, which this one's release still ends", async () => {
@@ -4941,12 +5187,12 @@ describe('a press that leaves a field', () => {
     pointer(panel, 'pointerup', finger);
     click(panel);
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBe(notes);
+    expect(root.querySelector('textarea.notes:not(.under)')).toBe(notes);
 
     pointer(add, 'pointerup');
     click(add);
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBeNull();
+    expect(root.querySelector('textarea.notes:not(.under)')).toBeNull();
   });
 
   it('holds nothing for the middle or the right button, which end in no click', async () => {
@@ -4954,7 +5200,7 @@ describe('a press that leaves a field', () => {
     pointer(button('Add'), 'pointerdown', { button: 1 });
     notes.dispatchEvent(new Event('blur'));
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBeNull();
+    expect(root.querySelector('textarea.notes:not(.under)')).toBeNull();
 
     // Nothing waits on it either: a press into the description again keeps it.
     await press(root.querySelector('.notes')!);
@@ -4963,7 +5209,7 @@ describe('a press that leaves a field', () => {
     pointer(again, 'pointerup');
     click(again);
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBe(again);
+    expect(root.querySelector('textarea.notes:not(.under)')).toBe(again);
   });
 
   it('follows a press to its end outside the popover, over a dialog opened above it', async () => {
@@ -4974,7 +5220,7 @@ describe('a press that leaves a field', () => {
     pointer(above, 'pointerup');
     click(above);
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBeNull();
+    expect(root.querySelector('textarea.notes:not(.under)')).toBeNull();
   });
 
   it('keeps a field open that the focus came back to before the press ended', async () => {
@@ -4986,7 +5232,7 @@ describe('a press that leaves a field', () => {
     pointer(panel, 'pointerup');
     click(panel);
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBe(notes);
+    expect(root.querySelector('textarea.notes:not(.under)')).toBe(notes);
   });
 
   it('gives a location its map back only once the press that left it ends', async () => {
@@ -5012,7 +5258,7 @@ describe('a press that leaves a field', () => {
     const { el, root, notes } = await describing();
     notes.dispatchEvent(new Event('blur'));
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBeNull();
+    expect(root.querySelector('textarea.notes:not(.under)')).toBeNull();
   });
 
   it('takes a key for the end of a press no click followed, such as a finger held long', async () => {
@@ -5024,7 +5270,7 @@ describe('a press that leaves a field', () => {
     );
     notes.dispatchEvent(new Event('blur'));
     await el.updateComplete;
-    expect(root.querySelector('textarea.notes')).toBeNull();
+    expect(root.querySelector('textarea.notes:not(.under)')).toBeNull();
   });
 });
 
@@ -6246,5 +6492,66 @@ describe('a panel in another language than its page', () => {
     expect(
       ['dialog', '#popover-title'].map((each) => root.querySelector(each)!.getAttribute('lang')),
     ).toEqual(['de', named]);
+  });
+});
+
+describe('the line breaks a field turns into its own (`keepLineBreaks`)', () => {
+  it.each([
+    // stored, before the change, in the field after it
+    ['a\r\nb\r\nc', 'a\r\nb\r\nc', 'a\nbZ\nc', 'a\r\nbZ\r\nc'],
+    // Taken out and back, it is as stored again, alone or beside another change.
+    ['a\r\nb\r\nc', 'ab\r\nc', 'a\nb\nc', 'a\r\nb\r\nc'],
+    ['a\r\nb\r\nc', 'ab\r\ncZ', 'a\nb\ncZ', 'a\r\nb\r\ncZ'],
+    ['a\r\nb\rc\nd', 'ab\rc\nd', 'a\nb\nc\nd', 'a\r\nb\rc\nd'],
+    ['a\r\nb\rc\nd', 'a\r\nb\rc\nd', 'Za\nb\nc\nd', 'Za\r\nb\rc\nd'],
+    ['a\r\nb', 'a\r\nb', 'ab', 'ab'],
+    ['a\r\nb', 'a\r\nb', '', ''],
+    ['a\nb', 'a\nb', 'a\nbZ', 'a\nbZ'],
+    ['', 'a', 'a\nb', 'a\nb'],
+  ])('stores %j, %j and then %j as %j', (stored, was, typed, kept) => {
+    expect(keepLineBreaks(stored, was, typed)).toBe(kept);
+  });
+});
+
+describe('the place in a field a place in its text means (`placeInField`)', () => {
+  const AT = '|';
+  it.each([
+    ['one |two', 'one two', 'one |two'],
+    ['one\r\n|two', 'one\ntwo', 'one\n|two'],
+    ['one\r\ntw|o', 'one\ntwo', 'one\ntw|o'],
+    // Read without its blanks around and its run of empty lines.
+    ['|one', '\n\n  one', '\n\n  |one'],
+    ['one\n\n|two', 'one\n\n\n\ntwo', 'one\n\n\n\n|two'],
+    ['one\n|\ntwo', 'one\n\n\n\ntwo', 'one\n|\n\n\ntwo'],
+    ['one|', 'one\n', 'one|\n'],
+    ['one |', 'one ', 'one |'],
+    // The field goes on, as with a year.
+    ['Loves cake|', 'Loves cake\nYEAR=1986', 'Loves cake|\nYEAR=1986'],
+    ['|', '', '|'],
+  ])('%j in %j is %j', (shown, field, place) => {
+    const at = placeInField(shown.replace(AT, ''), shown.indexOf(AT), field)!;
+    expect(`${field.slice(0, at)}|${field.slice(at)}`).toBe(place);
+  });
+
+  it('is none where the letters differ', () => {
+    expect(placeInField('Bring the ladder', 3, 'Bring the <b>ladder</b>')).toBeUndefined();
+  });
+});
+
+describe('editing a text in its field (`editAt`)', () => {
+  it('leaves the lines where they were, unless the one pressed would be out of sight', () => {
+    const field = document.createElement('textarea');
+    field.value = 'Line\n'.repeat(20);
+    document.body.append(field);
+    Object.defineProperty(field, 'clientHeight', { value: 60 });
+    // As a browser does, which brings the caret into sight.
+    const focus = () => (field.scrollTop = 50);
+    const scrolled = (top: number, pressed: number) => {
+      editAt(field, 7, focus, { top, pressed });
+      return [field.selectionStart, field.scrollTop];
+    };
+    expect(scrolled(30, 40)).toEqual([7, 30]);
+    // The text was taller than its field.
+    expect(scrolled(0, 100)).toEqual([7, 50]);
   });
 });

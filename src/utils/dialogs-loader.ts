@@ -36,6 +36,7 @@ import {
 import { isRingTarget, ringTargetOf } from './search';
 import { inLanguageDirection, languageMark, markLanguage } from './text-direction';
 import { TITLE_UNHYPHENATED, fitTitlesBesideTime, unhyphenateTitleCuts } from './title-fit';
+import { titleDirection } from './title-words';
 import { connectionLost } from './websocket-errors';
 import { getFirstDayOfWeek, isWeekendDate } from './week';
 import * as Zone from './zone';
@@ -103,6 +104,7 @@ import {
 import { layWindow } from '../rendering/surface';
 import { SWITCH_KNOB, SWITCH_ON, SWITCH_TRACK } from '../rendering/switch-look';
 import { CLOSE_BUTTON_CLASS } from '../rendering/toolbar';
+import { graphemes } from '../todos/avatar';
 import { intlLocales } from '../translations/intl-locales';
 import { languageDirection } from '../translations/language-codes';
 import { LANGUAGE_FILE_TIMEOUT } from '../translations/language-file';
@@ -167,6 +169,8 @@ const cardKit = () => ({
   TITLE_UNHYPHENATED,
   fitTitlesBesideTime,
   unhyphenateTitleCuts,
+  titleDirection,
+  graphemes,
   connectionLost,
   getFirstDayOfWeek,
   isWeekendDate,
