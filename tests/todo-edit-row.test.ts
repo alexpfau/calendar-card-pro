@@ -9,7 +9,7 @@
  */
 
 import { css } from 'lit';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { declarations } from './helpers/css-declarations';
@@ -19,9 +19,10 @@ import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { PRESS_CLICK_WAIT, SAVING_SHOW_MS } from '../src/todos/add-row';
-import { editChange, pressedPart } from '../src/todos/edit';
+import { caretOffset, editChange, pressedPart } from '../src/todos/edit';
 import { draftOf } from '../src/todos/popover';
 import { todoStyles } from '../src/todos/styles';
+import { titleDirection } from '../src/utils/title-words';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -979,7 +980,118 @@ describe('what an edit sends (`edit.ts`)', () => {
   });
 
   it('reads a key’s press as the title’s end', () => {
-    expect(pressedPart(new MouseEvent('click', { detail: 0 }), true)).toEqual({ kind: 'end' });
-    expect(pressedPart(undefined, true)).toEqual({ kind: 'end' });
+    expect(pressedPart(new MouseEvent('click', { detail: 0 }), true, titleDirection)).toEqual({
+      kind: 'end',
+    });
+    expect(pressedPart(undefined, true, titleDirection)).toEqual({ kind: 'end' });
+  });
+});
+
+describe('where a press puts the caret (`caretOffset`)', () => {
+  /**
+   * Lays a text out as a browser draws it, each character 10px wide and each line 20px tall. Every
+   * line lists the places in the text it draws, from left to right.
+   */
+  function drawn(text: string, lines: number[][], breaks: Record<number, [number, number]> = {}) {
+    const element = document.createElement('span');
+    element.style.unicodeBidi = 'plaintext';
+    element.textContent = text;
+    document.body.append(element);
+    const boxes = new Map<number, DOMRect>();
+    lines.forEach((places, row) =>
+      places.forEach((place, column) =>
+        boxes.set(place, new DOMRect(column * 10, row * 20, 10, 20)),
+      ),
+    );
+    for (const [place, [x, row]] of Object.entries(breaks)) {
+      boxes.set(Number(place), new DOMRect(x, row * 20, 0, 20));
+    }
+    const read = vi.spyOn(Range.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Range,
+    ) {
+      return boxes.get(this.startOffset) ?? new DOMRect();
+    });
+    onTestFinished(() => read.mockRestore());
+    return (x: number, row: number) => caretOffset(element, x, row * 20 + 10, titleDirection);
+  }
+
+  it('takes the side of a letter by the way its own words run, whatever the first line reads', () => {
+    // "ab", then three Hebrew letters, drawn from the right.
+    const press = drawn('ab\nאבג', [
+      [0, 1],
+      [5, 4, 3],
+    ]);
+    expect([press(2, 0), press(8, 0)]).toEqual([0, 1]);
+    // The last letter, at the left: its left half is after it, its right half before it.
+    expect([press(2, 1), press(8, 1), press(28, 1)]).toEqual([6, 5, 3]);
+  });
+
+  it('reads an English word in a Hebrew line from the left', () => {
+    const press = drawn('אב cd', [[3, 4, 2, 1, 0]]);
+    expect([press(2, 0), press(8, 0), press(18, 0)]).toEqual([3, 4, 5]);
+    expect([press(32, 0), press(38, 0)]).toEqual([2, 1]);
+  });
+
+  it('reads a letter or a digit that stands alone in a Hebrew line from the left', () => {
+    for (const alone of ['A', '5']) {
+      const press = drawn(`אב ${alone} גד`, [[6, 5, 4, 3, 2, 1, 0]]);
+      expect([press(32, 0), press(38, 0)], alone).toEqual([3, 4]);
+    }
+  });
+
+  it('puts it at either side of an emoji or an accented letter, never inside', () => {
+    // Every unit of one of these has the whole character's box, as a browser gives it.
+    const bread = drawn('אב 🍞 גד', [[7, 6, 5, 3, 2, 1, 0]], { 4: [30, 0] });
+    expect([bread(32, 0), bread(38, 0)]).toEqual([5, 3]);
+    const plain = drawn('a 🍞 b', [[0, 1, 2, 4, 5]], { 3: [20, 0] });
+    expect([plain(22, 0), plain(28, 0)]).toEqual([2, 4]);
+    for (const one of ['👨‍👩‍👧', '🇩🇪', '👋🏽', '❤️', '1️⃣']) {
+      const press = drawn(one, [[0]]);
+      expect([press(2, 0), press(8, 0)], one).toEqual([0, one.length]);
+    }
+    expect(drawn('cafe\u0301', [[0, 1, 2, 3]], { 4: [40, 0] })(38, 0)).toBe(5);
+  });
+
+  it('means the start or the end of the line for a press beside it, by the way the line runs', () => {
+    const press = drawn(
+      'ab אב\nגד\nab',
+      [
+        [0, 1, 2, 4, 3],
+        [7, 6],
+        [9, 10],
+      ],
+      { 5: [50, 0], 8: [0, 1] },
+    );
+    expect(press(200, 0)).toBe(5);
+    expect([press(200, 1), press(-5, 1)]).toEqual([6, 8]);
+    expect([press(200, 2), press(-5, 2)]).toEqual([11, 9]);
+  });
+
+  it('reads each line its own way where the box around the text says so', () => {
+    const press = drawn('ab\nגד', [
+      [0, 1],
+      [4, 3],
+    ]);
+    const text = document.body.lastElementChild as HTMLElement;
+    text.style.unicodeBidi = '';
+    expect([press(200, 1), press(-5, 1)]).toEqual([5, 3]);
+    const box = document.createElement('div');
+    box.style.unicodeBidi = 'plaintext';
+    text.replaceWith(box);
+    box.append(text);
+    expect([press(200, 1), press(-5, 1)]).toEqual([3, 5]);
+  });
+
+  it('stays on the line pressed: before its break, on a blank one, and before the space it wraps at', () => {
+    // WebKit gives a line break a box at its line's end, where Chromium gives it none there.
+    const press = drawn('ab\n\ncd ef', [[0, 1], [], [4, 5, 6], [7, 8]], { 2: [20, 0], 3: [0, 1] });
+    expect(press(200, 0)).toBe(2);
+    expect(press(200, 1)).toBe(3);
+    expect([press(200, 2), press(28, 2)]).toEqual([6, 6]);
+    expect(press(200, 3)).toBe(9);
+    // On the pixel two lines share, too: the letter found first says which line it is.
+    expect(press(200, 2.5)).toBe(6);
+    // One that ends the notes has nothing after it.
+    expect(drawn('ab\n', [[0, 1]], { 2: [20, 0] })(200, 0)).toBe(2);
   });
 });

@@ -3391,6 +3391,13 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       padding-inline-start: 0;
     }
 
+    /* A title that reads the other way than the panel ends at the ring, not starts: it keeps its
+       room at the tile's edge, as the notes under it do. */
+    .todo-joined-head:dir(ltr) > .todo-check + .cell.title:dir(rtl),
+    .todo-joined-head:dir(rtl) > .todo-check + .cell.title:dir(ltr) {
+      padding-inline: 14px 0;
+    }
+
     .todo-joined-rule {
       margin-inline-start: 14px;
       border-block-start: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
