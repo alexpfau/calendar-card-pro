@@ -15,9 +15,9 @@ import { buttonTitle } from './buttons';
 import {
   type FieldId,
   type IndexedField,
-  buildFieldIndex,
   entityFieldIndex,
   entrySchemaAcross,
+  fieldLookup,
   parseFieldId,
   schemaCtx,
   todoListFieldIndex,
@@ -356,7 +356,7 @@ function planCtx(ctx: AuditCtx, workspace: EditorWorkspace): PlanCtx {
     workspace,
     config: ctx.config,
     raw: ctx.raw,
-    present: buildFieldIndex(schemaCtx(ctx.config as Types.Config, workspace, 'en')),
+    present: fieldLookup(schemaCtx(ctx.config as Types.Config, workspace, 'en')),
     universe: universeIndex('en', workspace),
     added: new Set(),
     showEverySetting: true,
@@ -491,20 +491,16 @@ function layoutLines(ctx: AuditCtx, layout: (typeof BY_LAYOUT)[number]): AuditLi
   return [{ layout }, ...modesOf(layout).map((mode) => ({ layout, mode }))].flatMap((edited) => {
     const { config, pending } = stateIn({ config: ctx.config, pending: ctx.pending ?? {} }, edited);
     const place = oneMode(edited);
-    const groups = auditGroups({
-      ...ctx,
-      raw: layoutsAlone(seenIn(ctx.raw, edited)),
-      config,
-      pending,
-      byLayout: false,
-    });
+    const raw = layoutsAlone(seenIn(ctx.raw, edited));
+    const kept: AuditLine[] = [];
+    const walk = walker({ ...ctx, raw, config, pending }, kept);
+    const views = viewsOf(edited);
+    const lines = views.map((view) => blockLines(raw, view, walk));
     const seen = new Set<string>();
-    return viewsOf(edited).flatMap((view) => {
+    return views.flatMap((view, at) => {
       const block = viewBlockFor(view)!.blockKey;
       return (
-        groups
-          .filter(({ kind, workspace }) => kind === 'kept' || workspace === view)
-          .flatMap(({ lines }) => lines)
+        [...lines[at], ...kept]
           // All of Agenda stands in both of its views' blocks.
           .filter(({ path, text }) => path[0] === block && !seen.has(text) && seen.add(text))
           .filter(({ field }) => {
@@ -579,41 +575,35 @@ function listed(value: unknown): boolean {
   return value !== undefined;
 }
 
+/** The layouts' blocks, each with the layout it is for. */
+const BLOCKS: ReadonlyMap<string, Types.EffectiveView> = new Map(
+  VIEWS.flatMap((view) => {
+    const block = viewBlockFor(view)?.blockKey;
+    return block ? [[block as string, view] as const] : [];
+  }),
+);
+
+/** Lists what a block holds: its lines with a setting, those of none going to `unowned`. */
+type Walk = (
+  from: Readonly<Record<string, unknown>>,
+  prefix: ReadonlyArray<string>,
+  workspace: EditorWorkspace,
+  unowned?: AuditLine[],
+) => AuditLine[];
+
 /**
- * Every line the YAML stores, by group: the card's top level, split into the lines with one value
- * for every layout and those a layout can have its own of, then each layout's block, each calendar
- * entry storing more than its id, each to-do list's entry storing more than its id, the card
- * opened full size, then what the editor keeps as written. A group with no line is left out.
- *
- * `overlay:` is a group of its own, as Full Size is a block of its own on the overview: its page's
- * own settings with the fields that write them, then every other line as Full-Size Settings lists
- * it (`fullSizeLines`), with the same Not in Use tags. Walked as the card's top level, its Layout
- * and Days To Show read as the whole card's, beside Starting Layout, and every other line as one
- * the editor does not own.
+ * How the lines of a configuration are listed.
  *
  * @param ctx - Audit context
- * @returns The groups, in page order
+ * @param kept - Takes the lines the editor has no setting for, where a call names no other place
+ * @returns The walk
  */
-export function auditGroups(ctx: AuditCtx): AuditGroup[] {
-  const { raw, byLayout = false } = ctx;
+function walker(ctx: AuditCtx, kept: AuditLine[]): Walk {
+  const { raw } = ctx;
   const todos = ctx.todos ?? todosApply(ctx.config);
-  // A list of lists is walked a list at a time, below, as `entities` is: anything else that
-  // `todo_lists` holds is kept as written, as on a card without lists.
-  const lists = todos && Array.isArray(raw.todo_lists) ? (raw.todo_lists as unknown[]) : undefined;
-  const blocks = new Map<string, Types.EffectiveView>(
-    VIEWS.flatMap((view) => {
-      const block = viewBlockFor(view)?.blockKey;
-      return block ? [[block as string, view] as const] : [];
-    }),
-  );
-  const kept: AuditLine[] = [];
-  const fullSize = isConfigBlock(raw[FULL_SIZE_KEY]) ? raw[FULL_SIZE_KEY] : undefined;
-  const walk = (
-    from: Readonly<Record<string, unknown>>,
-    prefix: ReadonlyArray<string>,
-    workspace: EditorWorkspace,
-    unowned: AuditLine[] = kept,
-  ): AuditLine[] => {
+  const lists = todos && Array.isArray(raw.todo_lists);
+  const fullSize = isConfigBlock(raw[FULL_SIZE_KEY]);
+  const walk: Walk = (from, prefix, workspace, unowned = kept) => {
     const map = ownersIn(workspace);
     let pctx: PlanCtx | undefined;
     const lines: AuditLine[] = [];
@@ -638,11 +628,10 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
         !listed(value) ||
         (prefix.length === 0 &&
           (SKIPPED.has(key) ||
-            blocks.has(key) ||
+            BLOCKS.has(key) ||
             key in Config.DEPRECATED_CONFIG_MAP ||
-            (key === 'todo_lists' &&
-              (lists !== undefined || (Array.isArray(value) && value.length === 0))) ||
-            (key === FULL_SIZE_KEY && fullSize !== undefined)))
+            (key === 'todo_lists' && (lists || (Array.isArray(value) && value.length === 0))) ||
+            (key === FULL_SIZE_KEY && fullSize)))
       ) {
         continue;
       }
@@ -669,6 +658,48 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
     }
     return lines;
   };
+  return walk;
+}
+
+/** The lines of a layout's own block, what it opens in and offers as the YAML has them. */
+function blockLines(raw: AuditCtx['raw'], view: Types.EffectiveView, walk: Walk): AuditLine[] {
+  const block = viewBlockFor(view)!.blockKey;
+  const held = raw[block];
+  return (isConfigBlock(held) ? walk(held, [block], view) : []).map((line) => {
+    const offered = view === 'grid' && line.path[1] === 'modes' ? unofferedGrid(raw) : undefined;
+    if (offered !== undefined) return { ...line, value: offered, applies: 'day' };
+    const written =
+      line.path[1] !== 'start' || view === 'year'
+        ? undefined
+        : unopenedStart(raw, OLD_BLOCKS[view].place.layout as ModePage);
+    return written === undefined ? line : { ...line, value: written, applies: line.value };
+  });
+}
+
+/**
+ * Every line the YAML stores, by group: the card's top level, split into the lines with one value
+ * for every layout and those a layout can have its own of, then each layout's block, each calendar
+ * entry storing more than its id, each to-do list's entry storing more than its id, the card
+ * opened full size, then what the editor keeps as written. A group with no line is left out.
+ *
+ * `overlay:` is a group of its own, as Full Size is a block of its own on the overview: its page's
+ * own settings with the fields that write them, then every other line as Full-Size Settings lists
+ * it (`fullSizeLines`), with the same Not in Use tags. Walked as the card's top level, its Layout
+ * and Days To Show read as the whole card's, beside Starting Layout, and every other line as one
+ * the editor does not own.
+ *
+ * @param ctx - Audit context
+ * @returns The groups, in page order
+ */
+export function auditGroups(ctx: AuditCtx): AuditGroup[] {
+  const { raw, byLayout = false } = ctx;
+  const todos = ctx.todos ?? todosApply(ctx.config);
+  // A list of lists is walked a list at a time, below, as `entities` is: anything else that
+  // `todo_lists` holds is kept as written, as on a card without lists.
+  const lists = todos && Array.isArray(raw.todo_lists) ? (raw.todo_lists as unknown[]) : undefined;
+  const kept: AuditLine[] = [];
+  const fullSize = isConfigBlock(raw[FULL_SIZE_KEY]) ? raw[FULL_SIZE_KEY] : undefined;
+  const walk = walker(ctx, kept);
 
   const ofYear = unopenedStart(raw, 'year');
   const top = walk(raw, [], 'shared').map((line) =>
@@ -734,22 +765,13 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
     groups[0] = { ...groups[0], lines: [...groups[0].lines, ...linesFor('year')] };
   }
   if (byLayout) layoutGroup('agenda', 'list');
-  for (const [block, view] of blocks) {
+  for (const view of BLOCKS.values()) {
     if (byLayout) {
       if (view === 'grid') layoutGroup('time_grid', view);
       if (view === 'month') layoutGroup('month', view);
       continue;
     }
-    const held = raw[block];
-    const own = (isConfigBlock(held) ? walk(held, [block], view) : []).map((line) => {
-      const offered = view === 'grid' && line.path[1] === 'modes' ? unofferedGrid(raw) : undefined;
-      if (offered !== undefined) return { ...line, value: offered, applies: 'day' };
-      const written =
-        line.path[1] !== 'start' || view === 'year'
-          ? undefined
-          : unopenedStart(raw, OLD_BLOCKS[view].place.layout as ModePage);
-      return written === undefined ? line : { ...line, value: written, applies: line.value };
-    });
+    const own = blockLines(raw, view, walk);
     // Month's own, then what is written for one of its modes.
     const lines =
       view === 'month' ? [...own, ...ofModes.filter((line) => line.field !== undefined)] : own;

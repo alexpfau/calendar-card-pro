@@ -6,8 +6,6 @@
 
 import { type CSSResult, css } from 'lit';
 
-import { OPAQUE_GROUND } from './pinned';
-
 export const listColumnsStyles: CSSResult = css`
   /* Each day has a box of its own here, so every table is the last of its type in its box and
      would drop the room under it (table:last-of-type in list.ts). In one column the boxes are
@@ -239,8 +237,6 @@ export const listColumnsStyles: CSSResult = css`
       0;
     min-height: 32px;
     border: 0;
-    /* Over the item it cuts at rest as well, so opaque by itself. */
-    ${OPAQUE_GROUND}
     color: var(--primary-color);
     font: inherit;
     font-weight: 500;

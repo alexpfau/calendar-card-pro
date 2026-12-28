@@ -7,7 +7,7 @@
 
 import { type CSSResult, css } from 'lit';
 
-import { OPAQUE_GROUND, PINNED_GROUND } from './pinned';
+import { PINNED_GROUND } from './pinned';
 import {
   EVENT_WASH_HOVER,
   EVENT_WASH_HOVER_WITHOUT_COLOR_MIX,
@@ -74,7 +74,10 @@ export const gridDraftStyles: CSSResult = css`
     opacity: 0.35;
   }
 
-  .grid-event[data-move-origin='dropped'],
+  .grid-event[data-move-origin='dropped'] {
+    visibility: hidden;
+  }
+
   .grid-event-backdrop:has(+ .grid-event[data-move-origin='dropped']) {
     visibility: hidden;
   }
@@ -1120,7 +1123,6 @@ export const gridStyles: CSSResult = css`
     padding: 2px 6px;
     box-sizing: border-box;
     border-radius: 14px;
-    ${OPAQUE_GROUND}
   }
 
   .grid-lane-says .lane-name {

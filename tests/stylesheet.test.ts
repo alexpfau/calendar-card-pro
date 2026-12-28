@@ -2192,6 +2192,48 @@ describe('card stylesheet', () => {
       expect(flat(CSS)).toContain('@supports not selector(:has(a)) { .month-foot {');
     });
 
+    it('makes what covers rows at rest opaque by itself, however a theme writes its colors (backlog item 1015)', () => {
+      const covers = ['.month-return', '.list-show-all', '.grid-lane-says > div'];
+      const card = 'var(--calendar-card-background-color, var(--card-background-color))';
+      for (const cover of covers) {
+        // Over black or white, the page's color.
+        const layers = declarations(cardStyles.cssText).filter(
+          (d) => d.selectors.includes(cover) && /^background/.test(d.property),
+        );
+        const page =
+          'linear-gradient( var(--calendar-card-ground-under, var(--primary-background-color, transparent)) 0 0 )';
+        // The scheme's own color by itself, which a text color that is none can't void with the rest.
+        expect(layers.map((d) => [d.at.length > 0, d.property, flat(d.value)])).toEqual([
+          [false, 'background-color', 'Canvas'],
+          [false, 'background-image', page],
+          [
+            true,
+            'background-image',
+            `${page}, linear-gradient(lab(from var(--calendar-card-cover-ink) round(up, 50 - l, 100) 0 0 / 1) 0 0)`,
+          ],
+          [true, 'background-image', 'none'],
+        ]);
+        // And over that the card's own, on a layer of its own: as it is written, since in one with the
+        // page's color a theme's image or shorthand would void both.
+        expect(declared(`${cover}::before`, 'background')).toBe(card);
+        expect(declared(`${cover}::before`, 'z-index')).toBe('-1');
+        expect(declared(cover, 'isolation')).toBe('isolate');
+      }
+      // Read on the color its words are in, the accent for Show all.
+      const inks = declarations(cardStyles.cssText).filter(
+        (d) => d.property === '--calendar-card-cover-ink',
+      );
+      expect(inks.map((d) => [d.selectors, d.value])).toEqual([
+        [covers, 'var(--primary-text-color, CanvasText)'],
+        [['.list-show-all'], 'var(--primary-color, CanvasText)'],
+      ]);
+      expect(declared('.list-show-all', 'color')).toBe('var(--primary-color)');
+      expect(declared('.month-return', 'position')).toBe('relative');
+      // That layer lies over the button's border, so it draws it.
+      expect(declared('.month-return', 'border')).toBe('1px solid transparent');
+      expect(declared('.month-return::before', 'border')).toBe('1px solid var(--divider-color)');
+    });
+
     it('reaches two pixels under each row a fade begins at, where the two round apart', () => {
       // A row's foot and the fade's start are rounded to the screen's pixels each for itself, and
       // what scrolls showed between them in one position of two (backlog item 997).
@@ -5013,7 +5055,7 @@ describe('the time beside the title', () => {
     const twins = INNERMOST.filter((rule) =>
       rule.selectors.some((selector) => selector.startsWith('.time-beside-title .time-actual')),
     );
-    expect(twins).toHaveLength(4);
+    expect(twins).toHaveLength(5);
     for (const rule of twins) {
       const title = rule.selectors.filter((s) => s.startsWith('.time-beside-title .time-actual'));
       expect(rule.selectors.filter((s) => !title.includes(s))).toEqual([

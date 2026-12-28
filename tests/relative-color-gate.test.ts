@@ -13,6 +13,7 @@ import { todayTileFill } from '../src/rendering/month-marks';
 import { shellStyles } from '../src/rendering/popover-shell';
 import { cardStyles } from '../src/rendering/styles';
 import { monthStyles } from '../src/rendering/styles/month';
+import { pinnedGroundStyles } from '../src/rendering/styles/pinned';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
 import { avatarStyles } from '../src/todos/avatar';
 import { todoStyles } from '../src/todos/styles';
@@ -128,6 +129,7 @@ const SHEETS: Readonly<Record<string, string>> = {
   // Its pieces in `rendering/styles/` that use one are named beside it, and read as part of it.
   [join('rendering', 'styles.ts')]: cardStyles.cssText,
   [join('rendering', 'styles', 'month.ts')]: monthStyles.cssText,
+  [join('rendering', 'styles', 'pinned.ts')]: pinnedGroundStyles.cssText,
   [join('rendering', 'date-picker.ts')]: DatePicker.styles.map((sheet) => sheet.cssText).join('\n'),
   [join('rendering', 'todo-styles.ts')]: todoSeamStyles.cssText,
   [join('todos', 'styles.ts')]: todoStyles(litCss).cssText,
@@ -180,6 +182,7 @@ describe('relative colors on Safari 16.4 to 17.6 (#731) and Chrome 119 to 124 (#
     expect(SHEETS[join('rendering', 'styles.ts')]).toContain(fill);
     expect(SHEETS[join('rendering', 'date-picker.ts')]).toContain(fill);
     expect(cardStyles.cssText).toContain(monthStyles.cssText);
+    expect(cardStyles.cssText).toContain(pinnedGroundStyles.cssText);
     const elsewhere = sourceFiles(root)
       .map((path) => relative(root, path))
       .filter((path) => !(path in SHEETS))
