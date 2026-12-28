@@ -470,8 +470,9 @@ measured for it, and it is written by a move of the card's alone, never under a 
 - **Tab stays in view.** What stands in the columns around it is taken out of the tab order and hidden from a screen
   reader (`ListColumnsController._veil`). Focus in a column that left goes to the first item in view at rest.
 - **The card's page follows at rest** (`PagesController.adoptPage`), so everything that goes by the page goes by
-  the first day in view. Home after a refresh or a write elsewhere is asked for first and followed once it is in
-  (`_hearHome`): what was stored of it is older than the days in view, and a reader may have gone on meanwhile.
+  the first day in view. Home from before a refresh or a write is due and asked for again there, while
+  the days go by what each calendar said last (`ListDays._loadOf`): what was stored of it is older than they are, and
+  stays so where that request fails.
 - **Loaded later, one day?** Only the controller imports `ListRun`, where it makes one, and nothing else imports
   `ListDays`, so no other card needs either for its first draw. Keep it so.
 

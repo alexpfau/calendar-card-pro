@@ -410,6 +410,84 @@ describe('columns that scroll on', () => {
     expect(asked.length).toBe(count);
   });
 
+  it.each(['moved', 'deleted'])(
+    'keep what a refresh said of an event %s, as the start fails',
+    async (how) => {
+      size.width = 520;
+      let changed = false;
+      onDay = (date) => {
+        const own = Array.from({ length: 5 }, (_item, at) => `${date.slice(-2)} ${at}`);
+        if (!changed) return own;
+        if (date === '2026-06-17') return own.slice(1);
+        return date === '2026-06-23' && how === 'moved' ? [...own, '17 0'] : own;
+      };
+      const card = await mount({}, { days_to_show: 7, show_past_events: true });
+      await settle(card, 250);
+      await turn(card, 2);
+      await settle(card, 250);
+      changed = true;
+      vi.setSystemTime(new Date(+NOW + 1000));
+      await card.refreshEvents();
+      await settle(card, 250);
+      fails = () => true;
+      await turn(card, 0);
+      await settle(card, 250);
+      const has = () => {
+        const { _run: run } = (
+          card as unknown as { _listColumns: { _run: { heldEvents: Types.CalendarEventData[] } } }
+        )._listColumns;
+        return run.heldEvents.filter(({ summary }) => summary === '17 0').map(({ uid }) => uid);
+      };
+      const now = how === 'moved' ? ['2026-06-23 17 0'] : [];
+      const retry = () => card.shadowRoot!.querySelector<HTMLElement>('.fetch-error-retry');
+      expect(card._pages.pageRequested).toBeNull();
+      expect(inView(card)[0]).toMatch(/^17Jun:4/);
+      expect(has()).toEqual(now);
+      expect(retry()).not.toBeNull();
+      fails = () => false;
+      retry()!.click();
+      await settle(card, 250);
+      expect(has()).toEqual(now);
+      expect(retry()).toBeNull();
+    },
+  );
+
+  it('have another mode open on the day come back to, while the start is still asked for', async () => {
+    size.width = 520;
+    onDay = each(5);
+    const card = await mount(
+      {},
+      {
+        days_to_show: 7,
+        show_past_events: true,
+        agenda: { mode: 'column_list', modes: ['column_list', 'summary'] },
+        toolbar: { show: true, view_switcher: false, mode_button: true },
+      },
+    );
+    await settle(card, 250);
+    await turn(card, 2);
+    await settle(card, 250);
+    expect(card._pages.pageRequested).not.toBeNull();
+    await card.refreshEvents();
+    await settle(card, 250);
+    let come = () => {};
+    line = new Promise<void>((resolve) => (come = resolve));
+    await turn(card, 0);
+    await settle(card, 250);
+    const root = card.shadowRoot!;
+    root.querySelector<HTMLElement>('.mode-button')!.click();
+    await settle(card);
+    root.querySelector<HTMLElement>('.mode-menu [data-mode="summary"]')!.click();
+    await settle(card, 50);
+    const first = () => root.querySelector('.summary-day .day')?.textContent?.trim();
+    expect(first()).toBe('17');
+    line = null;
+    come();
+    await settle(card, 250);
+    expect(first()).toBe('17');
+    expect(card._pages.pageRequested).toBeNull();
+  });
+
   it('stay where a reader goes on to while the start is asked for', async () => {
     size.width = 520;
     onDay = each(5);
@@ -961,6 +1039,7 @@ describe('what a calendar says last', () => {
   /** A connection that pushes what each window holds now to whoever subscribed to it. */
   const live = () => {
     const open = new Set<{ from: Date; to: Date; push: () => void }>();
+    const made: string[] = [];
     const subscribeMessage = async (
       heard: (message: unknown) => void,
       { type, start, end, entity_id: id }: Record<string, string>,
@@ -979,16 +1058,30 @@ describe('what a calendar says last', () => {
         });
       const its = { from, to, push };
       open.add(its);
+      made.push(`${start} ${end}`);
       setTimeout(push, 0);
       return () => open.delete(its);
     };
     const own = hass();
-    return { open, hass: { ...own, connection: { ...own.connection, subscribeMessage } } };
+    return { open, made, hass: { ...own, connection: { ...own.connection, subscribeMessage } } };
   };
   const titles = (card: Card) =>
     [...area(card).querySelectorAll('.list-part:not([aria-hidden]) .event-title')].map((title) =>
       title.textContent!.trim(),
     );
+
+  it('is heard by one subscription as the card’s page leaves days it followed', async () => {
+    size.width = 520;
+    onDay = each(5);
+    const { made, hass: given } = live();
+    const card = await mount({}, { days_to_show: 7, show_past_events: true }, given);
+    await settle(card, 250);
+    await turn(card, 2);
+    await settle(card, 250);
+    expect(card._pages.pageRequested).not.toBeNull();
+    expect(made.length).toBeGreaterThan(1);
+    expect(new Set(made).size).toBe(made.length);
+  });
 
   it('goes on being heard for every day in view after a refresh', async () => {
     onDay = (date) => [`Old ${date}`, `Old ${date}`, `Old ${date}`, `Old ${date}`];

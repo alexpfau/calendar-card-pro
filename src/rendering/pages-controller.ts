@@ -905,8 +905,7 @@ export class PagesController {
    * Makes a page the card's own though nobody turned to it, as a reader has scrolled on into it: what
    * is selected, what has focus and what is on screen stay, and nothing is dimmed or arrives. Only a
    * page whose events are at hand, which the ordinary load then draws at once, and so ends any load
-   * still out for the page before. Home is not while a calendar changed since: the days around the reader
-   * were heard from after it, and would go back to what it was.
+   * still out for the page before.
    *
    * @param start - First day of the page
    * @returns Whether it is the card's page now; not while another is on its way
@@ -920,46 +919,15 @@ export class PagesController {
     const store = page === null ? 'persistent' : 'page';
     const held = EventUtils.readEventSnapshot(hass, config, instanceId, store);
     if (!held || (page !== null && held.outdated)) return false;
-    if (page === null && this._host.homeStale()) {
-      // What a write expired is never joined, so another's request for it does as well.
-      this._hearHome(hass, config, instanceId, held.outdated ? 'network' : 'reload');
-      return false;
-    }
-
     Logger.debug(`Reading on in ${page ?? 'home'}`);
     this.pageRequested = page;
     this.carriedDay = null;
     this._host.settleSearchRing();
+    // Home from before a write or a refresh is due (`EventUtils.readStoredEntry`), and so asked again.
+    if (page === null) this._host.setHomeStale(false);
     this._host.updateEvents('page');
     this.leaveUnsaid();
     return this.pageShown === page;
-  }
-
-  /** The request for home a reader who scrolled back there waits for. */
-  private _homeAsked: object | null = null;
-
-  /** Forgets that request, as a calendar changed since it was made. */
-  homeChanged(): void {
-    this._homeAsked = null;
-  }
-
-  /** Asks for home without going there, and draws once it is in, whichever calendars failed. */
-  private _hearHome(
-    hass: Types.Hass,
-    config: Types.Config,
-    instanceId: string,
-    load: 'network' | 'reload',
-  ): void {
-    if (this._homeAsked) return;
-    const asked = (this._homeAsked = {});
-    void EventUtils.fetchEventData(hass, config, instanceId, load)
-      .catch((error: unknown) => Logger.error('Failed to load home again:', error))
-      .then(() => {
-        if (this._homeAsked !== asked) return;
-        this._homeAsked = null;
-        this._host.setHomeStale(false);
-        this._host.requestUpdate();
-      });
   }
 
   /** Set while a page a reader scrolled on into is drawn, whose dates are not said as those of one turned to are. */

@@ -53,6 +53,8 @@ const LATE_CALL = {
 };
 
 let asked: string[] = [];
+/** What that call is called now. */
+let called = LATE_CALL.summary;
 
 function hass(time_zone: 'local' | 'server'): Types.Hass {
   return {
@@ -70,7 +72,7 @@ function hass(time_zone: 'local' | 'server'): Types.Hass {
     },
     callApi: vi.fn((_method: string, path: string) => {
       asked.push(new URLSearchParams(path.split('?')[1]).get('start')!);
-      return Promise.resolve([{ ...LATE_CALL }]);
+      return Promise.resolve([{ ...LATE_CALL, summary: called }]);
     }),
     callService: vi.fn(),
   } as unknown as Types.Hass;
@@ -99,6 +101,7 @@ beforeEach(() => {
   SERVER_ZONE.enabled = true;
   setZoneImporter(() => Promise.resolve(ZoneModule));
   asked = [];
+  called = LATE_CALL.summary;
 });
 
 afterEach(() => {
@@ -108,6 +111,33 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+it('asks again in a zone it was in before a refresh, which said nothing of that zone', async () => {
+  const mounted = () => {
+    const card = document.createElement('calendar-card-pro-dev') as Card;
+    card.setConfig({ entities: [ANNA], days_to_show: 3 });
+    card.hass = hass('local');
+    document.body.appendChild(card);
+    return card;
+  };
+  const titles = (card: Card) =>
+    (card as unknown as { events: Types.CalendarEventData[] }).events.map(({ summary }) => summary);
+  const card = mounted();
+  await quiet(card);
+  card.hass = hass('server');
+  await quiet(card);
+  card.hass = hass('local');
+  await quiet(card);
+  called = 'Early call';
+  const refreshed = (card as unknown as { refreshEvents(): Promise<void> }).refreshEvents();
+  await quiet(card);
+  await refreshed;
+  expect(titles(card)).toEqual(['Early call']);
+  card.hass = hass('server');
+  await quiet(card);
+  expect(Zone.key()).toBe('Pacific/Honolulu');
+  expect(titles(card)).toEqual(['Early call']);
 });
 
 it('moves its window, its days and its midnight with the profile, and back', async () => {

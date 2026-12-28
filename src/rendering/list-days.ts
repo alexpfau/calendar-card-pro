@@ -85,6 +85,9 @@ interface Span {
 const startOf = ({ first }: Span): Date => Paging.pageStart(first);
 const endOf = (span: Span): Date => addDays(startOf(span), span.days);
 const untilOf = ({ first, days }: LoadedDays): Date => addDays(first, days);
+/** When a load last heard from a calendar. */
+const heardAt = ({ failed, loadedAt }: LoadedDays, id: string): number =>
+  loadedAt[id] ?? (failed.includes(id) ? -Infinity : 0);
 const MORE: RunEdge = { edge: 'more', failed: [] };
 
 const same = (one: ReadonlyArray<unknown>, other: ReadonlyArray<unknown>): boolean =>
@@ -243,13 +246,22 @@ export class ListDays {
     return direction * (+end - +most) > 0 ? most : end;
   }
 
-  /** The load of some days, the page where that has them all, or undefined until they are there. */
+  /**
+   * The load of some days, or undefined until they are there: the page where that has them all, unless it
+   * heard from a calendar earlier than they did, as where it failed since. Both count then (`_eventsOnce`).
+   */
   private _loadOf(span: Span, page: LoadedDays | null): LoadedDays | undefined {
     const paged = page && startOf(span) >= page.first && endOf(span) <= untilOf(page);
     const now = paged ? page : this._held.heldEventsOf(this._spanOf(span));
     // Days that were there stay until another load of them is, as past midnight or where the page moved on.
     const was = this._was.get(span);
     if (was && !(now && this._answered(now))) return was;
+    if (
+      was &&
+      paged &&
+      this._host.calendarsShown().some((id) => heardAt(was, id) > heardAt(page, id))
+    )
+      return was;
     if (now) this._was.set(span, now);
     return now;
   }
@@ -409,17 +421,17 @@ export class ListDays {
    * is gone, though a load from before still has it.
    */
   private _eventsOnce(): Types.CalendarEventData[] {
-    const windows = this._loads.map(({ first, days, failed, loadedAt }) => ({
-      start: first.getTime(),
-      end: addDays(first, days).getTime(),
-      heardAt: (id: string) => loadedAt[id] ?? (failed.includes(id) ? -Infinity : 0),
+    const windows = this._loads.map((load) => ({
+      start: load.first.getTime(),
+      end: untilOf(load).getTime(),
+      load,
     }));
     const events = this._loads.flatMap((load, at) =>
       this._host.shownOf(load.events).filter((event) => {
         const id = event._entityId ?? '';
-        const own = windows[at].heardAt(id);
+        const own = heardAt(load, id);
         return !windows.some((each, other) => {
-          const heard = each.heardAt(id);
+          const heard = heardAt(each.load, id);
           return (heard > own || (heard === own && other < at)) && EventUtils.fallsIn(event, each);
         });
       }),
