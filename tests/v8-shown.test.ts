@@ -14,7 +14,6 @@ import {
   MODES,
   type ModeRow,
   PICKABLE,
-  choiceRow,
   modeRow,
   offeredModes,
   openingMode,
@@ -52,6 +51,7 @@ describe('the table of modes', () => {
     ]);
     expect(table).toEqual([
       ['list', 'agenda', 'List', 'Events in order', undefined],
+      ['column_list', 'agenda', 'Column List', 'Runs on, column by column', undefined],
       ['day_cards', 'agenda', 'Day Cards', 'A column per day', [1, undefined]],
       ['summary', 'agenda', 'Summary', 'Each day in short lines', undefined],
       ['day', 'time_grid', 'Day', 'One day, hour by hour', undefined],
@@ -66,22 +66,16 @@ describe('the table of modes', () => {
   });
 
   it('gives every mode a pictogram of its own', () => {
-    const rows = [...Object.values(MODES as Record<string, ModeRow>), choiceRow('list_columns')];
+    const rows = Object.values(MODES as Record<string, ModeRow>);
     const drawn = rows.flatMap((row) =>
       [row.pictogram, row.lanes].flatMap((one) => (one ? [JSON.stringify(one)] : [])),
     );
     expect(new Set(drawn).size).toBe(drawn.length);
   });
 
-  it('lists them in the one order there is, List in Columns under List', () => {
+  it('lists them in the one order there is', () => {
     expect(Object.keys(MODES)).toEqual(PICKABLE);
     expect(PICKABLE).toEqual(LAYOUT_NAMES.flatMap(modesOf));
-    const { name, line, layout } = choiceRow('list_columns');
-    expect([layout, en[name as keyof typeof en], en[line as keyof typeof en]]).toEqual([
-      'agenda',
-      'List in Columns',
-      'Runs on, column by column',
-    ]);
   });
 
   it('offers what the author leaves', () => {
@@ -89,7 +83,7 @@ describe('the table of modes', () => {
     expect(offeredModes({ month: { mode: 'weeks', modes: ['weeks'] } }, 'month')).toEqual([
       'weeks',
     ]);
-    expect(offeredModes({}, 'agenda')).toEqual(['list', 'day_cards', 'summary']);
+    expect(offeredModes({}, 'agenda')).toEqual(['list', 'column_list', 'day_cards', 'summary']);
     // A narrow card draws a year as Dates by itself; anywhere else its author has to name them.
     const inYear = (year: Record<string, unknown>) => offeredModes({ year }, 'year');
     const wide = ['planner', 'month_columns'];

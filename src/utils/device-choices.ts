@@ -33,7 +33,6 @@ import { type OldKeys, forgetOld, holdsOld, readOld } from './choice-carry';
 import type { DashboardAround } from './dashboard-around';
 import { type NotedCard, forgetNote, forgetNoted, notedCards } from './dashboard-note';
 import { hasOwn, isConfigBlock } from './helpers';
-import { columnsLimit } from './list-columns';
 import type { ChoiceMembers, TodoChoice } from './todo-choice';
 import {
   type ChoiceStorage,
@@ -67,7 +66,7 @@ import {
   readStarts,
 } from '../config/v8/resolve';
 import { WEEKS_SHOWN, placeOf } from '../config/v8/runtime';
-import { LANE_MODES, NO_PICKS, type Picks, isPickedColumns, readPicks } from '../config/v8/shown';
+import { LANE_MODES, NO_PICKS, type Picks, readPicks } from '../config/v8/shown';
 import type { Layout, Mode } from '../config/v8/types';
 import { VIEWS } from '../config/views';
 import { isTodoListId } from '../todos/id';
@@ -256,17 +255,6 @@ const TABLE = {
   othersLane: ({ config }, _about, value) =>
     value === false && block(config.time_grid).lanes_switch !== false ? true : undefined,
   /**
-   * List in Columns, or List (`Picks.columns`), unless the author keeps one column. Any other line is
-   * another card.
-   */
-  columns: ({ config }, _about, value) => {
-    const line = nearest(config, { layout: 'agenda', mode: 'list' }, 'columns')?.value;
-    const most = columnsLimit(line);
-    return !isPickedColumns(value) || most === 1 || !offeredModes(config, 'agenda').includes('list')
-      ? undefined
-      : says('agenda.list.columns', most === Infinity ? 'auto' : (most ?? 1), line);
-  },
-  /**
    * Hidden or shown, by the filter's key: kept only where it differs from the start. A calendar
    * hidden by itself, `source:` and its id, answers to no setting and stays hidden wherever it goes.
    */
@@ -327,7 +315,6 @@ const PARTS: Readonly<Record<keyof typeof TABLE, 'view' | 'calendars' | undefine
   lanes: 'view',
   ownLane: 'view',
   othersLane: 'view',
-  columns: 'view',
   filter: 'calendars',
   only: 'calendars',
   sidebarOpen: 'view',
@@ -740,7 +727,6 @@ export function chosenLayouts(
         modes: under('mode.'),
         counts: under('count.'),
         lanes: lanesOf(made),
-        columns: made.columns?.value,
         who: { own: under('ownLane.'), others: made.othersLane?.value },
       }) ?? NO_PICKS,
   };
@@ -797,8 +783,8 @@ export function rememberView(
 }
 
 /**
- * Remembers what the menu beside the date changed: a mode, a number, its lanes, who has a lane or
- * List's columns. Agenda's modes are views of their own, which {@link rememberView} keeps.
+ * Remembers what the menu beside the date changed: a mode, a number, its lanes or who has a
+ * lane. Agenda's modes are views of their own, which {@link rememberView} keeps.
  *
  * @param card - The card
  * @param was - The picks before the press
@@ -814,7 +800,7 @@ export function rememberPicks(
   at: ChoosingPlace = {},
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
-  const named = ({ modes, counts, lanes, columns, who }: Picks): Record<string, unknown> => ({
+  const named = ({ modes, counts, lanes, who }: Picks): Record<string, unknown> => ({
     ...Object.fromEntries(
       Object.entries(modes ?? {}).flatMap(([layout, mode]) =>
         layout === 'agenda' ? [] : [[`mode.${layout}`, mode]],
@@ -824,7 +810,6 @@ export function rememberPicks(
       Object.entries(counts ?? {}).map(([mode, count]) => [`count.${mode}`, count]),
     ),
     ...Object.fromEntries(Object.entries(lanes ?? {}).map(([mode, on]) => [LANES + mode, on])),
-    columns,
     ...Object.fromEntries(
       Object.entries(who?.own ?? {}).map(([key, own]) => [`ownLane.${key}`, own]),
     ),

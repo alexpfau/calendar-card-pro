@@ -73,7 +73,7 @@ describe('Narrow Start', () => {
     const editor = await page(card());
     await changeField(editor, VIEW, 'agenda');
     expect(lastConfig(editor)!.narrow).toEqual({ view: 'agenda' });
-    expect(choices(editor, MODE)).toEqual(['same', 'list', 'day_cards', 'summary']);
+    expect(choices(editor, MODE)).toEqual(['same', 'list', 'column_list', 'day_cards', 'summary']);
     await changeField(editor, MODE, 'summary');
     expect(lastConfig(editor)!.narrow).toEqual({ view: 'agenda', mode: 'summary' });
 

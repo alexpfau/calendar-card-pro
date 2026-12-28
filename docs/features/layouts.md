@@ -28,7 +28,7 @@ toolbar:
 **Which one for what?**
 
 - **A phone:** Agenda as a List, or Month, which draws a small month with the chosen day under it.
-- **A wall tablet:** Grid or Day Cards for the week, a List in columns for a lot to read, Month for planning.
+- **A wall tablet:** Grid or Day Cards for the week, a [Column List](/features/column-list) for a lot to read, Month for planning.
 - **A small card on a dashboard:** a Summary, with [full size](/features/actions#opening-the-card-full-size) a
   tap away.
 

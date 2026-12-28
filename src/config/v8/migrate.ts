@@ -25,6 +25,7 @@
  * a second run returns what it is given.
  */
 
+import { COLUMN_LINES, withColumnList } from './column-list-lines';
 import {
   DAYS_FIT_KEYS,
   LAYOUTS,
@@ -298,7 +299,7 @@ function settleOneDay(
 function moveBlocks(from: Raw, apart: ReadonlyArray<string> = []): Block {
   const awake = (view: 'list' | 'column') => {
     const { place } = OLD_BLOCKS[view];
-    const own = LAYOUTS.agenda.modes[place.mode].own;
+    const own = [...LAYOUTS.agenda.modes[place.mode].own, ...(view === 'list' ? COLUMN_LINES : [])];
     const known = VIEW_BLOCKS[view]!.onlyKeys;
     const entries = Object.entries(clone(block(from[view])));
     return Object.fromEntries(entries.filter(([key]) => !own.includes(key) || known.includes(key)));
@@ -905,7 +906,7 @@ export const migrate = (raw: Raw): Raw => upgrade(raw).config;
 export function upgrade(input: Raw): Upgrade {
   const shape = shapeOf(input);
   if (shape === 'future') return { config: input };
-  const raw = holdsUndefined(input) ? clone(input) : input;
+  const raw = withColumnList(holdsUndefined(input) ? clone(input) : input);
   if (shape === 'v8') {
     return {
       config:
@@ -1013,7 +1014,9 @@ export function upgrade(input: Raw): Upgrade {
       (was.value === undefined || !same(found.value, was.value))
     ) {
       const left = nearest(outside, place, key)?.value;
-      if (same(left ?? null, was.value ?? null)) return { by: 'line', value: null, at: found.from };
+      if (same(left ?? null, was.value ?? null)) {
+        return { by: 'line', value: null, at: found.from === 'mode' ? 'mode' : 'layout' };
+      }
     }
     // The day line takes an empty line for the whole card as none.
     const fromRoot = was.by === 'line' && !isWritten(oldFull[OLD_BLOCKS[view].key], key);

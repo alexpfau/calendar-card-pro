@@ -36,7 +36,7 @@ export class FormRoom {
   /** What the row of the menu's button takes, as learned where the button came or went alone. */
   private _buttonPx = 0;
   private _read: { button: boolean; aroundPx: number; given: ReadonlyArray<unknown> } | null = null;
-  /** What the last reading found empty under a capped area. */
+  /** What the last reading found empty under the area. */
   private _unusedPx = 0;
   /** What is watched: the events area, which what stands above it leaves lower or higher. */
   private _watched: ReadonlyArray<Element> = [];
@@ -47,6 +47,10 @@ export class FormRoom {
    *
    * With `uncapped` it is what the card has for the area, though the form drawn caps it lower
    * (`max_height`). The card is watched as well then, since an area at its cap doesn't move with it.
+   *
+   * A card that doesn't fill a height it is given is as high as its days, unless a taller neighbor or
+   * the box around it stretches it. What that leaves empty stands in nobody's way, so it is no part
+   * of what is taken off the card's own height.
    *
    * @param card - `ha-card`
    * @param area - The events area
@@ -63,7 +67,7 @@ export class FormRoom {
     const roomPx = this._room.read(card, area, height);
     if (roomPx === null) return null;
     this._observe(uncapped ? [area, card] : [area]);
-    this._unusedPx = uncapped ? unusedUnder(area, card) : 0;
+    this._unusedPx = uncapped || height !== null ? unusedUnder(area, card, height === null) : 0;
     return Math.floor(roomPx + this._unusedPx);
   }
 
@@ -87,7 +91,8 @@ export class FormRoom {
    * @param card - `ha-card`
    * @param area - The events area
    * @param roomPx - Its room, as read
-   * @param now - Whether the form had the room when last judged, and whether it is drawn now
+   * @param now - Whether the form had the room when last judged, whether it is drawn now, and whether
+   *   it was let back in and is still to be, which can take an update of its own
    * @param given - What no form can change: the configuration and the width
    * @param choice - What this viewer chose, which tries a form given up again
    * @param line - The form's line
@@ -97,13 +102,15 @@ export class FormRoom {
     card: HTMLElement,
     area: HTMLElement,
     roomPx: number,
-    now: { readonly held: boolean; readonly drawn: boolean },
+    now: { readonly held: boolean; readonly drawn: boolean; readonly coming?: boolean },
     given: ReadonlyArray<unknown>,
     choice?: unknown,
     line?: RoomLine,
   ): boolean {
     const px = this._withButton(card, area, roomPx, given);
-    return this._givenUp.settle(hasRoom(px, now.held, line), now.drawn, px, [...given, choice], '');
+    const enough = hasRoom(px, now.held, line);
+    if (now.coming) return enough;
+    return this._givenUp.settle(enough, now.drawn, px, [...given, choice], '');
   }
 
   /** The room with the row of the menu's button on the card, whether or not it is drawn now. */

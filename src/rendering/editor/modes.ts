@@ -45,6 +45,8 @@ export const MODE_SCOPES = Object.keys(BAR_SCOPES) as ReadonlyArray<Scope>;
 export const UNREAD_IN_MODE: Readonly<Record<string, ReadonlyArray<string>>> = {
   // One day has nothing between days, and is one whatever the count says.
   day: readAlone({ layout: 'time_grid', mode: 'days' }),
+  // A column's dates stand at its top, where its next day may run on from.
+  column_list: ['date_vertical_alignment'],
   day_list: ['multiday_banners', 'min_day_width', 'cell_event_font_size', 'cell_time_font_size'],
 };
 

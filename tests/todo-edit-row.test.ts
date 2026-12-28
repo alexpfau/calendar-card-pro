@@ -232,6 +232,32 @@ describe('a press on an open to-do in the To-dos view', () => {
     expect(card.shadowRoot!.activeElement).toBe(title(card));
   });
 
+  it('keeps every check’s target in its own row, the one being edited too', async () => {
+    const card = await onTodos(home());
+    await tap(card, row(card, CHORES, 'p1')!.querySelector('.todo-title')!);
+    const sheet = declarations(todoStyles(css).cssText);
+    // The target reaches from top to bottom of whatever places it, which must be the row: placed by
+    // the card, it lay over the toolbar, and a tap on Calendar Filter checked the to-do off.
+    expect(
+      sheet
+        .filter((each) => each.selectors.includes('label.todo-check::before'))
+        .map((each) => `${each.property}: ${each.value}`),
+    ).toEqual(expect.arrayContaining(['position: absolute', 'inset-block: 0']));
+    const placing = sheet
+      .filter((each) => !each.at.length && each.property === 'position' && each.value !== 'static')
+      .flatMap((each) => each.selectors)
+      .filter((selector) => !selector.includes('::'));
+    const placer = (check: Element) => {
+      let at = check as Element | null;
+      while (at && !placing.some((selector) => at!.matches(selector))) at = at.parentElement;
+      return at;
+    };
+    const checks = $$(card, 'label.todo-check').filter((each) => each.closest('[data-key]'));
+    expect(checks.some((each) => each.closest('.todo-edit-row'))).toBe(true);
+    expect(checks.length).toBeGreaterThan(2);
+    for (const check of checks) expect(placer(check)).toBe(check.closest('[data-key]'));
+  });
+
   it('opens one row at a time, and a key on a row’s body opens it too', async () => {
     const card = await onTodos(home());
     row(card, CHORES, 'd1')!.querySelector<HTMLElement>('.todo-body')!.click();

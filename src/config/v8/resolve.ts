@@ -2,7 +2,8 @@
  * Which value wins in v8, and what a card opens in and offers.
  *
  * **The nearest one written wins**, the only place that says so: an option takes its mode's line,
- * else its layout's, else the card's. What nobody wrote takes a built-in default, nearest first
+ * else its layout's, else the card's. Column List, which draws List's rows, takes List's line before the
+ * layout's (`ModeDef.like`). What nobody wrote takes a built-in default, nearest first
  * again: the layout's own (`DEFAULT_OVERRIDES_BY_VIEW`), what the day line brings
  * (`DayLine.rootDefaults`), the card's (`DEFAULT_CONFIG`). Month's fixed options come after all of
  * it. The built-in half and Month's stay where they are, in `view.ts` › `resolveEffectiveConfig`,
@@ -30,8 +31,11 @@ import { inheritsInView } from '../view';
 /** Any configuration, as written. */
 export type Raw = Readonly<Record<string, unknown>>;
 
-/** Where a value was found. */
-export type Written = { readonly value: unknown; readonly from: 'mode' | 'layout' | 'card' };
+/** Where a value was found; `like` in the block of the mode this one takes after. */
+export type Written = {
+  readonly value: unknown;
+  readonly from: 'mode' | 'like' | 'layout' | 'card';
+};
 
 //-----------------------------------------------------------------------------
 // ONE OPTION
@@ -124,6 +128,9 @@ export function nearest(config: Raw, place: Place, key: string): Written | undef
   const own = modes[place.mode].own.includes(key);
   const inBlocks = display || shared.includes(key);
   if ((own || inBlocks) && isWritten(mode, key)) return found(mode, 'mode');
+  const { like } = modes[place.mode];
+  const alike = like && isConfigBlock(layout) ? layout[like] : undefined;
+  if (inBlocks && isWritten(alike, key)) return found(alike, 'like');
   if (inBlocks && isWritten(layout, key)) return found(layout, 'layout');
   if ((display || !(own || inBlocks)) && isWritten(config, key)) return found(config, 'card');
   return undefined;

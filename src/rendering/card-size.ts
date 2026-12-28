@@ -73,7 +73,7 @@ export function cardSizeStyle(
 
   const { height, max } =
     compact && ViewConfig.viewAppliesCompactLimits(view)
-      ? ViewConfig.resolveCompactCardSize(config, form)
+      ? ViewConfig.resolveCompactCardSize(config)
       : ViewConfig.resolveCardSize(config, view, form);
   return {
     ...(height === 'auto' ? {} : { height, ...FILL_CARD }),
