@@ -796,12 +796,12 @@ describe('the columns', () => {
   });
 
   it('leave a date and its events room beside each other, whatever is written', async () => {
-    for (const least of ['1px', '119px']) {
+    for (const least of ['1px', '159px']) {
       size.column = least;
-      expect($(await mount(), '.list-part')!.style.width).toBe('120px');
+      expect($(await mount(), '.list-part')!.style.width).toBe('160px');
     }
-    size.column = '140px';
-    expect($(await mount(), '.list-part')!.style.width).toBe('140px');
+    size.column = '180px';
+    expect($(await mount(), '.list-part')!.style.width).toBe('180px');
   });
 
   it('are of one width, however few there are and however wide the card is', async () => {
