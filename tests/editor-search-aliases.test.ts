@@ -99,7 +99,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   'month.scroll.aliases': {
     field: 'scroll',
     scope: 'card',
-    queries: ['endless', 'reading on', 'show week'],
+    queries: ['endless'],
   },
   'start_date_mode.aliases': { field: 'start_date_mode', scope: 'card', queries: ['tomorrow'] },
   // The words of the request for Month's coming weeks (#239): "the next weeks", "4 weeks".

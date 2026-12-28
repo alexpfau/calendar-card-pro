@@ -11484,7 +11484,7 @@ export class CalendarCardProEditor extends LitElement {
     const scope = Workspace.scopeOf(workspace);
     if (this._onlyApart || (scope !== 'agenda' && scope !== 'shared')) return nothing;
     const mode = place?.mode ?? LayoutLines.opensIn('agenda', this._rawConfig!);
-    if (mode !== 'list' && mode !== 'summary') return nothing;
+    if (!['list', 'summary'].includes(mode ?? '')) return nothing;
     const config = LayoutLines.asDrawn(this._config as unknown as Record<string, unknown>, {
       layout: 'agenda',
       mode,

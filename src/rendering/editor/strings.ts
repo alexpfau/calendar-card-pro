@@ -2109,7 +2109,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'month.scroll.helper':
     'Where the card is tall enough, Weeks scroll on through the coming weeks and the Day List through every day. Stop there turns Weeks page by page and shows one day at a time. Full Month always turns month by month.',
   'month.scroll.aliases':
-    'scroll through dates, day list under the month, endless, reading on, fold the month, show week',
+    'scroll through dates, day list under the month, endless, reading on, fold the month',
 
   // --- Time Range & Content -------------------------------------------------
   days_to_show: 'Days To Show',
