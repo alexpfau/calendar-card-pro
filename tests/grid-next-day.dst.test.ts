@@ -805,6 +805,23 @@ describe('Grid in use as its hours end', () => {
       expect(days(card)).toEqual(keys(MONDAY + 1, 1));
     });
 
+    it('names it anew as the menu opens, where nothing has drawn the card since', async () => {
+      const card = await mount({ show_now_line: false, day: HOURS_END });
+      const button = card.shadowRoot!.querySelector<HTMLElement>('.mode-button')!;
+      const draws = vi.spyOn(card, 'requestUpdate');
+      button.click();
+      expect(draws).not.toHaveBeenCalled();
+      card.shadowRoot!.querySelector<HTMLDialogElement>('.mode-menu')!.close();
+      await vi.advanceTimersByTimeAsync(32 * 60_000);
+      expect(row(card).textContent).toContain('Day · Today');
+      button.click();
+      await settle(card);
+      expect(row(card).textContent).toContain('Day · 15 Tue');
+      row(card).click();
+      await settle(card);
+      expect(days(card)).toEqual(keys(MONDAY + 1, 1));
+    });
+
     it('names today while a step both share waits for somebody', async () => {
       const card = await mount(HOURS_END);
       await runTo(card, at(MONDAY, 21, 59, 50));
