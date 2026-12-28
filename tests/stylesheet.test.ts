@@ -2200,18 +2200,18 @@ describe('card stylesheet', () => {
         const layers = declarations(cardStyles.cssText).filter(
           (d) => d.selectors.includes(cover) && /^background/.test(d.property),
         );
+        const page =
+          'linear-gradient( var(--calendar-card-ground-under, var(--primary-background-color, transparent)) 0 0 )';
+        // The scheme's own color by itself, which a text color that is none can't void with the rest.
         expect(layers.map((d) => [d.at.length > 0, d.property, flat(d.value)])).toEqual([
-          [
-            false,
-            'background',
-            'linear-gradient( var(--calendar-card-ground-under, var(--primary-background-color, transparent)) 0 0 ) Canvas',
-          ],
+          [false, 'background-color', 'Canvas'],
+          [false, 'background-image', page],
           [
             true,
-            'background-color',
-            'lab(from var(--primary-text-color, #000) calc((54 - l) * 1000) 0 0 / 1)',
+            'background-image',
+            `${page}, linear-gradient( lab(from var(--primary-text-color, CanvasText) round(up, 50 - l, 100) 0 0 / 1) 0 0 )`,
           ],
-          [true, 'background', 'Canvas'],
+          [true, 'background-image', 'none'],
         ]);
         // And over that the card's own, on a layer of its own: as it is written, since in one with the
         // page's color a theme's image or shorthand would void both.

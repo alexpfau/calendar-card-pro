@@ -81,15 +81,17 @@ export const pinnedGroundStyles = css`
      color under it; and under that, as a theme for a wallpaper has both see-through, black under light
      text and white under dark, as under the pinned rows (surface.ts). The browser works all of it out,
      so a theme, a fade or a change of its color scheme needs no script to follow it. One without
-     relative colors takes the bottom layer from the color scheme. */
+     relative colors takes the bottom layer from the color scheme, and so does any for a text color
+     that is none: the scheme's stands by itself, since a value that is no color takes the whole
+     declaration it is in along. */
   .month-return,
   .list-show-all,
   .grid-lane-says > div {
     isolation: isolate;
-    background: linear-gradient(
-        var(--calendar-card-ground-under, var(--primary-background-color, transparent)) 0 0
-      )
-      Canvas;
+    background-color: Canvas;
+    background-image: linear-gradient(
+      var(--calendar-card-ground-under, var(--primary-background-color, transparent)) 0 0
+    );
   }
 
   .month-return::before,
@@ -110,13 +112,20 @@ export const pinnedGroundStyles = css`
     border: 1px solid var(--divider-color);
   }
 
-  /* Gated as the all-day badge's relative-color tier is. */
+  /* Gated as the all-day badge's relative-color tier is. Rounded to one or the other: a gray text
+     lies on black or on white, never on a gray between them. */
   @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
     (width: round(1px, 1px)) {
     .month-return,
     .list-show-all,
     .grid-lane-says > div {
-      background-color: lab(from var(--primary-text-color, #000) calc((54 - l) * 1000) 0 0 / 1);
+      background-image:
+        linear-gradient(
+          var(--calendar-card-ground-under, var(--primary-background-color, transparent)) 0 0
+        ),
+        linear-gradient(
+          lab(from var(--primary-text-color, CanvasText) round(up, 50 - l, 100) 0 0 / 1) 0 0
+        );
     }
   }
 
@@ -124,7 +133,7 @@ export const pinnedGroundStyles = css`
     .month-return,
     .list-show-all,
     .grid-lane-says > div {
-      background: Canvas;
+      background-image: none;
     }
 
     .month-return::before,
