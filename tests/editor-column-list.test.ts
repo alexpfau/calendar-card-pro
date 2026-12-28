@@ -265,7 +265,7 @@ describe('what opens in it', () => {
 });
 
 describe('Days To Show', () => {
-  const NOTE = 'Not used by Column List';
+  const NOTE = 'Column List doesn’t use Days To Show';
   const shown = { toolbar: { show: true } };
   const opens = { mode: 'column_list' };
 

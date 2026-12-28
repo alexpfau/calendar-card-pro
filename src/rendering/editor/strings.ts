@@ -2202,9 +2202,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'hint.scroll_no_height':
     'Without a height, this card is as tall as its Days To Show. With one, it fills with days and scrolls on.',
   'hint.endless_columns':
-    'Not used by Column List, which scrolls on. List still goes by it, and so do narrow cards.',
+    'Column List doesn’t use Days To Show, since it scrolls on. Narrow cards, which draw List, still do.',
   'hint.endless_columns_own':
-    'Column List uses this only where it turns page by page. While it scrolls on, it shows every day.',
+    'Column List uses Days To Show only where it turns page by page. While it scrolls on, it shows every day.',
   'hint.lane_spaces':
     'Not everything needs a lane. What isn’t a person, such as trash collection, can go in a shared space like Household, or two can share a lane:',
   'lanes.aliases':
