@@ -903,7 +903,10 @@ export default css`
   @media (hover: hover) {
     .icon-button:hover,
     .nav-row:hover,
-    .display-choice:hover,
+    .display-choice:hover {
+      background: var(--secondary-background-color);
+    }
+
     .chip-choice:not(:has(input:checked)):hover {
       background: var(--secondary-background-color);
     }
@@ -917,7 +920,11 @@ export default css`
   .field:focus-visible,
   .heading:focus-visible,
   .page-title:focus-visible,
-  .wizard-title:focus-visible,
+  .wizard-title:focus-visible {
+    outline: 2px solid var(--calendar-card-editor-focus-ring);
+    outline-offset: 2px;
+  }
+
   .display-choice:has(input:focus-visible),
   .chip-choice:has(input:focus-visible) {
     outline: 2px solid var(--calendar-card-editor-focus-ring);
@@ -4372,7 +4379,11 @@ export default css`
     border-bottom-color: var(--primary-color);
   }
 
-  .color-toggle:focus-visible,
+  .color-toggle:focus-visible {
+    outline: 2px solid var(--calendar-card-editor-focus-ring);
+    outline-offset: 2px;
+  }
+
   .color-row:has(input:focus-visible),
   .color-swatch:has(input:focus-visible) {
     outline: 2px solid var(--calendar-card-editor-focus-ring);
@@ -4550,8 +4561,11 @@ export default css`
       box-shadow: 0 0 0 1px CanvasText;
     }
 
-    .color-swatch:has(input:checked) .color-dot,
     .custom-swatch:not(.add) .color-dot {
+      outline-color: Highlight;
+    }
+
+    .color-swatch:has(input:checked) .color-dot {
       outline-color: Highlight;
     }
 
@@ -4676,13 +4690,16 @@ export default css`
   .drag-handle:active,
   .menu-item:active,
   .display-choice:active,
-  .display-choice:has(input:checked):active,
-  .chip-choice:not(:has(input:checked)):active,
   .color-row:active,
-  .color-row:has(input:checked):active,
   .answer-row:active,
   .quick-setup-fold:active,
   .story-tile:active {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+  }
+
+  .display-choice:has(input:checked):active,
+  .chip-choice:not(:has(input:checked)):active,
+  .color-row:has(input:checked):active {
     background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
   }
 
