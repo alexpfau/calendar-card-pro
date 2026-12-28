@@ -44,6 +44,7 @@ import {
 } from './helpers/dock-month';
 import { expectedShardFiles, shardFiles } from './helpers/file-shards';
 import { pickView } from './helpers/pick-view';
+import { noticeOf, withPopovers } from './helpers/popover-api';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { withoutComments } from './helpers/without-comments';
 import { settle } from './helpers/zero-impact';
@@ -51,6 +52,8 @@ import * as Constants from '../src/config/constants';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import * as Menu from '../src/rendering/menu';
+import type { CardNotice } from '../src/rendering/notice';
+import * as DialogsLoader from '../src/utils/dialogs-loader';
 import * as Loader from '../src/utils/todos-loader';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year/index';
@@ -768,6 +771,115 @@ describe('lists that leave a mode no room (backlog item 763)', () => {
     expect(shown).toEqual([GOES('Full Month')]);
     await toggle(card);
     expect(shown).toEqual([GOES('Full Month'), GOES('Full Month')]);
+  });
+
+  /** Opens the lists of a card, and says what it said and whether it still would. */
+  const opens = async (
+    config: Record<string, unknown>,
+    width: number,
+    first?: (card: Card) => Promise<void>,
+  ) => {
+    withPopovers();
+    const card = await mount(closed(config), home());
+    await widen([card], width);
+    await first?.(card);
+    const show = vi.spyOn(DialogsLoader.dialogsNow()!, 'showNotice');
+    show.mockClear();
+    await toggle(card);
+    const calls = show.mock.calls.map(([{ allows }, { text }]) => ({ allows, text }));
+    return { card, texts: calls.map(({ text }) => text), stands: () => calls[0].allows() };
+  };
+  const TWO_DAYS = { view: 'time_grid', days_to_show: 3, time_grid: { min_day_width: 330 } };
+  const THREE_DAYS = {
+    ...TWO_DAYS,
+    time_grid: { min_day_width: 240 },
+    todos: { sidebar: 'closed', sidebar_width: 440 },
+  };
+  const MONTH = { view: 'month' };
+
+  it.each<[string, Record<string, unknown>, string, (card: Card) => Promise<void>, string]>([
+    ['the mode picked closes them', MONTH, 'Full Month', (c) => pickMode(c, 'full_month'), '-'],
+    ['◧ does', MONTH, 'Full Month', toggle, '-'],
+    ['another mode is picked', MONTH, 'Full Month', (c) => pickMode(c, 'weeks'), 'weeks*'],
+    ['the Day List drawn is', MONTH, 'Full Month', (c) => pickMode(c, 'day_list'), 'day_list*'],
+    ['the days drawn are', TWO_DAYS, '2 Days', (c) => pickMode(c, 'day'), 'day*'],
+    ['the card has room for fewer', THREE_DAYS, '3 Days', (c) => widen([c], 760), 'days*'],
+    ['the card has one day’s room', TWO_DAYS, '2 Days', (c) => widen([c], 730), 'one'],
+    ['the card has no room for them', TWO_DAYS, '2 Days', (c) => widen([c], 500), '-'],
+  ])('takes back what it said once %s', async (_when, config, mode, act, stays) => {
+    const { card, texts, stands } = await opens(config, 820);
+    expect(texts).toEqual([GOES(mode)]);
+    card.hass = { ...card.hass! };
+    await settle([card]);
+    expect(stands()).toBe(true);
+    await act(card);
+    await settle([card]);
+    expect([stands(), drawn(card).sidebar]).toEqual([false, stays !== '-']);
+    if (stays === '-') return;
+    // Closing them draws what is drawn now, as it said no longer. One mode to have is no choice.
+    await toggle(card);
+    expect(offered(card)[0] || 'one').toContain(stays);
+  });
+
+  it('keeps it through widths at which closing them still brings the mode back', async () => {
+    const { card, stands } = await opens(TWO_DAYS, 820);
+    await widen([card], 780);
+    expect([stands(), offered(card)]).toEqual([true, ['day* days', true]]);
+    await toggle(card);
+    expect(offered(card)[0]).toBe('day days*');
+  });
+
+  const press = async (card: Card, selector: string) => {
+    $(card, selector)!.click();
+    await settle([card]);
+  };
+
+  it('takes it back under a day opened meanwhile, which stays as they close', async () => {
+    const opensDay = { ...MONTH, day_tap_action: { action: 'open-day' } };
+    const { card, texts, stands } = await opens(opensDay, 820);
+    expect([texts, stands()]).toEqual([[GOES('Full Month')], true]);
+    await press(card, '.month-day-list-header');
+    expect([$(card, '.day-way-back') !== null, stands()]).toEqual([true, false]);
+    await toggle(card);
+    expect([$(card, '.day-way-back') !== null, drawn(card).sidebar]).toEqual([true, false]);
+  });
+
+  it('says it in a month opened out of Year, and takes it back as the year returns', async () => {
+    const file = async () => ({ STAMP: 'YEAR_STAMP', install: () => YearFile });
+    setYearImporter(file as unknown as Parameters<typeof setYearImporter>[0]);
+    const { card, texts, stands } = await opens({ view: 'year' }, 820, async (opened) => {
+      Object.defineProperty(opened, 'offsetWidth', { get: () => 820 });
+      await settle([opened]);
+      await press(opened, '.year-month-name');
+    });
+    expect([texts, stands()]).toEqual([[GOES('Full Month')], true]);
+    await press(card, '.day-way-back');
+    expect([card.effectiveView, stands()]).toEqual(['year', false]);
+  });
+
+  it('asks whether it is still true only while it stands', async () => {
+    const { card, stands } = await opens(TWO_DAYS, 820);
+    const modes = (card as unknown as { _modes: { comesBack(): boolean } })._modes;
+    const asked = vi.spyOn(modes, 'comesBack');
+    const update = async () => {
+      (card as unknown as { requestUpdate(): void }).requestUpdate();
+      await settle([card]);
+    };
+    await update();
+    expect([asked.mock.calls.length > 0, stands()]).toEqual([true, true]);
+    card.shadowRoot!.querySelector<CardNotice>('calendar-card-pro-dev-notice')!.leave(true);
+    expect(noticeOf(card)).toBeUndefined();
+    asked.mockClear();
+    await update();
+    await update();
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it('takes it back where the card leaves the page, as one opened full size does', async () => {
+    const { card, stands } = await opens(MONTH, 820);
+    expect(stands()).toBe(true);
+    card.remove();
+    expect(stands()).toBe(false);
   });
 
   it('says nothing of a Planner, which stays with what its menu offers', async () => {
