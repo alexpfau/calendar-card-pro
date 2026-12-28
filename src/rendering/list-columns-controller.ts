@@ -745,12 +745,16 @@ export class ListColumnsController {
     return true;
   }
 
-  /** How wide a column is: as the author says, in step with the text, and never wider than its box. */
+  /**
+   * How wide a column is: as the author says, in step with the text, never so narrow that a date and
+   * its events have no room beside each other, and never wider than its box.
+   */
   private _columnPx(area: HTMLElement, box: Columns.ColumnsBox): number {
     const px =
       textLengthIn(ViewConfig.columnListWidth(this._host.config()), area) ||
       textLengthIn(ViewConfig.COLUMN_LIST_WIDTH, area)!;
-    return Math.min(Math.round(px), box.width - box.start - box.end);
+    const least = textLengthIn(ViewConfig.COLUMN_LIST_LEAST_WIDTH, area)!;
+    return Math.min(Math.round(Math.max(px, least)), box.width - box.start - box.end);
   }
 
   /** Measures the days at the width they have, and puts each where it goes. */

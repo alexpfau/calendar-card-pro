@@ -795,6 +795,15 @@ describe('the columns', () => {
     expect($(card, '.list-foot')).toBeNull();
   });
 
+  it('leave a date and its events room beside each other, whatever is written', async () => {
+    for (const least of ['1px', '119px']) {
+      size.column = least;
+      expect($(await mount(), '.list-part')!.style.width).toBe('120px');
+    }
+    size.column = '140px';
+    expect($(await mount(), '.list-part')!.style.width).toBe('140px');
+  });
+
   it('are of one width, however few there are and however wide the card is', async () => {
     const width = async () => $(await mount(), '.list-part')!.style.width;
     june = { 17: 2 };

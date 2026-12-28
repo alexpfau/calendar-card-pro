@@ -1616,6 +1616,9 @@ export const isColumnList = (config: Types.Config): boolean =>
 /** How wide Column List's columns are unless their author says. */
 export const COLUMN_LIST_WIDTH = '260px';
 
+/** The least they are, whatever is written: a date and a word or two of its events beside it. */
+export const COLUMN_LIST_LEAST_WIDTH = '120px';
+
 /**
  * How wide each of Column List's columns is, whatever the card's width, as written: larger text makes it
  * wider.
