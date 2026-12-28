@@ -436,9 +436,15 @@ The card arms one refresh timer (`startRefreshTimer`) and reconciles four displa
   `time_grid → next_day_at`: repaints at that time by the card's clock, or once nobody is at the card
   (`IdleReturnController.quietIn`). Never loads, since home's load reaches that far all day
   (`ViewConfig.loadConfig`).
-- **Event boundary** (`_syncNowBoundaryTimer`, `nextEventBoundary`). In list, column, and grid
-  without its now line: repaints at the next start or end of a timed event, or the moment
-  `allday_expires_at` retires an all-day one. Never loads.
+- **Event boundary** (`_syncNowBoundaryTimer`, `nextEventBoundary`). In list, column, month, and grid
+  without its now line, and in Year on a card with an `allday_expires_at`: repaints at the next start or end of a timed event, or the moment
+  `allday_expires_at` retires an all-day one, which is gone or dimmed from then on
+  (`EventUtils.allDayOverAt`). Never loads. An open search has a timer of its own for that moment,
+  since it finds events of days the card doesn't show (`SearchSession.timePassed`). In Grid such events also fold into "+N more" where that
+  saves a row (`layoutBand` in `rendering/grid.ts`), which makes the band lower, so not while
+  somebody is at the card: `GridController.decideBand` asks `IdleReturnController.quietIn`, as the
+  step to the next day does, keeps the band at the last moment it was laid out for, and has this
+  timer ask again.
 - **Clock** (`_syncClockTimer`). Without a now line: repaints for countdowns, time left, progress
   bars and the day change, asking each event's own countdown options
   (`Presentation.movingCountdownWords`), so a calendar's setting starts or stops the minute tick.

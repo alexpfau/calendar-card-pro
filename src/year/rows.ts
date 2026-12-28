@@ -22,7 +22,7 @@ import { YearLooks } from './looks';
 import { type Look, measure } from './measure';
 import { firstOf, monthNumber } from './months';
 import { type PlacedMonth, placeMonth, rowsOf } from './place';
-import type { MonthPlan } from './plan';
+import { type MonthPlan, eventsOf } from './plan';
 import {
   type PlannerDraw,
   plannerLines,
@@ -35,7 +35,6 @@ import {
 import { type PlannerFit, fitPlanner, wantsIconLine } from './planner-fit';
 import { Sideways } from './sideways';
 import { TrackForm, numberOf } from './track-form';
-import type { CalendarEventData } from '../config/types';
 import { type FadePins, fadeEdges } from '../rendering/edge-fade';
 import { monthHeadingYear } from '../utils/paging';
 import { getFirstDayOfWeek, getWeekendDays } from '../utils/week';
@@ -76,11 +75,6 @@ interface Geometry {
 const sum = (heights: ReadonlyArray<number>) => heights.reduce((total, each) => total + each, 0);
 
 const NOTHING: PlacedMonth = { tints: [], bars: [], pills: [], marks: [], icons: [], names: [] };
-
-const eventsOf = ({ runs, tints, days }: MonthPlan): CalendarEventData[] => [
-  ...[...runs, ...tints].map(({ event }) => event),
-  ...days.flatMap(({ once, repeats }) => [...once, ...repeats]),
-];
 
 /** One card's Planner that scrolls. */
 export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResult>> {
@@ -450,6 +444,7 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
           looks.said,
           date,
           at < now,
+          at === now ? looks.countOver(eventsOf(plan)) : 0,
           language,
           config,
           holds,

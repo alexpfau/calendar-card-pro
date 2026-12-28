@@ -76,12 +76,16 @@ interface YearOptions {
   readonly preview?: boolean;
   /** Options of Anna's calendar. */
   readonly calendar?: Readonly<Record<string, unknown>>;
+  /** What each calendar holds, in place of {@link EVENTS}. */
+  readonly events?: Readonly<Record<string, ReadonlyArray<unknown>>>;
+  /** More of the card's `year` options. */
+  readonly year?: Readonly<Record<string, unknown>>;
 }
 
 /** The card in one of Year's modes, wide enough for each. */
 export async function mountYear(
   mode: string,
-  { preview = false, calendar = {} }: YearOptions = {},
+  { preview = false, calendar = {}, events = EVENTS, year = {} }: YearOptions = {},
 ): Promise<HTMLElement> {
   const card = document.createElement('calendar-card-pro-dev') as HTMLElement & {
     preview?: boolean;
@@ -100,7 +104,14 @@ export async function mountYear(
       { id: 'break', calendars: [{ entity: 'calendar.break', day_tint: true }] },
     ],
     view: 'year',
-    year: { mode, max_rows: 2, months: 4, show_countdown: true, show_countdown_allday: true },
+    year: {
+      mode,
+      max_rows: 2,
+      months: 4,
+      show_countdown: true,
+      show_countdown_allday: true,
+      ...year,
+    },
     toolbar: { show: false },
   });
   card.hass = {
@@ -115,7 +126,7 @@ export async function mountYear(
     },
     localize: (key: string) => key,
     callApi: (_: string, path: string) =>
-      Promise.resolve(EVENTS[/calendars\/([^?]*)/.exec(path)![1]]),
+      Promise.resolve(events[/calendars\/([^?]*)/.exec(path)![1]] ?? []),
   } as unknown as Types.Hass;
   document.body.append(card);
   const settle = async () => {

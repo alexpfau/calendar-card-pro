@@ -184,6 +184,11 @@ export interface TodoGridInput {
    * all-day events it has no row for: the day's to-dos are drawn above it.
    */
   readonly reserved: ReadonlyArray<boolean>;
+  /**
+   * By column, whether its "+N more" counts events that are over though no row is kept for it
+   * (backlog item 1035): it then goes under the day's to-dos, on the lowest row they leave.
+   */
+  readonly folded?: ReadonlyArray<boolean>;
   /** The drawn hours, as minutes of the day. */
   readonly startMin: number;
   readonly endMin: number;

@@ -902,7 +902,7 @@
   "entity.starts_before": "Sākas pirms",
   "entity.starts_before.helper": "Ja šis laiks ir agrāks par laukā „Sākas no“ norādīto laiku, laika intervāls ietver pusnakti.",
   "entity.allday_expires_at": "Visas dienas notikumi beidzas",
-  "entity.allday_expires_at.helper": "Laiks, kad šī kalendāra visas dienas notikumi savā pēdējā dienā vairs netiek uzskatīti par gaidāmiem. Tikai tad, kad pagājušie notikumi ir paslēpti.",
+  "entity.allday_expires_at.helper": "No kura laika šī kalendāra visas dienas notikumi savā pēdējā dienā tiek uzskatīti par pagājušiem: tie pazūd tur, kur pagājušie notikumi ir paslēpti, un tiek aptumšoti tur, kur tie tiek rādīti.",
   "entity.days_of_week": "Nedēļas dienas",
   "entity.days_of_week.option.inherit.label": "Katru dienu",
   "entity.days_of_week.option.weekdays.label": "Katru dienu, izņemot nedēļas nogali",

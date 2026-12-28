@@ -671,6 +671,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         : input.banners,
       input.maxRows,
       input.reserved,
+      input.folded,
     );
     // A "+N more" that opens or leaves a band row moves the hours, as a pill does: told against
     // what the page last drew, so the last plan of a render decides.

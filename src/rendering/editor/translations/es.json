@@ -965,7 +965,7 @@
   "entity.starts_before": "Empieza antes de",
   "entity.starts_before.helper": "Si es anterior a Empieza a las o después de, las horas pasan de medianoche.",
   "entity.allday_expires_at": "Los eventos de todo el día caducan a las",
-  "entity.allday_expires_at.helper": "Cuándo dejan de contar como próximos los eventos de todo el día de este calendario en su último día. Solo mientras los eventos pasados están ocultos.",
+  "entity.allday_expires_at.helper": "A partir de cuándo los eventos de todo el día de este calendario cuentan como pasados en su último día: desaparecen donde los eventos pasados están ocultos y se atenúan donde se muestran.",
   "entity.days_of_week": "Días de la semana",
   "entity.days_of_week.option.inherit.label": "Todos los días",
   "entity.days_of_week.option.weekdays.label": "Todos los días excepto el fin de semana",

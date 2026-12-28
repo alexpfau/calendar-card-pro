@@ -21,7 +21,7 @@ import { YearLooks } from './looks';
 import { type Look, measure } from './measure';
 import { type YearMonth, firstOf, yearMonths } from './months';
 import { type PlacedMonth, placeMonth, rowsOf } from './place';
-import { type MonthPlan, planYear } from './plan';
+import { type MonthPlan, eventsOf, planYear } from './plan';
 import { renderPlanner } from './planner';
 import { type Across, fitPlanner, wantsIconLine } from './planner-fit';
 import { Reading } from './reading';
@@ -1155,6 +1155,7 @@ export class YearView {
           placed,
           looks.said,
           getLocalDateKey(today),
+          looks.countOver(plan.flatMap(eventsOf)),
           language,
           name,
           firstDay,

@@ -966,7 +966,7 @@
   "entity.starts_before": "Hasiera, honen aurretik",
   "entity.starts_before.helper": "Hasiera, ordu honetan edo geroago ezarpena baino lehenagokoa bada, orduak gauerdia gainditzen dute.",
   "entity.allday_expires_at": "Egun osoko gertaeren iraungitze-ordua",
-  "entity.allday_expires_at.helper": "Egutegi honetako egun osoko gertaerak noiz uzten dioten hurrengo gertaeratzat hartzeari, azken egunean. Iraganeko gertaerak ezkutatuta daudenean soilik.",
+  "entity.allday_expires_at.helper": "Noiztik hartzen diren egutegi honetako egun osoko gertaerak iragantzat, azken egunean: desagertu egiten dira iraganeko gertaerak ezkutatuta dauden lekuan, eta apaldu, erakusten diren lekuan.",
   "entity.days_of_week": "Asteko egunak",
   "entity.days_of_week.option.inherit.label": "Egun guztiak",
   "entity.days_of_week.option.weekdays.label": "Egun guztiak, asteburua izan ezik",

@@ -903,7 +903,7 @@
   "entity.starts_before": "Börjar före",
   "entity.starts_before.helper": "Om den här tiden är tidigare än tiden i ”Börjar tidigast” sträcker sig tidsintervallet över midnatt.",
   "entity.allday_expires_at": "Heldagshändelser upphör klockan",
-  "entity.allday_expires_at.helper": "När den här kalenderns heldagshändelser slutar räknas som kommande på sin sista dag. Gäller bara medan passerade händelser är dolda.",
+  "entity.allday_expires_at.helper": "När den här kalenderns heldagshändelser räknas som passerade på sin sista dag: De försvinner där passerade händelser är dolda och tonas ned där de visas.",
   "entity.days_of_week": "Veckodagar",
   "entity.days_of_week.option.inherit.label": "Varje dag",
   "entity.days_of_week.option.weekdays.label": "Varje dag utom helgen",

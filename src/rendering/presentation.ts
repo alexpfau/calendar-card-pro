@@ -91,10 +91,14 @@ export interface EventPresentation {
 /**
  * Whether an event, or an empty-day notice, is over and drawn as past.
  *
+ * An all-day event is over the day after its last, or on its last day from its calendar's
+ * `allday_expires_at` on (`EventUtils.allDayOverAt`).
+ *
  * @param event - Event data, or an empty-day placeholder
+ * @param config - Card configuration
  * @returns True once the event has ended, or the notice's date has
  */
-export function isEventPast(event: Types.CalendarEventData): boolean {
+export function isEventPast(event: Types.CalendarEventData, config: Types.Config): boolean {
   const isEmptyDay = Boolean(event._isEmptyDay);
 
   const now = new Date();
@@ -137,7 +141,8 @@ export function isEventPast(event: Types.CalendarEventData): boolean {
         endDate = adjustedEndDate;
       }
 
-      isPastEvent = endDate !== null && today > endDate;
+      isPastEvent =
+        endDate !== null && (today > endDate || now >= EventUtils.allDayOverAt(event, config));
     } else {
       const endDateTime = event.end.dateTime ? Zone.parse(event.end.dateTime) : null;
       isPastEvent = endDateTime !== null && now > endDateTime;
@@ -289,7 +294,7 @@ export function eventCountdown(
     exactDays: Boolean(settings.countdown_exact_days),
     maxDays: settings.countdown_max_days,
   };
-  return isEventPast(counted)
+  return isEventPast(counted, config)
     ? FormatUtils.getCountUpString(counted, language, options)
     : FormatUtils.getCountdownString(counted, language, options);
 }
@@ -694,7 +699,7 @@ export function buildEventPresentation(
 ): EventPresentation {
   const isEmptyDay = Boolean(event._isEmptyDay);
 
-  const isPastEvent = isEventPast(event);
+  const isPastEvent = isEventPast(event, config);
 
   const registryColors = EntityColors.entityColors();
 
@@ -918,7 +923,7 @@ export function buildEventPresentation(
     shouldShowTime,
     countdownStr,
     dayCounter,
-    countUp: countdown !== null && isEventPast(countedEvent(event)),
+    countUp: countdown !== null && isEventPast(countedEvent(event), config),
     timeLeft: timeLeft !== null,
     progressPercentage,
     nowLabel,

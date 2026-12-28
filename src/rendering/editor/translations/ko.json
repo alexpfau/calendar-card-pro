@@ -865,7 +865,7 @@
   "entity.starts_before": "이 시각 전에 시작",
   "entity.starts_before.helper": "‘이 시각부터 시작’보다 이른 시각이면 범위가 자정을 넘어 이어집니다.",
   "entity.allday_expires_at": "종일 이벤트 만료 시간",
-  "entity.allday_expires_at.helper": "이 캘린더의 종일 이벤트가 마지막 날에 더 이상 다가오는 이벤트로 간주되지 않는 시각입니다. 지난 이벤트가 숨겨져 있을 때만 적용됩니다.",
+  "entity.allday_expires_at.helper": "이 캘린더의 종일 이벤트가 마지막 날에 지난 이벤트로 간주되기 시작하는 시각입니다. 지난 이벤트를 숨기는 곳에서는 사라지고, 표시하는 곳에서는 흐리게 표시됩니다.",
   "entity.days_of_week": "요일",
   "entity.days_of_week.option.inherit.label": "매일",
   "entity.days_of_week.option.weekdays.label": "주말을 제외한 매일",

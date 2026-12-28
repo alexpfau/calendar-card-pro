@@ -904,7 +904,7 @@
   "entity.starts_before": "Starter før",
   "entity.starts_before.helper": "Hvis dette klokkeslettet er tidligere enn klokkeslettet i «Starter tidligst», går tidsrommet over midnatt.",
   "entity.allday_expires_at": "Heldagshendelser utløper klokken",
-  "entity.allday_expires_at.helper": "Når heldagshendelsene til denne kalenderen slutter å telle som kommende på den siste dagen sin. Gjelder bare mens passerte hendelser er skjult.",
+  "entity.allday_expires_at.helper": "Når heldagshendelsene i denne kalenderen regnes som passerte på den siste dagen sin: De forsvinner der passerte hendelser er skjult, og tones ned der de vises.",
   "entity.days_of_week": "Ukedager",
   "entity.days_of_week.option.inherit.label": "Hver dag",
   "entity.days_of_week.option.weekdays.label": "Hver dag unntatt i helgen",

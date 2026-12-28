@@ -909,7 +909,7 @@
   "entity.starts_before": "この時刻より前に開始",
   "entity.starts_before.helper": "「この時刻以降に開始」より早い時刻にすると、深夜0時をまたぐ時間帯になります。",
   "entity.allday_expires_at": "終日の予定の表示期限",
-  "entity.allday_expires_at.helper": "このカレンダーの終日の予定が、最終日のこの時刻から今後の予定として扱われなくなります。過去の予定を非表示にしている場合のみ有効です。",
+  "entity.allday_expires_at.helper": "このカレンダーの終日の予定が、最終日のこの時刻から過去の予定として扱われます。過去の予定を非表示にしている場合は消え、表示している場合は薄く表示されます。",
   "entity.days_of_week": "曜日",
   "entity.days_of_week.option.inherit.label": "毎日",
   "entity.days_of_week.option.weekdays.label": "週末以外の毎日",

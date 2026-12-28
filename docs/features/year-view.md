@@ -52,7 +52,8 @@ Each row is a month and each column a date, 1 to 31, with the weekday in every d
   such as `mdi:recycle`, else the profile's avatar.
 - **Today** is marked by its date at the top, and its month by a tile around the name, so both are easy to find after
   scrolling.
-- **Days that are over** are paler.
+- **Days that are over** are paler, and so is an all-day event past its calendar's
+  [`allday_expires_at`](/features/filtering#retiring-all-day-events-during-the-day).
 - **Scroll or swipe up and down** to go on, from a year before this one to two after it. ‹ and › turn as many months as you
   see, and the home button comes back. A ring around the arrow says that it waits for a calendar.
 
