@@ -2400,6 +2400,7 @@ export function renderGridGroupedEvents(
   const todoInput = (layout: BandLayout): TodoGridInput => ({
     days: gridDays.map((day) => day.todos),
     showLabels: config.show_labels !== false,
+    scrolls: Boolean(config.scroll_long_titles),
     banners: layout.banners.map(({ placement, row }) => ({
       column: placement.columnIndex,
       span: placement.span,

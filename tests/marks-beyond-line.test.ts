@@ -592,6 +592,11 @@ describe('the room a box keeps at its inline edges (backlog item 263)', () => {
         'padding-inline': INLINE_ROOM,
         'margin-inline': `calc(-1 * ${INLINE_ROOM}) calc(4px - ${INLINE_ROOM})`,
       },
+      // The same for one that reads against the card, whose start is the card's end.
+      ".grid-event-disclosure .calendar-label:is([data-grid-label-cut='ltr'], [data-grid-label-cut='rtl'])":
+        {
+          'margin-inline': `calc(4px - ${INLINE_ROOM}) calc(-1 * ${INLINE_ROOM})`,
+        },
       // The row keeps the 12px end margin every .time has, less the room.
       '.grid-event-disclosure .time': {
         'padding-inline': INLINE_ROOM,

@@ -96,12 +96,19 @@ export function todoListLabel(
   ) {
     return nothing;
   }
-  return html`<span class="todo-label" aria-hidden="true"
+  // Words that read against the dashboard say so, for a box that cuts them to cut their own end.
+  const own = parts.length === 1 ? titleDirection(drawnWords(parts[0])) : undefined;
+  const reads = own !== undefined && own !== (dashboardDirection(hass) ?? own) ? own : nothing;
+  return html`<span class="todo-label" aria-hidden="true" data-reads=${reads}
     >${parts.map((part) =>
       Leaves.renderLabel(part.value, part.iconColor, part.type, part.alt ?? '', part.person),
     )}</span
   >`;
 }
+
+/** What a label part draws as words, a tag's among them; empty for an icon or a picture. */
+const drawnWords = ({ value, type }: Types.ResolvedLabel): string =>
+  ['icon', 'image'].includes(Helpers.resolveLabelType(value, type)) ? '' : value;
 
 /**
  * A list's label parts as the card resolves a calendar's, those that draw nothing left out: what

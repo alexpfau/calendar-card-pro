@@ -612,6 +612,40 @@ describe('a Month line giving way', () => {
     expect(all.element.getAttribute(GIVEN)).toBe('all');
   });
 
+  it('gives the same wherever a scrolling title has got to (backlog item 1041)', () => {
+    // 65 pixels hold the six characters' 60, not a seventh's worth, which a title cut short keeps.
+    for (const scrollWidth of [140, 65]) {
+      const { host, element } = line(65, 30, TAG);
+      const title = element.querySelector('.month-line-title')!;
+      title.innerHTML = '<span class="event-title-scroll">Team meeting</span>';
+      vi.spyOn(title, 'clientWidth', 'get').mockReturnValue(65);
+      // What overflows the title shrinks as its words move out over its start.
+      vi.spyOn(title, 'scrollWidth', 'get').mockReturnValue(scrollWidth);
+      vi.spyOn(title.firstElementChild as HTMLElement, 'offsetWidth', 'get').mockReturnValue(140);
+      fitMonthLineLabels(host);
+      expect(element.getAttribute(GIVEN), `${scrollWidth}`).toBe('tag');
+    }
+  });
+
+  it('leaves what a Grid marker gave up after it as it was, and measures without it', () => {
+    // Its label given up, the title would have all the room it wants, and the tag come back.
+    const { host, element } = line(40, 30, TAG);
+    element.setAttribute('data-yields', 'count label');
+    const title = element.querySelector('.month-line-title')!;
+    vi.mocked(title.getBoundingClientRect).mockImplementation(
+      () => new DOMRect(0, 0, element.hasAttribute('data-yields') ? 200 : 40, 14),
+    );
+    fitMonthLineLabels(host);
+    expect(element.getAttribute(GIVEN)).toBe('all');
+    expect(element.getAttribute('data-yields')).toBe('count label');
+  });
+
+  it('holds an icon’s width before Home Assistant has drawn it, as the line is measured once', () => {
+    expect(identityStyles.cssText.replace(/\s+/g, ' ')).toContain(
+      '[data-gives-way] .label-icon { min-inline-size: var(--mdc-icon-size); }',
+    );
+  });
+
   it('gives an icon or a picture label with the avatar, after the tags (A24)', () => {
     const ICON = '<ha-icon class="label-icon"></ha-icon>';
     const tag = line(40, 30, AVATAR + ICON + TAG);
