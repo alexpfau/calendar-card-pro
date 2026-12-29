@@ -95,6 +95,10 @@ describe('what is drawn', () => {
   it('is the page alone at first, and then as many days on either side', async () => {
     const card = await wholeDayCard(EACH_DAY, {}, false);
     expect(drawn(card)).toBe(3);
+    // An update before that is on the screen draws a page still.
+    card.card.requestUpdate();
+    await card.card.updateComplete;
+    expect(card.card.shadowRoot.querySelector('.slides')).toBeNull();
     await card.settle(DONE);
     expect(drawn(card)).toBe(9);
     expect(seen(card)).toEqual(days(0));
@@ -143,6 +147,14 @@ describe('where the days rest', () => {
     expect(card.card._pages.pageShown).toBe('2026-06-13');
   });
 
+  it('is not where the browser scrolls them by itself', async () => {
+    const card = await slid();
+    card.area().scrollLeft += 200;
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(0));
+    expect(card.card._pages.pageShown).toBeNull();
+  });
+
   it('is not left while the finger is still on them', async () => {
     const card = await slid();
     await drag(card, 130, false);
@@ -157,11 +169,17 @@ describe('where the days rest', () => {
     card.card._pages.turnPage(1);
     await card.settle(DONE);
     expect(seen(card)).toEqual(days(4));
-    // Each press counts, those while the days still move too.
-    for (let press = 0; press < 3; press += 1) {
-      card.card._pages.turnPage(-1);
-      await card.settle(60);
+    // Each press counts, those while the days still move too, and none of them brings an empty place.
+    const gaps: number[] = [];
+    for (let frame = 0; frame < 60; frame += 1) {
+      if ([0, 4, 8].includes(frame)) card.card._pages.turnPage(-1);
+      await card.settle(16);
+      const lefts = [...card.card.shadowRoot.querySelectorAll('.grid-day-body')].map(
+        (body: Element) => body.getBoundingClientRect().left,
+      );
+      if (!lefts.some((left) => left <= 51) || !lefts.some((left) => left >= 250)) gaps.push(frame);
     }
+    expect(gaps).toEqual([]);
     await card.settle(DONE);
     expect(seen(card)).toEqual(days(-5));
     card.card._pages.turnHome();
@@ -226,9 +244,8 @@ describe('a press', () => {
     const press = await card.press(card.block(name(0))!, [column(0), y]);
     await press.move(column(2), y);
     // As WebKit does past the edge, and tells of in the next frame: let go before that.
-    card.area().scrollLeft += 700;
+    card.area().scrollLeft += 200;
     expect((await press.release()).start.toDateString()).toBe(on(2).toDateString());
-    await card.settle(50);
     expect(card.area().scrollLeft).toBe(at);
   });
 
