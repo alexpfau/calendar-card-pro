@@ -896,14 +896,22 @@ export class OpenedDayController {
    * @param day - The day
    * @param config - The configuration it is drawn with
    * @param over - The room the row leaves it, once that is measured (`heading-fit.ts` › `openedStep`)
+   * @param badges - Whether it draws the date's weather and week number
    * @returns The line, or undefined where there is nothing to say
    */
-  dayFacts(day: Date, config: Types.Config | null, over?: number): TemplateResult | undefined {
+  dayFacts(
+    day: Date,
+    config: Types.Config | null,
+    over?: number,
+    badges = true,
+  ): TemplateResult | undefined {
     if (!config) return undefined;
     const language = this._host.effectiveLanguage();
-    const weather = Leaves.renderDateWeather(day, config, this._host.weatherForecasts());
+    const weather = badges
+      ? Leaves.renderDateWeather(day, config, this._host.weatherForecasts())
+      : nothing;
     const week =
-      config.show_week_numbers === null || !config.show_current_week_number
+      !badges || config.show_week_numbers === null || !config.show_current_week_number
         ? null
         : EventUtils.calculateWeekNumberWithMajorityRule(
             day,

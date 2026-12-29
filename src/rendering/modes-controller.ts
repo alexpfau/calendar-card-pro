@@ -851,8 +851,14 @@ export class ModesController {
    * as one, since a single lane is none.
    *
    * @param view - The layout whose lanes are drawn, Grid for an opened day
+   * @param drawn - Whether they are drawn now; while they are not, nobody is hidden with Others
+   * @param laneless - The mode on screen where it draws none, whose lanes a choice here keeps off
    */
-  private _ownLanes(view: Types.EffectiveView): ModeMenu['ownLanes'] {
+  private _ownLanes(
+    view: Types.EffectiveView,
+    drawn = true,
+    laneless?: LaneMode,
+  ): ModeMenu['ownLanes'] {
     if (this._lanesFixed) return undefined;
     const heads = this._host.lanesToChoose(view);
     if (heads.length < 3) return undefined;
@@ -880,7 +886,7 @@ export class ModesController {
         },
       }),
       least: words.twoLanesAtLeast,
-      ...(left.length > 0 && !others && { hiding: words.othersHidden }),
+      ...(drawn && left.length > 0 && !others && { hiding: words.othersHidden }),
       onList: () => {
         this._lanesListed = !this._lanesListed;
         this._switcher.redraw(() => undefined, { fade: false });
@@ -889,9 +895,9 @@ export class ModesController {
         const on = without.includes(key);
         const own = this._ownAsDrawn(heads, without, key);
         // Once nobody shares the lane any more, whoever does next finds it drawn.
-        this._pickWho(own, others || (on && without.length === 1));
+        this._pickWho(own, others || (on && without.length === 1), laneless);
       },
-      onOthers: () => this._pickWho(this._ownAsDrawn(heads, without), !others),
+      onOthers: () => this._pickWho(this._ownAsDrawn(heads, without), !others, laneless),
     };
   }
 
@@ -914,10 +920,33 @@ export class ModesController {
     return own;
   }
 
-  /** Keeps who has a lane, and whether the others' is drawn, in every layout with lanes. */
-  private _pickWho(own: Readonly<Record<string, boolean>>, others: boolean): void {
+  /**
+   * Keeps who has a lane, and whether the others' is drawn, in every layout with lanes. Chosen in a
+   * mode that draws none, it keeps that mode without them: lanes asked for earlier, and waiting for
+   * room, come back only through the switch, never because the choice made the room.
+   *
+   * @param laneless - The mode on screen, where it draws no lanes
+   */
+  private _pickWho(
+    own: Readonly<Record<string, boolean>>,
+    others: boolean,
+    laneless?: LaneMode,
+  ): void {
     const who = { own, ...(!others && { others }) };
-    this._draw(this._withWho(this._activePicks, who), { fade: true });
+    const picks = this._withWho(this._activePicks, who);
+    this._draw(laneless ? this._withoutLanes(picks, laneless) : picks, { fade: true });
+  }
+
+  /** The picks with a mode's lanes off: no choice where the author leaves them off anyway. */
+  private _withoutLanes(picks: Picks, mode: LaneMode): Picks {
+    if (!this._asksLanes(mode, picks)) return picks;
+    const { lanes: chosen, ...rest } = picks;
+    const others = { ...chosen };
+    delete others[mode];
+    const lanes = this._asksLanes(mode, { ...rest, lanes: others })
+      ? { ...others, [mode]: false }
+      : others;
+    return Object.keys(lanes).length === 0 ? rest : { ...rest, lanes };
   }
 
   private _withWho(picks: Picks, { own = {}, others }: PickedLanes = {}): Picks {
@@ -1357,6 +1386,18 @@ export class ModesController {
     return { label, on, note: this._words.widerCard.replace('{modes}', () => label) };
   }
 
+  /**
+   * Whether the choice of who has a lane is offered while the mode draws none: where the card is too
+   * narrow for everybody's, so that leaving some out can make the room the switch waits for, and
+   * wherever this device already left somebody out, so that the choice doesn't go once it fits.
+   *
+   * @param lanes - The mode's switch for lanes
+   */
+  private _choosesWhoFirst(lanes: ModeMenu['lanes']): boolean {
+    if (!lanes || lanes.on) return false;
+    return lanes.note !== undefined || this._activePicks.who !== undefined || this._lanesListed;
+  }
+
   /** Whether a mode has that switch, on screen or once it is picked. */
   private _hasLanes(mode: PickableMode): boolean {
     if (!isLaneMode(mode) || this._lanesFixed) return false;
@@ -1516,7 +1557,10 @@ export class ModesController {
     this._countHeld = count ? drawn : null;
     const lanes = this._lanes(drawn);
     const view = this._host.effectiveView();
-    const ownLanes = this._host.lanesDrawnIn(view) ? this._ownLanes(view) : undefined;
+    const inLanes = this._host.lanesDrawnIn(view);
+    const laneless = !inLanes && isLaneMode(drawn) ? drawn : undefined;
+    const ownLanes =
+      inLanes || this._choosesWhoFirst(lanes) ? this._ownLanes(view, inLanes, laneless) : undefined;
     if (rows.length < 2 && !count) {
       if (!(lanes || ownLanes) || !this._offersLanesAlone(drawn)) return undefined;
     }

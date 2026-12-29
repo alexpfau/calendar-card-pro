@@ -11,7 +11,7 @@
 
 import type { CSSResult } from 'lit';
 
-import { avatarStyles } from './avatar';
+import { avatarRingStyles, avatarStyles } from './avatar';
 import type { TodoKit } from './kit';
 
 /**
@@ -25,6 +25,14 @@ import type { TodoKit } from './kit';
  */
 export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSResult {
   const choiceSheet = choice ?? css``;
+  // A profile's color as a ring on every avatar the to-do surfaces and a to-do's details draw
+  // (backlog item 1055), as the filter's menu draws it (DESIGN A42), but in the List Switcher, whose
+  // own ring says which list is chosen. The face holds its avatar as its child. One scope each, not
+  // one :is() list: the sheet's readers and older browsers take a selector list at its commas.
+  // prettier-ignore
+  const surfaces = css`.todo-surface :not(.todo-sb-choice-face) >`;
+  // prettier-ignore
+  const details = css`.todo-panel :not(.todo-sb-choice-face) >`;
   return css`
     ${choiceSheet}
 
@@ -8886,8 +8894,10 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       }
     }
 
-    /* A profile's avatar (todos/avatar.ts), last: tests read this sheet's first forced-colors
-       block as its own. */
+    /* A profile's avatar (todos/avatar.ts) and its ring, last: tests read this sheet's first
+       forced-colors block as its own. */
     ${avatarStyles(css)}
+    ${avatarRingStyles(css, surfaces)}
+    ${avatarRingStyles(css, details)}
   `;
 }
