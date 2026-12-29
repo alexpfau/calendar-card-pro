@@ -866,6 +866,13 @@ scroll_long_titles: true
   [`title_max_lines`](#limiting-lines-per-field). Reach for `title_max_lines` instead when you
   would rather a long title wrap to a fixed number of lines and truncate.
 - Calendar labels stay put beside the scrolling title.
+- [To-dos on the calendar's days](/features/todos#on-calendar-days) scroll with the events around
+  them, their circle and time in place, in List, Columns and the day's list under a narrow month.
+  Grid's to-dos end in "…" instead, as do those in the sidebar and the To-dos view.
+  Where an avatar, a label, a priority and faces leave a to-do's title no room beside them, it
+  scrolls on the line below.
+- In the day's panel, which **+N more** opens in Month and Grid, events and to-dos keep to one
+  line and end in "…" without moving.
 - A title moves in its reading direction: a left-to-right title moves left, and a right-to-left
   one moves right, to reveal its ending. One that runs against the dashboard's direction, such
   as a Hebrew title on an English dashboard, starts from its own beginning and, with reduce

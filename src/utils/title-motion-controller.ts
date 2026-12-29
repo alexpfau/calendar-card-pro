@@ -111,10 +111,7 @@ export class TitleMotionController {
   sync(titles: Iterable<HTMLElement>): void {
     const current = new Set(titles);
     for (const title of this._targets.keys()) {
-      if (current.has(title)) continue;
-      this._intersections.unobserve(title);
-      this._targets.delete(title);
-      this._clearTitle(title);
+      if (!current.has(title)) this._release(title);
     }
     for (const title of current) {
       if (this._targets.has(title)) continue;
@@ -123,6 +120,13 @@ export class TitleMotionController {
       this._intersections.observe(title);
     }
     this.refresh();
+  }
+
+  /** Lets go of one viewport. */
+  private _release(title: HTMLElement): void {
+    this._intersections.unobserve(title);
+    this._targets.delete(title);
+    this._clearTitle(title);
   }
 
   /** Merges partial Grid recovery measurements into the complete observed scene. */
@@ -137,6 +141,9 @@ export class TitleMotionController {
   /** Reconciles visibility, static Grid modes, and canceled effects in bounded O(N) work. */
   refresh(): void {
     if (this._disposed) return;
+    // A to-do that leaves is put back for its leaving animation, and goes for good after the
+    // render that last named the titles: its own intersection, ended, brings this about.
+    for (const title of this._targets.keys()) if (!title.isConnected) this._release(title);
     this._host.classList.toggle(PAUSED, this._paused);
     if (this._fallback) return;
     if (this._motion.matches || !this._hostHasBox) {
