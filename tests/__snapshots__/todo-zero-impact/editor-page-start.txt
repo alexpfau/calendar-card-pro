@@ -328,7 +328,7 @@ dom 2: switcher names todos
             #comment "?lit$#$"
             <p class="hint">
               #comment "?lit$#$"
-              #text "What the card opens in where it is narrow, as on a phone or in a narrow dashboard column. It is decided once, as the card loads: turning the device or resizing the window changes nothing. A layout someone picked on their device goes before it, until they reset the card."
+              #text "What a narrow card opens in, as on a phone. Decided once, as it loads. A layout picked on the device goes first."
             #text "\n    "
             #comment "?lit$#$"
             #text " "
@@ -1090,7 +1090,7 @@ dom 2: switcher names todos
             #comment "?lit$#$"
             <p class="hint">
               #comment "?lit$#$"
-              #text "What the card opens in where it is narrow, as on a phone or in a narrow dashboard column. It is decided once, as the card loads: turning the device or resizing the window changes nothing. A layout someone picked on their device goes before it, until they reset the card."
+              #text "What a narrow card opens in, as on a phone. Decided once, as it loads. A layout picked on the device goes first."
             #text "\n    "
             #comment "?lit$#$"
             #text " "

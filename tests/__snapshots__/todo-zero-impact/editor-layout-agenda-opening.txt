@@ -586,7 +586,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-layout_list_column_width" hidden="">
                 #comment "?lit$#$"
-                #text "Every column is this wide on any card; a wider card shows more of them. Unset, it is 260px, and more with larger text. Any CSS length works, but not a percentage."
+                #text "Columns keep this width, and a wider card shows more of them. Any CSS length but a percentage."
               #text "\n            "
             #comment ""
             #text " "
@@ -744,7 +744,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-layout_scroll" hidden="">
                 #comment "?lit$#$"
-                #text "A card with a height fills it with days and, with few exceptions, scrolls on. A height is the 10 rows a card has by itself anywhere but on a phone, a fixed Card Height, rows set on the dashboard or full size, and Column List always has one. Without a height, the card is as tall as its Days To Show. Stop there: it ends with them, and the arrows turn to the next. On a phone, a list goes on only until the card is full, never ending before those days, and then the page scrolls."
+                #text "Scroll on: later days keep coming, past Days To Show. Stop there: only those days show, and the arrows turn to the next ones."
               #text "\n            "
             #comment ""
             #comment ""
