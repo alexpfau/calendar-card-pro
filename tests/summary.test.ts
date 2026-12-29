@@ -776,9 +776,9 @@ describe('a Summary’s days', () => {
     const card = await mount(SIZED, NEW_YEAR);
     expect(labels(card)).toEqual(['Dec 2026', 'Jan 2027']);
     expect(all(card, '.summary-date').map(words)).toEqual(['Wed 30', 'Thu 31', 'Sat 2', 'Sun 3']);
-    // By the name alone, in the color a List writes it in.
-    expect(all(card, '.month-separator-line')).toEqual([]);
-    expect(all(card, '.month-separator-label')[0].style.color).toBe('var(--primary-text-color)');
+    // In gray, with a hairline beside each.
+    expect(all(card, '.month-separator-line')).toHaveLength(2);
+    expect(all(card, '.month-separator-label')[0].style.color).toBe('var(--secondary-text-color)');
     const headed = await mount({ toolbar: { show: true, navigation: true } }, NEW_YEAR);
     expect(labels(headed)).toEqual(['Jan 2027']);
     expect(all(headed, '.month-separator')[0].nextElementSibling!.textContent).toContain('Brunch');
@@ -814,6 +814,57 @@ describe('a Summary’s days', () => {
         vi.unstubAllGlobals();
       }
     });
+  });
+
+  it.each(['list', 'column_list', 'summary'])(
+    'have a week’s line beside the month’s name where both begin, and the month’s hairline elsewhere: %s',
+    async (mode) => {
+      vi.setSystemTime(new Date('2027-01-30T06:00:00Z'));
+      // February begins with a week, March on its Monday too, and April on a Thursday.
+      const days: Entry[] = ['01-30', '02-01', '02-08', '03-30', '04-01'].map((day) => [
+        ANNA,
+        'Yoga',
+        `2027-${day}T09:00`,
+        `2027-${day}T10:00`,
+      ]);
+      const rules = async (config: Record<string, unknown>) => {
+        const card = await mount(
+          { days_to_show: 70, first_day_of_week: 'monday', agenda: { mode }, ...config },
+          days,
+        );
+        return all(card, '.month-separator, .week-separator').map((rule) => [
+          words(rule),
+          rule.style.getPropertyValue('--separator-border-color') || rule.style.borderTopColor,
+        ]);
+      };
+      const HAIRLINE = 'var(--divider-color)';
+      expect(await rules({})).toEqual([
+        ['Feb 2027', HAIRLINE],
+        ['Mar 2027', HAIRLINE],
+        ['Apr 2027', HAIRLINE],
+      ]);
+      const week = { week_separator_width: '3px', week_separator_color: 'red' };
+      expect(await rules(week)).toEqual([
+        ['Feb 2027', 'red'],
+        ['', 'red'],
+        ['Mar 2027', 'red'],
+        ['Apr 2027', HAIRLINE],
+      ]);
+      // A month's line that somebody wrote goes before a week's, as ever.
+      const named = { month_separator_width: '2px', month_separator_color: 'blue' };
+      expect(await rules({ ...week, ...named, month_separator_label: true })).toContainEqual([
+        'Feb 2027',
+        'blue',
+      ]);
+      expect(await rules({ ...week, month_separator_label: false })).toHaveLength(3);
+    },
+  );
+
+  it('leave the first day alone in a List whose dates have the month, for all its hairline', async () => {
+    vi.setSystemTime(new Date('2026-12-30T10:00:00Z'));
+    expect(labels(await mount({ ...SIZED, agenda: { mode: 'list' } }, NEW_YEAR))).toEqual([
+      'Jan 2027',
+    ]);
   });
 
   it('leave a small List of before v8 as tall as it was, once it was saved in the editor too', async () => {

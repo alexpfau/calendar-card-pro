@@ -1653,6 +1653,18 @@ export function resolveMonthOption<K extends keyof typeof MONTH_DEFAULTS>(
 export const SUMMARY_LINES: ReadonlyArray<Types.SummaryLines> = [1, 2, 3, 0];
 
 /**
+ * The line a month's name in Agenda's lists has beside it where its author writes no width: a hairline
+ * in the divider's color. It is the name's, so without one there is none.
+ */
+export const QUIET_MONTH_RULE = {
+  month_separator_width: '1px',
+  month_separator_color: 'var(--divider-color)',
+} as const satisfies Partial<Types.Config>;
+
+/** The color of such a name, and of one its author leaves without a line. */
+export const QUIET_MONTH_NAME = 'var(--secondary-text-color)';
+
+/**
  * What a week's dates over its days bring along where no line says otherwise: a hairline after them in
  * the divider's color, and no name for a month, which the dates already say.
  */
@@ -1700,6 +1712,16 @@ export function summaryLines(config: Types.Config): Types.SummaryLines | undefin
   if (block?.mode !== 'summary') return undefined;
   return linesOf(block.lines);
 }
+
+/**
+ * Whether the line beside a month's name is the card's own ({@link QUIET_MONTH_RULE}), and not one its
+ * author wrote.
+ *
+ * @param config - Configuration, resolved or as `config/v8/runtime.ts` hands it on
+ * @returns `true` where it is
+ */
+export const hasQuietMonths = (config: Types.Config): boolean =>
+  (blockValues(config, 'list') as Types.SummaryBlock | undefined)?.quiet_months === true;
 
 /**
  * Whether Agenda's list is drawn as its Column List, where that has the room.

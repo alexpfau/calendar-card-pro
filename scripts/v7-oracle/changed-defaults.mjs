@@ -103,17 +103,30 @@ export const CHANGED_DEFAULTS = {
     },
   },
   1036: {
-    title: 'A month’s name stands over its first day in Agenda where nobody wrote anything for it',
-    expects({ where, what, option }, context) {
+    title:
+      'A month’s name stands over its first day in Agenda where nobody wrote anything for it, in gray with a hairline',
+    expects({ where, what, layout, option }, context) {
       const LABEL = 'month_separator_label';
       const WIDTH = 'month_separator_width';
-      if (what !== 'option' || option !== LABEL) return undefined;
+      const COLOR = 'month_separator_color';
+      const NAME = 'month_separator_label_color';
+      if (what !== 'option') return undefined;
       const { overlay, ...card } = context.profiles;
-      // Whoever said anything about the rule between two months, or the name on it, keeps what he has.
-      const says = (block) =>
-        [block?.list, block].some((lines) => has(lines, LABEL) || has(lines, WIDTH));
       const surfaces = where === 'full' ? [overlay, card] : [card];
-      return surfaces.some(says) ? undefined : true;
+      const says = (key) =>
+        surfaces.some((block) => [block?.list, block].some((lines) => has(lines, key)));
+      // Whoever said anything about the rule between two months, or the name on it, keeps what he has.
+      if (option === LABEL) return says(LABEL) || says(WIDTH) ? undefined : true;
+      if (layout !== 'list') return undefined;
+      // The line is the name's: a card without the name has none, and one its author wrote stays.
+      const was = context.was[where].options.list;
+      const isNamed = says(LABEL) ? was[LABEL] === true : !says(WIDTH);
+      const isRuled = says(WIDTH) && !/^0+(\.0+)?[a-z%]*$/.test(String(was[WIDTH]));
+      if (!isNamed || isRuled) return undefined;
+      if (option === WIDTH) return says(WIDTH) ? undefined : '1px';
+      if (says(COLOR)) return undefined;
+      if (option === COLOR) return says(WIDTH) ? undefined : 'var(--divider-color)';
+      return option === NAME && !says(NAME) ? 'var(--secondary-text-color)' : undefined;
     },
   },
   E2: {

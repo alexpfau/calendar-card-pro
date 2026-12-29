@@ -1363,17 +1363,17 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-separators_month_separator_label" hidden="">
                 #comment "?lit$#$"
-                #text "Over the first day of a month. The line after it is drawn only once Month Rule Width is more than 0."
+                #text "Over the first day of a month, with a thin line beside it. Set Month Rule Width to 0px for the name alone."
               #text "\n            "
             #comment ""
             #comment ""
             <div class="setting" data-setting="separators:month_separator_width">
               #text "\n              "
               #comment "?lit$#$"
-              <div class="setting-head folds">
+              <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:separators:month_separator_width" data-field="separators:month_separator_width" aria-expanded="false" aria-label="Month Rule Width, 0px">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:separators:month_separator_width" data-field="separators:month_separator_width" aria-expanded="false" aria-label="Month Rule Width, Day Cards Default: 0px, 1px">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -1383,7 +1383,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #comment "?lit$#$"
                   <bdi class="setting-value">
                     #comment "?lit$#$"
-                    #text "0px"
+                    #text "1px"
                   #comment "?"
                   #text "\n          "
                 #text "\n    "
@@ -1401,6 +1401,23 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #text "\n    "
                 #text "\n    "
                 #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-layout">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M4 5V18H21V5H4M14 7V16H11V7H14M6 7H9V16H6V7M19 16H16V7H19V16Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Day Cards Default: 0px"
+                  #comment ""
+                  #text "\n  "
                 #text "\n    "
                 #comment "?lit$#$"
                 <span class="setting-state visually-hidden">
@@ -1417,10 +1434,10 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             <div class="setting" data-setting="separators:month_separator_color">
               #text "\n              "
               #comment "?lit$#$"
-              <div class="setting-head folds">
+              <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:separators:month_separator_color" data-field="separators:month_separator_color" aria-expanded="false" aria-label="Month Rule Color, Primary Text">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:separators:month_separator_color" data-field="separators:month_separator_color" aria-expanded="false" aria-label="Month Rule Color, Day Cards Default: Primary Text, Divider">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -1430,7 +1447,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #comment "?lit$#$"
                   <bdi class="setting-value">
                     #comment "?lit$#$"
-                    #text "Primary Text"
+                    #text "Divider"
                   #comment "?"
                   #text "\n          "
                 #text "\n    "
@@ -1448,6 +1465,23 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #text "\n    "
                 #text "\n    "
                 #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-layout">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M4 5V18H21V5H4M14 7V16H11V7H14M6 7H9V16H6V7M19 16H16V7H19V16Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Day Cards Default: Primary Text"
+                  #comment ""
+                  #text "\n  "
                 #text "\n    "
                 #comment "?lit$#$"
                 <span class="setting-state visually-hidden">
@@ -1467,7 +1501,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:separators:month_separator_label_color" data-field="separators:month_separator_label_color" aria-expanded="false" aria-label="Month Name Color, List · Column List · Summary, Same as Month Rule Color">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:separators:month_separator_label_color" data-field="separators:month_separator_label_color" aria-expanded="false" aria-label="Month Name Color, List · Column List · Summary, Secondary Text">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -1477,7 +1511,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #comment "?lit$#$"
                   <bdi class="setting-value">
                     #comment "?lit$#$"
-                    #text "Same as Month Rule Color"
+                    #text "Secondary Text"
                   #comment "?"
                   #text "\n          "
                 #text "\n    "

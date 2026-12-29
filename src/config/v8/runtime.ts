@@ -35,9 +35,12 @@ import {
   AGENDA_KEYS,
   COLUMN_LIST_KEYS,
   COLUMN_V8_KEYS,
+  QUIET_MONTH_NAME,
+  QUIET_MONTH_RULE,
   VIEW_BLOCKS,
   WITH_WEEK_DATES,
   hasDivergentDefault,
+  isZeroLength,
   scrolling,
 } from '../view';
 import { DRAWN_VIEWS, VIEWS } from '../views';
@@ -101,6 +104,31 @@ const COLUMN_LIST_LEAVES_OUT = { lanes: false };
 const SUMMARY_DEFAULTS: Raw = { day_font_size: '20px', show_month: false };
 
 /**
+ * How Agenda's lists draw a month's name where nobody says otherwise: in secondary text, with a hairline
+ * beside it. A width of 0 leaves the name alone. A line somebody wrote keeps the colors it has for the
+ * whole card, as every line of before v8 does, and a color of somebody's is the name's as well.
+ *
+ * @param config - A configuration in v8's shape
+ * @param place - The mode
+ * @param block - Its block, which is written to
+ */
+function quietMonths(config: Raw, place: Place, block: Record<string, unknown>): void {
+  const said = (key: string) => block[key] ?? nearest(config, place, key)?.value ?? undefined;
+  const width = said('month_separator_width');
+  const isWritten = width !== undefined && !isZeroLength(String(width));
+  if (isWritten || said('month_separator_label') === false) return;
+  const isColored = said('month_separator_color') !== undefined;
+  if (width === undefined) {
+    const { month_separator_width: hairline, month_separator_color: color } = QUIET_MONTH_RULE;
+    Object.assign(block, { quiet_months: true, month_separator_width: hairline });
+    if (!isColored) block.month_separator_color = color;
+  }
+  if (!isColored && said('month_separator_label_color') === undefined) {
+    block.month_separator_label_color = QUIET_MONTH_NAME;
+  }
+}
+
+/**
  * A view's block, from the lines v8 finds for it.
  *
  * @param config - A configuration in v8's shape
@@ -138,6 +166,7 @@ export function viewBlock(
     unlessSaid(SUMMARY_DEFAULTS);
   }
   if (block.week_separator_label === true) unlessSaid(WITH_WEEK_DATES);
+  if (view === 'list') quietMonths(config, place, block);
   if (view === 'grid') {
     // One day is a grid of one day, which fits its width as a grid of several does.
     for (const key of DAYS_FIT_KEYS) {

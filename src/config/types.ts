@@ -822,6 +822,8 @@ export type SummaryLines = 0 | 1 | 2 | 3;
  */
 export interface SummaryBlock {
   mode?: 'summary' | 'column_list';
+  /** Whether the line beside a month's name is the card's own (`ViewConfig.QUIET_MONTH_RULE`). */
+  quiet_months?: true;
   lines?: SummaryLines;
 }
 
