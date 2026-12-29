@@ -222,10 +222,44 @@ describe('a to-do’s label width reservation', () => {
     const { title, marks, give } = todoRow(141);
     reserveScrollingLabelWidths([title]);
     expect(marks()).toEqual([false, true]);
-    // And takes it back beside them once there is room, measured without the mark.
-    give(140);
+    // And takes it back beside them once there is clearly more room, measured without the mark.
+    give(136);
     reserveScrollingLabelWidths([title]);
     expect(marks()).toEqual([false, false]);
+  });
+
+  it('settles at a width its limit falls on, though a moving title measures a hair off', () => {
+    metrics();
+    // At the limit exactly, the measurement's own precision past the fit, and a few millionths
+    // beyond it, as WebKit measures moving words.
+    const HAIR = 0.000008;
+    const settles = (limit: number) => {
+      const { title, marks, give } = todoRow(limit);
+      const seen: string[] = [];
+      for (const off of [0, HAIR, 0, HAIR, 0]) {
+        give(limit + off);
+        reserveScrollingLabelWidths([title]);
+        seen.push(String(marks()));
+      }
+      return seen;
+    };
+    expect(settles(140 + 1 / 64)).toEqual(['false,false', ...Array(4).fill('false,true')]);
+    expect(settles(20 + 1 / 64)).toEqual(Array(5).fill('true,false'));
+  });
+
+  it('counts the room beside a short title as its own, so it comes back from below', () => {
+    metrics();
+    const { summary, title, marks, give } = todoRow(141);
+    reserveScrollingLabelWidths([title]);
+    expect(marks()).toEqual([false, true]);
+    // Beside its label the title is as wide as its words, and the rest of the line is free.
+    give(20);
+    summary.querySelector('.calendar-label')!.className = 'label-icon';
+    const label = summary.querySelector('.label-icon')!;
+    vi.spyOn(label, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 0, 40, 20));
+    vi.spyOn(title, 'getBoundingClientRect').mockReturnValue(new DOMRect(60, 0, 20, 20));
+    reserveScrollingLabelWidths([title]);
+    expect(marks()).toEqual([true, false]);
   });
 
   it('does so for an avatar alone, with no label of words to shrink', () => {

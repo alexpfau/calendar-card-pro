@@ -5681,12 +5681,14 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     /* A flex line for the grid the row is elsewhere, of the same measures: a title centered on a
        label moves its baseline with every wrap, and WebKit set the grid's row by where the title
        stood before the label had its width, so such a label ran over the row above. */
-    .todo-cell.todo-scrolls > .todo-row {
+    .todo-cell.todo-scrolls > .todo-row,
+    .todo-cell.todo-scrolls .todo-body.todo-body-whole {
       display: flex;
     }
 
     .todo-cell.todo-scrolls > .todo-row > .todo-body,
-    .todo-cell.todo-scrolls > .todo-row > .todo-text {
+    .todo-cell.todo-scrolls > .todo-row > .todo-text,
+    .todo-cell.todo-scrolls .todo-body-whole > .todo-text {
       flex: 1 1 0;
       min-inline-size: 0;
     }
@@ -5788,6 +5790,22 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       flex: none;
       max-inline-size: calc(60% - 12px);
       min-inline-size: min-content;
+    }
+
+    /* On the title's line where that is the line below its label, as at the last line of a title
+       that wraps: against the title's foot, on a line the title's own height. Not by the last
+       baseline, which in Chromium takes the circle down with it. */
+    .todo-cell.todo-scrolls.todo-time-beside .todo-title[data-scroll-below] + .todo-meta {
+      flex-direction: row;
+      align-items: baseline;
+      align-self: flex-end;
+    }
+
+    .todo-cell.todo-scrolls.todo-time-beside .todo-title[data-scroll-below] + .todo-meta::before {
+      content: '\\200B';
+      inline-size: 0;
+      font-size: var(--calendar-card-font-size-event);
+      line-height: 1.2;
     }
 
     /* A check-off's status keeps a line of its own under them, which the Day List's one-line rows
