@@ -38,6 +38,8 @@ export interface WeekRowHost {
   cardRightToLeft(): boolean;
   effectiveLanguage(): string;
   emptyDays(): EmptyDays;
+  /** The calendars that did not answer the card's own load. */
+  failedCalendars(): ReadonlyArray<string>;
   hass(): Types.Hass | undefined;
   /** Whether the card has a height its content doesn't decide, whatever caps it besides. */
   heightGiven(): boolean;
@@ -66,21 +68,22 @@ export class WeekRowController {
   /** Whether the card is too low for the row, which gives way before any hour does. */
   private _low = false;
 
-  /** The row's height with the space under it, as last drawn. */
+  /** The row's height with the space under it, as last drawn, and how wide the days were then. */
   private _px = HEIGHT_UNMEASURED;
+  private _at = 0;
 
   /** The day whose button is the row's tab stop while focus is in it, where that is not the open one. */
   private _stop: string | null = null;
 
   /**
-   * The events of a week the card's own load doesn't hold all of, and whether every calendar answered
-   * for it, without which a day that holds none is not known to be empty.
+   * The events of a week the card's own load doesn't hold all of, and the calendars that did not answer
+   * for it, with any of which a day that holds none is not known to be empty.
    */
   private _week: {
     readonly key: string;
     readonly from: unknown;
     events: Types.CalendarEventData[] | null;
-    whole: boolean;
+    failed: ReadonlyArray<string>;
   } | null = null;
 
   /** The days the row stands over, whose every change of size is heard. */
@@ -127,15 +130,30 @@ export class WeekRowController {
     const listed = (events: Types.CalendarEventData[]) =>
       MonthDay.monthDayLists(events, config, start, 7, language, hass);
     const days = MonthDay.monthRows(start, 1)[0];
-    // What the card has loaded itself says each day it holds; the week's own load, the others.
+    // What the card has loaded itself says each day it holds, and the week's own load the others: and
+    // on every day what a calendar that did not answer the card has answered for the week.
     const held = host.loadedDays();
     const holds = days.map((date) => held !== null && Paging.rangeContains(held, date));
-    const own = listed(host.shownEvents());
-    const others =
-      week?.events && holds.includes(false) ? listed(host.shownOf(week.events)) : undefined;
+    const answers = week?.events ? host.shownOf(week.events) : null;
+    const failed = host.failedCalendars();
+    const better = answers ? failed.filter((id) => !week!.failed.includes(id)) : [];
+    const instead = (event: Types.CalendarEventData) => better.includes(event._entityId ?? '');
+    const shown = host.shownEvents();
+    const own = listed(
+      answers && better.length > 0
+        ? [...shown.filter((event) => !instead(event)), ...answers.filter(instead)]
+        : shown,
+    );
+    const others = answers && holds.includes(false) ? listed(answers) : undefined;
     const lists = own.map((list, at) => (holds[at] ? list : (others?.[at] ?? [])));
     const known = (at: number): EmptyDays =>
-      holds[at] ? host.emptyDays() : others && week?.whole ? 'known' : 'unknown';
+      holds[at]
+        ? failed.length > 0 && better.length === failed.length
+          ? 'known'
+          : host.emptyDays()
+        : others && week?.failed.length === 0
+          ? 'known'
+          : 'unknown';
     const todos = host.todosOn(start, 7);
     const names = Localize.getTranslations(language).daysOfWeek;
     const mark = TextDirection.languageMark(language, hass);
@@ -268,14 +286,18 @@ export class WeekRowController {
     if (!area || !card || area.clientHeight <= 0) return;
     if (row && row.offsetHeight > 0) {
       this._px = row.offsetHeight + computedPx(getComputedStyle(row).marginBottom);
+      this._at = area.clientWidth;
     }
+    // At another width it is of another height, so it is drawn once to be measured, and goes again
+    // before a frame is painted where it doesn't fit.
+    const px = row || this._at === area.clientWidth ? this._px : 0;
     const grows = (): number => {
       if (this._host.heightGiven()) return 0;
       const cap = getComputedStyle(card).maxHeight;
       return /px$/.test(cap) ? Math.max(0, computedPx(cap) - card.offsetHeight) : Infinity;
     };
     const room = area.clientHeight + (row ? this._px : 0) + grows();
-    const low = room < LEAST_ROOM + this._px;
+    const low = room < LEAST_ROOM + px;
     if (low === this._low) return;
     this._low = low;
     this._host.requestUpdate();
@@ -297,13 +319,13 @@ export class WeekRowController {
       key,
       from,
       events: this._week?.key === key ? this._week.events : null,
-      whole: this._week?.key === key && this._week.whole,
+      failed: this._week?.key === key ? this._week.failed : [],
     };
     this._week = week;
     // What a calendar that fails held before stays, as the store carries it on.
     const take = ({ events, failedEntities }: Types.EventFetchResult) => {
       week.events = [...events];
-      week.whole = !failedEntities?.length;
+      week.failed = failedEntities ?? [];
       host.requestUpdate();
     };
     const load = host.pageLoad(start, 7, true);

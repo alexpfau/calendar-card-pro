@@ -3128,6 +3128,7 @@ class CalendarCardPro extends LitElement {
     cardRightToLeft: () => this._cardRightToLeft,
     effectiveLanguage: () => this.effectiveLanguage,
     emptyDays: () => this._emptyDays,
+    failedCalendars: () => this._shownFailures,
     hass: () => this.safeHass ?? undefined,
     heightGiven: () =>
       this._day.dayHeightGiven ?? CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot),
