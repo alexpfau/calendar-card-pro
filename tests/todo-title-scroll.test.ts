@@ -275,9 +275,11 @@ describe('the look of a to-do’s scrolling title', () => {
     expect(of('.todo-cell.todo-scrolls .todo-title[data-scroll-below]')).toEqual({
       'flex-wrap': 'wrap',
     });
-    expect(of('.todo-cell.todo-scrolls .todo-title[data-scroll-below] > .todo-title-text')).toEqual(
-      { order: '1', 'flex-basis': '100%' },
-    );
+    // What breaks the line, and then the priority and the title on the next.
+    const below = '.todo-cell.todo-scrolls .todo-title[data-scroll-below]';
+    expect(of(`${below}::after`)).toMatchObject({ order: '1', 'flex-basis': '100%' });
+    expect(of(`${below} > .todo-priority`)).toEqual({ order: '2' });
+    expect(of(`${below} > .todo-title-text`)).toEqual({ order: '2', flex: '1 1 1px' });
   });
 
   it('keeps a time beside it on the same line', () => {
