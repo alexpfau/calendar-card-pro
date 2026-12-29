@@ -295,6 +295,10 @@ describe('the look of a to-do’s scrolling title', () => {
       flex: 'none',
       'max-inline-size': 'calc(60% - 12px)',
     });
+    // Below its label it keeps a useful start, a priority before it counted, or the time goes below.
+    const lower = '.todo-cell.todo-scrolls.todo-time-beside .todo-title[data-scroll-below]';
+    expect(of(lower)).toEqual({ 'flex-basis': '2em' });
+    expect(of(`${lower}:has(> .todo-priority)`)).toEqual({ 'flex-basis': '3.25em' });
     // Where the title is on the line below its label, the time stands on that line with it.
     const below =
       '.todo-cell.todo-scrolls.todo-time-beside .todo-title[data-scroll-below] + .todo-meta';
