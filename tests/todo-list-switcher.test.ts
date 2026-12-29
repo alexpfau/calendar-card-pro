@@ -11,7 +11,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { declarations } from './helpers/css-declarations';
-import { measureInk } from './helpers/ink-canvas';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -249,12 +248,12 @@ const faded = (card: Card) =>
  * Lays the row out as a browser would, 60 px an avatar, which happy-dom does not.
  *
  * @param width - How wide the row is, read each time
- * @param digit - How much wider each digit of its number makes an avatar
+ * @param letter - How much wider each letter of its name makes an avatar
  * @returns Puts the layout back
  */
-function layOutRow(width: { value: number }, digit = 0): () => void {
+function layOutRow(width: { value: number }, letter = 0): () => void {
   const wide = (each: Element) =>
-    60 + digit * (text(each.querySelector('.todo-sb-choice-count')) ?? '').length;
+    60 + letter * (text(each.querySelector('.todo-sb-choice-name')) ?? '').length;
   const upTo = (row: Element, at: number) =>
     [...row.children].slice(0, at).reduce((sum, each) => sum + wide(each), 0);
   const proto = HTMLElement.prototype;
@@ -289,18 +288,15 @@ function layOutRow(width: { value: number }, digit = 0): () => void {
   };
 }
 const back = (card: Card) => swipe(card, 70);
-/** Groceries with this many open to-dos, once the row has rested. */
-async function groceries(card: Card, open: number): Promise<void> {
+/** The first list under another name, once the row has rested. */
+async function rename(card: Card, name: string): Promise<void> {
   await vi.advanceTimersByTimeAsync(1000);
-  const items = Array.from({ length: open }, (_, i) => ({
-    uid: `g${i}`,
-    summary: `Item ${i}`,
-    status: 'needs_action',
-  }));
-  push(GROCERIES, items);
+  const { states } = card.hass!;
+  const attributes = { ...states[GROCERIES].attributes, friendly_name: name };
+  const list = { ...states[GROCERIES], attributes };
+  card.hass = { ...card.hass!, states: { ...states, [GROCERIES]: list } } as Types.Hass;
   await settle([card]);
-  const number = $(card, `[data-choice="${LIST.groceries}"] .todo-sb-choice-count`);
-  expect(text(number)).toBe(`${open}`);
+  expect(text($(card, `[data-choice="${LIST.groceries}"] .todo-sb-choice-name`))).toBe(name);
 }
 
 describe('the List Switcher', () => {
@@ -333,20 +329,20 @@ describe('the List Switcher', () => {
     expect($(card, '.todo-sb-top .todo-add-to')).toBeNull();
   });
 
-  it('stands the number beside the name and the dot alone on the avatar, both unspoken', async () => {
+  it('stands the dot and the number at the avatar’s corner, both unspoken', async () => {
     const card = await mount();
     const anna = $(card, `[data-choice="${LIST.anna}"]`)!;
     const count = anna.querySelector('.todo-sb-choice-count')!;
+    // Beside the avatar rather than in it, whose corner is cut out under them.
+    expect(count.previousElementSibling).toBe(anna.querySelector('.todo-sb-choice-face'));
     // Told by the choice's own name instead, the overdue ones among them.
-    expect(count.previousElementSibling).toBe(anna.querySelector('.todo-sb-choice-name'));
     expect(count.getAttribute('aria-hidden')).toBe('true');
-    // "12+" is written that way round on a right-to-left dashboard too.
-    expect(count.innerHTML.replace(/<!--.*?-->/g, '')).toBe('<bdi dir="ltr">3</bdi>');
-    const dot = anna.querySelector('.todo-sb-choice-overdue')!;
-    expect(dot.parentElement).toBe(anna.querySelector('.todo-sb-choice-face'));
-    expect(text(dot)).toBe('');
-    // Only an avatar with a dot has room cut out for one.
-    expect($$(card, '.todo-sb-choice-late').map((each) => each.parentElement)).toEqual([anna]);
+    // The dot first; "12+" is written that way round on a right-to-left dashboard too.
+    expect(count.innerHTML.replace(/<!--.*?-->|\s+(?=>)/g, '')).toBe(
+      '<span class="todo-sb-choice-overdue"></span><bdi dir="ltr">3</bdi>',
+    );
+    // All counts nothing.
+    expect($(card, '[data-choice="all"] .todo-sb-choice-count')).toBeNull();
   });
 
   it('shows one list alone, every to-do in it, its title gone and its + beside the tabs', async () => {
@@ -724,32 +720,32 @@ describe('the List Switcher', () => {
     }
   });
 
-  it('keeps the list shown in view as a number ahead of it grows, unless someone moves the row', async () => {
-    const restore = layOutRow({ value: 160 }, 20);
+  it('keeps the list shown in view as a name ahead of it grows, unless someone moves the row', async () => {
+    const restore = layOutRow({ value: 160 }, 10);
     try {
       const card = await mount();
       const row = $(card, '.todo-sb-switcher')!;
       const garden = $(card, `[data-choice="${LIST.garden}"]`)!;
       const right = () => garden.getBoundingClientRect().right;
       const quiet = () => vi.advanceTimersByTimeAsync(1000);
-      await groceries(card, 2);
+      await rename(card, 'Shop');
       await choose(card, LIST.garden);
       expect(right()).toBeLessThanOrEqual(160);
-      await groceries(card, 120);
+      await rename(card, 'Weekly shopping');
       expect(right()).toBeLessThanOrEqual(160);
       // Back to where it stood, with a finger on the row: it stays under the finger.
-      await groceries(card, 2);
+      await rename(card, 'Shop');
       const at = row.scrollLeft;
       row.dispatchEvent(new Event('scroll'));
       await quiet();
       row.lastElementChild!.dispatchEvent(new Event('touchstart', { bubbles: true }));
-      await groceries(card, 120);
+      await rename(card, 'Weekly shopping');
       expect(row.scrollLeft).toBe(at);
       row.lastElementChild!.dispatchEvent(new Event('touchend', { bubbles: true }));
       // Scrolled away from by hand, the row stays with what is looked at.
       row.scrollLeft = 0;
       row.dispatchEvent(new Event('scroll'));
-      await groceries(card, 3);
+      await rename(card, 'Shops');
       expect(row.scrollLeft).toBe(0);
     } finally {
       restore();
@@ -757,18 +753,18 @@ describe('the List Switcher', () => {
   });
 
   it('follows the list shown with the keyboard on it, never from under another avatar', async () => {
-    const restore = layOutRow({ value: 160 }, 20);
+    const restore = layOutRow({ value: 160 }, 10);
     try {
       const card = await mount();
       const row = $(card, '.todo-sb-switcher')!;
       const garden = $(card, `[data-choice="${LIST.garden}"]`)!;
-      await groceries(card, 2);
+      await rename(card, 'Shop');
       await byKey(card, LIST.garden);
-      await groceries(card, 12);
+      await rename(card, 'Shopping');
       expect(garden.getBoundingClientRect().right).toBeLessThanOrEqual(160);
       $(card, `[data-choice="${LIST.anna}"]`)!.focus({ preventScroll: true });
       const at = row.scrollLeft;
-      await groceries(card, 120);
+      await rename(card, 'Weekly shopping');
       expect(row.scrollLeft).toBe(at);
     } finally {
       restore();
@@ -793,7 +789,7 @@ describe('how the avatars are marked (backlog item 1039)', () => {
         .filter((each) => !each.at.length)
         .map((each) => [each.property, each.value]),
     );
-  const LINE = ".todo-sb-choice[aria-pressed='true'] > .todo-sb-choice-face::after";
+  const LINE = ".todo-sb-choice[aria-pressed='true'] .todo-sb-choice-face::after";
 
   it('draws the one shown one line that starts on its avatar, with no gap', () => {
     const line = plain(LINE);
@@ -812,120 +808,80 @@ describe('how the avatars are marked (backlog item 1039)', () => {
     for (const each of mixes) expect(each.value).toContain('var(--primary-text-color)');
   });
 
-  it('draws nothing behind or around a number, in high contrast neither', () => {
-    const boxed = /^(background|border|box-shadow|outline)/;
+  it('paints nothing behind or around a number, but where a browser cannot cut the avatar', () => {
+    const boxed = /^(background|border$|border-(width|style|color)|box-shadow|outline)/;
     const counts = sheet.filter((each) =>
       each.selectors.some((selector) => selector.endsWith('.todo-sb-choice-count')),
     );
     expect(counts.length).toBeGreaterThan(0);
-    expect(counts.filter((each) => boxed.test(each.property))).toEqual([]);
+    expect(counts.filter((each) => boxed.test(each.property)).map((each) => each.at)).toEqual([
+      ["@supports not (clip-path: path('M0 0'))"],
+    ]);
   });
 
-  it('cuts a long name short, never its number, which never makes the row higher', () => {
-    expect(plain('.todo-sb-choice-count').flex).toBe('none');
-    // At the tab's size it can be larger than a name set small (sidebar_secondary_font_size).
-    expect(plain('.todo-sb-choice-count')['line-height']).toBe('0');
-    expect(plain('.todo-sb-choice-name')).toMatchObject({
-      'min-inline-size': '0',
-      overflow: 'hidden',
-      'text-overflow': 'ellipsis',
-    });
-  });
-
-  it('stands a number at the end of a name cut short, not after what the cut leaves empty', async () => {
-    // Ten px a letter and for the "…".
-    const ink = measureInk(5);
-    vi.resetModules();
-    const { closeCuts } = await import('../src/todos/list-switcher');
+  it('cuts the avatar out under its number, in the size and the place the number has', async () => {
+    const { cutCounts } = await import('../src/todos/list-switcher');
     const row = document.createElement('div');
-    const label = (name: string, width: number, direction = 'ltr') => {
-      const element = document.createElement('span');
-      element.className = 'todo-sb-choice-label';
-      element.innerHTML = `<span style="direction: ${direction}">${name}</span><span>3</span>`;
-      const drawn = element.firstElementChild as HTMLElement;
-      Object.defineProperty(drawn, 'clientWidth', { value: Math.round(width) });
-      Object.defineProperty(drawn, 'scrollWidth', { configurable: true, value: name.length * 10 });
-      drawn.getBoundingClientRect = () => new DOMRect(0, 0, width, 14);
-      row.append(element);
-      return () => element.style.getPropertyValue('--todo-choice-spare');
+    /** An avatar whose number is laid out so, and what is left of the avatar. */
+    const avatar = (left: number, width: number, corner = 7.5) => {
+      const head = document.createElement('span');
+      head.className = 'todo-sb-choice-head';
+      head.innerHTML = '<span></span><span class="todo-sb-choice-count"></span>';
+      const count = head.lastElementChild as HTMLElement;
+      const at = (from: number, wide: number) =>
+        Object.assign(count.style, {
+          left: `${from}px`,
+          top: '-4px',
+          width: `${wide}px`,
+          height: '15px',
+          borderTopLeftRadius: `${corner}px`,
+        });
+      at(left, width);
+      row.append(head);
+      return { count, at, cut: () => (head.firstElementChild as HTMLElement).style.clipPath };
     };
+    /** Where the box cut out starts and how wide it is, read from the path. */
+    const box = (path: string) => {
+      const [, x, y, straight, r] =
+        /^path\(evenodd, "M-9 -9H99V99H-9ZM([\d.-]+) ([\d.-]+)h([\d.-]+)a([\d.-]+) /
+          .exec(path)!
+          .map(Number);
+      return { left: x - r, top: y, width: straight + 2 * r, r };
+    };
+    document.body.append(row);
     try {
-      document.body.append(row);
-      const whole = label('Anna', 40);
-      const cut = label('Weekly shopping', 67.5);
-      // It runs away from its number, which stands right beside its start.
-      const other = label('Weekly shopping', 67.5, 'rtl');
-      closeCuts(row);
-      expect([whole(), cut(), other()]).toEqual(['', '7.50px', '']);
-      // Whole again once there is room.
-      const name = row.children[1].firstElementChild!;
-      Object.defineProperty(name, 'scrollWidth', { value: 60 });
-      closeCuts(row);
-      expect(cut()).toBe('');
+      const four = avatar(27, 15);
+      const long = avatar(6.25, 35.75);
+      // On a right-to-left dashboard, past the other side.
+      const other = avatar(-6, 23.5, 4);
+      const none = avatar(27, 15);
+      none.count.remove();
+      cutCounts(row);
+      expect(box(four.cut())).toEqual({ left: 27, top: -4, width: 15, r: 7.5 });
+      expect(box(long.cut())).toEqual({ left: 6.25, top: -4, width: 35.75, r: 7.5 });
+      expect(box(other.cut())).toEqual({ left: -6, top: -4, width: 23.5, r: 4 });
+      expect(none.cut()).toBe('');
+      // As the number grows, and whole again once it is gone.
+      four.at(20, 22);
+      long.count.remove();
+      cutCounts(row);
+      expect(box(four.cut())).toEqual({ left: 20, top: -4, width: 22, r: 7.5 });
+      expect(long.cut()).toBe('');
     } finally {
       row.remove();
-      ink.restore();
     }
-    // Moved there, and the two centered again, without a new layout, which would cut it elsewhere.
-    expect(plain('.todo-sb-choice-count')).toMatchObject({
-      position: 'relative',
-      'inset-inline-end': 'var(--todo-choice-spare, 0px)',
-    });
-    expect(plain('.todo-sb-choice-label')).toMatchObject({
-      position: 'relative',
-      'inset-inline-start': 'calc(var(--todo-choice-spare, 0px) / 2)',
-    });
   });
 
-  it('stands a number closer to its own name than to the next', () => {
-    const inline = (padding: string) => Number.parseFloat(padding.split(' ')[1]);
-    const between = 2 * inline(plain('.todo-sb-choice').padding);
-    expect(between).toBeGreaterThanOrEqual(
-      3 * Number.parseFloat(plain('.todo-sb-choice-label').gap),
-    );
-  });
-
-  it('cuts the dot’s room out of what is under it, on the side the dot stands', () => {
-    const cut = sheet.filter((each) => each.property === '--todo-choice-cut');
-    expect(cut.map((each) => each.selectors)).toEqual([
-      ['.todo-sb-choice-late > .ccp-avatar', '.todo-sb-choice-late::before'],
-      [".todo-sb-choice[aria-pressed='true'] > .todo-sb-choice-late::after"],
-    ]);
-    // Only where the browser can tell the side: a bite from the other one would be worse than none.
-    for (const each of sheet.filter((one) => one.value.includes('--todo-choice-cut'))) {
-      expect(each.at).toEqual(['@supports selector(:dir(rtl))']);
-    }
-    // The dot's middle, from the corner of the avatar and of the line's box.
-    const dot = {
-      ...plain('.todo-sb-choice-overdue'),
-      ...Object.fromEntries(
-        of('.todo-sb-choice-overdue')
-          .filter((each) => each.at.includes('@supports selector(:dir(rtl))'))
-          .map((each) => [each.property, each.value]),
-      ),
-    };
-    const px = (value: string) => Number.parseFloat(value);
-    const middle = px(dot['inset-inline-end']) + px(dot['inline-size']) / 2;
-    const line = middle - px(plain(LINE).inset);
-    const side = (selector: string) =>
-      of(selector)
-        .filter((each) => each.property.endsWith('-dot'))
-        .map((each) => each.value);
-    expect(side('.todo-sb-choice-late')).toEqual([
-      `calc(100% - ${middle}px)`,
-      `calc(100% - ${line}px)`,
-    ]);
-    expect(side('.todo-sb-choice-late:dir(rtl)')).toEqual([`${middle}px`, `${line}px`]);
-    // Where nothing is cut, the dot stands clear of the line, on the smaller avatar too.
-    const bare = plain('.todo-sb-choice-overdue');
-    expect(bare['inset-block-start']).toBe(bare['inset-inline-end']);
-    const from = px(bare['inset-inline-end']) + px(bare['inline-size']) / 2;
-    const reach = -px(plain(LINE).inset) + px(bare['inline-size']) / 2;
-    for (const size of [32, 36]) {
-      expect(Math.SQRT2 * (size / 2 - from)).toBeGreaterThan(size / 2 + reach + 1);
-    }
-    expect(cut[0].value).toContain(`circle at var(--todo-choice-dot) ${middle}px`);
-    expect(cut[1].value).toContain(`circle at var(--todo-choice-line-dot) ${line}px`);
+  it('gives the number the same room on every side, and the name the whole line', () => {
+    const count = plain('.todo-sb-choice-count');
+    expect(count).toMatchObject({ 'justify-content': 'center', 'align-items': 'center' });
+    expect(count['padding-inline']).toMatch(/^\d+px$/);
+    // It is no part of the line, so neither its width nor its size is the row's.
+    expect(count.position).toBe('absolute');
+    expect(plain('.todo-sb-choice-name')).toMatchObject({
+      'max-inline-size': '100%',
+      'text-overflow': 'ellipsis',
+    });
   });
 });
 

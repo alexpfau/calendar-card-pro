@@ -43,8 +43,8 @@ import type { TodoHost, TodoSurfaceHandle } from './kit';
 import {
   SWITCHER_ITEM,
   type SwitcherItem,
-  closeCuts,
   createRowHold,
+  cutCounts,
   pressedInView,
   renderSwitcher,
   revealPressed,
@@ -94,6 +94,8 @@ export const HOLD_SENT_MS = 15_000;
 export const TWO_LINE_BELOW = 110;
 /** How far past that line the title room must come back before rows take one line again. */
 const TWO_LINE_HYSTERESIS = 8;
+/** What the sidebar follows the size of without measuring its rows by it: a font arriving, say. */
+const FOLLOWED = '.todo-sb-block, .todo-sb-hidden, .todo-sb-choice-count';
 /** The gap between a one-line row's title and its due word. */
 const DUE_GAP = 8;
 /** The gap between a row's title and the source it names (backlog item 821). */
@@ -281,7 +283,7 @@ export function createSidebar(
   /** Whether a viewer is moving the row, by hand or by wheel. */
   const rowHold = createRowHold();
   /**
-   * Whether an avatar that joins or leaves in this draw, or whose name or number changes, may bring
+   * Whether an avatar that joins or leaves in this draw, or whose name changes, may bring
    * the pressed one back into view.
    */
   let follows = false;
@@ -510,7 +512,7 @@ export function createSidebar(
   };
   /**
    * Keeps the List Switcher's row in step: its pressed avatar in view once it changes or the row's
-   * width does, and as another joins or leaves or a name or number grows, where it was in view and
+   * width does, and as another joins or leaves or a name changes, where it was in view and
    * nobody moves the row; its fades with it, and the to-dos where the place shown was left.
    *
    * @param surface - The sidebar
@@ -540,7 +542,7 @@ export function createSidebar(
       }
       settledRow = now;
       kit.strip.edges(row);
-      closeCuts(row);
+      cutCounts(row);
     }
     if (place === undefined || stands?.place === place) return;
     const top = left?.place === place ? left.top : 0;
@@ -2907,19 +2909,17 @@ export function createSidebar(
       // What the observer watches: the sidebar, its scroller and every probe.
       const watched = [
         surface,
-        ...surface.querySelectorAll(
-          '.todo-sb-scroll, .todo-sb-block, .todo-sb-hidden, [data-measure]',
-        ),
+        ...surface.querySelectorAll(`.todo-sb-scroll, ${FOLLOWED}, [data-measure]`),
       ];
       if (!observer && typeof ResizeObserver === 'function') {
         observer = new ResizeObserver((entries) => {
           syncScrollCue();
           settle(surface);
-          if (entries.every(({ target }) => target.matches('.todo-sb-block, .todo-sb-hidden'))) {
+          if (entries.every(({ target }) => target.matches(FOLLOWED))) {
             return;
           }
           for (const entry of entries) {
-            if (entry.target.matches('.todo-sb-block, .todo-sb-hidden')) continue;
+            if (entry.target.matches(FOLLOWED)) continue;
             const box = entry.borderBoxSize?.[0];
             sizes.set(entry.target, {
               inline: entry.target.classList.contains('todo-sb-scroll')

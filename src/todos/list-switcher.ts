@@ -6,14 +6,15 @@
  *
  * Each avatar follows the block's header: its profile's avatar, unless the header draws none or
  * other blocks of the same profile would repeat it, when the list's own label or its initials stand
- * in. Its number counts the open to-dos as the header does and stands beside its name, as Today's
- * does in its tab; the overdue dot stands on the avatar, as on ◧, where any is overdue (backlog item
- * 1039). Both gray out with it. The row scrolls as the calendar filter's chips do (`TodoKit.strip`).
+ * in. The number at its corner counts the open to-dos as the header does, with the overdue dot ahead
+ * of it where any is overdue, grayed out with its avatar, on a corner cut out of the avatar in the
+ * number's own size (backlog item 1039). The row scrolls as the calendar filter's chips
+ * do (`TodoKit.strip`).
  */
 
 import type { TemplateResult } from 'lit';
 
-import { type AvatarData, graphemes, renderAvatar } from './avatar';
+import { type AvatarData, renderAvatar } from './avatar';
 import { ICON_ALL } from './icons';
 import { listAvatarData } from './list-avatar';
 import type { ListModel } from './model';
@@ -116,26 +117,6 @@ export function switcherItems(session: Session, blocks: readonly SidebarBlock[])
 }
 
 /**
- * The number beside a choice's name, "12+" while its count is open.
- *
- * @param item - The choice
- * @returns The number, or nothing where none is drawn
- */
-function numberOf({ count, partial }: SwitcherItem): string {
-  return partial ? `${count}+` : count ? `${count}` : '';
-}
-
-/**
- * What the row's widths follow from: which choices it offers, their names and their numbers.
- *
- * @param items - The choices
- * @returns The words, to compare with another draw's
- */
-export function switcherWords(items: readonly SwitcherItem[]): string {
-  return items.map((item) => `${item.key} ${item.name} ${numberOf(item)}`).join('\n');
-}
-
-/**
  * The row: All, then each choice, the one shown pressed and the others grayed out; under All every
  * one in its color.
  *
@@ -160,7 +141,7 @@ export function renderSwitcher(
   const language = session.host.language();
   const choice = (item?: SwitcherItem) => {
     const pressed = item === shown;
-    const number = item && numberOf(item);
+    const total = item && `${item.count}${item.partial ? '+' : ''}`;
     const label = item
       ? session.inDirection(
           [
@@ -183,27 +164,35 @@ export function renderSwitcher(
       @click=${(ev: MouseEvent) =>
         choose(item && !pressed ? item.key : undefined, ev.currentTarget as HTMLElement)}
     >
-      <span class=${`todo-sb-choice-face${item?.overdue ? ' todo-sb-choice-late' : ''}`}
+      <span class="todo-sb-choice-head"
+        ><span class="todo-sb-choice-face"
+          >${
+            item
+              ? item.avatar &&
+                renderAvatar(
+                  { html, picture: session.kit.picture, hold: session.kit.holdPicture },
+                  item.avatar,
+                )
+              : html`<svg
+                  class="todo-icon"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d=${ICON_ALL}></path>
+                </svg>`
+          }</span
         >${
-          item
-            ? item.avatar &&
-              renderAvatar(
-                { html, picture: session.kit.picture, hold: session.kit.holdPicture },
-                item.avatar,
-              )
-            : html`<svg class="todo-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path d=${ICON_ALL}></path>
-              </svg>`
-        }${item?.overdue ? html`<span class="todo-sb-choice-overdue"></span>` : nothing}</span
-      ><span class="todo-sb-choice-label"
-        ><span class="todo-sb-choice-name" dir="auto">${item?.name ?? s.all}</span>${
-          number
+          item && (item.count || item.partial)
             ? html`<span class="todo-sb-choice-count" aria-hidden="true"
-                ><bdi dir="ltr">${number}</bdi></span
+                >${item.overdue ? html`<span class="todo-sb-choice-overdue"></span>` : nothing}<bdi
+                  dir="ltr"
+                  >${total}</bdi
+                ></span
               >`
             : nothing
         }</span
-      >
+      ><span class="todo-sb-choice-name" dir="auto">${item?.name ?? s.all}</span>
     </button>`;
   };
   // `scrolls` is what `syncStripEdges` marks the sides of, as on the filter's chips.
@@ -229,56 +218,45 @@ export function renderSwitcher(
   </div>`;
 }
 
-/** A canvas to measure names on, made once; null where the browser has none. */
-let canvas: CanvasRenderingContext2D | null | undefined;
-
 /**
- * What a name cut short leaves empty after its "…": the letter that did not fit is up to 10px wide,
- * and its number stood that much further from it than from the next choice. Measured from the text
- * rather than its layout, which WebKit reports only as far as the letters it still draws.
- *
- * @param name - The name, as drawn
- * @returns The room, in px; none where it is whole or nothing can measure it
- */
-function roomAfterCut(name: HTMLElement): number {
-  const text = name.textContent ?? '';
-  if (name.scrollWidth <= name.clientWidth || !text) return 0;
-  if (canvas === undefined) {
-    try {
-      canvas = document.createElement('canvas').getContext('2d');
-    } catch {
-      canvas = null;
-    }
-  }
-  const style = getComputedStyle(name);
-  // A name that runs the other way is cut at its far side, and starts right beside its number.
-  if (!canvas || style.direction !== getComputedStyle(name.parentElement!).direction) return 0;
-  canvas.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-  const { width } = name.getBoundingClientRect();
-  const spacing = Number.parseFloat(style.letterSpacing) || 0;
-  const letters = graphemes(text);
-  for (let count = letters.length - 1; count > 0; count--) {
-    const drawn = `${letters.slice(0, count).join('')}…`;
-    const room = width - canvas.measureText(drawn).width - spacing * (count + 1);
-    if (room >= 0) return room;
-  }
-  return 0;
-}
-
-/**
- * Draws each number beside the end of its name, over what a name cut short leaves empty, and the
- * two centered under their avatar. Nothing is laid out anew, so no choice changes its width.
+ * Cuts each avatar's corner out in the shape of the box its number stands in, as the stylesheet
+ * lays that box out: where it is, its size, its rounding, on either side. Read from the box, so the
+ * cut is as wide as the dot and the number are, whatever they are and in whatever font.
  *
  * @param row - The row
  */
-export function closeCuts(row: HTMLElement): void {
-  const labels = [...row.querySelectorAll<HTMLElement>('.todo-sb-choice-label')];
-  const rooms = labels.map((label) => roomAfterCut(label.firstElementChild as HTMLElement));
-  labels.forEach((label, at) => {
-    const room = rooms[at] ? `${rooms[at].toFixed(2)}px` : '';
-    if (label.style.getPropertyValue('--todo-choice-spare') === room) return;
-    label.style.setProperty('--todo-choice-spare', room);
+export function cutCounts(row: HTMLElement): void {
+  const heads = [...row.querySelectorAll<HTMLElement>('.todo-sb-choice-head')];
+  const cuts = heads.map((head) => {
+    const count = head.querySelector('.todo-sb-choice-count');
+    if (!count) return '';
+    const box = getComputedStyle(count);
+    const [x, y, width, height, corner] = [
+      box.left,
+      box.top,
+      box.width,
+      box.height,
+      box.borderTopLeftRadius,
+    ].map(Number.parseFloat);
+    const r = Math.min(corner, height / 2, width / 2);
+    if (![x, y, width, height, r].every(Number.isFinite)) return '';
+    const arc = (dx: number, dy: number) => `a${r} ${r} 0 0 1 ${dx} ${dy}`;
+    // All of the avatar and its line, less the box, by the even-odd rule.
+    return `path(evenodd, "M-9 -9H99V99H-9ZM${x + r} ${y}h${width - 2 * r}${arc(r, r)}v${height - 2 * r}${arc(-r, r)}h${2 * r - width}${arc(-r, -r)}v${2 * r - height}${arc(r, -r)}Z")`;
   });
+  heads.forEach((head, at) => {
+    (head.firstElementChild as HTMLElement).style.clipPath = cuts[at];
+  });
+}
+
+/**
+ * What the row's widths follow from: which choices it offers and their names.
+ *
+ * @param items - The choices
+ * @returns The words, to compare with another draw's
+ */
+export function switcherWords(items: readonly SwitcherItem[]): string {
+  return items.map((item) => `${item.key} ${item.name}`).join('\n');
 }
 
 /** How long after its last scroll the row counts as still moving, in ms: a fling's frames are closer. */
