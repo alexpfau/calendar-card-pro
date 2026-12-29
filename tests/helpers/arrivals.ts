@@ -1,20 +1,23 @@
 import { onTestFinished } from 'vitest';
 
-/** Which side a first frame has something come in from, or null for a frame that moves nothing. */
-function sideOf(frames: Keyframe[]): string | null {
+import { UI } from '../../src/config/constants';
+
+/** How something comes in by its first frame, or null for one that moves and fades nothing. */
+function wayOf(frames: Keyframe[]): string | null {
   const [, axis, px] = /translate([XY])\((-?[\d.]+)px\)/.exec(String(frames[0]?.transform)) ?? [];
-  if (!axis || Number(px) === 0) return null;
+  if (!axis) return frames[0]?.opacity === UI.ARRIVAL_OPACITY ? 'in place' : null;
+  if (Number(px) === 0) return null;
   const isBefore = Number(px) < 0;
-  if (axis === 'X') return isBefore ? 'left' : 'right';
-  return isBefore ? 'above' : 'below';
+  if (axis === 'X') return isBefore ? 'from left' : 'from right';
+  return isBefore ? 'from above' : 'from below';
 }
 
 /**
  * Records what slides in on a card, which happy-dom animates nothing of, until the test ends.
  *
  * @param calm - Whether the viewer asks for less motion
- * @returns Takes what slid since it was last asked, each by its first class and its side, `month-days
- *   from above`
+ * @returns Takes what came in since it was last asked, each by its first class and how, as
+ *   `content-container from above` or `month-days in place`
  */
 export function recordArrivals(calm = false): () => string[] {
   let seen: string[] = [];
@@ -27,8 +30,8 @@ export function recordArrivals(calm = false): () => string[] {
   Object.defineProperty(Element.prototype, 'animate', {
     configurable: true,
     value(this: Element, frames: Keyframe[]) {
-      const side = sideOf(frames);
-      if (side) seen.push(`${this.classList[0]} from ${side}`);
+      const way = wayOf(frames);
+      if (way) seen.push(`${this.classList[0]} ${way}`);
       return { cancel: () => undefined };
     },
   });

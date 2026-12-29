@@ -446,29 +446,21 @@ export class SwipeController {
     if (this._host.pageShown() !== arrival.page || this._host.isInitialLoad()) return;
 
     this.swipeArrival = null;
-    const element = arrival.down
-      ? this._scrollsDown
-      : this._host.renderRoot().querySelector<HTMLElement>('.content-container');
+    const root = this._host.renderRoot();
+    // Weeks that scroll slide there by themselves, up or down (`MonthTrack`). The list beside a small
+    // month's fades in place meanwhile: moved as well, it would cost a slow tablet frames.
+    if (arrival.down && root.querySelector('.month-track')) {
+      const list = root.querySelector<HTMLElement>('.month-days');
+      if (list) this._play([list], (part) => arrive(part));
+      return;
+    }
+    const element = root.querySelector<HTMLElement>('.content-container');
     if (!element) return;
 
     const offset =
       arrival.from *
       (arrival.step ? Constants.UI.STEP_ARRIVAL_OFFSET : Constants.UI.SWIPE_ARRIVAL_OFFSET);
     this._play([element], (part) => arrive(part, offset, arrival.down ? 'Y' : 'X'));
-  }
-
-  /**
-   * What comes in from above or below: the list beside a small month's weeks, or all the days. Null for
-   * weeks that scroll, which slide by themselves (`WeeksRun`).
-   */
-  private get _scrollsDown(): HTMLElement | null {
-    const root = this._host.renderRoot();
-    return (
-      root.querySelector<HTMLElement>('.month-days') ??
-      (root.querySelector('[data-scrolls] > .month-track')
-        ? null
-        : root.querySelector<HTMLElement>('.content-container'))
-    );
   }
 
   /** What stands under the toolbar's row now, if the card is drawn. */

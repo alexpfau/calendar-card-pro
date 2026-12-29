@@ -597,10 +597,10 @@ describe('the weeks browsed by hand', () => {
     expect(shown(card)).toEqual(HOME);
   });
 
-  it('go up and down with the list beside them, and sideways as one after a swipe', async () => {
+  it('go up and down as the list beside them fades in, and sideways as one after a swipe', async () => {
     const arrived = recordArrivals();
     const card = await mount();
-    const both = (side: string) => [`month-days from ${side}`, `month-track-weeks from ${side}`];
+    const both = (side: string) => ['month-days in place', `month-track-weeks from ${side}`];
     await turn(card, 'next');
     expect(arrived()).toEqual(both('below'));
     await turn(card, 'home');

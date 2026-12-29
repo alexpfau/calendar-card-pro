@@ -81,7 +81,8 @@ import { relative, sep } from 'node:path';
  *
  * Every file missing over 10 s, or moved by more than a third, on Dec 29, 2026: the median of runs
  * 52489415877, 52502114285 and 52503540650, each by the speed of its job's other files.
- * `list-columns-card` with what its walks take since each is two cases, a page each.
+ * `list-columns-card` and the `list-columns-walk-<n>` split from it share the 328 s it took there by what
+ * each takes locally.
  *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
@@ -91,8 +92,8 @@ import { relative, sep } from 'node:path';
  */
 export const WEIGHTS = {
   'tests/todo-dock-month.test.ts': 484,
-  'tests/list-columns-card.test.ts': 345,
   'tests/year-card.test.ts': 226,
+  'tests/list-columns-card.test.ts': 210,
   'tests/editor-workspace.test.ts': 175,
   'tests/editor-one-mode.test.ts': 155,
   'tests/todo-view.test.ts': 140,
@@ -128,6 +129,10 @@ export const WEIGHTS = {
   'tests/editor-warm-up-corpus-11.test.ts': 49,
   'tests/editor-card-actions.test.ts': 48,
   'tests/opened-month.test.ts': 47,
+  'tests/list-columns-walk-1.test.ts': 46,
+  'tests/list-columns-walk-2.test.ts': 46,
+  'tests/list-columns-walk-3.test.ts': 46,
+  'tests/list-columns-walk-4.test.ts': 46,
   'tests/todo-dock-month-press-1.test.ts': 44,
   'tests/todo-zero-impact-cards-1.test.ts': 43,
   'tests/opened-day-step.test.ts': 43,
