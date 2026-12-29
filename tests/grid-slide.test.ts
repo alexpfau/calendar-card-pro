@@ -1,0 +1,311 @@
+/**
+ * Grid's days as they slide sideways (backlog item 1051): where a finger, a wheel, ‹ › and a picked date
+ * leave them, what is drawn meanwhile, and which day a press writes on.
+ *
+ * Every day has an event named after it, so what is read here is the day as drawn. Where it is drawn comes
+ * from its column and how far the days are scrolled, as a browser lays them out (`whole-day-card.ts`).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { type HourEvent, column, wholeDayCard } from './helpers/whole-day-card';
+import { clearPageStore } from '../src/utils/events';
+
+vi.hoisted(() => {
+  vi.stubGlobal('CSS', { ...globalThis.CSS, supports: () => true });
+});
+
+vi.mock('../src/utils/logger', () => ({
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  setLogLevel: vi.fn(),
+  initializeLogger: vi.fn(),
+  printVersionInfo: vi.fn(),
+}));
+
+/** A Tuesday, and the days from it on. */
+const on = (day: number, hour = 0, minute = 0) => new Date(2026, 5, 16 + day, hour, minute);
+const name = (day: number) => `On ${on(day).getMonth() + 1}/${on(day).getDate()}`;
+const EACH_DAY: HourEvent[] = Array.from({ length: 160 }, (_, at) => at - 80).map((day) => ({
+  summary: name(day),
+  start: on(day, 9),
+  end: on(day, 10),
+}));
+
+/** How long the card draws day after day once the days rest, and moves them. */
+const DONE = 1200;
+
+type Mounted = Awaited<ReturnType<typeof wholeDayCard>>;
+
+/** The days in view by what is drawn in each, in their order across the card. */
+const seen = ({ card }: Mounted): string[] =>
+  [...card.shadowRoot.querySelectorAll('.grid-day-body')]
+    .map((body: Element) => ({
+      left: body.getBoundingClientRect().left,
+      says: body.querySelector('.grid-event .event-title')?.textContent?.trim() ?? 'nothing',
+    }))
+    .filter(({ left }) => left >= 50 && left < 350)
+    .sort((one, other) => one.left - other.left)
+    .map(({ says }) => says);
+const days = (first: number, count = 3) =>
+  Array.from({ length: count }, (_, at) => name(first + at));
+const drawn = ({ card }: Mounted): number =>
+  card.shadowRoot.querySelectorAll('.grid-day-body').length;
+
+const touch = (area: HTMLElement, type: string): void => {
+  const each = { identifier: 1, target: area };
+  area.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { changedTouches: [each] }));
+};
+
+/** A finger takes the days so many pixels on, and lifts once they stand. */
+const drag = async (card: Mounted, by: number, lifts = true): Promise<void> => {
+  const area = card.area();
+  touch(area, 'touchstart');
+  for (let step = 0; step < 10; step += 1) {
+    area.scrollLeft += by / 10;
+    await card.settle(16);
+  }
+  await card.settle(200);
+  if (!lifts) return;
+  touch(area, 'touchend');
+  await card.settle(DONE);
+};
+
+const slid = async (config: object = {}, events: ReadonlyArray<HourEvent> = EACH_DAY) => {
+  const card = await wholeDayCard(events, config);
+  await card.settle(DONE);
+  return card;
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(on(0, 12));
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  localStorage.clear();
+  clearPageStore();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe('what is drawn', () => {
+  it('is the page alone at first, and then as many days on either side', async () => {
+    const card = await wholeDayCard(EACH_DAY, {}, false);
+    expect(drawn(card)).toBe(3);
+    await card.settle(DONE);
+    expect(drawn(card)).toBe(9);
+    expect(seen(card)).toEqual(days(0));
+  });
+
+  it('holds each day’s own events, however far the days have gone', async () => {
+    const card = await slid();
+    for (let at = 1; at <= 4; at += 1) {
+      await drag(card, 500);
+      expect(seen(card)).toEqual(days(5 * at));
+    }
+    const all = [...card.card.shadowRoot.querySelectorAll('.grid-day-body')];
+    expect(all.filter((body) => !body.querySelector('.grid-event'))).toEqual([]);
+  });
+
+  it('is drawn before ‹ and › move it, and not again until it rests', async () => {
+    const card = await slid();
+    const update = vi.spyOn(card.card, 'performUpdate');
+    card.card._pages.turnPage(1);
+    await card.settle(150);
+    expect(card.area().scrollLeft % 100).not.toBe(0);
+    expect(update).not.toHaveBeenCalled();
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(3));
+  });
+
+  it('leaves the elements of the days that stay as they are', async () => {
+    const card = await slid();
+    const of = (day: number) => card.block(name(day));
+    const had = of(2);
+    await drag(card, 200);
+    expect(of(2)).toBe(had);
+  });
+});
+
+describe('where the days rest', () => {
+  it('is any day a finger leaves them near, which the card’s page then starts with', async () => {
+    const card = await slid();
+    await card.scroll(500);
+    await drag(card, 120);
+    expect(seen(card)).toEqual(days(1));
+    expect(card.card._pages.pageShown).toBe('2026-06-17');
+    expect(card.top()).toBe(500);
+    await drag(card, -420);
+    expect(seen(card)).toEqual(days(-3));
+    expect(card.card._pages.pageShown).toBe('2026-06-13');
+  });
+
+  it('is not left while the finger is still on them', async () => {
+    const card = await slid();
+    await drag(card, 130, false);
+    await card.settle(DONE);
+    expect(card.card._pages.pageShown).toBeNull();
+    expect(card.area().scrollLeft % 100).toBe(30);
+  });
+
+  it('is a whole page on by ›, and home by the button between', async () => {
+    const card = await slid();
+    await drag(card, 100);
+    card.card._pages.turnPage(1);
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(4));
+    // Each press counts, those while the days still move too.
+    for (let press = 0; press < 3; press += 1) {
+      card.card._pages.turnPage(-1);
+      await card.settle(60);
+    }
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(-5));
+    card.card._pages.turnHome();
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(0));
+    expect(card.card._pages.pageShown).toBeNull();
+  });
+
+  it('is where the week starts, by ‹ and › on a card that opens on it', async () => {
+    const week = { start_date: 'start_of_week', first_day_of_week: 'monday', days_to_show: 7 };
+    const card = await slid({
+      ...week,
+      time_grid: { mode: 'days', days: { min_days_to_show: 7, min_days_fallback: 'cramp' } },
+    });
+    const first = () => card.card._pages.pageShown;
+    const step = 300 / 7;
+    await drag(card, 3 * step);
+    expect(first()).toBe('2026-06-18');
+    card.card._pages.turnPage(1);
+    await card.settle(DONE);
+    expect(first()).toBe('2026-06-22');
+    card.card._pages.turnPage(1);
+    await card.settle(DONE);
+    expect(first()).toBe('2026-06-29');
+    await drag(card, 2 * step);
+    card.card._pages.turnPage(-1);
+    await card.settle(DONE);
+    expect(first()).toBe('2026-06-29');
+  });
+
+  it('goes on past the end of what was laid for them', async () => {
+    const far = [1819, 1820, 1821, 1822, 1823].map((day) => ({
+      summary: `Far ${day}`,
+      start: on(day, 9),
+      end: on(day, 10),
+    }));
+    const card = await slid({}, far);
+    const start = card.area().scrollLeft;
+    card.card._gridRun._goTo(1830 + 1820);
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(['Far 1820', 'Far 1821', 'Far 1822']);
+    expect(card.area().scrollLeft).toBe(start);
+    await drag(card, 100);
+    expect(seen(card)).toEqual(['Far 1821', 'Far 1822', 'Far 1823']);
+  });
+});
+
+describe('a press', () => {
+  it('writes on the day it is let go over, wherever the days have gone', async () => {
+    const card = await slid();
+    await drag(card, 400);
+    const press = await card.press(card.block(name(4))!, [column(0), 130 + 9 * 60 - card.top()]);
+    await press.move(column(2), 130 + 9 * 60 - card.top());
+    expect(press.shown()?.start.toDateString()).toBe(on(6).toDateString());
+    expect((await press.release()).start.toDateString()).toBe(on(6).toDateString());
+  });
+
+  it('stays on the day shown where the browser scrolls the days by itself', async () => {
+    const card = await slid();
+    const at = card.area().scrollLeft;
+    const y = 130 + 9 * 60 - card.top();
+    const press = await card.press(card.block(name(0))!, [column(0), y]);
+    await press.move(column(2), y);
+    // As WebKit does past the edge, and tells of in the next frame: let go before that.
+    card.area().scrollLeft += 700;
+    expect((await press.release()).start.toDateString()).toBe(on(2).toDateString());
+    await card.settle(50);
+    expect(card.area().scrollLeft).toBe(at);
+  });
+
+  it('has no day drawn beside it while it is held', async () => {
+    const card = await wholeDayCard(EACH_DAY);
+    const y = 130 + 9 * 60 - card.top();
+    const press = await card.press(card.block(name(0))!, [column(0), y]);
+    const had = drawn(card);
+    await press.hold(DONE);
+    expect(drawn(card)).toBe(had);
+    expect(had).toBeLessThan(9);
+    await press.release();
+    await card.settle(DONE);
+    expect(drawn(card)).toBe(9);
+  });
+});
+
+describe('the all-day rows', () => {
+  const trip = (at: number, first: number, until: number) => ({
+    summary: `Trip ${at}`,
+    start: on(first),
+    end: on(until),
+  });
+  /** Days 4 and 5 have three rows, and the ones the card opens on have one. */
+  const TRIPS = [trip(1, 4, 6), trip(2, 4, 6), trip(3, 4, 6)];
+  const rows = ({ card }: Mounted): number =>
+    new Set(
+      [...card.shadowRoot.querySelectorAll('.grid-allday-band .grid-banner')].map(
+        (each: HTMLElement) => each.style.gridRow,
+      ),
+    ).size;
+
+  it('are as many as the days in view need, and stay so until the days rest', async () => {
+    const card = await slid({}, [...EACH_DAY, trip(0, 0, 2), ...TRIPS]);
+    expect(rows(card)).toBe(1);
+    await drag(card, 380, false);
+    expect(rows(card)).toBe(1);
+    touch(card.area(), 'touchend');
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(4));
+    expect(rows(card)).toBe(3);
+  });
+});
+
+describe('the keyboard', () => {
+  it('keeps focus in view as the day that had it leaves', async () => {
+    const card = await slid();
+    card.block(name(0))!.focus();
+    await drag(card, 300);
+    expect(card.card.shadowRoot.activeElement).toBe(card.block(name(3)));
+  });
+
+  it('goes to nothing out of view', async () => {
+    const card = await slid();
+    const stops = (day: number) => card.block(name(day))!.getAttribute('tabindex');
+    expect([-1, 0, 2, 3].map(stops)).toEqual(['-1', '0', '0', '-1']);
+    await drag(card, 100);
+    expect([0, 1, 3, 4].map(stops)).toEqual(['-1', '0', '0', '-1']);
+  });
+});
+
+describe('the days stay a page', () => {
+  it.each([
+    ['of a single day', { time_grid: { mode: 'day' } }],
+    ['with lanes', { time_grid: { mode: 'days', lanes: true, days: { min_days_to_show: 3 } } }],
+    ['where the hours don’t scroll', { scroll: 'off' }],
+    ['without a way to turn it', { toolbar: { show: false }, swipe_navigation: false }],
+  ])('%s', async (_name, config) => {
+    const card = await slid(config);
+    expect(card.card.shadowRoot.querySelector('.grid-container')).not.toBeNull();
+    expect(card.card.shadowRoot.querySelector('.grid-container.slides')).toBeNull();
+  });
+
+  it('on a card that reads from the right', async () => {
+    const card = await wholeDayCard(EACH_DAY, {}, false);
+    card.card.shadowRoot.querySelector('ha-card').style.direction = 'rtl';
+    await card.settle(DONE);
+    expect(card.card.shadowRoot.querySelector('.grid-container.slides')).toBeNull();
+  });
+});
