@@ -2422,6 +2422,7 @@ export function renderGridGroupedEvents(
   takesHours = false,
   named?: NamedLanes,
   bandAt?: number,
+  dayOverLanes = false,
   first?: readonly [number, number],
   strip?: GridStrip,
 ): TemplateResult {
@@ -2673,6 +2674,9 @@ export function renderGridGroupedEvents(
   const scrolls = scrollDayPx > 0;
   const dayFloor = scrolls ? `${scrollDayPx}px` : '0';
   const acrossLanes = scrolls && gridDays.length === 1 && lanes.length > 1;
+  // Day over lanes draws its date alone: the date's weather and week number would read as the first
+  // lane's. The card answers for both paths at once (`_dayOverLanes`).
+  const laneDay = dayOverLanes;
 
   // The now indicator, drawn only while the days shown hold today and the time is inside the
   // band: a pill on the axis, a faint line across every day, and today's own line and dot.
@@ -2877,7 +2881,7 @@ export function renderGridGroupedEvents(
     >
       ${renderDayTints(gridDays, hass, weekendTint, todayTint, bodyRows, firstDay, cuts ?? new Set())}
       <div class="grid-head">
-        ${dayNote?.headed || low ? nothing : renderWeekNumbers(gridDays, config, strip)}
+        ${dayNote?.headed || low || laneDay ? nothing : renderWeekNumbers(gridDays, config, strip)}
         ${repeat(
           withTodoPart(
             gridDays.map((day, index) => {
@@ -2902,7 +2906,7 @@ export function renderGridGroupedEvents(
                     config,
                     language,
                     index + slot,
-                    low ? undefined : weatherForecasts,
+                    low || laneDay ? undefined : weatherForecasts,
                     hass,
                     dayLabelIds[index],
                     dayAdd,

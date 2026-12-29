@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AREA, HEAD, type HourEvent, LINE, wholeDayCard } from './helpers/whole-day-card';
 import { EdgeScroll, edgeSpeed } from '../src/rendering/edge-scroll';
 import { getTranslations } from '../src/translations/localize';
+import { clearPageStore } from '../src/utils/events';
 
 vi.hoisted(() => {
   // Read once as the card is loaded: this browser can clip words without scrolling them.
@@ -40,6 +41,7 @@ beforeEach(() => {
 afterEach(() => {
   document.body.replaceChildren();
   localStorage.clear();
+  clearPageStore();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -78,7 +80,90 @@ describe('which cards scroll through the whole day', () => {
   });
 });
 
+describe('a window that becomes a phone’s and back, round a card that keeps its width', () => {
+  const resize = async (card: Awaited<ReturnType<typeof wholeDayCard>>, windowPx: number) => {
+    vi.stubGlobal('innerWidth', windowPx);
+    window.dispatchEvent(new Event('resize'));
+    await card.settle(100);
+  };
+  const isWhole = (card: Awaited<ReturnType<typeof wholeDayCard>>) =>
+    card.card.shadowRoot.querySelector('.whole-day') !== null;
+
+  it('has Grid show its set hours alone, and the whole day again', async () => {
+    vi.stubGlobal('innerWidth', 800);
+    const card = await wholeDayCard([DENTIST]);
+    expect(isWhole(card)).toBe(true);
+    await resize(card, 580);
+    expect(isWhole(card)).toBe(false);
+    await resize(card, 800);
+    expect(isWhole(card)).toBe(true);
+  });
+
+  it('is seen by a card put back, and heard by none that has left', async () => {
+    vi.stubGlobal('innerWidth', 800);
+    const card = await wholeDayCard([DENTIST]);
+    card.card.remove();
+    const draws = vi.spyOn(card.card, 'requestUpdate');
+    vi.stubGlobal('innerWidth', 580);
+    window.dispatchEvent(new Event('resize'));
+    vi.advanceTimersByTime(1000);
+    expect(draws).not.toHaveBeenCalled();
+    draws.mockRestore();
+    // Whatever it loads anew has it draw as well, so nothing is loaded here.
+    vi.spyOn(card.card, 'updateEvents').mockResolvedValue(undefined);
+    document.body.append(card.card);
+    await card.settle(100);
+    expect(isWhole(card)).toBe(false);
+    await resize(card, 800);
+    expect(isWhole(card)).toBe(true);
+  });
+});
+
 describe('where the hours stand', () => {
+  it('keeps the first hour in view where a day’s all-day events take more over it', async () => {
+    const card = await wholeDayCard([DENTIST]);
+    await card.scroll(600);
+    // Scrolled so, 10:00 stands right under the dates, however high they are.
+    card.card._pages.turnPage(1);
+    await card.over(84);
+    expect(card.top()).toBe(600);
+    card.card._pages.turnPage(1);
+    await card.over(HEAD);
+    expect(card.top()).toBe(600);
+  });
+
+  it.each([
+    [
+      'the first one, where that is before the set hours',
+      [event('Early', on(5, 0, 1), on(6, 0, 1))],
+      5,
+    ],
+    [
+      'the first one after they begin',
+      [event('Lunch', on(12, 0, 1), on(13, 0, 1)), event('Tea', on(16, 0, 1), on(17, 0, 1))],
+      12,
+    ],
+  ])('opens one day taller than its card at %s', async (_name, events, hour) => {
+    const card = await wholeDayCard(
+      events,
+      { days_to_show: 1, card_height: '400px', time_grid: { mode: 'day', hour_height: '60px' } },
+      true,
+      300,
+    );
+    const draws = vi.spyOn(card.card._gridRoom, 'drawsFirst');
+    card.card._pages.turnPage(1);
+    await card.settle(500);
+    // One day is drawn whole at once, wherever in it that is.
+    expect(draws.mock.results.map(({ value }) => value)).not.toEqual([]);
+    expect(draws.mock.results.every(({ value }) => value === undefined)).toBe(true);
+    const first = card.block(events[0].summary);
+    // In view, with a little over it.
+    const seen = hour * 60 - card.top();
+    expect(first).toBeDefined();
+    expect(seen).toBeGreaterThan(0);
+    expect(seen).toBeLessThan(120);
+  });
+
   it('opens with the first set hour on top, and keeps the place while paging', async () => {
     const card = await wholeDayCard([DENTIST]);
     expect(card.top()).toBe(OPENS);

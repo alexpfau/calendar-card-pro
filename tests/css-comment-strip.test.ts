@@ -280,7 +280,7 @@ describe('stripComments', () => {
 
     expect(saved).toBeGreaterThan(26_000);
     expect(saved).toBeLessThan(380_000);
-    // The notes on Grid's days that slide (backlog item 1051) move it to 380,000.
+    // Grid's counts, its titles that stay in view and its first layout (backlog item 1051) move it to 380,000.
     // Those notes beside the ones on scrollbars and on to-dos in Grid (items 1043 and 1041) move it to 378,000.
     // The notes on a week's dates and the box behind a weekend's (backlog item 1036) move it to 377,000.
     // The week over a single day (backlog item 1040) moves it to 376,000.

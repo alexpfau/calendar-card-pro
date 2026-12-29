@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ringSelectors, ringed } from './helpers/avatar-ring';
 import {
   CHOICES_KEY,
   VIEW_CHOICE_BEFORE_V8,
@@ -1272,6 +1273,120 @@ describe('who has a lane of their own', () => {
     menu(card).close();
     await open(card);
     expect(checks(card)).toEqual([]);
+  });
+
+  describe('before lanes are on, where everybody’s have no room', () => {
+    const six = ['Anna', 'Ben', 'Mia', 'Noah', 'Lea', 'Tom'].map((name) => ({
+      name,
+      calendars: [`calendar.${name.toLowerCase()}`],
+    }));
+    const raw = () =>
+      config({ config_version: 8, view: 'time_grid', profiles: six, time_grid: { mode: 'days' } });
+    const lanesSwitch = (card: CardUnderTest) => {
+      const row = find(card, '[data-switch="lanes"]')!;
+      const note = row.getAttribute('aria-describedby');
+      const on = row.getAttribute('aria-checked') === 'true' ? 'on' : 'off';
+      return note ? `${on}: ${find(card, `#${note}`)!.textContent}` : on;
+    };
+    const NO_ROOM = 'off: Needs a wider card: Lanes';
+    const heads = (card: CardUnderTest) =>
+      card.shadowRoot!.querySelector('.grid-day-named')?.querySelectorAll('.lane-header').length ??
+      0;
+    const events = (card: CardUnderTest) => card.shadowRoot!.querySelectorAll('.grid-event').length;
+
+    it('offers who has a lane, and leaving three out makes the room the switch waits for', async () => {
+      const kept = raw();
+      const card = await mount(kept, { width: 600 });
+      await open(card);
+      const before = events(card);
+      expect([label(card), lanesSwitch(card), line(card)]).toEqual([
+        '4 Days',
+        NO_ROOM,
+        'Separate Lanes 6 of 6',
+      ]);
+      await press(card, '.lanes-choice');
+      for (const at of [5, 4, 3]) await check(card, at);
+      expect(checks(card)).toEqual(['+Anna', '+Ben', '+Mia', '-Noah', '-Lea', '-Tom', '+Others']);
+      // Nobody is left out of a mode without lanes: the choice waits for them.
+      expect([lanesSwitch(card), label(card), events(card), drawn(card)?.others]).toEqual([
+        'off',
+        '4 Days',
+        before,
+        true,
+      ]);
+      await check(card, 6);
+      expect(button(card)!.classList.contains('hiding')).toBe(false);
+      expect(events(card)).toBe(before);
+      await press(card, '[data-switch="lanes"]');
+      expect([label(card), heads(card)]).toEqual(['2 Days · Lanes', 3]);
+      expect(button(card)!.classList.contains('hiding')).toBe(true);
+      expect(stored(kept)).toMatchObject({ 'lanes.days': true, othersLane: false });
+    });
+
+    it('takes the room back once everybody is checked again, and keeps the lanes off until asked', async () => {
+      const kept = raw();
+      const card = await mount(kept, { width: 600 });
+      await open(card);
+      await press(card, '.lanes-choice');
+      for (const at of [5, 4, 3]) await check(card, at);
+      await press(card, '[data-switch="lanes"]');
+      expect(label(card)).toContain('· Lanes');
+      for (const at of [3, 4, 5]) await check(card, at);
+      expect(checks(card)).toEqual(['+Anna', '+Ben', '+Mia', '+Noah', '+Lea', '+Tom']);
+      expect([label(card), lanesSwitch(card), heads(card)]).toEqual(['4 Days', NO_ROOM, 0]);
+      menu(card).close();
+      await settle(card);
+      await open(card);
+      expect(line(card)).toBe('Separate Lanes 6 of 6');
+      // Lanes that lost their room stay off: leaving people out again makes the room, and only the
+      // switch turns them back on.
+      expect(stored(kept)).toBeUndefined();
+      await press(card, '.lanes-choice');
+      for (const at of [5, 4, 3]) await check(card, at);
+      expect([label(card), lanesSwitch(card), heads(card)]).toEqual(['4 Days', 'off', 0]);
+      await press(card, '[data-switch="lanes"]');
+      // Three of their own and the others'.
+      expect([label(card), heads(card)]).toEqual(['2 Days · Lanes', 4]);
+    });
+
+    it('rings each lane head’s avatar and the menu’s, in a sheet only a card with them adopts', async () => {
+      const kept = raw();
+      const card = await mount(kept, { width: 1000 });
+      const root = card.shadowRoot!;
+      // Without lanes, the card adopts no ring for a lane's head.
+      expect(root.querySelector('.lane-label .ccp-avatar')).toBeNull();
+      expect(ringSelectors(root).filter((each) => each.includes('.lane-label'))).toEqual([]);
+      await open(card);
+      await press(card, '[data-switch="lanes"]');
+      const heads = [...root.querySelectorAll('.grid-day-named .lane-label .ccp-avatar')];
+      expect(heads.length).toBeGreaterThan(5);
+      expect(heads.every(ringed)).toBe(true);
+      await press(card, '.lanes-choice');
+      const rows = [...root.querySelectorAll('.lane-check .lane-label .ccp-avatar')];
+      expect(rows.length).toBe(6);
+      expect(rows.every(ringed)).toBe(true);
+    });
+
+    it('is reached and pressed from the keyboard', async () => {
+      const card = await mount(raw(), { width: 600 });
+      await open(card);
+      const key = (name: string) =>
+        card.shadowRoot!.activeElement!.dispatchEvent(
+          new KeyboardEvent('keydown', { key: name, bubbles: true, composed: true }),
+        );
+      find(card, '[data-switch="lanes"]')!.focus();
+      key('ArrowDown');
+      const choice = find(card, '.lanes-choice')!;
+      expect(card.shadowRoot!.activeElement).toBe(choice);
+      choice.click();
+      await settle(card);
+      key('ArrowDown');
+      const first = card.shadowRoot!.activeElement as HTMLElement;
+      expect(first.classList.contains('lane-check')).toBe(true);
+      first.click();
+      await settle(card);
+      expect(checks(card)[0]).toBe('-Anna');
+    });
   });
 });
 

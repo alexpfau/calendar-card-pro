@@ -1,7 +1,7 @@
 /**
- * Opens a day out of a month like a gap: the weeks before its own leave upward, those after it
- * downward with the list under them, and its own week goes to where the week over the day stands
- * (`week-row.ts`), which takes its place. The way back closes the gap.
+ * Opens a day out of a month, and a month out of the year, like a gap. For a day, the weeks before its
+ * own leave upward, those after it downward with the list under them, and its own week goes to where
+ * the week over the day stands (`week-row.ts`), which takes its place. The way back closes the gap.
  *
  * What moves is copies, in as few groups as there are ways to go, over a view that is out of sight
  * until they are done. On the way in they are made and under way before the card works out the day, on
@@ -11,6 +11,10 @@
  *
  * The copies stand in a root of their own with the card's stylesheets, so nothing the card looks for in
  * itself finds them, no id is there twice, and neither a press, focus nor a screen reader gets to them.
+ *
+ * The year comes apart the same way around the month pressed, whose months stand in rows or side by
+ * side. It takes several times as long to draw as a month, so its copies are kept for the way back,
+ * where they close at once, and the year drawn meanwhile takes their place.
  */
 
 import * as Activation from './activation';
@@ -27,9 +31,6 @@ const STAYS = 0.35;
 /** What stands beside or under a small month's weeks, its list of days that scrolls on left aside. */
 const AROUND = '.month-foot, .month-hint, .month-day-list';
 
-/** What of it stands over the days. */
-const OVER = '.month-foot, .month-hint';
-
 /** Stands for the card around its copies: a second `ha-card` would start over, and card-mod with it. */
 const CARD = 'gap-card';
 
@@ -37,10 +38,21 @@ const CARD = 'gap-card';
 const CARD_NAMED = /(^|[^-\w])ha-card(?![-\w])/g;
 
 /** What stays in view while what it names goes by. */
-const PINNED = '.month-day-list-header';
+const PINNED =
+  '.month-day-list-header, .year-dates-name, .year-name, .year-label, .year-says, .columns-name, .columns-label';
+
+/** A month in the year, in each of its modes. */
+const MONTHS = '.year-month, .columns-month, .year-dates-month';
 
 /** What a week or a row of names never holds, so nobody looks for it there: something scrolled. */
-const NEVER_SCROLLS = '.month-week, .month-weekdays, .week-row, .month-days-day';
+const NEVER_SCROLLS =
+  '.month-week, .month-weekdays, .week-row, .month-days-day, .year-month, .year-dates, .year-dates-month';
+
+/** What draws the pale ends of something that scrolls. */
+const MASK = ['image', 'position', 'size', 'repeat', 'composite'].map((name) => `mask-${name}`);
+
+/** The rest of such a mask: what it leaves out. Each in front of the mask's own. */
+const LEFT_OUT = ['linear-gradient(#000 0 0)', '0 0', '100% 100%', 'no-repeat', 'exclude'];
 
 /** Takes off a copy's surroundings what they draw themselves: they are there for the stylesheet alone. */
 const BARE = {
@@ -68,13 +80,23 @@ const BARE = {
 /** What a gap asks of the card. */
 export interface GapHost {
   renderRoot(): HTMLElement | DocumentFragment | undefined;
+  /** The name of a month in the year drawn. */
+  yearNameOf(first: Date): HTMLElement | undefined;
+}
+
+/** What opens or closes: a day's week in a month, or a month in the year. */
+export interface GapAt {
+  readonly kind: 'week' | 'month';
+  readonly date: Date;
+  /** For a month: what the year is drawn from, or undefined where that may not be known any more. */
+  readonly from?: ReadonlyArray<unknown>;
 }
 
 /** A place on the screen, in pixels. */
 type Box = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>;
 
-/** The weeks on the screen around one of them. */
-interface Weeks {
+/** The weeks of a month on the screen around one of them, or the months of a year. */
+interface Blocks {
   readonly names: HTMLElement | null;
   readonly before: HTMLElement[];
   readonly own: HTMLElement;
@@ -91,6 +113,25 @@ interface Weeks {
   /** How far the weeks before it go until none shows, and those after it. */
   readonly up: number;
   readonly down: number;
+  /** Whether they stand side by side, and go left and right. */
+  readonly sideways: boolean;
+}
+
+/** The copies a year came apart in, which close again on the way back to it. */
+interface Kept {
+  readonly date: Date;
+  readonly from: ReadonlyArray<unknown> | undefined;
+  readonly layer: HTMLElement;
+  /** What went away, and how far. */
+  readonly ways: ReadonlyArray<{ what: HTMLElement; by: number; sideways: boolean }>;
+  /** What faded: the month itself, and the names over the year. */
+  readonly month: HTMLElement;
+  readonly names: HTMLElement | null;
+  /** The card's color over the ends that pale. */
+  ends: HTMLElement[];
+  /** How large the card was, and where on it the month stood. */
+  readonly size: string;
+  readonly place: { readonly left: number; readonly top: number };
 }
 
 /** Where something stands on the screen. */
@@ -98,6 +139,9 @@ function boxOf(element: Element): Box {
   const { left, top, right, bottom } = element.getBoundingClientRect();
   return { left, top, right, bottom };
 }
+
+/** Reads something of a copy on the page, and may give back what is to be written on it for that. */
+type Owed = () => (() => void) | void;
 
 /** Whether something shows in a box. */
 const showsIn = (port: Box, { left, top, right, bottom }: Box): boolean =>
@@ -125,19 +169,27 @@ function drawnIcon(icon: Element): SVGElement | null {
  * @param copy - The copy
  * @returns What is left to do once it is on the page
  */
-function finish(original: HTMLElement, copy: HTMLElement): Array<() => void> {
-  const owed: Array<() => void> = [];
-  const pinned = original.querySelector(PINNED);
-  if (pinned && getComputedStyle(pinned).position === 'sticky') {
-    const still = copy.querySelector<HTMLElement>(PINNED)!;
+function finish(original: HTMLElement, copy: HTMLElement): Owed[] {
+  const owed: Owed[] = [];
+  const stills = copy.querySelectorAll<HTMLElement>(PINNED);
+  original.querySelectorAll(PINNED).forEach((pinned, at) => {
+    if (getComputedStyle(pinned).position !== 'sticky') return;
+    const still = stills[at];
     // In its own place first, which is measured from.
-    Object.assign(still.style, { position: 'relative', top: '0' });
+    Object.assign(still.style, { position: 'relative', inset: '0 auto auto 0' });
     owed.push(() => {
-      const below = (name: Element, whole: Element) =>
-        name.getBoundingClientRect().top - whole.getBoundingClientRect().top;
-      still.style.top = `${below(pinned, original) - below(still, copy)}px`;
+      const [from, to] = [pinned, still].map((name, copied) => {
+        const own = name.getBoundingClientRect();
+        const whole = (copied ? copy : original).getBoundingClientRect();
+        return { left: own.left - whole.left, top: own.top - whole.top };
+      });
+      return () =>
+        Object.assign(still.style, {
+          left: `${from.left - to.left}px`,
+          top: `${from.top - to.top}px`,
+        });
     });
-  }
+  });
   if (!original.matches(NEVER_SCROLLS)) {
     const copies = [copy, ...copy.querySelectorAll('*')];
     [original, ...original.querySelectorAll('*')].forEach(({ scrollTop, scrollLeft }, at) => {
@@ -181,8 +233,20 @@ function finish(original: HTMLElement, copy: HTMLElement): Array<() => void> {
  */
 function backing(card: HTMLElement): string {
   const { backgroundColor, backgroundImage } = getComputedStyle(card);
-  const seenThrough = /[,/]\s*(0|0?\.\d+)\s*\)$/.test(backgroundColor);
+  // The fourth value, after a comma or a slash: a color without one is opaque, black among them.
+  const alpha = /(?:^rgba\(.*,|\/)\s*([\d.]+)\s*\)$/.exec(backgroundColor)?.[1] ?? '1';
+  const seenThrough = alpha !== '1';
   return seenThrough || (backgroundImage && backgroundImage !== 'none') ? '' : backgroundColor;
+}
+
+/** How large a card is, as far as what is drawn on it depends on that. */
+const sizeOf = ({ clientWidth, clientHeight }: HTMLElement): string =>
+  `${clientWidth} ${clientHeight}`;
+
+/** Where something stands on its card. */
+function placeOn(card: HTMLElement, element: HTMLElement): { left: number; top: number } {
+  const [on, own] = [boxOf(card), boxOf(element)];
+  return { left: own.left - on.left, top: own.top - on.top };
 }
 
 /** Whether something around a card draws it larger or smaller than it is laid out. */
@@ -200,8 +264,8 @@ export class GapMotion {
   private _root: ShadowRoot | null = null;
   private _motions: Animation[] = [];
 
-  /** The day it opens or closes around, which way, and when it began. */
-  private _day = new Date(0);
+  /** What it opens or closes around, which way, and when it began. */
+  private _at: GapAt | null = null;
   private _into = false;
   private _began = 0;
 
@@ -214,17 +278,27 @@ export class GapMotion {
   /** Where that week's numbers stand once it has moved, or stood in the week over the day. */
   private _numbers: number | null = null;
 
+  /** The year of a visited month, in the copies it came apart in: kept, as it opens, and as it closes. */
+  private _kept: Kept | null = null;
+  private _apart: Kept | null = null;
+  private _closing: Kept | null = null;
+
   /** What has begun to go, and does once what comes next is there. */
   private _going: HTMLElement[] = [];
 
   /** What is left to do on the copies once they are on the page. */
-  private _owed: Array<() => void> = [];
+  private _owed: Owed[] = [];
 
   /** Ends one whose next draw never came. */
   private _lost: ReturnType<typeof setTimeout> | undefined;
 
   /** While the copies are being handed to the browser: resolves once it has had its frame. */
   handedOver: Promise<void> | null = null;
+
+  /** Lets go of the year kept for the way back: the visit to its month is over. */
+  forget(): void {
+    this._kept = this._apart = null;
+  }
 
   /** Whether one is under way. */
   get runs(): boolean {
@@ -239,10 +313,10 @@ export class GapMotion {
    * Begins one, before the card draws what comes next.
    *
    * @param into - Whether the day opens
-   * @param day - The day
+   * @param at - What opens or closes
    * @returns Whether it began: not where nothing moves, or no week of the month shows
    */
-  start(into: boolean, day: Date): boolean {
+  start(into: boolean, at: GapAt): boolean {
     this.end();
     const area = this._find('.content-container');
     const card = this._find('ha-card');
@@ -252,11 +326,32 @@ export class GapMotion {
     // A copy is put where its original is on the screen, which is elsewhere in a card drawn at a scale,
     // and what lies behind shows through one without a ground of its own.
     if (isScaled(card) || !backing(card)) return false;
-    const weeks = into ? this._weeksAround(area, day) : null;
-    if (into && !weeks) return false;
+    const isYear = at.kind === 'month';
+    const kept = !into && isYear ? this._keptFor(card, at) : null;
+    if (isYear) this._kept = null;
+    const blocks = into ? this._blocksAround(area, at) : null;
+    if ((into && !blocks) || (!into && isYear && !kept)) return false;
 
-    this._day = day;
+    this._at = at;
     this._into = into;
+    if (kept) this._closeKept(card, area, kept);
+    else {
+      this._makeLayer();
+      if (blocks) this._part(card, area, blocks);
+      else this._fadeDay(card, area);
+    }
+    this._hide(area);
+    card.append(this._layer!);
+    // Only now: WebKit measures without sheets given to a root that is not on the page yet.
+    this._root!.adoptedStyleSheets = [...sheets];
+    this._finish();
+    this._began = performance.now();
+    this._lost = setTimeout(() => this.end(), TIMING.GAP_LOST);
+    this._handOver();
+    return true;
+  }
+
+  private _makeLayer(): void {
     this._layer = document.createElement('div');
     this._layer.className = 'gap-copies';
     this._layer.inert = true;
@@ -270,17 +365,6 @@ export class GapMotion {
       style.textContent = (textContent ?? '').replace(CARD_NAMED, `$1.${CARD}`);
       this._root.append(style);
     }
-    if (weeks) this._part(card, area, weeks);
-    else this._fadeDay(card, area);
-    this._hide(area);
-    card.append(this._layer);
-    // Only now: WebKit measures without sheets given to a root that is not on the page yet.
-    this._root.adoptedStyleSheets = [...sheets];
-    this._finish();
-    this._began = performance.now();
-    this._lost = setTimeout(() => this.end(), TIMING.GAP_LOST);
-    this._handOver();
-    return true;
   }
 
   /** Has the next draw wait until the browser has had a frame, or for a while where it gives none. */
@@ -309,12 +393,13 @@ export class GapMotion {
     const layer = this._layer;
     if (!layer || !area || !card) return false;
     clearTimeout(this._lost);
-    const weeks = this._into ? null : this._weeksAround(area, this._day);
+    if (this._closing) return this._goOnKept(card, area, this._closing);
+    const blocks = this._into ? null : this._blocksAround(area, this._at!);
     const from = this._motions.length;
     for (const each of this._going) {
       this._play(each, [{ opacity: 1 }, { opacity: 0 }], { duration: 0.6 * TIMING.GAP_FADE });
     }
-    if (weeks) this._close(card, area, weeks);
+    if (blocks) this._close(card, area, blocks);
     else {
       this._show();
       this._play(area, [{ opacity: 0 }, { opacity: 1 }], {
@@ -334,7 +419,8 @@ export class GapMotion {
   }
 
   private _finish(): void {
-    for (const each of this._owed) each();
+    // All of it is read before any is written, or each would lay the copies out again.
+    for (const write of this._owed.map((read) => read())) write?.();
     this._owed = [];
   }
 
@@ -344,10 +430,12 @@ export class GapMotion {
     this._layer?.remove();
     for (const each of this._motions) each.cancel();
     this._show();
+    if (this._apart) this._kept = this._apart;
     this._motions = [];
     this._owed = [];
     this._going = [];
     this._layer = this._root = this._own = this._numbers = null;
+    this._at = this._apart = this._closing = null;
   }
 
   //---------------------------------------------------------------------------
@@ -355,22 +443,91 @@ export class GapMotion {
   //---------------------------------------------------------------------------
 
   /** Has the month come apart around the day's week. */
-  private _part(card: HTMLElement, area: HTMLElement, weeks: Weeks): void {
-    const { names, before, own, after, under, beside, port, low, side, up, down } = weeks;
+  private _part(card: HTMLElement, area: HTMLElement, blocks: Blocks): void {
+    const { names, before, own, after, under, beside, port, low, side, up, down, sideways } =
+      blocks;
+    const { kind, date, from } = this._at!;
     this._ebb(this._copy(card, beside, side ?? undefined));
-    this._slide(this._copy(card, before, port), 0, up);
-    this._slide(this._copy(card, [...after, ...under], low), 0, down);
-    const week = this._copy(card, [own], area.getBoundingClientRect());
-    this._slide(week, 0, up);
-    this._own = week!.firstElementChild as HTMLElement;
-    this._numbers = numbersAt(own) + up;
-    if (names) this._ebb(this._copy(card, [names]));
+    const first = this._copy(card, before, port);
+    const rest = this._copy(card, [...after, ...under], low);
+    this._slide(first, 0, up, sideways);
+    this._slide(rest, 0, down, sideways);
+    const block = this._copy(card, [own], area.getBoundingClientRect())!;
+    if (kind === 'week') {
+      this._own = block;
+      this._slide(block, 0, up);
+      this._numbers = numbersAt(own) + up;
+    } else this._ebb(block); // It has no place to go to in the month it opens.
+    const over = names && this._copy(card, [names]);
+    this._ebb(over);
+    const ends = this._pale(card, own);
+    for (const each of ends) this._fade(each, 1, 0);
+    if (kind === 'week') return;
+    this._apart = {
+      date,
+      from,
+      layer: this._layer!,
+      ways: [
+        { what: first, by: up, sideways },
+        { what: rest, by: down, sideways },
+      ].flatMap(({ what, ...way }) => (what ? [{ what, ...way }] : [])),
+      month: block,
+      names: over,
+      ends,
+      size: sizeOf(card),
+      place: placeOn(card, own),
+    };
+  }
+
+  /**
+   * The year kept, where it is the one to go back to: the card has the size it was drawn for, and it would
+   * be drawn from the same. Asked before a frame shows it close, as nobody could take that back.
+   */
+  private _keptFor(card: HTMLElement, { date, from }: GapAt): Kept | null {
+    const kept = this._kept;
+    if (kept?.date.getTime() !== date.getTime() || kept.size !== sizeOf(card)) return null;
+    return from?.every((each, at) => each === kept.from?.[at]) ? kept : null;
+  }
+
+  /** Has the year close as it was kept, over the month going. */
+  private _closeKept(card: HTMLElement, area: HTMLElement, kept: Kept): void {
+    const { layer, ways, month: own, names, ends } = kept;
+    this._layer = layer;
+    this._closing = kept;
+    this._root = layer.shadowRoot;
+    const month = this._copy(card, [area])!;
+    // Under what closes over it.
+    this._root!.prepend(month);
+    this._fade(month, 1, 0);
+    for (const { what, by, sideways } of ways) this._slide(what, by, 0, sideways);
+    this._fade(own, 0, 1);
+    for (const each of ends) this._fade(each, 0, 1);
+    this._fade(names, 0, 1, TIMING.GAP_FADE, 0.4 * TIMING.GAP_FADE);
+  }
+
+  /** Has the year just drawn take the copies' place once they have closed, where it is the same. */
+  private _goOnKept(card: HTMLElement, area: HTMLElement, { date, place }: Kept): boolean {
+    const own = this._host.yearNameOf(date)?.closest<HTMLElement>(MONTHS);
+    const now = own && placeOn(card, own);
+    if (!now || Math.abs(now.left - place.left) > 1 || Math.abs(now.top - place.top) > 1) {
+      return false;
+    }
+    const layer = this._layer;
+    const moving = this._motions.map((each) => each.finished);
+    // The area may be another one than the month's.
+    this._show();
+    this._hide(area);
+    void Promise.allSettled(moving).then(() => {
+      if (this._layer === layer) this.end();
+    });
+    return true;
   }
 
   /** Has the day's week give way to the week over the day, on its numbers, or go where none is drawn. */
   private _land(): void {
     const row = this._find('.week-row');
-    const own = this._own!;
+    const own = this._own;
+    if (!own) return;
     const left = Math.max(1, TIMING.GAP - (performance.now() - this._began));
     const timing = { duration: TIMING.GAP_FADE, delay: row ? left / 2 : 0 };
     this._play(own, [{ opacity: 1 }, { opacity: 0 }], { ...timing, easing: 'ease-in' });
@@ -394,6 +551,30 @@ export class GapMotion {
   }
 
   /**
+   * Has what the copies go by under pale at its ends as what scrolls does (`edge-fade.ts`): the card's
+   * color over them, where a mask would have to be drawn again with every frame they move in.
+   */
+  private _pale(card: HTMLElement, from: HTMLElement): HTMLElement[] {
+    const covers: HTMLElement[] = [];
+    const on = card.getBoundingClientRect();
+    for (let each = from.parentElement; each && each !== card; each = each.parentElement) {
+      const { style } = each;
+      if (!style.getPropertyValue(MASK[0])) continue;
+      const { left, top, width, height } = each.getBoundingClientRect();
+      const cover = document.createElement('div');
+      cover.style.cssText = `position:absolute;left:${left - on.left - card.clientLeft}px;top:${
+        top - on.top - card.clientTop
+      }px;width:${width}px;height:${height}px;background:${backing(card)};will-change:opacity`;
+      MASK.forEach((name, at) => {
+        cover.style.setProperty(name, `${LEFT_OUT[at]}, ${style.getPropertyValue(name)}`);
+      });
+      covers.push(cover);
+    }
+    this._root!.append(...covers);
+    return covers;
+  }
+
+  /**
    * Has something begin to go. Not for good: what comes next can take a slow device longer than any fade,
    * and nothing would be there then.
    */
@@ -407,14 +588,15 @@ export class GapMotion {
   }
 
   /** Has the month close around the day's week. Its weeks are hidden under their copies; the rest comes itself. */
-  private _close(card: HTMLElement, area: HTMLElement, weeks: Weeks): void {
-    const { names, before, own, after, under, port, low, up, down } = weeks;
+  private _close(card: HTMLElement, area: HTMLElement, blocks: Blocks): void {
+    const { names, before, own, after, under, port, low, up, down } = blocks;
     const side = area.querySelector<HTMLElement>('.month-side');
     this._slide(this._copy(card, before, port), up, 0);
     this._slide(this._copy(card, [...after, ...under], low), down, 0);
     const week = this._copy(card, [own], area.getBoundingClientRect());
     this._slide(week, this._numbers === null ? up : this._numbers - numbersAt(own), 0);
     this._fade(week, 0, 1, 0.6 * TIMING.GAP_FADE);
+    for (const each of this._pale(card, own)) this._fade(each, 0, 1);
     this._show();
     this._hide(...before, own, ...after, ...under);
     if (side && !under.length) this._fade(side, 0, 1, TIMING.GAP);
@@ -435,10 +617,11 @@ export class GapMotion {
     this._veils = [];
   }
 
-  private _slide(what: HTMLElement | null, from: number, to: number): void {
+  private _slide(what: HTMLElement | null, from: number, to: number, sideways = false): void {
+    const way = sideways ? 'X' : 'Y';
     this._play(
       what,
-      [{ transform: `translateY(${from}px)` }, { transform: `translateY(${to}px)` }],
+      [{ transform: `translate${way}(${from}px)` }, { transform: `translate${way}(${to}px)` }],
       { duration: TIMING.GAP, easing: EASING },
     );
   }
@@ -469,8 +652,50 @@ export class GapMotion {
   // WHAT MOVES
   //---------------------------------------------------------------------------
 
+  private _blocksAround(area: HTMLElement, { kind, date }: GapAt): Blocks | null {
+    return kind === 'week' ? this._weeksAround(area, date) : this._monthsAround(area, date);
+  }
+
+  /** The months on the screen around one, in whichever mode the year is, or null where it does not show. */
+  private _monthsAround(area: HTMLElement, first: Date): Blocks | null {
+    const own = this._host.yearNameOf(first)?.closest<HTMLElement>(MONTHS);
+    if (!own || !area.contains(own)) return null;
+    const track = own.parentElement!;
+    const sideways = own.matches('.columns-month');
+    const names = track.querySelector<HTMLElement>(':scope > .year-dates');
+    const [on, within] = [boxOf(area), boxOf(track)];
+    const port: Box = {
+      // A name may hang out of its list at the side, as today's month does.
+      left: sideways ? Math.max(on.left, within.left) : on.left,
+      right: sideways ? Math.min(on.right, within.right) : on.right,
+      top: Math.max(on.top, within.top, names ? boxOf(names).bottom : 0),
+      bottom: Math.min(on.bottom, within.bottom),
+    };
+    const box = boxOf(own);
+    if (!showsIn(port, box)) return null;
+    const others = [...(track.children as HTMLCollectionOf<HTMLElement>)].filter(
+      (each) => each !== own && each !== names && showsIn(port, boxOf(each)),
+    );
+    const isBefore = (each: HTMLElement) =>
+      sideways ? boxOf(each).left < box.left : boxOf(each).top < box.top;
+    return {
+      names,
+      before: others.filter(isBefore),
+      own,
+      after: others.filter((each) => !isBefore(each)),
+      under: [],
+      beside: [],
+      port,
+      low: port,
+      side: null,
+      up: sideways ? port.left - box.left : port.top - box.top,
+      down: sideways ? port.right - box.right : port.bottom - box.bottom,
+      sideways,
+    };
+  }
+
   /** The weeks on the screen around a day's, or null where that one does not show. */
-  private _weeksAround(area: HTMLElement, day: Date): Weeks | null {
+  private _weeksAround(area: HTMLElement, day: Date): Blocks | null {
     const weeks = [...area.querySelectorAll<HTMLElement>('.month-week')];
     const at = Dates.startOfDay(day).getTime();
     const holds = (week: HTMLElement) =>
@@ -522,6 +747,7 @@ export class GapMotion {
       side,
       up: port.top - box.top,
       down: low.bottom - box.bottom,
+      sideways: false,
     };
   }
 
@@ -531,13 +757,20 @@ export class GapMotion {
    *
    * @param card - The card
    * @param parts - The parts
-   * @param port - What the copies are seen through, which stands still, or undefined for the whole card
+   * @param seen - What the copies are seen through, which stands still, or undefined for the whole card
    * @returns What moves them as one, or null without any
    */
-  private _copy(card: HTMLElement, parts: readonly HTMLElement[], port?: Box): HTMLElement | null {
+  private _copy(card: HTMLElement, parts: readonly HTMLElement[], seen?: Box): HTMLElement | null {
     if (!parts.length) return null;
     const on = card.getBoundingClientRect();
     const origin = { left: on.left + card.clientLeft, top: on.top + card.clientTop };
+    // By whole pixels from the card, or what it holds would be drawn a pixel off its original.
+    const port = seen && {
+      left: origin.left + Math.floor(seen.left - origin.left),
+      top: origin.top + Math.floor(seen.top - origin.top),
+      right: origin.left + Math.ceil(seen.right - origin.left),
+      bottom: origin.top + Math.ceil(seen.bottom - origin.top),
+    };
     const put = (what: HTMLElement, box: Box, from: Pick<Box, 'left' | 'top'>) =>
       Object.assign(what.style, {
         position: 'absolute',
@@ -552,6 +785,10 @@ export class GapMotion {
     const mover = document.createElement('div');
     mover.style.willChange = 'transform, opacity';
     put(mover, on, port ?? origin);
+    // Two, so that one can go on moving while the other lands or goes.
+    const held = document.createElement('div');
+    held.style.cssText = 'position:absolute;inset:0;will-change:transform,opacity';
+    mover.append(held);
     if (port) {
       const pane = document.createElement('div');
       pane.style.overflow = 'hidden';
@@ -575,19 +812,46 @@ export class GapMotion {
       Object.assign(shell.style, BARE);
       const parent = element === card ? null : element.parentElement!;
       put(shell, element.getBoundingClientRect(), (parent ?? card).getBoundingClientRect());
-      (parent ? shellOf(parent) : mover).append(shell);
+      (parent ? shellOf(parent) : held).append(shell);
       shells.set(element, shell);
       return shell;
     };
 
+    const color = port ? backing(card) : '';
+    if (color) {
+      const boxes = parts.map(boxOf);
+      const plate = document.createElement('div');
+      plate.style.background = color;
+      put(
+        plate,
+        {
+          left: Math.min(...boxes.map(({ left }) => left)),
+          top: Math.min(...boxes.map(({ top }) => top)),
+          right: Math.max(...boxes.map(({ right }) => right)),
+          bottom: Math.max(...boxes.map(({ bottom }) => bottom)),
+        },
+        on,
+      );
+      held.append(plate);
+    }
     for (const part of parts) {
       const copy = part.cloneNode(true) as HTMLElement;
       const parent = part.parentElement!;
       Object.assign(copy.style, { margin: '0', boxSizing: 'border-box' });
-      // What stands over the days that go by leaves the name beside it to be seen.
-      if (port && !part.matches(OVER)) copy.style.backgroundColor = backing(card);
       put(copy, part.getBoundingClientRect(), parent.getBoundingClientRect());
-      shellOf(parent).append(copy);
+      const shell = shellOf(parent);
+      // What the stylesheet says of the first, the last or the one after another holds as it did.
+      const beside = (each: Element | null) => {
+        const still = each?.cloneNode(false) as HTMLElement | undefined;
+        still?.removeAttribute('id');
+        if (still) still.style.display = 'none';
+        return still ?? '';
+      };
+      const next = part.nextElementSibling as HTMLElement | null;
+      const previous = part.previousElementSibling as HTMLElement | null;
+      if (!parts.includes(previous!)) shell.append(beside(previous));
+      shell.append(copy);
+      if (!parts.includes(next!)) shell.append(beside(next));
       this._owed.push(...finish(part, copy));
     }
     return mover;

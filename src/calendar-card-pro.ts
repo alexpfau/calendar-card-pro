@@ -97,6 +97,7 @@ import {
   mayDrawAvatar,
   needsIdentityStyles,
   syncIdentityStyles,
+  syncLaneRingStyles,
 } from './rendering/identity-styles';
 import { IdleReturnController } from './rendering/idle-return-controller';
 import * as LaneRender from './rendering/lanes';
@@ -2450,6 +2451,15 @@ class CalendarCardPro extends LitElement {
       forgetMonth: () => this._visit.forgetMonth(),
       closeOpenedDay: () => this._day.closeDay(),
       yearNameOf: (first) => this._year.yearNameOf(first),
+      yearDrawnFrom: () => [
+        this.config,
+        this._visibility,
+        [...this._calendarFilter.activeHiddenCalendars].sort().join(),
+        this.effectiveLanguage,
+        this.hass?.locale,
+        this.hass?.themes?.darkMode,
+        this._dayKey(new Date()),
+      ],
       yearDrawsAgain: () => this._year.yearDrawsAgain,
       yearSize: () => this._year.yearSize,
       yearLoadsDates: () => this._year.yearLoadsDates,
@@ -2457,6 +2467,7 @@ class CalendarCardPro extends LitElement {
       playStep: (into, at, stood, opens) => this._swipe.playStep(into, at, stood, opens),
       startGap: (into, day) => this._swipe.startGap(into, day),
       endGap: () => this._swipe.endGap(),
+      forgetGap: () => this._swipe.forgetGap(),
       drawAhead: () => this._drawAhead(),
       pageAhead: () => this._pageAhead,
       stepPlace: (element) => this._swipe.stepPlace(element),
@@ -4442,6 +4453,27 @@ class CalendarCardPro extends LitElement {
     syncTextZoom(this.renderRoot.querySelector('ha-card'));
   }
 
+  /**
+   * Says how tall an hour is and what stays over the hours, before anything on them is measured.
+   *
+   * Every event goes by both, and neither is known before the dates are laid out. So where a new grid
+   * scrolls through the whole day its hours stay out of the first layout, or the browser would style
+   * all of them for it and once more after it.
+   */
+  private _sizeHours(): void {
+    const grid = this.renderRoot.querySelector('.grid-container.whole-day');
+    const area = grid?.closest('.content-container');
+    if (!grid || !area || !this._scroll.isNew(grid)) {
+      this._gridRoom.fitHours();
+      return;
+    }
+    grid.toggleAttribute('data-unlaid', true);
+    this._gridRoom.fitHours((given) =>
+      this._scroll.syncHeadPin(given ? area.clientHeight : Number.MAX_SAFE_INTEGER),
+    );
+    grid.removeAttribute('data-unlaid');
+  }
+
   /** After every update: measures those sizes where the card can draw Grid with one. */
   private _syncFontProbe(): void {
     const { config } = this;
@@ -6315,6 +6347,7 @@ class CalendarCardPro extends LitElement {
     this._carryPendingChoice();
     this._watchIdle();
     this._ownHeight.watch();
+    if (this.hasUpdated && this.effectiveView === 'grid') this._gridRoom.watchPhone();
     // Somebody just opened it, however long ago the last one was closed.
     if (this.overlayFrame) this._idleReturn.somebodyThere();
     // The overlay's card says so on itself, for the stylesheet: its foot keeps clear of the
@@ -8554,7 +8587,7 @@ class CalendarCardPro extends LitElement {
     // Read before the passes below run: each can request another update from in here, and
     // that request belongs to the next update, not to this one.
     this._bareUpdateRequestsSeen = this._bareUpdateRequests;
-    if (calendarShown && this.effectiveView === 'grid') this._gridRoom.fitHours();
+    if (calendarShown && this.effectiveView === 'grid') this._sizeHours();
     if (this._gridRoom.addsRest || onlyAdds) this._grid.syncGridDisclosureSafety(true, true);
     else this._grid.syncGridDisclosureSafety(gridChanged);
     this._scroll.syncHeadPin();
@@ -8565,7 +8598,8 @@ class CalendarCardPro extends LitElement {
     this._overlapFocus.keep();
     this._syncFontProbe();
     if (!calendarShown || this.effectiveView !== 'grid') this._gridRoom.release();
-    else if (!this._day.dayIsOpen) {
+    else this._gridRoom.watchPhone();
+    if (calendarShown && this.effectiveView === 'grid' && !this._day.dayIsOpen) {
       this._gridRoom.fitBand();
       this._gridRoom.placeHours();
     }
@@ -13030,6 +13064,7 @@ class CalendarCardPro extends LitElement {
         );
         const drawn = slid?.days ?? days;
         const inTurn = slid ? this._gridRun.first(drawn) : drawn;
+        const dayOverLanes = this._dayOverLanes(lanes);
         return Render.renderGridGroupedEvents(
           drawn,
           slid?.config ?? this.effectiveConfig,
@@ -13050,10 +13085,11 @@ class CalendarCardPro extends LitElement {
             days,
             Toolbar.drawsToolbar(toolbarNow()),
             this._dayKeyAdd(days, toolbarNow()),
-          ) ?? this._datedByHeading(days, toolbarNow()),
+          ) ?? this._datedByHeading(days, toolbarNow(), dayOverLanes),
           this._dayPresses.hours !== 'card',
           this._lanes.namedLanes(lanes),
           this._grid.decideBand(() => this._shownEvents),
+          dayOverLanes,
           this._gridRoom.drawsFirst(
             inTurn.map(({ timestamp }) => timestamp).join(),
             inTurn.flatMap(GridRender.timedOn),
@@ -13678,18 +13714,33 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * Whether Grid draws its Day mode over lanes, where the date leaves out its weather and week number:
+   * the one answer for the date under the week row and the date's own header. Asked of the mode, never
+   * of how many days are drawn, as Several Days showing one day keeps them; and of the heads drawn, so
+   * one lane left in view counts and lanes with nobody to draw do not.
+   *
+   * @param lanes - The lanes' heads Grid draws
+   */
+  private _dayOverLanes(lanes: ReadonlyArray<unknown>): boolean {
+    return this._layoutView === 'grid' && this._modes.modeDrawn === 'day' && lanes.length > 0;
+  }
+
+  /**
    * What Grid draws of its own one day's date where the heading names it (`_gridDay`): what the date's
-   * header says besides. Undefined where the day has its own date.
+   * header says besides. Undefined where the day has its own date. With lanes it leaves out the
+   * date's weather and week number: there they would be a third row above the lanes' heads, read
+   * as the first lane's, and the week row above already says the date.
    */
   private _datedByHeading(
     days: ReadonlyArray<Types.EventsByDay>,
     toolbar: Toolbar.HeaderToolbar,
+    overLanes: boolean,
   ): GridRender.DayNote | undefined {
     if (!this._weekDrawn || days.length !== 1) return undefined;
     const day = new Date(days[0].timestamp);
     return {
       headed: true,
-      note: this._day.dayFacts(day, this.effectiveConfig) ?? nothing,
+      note: this._day.dayFacts(day, this.effectiveConfig, undefined, !overLanes) ?? nothing,
       add: this._dayKeyAdd(days, toolbar),
     };
   }
@@ -15834,6 +15885,10 @@ class CalendarCardPro extends LitElement {
         '.ccp-avatar, .label-tag, [data-gives-way], .legend-menu-kind, .legend-menu-disclose',
       ) !== null;
     syncIdentityStyles(this.shadowRoot, wanted, wanted && this._panelsDark());
+    syncLaneRingStyles(
+      this.shadowRoot,
+      wanted && this.shadowRoot.querySelector('.lane-label .ccp-avatar') !== null,
+    );
   }
 
   /**

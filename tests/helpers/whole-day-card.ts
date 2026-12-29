@@ -42,12 +42,14 @@ const numbersIn = (pattern: RegExp, style: string): number[] =>
  * @param events - Its events
  * @param config - Lines beside the usual ones
  * @param isDone - Whether to wait for what it draws after its first paint
+ * @param areaPx - How high its events area is
  * @returns The card, and what a person does with it
  */
 export async function wholeDayCard(
   events: ReadonlyArray<HourEvent>,
   config: object = {},
   isDone = true,
+  areaPx = AREA,
 ) {
   const card: Card = document.createElement('calendar-card-pro-dev');
   card.setConfig({
@@ -62,6 +64,8 @@ export async function wholeDayCard(
     time_grid: { mode: 'days', days: { min_days_to_show: 3, min_days_fallback: 'cramp' } },
     ...config,
   });
+  /** What the dates and the all-day rows take over the hours, and how much of the area is seen. */
+  const size = { head: HEAD, area: areaPx };
   const tops = new WeakMap<Element, number>();
   const lefts = new WeakMap<Element, number>();
   const root = (): ShadowRoot => card.shadowRoot;
@@ -76,7 +80,7 @@ export async function wholeDayCard(
       : -1;
   /** The minutes of the hours drawn, a pixel each. */
   const drawn = () => (card.effectiveConfig._gridWholeDay ? 1440 : 900);
-  const most = () => HEAD + drawn() - AREA;
+  const most = () => size.head + drawn() - size.area;
   /** Where a day of a grid whose days slide is on screen, by its column and how far they are scrolled. */
   const slidTo = (at: HTMLElement): number | null => {
     const style = at.closest('.grid-container.slides')?.getAttribute('style');
@@ -100,15 +104,15 @@ export async function wholeDayCard(
     vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: HTMLElement) {
       return of(this);
     });
-  own('clientHeight', (at) => (isArea(at) ? AREA : 0));
-  own('scrollHeight', (at) => (isArea(at) ? HEAD + drawn() : 0));
+  own('clientHeight', (at) => (isArea(at) ? size.area : 0));
+  own('scrollHeight', (at) => (isArea(at) ? size.head + drawn() : 0));
   own('offsetHeight', (at) =>
     at.classList.contains('grid-day-body')
       ? drawn()
       : isHead(at)
-        ? HEAD
+        ? size.head
         : isArea(at)
-          ? AREA
+          ? size.area
           : lineOf(at) >= 0
             ? LINE
             : at.matches('.grid-event, .grid-event-disclosure')
@@ -155,16 +159,17 @@ export async function wholeDayCard(
   });
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     if (this === card || this.localName === 'ha-card') return new DOMRect(40, 0, 320, 700);
-    if (isArea(this)) return new DOMRect(40, 0, 310, AREA);
-    if (this.matches('.grid-axis')) return new DOMRect(40, HEAD - area().scrollTop, 10, drawn());
-    if (isHead(this)) return new DOMRect(50, 0, 300, HEAD);
+    if (isArea(this)) return new DOMRect(40, 0, 310, size.area);
+    if (this.matches('.grid-axis'))
+      return new DOMRect(40, size.head - area().scrollTop, 10, drawn());
+    if (isHead(this)) return new DOMRect(50, 0, 300, size.head);
     const day = bodies().indexOf(this);
     const header = [...root().querySelectorAll('.grid-day-header')].indexOf(this);
     if (header < 0 && day < 0) return new DOMRect();
     const left = slidTo(this as HTMLElement) ?? 50 + Math.max(header, day) * 100;
     return header >= 0
-      ? new DOMRect(left, 0, 100, HEAD)
-      : new DOMRect(left, HEAD - area().scrollTop, 100, drawn());
+      ? new DOMRect(left, 0, 100, size.head)
+      : new DOMRect(left, size.head - area().scrollTop, 100, drawn());
   });
   Element.prototype.scrollTo = function (this: Element, to?: ScrollToOptions | number) {
     this.scrollTop = (to as ScrollToOptions).top!;
@@ -225,6 +230,15 @@ export async function wholeDayCard(
     block,
     area,
     top: () => area().scrollTop,
+    /** Has the rows over the hours take more or less, and says so as the card's observer does. */
+    over: async (px: number) => {
+      size.head = px;
+      card.requestUpdate();
+      await settle();
+      area().style.setProperty(PINNED_HEAD_HEIGHT_PROPERTY, `${px}px`);
+      card.requestUpdate();
+      await settle();
+    },
     /** The hour at the top of what is seen, under the dates. */
     hour: () => area().scrollTop / 60 + (drawn() === 900 ? 7 : 0),
     /** Scrolls the hours by hand. */

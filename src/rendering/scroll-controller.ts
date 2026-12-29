@@ -4,7 +4,7 @@
  * is a tab stop of its own.
  */
 
-import { FADE, type FadePins, drawnScale, measureEdges } from './edge-fade';
+import { FADE, type FadePins, drawnScale, groundFor, measureEdges } from './edge-fade';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx, ownSize } from '../utils/content-box';
@@ -20,7 +20,9 @@ import * as Helpers from '../utils/helpers';
  */
 const FOCUSABLE =
   '[tabindex]:not([tabindex^="-"]), ' +
-  ':is(button, input:not([type="hidden"]), select, textarea):not(:disabled):not([tabindex^="-"])';
+  ':is(button, input:not([type="hidden"]), select, textarea)' +
+  // Grid's counts are there while they count nothing, two to a lane.
+  ':not(:disabled, [hidden], [tabindex^="-"])';
 
 /**
  * Whether anything drawn in `area` takes focus from Tab (`FOCUSABLE`). One inside an inert subtree,
@@ -287,8 +289,11 @@ export class ScrollController {
    * its hours, and the area with the card. Bound again only when one of them is replaced, which
    * the observer then reads at once. Pinning moves nothing in the layout, so a reading cannot
    * change the sizes it was taken from.
+   *
+   * @param unlaid - The area's height where the hours under the rows are yet to be laid out, which
+   *   they then overflow
    */
-  syncHeadPin(): void {
+  syncHeadPin(unlaid?: number): void {
     if (this.dayLanesScroll) this._holdDayHead();
     const parts = typeof ResizeObserver === 'undefined' ? null : this._headPinParts();
     if (!parts) {
@@ -318,6 +323,9 @@ export class ScrollController {
       if (target) this._headPinObserver.observe(target);
     }
     this._watchEntryHeaders(parts);
+    // A grid's at once: every event on it goes by this height, and told of it by the observer, between
+    // the layout and the first paint, the browser would style them all once more.
+    if (parts.kind === 'grid') this._writeHeadPin(parts, true, unlaid);
   }
 
   /**
@@ -374,6 +382,23 @@ export class ScrollController {
    */
   private _applyHeadPin(parts: HeadPinParts): void {
     const { area } = parts;
+    this._writeHeadPin(parts);
+    // Before the fade is measured: this may scroll the area.
+    if (parts.kind === 'grid') this._host.gridPinned();
+    // What stays at the top never fades, so the fade starts under it.
+    measureEdges(area);
+    this._host.headPinned();
+  }
+
+  /**
+   * The first half of it: marks what stays and says how high that is.
+   *
+   * @param parts - The rows and the area
+   * @param isFirst - Whether nothing of it is on screen yet, so its ground is laid along
+   * @param unlaid - As {@link syncHeadPin} takes it
+   */
+  private _writeHeadPin(parts: HeadPinParts, isFirst = false, unlaid?: number): void {
+    const { area } = parts;
     // In layout pixels, whatever draws the card scaled: the full-size card is first measured while
     // it grows, and nothing tells of it once it has grown.
     const height = (element: Element) => ownSize(element).height;
@@ -403,7 +428,11 @@ export class ScrollController {
       headPx = height(parts.head);
     }
 
-    const pin = HeadPin.headPin(headPx, bandPx, area.clientHeight, area.scrollHeight);
+    const pin =
+      unlaid === undefined
+        ? HeadPin.headPin(headPx, bandPx, area.clientHeight, area.scrollHeight)
+        : HeadPin.headPin(headPx, bandPx, unlaid, Infinity);
+    const layGround = isFirst && pin !== 'none' ? groundFor(area) : undefined;
     const away =
       pin === 'none' &&
       area.scrollHeight > area.clientHeight &&
@@ -422,7 +451,9 @@ export class ScrollController {
 
     if (pin === 'none') area.style.removeProperty(HeadPin.PINNED_HEAD_HEIGHT_PROPERTY);
     else {
-      const pinnedPx = pin === 'all' ? headPx + bandPx : headPx;
+      // To a hundredth: a height that is read a hair apart twice would have everything styled anew.
+      const pinnedPx = Number((pin === 'all' ? headPx + bandPx : headPx).toFixed(2));
+      layGround?.();
       area.style.setProperty(HeadPin.PINNED_HEAD_HEIGHT_PROPERTY, `${pinnedPx}px`);
     }
     if (pin === 'none' || weekRowPx === null) {
@@ -430,11 +461,16 @@ export class ScrollController {
     } else {
       area.style.setProperty(HeadPin.PINNED_WEEK_ROW_HEIGHT_PROPERTY, `${weekRowPx}px`);
     }
-    // Before the fade is measured: this may scroll the area.
-    if (parts.kind === 'grid') this._host.gridPinned();
-    // What stays at the top never fades, so the fade starts under it.
-    measureEdges(area);
-    this._host.headPinned();
+  }
+
+  /**
+   * Whether the grid on screen is one whose rows are yet to be read.
+   *
+   * @param grid - The grid
+   * @returns True for a new one
+   */
+  isNew(grid: Element): boolean {
+    return this._headPinWatched?.grid !== grid;
   }
 
   stopHeadPinObserver(): void {

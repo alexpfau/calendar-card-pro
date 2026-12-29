@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import { TIMING } from '../src/config/constants';
+import { getCacheDuration } from '../src/utils/events';
+import { setYearImporter } from '../src/utils/year-loader';
+import * as YearFile from '../src/year';
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -26,6 +29,8 @@ let calm = false;
 /** The card's own color, and what something around it draws it at. */
 let ground = '';
 let scale = 1;
+/** How much farther down than it was the year stands. */
+let shift = 0;
 
 /** March's weeks, 100 px each under 20 px of names, in an events area that starts at 100. */
 const AREA = 100;
@@ -34,6 +39,13 @@ const WEEK = 100;
 const topOf = (element: Element): number | undefined => {
   if (element.localName === 'ha-card') return 0;
   if (element.matches('.month-weekdays, .content-container')) return AREA;
+  const months = element.closest('.year-month');
+  if (months) {
+    const all = [...months.parentElement!.querySelectorAll('.year-month')];
+    return AREA + NAMES + shift + WEEK * (all.indexOf(months) - all.findIndex(isMarch));
+  }
+  if (element.matches('.year-dates, .year-track, .columns-track, .columns-down, .columns-month'))
+    return AREA;
   const week = element.closest('.month-week');
   if (week) {
     const weeks = [...week.parentElement!.querySelectorAll('.month-week')];
@@ -42,11 +54,23 @@ const topOf = (element: Element): number | undefined => {
   // The numbers of the week over the day stand 4 px over a week's own.
   return element.closest('.week-row') ? AREA + NAMES - 4 : undefined;
 };
+/** March is the first month in view, by the name that opens it. */
+const isMarch = (month: Element) =>
+  month.querySelector('.year-month-name')?.getAttribute('aria-label')?.startsWith('March 2026') ??
+  false;
+/** Columns of months are 200 px wide. */
+const leftOf = (element: Element): number => {
+  const month = element.closest('.columns-month');
+  if (!month) return 0;
+  const all = [...month.parentElement!.querySelectorAll('.columns-month')];
+  return 200 * (all.indexOf(month) - all.findIndex(isMarch));
+};
 const heightOf = (element: Element): number => {
   if (element.localName === 'ha-card') return 800;
   if (element.matches('.content-container')) return NAMES + 6 * WEEK;
-  if (element.matches('.month-weekdays')) return NAMES;
-  return element.matches('.month-week') ? WEEK : 20;
+  if (element.matches('.month-weekdays, .year-dates')) return NAMES;
+  if (element.matches('.year-track, .columns-track, .columns-down')) return NAMES + 6 * WEEK;
+  return element.matches('.month-week, .year-month, .columns-month') ? WEEK : 20;
 };
 
 answerNullForFocusElsewhere();
@@ -63,6 +87,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(800);
   ground = 'rgb(255, 255, 255)';
   scale = 1;
+  shift = 0;
   const styles = window.getComputedStyle.bind(window);
   vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
     const own = styles(element);
@@ -80,7 +105,12 @@ beforeEach(() => {
     const top = topOf(this);
     return top === undefined
       ? new DOMRect()
-      : new DOMRect(0, top, 900 * scale, heightOf(this) * scale);
+      : new DOMRect(
+          leftOf(this),
+          top,
+          (this.closest('.columns-month') ? 200 : 900) * scale,
+          heightOf(this) * scale,
+        );
   });
   const animate = function (this: HTMLElement, [from, to]: Keyframe[]) {
     played.push({ on: this, from, to });
@@ -117,7 +147,7 @@ const moves = () =>
   played
     .filter(({ from }) => /translateY/.test(String(from.transform)))
     .map(({ on, from, to }) => [
-      [...on.querySelectorAll('.month-week')].map((week) =>
+      [...on.querySelectorAll('.month-week:not(:empty)')].map((week) =>
         parseInt(week.querySelector('.day')!.textContent!.trim(), 10),
       ),
       `${from.transform} > ${to.transform}`,
@@ -259,6 +289,16 @@ describe('a day opened out of a month', () => {
     expect(played.some(({ from }) => /scale/.test(String(from.transform)))).toBe(true);
   });
 
+  it.each(['rgb(0, 0, 0)', 'rgba(0, 0, 0, 1)', 'color(srgb 0 0 0)'])(
+    'opens on a black card, whose color is %s',
+    async (black) => {
+      const card = await month();
+      ground = black;
+      press(card);
+      expect(copies(card)).not.toBeNull();
+    },
+  );
+
   it('copies no id, and what styles the card by its name', async () => {
     const card = await month();
     const style = document.createElement('style');
@@ -274,6 +314,23 @@ describe('a day opened out of a month', () => {
     expect(root.querySelector(`.${named} .month-week`)).not.toBeNull();
   });
 
+  it('pales at the ends of what scrolls, as the month does', async () => {
+    const card = await month();
+    const area = card.root.querySelector<HTMLElement>('.content-container')!;
+    area.style.setProperty('mask-image', 'linear-gradient(to bottom, #0000, #000)');
+    press(card);
+    const covers = [...copies(card)!.shadowRoot!.children].filter(
+      (each) => (each as HTMLElement).style.getPropertyValue('mask-image') !== '',
+    ) as HTMLElement[];
+    expect(covers.map(({ style }) => style.getPropertyValue('mask-image'))).toEqual([
+      'linear-gradient(#000 0 0), linear-gradient(to bottom, #0000, #000)',
+    ]);
+    // It goes as the weeks do, in its place.
+    expect(played.filter(({ on }) => on === covers[0])).toMatchObject([
+      { from: { opacity: 1 }, to: { opacity: 0 } },
+    ]);
+  });
+
   it('has its copies out of the way of focus, a screen reader and the card itself', async () => {
     const card = await month();
     const weeks = card.root.querySelectorAll('.month-week').length;
@@ -281,6 +338,135 @@ describe('a day opened out of a month', () => {
     const layer = copies(card)!;
     expect([layer.inert, layer.getAttribute('aria-hidden')]).toEqual([true, 'true']);
     expect(card.root.querySelectorAll('.month-week')).toHaveLength(weeks);
-    expect(layer.shadowRoot!.querySelectorAll('.month-week')).toHaveLength(weeks);
+    expect(layer.shadowRoot!.querySelectorAll('.month-week:not(:empty)')).toHaveLength(weeks);
+  });
+});
+
+describe('a month opened out of the year', () => {
+  const file = { STAMP: 'YEAR_STAMP', install: () => YearFile };
+  beforeEach(() =>
+    setYearImporter((async () => file) as unknown as Parameters<typeof setYearImporter>[0]),
+  );
+
+  const year = (mode: string) =>
+    cardWithDays({
+      view: 'year',
+      views: ['agenda', 'month', 'year'],
+      year: { mode },
+      entities: ['calendar.anna', 'calendar.ben'],
+      toolbar: { show: true, legend: 'menu' },
+    });
+  const APRIL = new Date(2026, 3, 1);
+  const open = async (card: Card) => {
+    played = [];
+    card.element._visit.openMonth(APRIL, true);
+  };
+  /** How many months go each way, and how far. */
+  const ways = () =>
+    played
+      .filter(({ from }) => /translate/.test(String(from.transform)))
+      .map(({ on, from, to }) => [
+        on.querySelectorAll('.year-month:not(:empty), .columns-month:not(:empty)').length,
+        `${from.transform} > ${to.transform}`,
+      ]);
+
+  it.each([
+    ['planner', 'translateY', [1, -100], [4, 400]],
+    ['month_columns', 'translateX', [1, -200], [3, 500]],
+  ] as const)(
+    '%s: has the months before it leave one way and those after it the other, and close again',
+    async (mode, way, [before, up], [after, down]) => {
+      const card = await year(mode);
+      await open(card);
+      expect(ways()).toEqual([
+        [before, `${way}(0px) > ${way}(${up}px)`],
+        [after, `${way}(0px) > ${way}(${down}px)`],
+      ]);
+      const layer = copies(card);
+      await card.settle();
+      await over();
+      expect(copies(card)).toBeNull();
+      played = [];
+      card.element._visit.leaveMonth(true);
+      // The very copies it came apart in, before the year is drawn.
+      expect(copies(card)).toBe(layer);
+      expect(card.root.querySelector('.year')).toBeNull();
+      expect(ways()).toEqual([
+        [before, `${way}(${up}px) > ${way}(0px)`],
+        [after, `${way}(${down}px) > ${way}(0px)`],
+      ]);
+      await card.settle();
+      await over();
+      expect([copies(card), card.marked()]).toEqual([null, 'Year']);
+    },
+  );
+
+  it.each([
+    [
+      'closes after a day in the month as well',
+      true,
+      async (card: Card) => {
+        card.element._day.openDay(new Date(2026, 3, 15), true);
+        await card.settle();
+        card.element._day.leaveDay(true);
+        await card.settle();
+        await over();
+      },
+    ],
+    [
+      'does not close around another month turned to',
+      false,
+      (card: Card) => card.click('.date-navigation-segment[aria-label^="Next"]'),
+    ],
+    [
+      'does not close at another size',
+      false,
+      async () => void vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500),
+    ],
+    [
+      'does not close with a calendar in it that was filtered since',
+      false,
+      (card: Card) => card.click('.legend-menu-only'),
+    ],
+    [
+      'does not close on another day than it was drawn on',
+      false,
+      async () => void vi.setSystemTime(Date.now() + 86_400_000),
+    ],
+    [
+      'does not close once the year has let go of its events',
+      false,
+      async (card: Card) => {
+        vi.setSystemTime(Date.now() + getCacheDuration(card.element.config));
+      },
+    ],
+  ])('%s', async (_name, closes, between) => {
+    const card = await year('planner');
+    await open(card);
+    await card.settle();
+    await over();
+    await between(card);
+    card.element._visit.leaveMonth(true);
+    expect(copies(card) !== null).toBe(closes);
+    await card.settle();
+    await over();
+    expect([copies(card), card.marked()]).toEqual([null, 'Year']);
+  });
+
+  it('gives way to the other step where the year turns out to stand elsewhere', async () => {
+    const card = await year('planner');
+    await open(card);
+    await card.settle();
+    await over();
+    card.element._visit.leaveMonth(true);
+    expect(copies(card)).not.toBeNull();
+    shift = 30;
+    played = [];
+    await card.settle();
+    expect(copies(card)).toBeNull();
+    const area = card.root.querySelector<HTMLElement>('.content-container')!;
+    expect(played.some(({ on }) => on === area || area.contains(on))).toBe(true);
+    await over();
+    expect(card.marked()).toBe('Year');
   });
 });

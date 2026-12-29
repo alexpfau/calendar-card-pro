@@ -569,12 +569,14 @@ export function ownerOfList(config: Raw, entity: string): Types.Profile | undefi
  * @param profile - The profile
  * @param config - The working form, for the names its entries and lists write
  * @param hass - Home Assistant
+ * @param fallback - The name to use when no person or source can name the profile
  * @returns The name
  */
 export function nameOf(
   profile: Types.Profile,
   config: Raw,
   hass?: Pick<Types.Hass, 'states'> | null,
+  fallback = profile.id,
 ): string {
   if (profile.name !== undefined) return profile.name;
   const friendly = (entity: string | undefined) => {
@@ -593,7 +595,7 @@ export function nameOf(
   const first = profile.calendars[0] ?? profile.lists[0];
   return (
     friendly(profile.person) ??
-    (first === undefined ? profile.id : (written(first) ?? friendly(first) ?? first))
+    (first === undefined ? fallback : (written(first) ?? friendly(first) ?? first))
   );
 }
 

@@ -787,3 +787,45 @@ export function syncIdentityStyles(root: ShadowRoot, wanted: boolean, dark = fal
   }
   root.querySelector('style[data-identities]')?.remove();
 }
+
+/**
+ * The same ring on a lane's head, the mode menu's lanes included, where a picture otherwise says
+ * nothing of its profile's color (backlog item 1055). A sheet of its own, adopted only by a root that
+ * draws such an avatar (`syncLaneRingStyles`), so every other card's sheets stay as they were.
+ */
+export const laneRingStyles: CSSResult = avatarRingStyles(css, unsafeCSS('.lane-label'));
+
+const ringed = new WeakSet<ShadowRoot>();
+
+/**
+ * Adds the lane heads' rings to a root that draws an avatar over a lane, right after the profiles'
+ * stylesheet, and takes them off again once it draws none; as a `<style>` element where
+ * constructable style sheets are missing.
+ *
+ * @param root - The card's shadow root
+ * @param wanted - Whether it draws an avatar on a lane's head, with the profiles' stylesheet on
+ */
+export function syncLaneRingStyles(root: ShadowRoot, wanted: boolean): void {
+  const sheet = laneRingStyles.styleSheet;
+  if (wanted) {
+    if (ringed.has(root)) return;
+    ringed.add(root);
+    if (sheet) {
+      const sheets = root.adoptedStyleSheets;
+      const at = sheets.findIndex((each) => originalOf(each) === identityStyles.styleSheet);
+      root.adoptedStyleSheets =
+        at < 0 ? [...sheets, sheet] : [...sheets.slice(0, at + 1), sheet, ...sheets.slice(at + 1)];
+      return;
+    }
+    const style = document.createElement('style');
+    style.textContent = laneRingStyles.cssText;
+    style.dataset.laneRings = '';
+    root.appendChild(style);
+    return;
+  }
+  if (!ringed.delete(root)) return;
+  if (sheet) {
+    root.adoptedStyleSheets = root.adoptedStyleSheets.filter((each) => originalOf(each) !== sheet);
+  }
+  root.querySelector('style[data-lane-rings]')?.remove();
+}

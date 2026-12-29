@@ -869,7 +869,9 @@ state on the card and nowhere else.
   drawn, so whatever draws, measures, finds or drops something agrees. An hour's size comes from the set hours: in a
   given height the card measures it (`GridRoom.fitHours`, `--calendar-card-grid-hour`), leaving room for one row of
   the band whatever is in it; without one, a negative margin takes the other hours out of what sizes the area. The first draw of
-  new days holds only events near the hours in view (`GridRoom.drawsFirst`), the rest right after it is painted. `GridPast`
+  new days holds only events near the hours in view (`GridRoom.drawsFirst`), the rest right after it is painted. A new grid's
+  hours stay out of the first layout until its dates are measured (`_sizeHours`): every event inherits what comes of that, and
+  would be styled twice. `GridPast`
   (`rendering/grid-past.ts`) counts what is out of view from the days' data, not from what is drawn, and keeps the title of an
   event that began earlier in sight, both on scroll alone, without a render. To-dos due outside the set hours stay
   counted in the band.
@@ -934,6 +936,13 @@ state on the card and nowhere else.
   `SwipeController` owns the gap as it owns every motion of the days, one at a time: whatever begins next, a
   page, a view, another step, another configuration or the card leaving, ends it at once with every copy. Where the card
   never draws what it leads to, it ends by itself (`GAP_LOST`).
+- **A month out of the year** opens by the same gap: the months before the one pressed leave one way and those after it
+  the other, rows up and down in Planner and Dates, side by side in Month Columns, and the pressed one fades where it
+  stands. The year takes several times as long to draw as a month, so its copies are kept while the month is open and
+  close as soon as the way back is taken; the year is drawn under them and takes their place once both are done. They
+  are kept for that month at that size alone, and for a year drawn from the same (`yearDrawnFrom`), which is asked before
+  a frame shows them close: after ‹ ›, at another width, with a calendar filtered since or on another day, the way back
+  has the step above. Where the year drawn stands elsewhere all the same, it takes over from them halfway. `OpenedMonthController` lets go of them (`forgetGap`) once the month is over.
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on

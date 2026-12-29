@@ -8,6 +8,7 @@
 import { css } from 'lit';
 import { describe, expect, it, vi } from 'vitest';
 
+import { avatarDark, ringed } from './helpers/avatar-ring';
 import { choiceAt } from './helpers/choice';
 import { declarations } from './helpers/css-declarations';
 import { measureInk } from './helpers/ink-canvas';
@@ -649,6 +650,28 @@ describe('the details', () => {
     expect(updates(at)).toEqual([
       { item: 'r1', description: 'CCP-META/1: assignee=maya,anna; priority=medium' },
     ]);
+  });
+
+  it('ring each face in its profile’s color, as everywhere else to-dos draw one', async () => {
+    const { root } = await details('y1', { config, chores: CHORES_NOW });
+    const faces = [...root.querySelectorAll('.todo-panel .ccp-avatar')];
+    expect(faces.length).toBeGreaterThanOrEqual(3);
+    expect(faces.every(ringed)).toBe(true);
+  });
+
+  it('ring each face within a dark card’s bounds, and a light card’s within its own', async () => {
+    for (const dark of [true, false]) {
+      const { element, root, draw } = await details('y1', { config, chores: CHORES_NOW });
+      const popover = element as unknown as { _params: Record<string, unknown> };
+      popover._params = { ...popover._params, dark };
+      await draw();
+      const faces = [...root.querySelectorAll('.todo-panel .ccp-avatar')];
+      expect(faces.length).toBeGreaterThanOrEqual(3);
+      expect(faces.map(avatarDark), dark ? 'dark' : 'light').toEqual(
+        faces.map(() => (dark ? '1' : '0')),
+      );
+      element.remove();
+    }
   });
 
   it('show several assignees as their faces, each checked, and take one off', async () => {
