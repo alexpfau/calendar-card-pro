@@ -440,12 +440,11 @@ export class GapMotion {
     this._slide(first, 0, up, sideways);
     this._slide(rest, 0, down, sideways);
     const block = this._copy(card, [own], area.getBoundingClientRect())!;
-    this._own = block;
-    // A month has no place to go to in what it opens, and stays until that is there.
     if (kind === 'week') {
+      this._own = block;
       this._slide(block, 0, up);
       this._numbers = numbersAt(own) + up;
-    }
+    } else this._ebb(block); // It has no place to go to in the month it opens.
     const over = names && this._copy(card, [names]);
     this._ebb(over);
     if (kind === 'week') return;
@@ -505,12 +504,10 @@ export class GapMotion {
   /** Has the day's week give way to the week over the day, on its numbers, or go where none is drawn. */
   private _land(): void {
     const row = this._find('.week-row');
-    const own = this._own!;
+    const own = this._own;
+    if (!own) return;
     const left = Math.max(1, TIMING.GAP - (performance.now() - this._began));
-    // A month goes at once: it lies across the one it opens.
-    const isMonth = this._at!.kind === 'month';
-    const duration = isMonth ? TIMING.GAP_FADE / 2 : TIMING.GAP_FADE;
-    const timing = { duration, delay: row ? left / 2 : 0 };
+    const timing = { duration: TIMING.GAP_FADE, delay: row ? left / 2 : 0 };
     this._play(own, [{ opacity: 1 }, { opacity: 0 }], { ...timing, easing: 'ease-in' });
     if (!row) return;
     this._play(row, [{ opacity: 0 }, { opacity: 1 }], { ...timing, fill: 'backwards' });
