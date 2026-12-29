@@ -5784,10 +5784,17 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     /* With time_position: title the time keeps the end of that one line, taking at most what an
-       event's takes there (.title-aside), and the title scrolls in the rest. */
+       event's takes there (.title-aside), and the title scrolls in the rest. Where that rest has no
+       room for a first letter and the cut, and for a priority before them, the time takes a line of
+       its own, as where a title that wraps leaves it none. The Day List's rows, which have no other
+       line, give way instead. */
     .todo-cell.todo-scrolls.todo-time-beside .todo-title {
-      flex: 1 1 0;
+      flex: 1 1 2em;
       min-inline-size: 0;
+    }
+
+    .todo-cell.todo-scrolls.todo-time-beside .todo-title:has(> .todo-priority) {
+      flex-basis: 3.25em;
     }
 
     /* On the first line of a label that wraps, as an event's title is there. */
@@ -5804,17 +5811,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       min-inline-size: min-content;
     }
 
-    /* Below its label the title keeps room for a first letter and the cut, and for the priority
-       before them; the time then takes a line of its own, as where a title that wraps leaves it no
-       room. The Day List's rows, which have no other line, give way as before. */
-    .todo-cell.todo-scrolls.todo-time-beside .todo-title[data-scroll-below] {
-      flex-basis: 2em;
-    }
-
-    .todo-cell.todo-scrolls.todo-time-beside .todo-title[data-scroll-below]:has(> .todo-priority) {
-      flex-basis: 3.25em;
-    }
-
     /* On the title's line where that is the line below its label, as at the last line of a title
        that wraps: against the title's foot, on a line the title's own height. Not by the last
        baseline, which in Chromium takes the circle down with it. */
@@ -5829,6 +5825,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       inline-size: 0;
       font-size: var(--calendar-card-font-size-event);
       line-height: 1.2;
+    }
+
+    /* The Day List's title keeps the room under its line (above), which the time stands clear of. */
+    .month-day-list .todo-scrolls .todo-title[data-scroll-below] + .todo-meta::before,
+    .month-day-list-probe .todo-scrolls .todo-title[data-scroll-below] + .todo-meta::before {
+      margin-block-end: 0.15em;
     }
 
     /* A check-off's status keeps a line of its own under them, which the Day List's one-line rows

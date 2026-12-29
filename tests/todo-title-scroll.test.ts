@@ -283,18 +283,14 @@ describe('the look of a to-do’s scrolling title', () => {
   });
 
   it('keeps a time beside it on the same line', () => {
-    expect(of('.todo-cell.todo-scrolls.todo-time-beside .todo-title')).toEqual({
-      flex: '1 1 0',
-      'min-inline-size': '0',
-    });
+    // Whatever stands before it, it keeps a useful start, a priority counted, or the time goes below.
+    const title = '.todo-cell.todo-scrolls.todo-time-beside .todo-title';
+    expect(of(title)).toEqual({ flex: '1 1 2em', 'min-inline-size': '0' });
+    expect(of(`${title}:has(> .todo-priority)`)).toEqual({ 'flex-basis': '3.25em' });
     expect(of('.todo-cell.todo-scrolls.todo-time-beside .todo-meta')).toMatchObject({
       flex: 'none',
       'max-inline-size': 'calc(60% - 12px)',
     });
-    // Below its label it keeps a useful start, a priority before it counted, or the time goes below.
-    const lower = '.todo-cell.todo-scrolls.todo-time-beside .todo-title[data-scroll-below]';
-    expect(of(lower)).toEqual({ 'flex-basis': '2em' });
-    expect(of(`${lower}:has(> .todo-priority)`)).toEqual({ 'flex-basis': '3.25em' });
     // Where the title is on the line below its label, the time stands on that line with it.
     const below =
       '.todo-cell.todo-scrolls.todo-time-beside .todo-title[data-scroll-below] + .todo-meta';

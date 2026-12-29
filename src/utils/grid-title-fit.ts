@@ -545,7 +545,10 @@ export function reserveScrollingLabelWidths(titles: Iterable<HTMLElement>): void
           ? -TODO_HOLDS
           : 0;
     if (todo) summary.removeAttribute('data-scroll-below');
-    if (!(todo ? labels.length : labels.some((label) => label.matches(WORD_LABEL)))) {
+    // A priority goes below with its title, so on its own it leaves nothing for a line above.
+    const fits = (label: Element) =>
+      todo ? !label.matches('.todo-priority') : label.matches(WORD_LABEL);
+    if (!labels.some(fits)) {
       summary.removeAttribute('data-scroll-labels');
       return [];
     }
