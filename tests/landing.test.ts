@@ -254,6 +254,54 @@ it.each([
   vi.useRealTimers();
 });
 
+it.each([-1, 0, 1])(
+  'takes a fling to the week it ends by, however a frame comes (%i ms)',
+  async (late) => {
+    // An iPad's own, which ended at 922: from 599 on, by the time since the finger lifted.
+    // prettier-ignore
+    const film = [
+      [599, 677], [616, 685], [633, 693], [649, 701], [666, 708], [683, 715], [699, 722], [716, 729],
+      [733, 735], [749, 742], [766, 748], [783, 754], [799, 759], [816, 765], [833, 770], [849, 775],
+      [866, 780], [883, 785], [899, 790], [916, 794], [933, 799], [949, 803], [966, 807], [983, 811],
+      [999, 815], [1016, 818], [1033, 822], [1049, 825], [1066, 829], [1083, 832], [1099, 835], [1116, 838],
+      [1133, 841], [1149, 844], [1166, 846], [1183, 849], [1199, 852], [1216, 854], [1233, 856], [1249, 859],
+      [1266, 861], [1283, 863], [1299, 865], [1316, 867], [1333, 869],
+    ];
+    vi.useFakeTimers();
+    vi.stubGlobal('CSS', { supports: () => true });
+    let at = 660;
+    const landed: number[] = [];
+    const landing = new Landing({
+      box: () => document.createElement('div'),
+      at: () => at,
+      rests: (end, way, isStill) => {
+        const [to, from] = [(end + 8) / 100, (at + 8) / 100];
+        const week = Math.floor(to);
+        const top = 100 * (week + landsOn(to - week, from - week, way, isStill)) - 8;
+        return () => top;
+      },
+      land: (rest) => landed.push(rest()),
+    });
+    landing.stop();
+    landing.finger(true);
+    at = 668;
+    landing.scrolled();
+    landing.finger(false);
+    let now = 583;
+    for (const [time, to] of film) {
+      const next = time + (to === 748 ? late : 0);
+      await vi.advanceTimersByTimeAsync(next - now);
+      now = next;
+      at = to;
+      if (landed.length === 0) landing.scrolled();
+    }
+    expect(landed).toEqual([892]);
+    landing.leave();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  },
+);
+
 describe('a wheel in the frame the card scrolled in', () => {
   const box = document.createElement('div');
   const back = new WheelEvent('wheel', { deltaY: -69 });
@@ -280,6 +328,56 @@ describe('a wheel in the frame the card scrolled in', () => {
     await vi.advanceTimersByTimeAsync(200);
     expect(box.scrollTop).toBe(78);
   });
+
+  /** A notch more, which the browser scrolls the box by, if it does. */
+  const more = (by: number, had = by) => {
+    box.scrollTop += had;
+    box.dispatchEvent(new WheelEvent('wheel', { deltaY: by }));
+  };
+
+  it.each([[[-64]], [[-32, -16, -8, -4]], [[-69]]])(
+    'gets it though others followed that were heard (%j)',
+    async (others) => {
+      keepNotch(box, back, 147);
+      for (const by of others) {
+        await vi.advanceTimersByTimeAsync(16);
+        more(by);
+      }
+      await vi.advanceTimersByTimeAsync(200);
+      const all = others.reduce((sum, by) => sum + by, 147 - 69);
+      expect(box.scrollTop).toBe(Math.max(0, all));
+    },
+  );
+
+  it('gets nothing twice where others followed', async () => {
+    keepNotch(box, back, 147);
+    await vi.advanceTimersByTimeAsync(16);
+    more(-20, -89);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(box.scrollTop).toBe(58);
+    // Nor where the browser takes its time over all of it.
+    box.scrollTop = 147;
+    keepNotch(box, back, 147);
+    await vi.advanceTimersByTimeAsync(16);
+    more(-69, 0);
+    for (let at = 147; at > 9; at -= 6) {
+      box.scrollTop = at - 6;
+      await vi.advanceTimersByTimeAsync(16);
+    }
+    await vi.advanceTimersByTimeAsync(200);
+    expect(box.scrollTop).toBe(9);
+  });
+
+  it.each(['pointerdown', 'touchstart', 'keydown'])(
+    'leaves it once there is a %s',
+    async (type) => {
+      keepNotch(box, back, 147);
+      await vi.advanceTimersByTimeAsync(16);
+      window.dispatchEvent(new Event(type));
+      await vi.advanceTimersByTimeAsync(200);
+      expect(box.scrollTop).toBe(147);
+    },
+  );
 });
 
 it('hears a busy page’s scrolls late without taking a fling for over', async () => {

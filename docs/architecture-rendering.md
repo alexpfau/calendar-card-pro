@@ -642,7 +642,8 @@ browser snaps itself, need none of it. Grid's hours, lanes sideways, the to-do l
   goes on at that speed, so nothing stops first and none is cut short: it rests on what is nearest to where it would have
   ended. An iPhone's and an iPad's goes twice as far as others' (`MOMENTUM`), and only a real finger shows that, neither
   of the test browsers. A box can't be scrolled for some frames then (`_brake`): that is what ends a browser's own movement,
-  which it would add to wherever the box is put. A list that springs back from its end is left alone.
+  which it would add to wherever the box is put. The speed read is that of the last frames, so what it lost meanwhile is
+  taken off, and close to the middle between two rests it waits for a clearer reading. A list that springs back from its end is left alone.
 - **Anything else is waited for:** a wheel, a trackpad, keys and a finger that stood, whose last way still counts. A
   quarter of the way to the next one is enough to go on to it (`LANDING.lean`).
 - **What is drawn may change on the way.** A rest is asked for again at every frame (`Rest`, `glide`), so days that come in
@@ -650,7 +651,7 @@ browser snaps itself, need none of it. Grid's hours, lanes sideways, the to-do l
 - **A hand ends it where it is seen.** A track's box stands at the end of its way from the start, so `MonthTrack._catch`
   puts it where the weeks are drawn, and the hand goes on from there. Lifted without a move, it comes to rest from there
   too (`Landing.takenOver`). WebKit drops a wheel's notch that comes in a frame the card scrolled in: `keepNotch` waits some
-  frames for it and scrolls it then. With reduced motion a scroll rests at once.
+  frames for it and scrolls it then, apart from any that came after it, unless a finger or a press comes first. With reduced motion a scroll rests at once.
 - **A timer is no proof of rest.** On a busy page it may come before the scrolls there were in the meantime are told of,
   so `Landing` looks where the box stands, and waits once more where it has moved or the timer came late.
 

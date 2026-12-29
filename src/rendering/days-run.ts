@@ -50,6 +50,7 @@ export interface DaysRunHost extends ListDaysHost {
   holdsSectionsSlot(): boolean;
   inPanelView(): boolean;
   isBeingEdited(): boolean;
+  isConnected(): boolean;
   isInitialLoad(): boolean;
   /** Leaves the dates a scroll came to unsaid. */
   leaveDatesUnsaid(): void;
@@ -355,7 +356,8 @@ export class DaysRun {
   /** Whether the card stands where it opens: a day of List's may be read on without leaving it. */
   get atStart(): boolean {
     const isDay = this._indexOf(this._dayRead) === this._indexOf(this._home);
-    return isDay && (this._going !== null || this._areLines || this._list.into < READ_ON);
+    const isDayTop = this._going !== null || this._areLines || !this._area;
+    return isDay && (isDayTop || this._list.into < READ_ON);
   }
 
   /** The day a switch to another view carries, or null on the first. */
@@ -896,7 +898,8 @@ export class DaysRun {
    * @param isDrawn - Whether the card draws its calendar now
    */
   watchScreen(isDrawn: boolean): void {
-    const hears = isDrawn && this._may;
+    // A draw asked for before the card left the page is still finished after.
+    const hears = isDrawn && this._host.isConnected() && this._may;
     if (hears) this._unwatch ??= onPhoneChange(() => this._host.requestUpdate());
     else this._stopWatch();
   }
@@ -1123,8 +1126,8 @@ export class DaysRun {
    */
   handleKeyDown(ev: KeyboardEvent): boolean {
     const area = this._area;
-    const target = ev.composedPath()[0];
-    if (!area || !(target instanceof Element) || !area.contains(target)) return false;
+    const target = area && ev.composedPath()[0];
+    if (!(target instanceof Element) || !area!.contains(target)) return false;
     if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.isComposing) return false;
     if (ev.key === 'Enter' && target === area) {
       const seen = this._list.daysSeen().flatMap(([day, isIn]) => (isIn ? [day] : []));

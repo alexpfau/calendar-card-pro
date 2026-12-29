@@ -29,6 +29,8 @@ export const LANDING = {
   lean: 0.25,
   /** How close to a day's start a scroll has to end to rest on it, where a day may be long. */
   near: 40,
+  /** How far off the way a fling still has to go may be read. */
+  doubt: 0.05,
 } as const;
 
 /** How a finger's movement goes on by itself, by the browser. */
@@ -124,14 +126,17 @@ export class Landing {
     while (this._seen.length > 2 && now - this._seen[1].time > LANDING.look) this._seen.shift();
     this._wait(this._isFlung ? this._momentum.quiet : LANDING.quiet);
     if (!this._isFlung || this._seen.length < 2) return;
-    const speed = this._speed;
+    const { carry, least, longest, short } = this._momentum;
+    // What it had on the way here is more than it has by now, as it dies down.
+    const speed = this._speed * (1 - (now - this._seen[0].time) / 2 / carry);
+    const sides = [1 - LANDING.doubt, 1 + LANDING.doubt].map((by) => this._rest(speed * by)?.());
     const rest = this._rest(speed);
     const to = rest?.();
-    // One reading alone may be off, as where a frame was late: two have to lead to the same place.
+    // One reading alone may be off, as where a frame was late: two have to lead to the same place, and
+    // neither from close to the middle between two of them.
     const isSure = to !== undefined && to === this._leads;
-    this._leads = to;
-    if (!rest || !isSure) return;
-    const { carry, least, longest, short } = this._momentum;
+    this._leads = sides.every((side) => side === to) ? to : undefined;
+    if (!rest || !isSure || this._leads === undefined) return;
     const left = Math.abs(to - this._host.at());
     // The slide goes on at the speed there is. Where that ends short of what the movement would reach, it
     // may wait until it is nearly there; else the longer it waits, the more it would have to speed up.
