@@ -183,7 +183,7 @@ export class OpenedMonthController {
 
   private _open(first: Date, keyboard: boolean, at: StepPlace | null): void {
     const area = this._area;
-    this._step.askStep(true, at);
+    this._step.askStep(true, at, { kind: 'month', date: first });
     this._behind = {
       choice: this._host.viewChoice(),
       page: this._pages.pageRequested,
@@ -274,7 +274,7 @@ export class OpenedMonthController {
     this._pages.goToPage(page === null ? null : Paging.pageStart(page));
     this._host.yearFromMonth(stands ? undefined : shown);
     this._focus = { first: shown, ring: keyboard, cardTop, ...(stands && { at: { top, left } }) };
-    this._step.askStep(false, null);
+    this._step.askStep(false, null, { kind: 'month', date: shown });
     this._guard(keyboard);
     this._host.requestUpdate();
     return true;
