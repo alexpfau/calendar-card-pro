@@ -546,11 +546,12 @@ function keepHeight(at: Block): void {
  * nothing at all. A card that says neither has the name without a rule, as a new one does.
  *
  * @param at - Where to write: the card, or its `overlay`
+ * @param now - The configuration v8 reads for the surface, as it stands
  */
-function keepMonthRule(at: Block): void {
+function keepMonthRule(at: Block, now: Raw): void {
   const { place } = OLD_BLOCKS.list;
   if (!nearest(at, place, 'month_separator_width')) return;
-  if (nearest(at, place, 'month_separator_label')) return;
+  if (nearest(now, place, 'month_separator_label')) return;
   within(at, 'agenda').month_separator_label = false;
 }
 
@@ -1085,7 +1086,10 @@ export function upgrade(input: Raw): Upgrade {
   if (!newOrder) keepLaneWidth(overlay, composed());
   // An empty line takes the card's own for the same place away, so it stays where it was put.
   shareAlike(overlay, COLUMN_OVERRIDE_KEYS.filter(emptyMeansNothing), addedFull, card);
-  if (!newOrder) [card, overlay].forEach(keepMonthRule);
+  if (!newOrder) {
+    keepMonthRule(card, card);
+    keepMonthRule(overlay, composed());
+  }
 
   prune(card);
   prune(overlay);

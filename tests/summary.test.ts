@@ -746,6 +746,28 @@ describe('a Summary’s days', () => {
   const named = (card: Card) =>
     all(card, '.summary-date.names-month').map((date) => words(date).toUpperCase());
 
+  it.each([
+    ['a Summary', { mode: 'summary' }],
+    ['a List', { mode: 'list' }],
+    ['Column List', { mode: 'column_list' }],
+    ['Day Cards', { mode: 'day_cards' }],
+  ])('have a background behind a weekend’s dates where %s asks for one', async (_, agenda) => {
+    const ON_CARD = 'weekend-dates';
+    const COLOR = '--calendar-card-weekend-date-background';
+    const drawn = async (more: Record<string, unknown>, card: Record<string, unknown> = {}) => {
+      const mounted = await mount({ ...EVERY, ...card, agenda: { ...agenda, ...more } });
+      const box = all(mounted, 'ha-card')[0];
+      expect(all(mounted, '.weekend').length).toBeGreaterThan(0);
+      return [box.classList.contains(ON_CARD), box.style.getPropertyValue(COLOR)];
+    };
+    expect(await drawn({ weekend_background_color: 'gray' })).toEqual([true, 'gray']);
+    expect(await drawn({})).toEqual([false, '']);
+    expect(await drawn({ weekend_background_color: '' })).toEqual([false, '']);
+    // Grid's and Month's own is behind their days alone.
+    const theirs = { time_grid: { weekend_background_color: 'red' } };
+    expect(await drawn({}, theirs)).toEqual([false, '']);
+  });
+
   it('name a month where it begins, and the first day’s unless a heading does', async () => {
     vi.setSystemTime(new Date('2026-12-30T10:00:00Z'));
     const card = await mount({}, NEW_YEAR);
