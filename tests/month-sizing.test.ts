@@ -58,7 +58,7 @@ const ONE_CONTROL: ReadonlyArray<readonly [string, Types.ToolbarConfig]> = [
 const DESK = {
   phone: false,
   yearStops: false,
-  reach: { modes: ['list', 'day_cards'], todos: false },
+  reach: { modes: ['list', 'day_cards'], todos: false, sizesHours: false },
 } as const;
 
 describe('the card size a month resolves', () => {

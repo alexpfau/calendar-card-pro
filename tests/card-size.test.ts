@@ -22,7 +22,7 @@ const VIEWS: ReadonlyArray<Types.EffectiveView> = ['list', 'column', 'grid'];
 const DESK = {
   phone: false,
   yearStops: false,
-  reach: { modes: ['list', 'day_cards'], todos: false },
+  reach: { modes: ['list', 'day_cards'], todos: false, sizesHours: false },
 } as const;
 
 describe('the whole card’s height', () => {

@@ -30,7 +30,7 @@ const MODES: Around['reach']['modes'] = ['list', 'day_cards', 'days'];
 const reaching = (modes: Around['reach']['modes'], todos = false): Around => ({
   phone: false,
   yearStops: false,
-  reach: { modes, todos },
+  reach: { modes, todos, sizesHours: false },
 });
 const DESK = reaching(MODES);
 const PHONE: Around = { ...DESK, phone: true };
@@ -416,6 +416,17 @@ describe('a new card with its toolbar', () => {
   });
 
   it('fits them again as a card that opens in Month becomes a phone’s, whose rows stay', async () => {
+    // An hour set for the other of Grid's modes alone counts, as somebody may have picked that.
+    const others = [
+      { mode: 'days', day: HOURS.time_grid },
+      { mode: 'day', days: HOURS.time_grid },
+    ];
+    const hears = (card: Card) =>
+      (card as unknown as { _ownHeight: { _stopPhone?: object } })._ownHeight._stopPhone;
+    for (const time_grid of others) {
+      expect(hears(await mount({ ...BAR, view: 'month', time_grid }))).toBeDefined();
+    }
+    expect(hears(await mount({ ...BAR, view: 'month' }))).toBeUndefined();
     for (const layout of ['grid', undefined]) {
       const card = await mount({ ...BAR, view: 'month', ...HOURS }, layout);
       const seen: unknown[] = [];

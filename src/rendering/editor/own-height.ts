@@ -35,14 +35,15 @@ export function ownHeight(raw: Readonly<Record<string, unknown>>, phone: boolean
 
 /**
  * Whether Grid's hours are as tall as the card has room for while no line says how tall one is, as in any
- * height the card has: its own, a written one or rows on the dashboard. Off a phone, where the card grows
- * with them.
+ * height the card has: its own, a written one or rows on the dashboard. On a phone most cards grow with
+ * them. The editor can't tell where the card stands, so it speaks of one that a section gives its rows.
  *
  * @param raw - The working form, as stored
+ * @param phone - Whether the card is on a phone
  * @returns Whether they are
  */
-export function fitsHours(raw: Readonly<Record<string, unknown>>): boolean {
-  const { card, around } = ownHeight(raw, false);
+export function fitsHours(raw: Readonly<Record<string, unknown>>, phone: boolean): boolean {
+  const { card, around } = ownHeight(raw, phone);
   const bare = setsHours(card)
     ? ({ ...card, time_grid: { ...card.time_grid, hour_height: undefined } } as Types.Config)
     : card;

@@ -226,7 +226,7 @@ import * as EntityColors from '../../utils/entity-colors';
 import { parseTimeOfDay } from '../../utils/grid-hours';
 import * as Helpers from '../../utils/helpers';
 import * as Logger from '../../utils/logger';
-import { onPhoneChange } from '../../utils/media';
+import { isPhone, onPhoneChange } from '../../utils/media';
 import * as PersonPictures from '../../utils/person-pictures';
 import * as TemplateValues from '../../utils/template-values';
 import * as Templates from '../../utils/templates';
@@ -5583,7 +5583,7 @@ export class CalendarCardProEditor extends LitElement {
   ): string | undefined {
     if (field.id !== 'layout:time_grid.hour_height') return undefined;
     if (config && setsHours(config as Types.Config)) return undefined;
-    return fitsHours(this._rawConfig!) ? this._string(ctx, 'value.fit_card') : undefined;
+    return fitsHours(this._rawConfig!, isPhone()) ? this._string(ctx, 'value.fit_card') : undefined;
   }
 
   /** The lines the layouts' modes have of their own, read again only once the configuration changes. */

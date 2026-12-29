@@ -4,7 +4,7 @@
  * writes is held to the card in `editor-one-mode.test.ts`; this is what the pages say, above all where
  * a count of one day leaves nothing to pick and where a setting is one mode's or both modes'.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   type EditorElement,
@@ -164,6 +164,11 @@ describe('the bar', () => {
     }
     expect(await says({ views: ['time_grid'] })).toEqual([true, true]);
     expect(await says({ card_height: 'auto' })).toEqual([false, false]);
+    // On a phone the card grows with them, but for one that has a height there.
+    vi.stubGlobal('innerWidth', 390);
+    expect(await says({})).toEqual([false, false]);
+    expect(await says({ card_height: '600px' })).toEqual([true, true]);
+    vi.unstubAllGlobals();
   });
 
   it('writes no hour with another of Grid’s settings', async () => {

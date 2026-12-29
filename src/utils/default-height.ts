@@ -103,7 +103,7 @@ function standsAlone(config: Types.Config, { modes, todos }: Reach): boolean {
  * @param around - What it doesn't say
  * @returns Whether it has
  */
-function sharesHeight(config: Types.Config, around: Around): boolean {
+export function sharesHeight(config: Types.Config, around: Around): boolean {
   return !(
     around.phone ||
     saysHeight(config, config.view) ||

@@ -13,7 +13,7 @@
 
 import { OLD_BLOCKS, viewOf } from './layouts';
 import { PICKABLE, type PickableMode, modeRow, offeredModes, openingMode } from './modes';
-import { type Raw, kindOf, narrowStart, readStarts } from './resolve';
+import { type Raw, kindOf, narrowStart, nearest, readStarts } from './resolve';
 import { placeOf, writtenBlock } from './runtime';
 import type { Layout } from './types';
 import { isConfigBlock } from '../../utils/helpers';
@@ -197,6 +197,8 @@ export interface Reach {
   readonly modes: ReadonlyArray<PickableMode>;
   /** Whether To-do is one of its views. */
   readonly todos: boolean;
+  /** Whether one of the modes has hours whose author said how tall each is. */
+  readonly sizesHours: boolean;
 }
 
 /**
@@ -211,8 +213,14 @@ export interface Reach {
 export function reachOf(card: Types.Config, config: Raw, kind = kindOf(config)): Reach {
   const { show, viewSwitcher } = resolveToolbar(card);
   const starts = [...new Set([config, narrowStart(config).config])];
+  const modes = [...new Set(starts.flatMap((each) => reachableModes(card, each)))];
   return {
-    modes: [...new Set(starts.flatMap((each) => reachableModes(card, each)))],
+    modes,
+    sizesHours: (['day', 'days'] as const).some(
+      (mode) =>
+        modes.includes(mode) &&
+        nearest(config, { layout: 'time_grid', mode }, 'hour_height') !== undefined,
+    ),
     todos: starts.some((each) => {
       const { start, offered } = readStarts(each, kind);
       return start === 'todos' || (show && viewSwitcher && offered.includes('todos'));

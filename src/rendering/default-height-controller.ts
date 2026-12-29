@@ -14,6 +14,7 @@ import {
   gridOptions,
   keepsHours,
   opensAtMonthsHeight,
+  sharesHeight,
   withDefaultHeight,
 } from '../utils/default-height';
 import { isPhone, onPhoneChange } from '../utils/media';
@@ -149,7 +150,7 @@ export class DefaultHeightController {
     // A card that opens in Month has its rows on a phone too, and Grid's hours may differ in them.
     const height = (phone: boolean) => {
       const around = this._around(phone);
-      const keeps = keepsHours(this._card, this._card, around) !== this._card;
+      const keeps = around.reach.sizesHours && sharesHeight(this._card, around);
       return `${defaultHeight(this._card, around)?.rows} ${keeps}`;
     };
     if (height(true) === height(false)) return;
