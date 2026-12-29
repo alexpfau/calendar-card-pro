@@ -353,7 +353,14 @@ describe('a month opened out of the year', () => {
       view: 'year',
       views: ['agenda', 'month', 'year'],
       year: { mode },
-      entities: ['calendar.anna', 'calendar.ben'],
+      entities: [
+        'calendar.anna',
+        'calendar.ben',
+        {
+          entity: 'calendar.mia',
+          visibility: [{ condition: 'state', entity: 'input_boolean.mia', state: 'on' }],
+        },
+      ],
       toolbar: { show: true, legend: 'menu' },
     });
   const APRIL = new Date(2026, 3, 1);
@@ -429,6 +436,38 @@ describe('a month opened out of the year', () => {
       (card: Card) => card.click('.legend-menu-only'),
     ],
     [
+      'does not close without a calendar that its conditions show since',
+      false,
+      async (card: Card) => {
+        const { hass } = card.element;
+        const on = { entity_id: 'input_boolean.mia', state: 'on', attributes: {} };
+        card.element.hass = { ...hass, states: { ...hass.states, 'input_boolean.mia': on } };
+        await card.settle();
+      },
+    ],
+    [
+      'does not close in the format of another locale',
+      false,
+      async (card: Card) => {
+        const { hass } = card.element;
+        card.element.hass = { ...hass, locale: { ...hass.locale, first_weekday: 'sunday' } };
+        await card.settle();
+      },
+    ],
+    [
+      'does not close in English once the language is in',
+      false,
+      async (card: Card) => void (card.element._language = 'de'),
+    ],
+    [
+      'does not close light in the dark',
+      false,
+      async (card: Card) => {
+        card.element.hass = { ...card.element.hass, themes: { darkMode: true } };
+        await card.settle();
+      },
+    ],
+    [
       'does not close on another day than it was drawn on',
       false,
       async () => void vi.setSystemTime(Date.now() + 86_400_000),
@@ -450,7 +489,33 @@ describe('a month opened out of the year', () => {
     expect(copies(card) !== null).toBe(closes);
     await card.settle();
     await over();
-    expect([copies(card), card.marked()]).toEqual([null, 'Year']);
+    expect(copies(card)).toBeNull();
+    expect(card.root.querySelector('.year')).not.toBeNull();
+  });
+
+  it('does not close where a calendar had still to answer as it opened', async () => {
+    const card = await year('planner');
+    const loads = vi.spyOn(card.element._year, 'yearLoads', 'get').mockReturnValue(true);
+    await open(card);
+    loads.mockRestore();
+    await card.settle();
+    await over();
+    card.element._visit.leaveMonth(true);
+    expect(copies(card)).toBeNull();
+  });
+
+  it.each([
+    ['another view picked', (card: Card) => card.element._visit.forgetMonth()],
+    ['a reset', (card: Card) => card.element._visit.dropMonth()],
+  ])('lets go of the year with %s, which nobody goes back to', async (_name, end) => {
+    const card = await year('planner');
+    const { _gap: gap } = card.element._swipe;
+    await open(card);
+    await card.settle();
+    await over();
+    expect(gap._kept).not.toBeNull();
+    end(card);
+    expect(gap._kept).toBeNull();
   });
 
   it('gives way to the other step where the year turns out to stand elsewhere', async () => {
