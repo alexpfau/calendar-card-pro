@@ -694,7 +694,8 @@ another size, as on a phone that was turned, is filled anew. The days begin with
 it (`_span.day`): an event that comes for today has to show.
 
 **A turn is undone by the one the other way** (`_trail`), on any screen: how many days fit is another number counted from
-their other end, so where each came from is kept until somebody scrolls.
+their other end, so where each came from is kept until somebody scrolls or presses Today. Such a place counts as
+long as its day has as many events and it lies the way that was pressed; else the days in view decide.
 
 **One draws the list.** Column List has it while its columns stand or have the room (`ListColumnsController.columnsStand`),
 and else the days one under another, whose width goes on being judged for columns (`_yield`).

@@ -627,6 +627,14 @@ export class MonthDays {
     return { at, day: days[index], within: Math.max(0, within), into: Math.max(0, into) };
   }
 
+  /** How far the list is scrolled at some depth of a day, or null where that isn't drawn or not as tall. */
+  placeOf(day: string, within: number): number | null {
+    const { days, tops } = this._laid ?? {};
+    const index = days?.indexOf(day) ?? -1;
+    const at = index < 0 ? 0 : tops![index] + within;
+    return index < 0 || at >= tops![index + 1] ? null : at;
+  }
+
   /** How far the list is scrolled once a scroll of the card's own has ended. */
   private _heads(box: HTMLElement): number {
     const { days, tops } = this._laid!;

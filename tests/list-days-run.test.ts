@@ -170,7 +170,7 @@ function inView(card: Card): Record<string, number> {
   return Object.fromEntries(
     parts(card)
       .map((part) => [part, Math.round(topOf(part) - scrollTop)] as const)
-      .filter(([part, top]) => top + heightOf(part) > 1 && top < size.area - 1)
+      .filter(([part, top]) => top + heightOf(part) > 1 && top < size.area - size.under - 1)
       .map(([part, top]) => [part.dataset.day!, top]),
   );
 }
@@ -513,6 +513,47 @@ describe('the days it is made of', () => {
       expect(asked).toEqual([]);
     },
   );
+
+  it.each([390, 1000])(
+    'forgets its turns with Today, in a day longer than the card too: %i',
+    async (px) => {
+      widen(px);
+      size.area = 217;
+      many = (date) => (date === '2026-06-17' ? 12 : 1);
+      const card = await mount({ days_to_show: 3 });
+      await come(card);
+      await turn(card, 2);
+      await turn(card, 2);
+      expect(area(card).scrollTop).toBeGreaterThan(0);
+      await turn(card, 1);
+      await turn(card, 0);
+      expect(Object.keys(inView(card))[0] < '2026-06-17').toBe(true);
+    },
+  );
+
+  it.each([
+    [390, 1],
+    [1000, 1],
+    [390, 5],
+    [1000, 5],
+  ])('goes back though the day it came from got shorter since: %i, to %i', async (px, left) => {
+    widen(px);
+    size.area = 217;
+    many = (date) => (date === '2026-06-17' ? 12 : 1);
+    const card = await mount({ days_to_show: 1 });
+    await come(card);
+    const first = () => Object.keys(inView(card))[0];
+    for (let press = 0; first() === '2026-06-17' && press < 9; press += 1) await turn(card, 2);
+    const day = first();
+    many = (date) => (date === '2026-06-17' ? left : 1);
+    await card.refreshEvents();
+    await settle(card, 60);
+    expect(first()).toBe(day);
+    await turn(card, 0);
+    expect(first() < day).toBe(true);
+    await turn(card, 0);
+    expect(first() <= '2026-06-17').toBe(true);
+  });
 });
 
 describe('a calendar that fails for days past the page', () => {
@@ -599,6 +640,29 @@ describe('a calendar that fails for days past the page', () => {
       button(card).contains('refresh-failed'),
     ]).toEqual([!isLeft, isLeft]);
     expect(notice(card) !== '').toBe(isLeft);
+  });
+
+  it('has a Retry wait for a day its notice took the room of', async () => {
+    fails = (id, from) => id === 'calendar.ben' && from > '2026-06-19';
+    const card = await mount({
+      days_to_show: 3,
+      profiles: both,
+      toolbar: { show: true, view_switcher: false, refresh: true },
+    });
+    await settle(card, 60);
+    expect(notice(card)).toContain('calendar.ben');
+    size.under = 160;
+    card.requestUpdate();
+    await settle(card, 20);
+    expect(lastOf(Object.keys(inView(card))) < '2026-06-20').toBe(true);
+    let answer = () => {};
+    late = new Promise((resolve) => (answer = resolve));
+    root(card).querySelector<HTMLElement>('.fetch-error button')!.click();
+    await settle(card, 1200);
+    expect(button(card).contains('refresh-failed')).toBe(false);
+    answer();
+    await settle(card, 1200);
+    expect(button(card).contains('refresh-failed')).toBe(true);
   });
 
   it('keeps an event of those days from being deleted, and none of the page', async () => {

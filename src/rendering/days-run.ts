@@ -1168,7 +1168,14 @@ export class DaysRun {
     readonly day: string;
     readonly within: number;
     readonly into: number;
+    /** How many events that day had. */
+    readonly many: number;
   }> = [];
+
+  private _eventsOf(day: string): number {
+    const known = this._drawn!.known.days[this._indexOf(day)] as Types.EventsByDay | undefined;
+    return known && dayKey(known) === day ? known.events.length : -1;
+  }
 
   /**
    * Goes on by the days in view, and says to which; null where they are still to come. A turn the other way
@@ -1190,18 +1197,25 @@ export class DaysRun {
     const day = this._ends ? this._turnOver(direction) : this._list.turnDays(direction, isLast);
     if (day && from) {
       const { day: read, within, into } = from;
-      this._trail = [...this._trail, { way: direction, span, day: read, within, into }].slice(
-        -TRAIL,
-      );
+      const place = { way: direction, span, day: read, within, into, many: this._eventsOf(read) };
+      this._trail = [...this._trail, place].slice(-TRAIL);
     }
     return day;
   }
 
-  /** Back to where a turn came from, and says to which day; null where that is not drawn any more. */
-  private _turnBack({ span, day, within, into }: (typeof this._trail)[number]): string | null {
+  /**
+   * Back to where a turn came from, and says to which day; null where that is no such place any more: its
+   * day isn't drawn or has other events, as where a calendar was hidden, or it doesn't lie that way.
+   */
+  private _turnBack(place: (typeof this._trail)[number]): string | null {
+    const { way, span, day, within, into, many } = place;
+    if (this._eventsOf(day) !== many) return null;
     if (!this._ends || !span || span === this._span?.day) {
-      return this._list.slideTo(day, within) ? day : null;
+      const at = this._list.placeOf(day, within);
+      const isBack = at !== null && way * (this._list.stands!.at - at) >= 1;
+      return isBack && this._list.slideTo(day, within) ? day : null;
     }
+    if (way * (this._indexOf(this._read) - this._indexOf(day)) < 0) return null;
     this._startSpan({ day: span, way: 1 }, day, into);
     return day;
   }
@@ -1278,6 +1292,7 @@ export class DaysRun {
   /** Back to where the card opens, its page being the card's own already. */
   toStart(): void {
     this._wish = null;
+    this._trail = [];
     // A page of its own that is drawn gives way to the start as that comes in.
     if (!this._drawn || this._host.pageShown() !== null) return;
     const { days } = this._drawn.known;

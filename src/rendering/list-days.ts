@@ -320,19 +320,22 @@ export class ListDays {
    * @param range - Those days
    */
   failedIn(range: Paging.PageRange): ReadonlyArray<string> {
-    const was = this._inView;
-    const isMore = +(was?.start ?? 0) !== +range.start || range.days > was!.days;
-    const { start, days } = isMore ? range : was!;
-    this._inView = { start, days };
+    const { start, days } = (this._inView = this._mostOf(range));
     return this._unheard(start, addDays(start, days));
   }
 
+  private _mostOf(range: Paging.PageRange): Paging.PageRange {
+    const was = this._inView;
+    return was && +was.start === +range.start && was.days > range.days ? was : range;
+  }
+
   /**
-   * Whether some days are asked for again or still, beside the card's page.
+   * Whether some days are asked for again or still, beside the card's page: the same that `failedIn` goes by.
    *
-   * @param range - The days
+   * @param range - The days in view
    */
-  awaits({ start, days }: Paging.PageRange): boolean {
+  awaits(range: Paging.PageRange): boolean {
+    const { start, days } = this._mostOf(range);
     return this._held.awaitsDays(start, addDays(start, days));
   }
 
