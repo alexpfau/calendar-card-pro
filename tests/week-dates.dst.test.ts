@@ -143,6 +143,20 @@ describe('a week’s dates', () => {
 describe('over the days of a List', () => {
   const SPARSE = ['2026-12-29', '2027-01-02', '2027-01-13', '2027-01-31', '2027-02-01'];
 
+  it('stand over the last day of each in a list read latest first', () => {
+    vi.setSystemTime(new Date(2027, 1, 2, 12));
+    const days = ['2026-12-23', ...SPARSE];
+    const own = { week_separator_label: true, show_empty_days: false };
+    const backward = { ...own, event_order: 'latest_first' } as const;
+    expect(drawn(days, { list: backward, show_past_events: true })).toEqual([
+      ['Feb 1 – 7', '2027-02-01'],
+      ['Jan 25 – 31', '2027-01-31'],
+      ['Jan 11 – 17', '2027-01-13'],
+      ['Dec 28 – Jan 3', '2027-01-02'],
+      ['Dec 21 – 27, 2026', '2026-12-23'],
+    ]);
+  });
+
   it('stand over the first day of each week, those left out between them told by the dates', () => {
     expect(drawn(SPARSE)).toEqual([
       ['Dec 28 – Jan 3, 2027', '2026-12-29'],
