@@ -640,7 +640,7 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
 ### How a Scroll Comes to Rest
 
 `rendering/landing.ts` has every list of days, weeks and columns come to rest in one way: Summary, the Day List, a page of
-List, a year's Dates, Weeks, the weeks beside a Day List and Column List. The Planner and Month Columns, whose months the
+List, a year's Dates, Weeks, the weeks beside a Day List, Column List and Grid's days. The Planner and Month Columns, whose months the
 browser snaps itself, need none of it. Grid's hours, lanes sideways, the to-do lists and panels stay where they are left.
 
 - **Where** is the view's to say (`restNear`, `landsOn`). What moves by lines, weeks or columns always rests on one, so the
@@ -873,6 +873,21 @@ state on the card and nowhere else.
   (`rendering/grid-past.ts`) counts what is out of view from the days' data, not from what is drawn, and keeps the title of an
   event that began earlier in sight, both on scroll alone, without a render. To-dos due outside the set hours stay
   counted in the band.
+- **Several days slide sideways** where Grid draws the whole day, without lanes, on a wide card (`GridRun._may` in
+  `rendering/grid-run.ts`). They stand on a track of ten years (`GridTrack`), a day's place its number on it, which the
+  events area scrolls natively both ways: the hour axis and the pinned rows are sticky in that same box, and would go along with a
+  transform. The grid has columns for five screens of days and about three are drawn, so one that comes or goes moves no
+  other (`GridStrip`). What they are filled from is the page and loads on either side (`GridDays`), and a day is drawn
+  again only where what it says changed (`saysOf`).
+- **The first picture is a page's.** The strip takes its place once that is painted, and grows by a day after each paint, never
+  while a hand, a move or a press is on it. ‹ and › set off once the days on their way are drawn, so nothing is while they move.
+- **At rest the first day in view becomes the card's page** (`adoptPage`), once its events are at hand. Until then the page is the
+  one before, and what is drawn by the page goes by it. The all-day band has the rows the days in view need, and keeps
+  them while the days move: one that comes in with more of them says "+N more" until they rest.
+- **Only a hand and the card's own turns scroll the days** (`GridTrack.keep`). WebKit scrolls the area by itself while a mouse holds
+  an event past its edge, so `follow` puts the days back before it reads one, or the event would be written on another day.
+  Whatever else places the area asks `gridSlides` first. A slanted finger moves one way only (`one-way.ts`), but not on an
+  iPhone or an iPad, where a box that stops scrolling one way loses its place in it.
 - **Height.** A card that grows with its events keeps the height it had, at least what the all-day
   band and four hours need (`_growToLeast`) and at most the screen's (`_bringOnScreen`). A card a
   slot or `card_height` holds too low for a day (`hasRoomForDay`) opens the Day Panel instead. The band
