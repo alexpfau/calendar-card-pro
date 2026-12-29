@@ -20,7 +20,10 @@ beforeEach(() => {
   oneWay = new OneWay(box);
 });
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 it.each([
   ['across', 9, 8, ['', 'hidden']],
@@ -57,6 +60,13 @@ it('goes both ways again once it has come to rest, or as the next finger comes',
 });
 
 it('holds nothing where no finger scrolls', () => {
+  scroll(20, 10);
+  expect(held()).toEqual(['', '']);
+});
+
+it('leaves an iPhone and an iPad alone, which lose their place', () => {
+  vi.stubGlobal('CSS', { supports: (name: string) => name === '-webkit-touch-callout' });
+  oneWay.finger(true);
   scroll(20, 10);
   expect(held()).toEqual(['', '']);
 });
