@@ -1622,6 +1622,11 @@ export class ListColumnsController {
     return this._onTrack?.heldEvents;
   }
 
+  /** The calendars that failed for some of the days in view, which may be past the card's page. */
+  get failedInView(): ReadonlyArray<string> {
+    return this._onTrack?.failedInView ?? [];
+  }
+
   /**
    * Has a page the columns are to start with loaded without the days they hold.
    *

@@ -309,6 +309,24 @@ export class ListDays {
     return { first: startOf(span), days: span.days, joins: 'days' };
   }
 
+  /** The most days that were in view from the first one now. */
+  private _inView: Paging.PageRange | null = null;
+
+  /**
+   * The calendars whose events some of the days in view lack. The notice that names them takes room
+   * from the days, and the one it is about may be out of view for it: a day seen counts for as long as
+   * the first one stays, or the two would take turns.
+   *
+   * @param range - Those days
+   */
+  failedIn(range: Paging.PageRange): ReadonlyArray<string> {
+    const was = this._inView;
+    const isMore = +(was?.start ?? 0) !== +range.start || range.days > was!.days;
+    const { start, days } = isMore ? range : was!;
+    this._inView = { start, days };
+    return this._unheard(start, addDays(start, days));
+  }
+
   /** The calendars shown that some days were never loaded of. */
   private _unheard(from: Date, until: Date): ReadonlyArray<string> {
     const failed = new Set(this._loads.flatMap((load) => load.failed));
@@ -406,7 +424,10 @@ export class ListDays {
         const from = first < was.first ? clearOf(events, was.first, 1, was.end) : was.first;
         const until = end > was.end ? clearOf(events, was.end, -1, from) : was.end;
         const stay = was.days.filter(({ timestamp }) => timestamp >= +from && timestamp < +until);
-        return [...list(first, from), ...stay, ...list(until, end)];
+        // Nothing stays where one runs over all of them.
+        return from < until
+          ? [...list(first, from), ...stay, ...list(until, end)]
+          : list(first, end);
       };
       const days = kept ? add() : list(first, end);
       const next = EventUtils.nextEventBoundary(events, now.getTime(), config);
@@ -471,10 +492,22 @@ export class ListDays {
         });
       }),
     );
-    // Those that start together stand in the calendars' order, as within one load.
+    // Those that start together stand in the calendars' order, and one calendar's as it named them first,
+    // though a later load may say one of them again.
     const order = new Map(this._host.calendarsShown().map((id, at) => [id, at]));
     const place = ({ _entityId: id }: Types.CalendarEventData) => order.get(id ?? '') ?? 0;
-    return events.sort((one, other) => place(one) - place(other));
+    const byCalendar = (one: Types.CalendarEventData, other: Types.CalendarEventData) =>
+      place(one) - place(other);
+    if (this._loads.length < 2) return events.sort(byCalendar);
+    const named = new Map<string, number>();
+    const says = ({ _entityId: id, uid, _source, summary, start, end }: Types.CalendarEventData) =>
+      JSON.stringify([id, _source?.uid ?? uid, summary, start, end]);
+    // By date: all that start with one that is in two loads are in the earlier of them.
+    for (const { events: all } of [...this._loads].sort((a, b) => +a.first - +b.first)) {
+      for (const event of all) if (!named.has(says(event))) named.set(says(event), named.size);
+    }
+    const at = new Map(events.map((event) => [event, named.get(says(event)) ?? named.size]));
+    return events.sort((one, other) => byCalendar(one, other) || at.get(one)! - at.get(other)!);
   }
 
   /** Some days as a List that starts with the first of them draws them. */

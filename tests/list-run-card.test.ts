@@ -31,6 +31,7 @@ vi.mock('../src/utils/logger', () => ({
 }));
 
 interface Card extends HTMLElement {
+  readonly _calendarFilter: { setAllCalendars(shown: boolean): void };
   setConfig(config: unknown): void;
   hass: unknown;
   readonly updateComplete: Promise<boolean>;
@@ -1288,6 +1289,29 @@ describe('the months of days far apart', () => {
     expect(labels(card)).toEqual(['Jul 2026']);
   });
 });
+
+it.each([0, 2])(
+  'is back on the columns that were read as calendars hidden with the filter are shown again: %i on',
+  async (on) => {
+    const card = await mount(
+      {},
+      { profiles: ['anna', 'ben'].map((name) => ({ name, calendars: [`calendar.${name}`] })) },
+    );
+    if (on > 0) await scroll(card, on);
+    const day = () => inView(card)[0].split(':')[0];
+    const before = day();
+    card._calendarFilter.setAllCalendars(false);
+    await settle(card, 20);
+    expect(area(card).querySelector('.calendars-hidden')).not.toBeNull();
+    // With the columns gone there is nothing to scroll, and the browser takes the area to its start.
+    area(card).scrollLeft = 0;
+    area(card).dispatchEvent(new Event('scroll'));
+    await settle(card, 400);
+    card._calendarFilter.setAllCalendars(true);
+    await settle(card, 60);
+    expect([before, day()]).toEqual(on > 0 ? ['19Jun*', '19Jun*'] : ['17Jun', '17Jun']);
+  },
+);
 
 describe('the days a page has', () => {
   /** Ten days on end, by which the loads after them are sized. */

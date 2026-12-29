@@ -171,6 +171,8 @@ export class MonthDays {
   private _ends = false;
   /** Whether nothing comes before the first day drawn, so that no room is left above it once at rest. */
   begins = false;
+  /** Whether the days drawn are all there is to scroll, with no room after them for another to stand at the top. */
+  closes = false;
   /** The day the card brought to the top last, which stays able to stand there. */
   private _set: string | null = null;
   /** The day a scroll of the card's own ends at (`slideTo`), and how far down in it. */
@@ -708,6 +710,60 @@ export class MonthDays {
   }
 
   /**
+   * How many of the days drawn a list of its height takes to be full, from the first on or from the last
+   * back; more than are drawn, by how tall those are, where they don't fill it. Null while it has no height.
+   *
+   * @param way - `1` from the first, `-1` from the last
+   */
+  fills(way: -1 | 1): number | null {
+    const { box } = this;
+    const { ends, tops } = this._laid ?? {};
+    const height = box?.clientHeight;
+    if (!height || !tops || !ends?.length) return null;
+    const count = ends.length;
+    for (let at = 0; at < count; at += 1) {
+      const taken = way > 0 ? ends[at] - tops[0] : ends[count - 1] - tops[count - 1 - at];
+      if (taken >= height - 1) return at + 1;
+    }
+    const all = ends[count - 1] - tops[0];
+    return count + Math.max(1, Math.ceil((height - all) / Math.max(LEAST_DAY, all / count)));
+  }
+
+  /**
+   * How the last of the days drawn are read by one who comes back to them: how many of them the list has
+   * room for wholly, at least one, and how far into the last one it stands with that at its foot.
+   */
+  get foot(): { readonly whole: number; readonly into: number } | null {
+    const { box } = this;
+    if (!box || !this._laid?.days.length) return null;
+    const { tops, ends, bodies } = this._laid;
+    const last = ends.length - 1;
+    let whole = 1;
+    while (whole <= last && ends[last] - tops[last - whole] <= box.clientHeight + 1) whole += 1;
+    return { whole, into: Math.max(0, ends[last] - box.clientHeight - bodies[last]) };
+  }
+
+  /**
+   * What of the days drawn lies past those in view: how far the list can go on, and the first day that
+   * isn't wholly in it, or null where that is the one at the top, taller than what is left of the list.
+   */
+  get ahead(): { readonly left: number; readonly day: string | null } | null {
+    const { box } = this;
+    if (!box || !this._laid?.days.length) return null;
+    const { days, tops, ends } = this._laid;
+    const at = this._heads(box);
+    const isWhole = ends[dayAt(tops, at + 1)] <= at + box.clientHeight - this._pale + 1;
+    const left = box.scrollHeight - box.clientHeight - at;
+    return { left, day: isWhole ? (days[this._lastWhole(at) + 1] ?? null) : null };
+  }
+
+  /** Whether the list is, or will be, scrolled down from the first day drawn. */
+  get isDown(): boolean {
+    const { box } = this;
+    return !!box && !!this._laid && this._heads(box) > 1;
+  }
+
+  /**
    * Which of the days drawn are in view, wholly or not.
    *
    * @returns Each day's box and whether it is
@@ -729,7 +785,7 @@ export class MonthDays {
     const { days, tops, foot } = this._laid!;
     const top = Math.max(at, tops[days.indexOf(this._set ?? '')] ?? 0);
     // At its very start it needs none.
-    const under = top < 1 ? 0 : box.clientHeight + top - foot;
+    const under = top < 1 || this.closes ? 0 : box.clientHeight + top - foot;
     const room = Math.max(this._ends ? box.clientHeight : 0, Math.ceil(under));
     if (this._host.parts) put(box.firstElementChild, 'padding-bottom', room);
     else if (box.style.getPropertyValue(ROOM) !== `${room}px`) {

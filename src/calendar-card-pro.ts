@@ -2980,6 +2980,8 @@ class CalendarCardPro extends LitElement {
   private get _endless(): DaysRun | ListColumnsController | undefined {
     return this._daysRun?.runs ? this._daysRun : this._listColumns;
   }
+  /** Whether the filter's word that every calendar is hidden was drawn in the days' place. */
+  private _daysHidden = false;
   /** ‹ and › on a page of List that is higher than its room. */
   private readonly _steps = new PageSteps(this._viewHost);
   /** What the calendar filter hides, remembers and draws. */
@@ -8327,7 +8329,7 @@ class CalendarCardPro extends LitElement {
     const daysRunOn = calendarShown && this._daysRun?.runs === true;
     if (!daysRunOn) this._daysRun?.rest();
     this._daysRun?.watchScreen(calendarShown);
-    if (calendarShown) this._listColumns?.sync();
+    if (calendarShown && !this._daysHidden) this._listColumns?.sync();
     else this._listColumns?.rest();
     this._swipe.syncSwipeArrival();
     this._swipe.syncFormFade();
@@ -12705,9 +12707,11 @@ class CalendarCardPro extends LitElement {
    * Toggle expanded state for view modes with limited events
    */
   toggleExpanded(): void {
-    if (this.hasCompactModeLimits()) {
-      this.isExpanded = !this.isExpanded;
-    }
+    if (!this.hasCompactModeLimits()) return;
+    // Folded, the days end with the page, so that has to be the one of the day being read.
+    const day = this._daysRun?.runs ? this._daysRun.scrolledDay() : null;
+    this.isExpanded = !this.isExpanded;
+    if (day && !this._daysRun!.runs && !this._pages.adoptPage(day)) this._pages.goToPage(day);
   }
 
   /**
@@ -12783,7 +12787,7 @@ class CalendarCardPro extends LitElement {
     // Built once per render, the first time either the list or the header asks for it.
     let headerToolbar: Toolbar.HeaderToolbar | undefined;
     // Whether the filter leaves no days to draw, which then scroll nowhere.
-    let daysHidden = false;
+    this._daysHidden = false;
     const toolbarNow = () => (headerToolbar ??= this._headerToolbar());
 
     const renderDays = (days: Types.EventsByDay[]): TemplateResult => {
@@ -12891,7 +12895,7 @@ class CalendarCardPro extends LitElement {
         this._calendarFilter.setAllCalendars(true),
       );
       drawsEventTarget = true;
-      daysHidden = true;
+      this._daysHidden = true;
     } else if (
       noCalendarAnswered &&
       !this._month.keepsReading &&
@@ -13022,7 +13026,7 @@ class CalendarCardPro extends LitElement {
     this._startMenuHeld = Toolbar.menuControls(drawnToolbar);
 
     const notice = this._renderFetchErrorNotice();
-    const daysRun = !daysHidden && this._daysRun?.runs ? this._daysRun : undefined;
+    const daysRun = !this._daysHidden && this._daysRun?.runs ? this._daysRun : undefined;
     const runBack = daysRun?.wayBack(this.effectiveLanguage) ?? nothing;
     return Render.renderMainCardStructure(
       customStyles,
@@ -13055,7 +13059,7 @@ class CalendarCardPro extends LitElement {
       this._areaName(),
       emptyDays === 'unknown',
       this._scroll.areaPins,
-      daysHidden
+      this._daysHidden
         ? undefined
         : daysRun
           ? 'summary'
@@ -13681,10 +13685,14 @@ class CalendarCardPro extends LitElement {
    * @returns The notice, the line, or `nothing`
    */
   private _renderFetchErrorNotice(): TemplateResult | typeof nothing {
+    // Days that scroll on may be in view past the card's page, and lack a calendar the page has.
+    const beyond = this._yearDrawn ? [] : (this._endless?.failedInView ?? []);
     const failed =
       this.isInitialLoad && !this._yearDrawn
         ? []
-        : this._shownFailures.filter((id) => !this._lanes.toldInLanes.has(id));
+        : [...new Set([...this._shownFailures, ...beyond])].filter(
+            (id) => !this._lanes.toldInLanes.has(id),
+          );
     // `todos.js` refused where no to-do surface is drawn to say so (`_todoSurface`): its dated
     // to-dos are missing from the days, so the to-do lists are named here.
     const todosUnsaid =

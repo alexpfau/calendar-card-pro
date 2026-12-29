@@ -683,9 +683,14 @@ In a height it is given a List or a Summary fills it with days and scrolls on wi
 keeps its pages: with `off`, without a set height, in lanes, and with what counts from a page's first day
 (`DaysRun.runs`, `_isLimited`). A compact limit on the days counts even where a page has no more of them, as every load
 would be cut to it. A `card_max_height` is no set height: the card would always be as tall as it.
-On a phone (`isPhone`) a List keeps pages as well, but at full size and in a panel the card fills: a list without an end would keep every finger from the
-dashboard around it, and a page's end hands it on. ‹ and › lead on from there as on any page (`page-steps.ts`). A Summary
-goes on there too, as its few days would leave most of a high card empty.
+
+**On a phone they end with the card** (`DaysRun._ends`), but at full size and in a panel it fills: days without an end would
+keep every finger from the dashboard around it. Drawn are the days from one on (`_span`) until they fill the height, and no
+fewer than a page has (`_lookIn`). How many that takes is only known once some are laid out, so `_fillUp` goes on from
+there, and once they do fill it, none is dropped any more: where the way back takes a line, the last day would go from
+under a reader. ‹ and › scroll through what is out of view, then change the days at once, without a slide (`_turnOver`): on,
+to begin with the first that wasn't wholly in view, and back, so that the last one before them is (`_standBack`), and the
+same presses the other way lead to the same days.
 
 **One draws the list.** Column List has it while its columns stand or have the room (`ListColumnsController.columnsStand`),
 and else the days one under another, whose width goes on being judged for columns (`_yield`).
@@ -697,7 +702,7 @@ ask whichever of the two runs (`_endless`), and it owns little beside what it jo
   Loads begin where the page ends, so no day is followed twice, and what a page leaves joins them (`_keepLeft`). Each
   is of the days it was asked for: a `start_date` of today says another day past midnight or in another time zone
   (`LoadedWindow.range`). Days added beside others are listed from where no event runs over the seam (`clearOf`), as the
-  first row of one speaks for the rest.
+  first row of one speaks for the rest, and all of them anew where one runs over every day there was.
 - **What scrolls them is `MonthDays`,** the Day List's. It keeps the day being read where it is as days come and go
   above it by the room it leaves over the first, never by a scroll of its own, which would stop a finger's momentum.
   `DayParts` says what differs from a month's days: which elements they are, no pinned names, and that the room is
@@ -729,6 +734,9 @@ ask whichever of the two runs (`_endless`), and it owns little beside what it jo
   otherwise bring the next. The set is made anew once focus has left the days or was scrolled out of view, and as a
   reader scrolls (`_follows`): by wheel, finger, scroll bar or keys, until focus next moves. Of a day of List's partly in
   view only the rows that are count, for Tab, a screen reader and Enter (`rowsOf`, `inView`); what has focus stays.
+- **A calendar that failed for days past the page** is named in the notice as soon as such a day is in view
+  (`failedInView`). The notice takes room from the days, so the day it is about may go from view, and the notice with it, and
+  so on without an end: a day seen counts until another is first (`ListDays.failedIn`).
 - **Something else in the days' place,** as that every calendar is hidden, has the run let go of the area (`rest`). It
   keeps the day read and comes back to it.
 - **The fade over the days grows with the one that is cut** (`edge-fade.ts` › `offRest`), so a day that rests at the top

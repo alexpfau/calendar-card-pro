@@ -1012,7 +1012,7 @@
   "days_to_show.aliases": "dienų į priekį, savaitės į priekį, ateinančios savaitės, datų intervalas, laikotarpis",
   "days_to_show.helper": "Kiekvienas išdėstymas gali turėti savo skaičių. Kortelė vieną kartą įkelia ilgiausią laikotarpį, todėl perjungiant išdėstymą niekas iš naujo neįkeliama.",
   "scroll": "Po šių dienų",
-  "scroll.helper": "Aukštį turinti kortelė prisipildo dienų ir, išskyrus kelias išimtis, slenka toliau. Aukštis yra 10 eilučių, kurias kortelė pati turi visur, išskyrus telefoną, fiksuotas kortelės aukštis, prietaisų skydelyje nustatytos eilutės arba rodinys visu dydžiu; stulpelių sąrašas jį turi visada. Be aukščio kortelė yra tokio aukščio kaip jos rodomos dienos. „Sustoti ten“: ji baigiasi su jomis, o rodyklės verčia prie kitų. Telefone sąrašas bet kuriuo atveju baigiasi ten, o toliau slenka puslapis.",
+  "scroll.helper": "Aukštį turinti kortelė prisipildo dienų ir, išskyrus kelias išimtis, slenka toliau. Aukštis yra 10 eilučių, kurias kortelė pati turi visur, išskyrus telefoną, fiksuotas kortelės aukštis, prietaisų skydelyje nustatytos eilutės arba rodinys visu dydžiu; stulpelių sąrašas jį turi visada. Be aukščio kortelė yra tokio aukščio kaip jos rodomos dienos. „Sustoti ten“: ji baigiasi su jomis, o rodyklės verčia prie kitų. Telefone sąrašas tęsiasi tik tol, kol užpildo kortelę, o toliau slenka puslapis.",
   "scroll.aliases": "slinkti per dienas, slinkti santrauką, begalinės dienos, begalinis slinkimas, užpildyti kortelę, tuščia vieta, tik šios dienos, tik šiandien, sąrašas stulpeliais",
   "scroll.option.auto.label": "Slinkti toliau, jei kortelė turi aukštį",
   "scroll.option.off.label": "Sustoti ten",

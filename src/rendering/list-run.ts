@@ -1106,6 +1106,12 @@ export class ListRun {
     return this._days.heldEvents;
   }
 
+  /** The calendars that failed for some of the days in view. */
+  get failedInView(): ReadonlyArray<string> {
+    const { inView } = this;
+    return inView ? this._days.failedIn(inView) : [];
+  }
+
   /** Hears that events may have changed. */
   eventsChanged(load: 'live' | 'reload', afterWrite?: number): void {
     this._days.daysChanged(load, afterWrite);
