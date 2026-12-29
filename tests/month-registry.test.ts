@@ -211,6 +211,8 @@ describe('the options month reads', () => {
         'today_weekday_color',
         'week_number_background_color',
         'week_separator_color',
+        // Agenda's, over the first day of a week.
+        'week_separator_label',
         'week_separator_width',
         ...PINNED,
       ].sort(),
