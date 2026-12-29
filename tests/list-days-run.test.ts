@@ -455,6 +455,30 @@ describe('a card without a toolbar', () => {
     expect(back(card)!.textContent).toContain('↓');
   });
 
+  it.each(['list', 'summary'])('hands the days the focus its way back had: %s', async (mode) => {
+    if (mode === 'summary') size.row = 0;
+    const card = await mount({ toolbar: { show: false }, agenda: { mode } });
+    await come(card);
+    await scroll(card, 480);
+    back(card)!.focus();
+    back(card)!.click();
+    await settle(card, SETTLED);
+    expect(back(card)).toBeNull();
+    expect(root(card).activeElement).toBe(area(card));
+  });
+
+  it('keeps pages where its way back would leave the days no room', async () => {
+    size.area = 60;
+    const bare = await mount({ toolbar: { show: false } });
+    expect(runs(bare)).toBe(false);
+    const card = await mount();
+    expect(runs(card)).toBe(true);
+    size.area = 90;
+    window.dispatchEvent(new Event('resize'));
+    await settle(bare, 20);
+    expect(runs(bare)).toBe(true);
+  });
+
   it('counts a day read on as away, and one with arrows has them alone', async () => {
     many = () => 7;
     const bare = await mount({ toolbar: { show: false } });

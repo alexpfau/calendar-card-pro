@@ -96,6 +96,9 @@ const IN_VIEW = {
 /** The least height the days can be scrolled in, in pixels: about one of them. */
 const LEAST_PX = 24;
 
+/** The same where the way back may take a line of it (`wayBack`), which has to leave one of them. */
+const LEAST_WITH_BACK_PX = 80;
+
 /** How far into a day of List's it is read on, in pixels, and no longer from its start. */
 const READ_ON = 32;
 
@@ -592,7 +595,9 @@ export class DaysRun {
     }
     if (this._area) this._list.beforeDraw();
     const held = this._host.focusedInCard();
-    this._focused = held && this._area?.contains(held) ? held : null;
+    // The way back goes once it was pressed, as does what a day holds with the day.
+    const isOurs = this._area?.contains(held) || held?.closest('.days-run-back');
+    this._focused = isOurs ? held : null;
     const { known, from, until, stands } = this._look();
     // Seen where a scroll goes faster than the days above are drawn.
     const loading = Localize.getTranslations(language).loading;
@@ -670,14 +675,13 @@ export class DaysRun {
       this.rest();
       return;
     }
-    const back = () => area.parentElement!.querySelector<HTMLElement>('.days-run-back');
-    if (
-      area.clientWidth > 0 &&
-      area.clientHeight < LEAST_PX &&
-      area.clientHeight + (back()?.offsetHeight ?? 0) < LEAST_PX
-    ) {
-      this._refuse(area);
-      return;
+    if (area.clientWidth > 0 && area.clientHeight < this._least) {
+      // The same whether or not the way back stands there now, or the days would come and go with it.
+      const back = area.parentElement!.querySelector<HTMLElement>('.days-run-back');
+      if (area.clientHeight + (back?.offsetHeight ?? 0) < this._least) {
+        this._refuse(area);
+        return;
+      }
     }
     this._bind(area);
     this._fresh = false;
@@ -726,9 +730,15 @@ export class DaysRun {
     this._list.even();
   }
 
+  /** The least height the days need to scroll in. */
+  private get _least(): number {
+    return this._host.wantsNavigation() ? LEAST_PX : LEAST_WITH_BACK_PX;
+  }
+
   /**
-   * Keeps pages for a height that is one of nothing, as a percentage in a card that grows, until the card
-   * is another size and has room for the days, which is tried without drawing any.
+   * Keeps pages for a height that is one of nothing, as a percentage in a card that grows, or too low for
+   * the days and the way back, until the card is another size and has room for them, which is tried without
+   * drawing any.
    */
   private _refuse(area: HTMLElement): void {
     const host = this._host;
@@ -756,7 +766,7 @@ export class DaysRun {
         room = area.clientHeight;
         card.className = className;
       }
-      if (room < LEAST_PX && this._boundless === config && card.isConnected) return;
+      if (room < this._least && this._boundless === config && card.isConnected) return;
       this._boundless = null;
       hears.disconnect();
       listens.abort();
@@ -878,7 +888,7 @@ export class DaysRun {
     return true;
   }
 
-  /** What had focus and left the page with its day hands it to the days themselves. */
+  /** What had focus and left the page, with its day or as the way back, hands it to the days themselves. */
   private _keepFocus(area: HTMLElement): void {
     const focused = this._focused;
     this._focused = null;

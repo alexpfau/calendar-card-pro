@@ -712,7 +712,8 @@ ask whichever of the two runs (`_endless`), and it owns little beside what it jo
 - **A day of List's may be taller than the card.** ‹ and › go through it by its rows (`MonthDays._turnThrough`), a scroll in
   it stays where it was left, and that row is what another layout or an opened day comes back to (`into`).
 - **Without the toolbar's arrows a button leads back** (`wayBack`), while the card isn't where it opens, in a line of its
-  own under the days: anything it stood over might be pressed.
+  own under the days: anything it stood over might be pressed. A card too low for both keeps pages, whether or not the
+  line stands there (`_least`), and the focus it had goes to the days (`_keepFocus`).
   A quiet calendar's view may span years, so the loads ahead are bounded by days too (`RUN_LOADS.quiet`).
 - **Tab goes through the days that were in view as it came** (`_tabs`), then on past them. Each it brings into view would
   otherwise bring the next. The set is made anew once focus has left the days or was scrolled out of view, and as a
