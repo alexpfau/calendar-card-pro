@@ -5,13 +5,7 @@
 
 import { type CSSResult, css } from 'lit';
 
-import {
-  selectedDayFill,
-  selectedDayInk,
-  todayTileFill,
-  todayTileInk,
-  todayTileWhite,
-} from '../month-marks';
+import { selectedDayFill, selectedDayInk } from '../month-marks';
 
 /** The row, its days and their marks. */
 export const weekRowStyles: CSSResult = css`
@@ -85,7 +79,8 @@ export const weekRowStyles: CSSResult = css`
     }
   }
 
-  /* The open day: a filled tile, today's in the indicator's own color, as in a small month. */
+  /* The open day: a filled tile, as in a small month, which today's shares its rule with
+     (styles/month.ts). */
   .week-day[aria-pressed='true'] {
     cursor: default;
   }
@@ -99,19 +94,6 @@ export const weekRowStyles: CSSResult = css`
     background: ${selectedDayFill};
     color: ${selectedDayInk};
     font-weight: 600;
-  }
-
-  .week-day[aria-pressed='true'] > .day.today-tile {
-    background: var(--calendar-card-today-indicator-color);
-    --calendar-card-today-indicator-ink: ${todayTileInk};
-  }
-
-  @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
-    (width: round(1px, 1px)) {
-    .week-day[aria-pressed='true'] > .day.today-tile {
-      background: ${todayTileFill};
-      --calendar-card-today-indicator-ink: ${todayTileWhite};
-    }
   }
 
   /* A day this card's pages leave out, as a working week does its weekend. */

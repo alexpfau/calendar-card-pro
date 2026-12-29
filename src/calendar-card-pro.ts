@@ -87,7 +87,7 @@ import {
   type GridEditsHost,
   type NewShown,
 } from './rendering/grid-edits-controller';
-import { OverlapFocus } from './rendering/grid-overlaps';
+import { OverlapFocus, focusDate } from './rendering/grid-overlaps';
 import { GridRoom } from './rendering/grid-room';
 import {
   hasIdentityStyles,
@@ -1056,30 +1056,20 @@ class CalendarCardPro extends LitElement {
     return this._day.dayIsOpen ? 1 : this._shownColumnCount || this._pages.viewDays;
   }
 
-  /** Whether Grid's days have a height their content doesn't decide. */
-  private get _gridHeightGiven(): boolean {
-    return (
-      CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot) ||
-      // As drawn: working it out again reads the page.
-      ViewConfig.fixedHeight(this._effectiveConfigCache?.resolved ?? this.config)
-    );
-  }
-
   /**
-   * The day whose week stands over it (backlog item 1040), as asked for: the opened one, or Grid's own
-   * where it is set to one and its days can be turned. Null where no single day is drawn.
+   * The day of Grid's whose week stands over it (backlog item 1040), as asked for: the opened one, or
+   * Grid's own where it is set to one and its days can be turned. Null where no single day is drawn.
    */
-  private get _weekDay(): Date | null {
-    if (this.effectiveView !== 'grid' || this._showsTodos || this.isInitialLoad || !this.safeHass) {
+  private _weekDay(): Date | null {
+    if (this._showsTodos || this.isInitialLoad || !this.safeHass) {
       return null;
     }
     if (this._day.dayIsOpen) return this._day.dayAsked;
-    const { wantsNavigation, turnsByWeek } = this._pages;
     if (
-      !wantsNavigation ||
       // Several days a narrow card has room for one of keep that one's date, which opens it.
       ViewConfig.layoutDays(this._fitConfig, 'grid') !== 1 ||
-      (turnsByWeek && this._pages.weekWindow().days < 2)
+      !this._pages.wantsNavigation ||
+      (this._pages.turnsByWeek && this._pages.weekWindow().days < 2)
     ) {
       return null;
     }
@@ -1089,7 +1079,8 @@ class CalendarCardPro extends LitElement {
   /** Draws the week over the day, between the header and the days, before anything is measured. */
   private _drawWeek(): void {
     const area = this.renderRoot.querySelector<HTMLElement>('.content-container');
-    const day = this._weekDay;
+    const day = this._weekDrawn;
+    const focused = this._focusedInCard()?.closest('.week-row');
     // A part of its own, which only a card that shows one day has: everyone else's markup is as it was.
     if (area?.parentElement && (day || this._weekIn === area)) {
       this._weekIn = area;
@@ -1098,8 +1089,21 @@ class CalendarCardPro extends LitElement {
         renderBefore: area,
       });
     }
+    // A row that goes from under focus hands it to the day's date, which is back, or the heading.
+    if (focused && !focused.isConnected) {
+      focusDate(
+        {
+          focusCard: () => Render.focusCard(this.renderRoot.querySelector<HTMLElement>('ha-card')),
+          renderRoot: () => this.renderRoot,
+        },
+        day?.getTime(),
+      );
+    }
     this._week.updated(day);
   }
+
+  /** The day this render draws in Grid, where a week stands over it (`_weekDay`). */
+  private _weekDrawn: Date | null = null;
 
   /** The days the week was last drawn before. */
   private _weekIn: HTMLElement | null = null;
@@ -2817,7 +2821,7 @@ class CalendarCardPro extends LitElement {
         if (this._year.yearShown) return this._year.turnYear(direction, false);
         const before = this._pages.pageRequested;
         this._pages.sayDates();
-        const day = this._pressedWeek && this._weekDay;
+        const day = this._pressedWeek && this._weekDrawn;
         if (day) this._pages.goToPickedDate(Paging.pageKey(Dates.addDays(day, direction * 7)));
         else this._pages.turnPage(direction);
         return this._pages.pageRequested !== before;
@@ -3077,7 +3081,11 @@ class CalendarCardPro extends LitElement {
     focusedInCard: () => this._focusedInCard(),
     focusLost: () => this._focusLost,
     followed: () => this._syncClockTimer(),
-    heightGiven: () => this._day.dayIsOpen || this._gridHeightGiven,
+    heightGiven: () =>
+      this._day.dayIsOpen ||
+      CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot) ||
+      // As drawn: working it out again reads the page.
+      ViewConfig.fixedHeight(this._effectiveConfigCache?.resolved ?? this.config),
     held: () => this._edits.pressHeld,
     holds: (from, days) => {
       const todos = this._todosOn(from, days) ?? [];
@@ -3115,7 +3123,8 @@ class CalendarCardPro extends LitElement {
     effectiveLanguage: () => this.effectiveLanguage,
     emptyDays: () => this._emptyDays,
     hass: () => this.safeHass ?? undefined,
-    heightGiven: () => this._day.dayHeightGiven ?? this._gridHeightGiven,
+    heightGiven: () =>
+      this._day.dayHeightGiven ?? CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot),
     isConnected: () => this.isConnected,
     lanesDrawn: () => this._lanes.lanesDrawn.length > 0,
     loadedDays: () => this._pages.loadedDays(),
@@ -12850,6 +12859,7 @@ class CalendarCardPro extends LitElement {
       `;
     }
     const customStyles = this.getCustomStyles();
+    this._weekDrawn = null;
     const nowNext = (this._nowNextDrawn = this._nowNext());
 
     const handlers = {
@@ -12901,6 +12911,7 @@ class CalendarCardPro extends LitElement {
 
     const renderDays = (days: Types.EventsByDay[]): TemplateResult => {
       if (this.effectiveView === 'grid') {
+        if (days.length === 1) this._weekDrawn = this._weekDay();
         const lanes = this._lanes.tellFailures(
           this._lanes.laneHeadings(this._lanes.lanesDrawn),
           true,
@@ -13528,7 +13539,7 @@ class CalendarCardPro extends LitElement {
     days: ReadonlyArray<Types.EventsByDay>,
     toolbar: Toolbar.HeaderToolbar,
   ): GridRender.DayNote | undefined {
-    if (!this._weekDay || !this._week.shown || days.length !== 1) return undefined;
+    if (!this._weekDrawn || !this._week.shown || days.length !== 1) return undefined;
     const day = new Date(days[0].timestamp);
     return {
       headed: true,
@@ -13549,7 +13560,7 @@ class CalendarCardPro extends LitElement {
     days: ReadonlyArray<Types.EventsByDay>,
     toolbar: Toolbar.HeaderToolbar,
   ): TemplateResult | undefined {
-    if (!this._day.dayIsOpen && !this._weekDay) return undefined;
+    if (!this._day.dayIsOpen && !this._weekDrawn) return undefined;
     if (toolbar.addEvent || this._dayPresses.date !== 'add') return undefined;
     const { tap_action: tap, hold_action: hold } = this.config;
     const adds = (action: Types.ActionConfig | null | undefined) =>

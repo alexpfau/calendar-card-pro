@@ -465,6 +465,7 @@ describe('the stylesheet', () => {
                 [
                   '.month-container:not(.month-narrow) .month-date > .day.today-tile',
                   '.month-narrow .month-day.month-selected .month-date > .day.today-tile',
+                  ".week-day[aria-pressed='true'] > .day.today-tile",
                 ],
               ]
             : [];
@@ -521,7 +522,10 @@ describe('the stylesheet', () => {
       ],
       [
         [],
-        ['.month-narrow .month-day.month-selected .month-date > .day.today-tile'],
+        [
+          '.month-narrow .month-day.month-selected .month-date > .day.today-tile',
+          ".week-day[aria-pressed='true'] > .day.today-tile",
+        ],
         'var(--text-primary-color, #fff)',
       ],
     ]);
