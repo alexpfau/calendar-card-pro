@@ -716,6 +716,16 @@ describe('weeks that scroll', () => {
   });
 });
 
+describe('weeks a dozen years from home', () => {
+  it.each(['2039-02-01', '2012-04-01'])('are drawn where they stand, on %s', async (date) => {
+    const card = await wide();
+    card._pages.goToDay(new Date(`${date}T12:00`));
+    await settle(card, REST);
+    const [first, last, down] = shown(card);
+    expect([first <= date && date <= last, down]).toEqual([true, 8]);
+  });
+});
+
 describe('a card’s own number of weeks over a list that runs on', () => {
   const ON = { mode: 'weeks', weeks: 3, day_list: { narrow_card_height: '760px' } };
   const over = (card: CardUnderTest) => [

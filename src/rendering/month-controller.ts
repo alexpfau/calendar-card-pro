@@ -807,6 +807,11 @@ export class MonthController {
     this._weeks.weeksChanged(load, afterWrite);
   }
 
+  /** Whether the heading names the month of the day selected or read, whatever page that is on. */
+  get namesDayRead(): boolean {
+    return this._runsOn;
+  }
+
   /** Whether the month's first row is the week holding its start date (`month → start: week`). */
   get monthStartsAtWeek(): boolean {
     return ViewConfig.monthStartsAtWeek(this._host.config());

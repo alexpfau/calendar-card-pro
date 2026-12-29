@@ -14406,10 +14406,7 @@ class CalendarCardPro extends LitElement {
    */
   private _headerMonth(page: Paging.PageRange): Date {
     if (this.effectiveView === 'month' && this._month.monthStartsAtWeek) {
-      return (
-        this._month.namedMonth ??
-        Dates.addDays(Dates.startOfDay(this._month.weekOnTop ?? page.start), 6)
-      );
+      return this._month.namedMonth ?? Paging.weeksMonth(this._month.weekOnTop ?? page.start);
     }
     return this.effectiveView === 'month'
       ? (this._month.namedMonth ?? Paging.majorityMonth(page))
@@ -14484,6 +14481,9 @@ class CalendarCardPro extends LitElement {
    */
   private _titleCrowds: boolean | 'short' = false;
 
+  /** Whether the way back names its month short, as last drawn. */
+  private _wayBackShort = false;
+
   /** Whether the way back held focus as the coming render began. */
   private _wayBackFocused = false;
 
@@ -14509,6 +14509,7 @@ class CalendarCardPro extends LitElement {
       short: crowds === 'short',
     };
     const form = { alone, brief, short };
+    this._wayBackShort = short === true;
     return this._day.wayBack(form, headed) ?? this._visit.wayBack(form);
   }
 
@@ -14696,7 +14697,9 @@ class CalendarCardPro extends LitElement {
     const before = this._wayBackName ? this._openedRow : undefined;
     this._openedRow = before;
     if (back && short !== undefined) {
-      this._wayBackRoom = this._wayBackWidths(back);
+      const { spare = 0, ...widths } = this._wayBackWidths(back);
+      this._wayBackRoom = widths;
+      back.parentElement!.style.marginInlineStart = spare > 0 ? `${spare.toFixed(2)}px` : '';
       const chips = row.querySelector('.toolbar-legend:not([data-motion]) .legend-chips');
       // The gaps beside them, and as much again as keeps them apart from an opened day's name.
       const chipsPx = chips ? widthOf(chips) + 3 * Constants.UI.LEGEND_ROW_GAP : this._chipsPx;
@@ -14737,9 +14740,11 @@ class CalendarCardPro extends LitElement {
    * @param words - Its words
    * @returns The widths, and the name they are of
    */
-  private _wayBackWidths(
-    words: HTMLElement,
-  ): HeadingFit.WayBackWidths & { name: string; short?: HeadingFit.WayBackWidths } {
+  private _wayBackWidths(words: HTMLElement): HeadingFit.WayBackWidths & {
+    name: string;
+    short?: HeadingFit.WayBackWidths;
+    spare?: number;
+  } {
     const style = getComputedStyle(words);
     const arrow = (parseFloat(style.fontSize) || 14) * WAY_BACK_ARROW;
     const widthsOf = (px: number): HeadingFit.WayBackWidths => {
@@ -14754,16 +14759,21 @@ class CalendarCardPro extends LitElement {
     if (!this._day.monthBehind) return { name, ...widthsOf(words.scrollWidth) };
     // By the widest month there is, so turning from one to the next changes nothing of the row.
     const pen = document.createElement('canvas').getContext('2d');
-    if (pen) pen.font = style.font;
+    // The shorthand is empty where an element has figures of one width, which a canvas knows nothing of.
+    if (pen) pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
     const own = words.scrollWidth / (words.textContent?.trim().length || 1);
+    const widthOf = (said: string) => (pen ? pen.measureText(said).width : said.length * own);
     const widest = (form: Paging.MonthForm) =>
       Math.max(
-        ...Array.from({ length: 12 }, (_, month) => {
-          const said = Paging.monthName(Zone.at(2026, month, 1), this.effectiveLanguage, form);
-          return pen ? pen.measureText(said).width : said.length * own;
-        }),
+        ...Array.from({ length: 12 }, (_, month) =>
+          widthOf(Paging.monthName(Zone.at(2026, month, 1), this.effectiveLanguage, form)),
+        ),
       );
-    return { name, ...widthsOf(widest('long')), short: widthsOf(widest('short')) };
+    const [long, short] = [widest('long'), widest('short')];
+    // The room of the widest stays free before a narrower one, so a title beside it breaks its lines alike.
+    const spare = (this._wayBackShort ? short : long) - widthOf(words.textContent?.trim() ?? '');
+    const isWord = !words.parentElement?.classList.contains('brief');
+    return { name, ...widthsOf(long), short: widthsOf(short), spare: isWord ? spare : 0 };
   }
 
   /**

@@ -249,6 +249,39 @@ describe('the way back from an opened day', () => {
     expect(back(card).getAttribute('aria-label')).toBe('Back, September');
   });
 
+  it('keeps the widest month’s room before a narrower one, measured at the size the button is drawn in', async () => {
+    const pen = { font: '', measureText: (text: string) => ({ width: text.length * 8 }) };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((
+      ...asked: unknown[]
+    ) => (asked.length === 1 ? pen : null)) as never);
+    const { getComputedStyle: styleOf } = window;
+    // As an element with figures of one width has it: no shorthand.
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+      const style = styleOf(element);
+      const drawn: Record<string, string> = { fontWeight: '500', fontSize: '14px', font: '' };
+      return new Proxy(style, {
+        get: (from, key) =>
+          element.matches('.day-way-back > span') && String(key) in drawn
+            ? drawn[String(key)]
+            : typeof from[key as never] === 'function'
+              ? (from[key as never] as () => unknown).bind(from)
+              : from[key as never],
+      });
+    });
+    const card = await open(TWO);
+    const taken: number[] = [];
+    for (const month of [8, 11, 0, 4]) {
+      card.element._day.slideToDay(new Date(2027, month, 14));
+      await card.settle();
+      taken.push(
+        back(card).textContent!.trim().length * 8 +
+          parseFloat(back(card).style.marginInlineStart || '0'),
+      );
+    }
+    expect(pen.font).toMatch(/^500 14px /);
+    expect(taken).toEqual(Array(4).fill('September'.length * 8));
+  });
+
   it('takes focus from the mode button as it takes its place', async () => {
     const card = await open(TWO);
     card.root.querySelector<HTMLElement>('.mode-button:not(.mode-measure *)')!.focus();

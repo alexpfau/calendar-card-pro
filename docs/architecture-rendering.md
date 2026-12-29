@@ -898,8 +898,12 @@ state on the card and nowhere else.
   [An Opened Day & the Browser's Back](/architecture-interaction#an-opened-day-the-browsers-back).
 
 **The way back** (`way-back.ts`) is one button for the day and for a month opened out of Year, named after
-where it leads: Month by the month, Year by the year, each of what is on screen by then, any other layout by
-its own name. The card always draws it in the heading's row, before the mode button, and measures what it takes
+where it leads: Month by the month its heading names there, Year by the year, any other layout by its own
+name. In Month the page and the name come from one calculation (`_backInMonth`): the page the day was opened on
+while that holds the day, else the one asked for since, else another of the day's own month. Among weeks a page
+is headed by the last day of its top week (`Paging.weeksMonth`), so a day opened on December 29 can lead back to
+January. Turned to a narrower month, the button leaves the widest one's room free before it, so a long title
+beside it breaks its lines alike. The card always draws it in the heading's row, before the mode button, and measures what it takes
 (`_wayBackRoom`) and what else the row holds (`_openedRow`). `heading-fit.ts` › `openedStep` then says
 what gives way: the name of the month it leads to, which is then short, the date's long form, the filter's chips, which scroll or fold in what is left, the
 week number and the forecast, the mode button, whose place the button takes, the spacing, and last the

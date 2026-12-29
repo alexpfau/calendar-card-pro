@@ -44,7 +44,8 @@ day_tap_action:
 - **In the day,** ‹ and ›, or a swipe, turn a day at a time, and the day's name picks another date. **Lanes** give each
   [profile](/features/lanes) a place where two or more fit.
 - **The way back** is the button before ‹, named after where it leads: "← March" to Month, "← 2027" to Year, "← Grid" or
-  "← Agenda". Turn to a day in April, and it says "← April". On a narrow card it takes the place of the
+  "← Agenda". Turn to a day on another page, and it says that
+  page's month. On a narrow card it takes the place of the
   mode button, and on the narrowest it is an arrow alone. To turn lanes on or off for an opened day there, do it in the mode
   menu of Grid's Day.
 
