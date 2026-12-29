@@ -64,7 +64,7 @@ import * as TextDirection from '../utils/text-direction';
  * The least of the events area a day is worth opening in, in pixels: a band of three rows and four
  * hours at their smallest. A card a dashboard holds lower than that opens the Day Panel instead.
  */
-const LEAST_ROOM = 160;
+export const LEAST_ROOM = 160;
 
 /** The hours a card that grows with its events shows at least, at the height the card gives one. */
 const LEAST_HOURS = 4;
@@ -179,8 +179,8 @@ export class OpenedDayController {
 
   /**
    * Where the view behind stood as the day opened: its page, its day, how far it was scrolled,
-   * where on the screen the card began, whether it was pressed there rather than searched for, and
-   * on which part of it, where List's columns had it go on in another.
+   * where on the screen the card began, whether it was pressed there rather than searched for,
+   * on which part of it, where List's columns had it go on in another, and the month it showed.
    */
   private _behind: {
     readonly page: string | null;
@@ -190,6 +190,8 @@ export class OpenedDayController {
     readonly at: number;
     readonly pressed: boolean;
     readonly part: RowPlace | null;
+    /** The month its heading named, where it was one. */
+    readonly month: Date | null;
   } | null = null;
 
   /** Ends the guard against what the press that opened or left the day still sends (`guardPress`). */
@@ -291,6 +293,14 @@ export class OpenedDayController {
   }
 
   /**
+   * Whether the opened day keeps to a height that was given, rather than growing to what a day needs
+   * (`_growToLeast`). Undefined while none is open.
+   */
+  get dayHeightGiven(): boolean | undefined {
+    return this.dayIsOpen ? this._held === null : undefined;
+  }
+
+  /**
    * Whether a day can be opened here: a card whose height is set from outside and leaves the days less than {@link LEAST_ROOM} shows it in the Day Panel. A
    * card that grows with its events grows to what a day needs (`_growToLeast`).
    */
@@ -353,6 +363,7 @@ export class OpenedDayController {
       at: card?.getBoundingClientRect().top ?? 0,
       pressed: from !== undefined,
       part: (from && this._host.columnsPart(from)) ?? null,
+      month: this._monthOn(),
     };
     const again = this._cameFrom?.day === key ? this._cameFrom.at : null;
     const at = from ? this._host.stepPlace(from) : again;
@@ -560,13 +571,14 @@ export class OpenedDayController {
   }
 
   /**
-   * Turns to the next day or the one before, for a swipe.
+   * Turns to the next day or the one before, for a swipe, or by a week for one over the week.
    *
    * @param direction - `-1` for back, `1` for forward
+   * @param days - How far
    * @returns Whether it turned
    */
-  turnDay(direction: -1 | 1): boolean {
-    return this.showDay(this._dayBeside(direction));
+  turnDay(direction: -1 | 1, days = 1): boolean {
+    return this.showDay(Dates.addDays(this.dayAsked ?? new Date(), direction * days));
   }
 
   /**
@@ -834,7 +846,7 @@ export class OpenedDayController {
       said,
       unsaid: this._pages.datesUnsaid(said),
       languageMark: TextDirection.languageMark(language, this._host.hass()),
-      after: this._facts(day, language, step?.over),
+      after: this.dayFacts(day, this.dayConfig, step?.over),
     };
   }
 
@@ -868,16 +880,16 @@ export class OpenedDayController {
   }
 
   /**
-   * What the day's own header would say besides its date.
+   * What a day's own header would say besides its date, where that is said elsewhere.
    *
    * @param day - The day
-   * @param language - The card's language
+   * @param config - The configuration it is drawn with
    * @param over - The room the row leaves it, once that is measured (`heading-fit.ts` › `openedStep`)
    * @returns The line, or undefined where there is nothing to say
    */
-  private _facts(day: Date, language: string, over?: number): TemplateResult | undefined {
-    const config = this.dayConfig;
+  dayFacts(day: Date, config: Types.Config | null, over?: number): TemplateResult | undefined {
     if (!config) return undefined;
+    const language = this._host.effectiveLanguage();
     const weather = Leaves.renderDateWeather(day, config, this._host.weatherForecasts());
     const week =
       config.show_week_numbers === null || !config.show_current_week_number
@@ -920,8 +932,26 @@ export class OpenedDayController {
     };
   }
 
+  /** The month on screen, where Month shows one rather than the coming weeks. */
+  private _monthOn(): Date | null {
+    if (this._host.layoutView() !== 'month' || this._month.monthStartsAtWeek) return null;
+    const range = this._pages.pageRange(this._pages.pageRequested);
+    return this._month.namedMonth ?? Paging.majorityMonth(range);
+  }
+
   /**
-   * The way back.
+   * The month the way back leads to: the one the day was opened in until another day is turned to,
+   * whose own it is then (`carryDay`). By the day drawn, as the way back goes by it while another loads.
+   * Null where it leads to anything but a month.
+   */
+  get monthBehind(): Date | null {
+    const month = this._behind?.month;
+    if (!this.dayIsOpen || !month) return null;
+    return this._drawn === this._behind?.day ? month : this.dayDrawn;
+  }
+
+  /**
+   * The way back, named after the view it leads to, or after its month.
    *
    * @param form - How it is drawn (`renderWayBack`)
    * @param headed - Whether a heading beside it says the day
@@ -933,7 +963,15 @@ export class OpenedDayController {
     // It has focus as the day opens, and says it; one turned to since the heading says, where drawn.
     const day = this._opening || !headed ? this.dayAsked : null;
     const says = day ? this._openedWords(day, this._host.effectiveLanguage()) : undefined;
-    return renderWayBack(this._opened, this._host.layoutName(), form, back, says);
+    const month = this.monthBehind;
+    const name = month
+      ? Paging.monthName(month, this._host.effectiveLanguage())
+      : this._host.layoutName();
+    const drawn =
+      month && form.short
+        ? Paging.monthName(month, this._host.effectiveLanguage(), 'short')
+        : undefined;
+    return renderWayBack(this._opened, name, form, back, says, drawn);
   }
 
   /**

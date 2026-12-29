@@ -907,6 +907,22 @@ export function monthHeadingParts(
 }
 
 /**
+ * A month's name on its own, as a button names it: "March", or short "Mar".
+ *
+ * @param date - Any day of the month
+ * @param language - Card language
+ * @param form - In full or short
+ * @returns The name, capitalized as a heading starting with it is
+ */
+export function monthName(date: Date, language: string, form: MonthForm = 'long'): string {
+  const runs = monthHeadingParts(date, language, form === 'long' ? 'long' : 'bare');
+  const months = runs.filter((run) => run.month);
+  const text = (months.length > 0 ? months : runs).map((run) => run.text).join('');
+  const { locale } = monthFormat(language, form).resolvedOptions();
+  return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
+}
+
+/**
  * The month heading's words, as one string: `monthHeadingParts` joined.
  *
  * @param date - Any day of the month, usually the first day on screen

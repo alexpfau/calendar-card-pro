@@ -133,21 +133,22 @@ describe('the way back from an opened day', () => {
       await resize(card, width);
       return row(card);
     };
-    // The widest short date takes 146, the arrows 80, the mode button 68 and the words 89, or 110
-    // with the line that sets them off; the arrow alone takes 44.
+    // The widest short date takes 146, the arrows 80, the mode button 68 and the words 73, a short
+    // month as every other that leads out of Month here, or 94 with the line that sets them off; the
+    // arrow alone takes 44.
     expect(await at(900)).toBe(' mode - -');
-    expect(await at(404)).toBe(' mode - -');
-    expect(await at(403)).toBe('alone - - -');
-    expect(await at(315)).toBe('alone - - -');
-    expect(await at(314)).toBe('alone - tight -');
-    expect(await at(295)).toBe('alone - tight -');
-    expect(await at(294)).toBe('alone brief - - -');
+    expect(await at(388)).toBe(' mode - -');
+    expect(await at(387)).toBe('alone - - -');
+    expect(await at(299)).toBe('alone - - -');
+    expect(await at(298)).toBe('alone - tight -');
+    expect(await at(279)).toBe('alone - tight -');
+    expect(await at(278)).toBe('alone brief - - -');
     expect(await at(269)).toBe('alone brief - tight -');
     expect(await at(250)).toBe('alone brief - tight -');
     // Not even the arrow fits: the controls stand under the date, which has room for the words.
     expect(await at(249)).toBe('alone - - under');
     // The other way, the same.
-    expect(await at(294)).toBe('alone brief - - -');
+    expect(await at(278)).toBe('alone brief - - -');
     expect(await at(900)).toBe(' mode - -');
   });
 
@@ -175,12 +176,12 @@ describe('the way back from an opened day', () => {
 
   it('says its full name as its arrow alone, to a pointer too', async () => {
     const card = await open(TWO);
-    expect([back(card).getAttribute('aria-label'), back(card).title]).toEqual(['Back, Month', '']);
-    await resize(card, 290);
+    expect([back(card).getAttribute('aria-label'), back(card).title]).toEqual(['Back, March', '']);
+    await resize(card, 275);
     expect(back(card).className).toBe('day-way-back alone brief');
     expect([back(card).getAttribute('aria-label'), back(card).title]).toEqual([
-      'Back, Month',
-      'Back, Month',
+      'Back, March',
+      'Back, March',
     ]);
   });
 
@@ -226,7 +227,7 @@ describe('the way back from an opened day', () => {
       card.root.querySelector('.toolbar-month-text [aria-hidden]')?.textContent?.trim();
     await resize(card, 470);
     expect([row(card), drawn()]).toEqual([' mode - -', 'Fri, Jan 1, 2027']);
-    for (const width of [450, 403, 330]) {
+    for (const width of [434, 387, 330]) {
       await resize(card, width);
       expect(drawn(), String(width)).toBe('Fri, Jan 1');
     }
@@ -235,10 +236,23 @@ describe('the way back from an opened day', () => {
     );
   });
 
+  it('says the month in full where there is room, and short before anything gives way to it', async () => {
+    const card = await open(TWO);
+    const said = async (width: number) => {
+      await resize(card, width);
+      return [back(card).textContent!.trim(), card.heading()];
+    };
+    card.element._day.slideToDay(new Date(2026, 8, 24));
+    await card.settle();
+    expect(await said(900)).toEqual(['September', 'Thursday, September 24']);
+    expect(await said(530)).toEqual(['Sep', 'Thursday, September 24']);
+    expect(back(card).getAttribute('aria-label')).toBe('Back, September');
+  });
+
   it('takes focus from the mode button as it takes its place', async () => {
     const card = await open(TWO);
     card.root.querySelector<HTMLElement>('.mode-button:not(.mode-measure *)')!.focus();
-    await resize(card, 400);
+    await resize(card, 384);
     expect(back(card).className).toBe('day-way-back alone');
     expect(card.root.activeElement).toBe(back(card));
   });
@@ -280,7 +294,7 @@ describe('beside the filter’s chips', () => {
     // Before the mode button goes, which stays for as long as the row holds it without them.
     expect(await at(700)).toEqual([' mode - -', 'scroll']);
     expect(await at(560)).toEqual([' mode - -', 'folded']);
-    expect(await at(400)).toEqual(['alone - - -', 'folded']);
+    expect(await at(384)).toEqual(['alone - - -', 'folded']);
   });
 
   /** Whether the date is in full, and whether the row leaves the week number its room. */
@@ -320,7 +334,7 @@ describe('beside the filter’s chips', () => {
 
   it('fits the date and the chips anew as a forecast comes in beside the date', async () => {
     // Spent twice, the room the date and the chips took cut the last chip off, with no way to it.
-    layout.card = 990;
+    layout.card = 974;
     const card = await open(chips(6, { show_week_numbers: 'iso' }));
     expect([...date(card), strip(card)]).toEqual([true, true, 'all']);
     layout.week = 60;

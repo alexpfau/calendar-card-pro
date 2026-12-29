@@ -21,7 +21,14 @@
  * This package includes lit/LitElement (BSD-3-Clause License)
  */
 
-import { LitElement, PropertyValues, TemplateResult, html, nothing } from 'lit';
+import {
+  LitElement,
+  PropertyValues,
+  TemplateResult,
+  html,
+  nothing,
+  render as renderInto,
+} from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -80,7 +87,7 @@ import {
   type GridEditsHost,
   type NewShown,
 } from './rendering/grid-edits-controller';
-import { OverlapFocus } from './rendering/grid-overlaps';
+import { OverlapFocus, focusDate } from './rendering/grid-overlaps';
 import { GridRoom } from './rendering/grid-room';
 import {
   hasIdentityStyles,
@@ -130,6 +137,7 @@ import { SwitcherController, type SwitcherHost } from './rendering/switcher-cont
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams, todoSeamStyles } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
+import { WeekRowController } from './rendering/week-row';
 import { YearController, type YearControllerHost } from './rendering/year-controller';
 import type { AvatarData } from './todos/avatar';
 import type {
@@ -1047,6 +1055,64 @@ class CalendarCardPro extends LitElement {
   private get _drawnGridDays(): number {
     return this._day.dayIsOpen ? 1 : this._shownColumnCount || this._pages.viewDays;
   }
+
+  /**
+   * The day of Grid's whose week stands over it (backlog item 1040), as asked for: the opened one, or Grid's own
+   * where it is set to one and its days can be turned. Null in lanes, which the dates would
+   * read as the heads of, and where no single day is drawn.
+   */
+  private _weekDay(): Date | null {
+    if (
+      this._showsTodos ||
+      this.isInitialLoad ||
+      !this.safeHass ||
+      this._lanes.lanesDrawn.length > 0
+    ) {
+      return null;
+    }
+    if (this._day.dayIsOpen) return this._day.dayAsked;
+    if (
+      // Several days a narrow card has room for one of keep that one's date, which opens it.
+      ViewConfig.layoutDays(this._fitConfig, 'grid') !== 1 ||
+      !this._pages.wantsNavigation ||
+      (this._pages.turnsByWeek && this._pages.weekWindow().days < 2)
+    ) {
+      return null;
+    }
+    return Dates.startOfDay(this._pages.pageRange(this._pages.pageRequested).start);
+  }
+
+  /** Draws the week over the day, between the header and the days, before anything is measured. */
+  private _drawWeek(): void {
+    const area = this.renderRoot.querySelector<HTMLElement>('.content-container');
+    const day = this._weekDrawn;
+    const focused = this._focusedInCard()?.closest('.week-row');
+    // A part of its own, which only a card that shows one day has: everyone else's markup is as it was.
+    if (area?.parentElement && (day || this._weekIn === area)) {
+      this._weekIn = area;
+      renderInto(day ? this._week.render(day, this._isBeingEdited) : nothing, area.parentElement, {
+        host: this,
+        renderBefore: area,
+      });
+    }
+    // A row that goes from under focus hands it to the day's date, which is back, or the heading.
+    if (focused && !focused.isConnected) {
+      focusDate(
+        {
+          focusCard: () => Render.focusCard(this.renderRoot.querySelector<HTMLElement>('ha-card')),
+          renderRoot: () => this.renderRoot,
+        },
+        day?.getTime(),
+      );
+    }
+    this._week.updated(day);
+  }
+
+  /** The day this render draws in Grid, where a week stands over it (`_weekDay`). */
+  private _weekDrawn: Date | null = null;
+
+  /** The days the week was last drawn before. */
+  private _weekIn: HTMLElement | null = null;
 
   /**
    * What a press does where it landed on a day: on its date, on an hour, or on its empty space,
@@ -2766,12 +2832,14 @@ class CalendarCardPro extends LitElement {
       startOnTodos: (todos, goes) => this._startOnTodos(todos, goes),
       lanesDrawn: () => this._lanes.lanesDrawn,
       turnPage: (direction) => {
-        if (this._day.dayIsOpen) return this._day.turnDay(direction);
+        if (this._day.dayIsOpen) return this._day.turnDay(direction, this._pressedWeek ? 7 : 1);
         if (this._year.yearShown) return this._year.turnYear(direction, false);
         const before = this._pages.pageRequested;
         this._pages.sayDates();
         this._daysRun?.takePut();
-        this._pages.turnPage(direction, false);
+        const day = this._pressedWeek && this._weekDrawn;
+        if (day) this._pages.goToPickedDate(Paging.pageKey(Dates.addDays(day, direction * 7)));
+        else this._pages.turnPage(direction, false);
         // Days that scroll on turn without the page being another.
         return this._pages.pageRequested !== before || !!this._daysRun?.takePut();
       },
@@ -3065,6 +3133,37 @@ class CalendarCardPro extends LitElement {
     this._month,
     this._gridRoom,
   );
+  /** The week over a single day. */
+  private readonly _week = new WeekRowController({
+    cardFirstWeekday: () => this._firstDayOfWeek,
+    cardRightToLeft: () => this._cardRightToLeft,
+    effectiveLanguage: () => this.effectiveLanguage,
+    emptyDays: () => this._emptyDays,
+    failedCalendars: () => this._shownFailures,
+    hass: () => this.safeHass ?? undefined,
+    heightGiven: () =>
+      this._day.dayHeightGiven ?? CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot),
+    isConnected: () => this.isConnected,
+    loadedDays: () => this._pages.loadedDays(),
+    marksConfig: () => this._panelConfig,
+    // A working week's pages leave its weekend out; a day opened over them is any day.
+    offers: (day) =>
+      this._day.dayIsOpen ||
+      !this._pages.turnsByWeek ||
+      Paging.inWeekWindow(day, this._pages.weekWindow()),
+    pageLoad: (day, days, alone) => this._pages.pageLoad(day, days, alone),
+    renderRoot: () => this.renderRoot,
+    requestUpdate: () => this.requestUpdate(),
+    showDay: (day) => {
+      if (this._day.dayIsOpen) this._day.slideToDay(day);
+      else this._pages.slidePage(() => this._pages.goToPickedDate(Paging.pageKey(day)));
+    },
+    shownEvents: () => this._shownEvents,
+    shownOf: (events) => this._shownOf(events),
+    todosOn: (start, days) => this._todosOn(start, days),
+  });
+  /** Whether the press under way began on that week, whose swipe turns it. */
+  private _pressedWeek = false;
   /** When Grid starts with the next day (`time_grid → next_day_at`). */
   private readonly _nextDay = new NextDayController({
     nextDayConfig: () => this.config,
@@ -8220,6 +8319,7 @@ class CalendarCardPro extends LitElement {
     this._syncStartWatch();
     // Before the pointer's answers, which rewrite every sheet the root has adopted.
     this._syncIdentitySheet();
+    this._drawWeek();
     this._drawPointerFeedback();
     // Replaced, the element that captured the pointer hears nothing more of it.
     if (this._pointerCaptureTarget?.isConnected === false) this._dropPress();
@@ -9651,7 +9751,9 @@ class CalendarCardPro extends LitElement {
     // start anywhere on the days.
     const press = this._pressPath(ev);
     const path = press?.path;
-    const onLink = this._startsOnRowLink(ev, path);
+    // The dates over a single day are buttons, which a finger may swipe over too.
+    const onWeek = Activation.startsOnWeek(this._pathOf(ev) ?? [], ev.currentTarget);
+    const onLink = onWeek || this._startsOnRowLink(ev, path);
     let tapTarget = onLink ? undefined : this._eventTapAt(ev, path);
     // A narrow month's day selects, and so covers whatever its day would otherwise do.
     let monthPick = onLink || tapTarget ? undefined : this._monthPickAt(ev, path);
@@ -9735,6 +9837,7 @@ class CalendarCardPro extends LitElement {
       window.addEventListener('pointerdown', this._swipe.edgeSecondContact, true);
     }
     this._pointerOnLink = onLink;
+    this._pressedWeek = onWeek;
     this._edits.pressBegan(ev, draftFrom, moveFrom);
     // A new gesture: whatever click the last one owed has had its chance.
     this._derivedClick = null;
@@ -12773,6 +12876,7 @@ class CalendarCardPro extends LitElement {
       `;
     }
     const customStyles = this.getCustomStyles();
+    this._weekDrawn = null;
     const nowNext = (this._nowNextDrawn = this._nowNext());
 
     const handlers = {
@@ -12824,6 +12928,7 @@ class CalendarCardPro extends LitElement {
 
     const renderDays = (days: Types.EventsByDay[]): TemplateResult => {
       if (this.effectiveView === 'grid') {
+        if (days.length === 1) this._weekDrawn = this._weekDay();
         const lanes = this._lanes.tellFailures(
           this._lanes.laneHeadings(this._lanes.lanesDrawn),
           true,
@@ -12848,7 +12953,7 @@ class CalendarCardPro extends LitElement {
             days,
             Toolbar.drawsToolbar(toolbarNow()),
             this._dayKeyAdd(days, toolbarNow()),
-          ),
+          ) ?? this._datedByWeek(days, toolbarNow()),
           this._dayPresses.hours !== 'card',
           this._lanes.namedLanes(lanes),
           this._grid.decideBand(() => this._shownEvents),
@@ -13444,6 +13549,23 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * What Grid draws of its own one day's date where the week over it says that: what the date's header
+   * says besides. Undefined where the day has its own date.
+   */
+  private _datedByWeek(
+    days: ReadonlyArray<Types.EventsByDay>,
+    toolbar: Toolbar.HeaderToolbar,
+  ): GridRender.DayNote | undefined {
+    if (!this._weekDrawn || !this._week.shown || days.length !== 1) return undefined;
+    const day = new Date(days[0].timestamp);
+    return {
+      headed: true,
+      note: this._day.dayFacts(day, this.effectiveConfig) ?? nothing,
+      add: this._dayKeyAdd(days, toolbar),
+    };
+  }
+
+  /**
    * The button that adds on an opened day for the keyboard: where a press on its empty space adds,
    * the card's heading names the day, so no date is drawn to press, and the toolbar has no +.
    *
@@ -13455,8 +13577,8 @@ class CalendarCardPro extends LitElement {
     days: ReadonlyArray<Types.EventsByDay>,
     toolbar: Toolbar.HeaderToolbar,
   ): TemplateResult | undefined {
-    if (!this._day.dayIsOpen || toolbar.addEvent || this._dayPresses.date !== 'add')
-      return undefined;
+    if (!this._day.dayIsOpen && !this._weekDrawn) return undefined;
+    if (toolbar.addEvent || this._dayPresses.date !== 'add') return undefined;
     const { tap_action: tap, hold_action: hold } = this.config;
     const adds = (action: Types.ActionConfig | null | undefined) =>
       action?.action === Constants.ADD_EVENT_ACTION;
@@ -14319,7 +14441,11 @@ class CalendarCardPro extends LitElement {
   private _headerUnlaid = false;
 
   /** What the way back takes of the heading row, and the name it was measured with. */
-  private _wayBackRoom?: HeadingFit.WayBackWidths & { readonly name: string };
+  private _wayBackRoom?: HeadingFit.WayBackWidths & {
+    readonly name: string;
+    /** The same with a short month, where it names one. */
+    readonly short?: HeadingFit.WayBackWidths;
+  };
 
   /** What the heading row shares out while something is open inside the card. */
   private _openedRow?: HeadingFit.OpenedRow;
@@ -14327,15 +14453,21 @@ class CalendarCardPro extends LitElement {
   /** All the filter's chips as they were last drawn, in pixels, with the gaps around them. */
   private _chipsPx = 0;
 
-  /** Whether a title without a toolbar leaves the way back no room for its words. */
-  private _titleCrowds = false;
+  /**
+   * Whether a title without a toolbar leaves the way back no room for its words, or only for a short
+   * month's.
+   */
+  private _titleCrowds: boolean | 'short' = false;
 
   /** Whether the way back held focus as the coming render began. */
   private _wayBackFocused = false;
 
-  /** What the way back says: the view it leads to, or '' where nothing is open inside the card. */
+  /**
+   * What the way back is measured by: the view it leads to, or `month` where it names one, whose room
+   * is the widest month's. '' where nothing is open inside the card.
+   */
   private get _wayBackName(): string {
-    if (this._day.dayIsOpen) return this._modes.layoutName;
+    if (this._day.dayIsOpen) return this._day.monthBehind ? 'month' : this._modes.layoutName;
     return this._visit.monthIsOpen ? Localize.getTranslations(this.effectiveLanguage).viewYear : '';
   }
 
@@ -14343,11 +14475,14 @@ class CalendarCardPro extends LitElement {
   private _wayBack(): TemplateResult | undefined {
     if (this._showsTodos) return undefined;
     const headed = Config.resolveToolbar(this.config).show;
-    const { alone, brief } = (headed ? this._openedStep() : undefined) ?? {
+    const crowds = !headed && this._titleCrowds;
+    const { alone, brief, short } = (headed ? this._openedStep() : undefined) ?? {
       alone: !headed,
-      brief: !headed && this._titleCrowds,
+      brief: crowds === true,
+      short: crowds === 'short',
     };
-    return this._day.wayBack({ alone, brief }, headed) ?? this._visit.wayBack({ alone, brief });
+    const form = { alone, brief, short };
+    return this._day.wayBack(form, headed) ?? this._visit.wayBack(form);
   }
 
   /**
@@ -14359,13 +14494,21 @@ class CalendarCardPro extends LitElement {
    */
   private _openedStep(
     headingPx = this._calendarBodyWidth(this._toolbarWidthPx ?? 0),
-  ): (HeadingFit.OpenedStep & { mode?: HeadingFit.HeadingStep['mode'] }) | undefined {
+  ):
+    | (HeadingFit.OpenedStep & { mode?: HeadingFit.HeadingStep['mode']; short?: boolean })
+    | undefined {
     const [room, row, fit] = [this._wayBackRoom, this._openedRow, this._monthFit];
     if (!room || !row || headingPx <= 0 || room.name !== this._wayBackName) return undefined;
     if (fit?.signature !== this._monthFitSignature()) return undefined;
     // On a phone no line, whether or not a mode button was there before it.
     const lined = this._modeWord !== '' || headingPx >= WAY_BACK_LINED;
-    const step = HeadingFit.openedStep(headingPx, row, room, this._day.dayIsOpen, lined);
+    const stepOf = (back: HeadingFit.WayBackWidths) =>
+      HeadingFit.openedStep(headingPx, row, back, this._day.dayIsOpen, lined);
+    const long = stepOf(room);
+    const brief = room.short && stepOf(room.short);
+    // A month is named short before anything of the row gives way to it, the date's words included.
+    const short = brief !== undefined && HeadingFit.givesUp(brief) < HeadingFit.givesUp(long);
+    const step = { ...(short ? brief : long), short };
     if (!step.alone || !fit.fits || !Menu.hasOpenMenu(this.renderRoot, 'mode')) return step;
     const beside = headingPx - room.arrow - WAY_BACK_LINE;
     return { ...step, brief: true, ...HeadingFit.headingStep(beside, fit.fits), alone: false };
@@ -14556,15 +14699,33 @@ class CalendarCardPro extends LitElement {
    * @param words - Its words
    * @returns The widths, and the name they are of
    */
-  private _wayBackWidths(words: HTMLElement): HeadingFit.WayBackWidths & { name: string } {
-    const arrow = (parseFloat(getComputedStyle(words).fontSize) || 14) * WAY_BACK_ARROW;
-    const alone = Math.ceil(words.scrollWidth + arrow) + WAY_BACK_PADDING + WAY_BACK_GAP;
-    return {
-      name: this._wayBackName,
-      lined: alone + WAY_BACK_LINE,
-      words: alone,
-      arrow: Math.max(WAY_BACK_LEAST, Math.ceil(arrow) + WAY_BACK_ARROW_PADDING) + WAY_BACK_GAP,
+  private _wayBackWidths(
+    words: HTMLElement,
+  ): HeadingFit.WayBackWidths & { name: string; short?: HeadingFit.WayBackWidths } {
+    const style = getComputedStyle(words);
+    const arrow = (parseFloat(style.fontSize) || 14) * WAY_BACK_ARROW;
+    const widthsOf = (px: number): HeadingFit.WayBackWidths => {
+      const alone = Math.ceil(px + arrow) + WAY_BACK_PADDING + WAY_BACK_GAP;
+      return {
+        lined: alone + WAY_BACK_LINE,
+        words: alone,
+        arrow: Math.max(WAY_BACK_LEAST, Math.ceil(arrow) + WAY_BACK_ARROW_PADDING) + WAY_BACK_GAP,
+      };
     };
+    const name = this._wayBackName;
+    if (!this._day.monthBehind) return { name, ...widthsOf(words.scrollWidth) };
+    // By the widest month there is, so turning from one to the next changes nothing of the row.
+    const pen = document.createElement('canvas').getContext('2d');
+    if (pen) pen.font = style.font;
+    const own = words.scrollWidth / (words.textContent?.trim().length || 1);
+    const widest = (form: Paging.MonthForm) =>
+      Math.max(
+        ...Array.from({ length: 12 }, (_, month) => {
+          const said = Paging.monthName(Zone.at(2026, month, 1), this.effectiveLanguage, form);
+          return pen ? pen.measureText(said).width : said.length * own;
+        }),
+      );
+    return { name, ...widthsOf(widest('long')), short: widthsOf(widest('short')) };
   }
 
   /**
@@ -14598,8 +14759,10 @@ class CalendarCardPro extends LitElement {
       getComputedStyle(title).marginInlineStart,
     ].reduce((sum, each) => sum + (parseFloat(each) || 0), 0);
     const others = widthOf(beside) - widthOf(words.parentElement!);
-    const back = this._wayBackWidths(words).words - WAY_BACK_GAP;
-    const crowds = needed > widthOf(row) - around - others - back + 0.5;
+    const back = this._wayBackWidths(words);
+    const lacks = ({ words: px }: HeadingFit.WayBackWidths) =>
+      needed > widthOf(row) - around - others - (px - WAY_BACK_GAP) + 0.5;
+    const crowds = lacks(back) && (back.short && !lacks(back.short) ? 'short' : true);
     if (crowds === this._titleCrowds) return;
     this._titleCrowds = crowds;
     this.requestUpdate();
