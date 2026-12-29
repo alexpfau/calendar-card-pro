@@ -398,7 +398,7 @@ describe('the focus on a “+N more” that goes', () => {
     ]);
   const mores = (card: Card) => [...card.root.querySelectorAll<HTMLElement>('.grid-more')];
 
-  it('is handed to the next lane’s, then to the one before, then to the date', async () => {
+  it('is handed to the next lane’s, then to the one before, then to the heading', async () => {
     const card = await crowded({ day_tap_action: { action: 'add-event' } });
     const [annas, bens] = mores(card);
     annas.focus();
@@ -415,7 +415,8 @@ describe('the focus on a “+N more” that goes', () => {
       bens.getAttribute('aria-label'),
     );
     await keep([]);
-    expect(card.focused()).toContain('day-add-button');
+    // The week over the day says its date, and the heading its month.
+    expect(card.focused()).toContain('toolbar-month-button');
   });
 
   it('is handed to the card where nothing else in it takes focus', async () => {

@@ -1067,17 +1067,10 @@ class CalendarCardPro extends LitElement {
 
   /**
    * The day whose week stands over it (backlog item 1040), as asked for: the opened one, or Grid's own
-   * where it is set to one and its days can be turned. Null in lanes, which the dates would
-   * read as the heads of, and where no single day is drawn.
+   * where it is set to one and its days can be turned. Null where no single day is drawn.
    */
   private get _weekDay(): Date | null {
-    if (
-      this.effectiveView !== 'grid' ||
-      this._showsTodos ||
-      this.isInitialLoad ||
-      !this.safeHass ||
-      this._lanes.lanesDrawn.length > 0
-    ) {
+    if (this.effectiveView !== 'grid' || this._showsTodos || this.isInitialLoad || !this.safeHass) {
       return null;
     }
     if (this._day.dayIsOpen) return this._day.dayAsked;
@@ -3124,6 +3117,7 @@ class CalendarCardPro extends LitElement {
     hass: () => this.safeHass ?? undefined,
     heightGiven: () => this._day.dayHeightGiven ?? this._gridHeightGiven,
     isConnected: () => this.isConnected,
+    lanesDrawn: () => this._lanes.lanesDrawn.length > 0,
     loadedDays: () => this._pages.loadedDays(),
     marksConfig: () => this._panelConfig,
     // A working week's pages leave its weekend out; a day opened over them is any day.

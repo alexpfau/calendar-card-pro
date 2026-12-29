@@ -169,8 +169,34 @@ export const weekRowStyles: CSSResult = css`
     }
   }
 
+  /* Over lanes the dates would read as their heads, seven over seven names, so the week is an object of
+     its own there: one tray in the toolbar's gray, no wider than its dates need, whose steps are
+     never those of the lanes. */
+  .week-row.over-lanes {
+    box-sizing: border-box;
+    width: min(100%, 576px);
+    margin-inline: auto;
+    padding-inline: 6px;
+    border-radius: 22px;
+    background: var(--calendar-card-toolbar-fill);
+  }
+
+  @container (min-width: 520px) {
+    .over-lanes > .week-day {
+      min-height: 44px;
+    }
+
+    .over-lanes > .week-day::after {
+      inset: 0;
+    }
+  }
+
   @media (forced-colors: active) {
     .week-day > .day.today-tile {
+      outline: 1px solid CanvasText;
+    }
+
+    .week-row.over-lanes {
       outline: 1px solid CanvasText;
     }
 

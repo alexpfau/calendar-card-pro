@@ -48,7 +48,7 @@ time_grid:
 ```
 
 ::: details When the Week Is Not Drawn
-In [lanes](/features/lanes), without the toolbar's arrows, and on a card whose height leaves the day less than 160 px under
+Without the toolbar's arrows, and on a card whose height leaves the day less than 160 px under
 it. The day then has its large date. A card that starts with the week and shows part of it, as a working week does, has the
 other dates faded.
 :::

@@ -1600,7 +1600,8 @@ const frameStyles = css`
   .fetch-error,
   .lane-failed,
   .summary-line,
-  .now-next {
+  .now-next,
+  .week-row.over-lanes {
     ${TOOLBAR_FILLS}
     ${TOOLBAR_SELECTED}
   }
@@ -1619,7 +1620,8 @@ const frameStyles = css`
     .fetch-error,
     .lane-failed,
     .summary-line,
-    .now-next {
+    .now-next,
+    .week-row.over-lanes {
       ${TOOLBAR_FILLS_WITHOUT_COLOR_MIX}
     }
   }
