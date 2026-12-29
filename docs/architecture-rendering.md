@@ -873,7 +873,8 @@ state on the card and nowhere else.
   (`LEAST_ROOM`), or the row goes, before any hour does: told from what both take together and what the cap still leaves,
   so going never brings it back, and heard as the days change their size (`WeekRowController._fit`). What the card has
   loaded says each day it holds. The other days of the week, as where Month is not offered, are asked for by themselves,
-  nothing waits for them, and one that holds nothing says so only where every calendar answered.
+  nothing waits for them, and one that holds nothing says so only where every calendar answered. A calendar that did not
+  answer the card for a day is drawn as it answered the week. At another width the row is drawn once to be measured.
 - **The step.** A day grows out of the date pressed, and the view behind settles back around it, over
   `TIMING.STEP` (`utils/switch-motion.ts` › `step`), as full size grows out of what opened it. A month
   opened out of Year has the same step, out of its name and around it. Every way

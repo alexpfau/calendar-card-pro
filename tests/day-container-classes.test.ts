@@ -985,6 +985,7 @@ describe('theming.md card-mod selectors', () => {
         cardRightToLeft: () => false,
         effectiveLanguage: () => 'en',
         emptyDays: () => 'known',
+        failedCalendars: () => [],
         hass: () => undefined,
         heightGiven: () => false,
         isConnected: () => true,

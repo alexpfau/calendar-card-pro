@@ -257,6 +257,42 @@ describe('a week some of which could not be loaded', () => {
   });
 });
 
+describe('a day that could not be loaded whole', () => {
+  it('keeps the mark a calendar gave its week, and lets an empty answer clear one', async () => {
+    const card = await cardWithDays({
+      ...DAY,
+      entities: ['calendar.anna', 'calendar.ben'],
+      start_date: '2026-03-20',
+      toolbar: { show: true, navigation: true, view_switcher: false },
+    });
+    const counts = () => marks(card)[5];
+    expect(counts()).toBe(4);
+    const { callApi } = card.element.hass;
+    const answer = (ben: () => Promise<unknown>) => {
+      card.element.hass = {
+        ...card.element.hass,
+        callApi: (method: string, url: string) => {
+          const span = new URLSearchParams(url.split('?')[1]);
+          const days = (+new Date(span.get('end')!) - +new Date(span.get('start')!)) / 864e5;
+          return days < 2 && url.includes('calendar.ben') ? ben() : callApi(method, url);
+        },
+      };
+    };
+    answer(() => Promise.reject(new Error('refused')));
+    await card.clickOn(on(card, '2026-03-21'));
+    await vi.advanceTimersByTimeAsync(5000);
+    await card.settle();
+    expect(open(card)).toEqual(['2026-03-21']);
+    expect(card.element._shownFailures).toEqual(['calendar.ben']);
+    expect(counts()).toBe(4);
+    answer(() => Promise.resolve([]));
+    await card.element.updateEvents(true);
+    await card.settle();
+    expect(card.element._shownFailures).toEqual([]);
+    expect(counts()).toBe(2);
+  });
+});
+
 describe('the keyboard and a finger on the week', () => {
   it('is one stop for Tab, whose arrows go from date to date', async () => {
     const card = await cardWithDays(DAY);
@@ -371,6 +407,38 @@ describe('a card too low for the week', () => {
     card.resized(area);
     await card.settle();
     expect(row(card)).not.toBeNull();
+  });
+
+  it('reckons with its height at the width the card has now', async () => {
+    const card = { wide: false };
+    const rowPx = () => (card.wide ? 40 : 70);
+    const own = (
+      name: 'clientHeight' | 'offsetHeight' | 'clientWidth',
+      of: (e: Element) => number,
+    ) =>
+      vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: Element) {
+        return of(this);
+      });
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    const isArea = (e: Element) => e.classList.contains('content-container');
+    own('clientHeight', (e) => {
+      const drawn = (e.getRootNode() as ShadowRoot).querySelector?.('.week-row');
+      return isArea(e) ? 215 - (drawn ? rowPx() : 0) : 0;
+    });
+    own('clientWidth', (e) => (isArea(e) ? (card.wide ? 900 : 360) : 0));
+    own('offsetHeight', (e) => (e.classList.contains('week-row') ? rowPx() : 0));
+    const drawn = await cardWithDays({ ...DAY, card_height: '355px' });
+    expect(row(drawn)).toBeNull();
+    card.wide = true;
+    drawn.resized(drawn.root.querySelector('.content-container')!);
+    await drawn.settle();
+    expect(row(drawn)).not.toBeNull();
+    card.wide = false;
+    drawn.resized(drawn.root.querySelector('.content-container')!);
+    await drawn.settle();
+    expect(row(drawn)).toBeNull();
   });
 
   it('gives it up at a cap the card has reached, and only there', async () => {
