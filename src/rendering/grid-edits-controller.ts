@@ -28,11 +28,13 @@ import * as GridMove from '../interaction/grid-move';
 import type * as PopoverModel from '../interaction/popover-model';
 import type { TodoHost, TodoRuntime } from '../todos/kit';
 import * as Localize from '../translations/localize';
+import { getCalendarDayDiff } from '../utils/dates';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import * as GridUtils from '../utils/grid';
 import * as Lanes from '../utils/lanes';
 import * as Logger from '../utils/logger';
+import type { PageRange } from '../utils/paging';
 import * as PrivateEvents from '../utils/private-events';
 import * as Zone from '../utils/zone';
 
@@ -177,6 +179,8 @@ export interface GridEditsHost {
   holdIndicator(): HTMLElement | null;
   /** Whether an hour is set to take a new event, whichever calendars could take one now. */
   hoursAdd(): boolean;
+  /** The days in view where more of them are drawn beside those, or null. */
+  columnsInView(): PageRange | null;
   /** Notes that a press scrolls the hours, so they stay where it leaves them. */
   hoursHandled(): void;
   /** Has the days that slide back where they rest, where a browser scrolled them of its own accord. */
@@ -434,12 +438,17 @@ export class GridEditsController {
     return { days: days.join(), card: [card.left, card.top], boxes, scrolls };
   }
 
-  /** The days the grid has drawn, in its order. */
-  private _daysDrawn(): Array<number | string> {
-    return [...this._host.renderRoot().querySelectorAll('.grid-day-body')].map((body) => {
-      const slot = Activation.daySlotOn(body);
-      return slot?.kind === 'time' ? GridDraft.dayOf(slot.timestamp) : '';
-    });
+  /** The days the grid shows, in its order: of those that slide, not the ones beside them. */
+  private _daysShown(): Array<number | string> {
+    const inView = this._host.columnsInView();
+    return [...this._host.renderRoot().querySelectorAll('.grid-day-body')].flatMap(
+      (body): Array<number | string> => {
+        const slot = Activation.daySlotOn(body);
+        if (slot?.kind !== 'time') return [''];
+        const at = inView ? getCalendarDayDiff(inView.start, new Date(slot.timestamp)) : 0;
+        return at >= 0 && at < (inView?.days ?? 1) ? [GridDraft.dayOf(slot.timestamp)] : [];
+      },
+    );
   }
 
   /**
@@ -659,7 +668,7 @@ export class GridEditsController {
       this._host.isBeingEdited(),
       this._host.hoursAdd(),
       lanes,
-      ...this._daysDrawn(),
+      ...this._daysShown(),
     ].join('|');
   }
 

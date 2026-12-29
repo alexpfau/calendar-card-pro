@@ -249,6 +249,17 @@ describe('a press', () => {
     expect(card.area().scrollLeft).toBe(at);
   });
 
+  it('leaves a new event drawn as days come in beside those in view, and no longer', async () => {
+    const card = await wholeDayCard(EACH_DAY, {}, false);
+    const context = () => card.card._edits.draftContext();
+    const had = context();
+    await card.settle(DONE);
+    expect(drawn(card)).toBe(9);
+    expect(context()).toBe(had);
+    await drag(card, 100);
+    expect(context()).not.toBe(had);
+  });
+
   it('has no day drawn beside it while it is held', async () => {
     const card = await wholeDayCard(EACH_DAY);
     const y = 130 + 9 * 60 - card.top();
