@@ -1872,7 +1872,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'entity.private': 'Private',
   'entity.private.aliases': 'privacy, hide titles, hide details, confidential, busy, show as busy',
   'entity.private.helper':
-    'Everyone, you too, sees only “Private” for its events and can’t change them here. To hide them only from others, use two profiles.',
+    'Titles, places and descriptions read “Private” for everyone, you included. Times still show, and nobody can change the events here. To hide them only from others, use two profiles: one for you, one for them.',
 
   'entity.event_type': 'Event Type',
   'entity.event_type.option.inherit.label': 'Follow the card',
@@ -2982,7 +2982,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'card_action.option.day-panel.label': 'Open Day Panel',
   day_tap_action: 'Day Tap Action',
   'day_tap_action.helper':
-    'Open Day shows the tapped day by the hour. Add Event starts one where you tap, and the date still opens the day.',
+    'Open Day shows the tapped day by the hour. Add Event starts a new event where you tap, and the date still opens the day.',
   // Home Assistant's action editor, as for the card's two. `details` is the one action only an
   // event takes, labeled as the dropdown's other card actions are; "Show Event Details" is the
   // wording the event's own two-choice dropdown carried before, in every language.
