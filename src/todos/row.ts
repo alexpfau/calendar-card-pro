@@ -110,7 +110,7 @@ export interface RowOptions {
   readonly sourceInMeta?: boolean;
   /**
    * Whether its title keeps to one line and scrolls where it is too long, as the events beside it
-   * on a calendar day do (`calendar.ts` › `scrollsTitles`). Drawn in the event title's own classes,
+   * on a calendar day do (`TodoRows.scrolls`). Drawn in the event title's own classes,
    * which is what the card measures and moves: `_syncTitleScroll` there, and `_syncTitleFits` in
    * the Day Panel, which keeps every title still.
    */

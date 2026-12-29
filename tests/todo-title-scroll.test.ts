@@ -10,11 +10,11 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { buildConfig } from './fixtures';
 import { declarations } from './helpers/css-declarations';
 import { layOutMonthList } from './helpers/month-geometry';
 import { pushed } from './helpers/todo-fakes';
 import {
+  ANNA,
   CHORES,
   type Card,
   SHOPPING,
@@ -24,12 +24,8 @@ import {
   useMoveCard,
 } from './helpers/todo-move-card';
 import { deliverWidth, settle } from './helpers/zero-impact';
-import { DEFAULT_CONFIG } from '../src/config/config';
 import * as Constants from '../src/config/constants';
-import type * as Types from '../src/config/types';
-import { resolveViewOption } from '../src/config/view';
 import { partOn } from '../src/rendering/editor/views/pick';
-import { scrollsTitles } from '../src/todos/calendar';
 import { todoStyles } from '../src/todos/styles';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -59,32 +55,6 @@ const scrolling = (title: Element) => ({
   words: title.querySelector<HTMLElement>(
     ':scope > .event-title.title-scrollable > .event-title-scroll',
   ),
-});
-
-describe('whether a day’s to-dos scroll their titles', () => {
-  const values = [undefined, null, false, true];
-  const layouts = [
-    ['list', 'list', 'list'],
-    ['column', 'column', 'column'],
-    ['day-rows', 'month', 'month'],
-  ] as const;
-
-  it.each(layouts)('answers for %s as the card does for its events', (layout, block, view) => {
-    for (const whole of values) {
-      for (const own of values) {
-        const config = {
-          ...DEFAULT_CONFIG,
-          scroll_long_titles: whole,
-          [block]: { scroll_long_titles: own },
-        } as unknown as Types.Config;
-        expect(scrollsTitles(config, layout), `${whole} ${own}`).toBe(
-          Boolean(resolveViewOption(config, 'scroll_long_titles', view)),
-        );
-      }
-    }
-    expect(scrollsTitles(buildConfig({ scroll_long_titles: true }), layout)).toBe(true);
-    expect(scrollsTitles(buildConfig(), layout)).toBe(false);
-  });
 });
 
 describe('a to-do’s title on a calendar day with scroll_long_titles', () => {
@@ -145,6 +115,40 @@ describe('a to-do’s title on a calendar day with scroll_long_titles', () => {
     expect(titles.map(text)).toEqual([LONG, 'להשקות את הצמחים']);
     for (const title of titles) expect(scrolling(title).words !== null).toBe(drawn);
   });
+
+  it.each([
+    [false, true],
+    [true, false],
+  ])(
+    'follows the Day List a narrow Month gives way to, the card’s %s and its %s',
+    async (whole, own) => {
+      // No mode is written: the Month turns into its Day List by itself, and so do its events.
+      const unlayOut = layOutMonthList({ room: 400 });
+      try {
+        const card = await mount(
+          {
+            config_version: 8,
+            entities: undefined,
+            profiles: [{ name: 'Anna', calendars: [ANNA], todo_lists: [CHORES] }],
+            view: 'month',
+            scroll_long_titles: whole,
+            month: { day_list: { scroll_long_titles: own } },
+          },
+          home(),
+          // Nothing lays out here, so the list stands on the month's first day.
+          TODAY.map((item) => ({ ...item, due: '2026-11-01' })),
+        );
+        deliverWidth(card, 375);
+        vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+        await settle([card]);
+        const titles = dayTitles(card.shadowRoot!.querySelector('.month-day-list')!);
+        expect(titles.map(text)).toEqual([LONG, 'להשקות את הצמחים']);
+        for (const title of titles) expect(scrolling(title).words !== null).toBe(own);
+      } finally {
+        unlayOut();
+      }
+    },
+  );
 
   it('follows the layout’s own block', async () => {
     const setup = { ...ON, scroll_long_titles: false, column: { scroll_long_titles: true } };
@@ -226,7 +230,7 @@ describe('the look of a to-do’s scrolling title', () => {
         .map(({ property, value }) => [property, value]),
     );
 
-  it('keeps the to-do’s own ink, and its label at its width beside the words', () => {
+  it('keeps the to-do’s own ink, and what stands beside the words at its width', () => {
     expect(of('.todo-cell.todo-scrolls .todo-title > .todo-title-text')).toMatchObject({
       flex: '0 1 auto',
       color: 'inherit',
@@ -235,10 +239,43 @@ describe('the look of a to-do’s scrolling title', () => {
     expect(of('.todo-cell.todo-scrolls .todo-title > :not(.todo-title-text)')).toEqual({
       flex: 'none',
     });
+  });
+
+  it('lays its line out as an event’s: the label’s parts on it, centered, cut at the row’s edge', () => {
     expect(of('.todo-cell.todo-scrolls .todo-title > .todo-label')).toMatchObject({
-      'min-inline-size': 'min-content',
-      'max-inline-size': 'calc(100% - 4em)',
+      display: 'contents',
     });
+    expect(of('.todo-cell.todo-scrolls .todo-title')).toMatchObject({
+      'align-items': 'center',
+      overflow: 'hidden',
+      'overflow-x': 'clip',
+      'overflow-y': 'visible',
+    });
+    // As a grid, WebKit set the row's height before a wrapped label had its width.
+    expect(of('.todo-cell.todo-scrolls > .todo-row')).toEqual({ display: 'flex' });
+    expect(of('.todo-cell.todo-scrolls > .todo-row > .todo-body')).toEqual({
+      flex: '1 1 0',
+      'min-inline-size': '0',
+    });
+    // What the circle and a time beside the title are set on, whatever leads the line.
+    expect(of('.todo-cell.todo-scrolls .todo-title::before')).toEqual({
+      content: expect.stringContaining('200B'),
+      flex: 'none',
+      'inline-size': '0',
+    });
+  });
+
+  it('keeps its label whole or gives the title a line below, as the card measures', () => {
+    // The marks are set in scroll-label-width.test.ts.
+    expect(of('.todo-cell.todo-scrolls .todo-title[data-scroll-labels] > .todo-label > *')).toEqual(
+      { 'flex-shrink': '0', 'white-space': 'nowrap' },
+    );
+    expect(of('.todo-cell.todo-scrolls .todo-title[data-scroll-below]')).toEqual({
+      'flex-wrap': 'wrap',
+    });
+    expect(of('.todo-cell.todo-scrolls .todo-title[data-scroll-below] > .todo-title-text')).toEqual(
+      { order: '1', 'flex-basis': '100%' },
+    );
   });
 
   it('keeps a time beside it on the same line', () => {

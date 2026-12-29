@@ -169,3 +169,77 @@ describe('natural scrolling label width reservation', () => {
     expect(css).not.toMatch(/\.calendar-label\s*\{[^}]*(white-space:\s*nowrap|flex-shrink:\s*0)/);
   });
 });
+
+/**
+ * A to-do's title on a calendar day (backlog item 1038): the parts of its list's label are inside an
+ * element without a box, and an avatar, a priority and faces stand beside it, which do not give way.
+ */
+describe('a to-do’s label width reservation', () => {
+  /** A 200px line with `fixed` px of avatar, priority and faces around a 40px label. */
+  function todoRow(fixed: number, shrunk = 40, words = '<span class="calendar-label">Home</span>') {
+    const summary = document.createElement('span');
+    summary.className = 'todo-title todo-title-split summary-scroll';
+    summary.style.cssText = 'width: 200px; box-sizing: border-box';
+    summary.innerHTML =
+      '<span class="todo-avatar-lead"></span>' +
+      `<span class="todo-label">${words}</span>` +
+      '<span class="todo-title-text event-title title-scrollable" style="font: 500 14px/1.2 sans-serif">' +
+      '<span class="event-title-scroll">Water the plants</span></span>';
+    document.body.append(summary);
+    const [lead, holder, title] = Array.from(summary.children) as HTMLElement[];
+    const label = holder.firstElementChild as HTMLElement;
+    let beside = fixed;
+    const natural = 160;
+    const labelWidth = () => (summary.hasAttribute('data-scroll-labels') ? natural : shrunk);
+    const at = (element: HTMLElement, box: () => [number, number]) =>
+      vi
+        .spyOn(element, 'getBoundingClientRect')
+        .mockImplementation(() => new DOMRect(box()[0], 0, box()[1], 20));
+    at(summary, () => [0, 200]);
+    at(lead, () => [0, beside]);
+    at(label, () => [beside, labelWidth()]);
+    at(title, () => [beside + labelWidth(), Math.max(0, 200 - beside - labelWidth())]);
+    const marks = () => [
+      summary.hasAttribute('data-scroll-labels'),
+      summary.hasAttribute('data-scroll-below'),
+    ];
+    return { summary, title, marks, give: (width: number) => (beside = width) };
+  }
+
+  it('keeps its label whole where that leaves the title a useful start, all beside it counted', () => {
+    metrics();
+    const { title, marks, give } = todoRow(20);
+    reserveScrollingLabelWidths([title]);
+    expect(marks()).toEqual([true, false]);
+    // One pixel more beside it, and the label is left to wrap, as an event's is.
+    give(21);
+    reserveScrollingLabelWidths([title]);
+    expect(marks()).toEqual([false, false]);
+  });
+
+  it('gives the title the line below where even a shrunken label leaves it no useful start', () => {
+    metrics();
+    const { title, marks, give } = todoRow(141);
+    reserveScrollingLabelWidths([title]);
+    expect(marks()).toEqual([false, true]);
+    // And takes it back beside them once there is room, measured without the mark.
+    give(140);
+    reserveScrollingLabelWidths([title]);
+    expect(marks()).toEqual([false, false]);
+  });
+
+  it('does so for an avatar alone, with no label of words to shrink', () => {
+    metrics();
+    const { title, marks } = todoRow(141, 160, '<ha-icon class="label-icon"></ha-icon>');
+    reserveScrollingLabelWidths([title]);
+    expect(marks()).toEqual([false, true]);
+  });
+
+  it('marks nothing while the row has no box to measure', () => {
+    metrics();
+    const { summary, title, marks } = todoRow(200);
+    vi.spyOn(summary, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 0, 0));
+    reserveScrollingLabelWidths([title]);
+    expect(marks()).toEqual([false, false]);
+  });
+});

@@ -394,6 +394,19 @@ describe('native title cohort adapter', () => {
     ).toBe(titleMotionTiming(1521).total);
   });
 
+  it('lets go of a title that left the page between two renders', () => {
+    // A to-do that a push takes away is put back while its row closes, and goes afterward, when
+    // nothing renders: the end of its intersection is all that says so.
+    const { targets, observer } = setup([178, 268]);
+    const [gone, kept] = targets;
+    gone.title.remove();
+    observer.emit([[gone.title, false]]);
+    expect(observer.observed.has(gone.title)).toBe(false);
+    expect(gone.title.hasAttribute('data-title-motion')).toBe(false);
+    expect(observer.observed.has(kept.title)).toBe(true);
+    expect(kept.content.getAnimations()).toHaveLength(1);
+  });
+
   it('replaces a removed longest leader without shortening surviving readers mid-cycle', () => {
     const { targets, controller, observer } = setup([713, 178, 268]);
     const survivor = effect(targets[1]);

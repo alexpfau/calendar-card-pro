@@ -71,7 +71,7 @@ import {
   timeText,
 } from './text';
 import { Zone } from './zone';
-import type { CalendarEventData, Config, EventsByDay } from '../config/types';
+import type { CalendarEventData, EventsByDay } from '../config/types';
 import type {
   TodoLeaves,
   TodoMonthCell,
@@ -140,22 +140,6 @@ const DAY_BUTTON = ':is(.day-add-button, .day-opens-apart)';
 
 /** A day slot a press there never adds on, as every event's is (`activation.ts` › `COVERED`). */
 const COVERED = Object.freeze({ kind: 'covered' });
-
-/**
- * Whether the titles in a day's rows keep to one line and scroll where they are too long
- * (`scroll_long_titles`): the value in the layout's own block, else the card's, as the card
- * resolves it for the events among them (`config/view.ts` › `resolveViewOption`, which would bring
- * every view's rules into `todos.js`). The Day List's and the Day Panel's rows are Month's,
- * whichever layout opened the panel.
- *
- * @param config - The card's configuration, merged
- * @param layout - The layout drawing the rows
- * @returns Whether they do
- */
-export function scrollsTitles(config: Config, layout: 'list' | 'column' | 'day-rows'): boolean {
-  const own = config[layout === 'day-rows' ? 'month' : layout]?.scroll_long_titles;
-  return !!(own === undefined ? config.scroll_long_titles : own);
-}
 
 /** What the to-dos on calendar days hand the runtime. */
 export interface CalendarParts {
@@ -1047,7 +1031,6 @@ export function createCalendar(
     const time = layout === 'day-rows' ? rows.time : day.time;
     const prefix = prefixOf(layout, day, rows.staged);
     const inPanel = layout === 'day-rows' && !!rows.panel;
-    const scrolls = scrollsTitles(day.session.host.config(), layout);
     // A lane's own rows leave out the label its header shows; the day's row under the lanes, which
     // no header names, keeps every list's.
     const omit = rows.lane ? rows.laneLabel : undefined;
@@ -1076,7 +1059,7 @@ export function createCalendar(
           ? listAvatar(day.session, item.todo.list.id, { lane: rows.lane })
           : undefined;
         const people = dayPeople(day.session, item.todo, !!rows.lane);
-        const content = html`${todoContent(day, item.todo, prefix, inPanel, label, time, people, avatar, scrolls)}${at === firstTodo ? edit : nothing}`;
+        const content = html`${todoContent(day, item.todo, prefix, inPanel, label, time, people, avatar, rows.scrolls)}${at === firstTodo ? edit : nothing}`;
         const classes = {
           event: layout !== 'column',
           'todo-cal': true,
@@ -1084,7 +1067,7 @@ export function createCalendar(
           'todo-target': true,
           [`todo-cell-${item.kind}`]: true,
           'todo-time-beside': !!time?.beside,
-          'todo-scrolls': scrolls,
+          'todo-scrolls': rows.scrolls,
           'event-first': at === 0,
           'event-last': at === count - 1,
           // The day's last item, where the day line ends (`styles.ts` › "The day line").
