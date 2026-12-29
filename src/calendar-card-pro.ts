@@ -9288,6 +9288,7 @@ class CalendarCardPro extends LitElement {
     return {
       ...Styles.generateCustomPropertiesObject(config),
       ...Styles.darkStrengths(config, this._panelsDark()),
+      ...Styles.weekendDates(config, this.effectiveView),
     };
   }
 

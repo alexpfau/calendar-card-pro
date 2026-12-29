@@ -18,6 +18,7 @@ import {
   type DaySeparator,
   computeDayBoundaries,
   resolveSeparator,
+  weekDates,
 } from './day-separators';
 import * as LaneRender from './lanes';
 import * as Leaves from './leaves';
@@ -30,6 +31,7 @@ import * as ViewConfig from '../config/view';
 import * as ColorMix from '../utils/color-mix';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
+import * as TextDirection from '../utils/text-direction';
 
 //-----------------------------------------------------------------------------
 // SEPARATORS
@@ -765,6 +767,38 @@ function renderColumnWeekNumber(
 }
 
 /**
+ * A week's dates over the days it has in the row, after its number where one is drawn.
+ *
+ * @param dates - The dates
+ * @param weekNumber - The number, or null for none
+ * @param columnIndex - Zero-based track of the week's first day
+ * @param days - How many days of it the row draws
+ * @param language - Card language
+ * @param hass - Home Assistant instance, whose language decides the dashboard's direction
+ * @returns The cell
+ */
+function renderColumnWeekDates(
+  dates: string,
+  weekNumber: number | null | undefined,
+  columnIndex: number,
+  days: number,
+  language: string,
+  hass?: Types.Hass | null,
+): TemplateResult {
+  const drawn = TextDirection.inLanguageDirection(
+    dates,
+    TextDirection.languageMark(language, hass),
+  );
+  return html`<div
+    class="column-week-number column-week-dates"
+    style=${styleMap({ gridColumn: `${columnIndex + 1} / span ${days}`, gridRow: '1' })}
+  >
+    ${weekNumber === null ? nothing : html`<div class="week-number">${weekNumber}</div>`}
+    <span class="month-separator-label week-dates" lang=${language}>${drawn}</span>
+  </div>`;
+}
+
+/**
  * Build the week-number row for every column, or `nothing` for all of them.
  *
  * @param days - Days to render, already grouped and sorted
@@ -772,19 +806,39 @@ function renderColumnWeekNumber(
  * @param config - Card configuration, already resolved for the column view
  * @param offset - Tracks before the first day's, the lane track's where the grid draws lanes
  * @param opens - Whether the first of them is the first day the card draws
+ * @param before - The day before the first of them, where a row above draws it
  * @returns One cell per day, or one `nothing` per day when no row is warranted
  */
 function buildWeekRows(
   days: Types.EventsByDay[],
   boundaries: DayBoundary[],
   config: Types.Config,
+  language: string,
+  hass: Types.Hass | null | undefined,
   offset = 0,
   opens = true,
+  before?: Types.EventsByDay,
 ): Array<TemplateResult | typeof nothing> {
   const visible = boundaries.map(
     (boundary, index) =>
       boundary.isNewWeek && !(opens && index === 0 && !config.show_current_week_number),
   );
+
+  if (ViewConfig.namesWeeks(config, 'column')) {
+    const begins = boundaries.map(({ isNewWeek }) => isNewWeek);
+    return days.map((day, index) => {
+      if (!begins[index]) return nothing;
+      const next = begins.indexOf(true, index + 1);
+      return renderColumnWeekDates(
+        weekDates(day, index > 0 ? days[index - 1] : before, config, language, hass),
+        config.show_week_numbers !== null && visible[index] ? day.weekNumber : null,
+        index + offset,
+        (next < 0 ? days.length : next) - index,
+        language,
+        hass,
+      );
+    });
+  }
 
   if (config.show_week_numbers === null || !visible.some(Boolean)) {
     return days.map(() => nothing);
@@ -853,7 +907,7 @@ export function renderColumnGroupedEvents(
       heads,
       scrollDayPx,
       tracks,
-      from > 0,
+      from > 0 ? days[from - 1] : undefined,
       namesOver,
     );
   const all = days.length;
@@ -869,7 +923,7 @@ export function renderColumnGroupedEvents(
  * One row of days, all there are where one row holds them.
  *
  * @param tracks - The day tracks of the row, more than its days where the row above has more
- * @param second - Whether it is the second of two
+ * @param dayBefore - The last day of the row above, where this is the second of two
  * @returns Rendered column grid
  */
 function renderDayRow(
@@ -884,9 +938,10 @@ function renderDayRow(
   heads: ReadonlyArray<LaneRender.LaneHead>,
   scrollDayPx: number,
   tracks: number,
-  second: boolean,
+  dayBefore: Types.EventsByDay | undefined,
   namesOver: boolean,
 ): TemplateResult {
+  const second = dayBefore !== undefined;
   // The lane headers drawn before the row's own, so no two share an id.
   const before = second ? heads.length : 0;
   const headerGap = ViewConfig.resolveColumnOption(config, 'day_header_gap');
@@ -916,7 +971,16 @@ function renderDayRow(
     );
   // The lane track comes first, so every day moves one track along.
   const offset = lanes && !namesOver ? 1 : 0;
-  const weekRows = buildWeekRows(days, boundaries, config, offset, !second);
+  const weekRows = buildWeekRows(
+    days,
+    boundaries,
+    config,
+    language,
+    hass,
+    offset,
+    !second,
+    dayBefore,
+  );
   // A week or a month that starts with the second row has its rule on the line between the two.
   const over = second ? resolveSeparator(boundaries[0], config, lanes) : null;
 

@@ -875,6 +875,18 @@ export const laneStyles: CSSResult = css`
     z-index: 2;
   }
 
+  /* What such a rule says is wider than the dates, so it covers the lines it would stand across, and
+     after a week's number it starts where the first lane's events do. */
+  .lane-matrix .month-separator-label {
+    padding-inline-end: 4px;
+    margin-inline-end: -4px;
+    background-color: var(--calendar-card-lane-paper);
+  }
+
+  .lane-matrix > .week-row-table .month-separator-labeled {
+    padding-inline-start: 12px;
+  }
+
   /* A lane's events keep 8px from the line on either side, half the gap and this, as Columns'
      keep from the lines above and below their row (--calendar-card-lane-row-pad-*, less the
      line itself). The start keeps more where a to-do's ring reaches past an accent bar

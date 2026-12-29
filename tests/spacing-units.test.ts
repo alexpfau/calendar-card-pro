@@ -49,6 +49,7 @@ function renderWith(overrides: Partial<Types.Config>): HTMLElement {
     day_separator_width: '1px',
     week_separator_width: '1px',
     month_separator_width: '1px',
+    month_separator_label: false,
     ...overrides,
   });
   const days = EventUtils.groupEventsByDay(ACROSS_BOUNDARIES, config, false, 'en');

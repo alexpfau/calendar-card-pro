@@ -81,6 +81,61 @@ describe('the height nobody gave a card', () => {
   });
 });
 
+describe('the months of a List', () => {
+  const LABEL = { month_separator_label: false };
+
+  it('go without a name where the card says how wide the line between them is', () => {
+    // A line alone stays one, and a width of 0 still means no month at all.
+    for (const width of ['1px', '0px', '0', 2]) {
+      const line = { month_separator_width: width };
+      expect(upgraded(line)).toEqual({ ...line, ...LABEL });
+      expect(upgraded({ list: line })).toEqual({ ...LABEL, agenda: { list: line } });
+    }
+  });
+
+  it('have one where the card says nothing of them, or says so itself', () => {
+    expect(upgraded({})).toEqual({});
+    expect(upgraded({ month_separator_color: 'red' })).toEqual({ month_separator_color: 'red' });
+    const named = { month_separator_width: '1px', month_separator_label: true };
+    expect(upgraded(named)).toEqual(named);
+    expect(upgraded({ month_separator_label: false })).toEqual({ month_separator_label: false });
+    // Another layout's line is none of a List's.
+    const grid = { time_grid: { month_separator_width: '2px' } };
+    expect(upgraded(grid)).toEqual(grid);
+    const v8 = { config_version: 8, month_separator_width: '1px' };
+    expect(upgraded(v8)).toEqual({ month_separator_width: '1px' });
+  });
+
+  it('are asked for at full size as well, over what the card says', () => {
+    const line = { month_separator_width: '3px' };
+    expect(upgraded({ overlay: line }).overlay).toMatchObject({ ...line, ...LABEL });
+    expect(upgraded({ overlay: line })).not.toHaveProperty('month_separator_label');
+    const named = upgraded({ month_separator_label: true, overlay: line });
+    expect(named.overlay).not.toHaveProperty('month_separator_label');
+  });
+
+  it('keep the name full size asks for, wherever the card says how wide its line is', () => {
+    const line = { month_separator_width: '2px' };
+    const label = { month_separator_label: true };
+    const fullSize = (card: Raw) => composeFullSize(migrate({ ...ANNA, ...card }));
+    const read = (config: Raw) =>
+      (['list', 'summary'] as const).map(
+        (mode) => nearest(config, { layout: 'agenda', mode }, 'month_separator_label')?.value,
+      );
+    for (const card of [line, { list: line }, { month_separator_width: '0px' }]) {
+      expect(read(fullSize({ ...card, overlay: label })), JSON.stringify(card)).toEqual([
+        true,
+        true,
+      ]);
+      expect(read(fullSize({ ...card, overlay: { list: label } }))[0]).toBe(true);
+      expect(read(fullSize({ ...card, overlay: { ...line, ...label } }))).toEqual([true, true]);
+      // The dashboard keeps its bare line, and so does full size where nobody asks.
+      expect(read(migrate({ ...ANNA, ...card, overlay: label }))).toEqual([false, false]);
+      expect(read(fullSize({ ...card, overlay: {} }))).toEqual([false, false]);
+    }
+  });
+});
+
 describe('what it is given', () => {
   it('stays as it was, on every load, and gives the same card every time', () => {
     // One in five: every card is upgraded in `v8-oracle.test.ts`.

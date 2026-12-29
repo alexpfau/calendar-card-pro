@@ -76,9 +76,8 @@ describe('the gate lines’ clauses', () => {
       'countdown events:show_countdown': 'gate.when.pressed',
       'progress_bar events:show_progress_bar': 'gate.when.pressed',
       'month day_header:show_month': 'gate.when.on',
-      'month_label separators:month_separator_width': 'gate.when.month_rule',
-      'month_label_style separators:month_separator_width': 'gate.when.month_rule',
-      'month_label_style separators:month_separator_label': 'gate.when.on',
+      'month_label_style separators:month_separator_label': 'gate.when.month_or_week_name',
+      'month_label_style separators:week_separator_label': 'gate.when.month_or_week_name',
       'week_numbers day_header:week_number_mode': 'gate.when.week_numbers',
       'indicator_color day_header:today_indicator_style': 'gate.when.indicator_shown',
       'indicator_size day_header:today_indicator_style': 'gate.when.indicator_marker',
@@ -156,7 +155,7 @@ describe('the gate lines’ clauses', () => {
       'gate.when.month_columns': 'viewers can pick Month Columns',
       'gate.when.full_size_days':
         'full size opens in Agenda or Grid, or its Layout Switcher offers one of them',
-      'gate.when.month_rule': 'a month rule is drawn',
+      'gate.when.month_or_week_name': 'months or weeks are named',
       'gate.when.narrow_mode': 'narrow cards open in Agenda, Grid, Month or Year',
       'gate.when.narrow_start': 'narrow cards open in a layout of their own',
       'gate.when.no_event_actions': 'both event actions are set to Nothing',
@@ -180,14 +179,13 @@ describe('the gate lines’ clauses', () => {
     // The denominators, so an empty answer below is a check that ran.
     expect(conditions.length).toBeGreaterThan(30);
     // Seven: three since the event parts became chips, Show Month, Show Toolbar and Show
-    // Conditions Beside Events, then Show Toolbar again for Layouts in Switcher, and Month Name on
-    // Rule for the name's color and size on List's month separator, then the full-size card's
+    // Conditions Beside Events, then Show Toolbar again for Layouts in Switcher, then the full-size card's
     // Show Toolbar for its controls and for its Layouts in Switcher. Then Calendar Lanes, for its
     // Minimum Lane Width and a calendar's Lane. Then Show in Calendar Filter, for Hidden by Default.
     // Then Calendar Lanes again, for the line between two lanes. Then a calendar's Lane and Hidden
     // by Default left its page for its profile's (DESIGN A28).
     // Then Now & Next, for its font size.
-    expect(switches.length).toBe(10);
+    expect(switches.length).toBe(9);
     expect(unclaused(ALL)).toEqual([]);
   });
 

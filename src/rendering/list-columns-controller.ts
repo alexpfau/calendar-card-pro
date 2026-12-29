@@ -31,6 +31,7 @@ import {
 } from './list-columns';
 import { ListRun, type ListRunHost } from './list-run';
 import { gatherPage } from './months-held';
+import { sayOnce } from './said-once';
 import { slideMonth } from './toolbar';
 import { FOCUSABLE, veil } from './veil';
 import { asksForToolbar } from '../config/config';
@@ -749,8 +750,11 @@ export class ListColumnsController {
     const end = run.top + run.size!.inView;
     const focused = run.held ? this._host.focusedInCard() : null;
     let column = this._drawn!.run!.from;
+    let isLater = false;
     for (const box of list.children) {
       if (box.matches('.list-break')) column += 1;
+      sayOnce(box, isLater);
+      isLater ||= column >= run.top && box.matches('.list-part');
       const isIn = (column >= run.top && column < end) || box.contains(focused);
       veil(box, isIn, isIn || column === end);
     }

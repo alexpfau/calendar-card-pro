@@ -25,6 +25,7 @@ import {
   renderDay,
   renderDaySeparator,
 } from './render';
+import { type SaidAbove, saidAbove, saidAgain, sayOnce } from './said-once';
 import { type SummaryDays, summaryDates } from './summary';
 import { stopCardGesture } from './toolbar';
 import { FOCUSABLE, veil } from './veil';
@@ -150,6 +151,7 @@ type DrawnFrom = readonly [
   namesMonth: boolean,
   /** Whether the card opens on it and the day before it is drawn, with the rule between. */
   isLed: boolean,
+  said: SaidAbove,
 ];
 
 /** What the days are drawn with. */
@@ -777,11 +779,15 @@ export class DaysRun {
       const before = isFirst ? undefined : days[at - 1];
       const isStart = isFirst || at === start;
       const isLed = at === start && index > 0;
-      const of: DrawnFrom = [day, before, dates?.[at].namesMonth === true, isLed];
+      const page = this._ends ? from : null;
+      const said = isLed
+        ? saidAbove(days, at, (each) => each >= from, page, config, context.hass)
+        : '';
+      const of: DrawnFrom = [day, before, dates?.[at].namesMonth === true, isLed, said];
       const was = context.onlyMoved && this._parts.get(dayKey(day));
       parts.set(dayKey(day), of);
       if (was && was.every((each, nth) => each === of[nth])) return noChange;
-      return renderPart(day, before, isStart, isLed, dates?.[at], context);
+      return renderPart(of, isStart, dates?.[at], context);
     });
     this._parts = parts;
     return html`<div class="days-run">
@@ -1039,6 +1045,8 @@ export class DaysRun {
         veil(rule, top + rule.offsetHeight > 1 && top < area.clientHeight - 1);
       }
     }
+    const led = area.querySelector(':scope > .days-run > [data-again]');
+    if (led) sayOnce(led, this._indexOf(this._drawn!.stands) < this._indexOf(this._home));
     const { before, after } = this._drawn!.known;
     const isMore = (area.scrollTop <= 1 ? before : after).edge === 'more';
     area.toggleAttribute(GOES_ON, isMore && !this._ends);
@@ -1569,16 +1577,19 @@ function ledRule(
     return separator === nothing ? renderDaySeparator(config, before, boundaryInfo) : separator;
   }
   if (!headingMonth) return nothing;
-  const alone = { ...config, show_week_numbers: null, week_separator_width: '0px' };
+  const alone = {
+    ...config,
+    show_week_numbers: null,
+    week_separator_width: '0px',
+    list: { ...config.list, week_separator_label: false },
+  };
   return listDayLead(pair, 1, alone, language, hass).separator;
 }
 
 /** One day of the run, with the rule that parts it from the day before. */
 function renderPart(
-  day: Types.EventsByDay,
-  before: Types.EventsByDay | undefined,
+  [day, before, , isLed, said]: DrawnFrom,
   isStart: boolean,
-  isLed: boolean,
   date: ReturnType<typeof summaryDates>[number] | undefined,
   context: DaysRunContext,
 ): TemplateResult {
@@ -1592,7 +1603,7 @@ function renderPart(
     : listDayLead([before ? acrossYears(before, day) : day, day], 1, config, language, hass);
   const rule = isLed && before ? ledRule(before, day, lead.separator, context) : nothing;
   return html`${rule}
-    <div class="days-part" data-day=${dayKey(day)}>
+    <div class="days-part" data-day=${dayKey(day)} data-again=${saidAgain(lead, said) ?? nothing}>
       ${lead.separator}
       ${renderDay(
         day,

@@ -406,6 +406,7 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.toolbar-month-text': [OUTSIDE_TEXT],
   '.summary-date::before, .summary-date::after':
     'invisible copies of the weekdays and months, which keep their room in every date',
+  '.week-dates': 'the dates a week is named by, no text of an event',
   '.summary-date:not(.names-month) > .month': 'a month read out with its date, never drawn',
   '.summary-snippet .calendar-label:not(.label-emoji)':
     'a calendar’s label in words on a Summary’s line, cut after a short one, no event text',

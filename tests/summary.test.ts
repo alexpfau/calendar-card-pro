@@ -746,15 +746,36 @@ describe('a Summary’s days', () => {
   const named = (card: Card) =>
     all(card, '.summary-date.names-month').map((date) => words(date).toUpperCase());
 
-  it('name a month on a rule where it begins, and the first day’s unless a heading does', async () => {
+  it.each([
+    ['a Summary', { mode: 'summary' }],
+    ['a List', { mode: 'list' }],
+    ['Column List', { mode: 'column_list' }],
+    ['Day Cards', { mode: 'day_cards' }],
+  ])('have a background behind a weekend’s dates where %s asks for one', async (_, agenda) => {
+    const ON_CARD = 'weekend-dates';
+    const COLOR = '--calendar-card-weekend-date-background';
+    const drawn = async (more: Record<string, unknown>, card: Record<string, unknown> = {}) => {
+      const mounted = await mount({ ...EVERY, ...card, agenda: { ...agenda, ...more } });
+      const box = all(mounted, 'ha-card')[0];
+      expect(all(mounted, '.weekend').length).toBeGreaterThan(0);
+      return [box.classList.contains(ON_CARD), box.style.getPropertyValue(COLOR)];
+    };
+    expect(await drawn({ weekend_background_color: 'gray' })).toEqual([true, 'gray']);
+    expect(await drawn({})).toEqual([false, '']);
+    expect(await drawn({ weekend_background_color: '' })).toEqual([false, '']);
+    // Grid's and Month's own is behind their days alone.
+    const theirs = { time_grid: { weekend_background_color: 'red' } };
+    expect(await drawn({}, theirs)).toEqual([false, '']);
+  });
+
+  it('name a month where it begins, and the first day’s unless a heading does', async () => {
     vi.setSystemTime(new Date('2026-12-30T10:00:00Z'));
     const card = await mount({}, NEW_YEAR);
     expect(labels(card)).toEqual(['Dec 2026', 'Jan 2027']);
     expect(all(card, '.summary-date').map(words)).toEqual(['Wed 30', 'Thu 31', 'Sat 2', 'Sun 3']);
-    const [rule] = all(card, '.month-separator');
-    expect(rule.style.getPropertyValue('--separator-border-width')).toBe('1px');
-    expect(rule.style.getPropertyValue('--separator-border-color')).toBe('var(--divider-color)');
-    expect(all(card, '.month-separator-label')[0].style.color).toBe('var(--secondary-text-color)');
+    // By the name alone, in the color a List writes it in.
+    expect(all(card, '.month-separator-line')).toEqual([]);
+    expect(all(card, '.month-separator-label')[0].style.color).toBe('var(--primary-text-color)');
     const headed = await mount({ toolbar: { show: true, navigation: true } }, NEW_YEAR);
     expect(labels(headed)).toEqual(['Jan 2027']);
     expect(all(headed, '.month-separator')[0].nextElementSibling!.textContent).toContain('Brunch');
@@ -770,20 +791,29 @@ describe('a Summary’s days', () => {
     expect(named(dated)).toEqual(['WED 30 DEC', 'SAT 2 JAN']);
     // Said with every date, drawn or not.
     expect(all(dated, '.summary-date .month')).toHaveLength(4);
-    expect(labels(dated)).toHaveLength(2);
-    const ruleless = await mount(card({ month_separator_width: '0px' }), NEW_YEAR);
-    expect(all(ruleless, '.month-separator')).toEqual([]);
+    // The first day's date says December by then.
+    expect(labels(dated)).toEqual(['Jan 2027']);
     const nameless = await mount(card({ month_separator_label: false }), NEW_YEAR);
-    expect(labels(nameless)).toEqual([]);
-    expect(all(nameless, '.month-separator')).toHaveLength(1);
+    expect(all(nameless, '.month-separator')).toEqual([]);
+    const ruled = { month_separator_label: false, month_separator_width: '1px' };
+    const bare = await mount(card(ruled), NEW_YEAR);
+    expect(labels(bare)).toEqual([]);
+    expect(all(bare, '.month-separator')).toHaveLength(1);
     // A name takes the color of its rule, as in List, unless it has one.
     const lineColors = (drawn: Card) => [
       all(drawn, '.month-separator')[0].style.getPropertyValue('--separator-border-color'),
       all(drawn, '.month-separator-label')[0].style.color,
     ];
-    const red = await mount(card({ month_separator_color: 'red' }), NEW_YEAR);
+    const red = await mount(
+      card({ month_separator_width: '1px', month_separator_color: 'red' }),
+      NEW_YEAR,
+    );
     expect(lineColors(red)).toEqual(['red', 'red']);
-    const label = { month_separator_color: 'red', month_separator_label_color: 'blue' };
+    const label = {
+      month_separator_width: '1px',
+      month_separator_color: 'red',
+      month_separator_label_color: 'blue',
+    };
     expect(lineColors(await mount(card(label), NEW_YEAR))).toEqual(['red', 'blue']);
   });
 

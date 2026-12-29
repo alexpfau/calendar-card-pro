@@ -36,6 +36,7 @@ import {
   appliesToView,
   isPinned,
   monthPageDays,
+  namesWeeks,
   narrowFit,
   resolveCardSize,
   resolveColumnOption,
@@ -403,6 +404,37 @@ describe('the modes a view draws', () => {
     expect(placeOf({ agenda: { mode, modes } }, 'list').mode).toBe('summary');
     expect(placeOf({ agenda: { mode, modes: [...modes, 'list'] } }, 'list').mode).toBe('list');
   });
+
+  it.each(['list', 'column_list', 'summary', 'day_cards'] as const)(
+    'a week’s dates in %s, with a line and no month’s name unless those are said',
+    (mode) => {
+      const view = mode === 'day_cards' ? 'column' : 'list';
+      const read = (agenda: Raw, card: Raw = {}) => {
+        const { merged } = configure(toRuntime({ ...ANNA, ...card, agenda: { mode, ...agenda } }));
+        const config = resolveEffectiveConfig(merged, view);
+        return [
+          namesWeeks(merged, view),
+          config.week_separator_width,
+          config.week_separator_color,
+          // Day Cards' dates name the month, so it has no name to leave out.
+          view === 'list' ? config.month_separator_label : !namesWeeks(merged, view),
+        ];
+      };
+      const DIVIDER = 'var(--divider-color)';
+      const dates = { week_separator_label: true };
+      expect(read({})).toEqual([false, '0px', undefined, true]);
+      expect(read(dates)).toEqual([true, '1px', DIVIDER, false]);
+      expect(read({ [mode]: dates })).toEqual([true, '1px', DIVIDER, false]);
+      expect(read({ ...dates, [mode]: { week_separator_label: false } })).toEqual(read({}));
+      // A line for the mode, for Agenda or for the whole card goes before what they bring.
+      expect(read({ ...dates, [mode]: { week_separator_width: '0px' } })[1]).toBe('0px');
+      expect(read({ ...dates, week_separator_color: 'red' })[2]).toBe('red');
+      expect(read(dates, { week_separator_width: '3px' })[1]).toBe('3px');
+      if (view === 'list') expect(read({ ...dates, month_separator_label: true })[3]).toBe(true);
+      // The card's own line says nothing: only Agenda has them.
+      expect(read({}, dates)).toEqual(read({}));
+    },
+  );
 
   it('Month in weeks, by its count', () => {
     const month = (block: Raw) => {

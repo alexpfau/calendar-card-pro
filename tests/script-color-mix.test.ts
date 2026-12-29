@@ -232,6 +232,7 @@ const SEPARATORS: Partial<Types.Config> = {
   week_separator_width: '2px',
   month_separator_width: '3px',
   day_separator_width: '1px',
+  month_separator_label: false,
   show_empty_days: true,
 };
 

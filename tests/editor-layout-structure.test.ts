@@ -215,6 +215,7 @@ describe('Layout panel structure', () => {
       'Viewers Can Pick',
       'Lines per Day',
       'Column Width',
+      'Weekend Shading',
       ...SCROLL,
       ...LANES,
     ]);
@@ -224,6 +225,7 @@ describe('Layout panel structure', () => {
       fit,
       'Rows of Days',
       ...rest,
+      'Weekend Shading',
       ...SCROLL,
       ...LANES,
     ]);

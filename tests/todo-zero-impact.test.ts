@@ -451,6 +451,15 @@
  *
  * No scrollbar on a touch screen (backlog item 1043) changes the card's stylesheet fingerprint alone in
  * every card's record.
+ *
+ * Months named without a line, and Agenda's Week Dates and Weekend Shading (backlog item 1036), were
+ * taken on purpose. The cards' records changed in the card's stylesheet fingerprint alone, since none
+ * of them reaches another month; a card that does has the name, which `month-separator-label.test.ts`
+ * holds. In the editor, `editor-layout-agenda-day-header` gained the row of Weekend Shading,
+ * `editor-layout-agenda-size-spacing` that of Week Dates, and the three rows of a month's name in
+ * place of the line that said they appear once a month's rule is drawn, while the rule's own two rows
+ * lost Summary's default, which is Agenda's now; `editor-activity` watches the size of two controls
+ * more; and `editor-search` has the two new rows and the month's name under its new words.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

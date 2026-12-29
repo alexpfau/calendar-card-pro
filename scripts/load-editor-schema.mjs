@@ -62,7 +62,7 @@ export function loadConfigTables(root) {
         export { WEEKS_SHOWN, YEAR_ROWS } from './src/config/v8/runtime.js';
         export { OVERLAY_DEFAULTS } from './src/config/overlay.js';
         export {
-          COLUMN_DEFAULTS, COLUMN_DEFAULT_OVERRIDES, COLUMN_MIN_DAYS_DEFAULT,
+          AGENDA_KEYS, COLUMN_DEFAULTS, COLUMN_DEFAULT_OVERRIDES, COLUMN_MIN_DAYS_DEFAULT,
           MONTH_DEFAULTS, MONTH_DEFAULT_OVERRIDES,
           TIME_GRID_DEFAULTS, TIME_GRID_DEFAULT_OVERRIDES,
         } from './src/config/view.js';

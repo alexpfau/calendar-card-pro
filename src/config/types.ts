@@ -792,6 +792,14 @@ export interface ListOverrides extends SharedViewOverrides {
   lanes_fallback?: LanesFallback;
 }
 
+/** What every mode of Agenda reads and only v8's `agenda` writes. */
+export interface AgendaOverrides {
+  /** Whether each week has its dates over its first day, on the week's line where one is drawn. */
+  week_separator_label?: boolean;
+  /** The color behind a weekend day's date, as a CSS color; none while unset. */
+  weekend_background_color?: string;
+}
+
 /** How Day Cards arrange their days: in one row, or in two where one has no room for them. */
 export type DayCardsArrange = 'strip' | 'two_rows';
 
@@ -799,7 +807,7 @@ export type DayCardsArrange = 'strip' | 'two_rows';
  * List's block as the views read it: its overrides, and the options only v8's `agenda.column_list`
  * writes, which `config/v8/runtime.ts` hands over in it.
  */
-export interface ListBlock extends ListOverrides {
+export interface ListBlock extends ListOverrides, AgendaOverrides {
   /** How wide each of Column List's columns is. */
   column_width?: string | number;
 }
@@ -820,7 +828,7 @@ export interface SummaryBlock {
 /**
  * The `column:` block — every shared override, plus column's own layout keys.
  */
-export interface ColumnOverrides extends SharedViewOverrides {
+export interface ColumnOverrides extends SharedViewOverrides, AgendaOverrides {
   // Column-only layout. These have no top-level counterpart and are read with
   // `resolveColumnOption`, not `resolveViewOption`.
   day_header_gap?: string;
