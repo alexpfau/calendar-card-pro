@@ -693,7 +693,8 @@ describe('card stylesheet', () => {
      * spaced by margins, and where the one break opportunity sits relative to it.
      */
     it('separates the text pieces with a middot', () => {
-      const selector = '.time-location .event-weather .event-weather-text > span + span::before';
+      const selector =
+        '.time-location .event-weather .event-weather-text > span:not(:first-child)::before';
 
       // A middot, not a comma: Home Assistant's own condition vocabulary contains
       // "Clear, night", and a comma separator would be indistinguishable from it.
@@ -713,8 +714,9 @@ describe('card stylesheet', () => {
       // In flow it is ordinary inline content and the row breaks as one string. The
       // gaps are margins because a margin is not a break opportunity: that is what keeps
       // the dot attached to the chip before it. See the block comment in styles.ts.
-      const dot = '.time-location .event-weather .event-weather-text > span + span::before';
-      const chip = '.time-location .event-weather .event-weather-text > span + span';
+      const dot =
+        '.time-location .event-weather .event-weather-text > span:not(:first-child)::before';
+      const chip = '.time-location .event-weather .event-weather-text > span:not(:first-child)';
 
       expect(declared(dot, 'position')).toBe('');
       expect(declared(dot, 'margin-inline-start')).toBe('4px');
@@ -736,7 +738,8 @@ describe('card stylesheet', () => {
       // estimate of a middot: measured live at 20px text the glyph is 5.21px against the
       // 5.6px reserved, so each gap came out at 4.195px rather than 4px.
       const gap = declared('.column-events .time-countdown::before', 'margin-inline-end');
-      const dot = '.time-location .event-weather .event-weather-text > span + span::before';
+      const dot =
+        '.time-location .event-weather .event-weather-text > span:not(:first-child)::before';
 
       expect(gap).toBe('4px');
       expect(declared(dot, 'margin-inline-start')).toBe(gap);
@@ -778,16 +781,18 @@ describe('card stylesheet', () => {
 
     it('cannot reach the list view badge', () => {
       // The scoping is the whole safety argument for a change made in CSS: a bare
-      // `.event-weather span + span::before` would separate the title-row badge too,
+      // `.event-weather span:not(:first-child)::before` would separate the title-row badge too,
       // which is a layout the maintainer has frozen. The second rule only isolates the
       // separators in right-to-left (rtl-mirroring.test.ts), under the same scope.
       const separators = RULES.filter((rule) =>
-        rule.selectors.some((s) => s.includes('span + span::before')),
+        rule.selectors.some((s) => s.endsWith('> span:not(:first-child)::before')),
       );
 
       expect(separators.map((rule) => rule.selectors)).toEqual([
-        ['.time-location .event-weather .event-weather-text > span + span::before'],
-        ['.time-location .event-weather:dir(rtl) .event-weather-text > span + span::before'],
+        ['.time-location .event-weather .event-weather-text > span:not(:first-child)::before'],
+        [
+          '.time-location .event-weather:dir(rtl) .event-weather-text > span:not(:first-child)::before',
+        ],
       ]);
     });
 
@@ -845,7 +850,8 @@ describe('card stylesheet', () => {
       // by itself, so below roughly 30px of column at 12px text the glyph can be pushed
       // onto a line of its own. See the block comment in styles.ts for the measurements
       // in that regime and why the trade is the right way round.
-      const dot = '.time-location .event-weather .event-weather-text > span + span::before';
+      const dot =
+        '.time-location .event-weather .event-weather-text > span:not(:first-child)::before';
       const content = declared(dot, 'content');
 
       // U+2060 WORD JOINER, immediately before the glyph.
@@ -876,7 +882,8 @@ describe('card stylesheet', () => {
       // chips at all, so `overflow-wrap: break-word` falls back to emergency breaks and
       // severs chips mid-token — measured at a 98px row and 20px text as
       // `30°` / `UV` `7 · Sonni` / `g`.
-      const dot = '.time-location .event-weather .event-weather-text > span + span::before';
+      const dot =
+        '.time-location .event-weather .event-weather-text > span:not(:first-child)::before';
 
       expect(declared(dot, 'content')).toMatch(/·\\200B'$/);
 
@@ -899,7 +906,7 @@ describe('card stylesheet', () => {
       expect(zwsp.flatMap((rule) => rule.selectors).sort()).toEqual([
         '.calendar-label::after',
         '.time .time-actual .time-text > .time-countdown::before',
-        '.time-location .event-weather .event-weather-text > span + span::before',
+        '.time-location .event-weather .event-weather-text > span:not(:first-child)::before',
       ]);
       for (const rule of zwsp) {
         expect(rule.body).toMatch(
@@ -2170,6 +2177,9 @@ describe('card stylesheet', () => {
         'ha-card.days-scroll .grid-container > .grid-axis',
         'ha-card.days-scroll .grid-container.axis-pinned > .grid-head::before',
         'ha-card.days-scroll .grid-container.axis-pinned > .grid-allday-row::before',
+        '.slides > .grid-axis',
+        '.slides > .grid-head::before',
+        '.slides > .grid-allday-row::before',
         '.month-foot.away',
         '.month-fold::after',
       ]);
@@ -2625,13 +2635,9 @@ describe('card stylesheet', () => {
       // writes: the hours, and the band while the head is pinned alone. Nothing pinned takes the
       // margin, or its own focus would scroll the area back to the top.
       const margin = `var(${PINNED_HEAD_HEIGHT_PROPERTY}, 0px)`;
-      expect(declared('.grid-head[data-pinned] ~ .grid-day-body *', 'scroll-margin-top')).toBe(
-        margin,
-      );
-      expect(
-        declared(".grid-head[data-pinned='alone'] ~ .grid-allday-row *", 'scroll-margin-top'),
-      ).toBe(margin);
-      expect(declared('.grid-allday-row[data-pinned] *', 'scroll-margin-top')).toBe('');
+      expect(declared('.grid-day-body *', 'scroll-margin-top')).toBe(margin);
+      expect(declared('.grid-allday-row:not([data-pinned]) *', 'scroll-margin-top')).toBe(margin);
+      expect(declared('.grid-allday-row *', 'scroll-margin-top')).toBe('');
 
       // The week numbers moved into the head with their row.
       expect(declared('.grid-head > .column-week-number', 'margin-bottom')).toBe('2px');
@@ -2695,7 +2701,6 @@ describe('card stylesheet', () => {
       );
       expect(monthPins.length).toBeGreaterThan(0);
       for (const selector of monthPins) {
-        if (selector.includes('.month-weekdays[data-pinned] ~')) continue;
         if (selector.includes('.month-days-day')) continue;
         expect(selector).toContain('.month-container:not(.month-narrow) > ');
       }
@@ -2705,9 +2710,7 @@ describe('card stylesheet', () => {
       expect(declared('.column-grid[data-pinned] .column-events *', 'scroll-margin-top')).toBe(
         margin,
       );
-      expect(declared('.month-weekdays[data-pinned] ~ .month-week *', 'scroll-margin-top')).toBe(
-        margin,
-      );
+      expect(declared('.month-week *', 'scroll-margin-top')).toBe(margin);
     });
 
     it("keeps List's pinned row of names out of a box that clips one axis (backlog item 730)", () => {

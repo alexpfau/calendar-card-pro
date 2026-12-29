@@ -512,9 +512,10 @@ export const gridStyles: CSSResult = css`
      scrolls under the head alone. A margin on what scrolls rather than a padding on the area,
      which would also apply to what is pinned and scroll the area back to its top whenever the
      head's day button or a pinned banner took focus. The card writes the height of what is pinned
-     on the area. */
-  .grid-head[data-pinned] ~ .grid-day-body *,
-  .grid-head[data-pinned='alone'] ~ .grid-allday-row * {
+     on the area, and none while nothing is. Asking the head for that as well, a sibling of what
+     scrolls, had a browser style every event anew whenever a day or an event came or went. */
+  .grid-day-body *,
+  .grid-allday-row:not([data-pinned]) * {
     scroll-margin-top: var(--calendar-card-pinned-head-height, 0px);
   }
 

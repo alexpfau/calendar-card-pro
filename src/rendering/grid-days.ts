@@ -28,6 +28,10 @@ export interface GridDaysHost extends MonthsHeldHost, LoadsHost {
 const same = (one: ReadonlyArray<unknown>, other: ReadonlyArray<unknown>): boolean =>
   one.length === other.length && one.every((each, index) => each === other[index]);
 
+/** A day's events as text, but for the place each came in at, which moves with the loads around it. */
+const saysOf = ({ events }: Types.EventsByDay): string =>
+  JSON.stringify(events, (key, value: unknown) => (key === '_arrival' ? undefined : value));
+
 /** Days as they were grouped, and what from. */
 interface Grouped {
   readonly of: ReadonlyArray<unknown>;
@@ -97,7 +101,8 @@ export class GridDays {
       const last = isSame ? this._known.get(key) : undefined;
       // A day no load has now stays as it was, as while the page that had it has moved on.
       const isKnown = this._loads.some((load) => load.first <= date && untilOf(load) > date);
-      const own = !isKnown && last ? last : { day, says: JSON.stringify(day.events) };
+      const now = !isKnown && last ? last : { day, says: saysOf(day) };
+      const own = last?.says === now.says ? last : now;
       known.set(key, own);
       return own.day;
     });

@@ -6305,7 +6305,7 @@ const contentStyles = css`
    * continuation lines, and real spaces would create the wrong break before
    * the dot. Scoped to the row placement so the list-view badge remains
    * unchanged. */
-  .time-location .event-weather .event-weather-text > span + span::before {
+  .time-location .event-weather .event-weather-text > span:not(:first-child)::before {
     content: '\\2060·\\200B';
     margin-inline-start: 4px;
     margin-inline-end: 4px;
@@ -6319,7 +6319,7 @@ const contentStyles = css`
      the gap every other separator has. Isolated, the separator is a neutral between its chips,
      which a right-to-left line orders exactly as it did before. Line breaking ignores
      isolation, so the dot still cannot start a line. Left-to-right is left as it was. */
-  .time-location .event-weather:dir(rtl) .event-weather-text > span + span::before {
+  .time-location .event-weather:dir(rtl) .event-weather-text > span:not(:first-child)::before {
     unicode-bidi: isolate;
   }
 

@@ -29,9 +29,12 @@ const COLUMNS = 5;
 /** What part of a pixel a browser rounds a width to. */
 const LAID = 64;
 
-/** How close to the last day drawn those in view may come before more are, in days, and how far those go. */
-const SPARE = 0.5;
-const MORE = 1;
+/**
+ * How close to the last day drawn a hand may bring those in view before more are, in days, and how many: a
+ * few at once, as each time the whole card is drawn.
+ */
+const SPARE = 1;
+const MORE = 3;
 
 /** What the run asks of the card. */
 export interface GridRunHost extends GridDaysHost {
@@ -95,8 +98,10 @@ export class GridRun {
   private readonly _track = new GridTrack({
     moved: (at, rests) => this._moved(at, rests),
     held: (isHeld) => {
-      if (isHeld) this._waits?.();
-      else this.fill();
+      if (isHeld) {
+        this._waits?.();
+        this._waits = this._due = null;
+      } else this.fill();
     },
   });
 
@@ -111,6 +116,10 @@ export class GridRun {
   /** The day in the grid's first column. */
   private _from = 0;
   private _onward: -1 | 1 = 1;
+  /** Where the days were last heard of. */
+  private _heard = 0;
+  /** The day to go to once those on the way are on the screen. */
+  private _due: number | null = null;
   private _room: Room | null = null;
   /** Whether what is in view is on the screen, so that the days may slide. */
   private _isOut = false;
@@ -266,14 +275,27 @@ export class GridRun {
   }
 
   private get _isResting(): boolean {
-    return !this._track.held && !this._track.glides;
+    return !this._track.held && !this._track.glides && this._due === null;
   }
 
-  /** The days to have drawn at least: those in view, and while they move the next on either side. */
+  /** The days to have drawn at least: those in view, and while they move those they come to. */
   private get _seen(): Span {
-    if (this._isResting) return [this._rests, this._rests + this._count];
+    const { _count: count } = this;
+    if (this._isResting) return [this._rests, this._rests + count];
+    const { at, held } = this._track;
+    if (!held) return this._wayTo(this._due ?? this._track.goal);
+    const [before, after] = this._onward < 0 ? [MORE, 0] : [0, MORE];
+    return [Math.floor(at) - before, Math.ceil(at) + count + after];
+  }
+
+  /** The days that come by from where they are to another. */
+  private _wayTo(day: number): Span {
     const { at } = this._track;
-    return [Math.floor(at - MORE), Math.ceil(at + this._count + MORE)];
+    return [Math.min(Math.floor(at), day), Math.max(Math.ceil(at), day) + this._count];
+  }
+
+  private _hasDrawn([from, until]: Span): boolean {
+    return this._drawn !== null && from >= this._drawn[0] && until <= this._drawn[1];
   }
 
   private _toDraw(): Span {
@@ -324,6 +346,8 @@ export class GridRun {
     this._rests = number;
     this._count = count;
     this._drawn = this._turnedTo = [number, number + count];
+    this._due = null;
+    this._heard = number;
     this._track.put(number);
   }
 
@@ -332,6 +356,7 @@ export class GridRun {
     this._count = count;
     this._drawn = this._turnedTo = [this._rests, this._rests + count];
     this._from = this._rests - 2 * count;
+    this._due = null;
     this._track.put(this._rests);
   }
 
@@ -354,6 +379,7 @@ export class GridRun {
       return;
     }
     this._track.lay(area, this._step);
+    this._setOff();
     this._veil(area);
     this._hold();
   }
@@ -433,6 +459,7 @@ export class GridRun {
    * has the days slide.
    */
   fill(): void {
+    if (this._due !== null) return;
     this._waits?.();
     this._waits = null;
     if (!this._page || !this._room || !this._isResting) return;
@@ -467,15 +494,20 @@ export class GridRun {
   /** Hears where the days are. */
   private _moved(at: number, rests: boolean): void {
     if (!this._strip) return;
-    const day = Math.round(at);
-    if (day !== this._rests) this._onward = day < this._rests ? -1 : 1;
+    if (at !== this._heard) this._onward = at < this._heard ? -1 : 1;
+    this._heard = at;
     if (rests) {
-      this._rests = day;
+      this._rests = Math.round(at);
+      if (this._due !== null) return;
+      this._hold();
       this._host.requestUpdate();
       return;
     }
+    // Where the card has them go, the way is drawn before they set off.
+    if (!this._track.held) return;
     const [from, until] = this._drawn!;
-    if (at < from + SPARE || at + this._count > until - SPARE) this._host.requestUpdate();
+    const isNear = this._onward < 0 ? at < from + SPARE : at + this._count > until - SPARE;
+    if (isNear) this._host.requestUpdate();
   }
 
   //---------------------------------------------------------------------------
@@ -491,7 +523,7 @@ export class GridRun {
    */
   turn(direction: -1 | 1): boolean {
     if (!this._strip) return false;
-    const from = this._track.glides ? this._track.goal : Math.round(this._track.at);
+    const from = this._goal;
     const { start_date: start } = this._host.config();
     let to = from + direction * this._count;
     if (typeof start === 'string' && StartDate.isWeekRelative(start)) {
@@ -503,22 +535,47 @@ export class GridRun {
     return true;
   }
 
+  /** The first day in view once the days are where they go. */
+  private get _goal(): number {
+    return this._due ?? (this._track.glides ? this._track.goal : Math.round(this._track.at));
+  }
+
+  /** Has the days go to one, at once where those on the way are drawn, and else once they are. */
   private _goTo(day: number): void {
-    const { at } = this._track;
-    this._onward = day < at ? -1 : 1;
+    this._onward = day < this._track.at ? -1 : 1;
     this._waits?.();
+    this._waits = null;
     // From farther away than is drawn beside them, what comes arrives over the last page alone.
-    const isFar = Math.abs(day - at) > 1.5 * this._count;
-    if (isFar) this._track.put(day - this._onward * this._count);
-    this._track.goTo(day);
+    if (Math.abs(day - this._track.at) > 2 * this._count) {
+      this._track.put(day - this._onward * this._count);
+    }
+    if (this._hasDrawn(this._wayTo(day))) {
+      this._due = null;
+      this._track.goTo(day);
+      return;
+    }
+    this._due = day;
     this._host.requestUpdate();
+  }
+
+  /** Sets off to the day that is due, once those on the way are on the screen. */
+  private _setOff(): void {
+    const { _due: day } = this;
+    if (day === null) return;
+    this._waits?.();
+    this._waits = afterPaint(() => {
+      this._waits = null;
+      if (this._due !== day) return;
+      this._due = null;
+      if (this._strip) this._track.goTo(day);
+    });
   }
 
   /** Back to where the card opens, where its page is that already. */
   toStart(): void {
     if (!this._strip || this._host.pageRequested() !== null) return;
     const home = this._numberOf(this._host.homeWindowStart(new Date()));
-    if (home !== this._rests || this._track.held) this._goTo(home);
+    if (home !== this._goal || this._track.held) this._goTo(home);
   }
 
   /**
@@ -529,7 +586,7 @@ export class GridRun {
   showDay(day: Date): void {
     if (!this._strip) return;
     const number = this._numberOf(day);
-    const top = this._track.glides ? this._track.goal : this._rests;
+    const top = this._goal;
     const to = Math.min(number, Math.max(top, number - this._count + 1));
     if (to !== top) this._goTo(to);
   }
@@ -569,7 +626,7 @@ export class GridRun {
     this._watched = [];
     this._days.rest();
     this._isOut = false;
-    this._strip = this._drawn = this._room = null;
+    this._strip = this._drawn = this._room = this._due = null;
     this._page = '';
     this._keys.clear();
     this._said.clear();
