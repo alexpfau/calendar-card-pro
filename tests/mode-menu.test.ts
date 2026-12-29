@@ -1322,7 +1322,7 @@ describe('who has a lane of their own', () => {
       expect(stored(kept)).toMatchObject({ 'lanes.days': true, othersLane: false });
     });
 
-    it('takes the room back once everybody is checked again, and keeps offering the choice', async () => {
+    it('takes the room back once everybody is checked again, and keeps the lanes off until asked', async () => {
       const kept = raw();
       const card = await mount(kept, { width: 600 });
       await open(card);
@@ -1337,7 +1337,15 @@ describe('who has a lane of their own', () => {
       await settle(card);
       await open(card);
       expect(line(card)).toBe('Separate Lanes 6 of 6');
-      expect(stored(kept)).toEqual({ 'lanes.days': true });
+      // Lanes that lost their room stay off: leaving people out again makes the room, and only the
+      // switch turns them back on.
+      expect(stored(kept)).toBeUndefined();
+      await press(card, '.lanes-choice');
+      for (const at of [5, 4, 3]) await check(card, at);
+      expect([label(card), lanesSwitch(card), heads(card)]).toEqual(['4 Days', 'off', 0]);
+      await press(card, '[data-switch="lanes"]');
+      // Three of their own and the others'.
+      expect([label(card), heads(card)]).toEqual(['2 Days · Lanes', 4]);
     });
 
     it('is reached and pressed from the keyboard', async () => {
