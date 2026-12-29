@@ -11,6 +11,7 @@
 
 import { glide, keepNotch, notchOf } from './glide';
 import { LANDING, Landing, type Way, landsOn } from './landing';
+import { OneWay } from './one-way';
 import { watchFingers } from '../utils/fingers';
 
 /** How far off a place, in pixels, still counts as on it: a browser may hold a scroll to its own. */
@@ -40,6 +41,7 @@ export interface GridTrackHost {
 export class GridTrack {
   private _area: HTMLElement | null = null;
   private _listens = new AbortController();
+  private _oneWay: OneWay | null = null;
   /** How wide a day is, with the room before it. */
   private _step = 0;
   /** The day the track was put on, or is on its way to. */
@@ -176,6 +178,7 @@ export class GridTrack {
   private _bind(area: HTMLElement): void {
     this.leave();
     this._area = area;
+    const oneWay = (this._oneWay = new OneWay(area));
     const { signal } = this._listens;
     area.addEventListener('scroll', this._scrolled, { passive: true, signal });
     area.addEventListener('wheel', this._wheel, { passive: false, signal });
@@ -192,6 +195,7 @@ export class GridTrack {
         this._scrolls = true;
         this._catch();
       }
+      oneWay.finger(down);
       this._touched = down;
       this._landing.finger(down);
       this._host.held(down);
@@ -204,13 +208,15 @@ export class GridTrack {
     this._landing.leave();
     this._listens.abort();
     this._listens = new AbortController();
-    this._area = null;
+    this._oneWay?.free();
+    this._area = this._oneWay = null;
     this._touched = this._scrolls = false;
     this._step = 0;
   }
 
   private readonly _scrolled = (ev: Event): void => {
     if (ev.target !== this._area || this._step === 0) return;
+    this._oneWay?.scrolled();
     if (this._ends) {
       this._host.moved(this.at, false);
       return;
