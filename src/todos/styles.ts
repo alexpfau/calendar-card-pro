@@ -3960,8 +3960,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       font-size: var(--todo-sb-meta-size);
     }
 
-    /* The row: a choice's avatar over its name, 54px wide at least and 68px at most, past which a name
-       is cut short, so a few spread out and more scroll, as the calendar filter's chips do (rendering/chip-strip.ts):
+    /* The row: a choice's avatar over its name and number, 48px wide at least and 78px at most, past
+       which a name is cut short, so a few spread out and more scroll, as the calendar filter's chips do (rendering/chip-strip.ts):
        no scrollbar, a 16px fade on a side with more. The page keeps its place as the row's end is
        reached. */
     .todo-sb-switcher {
@@ -4015,11 +4015,11 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       align-items: center;
       gap: 3px;
       box-sizing: border-box;
-      min-inline-size: 54px;
-      max-inline-size: 68px;
+      min-inline-size: 48px;
+      max-inline-size: 78px;
       min-block-size: 44px;
       margin: 0;
-      padding: 6px 2px 2px;
+      padding: 6px 4px 2px;
       border: 0;
       border-radius: 10px;
       background: none;
@@ -4059,19 +4059,55 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       fill: currentColor;
     }
 
-    /* The one shown is ringed in its color, a hair off its avatar. */
+    /* The one shown is marked by one line on its avatar's edge, nothing between them, in its color
+       mixed halfway to the text color: a yellow on a light card and a black on a dark one still show
+       it, and a disc filled in the same color stands off it (backlog item 1039). A color with almost
+       no hue weighs less in the mix, as in a list's name (--todo-heading-ink). Where the browser
+       cannot mix, the text color. */
     .todo-sb-choice[aria-pressed='true'] > .todo-sb-choice-face::after {
       content: '';
       position: absolute;
-      inset: -3px;
-      border: 2px solid
-        color-mix(in srgb, var(--calendar-card-todo-ring, var(--todo-chosen-ink)) 80%, currentColor);
+      inset: -1px;
+      border: 2px solid var(--primary-text-color);
       border-radius: 50%;
       pointer-events: none;
     }
 
+    @supports (color: color-mix(in oklab, red, blue)) {
+      .todo-sb-choice[aria-pressed='true'] > .todo-sb-choice-face::after {
+        border-color: color-mix(
+          in oklab,
+          var(--calendar-card-todo-ring, var(--todo-chosen-ink)) 50%,
+          var(--primary-text-color)
+        );
+      }
+    }
+
+    @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      .todo-sb-choice[aria-pressed='true'] > .todo-sb-choice-face::after {
+        border-color: oklab(
+          from
+            color-mix(
+              in oklab,
+              oklch(
+                  from var(--calendar-card-todo-ring, var(--todo-chosen-ink)) l c h /
+                    calc(alpha * clamp(0.45, c * 20, 1))
+                )
+                50%,
+              var(--primary-text-color)
+            )
+            l calc(a * 1.2) calc(b * 1.2) / 1
+        );
+      }
+    }
+
     /* Another is shown alone: grayed out, on a disc that still stands off a dark card. */
-    .todo-sb-choice-off > .todo-sb-choice-face {
+    .todo-sb-choice-off > .todo-sb-choice-face::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
       background: rgba(127, 127, 127, 0.24);
     }
 
@@ -4081,58 +4117,18 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     .todo-sb-choice-off > .todo-sb-choice-face > .todo-icon {
+      position: relative;
       opacity: 0.6;
     }
 
-    .todo-sb-choice-name {
-      max-inline-size: 100%;
-      overflow: hidden;
-      color: var(--todo-sb-meta-color, var(--secondary-text-color));
-      font-size: var(--todo-sb-meta-size);
-      line-height: 1.25;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .todo-sb-choice[aria-pressed='true'] > .todo-sb-choice-name {
-      color: var(--primary-text-color);
-      font-weight: 600;
-    }
-
-    /* The open to-dos, as large as the count beside Today, on the card's own ground whatever the
-       avatar's color. Amber is the overdue dot's alone, ◧'s own (--todo-dot-ink). */
-    .todo-sb-choice-count {
+    /* The overdue dot, as large as ◧'s and in its ink (--todo-dot-ink), on the avatar's corner. */
+    .todo-sb-choice-overdue {
       position: absolute;
       z-index: 1;
-      inset-block-start: -4px;
-      inset-inline-end: -6px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      box-sizing: border-box;
-      min-inline-size: 15px;
-      block-size: 15px;
-      padding-inline: 4px;
-      border-radius: 8px;
-      background: var(--card-background-color, #fff);
-      box-shadow: 0 0 0 1px rgba(127, 127, 127, 0.35);
-      color: var(--primary-text-color);
-      font-size: calc(var(--todo-sb-tab-size) * 0.75);
-      font-weight: 400;
-      font-variant-numeric: tabular-nums;
-      line-height: 1;
-      white-space: nowrap;
-    }
-
-    .todo-sb-choice-off .todo-sb-choice-count {
-      color: var(--secondary-text-color);
-    }
-
-    .todo-sb-choice-overdue {
-      flex: none;
-      inline-size: 6px;
-      block-size: 6px;
+      inset-block-start: -1px;
+      inset-inline-end: -1px;
+      inline-size: 8px;
+      block-size: 8px;
       border-radius: 50%;
       background: var(--calendar-card-todo-overdue, var(--todo-dot-ink));
     }
@@ -4141,6 +4137,75 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        and amber is left to the one shown, or to all of them under All. */
     .todo-sb-choice-off .todo-sb-choice-overdue {
       background: var(--secondary-text-color);
+    }
+
+    /* The 2px around the dot are cut out of what it stands on, the avatar, its line and its gray
+       disc, rather than painted in the card's background as ◧'s are: what is behind shows through,
+       so the gap is right on the sidebar's tint, a see-through card and a hovered or pressed avatar
+       alike. The dot's middle is 3px in from the avatar's corner on both sides, and the line's box
+       begins a pixel further out. A browser that cannot tell which side the dot is on draws none. */
+    @supports selector(:dir(rtl)) {
+      .todo-sb-choice-late {
+        --todo-choice-dot: calc(100% - 3px);
+        --todo-choice-line-dot: calc(100% - 4px);
+      }
+
+      .todo-sb-choice-late:dir(rtl) {
+        --todo-choice-dot: 3px;
+        --todo-choice-line-dot: 4px;
+      }
+
+      .todo-sb-choice-late > .ccp-avatar,
+      .todo-sb-choice-late::before {
+        --todo-choice-cut: radial-gradient(
+          circle at var(--todo-choice-dot) 3px,
+          transparent 5.75px,
+          #000 6.25px
+        );
+        -webkit-mask-image: var(--todo-choice-cut);
+        mask-image: var(--todo-choice-cut);
+      }
+
+      .todo-sb-choice[aria-pressed='true'] > .todo-sb-choice-late::after {
+        --todo-choice-cut: radial-gradient(
+          circle at var(--todo-choice-line-dot) 4px,
+          transparent 5.75px,
+          #000 6.25px
+        );
+        -webkit-mask-image: var(--todo-choice-cut);
+        mask-image: var(--todo-choice-cut);
+      }
+    }
+
+    /* Its name and, beside it, its open to-dos, as Today's stand beside Today: smaller, in regular
+       weight and gray. A name with no room is cut short, never the number. */
+    .todo-sb-choice-label {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 4px;
+      max-inline-size: 100%;
+      color: var(--todo-sb-meta-color, var(--secondary-text-color));
+      font-size: var(--todo-sb-meta-size);
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+
+    .todo-sb-choice-name {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .todo-sb-choice[aria-pressed='true'] .todo-sb-choice-name {
+      color: var(--primary-text-color);
+      font-weight: 600;
+    }
+
+    .todo-sb-choice-count {
+      flex: none;
+      font-size: calc(var(--todo-sb-tab-size) * 0.75);
+      font-variant-numeric: tabular-nums;
     }
 
     @media (hover: hover) {
@@ -4156,12 +4221,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .todo-sb-choice:focus-visible {
       outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: -2px;
-    }
-
-    @supports not (color: color-mix(in srgb, red, blue)) {
-      .todo-sb-choice[aria-pressed='true'] > .todo-sb-choice-face::after {
-        border-color: var(--calendar-card-todo-ring, currentColor);
-      }
     }
 
     /* The scroller fills what the mode control leaves; its gutter is kept, so a scrollbar coming
@@ -7570,8 +7629,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     @media (forced-colors: active) {
-      /* Forced colors drop the grays: the one shown keeps a solid ring, the others a dashed edge and
-         a grayed name; and a fade would cut the row with nothing to say why, so it goes. */
+      /* Forced colors drop the grays: the one shown keeps a solid line, the others a dashed edge and
+         a grayed name and number; and a fade would cut the row with nothing to say why, so it goes. */
       .todo-sb-switcher[data-left],
       .todo-sb-switcher[data-right] {
         -webkit-mask-image: none;
@@ -7587,18 +7646,16 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         outline: 1px dashed GrayText;
       }
 
-      .todo-sb-choice-off > .todo-sb-choice-name {
+      .todo-sb-choice-off > .todo-sb-choice-label {
         color: GrayText;
+      }
+
+      .todo-sb-choice[aria-pressed='true'] > .todo-sb-choice-face {
+        outline: none;
       }
 
       .todo-sb-choice[aria-pressed='true'] > .todo-sb-choice-face::after {
         border-color: Highlight;
-      }
-
-      .todo-sb-choice-count {
-        border: 1px solid ButtonText;
-        background: ButtonFace;
-        color: ButtonText;
       }
 
       [data-pinned] > .todo-sb-tile::before,
@@ -7611,6 +7668,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .todo-sb-choice-overdue,
       .todo-sb-choice-off .todo-sb-choice-overdue {
         background: ButtonText;
+        box-shadow: 0 0 0 2px Canvas;
         forced-color-adjust: none;
       }
 

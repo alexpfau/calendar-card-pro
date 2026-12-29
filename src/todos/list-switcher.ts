@@ -6,9 +6,9 @@
  *
  * Each avatar follows the block's header: its profile's avatar, unless the header draws none or
  * other blocks of the same profile would repeat it, when the list's own label or its initials stand
- * in. Its badge counts the open to-dos as the header does, with the overdue dot ahead of the number
- * where any is overdue, grayed out with its avatar. The row scrolls as the calendar filter's chips
- * do (`TodoKit.strip`).
+ * in. Its number counts the open to-dos as the header does and stands beside its name, as Today's
+ * does in its tab; the overdue dot stands on the avatar, as on ◧, where any is overdue (backlog item
+ * 1039). Both gray out with it. The row scrolls as the calendar filter's chips do (`TodoKit.strip`).
  */
 
 import type { TemplateResult } from 'lit';
@@ -26,7 +26,7 @@ import type { ChipStrip } from '../rendering/chip-strip';
 /** The class of each choice in the row, which its strip scrolls by. */
 export const SWITCHER_ITEM = 'todo-sb-choice';
 
-/** How far a choice brought into view stays from the row's edge: past its fade, with its ring. */
+/** How far a choice brought into view stays from the row's edge: past its fade. */
 const REVEAL_MARGIN = 20;
 
 /** One block the switcher can show alone. */
@@ -163,7 +163,7 @@ export function renderSwitcher(
       @click=${(ev: MouseEvent) =>
         choose(item && !pressed ? item.key : undefined, ev.currentTarget as HTMLElement)}
     >
-      <span class="todo-sb-choice-face"
+      <span class=${`todo-sb-choice-face${item?.overdue ? ' todo-sb-choice-late' : ''}`}
         >${
           item
             ? item.avatar &&
@@ -174,14 +174,14 @@ export function renderSwitcher(
             : html`<svg class="todo-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <path d=${ICON_ALL}></path>
               </svg>`
-        }${
+        }${item?.overdue ? html`<span class="todo-sb-choice-overdue"></span>` : nothing}</span
+      ><span class="todo-sb-choice-label"
+        ><span class="todo-sb-choice-name" dir="auto">${item?.name ?? s.all}</span>${
           item && (item.count || item.partial)
-            ? html`<span class="todo-sb-choice-count" aria-hidden="true"
-                >${item.overdue ? html`<span class="todo-sb-choice-overdue"></span>` : nothing}${total}</span
-              >`
+            ? html`<span class="todo-sb-choice-count" aria-hidden="true">${total}</span>`
             : nothing
         }</span
-      ><span class="todo-sb-choice-name" dir="auto">${item?.name ?? s.all}</span>
+      >
     </button>`;
   };
   // `scrolls` is what `syncStripEdges` marks the sides of, as on the filter's chips.

@@ -678,8 +678,8 @@ todos:
 ```
 
 - **All** comes first and shows every list, as the sidebar does without the row. Each list follows
-  with its profile's avatar, its name and its number of open to-dos, with an orange dot ahead of the
-  number where any is overdue.
+  with its profile's avatar and, under it, its name and its number of open to-dos. An orange dot on the
+  avatar says that something is overdue.
 - **Press an avatar** to see that list alone, with every to-do in it; a long list scrolls. The
   other avatars gray out, their dots with them, and the list's title makes way for to-dos: its **+** moves up beside
   **Today** and **Lists**. Press the avatar again, or **All**, to bring every list back.

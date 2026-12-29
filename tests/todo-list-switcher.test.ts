@@ -295,12 +295,9 @@ describe('the List Switcher', () => {
     expect(offered(card)).toEqual(['all', LIST.groceries, LIST.anna, LIST.garden]);
     expect(pressed(card)).toEqual(['all']);
     expect($$(card, '.todo-sb-choice-off')).toEqual([]);
-    expect($$(card, '.todo-sb-choice').map((each) => text(each.lastElementChild))).toEqual([
-      'All',
-      'Groceries',
-      'Anna',
-      'Garden',
-    ]);
+    expect(
+      $$(card, '.todo-sb-choice').map((each) => text(each.querySelector('.todo-sb-choice-name'))),
+    ).toEqual(['All', 'Groceries', 'Anna', 'Garden']);
     expect(
       $$(card, '.todo-sb-choice').map((each) => text(each.querySelector('.todo-sb-choice-count'))),
     ).toEqual([undefined, '20', '3', '1']);
@@ -314,6 +311,21 @@ describe('the List Switcher', () => {
     expect(blocks(card)).toEqual([LIST.groceries, LIST.anna, LIST.garden]);
     expect($$(card, '.todo-sb-scroll > .todo-sb-block > .todo-sb-head')).toHaveLength(3);
     expect($(card, '.todo-sb-top .todo-add-to')).toBeNull();
+  });
+
+  it('stands the number beside the name and the dot alone on the avatar, both unspoken', async () => {
+    const card = await mount();
+    const anna = $(card, `[data-choice="${LIST.anna}"]`)!;
+    const count = anna.querySelector('.todo-sb-choice-count')!;
+    // Told by the choice's own name instead, the overdue ones among them.
+    expect(count.previousElementSibling).toBe(anna.querySelector('.todo-sb-choice-name'));
+    expect(count.getAttribute('aria-hidden')).toBe('true');
+    expect(count.childElementCount).toBe(0);
+    const dot = anna.querySelector('.todo-sb-choice-overdue')!;
+    expect(dot.parentElement).toBe(anna.querySelector('.todo-sb-choice-face'));
+    expect(text(dot)).toBe('');
+    // Only an avatar with a dot has room cut out for one.
+    expect($$(card, '.todo-sb-choice-late').map((each) => each.parentElement)).toEqual([anna]);
   });
 
   it('shows one list alone, every to-do in it, its title gone and its + beside the tabs', async () => {
@@ -697,6 +709,81 @@ describe('the List Switcher', () => {
     });
     expect($(card, '.todo-sb-switcher')).toBeNull();
     expect(blocks(card)).toEqual([LIST.groceries]);
+  });
+});
+
+describe('how the avatars are marked (backlog item 1039)', () => {
+  const sheet = declarations(todoStyles(css).cssText);
+  const of = (selector: string) => sheet.filter((each) => each.selectors.includes(selector));
+  const plain = (selector: string) =>
+    Object.fromEntries(
+      of(selector)
+        .filter((each) => !each.at.length)
+        .map((each) => [each.property, each.value]),
+    );
+  const LINE = ".todo-sb-choice[aria-pressed='true'] > .todo-sb-choice-face::after";
+
+  it('draws the one shown one line that starts on its avatar, with no gap', () => {
+    const line = plain(LINE);
+    const width = Number(/^(\d+)px solid /.exec(line.border)![1]);
+    const out = Number(/^-(\d+)px$/.exec(line.inset)![1]);
+    expect(width).toBeGreaterThan(out);
+    // Each browser mixes the text color in, or draws that alone: never the list's color bare.
+    expect(line.border).toContain('var(--primary-text-color)');
+    const mixes = of(LINE).filter(
+      (each) => each.property === 'border-color' && !each.at.join().includes('forced-colors'),
+    );
+    expect(mixes.map((each) => each.at.join())).toEqual([
+      expect.stringContaining('color-mix(in oklab'),
+      expect.stringContaining('oklch(from red'),
+    ]);
+    for (const each of mixes) expect(each.value).toContain('var(--primary-text-color)');
+  });
+
+  it('draws nothing behind or around a number, in high contrast neither', () => {
+    const boxed = /^(background|border|box-shadow|outline)/;
+    const counts = sheet.filter((each) =>
+      each.selectors.some((selector) => selector.endsWith('.todo-sb-choice-count')),
+    );
+    expect(counts.length).toBeGreaterThan(0);
+    expect(counts.filter((each) => boxed.test(each.property))).toEqual([]);
+  });
+
+  it('cuts a long name short, never its number', () => {
+    expect(plain('.todo-sb-choice-count').flex).toBe('none');
+    expect(plain('.todo-sb-choice-name')).toMatchObject({
+      'min-inline-size': '0',
+      overflow: 'hidden',
+      'text-overflow': 'ellipsis',
+    });
+  });
+
+  it('cuts the dot’s room out of what is under it, on the side the dot stands', () => {
+    const cut = sheet.filter((each) => each.property === '--todo-choice-cut');
+    expect(cut.map((each) => each.selectors)).toEqual([
+      ['.todo-sb-choice-late > .ccp-avatar', '.todo-sb-choice-late::before'],
+      [".todo-sb-choice[aria-pressed='true'] > .todo-sb-choice-late::after"],
+    ]);
+    // Only where the browser can tell the side: a bite from the other one would be worse than none.
+    for (const each of sheet.filter((one) => one.value.includes('--todo-choice-cut'))) {
+      expect(each.at).toEqual(['@supports selector(:dir(rtl))']);
+    }
+    // The dot's middle, from the corner of the avatar and of the line's box.
+    const dot = plain('.todo-sb-choice-overdue');
+    const px = (value: string) => Number.parseFloat(value);
+    const middle = px(dot['inset-inline-end']) + px(dot['inline-size']) / 2;
+    const line = middle - px(plain(LINE).inset);
+    const side = (selector: string) =>
+      of(selector)
+        .filter((each) => each.property.endsWith('-dot'))
+        .map((each) => each.value);
+    expect(side('.todo-sb-choice-late')).toEqual([
+      `calc(100% - ${middle}px)`,
+      `calc(100% - ${line}px)`,
+    ]);
+    expect(side('.todo-sb-choice-late:dir(rtl)')).toEqual([`${middle}px`, `${line}px`]);
+    expect(cut[0].value).toContain(`circle at var(--todo-choice-dot) ${middle}px`);
+    expect(cut[1].value).toContain(`circle at var(--todo-choice-line-dot) ${line}px`);
   });
 });
 
