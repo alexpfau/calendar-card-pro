@@ -393,6 +393,14 @@ describe('a phone', () => {
     expect(card._pages.pageRequested).toBe('2026-06-21');
   });
 
+  it('has a Summary fill its height and go on', async () => {
+    widen(390);
+    size.row = 0;
+    const card = await mount({ days_to_show: 3, agenda: { mode: 'summary' } });
+    expect(runs(card)).toBe(true);
+    expect(Object.keys(inView(card)).length).toBeGreaterThan(5);
+  });
+
   it('is told as the window becomes one, and as it is none any more', async () => {
     const card = await mount();
     expect(runs(card)).toBe(true);

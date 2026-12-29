@@ -290,10 +290,10 @@ export class DaysRun {
 
   /**
    * Whether the days scroll on: in a height the card is given, unless its limits count from a page's first
-   * day. On a phone they end with the page, which hands a finger on to the dashboard, but at full size.
+   * day. On a phone List's end with the page, which hands a finger on to the dashboard, but at full size.
    */
   get runs(): boolean {
-    return this._may && (!isPhone() || this._host.drawnFullSize());
+    return this._may && (this._areLines || !isPhone() || this._host.drawnFullSize());
   }
 
   /** The same, whatever the screen is. */
@@ -934,13 +934,13 @@ export class DaysRun {
   }
 
   /**
-   * Has the card drawn as its window becomes a phone's or stops being one, which its days end on.
+   * Has the card drawn as its window becomes a phone's or stops being one, which a List's days end on.
    *
    * @param isDrawn - Whether the card draws its calendar now
    */
   watchScreen(isDrawn: boolean): void {
     // A draw asked for before the card left the page is still finished after.
-    const hears = isDrawn && this._host.isConnected() && this._may;
+    const hears = isDrawn && this._host.isConnected() && this._may && !this._areLines;
     if (hears) this._unwatch ??= onPhoneChange(() => this._host.requestUpdate());
     else this._stopWatch();
   }

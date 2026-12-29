@@ -673,8 +673,9 @@ In a height it is given a List or a Summary fills it with days and scrolls on wi
 keeps its pages: with `off`, without a set height, in lanes, and with what counts from a page's first day
 (`DaysRun.runs`, `_isLimited`). A compact limit on the days counts even where a page has no more of them, as every load
 would be cut to it. A `card_max_height` is no set height: the card would always be as tall as it.
-On a phone (`isPhone`) both keep pages as well, but at full size: a list without an end would keep every finger from the
-dashboard around it, and a page's end hands it on. ‹ and › lead on from there as on any page (`page-steps.ts`).
+On a phone (`isPhone`) a List keeps pages as well, but at full size: a list without an end would keep every finger from the
+dashboard around it, and a page's end hands it on. ‹ and › lead on from there as on any page (`page-steps.ts`). A Summary
+goes on there too, as its few days would leave most of a high card empty.
 
 **One draws the list.** Column List has it while its columns stand or have the room (`ListColumnsController.columnsStand`),
 and else the days one under another, whose width goes on being judged for columns (`_yield`).

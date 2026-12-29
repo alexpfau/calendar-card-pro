@@ -91,8 +91,8 @@ In the visual editor it is **After These Days**, right under **Days To Show** on
   has one.
 - **‹, › and a swipe** go on from what is in view, so no day is skipped. **Today** comes back. A List or a Summary without
   the toolbar shows a small **Today** button once you have scrolled away.
-- **On a phone** a List and a Summary end at the last of their `days_to_show`, and then the page scrolls. ‹ and › lead
-  further. At full size they go on.
+- **On a phone** a List ends at the last of its `days_to_show`, and then the page scrolls. ‹ and › lead
+  further, and at full size it goes on. A Summary goes on there as anywhere.
 
 It may differ by layout or mode, and the nearest line wins:
 
