@@ -620,8 +620,9 @@ export class GapMotion {
     const names = track.querySelector<HTMLElement>(':scope > .year-dates');
     const [on, within] = [boxOf(area), boxOf(track)];
     const port: Box = {
-      left: Math.max(on.left, within.left),
-      right: Math.min(on.right, within.right),
+      // A name may hang out of its list at the side, as today's month does.
+      left: sideways ? Math.max(on.left, within.left) : on.left,
+      right: sideways ? Math.min(on.right, within.right) : on.right,
       top: Math.max(on.top, within.top, names ? boxOf(names).bottom : 0),
       bottom: Math.min(on.bottom, within.bottom),
     };
@@ -711,13 +712,20 @@ export class GapMotion {
    *
    * @param card - The card
    * @param parts - The parts
-   * @param port - What the copies are seen through, which stands still, or undefined for the whole card
+   * @param seen - What the copies are seen through, which stands still, or undefined for the whole card
    * @returns What moves them as one, or null without any
    */
-  private _copy(card: HTMLElement, parts: readonly HTMLElement[], port?: Box): HTMLElement | null {
+  private _copy(card: HTMLElement, parts: readonly HTMLElement[], seen?: Box): HTMLElement | null {
     if (!parts.length) return null;
     const on = card.getBoundingClientRect();
     const origin = { left: on.left + card.clientLeft, top: on.top + card.clientTop };
+    // By whole pixels from the card, or what it holds would be drawn a pixel off its original.
+    const port = seen && {
+      left: origin.left + Math.floor(seen.left - origin.left),
+      top: origin.top + Math.floor(seen.top - origin.top),
+      right: origin.left + Math.ceil(seen.right - origin.left),
+      bottom: origin.top + Math.ceil(seen.bottom - origin.top),
+    };
     const put = (what: HTMLElement, box: Box, from: Pick<Box, 'left' | 'top'>) =>
       Object.assign(what.style, {
         position: 'absolute',
@@ -786,7 +794,19 @@ export class GapMotion {
       const parent = part.parentElement!;
       Object.assign(copy.style, { margin: '0', boxSizing: 'border-box' });
       put(copy, part.getBoundingClientRect(), parent.getBoundingClientRect());
-      shellOf(parent).append(copy);
+      const shell = shellOf(parent);
+      // What the stylesheet says of the first, the last or the one after another holds as it did.
+      const beside = (each: Element | null) => {
+        const still = each?.cloneNode(false) as HTMLElement | undefined;
+        still?.removeAttribute('id');
+        if (still) still.style.display = 'none';
+        return still ?? '';
+      };
+      const next = part.nextElementSibling as HTMLElement | null;
+      const previous = part.previousElementSibling as HTMLElement | null;
+      if (!parts.includes(previous!)) shell.append(beside(previous));
+      shell.append(copy);
+      if (!parts.includes(next!)) shell.append(beside(next));
       this._owed.push(...finish(part, copy));
     }
     return mover;
