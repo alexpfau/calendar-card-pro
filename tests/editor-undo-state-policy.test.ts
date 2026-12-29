@@ -209,6 +209,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // The editor's own width, which draws its narrow layout, and the observer reading it.
     '_narrow',
     '_widthObserver',
+    // Stops hearing of the window become a phone's, by which the table of widths is drawn.
+    '_stopPhone',
     // What the preview's card shows, read off the card itself, and what follows it.
     '_previewReading',
     '_previewObservers',
