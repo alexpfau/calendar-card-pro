@@ -573,7 +573,7 @@ export class ListRun {
   private _partingOf(at: number): string {
     const { days } = this._known!;
     const day = days[at];
-    const start = this._startDays.get(dayKey(day));
+    const start = this._openers.get(dayKey(day));
     const before = days[at - 1];
     const from = start ?? (before && new Date(before.timestamp));
     if (!from) return '';
@@ -600,6 +600,78 @@ export class ListRun {
         return day ? [[dayKey(day), Paging.pageStart(date)] as const] : [];
       }),
     );
+  }
+
+  /** The first days of a month that a reader has gone back from, to the month before. */
+  private _passed: ReadonlySet<string> = new Set();
+
+  /**
+   * The days that have what a List's first day has above them: those of {@link _startDays}, unless a month
+   * begins on one and the columns in view start before it. The heading names the month before by then, so
+   * that day names its own, as it does where the card opens on another day.
+   */
+  private get _openers(): ReadonlyMap<string, Date> {
+    if (this._passed.size === 0) return this._startDays;
+    return new Map([...this._startDays].filter(([key]) => !this._passed.has(key)));
+  }
+
+  /** Notes those the columns in view are before by now, and fills the columns from one that changes anew. */
+  private _notePassed(): void {
+    const { days } = this._known!;
+    const first = this.placeAt(Math.min(this._high, Math.max(this._low, this._top)))?.day;
+    const isPassed = (key: string): boolean => {
+      const before = days[this._at.get(key)! - 1] as Types.EventsByDay | undefined;
+      return (
+        first !== undefined &&
+        first < key &&
+        before !== undefined &&
+        dayKey(before).slice(0, 7) !== key.slice(0, 7)
+      );
+    };
+    const was = this._passed;
+    this._passed = new Set([...this._startDays.keys()].filter(isPassed));
+    const changed = [...this._startDays.keys()].filter((key) => was.has(key) !== isPassed(key));
+    // A name more or less over a day takes or gives room in its column.
+    for (const key of changed) this._heights.get(key)?.read.clear();
+    const from = [...this._columns].flatMap(([number, { parts }]) =>
+      changed.includes(parts[0]?.key) && parts[0].from === 0 && number > this._low ? [number] : [],
+    );
+    if (from.length === 0) return;
+    const cut = Math.min(...from);
+    const key = this._columns.get(cut)!.parts[0].key;
+    const left = this._left;
+    this._left = null;
+    if (!was.has(key)) {
+      this._left = { key, room: this._inner, columns: this._columnsFrom(cut) };
+    }
+    this._cutFrom(cut);
+    // Back there the columns are as they were left, as far as they hold what they did.
+    if (!was.has(key) || left?.key !== key || left.room !== this._inner) return;
+    left.columns.forEach((column, at) => this._columns.set(cut + at, column));
+    this._high = cut + left.columns.length - 1;
+    this._cutFrom(this._changesFrom(cut));
+  }
+
+  /** The columns from a day on as a reader left them there, going back to the month before. */
+  private _left: {
+    readonly key: string;
+    readonly room: number;
+    readonly columns: readonly Column[];
+  } | null = null;
+
+  private _columnsFrom(first: number): Column[] {
+    return [...this._columns]
+      .filter(([number]) => number >= first)
+      .sort(([one], [other]) => one - other)
+      .map(([, column]) => column);
+  }
+
+  /** Forgets the columns from one on. */
+  private _cutFrom(first: number): void {
+    for (const number of [...this._columns.keys()]) {
+      if (number >= first) this._columns.delete(number);
+    }
+    this._high = Math.min(this._high, first - 1);
   }
 
   /** Fills the columns up to two numbers, as far as the days go. */
@@ -779,6 +851,7 @@ export class ListRun {
     const until = from + inView + 1 + 2 * beyond;
     this._from = from;
     this._until = until;
+    this._notePassed();
     this._fill(from, until - 1);
     const known = this._known!;
     const seen = (note: EdgeNote | undefined) =>
@@ -807,7 +880,7 @@ export class ListRun {
       days: known.days.slice(start, last + 1),
       run: {
         from: numbers[0] ?? from,
-        starts: this._startDays,
+        starts: this._openers,
         ...(before && { before }),
         ...(after && { after }),
       },
