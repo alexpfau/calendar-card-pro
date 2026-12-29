@@ -766,8 +766,9 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
 
 /**
  * The ring a profile's color draws on its avatar wherever profiles are listed (DESIGN A42 and A46,
- * backlog item 868): the editor's Profiles block, All Calendars & Lists and a profile's page, and
- * the filter's menu. Only the card and the editor import it, so `todos.js` carries none of it.
+ * backlog item 868): the editor's Profiles block, All Calendars & Lists and a profile's page, the
+ * filter's menu, a lane's head and the to-do surfaces, which render in the card's root. Only the
+ * card and the editor import it, so `todos.js` carries none of it.
  *
  * One 1px line in the profile's color, drawn above what the circle holds, and nothing else: a
  * picture, letters, an icon and an emoji fill the circle alike, so every avatar keeps one

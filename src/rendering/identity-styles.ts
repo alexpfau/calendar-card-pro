@@ -19,9 +19,19 @@ import * as Helpers from '../utils/helpers';
  */
 const MENU_FACE_RINGS = avatarRingStyles(css, unsafeCSS('.legend-menu-face'));
 
+/**
+ * The same ring on a lane's head, the mode menu's lanes included, where a picture otherwise says
+ * nothing of its profile's color, and on every avatar the to-do surfaces draw, which render in the
+ * card's own root. The filter's chips, filled in the color already, take none.
+ */
+const LANE_RINGS = avatarRingStyles(css, unsafeCSS('.lane-label'));
+const TODO_RINGS = avatarRingStyles(css, unsafeCSS('.todo-surface'));
+
 export const identityStyles: CSSResult = css`
   ${avatarStyles(css)}
   ${MENU_FACE_RINGS}
+  ${LANE_RINGS}
+  ${TODO_RINGS}
 
   /* A tag: a label's words in a neutral gray tag, the text color mixed 9% into nothing behind the
      text color, smaller and medium weight. Compact lines and Grid inherit their smaller text. */
