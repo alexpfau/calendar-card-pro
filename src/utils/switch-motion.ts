@@ -15,7 +15,7 @@ const wantsLess = (): boolean =>
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
 /** Whether nothing moves: less motion is asked for, or the browser animates nothing. */
-const staysStill = (element: HTMLElement): boolean =>
+export const staysStill = (element: HTMLElement): boolean =>
   typeof element.animate !== 'function' || wantsLess();
 
 /**
