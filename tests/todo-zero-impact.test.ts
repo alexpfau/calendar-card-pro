@@ -466,6 +466,11 @@
  * place of the line that said they appear once a month's rule is drawn, while the rule's own two rows
  * lost Summary's default, which is Agenda's now; `editor-activity` watches the size of two controls
  * more; and `editor-search` has the two new rows and the month's name under its new words.
+ *
+ * Grid's days that slide (backlog item 1051) were taken on purpose. Every card's record changed in the
+ * stylesheet's fingerprint, and in `grid`, `detached-and-reattached` and `overlay-open` each draw reads the
+ * first weekday once more, as Grid asks whether its days may slide. None of them does here: happy-dom gives
+ * the days no width.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

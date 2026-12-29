@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 262751 a2ab98829306fcd0
+      #adopted 264249 5a6dfeae9d624dcb
       #adopted 17552 71356c3598c16448
       #comment ""
       #text "\n    "
@@ -2516,7 +2516,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 262751 a2ab98829306fcd0
+      #adopted 264249 5a6dfeae9d624dcb
       #adopted 17552 71356c3598c16448
       #comment ""
       #text "\n    "
@@ -4461,8 +4461,8 @@ todos: policy and lock: dom 1, activity 1
     "connection.connected": 3,
     "connection.subscribeMessage": 13,
     "language": 69,
-    "locale": 171,
-    "locale.first_weekday": 117,
+    "locale": 174,
+    "locale.first_weekday": 120,
     "locale.language": 1,
     "locale.time_format": 51,
     "locale.time_zone": 2,

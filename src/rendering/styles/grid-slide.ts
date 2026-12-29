@@ -26,8 +26,7 @@ export const gridSlideStyles: CSSResult = css`
   }
 
   @media (any-pointer: coarse) {
-    ha-card.days-slide .content-container,
-    ha-card.days-slide .content-container:hover {
+    ha-card.days-slide .content-container {
       overflow-x: auto;
       scrollbar-width: none;
     }
