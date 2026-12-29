@@ -238,7 +238,8 @@ describe('the bar', () => {
   });
 
   it('says what Day takes for a lane where no line does, and names no one value on Reset', async () => {
-    const editor = await on(card({ lanes: true }), LANE);
+    const toolbar = { show: true };
+    const editor = await on(card({ lanes: true }, { toolbar }), LANE);
     expect(factsOf(editor, LANE)).toEqual(['Day Default: 64px']);
     await press(editor, focus('mode:day'));
     expect(text($(editor, setting(LANE)))).toContain('64px');

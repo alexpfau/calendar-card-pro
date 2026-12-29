@@ -1518,6 +1518,7 @@
   "month_separator_width": "Hilabete-bereizlearen lodiera",
   "month_separator_color": "Hilabete-bereizlearen kolorea",
   "month_separator_label": "Hilabetearen izena",
+  "month_separator_label.helper": "Hilabete baten lehen egunaren gainean, alboan lerro mehe bat duela. Hilabete-bereizlearen lodiera 0px bada, izena bakarrik geratzen da.",
   "month_separator_label_color": "Hilabete-izenaren kolorea",
   "month_separator_label_color.helper": "Bat aukeratzen duzunean, astearen datek ere hura dute, Egun-txarteletan izan ezik.",
   "month_separator_label_font_size": "Hilabete-izenaren letra-tamaina",

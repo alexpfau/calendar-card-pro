@@ -21,6 +21,7 @@ import { toNested, toWorking } from './profiles';
 import { interpolate } from './strings';
 import { SWITCHER_LAYOUTS, type SwitcherLayout, switcherLayout } from './workspace';
 import { DEFAULT_CONFIG, mergeConfig, resolveToolbar, toValidNumber } from '../../config/config';
+import { OVERLAY_ACTION } from '../../config/constants';
 import { overlayConfig, overlayView, pressActionReaches } from '../../config/overlay';
 import { resolveTodoSetup } from '../../config/todo-config';
 import type * as Types from '../../config/types';
@@ -493,4 +494,22 @@ export function fullSizeModeWords(
     }),
     value: isEvery ? t('summary.all_modes') : list.map(nameOf).join(', '),
   };
+}
+
+/**
+ * Whether a configuration opens the card full size: a tap or a hold on the card, or the shown
+ * toolbar's Open Full Size or a button of its own. The editor's preview opens none of them, so the
+ * review says where full size opens (backlog item 438).
+ *
+ * @param config - Configuration as the YAML holds it
+ * @returns `true` where something on the card opens full size
+ */
+export function opensFullSize(config: Readonly<Record<string, unknown>>): boolean {
+  const opens = (action: unknown): boolean =>
+    isConfigBlock(action) && action.action === OVERLAY_ACTION;
+  if (opens(config.tap_action) || opens(config.hold_action)) return true;
+  const toolbar = resolveToolbar(config as Pick<Types.Config, 'toolbar'>);
+  return (
+    toolbar.show && (toolbar.overlay || toolbar.buttons.some((button) => opens(button.tap_action)))
+  );
 }

@@ -1449,6 +1449,7 @@
   "month_separator_width": "Månadslinjens bredd",
   "month_separator_color": "Månadslinjens färg",
   "month_separator_label": "Månadsnamn",
+  "month_separator_label.helper": "Ovanför den första dagen i en månad, med en tunn linje bredvid. Sätt månadslinjens bredd till 0px för att visa bara namnet.",
   "month_separator_label_color": "Månadsnamnets färg",
   "month_separator_label_color.helper": "När du väljer en får även veckans datum den, utom i Dagkort.",
   "month_separator_label_font_size": "Månadsnamnets fontstorlek",

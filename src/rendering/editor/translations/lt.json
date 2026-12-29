@@ -1448,6 +1448,7 @@
   "month_separator_width": "Mėnesio linijos plotis",
   "month_separator_color": "Mėnesio linijos spalva",
   "month_separator_label": "Mėnesio pavadinimas",
+  "month_separator_label.helper": "Virš pirmos mėnesio dienos, šalia – plona linija. Kai mėnesio linijos plotis yra 0px, lieka tik pavadinimas.",
   "month_separator_label_color": "Mėnesio pavadinimo spalva",
   "month_separator_label_color.helper": "Kai ją pasirenkate, ji taikoma ir savaitės datoms, išskyrus „Dienų korteles“.",
   "month_separator_label_font_size": "Mėnesio pavadinimo šrifto dydis",
