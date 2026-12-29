@@ -1012,7 +1012,7 @@
   "days_to_show.aliases": "mitu päeva ette, mitu nädalat ette, järgmised nädalad, ajavahemik, kuupäevavahemik",
   "days_to_show.helper": "Igal paigutusel võib olla oma arv. Kaart laadib neist pikima korraga, nii et paigutuse vahetamine ei laadi kunagi uuesti.",
   "scroll": "Pärast neid päevi",
-  "scroll.helper": "Kõrgusega kaart täitub päevadega ja kerib väheste eranditega edasi. Kõrgus on 10 rida, mis kaardil on mujal kui telefonis iseenesest, kindel kaardi kõrgus, töölaual määratud read või täissuuruses vaade; veeruloetelul on see alati. Ilma kõrguseta on kaart nii kõrge kui kuvatavad päevad. Peatu seal: kaart lõpeb nendega ja nooled viivad järgmisteni. Telefonis lõpeb loetelu igal juhul seal ja edasi kerib leht.",
+  "scroll.helper": "Kõrgusega kaart täitub päevadega ja kerib väheste eranditega edasi. Kõrgus on 10 rida, mis kaardil on mujal kui telefonis iseenesest, kindel kaardi kõrgus, töölaual määratud read või täissuuruses vaade; veeruloetelul on see alati. Ilma kõrguseta on kaart nii kõrge kui kuvatavad päevad. Peatu seal: kaart lõpeb nendega ja nooled viivad järgmisteni. Telefonis jätkub loetelu vaid seni, kuni kaart on täis, kuid ei lõpe kunagi enne neid päevi, ja edasi kerib leht.",
   "scroll.aliases": "päevade kerimine, kokkuvõtte kerimine, lõputud päevad, lõputu kerimine, täida kaart, tühi ruum, ainult need päevad, ainult täna, loetelu veergudes",
   "scroll.option.auto.label": "Keri edasi, kui kaardil on kõrgus",
   "scroll.option.off.label": "Peatu seal",

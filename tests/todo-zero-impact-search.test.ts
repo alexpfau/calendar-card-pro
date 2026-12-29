@@ -57,6 +57,8 @@
  * Day List Under the Month then went, since a height says the same: one row fewer per workspace. After
  * These Days says what a phone does and leaves its exceptions to the documentation, and Year's own took its
  * words, After These Months.
+ * That setting's helper then says what a list does on a phone, which moves each workspace's hash and that
+ * row's words; the counts are unchanged.
  *
  * Every name is invented.
  */

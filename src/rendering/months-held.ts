@@ -8,6 +8,7 @@ import type { LoadedDays } from './list-days';
 import type { EmptyDays } from './month';
 import type { PageLoad } from './month-controller';
 import * as Types from '../config/types';
+import * as Dates from '../utils/dates';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import * as LiveCalendars from '../utils/live-calendars';
@@ -491,6 +492,19 @@ export class MonthsHeld {
     }
     clearTimeout(this._liveTimer);
     this._liveTimer = setTimeout(() => this._takeLive(), 0);
+  }
+
+  /**
+   * Whether some days held are asked for again or still.
+   *
+   * @param from - The first
+   * @param until - The day after the last
+   */
+  awaitsDays(from: Date, until: Date): boolean {
+    return [...this._months.values()].some(
+      ({ first, days, due, waits }) =>
+        (due || waits) && first < until && Dates.addDays(first, days) > from,
+    );
   }
 
   /** Asks for those due, the one being read first and the rest as far as few are on their way. */

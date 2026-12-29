@@ -1076,7 +1076,7 @@
   "days_to_show.aliases": "zenbat egun, egun kopurua, datozen asteak, etorkizuneko asteak, data-tartea",
   "days_to_show.helper": "Antolamendu bakoitzak berea ezar dezake. Txartelak luzeena behin kargatzen du; beraz, antolamenduz aldatzeak ez du inoiz birkargatzen.",
   "scroll": "Egun hauen ondoren",
-  "scroll.helper": "Altuera duen txartela egunez betetzen da eta, salbuespen gutxi batzuekin, korritzen jarraitzen du. Altuera dira txartelak berez dituen 10 errenkadak, telefonoan izan ezik, txartelaren altuera finkoa, aginte-panelean ezarritako errenkadak eta tamaina osoa; Zutabe-zerrendak beti du bat. Altuerarik gabe, txartela bere egunak bezain altua da. Gelditu hor: haiekin amaitzen da, eta geziek hurrengoetara eramaten dute. Telefonoan zerrenda hor amaitzen da beti, eta orriak korritzen jarraitzen du.",
+  "scroll.helper": "Altuera duen txartela egunez betetzen da eta, salbuespen gutxi batzuekin, korritzen jarraitzen du. Altuera dira txartelak berez dituen 10 errenkadak, telefonoan izan ezik, txartelaren altuera finkoa, aginte-panelean ezarritako errenkadak eta tamaina osoa; Zutabe-zerrendak beti du bat. Altuerarik gabe, txartela bere egunak bezain altua da. Gelditu hor: haiekin amaitzen da, eta geziek hurrengoetara eramaten dute. Telefonoan zerrendak txartela bete arte bakarrik jarraitzen du, inoiz ez da egun horiek baino lehen amaitzen, eta gero orria korritzen da.",
   "scroll.aliases": "korritu egunetan zehar, laburpena korritu, amaierarik gabeko egunak, korritze amaigabea, bete txartela, toki hutsa, egun hauek bakarrik, gaur bakarrik, zerrenda zutabeetan",
   "scroll.option.auto.label": "Jarraitu, txartelak altuera badu",
   "scroll.option.off.label": "Gelditu hor",

@@ -1013,7 +1013,7 @@
   "days_to_show.aliases": "antal dagar, dagar framåt, veckor framåt, kommande veckor, datumintervall, period",
   "days_to_show.helper": "Varje layout kan ha ett eget antal. Kortet läser in det största antalet dagar en gång, så inget läses in på nytt när du byter layout.",
   "scroll": "Efter de här dagarna",
-  "scroll.helper": "Ett kort med höjd fylls med dagar och rullar vidare, med få undantag. En höjd är de 10 rader ett kort har av sig självt utom på en telefon, en fast korthöjd, rader som ställts in på kontrollpanelen eller full storlek, och Kolumnlista har alltid en. Utan höjd är kortet så högt som Dagar att visa. Stanna där: det slutar med dem, och pilarna bläddrar till nästa. På en telefon slutar en lista där i vilket fall, och sidan rullar vidare.",
+  "scroll.helper": "Ett kort med höjd fylls med dagar och rullar vidare, med få undantag. En höjd är de 10 rader ett kort har av sig självt utom på en telefon, en fast korthöjd, rader som ställts in på kontrollpanelen eller full storlek, och Kolumnlista har alltid en. Utan höjd är kortet så högt som Dagar att visa. Stanna där: det slutar med dem, och pilarna bläddrar till nästa. På en telefon fortsätter en lista bara tills kortet är fullt, aldrig kortare än de dagarna, och sedan rullar sidan vidare.",
   "scroll.aliases": "rulla genom dagarna, rulla överblick, oändliga dagar, oändlig rullning, fyll kortet, tom yta, bara de här dagarna, bara idag, lista i kolumner",
   "scroll.option.auto.label": "Rulla vidare när kortet har en höjd",
   "scroll.option.off.label": "Stanna där",

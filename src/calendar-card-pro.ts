@@ -1463,7 +1463,7 @@ class CalendarCardPro extends LitElement {
       edge?.dateTime ? String(Zone.parse(edge.dateTime).getTime()) : (edge?.date ?? '');
     const was = stored(drawn);
     const candidates =
-      was.uid && !this._failedEntities.includes(calendarId)
+      was.uid && !this._isKept(drawn)
         ? this._heldEvents.filter((event) => {
             const now = stored(event);
             return (
@@ -1515,7 +1515,7 @@ class CalendarCardPro extends LitElement {
     return EventDetails.detailPermissions(this.safeHass, event, entry, {
       allowEdit: this.config.allow_event_edit !== false,
       allowDelete: this.config.allow_event_delete !== false,
-      failedEntities: this._failedEntities,
+      failedEntities: this._isKept(event) ? [event._entityId!] : [],
     });
   }
 
@@ -2980,6 +2980,8 @@ class CalendarCardPro extends LitElement {
   private get _endless(): DaysRun | ListColumnsController | undefined {
     return this._daysRun?.runs ? this._daysRun : this._listColumns;
   }
+  /** Whether the filter's word that every calendar is hidden was drawn in the days' place. */
+  private _daysHidden = false;
   /** ‹ and › on a page of List that is higher than its room. */
   private readonly _steps = new PageSteps(this._viewHost);
   /** What the calendar filter hides, remembers and draws. */
@@ -3306,10 +3308,11 @@ class CalendarCardPro extends LitElement {
   private _resetConfirmTimer: ReturnType<typeof setTimeout> | undefined;
 
   /**
-   * A refresh someone asked for whose load another replaced before it answered, waiting for
-   * that load to end before it shows how it went (`_requestRefresh`).
+   * A refresh someone asked for, waiting for the load that replaced its own, or for days in view beside the
+   * card's page, before it shows how it went (`_requestRefresh`); and whether its own came to nothing.
    */
-  private _refreshAwaitsLoad: { ticket: number; startedAt: number } | null = null;
+  private _refreshAwaitsLoad: { ticket: number; startedAt: number; rejected: boolean } | null =
+    null;
 
   /** The lists as far as their visibility goes (`_listEntries`), and what they were read from. */
   private _listEntriesCache?: {
@@ -4444,6 +4447,23 @@ class CalendarCardPro extends LitElement {
     const hidden = this._visibility.calendars;
     if (hidden.size === 0) return this._failedEntities;
     return this._failedEntities.filter((id) => !hidden.has(id));
+  }
+
+  /**
+   * The same with those that failed for days in view past the card's page, where the days scroll on: what
+   * the notice names, and a refresh that was asked for is judged by.
+   */
+  private get _namedFailures(): string[] {
+    const beyond = this._yearDrawn ? [] : (this._endless?.failedInView ?? []);
+    return [...new Set([...this._shownFailures, ...beyond])];
+  }
+
+  /**
+   * Whether an event was kept from before its calendar failed, by the load it came from: that of the card's
+   * page, or one beside it where the days scroll on. Such a one is neither changed nor deleted here.
+   */
+  private _isKept(event: Types.CalendarEventData): boolean {
+    return this._endless?.hasFailed(event) ?? this._failedEntities.includes(event._entityId ?? '');
   }
 
   /** Whether none of the calendars this viewer sees loaded, which one row says for all. */
@@ -8324,10 +8344,12 @@ class CalendarCardPro extends LitElement {
     this._syncVisibilityWatch();
     this._scroll.syncDaysScrollStart();
     this._syncTextZoom();
-    const daysRunOn = calendarShown && this._daysRun?.runs === true;
+    // A draw asked for before the card left the page is still finished after, and holds nothing anew.
+    const daysStand = calendarShown && this.isConnected;
+    const daysRunOn = daysStand && this._daysRun?.runs === true;
     if (!daysRunOn) this._daysRun?.rest();
     this._daysRun?.watchScreen(calendarShown);
-    if (calendarShown) this._listColumns?.sync();
+    if (daysStand && !this._daysHidden) this._listColumns?.sync();
     else this._listColumns?.rest();
     this._swipe.syncSwipeArrival();
     this._swipe.syncFormFade();
@@ -12705,9 +12727,12 @@ class CalendarCardPro extends LitElement {
    * Toggle expanded state for view modes with limited events
    */
   toggleExpanded(): void {
-    if (this.hasCompactModeLimits()) {
-      this.isExpanded = !this.isExpanded;
-    }
+    if (!this.hasCompactModeLimits()) return;
+    // Folded, the days end with the page, so that has to be the one of the day being read.
+    if (this._daysRun?.runs) this._daysRun.readNow();
+    const day = this._daysRun?.runs ? this._daysRun.scrolledDay() : null;
+    this.isExpanded = !this.isExpanded;
+    if (day && !this._daysRun!.runs && !this._pages.adoptPage(day)) this._pages.goToPage(day);
   }
 
   /**
@@ -12783,7 +12808,7 @@ class CalendarCardPro extends LitElement {
     // Built once per render, the first time either the list or the header asks for it.
     let headerToolbar: Toolbar.HeaderToolbar | undefined;
     // Whether the filter leaves no days to draw, which then scroll nowhere.
-    let daysHidden = false;
+    this._daysHidden = false;
     const toolbarNow = () => (headerToolbar ??= this._headerToolbar());
 
     const renderDays = (days: Types.EventsByDay[]): TemplateResult => {
@@ -12891,7 +12916,7 @@ class CalendarCardPro extends LitElement {
         this._calendarFilter.setAllCalendars(true),
       );
       drawsEventTarget = true;
-      daysHidden = true;
+      this._daysHidden = true;
     } else if (
       noCalendarAnswered &&
       !this._month.keepsReading &&
@@ -13022,7 +13047,7 @@ class CalendarCardPro extends LitElement {
     this._startMenuHeld = Toolbar.menuControls(drawnToolbar);
 
     const notice = this._renderFetchErrorNotice();
-    const daysRun = !daysHidden && this._daysRun?.runs ? this._daysRun : undefined;
+    const daysRun = !this._daysHidden && this._daysRun?.runs ? this._daysRun : undefined;
     const runBack = daysRun?.wayBack(this.effectiveLanguage) ?? nothing;
     return Render.renderMainCardStructure(
       customStyles,
@@ -13055,7 +13080,7 @@ class CalendarCardPro extends LitElement {
       this._areaName(),
       emptyDays === 'unknown',
       this._scroll.areaPins,
-      daysHidden
+      this._daysHidden
         ? undefined
         : daysRun
           ? 'summary'
@@ -13684,7 +13709,7 @@ class CalendarCardPro extends LitElement {
     const failed =
       this.isInitialLoad && !this._yearDrawn
         ? []
-        : this._shownFailures.filter((id) => !this._lanes.toldInLanes.has(id));
+        : this._namedFailures.filter((id) => !this._lanes.toldInLanes.has(id));
     // `todos.js` refused where no to-do surface is drawn to say so (`_todoSurface`): its dated
     // to-dos are missing from the days, so the to-do lists are named here.
     const todosUnsaid =
@@ -14821,11 +14846,10 @@ class CalendarCardPro extends LitElement {
       )
       .then((rejected) => {
         if (ticket !== this._refreshTicket) return;
-        if (generation !== this._eventRequestGeneration && this.isLoading) {
-          this._refreshAwaitsLoad = { ticket, startedAt };
-          return;
-        }
-        this._showRefreshOutcome(startedAt, rejected || this._shownFailures.length > 0);
+        // One that replaced it, or days in view beside the page, may still be on their way.
+        const isReplaced = generation !== this._eventRequestGeneration && this.isLoading;
+        this._refreshAwaitsLoad = { ticket, startedAt, rejected: rejected && !isReplaced };
+        this.requestUpdate();
       });
   }
 
@@ -14834,11 +14858,12 @@ class CalendarCardPro extends LitElement {
    * end it.
    *
    * @param startedAt - When it was asked for
-   * @param failed - Whether a calendar could not be loaded
+   * @param rejected - Whether the load came to nothing; else it failed where the notice names a calendar
    */
-  private _showRefreshOutcome(startedAt: number, failed: boolean): void {
+  private _showRefreshOutcome(startedAt: number, rejected: boolean): void {
     const turnLeft = Math.max(0, Constants.TIMING.REFRESH_MIN_TURN - (Date.now() - startedAt));
     this._refreshPhaseTimer = setTimeout(() => {
+      const failed = rejected || this._namedFailures.length > 0;
       if (failed) this._failuresSaid += 1;
       this._setRefreshPhase(failed ? 'failed' : 'done');
       this._refreshPhaseTimer = setTimeout(
@@ -14918,13 +14943,16 @@ class CalendarCardPro extends LitElement {
     else Render.focusCard(root.querySelector<HTMLElement>('ha-card'));
   }
 
-  /** Show how a refresh ended whose load was replaced, once the card is done loading. */
+  /**
+   * Show how a refresh ended, once the card is done loading: the load that replaced it where one did, and
+   * the days in view beside the card's page.
+   */
   private _syncReplacedRefresh(): void {
     const awaiting = this._refreshAwaitsLoad;
-    if (!awaiting || this.isLoading) return;
+    if (!awaiting || this.isLoading || (!this._yearDrawn && this._endless?.awaitsInView)) return;
     this._refreshAwaitsLoad = null;
     if (awaiting.ticket !== this._refreshTicket) return;
-    this._showRefreshOutcome(awaiting.startedAt, this._shownFailures.length > 0);
+    this._showRefreshOutcome(awaiting.startedAt, awaiting.rejected);
   }
 
   /**

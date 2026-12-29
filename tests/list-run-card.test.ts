@@ -31,6 +31,7 @@ vi.mock('../src/utils/logger', () => ({
 }));
 
 interface Card extends HTMLElement {
+  readonly _calendarFilter: { setAllCalendars(shown: boolean): void };
   setConfig(config: unknown): void;
   hass: unknown;
   readonly updateComplete: Promise<boolean>;
@@ -1287,6 +1288,43 @@ describe('the months of days far apart', () => {
     const card = await mount({}, { show_month: false });
     expect(labels(card)).toEqual(['Jul 2026']);
   });
+});
+
+it.each([0, 2])(
+  'is back on the columns that were read as calendars hidden with the filter are shown again: %i on',
+  async (on) => {
+    const card = await mount(
+      {},
+      { profiles: ['anna', 'ben'].map((name) => ({ name, calendars: [`calendar.${name}`] })) },
+    );
+    if (on > 0) await scroll(card, on);
+    const day = () => inView(card)[0].split(':')[0];
+    const before = day();
+    card._calendarFilter.setAllCalendars(false);
+    await settle(card, 20);
+    expect(area(card).querySelector('.calendars-hidden')).not.toBeNull();
+    // With the columns gone there is nothing to scroll, and the browser takes the area to its start.
+    area(card).scrollLeft = 0;
+    area(card).dispatchEvent(new Event('scroll'));
+    await settle(card, 400);
+    card._calendarFilter.setAllCalendars(true);
+    await settle(card, 60);
+    expect([before, day()]).toEqual(on > 0 ? ['19Jun*', '19Jun*'] : ['17Jun', '17Jun']);
+  },
+);
+
+it('names a calendar that failed for days in a column cut at the end, where its titles can be read', async () => {
+  onDay = each(5);
+  fails = (from, _to, whose) => whose === 'ben' && from > '2026-06-18';
+  const profiles = ['anna', 'ben'].map((name) => ({ name, calendars: [`calendar.${name}`] }));
+  const notice = (card: Card) => card.shadowRoot!.querySelector('.fetch-error')?.textContent ?? '';
+  const card = await mount({}, { profiles, days_to_show: 2 });
+  expect(inView(card).map((column) => column.split(':')[0])).toEqual(['17Jun', '18Jun']);
+  expect(notice(card)).toBe('');
+  Object.defineProperty(area(card), 'clientWidth', { configurable: true, get: () => 936 + 200 });
+  card.requestUpdate();
+  await settle(card, 20);
+  expect(notice(card)).toContain('Ben');
 });
 
 describe('the days a page has', () => {

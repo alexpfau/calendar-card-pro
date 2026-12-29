@@ -95,6 +95,9 @@ const IN_VIEW = {
   days: { first: 5, least: 1 },
 } as const;
 
+/** How many turns back lead exactly to where each came from (`_trail`). */
+const TRAIL = 60;
+
 /** The least height the days can be scrolled in, in pixels: about one of them. */
 const LEAST_PX = 24;
 
@@ -228,12 +231,25 @@ export class DaysRun {
   private _byHand = false;
   /** How far into its day that is. */
   private _into = 0;
+  /**
+   * Where the days that end with the card's height begin, or for `-1` the day they end before, until how
+   * many fill it is known; and how many that are.
+   */
+  private _span: { readonly day: string; readonly way: -1 | 1; readonly isFull?: boolean } | null =
+    null;
+  private _fits = 0;
+  /** How large the card was then. */
+  private _fullAt = '';
+  /** Which way more days are needed to fill it than are known. */
+  private _lacks: -1 | 0 | 1 = 0;
   private _moved = false;
   private _onward: -1 | 1 = 1;
   /** What waits for its days: one thing at most, the last one asked for (`_goes`). */
   private _wish: Wish | null = null;
   /** The days in view as they last came to rest. */
   private _seen: Paging.PageRange | null = null;
+  /** The same up to the last one of which something can be read. */
+  private _readable: Paging.PageRange | null = null;
   /** The card's page as last followed, undefined before any, and the day it opened on then. */
   private _page: string | null | undefined;
   private _home = '';
@@ -295,16 +311,9 @@ export class DaysRun {
 
   /**
    * Whether the days scroll on: in a height the card is given, unless its limits count from a page's first
-   * day. On a phone List's end with the page, which hands a finger on to the dashboard, but at full size and
-   * in a panel the card fills, which have none behind them.
+   * day. On a phone they end with that height (`_ends`).
    */
   get runs(): boolean {
-    const { _host: host } = this;
-    return this._may && (this._areLines || !isPhone() || host.drawnFullSize() || host.fillsPanel());
-  }
-
-  /** The same, whatever the screen is. */
-  private get _may(): boolean {
     const host = this._host;
     const config = host.config();
     return (
@@ -316,6 +325,15 @@ export class DaysRun {
       !this._isLimited(config) &&
       this._boundless !== config
     );
+  }
+
+  /**
+   * Whether the days end once they fill the card, and no sooner than `days_to_show`: on a phone, where a
+   * list without an end would keep every finger from the dashboard around it. Not at full size or in a
+   * panel the card fills, which have none around them.
+   */
+  private get _ends(): boolean {
+    return isPhone() && !this._host.drawnFullSize() && !this._host.fillsPanel();
   }
 
   /**
@@ -386,11 +404,34 @@ export class DaysRun {
 
   /** The days in view, first to last, or null before any are. */
   get daysInView(): Paging.PageRange | null {
-    const last = this._area && this._list.lastInView;
+    return this._rangeTo(this._area && this._list.lastInView);
+  }
+
+  private _rangeTo(last: string | null): Paging.PageRange | null {
     if (!last) return null;
     // Where the card opens may have nothing, and the first day drawn is a later one.
     const start = Paging.pageStart(this._going ?? this._drawn!.stands);
     return { start, days: Math.max(1, getCalendarDayDiff(start, Paging.pageStart(last)) + 1) };
+  }
+
+  /** Reads where a scroll left the days that the browser is still to tell of. */
+  readNow(): void {
+    if (this._area) this._list.hearNow();
+  }
+
+  /** The calendars that failed for some of the days in view, as those last came to rest. */
+  get failedInView(): ReadonlyArray<string> {
+    return this._drawn && this._readable ? this._days.failedIn(this._readable) : [];
+  }
+
+  /** Whether some of those days are asked for again, or still. */
+  get awaitsInView(): boolean {
+    return this._readable !== null && this._days.awaits(this._readable);
+  }
+
+  /** Whether an event's calendar failed for the days it was loaded with, or undefined where none here was. */
+  hasFailed(event: Types.CalendarEventData): boolean | undefined {
+    return this._drawn ? this._days.hasFailed(event) : undefined;
   }
 
   /** The days drawn. */
@@ -428,6 +469,7 @@ export class DaysRun {
     // page still to come among it.
     if (this._going === null) {
       this._wish = null;
+      this._trail = [];
       this._host.stayOnPage();
     }
     const { stands } = this._drawn ?? {};
@@ -445,6 +487,7 @@ export class DaysRun {
   }
 
   private _daysBefore(day: string, count: number): { day: string; count: number } {
+    if (this._ends) return { day, count: 0 };
     const at = this._indexOf(day);
     const to = Math.max(0, at - count);
     const { days } = this._drawn!.known;
@@ -514,7 +557,9 @@ export class DaysRun {
     this._into = 0;
     this._byHand = this._moved = false;
     this._onward = 1;
-    this._edges = null;
+    this._edges = this._span = null;
+    this._turning = false;
+    this._trail = [];
   }
 
   //---------------------------------------------------------------------------
@@ -524,6 +569,7 @@ export class DaysRun {
   /** Whether enough days are drawn around one. */
   private _isEnough(at: number): boolean {
     if (!this._drawn) return false;
+    if (this._ends) return true;
     const { known, from, until } = this._drawn;
     // A turn that waits takes a whole view more.
     const least = this._due ? RUN.beyond : RUN.spare;
@@ -551,6 +597,9 @@ export class DaysRun {
     const known = this._days.daysAround(this._read);
     const { days } = known;
     this._drawn = { known, from: 0, until: 0, stands: this._read };
+    if (this._ends) return this._lookIn(known);
+    this._span = null;
+    this._list.closes = false;
     const at = this._indexOf(this._read);
     const edges = this._edges?.map((date) => this._indexOf(date));
     if (edges) this._drawn = { ...this._drawn, from: edges[0], until: edges[1] + 1 };
@@ -569,6 +618,81 @@ export class DaysRun {
     this._drawn = { ...this._drawn, stands: at < days.length ? dayKey(days[at]) : this._read };
     this._list.begins = from === 0 && known.before.edge !== 'more';
     return this._drawn;
+  }
+
+  /** The same where the days end with the card's height. */
+  private _lookIn(known: KnownDays): Drawn {
+    const { days } = known;
+    const { day, way } = (this._span ??= { day: this._read, way: 1 });
+    const count = this._host.daysConfig().days_to_show;
+    const fits = this._fits || this._viewOf!.first;
+    const at = this._indexOf(day);
+    // As many dates as a page has at least, whatever is on them.
+    const least = this._indexOf(keyOf(addDays(Paging.pageStart(day), count)));
+    const [from, until] =
+      way > 0
+        ? [at, Math.min(days.length, Math.max(least, at + fits))]
+        : [Math.max(0, at - fits), at];
+    // How many it takes is only a guess before any are laid out, and nothing is asked for on one.
+    const isShort = this._fits > 0 && (way > 0 ? at + fits > days.length : at - fits < 0);
+    this._lacks = isShort && (way > 0 ? known.after : known.before).edge === 'more' ? way : 0;
+    if (way < 0 && days[from]) this._read = dayKey(days[from]);
+    const stands = this._indexOf(this._read);
+    this._edges = until > from ? [dayKey(days[from]), dayKey(days[until - 1])] : null;
+    this._drawn = { known, from, until, stands: days[stands] ? dayKey(days[stands]) : this._read };
+    this._list.begins = this._list.closes = true;
+    return this._drawn;
+  }
+
+  /**
+   * Has as many days drawn as fill the card, once those drawn are laid out. From then on no fewer: where the
+   * way back takes a line of the card, the last of them would go from under a reader. A card of another
+   * size, as on a phone that was turned, is filled anew, from the day being read.
+   */
+  private _fillUp(area: HTMLElement): void {
+    // Let go since they were drawn, as the timed return does: the next draw begins another.
+    if (!this._span) return;
+    const { way, isFull } = this._span;
+    const { known, from, until } = this._drawn!;
+    const { days } = known;
+    const fills = this._list.fills(way);
+    if (fills === null) return;
+    const { offsetWidth, offsetHeight } = area.closest<HTMLElement>('ha-card') ?? area;
+    const size = `${offsetWidth} ${offsetHeight}`;
+    const isOther = isFull && size !== this._fullAt;
+    if (isOther) this._trail = [];
+    this._fullAt = size;
+    const were = this._fits || this._viewOf!.first;
+    const isFirst = this._fits === 0;
+    const past = isOther ? Math.max(0, this._indexOf(this._read) - from) : 0;
+    const fits = isFull && !isOther ? Math.max(were, fills) : fills + past;
+    this._fits = fits;
+    const isMore = way > 0 ? until < days.length : from > 0;
+    const isShort = way > 0 ? from + fits > days.length : until - fits < 0;
+    const asks = isFirst && isShort && (way > 0 ? known.after : known.before).edge === 'more';
+    if (asks || (fits !== were && (isMore || fits < were))) this._host.requestMove();
+    else if (this._lacks === 0 && from < until) {
+      if (way < 0) return this._standBack();
+      this._turning = false;
+      // By the day asked for, which may have nothing on it yet.
+      this._span = { ...this._span, isFull: true };
+    }
+  }
+
+  /**
+   * Has the days that were turned back to begin with the first one from which all are wholly in view, up to
+   * the last, and as many follow as fill the card. Where that last one is taller than it, its end is in view.
+   */
+  private _standBack(): void {
+    const { known, from, until } = this._drawn!;
+    const foot = this._list.foot!;
+    const start = Math.max(from, until - foot.whole);
+    this._read = dayKey(known.days[start]);
+    this._into = foot.whole > 1 ? 0 : foot.into;
+    this._put = {};
+    this._fits = until - start;
+    this._span = { day: this._read, way: 1, isFull: true };
+    this._host.requestMove();
   }
 
   /**
@@ -614,23 +738,29 @@ export class DaysRun {
       renderNote({ ...edge, day }, earlier, context);
     // With no day at all one says it for both, and that a calendar failed before anything else.
     const after = days.length === 0 && known.before.edge === 'failed' ? known.before : known.after;
+    // Where they end with the card, more may come after though nothing waits for it.
+    const isLast = known.after.edge !== 'more' || this._lacks > 0;
     const parts = new Map<string, DrawnFrom>();
     const shown = drawn.map((day, index) => {
       const at = from + index;
+      // Days that end with the card begin as a page does.
+      const isFirst = this._ends && index === 0;
+      const before = isFirst ? undefined : days[at - 1];
+      const isStart = isFirst || at === start;
       const isLed = at === start && index > 0;
-      const of: DrawnFrom = [day, days[at - 1], dates?.[at].namesMonth === true, isLed];
+      const of: DrawnFrom = [day, before, dates?.[at].namesMonth === true, isLed];
       const was = context.onlyMoved && this._parts.get(dayKey(day));
       parts.set(dayKey(day), of);
       if (was && was.every((each, nth) => each === of[nth])) return noChange;
-      return renderPart(day, days[at - 1], at === start, isLed, dates?.[at], context);
+      return renderPart(day, before, isStart, isLed, dates?.[at], context);
     });
     this._parts = parts;
     return html`<div class="days-run">
       <div class="days-run-room" aria-hidden="true"><div>${loading}</div></div>
-      ${from === 0 && days.length > 0 ? note(known.before, known.first, true) : nothing}
+      ${from === 0 && days.length > 0 && !this._ends ? note(known.before, known.first, true) : nothing}
       ${repeat(drawn, dayKey, (_day, index) => shown[index])}
       ${
-        until < days.length
+        until < days.length || (this._ends && days.length > 0 && !isLast)
           ? nothing
           : html`<div class="days-run-end" data-day=${isBare ? stands : nothing}>
               ${note(after, addDays(known.end, -1), false)}
@@ -694,12 +824,15 @@ export class DaysRun {
     // Under a scroll no fewer, so that a day that comes in doesn't draw them all anew.
     const { holds, scrolls } = this._list;
     this._view = Math.max(scrolls ? this._view : this._viewOf!.least, holds);
-    if (!this._isEnough(this._indexOf(this._read)) || this._isShort()) host.requestMove();
+    if (this._ends) this._fillUp(area);
+    else if (!this._isEnough(this._indexOf(this._read)) || this._isShort()) host.requestMove();
     this._keepFocus(area);
     if (!this._wide) this._widens ??= afterPaint(() => this._widen());
     this._headDates();
     // What is in view is painted before anything beside it is asked for, but for what is to be in view.
-    const isFull = this._indexOf(this._read) + this._view <= this._drawn.known.days.length;
+    const isFull =
+      this._lacks === 0 &&
+      (this._ends || this._indexOf(this._read) + this._view <= this._drawn.known.days.length);
     if ((!this._wide && isFull) || host.isInitialLoad()) return;
     this._pay();
     this._ask();
@@ -871,7 +1004,8 @@ export class DaysRun {
       }
     }
     const { before, after } = this._drawn!.known;
-    area.toggleAttribute(GOES_ON, (area.scrollTop <= 1 ? before : after).edge === 'more');
+    const isMore = (area.scrollTop <= 1 ? before : after).edge === 'more';
+    area.toggleAttribute(GOES_ON, isMore && !this._ends);
   }
 
   /**
@@ -886,7 +1020,9 @@ export class DaysRun {
   private _noteDates(): boolean {
     const range = this.daysInView;
     this._seen = range;
-    const said = range ? `${keyOf(range.start)} ${range.days}` : '';
+    this._readable = this._rangeTo(this._area && this._list.lastReadable);
+    const failed = this.failedInView.join();
+    const said = range ? `${keyOf(range.start)} ${range.days} ${failed}` : '';
     if (said === this._said) return false;
     this._said = said;
     return true;
@@ -926,8 +1062,10 @@ export class DaysRun {
       // for lies there.
       const isWished = this._wishes === direction && !this._awaitsPage;
       const isFar = past > RUN_LOADS.quiet && !isWished;
-      const isShort = isWished && 'monthEnd' in this._wish!;
-      if (!this._isAwake && !this._moved && left >= 0) continue;
+      const isLacking = this._ends && this._lacks === direction;
+      const isShort = isLacking || (isWished && 'monthEnd' in this._wish!);
+      const isAsked = this._isAwake || this._moved || isLacking;
+      if (!isAsked && (left >= 0 || this._ends)) continue;
       if (isShort || left < 0 || (left < screens * view && !isFar)) {
         this._days.extend(direction, perDay, hurries);
       }
@@ -948,13 +1086,13 @@ export class DaysRun {
   }
 
   /**
-   * Has the card drawn as its window becomes a phone's or stops being one, which a List's days end on.
+   * Has the card drawn as its window becomes a phone's or stops being one, which its days end on.
    *
    * @param isDrawn - Whether the card draws its calendar now
    */
   watchScreen(isDrawn: boolean): void {
     // A draw asked for before the card left the page is still finished after.
-    const hears = isDrawn && this._host.isConnected() && this._may && !this._areLines;
+    const hears = isDrawn && this._host.isConnected() && this.runs;
     if (hears) this._unwatch ??= onPhoneChange(() => this._host.requestUpdate());
     else this._stopWatch();
   }
@@ -1009,18 +1147,117 @@ export class DaysRun {
     this._moved = true;
     const wish = this._due;
     const owed = wish && 'turns' in wish ? wish.turns : 0;
-    const day = owed === 0 && !this._awaitsPage ? this._turn(direction) : null;
-    if (day) this._goes(day);
+    const waits = owed !== 0 || this._awaitsPage || this._turning;
+    const day = waits ? null : this._turn(direction);
+    if (day) this._goes(this._slides ? day : null);
     else this._goes(this._going, owed + direction === 0 ? null : { turns: owed + direction });
     this._host.requestUpdate();
     return true;
   }
 
-  /** Slides on by the days in view, and says to which; null where they are still to come. */
+  /** Whether the last turn slid there, or had other days drawn in the place of these. */
+  private _slides = true;
+  /** Whether those are still to be drawn, or as many of them as fill the card. */
+  private _turning = false;
+
+  /** Where the turns made since somebody last scrolled came from, and which way each went. */
+  private _trail: ReadonlyArray<{
+    readonly way: -1 | 1;
+    /** The first of the days that ended with the card then. */
+    readonly span: string | undefined;
+    readonly day: string;
+    readonly within: number;
+    readonly into: number;
+    /** How many events that day had. */
+    readonly many: number;
+  }> = [];
+
+  private _eventsOf(day: string): number {
+    const known = this._drawn!.known.days[this._indexOf(day)] as Types.EventsByDay | undefined;
+    return known && dayKey(known) === day ? known.events.length : -1;
+  }
+
+  /**
+   * Goes on by the days in view, and says to which; null where they are still to come. A turn the other way
+   * leads back to where the last one came from: how many days fit is another number from their other end.
+   */
   private _turn(direction: -1 | 1): string | null {
     const { known, until } = this._drawn!;
+    const from = this._list.stands;
+    const last = this._trail[this._trail.length - 1] as (typeof this._trail)[number] | undefined;
+    this._slides = true;
+    if (last && last.way !== direction) {
+      this._trail = this._trail.slice(0, -1);
+      const day = this._turnBack(last);
+      if (day) return day;
+      this._trail = [];
+    }
+    const span = this._span?.day;
     const isLast = until === known.days.length && known.after.edge !== 'more';
-    return this._list.turnDays(direction, isLast);
+    const day = this._ends ? this._turnOver(direction) : this._list.turnDays(direction, isLast);
+    if (day && from) {
+      const { day: read, within, into } = from;
+      const place = { way: direction, span, day: read, within, into, many: this._eventsOf(read) };
+      this._trail = [...this._trail, place].slice(-TRAIL);
+    }
+    return day;
+  }
+
+  /**
+   * Back to where a turn came from, and says to which day; null where that is no such place any more: its
+   * day isn't drawn or has other events, as where a calendar was hidden, or it doesn't lie that way.
+   */
+  private _turnBack(place: (typeof this._trail)[number]): string | null {
+    const { way, span, day, within, into, many } = place;
+    if (this._eventsOf(day) !== many) return null;
+    if (!this._ends || !span || span === this._span?.day) {
+      const at = this._list.placeOf(day, within);
+      const isBack = at !== null && way * (this._list.stands!.at - at) >= 1;
+      return isBack && this._list.slideTo(day, within) ? day : null;
+    }
+    if (way * (this._indexOf(this._read) - this._indexOf(day)) < 0) return null;
+    this._startSpan({ day: span, way: 1 }, day, into);
+    return day;
+  }
+
+  /** Has other days drawn that end with the card, and one of them at the top. */
+  private _startSpan(span: { readonly day: string; readonly way: -1 | 1 }, read: string, into = 0) {
+    this._span = span;
+    this._read = read;
+    this._into = into;
+    this._put = {};
+    this._byHand = false;
+    this._slides = false;
+    this._turning = true;
+  }
+
+  /**
+   * The same where the days end with the card: through those drawn as long as much of them is out of view,
+   * and then on to as many others as fill it. On, they begin with the first that wasn't wholly in view, and
+   * back, they end before the first of these, so that no day is passed over.
+   */
+  private _turnOver(direction: -1 | 1): string | null {
+    const { known, from, until } = this._drawn!;
+    const height = this._area?.clientHeight ?? 0;
+    const ahead = this._list.ahead;
+    const isWithin =
+      direction > 0
+        ? !!ahead && (ahead.isTall ? ahead.left > 1 : !!ahead.day && ahead.left > height / 2)
+        : this._list.isDown;
+    const at = this._list.stands?.at ?? 0;
+    const within = isWithin ? this._list.turnDays(direction, true) : null;
+    // One that has nowhere to go within them is none.
+    if (within && Math.abs((this._list.stands?.at ?? 0) - at) >= 1) return within;
+    this._slides = false;
+    if (direction > 0) {
+      const next = ahead?.day ?? (known.days[until] && dayKey(known.days[until]));
+      if (!next) return null;
+      this._startSpan({ day: next, way: 1 }, next);
+    } else {
+      if (from === 0) return null;
+      this._startSpan({ day: dayKey(known.days[from]), way: -1 }, this._read);
+    }
+    return this._read;
   }
 
   /** Which way what waits lies, 0 for none. */
@@ -1035,7 +1272,7 @@ export class DaysRun {
   private _pay(): void {
     const wish = this._due;
     const direction = this._wishes;
-    if (!wish || direction === 0 || this._awaitsPage) return;
+    if (!wish || direction === 0 || this._awaitsPage || this._turning) return;
     // A turn goes on from where the scroll under way ends. An end of a month is nothing it leads to.
     if (this._list.scrolls && 'turns' in wish) return;
     const { before, after } = this._drawn!.known;
@@ -1048,18 +1285,22 @@ export class DaysRun {
     }
     const day = this._turn(direction);
     const left = wish.turns - direction;
-    if (day) this._goes(day, left === 0 ? null : { turns: left });
+    if (day) this._goes(this._slides ? day : null, left === 0 ? null : { turns: left });
     else if (!isMore) this._goes(null);
   }
 
   /** Back to where the card opens, its page being the card's own already. */
   toStart(): void {
     this._wish = null;
+    this._trail = [];
     // A page of its own that is drawn gives way to the start as that comes in.
     if (!this._drawn || this._host.pageShown() !== null) return;
     const { days } = this._drawn.known;
     const home = this._indexOf(this._home);
-    const isNear = Math.abs(home - this._indexOf(this._read)) <= this._view;
+    // Days that end with the card begin where it opens then.
+    const isNear = this._ends
+      ? this._drawn.from === home
+      : Math.abs(home - this._indexOf(this._read)) <= this._view;
     if (isNear && days[home] && this._list.slideTo(dayKey(days[home]))) this._goes(this._home);
     else this._startAt(this._home);
     this._host.requestUpdate();
