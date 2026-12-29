@@ -269,6 +269,17 @@ describe('a to-do’s label width reservation', () => {
     expect(marks()).toEqual([false, true]);
   });
 
+  it('marks nothing where only a priority leads the title, which would go below with it', () => {
+    metrics();
+    const { summary, title, marks } = todoRow(0, 190, '<span class="todo-priority">!!!</span>');
+    summary.querySelector('.todo-avatar-lead')!.remove();
+    // As a lane's row has it, whose header shows the list's label.
+    summary.querySelector('.todo-label')!.replaceWith(summary.querySelector('.todo-priority')!);
+    summary.dataset.scrollBelow = '';
+    reserveScrollingLabelWidths([title]);
+    expect(marks()).toEqual([false, false]);
+  });
+
   it('marks nothing while the row has no box to measure', () => {
     metrics();
     const { summary, title, marks } = todoRow(200);
