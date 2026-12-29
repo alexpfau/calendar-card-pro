@@ -107,6 +107,15 @@ describe('the months of a List', () => {
     expect(upgraded(red)).toEqual({ ...red, month_separator_label_color: 'red' });
     const both = { ...red, month_separator_label_color: 'blue' };
     expect(upgraded(both)).toEqual(both);
+    // An empty text for the name's color was none.
+    expect(upgraded({ ...red, month_separator_label_color: '' })).toEqual({
+      ...red,
+      month_separator_label_color: 'red',
+    });
+    // Nor does one written for the card beat full size's own.
+    const pink = { month_separator_width: null, month_separator_color: 'pink' };
+    const emptied = upgraded({ ...line, month_separator_color: null, overlay: pink });
+    expect(emptied.overlay).toMatchObject({ agenda: { list: { month_separator_color: 'pink' } } });
     // An empty line says nothing in the other layouts still.
     const empty = { ...line, month_separator_color: null };
     expect(upgraded(empty)).toEqual({ ...empty, ...NAMED, agenda: { list: INK } });

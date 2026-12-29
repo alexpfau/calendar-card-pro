@@ -1455,6 +1455,7 @@
   "month_separator_width": "月の区切り線の太さ",
   "month_separator_color": "月の区切り線の色",
   "month_separator_label": "月名",
+  "month_separator_label.helper": "月の最初の日の上に、細い線を添えて表示します。月の区切り線の太さを0pxにすると、月名だけになります。",
   "month_separator_label_color": "区切り線の月名の色",
   "month_separator_label_color.helper": "色を選ぶと、「日別カード」を除き、週の日付にも使われます。",
   "month_separator_label_font_size": "区切り線の月名の文字サイズ",

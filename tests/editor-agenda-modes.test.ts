@@ -481,16 +481,16 @@ describe('a Reset or a Remove', () => {
       false,
     ],
   ])(
-    'on all of Agenda’s %s, for %j, says what the modes it offers go back to',
+    'on all of Agenda’s %s, for %j, says what the modes viewers can pick go back to',
     async (topic, agenda, key, id, label, isDefault) => {
-      const editor = await mountEditor(card({ agenda }));
+      const editor = await mountEditor(card({ agenda, toolbar: { show: true } }));
       await press(editor, 'layout:agenda');
       await press(editor, `nav:${topic}`);
       if ($(editor, '[data-focus="mode:all"]')!.getAttribute('aria-pressed') === 'false') {
         await press(editor, 'mode:all');
       }
       expect(text($(editor, `[data-focus="reset:${id}"]`))).toBe(label);
-      const stored = await mountEditor(card({ agenda }));
+      const stored = await mountEditor(card({ agenda, toolbar: { show: true } }));
       await press(stored, 'more:audit');
       const row = text($(stored, `[data-audit="agenda.${key}"]`));
       expect(row.includes('Same as the Default')).toBe(isDefault);

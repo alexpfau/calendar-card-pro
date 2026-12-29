@@ -1,9 +1,11 @@
 /**
  * Swiping the card to another page: where a swipe may start, its nudge under the finger, its spring
- * back, and the short slide a page, a view or a body beside the sidebar arrives with.
+ * back, and the short slide a page, a view or a body beside the sidebar arrives with. The week over a
+ * single day goes along where it turns (`week-slide.ts`).
  */
 
 import { type GapAt, GapMotion } from './gap-motion';
+import type { WeekSlide } from './week-slide';
 import * as Constants from '../config/constants';
 import * as ScrollEdge from '../interaction/scroll-edge';
 import * as Logger from '../utils/logger';
@@ -141,6 +143,12 @@ function resistedSwipeOffset(deltaX: number): number {
   return Math.sign(deltaX) * max * (1 - Math.exp(-Math.abs(deltaX) / (2 * max)));
 }
 
+/** Draws an element that far to the side, or where it belongs. */
+function shift(element: HTMLElement, offset: number): void {
+  if (offset === 0) clearInlineTransform(element);
+  else element.style.transform = `translateX(${offset.toFixed(1)}px)`;
+}
+
 /**
  * Takes a swipe's offset off an element, and its `style` attribute with it when nothing else
  * is left in it, so the card's markup reads as it did before the swipe.
@@ -188,6 +196,8 @@ export interface SwipeHost {
   yearNameOf(first: Date): HTMLElement | undefined;
   /** Turns to the next page or the one before; whether it turned. */
   turnPage(direction: -1 | 1): boolean;
+  /** The week over a single day, which turns with it. */
+  weekSlide(): WeekSlide;
 }
 
 /**
@@ -209,11 +219,16 @@ export class SwipeController {
 
   /**
    * The content container the active swipe nudges, while its days follow the finger, and the
-   * offset last written. Written straight onto that element's style, which no render binds.
+   * offset last written, with the week over it while that goes along. Written straight onto their
+   * styles, which no render binds.
    */
-  private _swipeNudge: { element: HTMLElement; offset: number } | null = null;
+  private _swipeNudge: {
+    readonly element: HTMLElement;
+    offset: number;
+    week: HTMLElement | null;
+  } | null = null;
 
-  /** The motion last started on the content container: a spring-back or an arrival. */
+  /** The motion last started on the content container, and the week over it: a spring-back or an arrival. */
   swipeMotion: Motion | null = null;
 
   private readonly _gap = new GapMotion({
@@ -426,17 +441,18 @@ export class SwipeController {
       this.bodyArrival = undefined;
       this.swipeMotion?.cancel();
       this.swipeMotion = null;
-      nudge = this._swipeNudge = { element, offset: 0 };
+      nudge = this._swipeNudge = { element, offset: 0, week: null };
     }
 
     const offset = sideways ? resistedSwipeOffset(deltaX) : 0;
     if (offset === nudge.offset) return;
     nudge.offset = offset;
-    if (offset === 0) {
-      clearInlineTransform(nudge.element);
-    } else {
-      nudge.element.style.transform = `translateX(${offset.toFixed(1)}px)`;
-    }
+    shift(nudge.element, offset);
+    const forward = offset < 0 !== this._host.cardRightToLeft();
+    const week = offset === 0 ? null : this._host.weekSlide().turnsToo(forward ? 1 : -1);
+    if (nudge.week && nudge.week !== week) shift(nudge.week, 0);
+    if (week) shift(week, offset);
+    nudge.week = week;
   }
 
   /** Springs the days a swipe moved back to where they belong, as its gesture ends. */
@@ -444,19 +460,22 @@ export class SwipeController {
     const nudge = this._swipeNudge;
     if (!nudge) return;
     this._swipeNudge = null;
-    clearInlineTransform(nudge.element);
-    if (nudge.offset === 0) return;
+    const { element, offset, week } = nudge;
+    const moved = week ? [element, week] : [element];
+    for (const part of moved) shift(part, 0);
+    if (offset === 0) return;
 
-    const { element, offset } = nudge;
     this.swipeMotion?.cancel();
     this.swipeMotion = null;
     if (typeof element.animate !== 'function' || prefersReducedMotion()) return;
-    const motion = element.animate(
-      [{ transform: `translateX(${offset.toFixed(1)}px)` }, { transform: 'translateX(0)' }],
-      { duration: Constants.TIMING.SWIPE_SPRING_BACK, easing: 'ease-out' },
+    const motions = moved.map((part) =>
+      part.animate(
+        [{ transform: `translateX(${offset.toFixed(1)}px)` }, { transform: 'translateX(0)' }],
+        { duration: Constants.TIMING.SWIPE_SPRING_BACK, easing: 'ease-out' },
+      ),
     );
-    motion.finished?.catch(() => undefined);
-    this.swipeMotion = motion;
+    for (const motion of motions) motion.finished?.catch(() => undefined);
+    this.swipeMotion = together(motions);
     for (const running of element.getAnimations?.() ?? []) {
       if ((running as Partial<CSSTransition>).transitionProperty === 'opacity') running.cancel();
     }
@@ -501,7 +520,8 @@ export class SwipeController {
     const offset =
       arrival.from *
       (arrival.step ? Constants.UI.STEP_ARRIVAL_OFFSET : Constants.UI.SWIPE_ARRIVAL_OFFSET);
-    this._play([element], (part) => arrive(part, offset, arrival.down ? 'Y' : 'X'));
+    const parts = [element, ...this._host.weekSlide().arrivesToo];
+    this._play(parts, (part) => arrive(part, offset, arrival.down ? 'Y' : 'X'));
   }
 
   /** What stands under the toolbar's row now, if the card is drawn. */

@@ -564,20 +564,25 @@ const MONTH_NAME_COLOR = 'month_separator_label_color';
 
 /**
  * The colors v7 draws a month line of its author's in where nobody writes one, and the name on it:
- * v8's are quieter (`ViewConfig.MONTH_MARK`).
+ * v8's are quieter (`ViewConfig.MONTH_MARK`). Without such a line, the colors somebody wrote, which one
+ * written for the card is not to beat at full size.
  *
  * @param now - The configuration v8 reads for a surface, before any is written for the card
- * @returns The colors by option, none without such a line
+ * @returns The colors by option
  */
 function oldMonthColors(now: Raw): Block {
   const said = (key: string) => nearest(now, OLD_BLOCKS.list.place, key)?.value ?? undefined;
   const width = said(MONTH_LINE);
-  if (width === undefined || isZeroLength(String(width))) return {};
+  if (width === undefined || isZeroLength(String(width))) {
+    const written = [MONTH_LINE_COLOR, MONTH_NAME_COLOR].filter((key) => said(key));
+    return Object.fromEntries(written.map((key) => [key, said(key)]));
+  }
   const line = said(MONTH_LINE_COLOR) ?? 'var(--primary-text-color)';
   const isNamed = said('month_separator_label') === true;
   return {
     [MONTH_LINE_COLOR]: line,
-    ...(isNamed && { [MONTH_NAME_COLOR]: said(MONTH_NAME_COLOR) ?? line }),
+    // An empty text took the line's color as well.
+    ...(isNamed && { [MONTH_NAME_COLOR]: said(MONTH_NAME_COLOR) || line }),
   };
 }
 

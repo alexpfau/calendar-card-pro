@@ -124,22 +124,34 @@ export const CHANGED_DEFAULTS = {
       // Whoever said anything about the rule between two months, or the name on it, keeps what he has.
       if (option === LABEL) return says(LABEL) || says(WIDTH) ? undefined : true;
       if (layout !== 'list' || ![WIDTH, COLOR, NAME].includes(option)) return undefined;
-      // `null` is no line of anybody's.
       const was = context.was[where].options.list;
-      if (says(option) && was[option] != null) return undefined;
-      // A line somebody wrote keeps v7's colors, its own the name's too, at full size as well where
-      // that takes the line away.
-      const ruled = [context.was[where], context.was.card]
-        .map((surface) => surface.options.list)
-        .find((options) => says(WIDTH) && options[WIDTH] != null && !isZeroLength(options[WIDTH]));
-      if (ruled && (option !== NAME || ruled[LABEL] === true)) {
-        // An empty color drew the text's.
-        const color = ruled[COLOR] ?? 'var(--primary-text-color)';
-        return option === NAME || (option === COLOR && was[COLOR] == null) ? color : undefined;
+      // `null` is no line of anybody's, whatever stands behind it.
+      const nearest = (key) =>
+        [...surfaces.map((block) => block?.list), ...surfaces].find((lines) => has(lines, key))?.[
+          key
+        ];
+      const wrote = (key) => nearest(key) != null && was[key] != null;
+      if (option === WIDTH) {
+        const isNamed = says(LABEL) ? was[LABEL] === true : !says(WIDTH);
+        return isNamed && !wrote(WIDTH) ? '1px' : undefined;
       }
-      const isNamed = says(LABEL) ? was[LABEL] === true : !says(WIDTH);
-      if (option === WIDTH) return isNamed ? '1px' : undefined;
-      return option === COLOR ? 'var(--divider-color)' : 'var(--secondary-text-color)';
+      // A line somebody wrote keeps v7's colors, its own the name's too, at full size as well where
+      // that takes the line or the name away. An empty color drew the text's.
+      const isRuled = (options) =>
+        says(WIDTH) && options[WIDTH] != null && !isZeroLength(options[WIDTH]);
+      const ruled = [was, context.was.card.options.list].filter(isRuled);
+      const inkOf = (options) => options[COLOR] ?? 'var(--primary-text-color)';
+      if (option === NAME) {
+        const named = ruled.find((options) => options[LABEL] === true);
+        if (named && !nearest(NAME)) return inkOf(named);
+        return wrote(NAME) ? undefined : 'var(--secondary-text-color)';
+      }
+      if (wrote(COLOR)) return undefined;
+      if (isRuled(was)) return was[COLOR] == null ? inkOf(was) : undefined;
+      // Without a line at full size the card's color stands there, unless full size empties it.
+      if (ruled.length > 0 && nearest(COLOR) !== null) return undefined;
+      const isEmpty = ruled.length > 0 && ruled[0][COLOR] == null && !has(overlay?.list, COLOR);
+      return isEmpty ? inkOf(ruled[0]) : 'var(--divider-color)';
     },
   },
   E2: {

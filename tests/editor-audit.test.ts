@@ -12,12 +12,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GLOSSARY_TERMS } from '../scripts/editor-glossary.mjs';
 import {
   changeField,
+  editLayout,
   fakeHass,
   formOf,
   goOverview,
   goPage,
   lastPages as lastConfig,
+  lineOf,
   mountEditor,
+  openPageOf,
   pageReportsOf as reportsOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
@@ -675,6 +678,35 @@ describe('Stored Settings, its groups', () => {
     expect(shown.days_to_show.meta).toBe('days_to_show');
     expect(shown['time_grid.start_time'].meta).toBe('time_grid.start_time Same as the Default');
     expect(shown['profiles[2].calendars[0].glitter'].meta).toBe('profiles[2].calendars[0].glitter');
+  });
+
+  it('calls no line the default that some of its layouts would draw otherwise without it', async () => {
+    // A List's month line is 1px in the divider's color, Day Cards' none in the text's.
+    const old = {
+      type: 'custom:calendar-card-pro',
+      config_version: 7,
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+      view: 'list',
+      toolbar: { show: true, navigation: true },
+      month_separator_width: '2px',
+      month_separator_label: true,
+    };
+    const editor = await mountEditor(old);
+    await openAudit(editor);
+    expect(rows(editor).month_separator_color).toMatchObject({ value: 'Primary Text', meta: '' });
+    await editLayout(editor, 'shared');
+    for (const name of ['month_separator_width', 'month_separator_color'] as const) {
+      const id = `separators:${name}` as const;
+      await openPageOf(editor, id);
+      expect(text(lineOf(editor, id)!.querySelector('[data-reset-keys]')), name).toBe('Reset');
+    }
+    // Where every one goes back to the same, it is named.
+    const spaced = await mountEditor({ ...old, event_spacing: '9px' });
+    await editLayout(spaced, 'shared');
+    await openPageOf(spaced, 'layout:event_spacing');
+    expect(text(lineOf(spaced, 'layout:event_spacing')!.querySelector('[data-reset-keys]'))).toBe(
+      'Reset (4px)',
+    );
   });
 
   it('words a value a dropdown stands in for as that dropdown words it', async () => {

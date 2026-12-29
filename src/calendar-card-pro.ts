@@ -139,6 +139,7 @@ import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams, todoSeamStyles } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
 import { WeekRowController } from './rendering/week-row';
+import { WeekSlide } from './rendering/week-slide';
 import { YearController, type YearControllerHost } from './rendering/year-controller';
 import type { AvatarData } from './todos/avatar';
 import type {
@@ -1058,14 +1059,20 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The day of Grid's whose week stands over it (backlog item 1040), as asked for: the opened one, or
-   * Grid's own where it is set to one and its days can be turned. Null where no single day is drawn.
+   * The day of Grid's whose week stands over it (backlog item 1040): the opened one, or Grid's own
+   * where it is set to one and its days can be turned. As asked for, or while one of another week still
+   * loads, the one drawn. Null where no single day is drawn.
    */
   private _weekDay(): Date | null {
     if (this._showsTodos || this.isInitialLoad || !this.safeHass) {
       return null;
     }
-    return this._day.dayIsOpen ? this._day.dayAsked : this._gridDay;
+    const { dayAsked, dayDrawn } = this._day;
+    const asked = dayAsked ?? this._gridDay;
+    if (!asked || !this._pages.pageLoads) return asked;
+    // Another week comes with its day, once that is loaded.
+    const shown = dayDrawn ?? this._pages.pageRange(this._pages.pageShown).start;
+    return this._week.sameWeek(asked, shown) ? asked : Dates.startOfDay(shown);
   }
 
   /**
@@ -1110,6 +1117,7 @@ class CalendarCardPro extends LitElement {
       );
     }
     this._week.updated(day);
+    this._weekSlide.weekDrawn(day);
   }
 
   /** The day this render draws in Grid, where a week stands over it (`_weekDay`). */
@@ -2839,13 +2847,14 @@ class CalendarCardPro extends LitElement {
       showTodosBody: (shown, side) => this._showTodos(shown, undefined, side),
       startOnTodos: (todos, goes) => this._startOnTodos(todos, goes),
       lanesDrawn: () => this._lanes.lanesDrawn,
+      weekSlide: () => this._weekSlide,
       turnPage: (direction) => {
         if (this._day.dayIsOpen) return this._day.turnDay(direction, this._pressedWeek ? 7 : 1);
         if (this._year.yearShown) return this._year.turnYear(direction, false);
         const before = this._pages.pageRequested;
         this._pages.sayDates();
         this._daysRun?.takePut();
-        const day = this._pressedWeek && this._weekDrawn;
+        const day = this._pressedWeek && this._gridDay;
         if (day) this._pages.goToPickedDate(Paging.pageKey(Dates.addDays(day, direction * 7)));
         else this._pages.turnPage(direction, false);
         // Days that scroll on turn without the page being another, and so does a page higher than its room.
@@ -3177,6 +3186,14 @@ class CalendarCardPro extends LitElement {
   });
   /** Whether the press under way began on that week, whose swipe turns it. */
   private _pressedWeek = false;
+  /** That week turning with its day. */
+  private readonly _weekSlide = new WeekSlide({
+    day: () => this._weekDrawn && (this._day.dayAsked ?? this._gridDay),
+    onPages: (day) => this._week.offers(day),
+    overWeek: () => this._pressedWeek,
+    row: () => this.renderRoot.querySelector<HTMLElement>('.week-row'),
+    weekOf: (day) => this._week.weekOf(day),
+  });
   /** When Grid starts with the next day (`time_grid → next_day_at`). */
   private readonly _nextDay = new NextDayController({
     nextDayConfig: () => this.config,

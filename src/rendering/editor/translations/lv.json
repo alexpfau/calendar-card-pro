@@ -1448,6 +1448,7 @@
   "month_separator_width": "Mēneša līnijas platums",
   "month_separator_color": "Mēneša līnijas krāsa",
   "month_separator_label": "Mēneša nosaukums",
+  "month_separator_label.helper": "Virs mēneša pirmās dienas, blakus tieva līnija. Ja mēneša līnijas platums ir 0px, paliek tikai nosaukums.",
   "month_separator_label_color": "Mēneša nosaukuma krāsa",
   "month_separator_label_color.helper": "Kad to izvēlaties, tā ir arī nedēļas datumiem, bet ne izkārtojumā „Dienu kartītes“.",
   "month_separator_label_font_size": "Mēneša nosaukuma fonta izmērs",
