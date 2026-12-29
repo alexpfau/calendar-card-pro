@@ -476,6 +476,9 @@ measured for it, and it is written by a move of the card's alone, never under a 
 - **What is in view stays.** The two ways to fill cut a day at different rows, so columns that stood on the page
   are kept while they hold what there is and still fit (`_keepInView`), and only those around them are filled anew. Those
   right before them are kept on the same terms, so a reader who turns back finds the columns as they were.
+- **So does a long way back.** Where each column in view began is remembered by the row the next one began with
+  (`_seen`, for the last few hundred), so days let go of meanwhile are cut again as they were read. It holds only
+  while they still fill that column right up to the next one (`_cutAsSeen`). Where they don't, it is filled upward.
 - **From right to left, the track's end stays while a hand has it** (`ListColumnsController._endOf`). Chromium counts
   the scroll position from that end then, so an end moved for days that came in would take the reader along. It is
   laid some columns past the last one for that, as long as more may come. What says where it is (`.list-reach`) stands
@@ -692,13 +695,19 @@ there, and once they do fill it, none is dropped any more: where the way back ta
 under a reader. Until somebody goes anywhere they may get fewer, as a card opens with the calendar that answers first and
 the others make its days taller. ‹ and › scroll through what is out of view, then change the days at once, without a slide (`_turnOver`): on,
 to begin with the first that wasn't wholly in view, and back, so that the last one before them is (`_standBack`). A card of
-another size, as on a phone that was turned, is filled anew. The days begin with the one asked for, which may have nothing on
+another size, as on a phone that was turned, is filled anew. What fills it counts down to where the day being read stands
+(`MonthDays.fills`), so that day stays where it is as others get lower, though the browser moves a list that is too short
+for a moment up (`_isCut`). The days begin with the one asked for, which may have nothing on
 it (`_span.day`): an event that comes for today has to show.
 
 **A turn is undone by the one the other way** (`_trail`), on any screen: how many days fit is another number counted from
 their other end, so where each came from is kept until somebody scrolls or presses Today. On a phone that is kept
 with the last day drawn (`Span.upTo`), as a place far down needs all the days under it that it had. Such a place counts as
-long as its day has as many events and it lies the way that was pressed; else the days in view decide.
+long as its day has as many events, it lies the way that was pressed and nothing that came in between would be in view
+neither there nor here (`MonthDays.passesOver`, `reaches`); else the days in view decide.
+
+**A day taller than the card is gone through by its rows,** a Summary's by its entries (`MonthDays._turnThrough`). All
+other days of a Summary are turned whole.
 
 **One draws the list.** Column List has it while its columns stand or have the room (`ListColumnsController.columnsStand`),
 and else the days one under another, whose width goes on being judged for columns (`_yield`).
