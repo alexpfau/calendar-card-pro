@@ -101,8 +101,8 @@ export class GridDays {
       const last = isSame ? this._known.get(key) : undefined;
       // A day no load has now stays as it was, as while the page that had it has moved on.
       const isKnown = this._loads.some((load) => load.first <= date && untilOf(load) > date);
-      const now = !isKnown && last ? last : { day, says: saysOf(day) };
-      const own = last?.says === now.says ? last : now;
+      // Not where it only says the same: a bar over several days is one by its event's being one.
+      const own = !isKnown && last ? last : { day, says: saysOf(day) };
       known.set(key, own);
       return own.day;
     });

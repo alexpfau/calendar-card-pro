@@ -278,6 +278,21 @@ describe('the all-day rows', () => {
       ),
     ).size;
 
+  it('hold a bar over several days in one piece on either side of what is in view', async () => {
+    const card = await slid({}, [...EACH_DAY, trip(1, 2, 6)]);
+    const spans = (): number[] =>
+      [...card.card.shadowRoot.querySelectorAll('.grid-allday-band .grid-banner')]
+        .map((each: HTMLElement) => each.style.gridColumn.match(/\d+/g)!.map(Number))
+        .sort(([one], [other]) => one - other)
+        .map(([, span]) => span);
+    // Cut at the edge of what is in view, as at a page's, and joined where the days rest.
+    expect(spans()).toEqual([1, 3]);
+    await drag(card, 200);
+    expect(spans()).toEqual([3, 1]);
+    await drag(card, -100);
+    expect(spans()).toEqual([2, 2]);
+  });
+
   it('are as many as the days in view need, and stay so until the days rest', async () => {
     const card = await slid({}, [...EACH_DAY, trip(0, 0, 2), ...TRIPS]);
     expect(rows(card)).toBe(1);
