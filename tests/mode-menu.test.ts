@@ -1290,7 +1290,7 @@ describe('over an opened day', () => {
     const card = await mount(raw);
     expect(label(card)).toBe('Full Month');
     await openDay(card);
-    expect([label(card), rows(card), back(card)]).toEqual(['Day', [], 'Month']);
+    expect([label(card), rows(card), back(card)]).toEqual(['Day', [], 'November']);
     expect(find(card, '.mode-count')).toBeNull();
     await open(card);
     await press(card, '.mode-switch');
@@ -1323,7 +1323,7 @@ describe('over an opened day', () => {
   ])('is not there where %s', async (_, extra) => {
     const card = await mount(config({ view: 'month', ...extra }));
     await openDay(card);
-    expect([back(card), button(card)]).toEqual(['Month', null]);
+    expect([back(card), button(card)]).toEqual(['November', null]);
   });
 
   it('names the way back as the switcher does, Grid too', async () => {

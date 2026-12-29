@@ -346,9 +346,12 @@ describe('the stylesheet', () => {
       '.month-narrow .month-day.month-selected .month-date > .day:not(.today-tile)',
       ".month-day[aria-selected='true'] + .month-date > .day:not(.today-tile)",
       '.month-narrow .month-day.month-selected .month-date > .day.today-tile',
+      // The open day of the week over a single day, whose tile is the same.
+      ".week-day[aria-pressed='true'] > .day.today-tile",
       // The darkened fill where the browser has relative colors, shared with the wide tile.
       '.month-container:not(.month-narrow) .month-date > .day.today-tile',
       '.month-narrow .month-day.month-selected .month-date > .day.today-tile',
+      ".week-day[aria-pressed='true'] > .day.today-tile",
     ]);
     const forced = all.filter(
       (d) =>

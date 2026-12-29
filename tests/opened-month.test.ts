@@ -153,7 +153,7 @@ describe('a month opened out of Year', () => {
     const card = await cardWithDays(YEAR);
     await open(card, 'March 2026');
     await card.pressDate(19);
-    expect([card.day(), back(card)]).toEqual(['2026-03-19', 'Month']);
+    expect([card.day(), back(card)]).toEqual(['2026-03-19', 'March']);
     await card.key('Escape');
     expect([card.day(), ...shows(card)]).toEqual([null, 'Month', 'March 2026', 'Year']);
     await card.key('Escape');
@@ -234,7 +234,7 @@ describe('a month opened out of Year and the browser’s Back', () => {
     await step(card, 1);
     expect(shows(card)).toEqual(['Month', 'March 2026', 'Year']);
     await step(card, 1);
-    expect([card.day(), back(card)]).toEqual(['2026-03-19', 'Month']);
+    expect([card.day(), back(card)]).toEqual(['2026-03-19', 'March']);
     await step(card, -2);
     expect([card.day(), card.marked(), back(card)]).toEqual([null, 'Year', undefined]);
   });
