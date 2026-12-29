@@ -12212,7 +12212,7 @@ class CalendarCardPro extends LitElement {
     this._pageAhead = false;
     this._eventsInstanceId = instanceId;
     this._pages.pageShown = page;
-    this._recordLoadedWindow(loaded);
+    this._recordLoadedWindow(loaded, result.window);
     this._eventsFetchedAt = result.loadedAt ?? result.fetchedAt ?? Date.now();
     this._drawnRaw = result.raw ?? [];
     this._drawnLoadedAt = result.lastSuccess ?? {};
@@ -12241,15 +12241,21 @@ class CalendarCardPro extends LitElement {
    * window is the same, so the drawn configuration it clamps stays the same object.
    *
    * @param loaded The configuration the load was made with
+   * @param window The window itself, where the load says it
    */
-  private _recordLoadedWindow(loaded: Types.Config): void {
+  private _recordLoadedWindow(
+    loaded: Types.Config,
+    window?: Types.EventFetchResult['window'],
+  ): void {
     const previous = this._pages.loadedWindowShown;
     const spansMonth = ViewConfig.reachesMonth(loaded);
+    const range = this._pages.rangeLoaded(loaded, window);
     if (
       previous !== null &&
       previous.startDate === loaded.start_date &&
       previous.days === loaded.days_to_show &&
-      previous.spansMonth === spansMonth
+      previous.spansMonth === spansMonth &&
+      +previous.range.start === +range.start
     ) {
       return;
     }
@@ -12257,6 +12263,7 @@ class CalendarCardPro extends LitElement {
       startDate: loaded.start_date,
       days: loaded.days_to_show,
       spansMonth,
+      range,
     };
   }
 
@@ -12368,9 +12375,11 @@ class CalendarCardPro extends LitElement {
       if (
         shown === null ||
         shown.startDate !== pending.loaded.start_date ||
-        shown.spansMonth !== ViewConfig.reachesMonth(pending.loaded)
+        shown.spansMonth !== ViewConfig.reachesMonth(pending.loaded) ||
+        +shown.range.start !==
+          +this._pages.rangeLoaded(pending.loaded, pending.partial.window).start
       ) {
-        this._recordLoadedWindow(pending.loaded);
+        this._recordLoadedWindow(pending.loaded, pending.partial.window);
       }
     }, 0);
   }
@@ -12771,6 +12780,8 @@ class CalendarCardPro extends LitElement {
     this._month.monthListDrawn = null;
     // Built once per render, the first time either the list or the header asks for it.
     let headerToolbar: Toolbar.HeaderToolbar | undefined;
+    // Whether the filter leaves no days to draw, which then scroll nowhere.
+    let daysHidden = false;
     const toolbarNow = () => (headerToolbar ??= this._headerToolbar());
 
     const renderDays = (days: Types.EventsByDay[]): TemplateResult => {
@@ -12878,6 +12889,7 @@ class CalendarCardPro extends LitElement {
         this._calendarFilter.setAllCalendars(true),
       );
       drawsEventTarget = true;
+      daysHidden = true;
     } else if (
       noCalendarAnswered &&
       !this._month.keepsReading &&
@@ -13007,6 +13019,9 @@ class CalendarCardPro extends LitElement {
     const drawnToolbar = this._showsTodos ? this._todosBodyToolbar(toolbar) : toolbar;
     this._startMenuHeld = Toolbar.menuControls(drawnToolbar);
 
+    const notice = this._renderFetchErrorNotice();
+    const daysRun = !daysHidden && this._daysRun?.runs ? this._daysRun : undefined;
+    const runBack = daysRun?.wayBack(this.effectiveLanguage) ?? nothing;
     return Render.renderMainCardStructure(
       customStyles,
       this.effectiveTitle,
@@ -13017,7 +13032,7 @@ class CalendarCardPro extends LitElement {
       this.effectiveView,
       this._hasTapAction,
       this._hasHoldAction,
-      this._renderFetchErrorNotice(),
+      runBack === nothing ? notice : html`${runBack}${notice}`,
       drawnToolbar,
       this._hostsControls(
         toolbar,
@@ -13038,15 +13053,17 @@ class CalendarCardPro extends LitElement {
       this._areaName(),
       emptyDays === 'unknown',
       this._scroll.areaPins,
-      this._daysRun?.runs
-        ? 'summary'
-        : this._listColumns?.runs
-          ? 'run'
-          : this._listColumns?.scrolls
-            ? 'scroll'
-            : this._listColumns?.beside
-              ? 'beside'
-              : undefined,
+      daysHidden
+        ? undefined
+        : daysRun
+          ? 'summary'
+          : this._listColumns?.runs
+            ? 'run'
+            : this._listColumns?.scrolls
+              ? 'scroll'
+              : this._listColumns?.beside
+                ? 'beside'
+                : undefined,
       nowNext &&
         renderNowNext(nowNext, {
           config: this.config,

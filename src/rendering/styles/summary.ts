@@ -429,17 +429,15 @@ export const summaryStyles: CSSResult = css`
     margin-bottom: var(--calendar-card-day-spacing);
   }
 
-  /* The way back on a card without a toolbar, over the days and clear of the fade at their foot. */
+  /* The way back on a card without a toolbar, in a line of its own under the days. */
   .days-run-back {
-    position: sticky;
-    z-index: 2;
-    bottom: 0;
-    height: 0;
+    display: flex;
+    flex: none;
+    justify-content: flex-end;
+    padding-block-start: 4px;
   }
 
   .days-run-back > .month-return {
-    position: absolute;
-    inset-inline-end: 0;
-    bottom: 32px;
+    margin-inline-end: 0;
   }
 `;

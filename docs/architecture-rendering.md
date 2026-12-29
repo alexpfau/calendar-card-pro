@@ -681,7 +681,8 @@ grow past, written or not, so theirs always count as bound.
 
 In a height it is given a List or a Summary fills it with days and scrolls on without an end (`scroll`), or
 keeps its pages: with `off`, without a set height, in lanes, and with what counts from a page's first day
-(`DaysRun.runs`, `ViewConfig.listCountsFromPage`). A `card_max_height` is no set height: the card would always be as tall as it.
+(`DaysRun.runs`, `_isLimited`). A compact limit on the days counts even where a page has no more of them, as every load
+would be cut to it. A `card_max_height` is no set height: the card would always be as tall as it.
 On a phone (`isPhone`) both keep pages as well, but at full size: a list without an end would keep every finger from the
 dashboard around it, and a page's end hands it on. ‹ and › lead on from there as on any page (`page-steps.ts`).
 
@@ -692,6 +693,10 @@ and else the days one under another, whose width goes on being judged for column
 ask whichever of the two runs (`_endless`), and it owns little beside what it joins:
 
 - **The days are `ListDays`,** the page and the loads around it, as the columns have them, with the same bounds.
+  Loads begin where the page ends, so no day is followed twice, and what a page leaves joins them (`_keepLeft`). Each
+  is of the days it was asked for: a `start_date` of today says another day past midnight or in another time zone
+  (`LoadedWindow.range`). Days added beside others are listed from where no event runs over the seam (`clearOf`), as the
+  first row of one speaks for the rest.
 - **What scrolls them is `MonthDays`,** the Day List's. It keeps the day being read where it is as days come and go
   above it by the room it leaves over the first, never by a scroll of its own, which would stop a finger's momentum.
   `DayParts` says what differs from a month's days: which elements they are, no pinned names, and that the room is
@@ -711,14 +716,19 @@ ask whichever of the two runs (`_endless`), and it owns little beside what it jo
   (`holds`). List's days are about six times as tall as a Summary's, so it begins with fewer (`IN_VIEW`), and as one may
   be as tall as ten others, how far those drawn reach is checked in pixels too (`_isShort`).
 - **Nothing beside the page is asked for before somebody comes,** as a pointer or focus does (`_wake`), but for days that
-  are to be in view. A card nobody touches asks for no more than one that keeps pages.
+  are to be in view. A card nobody touches asks for no more than one that keeps pages where that page fills it; one
+  that isn't full asks on until it is, which on a calendar of few events may take several requests.
 - **A day of List's may be taller than the card.** ‹ and › go through it by its rows (`MonthDays._turnThrough`), a scroll in
   it stays where it was left, and that row is what another layout or an opened day comes back to (`into`).
-- **Without the toolbar's arrows a button leads back** (`_wayBack`), while the card isn't where it opens.
+- **Without the toolbar's arrows a button leads back** (`wayBack`), while the card isn't where it opens, in a line of its
+  own under the days: anything it stood over might be pressed.
   A quiet calendar's view may span years, so the loads ahead are bounded by days too (`RUN_LOADS.quiet`).
 - **Tab goes through the days that were in view as it came** (`_tabs`), then on past them. Each it brings into view would
   otherwise bring the next. The set is made anew once focus has left the days or was scrolled out of view, and as a
-  reader scrolls (`_follows`): by wheel, finger, scroll bar or keys, until focus next moves.
+  reader scrolls (`_follows`): by wheel, finger, scroll bar or keys, until focus next moves. Of a day of List's partly in
+  view only the rows that are count, for Tab, a screen reader and Enter (`rowsOf`, `inView`); what has focus stays.
+- **Something else in the days' place,** as that every calendar is hidden, has the run let go of the area (`rest`). It
+  keeps the day read and comes back to it.
 - **The fade over the days grows with the one that is cut** (`edge-fade.ts` › `offRest`), so a day that rests at the top
   has none, and the card opens as a page does.
 - **A day is what a page draws** (`renderDay`), with its own rule before it. Which lines an event over several days may

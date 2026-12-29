@@ -112,6 +112,26 @@ const isEmpty = ({ events }: Types.EventsByDay): boolean =>
 const dayOf = ({ start }: Types.CalendarEventData): string =>
   start.date ?? getLocalDateKey(Zone.parse(start.dateTime!));
 
+/**
+ * The nearest day to one, that day too, over whose start no event runs.
+ *
+ * @param events - The events
+ * @param at - The day
+ * @param way - Where to look, `-1` for earlier
+ * @param limit - The day to look up to
+ */
+function clearOf(events: Types.CalendarEventData[], at: Date, way: -1 | 1, limit: Date): Date {
+  const isOver = (day: Date): boolean =>
+    events.some(
+      (event) =>
+        EventUtils.fallsIn(event, { start: -Infinity, end: +day }) &&
+        EventUtils.fallsIn(event, { start: +day, end: Infinity }),
+    );
+  let day = at;
+  while (way * (+limit - +day) > 0 && isOver(day)) day = addDays(day, way);
+  return day;
+}
+
 export class ListDays {
   private readonly _held: MonthsHeld;
   /** The loads, one after another from the day the reader was put on. */
@@ -200,22 +220,31 @@ export class ListDays {
   private _keepLeft(next: LoadedDays): void {
     const page = this._page;
     if (!page || !this._known || !this._loads.includes(page)) return;
-    if (next.first <= page.first && untilOf(next) >= untilOf(page)) return;
-    const add = (from: Date, until: Date): Span[] => {
-      if (from >= until) return [];
-      const span = { first: getLocalDateKey(from), days: getCalendarDayDiff(from, until) };
-      this._was.set(span, page);
-      return [span];
-    };
+    // Its own days need no other load, unless it is from before, as where a calendar failed since.
+    const isNews = this._host
+      .calendarsShown()
+      .every((id) => heardAt(next, id) >= heardAt(page, id));
+    if (isNews && next.first <= page.first && untilOf(next) >= untilOf(page)) return;
     const [first, last] = [this._spans[0], this._spans[this._spans.length - 1]];
-    if (!first) this._spans = add(page.first, untilOf(page));
-    else if (page.first <= endOf(last) && untilOf(page) >= startOf(first)) {
-      this._spans = [
-        ...add(page.first, startOf(first)),
-        ...this._spans,
-        ...add(endOf(last), untilOf(page)),
-      ];
+    if (first && (page.first > endOf(last) || untilOf(page) < startOf(first))) return;
+    const until = untilOf(page);
+    const parts: Span[] = [];
+    let at = page.first;
+    const taken = [
+      ...this._spans.map((span) => ({ from: startOf(span), to: endOf(span), span })),
+      ...(isNews ? [{ from: next.first, to: untilOf(next), span: null }] : []),
+    ].sort((one, other) => +one.from - +other.from);
+    for (const { from, to, span } of [...taken, { from: until, to: until, span: null }]) {
+      const end = from < until ? from : until;
+      if (at < end) {
+        const left = { first: getLocalDateKey(at), days: getCalendarDayDiff(at, end) };
+        this._was.set(left, page);
+        parts.push(left);
+      }
+      if (span) parts.push(span);
+      if (to > at) at = to;
     }
+    this._spans = parts;
   }
 
   /**
@@ -371,9 +400,15 @@ export class ListDays {
         });
       };
       // The days a load only adds to stay as they were, and what is drawn of them with them.
-      const days = kept
-        ? [...list(first, grouped!.first), ...grouped!.days, ...list(grouped!.end, end)]
-        : list(first, end);
+      const add = (): Types.EventsByDay[] => {
+        const was = grouped!;
+        // An event over the seam speaks for its days on the first one drawn, so its days are listed as one.
+        const from = first < was.first ? clearOf(events, was.first, 1, was.end) : was.first;
+        const until = end > was.end ? clearOf(events, was.end, -1, from) : was.end;
+        const stay = was.days.filter(({ timestamp }) => timestamp >= +from && timestamp < +until);
+        return [...list(first, from), ...stay, ...list(until, end)];
+      };
+      const days = kept ? add() : list(first, end);
       const next = EventUtils.nextEventBoundary(events, now.getTime(), config);
       grouped = { of, until: next ?? Infinity, events, days, first, end };
       this._grouped = grouped;
@@ -530,13 +565,23 @@ export class ListDays {
       const wanted = perDay > 0 ? RUN_LOADS.screens / perDay : Infinity;
       const most = Math.min(RUN_LOADS.most, RUN_LOADS.growth * (outer?.days ?? 0));
       const days = Math.round(Math.max(RUN_LOADS.least, Math.min(most, wanted)));
-      const from = outer ? (direction < 0 ? startOf(outer) : endOf(outer)) : this._startDay;
+      const from = this._outermost(direction);
       if (direction < 0) {
         this._spans.unshift({ first: getLocalDateKey(addDays(from, -days)), days });
       } else this._spans.push({ first: getLocalDateKey(from), days });
       // What the page was loaded with beyond the days it lists asks for nothing.
     } while (!this._waits(direction, 0));
     this._asked = true;
+  }
+
+  /** Where the days asked for or known end on one side, the card's page among them. */
+  private _outermost(direction: -1 | 1): Date {
+    const outer = this._spans[direction < 0 ? 0 : this._spans.length - 1] as Span | undefined;
+    const { first, end } = this._known!;
+    const known = first < end ? (direction < 0 ? first : end) : null;
+    const asked = outer && (direction < 0 ? startOf(outer) : endOf(outer));
+    if (!known || !asked) return known ?? asked ?? this._startDay;
+    return direction * (+known - +asked) > 0 ? known : asked;
   }
 
   /**

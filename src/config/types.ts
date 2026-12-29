@@ -2434,6 +2434,8 @@ export interface EventFetchResult {
    * milliseconds: the earliest of the calendars' own refresh or retry deadlines.
    */
   nextAttemptAt: number;
+  /** Bounds of the window they were asked for, as ISO strings, where that is known. */
+  window?: { start: string; end: string };
   /**
    * The events as loaded, before any processing: what a card drew is compared with its live
    * subscriptions through these (`EventUtils.liveDrift`).

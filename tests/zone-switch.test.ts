@@ -85,6 +85,12 @@ function dayOfLateCall(card: Card): string {
   return day ? `${day.weekday} ${day.day}` : 'none';
 }
 
+/** The first moment of the days the card's events were loaded for. */
+const loadedFrom = (card: Card): string =>
+  (card as unknown as { _pages: { loadedDays(): { start: Date } } })._pages
+    .loadedDays()
+    .start.toISOString();
+
 const last = (list: string[]): string | undefined => list[list.length - 1];
 
 async function quiet(card: Card): Promise<void> {
@@ -155,6 +161,7 @@ it('moves its window, its days and its midnight with the profile, and back', asy
   expect(Zone.key()).toBe('Pacific/Honolulu');
   // Today in Honolulu is the 14th, from 10:00 UTC.
   expect(last(asked)).toBe('2026-01-14T10:00:00.000Z');
+  expect(loadedFrom(card)).toBe('2026-01-14T10:00:00.000Z');
   expect(dayOfLateCall(card)).toBe('Wed 14');
 
   // UTC's midnight passes without turning the day; Honolulu's turns it.
@@ -165,6 +172,7 @@ it('moves its window, its days and its midnight with the profile, and back', asy
   await vi.advanceTimersByTimeAsync(9 * 3_600_000 + 2_000);
   await quiet(card);
   expect(asked.slice(before)).toContain('2026-01-15T10:00:00.000Z');
+  expect(loadedFrom(card)).toBe('2026-01-15T10:00:00.000Z');
 
   card.hass = hass('local');
   await quiet(card);
