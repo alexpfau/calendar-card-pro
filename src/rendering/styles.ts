@@ -18,6 +18,7 @@ import {
 } from './styles/column';
 import { dayButtonStyles, dayPressStyles } from './styles/day-press';
 import { gridDraftStyles, gridStyles } from './styles/grid';
+import { gridSlideStyles } from './styles/grid-slide';
 import { laneReachStyles, laneStyles } from './styles/lanes';
 import { listDateWashStyles, listStyles, listWashStyles } from './styles/list';
 import { listColumnsStyles } from './styles/list-columns';
@@ -7064,6 +7065,7 @@ const PIECES: ReadonlyArray<CSSResult> = [
   columnStyles,
   laneStyles,
   gridStyles,
+  gridSlideStyles,
   monthStyles,
   weekRowStyles,
   summaryStyles,

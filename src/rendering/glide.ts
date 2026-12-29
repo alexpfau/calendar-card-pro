@@ -14,6 +14,8 @@ const LINE_PX = 16;
 /** The curve by the part of the time that is over, close to `LANDING_CURVE`. */
 const eased = (part: number): number => 1 - (1 - part) ** STEEP;
 
+type Axis = 'scrollTop' | 'scrollLeft';
+
 /**
  * Scrolls a box, or puts it there at once for who wants less motion.
  *
@@ -21,6 +23,7 @@ const eased = (part: number): number => 1 - (1 - part) ** STEEP;
  * @param to - Where, asked again with every frame
  * @param ms - How long it takes
  * @param done - Hears that it is there
+ * @param axis - Which way it scrolls
  * @returns Ends it where it is, unheard, and says where it put the box last
  */
 export function glide(
@@ -28,21 +31,22 @@ export function glide(
   to: () => number,
   ms: number,
   done: () => void,
+  axis: Axis = 'scrollTop',
 ): () => number {
-  const from = box.scrollTop - to();
+  const from = box[axis] - to();
   if (prefersReducedMotion() || typeof requestAnimationFrame !== 'function') {
-    box.scrollTop = to();
+    box[axis] = to();
     // Not before whoever asked holds what ends it.
     queueMicrotask(done);
-    return () => box.scrollTop;
+    return () => box[axis];
   }
   const start = performance.now();
   let frame = 0;
-  let last = box.scrollTop;
+  let last = box[axis];
   const step = (): void => {
     const part = Math.min(1, (performance.now() - start) / ms);
-    box.scrollTop = to() + from * (1 - eased(part));
-    last = box.scrollTop;
+    box[axis] = to() + from * (1 - eased(part));
+    last = box[axis];
     if (part < 1) frame = requestAnimationFrame(step);
     else done();
   };
@@ -55,8 +59,6 @@ export function glide(
 
 /** For how many frames a wheel's own scroll is waited for. */
 const NOTCH = 4;
-
-type Axis = 'scrollTop' | 'scrollLeft';
 
 /**
  * How far a wheel says to scroll a box.

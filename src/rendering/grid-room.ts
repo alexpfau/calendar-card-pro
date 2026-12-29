@@ -552,6 +552,11 @@ export class GridRoom {
     return first;
   }
 
+  /** Whether some of what is drawn waits for the first picture. */
+  get isBegun(): boolean {
+    return this._begun !== null && this._begun !== this._drawn;
+  }
+
   /** Has what was left out stay so, while it waits. */
   private _rest?: () => void;
 

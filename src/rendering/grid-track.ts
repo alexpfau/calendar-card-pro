@@ -1,0 +1,226 @@
+/**
+ * Grid's days as a track that is scrolled sideways: the events area over years of days, all one width, of
+ * which a few are drawn. A day's place is its number times that width, so nothing drawn is measured for
+ * it, and the area's own scroll position is the only place there is.
+ *
+ * Unlike the weeks and columns that slide by a transform (`month-track.ts`), the days share their box with
+ * the hour axis and the rows pinned over them, which stay while the area scrolls and would go along with a
+ * transform. So what the card moves itself it scrolls, frame by frame (`glide.ts`). A hand scrolls the
+ * area as the browser does it, and the days come to rest on one after (`landing.ts`).
+ */
+
+import { glide, keepNotch, notchOf } from './glide';
+import { LANDING, Landing, type Way, landsOn } from './landing';
+import { watchFingers } from '../utils/fingers';
+
+/** How far off a place, in pixels, still counts as on it: a browser may hold a scroll to its own. */
+const NEAR = 1.5;
+
+/**
+ * How far along the track a day is: in whole pixels, as browsers hold a scroll to theirs in different ways.
+ *
+ * @param day - Its number
+ * @param step - How wide a day is, with the room before it
+ */
+export const placeOn = (day: number, step: number): number => Math.round(day * step);
+
+/** What the track tells of itself. */
+export interface GridTrackHost {
+  /**
+   * Hears where the days are, by the number of the one at the start of what is in view.
+   *
+   * @param at - The number, with the part of it that is out of view
+   * @param rests - Whether they rest there
+   */
+  moved(at: number, rests: boolean): void;
+  /** Hears that a hand is on them, or that the last one left them where they rest. */
+  held(isHeld: boolean): void;
+}
+
+export class GridTrack {
+  private _area: HTMLElement | null = null;
+  private _listens = new AbortController();
+  /** How wide a day is, with the room before it. */
+  private _step = 0;
+  /** The day the track was put on, or is on its way to. */
+  private _goal = 0;
+  /** Ends the card's own way there, while there is one. */
+  private _ends: (() => number) | null = null;
+  /** Whether a hand moved the days, until they rest. */
+  private _hand = false;
+  private _touched = false;
+
+  private readonly _landing = new Landing({
+    box: () => this._area,
+    at: () => this._at,
+    rests: (end, way, isStill) => {
+      if (!this._area || this._step === 0) return null;
+      const [to, at] = [end / this._step, this._at / this._step];
+      const from = Math.floor(to);
+      const day = from + landsOn(to - from, at - from, way, isStill);
+      return () => placeOn(day, this._step);
+    },
+    land: (rest, ms) => this._go(Math.round(rest() / this._step), ms),
+  });
+
+  constructor(private readonly _host: GridTrackHost) {}
+
+  private get _at(): number {
+    return this._area?.scrollLeft ?? 0;
+  }
+
+  /** Whether a hand has the days, or is on them. */
+  get held(): boolean {
+    return this._hand || this._touched;
+  }
+
+  /** The day they rest on, or will where the card moves them. */
+  get goal(): number {
+    return this._goal;
+  }
+
+  /** Where they are, by the number of the first in view. */
+  get at(): number {
+    return this._step > 0 ? this._at / this._step : this._goal;
+  }
+
+  /** Whether they stand on an area. */
+  get isLaid(): boolean {
+    return this._area !== null;
+  }
+
+  /** Whether the card moves them now. */
+  get glides(): boolean {
+    return this._ends !== null;
+  }
+
+  /**
+   * After every update: takes the area drawn, and has the days stand where they did at the width they have.
+   *
+   * @param area - The events area
+   * @param step - How wide a day is, with the room before it
+   */
+  lay(area: HTMLElement, step: number): void {
+    const at = this.at;
+    const isNew = area !== this._area;
+    if (isNew) this._bind(area);
+    if (!isNew && step === this._step) return;
+    this._step = step;
+    const stays = !isNew && (this._hand || this._ends);
+    area.scrollLeft = placeOn(stays ? at : this._goal, step);
+  }
+
+  /**
+   * Has a day stand first at once.
+   *
+   * @param day - Its number
+   */
+  put(day: number): void {
+    this._stop();
+    this._goal = day;
+    if (this._area && this._step > 0) this._area.scrollLeft = placeOn(day, this._step);
+  }
+
+  /**
+   * Has a day come first, sliding there from where the days are.
+   *
+   * @param day - Its number
+   */
+  goTo(day: number): void {
+    this._landing.stop();
+    this._go(day, LANDING.slide);
+  }
+
+  private _go(day: number, ms: number): void {
+    const area = this._area;
+    this._ends?.();
+    this._ends = null;
+    this._goal = day;
+    if (!area || this._step === 0) return;
+    this._hand = false;
+    const there = (): void => {
+      this._ends = null;
+      this._host.moved(day, true);
+    };
+    if (Math.abs(this._at - placeOn(day, this._step)) < 1) {
+      area.scrollLeft = placeOn(day, this._step);
+      there();
+      return;
+    }
+    this._ends = glide(area, () => placeOn(day, this._step), ms, there, 'scrollLeft');
+  }
+
+  private _stop(): void {
+    this._ends?.();
+    this._ends = null;
+    this._hand = false;
+    this._landing.stop();
+  }
+
+  private _bind(area: HTMLElement): void {
+    this.leave();
+    this._area = area;
+    const { signal } = this._listens;
+    area.addEventListener('scroll', this._scrolled, { passive: true, signal });
+    area.addEventListener('wheel', this._wheel, { passive: false, signal });
+    area.addEventListener('pointerdown', () => this._catch(), { passive: true, signal });
+    watchFingers(area, signal, (down) => {
+      if (down) this._catch();
+      this._touched = down;
+      this._landing.finger(down);
+      this._host.held(down);
+    });
+  }
+
+  /** Lets go of the area, as the card draws other days in it or leaves the page. */
+  leave(): void {
+    this._stop();
+    this._landing.leave();
+    this._listens.abort();
+    this._listens = new AbortController();
+    this._area = null;
+    this._touched = false;
+    this._step = 0;
+  }
+
+  private readonly _scrolled = (ev: Event): void => {
+    if (ev.target !== this._area || this._step === 0) return;
+    if (this._ends) {
+      this._host.moved(this.at, false);
+      return;
+    }
+    if (!this._hand && Math.abs(this._at - placeOn(this._goal, this._step)) <= NEAR) return;
+    this._hand = true;
+    this._host.moved(this.at, false);
+    this._landing.scrolled();
+  };
+
+  /**
+   * A wheel, or two fingers on a trackpad, along the days. Where a mouse is, the area leaves that to the
+   * card, as it would draw a scroll bar years long under the hours (`styles/grid-slide.ts`).
+   */
+  private readonly _wheel = (ev: WheelEvent): void => {
+    const area = this._area;
+    if (!area || ev.ctrlKey) return;
+    const by = notchOf(area, ev, 'scrollLeft');
+    if (by === 0 || Math.abs(by) < Math.abs(ev.shiftKey ? 0 : ev.deltaY)) return;
+    const had = this._at;
+    this._catch(Math.sign(by) as Way);
+    this._landing.byHand();
+    if (getComputedStyle(area).overflowX !== 'hidden') {
+      keepNotch(area, ev, had, 'scrollLeft');
+      return;
+    }
+    ev.preventDefault();
+    area.scrollLeft += by;
+  };
+
+  /** A hand takes the days on their way, where it sees them, and they come to rest from there. */
+  private _catch(way: Way = 0): void {
+    if (!this._ends) return;
+    const ahead = placeOn(this._goal, this._step) - this._ends();
+    this._ends = null;
+    this._hand = true;
+    this._landing.takenOver(way || (Math.sign(ahead) as Way));
+  }
+}

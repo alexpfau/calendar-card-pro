@@ -192,6 +192,8 @@ export interface SwipeHost {
   pageShown(): string | null;
   renderRoot(): HTMLElement | DocumentFragment;
   scrollsSideways(): boolean;
+  /** Whether Grid's days slide under the finger themselves, and so have no edge to turn at. */
+  gridSlides(): boolean;
   /** Turns to the next page or the one before; whether it turned. */
   turnPage(direction: -1 | 1): boolean;
   /** The week over a single day, which turns with it. */
@@ -296,7 +298,10 @@ export class SwipeController {
    */
   get edgeSwipeAvailable(): boolean {
     return (
-      this._host.canSwipeDates() && this._host.scrollsSideways() && !this._host.dayLanesScroll()
+      this._host.canSwipeDates() &&
+      this._host.scrollsSideways() &&
+      !this._host.dayLanesScroll() &&
+      !this._host.gridSlides()
     );
   }
 
