@@ -3,6 +3,7 @@
  * back, and the short slide a page, a view or a body beside the sidebar arrives with.
  */
 
+import { GapMotion } from './gap-motion';
 import * as Constants from '../config/constants';
 import * as ScrollEdge from '../interaction/scroll-edge';
 import * as Logger from '../utils/logger';
@@ -212,6 +213,36 @@ export class SwipeController {
 
   /** The motion last started on the content container: a spring-back or an arrival. */
   swipeMotion: Motion | null = null;
+
+  private readonly _gap = new GapMotion({ renderRoot: () => this._host.renderRoot() });
+
+  /** What the next draw waits for, a frame at most: a month on its way apart. */
+  get gapHeld(): Promise<void> | null {
+    return this._gap.held;
+  }
+
+  /** Has a month open around a day, or close, before the card draws that. */
+  startGap(into: boolean, day: Date): boolean {
+    if (this._host.isBeingEdited()) return false;
+    this.swipeArrival = null;
+    this.bodyArrival = undefined;
+    this.swipeMotion?.cancel();
+    if (!this._gap.start(into, day)) return false;
+    const gap = this._gap;
+    this.swipeMotion = {
+      get playState() {
+        return gap.runs ? 'running' : 'finished';
+      },
+      currentTime: null,
+      finished: undefined,
+      cancel: () => gap.end(),
+    };
+    return true;
+  }
+
+  endGap(): void {
+    this._gap.end();
+  }
 
   /** The step into what was opened or out of it while it plays (`playStep`). */
   private _step: Motion | null = null;
@@ -663,9 +694,10 @@ export class SwipeController {
    * @param at - Where in the days, or null for the middle
    * @param stood - What stood before (`stands`)
    */
-  playStep(into: boolean, at: StepPlace | null, stood: Stood): void {
+  playStep(into: boolean, at: StepPlace | null, stood: Stood, gap?: Date): void {
     this.bodyArrival = undefined;
     if (this._host.isBeingEdited()) return;
+    if (gap && this._gap.goOn(gap)) return;
     const begun = this._begin(
       stood,
       false,
