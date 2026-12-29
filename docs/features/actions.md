@@ -7,7 +7,7 @@ While you edit a card or a dashboard, none of this opens or adds anything.
 
 ## 🔎 Opening a Day
 
-A press on a day opens it large, inside the card, hour by hour. **← March**, or the layout you came from, leads back,
+A press on a day opens it large, inside the card, hour by hour. **← March**, or the year or layout you came from, leads back,
 as Escape and the browser's or the phone's Back do.
 
 ```yaml
@@ -43,7 +43,8 @@ day_tap_action:
   place, and a swipe across the dates turns a week. In lanes the dates stand on a gray strip of their own, over the names.
 - **In the day,** ‹ and ›, or a swipe, turn a day at a time, and the day's name picks another date. **Lanes** give each
   [profile](/features/lanes) a place where two or more fit.
-- **The way back** is the button before ‹, named after the month it leads to, or the layout. On a narrow card it takes the place of the
+- **The way back** is the button before ‹, named after where it leads: "← March" to Month, "← 2027" to Year, "← Grid" or
+  "← Agenda". Turn to a day in April, and it says "← April". On a narrow card it takes the place of the
   mode button, and on the narrowest it is an arrow alone. To turn lanes on or off for an opened day there, do it in the mode
   menu of Grid's Day.
 

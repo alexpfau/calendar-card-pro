@@ -58,7 +58,7 @@ dashboard you are editing, the controls do nothing.
 - **The arrows,** or a swipe across the days, turn a page: as many days as the card shows, or a month in Month and its weeks in Weeks.
   Where the days are higher than the card, they show the rest of the page before the next one, so no day is passed over.
 - **The house** between them leads back to the days the card opens with.
-- **The month's name** opens a calendar to pick any day.
+- **The month's name,** or the day's in Grid's Day, opens a calendar to pick any day.
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_date_picker.png" alt="A wide grid with its month pressed: a panel titled Choose a date hangs from October 2026, with arrows either side of the month and the year, the weeks of October from Monday with today, the 21st, filled, the weekend shaded, and Today and Cancel at its foot"><br>
 

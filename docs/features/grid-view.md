@@ -35,8 +35,9 @@ Grid has two ways to be drawn, and viewers can switch between them.
 In the visual editor these are under **Modes**, on Grid's **How It Opens**. A
 [pressed day](/features/actions#opening-a-day) opens by the hour even where `modes` leaves `day` out.
 
-Over a single day stand the seven dates of its week, each with a mark for every event and to-do on it. A press shows that
-day, and a swipe across the dates turns a week.
+A single day is named in the heading, "Tuesday, December 29", with its year where that is another one and there is room. Over it
+stand the seven dates of its week, each with a mark for every event and to-do on it. A press shows that day, and a swipe across
+the dates turns a week. In [lanes](/features/lanes) the dates stand on a gray strip of their own, over the names.
 
 A value for one mode goes in its block:
 
@@ -48,9 +49,9 @@ time_grid:
 ```
 
 ::: details When the Week Is Not Drawn
-Without the toolbar's arrows, and on a card whose height leaves the day less than 160 px under
-it, or that shows the same single day of every week. The day then has its large date. A card that starts with the week and shows part of it, as a working week does, has the
-other dates faded.
+On a card whose height leaves the day less than 160 px under it. Without the toolbar's arrows, or where the card shows the same
+single day of every week, the day has its large date instead, and the heading names the month. A card that starts with the week
+and shows part of it, as a working week does, has the other dates faded.
 :::
 
 ## 🕒 Choosing the Hours the Card Shows

@@ -872,8 +872,8 @@ state on the card and nowhere else.
   own (`.over-lanes`). It is a part of its own, drawn
   before `.content-container` after each update (`_drawWeek`): outside the area that scrolls and moves, so it stays while
   days turn under it, and a card that never shows one keeps its nodes. Its marks are Month's (`day-marks.ts`), from Month's
-  configuration. In Grid's own day it stands for the date, and what a date's header says besides is drawn where that was
-  (`_datedByWeek`). Its dates are buttons, so a press there is theirs, as a link's in a row is, and arms the card for a swipe
+  configuration. Grid's own day (`_gridDay`) is named in the heading as an opened one is, so it draws no date of its own, whether
+  or not the week has room, and what a date's header says besides is drawn where that was (`_datedByHeading`). Its dates are buttons, so a press there is theirs, as a link's in a row is, and arms the card for a swipe
   alone, which turns seven days (`_pressedWeek`). A card held to a height, or grown to its cap, has to leave the days 160 px under it
   (`LEAST_ROOM`), or the row goes, before any hour does: told from what both take together and what the cap still leaves,
   so going never brings it back, and heard as the days change their size (`WeekRowController._fit`). What the card has
@@ -897,8 +897,9 @@ state on the card and nowhere else.
 - **The browser's Back** closes the day by an entry of its own in the browser's history; see
   [An Opened Day & the Browser's Back](/architecture-interaction#an-opened-day-the-browsers-back).
 
-**The way back** (`way-back.ts`) is one button for the day and for a month opened out of Year. The
-card always draws it in the heading's row, before the mode button, and measures what it takes
+**The way back** (`way-back.ts`) is one button for the day and for a month opened out of Year, named after
+where it leads: Month by the month, Year by the year, each of what is on screen by then, any other layout by
+its own name. The card always draws it in the heading's row, before the mode button, and measures what it takes
 (`_wayBackRoom`) and what else the row holds (`_openedRow`). `heading-fit.ts` › `openedStep` then says
 what gives way: the name of the month it leads to, which is then short, the date's long form, the filter's chips, which scroll or fold in what is left, the
 week number and the forecast, the mode button, whose place the button takes, the spacing, and last the
@@ -915,7 +916,8 @@ as its arrow where its words would wrap the title (`_syncTitleRoom`).
 **A month opened out of Year** (`opened-month.ts`) is a visit, not a pick: Month is drawn through
 `_viewChoice` without being remembered, so a reload finds the year. It holds the choice, the page and
 the scroll place it was opened from, and has a level of its own in the browser's history, under a
-day opened in it. It opens and closes by a day's step: around the name of the month last shown, or the
+day opened in it. The week with the month's 1st is on top of it, among Weeks too, whose other pages are counted from
+home. It opens and closes by a day's step: around the name of the month last shown, or the
 middle where the year names none. The month pressed is drawn at once, before Month has loaded it, since the
 page Month was on is one nobody there has seen (`_drawAhead`): with every event the year holds of its days
 (`YearEvents.heldIn`), and with nothing said of a day without any until Month's own answer is in, since a

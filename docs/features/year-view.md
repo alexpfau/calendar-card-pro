@@ -157,11 +157,11 @@ What you press is what opens.
 
 - **A press on a trip, a birthday or a holiday** opens its [details](/features/actions#event-details), or what
   [`event_tap_action`](/features/actions#tapping-an-event) says.
-- **A press anywhere else on a day** opens [the whole day](/features/actions#opening-a-day), appointments included. **← Year**
+- **A press anywhere else on a day** opens [the whole day](/features/actions#opening-a-day), appointments included. **← 2027**
   leads back, as Escape and the browser's Back do.
 - **A press on "+3 more",** or on a number in an avatar's place, lists those events.
 - **A press on a month's name** goes to that month in [Month](/features/month-view), where the switcher offers it, with **←
-  Year** back.
+  2027** back.
 
 Of the choices for [`day_tap_action`](/features/actions#running-another-action-from-a-day), only `day-panel` counts in Year: a
 press on a day then lists it.

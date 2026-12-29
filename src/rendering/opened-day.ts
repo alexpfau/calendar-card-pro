@@ -190,7 +190,7 @@ export class OpenedDayController {
     readonly at: number;
     readonly pressed: boolean;
     readonly part: RowPlace | null;
-    /** The month its heading named, where it was one. */
+    /** The month the way back leads to, by any of its days, where it leads to one (`_monthOn`). */
     readonly month: Date | null;
   } | null = null;
 
@@ -363,7 +363,7 @@ export class OpenedDayController {
       at: card?.getBoundingClientRect().top ?? 0,
       pressed: from !== undefined,
       part: (from && this._host.columnsPart(from)) ?? null,
-      month: this._monthOn(),
+      month: this._monthOn(day),
     };
     const again = this._cameFrom?.day === key ? this._cameFrom.at : null;
     const at = from ? this._host.stepPlace(from) : again;
@@ -932,9 +932,10 @@ export class OpenedDayController {
     };
   }
 
-  /** The month on screen, where Month shows one rather than the coming weeks. */
-  private _monthOn(): Date | null {
-    if (this._host.layoutView() !== 'month' || this._month.monthStartsAtWeek) return null;
+  /** The month on screen as a day opens over Month, or that day's own over weeks, which are of none. */
+  private _monthOn(day: Date): Date | null {
+    if (this._host.layoutView() !== 'month') return null;
+    if (this._month.monthStartsAtWeek) return day;
     const range = this._pages.pageRange(this._pages.pageRequested);
     return this._month.namedMonth ?? Paging.majorityMonth(range);
   }
@@ -951,7 +952,7 @@ export class OpenedDayController {
   }
 
   /**
-   * The way back, named after the view it leads to, or after its month.
+   * The way back, named after the view it leads to, or after its month or its year.
    *
    * @param form - How it is drawn (`renderWayBack`)
    * @param headed - Whether a heading beside it says the day
@@ -962,15 +963,15 @@ export class OpenedDayController {
     const back = this._host.haString('ui.common.back');
     // It has focus as the day opens, and says it; one turned to since the heading says, where drawn.
     const day = this._opening || !headed ? this.dayAsked : null;
-    const says = day ? this._openedWords(day, this._host.effectiveLanguage()) : undefined;
+    const language = this._host.effectiveLanguage();
     const month = this.monthBehind;
     const name = month
-      ? Paging.monthName(month, this._host.effectiveLanguage())
-      : this._host.layoutName();
-    const drawn =
-      month && form.short
-        ? Paging.monthName(month, this._host.effectiveLanguage(), 'short')
-        : undefined;
+      ? Paging.monthName(month, language)
+      : this._host.layoutView() === 'year'
+        ? Paging.monthHeadingYear(this.dayDrawn!, language)
+        : this._host.layoutName();
+    const says = day ? this._openedWords(day, language) : undefined;
+    const drawn = month && form.short ? Paging.monthName(month, language, 'short') : undefined;
     return renderWayBack(this._opened, name, form, back, says, drawn);
   }
 

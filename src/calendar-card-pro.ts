@@ -1064,8 +1064,17 @@ class CalendarCardPro extends LitElement {
     if (this._showsTodos || this.isInitialLoad || !this.safeHass) {
       return null;
     }
-    if (this._day.dayIsOpen) return this._day.dayAsked;
+    return this._day.dayIsOpen ? this._day.dayAsked : this._gridDay;
+  }
+
+  /**
+   * Grid's own day, as asked for, where it is set to one and its days can be turned: the heading names
+   * it as it names an opened one, so nothing else on the card has to. Null elsewhere.
+   */
+  private get _gridDay(): Date | null {
     if (
+      this.effectiveView !== 'grid' ||
+      this._day.dayIsOpen ||
       // Several days a narrow card has room for one of keep that one's date, which opens it.
       ViewConfig.layoutDays(this._fitConfig, 'grid') !== 1 ||
       !this._pages.wantsNavigation ||
@@ -2426,7 +2435,6 @@ class CalendarCardPro extends LitElement {
       leaveMonth: () => this._visit.leaveMonth(),
       forgetMonth: () => this._visit.forgetMonth(),
       closeOpenedDay: () => this._day.closeDay(),
-      yearName: () => Localize.getTranslations(this.effectiveLanguage).viewYear,
       yearNameOf: (first) => this._year.yearNameOf(first),
       yearDrawsAgain: () => this._year.yearDrawsAgain,
       yearSize: () => this._year.yearSize,
@@ -12957,7 +12965,7 @@ class CalendarCardPro extends LitElement {
             days,
             Toolbar.drawsToolbar(toolbarNow()),
             this._dayKeyAdd(days, toolbarNow()),
-          ) ?? this._datedByWeek(days, toolbarNow()),
+          ) ?? this._datedByHeading(days, toolbarNow()),
           this._dayPresses.hours !== 'card',
           this._lanes.namedLanes(lanes),
           this._grid.decideBand(() => this._shownEvents),
@@ -13553,14 +13561,14 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * What Grid draws of its own one day's date where the week over it says that: what the date's header
-   * says besides. Undefined where the day has its own date.
+   * What Grid draws of its own one day's date where the heading names it (`_gridDay`): what the date's
+   * header says besides. Undefined where the day has its own date.
    */
-  private _datedByWeek(
+  private _datedByHeading(
     days: ReadonlyArray<Types.EventsByDay>,
     toolbar: Toolbar.HeaderToolbar,
   ): GridRender.DayNote | undefined {
-    if (!this._weekDrawn || !this._week.shown || days.length !== 1) return undefined;
+    if (!this._weekDrawn || days.length !== 1) return undefined;
     const day = new Date(days[0].timestamp);
     return {
       headed: true,
@@ -14326,6 +14334,7 @@ class CalendarCardPro extends LitElement {
     const shared =
       step ?? (this._monthFormShort() || this._wayBackName ? this._headingStep() : undefined);
     const form = chipsShown && !this._wayBackName ? 'long' : (shared?.month ?? 'long');
+    const own = this._gridDay;
     const range = Paging.rangeLabel(this._month.weeksSaid ?? page, language, now);
     // A page of List's columns can open inside a day the page before began (backlog item 784).
     const inside = this._listColumns?.opensInside;
@@ -14340,16 +14349,26 @@ class CalendarCardPro extends LitElement {
       ? this._modes.sayRange(Paging.rangeLabel(seen, language, now))
       : (this._day.dayReturned(range) ?? this._modes.sayRange(dates));
 
+    const named = own ?? this._headerMonth(page);
+    const text = (of: Paging.HeadingForm) =>
+      own
+        ? Paging.dayHeadingParts(own, language, of, now)
+        : Paging.monthHeadingParts(named, language, of);
+    // A day's all with a year, so one of another year takes no more room than was kept for it.
+    const all = (of: Paging.HeadingForm) =>
+      own
+        ? Paging.dayHeadings(language, of, now, Zone.at(Zone.year(now) + 1, 0, 1))
+        : Paging.monthHeadings(language, of);
     return {
-      text: Paging.monthHeadingParts(this._headerMonth(page), language, form),
-      ...(form !== 'long' && { spoken: Paging.monthHeading(this._headerMonth(page), language) }),
-      reserve: Paging.monthHeadings(language, form),
-      full: Paging.monthHeadings(language, 'long'),
+      text: text(form),
+      ...(form !== 'long' && { spoken: Paging.monthHeadingText(text('long')) }),
+      reserve: all(form),
+      full: all('long'),
       short: form !== 'long',
       ...(shared && {
         wraps: !chipsShown && shared.wraps,
         tight: !chipsShown && shared.tight,
-        shorter: [Paging.monthHeadings(language, 'short'), Paging.monthHeadings(language, 'bare')],
+        shorter: [all('short'), all('bare')],
       }),
       range,
       said,
@@ -14409,7 +14428,9 @@ class CalendarCardPro extends LitElement {
       // Beside chips, which leave its name less room, it is measured anew.
       this._day.dayAsked
         ? `day ${this._chipsBeside} ${Zone.year(this._day.dayAsked)}`
-        : this.effectiveView,
+        : this._gridDay
+          ? 'a day'
+          : this.effectiveView,
       String(this._toolbarFontGeneration),
       this._pages.wantsNavigation ? 'navigation' : '',
       String(this.config.title_font_size ?? ''),
@@ -14467,12 +14488,14 @@ class CalendarCardPro extends LitElement {
   private _wayBackFocused = false;
 
   /**
-   * What the way back is measured by: the view it leads to, or `month` where it names one, whose room
-   * is the widest month's. '' where nothing is open inside the card.
+   * What the way back is measured by: the view it leads to, `month` where it names one, whose room is
+   * the widest month's, or `year`, one being as wide as another. '' where nothing is open inside the
+   * card.
    */
   private get _wayBackName(): string {
-    if (this._day.dayIsOpen) return this._day.monthBehind ? 'month' : this._modes.layoutName;
-    return this._visit.monthIsOpen ? Localize.getTranslations(this.effectiveLanguage).viewYear : '';
+    if (!this._day.dayIsOpen) return this._visit.monthIsOpen ? 'year' : '';
+    if (this._day.monthBehind) return 'month';
+    return this._layoutView === 'year' ? 'year' : this._modes.layoutName;
   }
 
   /** The way back from the day opened, or from the month under it. */
@@ -14544,9 +14567,14 @@ class CalendarCardPro extends LitElement {
   private _headingFits(): number[] | undefined {
     const fit = this._monthFit;
     if (!fit?.fits || fit.signature !== this._monthFitSignature()) return undefined;
-    if (this._day.dayIsOpen || this._yearDrawn) return fit.fits;
+    if (this._day.dayIsOpen || this._yearDrawn || this._gridDay) return fit.fits;
     const page = this._pages.pageRange(this._pages.pageRequested, new Date());
     return HeadingFit.fitsNaming(fit.fits, fit.spares?.[Zone.month(this._headerMonth(page))] ?? 0);
+  }
+
+  /** The ways the heading row gives way in: a day's name lets go of its year before the button gives up anything. */
+  private get _headingSteps(): ReadonlyArray<HeadingFit.HeadingStep> {
+    return this._gridDay ? HeadingFit.DAY_STEPS : HeadingFit.HEADING_STEPS;
   }
 
   /**
@@ -14559,10 +14587,14 @@ class CalendarCardPro extends LitElement {
     if (opened) return { mode: 'full', ...opened };
     const fits = this._headingFits();
     if (!fits || this._toolbarWidthPx === null) {
-      const step = HeadingFit.HEADING_STEPS[this._monthFormShort() ? 1 : 0];
+      const step = this._headingSteps[this._monthFormShort() ? 1 : 0];
       return { ...step, wraps: false, tight: false };
     }
-    const step = HeadingFit.headingStep(this._calendarBodyWidth(this._toolbarWidthPx), fits);
+    const step = HeadingFit.headingStep(
+      this._calendarBodyWidth(this._toolbarWidthPx),
+      fits,
+      this._headingSteps,
+    );
     return { ...step, tight: step.mode === 'icon' && !step.wraps && this._modeWord !== '' };
   }
 
@@ -14630,8 +14662,9 @@ class CalendarCardPro extends LitElement {
 
     // Beside a mode button each form of the date is weighed with each of the button's.
     const probes = [...row.querySelectorAll('.toolbar-month-probe')];
+    const own = this._gridDay !== null;
     const [long, short, bare] = probes.map((each) =>
-      HeadingFit.probeWidth(each, widthOf, this._day.dayIsOpen),
+      HeadingFit.probeWidth(each, widthOf, this._day.dayIsOpen || own),
     );
     // Without one the date alone gives way.
     const [word = 0, brief = 0, icon = 0] = [
@@ -14647,6 +14680,7 @@ class CalendarCardPro extends LitElement {
           modes: { full: word, brief, icon },
           rest: rest + between,
           tight: navigation && icon > 0 ? HEADING_TIGHT : 0,
+          steps: this._headingSteps,
         })
       : kept?.fits;
     // How much narrower than the widest each month is, short, so its year goes only where it must.

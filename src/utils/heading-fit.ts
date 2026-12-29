@@ -28,6 +28,19 @@ export const HEADING_STEPS: ReadonlyArray<HeadingStep> = [
   { month: 'bare', mode: 'icon' },
 ];
 
+/**
+ * The same for a day by its name, which is a date without its year too: that goes before the button
+ * gives up anything. Measured with a year whichever day is drawn, so turning from day to day, into
+ * another year too, never changes the button.
+ */
+export const DAY_STEPS: ReadonlyArray<HeadingStep> = [
+  { month: 'long', mode: 'full' },
+  { month: 'short', mode: 'full' },
+  { month: 'bare', mode: 'full' },
+  { month: 'bare', mode: 'brief' },
+  { month: 'bare', mode: 'icon' },
+];
+
 /** What the row's parts measured, in CSS pixels. */
 export interface HeadingParts {
   /** The widest month of the year, in each form. */
@@ -38,16 +51,24 @@ export interface HeadingParts {
   readonly rest: number;
   /** What the gaps give up beside the button's pictogram. */
   readonly tight: number;
+  /** The ways to share the row, {@link HEADING_STEPS} unless given. */
+  readonly steps?: ReadonlyArray<HeadingStep>;
 }
 
 /**
  * The row's width from which each way fits.
  *
  * @param parts - What the row's parts measured
- * @returns A width per step of {@link HEADING_STEPS}
+ * @returns A width per step
  */
-export function headingFits({ months, modes, rest, tight }: HeadingParts): number[] {
-  return HEADING_STEPS.map(
+export function headingFits({
+  months,
+  modes,
+  rest,
+  tight,
+  steps = HEADING_STEPS,
+}: HeadingParts): number[] {
+  return steps.map(
     ({ month, mode }) => months[month] + modes[mode] + rest - (mode === 'icon' ? tight : 0),
   );
 }
@@ -69,14 +90,16 @@ export function fitsNaming(fits: ReadonlyArray<number>, spare: number): number[]
  *
  * @param widthPx - The row's width
  * @param fits - From {@link headingFits}, or {@link fitsNaming}
+ * @param steps - The ways they are of
  * @returns The step, and whether even the last one is too wide, so the controls stand below
  */
 export function headingStep(
   widthPx: number,
   fits: ReadonlyArray<number>,
+  steps = HEADING_STEPS,
 ): HeadingStep & { readonly wraps: boolean } {
   const at = fits.findIndex((from) => widthPx >= from);
-  return { ...HEADING_STEPS[at < 0 ? HEADING_STEPS.length - 1 : at], wraps: at < 0 };
+  return { ...steps[at < 0 ? steps.length - 1 : at], wraps: at < 0 };
 }
 
 /** What the row holds while a day or a month is open inside the card, in CSS pixels. */

@@ -67,7 +67,9 @@ the configuration.
 
 - **The month.** `monthHeading` in `utils/paging.ts` names the month of the page's first day through
   `Intl`; the exact dates (`rangeLabel`) are its tooltip and a polite live region. Every month keeps
-  the room of the widest, so paging never moves a control.
+  the room of the widest, so paging never moves a control. Grid's own day (`_gridDay`) is named instead, as an
+  opened one is (`dayHeadingParts`), keeping the room of the widest with a year. Its year goes before the mode
+  button gives up anything (`heading-fit.ts` › `DAY_STEPS`), so turning into another year changes no control.
 - **Measured, never oscillating.** `_syncHeadingMiddle` centers the arrows and chips on the month's
   capitals, and `_syncMonthFit` switches to the short month form below a measured width. Neither
   reads anything it sets, and neither changes the card's height.

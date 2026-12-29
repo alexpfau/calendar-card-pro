@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  DAY_STEPS,
   HEADING_STEPS,
   fitsNaming,
   headingFits,
@@ -57,6 +58,30 @@ describe('the heading row', () => {
       'short full',
       'short brief',
       'short icon',
+    ]);
+  });
+
+  it('has a day give up its year before the mode button gives up anything', () => {
+    const day = headingFits({
+      months: { long: 200, short: 130, bare: 80 },
+      modes: { full: 120, brief: 70, icon: 40 },
+      rest: 100,
+      tight: 15,
+      steps: DAY_STEPS,
+    });
+    const at = (width: number) => {
+      const { month, mode } = headingStep(width, day, DAY_STEPS);
+      return `${month} ${mode}`;
+    };
+    expect([420, 419, 350, 349, 300, 299, 250, 249].map(at)).toEqual([
+      'long full',
+      'short full',
+      'short full',
+      'bare full',
+      'bare full',
+      'bare brief',
+      'bare brief',
+      'bare icon',
     ]);
   });
 

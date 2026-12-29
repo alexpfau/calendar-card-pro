@@ -1527,6 +1527,8 @@ export class MonthController {
     this._monthFormFocus = null;
     if (this._host.focusedInCard()) return;
     cell?.focus({ preventScroll: true });
+    // Weeks just measured to scroll are drawn anew next, and take what has it with them.
+    if (cell && this.weeksScroll && !cell.closest('.month-track')) this._monthFormFocus = 'form';
   }
 
   /**
