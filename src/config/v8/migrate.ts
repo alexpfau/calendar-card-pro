@@ -75,6 +75,7 @@ import {
   VIEW_BLOCKS,
   drawnViewWeather,
   isPinned,
+  isZeroLength,
   monthStartsAtWeek,
   resolveMonthOption,
 } from '../view';
@@ -555,6 +556,50 @@ function keepMonthRule(at: Block, now: Raw): void {
   // For the whole card, so that a line of its author's goes before it wherever that stands, in
   // `overlay` above all.
   at.month_separator_label = false;
+}
+
+const MONTH_LINE = 'month_separator_width';
+const MONTH_LINE_COLOR = 'month_separator_color';
+const MONTH_NAME_COLOR = 'month_separator_label_color';
+
+/**
+ * The colors v7 draws a month line of its author's in where nobody writes one, and the name on it:
+ * v8's are quieter (`ViewConfig.MONTH_MARK`).
+ *
+ * @param now - The configuration v8 reads for a surface, before any is written for the card
+ * @returns The colors by option, none without such a line
+ */
+function oldMonthColors(now: Raw): Block {
+  const said = (key: string) => nearest(now, OLD_BLOCKS.list.place, key)?.value ?? undefined;
+  const width = said(MONTH_LINE);
+  if (width === undefined || isZeroLength(String(width))) return {};
+  const line = said(MONTH_LINE_COLOR) ?? 'var(--primary-text-color)';
+  const isNamed = said('month_separator_label') === true;
+  return {
+    [MONTH_LINE_COLOR]: line,
+    ...(isNamed && { [MONTH_NAME_COLOR]: said(MONTH_NAME_COLOR) ?? line }),
+  };
+}
+
+/**
+ * Writes those colors where v8 would draw others, beside the line that decides, so that a mode v7
+ * didn't have takes the new ones wherever that line isn't for it.
+ *
+ * @param at - Where to write: the card, or its `overlay`
+ * @param now - The configuration v8 reads for the surface, as it stands
+ * @param colors - The colors
+ */
+function keepMonthColors(at: Block, now: Raw, colors: Block): void {
+  const { place } = OLD_BLOCKS.list;
+  for (const [key, color] of Object.entries(colors)) {
+    const line = nearest(now, place, key);
+    if (line && same(line.value, color)) continue;
+    // Over an empty line for List alone: elsewhere that one goes on saying nothing.
+    const isEmpty = line !== undefined && line.value == null;
+    const from = isEmpty ? 'mode' : (line ?? nearest(now, place, MONTH_LINE)!).from;
+    const path = { card: [], layout: [place.layout], like: [], mode: [place.layout, place.mode] };
+    within(at, ...path[from])[key] = color;
+  }
 }
 
 /** Where lines for a layout stand, in either shape. */
@@ -1089,8 +1134,11 @@ export function upgrade(input: Raw): Upgrade {
   // An empty line takes the card's own for the same place away, so it stays where it was put.
   shareAlike(overlay, COLUMN_OVERRIDE_KEYS.filter(emptyMeansNothing), addedFull, card);
   if (!newOrder) {
+    const [colors, fullColors] = [oldMonthColors(card), oldMonthColors(composed())];
     keepMonthRule(card, card);
+    keepMonthColors(card, card, colors);
     keepMonthRule(overlay, composed());
+    keepMonthColors(overlay, composed(), fullColors);
   }
 
   prune(card);

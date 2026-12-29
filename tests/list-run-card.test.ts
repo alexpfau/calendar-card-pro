@@ -880,7 +880,7 @@ describe('where nothing more comes', () => {
 });
 
 describe('a month', () => {
-  it('is named with its year where it begins, without a line, unless its name is off', async () => {
+  it('is named with its year where it begins, unless its name is off, and its line with it', async () => {
     onDay = (date) => (date.endsWith('-17') ? ['One'] : []);
     const named = async (list?: object) => {
       const card = await mount(list);
@@ -889,7 +889,8 @@ describe('a month', () => {
       const seen = () => (isDrawn() ? inView(card).join(' ') : '');
       await until(card, () => seen().includes('17Feb'));
       expect(seen()).toMatch(/17Jan.* 17Feb/);
-      expect(area(card).querySelector('.month-separator-line')).toBeNull();
+      const lines = area(card).querySelectorAll('.month-separator-line').length;
+      expect(lines).toBe(area(card).querySelectorAll('.month-separator-label').length);
       return [...area(card).querySelectorAll('.month-separator-label')].map((label) =>
         label.textContent!.trim(),
       );

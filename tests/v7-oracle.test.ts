@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 import * as v7 from './fixtures/v7-oracle/reader.mjs';
 import { ITSELF, carry } from './helpers/v7-oracle-candidate';
-import { CHANGED_DEFAULTS } from '../scripts/v7-oracle/changed-defaults.mjs';
+import { CHANGED_DEFAULTS, isZeroLength } from '../scripts/v7-oracle/changed-defaults.mjs';
 import type {
   Answer,
   Candidate,
@@ -25,6 +25,7 @@ import type {
 import { compare, groups, report } from '../scripts/v7-oracle/comparison.mjs';
 import { countSources, readCorpus } from '../scripts/v7-oracle/corpus.mjs';
 import { generatedCards } from '../scripts/v7-oracle/generated.mjs';
+import { isZeroLength as byCard } from '../src/config/view';
 
 /**
  * The commit whose reader the card has to go on reading as. Kept apart from the fixture, which
@@ -862,6 +863,11 @@ describe('the generated forecasts and emptied blocks', () => {
 });
 
 describe('the changed defaults', () => {
+  it('judge a width of none as the card does', () => {
+    const widths = ['0', '0px', '-0px', '+0em', '.0px', '0PX', '0.0%', '1px', '.5px', 'thin', ''];
+    for (const width of widths) expect(isZeroLength(width), width).toBe(byCard(width));
+  });
+
   const alone = (card: Raw): Card[] => [{ card, from: ['a card of its own'] }];
   const withYear = (views: Surface['offers']) => [
     ...views.filter((view) => view !== 'todos'),

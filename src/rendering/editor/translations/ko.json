@@ -1315,7 +1315,6 @@
   "month_separator_width": "월간 구분선 두께",
   "month_separator_color": "월간 구분선 색상",
   "month_separator_label": "월 이름",
-  "month_separator_label.helper": "달의 첫날 위에 표시합니다. 뒤따르는 선은 월간 구분선 두께가 0보다 클 때만 그려집니다.",
   "month_separator_label_color": "월 이름 색상",
   "month_separator_label_color.helper": "색상을 고르면 일별 카드를 제외하고 주간 날짜에도 적용됩니다.",
   "month_separator_label_font_size": "월 이름 글꼴 크기",
