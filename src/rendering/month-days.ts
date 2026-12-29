@@ -74,8 +74,9 @@ export interface MonthDaysHost {
    * The scroll that read other days has come to rest.
    *
    * @param arrived - Whether at the day the card itself was scrolling to, if it was
+   * @param into - How far into that day it was going
    */
-  settled(arrived: boolean): void;
+  settled(arrived: boolean, into: number): void;
   /** The list is another height, whose days stand where they did. */
   resized?(): void;
   readonly parts?: DayParts;
@@ -550,6 +551,13 @@ export class MonthDays {
     if (!this._touched) this._landing.byHand();
   }
 
+  /** How far into its day that scroll goes, 0 to the start or for none. */
+  private get _slidesInto(): number {
+    const { days, tops, bodies } = this._laid ?? {};
+    const at = days?.indexOf(this._slides?.day ?? '') ?? -1;
+    return at < 0 ? 0 : Math.max(0, tops![at] + this._slides!.within - bodies![at]);
+  }
+
   /** How far the list is scrolled once a scroll of the card's own has ended. */
   private _heads(box: HTMLElement): number {
     const { days, tops } = this._laid!;
@@ -985,10 +993,11 @@ export class MonthDays {
       this._settling = undefined;
       const box = this._place?.box;
       const arrived = !box || !this._laid || Math.abs(this._heads(box) - box.scrollTop) < 1;
+      const into = this._slidesInto;
       this._slides = this._aim = null;
       this._slid = false;
       this.even();
-      this._host.settled(arrived);
+      this._host.settled(arrived, into);
     }, TIMING.READING_SETTLED);
   }
 

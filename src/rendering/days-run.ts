@@ -207,7 +207,7 @@ export class DaysRun {
     parts: this._partsOf(),
     read: (day) => this._readDay(day),
     before: (day, count) => this._daysBefore(day, count),
-    settled: (arrived) => this._settled(arrived),
+    settled: (arrived, into) => this._settled(arrived, into),
     resized: () => this._host.requestUpdate(),
   });
 
@@ -259,6 +259,9 @@ export class DaysRun {
   private _hears: ResizeObserver | null = null;
   /** The days Tab goes through while it is among them, by their dates. */
   private _tabs: ReadonlySet<string> | null = null;
+  /** The rows of a day partly in view that aren't, as `rowsOf` names them, and those kept from Tab for it. */
+  private _out: ReadonlySet<string> = new Set();
+  private _cut: Element[] = [];
   /** A reader scrolls, and those days are to be the ones then in view: until focus next moves on at rest. */
   private _follows = false;
 
@@ -303,13 +306,22 @@ export class DaysRun {
       ViewConfig.scrollsOn(config, 'list') &&
       (host.holdsSectionsSlot() || this._isSized(config) || this._hasScreen) &&
       (this._areLines || this._isOneColumn) &&
-      !ViewConfig.listCountsFromPage(
-        ViewConfig.resolveEffectiveConfig(config, 'list'),
-        (entry) => host.entryHidden(entry),
-        host.isExpanded(),
-      ) &&
+      !this._isLimited(config) &&
       this._boundless !== config
     );
+  }
+
+  /**
+   * Whether the days are counted from a page's first. A compact limit on the days is, however many a page
+   * has, until the card is expanded.
+   */
+  private _isLimited(config: Types.Config): boolean {
+    const host = this._host;
+    const list = ViewConfig.resolveEffectiveConfig(config, 'list');
+    const isOut = (entry: Types.EntityConfig) => host.entryHidden(entry);
+    return host.isExpanded()
+      ? ViewConfig.listCountsFromPage(list, isOut, true)
+      : ViewConfig.listKeepsPages(list, isOut);
   }
 
   /** Whether a dashboard's panel gives it the screen, which a List there takes only if its author says so. */
@@ -436,8 +448,9 @@ export class DaysRun {
    * A scroll came to rest.
    *
    * @param arrived - Whether where the card was going
+   * @param into - How far into the day it was going to that was
    */
-  private _settled(arrived: boolean): void {
+  private _settled(arrived: boolean, into: number): void {
     const going = this._going;
     this._going = null;
     const isHeld = this._area?.contains(this._host.focusedInCard()) === true;
@@ -445,7 +458,7 @@ export class DaysRun {
       // Stopped by no hand (`_hand`), as where the card got another width on the way: put there at once.
       this._read = going;
       this._put = {};
-      this._into = 0;
+      this._into = into;
       this._byHand = false;
     }
     if (going === null) this._host.leaveDatesUnsaid();
@@ -604,24 +617,27 @@ export class DaysRun {
     });
     this._parts = parts;
     return html`<div class="days-run">
-        <div class="days-run-room" aria-hidden="true"><div>${loading}</div></div>
-        ${from === 0 && days.length > 0 ? note(known.before, known.first, true) : nothing}
-        ${repeat(drawn, dayKey, (_day, index) => shown[index])}
-        ${
-          until < days.length
-            ? nothing
-            : html`<div class="days-run-end" data-day=${isBare ? stands : nothing}>
-                ${note(after, addDays(known.end, -1), false)}
-              </div>`
-        }
-      </div>
-      ${this._wayBack(language)}`;
+      <div class="days-run-room" aria-hidden="true"><div>${loading}</div></div>
+      ${from === 0 && days.length > 0 ? note(known.before, known.first, true) : nothing}
+      ${repeat(drawn, dayKey, (_day, index) => shown[index])}
+      ${
+        until < days.length
+          ? nothing
+          : html`<div class="days-run-end" data-day=${isBare ? stands : nothing}>
+              ${note(after, addDays(known.end, -1), false)}
+            </div>`
+      }
+    </div>`;
   }
 
-  /** The way back to where the card opens, on one without a toolbar's, once somebody went from there. */
-  private _wayBack(language: string): TemplateResult | typeof nothing {
+  /**
+   * The way back to where the card opens, on one without a toolbar's, once somebody went from there. It has
+   * a line of its own under the days, as whatever it stood over there may be pressed.
+   */
+  wayBack(language: string): TemplateResult | typeof nothing {
     const host = this._host;
-    if (host.wantsNavigation() || host.isBeingEdited() || this.atStart) return nothing;
+    if (!this._drawn || host.wantsNavigation() || host.isBeingEdited() || this.atStart)
+      return nothing;
     const now = new Date();
     const home = { start: host.homeWindowStart(now), days: host.daysConfig().days_to_show };
     return html`<div class="days-run-back">
@@ -648,8 +664,18 @@ export class DaysRun {
   sync(): void {
     const host = this._host;
     const area = host.renderRoot().querySelector<HTMLElement>('.content-container');
-    if (!this._drawn || !area?.querySelector(':scope > .days-run')) return;
-    if (area.clientWidth > 0 && area.clientHeight < LEAST_PX) {
+    if (!this._drawn) return;
+    if (!area?.querySelector(':scope > .days-run')) {
+      // Something else is said in the days' place, as that every calendar is hidden.
+      this.rest();
+      return;
+    }
+    const back = () => area.parentElement!.querySelector<HTMLElement>('.days-run-back');
+    if (
+      area.clientWidth > 0 &&
+      area.clientHeight < LEAST_PX &&
+      area.clientHeight + (back()?.offsetHeight ?? 0) < LEAST_PX
+    ) {
       this._refuse(area);
       return;
     }
@@ -793,19 +819,34 @@ export class DaysRun {
 
   /**
    * Keeps Tab and a screen reader to the days in view, the rule between two of them with them, and a
-   * finger's scroll in the card where more come. While focus is on one of them, Tab goes through those
-   * that were in view as it came, or as a reader last scrolled: each it brings into view itself would
-   * bring the next, and it would never get past them.
+   * finger's scroll in the card where more come. Of a day of List's partly in view it is the rows that
+   * are. While focus is on one of them, Tab goes through those that were in view as it came, or as a reader
+   * last scrolled: each it brings into view itself would bring the next, and it would never get past them.
    */
   private _say(area: HTMLElement, focused = this._host.focusedInCard()): void {
     if (!this._list.scrolls) {
       const days = this._list.daysSeen();
       const isHeld = days.some(([day, isIn]) => isIn && day.contains(focused));
       if (!isHeld || !this._tabs || this._follows) {
-        this._tabs = new Set(days.flatMap(([{ dataset }, isIn]) => (isIn ? [dataset.day!] : [])));
+        const seen = days.flatMap(([day, isIn]) => (isIn ? [day] : []));
+        this._tabs = new Set(seen.map(({ dataset }) => dataset.day!));
+        const read = days.flatMap(([day, isIn]) => (isIn || day.contains(focused) ? [day] : []));
+        const cut = read.filter((day) => !this._areLines && inView(day, area) !== 'whole');
+        const rows = cut.flatMap(rowsOf).filter(([, row]) => !inView(row, area));
+        this._out = new Set(rows.map(([name]) => name));
       }
+      for (const row of this._cut) veil(row, true);
       for (const [day] of days)
         veil(day, this._tabs.has(day.dataset.day!) || day.contains(focused));
+      this._cut =
+        this._out.size === 0
+          ? []
+          : days
+              .flatMap(([day]) => rowsOf(day))
+              .flatMap(([name, row]) =>
+                this._out.has(name) && !row.contains(focused) ? [row] : [],
+              );
+      for (const row of this._cut) veil(row, false);
       // The one rule outside the days (`ledRule`).
       const rule = area.querySelector<HTMLElement>(
         ':scope > .days-run > :is(.month-separator, .week-separator, .week-row-table, .separator)',
@@ -924,6 +965,8 @@ export class DaysRun {
     this._widens?.();
     this._widens = null;
     this._tabs = null;
+    this._out = new Set();
+    this._cut = [];
     if (this._area) this._list.clear();
     this._list.leave();
     this._bind(null);
@@ -1132,11 +1175,15 @@ export class DaysRun {
     if (ev.key === 'Enter' && target === area) {
       const seen = this._list.daysSeen().flatMap(([day, isIn]) => (isIn ? [day] : []));
       // Those a scroll still under way brought in as well.
+      const isSeen = (each: Element) => this._areLines || inView(each, target) !== null;
       for (const day of seen) veil(day, true);
-      const items = seen.flatMap((day) => [
-        ...day.querySelectorAll<HTMLElement>(`:is(.summary-cell, .event) :is(${FOCUSABLE})`),
-      ]);
-      const first = items.find((item) => Helpers.isShown(item));
+      for (const row of this._cut) veil(row, isSeen(row));
+      const items = seen
+        .flatMap((day) => [
+          ...day.querySelectorAll<HTMLElement>(`:is(.summary-cell, .event) :is(${FOCUSABLE})`),
+        ])
+        .filter((item) => Helpers.isShown(item) && isSeen(item));
+      const first = items.find((item) => inView(item, target) === 'whole') ?? items[0];
       if (!first) return false;
       first.focus({ preventScroll: true });
     } else if (ev.key === 'Home' || ev.key === 'End') {
@@ -1154,6 +1201,20 @@ export class DaysRun {
     return true;
   }
 }
+
+/** Whether something is in the area's view, wholly or in part, or null. */
+function inView(each: Element, area: Element): 'whole' | 'part' | null {
+  const [box, view] = [each.getBoundingClientRect(), area.getBoundingClientRect()];
+  if (box.bottom <= view.top + 1 || box.top >= view.bottom - 1) return null;
+  return box.top >= view.top - 1 && box.bottom <= view.bottom + 1 ? 'whole' : 'part';
+}
+
+/** What each row of a day of List's holds beside the date, by the day and its place in it. */
+const rowsOf = (day: HTMLElement): Array<readonly [name: string, row: Element]> =>
+  [...day.querySelectorAll('.day-table tr > td:not(.date-column)')].map((row, at) => [
+    `${day.dataset.day} ${at}`,
+    row,
+  ]);
 
 /**
  * What parts the day the card opens on from the one before it, which comes in with that one: that day

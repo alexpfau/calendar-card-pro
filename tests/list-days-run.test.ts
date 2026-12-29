@@ -29,7 +29,13 @@ interface Card extends HTMLElement {
   overlayFrame?: object;
   readonly updateComplete: Promise<boolean>;
   requestUpdate(): void;
+  refreshEvents(): Promise<void>;
   readonly _day: { openDay(day: Date): void; leaveDay(): void };
+  readonly _calendarFilter: {
+    setAllCalendars(shown: boolean): void;
+    readonly hiddenCalendars: ReadonlySet<string>;
+    showCalendars(ids: string[], shown: boolean): void;
+  };
   readonly _pages: { pageRequested: string | null };
 }
 
@@ -45,6 +51,8 @@ const keyOf = (day: Date) =>
 /** How many events a day has, an hour each from 8:00 on. */
 let many: (date: string) => number = () => 1;
 let asked: string[] = [];
+/** What lasts all day, by its first day and the one after its last. */
+let trips: Array<[string, string]> = [];
 let restore = () => {};
 
 const hass = () => ({
@@ -64,7 +72,15 @@ const hass = () => ({
     const query = new URLSearchParams(path.split('?')[1]);
     const [day, to] = [new Date(query.get('start')!), new Date(query.get('end')!)];
     asked.push(keyOf(day));
-    const events: unknown[] = [];
+    const events: unknown[] = trips
+      .filter(([first, end]) => end > keyOf(day) && first < keyOf(to))
+      .map(([first, end]) => ({
+        summary: 'Trip',
+        uid: first,
+        location: 'Cabin',
+        start: { date: first },
+        end: { date: end },
+      }));
     for (; day < to; day.setDate(day.getDate() + 1)) {
       for (let at = 0; at < many(keyOf(day)); at += 1) {
         const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 8 + at);
@@ -174,6 +190,7 @@ beforeEach(() => {
   EventUtils.clearPageStore();
   many = () => 1;
   asked = [];
+  trips = [];
   restore = layOut();
 });
 
@@ -242,6 +259,52 @@ describe('a List in a height it is given', () => {
     expect(inView(card)).toEqual(before);
   });
 
+  it('keeps the row it was going to where a browser stops short of it', async () => {
+    many = (date) => (date === '2026-06-17' ? 30 : 1);
+    const card = await mount();
+    await come(card);
+    await turn(card, 2);
+    const box = area(card);
+    let into = 0;
+    vi.spyOn(box, 'scrollTo').mockImplementationOnce(((to: ScrollToOptions) => {
+      into = to.top! - topOf(parts(card).find((part) => part.dataset.day === '2026-06-17')!);
+      box.scrollTop = to.top! - 40;
+    }) as typeof box.scrollTo);
+    await turn(card, 2);
+    await settle(card, LANDED);
+    expect(into).toBeGreaterThan(200);
+    expect(inView(card)['2026-06-17']).toBe(-Math.round(into));
+  });
+
+  it('keeps Tab, a screen reader and Enter to the rows in view of a day read on', async () => {
+    many = () => 14;
+    const card = await mount({ toolbar: { show: false } });
+    await come(card);
+    await scroll(card, 300);
+    const rows = [
+      ...parts(card)
+        .find((part) => part.dataset.day === '2026-06-17')!
+        .querySelectorAll('.event'),
+    ];
+    const isRead = () => rows.flatMap((row, at) => (row.hasAttribute('aria-hidden') ? [] : [at]));
+    const first = Math.floor(-inView(card)['2026-06-17'] / size.row);
+    const seen = Array.from({ length: size.area / size.row }, (_row, at) => first + at);
+    expect(first).toBeGreaterThan(3);
+    expect(isRead()).toEqual(seen.filter((at) => at < rows.length));
+    area(card).focus();
+    area(card).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+    );
+    const focused = root(card).activeElement!;
+    expect(seen).toContain(rows.findIndex((row) => row.contains(focused)));
+    // It stays to be read once it is scrolled out of view.
+    const at = rows.findIndex((row) => row.contains(focused));
+    await scroll(card, -300);
+    expect(isRead()).toContain(at);
+    expect(isRead()).toContain(0);
+    expect(isRead()).not.toContain(13);
+  });
+
   it('has the line between the day it opened on and the one before come in with that', async () => {
     const card = await mount({ day_separator_width: '1px', week_separator_width: '0px' });
     expect(area(card).querySelector('.days-run > .separator')).toBeNull();
@@ -252,6 +315,71 @@ describe('a List in a height it is given', () => {
     expect((line.previousElementSibling as HTMLElement).dataset.day).toBe('2026-06-16');
     expect(inView(card)['2026-06-17']).toBe(top);
   });
+});
+
+describe('the days it is made of', () => {
+  const titles = (card: Card) =>
+    [...area(card).querySelectorAll('.event-title')].map((title) => title.textContent!.trim());
+
+  it.each([1, 3])('has each event once past midnight, with %i on a page', async (days) => {
+    const card = await mount({ days_to_show: days });
+    vi.setSystemTime(new Date(2026, 5, 18, 0, 1));
+    card.requestUpdate();
+    await settle(card, 20);
+    await card.refreshEvents();
+    await settle(card, 50);
+    const said = titles(card);
+    expect(said).toContain('2026-06-18 1');
+    expect(said).toEqual([...new Set(said)]);
+  });
+
+  it.each([1, 3, 14])('says once where a trip goes, with %i on a page', async (days) => {
+    trips = [['2026-06-17', '2026-06-24']];
+    const card = await mount({ days_to_show: days, split_multiday_events: true });
+    await come(card);
+    const rows = [...area(card).querySelectorAll('.event')].filter((row) =>
+      row.textContent!.includes('Trip'),
+    );
+    expect(rows.length).toBe(7);
+    expect(rows.map((row) => row.textContent!.includes('Cabin'))).toEqual([
+      true,
+      ...Array(6).fill(false),
+    ]);
+  });
+
+  it.each(['list', 'summary'])('asks for no day twice to fill itself: %s', async (mode) => {
+    const card = await mount({ days_to_show: 1, agenda: { mode } });
+    await settle(card, 300);
+    expect(asked).toEqual(['2026-06-17', '2026-06-18']);
+  });
+
+  it.each(['list', 'summary'])(
+    'lets go as every calendar is hidden, and is back on the day that was read: %s',
+    async (mode) => {
+      if (mode === 'summary') size.row = 0;
+      const card = await mount({
+        agenda: { mode },
+        profiles: ['Anna', 'Ben'].map((name) => ({
+          name,
+          calendars: [`calendar.${name.toLowerCase()}`],
+        })),
+      });
+      await come(card);
+      await turn(card, 2);
+      const [day] = Object.keys(inView(card));
+      expect(day > '2026-06-17').toBe(true);
+      card._calendarFilter.setAllCalendars(false);
+      await settle(card, 20);
+      const says = area(card).querySelector<HTMLElement>('.calendars-hidden')!;
+      expect(says.getAttribute('style')).toBeNull();
+      expect(says.firstElementChild!.getAttribute('style')).toBeNull();
+      expect([runs(card), area(card).scrollTop]).toEqual([false, 0]);
+      card._calendarFilter.showCalendars([[...card._calendarFilter.hiddenCalendars][1]], true);
+      await settle(card, 50);
+      expect(runs(card)).toBe(true);
+      expect(Object.entries(inView(card))[0]).toEqual([day, 0]);
+    },
+  );
 });
 
 describe('a phone', () => {
@@ -347,6 +475,8 @@ describe('a List that keeps pages', () => {
     ['events skipped', { skip_first_events: 1 }],
     ['the latest day first', { event_order: 'latest_first' }],
     ['lanes', { agenda: { list: { lanes: true } }, profiles: ['Anna', 'Ben'].map(laneOf) }],
+    ['as many days while compact as a page has', { agenda: { compact_days_to_show: 4 } }],
+    ['more days while compact than that', { agenda: { compact_days_to_show: 9 } }],
     [
       'a calendar’s own limit',
       { profiles: [{ calendars: [{ entity: 'calendar.anna', compact_events_to_show: 3 }] }] },

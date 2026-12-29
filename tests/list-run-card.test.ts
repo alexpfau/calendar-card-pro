@@ -1165,6 +1165,11 @@ describe('what a calendar says last', () => {
       whose === 'anna' ? [`${what} ${date.slice(-2)}`] : [];
     onDay = anna('Old');
     const card = await mount({}, { ...BOTH, days_to_show: 3 });
+    // A page further on, whose days are among those around the start as well.
+    await turn(card, 2);
+    await settle(card, 250);
+    const page = card._pages.pageRequested!;
+    expect(titles(card)[0]).toBe(`Old ${page.slice(-2)}`);
     // The page hears from Anna before her event is renamed and from Ben last; the days around it hear
     // from her after.
     let [ben, late] = [() => {}, () => {}];
@@ -1172,7 +1177,8 @@ describe('what a calendar says last', () => {
       new Promise<void>((resolve) => (ben = resolve)),
       new Promise<void>((resolve) => (late = resolve)),
     ];
-    const isPage = (from: string, to: string) => from === '2026-06-17' && to <= '2026-06-20';
+    const isPage = (from: string, to: string) =>
+      from === page && to <= keyOf(new Date(+new Date(`${page}T00:00`) + 3 * 86_400_000));
     waits = (from, to, whose) =>
       isPage(from, to) ? (whose === 'ben' ? bens : null) : whose === 'anna' ? lates : null;
     void card.refreshEvents();
@@ -1184,7 +1190,7 @@ describe('what a calendar says last', () => {
     vi.setSystemTime(new Date(+NOW + 2000));
     ben();
     await settle(card, 50);
-    expect(titles(card)[0]).toBe('New 17');
+    expect(titles(card)[0]).toBe(`New ${page.slice(-2)}`);
   });
 });
 
