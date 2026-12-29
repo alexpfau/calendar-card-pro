@@ -2069,6 +2069,8 @@ export interface ListDayLead {
   readonly boundaryInfo: { readonly isNewWeek: boolean; readonly isNewMonth: boolean };
   /** Whether what stands above is a rule, which keeps the days' distance itself. */
   readonly rules: boolean;
+  /** Which words stand there: the month's name, the week's dates and its number. */
+  readonly names: { readonly month: boolean; readonly week: boolean; readonly number: boolean };
 }
 
 /**
@@ -2205,6 +2207,7 @@ export function listDayLead(
     prevDay: top || names.length > 0 ? undefined : prevDay,
     boundaryInfo,
     rules,
+    names: { month: namesMonth, week: dates, number: numbered },
   };
 }
 

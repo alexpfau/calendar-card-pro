@@ -100,7 +100,7 @@ export function resolveSeparator(
  * @param hass - Home Assistant instance, whose locale says when a week begins
  * @returns Its first day, and how many it has
  */
-function weekOf(
+export function weekOf(
   { timestamp }: Types.EventsByDay,
   config: Types.Config,
   hass?: Types.Hass | null,

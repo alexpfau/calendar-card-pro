@@ -448,6 +448,7 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.month-bar-start-label': 'a separate calendar tag, capped so it leaves room for the title',
   '.month-bar-title': ['.month-bar-title'],
   '.month-weekday': 'a weekday name, whose own padding is its room',
+  '.week-day > .weekday': 'a weekday name in a cell wider than it',
   '.month-week': 'a row of day cells, whose lines, bars and dates keep their own',
   '.month-line': 'a line, whose own padding is its room',
   '.month-line-title': ['.month-line-title'],

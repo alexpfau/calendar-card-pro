@@ -552,7 +552,9 @@ function keepMonthRule(at: Block, now: Raw): void {
   const { place } = OLD_BLOCKS.list;
   if (!nearest(at, place, 'month_separator_width')) return;
   if (nearest(now, place, 'month_separator_label')) return;
-  within(at, 'agenda').month_separator_label = false;
+  // For the whole card, so that a line of its author's goes before it wherever that stands, in
+  // `overlay` above all.
+  at.month_separator_label = false;
 }
 
 /** Where lines for a layout stand, in either shape. */

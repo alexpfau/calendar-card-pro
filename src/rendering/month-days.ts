@@ -770,7 +770,9 @@ export class MonthDays {
       return last.to - last.from <= height / 3 || lower + keep > foot + 1;
     }
     const last = isCut ? index : index - 1;
-    return last >= 0 && ends[last] > upper + height - this._fade + 1;
+    // One pixel as a turn allows, and one as what is laid out is told in whole pixels: the same days
+    // may measure one more at another place.
+    return last >= 0 && ends[last] > upper + height - this._fade + 2;
   }
 
   /**

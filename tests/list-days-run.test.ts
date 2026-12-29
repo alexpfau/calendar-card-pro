@@ -339,6 +339,93 @@ describe('a List in a height it is given', () => {
     expect((line.previousElementSibling as HTMLElement).dataset.day).toBe('2026-06-16');
     expect(inView(card)['2026-06-17']).toBe(top);
   });
+
+  describe('names a week or a month once', () => {
+    /** The words over the days drawn that can be read, by the day they stand over. */
+    const said = (card: Card) =>
+      parts(card).flatMap((part) => {
+        const isAway = part.hasAttribute('data-said-above');
+        const again = part.dataset.again;
+        if (isAway && again === 'all') return [];
+        return [...part.querySelectorAll('.month-separator-label')]
+          .filter((name) => {
+            const isWeek = name.matches('.week-dates');
+            return !(isAway && again === (isWeek ? 'week' : 'month'));
+          })
+          .map(
+            (name) =>
+              `${part.dataset.day!.slice(5)} ${name.textContent!.replace(/\s+/g, ' ').trim()}`,
+          );
+      });
+    const WEEKS = { first_day_of_week: 'monday', agenda: { week_separator_label: true } };
+
+    it.each(['list', 'summary'])('as a reader goes back over its start: %s', async (mode) => {
+      const agenda = { mode, week_separator_label: true };
+      const card = await mount({ ...WEEKS, show_week_numbers: 'iso', agenda });
+      expect(said(card)).toContain('06-17 Jun 15 – 21');
+      await come(card);
+      // Its Monday is drawn by now, above what is in view.
+      expect(said(card)).toEqual(
+        expect.arrayContaining(['06-15 Jun 15 – 21', '06-17 Jun 15 – 21']),
+      );
+      const height = area(card).scrollHeight;
+      await scroll(card, -110);
+      expect(Object.keys(inView(card))).toEqual(
+        expect.arrayContaining(['2026-06-15', '2026-06-17']),
+      );
+      expect(said(card).filter((each) => each.endsWith('Jun 15 – 21'))).toEqual([
+        '06-15 Jun 15 – 21',
+      ]);
+      expect(area(card).scrollHeight).toBe(height);
+      await turn(card, 1);
+      expect(Object.keys(inView(card))[0]).toBe('2026-06-17');
+      expect(said(card)).toContain('06-17 Jun 15 – 21');
+    });
+
+    it('but for a start with nothing on it, whose words only the later day has', async () => {
+      many = (date) => (date < '2026-06-17' && date > '2026-06-13' ? 0 : 1);
+      const card = await mount(WEEKS);
+      await come(card);
+      await scroll(card, -110);
+      expect(Object.keys(inView(card))).toContain('2026-06-13');
+      expect(said(card)).toContain('06-17 Jun 15 – 21');
+    });
+
+    it('a month too, where no toolbar and no date says it', async () => {
+      vi.setSystemTime(new Date(2026, 6, 3, 6, 0));
+      const card = await mount({ show_month: false, toolbar: { show: false } });
+      expect(said(card)).toEqual(['07-03 Jul 2026']);
+      await come(card);
+      await scroll(card, -110);
+      expect(said(card)).toEqual(['07-01 Jul 2026']);
+    });
+
+    it('and each of the two by itself', async () => {
+      // A Monday, on which the week begins but not the month.
+      vi.setSystemTime(new Date(2026, 6, 6, 6, 0));
+      const card = await mount({
+        first_day_of_week: 'monday',
+        show_month: false,
+        toolbar: { show: false },
+        agenda: { week_separator_label: true, month_separator_label: true },
+      });
+      expect(said(card)).toEqual(expect.arrayContaining(['07-06 Jul 2026', '07-06 Jul 6 – 12']));
+      await come(card);
+      await scroll(card, -110);
+      expect(said(card)).toContain('07-06 Jul 6 – 12');
+      expect(said(card)).toContain('07-01 Jul 2026');
+      expect(said(card)).not.toContain('07-06 Jul 2026');
+    });
+
+    it('on a phone, where the first of the days drawn begins a page', async () => {
+      widen(390);
+      const card = await mount(WEEKS);
+      await come(card);
+      await turn(card, 0);
+      const names = said(card);
+      expect(new Set(names.map((each) => each.slice(6))).size).toBe(names.length);
+    });
+  });
 });
 
 describe('the days it is made of', () => {
@@ -857,6 +944,27 @@ describe('‹ and ›', () => {
       expect(between(seen).filter((each) => !seen.has(each))).toEqual([]);
       expect(seen).toContain(`${late} 4`);
     }
+  });
+
+  it('come back to a Summary’s days where they measure a pixel more than on the way there', async () => {
+    // Ten days, whose last one ends as far past the foot as a turn on allows.
+    Object.assign(size, { row: 0, area: 391 });
+    const card = await mount({ agenda: { mode: 'summary' } });
+    const first = () => Object.keys(inView(card))[0];
+    await come(card);
+    await turn(card, 2);
+    size.tall.set('2026-06-20', 1);
+    resized();
+    await turn(card, 2);
+    await turn(card, 0);
+    await turn(card, 0);
+    expect(first()).toBe('2026-06-17');
+    // Where one of them grew by more, there would be a day in view at neither place.
+    await turn(card, 2);
+    size.tall.set('2026-06-20', 60);
+    resized();
+    await turn(card, 0);
+    expect(first() > '2026-06-17').toBe(true);
   });
 
   it.each(PLACES)('pass over no day that was empty before: %s, %i', async (mode, px) => {

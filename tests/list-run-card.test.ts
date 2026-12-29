@@ -1369,6 +1369,29 @@ describe('the months of days far apart', () => {
   });
 });
 
+it('says a week once as its start comes in view, in the columns around the one it opened in', async () => {
+  onDay = () => ['One', 'Two', 'Three'];
+  const card = await mount(
+    { week_separator_label: true },
+    { first_day_of_week: 'monday', show_week_numbers: 'iso' },
+  );
+  const over = () =>
+    [...area(card).querySelectorAll<HTMLElement>('.list-part')].flatMap((part) => {
+      const name = part.querySelector('.week-dates')?.textContent?.replace(/\s+/g, ' ').trim();
+      const isAway = part.hasAttribute('data-said-above') && part.dataset.again === 'all';
+      const day = part.querySelector('.day')!.textContent!.trim();
+      return name === 'Jun 15 – 21' && !isAway ? [day] : [];
+    });
+  // Its Monday is drawn already, in a column before those in view.
+  expect(over()).toEqual(['15', '17']);
+  const tall = track(card);
+  await scroll(card, -2);
+  expect(over()).toEqual(['15']);
+  for (const [at, column] of track(card)) if (tall.has(at)) expect(column).toBe(tall.get(at));
+  await scroll(card, 2);
+  expect(over()).toEqual(['15', '17']);
+});
+
 it.each([0, 2])(
   'is back on the columns that were read as calendars hidden with the filter are shown again: %i on',
   async (on) => {

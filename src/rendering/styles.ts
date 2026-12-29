@@ -36,6 +36,7 @@ import {
   STATE_INK,
   WASHED_INK,
 } from './styles/wash';
+import { weekRowStyles } from './styles/week-row';
 import { weekendDateStyles } from './styles/weekend-dates';
 import * as Config from '../config/config';
 import type * as Types from '../config/types';
@@ -3119,6 +3120,17 @@ const frameStyles = css`
   /* A week's dates keep one line, whatever a narrow column leaves of them. */
   .month-separator-label:has(+ .week-dates) {
     flex: none;
+  }
+
+  /* Said over an earlier day in view already (said-once.ts). The row keeps its height, so no day
+     moves: all of it hidden, or one of two names gone from beside the other. */
+  [data-said-above][data-again='all'] > :is(.week-row-table, .month-separator-labeled) {
+    visibility: hidden;
+  }
+
+  [data-said-above][data-again='month'] .month-separator-label:not(.week-dates),
+  [data-said-above][data-again='week'] .week-dates {
+    display: none;
   }
 
   .week-dates {
@@ -7032,6 +7044,7 @@ const PIECES: ReadonlyArray<CSSResult> = [
   laneStyles,
   gridStyles,
   monthStyles,
+  weekRowStyles,
   summaryStyles,
   weekendDateStyles,
   nowNextStyles,

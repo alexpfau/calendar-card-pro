@@ -200,6 +200,7 @@ describe("Month's filled tile", () => {
   const css = cardStyles.cssText.replace(/\s+/g, ' ');
   const WIDE = '.month-container:not(.month-narrow) .month-date > .day.today-tile';
   const NARROW = '.month-narrow .month-day.month-selected .month-date > .day.today-tile';
+  const WEEK = ".week-day[aria-pressed='true'] > .day.today-tile";
 
   const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   function oklab(r: number, g: number, b: number): [number, number, number] {
@@ -230,13 +231,13 @@ describe("Month's filled tile", () => {
     );
     expect(block, 'the gated block darkening the fill').not.toBeNull();
     const body = block![1];
-    expect(body).toContain(`${WIDE}, ${NARROW} {`);
+    expect(body).toContain(`${WIDE}, ${NARROW}, ${WEEK} {`);
     const factors = [...body.matchAll(/calc\(([lab]) \* ([\d.]+) \/ max\(l, ([\d.]+)\)\)/g)];
     expect(factors.map((f) => f[1])).toEqual(['l', 'a', 'b']);
     expect(new Set(factors.flatMap((f) => [f[2], f[3]])).size).toBe(1);
     // Both fills redefine the ink their digits read inline, in the same rule as the fill, and
     // set no color of their own, which would outrank a color named for the digits.
-    const shared = body.slice(body.indexOf(`${WIDE}, ${NARROW} {`)).split('}')[0];
+    const shared = body.slice(body.indexOf(`${WIDE}, ${NARROW}, ${WEEK} {`)).split('}')[0];
     // White, and only with a color to be on: without one all of it is invalid, and the digits are the text's.
     expect(shared).toContain(
       '--calendar-card-today-indicator-ink: color-mix(in srgb, #fff 100%, var(--calendar-card-today-indicator-color));',

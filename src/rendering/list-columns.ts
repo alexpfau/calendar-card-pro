@@ -15,6 +15,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import type * as Activation from './activation';
 import type { RunEdge } from './list-days';
 import { type ListDayLead, acrossYears, listDayLead, renderDay } from './render';
+import { saidAbove, saidAgain } from './said-once';
 import { todoLeaves } from './todo-seam';
 import { stopCardGesture } from './toolbar';
 import type * as Types from '../config/types';
@@ -246,6 +247,7 @@ function renderPart(
   days: Types.EventsByDay[],
   context: ListColumnsContext,
   starts?: ReadonlyMap<string, Date>,
+  leads: ReadonlySet<number> = new Set(),
 ): TemplateResult {
   const { config, language, hass, weatherForecasts, eventsTappable, dayAdd } = context;
   const day = days[part.day];
@@ -275,6 +277,10 @@ function renderPart(
             false,
             top && part.day > 0,
           );
+  const opensOn = lead !== undefined && starts?.has(dayKey(day)) === true;
+  const said = opensOn
+    ? saidAbove(days, part.day, (each) => leads.has(each), null, config, hass)
+    : '';
   const cut = part.cutPx === undefined ? undefined : dayRowAt(day, part.from);
   const event = typeof cut === 'object' ? cut : undefined;
   return html`<div
@@ -285,6 +291,7 @@ function renderPart(
       'under-rule': lead?.rules === true,
       cut: part.cutPx !== undefined,
     })}
+    data-again=${(lead && saidAgain(lead, said)) ?? nothing}
   >
     ${lead?.separator ?? nothing}
     ${renderDay(
@@ -349,13 +356,17 @@ export function renderListColumns(
       items.push({ key: 'after', note: run.after, earlier: false });
     }
   });
+  // The days with their first row drawn, and what stands above it.
+  const leads = new Set(
+    items.flatMap((item) => ('part' in item && item.part.from === 0 ? [item.part.day] : [])),
+  );
   return html`<div class=${classMap({ 'list-columns': true, beside: draw.beside })}>
       ${repeat(
         items,
         ({ key }) => key,
         (item) =>
           'part' in item
-            ? renderPart(item, days, context, run?.starts)
+            ? renderPart(item, days, context, run?.starts, leads)
             : 'note' in item
               ? renderNote(item.note, item.earlier, context)
               : html`<div class="list-break"></div>`,
