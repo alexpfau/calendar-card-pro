@@ -23,6 +23,9 @@ interface Played {
 
 let played: Played[] = [];
 let calm = false;
+/** The card's own color, and what something around it draws it at. */
+let ground = '';
+let scale = 1;
 
 /** March's weeks, 100 px each under 20 px of names, in an events area that starts at 100. */
 const AREA = 100;
@@ -57,10 +60,27 @@ beforeEach(() => {
     removeEventListener: () => {},
   }));
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(900);
-  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(700);
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(800);
+  ground = 'rgb(255, 255, 255)';
+  scale = 1;
+  const styles = window.getComputedStyle.bind(window);
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+    const own = styles(element);
+    if (element.localName !== 'ha-card') return own;
+    return new Proxy(own, {
+      get: (all, key) =>
+        key === 'backgroundColor'
+          ? ground
+          : key === 'backgroundImage'
+            ? 'none'
+            : Reflect.get(all, key),
+    });
+  });
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     const top = topOf(this);
-    return top === undefined ? new DOMRect() : new DOMRect(0, top, 900, heightOf(this));
+    return top === undefined
+      ? new DOMRect()
+      : new DOMRect(0, top, 900 * scale, heightOf(this) * scale);
   });
   const animate = function (this: HTMLElement, [from, to]: Keyframe[]) {
     played.push({ on: this, from, to });
@@ -209,6 +229,49 @@ describe('a day opened out of a month', () => {
     const card = await month();
     press(card);
     expect([copies(card), card.element._swipe.gapHeld]).toEqual([null, null]);
+  });
+
+  it('leaves a day in sight until the month it goes back to is drawn', async () => {
+    const card = await month();
+    press(card);
+    await card.settle();
+    await over();
+    played = [];
+    card.element._day.leaveDay(true);
+    const fades = () => played.filter(({ from }) => from.opacity === 1);
+    expect(fades()).toHaveLength(2);
+    for (const { to } of fades()) expect(to.opacity).toBeGreaterThan(0.2);
+    await card.settle();
+    expect(fades().filter(({ to }) => to.opacity === 0)).toHaveLength(2);
+  });
+
+  it.each([
+    ['a card one sees through', () => (ground = 'rgba(255, 255, 255, 0.4)')],
+    ['a card with no ground of its own', () => (ground = 'rgba(0, 0, 0, 0)')],
+    ['a card drawn at a scale', () => (scale = 0.8)],
+  ])('leaves %s to the step every other view has', async (_name, set) => {
+    const card = await month();
+    set();
+    press(card);
+    expect(copies(card)).toBeNull();
+    await card.settle();
+    expect(card.day()).toBe('2026-03-17');
+    expect(played.some(({ from }) => /scale/.test(String(from.transform)))).toBe(true);
+  });
+
+  it('copies no id, and what styles the card by its name', async () => {
+    const card = await month();
+    const style = document.createElement('style');
+    style.textContent = 'ha-card .month-week { --ha-card-border-radius: 3px }';
+    card.root.append(style);
+    expect(card.root.querySelector('.month-week [id]')).not.toBeNull();
+    press(card);
+    const root = copies(card)!.shadowRoot!;
+    expect(root.querySelectorAll('[id]')).toHaveLength(0);
+    const [, named] = /^\.(\S+) \.month-week \{ --ha-card-border-radius: 3px \}$/.exec(
+      root.querySelector('style')!.textContent!,
+    )!;
+    expect(root.querySelector(`.${named} .month-week`)).not.toBeNull();
   });
 
   it('has its copies out of the way of focus, a screen reader and the card itself', async () => {

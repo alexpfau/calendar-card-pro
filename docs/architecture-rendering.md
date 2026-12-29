@@ -894,7 +894,8 @@ state on the card and nowhere else.
   week over the day, which takes its place. The step is asked for as any other (`OwedStep.askStep`) and falls back to the
   one above where no week of the month shows. What moves is copies, one group for each way, so the browser
   can go on moving them however long the card takes to draw: on the way in they are under way before the day is worked
-  out, on the way back the day fades meanwhile. The draw waits for the one frame that hands them over
+  out, on the way back the day begins to fade and stays in sight until the weeks are there. A card one sees through, or one
+  drawn at a scale, has the step above as well. The draw waits for the one frame that hands them over
   (`CalendarCardPro.scheduleUpdate`), or `FRAME_WAIT` where the browser gives none. They stand in a shadow root of their
   own inside the card, with its stylesheets, so no selector of the card's finds them and no press, focus or screen reader
   gets to them. Only `transform` and `opacity` may change there; anything else is drawn by the page and stutters.

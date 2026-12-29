@@ -21,11 +21,20 @@ import { fromFirstFrame, staysStill } from '../utils/switch-motion';
 /** Fast at once, slow to arrive. */
 const EASING = 'cubic-bezier(0.25, 0.1, 0.1, 1)';
 
+/** How much of a day stays in sight until the month it goes back to is there. */
+const STAYS = 0.35;
+
 /** What stands beside or under a small month's weeks, its list of days that scrolls on left aside. */
 const AROUND = '.month-foot, .month-hint, .month-day-list';
 
 /** What of it stands over the days. */
 const OVER = '.month-foot, .month-hint';
+
+/** Stands for the card around its copies: a second `ha-card` would start over, and card-mod with it. */
+const CARD = 'gap-card';
+
+/** The card where a style names it, and not a property such as `--ha-card-border-radius`. */
+const CARD_NAMED = /(^|[^-\w])ha-card(?![-\w])/g;
 
 /** What stays in view while what it names goes by. */
 const PINNED = '.month-day-list-header';
@@ -120,18 +129,19 @@ function finish(original: HTMLElement, copy: HTMLElement): Array<() => void> {
   const owed: Array<() => void> = [];
   const pinned = original.querySelector(PINNED);
   if (pinned && getComputedStyle(pinned).position === 'sticky') {
+    const still = copy.querySelector<HTMLElement>(PINNED)!;
+    // In its own place first, which is measured from.
+    Object.assign(still.style, { position: 'relative', top: '0' });
     owed.push(() => {
-      const still = copy.querySelector<HTMLElement>(PINNED)!;
       const below = (name: Element, whole: Element) =>
         name.getBoundingClientRect().top - whole.getBoundingClientRect().top;
-      const by = below(pinned, original) - below(still, copy);
-      Object.assign(still.style, { position: 'relative', top: `${by}px` });
+      still.style.top = `${below(pinned, original) - below(still, copy)}px`;
     });
   }
   if (!original.matches(NEVER_SCROLLS)) {
     const copies = [copy, ...copy.querySelectorAll('*')];
     [original, ...original.querySelectorAll('*')].forEach(({ scrollTop, scrollLeft }, at) => {
-      if (scrollTop || scrollLeft) owed.push(() => copies[at].scrollTo(scrollLeft, scrollTop));
+      if (scrollTop || scrollLeft) owed.push(() => void copies[at].scrollTo(scrollLeft, scrollTop));
     });
   }
   const icons = copy.querySelectorAll('ha-icon');
@@ -157,21 +167,28 @@ function finish(original: HTMLElement, copy: HTMLElement): Array<() => void> {
     still.append(picture);
     icons[at].replaceWith(still);
   });
+  for (const named of [copy, ...copy.querySelectorAll('[id]')]) named.removeAttribute('id');
   for (const picture of copy.querySelectorAll('img')) picture.decoding = 'sync';
   return owed;
 }
 
 /**
- * What the weeks are backed by, so none shows through another view: the card's own color. A card one
- * sees through, or with a picture behind it, has none that would not show as a patch.
+ * What the weeks are backed by, so no other view shows through them: the card's own color.
  *
  * @param card - The card
- * @returns The color, or nothing
+ * @returns The color, or nothing for a card one sees through or with a picture on it, where any would
+ *   show as a patch
  */
 function backing(card: HTMLElement): string {
   const { backgroundColor, backgroundImage } = getComputedStyle(card);
   const seenThrough = /[,/]\s*(0|0?\.\d+)\s*\)$/.test(backgroundColor);
   return seenThrough || (backgroundImage && backgroundImage !== 'none') ? '' : backgroundColor;
+}
+
+/** Whether something around a card draws it larger or smaller than it is laid out. */
+function isScaled(card: HTMLElement): boolean {
+  const { width, height } = card.getBoundingClientRect();
+  return Math.abs(width - card.offsetWidth) > 1 || Math.abs(height - card.offsetHeight) > 1;
 }
 
 /** One card's gap: one at a time. */
@@ -188,14 +205,17 @@ export class GapMotion {
   private _into = false;
   private _began = 0;
 
-  /** Keeps the view itself out of sight. */
-  private _veil: Animation | null = null;
+  /** Keep the view itself, or the parts of it that copies stand for, out of sight. */
+  private _veils: Animation[] = [];
 
   /** On the way in: the copy of the day's week, which goes last. */
   private _own: HTMLElement | null = null;
 
   /** Where that week's numbers stand once it has moved, or stood in the week over the day. */
   private _numbers: number | null = null;
+
+  /** What has begun to go, and does once what comes next is there. */
+  private _going: HTMLElement[] = [];
 
   /** What is left to do on the copies once they are on the page. */
   private _owed: Array<() => void> = [];
@@ -229,6 +249,9 @@ export class GapMotion {
     const sheets = (this._host.renderRoot() as ShadowRoot | undefined)?.adoptedStyleSheets;
     if (!area || !card || !sheets?.length || document.hidden || staysStill(area)) return false;
     if (!area.offsetWidth || !area.offsetHeight) return false;
+    // A copy is put where its original is on the screen, which is elsewhere in a card drawn at a scale,
+    // and what lies behind shows through one without a ground of its own.
+    if (isScaled(card) || !backing(card)) return false;
     const weeks = into ? this._weeksAround(area, day) : null;
     if (into && !weeks) return false;
 
@@ -241,17 +264,18 @@ export class GapMotion {
     this._layer.style.cssText =
       'position:absolute;inset:0;margin:0;overflow:hidden;pointer-events:none;z-index:1';
     this._root = this._layer.attachShadow({ mode: 'open' });
-    this._root.adoptedStyleSheets = [...sheets];
     // What somebody else has put into the card, as card-mod does.
-    for (const style of this._host.renderRoot()!.querySelectorAll('style')) {
-      this._root.append(style.cloneNode(true));
+    for (const { textContent } of this._host.renderRoot()!.querySelectorAll('style')) {
+      const style = document.createElement('style');
+      style.textContent = (textContent ?? '').replace(CARD_NAMED, `$1.${CARD}`);
+      this._root.append(style);
     }
     if (weeks) this._part(card, area, weeks);
     else this._fadeDay(card, area);
-    this._veil = this._play(area, [{ opacity: 0 }, { opacity: 0 }], {
-      duration: 2 * TIMING.GAP_LOST,
-    });
+    this._hide(area);
     card.append(this._layer);
+    // Only now: WebKit measures without sheets given to a root that is not on the page yet.
+    this._root.adoptedStyleSheets = [...sheets];
     this._finish();
     this._began = performance.now();
     this._lost = setTimeout(() => this.end(), TIMING.GAP_LOST);
@@ -287,9 +311,12 @@ export class GapMotion {
     clearTimeout(this._lost);
     const weeks = this._into ? null : this._weeksAround(area, this._day);
     const from = this._motions.length;
+    for (const each of this._going) {
+      this._play(each, [{ opacity: 1 }, { opacity: 0 }], { duration: 0.6 * TIMING.GAP_FADE });
+    }
     if (weeks) this._close(card, area, weeks);
     else {
-      this._veil?.cancel();
+      this._show();
       this._play(area, [{ opacity: 0 }, { opacity: 1 }], {
         duration: TIMING.GAP_FADE,
         easing: 'ease-out',
@@ -316,9 +343,11 @@ export class GapMotion {
     clearTimeout(this._lost);
     this._layer?.remove();
     for (const each of this._motions) each.cancel();
+    this._show();
     this._motions = [];
     this._owed = [];
-    this._layer = this._root = this._veil = this._own = this._numbers = null;
+    this._going = [];
+    this._layer = this._root = this._own = this._numbers = null;
   }
 
   //---------------------------------------------------------------------------
@@ -328,14 +357,14 @@ export class GapMotion {
   /** Has the month come apart around the day's week. */
   private _part(card: HTMLElement, area: HTMLElement, weeks: Weeks): void {
     const { names, before, own, after, under, beside, port, low, side, up, down } = weeks;
-    this._fade(this._copy(card, beside, side ?? undefined), 1, 0);
+    this._ebb(this._copy(card, beside, side ?? undefined));
     this._slide(this._copy(card, before, port), 0, up);
     this._slide(this._copy(card, [...after, ...under], low), 0, down);
     const week = this._copy(card, [own], area.getBoundingClientRect());
     this._slide(week, 0, up);
     this._own = week!.firstElementChild as HTMLElement;
     this._numbers = numbersAt(own) + up;
-    if (names) this._fade(this._copy(card, [names]), 1, 0);
+    if (names) this._ebb(this._copy(card, [names]));
   }
 
   /** Has the day's week give way to the week over the day, on its numbers, or go where none is drawn. */
@@ -355,26 +384,55 @@ export class GapMotion {
     );
   }
 
-  /** Has the day go while the card works out the month. */
+  /** Has the day begin to go while the card works out the month. */
   private _fadeDay(card: HTMLElement, area: HTMLElement): void {
     const row = this._find('.week-row');
-    this._fade(this._copy(card, [area]), 1, 0);
+    this._ebb(this._copy(card, [area]));
     if (!row) return;
     this._numbers = numbersAt(row);
-    this._fade(this._copy(card, [row]), 1, 0, 0.6 * TIMING.GAP_FADE);
+    this._ebb(this._copy(card, [row]));
   }
 
-  /** Has the month close around the day's week. */
+  /**
+   * Has something begin to go. Not for good: what comes next can take a slow device longer than any fade,
+   * and nothing would be there then.
+   */
+  private _ebb(copy: HTMLElement | null): void {
+    if (!copy) return;
+    this._play(copy, [{ opacity: 1 }, { opacity: STAYS }], {
+      duration: 3 * TIMING.GAP_FADE,
+      easing: 'ease-out',
+    });
+    this._going.push(copy.firstElementChild as HTMLElement);
+  }
+
+  /** Has the month close around the day's week. Its weeks are hidden under their copies; the rest comes itself. */
   private _close(card: HTMLElement, area: HTMLElement, weeks: Weeks): void {
-    const { names, before, own, after, under, beside, port, low, side, up, down } = weeks;
-    this._fade(this._copy(card, beside, side ?? undefined), 0, 1, TIMING.GAP);
+    const { names, before, own, after, under, port, low, up, down } = weeks;
+    const side = area.querySelector<HTMLElement>('.month-side');
     this._slide(this._copy(card, before, port), up, 0);
     this._slide(this._copy(card, [...after, ...under], low), down, 0);
     const week = this._copy(card, [own], area.getBoundingClientRect());
     this._slide(week, this._numbers === null ? up : this._numbers - numbersAt(own), 0);
     this._fade(week, 0, 1, 0.6 * TIMING.GAP_FADE);
+    this._show();
+    this._hide(...before, own, ...after, ...under);
+    if (side && !under.length) this._fade(side, 0, 1, TIMING.GAP);
     // The week over the day had names of its own there, which go first.
-    if (names) this._fade(this._copy(card, [names]), 0, 1, TIMING.GAP_FADE, 0.4 * TIMING.GAP_FADE);
+    this._fade(names, 0, 1, TIMING.GAP_FADE, 0.4 * TIMING.GAP_FADE);
+  }
+
+  private _hide(...parts: HTMLElement[]): void {
+    for (const part of parts) {
+      this._veils.push(
+        part.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 2 * TIMING.GAP_LOST }),
+      );
+    }
+  }
+
+  private _show(): void {
+    for (const each of this._veils) each.cancel();
+    this._veils = [];
   }
 
   private _slide(what: HTMLElement | null, from: number, to: number): void {
@@ -511,7 +569,8 @@ export class GapMotion {
         element === card
           ? document.createElement('div')
           : (element.cloneNode(false) as HTMLElement);
-      shell.className = element.className;
+      shell.removeAttribute('id');
+      shell.className = element === card ? `${element.className} ${CARD}` : element.className;
       shell.style.cssText = element.style.cssText;
       Object.assign(shell.style, BARE);
       const parent = element === card ? null : element.parentElement!;
@@ -521,13 +580,12 @@ export class GapMotion {
       return shell;
     };
 
-    const color = port ? backing(card) : '';
     for (const part of parts) {
       const copy = part.cloneNode(true) as HTMLElement;
       const parent = part.parentElement!;
       Object.assign(copy.style, { margin: '0', boxSizing: 'border-box' });
       // What stands over the days that go by leaves the name beside it to be seen.
-      if (color && !part.matches(OVER)) copy.style.backgroundColor = color;
+      if (port && !part.matches(OVER)) copy.style.backgroundColor = backing(card);
       put(copy, part.getBoundingClientRect(), parent.getBoundingClientRect());
       shellOf(parent).append(copy);
       this._owed.push(...finish(part, copy));
