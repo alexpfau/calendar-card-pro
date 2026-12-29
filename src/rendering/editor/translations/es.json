@@ -1514,7 +1514,6 @@
   "month_separator_width": "Grosor de la línea entre meses",
   "month_separator_color": "Color de la línea entre meses",
   "month_separator_label": "Nombre del mes",
-  "month_separator_label.helper": "Sobre el primer día de un mes. La línea que lo sigue solo se dibuja si el grosor de la línea entre meses es mayor que 0.",
   "month_separator_label_color": "Color del nombre del mes",
   "month_separator_label_color.helper": "Cuando eliges uno, también lo tienen las fechas de la semana, salvo en Tarjetas por día.",
   "month_separator_label_font_size": "Tamaño de fuente del nombre del mes",

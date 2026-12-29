@@ -452,6 +452,12 @@
  * No scrollbar on a touch screen (backlog item 1043) changes the card's stylesheet fingerprint alone in
  * every card's record.
  *
+ * A month's name in gray with a hairline beside it, where no line is written (backlog item 1036), was
+ * taken on purpose. No card's record changed. In `editor-layout-agenda-size-spacing` the three rows of
+ * the rule's width and color and the name's color say so, with Day Cards' own beside the first two, and
+ * Month Name its line; `editor-search` finds those values, and `editor-activity` reads the language
+ * twice more for them.
+ *
  * Months named without a line, and Agenda's Week Dates and Weekend Shading (backlog item 1036), were
  * taken on purpose. The cards' records changed in the card's stylesheet fingerprint alone, since none
  * of them reaches another month; a card that does has the name, which `month-separator-label.test.ts`

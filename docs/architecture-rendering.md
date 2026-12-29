@@ -595,9 +595,10 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
 `mode: summary`, which `config/v8/runtime.ts` writes with what the mode leaves out, and
 `ViewConfig.summaryLines` reads: undefined for a List, else the most lines a day takes.
 
-- **What it takes without a line** is in `SUMMARY_DEFAULTS` (`config/v8/runtime.ts`): a smaller number, no month in
-  the date, and the month's rule with its name (`QUIET_MONTH_RULE`, which Column List draws too). Any line, the whole
-  card's too, goes before it.
+- **What it takes without a line** is in `SUMMARY_DEFAULTS` (`config/v8/runtime.ts`): a smaller number and no month in
+  the date. Any line, the whole card's too, goes before it. How a month is marked
+  (`MONTH_MARK`) is List's and Column List's too; `quiet_months` says that no width is written, for a week's line then
+  goes before the month's.
 - **Its days are List's and those that are over.** `_summaryGrouped` counts what each day's panel
   lists (`MonthDay.monthDayLists`) and what List still has on; a day where nothing is, which List
   leaves out, joins the others (`utils/summary-days.ts`) and reads "2 ended". An event
@@ -894,7 +895,8 @@ state on the card and nowhere else.
   week over the day, which takes its place. The step is asked for as any other (`OwedStep.askStep`) and falls back to the
   one above where no week of the month shows. What moves is copies, one group for each way, so the browser
   can go on moving them however long the card takes to draw: on the way in they are under way before the day is worked
-  out, on the way back the day fades meanwhile. The draw waits for the one frame that hands them over
+  out, on the way back the day begins to fade and stays in sight until the weeks are there. A card one sees through, or one
+  drawn at a scale, has the step above as well. The draw waits for the one frame that hands them over
   (`CalendarCardPro.scheduleUpdate`), or `FRAME_WAIT` where the browser gives none. They stand in a shadow root of their
   own inside the card, with its stylesheets, so no selector of the card's finds them and no press, focus or screen reader
   gets to them. Only `transform` and `opacity` may change there; anything else is drawn by the page and stutters.
