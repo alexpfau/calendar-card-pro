@@ -259,6 +259,16 @@ describe('a day opened out of a month', () => {
     expect(played.some(({ from }) => /scale/.test(String(from.transform)))).toBe(true);
   });
 
+  it.each(['rgb(0, 0, 0)', 'rgba(0, 0, 0, 1)', 'color(srgb 0 0 0)'])(
+    'opens on a black card, whose color is %s',
+    async (black) => {
+      const card = await month();
+      ground = black;
+      press(card);
+      expect(copies(card)).not.toBeNull();
+    },
+  );
+
   it('copies no id, and what styles the card by its name', async () => {
     const card = await month();
     const style = document.createElement('style');

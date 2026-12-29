@@ -222,7 +222,9 @@ function finish(original: HTMLElement, copy: HTMLElement): Owed[] {
  */
 function backing(card: HTMLElement): string {
   const { backgroundColor, backgroundImage } = getComputedStyle(card);
-  const seenThrough = /[,/]\s*(0|0?\.\d+)\s*\)$/.test(backgroundColor);
+  // The fourth value, after a comma or a slash: a color without one is opaque, black among them.
+  const alpha = /(?:^rgba\(.*,|\/)\s*([\d.]+)\s*\)$/.exec(backgroundColor)?.[1] ?? '1';
+  const seenThrough = alpha !== '1';
   return seenThrough || (backgroundImage && backgroundImage !== 'none') ? '' : backgroundColor;
 }
 
