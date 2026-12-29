@@ -1445,6 +1445,7 @@
   "month_separator_width": "Larghezza divisore mesi",
   "month_separator_color": "Colore divisore mesi",
   "month_separator_label": "Nome del mese",
+  "month_separator_label.helper": "Sopra il primo giorno di un mese, con una linea sottile accanto. Imposta «Larghezza divisore mesi» su 0px per mostrare solo il nome.",
   "month_separator_label_color": "Colore nome del mese",
   "month_separator_label_color.helper": "Quando ne scegli uno, vale anche per le date della settimana, tranne in Schede giornaliere.",
   "month_separator_label_font_size": "Dimensione font nome del mese",

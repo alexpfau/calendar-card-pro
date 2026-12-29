@@ -1448,6 +1448,7 @@
   "month_separator_width": "Šírka rozdeľovača mesiacov",
   "month_separator_color": "Farba rozdeľovača mesiacov",
   "month_separator_label": "Názov mesiaca",
+  "month_separator_label.helper": "Nad prvým dňom mesiaca, s tenkou čiarou vedľa. Keď je šírka rozdeľovača mesiacov 0px, zostane len názov.",
   "month_separator_label_color": "Farba názvu mesiaca",
   "month_separator_label_color.helper": "Keď ju vyberiete, majú ju aj dátumy týždňa, okrem Kariet dní.",
   "month_separator_label_font_size": "Veľkosť písma názvu mesiaca",

@@ -2405,6 +2405,17 @@ export const offeredIn = (layout: ModePage, card: Raw): ReadonlyArray<Mode> =>
   layoutModes(asRead(card[HELD]), layout).offered;
 
 /**
+ * Whether a mode takes a line for the whole card where one is written: it has none nearer.
+ *
+ * @param card - The card as the working form holds it
+ * @param place - The mode
+ * @param key - The option, or the group it stands in
+ * @returns `true` where it does
+ */
+export const takesCardLine = (card: Raw, place: Place, key: string): boolean =>
+  (nearest(asRead(card[HELD]), place, key)?.from ?? 'card') === 'card';
+
+/**
  * The working form without what its pages say of the layouts' modes, which no view's block has.
  *
  * @param raw - The working form

@@ -2116,8 +2116,36 @@ function withoutLayoutLine(target: Reset.ResetTarget, ctx: PlanCtx): WriteState 
 }
 
 /**
- * What a setting shows once the line all of a layout's modes share is gone: the one value of the modes
- * viewers can open that the line reaches, which take it apart from each other, not the first one's.
+ * The modes viewers can open that take a setting's line for the whole card. Without it each goes back to
+ * a default of its own, as a month's line does in a List and in Day Cards.
+ *
+ * @param field - A card field with a copy per layout
+ * @param ctx - Plan context
+ * @returns The modes
+ */
+function takingCardLine(field: IndexedField, ctx: PlanCtx): Place[] {
+  const raw = ctx.raw as Record<string, unknown>;
+  const [group] = field.dataPath;
+  const keys = group === undefined ? field.configKeys : [group];
+  const views = entryViews(ctx.config as Types.Config, 'shared');
+  return CARD_LAYOUTS.flatMap((layout) => {
+    const offered = LayoutLines.offeredIn(layout, raw);
+    return placesOf(layout).filter(
+      (each) =>
+        offered.includes(each.mode) &&
+        views.includes(LayoutLines.pageViewOf(each)!) &&
+        readsField(field, each) &&
+        keys.some((key) => LayoutLines.takesCardLine(raw, each, key)),
+    );
+  });
+}
+
+const CARD_LAYOUTS = ['agenda', 'time_grid', 'month'] as const;
+
+/**
+ * What a setting shows once the line that several modes share is gone, all of a layout's or the whole
+ * card's: the one value of the modes viewers can open that the line reaches, which take it apart from
+ * each other, not the first one's.
  *
  * @param field - A card field
  * @param ctx - Plan context
@@ -2130,6 +2158,18 @@ function appliesAfter(
   after: WriteState,
 ): { readonly value: unknown } | undefined {
   const own = { value: shownValue(after.config, ctx.workspace, field, after.pending) };
+  const at = (each: Place) =>
+    shownValue(
+      seenAs({ ...ctx, config: after.config }, each).config,
+      LayoutLines.pageViewOf(each)!,
+      field,
+    );
+  const agreed = (values: ReadonlyArray<unknown>) =>
+    values.every((value) => deepEqual(value, values[0])) ? { value: values[0] } : undefined;
+  if (ctx.edited === undefined && ctx.workspace === 'shared' && hasLayoutCopy(field)) {
+    const taking = takingCardLine(field, ctx);
+    return taking.length > 0 ? agreed(taking.map(at)) : own;
+  }
   if (ctx.edited === undefined || ctx.place !== undefined) return own;
   const { layout } = ctx.edited;
   // The line reaches no mode with one of its own.
@@ -2143,15 +2183,8 @@ function appliesAfter(
     ctx.raw as Record<string, unknown>,
   );
   const open = reached.filter(({ mode }) => offered.includes(mode));
-  const values = (open.length > 0 ? open : reached).map((each) =>
-    shownValue(
-      seenAs({ ...ctx, config: after.config }, each).config,
-      LayoutLines.pageViewOf(each)!,
-      field,
-    ),
-  );
-  if (values.length === 0) return own;
-  return values.every((value) => deepEqual(value, values[0])) ? { value: values[0] } : undefined;
+  const values = (open.length > 0 ? open : reached).map(at);
+  return values.length === 0 ? own : agreed(values);
 }
 
 /**
