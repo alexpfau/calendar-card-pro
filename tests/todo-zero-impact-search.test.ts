@@ -59,6 +59,8 @@
  * words, After These Months.
  * That setting's helper then says what a list does on a phone, which moves each workspace's hash and that
  * row's words; the counts are unchanged.
+ * The longest helpers are then shortened (backlog item 1046): the text hashes of those settings and of
+ * their neighbors under the same headings change, and the workspace hashes, and nothing else of any row.
  *
  * Every name is invented.
  */

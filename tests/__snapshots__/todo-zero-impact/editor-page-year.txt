@@ -406,7 +406,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-card_year_start" hidden="">
                 #comment "?lit$#$"
-                #text "Planner has a row per month and a column per date, and scrolls sideways where not all of them fit. A narrow card opens in Dates, and Planner can be picked there. Month Columns has months side by side. Dates lists the year’s events."
+                #text "Planner has a row per month, Month Columns a column, Dates a list of events. A narrow card opens in Dates instead of Planner."
               #text "\n            "
             #comment ""
             #comment ""
@@ -537,7 +537,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-card_year_scrolling" hidden="">
                 #comment "?lit$#$"
-                #text "The months go on up and down inside the card, in rows that read well. Stop there shows one year at a time, all twelve months in the card’s height, for a wall that should show the year at a glance."
+                #text "Scroll on: months in rows easy to read, and more as you scroll. Stop there: all twelve at once, in the card’s height."
               #text "\n            "
             #comment ""
             #comment ""
@@ -672,7 +672,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-card_year_start_month" hidden="">
                 #comment "?lit$#$"
-                #text "With a month of its own, the year shown is the one that holds today. Fewer than twelve months side by side stay inside it, with this month in view."
+                #text "Pick a month for a year that always starts there, such as a school year. The card shows the one that holds today."
               #text "\n            "
             #comment ""
             #text " "
@@ -769,7 +769,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-card_year_max_rows" hidden="">
                 #comment "?lit$#$"
-                #text "Trips at the same time stack in rows in Planner and stand side by side in Month Columns. Past this, “+3 more” counts the rest. Narrow months show two."
+                #text "Trips at the same time: stacked in Planner, side by side in Month Columns. The rest is counted, as in “+3 more”."
               #text "\n            "
             #comment ""
             #text " "
