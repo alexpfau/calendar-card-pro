@@ -690,6 +690,14 @@ export class DatePicker extends Shell.PopoverShell {
           min-width: 308px;
         }
       }
+      @media (hover: none), (pointer: coarse) {
+        .picker-grid {
+          scrollbar-width: none;
+        }
+        .picker-grid::-webkit-scrollbar {
+          display: none;
+        }
+      }
       @media (forced-colors: active) {
         [data-weekend] {
           border-block: 1px dotted GrayText;

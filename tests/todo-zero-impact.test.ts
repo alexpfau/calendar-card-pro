@@ -448,6 +448,9 @@
  * that it needs a wider card, where that was List in Columns. The editor's bar on Agenda's topics and its
  * lists of modes have it, How It Opens a section for its two settings, which leave the page of sizes with
  * the height in one column, and a setting that List and Day Cards read says that it reads it too.
+ *
+ * No scrollbar on a touch screen (backlog item 1043) changes the card's stylesheet fingerprint alone in
+ * every card's record.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
