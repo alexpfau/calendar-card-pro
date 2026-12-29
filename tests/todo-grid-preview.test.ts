@@ -15,6 +15,7 @@ import { pickEventDate } from './helpers/event-date-picker';
 import { layOutGrid, setPlaneHeight } from './helpers/grid-geometry';
 import { dueRow } from './helpers/todo-due';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
+import { withoutComments } from './helpers/without-comments';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
@@ -239,7 +240,7 @@ const events = () => drawn('.grid-new-event .grid-event, .grid-new-event .grid-b
 
 /** A to-do as Grid draws it, less what tells the form's own from a saved one. */
 const look = (element: HTMLElement) => {
-  const copy = element.parentElement!.cloneNode(true) as HTMLElement;
+  const copy = withoutComments(element.parentElement!);
   for (const each of copy.querySelectorAll('*')) {
     for (const name of ['data-add-draft', 'aria-hidden', 'inert', 'data-todo-focus', 'data-key']) {
       each.removeAttribute(name);
@@ -247,7 +248,7 @@ const look = (element: HTMLElement) => {
     // Whether its ring checks it off: a pointer's cursor, and nothing drawn.
     each.classList.remove('todo-checkable');
   }
-  return copy.outerHTML.replace(/<!--[\s\S]*?-->/g, '');
+  return copy.outerHTML;
 };
 
 beforeEach(() => {

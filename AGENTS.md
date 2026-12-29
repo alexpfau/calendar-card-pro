@@ -1498,7 +1498,8 @@ does, invited or not:
 1. Bump nothing and commit nothing for a beta. `package.json` holds the last stable version, or
    the version the beta is of once release prep has bumped it on the integration branch.
 2. Tag a commit on `dev` or a `feature/*` branch `vX.Y.Z-beta.N`, N counting from 1, and push
-   the tag. A tag runs the `release.yml` of its own commit, so the beta path exists only on
+   the tag. **The commit has to be newer than the last stable release's**, or Home Assistant
+   doesn't offer the beta (see below); merging `main` into the branch first makes one that is. A tag runs the `release.yml` of its own commit, so the beta path exists only on
    commits that carry it. The workflow checks the commit is reachable from `origin/dev` or an
    `origin/feature/*` branch, that `X.Y.Z` is not older than `package.json`'s version and not
    yet tagged, stamps the beta version into `package.json` and both lockfile fields of its
@@ -1521,6 +1522,13 @@ hacs/integration 8a543828).
 - They walk releases newest first, take the first prerelease they meet, and stop at the first
   stable one. **A stable release published after a beta hides that beta**, so while a beta
   cycle runs, follow any stable patch with a new beta.
+- **A beta cut from a commit older than the last stable release's is never offered**, even if it
+  was published later. GitHub's API lists releases by the date of their commit, its `created_at`,
+  and the HACS integration walks that list as it comes, as does the Marketplace up to Home
+  Assistant 2026.12.2. v7.3.0-beta.1 stayed invisible that way: published four minutes after v7.2.0,
+  from a commit of the day before. From 2026.12.3 the Marketplace sorts by publication date
+  instead, so a beta has to be the newer of the two in both. Once it is published,
+  `gh api repos/alexpfau/calendar-card-pro/releases --jq '.[0].tag_name'` has to name it.
 - Versions compare with AwesomeVersion: `6.0.0-beta.1` < `6.0.0-beta.2` < `6.0.0`, and
   `-beta.10` sorts above `-beta.9`. Testers get the stable release as an ordinary update when it
   ships.

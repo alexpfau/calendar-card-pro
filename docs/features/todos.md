@@ -1367,6 +1367,9 @@ a press [edits it in place](#editing-in-place), and its **ⓘ** opens its detail
   keeps running.
 - A check-off still waiting when the card goes away, such as on a switch of dashboard view, is sent
   at once.
+- A repeating reminder in iCloud, or on a CalDAV server such as Nextcloud, ends when you check it
+  off here or anywhere else in Home Assistant, which completes the whole series instead of moving
+  it to its next date.
 - Nothing jumps. A to-do that moves to Completed fades where it stood, then the to-dos below glide
   up into its place; a new one opens its own room, and so does a list's add row as it opens and
   closes. To-dos on the calendar's days do the same in List, Columns and a narrow month's day

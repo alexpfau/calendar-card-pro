@@ -278,7 +278,16 @@ profiles for more people, and each one's avatar leads its events.
 
 **➡️ View the [Full Release Notes](https://calendar-card-pro.alexpfau.com/RELEASE_NOTES) for a complete list of features.**
 
-### Latest Release: v7.2
+### Latest Release: v7.3
+
+- ☑️ **One To-do List at a Time**: with the [List Switcher](https://calendar-card-pro.alexpfau.com/features/todos#the-list-switcher) on, press a list's picture in the to-do sidebar to see all of its open to-dos beside your calendar, or swipe from one list to the next
+- 📅 **A Calendar for Choosing Dates**: press the month at the top of the card and [choose a day](https://calendar-card-pro.alexpfau.com/features/header-toolbar#paging-through-dates), with days large enough for a finger. The same calendar opens for the dates of events and to-dos
+- ➕ **To-dos in Grid**: where a press on an hour adds an event, a card with a to-do list can now [add a to-do](https://calendar-card-pro.alexpfau.com/features/todos#adding-events-to-dos) instead, which stands on its day while you type
+- 🔁 **Safer Changes to Repeating Events**: choose **Only this event** or **This and all future events** first, and [nothing changes until you save](https://calendar-card-pro.alexpfau.com/features/actions#saving-discarding)
+- ⚙️ **Less to Type in the Visual Editor**: [pick the color and label](https://calendar-card-pro.alexpfau.com/features/editor#label-color-by-words) that words in a title give an event, and press a part of the preview to [open its settings](https://calendar-card-pro.alexpfau.com/features/editor#pick-from-preview) in a stack too
+- 🐛 **Previews in a Stack**: Quick Setup and Split This Calendar no longer change a card inside a stack before you apply them
+
+### v7.2
 
 - 🪪 **Profiles**: put Anna's calendars and her to-do list [under her name](https://calendar-card-pro.alexpfau.com/features/people), and they share one color, one button in the calendar filter and [her face before each title](https://calendar-card-pro.alexpfau.com/features/people#avatars-before-a-title)
 - ☑️ **Who Does What**: [assign a to-do to one or several people](https://calendar-card-pro.alexpfau.com/features/todos#assignees-priority), with a priority. Press [**Only**](https://calendar-card-pro.alexpfau.com/features/header-toolbar#showing-one-profile-with-only) beside a name in the calendar filter's menu to see just that person's calendars and to-dos
@@ -305,13 +314,6 @@ profiles for more people, and each one's avatar leads its events.
 - 📱 **Columns Stay Columns on a Phone**: with date navigation, Columns [drops down to one day](https://calendar-card-pro.alexpfau.com/features/column-view#showing-fewer-columns-on-narrow-cards) before it draws a list, and [`cramp`](https://calendar-card-pro.alexpfau.com/features/column-view#when-even-the-fewest-columns-will-not-fit) keeps each day readable and scrolls the days sideways
 - ⏱️ **Minute Steps**: the popover's time fields step by 5 minutes; [`minute_step`](https://calendar-card-pro.alexpfau.com/features/actions#minute-steps) sets another step, and `minute_step: 1` keeps the old one
 - ⚠️ **Changes to Existing Cards**: a manual install needs the card's [language file](https://calendar-card-pro.alexpfau.com/guide/installation#manual-installation) for any language but English, and Grid's banners and Month's bars now show their calendar's label. [Upgrading From v6.2 to v7](https://calendar-card-pro.alexpfau.com/guide/upgrading#upgrading-from-v62-to-v7) lists every change and how to go back
-
-### v6.2
-
-- 🏊 **A Lane for Each Calendar**: [`lanes: true`](https://calendar-card-pro.alexpfau.com/features/lanes) gives each calendar a fixed place on every day, a column per person in List, a row per person in Columns and a slice of every day in Grid
-- 💤 **A Calendar That Starts Hidden**: [`hidden_by_default`](https://calendar-card-pro.alexpfau.com/features/header-toolbar#starting-a-calendar-hidden) keeps a calendar in the calendar filter but off the card until someone shows it
-- ⏳ **Countdowns for One Calendar & Time Left**: a calendar can set [its own countdowns](https://calendar-card-pro.alexpfau.com/features/event-content#countdowns-for-one-calendar), and [`show_time_left`](https://calendar-card-pro.alexpfau.com/features/event-content#time-left-on-a-running-event) says how long an event under way has left
-- 🏷️ **A Calendar's Label Inside the All-Day Pill**: with `allday_badge: title`, a calendar's [icon, picture or name](https://calendar-card-pro.alexpfau.com/features/event-content#a-calendars-label-inside-the-pill) sits inside the pill, ahead of the title
 
 _Older releases are covered in the [Full Release Notes](https://calendar-card-pro.alexpfau.com/RELEASE_NOTES)._
 
