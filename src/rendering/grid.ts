@@ -2585,9 +2585,8 @@ export function renderGridGroupedEvents(
   const dayFloor = scrolls ? `${scrollDayPx}px` : '0';
   const acrossLanes = scrolls && gridDays.length === 1 && lanes.length > 1;
   // Day over lanes draws its date alone: the date's weather and week number would read as the first
-  // lane's, as they do where the heading names the date (`_datedByHeading`). Asked of the mode, as
-  // Several Days showing one day keeps them.
-  const laneDay = dayOverLanes && lanes.length > 1;
+  // lane's. The card answers for both paths at once (`_dayOverLanes`).
+  const laneDay = dayOverLanes;
 
   // The now indicator, drawn only while the days shown hold today and the time is inside the
   // band: a pill on the axis, a faint line across every day, and today's own line and dot.

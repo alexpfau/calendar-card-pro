@@ -12969,6 +12969,7 @@ class CalendarCardPro extends LitElement {
           this._lanes.laneHeadings(this._lanes.lanesDrawn),
           true,
         );
+        const dayOverLanes = this._dayOverLanes(lanes);
         return Render.renderGridGroupedEvents(
           days,
           this.effectiveConfig,
@@ -12989,11 +12990,11 @@ class CalendarCardPro extends LitElement {
             days,
             Toolbar.drawsToolbar(toolbarNow()),
             this._dayKeyAdd(days, toolbarNow()),
-          ) ?? this._datedByHeading(days, toolbarNow()),
+          ) ?? this._datedByHeading(days, toolbarNow(), dayOverLanes),
           this._dayPresses.hours !== 'card',
           this._lanes.namedLanes(lanes),
           this._grid.decideBand(() => this._shownEvents),
-          this._dayOverLanes,
+          dayOverLanes,
         );
       }
 
@@ -13586,15 +13587,15 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether Grid draws its Day mode over lanes, where the date leaves out its weather and week number.
-   * Asked of the mode, never of how many days are drawn: Several Days showing one day keeps them.
+   * Whether Grid draws its Day mode over lanes, where the date leaves out its weather and week number:
+   * the one answer for the date under the week row and the date's own header. Asked of the mode, never
+   * of how many days are drawn, as Several Days showing one day keeps them; and of the heads drawn, so
+   * one lane left in view counts and lanes with nobody to draw do not.
+   *
+   * @param lanes - The lanes' heads Grid draws
    */
-  private get _dayOverLanes(): boolean {
-    return (
-      this._layoutView === 'grid' &&
-      this._modes.modeDrawn === 'day' &&
-      lanesOn(this._layoutConfig, 'grid')
-    );
+  private _dayOverLanes(lanes: ReadonlyArray<unknown>): boolean {
+    return this._layoutView === 'grid' && this._modes.modeDrawn === 'day' && lanes.length > 0;
   }
 
   /**
@@ -13606,13 +13607,13 @@ class CalendarCardPro extends LitElement {
   private _datedByHeading(
     days: ReadonlyArray<Types.EventsByDay>,
     toolbar: Toolbar.HeaderToolbar,
+    overLanes: boolean,
   ): GridRender.DayNote | undefined {
     if (!this._weekDrawn || days.length !== 1) return undefined;
     const day = new Date(days[0].timestamp);
     return {
       headed: true,
-      note:
-        this._day.dayFacts(day, this.effectiveConfig, undefined, !this._dayOverLanes) ?? nothing,
+      note: this._day.dayFacts(day, this.effectiveConfig, undefined, !overLanes) ?? nothing,
       add: this._dayKeyAdd(days, toolbar),
     };
   }

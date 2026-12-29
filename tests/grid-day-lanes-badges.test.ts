@@ -82,6 +82,29 @@ describe('the date over one day of lanes', () => {
     // An event's own weather is the event's, and stays.
     expect(laned.event).toBe(plain.event);
   });
+  it.each([
+    ['where the card turns its days', true],
+    ['where it turns none', false],
+  ])('draws neither over the one lane left in view, %s', async (_name, turns) => {
+    const base = day(true, turns);
+    const card = (
+      await mount(
+        {
+          ...base,
+          entities: [base.entities[0], { ...base.entities[1], hidden_by_default: true }],
+          // A toolbar holds the filter that hides by default, with or without its arrows.
+          toolbar: { show: true, navigation: turns },
+        },
+        900,
+      )
+    ).card;
+    const laned = badges(card);
+    expect(laned.lanes).toBe(1);
+    // Turning, the date stands under the week row; not, in its own header.
+    expect(card.shadowRoot!.querySelectorAll('.week-row').length).toBe(turns ? 1 : 0);
+    expect([laned.weather, laned.week]).toEqual([0, 0]);
+  });
+
   it('keeps them in Several Days over lanes that shows one day, which is not Day', async () => {
     const { card } = await mount(
       {
