@@ -6,8 +6,9 @@
  *
  * Each avatar follows the block's header: its profile's avatar, unless the header draws none or
  * other blocks of the same profile would repeat it, when the list's own label or its initials stand
- * in. Its badge counts the open to-dos as the header does, with the overdue dot ahead of the number
- * where any is overdue, grayed out with its avatar. The row scrolls as the calendar filter's chips
+ * in. The number at its corner counts the open to-dos as the header does, with the overdue dot ahead
+ * of it where any is overdue, grayed out with its avatar, on a corner cut out of the avatar in the
+ * number's own size (backlog item 1039). The row scrolls as the calendar filter's chips
  * do (`TodoKit.strip`).
  */
 
@@ -26,7 +27,7 @@ import type { ChipStrip } from '../rendering/chip-strip';
 /** The class of each choice in the row, which its strip scrolls by. */
 export const SWITCHER_ITEM = 'todo-sb-choice';
 
-/** How far a choice brought into view stays from the row's edge: past its fade, with its ring. */
+/** How far a choice brought into view stays from the row's edge: past its fade. */
 const REVEAL_MARGIN = 28;
 
 /** One block the switcher can show alone. */
@@ -163,21 +164,31 @@ export function renderSwitcher(
       @click=${(ev: MouseEvent) =>
         choose(item && !pressed ? item.key : undefined, ev.currentTarget as HTMLElement)}
     >
-      <span class="todo-sb-choice-face"
+      <span class="todo-sb-choice-head"
+        ><span class="todo-sb-choice-face"
+          >${
+            item
+              ? item.avatar &&
+                renderAvatar(
+                  { html, picture: session.kit.picture, hold: session.kit.holdPicture },
+                  item.avatar,
+                )
+              : html`<svg
+                  class="todo-icon"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d=${ICON_ALL}></path>
+                </svg>`
+          }</span
         >${
-          item
-            ? item.avatar &&
-              renderAvatar(
-                { html, picture: session.kit.picture, hold: session.kit.holdPicture },
-                item.avatar,
-              )
-            : html`<svg class="todo-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path d=${ICON_ALL}></path>
-              </svg>`
-        }${
           item && (item.count || item.partial)
             ? html`<span class="todo-sb-choice-count" aria-hidden="true"
-                >${item.overdue ? html`<span class="todo-sb-choice-overdue"></span>` : nothing}${total}</span
+                >${item.overdue ? html`<span class="todo-sb-choice-overdue"></span>` : nothing}<bdi
+                  dir="ltr"
+                  >${total}</bdi
+                ></span
               >`
             : nothing
         }</span
@@ -202,6 +213,47 @@ export function renderSwitcher(
   >
     ${choice()}${repeat(items, (item) => item.key, choice)}
   </div>`;
+}
+
+/**
+ * Cuts each avatar's corner out in the shape of the box its number stands in, as the stylesheet
+ * lays that box out: where it is, its size, its rounding, on either side. Read from the box, so the
+ * cut is as wide as the dot and the number are, whatever they are and in whatever font.
+ *
+ * @param row - The row
+ */
+export function cutCounts(row: HTMLElement): void {
+  const heads = [...row.querySelectorAll<HTMLElement>('.todo-sb-choice-head')];
+  const cuts = heads.map((head) => {
+    const count = head.querySelector('.todo-sb-choice-count');
+    if (!count) return '';
+    const box = getComputedStyle(count);
+    const [x, y, width, height, corner] = [
+      box.left,
+      box.top,
+      box.width,
+      box.height,
+      box.borderTopLeftRadius,
+    ].map(Number.parseFloat);
+    const r = Math.min(corner, height / 2, width / 2);
+    if (![x, y, width, height, r].every(Number.isFinite)) return '';
+    const arc = (dx: number, dy: number) => `a${r} ${r} 0 0 1 ${dx} ${dy}`;
+    // All of the avatar and its line, less the box, by the even-odd rule.
+    return `path(evenodd, "M-9 -9H99V99H-9ZM${x + r} ${y}h${width - 2 * r}${arc(r, r)}v${height - 2 * r}${arc(-r, r)}h${2 * r - width}${arc(-r, -r)}v${2 * r - height}${arc(r, -r)}Z")`;
+  });
+  heads.forEach((head, at) => {
+    (head.firstElementChild as HTMLElement).style.clipPath = cuts[at];
+  });
+}
+
+/**
+ * What the row's widths follow from: which choices it offers and their names.
+ *
+ * @param items - The choices
+ * @returns The words, to compare with another draw's
+ */
+export function switcherWords(items: readonly SwitcherItem[]): string {
+  return items.map((item) => `${item.key} ${item.name}`).join('\n');
 }
 
 /** How long after its last scroll the row counts as still moving, in ms: a fling's frames are closer. */
