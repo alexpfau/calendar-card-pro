@@ -2883,9 +2883,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'month_separator_label.helper':
     'Over the first day of a month. The line after it is drawn only once Month Rule Width is more than 0.',
   month_separator_label_color: 'Month Name Color',
-  'month_separator_label_color.helper': 'Week Dates have it as well, once you choose one.',
+  'month_separator_label_color.helper':
+    'Once you choose one, Week Dates have it too, except in Day Cards.',
   month_separator_label_font_size: 'Month Name Font Size',
-  'month_separator_label_font_size.helper': 'Week Dates have it as well.',
+  'month_separator_label_font_size.helper': 'Week Dates have it too, except in Day Cards.',
   lane_separator_width: 'Lane Rule Width',
   'lane_separator_width.helper': 'The line between two lanes, the whole way through. 0 removes it.',
   lane_separator_color: 'Lane Rule Color',

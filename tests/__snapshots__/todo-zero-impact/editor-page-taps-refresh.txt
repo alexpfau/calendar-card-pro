@@ -286,7 +286,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-actions_day_tap_action" hidden="">
                 #comment "?lit$#$"
-                #text "Open Day shows the tapped day by the hour, inside the card. Add Event opens a new event when you tap an empty spot of a day; its date still opens the day. In Grid you can also hold and drag to draw one. Home Assistant’s own actions can use the tapped day’s date and time."
+                #text "Open Day shows the tapped day by the hour. Add Event starts a new event where you tap, and the date still opens the day."
               #text "\n            "
             #comment ""
             #comment ""

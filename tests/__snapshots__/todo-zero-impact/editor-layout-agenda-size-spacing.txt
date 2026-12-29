@@ -276,7 +276,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-layout_height_mode" hidden="">
                 #comment "?lit$#$"
-                #text "Automatic: 10 rows (632px), on a phone as tall as its days. A card that opens in Month has Month’s own height, one in a panel view fills the screen, and one that stops after its days is as tall as they are."
+                #text "Automatic is the same height in every layout, and on a phone as tall as its days."
               #text "\n            "
             #comment ""
             #comment ""
@@ -1531,7 +1531,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-separators_month_separator_label_color" hidden="">
                 #comment "?lit$#$"
-                #text "Week Dates have it as well, once you choose one."
+                #text "Once you choose one, Week Dates have it too, except in Day Cards."
               #text "\n            "
             #comment ""
             #comment ""
@@ -1605,7 +1605,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-separators_month_separator_label_font_size" hidden="">
                 #comment "?lit$#$"
-                #text "Week Dates have it as well."
+                #text "Week Dates have it too, except in Day Cards."
               #text "\n            "
             #comment ""
             #text " "
