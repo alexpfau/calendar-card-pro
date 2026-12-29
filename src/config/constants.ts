@@ -195,6 +195,13 @@ export const TIMING = {
   /** How long a day takes to open out of what was pressed, and the view behind to come back. */
   STEP: 260,
 
+  /** How long a month's weeks take to part around a day, or to close again (`gap-motion.ts`). */
+  GAP: 340,
+  /** How long what they part from, or close over, takes to come or go. */
+  GAP_FADE: 200,
+  /** How long they wait for the card to draw what comes next before they give up. */
+  GAP_LOST: 1500,
+
   /** A frame of the browser's at 60 a second: how far in a motion is as its second frame shows. */
   FRAME: 16,
 

@@ -2077,7 +2077,7 @@ describe('a press in the Planner', () => {
       for (const date of ['December 15', 'February 3']) {
         expect(await tap(year, cell(year, date))).toBeUndefined();
         expect(year.card._day.dayIsOpen).toBe(true);
-        expect(year.text('.day-way-back')).toBe('Year');
+        expect(year.text('.day-way-back')).toBe(date === 'February 3' ? '2027' : '2026');
         await year.press('.day-way-back');
         expect([year.card._day.dayIsOpen, focused(year)]).toEqual([false, cell(year, date)]);
       }
@@ -2707,10 +2707,9 @@ describe('a press in the Planner', () => {
       );
       for (const date of ['December 15', 'February 3']) {
         expect(await tap(year, cell(year, date))).toBeUndefined();
-        expect([openDay(year), year.text('.day-way-back')]).toEqual([
-          date === 'February 3' ? '2027-02-03' : '2026-12-15',
-          'Year',
-        ]);
+        expect([openDay(year), year.text('.day-way-back')]).toEqual(
+          date === 'February 3' ? ['2027-02-03', '2027'] : ['2026-12-15', '2026'],
+        );
         await year.press('.day-way-back');
         expect([openDay(year), focused(year)]).toEqual([null, cell(year, date)]);
       }

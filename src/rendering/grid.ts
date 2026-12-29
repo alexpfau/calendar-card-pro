@@ -2568,6 +2568,9 @@ export function renderGridGroupedEvents(
   // the content area while there is room. Measured in Chromium, since happy-dom computes no
   // layout: 15 hours on a 400px events area hold 24px each and scroll by 39px, the band intact.
   const fixedHeight = fillsCard || ViewConfig.fixedHeight(config);
+  // A height nobody chose leaves the hours as they were set, what they don't fill of it staying free
+  // (`default-height.ts` › `keepsHours`).
+  const fitsHours = fixedHeight && config._gridKeepsHours !== true;
   const bodyFloor = `calc(${bandHours} * min(${Constants.UI.GRID_MIN_HOUR_HEIGHT}, ${hourHeight}))`;
   // A grid holding its days below `min_day_width` under `cramp` keeps each at that width, lanes
   // included (`resolveMinDayWidth`), and the events area scrolls them sideways, as it scrolls
@@ -2679,10 +2682,10 @@ export function renderGridGroupedEvents(
         // `calc(3vh + 2px)` survive intact. Under a fixed content height it is a track
         // function instead of a length, and the block above stretches the container so the
         // `1fr` has room to fill.
-        '--calendar-card-grid-body-height': fixedHeight
+        '--calendar-card-grid-body-height': fitsHours
           ? `minmax(${bodyFloor}, 1fr)`
           : `calc(${hourHeight} * ${bandHours})`,
-        ...(fixedHeight ? { minHeight: '100%' } : {}),
+        ...(fitsHours ? { minHeight: '100%' } : {}),
         '--calendar-card-column-header-gap': headerGap,
         // The band's padding is sized from the two rules it has to clear, one per edge, so
         // the banners keep the same clear space under the upper rule as above the lower one

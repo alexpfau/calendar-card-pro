@@ -55,6 +55,7 @@ import { scrollBehind, verticalScrollerOf } from '../utils/page-scroll';
 import * as Paging from '../utils/paging';
 import { focusOn, guardPress } from '../utils/press-focus';
 import * as TextDirection from '../utils/text-direction';
+import * as Zone from '../utils/zone';
 
 //-----------------------------------------------------------------------------
 // CONSTANTS
@@ -111,6 +112,8 @@ export interface OpenedDayHost extends OwedStepHost {
   /** The view behind the day, and what the switcher calls it. */
   layoutView(): Types.EffectiveView;
   layoutName(): string;
+  /** A day of the month Month's heading names. */
+  monthShown(): Date;
   /** Whether the page Month is on is the day's own month (`month-controller.ts`). */
   monthHolds(day: Date): boolean;
   /** Has Year show the year that holds a day, with the day in view. */
@@ -190,7 +193,7 @@ export class OpenedDayController {
     readonly at: number;
     readonly pressed: boolean;
     readonly part: RowPlace | null;
-    /** The month its heading named, where it was one. */
+    /** The month its heading named, where the view was Month. */
     readonly month: Date | null;
   } | null = null;
 
@@ -368,7 +371,7 @@ export class OpenedDayController {
     const again = this._cameFrom?.day === key ? this._cameFrom.at : null;
     const at = from ? this._host.stepPlace(from) : again;
     this._cameFrom = { day: key, at };
-    this._step.askStep(true, at);
+    this._step.askStep(true, at, this._host.layoutView() === 'month' ? day : undefined);
     if (this._host.layoutView() === 'year') this._host.yearOpensDay(from);
     this._onScreen = false;
     this._broughtTo = null;
@@ -426,7 +429,7 @@ export class OpenedDayController {
   private _leave(keyboard: boolean): boolean {
     const day = this._close();
     if (!day) return false;
-    this._step.askStep(false, null);
+    this._step.askStep(false, null, this._host.layoutView() === 'month' ? day : undefined);
     this.revealDay(day, keyboard);
     this._returned = { page: this._pages.pageRequested, view: this._host.layoutName() };
     this._pages.sayDates();
@@ -506,13 +509,15 @@ export class OpenedDayController {
       if (this._behind?.day !== key || !this._behind.pressed) this._host.yearToDay(day);
       return;
     }
-    const elsewhere =
-      this._host.layoutView() === 'month' &&
-      this._behind?.day !== key &&
-      !this._host.monthHolds(day);
-    if (elsewhere || !Paging.rangeContains(this._pages.pageRange(this._pages.pageRequested), day)) {
-      this._pages.goToDay(day);
-    } else this._host.columnsShow(key);
+    if (!this._turnBehind(day)) {
+      const elsewhere =
+        this._host.layoutView() === 'month' &&
+        this._behind?.day !== key &&
+        !this._host.monthHolds(day);
+      const range = this._pages.pageRange(this._pages.pageRequested);
+      if (elsewhere || !Paging.rangeContains(range, day)) this._pages.goToDay(day);
+      else this._host.columnsShow(key);
+    }
     if (this._host.layoutView() === 'month') {
       this._month.headingSelection = null;
       this._month.monthSelection = MonthDay.monthSelectionOf(
@@ -601,7 +606,7 @@ export class OpenedDayController {
    * @param day - The day
    */
   private _load(day: Date): void {
-    if (!this._pages.loadCovers(day)) this._pages.goToDay(day);
+    if (!this._pages.loadCovers(day) && !this._turnBehind(day)) this._pages.goToDay(day);
     if (!this._pages.loadCovers(day) && !this._pages.loadThrough(day)) {
       this._pages.goToPage(Dates.startOfDay(day));
     }
@@ -932,26 +937,64 @@ export class OpenedDayController {
     };
   }
 
-  /** The month on screen, where Month shows one rather than the coming weeks. */
+  /** The month Month's heading names as a day opens over it. */
   private _monthOn(): Date | null {
-    if (this._host.layoutView() !== 'month' || this._month.monthStartsAtWeek) return null;
-    const range = this._pages.pageRange(this._pages.pageRequested);
-    return this._month.namedMonth ?? Paging.majorityMonth(range);
+    return this._host.layoutView() === 'month' ? this._host.monthShown() : null;
   }
 
   /**
-   * The month the way back leads to: the one the day was opened in until another day is turned to,
-   * whose own it is then (`carryDay`). By the day drawn, as the way back goes by it while another loads.
-   * Null where it leads to anything but a month.
+   * Where the way back leads in the Month a day was opened over: its page, and the month the heading
+   * names there, which the way back is called by. The page it was opened on while that holds the day, or
+   * the one asked for since. Else another, of the day's own month: among weeks the one with the day's week
+   * on top, or where that week is headed by the next month, with the week before it.
+   *
+   * @param day - The day gone back from
+   * @returns Both, or null where the day was opened over anything but a month
+   */
+  private _backInMonth(day: Date): { readonly page: string | null; readonly month: Date } | null {
+    const behind = this._behind;
+    if (!behind?.month || this._host.layoutView() !== 'month') return null;
+    const month = this._month;
+    const pressed = behind.day === FormatUtils.getLocalDateKey(day);
+    if (!month.monthStartsAtWeek) {
+      if (pressed) return { page: behind.page, month: month.namesDayRead ? day : behind.month };
+      const first = Zone.at(Zone.year(day), Zone.month(day), 1);
+      const page = month.monthHolds(day) ? this._pages.pageRequested : this._pages.pageOf(first);
+      return { page, month: day };
+    }
+    const days = month.monthPageDays;
+    const holds = (page: string | null) =>
+      Paging.rangeContains({ start: month.monthRowsStart(page), days }, day);
+    let page = [behind.page, this._pages.pageRequested].find(holds);
+    if (page === undefined) {
+      const top = month.monthRowsStart(Paging.pageKey(day));
+      const next = Zone.month(Paging.weeksMonth(top)) !== Zone.month(day) && days > 7;
+      page = this._pages.pageOf(next ? Dates.addDays(top, -7) : top);
+    }
+    const headed = Paging.weeksMonth(month.monthRowsStart(page));
+    return { page, month: month.namesDayRead ? day : headed };
+  }
+
+  /** Has Month behind the day turn to the page the way back leads to, where it is not on it. */
+  private _turnBehind(day: Date): boolean {
+    const back = this._backInMonth(day);
+    if (back && back.page !== this._pages.pageRequested) {
+      this._pages.goToPage(back.page === null ? null : Paging.pageStart(back.page));
+    }
+    return back !== null;
+  }
+
+  /**
+   * The month the way back leads to, by any of its days. By the day drawn, as the way back goes by it
+   * while another loads. Null where it leads to anything but a month.
    */
   get monthBehind(): Date | null {
-    const month = this._behind?.month;
-    if (!this.dayIsOpen || !month) return null;
-    return this._drawn === this._behind?.day ? month : this.dayDrawn;
+    const day = this.dayDrawn;
+    return day && (this._backInMonth(day)?.month ?? null);
   }
 
   /**
-   * The way back, named after the view it leads to, or after its month.
+   * The way back, named after the view it leads to, or after its month or its year.
    *
    * @param form - How it is drawn (`renderWayBack`)
    * @param headed - Whether a heading beside it says the day
@@ -962,15 +1005,15 @@ export class OpenedDayController {
     const back = this._host.haString('ui.common.back');
     // It has focus as the day opens, and says it; one turned to since the heading says, where drawn.
     const day = this._opening || !headed ? this.dayAsked : null;
-    const says = day ? this._openedWords(day, this._host.effectiveLanguage()) : undefined;
+    const language = this._host.effectiveLanguage();
     const month = this.monthBehind;
     const name = month
-      ? Paging.monthName(month, this._host.effectiveLanguage())
-      : this._host.layoutName();
-    const drawn =
-      month && form.short
-        ? Paging.monthName(month, this._host.effectiveLanguage(), 'short')
-        : undefined;
+      ? Paging.monthName(month, language)
+      : this._host.layoutView() === 'year'
+        ? Paging.monthHeadingYear(this.dayDrawn!, language)
+        : this._host.layoutName();
+    const says = day ? this._openedWords(day, language) : undefined;
+    const drawn = month && form.short ? Paging.monthName(month, language, 'short') : undefined;
     return renderWayBack(this._opened, name, form, back, says, drawn);
   }
 

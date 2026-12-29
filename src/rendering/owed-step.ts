@@ -7,7 +7,10 @@ import type { StepPlace, Stood } from './swipe-controller';
 
 /** What a step owed asks of the card. */
 export interface OwedStepHost {
-  playStep(into: boolean, at: StepPlace | null, stood: Stood): void;
+  playStep(into: boolean, at: StepPlace | null, stood: Stood, opens?: boolean): void;
+  /** Has a month open around a day, or close, before the card draws that (`GapMotion`). */
+  startGap(into: boolean, day: Date): boolean;
+  endGap(): void;
   /** What the step may leave standing, as it stands now (`SwipeController.standsNow`). */
   standsNow(): Stood;
   /** Where something in the events area is, for a step out of it or around it. */
@@ -22,6 +25,8 @@ export class OwedStep {
     readonly into: boolean;
     at: StepPlace | null;
     readonly stood: Stood;
+    /** Whether it opens or closes a gap in a month (`GapMotion`). */
+    readonly opens: boolean;
   } | null = null;
 
   /** Whether what it leads to is drawn and in its place. */
@@ -32,9 +37,12 @@ export class OwedStep {
    *
    * @param into - Whether it is one deeper into the card
    * @param at - Where it grows from, or null for the middle
+   * @param gap - The day a month opens or closes around, or undefined over any other view
    */
-  askStep(into: boolean, at: StepPlace | null): void {
-    this._step = { into, at, stood: this._host.standsNow() };
+  askStep(into: boolean, at: StepPlace | null, gap?: Date): void {
+    const stood = this._host.standsNow();
+    const opens = gap !== undefined && this._host.startGap(into, gap);
+    this._step = { into, at, stood, opens };
     this._isDrawn = false;
   }
 
@@ -52,6 +60,7 @@ export class OwedStep {
 
   /** Takes it back. */
   dropStep(): void {
+    if (this._step?.opens) this._host.endGap();
     this._step = null;
   }
 
@@ -63,6 +72,6 @@ export class OwedStep {
     const step = this._step;
     if (!step || !this._isDrawn) return;
     this._step = null;
-    this._host.playStep(step.into, step.at, step.stood);
+    this._host.playStep(step.into, step.at, step.stood, step.opens);
   }
 }

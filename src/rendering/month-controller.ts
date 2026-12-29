@@ -807,6 +807,11 @@ export class MonthController {
     this._weeks.weeksChanged(load, afterWrite);
   }
 
+  /** Whether the heading names the month of the day selected or read, whatever page that is on. */
+  get namesDayRead(): boolean {
+    return this._runsOn;
+  }
+
   /** Whether the month's first row is the week holding its start date (`month → start: week`). */
   get monthStartsAtWeek(): boolean {
     return ViewConfig.monthStartsAtWeek(this._host.config());
@@ -1527,6 +1532,8 @@ export class MonthController {
     this._monthFormFocus = null;
     if (this._host.focusedInCard()) return;
     cell?.focus({ preventScroll: true });
+    // Weeks just measured to scroll are drawn anew next, and take what has it with them.
+    if (cell && this.weeksScroll && !cell.closest('.month-track')) this._monthFormFocus = 'form';
   }
 
   /**

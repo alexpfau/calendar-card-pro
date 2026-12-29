@@ -82,8 +82,8 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   block on one day moves by mouse drag at once, or by finger after the hold. A single event is
   written on release (`GridEditsController._writeMove`); a repeating one opens the popover to ask which occurrences
   move (`GridEditsController.dropMove`). Escape puts it back. Off the calendar by more than a slip
-  (`GridMove.isOffCalendar`: 12px for a mouse, 24px for a finger or a pen), past the card's edges or over the docked
-  to-do sidebar, its block is drawn where it was taken from, and letting go there writes nothing. A new event's block goes
+  (`GridMove.isOffCalendar`: 12px for a mouse, 24px for a finger or a pen), past the card's edges, below the last hour where
+  room is left under it (`_hoursEnd`) or over the docked to-do sidebar, its block is drawn where it was taken from, and letting go there writes nothing. A new event's block goes
   there, and letting go throws it away. What a release writes is what was
   shown (`GridEditsController.follow`): the pointer is read again only where it moved or the card did, and a scroll under a
   dragging pointer moves the block along as it happens. Only the pointer's own movement makes a drag, so a hold that stays

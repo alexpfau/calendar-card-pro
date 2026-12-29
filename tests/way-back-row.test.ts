@@ -249,6 +249,39 @@ describe('the way back from an opened day', () => {
     expect(back(card).getAttribute('aria-label')).toBe('Back, September');
   });
 
+  it('keeps the widest month’s room before a narrower one, measured at the size the button is drawn in', async () => {
+    const pen = { font: '', measureText: (text: string) => ({ width: text.length * 8 }) };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((
+      ...asked: unknown[]
+    ) => (asked.length === 1 ? pen : null)) as never);
+    const { getComputedStyle: styleOf } = window;
+    // As an element with figures of one width has it: no shorthand.
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+      const style = styleOf(element);
+      const drawn: Record<string, string> = { fontWeight: '500', fontSize: '14px', font: '' };
+      return new Proxy(style, {
+        get: (from, key) => {
+          if (element.matches('.day-way-back > span') && String(key) in drawn)
+            return drawn[String(key)];
+          const held: unknown = Reflect.get(from, key);
+          return typeof held === 'function' ? held.bind(from) : held;
+        },
+      });
+    });
+    const card = await open(TWO);
+    const taken: number[] = [];
+    for (const month of [8, 11, 0, 4]) {
+      card.element._day.slideToDay(new Date(2027, month, 14));
+      await card.settle();
+      taken.push(
+        back(card).textContent!.trim().length * 8 +
+          parseFloat(back(card).style.marginInlineStart || '0'),
+      );
+    }
+    expect(pen.font).toMatch(/^500 14px /);
+    expect(taken).toEqual(Array(4).fill('September'.length * 8));
+  });
+
   it('takes focus from the mode button as it takes its place', async () => {
     const card = await open(TWO);
     card.root.querySelector<HTMLElement>('.mode-button:not(.mode-measure *)')!.focus();
@@ -348,6 +381,35 @@ describe('beside the filter’s chips', () => {
   });
 });
 
+describe('Grid’s own day in the heading', () => {
+  it('leaves out its year before the mode button gives up anything, so turning never changes that', async () => {
+    const config = { config_version: 8, view: 'time_grid', time_grid: { mode: 'day' } };
+    const card = await cardWithDays(config, layout.card);
+    const turnedTo = async (day: string) => {
+      card.element._pages.goToPickedDate(day);
+      await card.settle();
+      const button = card.root.querySelector('.mode-button:not(.mode-measure *)')!;
+      const { classList } = card.root.querySelector('.toolbar-heading')!;
+      return {
+        controls: [button.innerHTML, classList.contains('tight'), classList.contains('wraps')],
+        says:
+          card.heading()!.replace(/Friday, January 1, 2027$|Thursday, December 31$/, '') || 'all',
+      };
+    };
+    const said: string[] = [];
+    const whole = (await turnedTo('2026-12-31')).controls;
+    for (let width = 520; width >= 220; width -= 5) {
+      await resize(card, width);
+      const [last, first] = [await turnedTo('2026-12-31'), await turnedTo('2027-01-01')];
+      expect([width, ...first.controls]).toEqual([width, ...last.controls]);
+      if (first.says !== 'Fri, Jan 1')
+        expect([width, ...first.controls]).toEqual([width, ...whole]);
+      said.push(first.says);
+    }
+    expect([...new Set(said)]).toEqual(['all', 'Fri, Jan 1, 2027', 'Fri, Jan 1']);
+  });
+});
+
 describe('the way back from a month opened out of Year', () => {
   it('follows the same rule in the same place', async () => {
     const card = await open(YEAR);
@@ -355,7 +417,8 @@ describe('the way back from a month opened out of Year', () => {
     for (const width of [900, 600, 420, 390, 360, 320, 300, 280, 250]) {
       await resize(card, width);
       forms.add(row(card).split(' ').slice(0, -3).join(' '));
-      expect(back(card).getAttribute('aria-label')).toBe('Back, Year');
+      expect(back(card).getAttribute('aria-label')).toBe('Back, 2026');
+      expect(back(card).textContent!.trim()).toBe('2026');
     }
     expect([...forms]).toEqual(['', 'alone', 'alone brief']);
   });

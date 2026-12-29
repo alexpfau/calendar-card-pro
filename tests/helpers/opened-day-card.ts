@@ -1,6 +1,7 @@
 /** A card on a Monday in March 2026, and what a person does with its days (backlog item 772). */
 import { vi } from 'vitest';
 
+import { TIMING } from '../../src/config/constants';
 import type * as Types from '../../src/config/types';
 import { dayControlOn } from '../../src/rendering/activation';
 import * as EventUtils from '../../src/utils/events';
@@ -160,6 +161,8 @@ export async function cardWithDays(
   const settle = async () => {
     for (let pass = 0; pass < 4; pass += 1) {
       await vi.advanceTimersByTimeAsync(0);
+      // A month that parts, or closes, has its next draw wait for a frame.
+      while (element._swipe.gapHeld) await vi.advanceTimersByTimeAsync(TIMING.FRAME);
       await element.updateComplete;
     }
   };

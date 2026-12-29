@@ -158,8 +158,11 @@ the warning names a fault to fix.
   hours down to `UI.GRID_MIN_HOUR_HEIGHT` an hour and scrolls below that (`fillsCard`), and Month
   writes its own (`monthCardStyle`). `height` and `max_height` still size the events area alone,
   and a `card_height` that is a length sets `height` aside.
-- **`utils/default-height.ts`** is the height of a card nobody gave one: ten rows of a Sections
-  dashboard, or the same 632px where a dashboard has no rows, Month's own on a card that opens in
+- **`utils/default-height.ts`** is the height of a card nobody gave one, by its settings and never
+  by a day's events: a month's rows of a Sections dashboard where a viewer can reach Month
+  (`shown.ts` › `reachableModes`), else ten, or the same in pixels where a dashboard has no rows.
+  Day Cards alone, or a Grid alone whose hours are set, are as tall as what they show; beside others,
+  such a Grid scrolls through its hours (`keepsHours`). It is Month's own on a card that opens in
   Month, the screen's in a panel view, and none on a phone (`media.ts` › `isPhone`), under `scroll: off`
   or in a list with a limit. Only a missing `card_height` asks for it: `auto` is a line like any other, and
   the upgrade writes it into every older card without a height (`config/v8/migrate.ts` ›
@@ -869,11 +872,12 @@ state on the card and nowhere else.
   line (`GridRoom.fitHead`, `Config._gridLow`), told from what they took at full height for these days at
   this width, so what the one line changes never brings them back.
 - **The week over it** (`week-row.ts`) stands over an opened day and over Grid's own where it is set to one, the days of
-  which can be turned (`_weekDay`), and never over lanes, whose heads its dates would read as. It is a part of its own, drawn
+  which can be turned (`_weekDay`). Over lanes, whose heads its dates would read as, it is one gray tray with steps of its
+  own (`.over-lanes`). It is a part of its own, drawn
   before `.content-container` after each update (`_drawWeek`): outside the area that scrolls and moves, so it stays while
   days turn under it, and a card that never shows one keeps its nodes. Its marks are Month's (`day-marks.ts`), from Month's
-  configuration. In Grid's own day it stands for the date, and what a date's header says besides is drawn where that was
-  (`_datedByWeek`). Its dates are buttons, so a press there is theirs, as a link's in a row is, and arms the card for a swipe
+  configuration. Grid's own day (`_gridDay`) is named in the heading as an opened one is, so it draws no date of its own, whether
+  or not the week has room, and what a date's header says besides is drawn where that was (`_datedByHeading`). Its dates are buttons, so a press there is theirs, as a link's in a row is, and arms the card for a swipe
   alone, which turns seven days (`_pressedWeek`). A card held to a height, or grown to its cap, has to leave the days 160 px under it
   (`LEAST_ROOM`), or the row goes, before any hour does: told from what both take together and what the cap still leaves,
   so going never brings it back, and heard as the days change their size (`WeekRowController._fit`). What the card has
@@ -890,6 +894,19 @@ state on the card and nowhere else.
   otherwise, so a later draw finds the step held
   where it ends (`SwipeController.atRest`), and the card draws once more when it is over. Without motion
   the day and the view are simply there, and a full-size card that opens on a day grows by itself.
+- **The gap** (`gap-motion.ts`). Out of a month, and back into it, a day opens like a gap instead: the weeks before
+  its own leave upward, those after it downward with the list under them, and its own week goes onto the numbers of the
+  week over the day, which takes its place. The step is asked for as any other (`OwedStep.askStep`) and falls back to the
+  one above where no week of the month shows. What moves is copies, one group for each way, so the browser
+  can go on moving them however long the card takes to draw: on the way in they are under way before the day is worked
+  out, on the way back the day begins to fade and stays in sight until the weeks are there. A card one sees through, or one
+  drawn at a scale, has the step above as well. The draw waits for the one frame that hands them over
+  (`CalendarCardPro.scheduleUpdate`), or `FRAME_WAIT` where the browser gives none. They stand in a shadow root of their
+  own inside the card, with its stylesheets, so no selector of the card's finds them and no press, focus or screen reader
+  gets to them. Only `transform` and `opacity` may change there; anything else is drawn by the page and stutters.
+  `SwipeController` owns the gap as it owns every motion of the days, one at a time: whatever begins next, a
+  page, a view, another step, another configuration or the card leaving, ends it at once with every copy. Where the card
+  never draws what it leads to, it ends by itself (`GAP_LOST`).
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on
@@ -897,8 +914,13 @@ state on the card and nowhere else.
 - **The browser's Back** closes the day by an entry of its own in the browser's history; see
   [An Opened Day & the Browser's Back](/architecture-interaction#an-opened-day-the-browsers-back).
 
-**The way back** (`way-back.ts`) is one button for the day and for a month opened out of Year. The
-card always draws it in the heading's row, before the mode button, and measures what it takes
+**The way back** (`way-back.ts`) is one button for the day and for a month opened out of Year, named after
+where it leads: Month by the month its heading names there, Year by the year, any other layout by its own
+name. In Month the page and the name come from one calculation (`_backInMonth`): the page the day was opened on
+while that holds the day, else the one asked for since, else another of the day's own month. Among weeks a page
+is headed by the last day of its top week (`Paging.weeksMonth`), so a day opened on December 29 can lead back to
+January. Turned to a narrower month, the button leaves the widest one's room free before it, so a long title
+beside it breaks its lines alike. The card always draws it in the heading's row, before the mode button, and measures what it takes
 (`_wayBackRoom`) and what else the row holds (`_openedRow`). `heading-fit.ts` › `openedStep` then says
 what gives way: the name of the month it leads to, which is then short, the date's long form, the filter's chips, which scroll or fold in what is left, the
 week number and the forecast, the mode button, whose place the button takes, the spacing, and last the
@@ -915,7 +937,8 @@ as its arrow where its words would wrap the title (`_syncTitleRoom`).
 **A month opened out of Year** (`opened-month.ts`) is a visit, not a pick: Month is drawn through
 `_viewChoice` without being remembered, so a reload finds the year. It holds the choice, the page and
 the scroll place it was opened from, and has a level of its own in the browser's history, under a
-day opened in it. It opens and closes by a day's step: around the name of the month last shown, or the
+day opened in it. The week with the month's 1st is on top of it, among Weeks too, whose other pages are counted from
+home. It opens and closes by a day's step: around the name of the month last shown, or the
 middle where the year names none. The month pressed is drawn at once, before Month has loaded it, since the
 page Month was on is one nobody there has seen (`_drawAhead`): with every event the year holds of its days
 (`YearEvents.heldIn`), and with nothing said of a day without any until Month's own answer is in, since a

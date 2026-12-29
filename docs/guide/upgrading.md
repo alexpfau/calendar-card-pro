@@ -88,9 +88,9 @@ The toolbar names the layouts anew, and has one button more. A card without a to
 They stay as tall as they were. The upgrade gives a card without a height the line `card_height: auto`, as tall as what it
 shows, which the visual editor writes with the first change you save.
 
-A card you add in v8 has a height by itself: [10 rows](/features/layout-appearance#without-a-height) on a tablet, a wall or
-a computer, and on a phone as tall as its days. For one of your cards to have that as well, choose **Automatic** as its
-**Card Height** under **Layout Defaults**, or take the line out.
+A card you add in v8 has a height by itself: [what its tallest layout needs](/features/layout-appearance#without-a-height)
+on a tablet, a wall or a computer, and on a phone as tall as its days. For one of your cards to have that as
+well, choose **Automatic** as its **Card Height** under **Layout Defaults**, or take the line out.
 
 ### Pressing a Day
 

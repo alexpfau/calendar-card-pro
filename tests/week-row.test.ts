@@ -113,7 +113,7 @@ describe('the week over an opened day', () => {
     expect(card.root.querySelector('.grid-day-undated')).toBeNull();
   });
 
-  it('is not drawn over lanes, whose heads its dates would read as', async () => {
+  it('is a tray of its own over lanes, whose heads its dates would read as', async () => {
     const card = await cardWithDays({
       view: 'month',
       entities: [
@@ -124,7 +124,9 @@ describe('the week over an opened day', () => {
     });
     await card.pressDate(19);
     expect(card.root.querySelector('.grid-lane-heads')).not.toBeNull();
-    expect(row(card)).toBeNull();
+    expect(row(card)!.className).toBe('week-row over-lanes');
+    await card.clickOn(on(card, '2026-03-20'));
+    expect([card.day(), row(card)!.className]).toEqual(['2026-03-20', 'week-row over-lanes']);
   });
 });
 
@@ -149,6 +151,30 @@ describe('the week over Grid’s own day', () => {
   ])('is not drawn over %s, whose dates stay', async (_name, config) => {
     const card = await cardWithDays(config);
     expect(row(card)).toBeNull();
+    expect(card.root.querySelector('.grid-day-header .day')).not.toBeNull();
+  });
+
+  it('is named in the heading, with its year only in another one, however it is turned to', async () => {
+    const card = await cardWithDays(DAY);
+    expect(card.heading()).toBe('Monday, March 16');
+    await turn(card);
+    expect(card.heading()).toBe('Tuesday, March 17');
+    card.element._pages.goToPickedDate('2027-01-01');
+    await card.settle();
+    expect(card.heading()).toBe('Friday, January 1, 2027');
+  });
+
+  it.each([
+    ['several days', { ...DAY, days_to_show: 3 }, 900],
+    ['one of several a narrow card has room for', { view: 'grid', days_to_show: 5 }, 240],
+    [
+      'a day nobody can turn',
+      { ...DAY, toolbar: { show: true, navigation: false, search: true } },
+      900,
+    ],
+  ])('leaves the heading its month over %s', async (_name, config, width) => {
+    const card = await cardWithDays(config, width);
+    expect(card.heading()).toMatch(/^Mar(ch)? 2026$/);
     expect(card.root.querySelector('.grid-day-header .day')).not.toBeNull();
   });
 
@@ -378,12 +404,14 @@ describe('a card too low for the week', () => {
     });
   };
 
-  it('gives it up before the hours, takes its date back, and has it again with the room', async () => {
+  it('gives it up before the hours, and has it again with the room', async () => {
     let height = 219;
     layOut(() => height);
     const card = await cardWithDays({ ...DAY, card_height: '300px' });
     expect(row(card)).toBeNull();
-    expect(card.root.querySelector('.grid-day-header .day')).not.toBeNull();
+    // The heading still says the date, which the hours then have the room of.
+    expect(card.heading()).toBe('Monday, March 16');
+    expect(card.root.querySelector('.grid-day-header .day')).toBeNull();
     height = 220;
     card.element.requestUpdate();
     await card.settle();
@@ -453,7 +481,7 @@ describe('a card too low for the week', () => {
     expect(row(card)).not.toBeNull();
   });
 
-  it('hands the focus in it to the date that takes its place', async () => {
+  it('hands the focus in it to the date in the heading', async () => {
     let height = 400;
     layOut(() => height);
     const card = await cardWithDays({
@@ -466,7 +494,7 @@ describe('a card too low for the week', () => {
     card.element.requestUpdate();
     await card.settle();
     expect(row(card)).toBeNull();
-    expect(card.focused()).toContain('day-add-button');
+    expect(card.focused()).toContain('toolbar-month-button');
   });
 
   it('keeps it on a card that grows with its days', async () => {
@@ -505,6 +533,56 @@ describe('the way back out of Month', () => {
     expect(card.heading()).toBe('March 2026');
   });
 
+  describe.each([
+    ['a day list', { mode: 'day_list' }, 900],
+    ['a day list on a phone', { mode: 'day_list' }, 390],
+    ['weeks', { mode: 'weeks' }, 900],
+    ['weeks on a phone', { mode: 'weeks' }, 390],
+    ['three weeks headed by the next month', { mode: 'weeks', weeks: { count: 3 } }, 900],
+    ['a single week', { mode: 'weeks', weeks: { count: 1 } }, 900],
+    ['the whole month', { mode: 'full_month' }, 900],
+  ])('says the month in the heading it leads to, out of %s', (_name, month, width) => {
+    const [opened, near, far] = [
+      new Date(2026, 11, 29),
+      new Date(2027, 0, 5),
+      new Date(2027, 2, 30),
+    ];
+    it.each<[string, Array<Date | 'home' | 'week'>]>([
+      ['as it was opened', []],
+      ['turned into the next month', [near]],
+      ['turned far off', [far]],
+      ['turned a week by a swipe', ['week']],
+      ['turned far off and home', [far, 'home']],
+      ['turned far off and back', [far, opened]],
+    ])('%s', async (_how, turns) => {
+      const start_date = '2026-12-28';
+      const config = { config_version: 8, view: 'month', start_date, month };
+      const card = await cardWithDays(config, width);
+      const day = card.element._day;
+      day.openDay(opened, true);
+      await card.settle();
+      for (const to of turns) {
+        if (to === 'home') await card.click('.date-navigation-segment:nth-child(2)');
+        else if (to === 'week') day.turnDay(1, 7);
+        else day.slideToDay(to);
+        await card.settle();
+      }
+      const says = card.root.querySelector('.day-way-back')!.getAttribute('aria-label');
+      await card.click('.day-way-back');
+      // Said in full, whichever form is drawn.
+      expect(says).toBe(`Back, ${card.heading()!.match(/([A-Z][a-z]+) \d{4}$/)?.[1]}`);
+    });
+  });
+
+  it('names the year out of Year, and the next one once the day is in it', async () => {
+    const card = await cardWithDays({ view: 'year' });
+    card.element._day.openDay(new Date(2026, 11, 31), true);
+    await card.settle();
+    expect(back(card)).toEqual(['2026', 'Back, 2026']);
+    await turn(card);
+    expect(back(card)).toEqual(['2027', 'Back, 2027']);
+  });
+
   it('leads to the month it names while the day turned to still loads', async () => {
     const card = await cardWithDays({ view: 'month' });
     await card.pressDate(19);
@@ -537,7 +615,6 @@ describe('the way back out of Month', () => {
   it.each([
     [{ view: 'grid' }, 'viewGrid'],
     [{ view: 'list' }, 'viewAgenda'],
-    [{ view: 'month', month: { start: 'week' } }, 'viewMonth'],
   ] as const)('names the view where %o leads to none', async (config, word) => {
     const card = await cardWithDays({ ...config });
     await card.pressDate(19);
