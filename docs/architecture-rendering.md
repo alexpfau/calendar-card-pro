@@ -113,7 +113,8 @@ the warning names a fault to fix.
   read (`_keepReading`), and weeks that scroll stand on its week before its events are there (`_backOn`). Where the author
   has one day at a time, that day scrolls under the weeks of such a card as it does beside them (`_dayScrolls`), as long as
   the weeks leave it a row; "+N more" is a narrow card's. On a phone (`utils/media.ts` › `isPhone`) neither list runs on but at full size, and the
-  one day stands under the weeks at every width, so a finger scrolls the page (`_leavesToPage`); `onPhoneChange` tells a card whose own box
+  one day stands under the weeks at every width, so a finger scrolls the page (`_leavesToPage`). A folding iPhone names its
+  outer screen unfolded too, so a window larger than its screen goes by its own width. `onPhoneChange` tells a card whose own box
   stays as the window around it becomes a phone's. The editor's preview of full size says that it is one
   (`setPreviewFullSize`). It is drawn by the same three modules: a run knows how many weeks it shows, six or the one being read
   (`MonthRun.foldRun`), and every rule takes that number. There the box is as tall as its weeks, which
