@@ -5666,11 +5666,40 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     /* scroll_long_titles: the title is an event's scrolling one, in the card's own classes and
-       motion (row.ts), so what is set here is only where a to-do's differs. Its color is the
-       to-do's, completed and overdue included, and it is as wide as its words, so a lane's faces
-       stay right after a short one. Its label keeps its place and its width, up to where it would
-       leave the title less than about four characters of the row; a longer one wraps between its
-       words, as an event's does. */
+       motion (row.ts), and its line is laid out as an event's (the card's .summary-scroll): each
+       part of its label a part of the line, everything on it centered on the title, a label too
+       wide for the row cut at its edge. What is set here is where a to-do's differs. Its color is
+       the to-do's, completed and overdue included, and it is as wide as its words, so a lane's
+       faces stay right after a short one. */
+    .todo-cell.todo-scrolls .todo-title {
+      align-items: center;
+      overflow: hidden;
+      padding-inline: var(--calendar-card-inline-room);
+      margin-inline: calc(-1 * var(--calendar-card-inline-room));
+    }
+
+    @supports (overflow: clip) and (contain-intrinsic-size: 1px) {
+      .todo-cell.todo-scrolls .todo-title {
+        overflow-x: clip;
+        overflow-y: visible;
+      }
+    }
+
+    /* Words that move are cut where a title starts, clear of the circle and its focus ring. */
+    .todo-cell.todo-scrolls .todo-title:has(> .title-overflowing) {
+      padding-inline-start: 0;
+      margin-inline-start: 0;
+    }
+
+    /* The circle and a time beside the title stand on the line's baseline, which a flex line takes
+       from its first item: a line of the title's own, centered as the title is, so neither follows
+       an avatar's or a wrapped label's. */
+    .todo-cell.todo-scrolls .todo-title::before {
+      content: '\\200B';
+      flex: none;
+      inline-size: 0;
+    }
+
     .todo-cell.todo-scrolls .todo-title > .todo-title-text {
       flex: 0 1 auto;
       padding-block: 0.375em 0.2em;
@@ -5686,25 +5715,45 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       flex: 1 1 auto;
     }
 
+    /* An avatar set larger than the line makes the row as tall as itself, as an event's does. */
+    .todo-cell.todo-scrolls .todo-title > .todo-avatar-lead {
+      block-size: auto;
+    }
+
+    /* A label keeps its width where that leaves the title a useful start, and else wraps between
+       its words (the card's reserveScrollingLabelWidths, grid-title-fit.ts). */
     .todo-cell.todo-scrolls .todo-title > .todo-label {
-      min-inline-size: min-content;
-      max-inline-size: calc(100% - 4em);
+      display: contents;
       overflow-wrap: normal;
       hyphens: manual;
     }
 
-    /* A label's row centered on the title's line (above) holds no text to set on its baseline, so it
-       starts where the line does. */
-    @supports (block-size: 1lh) {
-      .todo-cell.todo-scrolls
-        .todo-title
-        > .todo-label:has(> .label-image):not(:has(> .calendar-label)),
-      .todo-cell.todo-scrolls
-        .todo-title
-        > .todo-label:has(> .label-icon):not(:has(> .calendar-label)),
-      .todo-cell.todo-scrolls .todo-title > .todo-avatar-lead {
-        align-self: flex-start;
-      }
+    .todo-cell.todo-scrolls .todo-title[data-scroll-labels] > .todo-label > * {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    /* Where not even that leaves it one, beside an avatar, a priority and faces that do not give
+       way, the title takes the line under them, as it does in a narrow Grid block. The label then
+       wraps beside the avatar where its longest word has room there. One that leads the line gives
+       it its own baseline: a word wider than the row would leave the line before it empty. */
+    .todo-cell.todo-scrolls .todo-title[data-scroll-below] {
+      flex-wrap: wrap;
+    }
+
+    .todo-cell.todo-scrolls .todo-title[data-scroll-below] > .todo-title-text {
+      order: 1;
+      flex-basis: 100%;
+    }
+
+    .todo-cell.todo-scrolls .todo-title[data-scroll-below] > .todo-label > .calendar-label {
+      flex: 1 1 auto;
+      inline-size: min-content;
+      max-inline-size: max-content;
+    }
+
+    .todo-cell.todo-scrolls .todo-title[data-scroll-below]:has(> .todo-label:first-child)::before {
+      display: none;
     }
 
     /* With time_position: title the time keeps the end of that one line, taking at most what an
@@ -5712,6 +5761,14 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .todo-cell.todo-scrolls.todo-time-beside .todo-title {
       flex: 1 1 0;
       min-inline-size: 0;
+    }
+
+    /* On the first line of a label that wraps, as an event's title is there. */
+    .todo-cell.todo-scrolls.todo-time-beside
+      .todo-title:not([data-scroll-below])
+      > .todo-title-text,
+    .todo-cell.todo-scrolls.todo-time-beside .todo-title:not([data-scroll-below]) > .todo-priority {
+      align-self: baseline;
     }
 
     .todo-cell.todo-scrolls.todo-time-beside .todo-meta {

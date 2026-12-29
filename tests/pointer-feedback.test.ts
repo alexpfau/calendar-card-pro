@@ -272,6 +272,8 @@ describe('the rewrite', () => {
       'data-right',
       // Full size drawn edge to edge, as on a phone (`overlay: { size: screen }`).
       'data-screen',
+      // A to-do's title on a line under its label, avatar and faces (utils/grid-title-fit.ts).
+      'data-scroll-below',
       'data-scroll-labels',
       'data-sheet-drag',
       'data-shown',

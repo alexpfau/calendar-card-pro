@@ -226,7 +226,7 @@ describe('the look of a to-do’s scrolling title', () => {
         .map(({ property, value }) => [property, value]),
     );
 
-  it('keeps the to-do’s own ink, and its label at its width beside the words', () => {
+  it('keeps the to-do’s own ink, and what stands beside the words at its width', () => {
     expect(of('.todo-cell.todo-scrolls .todo-title > .todo-title-text')).toMatchObject({
       flex: '0 1 auto',
       color: 'inherit',
@@ -235,10 +235,37 @@ describe('the look of a to-do’s scrolling title', () => {
     expect(of('.todo-cell.todo-scrolls .todo-title > :not(.todo-title-text)')).toEqual({
       flex: 'none',
     });
+  });
+
+  it('lays its line out as an event’s: the label’s parts on it, centered, cut at the row’s edge', () => {
     expect(of('.todo-cell.todo-scrolls .todo-title > .todo-label')).toMatchObject({
-      'min-inline-size': 'min-content',
-      'max-inline-size': 'calc(100% - 4em)',
+      display: 'contents',
     });
+    expect(of('.todo-cell.todo-scrolls .todo-title')).toMatchObject({
+      'align-items': 'center',
+      overflow: 'hidden',
+      'overflow-x': 'clip',
+      'overflow-y': 'visible',
+    });
+    // What the circle and a time beside the title are set on, whatever leads the line.
+    expect(of('.todo-cell.todo-scrolls .todo-title::before')).toEqual({
+      content: expect.stringContaining('200B'),
+      flex: 'none',
+      'inline-size': '0',
+    });
+  });
+
+  it('keeps its label whole or gives the title a line below, as the card measures', () => {
+    // The marks are set in scroll-label-width.test.ts.
+    expect(of('.todo-cell.todo-scrolls .todo-title[data-scroll-labels] > .todo-label > *')).toEqual(
+      { 'flex-shrink': '0', 'white-space': 'nowrap' },
+    );
+    expect(of('.todo-cell.todo-scrolls .todo-title[data-scroll-below]')).toEqual({
+      'flex-wrap': 'wrap',
+    });
+    expect(of('.todo-cell.todo-scrolls .todo-title[data-scroll-below] > .todo-title-text')).toEqual(
+      { order: '1', 'flex-basis': '100%' },
+    );
   });
 
   it('keeps a time beside it on the same line', () => {
