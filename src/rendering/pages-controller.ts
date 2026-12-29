@@ -32,6 +32,11 @@ export interface LoadedWindow {
   readonly days: number;
   /** Whether the load spans a month's weeks, and so names a first day of its own. */
   readonly spansMonth: boolean;
+  /**
+   * The days it was asked for. What `startDate` says may be another day by now, past midnight or in
+   * another time zone, and the events are still those of these.
+   */
+  readonly range: Paging.PageRange;
 }
 
 /** What the pages ask of the card. */
@@ -598,22 +603,21 @@ export class PagesController {
 
   /** The days the events on hand were loaded for, as of when they were, or null before any. */
   loadedDays(): Paging.PageRange | null {
-    const loaded = this.loadedWindowShown;
-    if (!loaded) return null;
-    let days = this._loadedDays.get(loaded);
-    if (!days) {
-      const { start, end } = EventUtils.getTimeWindow(
-        loaded.days,
-        loaded.startDate,
-        this._host.cardFirstWeekday(),
-      );
-      days = { start, days: FormatUtils.getCalendarDayDiff(start, end) };
-      this._loadedDays.set(loaded, days);
-    }
-    return days;
+    return this.loadedWindowShown?.range ?? null;
   }
 
-  private readonly _loadedDays = new WeakMap<LoadedWindow, Paging.PageRange>();
+  /**
+   * The days a load was asked for.
+   *
+   * @param load - The configuration it was asked with
+   * @param window - Its bounds, where the answer says them
+   */
+  rangeLoaded(load: Types.Config, window?: { start: string; end: string }): Paging.PageRange {
+    const { start, end } = window
+      ? { start: Zone.parse(window.start), end: Zone.parse(window.end) }
+      : EventUtils.getTimeWindow(load.days_to_show, load.start_date, this._host.cardFirstWeekday());
+    return { start, days: FormatUtils.getCalendarDayDiff(start, end) };
+  }
 
   /** The dates a page covers, in the card's language, as the heading's tooltip has them. */
   rangeShown(now: Date = new Date()): string {

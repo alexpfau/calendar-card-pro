@@ -85,7 +85,7 @@ const area = (card: Card) => card.shadowRoot!.querySelector<HTMLElement>('.conte
 
 /** The days drawn that are in view, each with the titles it has. */
 const inView = (card: Card): Array<readonly [string, string]> =>
-  [...area(card).querySelectorAll<HTMLElement>('.summary-part')].flatMap((part) => {
+  [...area(card).querySelectorAll<HTMLElement>('.days-part')].flatMap((part) => {
     const top = topOf(part) - area(card).scrollTop;
     const titles = [...part.querySelectorAll('.summary-snippet')].map(
       (each) => /\d{4}-\d{2}-\d{2}/.exec(each.textContent!)?.[0],
@@ -140,6 +140,9 @@ describe('a Summary scrolled across a change of the clocks', () => {
     card.hass = hass();
     document.body.append(card);
     await settle(card, 5);
+    // The days beside those in view are asked for as somebody comes.
+    card.shadowRoot!.querySelector('ha-card')!.dispatchEvent(new Event('pointerenter'));
+    await settle(card, 60);
     const seen = new Set(inView(card).map(([date]) => date));
     for (let round = 0; round < 4; round += 1) {
       area(card).scrollTop += direction * 8 * size.day;

@@ -527,6 +527,17 @@ function keepLaneWidth(at: Block, now: Raw): void {
   writeFor(at, 'grid', 'min_lane_width', V7_LAYOUT_DEFAULTS.grid.min_lane_width);
 }
 
+/**
+ * Says that the card is as tall as what it shows where it says no height, which v7 took for just that.
+ * v8 gives a card nobody gave a height one of its own (`utils/default-height.ts`), and only a line that
+ * is missing asks for it, so this one keeps every layout of an older card as tall as it was.
+ *
+ * @param at - The card
+ */
+function keepHeight(at: Block): void {
+  if (at.card_height === undefined) at.card_height = 'auto';
+}
+
 /** Where lines for a layout stand, in either shape. */
 const LAYOUT_BLOCKS = [...new Set([...LAYOUT_NAMES, ...VIEWS.map((view) => OLD_BLOCKS[view].key)])];
 
@@ -980,6 +991,7 @@ export function upgrade(input: Raw): Upgrade {
     return line ? { by: 'line', value: line.value } : oldLine(old, view, key, newOrder);
   });
   if (!newOrder) keepLaneWidth(card, card);
+  if (!newOrder) keepHeight(card);
   shareAlike(card, apart, added);
 
   // Full size, judged as it is composed.

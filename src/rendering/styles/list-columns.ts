@@ -71,6 +71,11 @@ export const listColumnsStyles: CSSResult = css`
     flex: none;
   }
 
+  /* A line runs on into the room between two columns. */
+  .beside > .list-part > :is(.separator, .week-separator, .month-separator) {
+    width: 100%;
+  }
+
   /* Boxes in a flex box collapse no margins, so what parts two days is said once: by the day's own
      box, or by the rule over it. */
   .beside > .list-part:not(.starts-column, .under-rule) {

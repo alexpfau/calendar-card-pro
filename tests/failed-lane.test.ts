@@ -260,6 +260,8 @@ it('is told to a screen reader once where Day Cards draw two rows, with a Retry 
       view: 'agenda',
       config_version: 8,
       days_to_show: 7,
+      // Two rows have no room in the height a new card has.
+      card_height: 'auto',
       agenda: { mode: 'day_cards', day_cards: { arrange: 'two_rows' } },
     },
     new Set([ANNA]),

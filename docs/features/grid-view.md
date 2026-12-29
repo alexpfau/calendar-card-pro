@@ -113,14 +113,17 @@ editor it is **Go to the Next Day**, under **Hours** on Grid's How It Opens.
 
 ## 📏 How Tall an Hour Is
 
-`hour_height` sets it, `48px` by default, and the card grows with the hours it shows:
+On a phone the card grows with the hours it shows, and `hour_height` sets how tall each is, `48px` by default. On a tablet
+or a computer it does so with `card_height: auto`:
 
 ```yaml
+card_height: auto
 time_grid:
   hour_height: 64px
 ```
 
-A card with a height of its own, `card_height` or rows on a Sections dashboard, fits the hours into it instead:
+A card with a height fits the hours into it instead. That is `card_height`, rows on a Sections dashboard, or the
+[10 rows a card has by itself](/features/layout-appearance#without-a-height):
 
 ```yaml
 view: time_grid

@@ -40,7 +40,7 @@ const baseRecipe = {
   config_version: CURRENT_CONFIG_VERSION,
   // The calendar under a profile of its own, which the card names when it reads it.
   profiles: [{ calendars: [calendar] }],
-  grid_options: { columns: 'full', rows: 'auto' },
+  grid_options: { columns: 'full' },
 };
 const agenda = {
   label: 'Simple Agenda',
@@ -50,7 +50,7 @@ const agenda = {
     show_location: false,
     show_month: false,
     tap_action: { action: 'overlay' },
-    agenda: { mode: 'column_list' },
+    agenda: { mode: 'column_list', scroll: 'off' },
   },
 };
 const tomorrow = {
@@ -358,7 +358,7 @@ describe('the starters By entity offers on a to-do list (backlog item 898)', () 
       ...shell,
       profiles: [{ todo_lists: [list] }],
       toolbar: { show: true },
-      grid_options: { columns: 'full', rows: 'auto' },
+      grid_options: { columns: 'full' },
     },
   };
 
@@ -409,7 +409,7 @@ describe('the starters By entity offers on a to-do list (backlog item 898)', () 
           ],
           days_to_show: 3,
           toolbar: { show: true },
-          grid_options: { columns: 'full', rows: 'auto' },
+          grid_options: { columns: 'full' },
         },
       },
     ]);

@@ -409,7 +409,7 @@ export function joinHeldDays(hass: Types.Hass, load: StoredLoad, home: StoredLoa
         ),
       ),
       timestamp: Math.min(...parts.map(({ entry }) => entry.timestamp)),
-      window: { start: window.start.toISOString(), end: window.end.toISOString() },
+      window: isoWindow(window),
       lastSuccess,
     },
     currentWriteGeneration(),
@@ -603,6 +603,12 @@ interface ResolvedRequest {
   store: CacheStore;
 }
 
+/** A window as an entry records it. */
+const isoWindow = ({ start, end }: { start: Date; end: Date }): { start: string; end: string } => ({
+  start: start.toISOString(),
+  end: end.toISOString(),
+});
+
 /**
  * Resolve the cache key, first weekday and window a config asks for right now.
  *
@@ -754,6 +760,7 @@ export async function fetchEventData(
           fetchedAt: now,
           loadedAt: now,
           nextAttemptAt: now + getCacheDuration(config),
+          window: isoWindow(request.window),
         });
       }
     : undefined;
@@ -844,6 +851,7 @@ function resultFromEntry(
     fetchedAt: entry.timestamp,
     loadedAt: oldestLoad(entry, rawEvents),
     nextAttemptAt: nextAttemptAt(entry, config),
+    window: entry.window,
   };
 }
 
@@ -1051,7 +1059,7 @@ async function fetchRawEvents(
   const entry: Types.CacheEntry = {
     events,
     timestamp: now,
-    window: { start: request.window.start.toISOString(), end: request.window.end.toISOString() },
+    window: isoWindow(request.window),
     lastSuccess,
   };
 

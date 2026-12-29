@@ -3052,19 +3052,17 @@ const frameStyles = css`
     display: var(--separator-display, none);
   }
 
+  /* As wide as the days from there on: a width of 100% would run past them by that margin. */
   .separator {
-    width: 100%;
     margin-inline-start: 8px;
   }
 
   .week-separator {
-    width: 100%;
     margin-inline-start: 8px;
     border-top-style: solid; /* Ensure line is visible */
   }
 
   .month-separator {
-    width: 100%;
     margin-inline-start: 8px;
     border-top-style: solid; /* Ensure line is visible */
   }

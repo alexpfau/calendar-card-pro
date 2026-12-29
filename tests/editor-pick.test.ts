@@ -586,6 +586,8 @@ describe('Pick From Preview', () => {
       config_version: 8,
       profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
       entities: undefined,
+      // Without a size, the test's card draws no day of a list that scrolls on.
+      card_height: 'auto',
       agenda: { mode: 'column_list', event_font_size: '15px', ...agenda },
     });
     const size = { event_font_size: '18px' };

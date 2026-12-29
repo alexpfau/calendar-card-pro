@@ -398,12 +398,12 @@ export const summaryStyles: CSSResult = css`
     clear: both;
   }
 
-  /* ===== The days without an end (summary-run.ts) =====
+  /* ===== The days without an end (days-run.ts) =====
    *
    * What scrolls them is the events area, whose height is the card's and never what they take. The room
    * above the first day drawn is what days added above take theirs from, and the room under the last lets
    * the one the card opens on stand at the top. Both are written on what has them (month-days.ts). */
-  .summary-runs .content-container {
+  .days-run-on .content-container {
     position: relative;
     contain: size;
     overflow-anchor: none;
@@ -415,17 +415,29 @@ export const summaryStyles: CSSResult = css`
   }
 
   /* No taller than the room, where the line would stand over the days. */
-  .summary-run-room {
+  .days-run-room {
     clip-path: inset(0);
   }
 
-  .summary-run-room > div {
+  .days-run-room > div {
     position: sticky;
     top: 0;
     color: var(--secondary-text-color);
   }
 
-  .summary-part > .day-table {
+  .days-part > .day-table {
     margin-bottom: var(--calendar-card-day-spacing);
+  }
+
+  /* The way back on a card without a toolbar, in a line of its own under the days. */
+  .days-run-back {
+    display: flex;
+    flex: none;
+    justify-content: flex-end;
+    padding-block-start: 4px;
+  }
+
+  .days-run-back > .month-return {
+    margin-inline-end: 0;
   }
 `;

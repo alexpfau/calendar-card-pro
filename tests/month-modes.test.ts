@@ -205,6 +205,8 @@ async function mount(
     config_version: 8,
     view: 'month',
     first_day_of_week: 'monday',
+    // Told to take the height a month needs, as every card from before v8 is.
+    card_height: 'auto',
     profiles: [
       { id: 'anna', name: 'Anna', calendars: ['calendar.anna'] },
       { id: 'ben', name: 'Ben', calendars: ['calendar.ben'] },

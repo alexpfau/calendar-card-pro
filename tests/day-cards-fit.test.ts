@@ -158,6 +158,7 @@ async function mount(
   if (layout) card.layout = layout;
   card.setConfig({
     config_version: 8,
+    card_height: 'auto',
     view: 'agenda',
     agenda: { mode: 'day_cards', ...agenda },
     profiles: [{ id: 'anna', name: 'Anna', calendars: ['calendar.anna'] }],

@@ -88,6 +88,7 @@ import * as MoveCopy from './move-copy';
 import * as Navigation from './navigation';
 import { foldsWhileTyped, optionPath } from './normalize';
 import { inMode, stateIn } from './one-mode';
+import { ownHeight } from './own-height';
 import {
   type Appearance,
   CALENDARS_BLOCK,
@@ -220,12 +221,12 @@ import * as TodoConfig from '../../todos/config';
 import { loadIntlLocaleData } from '../../translations/intl-locale-data';
 import * as LanguageCodes from '../../translations/language-codes';
 import { configuredCalendarName } from '../../utils/calendar-names';
+import { withDefaultHeight } from '../../utils/default-height';
 import * as EntityColors from '../../utils/entity-colors';
 import { parseTimeOfDay } from '../../utils/grid-hours';
 import * as Helpers from '../../utils/helpers';
 import * as Logger from '../../utils/logger';
 import * as PersonPictures from '../../utils/person-pictures';
-import { sectionRows } from '../../utils/sections';
 import * as TemplateValues from '../../utils/template-values';
 import * as Templates from '../../utils/templates';
 import { filterMatchOf } from '../../utils/word-match';
@@ -9637,7 +9638,9 @@ export class CalendarCardProEditor extends LitElement {
                     ? this._renderOtherStarts(ctx)
                     : heading.extras?.includes('scrolls-on')
                       ? [this._renderEndlessColumns(ctx), this._renderNoHeight(ctx)]
-                      : nothing,
+                      : heading.extras?.includes('own-rows')
+                        ? this._renderOwnRows(ctx)
+                        : nothing,
       other,
     );
     // The tables of what a width draws follow Minimum Day Width, so a mode without one has none.
@@ -11498,7 +11501,8 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * Under After These Days, that a List or a Summary without a height ends with them: on its own page,
-   * and on Agenda's and Layout Defaults' of a card that opens in it.
+   * and on Agenda's and Layout Defaults' of a card that opens in it. A card nobody gave one has the one
+   * it has by itself (`utils/default-height.ts`), but on a phone, which the setting's help speaks of.
    *
    * @param ctx - Schema context
    * @returns The line, or nothing
@@ -11509,16 +11513,35 @@ export class CalendarCardProEditor extends LitElement {
     if (this._onlyApart || (scope !== 'agenda' && scope !== 'shared')) return nothing;
     const mode = place?.mode ?? LayoutLines.opensIn('agenda', this._rawConfig!);
     if (!['list', 'summary'].includes(mode ?? '')) return nothing;
-    const config = LayoutLines.asDrawn(this._config as unknown as Record<string, unknown>, {
-      layout: 'agenda',
-      mode,
-    }) as unknown as Types.Config;
+    const card = this._config as unknown as Record<string, unknown>;
+    const own = ownHeight(this._rawConfig!, false);
+    const config = withDefaultHeight(
+      LayoutLines.asDrawn(card, { layout: 'agenda', mode }) as unknown as Types.Config,
+      own.card,
+      { ...own.around, panel: false },
+    );
     const hasHeight =
-      typeof sectionRows(config) === 'number' ||
+      own.rows !== undefined ||
       ViewConfig.resolveCardSize(config, 'list').height !== 'auto' ||
       ViewConfig.resolveEffectiveConfig(config, 'list').height !== 'auto';
     if (hasHeight || !ViewConfig.scrollsOn(config, 'list')) return nothing;
     return PageView.pageLine(this._string(ctx, 'hint.scroll_no_height'));
+  }
+
+  /**
+   * Under Card Height on a layout's page, that the rows the card has by itself in a section hold the
+   * layout as well: a slot is sized once, by the layout the card opens in. Read off the preview's card,
+   * which alone knows whether it stands in a section or in a stack there, and on a phone.
+   *
+   * @param ctx - Schema context
+   * @returns The line, or nothing
+   */
+  private _renderOwnRows(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const { workspace = ctx.view } = ctx;
+    if (this._onlyApart || Workspace.scopeOf(workspace) === 'shared') return nothing;
+    const rows = this._previewReading?.rows;
+    if (rows === undefined || Synthetic.heightMode(ctx.config) === 'default') return nothing;
+    return PageView.pageLine(this._string(ctx, 'hint.own_rows', { rows }));
   }
 
   /**

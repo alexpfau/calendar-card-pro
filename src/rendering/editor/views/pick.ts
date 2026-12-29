@@ -502,6 +502,8 @@ export interface PreviewReading {
    * for. Unset where a day may be missing for another reason than the width.
    */
   readonly days?: { readonly count: number; readonly total: number };
+  /** The rows of a section the card has by itself and holds, where it stands in one. */
+  readonly rows?: number;
 }
 
 /**
@@ -521,12 +523,12 @@ export function readPreview(card: HTMLElement): PreviewReading | undefined {
   const inside = part ?? root?.firstElementChild;
   const place = inside ? drawnMode(inside)?.place : undefined;
   const view = part ? drawnView(part) : undefined;
-  if (view !== 'column' && view !== 'grid') return { widthPx, ...(place && { place }) };
-  const { config } = card as unknown as { config: Types.Config };
+  const { config, rowsHeld: rows } = card as unknown as { config: Types.Config; rowsHeld?: number };
+  const told = { widthPx, ...(place && { place }), ...(rows !== undefined && { rows }) };
+  if (view !== 'column' && view !== 'grid') return told;
   const count = root!.querySelectorAll(DAYS_DRAWN).length;
   return {
-    widthPx,
-    ...(place && { place }),
+    ...told,
     ...(count > 0 &&
       ViewConfig.resolveEffectiveConfig(config, view).show_empty_days && {
         days: { count, total: ViewConfig.layoutDays(config, view) },

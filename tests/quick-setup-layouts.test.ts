@@ -97,7 +97,7 @@ describe('what a wide card opens in', () => {
 
     const cards = written(CARD, 'simple_agenda', (answers) => ({ ...answers, mode: 'day_cards' }));
     expect(cards).not.toHaveProperty('view');
-    expect(cards.agenda).toEqual({ mode: 'day_cards' });
+    expect(cards.agenda).toEqual({ mode: 'day_cards', scroll: 'off' });
 
     const agenda = written(CARD, 'family_hub', (answers, opening) =>
       withLayout(opening, answers, 'agenda'),

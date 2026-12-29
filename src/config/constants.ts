@@ -543,6 +543,13 @@ export const UI = {
   MONTH_CARD_HEIGHT: { plain: '632px', toolbar: '760px' },
 
   /**
+   * The rows any other card nobody gave a height asks a Sections dashboard for, and the height it
+   * takes by itself where a dashboard has no rows: the same 632px (`utils/default-height.ts`).
+   */
+  CARD_SECTIONS_ROWS: 10,
+  CARD_HEIGHT: '632px',
+
+  /**
    * What Home Assistant keeps of the screen's height around a card that is as tall as it can be,
    * in CSS pixels: its header, 56px, and 16px of padding (`utils/events-room.ts`). A Sections
    * dashboard starts its sections 16px lower.

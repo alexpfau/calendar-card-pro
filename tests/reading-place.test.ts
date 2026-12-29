@@ -201,6 +201,8 @@ async function mount(
     profiles: [{ id: 'anna', name: 'Anna', calendars: ['calendar.anna'] }],
     toolbar: { show: true },
     days_to_show: 7,
+    // As tall as its days, so a list turns its pages rather than scrolling on.
+    card_height: 'auto',
     ...(lists && { todo_lists: ['todo.chores'], todos: { sidebar: 'closed' } }),
     ...config,
   });
@@ -460,7 +462,7 @@ describe('the row read', () => {
     const open = async () => {
       card._openOverlay();
       const { day, read } = params!;
-      const full = await mount({}, false, (made) => {
+      const full = await mount({ scroll: 'off' }, false, (made) => {
         made.overlayFrame = { close: () => {}, hidden: [] };
         made.openOn(day, undefined, undefined, read);
       });
@@ -845,7 +847,8 @@ describe('one day’s hours in Grid', () => {
   const times = (mode: string) => ({
     time_grid: { mode, start_time: '00:00', end_time: '24:00' },
   });
-  const both = () => mount({ ...times('day'), height: '400px' });
+  // A list that ends: one that scrolls on has a place of its own (`list-days-run.test.ts`).
+  const both = () => mount({ ...times('day'), height: '400px', scroll: 'off' });
   /** Scrolls the hours as a hand does. */
   const wheel = async (card: Card, top: number) => {
     drag(card, top);

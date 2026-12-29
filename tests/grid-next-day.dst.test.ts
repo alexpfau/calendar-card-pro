@@ -472,7 +472,10 @@ describe('what stays on today', () => {
 
   it('leaves the other layouts, and has gone on again back in Grid', async () => {
     vi.setSystemTime(at(MONDAY, 10));
-    const card = await mount({ next_day_at: '11:00' }, { views: ['agenda', 'time_grid', 'month'] });
+    const card = await mount(
+      { next_day_at: '11:00' },
+      { views: ['agenda', 'time_grid', 'month'], agenda: { card_height: 'auto' } },
+    );
     await runTo(card, at(MONDAY, 11, 30));
     expect(days(card)).toEqual(keys(MONDAY + 1, 2));
     await pickView(card, 'list');

@@ -20,7 +20,8 @@
  * with no `view` hands the card its configuration as it is. Such a preview can change the card's
  * size on a sections dashboard, so the card then tells `hui-card` it was configured anew, as
  * `hui-card` itself does after `setConfig` (`card-updated`), and the section sizes its slot again.
- * A layout previewed keeps the slot the card has on the dashboard, as a switch there does; one
+ * A layout previewed keeps the slot the card has on the dashboard, as a switch there does, and with it
+ * the height the card has by itself (`keepWrittenHeight`); one
  * previewed straight after such a preview keeps the slot that sized, until the card is handed
  * the configuration as written again, which sizes it back (`_resizedAway`).
  *
@@ -38,6 +39,7 @@ type ConfigurableCard = HTMLElement & {
   setConfig?: (config: unknown) => void;
   given?: { readonly config: unknown };
   setLayoutPreviewSwitching?: (enabled: boolean) => void;
+  keepWrittenHeight?: (on: boolean) => void;
   setPreviewFullSize?: (full: boolean) => void;
 };
 
@@ -129,6 +131,7 @@ export class ScopePreview {
     const { _card: card, _shown: shown, _resizedAway: away } = this;
     this._shown = undefined;
     this._resizedAway = false;
+    card?.keepWrittenHeight?.(false);
     if (card === undefined || shown === undefined || !this._owned) return;
     configure(card, this._wrote ?? this._given?.config ?? toNested(shown.authored));
     if (away) resized(card);
@@ -172,6 +175,7 @@ export class ScopePreview {
     ) {
       // Noted first, so whatever hears of the change below finds it made.
       this._shown = want;
+      card.keepWrittenHeight?.(want.view !== undefined && !this._resizedAway);
       configure(
         card,
         toNested(

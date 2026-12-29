@@ -482,7 +482,7 @@ describe('Card Height on a card of lists alone', () => {
     expect(row).not.toContain('Size & Spacing');
     expect(row).not.toContain('Month');
     // Its value is the one the card reads, not Month's Fixed height.
-    expect(row).toContain('Fit content');
+    expect(row).toContain('Automatic');
     expect(row).not.toContain('Fixed height');
     result('layout:height_mode')!.click();
     await editor.updateComplete;

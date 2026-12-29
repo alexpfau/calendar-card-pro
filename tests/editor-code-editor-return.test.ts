@@ -50,6 +50,8 @@ describe('back from the code editor', () => {
     expect(reports.slice(before)).toEqual([
       {
         config_version: Config.CURRENT_CONFIG_VERSION,
+        // As tall as its days, as it was.
+        card_height: 'auto',
         // The calendar becomes a profile of its own, which drew no avatar before.
         profiles: [
           {

@@ -251,6 +251,9 @@ export function modeFor<T extends string>(
   return (ctx.presentation?.[name] as T | undefined) ?? derive(ctx.config);
 }
 
+/** Card Height's choices: nothing chosen, as tall as its content, a height, or a cap. */
+export type HeightMode = 'default' | 'auto' | 'fixed' | 'maximum';
+
 /**
  * When Grid starts with the next day, as its page offers it: one of the option's two words, or a time.
  *
@@ -263,15 +266,18 @@ export function nextDayMode(config: Readonly<Types.Config>): string {
 }
 
 /**
- * Derives Card Height's mode from which of the whole card's two heights is set.
+ * Derives Card Height's mode from which of the whole card's two heights is set. `auto` is a height
+ * somebody chose, where nothing written leaves the card the one it has by itself
+ * (`utils/default-height.ts`).
  *
  * @param config - Current configuration, resolved for the layout being edited
  * @returns Which height control applies
  */
-export function heightMode(config: Readonly<Types.Config>): 'auto' | 'fixed' | 'maximum' {
-  if (isSet(config.card_height) && config.card_height !== 'auto') return 'fixed';
-  if (isSet(config.card_max_height) && config.card_max_height !== 'none') return 'maximum';
-  return 'auto';
+export function heightMode(config: Readonly<Types.Config>): HeightMode {
+  const { card_height: height, card_max_height: most } = config;
+  if (isSet(height) && height !== 'auto') return 'fixed';
+  if (isSet(most) && most !== 'none') return 'maximum';
+  return height === undefined ? 'default' : 'auto';
 }
 
 /**
@@ -505,7 +511,8 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
         return {
           changes: {
             ...eventsAreaHeights(view),
-            card_height: undefined,
+            // Its content's height, which the cap holds, stays said where it was.
+            ...(config.card_height === 'auto' ? {} : { card_height: undefined }),
             card_max_height: isSet(cap) && cap !== 'none' ? String(cap) : FALLBACK_BOUNDED_HEIGHT,
           },
           pending: discardHeights,
@@ -513,7 +520,10 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
       }
 
       return {
-        changes: { card_height: undefined, card_max_height: undefined },
+        changes: {
+          card_height: value === 'auto' ? 'auto' : undefined,
+          card_max_height: undefined,
+        },
         pending: discardHeights,
       };
     },

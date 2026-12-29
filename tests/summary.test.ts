@@ -157,6 +157,8 @@ async function mount(
   const card = document.createElement('calendar-card-pro-dev') as Card;
   card.setConfig({
     type: 'custom:calendar-card-pro',
+    // As tall as its days, so a list turns its pages rather than scrolling on.
+    card_height: 'auto',
     profiles: [
       { id: 'anna', name: 'Anna', calendars: [ANNA], ...(lists && { todo_lists: [CHORES] }) },
       { id: 'ben', name: 'Ben', calendars: [BEN] },

@@ -6,7 +6,7 @@
  * How a column is filled is `columns-flow.test.ts`'s, the columns kept to pages
  * `list-columns-card.test.ts`'s. That a swipe is never written over was checked in Chromium and WebKit.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { layOut, resetSize, rowsIn, size } from './helpers/columns-layout';
 import type * as Types from '../src/config/types';
@@ -41,6 +41,7 @@ interface Card extends HTMLElement {
     pageRequested: string | null;
     goToPickedDate(day: string): void;
   };
+  readonly _switcher: { chooseLayout(view: string, side?: undefined, mode?: string): void };
 }
 
 /** Wednesday, June 17, 2026. */
@@ -157,6 +158,8 @@ async function mount(list: object = {}, more: object = {}, given: object = hass(
     days_to_show: 4,
     event_gap: 0,
     toolbar: { show: true, view_switcher: false },
+    // As tall as its days: a height has a List and a Summary scroll on as well, not its columns alone.
+    card_height: 'auto',
     agenda: { list: { columns: 2, ...list } },
     ...more,
   });
@@ -267,6 +270,25 @@ describe('columns that scroll on', () => {
     expect(columns).toContain('15Jun:4 16Jun:4');
     expect(columns).toContain('25Jun:4 26Jun:4');
     expect(card._pages.pageRequested).toBeNull();
+  });
+
+  it('have the list to themselves in a height it is given, until a viewer picks List', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.matches('.content-container') ? 500 : 0;
+      },
+    });
+    onTestFinished(() => void Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight'));
+    const card = await mount({}, { card_height: '600px' });
+    const down = () => area(card).querySelector('.days-run') !== null;
+    expect([runs(card), down()]).toEqual([true, false]);
+    card._switcher.chooseLayout('list', undefined, 'list');
+    await settle(card, 50);
+    expect([runs(card), down()]).toEqual([false, true]);
+    card._switcher.chooseLayout('list', undefined, 'column_list');
+    await settle(card, 50);
+    expect([runs(card), down()]).toEqual([true, false]);
   });
 
   it('go as far as they are scrolled to before they are, which a browser would cut short', async () => {
@@ -1145,6 +1167,11 @@ describe('what a calendar says last', () => {
       whose === 'anna' ? [`${what} ${date.slice(-2)}`] : [];
     onDay = anna('Old');
     const card = await mount({}, { ...BOTH, days_to_show: 3 });
+    // A page further on, whose days are among those around the start as well.
+    await turn(card, 2);
+    await settle(card, 250);
+    const page = card._pages.pageRequested!;
+    expect(titles(card)[0]).toBe(`Old ${page.slice(-2)}`);
     // The page hears from Anna before her event is renamed and from Ben last; the days around it hear
     // from her after.
     let [ben, late] = [() => {}, () => {}];
@@ -1152,7 +1179,8 @@ describe('what a calendar says last', () => {
       new Promise<void>((resolve) => (ben = resolve)),
       new Promise<void>((resolve) => (late = resolve)),
     ];
-    const isPage = (from: string, to: string) => from === '2026-06-17' && to <= '2026-06-20';
+    const isPage = (from: string, to: string) =>
+      from === page && to <= keyOf(new Date(+new Date(`${page}T00:00`) + 3 * 86_400_000));
     waits = (from, to, whose) =>
       isPage(from, to) ? (whose === 'ben' ? bens : null) : whose === 'anna' ? lates : null;
     void card.refreshEvents();
@@ -1164,7 +1192,7 @@ describe('what a calendar says last', () => {
     vi.setSystemTime(new Date(+NOW + 2000));
     ben();
     await settle(card, 50);
-    expect(titles(card)[0]).toBe('New 17');
+    expect(titles(card)[0]).toBe(`New ${page.slice(-2)}`);
   });
 });
 

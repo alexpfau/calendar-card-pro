@@ -7,7 +7,6 @@
 import type { TemplateResult } from 'lit';
 
 import type * as Activation from './activation';
-import { PANEL_HEIGHT } from './columns-fit';
 import * as Render from './render';
 import type * as Toolbar from './toolbar';
 import * as Config from '../config/config';
@@ -15,7 +14,7 @@ import type * as Types from '../config/types';
 import type { YearOptions } from '../config/v8/runtime';
 import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
-import { SCREEN_ROOM, drawnLength, roomHeight } from '../utils/events-room';
+import { PANEL_HEIGHT, SCREEN_ROOM, drawnLength, roomHeight } from '../utils/events-room';
 import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
 import type { EntryVerdicts } from '../utils/visibility';

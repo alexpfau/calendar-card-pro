@@ -67,6 +67,8 @@ import * as CardSize from './rendering/card-size';
 import type * as DatePicker from './rendering/date-picker';
 import { DayCardsFit, type DayCardsFitHost } from './rendering/day-cards-fit';
 import type * as DayPanel from './rendering/day-panel';
+import { DaysRun, type DaysRunHost } from './rendering/days-run';
+import { DefaultHeightController } from './rendering/default-height-controller';
 import * as DialogNames from './rendering/dialog-names';
 import { speakEdges } from './rendering/edge-fade';
 import type * as Editor from './rendering/editor/index';
@@ -123,7 +125,6 @@ import type * as SearchPanel from './rendering/search-panel';
 import * as Styles from './rendering/styles';
 import type { SummaryDays } from './rendering/summary';
 import { SummaryController, type SummaryHost } from './rendering/summary-controller';
-import { SummaryRun, type SummaryRunHost } from './rendering/summary-run';
 import { SwipeController, type SwipeHost } from './rendering/swipe-controller';
 import { SwitcherController, type SwitcherHost } from './rendering/switcher-controller';
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
@@ -154,6 +155,7 @@ import { inlineContentWidth } from './utils/content-box';
 import { CoreConditions } from './utils/core-conditions';
 import { type DashboardAround, dashboardAround, standsOnDashboard } from './utils/dashboard-around';
 import * as Dates from './utils/dates';
+import { fillsPanel } from './utils/default-height';
 import * as DeviceChoices from './utils/device-choices';
 import * as DialogsLoader from './utils/dialogs-loader';
 import { editorModuleUrl } from './utils/editor-url';
@@ -525,7 +527,7 @@ class CalendarCardPro extends LitElement {
 
   /**
    * How Home Assistant lays the card out, which it sets itself: `grid` on a Sections dashboard,
-   * `panel` in a panel view, and nothing elsewhere. A month fills a slot the grid gives it
+   * `panel` in a panel view, and nothing elsewhere. The card fills a slot the grid gives it
    * (`Sections.holdsSlot`) and sizes itself anywhere else.
    */
   @property({ attribute: false }) layout?: string;
@@ -586,12 +588,12 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Declares the card's default size to a Home Assistant sections dashboard: the whole width, and
-   * rows of its own for a month that sets no height (`Sections.cardGridOptions`).
+   * the rows it has by itself while nothing gives it a height (`Sections.cardGridOptions`).
    *
    * @returns Default grid sizing for a sections-view dashboard
    */
   public getGridOptions(): Sections.CardGridOptions {
-    return Sections.cardGridOptions(this.config);
+    return this._ownHeight.answer();
   }
 
   /**
@@ -2324,7 +2326,7 @@ class CalendarCardPro extends LitElement {
     SummaryHost &
     DayCardsFitHost &
     ReadingPlaceHost &
-    SummaryRunHost &
+    DaysRunHost &
     PageStepsHost &
     YearControllerHost {
     return {
@@ -2504,35 +2506,36 @@ class CalendarCardPro extends LitElement {
         this.config.height !== 'auto' ||
         this.layout === 'panel',
       yearOptions: () => this._modes.yearOptions,
-      columnsDay: () => this._daysRun?.scrolledDay() ?? null,
+      columnsDay: () => this._endless?.scrolledDay() ?? null,
       columnsReadWindows: () => this._listColumns?.readsWholeWindows === true,
-      columnsToDay: (day) => this._daysRun?.toDay(day),
+      columnsToDay: (day) => this._endless?.toDay(day),
       columnsPart: (pressed) => this._listColumns?.partGoingOn(pressed) ?? null,
       columnsPartControl: (part) => this._listColumns?.partControl(part),
       columnsShow: (day) => this._listColumns?.bringBack(day),
       columnsToStart: () => {
         this._steps.forget();
-        this._daysRun?.toStart();
+        this._endless?.toStart();
       },
       slidePage: (turn) => this._pages.slidePage(turn),
       stepRead: () => this._reading.stepped(),
-      columnsRun: () => this._daysRun?.runs === true,
-      summaryRuns: () => this._summaryRun?.runs === true,
-      summaryStoodOver: (day) => this._summaryRun?.stoodOver(day) === true,
+      columnsRun: () => this._endless?.runs === true,
+      daysRunOn: () => this._daysRun?.runs === true,
+      daysStoodOver: (day) => this._daysRun?.stoodOver(day) === true,
       stayOnPage: () => this._pages.stayOnPage(),
       requestMove: () => {
         this._movingDays = true;
         this.requestUpdate();
         this._movingDays = false;
       },
-      columnsInView: () => this._daysRun?.daysInView ?? null,
-      columnsGather: (page) => this._daysRun?.gathersPage(page) === true,
+      columnsInView: () => this._endless?.daysInView ?? null,
+      columnsGather: (page) => this._endless?.gathersPage(page) === true,
       turnHome: () => this._pages.turnHome(),
       loadedPage: () => this._loadedPage(),
       daysConfig: () => this._listDaysConfig(),
       daysWithTodos: (days, start, count) => {
         this._composedRange = { start, days: count };
-        const isSummary = this._summaryRun?.runs === true;
+        const isSummary =
+          this._daysRun?.runs === true && ViewConfig.summaryLines(this.config) !== undefined;
         const composed = this._composeTodoDays(
           isSummary ? this._summaryRunDays(days, start, count) : days,
         );
@@ -2558,7 +2561,7 @@ class CalendarCardPro extends LitElement {
           return;
         }
         // Days that scroll on go there by themselves.
-        if (this._summaryRun?.runs) return;
+        if (this._daysRun?.runs) return;
         if (smooth && this._steps.toStart()) return;
         this.renderRoot.querySelector('.content-container')?.scrollTo?.({
           top: 0,
@@ -2576,10 +2579,10 @@ class CalendarCardPro extends LitElement {
         this._month.monthSelection,
         this._month.headingSelection,
       ],
-      columnRow: () => this._daysRun?.firstRow(),
+      columnRow: () => this._endless?.firstRow(),
       columnFirst: (item) => {
-        if (!this._summaryRun?.runs) return this._listColumns?.columnFirst(item) === true;
-        this._summaryRun.dayFirst(item);
+        if (!this._daysRun?.runs) return this._listColumns?.columnFirst(item) === true;
+        this._daysRun.dayFirst(item);
         return true;
       },
       bringItem: (item, under) => {
@@ -2632,12 +2635,15 @@ class CalendarCardPro extends LitElement {
       listColumnsPins: () => this._listColumns?.pins,
       listColumnsScroll: () => this._listColumns?.scrolls === true,
       turnColumns: (direction) =>
-        this._daysRun?.turnColumns(direction) === true || this._steps.turn(direction),
+        this._endless?.turnColumns(direction) === true || this._steps.turn(direction),
       turnWholePage: (direction) => this._pages.turnWholePage(direction),
       laneCalendars: (lane) => this._lanes.laneCalendars(lane),
       lanesDrawnIn: (view) => this._layoutView === view && lanesOn(this._layoutConfig, view),
       layoutDrawn: () => this._fitDrawn,
       listLaneMode: () => this._lanes.listLaneMode,
+      columnsStand: () =>
+        this._listColumns?.columnsStand ??
+        (ViewConfig.isColumnList(this.config) && this._listColumnsFit),
       laneDatesEnd: (area) => this._lanes.datesEnd(area),
       listLanesScroll: () => this._lanes.listLanesScroll,
       listsShown: () => this._listsShown,
@@ -2675,6 +2681,8 @@ class CalendarCardPro extends LitElement {
       overdueOnEntry: () => this._overdueOn('entry'),
       overlayFrame: () => this.overlayFrame,
       drawnFullSize: () => this.overlayFrame !== undefined || this._previewsFullSize,
+      fillsPanel: () => this.layout === 'panel' && fillsPanel(this.config, this.effectiveView),
+      hasMonthsHeight: () => this._ownHeight.isMonths,
       pagePartial: () => this._pagePartial,
       adoptPage: (day) => {
         const adopted = this._pages.adoptPage(day);
@@ -2717,6 +2725,8 @@ class CalendarCardPro extends LitElement {
       },
       setLayoutDrawn: (fit) => this._takeFit(fit),
       setPreviewChoice: (choice, again) => this._setPreviewChoice(choice, again),
+      withOwnHeight: (config) => this._ownHeight.drawn(config),
+      heightPlace: () => this._ownHeight.place,
       setShownConfig: (config) => {
         this.config = config;
         this._runListColumns();
@@ -2964,11 +2974,11 @@ class CalendarCardPro extends LitElement {
   private readonly _summary = new SummaryController(this._viewHost);
 
   /** The Summary where it scrolls on without an end, once the card draws one that may. */
-  private _summaryRun?: SummaryRun;
+  private _daysRun?: DaysRun;
 
   /** What scrolls Agenda's days on by itself, or turns them by what is in view: its Summary, or List's columns. */
-  private get _daysRun(): SummaryRun | ListColumnsController | undefined {
-    return this._summaryRun?.runs ? this._summaryRun : this._listColumns;
+  private get _endless(): DaysRun | ListColumnsController | undefined {
+    return this._daysRun?.runs ? this._daysRun : this._listColumns;
   }
   /** ‹ and › on a page of List that is higher than its room. */
   private readonly _steps = new PageSteps(this._viewHost);
@@ -3092,6 +3102,19 @@ class CalendarCardPro extends LitElement {
     this._month,
     this._switcher,
   );
+
+  /** The height it has while nobody gave it one. */
+  private readonly _ownHeight = new DefaultHeightController({
+    authoredCard: () => this._modes.card ?? this.config,
+    inFullSize: () => this.overlayFrame !== undefined,
+    isConnected: () => this.isConnected,
+    layout: () => this.layout,
+    // Home Assistant's own wrapper says so after a new configuration, and its section asks then.
+    rowsChanged: () =>
+      this.dispatchEvent(new CustomEvent('card-updated', { bubbles: true, composed: true })),
+    requestUpdate: () => this.requestUpdate(),
+    yearStops: () => !RuntimeV8.yearOptions(this._upgrade.config).scrolls,
+  });
 
   /** Year, on a card that shows it. */
   private readonly _year = new YearController(this._viewHost);
@@ -3615,6 +3638,24 @@ class CalendarCardPro extends LitElement {
       this._modes.forgetPreview();
     }
     this.requestUpdate();
+  }
+
+  /**
+   * The rows of a section the card has by itself and holds (`DefaultHeightController.rowsHeld`), which
+   * the editor reads off its preview's card.
+   */
+  get rowsHeld(): number | undefined {
+    return this._ownHeight.rowsHeld;
+  }
+
+  /**
+   * Has the card keep the height it has as written while the paired editor draws another layout in it
+   * (`DefaultHeightController.keep`).
+   *
+   * @param on - Whether to
+   */
+  keepWrittenHeight(on: boolean): void {
+    this._ownHeight.keep(on);
   }
 
   private get _previewCanSwitch(): boolean {
@@ -6070,6 +6111,7 @@ class CalendarCardPro extends LitElement {
     if (this.hasUpdated) this._tellScreenChrome();
     this._carryPendingChoice();
     this._watchIdle();
+    this._ownHeight.watch();
     // Somebody just opened it, however long ago the last one was closed.
     if (this.overlayFrame) this._idleReturn.somebodyThere();
     // The overlay's card says so on itself, for the stylesheet: its foot keeps clear of the
@@ -6173,6 +6215,7 @@ class CalendarCardPro extends LitElement {
     this._stopZoneWatch?.();
     this._stopZoneWatch = undefined;
     this._idleReturn.leaveCard();
+    this._ownHeight.release();
     this._day.dayDetached();
     this._visit.monthDetached();
     // WebKit fires no blur on a card taken off the page while it holds focus, so the tab stop its
@@ -6199,7 +6242,7 @@ class CalendarCardPro extends LitElement {
     this._fontProbe.release();
     this._scroll.stopHeadPinObserver();
     this._listColumns?.release();
-    this._summaryRun?.rest();
+    this._daysRun?.release();
     this._steps.forget();
     this._dayCards.release();
     this._gridRoom.release();
@@ -6639,7 +6682,7 @@ class CalendarCardPro extends LitElement {
     const events =
       wanted && this._yearDrawn
         ? this._year.yearEvents().filter(({ start }) => start.date)
-        : (this._daysRun?.eventsHeld ?? this._shownEvents);
+        : (this._endless?.eventsHeld ?? this._shownEvents);
     const config = this.effectiveConfig;
 
     // An armed timer computed from these same events is still right until it fires: no
@@ -7284,7 +7327,7 @@ class CalendarCardPro extends LitElement {
     eligibility = this._panelEligibility(this._panelConfig),
   ): Types.CalendarEventData[] {
     return MonthDay.monthDayEvents(
-      this._month.eventsOn(day) ?? this._daysRun?.eventsOn(day) ?? this._drawnEvents,
+      this._month.eventsOn(day) ?? this._endless?.eventsOn(day) ?? this._drawnEvents,
       eligibility,
       day,
       this.effectiveLanguage,
@@ -7384,7 +7427,7 @@ class CalendarCardPro extends LitElement {
   private _summaryGrouped(): Types.EventsByDay[] {
     const days = this.groupedEvents;
     // Days that scroll on are listed by themselves (`_summaryRunDays`).
-    if (this._summaryRun?.runs) return days;
+    if (this._daysRun?.runs) return days;
     this._summaryEnded.clear();
     this._summaryRunOnce = null;
     if (this.effectiveView !== 'list' || ViewConfig.summaryLines(this.config) === undefined) {
@@ -7485,7 +7528,7 @@ class CalendarCardPro extends LitElement {
     first: Date,
     span: number,
   ): Types.EventsByDay[] {
-    const { eventsKnown, starts } = this._summaryRun!;
+    const { eventsKnown, starts } = this._daysRun!;
     const { places, placeOf } = this._summary;
     const config = this.effectiveConfig;
     const of = [days, places, span, config, [...starts].join()];
@@ -8281,8 +8324,9 @@ class CalendarCardPro extends LitElement {
     this._syncVisibilityWatch();
     this._scroll.syncDaysScrollStart();
     this._syncTextZoom();
-    const summaryRuns = calendarShown && this._summaryRun?.runs === true;
-    if (!summaryRuns) this._summaryRun?.rest();
+    const daysRunOn = calendarShown && this._daysRun?.runs === true;
+    if (!daysRunOn) this._daysRun?.rest();
+    this._daysRun?.watchScreen(calendarShown);
     if (calendarShown) this._listColumns?.sync();
     else this._listColumns?.rest();
     this._swipe.syncSwipeArrival();
@@ -8325,7 +8369,7 @@ class CalendarCardPro extends LitElement {
       this._month.noteMonthForm();
       this._month.syncMonthRoom();
       if (!this._listColumns?.unsettled) this._reading.give();
-      if (this._listColumns?.beside || summaryRuns) this._steps.forget();
+      if (this._listColumns?.beside || daysRunOn) this._steps.forget();
       else this._steps.sync();
       // Before the height is judged, which opens Day Cards on the day in view.
       this._scrollToStart();
@@ -8349,7 +8393,7 @@ class CalendarCardPro extends LitElement {
     this._itemToBring = null;
     if (bring) this._month.bringItem(bring.item, bring.under);
     this._summary.sync();
-    if (summaryRuns) this._summaryRun?.sync();
+    if (daysRunOn) this._daysRun?.sync();
     // An open day panel draws its rows from what this update drew from: the events, the
     // configuration and the time; on a card with lists it goes with the anchor this update took
     // away, such as a "+N more" its day no longer needs (spec §4.7).
@@ -9014,9 +9058,7 @@ class CalendarCardPro extends LitElement {
    * they would fit. What a viewer may is known once the card draws.
    */
   private _runListColumns(drawing = false): void {
-    if (ViewConfig.summaryLines(this.config) !== undefined) {
-      this._summaryRun ??= new SummaryRun(this._viewHost);
-    }
+    if (this.effectiveView === 'list') this._daysRun ??= new DaysRun(this._viewHost);
     if (!this._modes.asksColumnList && !(drawing && this._modes.offersColumnList)) return;
     this._listColumns ??= new ListColumnsController(this._viewHost);
   }
@@ -9050,6 +9092,21 @@ class CalendarCardPro extends LitElement {
     return docked && shown ? this._besideSidebar(cardPx, 'list') : cardPx;
   }
 
+  /**
+   * The size of a card that waits for its width to say where it starts (`narrow`): the one it is drawn at
+   * either way, folded or not, so that what stands under it stays put. None where the two differ, or a
+   * dashboard's slot holds the card.
+   */
+  private _startSize(): Record<string, string> | false {
+    if (this._holdsSectionsSlot) return false;
+    const [wide, narrow] = this._modes.starts.map(({ config, view = this.requestedView }, at) =>
+      CardSize.cardSizeStyle(config, view, at === 0 ? 'wide' : 'narrow', false, !this.isExpanded),
+    );
+    const { height = 'auto', 'max-height': most = 'none' } = wide ?? {};
+    if (height === 'auto' || height !== narrow.height) return false;
+    return (narrow['max-height'] ?? 'none') === most && { height, 'max-height': most };
+  }
+
   /** Whether the card said of its place on the dashboard what the screen leaves it there. */
   private _placeTold = false;
 
@@ -9066,7 +9123,7 @@ class CalendarCardPro extends LitElement {
   private _cardSize(view: Types.EffectiveView): Record<string, string> {
     const panelHeight =
       view === 'list'
-        ? (this._summaryRun?.ownHeight ?? this._listColumns?.ownHeight)
+        ? (this._daysRun?.ownHeight ?? this._listColumns?.ownHeight)
         : view === 'year'
           ? this._year.yearPanelHeight
           : undefined;
@@ -9103,7 +9160,7 @@ class CalendarCardPro extends LitElement {
    * (`Sections.holdsSlot`), or the overlay it is in, which it fills the same way.
    */
   private get _holdsSectionsSlot(): boolean {
-    return this.overlayFrame !== undefined || Sections.holdsSlot(this.layout, this.config);
+    return this.overlayFrame !== undefined || this._ownHeight.holdsSlot;
   }
 
   /**
@@ -9275,7 +9332,7 @@ class CalendarCardPro extends LitElement {
       (entityId) => LiveCalendars.hold(hass, entityId, scope.window) ?? [],
     );
     // Days a reader scrolls on from follow the page they leave from the next draw on (`ListDays`).
-    const linger = this._daysRun?.runs ? LiveCalendars.DISCONNECT_LINGER : 0;
+    const linger = this._endless?.runs ? LiveCalendars.DISCONNECT_LINGER : 0;
     for (const release of this._liveReleases) release(linger);
     this._liveReleases = releases;
     this._liveCalendars = new Set(scope.entityIds);
@@ -9325,7 +9382,7 @@ class CalendarCardPro extends LitElement {
     this._year.yearChanged();
     this._month.monthsChanged('live');
     this._listColumns?.columnsChanged('live');
-    this._summaryRun?.columnsChanged('live');
+    this._daysRun?.columnsChanged('live');
     if (entityId !== '*' && !this._liveCalendars.has(entityId)) return;
     if (this._liveSyncTimer !== null) return;
     this._liveSyncTimer = window.setTimeout(() => {
@@ -10444,7 +10501,7 @@ class CalendarCardPro extends LitElement {
     if (this._day.handleDayKey(ev) || this._visit.handleMonthKey(ev)) return;
     if (this._handleEventKeyDown(ev)) return;
     if (this._month.handleMonthKeyDown(ev) || this._handleGridDateKey(ev)) return;
-    if (this._listColumns?.handleColumnsKeyDown(ev) || this._summaryRun?.handleKeyDown(ev)) return;
+    if (this._listColumns?.handleColumnsKeyDown(ev) || this._daysRun?.handleKeyDown(ev)) return;
     if (ev.currentTarget != null && ev.target !== ev.currentTarget) return;
 
     if (ev.key === 'Enter' || ev.key === ' ') {
@@ -11041,6 +11098,7 @@ class CalendarCardPro extends LitElement {
     // From here on `config` is what the card draws: the author's, with this device's modes.
     const older = ShapeV8.shapeOf(this._writtenConfig) === 'old';
     this._modes.takeAuthored(this.config, this._upgrade.config, older);
+    this._ownHeight.configured();
     // Column fitting is hysteretic: it holds the current answer inside a band so
     // the layout does not oscillate. Discarding that state on every setConfig()
     // re-fit the card from scratch, so an edit unrelated to layout could drop a
@@ -11848,7 +11906,7 @@ class CalendarCardPro extends LitElement {
     }
     this._month.monthsChanged('reload', afterWrite);
     this._listColumns?.columnsChanged('reload', afterWrite);
-    this._summaryRun?.columnsChanged('reload', afterWrite);
+    this._daysRun?.columnsChanged('reload', afterWrite);
     return this.updateEvents('reload', afterWrite);
   }
 
@@ -12156,7 +12214,7 @@ class CalendarCardPro extends LitElement {
     this._pageAhead = false;
     this._eventsInstanceId = instanceId;
     this._pages.pageShown = page;
-    this._recordLoadedWindow(loaded);
+    this._recordLoadedWindow(loaded, result.window);
     this._eventsFetchedAt = result.loadedAt ?? result.fetchedAt ?? Date.now();
     this._drawnRaw = result.raw ?? [];
     this._drawnLoadedAt = result.lastSuccess ?? {};
@@ -12185,15 +12243,21 @@ class CalendarCardPro extends LitElement {
    * window is the same, so the drawn configuration it clamps stays the same object.
    *
    * @param loaded The configuration the load was made with
+   * @param window The window itself, where the load says it
    */
-  private _recordLoadedWindow(loaded: Types.Config): void {
+  private _recordLoadedWindow(
+    loaded: Types.Config,
+    window?: Types.EventFetchResult['window'],
+  ): void {
     const previous = this._pages.loadedWindowShown;
     const spansMonth = ViewConfig.reachesMonth(loaded);
+    const range = this._pages.rangeLoaded(loaded, window);
     if (
       previous !== null &&
       previous.startDate === loaded.start_date &&
       previous.days === loaded.days_to_show &&
-      previous.spansMonth === spansMonth
+      previous.spansMonth === spansMonth &&
+      +previous.range.start === +range.start
     ) {
       return;
     }
@@ -12201,6 +12265,7 @@ class CalendarCardPro extends LitElement {
       startDate: loaded.start_date,
       days: loaded.days_to_show,
       spansMonth,
+      range,
     };
   }
 
@@ -12312,9 +12377,11 @@ class CalendarCardPro extends LitElement {
       if (
         shown === null ||
         shown.startDate !== pending.loaded.start_date ||
-        shown.spansMonth !== ViewConfig.reachesMonth(pending.loaded)
+        shown.spansMonth !== ViewConfig.reachesMonth(pending.loaded) ||
+        +shown.range.start !==
+          +this._pages.rangeLoaded(pending.loaded, pending.partial.window).start
       ) {
-        this._recordLoadedWindow(pending.loaded);
+        this._recordLoadedWindow(pending.loaded, pending.partial.window);
       }
     }, 0);
   }
@@ -12662,8 +12729,11 @@ class CalendarCardPro extends LitElement {
     // A card that starts elsewhere where it is narrow shows no layout before its width has settled.
     const waits = this._futureConfig ? 'futureConfig' : this._modes.startOpen && 'loading';
     if (waits) {
+      const size = waits === 'loading' && this._startSize();
       return html`
-        <ha-card>${Render.renderCardContent(waits, this.effectiveLanguage, this.hass)}</ha-card>
+        <ha-card style=${size ? styleMap(size) : nothing}
+          >${Render.renderCardContent(waits, this.effectiveLanguage, this.hass)}</ha-card
+        >
       `;
     }
     const customStyles = this.getCustomStyles();
@@ -12712,6 +12782,8 @@ class CalendarCardPro extends LitElement {
     this._month.monthListDrawn = null;
     // Built once per render, the first time either the list or the header asks for it.
     let headerToolbar: Toolbar.HeaderToolbar | undefined;
+    // Whether the filter leaves no days to draw, which then scroll nowhere.
+    let daysHidden = false;
     const toolbarNow = () => (headerToolbar ??= this._headerToolbar());
 
     const renderDays = (days: Types.EventsByDay[]): TemplateResult => {
@@ -12819,10 +12891,11 @@ class CalendarCardPro extends LitElement {
         this._calendarFilter.setAllCalendars(true),
       );
       drawsEventTarget = true;
+      daysHidden = true;
     } else if (
       noCalendarAnswered &&
       !this._month.keepsReading &&
-      !this._daysRun?.runs &&
+      !this._endless?.runs &&
       !this._drawsDaysBesideFailures(
         grouped,
         () => (onScreen ??= shownDays(this._composeTodoDays(grouped()))),
@@ -12841,9 +12914,13 @@ class CalendarCardPro extends LitElement {
       const ring = this._searchRing;
       const ringTarget = ring && this._pages.pageShown === ring.page ? ring.target : null;
       // To-dos join the days before the width sheds any, so it sheds them alike (spec §4.1).
-      // Days that scroll on have them put there as they are listed (`ListDays`).
-      const composed =
-        onScreen ?? shownDays(this._daysRun?.runs ? grouped() : this._composeTodoDays(grouped()));
+      // Days that scroll on have them put there as they are listed (`ListDays`), and those one under
+      // another are listed there alone.
+      this._runListColumns(true);
+      const composed = this._daysRun?.runs
+        ? []
+        : (onScreen ??
+          shownDays(this._endless?.runs ? grouped() : this._composeTodoDays(grouped())));
       const ringed = Search.ringIn(composed, ringTarget);
       this._searchRingDrawn = this._searchRingOnPage = ringed.found;
       this._searchRingBehindMore = null;
@@ -12915,7 +12992,7 @@ class CalendarCardPro extends LitElement {
         if (!this._searchRingDrawn) this._searchRingBehindMore = Paging.pageStart(ring.day);
       }
       content = renderDays(days);
-      const drawnDays = this._daysRun?.daysDrawn ?? days;
+      const drawnDays = this._endless?.daysDrawn ?? days;
       // A month's day cells are controls of their own, the grid's cells, in either form.
       drawsEventTarget =
         month ||
@@ -12944,6 +13021,9 @@ class CalendarCardPro extends LitElement {
     const drawnToolbar = this._showsTodos ? this._todosBodyToolbar(toolbar) : toolbar;
     this._startMenuHeld = Toolbar.menuControls(drawnToolbar);
 
+    const notice = this._renderFetchErrorNotice();
+    const daysRun = !daysHidden && this._daysRun?.runs ? this._daysRun : undefined;
+    const runBack = daysRun?.wayBack(this.effectiveLanguage) ?? nothing;
     return Render.renderMainCardStructure(
       customStyles,
       this.effectiveTitle,
@@ -12954,7 +13034,7 @@ class CalendarCardPro extends LitElement {
       this.effectiveView,
       this._hasTapAction,
       this._hasHoldAction,
-      this._renderFetchErrorNotice(),
+      runBack === nothing ? notice : html`${runBack}${notice}`,
       drawnToolbar,
       this._hostsControls(
         toolbar,
@@ -12975,15 +13055,17 @@ class CalendarCardPro extends LitElement {
       this._areaName(),
       emptyDays === 'unknown',
       this._scroll.areaPins,
-      this._summaryRun?.runs
-        ? 'summary'
-        : this._listColumns?.runs
-          ? 'run'
-          : this._listColumns?.scrolls
-            ? 'scroll'
-            : this._listColumns?.beside
-              ? 'beside'
-              : undefined,
+      daysHidden
+        ? undefined
+        : daysRun
+          ? 'summary'
+          : this._listColumns?.runs
+            ? 'run'
+            : this._listColumns?.scrolls
+              ? 'scroll'
+              : this._listColumns?.beside
+                ? 'beside'
+                : undefined,
       nowNext &&
         renderNowNext(nowNext, {
           config: this.config,
@@ -13050,20 +13132,21 @@ class CalendarCardPro extends LitElement {
     });
     const onlyMoved = this._onlyMoved;
     this._onlyMoved = true;
-    if (this._summaryRun?.runs) {
-      return this._summaryRun.draw((drawn) => this._ringDays(drawn), {
+    if (this._daysRun?.runs) {
+      return this._daysRun.draw((drawn) => this._ringDays(drawn), {
         config: this.effectiveConfig,
         language: this.effectiveLanguage,
         hass: this.safeHass,
         eventsTappable: this._eventsActivatable,
         dayAdd,
         headingMonth: headingMonth(),
-        summary: this._summaryItems,
+        ...(ViewConfig.summaryLines(this.config) === undefined
+          ? { weather: this.weatherForecasts }
+          : { summary: this._summaryItems }),
         failed,
         onlyMoved,
       });
     }
-    this._runListColumns(true);
     const draw = this._listColumns?.draw(days);
     if (draw) {
       return renderListColumns(draw.run ? { ...draw, days: this._ringDays(draw.days) } : draw, {
@@ -16345,9 +16428,9 @@ class CalendarCardPro extends LitElement {
   private _scrollToStart(): void {
     if (!this._scrollsToStart) return;
     this._steps.forget();
-    this._daysRun?.toStart();
+    this._endless?.toStart();
     const placed =
-      this._yearDrawn || this._daysRun?.runs
+      this._yearDrawn || this._endless?.runs
         ? this.renderRoot.querySelector('.content-container')
         : null;
     for (const element of this.renderRoot.querySelectorAll<HTMLElement>(

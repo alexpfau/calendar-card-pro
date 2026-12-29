@@ -145,8 +145,11 @@ describe('the Bin Day card behaves as its page describes', () => {
     // above is the limit, counted per block rather than per calendar. Without the Organic
     // block's allowlist that block claims the whole feed and draws its first pickup, today's
     // trash, under the leaf, so the bins above are kept apart by the allowlists. Glass is in
-    // the feed and in no block, and is never drawn.
-    const every = await mountStory(dropFromBlocks(CARD, 'compact_events_to_show'), FEED);
+    // the feed and in no block, and is never drawn. A list with no limit and a height would scroll on.
+    const every = await mountStory(
+      { ...dropFromBlocks(CARD, 'compact_events_to_show'), card_height: 'auto' },
+      FEED,
+    );
     expect(drawn(every)).toEqual([
       'Jun 17 Trash mdi:trash-can',
       'Jun 18 Recycling mdi:recycle',

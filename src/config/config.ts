@@ -85,8 +85,9 @@ export const DEFAULT_CONFIG: Types.Config = {
   additional_card_spacing: '0px',
   height: 'auto',
   max_height: 'none',
-  // The whole card's, title and toolbar included; `auto` is each layout's own height.
-  card_height: 'auto',
+  // The whole card's, title and toolbar included. `auto` is each layout's own height, and unset is a
+  // height of the card's own (`utils/default-height.ts`).
+  card_height: undefined,
   card_max_height: 'none',
   // A List card's while it is compact; unset, each takes the card's own above.
   compact_card_height: undefined,
@@ -921,7 +922,7 @@ export function coercePixelLengthAgainst(
   // dropping one rule, so anything that is not a size they can be drawn at is folded.
   const validate = key === undefined ? undefined : foldValidator(key);
   if (validate !== undefined) {
-    return validate(value) ?? shippedDefault;
+    return validate(value) ?? foldedTo(key!, shippedDefault);
   }
 
   const bare = bareNumber(value);
@@ -931,6 +932,14 @@ export function coercePixelLengthAgainst(
 
   return lengthValued ? `${bare}px` : value;
 }
+
+/**
+ * What an unusable value stands for: the shipped default, but for `card_height`, which has none. A
+ * line that names no height is `auto`, as tall as what the card shows, since only a missing one asks
+ * for the height the card has by itself (`utils/default-height.ts`).
+ */
+const foldedTo = (key: string, shippedDefault: unknown): unknown =>
+  key === 'card_height' ? 'auto' : shippedDefault;
 
 /**
  * Length options whose unusable value takes the layout down with it, so it is folded to
@@ -1442,7 +1451,7 @@ export function validateFoldedLength(
   key: string,
   value: unknown,
   path: string = key,
-  fallback: unknown = valueAtPath(DEFAULT_CONFIG, key),
+  fallback: unknown = foldedTo(key, valueAtPath(DEFAULT_CONFIG, key)),
 ): void {
   if (!foldsToDefault(key, value)) {
     return;
@@ -2170,12 +2179,11 @@ export function findWeatherEntity(states: unknown): string | undefined {
 /**
  * Grid layout hint attached to the card picker suggestion.
  *
- * Full width avoids cramped text wrapping in the picker. `'auto'` leaves height to
- * the fetched content instead of pinning a fixed row count.
+ * Full width avoids cramped text wrapping in the picker. No rows are named: `'auto'` would switch off
+ * the height a card has by itself (`utils/default-height.ts`).
  */
 const SUGGESTION_GRID_OPTIONS = {
   columns: 'full',
-  rows: 'auto',
 };
 
 /** Pick up to three available lists without requesting their items. */

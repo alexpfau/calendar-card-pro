@@ -985,16 +985,19 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
 
   // --- Height ---------------------------------------------------------------
   //
-  // No helper on the mode: its three option labels — *Fit content*, *Fixed height*,
-  // *Maximum height* — already say what it does, and a sentence restating them in prose
-  // costs a line and teaches the reader that helpers are not worth reading. The two
-  // measurements below say what a helper can only say there: what happens when the
-  // events do not fit. Month's `auto` is its own default height, so its first choice says so.
+  // The mode's helper says only what *Automatic*, nothing chosen, comes to; its other three
+  // labels say it themselves. The two measurements below say what a helper can only say there:
+  // what happens when the events do not fit. Month's `auto` is a height of its own, so that
+  // choice says so.
   height_mode: 'Card Height',
+  'height_mode.helper':
+    'Automatic: 10 rows (632px), on a phone as tall as its days. A card that opens in Month has Month’s own height, one in a panel view fills the screen, and one that stops after its days is as tall as they are.',
+  'height_mode.option.default.label': 'Automatic',
   'height_mode.option.auto.label': 'Fit content',
   'height_mode.option.fixed.label': 'Fixed height',
   'height_mode.option.maximum.label': 'Maximum height',
-  'month.height_mode.option.auto.label': 'Default height',
+  'month.height_mode.option.default.label': 'Automatic',
+  'month.height_mode.option.auto.label': 'Month’s own height',
   'month.height_mode.option.fixed.label': 'Fixed height',
   'month.height_mode.option.maximum.label': 'Maximum height',
   fixed_height: 'Height',
@@ -2107,7 +2110,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // `scroll` in Month's words, which has a height of its own and no Days To Show.
   'month.scroll': 'After These Days',
   'month.scroll.helper':
-    'Where the card is tall enough, Weeks scroll on through the coming weeks and the Day List through every day. Stop there turns Weeks page by page and shows one day at a time. Full Month always turns month by month. On a phone the Day List shows one day at a time, except at full size.',
+    'Where the card is tall enough, Weeks scroll on through the coming weeks and the Day List through every day. Stop there turns Weeks page by page and shows one day at a time. Full Month always turns month by month. On a phone the Day List shows one day at a time, except at full size and in a panel view it fills.',
   'month.scroll.aliases':
     'scroll through dates, day list under the month, endless, reading on, fold the month',
 
@@ -2119,7 +2122,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // What comes after them, right under it.
   scroll: 'After These Days',
   'scroll.helper':
-    'A card with a height fills it with days and, with few exceptions, scrolls on. A height is a fixed Card Height, rows set on the dashboard or full size, and Column List always has one. Without a height, the card is as tall as its Days To Show. Stop there: it ends with them, and the arrows turn to the next. On a phone, a list ends there either way, and the page scrolls on.',
+    'A card with a height fills it with days and, with few exceptions, scrolls on. A height is the 10 rows a card has by itself anywhere but on a phone, a fixed Card Height, rows set on the dashboard or full size, and Column List always has one. Without a height, the card is as tall as its Days To Show. Stop there: it ends with them, and the arrows turn to the next. On a phone, a list ends there either way, and the page scrolls on.',
   'scroll.aliases':
     'scroll through dates, summary scroll, endless days, infinite scroll, fill the card, empty space, only these days, only today, list in columns',
   'scroll.option.auto.label': 'Scroll on, where the card has a height',
@@ -2200,7 +2203,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Profiles.
   // Under After These Days on a card without a height, where nothing scrolls on.
   'hint.scroll_no_height':
-    'Without a height, this card is as tall as its Days To Show. With one, it fills with days and scrolls on.',
+    'This card is as tall as its Days To Show. With a height, it fills with days and scrolls on.',
+  'hint.own_rows':
+    'On a Sections dashboard, this card is {rows} rows tall in every layout, whatever you set here.',
   'hint.endless_columns':
     'Column List doesn’t use Days To Show, since it scrolls on. Narrow cards, which draw List, still do.',
   'hint.endless_columns_own':

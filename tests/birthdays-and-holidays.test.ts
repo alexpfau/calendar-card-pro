@@ -225,9 +225,16 @@ describe('the Birthdays & Holidays card behaves as its page describes', () => {
 
     // Controls. A sixty-first day brings Tom in, so the window is what kept him out; and empty
     // days switched on fill all sixty, so their absence above is the default the page relies on.
-    const longer = await mountStory(withOptions(CARD, { days_to_show: 61 }), SEASON);
+    // One as tall as its days ends with the last of them.
+    const longer = await mountStory(
+      withOptions(CARD, { days_to_show: 61, card_height: 'auto' }),
+      SEASON,
+    );
     expect(titles(longer)).toEqual([...DRAWN, 'Tom (41)']);
-    const filled = await mountStory(withOptions(CARD, { show_empty_days: true }), SEASON);
+    const filled = await mountStory(
+      withOptions(CARD, { show_empty_days: true, card_height: 'auto' }),
+      SEASON,
+    );
     expect(shadow(filled).querySelectorAll('table.day-table')).toHaveLength(60);
   });
 
@@ -247,7 +254,8 @@ describe('the Birthdays & Holidays card behaves as its page describes', () => {
     // The first month has no rule of its own; the toolbar right above names it.
     expect(text(shadow(card).querySelector('.toolbar-month-button'))).toContain('June');
     // Controls. Without the toolbar the first month's rule heads the list and names it, and so it
-    // does when the toolbar names the page's first day's month, June, above days of July.
+    // does when the toolbar names the page's first day's month, June, above days of July. (Days that
+    // scroll on have the toolbar name the month of the first one in view instead.)
     expect(rules(await mountStory(dropOption(CARD, 'toolbar'), SEASON))).toEqual([
       'Jun 2026',
       'Jul 2026',
@@ -262,7 +270,10 @@ describe('the Birthdays & Holidays card behaves as its page describes', () => {
     );
     expect(shadow(bare).querySelector('.toolbar-month')).toBeNull();
     expect(rules(bare)).toEqual(['Jun 2026', 'Jul 2026', 'Aug 2026']);
-    const july = await mountStory(withOptions(CARD, { start_date: '2026-06-30' }), SEASON);
+    const july = await mountStory(
+      withOptions(CARD, { start_date: '2026-06-30', card_height: 'auto' }),
+      SEASON,
+    );
     expect(text(shadow(july).querySelector('.toolbar-month-button'))).toContain('June');
     expect(rules(july)).toEqual(['Jul 2026', 'Aug 2026']);
 

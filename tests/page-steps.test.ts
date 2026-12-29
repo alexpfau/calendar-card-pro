@@ -105,6 +105,8 @@ async function mount(config: Record<string, unknown> = {}): Promise<Card> {
     days_to_show: 5,
     toolbar: { show: true, navigation: true },
     card_height: '350px',
+    // One with a height goes on past its days otherwise.
+    scroll: 'off',
     ...config,
   });
   document.body.append(card);

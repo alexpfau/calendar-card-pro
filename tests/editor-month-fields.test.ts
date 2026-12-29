@@ -143,7 +143,8 @@ describe('Month’s own settings in the editor', () => {
       const config = stored(editor);
       const key = id.slice('layout:month.'.length);
       expect(config.month).toEqual({ [key]: value });
-      expect(config).not.toHaveProperty('card_height');
+      // The older card's own, from its upgrade.
+      expect(config.card_height).toBe('auto');
       expect(config).not.toHaveProperty(key);
       editor.remove();
     },
@@ -205,7 +206,7 @@ describe('Month’s own settings in the editor', () => {
 });
 
 describe('Card Height on Month’s page', () => {
-  it('names its first choice Month’s default height, and writes the whole card’s into month:', async () => {
+  it('names Month’s own height among its choices, and writes the whole card’s into month:', async () => {
     const editor = await monthEditor({ ...CARD, card_height: '30rem' });
     editor.addEventListener('config-changed', (event) =>
       editor.setConfig((event as CustomEvent<{ config: unknown }>).detail.config),
@@ -215,7 +216,8 @@ describe('Card Height on Month’s page', () => {
       schema: Array<{ selector: { select: { options: Array<{ label: string }> } } }>;
     };
     expect(form.schema[0].selector.select.options.map((option) => option.label)).toEqual([
-      'Default height',
+      // Not Automatic, as the whole card's height would take its place.
+      'Month’s own height',
       'Fixed height',
       'Maximum height',
     ]);
@@ -231,6 +233,39 @@ describe('Card Height on Month’s page', () => {
     // The top level, which every other layout reads, keeps its own.
     expect(config.card_height).toBe('30rem');
     editor.remove();
+  });
+
+  it('offers Automatic wherever nothing else decides the height, and Reset leads back to it', async () => {
+    const choices = (editor: Awaited<ReturnType<typeof mountEditor>>) =>
+      (
+        formOf(editor, 'layout:height_mode') as unknown as {
+          schema: Array<{ selector: { select: { options: Array<{ label: string }> } } }>;
+        }
+      ).schema[0].selector.select.options.map(({ label }) => label);
+    // On an older card its own line decides, which stands under Layout Defaults.
+    const old = await mountEditor({ entities: ['calendar.anna'] });
+    await editLayout(old, 'list');
+    await openPageOf(old, 'layout:height_mode');
+    expect(choices(old)).toEqual(['Fit content', 'Fixed height', 'Maximum height']);
+    expect(valueOf(old, 'layout:height_mode')).toBe('auto');
+    await editLayout(old, 'shared');
+    await openPageOf(old, 'layout:height_mode');
+    expect(choices(old)[0]).toBe('Automatic');
+    await changeField(old, 'layout:height_mode', 'default');
+    expect(lastConfig(old)).not.toHaveProperty('card_height');
+    old.remove();
+
+    const fresh = await mountEditor({
+      config_version: 8,
+      profiles: [{ calendars: ['calendar.anna'] }],
+    });
+    await editLayout(fresh, 'list');
+    await openPageOf(fresh, 'layout:height_mode');
+    expect(choices(fresh)[0]).toBe('Automatic');
+    expect(valueOf(fresh, 'layout:height_mode')).toBe('default');
+    await changeField(fresh, 'card:title', 'Ours');
+    expect(lastConfig(fresh)).not.toHaveProperty('card_height');
+    fresh.remove();
   });
 
   it('clears a cap stored beside a fixed height once the height is changed', async () => {

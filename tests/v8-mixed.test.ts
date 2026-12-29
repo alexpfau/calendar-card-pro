@@ -31,7 +31,9 @@ function reads(card: Raw) {
   const config = migrate({ ...ANNA, ...card });
   const at = (from: Card) => (layout: Layout, mode: Mode, key: string) =>
     nearest(from, { layout, mode }, key)?.value;
-  const saved = omit(config, 'profiles', 'config_version');
+  // A card without a height says so once it is upgraded (`v8-migrate.test.ts`).
+  const own = 'card_height' in card || card.config_version === 8 ? [] : ['card_height'];
+  const saved = omit(config, 'profiles', 'config_version', ...own);
   return { card: at(config), full: at(composeFullSize(config)), saved, config };
 }
 
@@ -335,14 +337,12 @@ describe('each case, before the save and in what is saved', () => {
 
   it('nothing written as undefined stands in the way', () => {
     const loose = { ...ANNA, list: {}, agenda: { list: { days_to_show: undefined } } };
-    expect(migrate(loose)).toEqual({ ...ANNA, config_version: 8 });
+    const plain = { ...ANNA, card_height: 'auto', config_version: 8 };
+    expect(migrate(loose)).toEqual(plain);
     expect(migrate({ entities: ['calendar.anna'], profiles: undefined, agenda: {} })).toEqual(
       migrate({ entities: ['calendar.anna'], agenda: {} }),
     );
-    expect(migrate({ ...ANNA, list: undefined, title: undefined })).toEqual({
-      ...ANNA,
-      config_version: 8,
-    });
+    expect(migrate({ ...ANNA, list: undefined, title: undefined })).toEqual(plain);
   });
 
   it('every key only v8 has is in what is saved, on the card and full size', () => {
@@ -507,7 +507,11 @@ function wrong(card: Raw, upgrade: (card: Raw) => Card = migrate): string[] {
           view === 'grid' &&
           key === 'min_lane_width' &&
           nearest(read, { layout, mode }, 'lanes')?.value !== true;
-        const said = expected(view, key, where);
+        // Without a line v7 was as tall as what it showed, which an older card now says. No line for it is a
+        // height of the card's own, on one written for v8, and nothing full size.
+        const said = expected(view, key, where) ?? (key === 'card_height' ? 'auto' : undefined);
+        const own = where === 'full' || card.config_version === 8;
+        if (key === 'card_height' && now === undefined && own && said === 'auto') continue;
         const want = widens && said === v7.LAYOUT_DEFAULTS.grid[key] ? builtIn : said;
         if (drawn(now === undefined ? builtIn : now) !== drawn(want)) {
           out.push(`${where} ${view}.${key}: ${JSON.stringify(now)}, not ${JSON.stringify(want)}`);

@@ -152,6 +152,7 @@ const LANES = {
 const CONFIG = {
   type: 'custom:calendar-card-pro-dev',
   config_version: 8,
+  card_height: 'auto',
   profiles: [{ calendars: ['calendar.anna'] }],
   days_to_show: 4,
   event_gap: 0,
@@ -612,37 +613,45 @@ describe('a card without the line', () => {
     const YES = { offered: true, named: false, drawn: true };
     const NO = { offered: false, named: true, drawn: false };
 
-    it.each<[limit: Record<string, string>, expected: typeof YES]>([
-      [{}, YES],
-      [{ max_height: '250px' }, NO],
-      [{ height: '250px' }, NO],
-      [{ max_height: '360px' }, YES],
-      [{ height: '360px' }, YES],
-      [{ max_height: '15em' }, NO],
-      [{ height: '15em' }, NO],
-      [{ max_height: '30em' }, YES],
-    ])('is offered from every mode as List has it, with %j', async (limit, expected) => {
+    // A test each, as together they come near the limit on a slow machine.
+    const everyMode = <Case extends unknown[]>(cases: Case[]) =>
+      ['list', 'day_cards', 'summary'].flatMap((mode) =>
+        cases.map((each) => [mode, ...each] as [string, ...Case]),
+      );
+
+    it.each(
+      everyMode<[limit: Record<string, string>, expected: typeof YES]>([
+        [{}, YES],
+        [{ max_height: '250px' }, NO],
+        [{ height: '250px' }, NO],
+        [{ max_height: '360px' }, YES],
+        [{ height: '360px' }, YES],
+        [{ max_height: '15em' }, NO],
+        [{ height: '15em' }, NO],
+        [{ max_height: '30em' }, YES],
+      ]),
+    )('is offered from %s as List has it, with %j', async (mode, limit, expected) => {
       Object.assign(size, { width: 1200 });
-      for (const mode of ['list', 'day_cards', 'summary']) {
-        for (const [where, list, more] of [
-          ['on List', limit, {}],
-          ['on the card', {}, limit],
-        ] as const) {
-          expect([mode, where, await answer(mode, list, more)]).toEqual([mode, where, expected]);
-        }
+      for (const [where, list, more] of [
+        ['on List', limit, {}],
+        ['on the card', {}, limit],
+      ] as const) {
+        expect([mode, where, await answer(mode, list, more)]).toEqual([mode, where, expected]);
       }
     });
 
-    it.each<[limit: Record<string, string>, given: boolean, expected: typeof YES]>([
-      [{ max_height: '30%' }, true, NO],
-      [{ max_height: 'calc(30% + 200px)' }, true, YES],
-      [{ max_height: '60%' }, true, YES],
-      // Of a card as high as what it holds, a percentage is nothing.
-      [{ max_height: '30%' }, false, YES],
-      [{ height: '30%' }, false, YES],
-    ])(
-      'takes a percentage of a height the card is given, with %j',
-      async (limit, given, expected) => {
+    it.each(
+      everyMode<[limit: Record<string, string>, given: boolean, expected: typeof YES]>([
+        [{ max_height: '30%' }, true, NO],
+        [{ max_height: 'calc(30% + 200px)' }, true, YES],
+        [{ max_height: '60%' }, true, YES],
+        // Of a card as high as what it holds, a percentage is nothing.
+        [{ max_height: '30%' }, false, YES],
+        [{ height: '30%' }, false, YES],
+      ]),
+    )(
+      'takes a percentage of a height the card is given, from %s with %j',
+      async (mode, limit, given, expected) => {
         Object.assign(size, { width: 1200, height: 700 });
         vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
           this: HTMLElement,
@@ -661,14 +670,12 @@ describe('a card without the line', () => {
           } as CSSStyleDeclaration;
         });
         const slot = given ? { grid_options: { rows: 11 } } : {};
-        for (const mode of ['list', 'day_cards', 'summary']) {
-          for (const [where, list, more] of [
-            ['on List', limit, {}],
-            ['on the card', {}, limit],
-          ] as const) {
-            const said = await answer(mode, list, { ...more, ...slot }, given ? 'grid' : undefined);
-            expect([mode, where, said]).toEqual([mode, where, expected]);
-          }
+        for (const [where, list, more] of [
+          ['on List', limit, {}],
+          ['on the card', {}, limit],
+        ] as const) {
+          const said = await answer(mode, list, { ...more, ...slot }, given ? 'grid' : undefined);
+          expect([mode, where, said]).toEqual([mode, where, expected]);
         }
       },
     );

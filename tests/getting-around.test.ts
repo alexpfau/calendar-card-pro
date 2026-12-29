@@ -158,7 +158,7 @@ describe('a day’s heading', () => {
   ] as const;
 
   it.each(layouts)('names the whole date, around its button: %s', async (_name, over) => {
-    const card = await cardWithDays({ ...over, days_to_show: 3 });
+    const card = await cardWithDays({ ...over, days_to_show: 3, card_height: 'auto' });
     const headings = [...card.root.querySelectorAll('.content-container [role="heading"]')];
     expect(headings.map((each) => each.getAttribute('aria-label'))).toEqual([
       'Monday, March 16',
@@ -176,6 +176,7 @@ describe('a day’s heading', () => {
     const card = await cardWithDays({
       ...over,
       days_to_show: 3,
+      card_height: 'auto',
       day_tap_action: { action: 'none' },
     });
     const headings = [...card.root.querySelectorAll('.content-container [role="heading"]')];

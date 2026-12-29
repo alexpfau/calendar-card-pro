@@ -8,20 +8,23 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   type EditorElement,
+  besidePreview,
   changeField,
   editLayout,
   entry,
   factsOf,
+  formOf,
   goOverview,
   lastConfig,
   mountEditor,
   openPageOf,
+  unfoldAll,
   valueOf,
 } from './helpers/editor-host';
 import type { FieldId } from '../src/rendering/editor/field-index';
 import type { Route } from '../src/rendering/editor/navigation';
 import { PICK_PARTS } from '../src/rendering/editor/pick';
-import type { PickedPart } from '../src/rendering/editor/views/pick';
+import { CARD_TAG, type PickedPart } from '../src/rendering/editor/views/pick';
 
 const GAP = 'layout:event_gap' as FieldId;
 const STARTS = 'layout:list.start' as FieldId;
@@ -61,9 +64,13 @@ const bar = (editor: EditorElement) =>
   );
 
 /** A topic of Agenda's, opened as a user does, from its page. */
-async function topic(config: unknown, page = 'size_spacing'): Promise<EditorElement> {
+async function topic(
+  config: unknown,
+  page = 'size_spacing',
+  layout = 'agenda',
+): Promise<EditorElement> {
   const editor = await mountEditor(config);
-  await press(editor, 'layout:agenda');
+  await press(editor, `layout:${layout}`);
   await press(editor, `nav:${page}`);
   return (editorOf = editor);
 }
@@ -397,22 +404,55 @@ describe('whether the days scroll on', () => {
   });
 
   it.each<[string, Record<string, unknown>, Record<string, unknown>, string, boolean]>([
-    ['List', {}, {}, 'all', true],
-    ['Summary', { mode: 'summary' }, {}, 'all', true],
-    ['Column List, which has a height of its own', { mode: 'column_list' }, {}, 'all', false],
-    ['Day Cards', { mode: 'day_cards' }, {}, 'all', false],
-    ['List on its own page', { mode: 'column_list' }, {}, 'list', true],
+    ['List', {}, { card_height: 'auto' }, 'all', true],
+    ['Summary', { mode: 'summary' }, { card_height: 'auto' }, 'all', true],
+    ['List by its own line', { list: { card_height: 'auto' } }, {}, 'all', true],
+    ['rows that fit the content', {}, { grid_options: { rows: 'auto' } }, 'all', true],
+    ['a maximum', {}, { card_max_height: '600px' }, 'all', true],
+    ['the height a card has by itself', {}, {}, 'all', false],
+    ['the same in Summary', { mode: 'summary' }, {}, 'summary', false],
+    ['Month’s own, which its List has too', {}, { view: 'month' }, 'list', false],
+    [
+      'Column List, which has a height of its own',
+      { mode: 'column_list' },
+      { card_height: 'auto' },
+      'all',
+      false,
+    ],
+    ['Day Cards', { mode: 'day_cards' }, { card_height: 'auto' }, 'all', false],
+    ['List on its own page', { mode: 'column_list' }, { card_height: 'auto' }, 'list', true],
+    [
+      'a Year that ends with its dates',
+      {},
+      { view: 'year', year: { mode: 'planner', planner: { scroll: 'off' } } },
+      'list',
+      true,
+    ],
+    ['a Year that goes on', {}, { view: 'year' }, 'list', false],
+    [
+      'List beside a Summary sized by itself',
+      { mode: 'summary', summary: { card_height: '500px' } },
+      {},
+      'list',
+      true,
+    ],
     ['a card height', {}, { card_height: '600px' }, 'all', false],
-    ['List’s own', { list: { card_height: '600px' } }, {}, 'all', false],
-    ['a height for the events', {}, { height: '400px' }, 'all', false],
-    ['rows on a Sections dashboard', {}, { grid_options: { rows: 8 } }, 'all', false],
-    ['Stop there', { scroll: 'off' }, {}, 'all', false],
+    ['List’s own', { list: { card_height: '600px' } }, { card_height: 'auto' }, 'all', false],
+    ['a height for the events', {}, { card_height: 'auto', height: '400px' }, 'all', false],
+    [
+      'rows on a Sections dashboard',
+      {},
+      { card_height: 'auto', grid_options: { rows: 8 } },
+      'all',
+      false,
+    ],
+    ['Stop there', { scroll: 'off' }, { card_height: 'auto' }, 'all', false],
   ])('says that days end without a height: %s', async (_name, agenda, rest, mode, said) => {
     const editor = await topic(card(agenda, rest), 'opening');
     if (mode !== 'all') await press(editor, `mode:${mode}`);
-    expect(
-      text(editor.shadowRoot as unknown as Element).includes('Without a height, this card'),
-    ).toBe(said);
+    expect(text(editor.shadowRoot as unknown as Element).includes('With a height, it fills')).toBe(
+      said,
+    );
   });
 
   it.each<[string, Record<string, unknown>, string]>([
@@ -435,6 +475,82 @@ describe('whether the days scroll on', () => {
     const at = rows.findIndex((row) => row.dataset.setting === SCROLL);
     expect(rows[at - 1].dataset.setting).toBe('content:days_to_show');
   });
+});
+
+describe('Card Height on a mode’s page', () => {
+  const HEIGHT = 'layout:height_mode' as FieldId;
+  const offers = async (config: object, layout: string, mode: string) => {
+    const editor = await topic(config, 'size_spacing', layout);
+    if (mode !== 'all') await press(editor, `mode:${mode}`);
+    await unfoldAll(editor);
+    const { schema } = formOf(editor, HEIGHT) as unknown as {
+      schema: Array<{ selector: { select: { options: Array<{ value: string }> } } }>;
+    };
+    return schema[0].selector.select.options.map(({ value }) => value).includes('default');
+  };
+
+  it.each<[string, object, string, string, boolean]>([
+    ['Agenda’s height', card({ card_height: '500px' }), 'agenda', 'list', false],
+    [
+      'one over it',
+      card({ card_height: '500px', list: { card_height: '700px' } }),
+      'agenda',
+      'list',
+      false,
+    ],
+    ['Agenda’s maximum', card({ card_max_height: '500px' }), 'agenda', 'summary', false],
+    ['Agenda’s Fit content', card({ card_height: 'auto' }), 'agenda', 'day_cards', false],
+    [
+      'List’s under Column List',
+      card({ list: { card_height: '500px' } }),
+      'agenda',
+      'column_list',
+      false,
+    ],
+    ['List’s beside Summary', card({ list: { card_height: '500px' } }), 'agenda', 'summary', true],
+    ['its own alone', card({ list: { card_height: '700px' } }), 'agenda', 'list', true],
+    ['Agenda’s on its own page', card({ card_height: '500px' }), 'agenda', 'all', true],
+    ['Grid’s', card({}, { time_grid: { card_height: '500px' } }), 'grid', 'days', false],
+    ['Month’s', card({}, { month: { card_height: '500px' } }), 'month', 'weeks', false],
+    ['the whole card’s', card({}, { card_height: '500px' }), 'grid', 'all', false],
+  ])(
+    'offers Automatic only where it comes to that: %s',
+    async (_name, config, layout, mode, is) => {
+      expect(await offers(config, layout, mode)).toBe(is);
+    },
+  );
+
+  it.each<[string, object, string, number | undefined, string | null]>([
+    ['a height', card({}, { time_grid: { card_height: '400px' } }), 'grid', 10, '10'],
+    ['a maximum', card({}, { time_grid: { card_max_height: '400px' } }), 'grid', 10, '10'],
+    ['Fit content', card({}, { time_grid: { card_height: 'auto' } }), 'grid', 10, '10'],
+    ['no height', card(), 'grid', 10, null],
+    [
+      'a card that holds none',
+      card({}, { time_grid: { card_height: '400px' } }),
+      'grid',
+      undefined,
+      null,
+    ],
+  ])(
+    'says that the card keeps its section’s rows: %s',
+    async (_name, config, layout, rows, said) => {
+      const editor = await topic(config, 'size_spacing', layout);
+      await besidePreview(editor);
+      // Which rows it holds is the preview's card's to say (`default-height.test.ts`).
+      const preview = (editor.getRootNode() as ShadowRoot).querySelector(CARD_TAG)!;
+      Object.defineProperty(preview, 'offsetWidth', { value: 400 });
+      Object.assign(preview, { rowsHeld: rows });
+      await vi.waitFor(() =>
+        expect((editor as unknown as { _previewReading?: object })._previewReading).toBeDefined(),
+      );
+      await editor.updateComplete;
+      const line = /this card is (\d+) rows tall/.exec(
+        text(editor.shadowRoot as unknown as Element),
+      );
+      expect(line?.[1] ?? null).toBe(said);
+    },
+  );
 });
 
 describe('a calendar’s page', () => {

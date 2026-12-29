@@ -81,6 +81,7 @@ describe('writing', () => {
     expect(lastConfig(editor)).toEqual({
       type: 'custom:calendar-card-pro',
       config_version: 8,
+      card_height: 'auto',
       // The upgrade keeps titles as they drew: no avatar before them yet.
       // Each takes a color (DESIGN A22): the first the card's accent, the next the most distinct.
       profiles: [

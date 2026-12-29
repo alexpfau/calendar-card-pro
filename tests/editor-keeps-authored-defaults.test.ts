@@ -118,6 +118,8 @@ describe('an older card’s first save', () => {
         agenda: { weather: LAYOUT_WEATHER },
         // Grid's own values stood over the card's in version 7.
         time_grid: { weather: LAYOUT_WEATHER, event_font_size: '12px', show_location: false },
+        // A card without a height was as tall as what it shows.
+        card_height: 'auto',
         config_version: Config.CURRENT_CONFIG_VERSION,
       },
     ]);
@@ -146,6 +148,7 @@ describe('adopting a layered card on its first edit', () => {
         ...layered,
         profiles: UPGRADED_PROFILES,
         title: 'Grid',
+        card_height: 'auto',
         config_version: Config.CURRENT_CONFIG_VERSION,
       },
     ]);

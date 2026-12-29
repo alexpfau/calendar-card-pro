@@ -287,7 +287,8 @@ describe('a card nobody touches', () => {
   });
 
   it('scrolls back to where it starts, and folds what was unfolded', async () => {
-    const card = await left(returning({}));
+    // Days that scroll on go back by themselves (`DaysRun.toStart`).
+    const card = await left(returning({}, { card_height: 'auto' }));
     const area = card.shadowRoot!.querySelector<HTMLElement>('.content-container')!;
     area.scrollTop = 300;
     card.isExpanded = true;
@@ -297,7 +298,7 @@ describe('a card nobody touches', () => {
   });
 
   it('is scrolled back before its height is judged, which opens Day Cards on the day in view', async () => {
-    const card = await left(returning({}));
+    const card = await left(returning({}, { card_height: 'auto' }));
     const area = () => card.shadowRoot!.querySelector<HTMLElement>('.content-container')!;
     area().scrollTop = 300;
     const { _dayCards } = card as unknown as { _dayCards: { judge(): void } };

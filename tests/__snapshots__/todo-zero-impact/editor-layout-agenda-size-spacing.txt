@@ -208,7 +208,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             <div class="setting open" data-setting="layout:height_mode">
               #text "\n              "
               #comment "?lit$#$"
-              <div class="setting-head">
+              <div class="setting-head has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
                 <span class="setting-text">
@@ -226,19 +226,40 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                     #comment "?lit$#$"
                   #text "\n      "
                   #comment "?lit$#$"
-                  <span class="setting-slot" aria-hidden="true">
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-layout_height_mode" aria-label="About Card Height">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
                   #text "\n    "
                 #text "\n    "
                 #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-source setting-state">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M19,15L13,21L11.58,19.58L15.17,16H4V4H6V14H15.17L11.58,10.42L13,9L19,15Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "From Layout Defaults"
+                  #comment ""
+                  #text "\n  "
                 #text "\n    "
                 #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
                 #text "\n  "
               #text "\n              "
               #comment "?lit$#$"
-              <div class="field" tabindex="-1" role="group" data-field="layout:height_mode" aria-label="Card Height, Default">
+              <div class="field" tabindex="-1" role="group" data-field="layout:height_mode" aria-label="Card Height, From Layout Defaults" aria-describedby="help-layout_height_mode">
                 #text "\n      "
                 #comment "?lit$#$"
                 <ha-form class="field-form" data-hass="steady">
@@ -253,6 +274,9 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #text "\n    "
               #text "\n              "
               #comment "?lit$#$"
+              <p class="hint setting-help" id="help-layout_height_mode" hidden="">
+                #comment "?lit$#$"
+                #text "Automatic: 10 rows (632px), on a phone as tall as its days. A card that opens in Month has Month’s own height, one in a panel view fills the screen, and one that stops after its days is as tall as they are."
               #text "\n            "
             #comment ""
             #comment ""

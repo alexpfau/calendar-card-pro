@@ -184,10 +184,10 @@ export interface Config {
   /**
    * The whole card's height, as a CSS length: its border box, the title, the toolbar and any
    * notice included, with the events area filling what they leave. `auto` is the layout's own
-   * height: its content's, or Month's default. A row count a Sections dashboard gives the card
-   * wins over it.
+   * height: its content's, or Month's default. Unset, the card has a default height on a large
+   * screen (`utils/default-height.ts`). A row count a Sections dashboard gives the card wins over it.
    */
-  card_height: string;
+  card_height?: string;
   /** The tallest the whole card may be, as a CSS length, clamping `card_height`; `none` sets none. */
   card_max_height: string;
   /**
@@ -2434,6 +2434,8 @@ export interface EventFetchResult {
    * milliseconds: the earliest of the calendars' own refresh or retry deadlines.
    */
   nextAttemptAt: number;
+  /** Bounds of the window they were asked for, as ISO strings, where that is known. */
+  window?: { start: string; end: string };
   /**
    * The events as loaded, before any processing: what a card drew is compared with its live
    * subscriptions through these (`EventUtils.liveDrift`).

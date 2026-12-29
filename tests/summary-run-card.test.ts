@@ -39,7 +39,7 @@ interface Card extends HTMLElement {
   requestUpdate(): void;
   refreshEvents(): Promise<void>;
   _endedOn(timestamp: number): number;
-  readonly _summaryRun: {
+  readonly _daysRun: {
     readonly daysInView: { readonly days: number } | null;
     readonly _drawn: { readonly stands: string; readonly known: Known };
     readonly _list: {
@@ -144,7 +144,7 @@ async function settle(card: Card, ms = 0): Promise<void> {
 /** Lines of a card's own over the test's. */
 type More = { readonly agenda?: object } & Readonly<Record<string, unknown>>;
 
-async function mount(more: More = {}, layout?: string): Promise<Card> {
+async function mount(more: More = {}, layout?: string, comes = true): Promise<Card> {
   const card = document.createElement('calendar-card-pro-dev') as unknown as Card;
   card.setConfig({
     type: 'custom:calendar-card-pro-dev',
@@ -162,14 +162,22 @@ async function mount(more: More = {}, layout?: string): Promise<Card> {
   document.body.append(card);
   // The days around those in view are drawn once the browser has painted.
   await settle(card, 5);
+  // Those beside them are asked for as somebody comes.
+  if (comes) await come(card);
   return card;
+}
+
+/** Somebody's finger or pointer comes to the card. */
+async function come(card: Card): Promise<void> {
+  haCard(card).dispatchEvent(new Event('pointerenter'));
+  await settle(card, 5);
 }
 
 const root = (card: Card) => card.shadowRoot!;
 const haCard = (card: Card) => root(card).querySelector<HTMLElement>('ha-card')!;
 const area = (card: Card) => root(card).querySelector<HTMLElement>('.content-container')!;
-const runs = (card: Card) => haCard(card).matches('.summary-runs');
-const parts = (card: Card) => [...area(card).querySelectorAll<HTMLElement>('.summary-part')];
+const runs = (card: Card) => haCard(card).matches('.days-run-on');
+const parts = (card: Card) => [...area(card).querySelectorAll<HTMLElement>('.days-part')];
 const dates = (card: Card) => parts(card).map((part) => part.dataset.day!);
 const notes = (card: Card) =>
   [...area(card).querySelectorAll('.list-note')].map((note) =>
@@ -281,7 +289,7 @@ describe('a Summary in a height it is given', () => {
     await scroll(card, -22 * size.day);
     // Still under way, where a scroll of the card's own would stop a finger's momentum, for as long as
     // this takes: a slow machine would have it come to rest meanwhile.
-    const { _list } = card._summaryRun;
+    const { _list } = card._daysRun;
     area(card).scrollTop -= size.day;
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(_list.scrolls).toBe(true);
@@ -307,15 +315,15 @@ describe('a Summary in a height it is given', () => {
 
   it('has the card’s page follow the reader once at rest, and the heading at once', async () => {
     const card = await mount();
-    area(card).scrollTop += 16 * size.day;
+    area(card).scrollTop += 15 * size.day;
     area(card).dispatchEvent(new Event('scroll'));
     await card.updateComplete;
-    expect(first(card)).toBe('2026-07-03');
+    expect(first(card)).toBe('2026-07-02');
     expect(heading(card)).toBe('July 2026');
     expect(card._pages.pageRequested).toBeNull();
     await settle(card, SETTLED);
-    expect(card._pages.pageRequested).toBe('2026-07-03');
-    expect(inView(card)['2026-07-03']).toBe(0);
+    expect(card._pages.pageRequested).toBe('2026-07-02');
+    expect(inView(card)['2026-07-02']).toBe(0);
     await turn(card, 1);
     expect(card._pages.pageRequested).toBeNull();
     expect(inView(card)['2026-06-17']).toBe(0);
@@ -483,7 +491,7 @@ describe('a Summary in a height it is given', () => {
     await press('End');
     area(card).focus();
     await press('Enter');
-    const day = root(card).activeElement!.closest<HTMLElement>('.summary-part')!.dataset.day;
+    const day = root(card).activeElement!.closest<HTMLElement>('.days-part')!.dataset.day;
     expect(day).toBe('2026-06-30');
   });
 
@@ -767,7 +775,7 @@ describe('what changes around the reader', () => {
     resized();
     await settle(card);
     expect(runs(card)).toBe(false);
-    expect(haCard(card).className).not.toContain('summary-runs');
+    expect(haCard(card).className).not.toContain('days-run-on');
     await grow(card, 400);
     expect(runs(card)).toBe(true);
     expect(Object.keys(inView(card))).toHaveLength(10);
@@ -866,7 +874,7 @@ describe('what changes around the reader', () => {
     size.area = 8 * size.day - size.gap;
     const card = await mount();
     expect(Object.keys(inView(card))).toHaveLength(8);
-    expect(card._summaryRun.daysInView).toMatchObject({ days: 8 });
+    expect(card._daysRun.daysInView).toMatchObject({ days: 8 });
     await turn(card, 2);
     expect(inView(card)['2026-06-25']).toBe(0);
     await turn(card, 0);
@@ -956,7 +964,7 @@ describe('what changes around the reader', () => {
     const { scrollTop: least } = area(card);
     open();
     await settle(card, 50);
-    const above = card._summaryRun._drawn.known.days.findIndex(
+    const above = card._daysRun._drawn.known.days.findIndex(
       ({ timestamp }) => new Date(timestamp).getDate() === 17,
     );
     expect(least).toBeLessThanOrEqual(size.note);
@@ -984,7 +992,7 @@ describe('what changes around the reader', () => {
     ];
     const card = await mount();
     for (const by of [30, -60, 80]) await scroll(card, by * size.day);
-    const { _days, _drawn } = card._summaryRun;
+    const { _days, _drawn } = card._daysRun;
     const says = (days: ReadonlyArray<Types.EventsByDay>) =>
       days.map(({ timestamp, events }) => [
         keyOf(new Date(timestamp)),
@@ -1020,7 +1028,7 @@ describe('what changes around the reader', () => {
     ];
     const card = await mount();
     const held = () =>
-      card._summaryRun._drawn.known.days.flatMap(({ events }) =>
+      card._daysRun._drawn.known.days.flatMap(({ events }) =>
         events.flatMap(({ _standsOnce: once }) => (once ? [once.key] : [])),
       );
     // Given by a layout, which there is none of here.
@@ -1094,19 +1102,17 @@ describe('a Summary that keeps pages', () => {
   const paged = async (more: More, layout?: string) => {
     const card = await mount(more, layout);
     expect(runs(card)).toBe(false);
-    expect(area(card).querySelector('.summary-run')).toBeNull();
+    expect(area(card).querySelector('.days-run')).toBeNull();
     return card;
   };
 
   it.each([
-    ['no height', { card_height: undefined }],
+    ['no height', { card_height: 'auto' }],
     ['a height that is only a most', { card_height: undefined, card_max_height: '500px' }],
     ['`off`', { agenda: { summary: { scroll: 'off' } } }],
     ['a bare `off`', { agenda: { summary: { scroll: false } } }],
     ['events skipped', { skip_first_events: 1 }],
     ['the latest day first', { event_order: 'latest_first' }],
-    ['no arrows', { toolbar: { show: true, navigation: false } }],
-    ['no toolbar', { toolbar: { show: false } }],
     [
       'a calendar’s own limit',
       { profiles: [{ calendars: [{ entity: 'calendar.anna', compact_events_to_show: 3 }] }] },
@@ -1120,7 +1126,7 @@ describe('a Summary that keeps pages', () => {
 
   it('draws the same with the option as without it where no height is set', async () => {
     const drawn = async (summary: object) => {
-      const card = await paged({ card_height: undefined, agenda: { summary } });
+      const card = await paged({ card_height: 'auto', agenda: { summary } });
       return [haCard(card).className, area(card).outerHTML.replace(/lit\$\d+\$/g, '')];
     };
     expect(await drawn({})).toEqual(await drawn({ scroll: 'off' }));
@@ -1133,7 +1139,7 @@ describe('a Summary that keeps pages', () => {
     const card = await mount({ card_height: undefined, height: '100%' });
     expect(runs(card)).toBe(false);
     expect(area(card).querySelectorAll('.summary-day')).toHaveLength(4);
-    expect(area(card).querySelector('.summary-run-room')).toBeNull();
+    expect(area(card).querySelector('.days-run-room')).toBeNull();
   });
 });
 
@@ -1169,8 +1175,10 @@ describe('a panel', () => {
     expect(haCard(card).style.height).toContain('100svh');
   });
 
-  it('leaves one that keeps pages as tall as its days', async () => {
+  it('gives it to one that keeps pages as well, unless its author says otherwise', async () => {
     const off = { card_height: undefined, agenda: { summary: { scroll: 'off' } } };
-    expect(haCard(await mount(off, 'panel')).style.height).toBe('');
+    expect(haCard(await mount(off, 'panel')).style.height).toContain('100svh');
+    const fitted = { ...off, card_height: 'auto' };
+    expect(haCard(await mount(fitted, 'panel')).style.height).toBe('');
   });
 });

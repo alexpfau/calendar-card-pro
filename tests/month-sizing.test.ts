@@ -55,6 +55,8 @@ const ONE_CONTROL: ReadonlyArray<readonly [string, Types.ToolbarConfig]> = [
   ['a switcher of two layouts', { view_switcher: true, view_switcher_layouts: ['list'] }],
 ];
 
+const DESK = { phone: false, yearStops: false };
+
 describe('the card size a month resolves', () => {
   it.each<Case>([
     ['nothing set', undefined, AUTO, AUTO],
@@ -426,12 +428,13 @@ describe('the rows a card asks a Sections dashboard for', () => {
       { view: 'month', toolbar: { show: true }, month: { card_height: '50rem' } },
       'auto',
     ],
-    ['a list', { view: 'list' }, 'auto'],
-    ['a list with the toolbar', { view: 'list', toolbar: { show: true } }, 'auto'],
-    ['a grid with a month block', { view: 'grid', month: {} }, 'auto'],
-    ['a column', { view: 'column' }, 'auto'],
+    ['a list', { view: 'list' }, 10],
+    ['a list with the toolbar', { view: 'list', toolbar: { show: true } }, 10],
+    ['a grid with a month block', { view: 'grid', month: {} }, 10],
+    ['a column', { view: 'column' }, 10],
+    ['a list that is as tall as its days', { view: 'list', card_height: 'auto' }, 'auto'],
   ])('%s', (_name, config, rows) => {
-    expect(Sections.cardGridOptions(buildConfig(config))).toEqual({ columns: 'full', rows });
+    expect(Sections.cardGridOptions(buildConfig(config), DESK)).toEqual({ columns: 'full', rows });
   });
 });
 
@@ -453,7 +456,8 @@ describe('a Sections slot the card fills', () => {
     ['auto rows over the month’s ten', 'grid', { ...MONTH, grid_options: { rows: 'auto' } }, false],
     ['columns alone, keeping the ten', 'grid', { ...MONTH, grid_options: { columns: 6 } }, true],
     ['a list with a row count', 'grid', { view: 'list', grid_options: { rows: 6 } }, true],
-    ['a list without one', 'grid', { view: 'list' }, false],
+    ['a list without one', 'grid', { view: 'list' }, true],
+    ['a list as tall as its days', 'grid', { view: 'list', card_height: 'auto' }, false],
     // The older layout_options, whose grid_rows are the rows, where there are no grid_options.
     [
       'layout_options rows',
@@ -474,7 +478,8 @@ describe('a Sections slot the card fills', () => {
       false,
     ],
   ])('%s', (_name, layout, config, holds) => {
-    expect(Sections.holdsSlot(layout, buildConfig(config as Partial<Types.Config>))).toBe(holds);
+    const card = buildConfig(config as Partial<Types.Config>);
+    expect(Sections.holdsSlot(layout, card, Sections.cardGridOptions(card, DESK))).toBe(holds);
   });
 });
 

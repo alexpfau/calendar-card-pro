@@ -70,6 +70,10 @@ export interface ModesHost {
   /** How many months Year has side by side for a number asked for, and could; undefined before it can say. */
   yearMonths(months: unknown): { readonly count: number; readonly most: number } | undefined;
   config(): Types.Config;
+  /** The configuration with the height the card has by itself (`DefaultHeightController.drawn`). */
+  withOwnHeight(config: Types.Config): Types.Config;
+  /** What that goes by beside the configuration. */
+  heightPlace(): string;
   /** Hands the card the configuration it draws. */
   setShownConfig(config: Types.Config): void;
   cardWidthPx(): number | null;
@@ -173,6 +177,7 @@ export class ModesController {
     readonly lanes: ReadonlyArray<string>;
     readonly several: 'plain' | 'day' | undefined;
     readonly oneColumn: boolean;
+    readonly place: string;
     readonly result: Types.Config;
   } | null = null;
 
@@ -423,6 +428,7 @@ export class ModesController {
     const last = this._shown;
     const lanes = this._laneKeys(card, picks);
     const oneColumn = this.asksColumnList && !this._host.listColumnsFit();
+    const place = this._host.heightPlace();
     const same =
       last?.card === card &&
       last.picks.modes === picks.modes &&
@@ -432,6 +438,7 @@ export class ModesController {
       last.narrowMonth === narrowMonth &&
       last.several === several &&
       last.oneColumn === oneColumn &&
+      last.place === place &&
       last.narrowed === narrowed &&
       last.lanes.join('\n') === lanes.join('\n');
     if (!same) {
@@ -446,16 +453,19 @@ export class ModesController {
         lanes,
         several,
         oneColumn,
-        result: shownConfig({
-          card: this._startCard!,
-          config,
-          picks,
-          starts: others,
-          narrowMonth,
-          lanes,
-          several,
-          oneColumn,
-        }),
+        place,
+        result: this._host.withOwnHeight(
+          shownConfig({
+            card: this._startCard!,
+            config,
+            picks,
+            starts: others,
+            narrowMonth,
+            lanes,
+            several,
+            oneColumn,
+          }),
+        ),
       };
     }
     const { result } = this._shown!;
@@ -512,6 +522,24 @@ export class ModesController {
   }
 
   /**
+   * What a card with a narrow start of its own draws in either, wide first, for as long as its width
+   * hasn't said which: each with the view it opens in, or none where this device picked one.
+   */
+  get starts(): ReadonlyArray<{ config: Types.Config; view?: Types.EffectiveView }> {
+    const { _card: card, _activePicks: picks } = this;
+    if (!card || !this._narrow) return [];
+    const lanes = this._laneKeys(card, picks);
+    const narrow = this._narrow.config;
+    return [
+      { from: card, config: this._config },
+      { from: this._narrowCard(card, narrow), config: narrow },
+    ].map(({ from, config }) => ({
+      config: this._host.withOwnHeight(shownConfig({ card: from, config, picks, lanes })),
+      ...(this._start !== 'picked' && { view: from.view as Types.EffectiveView }),
+    }));
+  }
+
+  /**
    * Whether the menu ever has something to choose on this card, whatever fits now: a second mode, a
    * number of days or weeks, or lanes, which an opened day offers over any layout.
    */
@@ -533,6 +561,11 @@ export class ModesController {
           modes.some((other) => other !== mode && modeRow(other).layout === modeRow(mode).layout),
       );
     });
+  }
+
+  /** The same as it starts on a wide card, or null before the card is configured. */
+  get card(): Types.Config | null {
+    return this._card;
   }
 
   /** The author's configuration in the form the views read, the same object whatever is picked. */
@@ -768,10 +801,10 @@ export class ModesController {
   private _askedFor(card: Types.Config, picks: Picks): Types.Config {
     const config = this._authored;
     const lanes = this._laneKeys(card, picks);
-    const from = [card, config, lanes.join('\n')];
+    const from = [card, config, lanes.join('\n'), this._host.heightPlace()];
     const known = this._asked.get(picks);
     if (known && from.every((part, at) => part === known.from[at])) return known.result;
-    const result = shownConfig({ card, config, picks, lanes });
+    const result = this._host.withOwnHeight(shownConfig({ card, config, picks, lanes }));
     this._asked.set(picks, { from, result });
     return result;
   }

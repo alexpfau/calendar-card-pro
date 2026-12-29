@@ -122,6 +122,8 @@ describe('opening a card', () => {
         // Grid's own size stood over the card's in version 7.
         time_grid: { event_font_size: '12px' },
         today_indicator_position: 'left',
+        // Without a height it was as tall as what it shows.
+        card_height: 'auto',
       },
     ]);
   });
@@ -142,7 +144,7 @@ describe('opening a card', () => {
     const { editor, reports } = await mount({ date_vertical_alignment: 'top' });
     expect(valueOf(editor, 'day_header:date_vertical_alignment')).toBe('top');
     await changeField(editor, 'day_header:date_vertical_alignment', undefined);
-    expect(reports).toEqual([{ config_version: 8, profiles: ANNA }]);
+    expect(reports).toEqual([{ config_version: 8, profiles: ANNA, card_height: 'auto' }]);
   });
 
   it('opens a card fresh from the card picker as it stands', async () => {
@@ -264,6 +266,7 @@ describe('what reaches the editor while it is open', () => {
       title: 'Next',
       view: 'time_grid',
       agenda: { list: { event_gap: '4px' }, day_cards: { event_gap: '6px' } },
+      card_height: 'auto',
     });
   });
 
@@ -285,6 +288,7 @@ describe('what reaches the editor while it is open', () => {
       view: 'time_grid',
       time_grid: { days_to_show: 5 },
       agenda: { list: { event_gap: '4px', day_spacing: '3px' } },
+      card_height: 'auto',
     });
   });
 
@@ -317,6 +321,7 @@ describe('what reaches the editor while it is open', () => {
       {
         config_version: 8,
         profiles: ANNA,
+        card_height: 'auto',
         title: 'First',
         view: 'time_grid',
         agenda: { list: { event_gap: '4px' } },
@@ -324,6 +329,7 @@ describe('what reaches the editor while it is open', () => {
       {
         config_version: 8,
         profiles: ANNA,
+        card_height: 'auto',
         title: 'Second',
         view: 'agenda',
         agenda: { mode: 'day_cards', day_cards: { event_gap: '7px' } },

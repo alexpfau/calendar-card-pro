@@ -37,6 +37,7 @@ function configOf(dayCards: object = {}, rest: object = {}): Types.Config {
   };
   card.setConfig({
     config_version: 8,
+    card_height: 'auto',
     view: 'agenda',
     agenda: { mode: 'day_cards', day_cards: { arrange: 'two_rows', ...dayCards } },
     profiles: [{ id: 'anna', name: 'Anna', calendars: ['calendar.anna'] }],
@@ -153,6 +154,7 @@ describe('the rows drawn', () => {
     if (layout) card.layout = layout;
     card.setConfig({
       config_version: 8,
+      card_height: 'auto',
       view: 'agenda',
       agenda: { mode: 'day_cards', day_cards: { arrange: 'two_rows' }, lanes: true },
       profiles: ['anna', 'ben'].map((id) => ({ id, name: id, calendars: [`calendar.${id}`] })),
@@ -494,6 +496,7 @@ describe('the field', () => {
     const editor = await mountEditor({
       type: 'custom:calendar-card-pro',
       config_version: 8,
+      card_height: 'auto',
       profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
       agenda: { mode: 'day_cards' },
       days_to_show: 7,

@@ -729,6 +729,32 @@ describe('a list that runs on under the weeks', () => {
     expect(await runs({ card_height: '700px' })).toBe(false);
   });
 
+  it('takes the one a new card has by itself on any dashboard, and none one is told to do without', async () => {
+    lab.areaPx = 900;
+    const runs = async (rest: Record<string, unknown>, layout?: string) => {
+      const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+      Object.assign(card, { layout });
+      card.setConfig({ ...CONFIG, card_height: undefined, month: { mode: 'day_list' }, ...rest });
+      card.hass = hass();
+      document.body.appendChild(card);
+      await settle(card);
+      for (const heard of lab.widths) heard(390);
+      await settle(card);
+      const isRun = list(card) !== null;
+      card.remove();
+      return isRun;
+    };
+    const auto = { card_height: 'auto' };
+    expect([await runs({}), await runs(auto)]).toEqual([true, false]);
+    expect(await runs({ month: { mode: 'day_list', ...auto } })).toBe(false);
+    expect(await runs({ grid_options: { rows: 'auto' } })).toBe(false);
+    // A phone's page is to scroll, but in a panel the card fills there is none behind it.
+    vi.stubGlobal('innerWidth', 390);
+    expect([await runs({}), await runs(auto)]).toEqual([false, false]);
+    expect([await runs({}, 'panel'), await runs(auto, 'panel')]).toEqual([true, false]);
+    expect(await runs({ card_height: '900px' }, 'panel')).toBe(false);
+  });
+
   it('takes the whole month along, as beside it, or the one week being read', async () => {
     lab.areaPx = 900;
     const card = await mount(ON, 390);

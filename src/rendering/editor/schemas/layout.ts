@@ -12,7 +12,7 @@ import type { Layout, Mode } from '../../../config/v8/types';
 import * as ViewConfig from '../../../config/view';
 import { intlLocales } from '../../../translations/intl-locales';
 import * as Helpers from '../../../utils/helpers';
-import { sectionRows } from '../../../utils/sections';
+import { isPhone } from '../../../utils/media';
 import { WIDE_LINE, isWideAt } from '../../../utils/wide-line';
 import {
   TODOS_PICTOGRAM,
@@ -25,6 +25,7 @@ import {
   LANES_SWITCH,
   asDrawn,
   everyMode,
+  fromAgenda,
   modeNameKey,
   narrowPlace,
   offeredIn,
@@ -33,6 +34,7 @@ import {
   wordOf,
 } from '../layout-lines';
 import { humanize, lookup } from '../localize';
+import { ownHeight } from '../own-height';
 import type { FitSummaryRow, PanelExtra, SchemaCtx, WidthTableRow } from '../panels';
 import { interpolate } from '../strings';
 import { SUMMARY_SEPARATOR } from '../summary';
@@ -344,6 +346,7 @@ function monthFields(blockKey: string, language: string): HaFormSchema[] {
  *
  * @param view - View the card is configured to render
  * @param heightMode - Card Height's mode
+ * @param automatic - Whether nothing chosen is one of its choices ({@link offersAutomatic})
  * @param eventsArea - Whether the layout reads the events area's own `height` and `max_height`
  * @param fit - When Too Narrow as the configuration reads, for Columns and Grid
  * @param daysToShow - Configured day count
@@ -358,6 +361,7 @@ const layoutSchema = Helpers.memoizeLast(
   (
     view: Types.EffectiveView,
     heightMode: string,
+    automatic: boolean,
     eventsArea: boolean,
     fit: string,
     daysToShow: number,
@@ -373,13 +377,13 @@ const layoutSchema = Helpers.memoizeLast(
     const spacing: HaFormSchema[] =
       view === 'grid' ? [] : [text('day_spacing'), text('event_gap'), text('event_spacing')];
 
-    // Month's `auto` is its own default height rather than its content's, so its choice says so.
+    // Month's `auto` is a height of its own rather than its content's, so its choice says so.
     const cardBox: HaFormSchema[] = [
       text('additional_card_spacing'),
       select(
         language,
         'height_mode',
-        ['auto', 'fixed', 'maximum'],
+        [...(automatic ? ['default'] : []), 'auto', 'fixed', 'maximum'],
         view === 'month' ? 'month.height_mode' : undefined,
       ),
     ];
@@ -470,6 +474,22 @@ const layoutSchema = Helpers.memoizeLast(
 );
 
 /**
+ * Whether Card Height can be left to the card here: always in Layout Defaults, and on a layout's or a
+ * mode's page while nothing it would take in its place says a height, the layout, List for Column List
+ * and the whole card among it.
+ *
+ * @param ctx - Schema context
+ * @returns True where it can
+ */
+function offersAutomatic({ config, rawConfig, view, workspace }: SchemaCtx): boolean {
+  if (workspace === 'shared') return true;
+  const raw = (rawConfig ?? config) as unknown as Record<string, unknown>;
+  const taken = (key: string) => (fromAgenda(raw, view, key) ?? { value: raw[key] }).value;
+  const most = taken('card_max_height');
+  return taken('card_height') === undefined && (most === undefined || most === 'none');
+}
+
+/**
  * Builds the Layout panel schema for a context.
  *
  * @param ctx - Schema context
@@ -483,6 +503,7 @@ export function buildLayoutSchema(ctx: SchemaCtx): HaFormSchema[] {
   return layoutSchema(
     view,
     Synthetic.heightMode(ctx.config),
+    offersAutomatic(ctx),
     ViewConfig.appliesToView('height', view),
     fit,
     ViewConfig.layoutDays(ctx.config, view),
@@ -538,10 +559,12 @@ function translate(
  * fills a slot, so its days never take a second row.
  *
  * @param config - Merged configuration
+ * @param ctx - Schema context, for the card as stored
  * @returns The configuration, marked where it does
  */
-function asPlaced(config: Types.Config): Types.Config {
-  return typeof sectionRows(config) === 'number'
+function asPlaced(config: Types.Config, ctx: SchemaCtx): Types.Config {
+  const raw = (ctx.rawConfig ?? ctx.config) as unknown as Record<string, unknown>;
+  return ownHeight(raw, isPhone()).rows !== undefined
     ? { ...config, _shown: { ...config._shown, hosted: true } }
     : config;
 }
@@ -550,6 +573,7 @@ function asPlaced(config: Types.Config): Types.Config {
 const tableConfig = (ctx: SchemaCtx): Types.Config =>
   asPlaced(
     cardConfig(ctx, ctx.view === 'grid' ? { layout: 'time_grid', mode: 'days' } : undefined),
+    ctx,
   );
 
 /**
@@ -693,14 +717,15 @@ function yearCell(ctx: SchemaCtx, mode: Mode, isDrawn: boolean): string {
 export function fitSummary(
   ctx: SchemaCtx,
 ): Extract<PanelExtra, { kind: 'fit-summary' }> | undefined {
-  const config = asPlaced(cardConfig(ctx));
+  const config = asPlaced(cardConfig(ctx), ctx);
   const layouts = summaryLayouts(config);
   const raw = (ctx.rawConfig ?? ctx.config) as unknown as Record<string, unknown>;
   const sidebar = todoSetupOf(config, raw);
   const format = new Intl.NumberFormat(intlLocales(ctx.language));
   // A narrow card may open its layout in another mode. A page of one mode says what that one fits.
   const { place, below } = narrowPlace(raw);
-  const narrow = place && oneMode(ctx.edited) === undefined && asPlaced(cardConfig(ctx, place));
+  const narrow =
+    place && oneMode(ctx.edited) === undefined && asPlaced(cardConfig(ctx, place), ctx);
   const configFor = (view: Types.EffectiveView, width: number): Types.Config =>
     narrow && width < below && viewOf(place) === view ? narrow : config;
   let isBeside = false as boolean;

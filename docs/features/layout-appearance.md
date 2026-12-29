@@ -7,31 +7,69 @@ Nearly all of these can differ [per layout](/features/layouts#per-view-options).
 
 ## 📐 Card Dimensions & Scrolling
 
-`card_height` is the height of the whole card, title and toolbar included. What doesn't fit scrolls inside it, and
+On a tablet, a wall or a computer a card is 10 rows tall unless you give it a height, and on a phone it is as tall as its
+days. `card_height` sets the height of the whole card, title and toolbar included. What doesn't fit scrolls inside it, and
 at its end the scroll goes on to the page. At full size, the page behind stays where it is.
 
 ```yaml
 card_height: 600px
 ```
 
-| Option                    | Type   | Default | Description                                                                        |
-| ------------------------- | ------ | ------- | ---------------------------------------------------------------------------------- |
-| `card_height`             | string | `auto`  | The whole card. `auto` is as tall as its events, and for Month a height of its own |
-| `card_max_height`         | string | `none`  | The most it may grow to                                                            |
-| `height`                  | string | `auto`  | [The days alone](#the-events-area), without title and toolbar                      |
-| `max_height`              | string | `none`  | The most they may grow to                                                          |
-| `additional_card_spacing` | string | `0px`   | More room at the card's top and bottom                                             |
+| Option                    | Type   | Default                      | Description                                                                        |
+| ------------------------- | ------ | ---------------------------- | ---------------------------------------------------------------------------------- |
+| `card_height`             | string | [10 rows](#without-a-height) | The whole card. `auto` is as tall as its events, and for Month a height of its own |
+| `card_max_height`         | string | `none`                       | The most it may grow to                                                            |
+| `height`                  | string | `auto`                       | [The days alone](#the-events-area), without title and toolbar                      |
+| `max_height`              | string | `none`                       | The most they may grow to                                                          |
+| `additional_card_spacing` | string | `0px`                        | More room at the card's top and bottom                                             |
 
 Any CSS length does, such as `600px`, `40rem`, `80dvh` or a `calc()`, and a number alone is pixels. A percentage or
-`fit-content` doesn't, and counts as not written.
+`fit-content` doesn't, and counts as `auto`, or as `none` for a maximum.
 
-- **On a Sections dashboard,** the rows chosen in the dashboard's **Layout** tab win over all of these.
-- **To fill the screen** in a panel view: `card_height: calc(100dvh - var(--header-height, 56px))`.
+- **On a Sections dashboard,** the rows chosen in the dashboard's **Layout** tab win over all of these. Its slider ends at
+  8 rows. For a taller card, set **Card Height**.
 - **In a height, the days [scroll on](#scrolling-on)** past `days_to_show`. Under a maximum alone the card stays as tall as
   those days.
 - **A list that unfolds** has [heights of its own](/features/list-view#compact-expanded-heights).
 
 In the visual editor it is **Card Height**, on **Size & Spacing**.
+
+### Without a Height
+
+A card you gave no height has one height in every layout, so it holds still as you switch:
+
+| Where                             | How tall                                                                         |
+| --------------------------------- | -------------------------------------------------------------------------------- |
+| On a tablet, a wall or a computer | `632px`, which is 10 rows on a Sections dashboard                                |
+| On a phone                        | As tall as its days                                                              |
+| A card that opens in Month        | [Month's own height](/features/month-view#how-tall-the-month-is), on a phone too |
+| In a panel view                   | As tall as the screen                                                            |
+
+**A calendar with few events** leaves part of that empty. To have the card as tall as its days on every screen, choose
+**Fit content** as its **Card Height**, or turn on **Fit height to content** in the dashboard's Layout tab:
+
+```yaml
+card_height: auto
+```
+
+With `scroll: off` the card ends with its days as well.
+
+**On a low screen,** such as a wall display of 1024 × 600 pixels, 10 rows are taller than the screen. 7 rows fit:
+
+```yaml
+grid_options:
+  rows: 7
+```
+
+::: details More About Cards Without a Height
+
+- **A phone** is a screen less than 600 pixels on its shorter side, held upright or on its side, or a window less than
+  600 pixels wide. A narrow card on a tablet is on no phone.
+- **A list that unfolds** is as tall as what it shows, before and after.
+- **A height or a maximum of your own** goes before all this, when it is one for the layout the card opens in.
+- **Cards from before v8** stay as tall as they were. The upgrade says `card_height: auto` for them.
+
+:::
 
 ### A Height per Layout
 
@@ -43,6 +81,9 @@ agenda:
   day_cards:
     card_max_height: 320px
 ```
+
+**On a Sections dashboard,** the card keeps the rows of the layout it opens in. While that layout has 10 rows by itself, a height
+for another layout does nothing there.
 
 ### Height in Day Cards
 
@@ -65,7 +106,8 @@ What scrolls fades out at the edge where there is more.
 
 ## 📜 Scrolling On
 
-Give the card a height, and it fills it with days and scrolls on. Without one, it is as tall as the days you choose.
+A card with a height fills it with days and scrolls on. A new card [has one by itself](#without-a-height), except on a
+phone. One that fits its content is as tall as the days you choose.
 
 ```yaml
 days_to_show: 7
@@ -86,11 +128,13 @@ scroll: 'off'
 
 In the visual editor it is **After These Days**, right under **Days To Show** on **How It Opens**.
 
-- **What counts as a height:** a `card_height`, a `height` for [the events area](#the-events-area), rows chosen in the
-  **Layout** tab of a Sections dashboard, and full size. A maximum doesn't, and a [Column List](/features/column-list) always
-  has one.
-- **‹, › and a swipe** go on from what is in view, so no day is skipped. **Today** comes back.
-- **On a phone** a List ends at the last of its `days_to_show`, and then the page scrolls. ‹ and › lead further.
+- **What counts as a height:** the one a card [has by itself](#without-a-height), a `card_height`, a `height` for
+  [the events area](#the-events-area), rows chosen in the **Layout** tab of a Sections dashboard, and full size. A maximum
+  doesn't, and a [Column List](/features/column-list) always has one.
+- **‹, › and a swipe** go on from what is in view, so no day is skipped. **Today** comes back. A List or a Summary without
+  the toolbar shows a small **Today** button once you have scrolled away.
+- **On a phone** a List ends at the last of its `days_to_show`, and then the page scrolls. ‹ and › lead
+  further. At full size, and in a panel view the card fills, it goes on. A Summary goes on there as anywhere.
 
 It may differ by layout or mode, and the nearest line wins:
 
@@ -104,8 +148,9 @@ agenda:
 ::: details What It Does in Each Layout
 
 - **List, Column List and Summary** go on through the days. With `event_order: latest_first`, `skip_first_events` or a
-  compact limit, the card's or a calendar's, they keep pages, as these count from a page's first day. So does a Summary
-  without the toolbar's [date navigation](/features/header-toolbar#paging-through-dates).
+  compact limit, the card's or a calendar's and however high, they keep pages, as these count from a page's first day. So do a List with
+  [lanes](/features/lanes) and a Column List without the toolbar's
+  [date navigation](/features/header-toolbar#paging-through-dates).
 - **[Month](/features/month-view)**: Weeks go on through the weeks, and the Day List through the days. Full Month turns by month.
 - **[Year](/features/year-view#all-twelve-months-at-once)**: the Planner goes on through the months; `off` shows one year at a
   time. Month Columns and Dates don't use it.

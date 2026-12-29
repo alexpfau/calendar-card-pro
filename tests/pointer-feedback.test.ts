@@ -217,7 +217,7 @@ describe('the rewrite', () => {
       // A one-line entry's tags and avatar giving way to its title (utils/month-line-fit.ts).
       // How the mode button is drawn: its word, a shorter one or a pictogram.
       'data-form',
-      // A Summary with more days the way it is scrolled (rendering/summary-run.ts).
+      // A Summary with more days the way it is scrolled (rendering/days-run.ts).
       'data-goes-on',
       // A month whose weeks scroll (rendering/weeks-run.ts).
       'data-scrolls',

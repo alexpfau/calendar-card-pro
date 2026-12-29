@@ -30,6 +30,9 @@ export function screenCap(toolbar: boolean): string {
   return `min(${UI.MONTH_CARD_HEIGHT[toolbar ? 'toolbar' : 'plain']}, ${SCREEN})`;
 }
 
+/** The screen's height under Home Assistant's header, which a panel view gives its one card. */
+export const PANEL_HEIGHT = 'calc(100svh - var(--header-height, 56px))';
+
 /** What the screen leaves a card, for a view that is as high as it needs up to there. */
 export const SCREEN_ROOM = `calc(${SCREEN})`;
 

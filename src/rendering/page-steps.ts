@@ -3,7 +3,7 @@
  * the page before they turn it, so that no day of it is passed over, and coming back shows its end first
  * (`step-scroll.ts`). It holds wherever such a list ends: with lanes or without, at full size, folded,
  * and where its limits count from a page's first day. Days that scroll on turn by themselves
- * (`summary-run.ts`, `list-run.ts`), and a card as tall as its days turns as it always has.
+ * (`days-run.ts`, `list-run.ts`), and a card as tall as its days turns as it always has.
  */
 
 import { daySlotOn, tapTargetOn } from './activation';

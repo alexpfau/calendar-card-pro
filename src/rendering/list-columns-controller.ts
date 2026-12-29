@@ -16,7 +16,7 @@
  * controller.
  */
 
-import { ColumnsFit, type ColumnsFitHost, PANEL_HEIGHT, columnsSize } from './columns-fit';
+import { ColumnsFit, type ColumnsFitHost, columnsSize } from './columns-fit';
 import type { FadePins } from './edge-fade';
 import { drawnScale, inSizeRound, measureEdges } from './edge-fade';
 import {
@@ -37,7 +37,7 @@ import { asksForToolbar } from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
-import { drawnLength, roomHeight } from '../utils/events-room';
+import { PANEL_HEIGHT, drawnLength, roomHeight } from '../utils/events-room';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Columns from '../utils/list-columns';
@@ -93,6 +93,8 @@ export interface ListColumnsHost extends ColumnsFitHost, ListRunHost {
   wantsNavigation(): boolean;
   /** Goes home as a press on its button does. */
   turnHome(): void;
+  /** Whether the days scroll on one under another (`days-run.ts`), in the place of the list here. */
+  daysRunOn(): boolean;
   loadPage(): void;
 }
 
@@ -229,6 +231,14 @@ export class ListColumnsController {
    */
   get active(): boolean {
     return this._possible && (this._asked || this._switchedOn);
+  }
+
+  /**
+   * Whether the list is drawn here: its columns stand, or have the room to. Days that scroll on one under
+   * another are another's (`days-run.ts`), and never both's.
+   */
+  get columnsStand(): boolean {
+    return this.active && (this.beside || (this._asked && this.fits));
   }
 
   /** Whether two columns have the room, drawn or not (`ColumnsFit`). */
@@ -452,6 +462,10 @@ export class ListColumnsController {
       return;
     }
     this._switchedOn ||= this._asked;
+    if (this._host.daysRunOn()) {
+      this._yield();
+      return;
+    }
     if (!this._fit()) this._settleAll();
     this._stood = this.beside;
     this._pressAgain();
@@ -461,10 +475,21 @@ export class ListColumnsController {
   refit(): void {
     this.look();
     if (!this._possible || !this._host.isConnected()) return;
-    if (!this.active) this._fitting.judge(false);
-    if (!this.active || !this._drawn) return;
+    if (!this.active || this._host.daysRunOn()) {
+      this._fitting.judge(false);
+      return;
+    }
+    if (!this._drawn) return;
     this._passes = 0;
     if (!this._fit()) this._settleAll();
+  }
+
+  /** Lets go of the list while its days are drawn one under another, and hears when columns would fit. */
+  private _yield(): void {
+    if (this._drawn) this.rest(true);
+    this._drawn = this._left = this._kept = this._arrive = this._focus = null;
+    this._stood = false;
+    this._fitting.judge(false);
   }
 
   /** Heard from a resize observer. */

@@ -1271,6 +1271,8 @@ describe('the page registry is consistent with itself', () => {
       'other-starts',
       'other-starts',
       'own-buttons',
+      // Under Card Height, on Size & Spacing.
+      'own-rows',
       'rules',
       // Under Days To Show and After These Days, on How It Opens.
       'scrolls-on',
@@ -1292,6 +1294,9 @@ describe('the page registry is consistent with itself', () => {
     expect([lines?.key, lines?.fields]).toEqual(['heading.full_size_more', []]);
     expect(HEADINGS.find((heading) => heading.extras?.includes('full-size-link'))?.key).toBe(
       'heading.taps',
+    );
+    expect(HEADINGS.find((heading) => heading.extras?.includes('own-rows'))?.fields[0][0]).toBe(
+      'layout:height_mode',
     );
     // A calendar entry's rules, after its own look, which a rule changes for some of its events.
     expect(ENTRY_GROUPS.find((heading) => heading.extras?.includes('rules'))?.key).toBe(

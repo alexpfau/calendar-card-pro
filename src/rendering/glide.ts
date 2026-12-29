@@ -75,7 +75,8 @@ export function notchOf(box: HTMLElement, ev: Event | undefined, axis: Axis = 's
 
 /**
  * Scrolls a box by what a wheel said, where the browser doesn't: WebKit drops a notch in whose frame the
- * card scrolled the box itself.
+ * card scrolled the box itself. What more is said meanwhile it does scroll, so that is counted apart. A
+ * press or a finger ends the wait, as what they lead to has the box somewhere of its own.
  *
  * @param box - The box
  * @param ev - What a hand did
@@ -91,12 +92,30 @@ export function keepNotch(
   const by = notchOf(box, ev, axis);
   const at = box[axis];
   if (by === 0 || typeof requestAnimationFrame !== 'function' || Math.abs(at - last) >= 1) return;
-  let left = NOTCH;
+  let [left, more, seen] = [NOTCH, 0, at];
+  const ends = new AbortController();
+  const { signal } = ends;
+  const listens = { capture: true, passive: true, signal } as const;
+  for (const type of ['pointerdown', 'touchstart', 'keydown']) {
+    window.addEventListener(type, () => ends.abort(), listens);
+  }
+  const heard = (next: Event): void => {
+    if (next === ev) return;
+    more += notchOf(box, next, axis);
+    left = NOTCH;
+  };
+  box.addEventListener('wheel', heard, listens);
   const look = (): void => {
-    if (Math.abs(box[axis] - at) >= 1) return;
-    left -= 1;
-    if (left > 0) requestAnimationFrame(look);
-    else box[axis] = at + by;
+    if (signal.aborted) return;
+    // One that scrolls smoothly is waited for until it stands.
+    left = Math.abs(box[axis] - seen) < 1 ? left - 1 : NOTCH - 1;
+    seen = box[axis];
+    if (left > 0) {
+      requestAnimationFrame(look);
+      return;
+    }
+    ends.abort();
+    if (Math.abs(seen - at - more) < 1.5) box[axis] = seen + by;
   };
   requestAnimationFrame(look);
 }

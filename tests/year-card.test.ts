@@ -119,6 +119,7 @@ async function mount(config: Record<string, unknown> = {}) {
   Object.defineProperty(card, 'offsetWidth', { get: () => widthPx });
   card.setConfig({
     config_version: 8,
+    card_height: 'auto',
     profiles: PROFILES,
     view: 'year',
     toolbar: { show: true, reset: true },
