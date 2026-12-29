@@ -4121,12 +4121,13 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       opacity: 0.6;
     }
 
-    /* The overdue dot, as large as ◧'s and in its ink (--todo-dot-ink), on the avatar's corner. */
+    /* The overdue dot, as large as ◧'s and in its ink (--todo-dot-ink), off the avatar's corner,
+       clear of its line, where nothing is cut out for it (below), and on it where it is. */
     .todo-sb-choice-overdue {
       position: absolute;
       z-index: 1;
-      inset-block-start: -1px;
-      inset-inline-end: -1px;
+      inset-block-start: -4px;
+      inset-inline-end: -4px;
       inline-size: 8px;
       block-size: 8px;
       border-radius: 50%;
@@ -4143,8 +4144,13 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        disc, rather than painted in the card's background as ◧'s are: what is behind shows through,
        so the gap is right on the sidebar's tint, a see-through card and a hovered or pressed avatar
        alike. The dot's middle is 3px in from the avatar's corner on both sides, and the line's box
-       begins a pixel further out. A browser that cannot tell which side the dot is on draws none. */
+       begins a pixel further out. A browser that cannot tell which side the dot is on cuts none. */
     @supports selector(:dir(rtl)) {
+      .todo-sb-choice-overdue {
+        inset-block-start: -1px;
+        inset-inline-end: -1px;
+      }
+
       .todo-sb-choice-late {
         --todo-choice-dot: calc(100% - 3px);
         --todo-choice-line-dot: calc(100% - 4px);
@@ -4178,7 +4184,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     /* Its name and, beside it, its open to-dos, as Today's stand beside Today: smaller, in regular
-       weight and gray. A name with no room is cut short, never the number. */
+       weight and gray. A name with no room is cut short, never the number, whose line takes no height: it can be
+       larger than a name the author made small, and the row stays as high with it as without. */
     .todo-sb-choice-label {
       display: flex;
       align-items: baseline;
@@ -4206,6 +4213,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       flex: none;
       font-size: calc(var(--todo-sb-tab-size) * 0.75);
       font-variant-numeric: tabular-nums;
+      line-height: 0;
     }
 
     @media (hover: hover) {

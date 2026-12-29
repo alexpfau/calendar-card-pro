@@ -116,6 +116,26 @@ export function switcherItems(session: Session, blocks: readonly SidebarBlock[])
 }
 
 /**
+ * The number beside a choice's name, "12+" while its count is open.
+ *
+ * @param item - The choice
+ * @returns The number, or nothing where none is drawn
+ */
+function numberOf({ count, partial }: SwitcherItem): string {
+  return partial ? `${count}+` : count ? `${count}` : '';
+}
+
+/**
+ * What the row's widths follow from: which choices it offers, their names and their numbers.
+ *
+ * @param items - The choices
+ * @returns The words, to compare with another draw's
+ */
+export function switcherWords(items: readonly SwitcherItem[]): string {
+  return items.map((item) => `${item.key} ${item.name} ${numberOf(item)}`).join('\n');
+}
+
+/**
  * The row: All, then each choice, the one shown pressed and the others grayed out; under All every
  * one in its color.
  *
@@ -140,7 +160,7 @@ export function renderSwitcher(
   const language = session.host.language();
   const choice = (item?: SwitcherItem) => {
     const pressed = item === shown;
-    const total = item && `${item.count}${item.partial ? '+' : ''}`;
+    const number = item && numberOf(item);
     const label = item
       ? session.inDirection(
           [
@@ -177,8 +197,8 @@ export function renderSwitcher(
         }${item?.overdue ? html`<span class="todo-sb-choice-overdue"></span>` : nothing}</span
       ><span class="todo-sb-choice-label"
         ><span class="todo-sb-choice-name" dir="auto">${item?.name ?? s.all}</span>${
-          item && (item.count || item.partial)
-            ? html`<span class="todo-sb-choice-count" aria-hidden="true">${total}</span>`
+          number
+            ? html`<span class="todo-sb-choice-count" dir="ltr" aria-hidden="true">${number}</span>`
             : nothing
         }</span
       >

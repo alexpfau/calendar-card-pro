@@ -48,6 +48,7 @@ import {
   renderSwitcher,
   revealPressed,
   switcherItems,
+  switcherWords,
 } from './list-switcher';
 import type { ListModel, Model, RowModel } from './model';
 import { createRowMotion, leaving } from './motion';
@@ -278,8 +279,13 @@ export function createSidebar(
   let revealed: { readonly key: string; readonly config: string | null } | undefined;
   /** Whether a viewer is moving the row, by hand or by wheel. */
   const rowHold = createRowHold();
-  /** Whether an avatar joining or leaving in this draw may bring the pressed one back into view. */
+  /**
+   * Whether an avatar that joins or leaves in this draw, or whose name or number changes, may bring
+   * the pressed one back into view.
+   */
   let follows = false;
+  /** What the row's widths follow from, as last drawn. */
+  let rowWords = '';
   /** The block drawn alone, every to-do in it, or none under All. */
   let alone: SwitcherItem | undefined;
   /**
@@ -288,7 +294,8 @@ export function createSidebar(
    */
   const tiled = () => !!alone?.key.startsWith('profile:');
   /** What the row last brought into view, and the scroller last started at the top for. */
-  let settledRow: { row: Element; key?: string; width: number; count: number } | undefined;
+  let settledRow:
+    { row: Element; key?: string; width: number; count: number; words: string } | undefined;
   /**
    * With the switcher, the place drawn, Today, All or a block, the one the scroller stands at with
    * how far down, and the one before it: a place starts at its top, but a step straight back undoes
@@ -502,8 +509,8 @@ export function createSidebar(
   };
   /**
    * Keeps the List Switcher's row in step: its pressed avatar in view once it changes or the row's
-   * width does, and as another joins or leaves, where it was in view and nobody moves the row; its
-   * fades with it, and the to-dos where the place shown was left.
+   * width does, and as another joins or leaves or a name or number grows, where it was in view and
+   * nobody moves the row; its fades with it, and the to-dos where the place shown was left.
    *
    * @param surface - The sidebar
    */
@@ -515,13 +522,17 @@ export function createSidebar(
         key: alone?.key,
         width: row.clientWidth,
         count: row.childElementCount,
+        words: rowWords,
       };
       const was = settledRow;
       // Never from under the keyboard: a second press on an avatar shows All, and focus stays there.
-      const kept = modality.keyboard && row.contains(deepActive());
+      const at = modality.keyboard ? deepActive() : null;
+      const kept = row.contains(at) && at?.getAttribute('aria-pressed') !== 'true';
       const reveals =
         was?.row !== row ||
-        (was.count === now.count ? was.key !== now.key || was.width !== now.width : follows);
+        (was.count !== now.count
+          ? follows
+          : was.key !== now.key || was.width !== now.width || (was.words !== now.words && follows));
       if (reveals && !kept) {
         revealPressed(row);
         rowHold.placed(row);
@@ -2587,9 +2598,11 @@ export function createSidebar(
       }
       // Read while the row still stands as it was drawn before.
       const row = root()?.querySelector<HTMLElement>('.todo-sb-switcher');
-      if (row && row.childElementCount !== items.length + 1) {
+      const words = switcherWords(items);
+      if (row && (words !== rowWords || row.childElementCount !== items.length + 1)) {
         follows = !rowHold.held(row) && pressedInView(row);
       }
+      rowWords = words;
       place = session.todos().sidebar_list_switcher
         ? mode === 'today'
           ? 'today'
