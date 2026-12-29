@@ -55,6 +55,7 @@ todos:
 - **Labels When You Split a Calendar** - **Split This Calendar** gives, say, a calendar's all-day events a look of their own. For each part's label, you now have the same choices as on a calendar's own page, such as picking an icon or a person.
 - **Calendar or List?** - When a calendar and a to-do list are both called Anna, the suggestions under **Add** now say **Add calendar: Anna** and **Add to-do list: Anna**. Both used to say **Add Anna**.
 - **Point at a Part, in a Stack Too** - **Pick From Preview** lets you press a part of the card in the preview to open its settings. It now also works if your card is inside a Home Assistant stack, grid or conditional card. See [Pick From Preview](https://calendar-card-pro.alexpfau.com/features/editor#pick-from-preview)
+- **More of the Editor in Spanish & Basque** - Five more texts each, such as the names of the grays in the row of colors and the explanation of **Second Calendar**. (Thanks @jokinzengotita, #1811, #1812)
 
 ## ⚠️ Changes to Existing Cards
 
