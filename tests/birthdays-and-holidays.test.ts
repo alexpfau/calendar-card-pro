@@ -254,14 +254,14 @@ describe('the Birthdays & Holidays card behaves as its page describes', () => {
     expect(datedMonths(card)).toEqual([]);
     // The first month has no rule of its own; the toolbar right above names it.
     expect(text(shadow(card).querySelector('.toolbar-month-button'))).toContain('June');
-    // Controls. Without the toolbar the first month's rule heads the list and names it, and so it
-    // does when the toolbar names the page's first day's month, June, above days of July. (Days that
-    // scroll on have the toolbar name the month of the first one in view instead.)
+    // Without the toolbar neither has it one, as it is the current month.
     expect(rules(await mountStory(dropOption(CARD, 'toolbar'), SEASON))).toEqual([
-      'Jun 2026',
       'Jul 2026',
       'Aug 2026',
     ]);
+    // Control. It heads the list and names it when the toolbar names the page's first day's month,
+    // June, above days of July. (Days that scroll on have the toolbar name the month of the first one
+    // in view instead.)
     // A toolbar left with no control is not drawn, and has no month heading either.
     const bare = await mountStory(
       withOptions(CARD, {
@@ -270,7 +270,7 @@ describe('the Birthdays & Holidays card behaves as its page describes', () => {
       SEASON,
     );
     expect(shadow(bare).querySelector('.toolbar-month')).toBeNull();
-    expect(rules(bare)).toEqual(['Jun 2026', 'Jul 2026', 'Aug 2026']);
+    expect(rules(bare)).toEqual(['Jul 2026', 'Aug 2026']);
     const july = await mountStory(
       withOptions(CARD, { start_date: '2026-06-30', card_height: 'auto' }),
       SEASON,

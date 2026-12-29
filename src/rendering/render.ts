@@ -34,7 +34,6 @@ import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
 import * as ColorMix from '../utils/color-mix';
 import { getCalendarDayDiff } from '../utils/dates';
-import { isTallAsDays } from '../utils/default-height';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Links from '../utils/links';
@@ -2128,12 +2127,8 @@ export function listDayLead(
   let separator: TemplateResult | typeof nothing = nothing;
   let rules = false;
 
-  // The first day has no rule above it, and says its month all the same where nothing else does, so
-  // every block of days sits under its own month's name: not where the toolbar's heading right above
-  // names it, and without a heading only on a rule of its author's, or where the dates don't say it
-  // themselves. Nor then in a List that its author has be as tall as its days, which one more line
-  // would make taller: the month went from its dates by hand. A Summary's leave it out by default, so
-  // there the name stays.
+  // The first day has no name above it: its month is the current one, or the toolbar's heading or the
+  // dates say which. Only where none of that is so, as from a start date in March, it stands there too.
   const names: TemplateResult[] = [];
   const opens = isFirstWeek || top;
   const isQuiet = ViewConfig.hasQuietMonths(config);
@@ -2141,11 +2136,8 @@ export function listDayLead(
     config.month_separator_label === true &&
     (isNewMonth ||
       (isFirstWeek &&
-        (headingMonth
-          ? !namesMonthOf(headingMonth, day.timestamp)
-          : (!isQuiet && !ViewConfig.isZeroLength(config.month_separator_width)) ||
-            (!config.show_month &&
-              (ViewConfig.summaryLines(config) !== undefined || !isTallAsDays(config))))));
+        (headingMonth || !config.show_month) &&
+        !namesMonthOf(headingMonth ?? new Date(), day.timestamp)));
   const dates = isNewWeek && ViewConfig.namesWeeks(config, 'list');
   const color =
     config.month_separator_label_color || ViewConfig.MONTH_MARK.month_separator_label_color;

@@ -31,12 +31,15 @@ function eventsOn(dates: string[]): Types.CalendarEventData[] {
   }));
 }
 
-/** Into July on a Wednesday: with week numbers on, the month rule is the plain one. */
+/**
+ * Into July on a Wednesday: with week numbers on, the month rule is the plain one. June is the frozen
+ * today's month, which the first day has no name for.
+ */
 const MID_WEEK = eventsOn(['2026-06-29', '2026-06-30', '2026-07-01', '2026-07-02']);
 
 /**
  * Into February on a Monday: with ISO week numbers on, the month rule is the week row's. After
- * the frozen today, so no day of it is past.
+ * the frozen today, so no day of it is past, and its first month is another, which is named.
  */
 const WEEK_START = eventsOn(['2027-01-30', '2027-01-31', '2027-02-01', '2027-02-02']);
 
@@ -163,8 +166,7 @@ describe('the month rule names its month', () => {
     const container = render({ ...RULES, month_separator_label: true });
     const rule = [...container.querySelectorAll<HTMLElement>('.month-separator')].pop()!;
 
-    // June's is the first month's, above the list (below).
-    expect(labels(container)).toEqual(['Jun 2026', 'Jul 2026']);
+    expect(labels(container)).toEqual(['Jul 2026']);
     expect([...rule.children].map((child) => child.className)).toEqual([
       'month-separator-label',
       'month-separator-line',
@@ -180,21 +182,24 @@ describe('the month rule names its month', () => {
     expect(rule.style.marginTop).not.toBe('');
   });
 
-  it('names the first month above the list, on a rule with no space above it', () => {
-    // Without it the first days sat under no name of their own: a list whose first days with
-    // events are in the next month read under the month of the page's first day.
-    const container = render({ ...RULES, month_separator_label: true });
-    const first = container.querySelector<HTMLElement>('.month-separator')!;
-    const boundary = [...container.querySelectorAll<HTMLElement>('.month-separator')].pop()!;
+  it('names a first month other than today’s above the list, on a rule with no space above it', () => {
+    // The first days with events can be in another month than today, which nothing else says.
+    const container = render({ ...RULES, month_separator_label: true }, WEEK_START);
+    const [first, boundary] = container.querySelectorAll<HTMLElement>('.month-separator');
 
     expect(first.classList.contains('month-separator-labeled')).toBe(true);
-    expect(first.querySelector('.month-separator-label')?.textContent).toBe('Jun 2026');
+    expect(first.querySelector('.month-separator-label')?.textContent).toBe('Jan 2027');
     expect(property(first, '--separator-border-width')).toBe('5px');
     expect(first.style.marginTop).toBe('0px');
     expect(first.style.marginBottom).toBe(boundary.style.marginBottom);
-    // The control: the first day still opens with no rule while the label is off.
-    expect(labels(render(RULES))).toEqual([]);
-    expect(render(RULES).querySelectorAll('.month-separator')).toHaveLength(1);
+    // The current month has no name there, whatever line its author wrote, and so no rule either.
+    const now = render({ ...RULES, month_separator_label: true });
+    expect(now.querySelectorAll('.month-separator')).toHaveLength(1);
+    expect(now.querySelector('.month-separator')!.previousElementSibling).not.toBeNull();
+    // The same month of another year is not the current one.
+    const next = eventsOn(['2027-06-20', '2027-06-21']);
+    expect(labels(render({ ...RULES, month_separator_label: true }, next))).toEqual(['Jun 2027']);
+    expect(labels(render(RULES, WEEK_START))).toEqual([]);
   });
 
   it('names the first month on every path into the first day', () => {
@@ -326,7 +331,7 @@ describe('the month rule names its month', () => {
   it('uses the plain rule at a mid-week month even with week numbers on', () => {
     const container = render({ ...RULES, show_week_numbers: 'iso', month_separator_label: true });
 
-    expect(labels(container)).toEqual(['Jun 2026', 'Jul 2026']);
+    expect(labels(container)).toEqual(['Jul 2026']);
     expect(container.querySelector('.month-separator .month-separator-label')?.textContent).toBe(
       'Jul 2026',
     );
@@ -341,20 +346,20 @@ describe('the month rule names its month', () => {
         month_separator_width: width,
         month_separator_label: true,
       });
-      expect(labels(container), width).toEqual(['Jun 2026', 'Jul 2026']);
+      expect(labels(container), width).toEqual(['Jul 2026']);
       expect(container.querySelector('.month-separator-line'), width).toBeNull();
-      const [first, second] = container.querySelectorAll<HTMLElement>('.month-separator');
-      const [, ruled] = on.querySelectorAll<HTMLElement>('.month-separator');
-      expect(first.style.marginTop, width).toBe('0px');
-      expect(second.style.marginTop, width).toBe(ruled.style.marginTop);
-      expect(second.style.marginBottom, width).toBe(ruled.style.marginBottom);
+      const [bare, ruled] = [container, on].map((each) =>
+        each.querySelector<HTMLElement>('.month-separator')!,
+      );
+      expect(bare.style.marginTop, width).toBe(ruled.style.marginTop);
+      expect(bare.style.marginBottom, width).toBe(ruled.style.marginBottom);
     }
   });
 
   it('is on unless it is turned off, and draws no line by itself', () => {
     const rest = { show_month: false, start_date: '2026-06-29' };
     const container = render(rest);
-    expect(labels(container)).toEqual(['Jun 2026', 'Jul 2026']);
+    expect(labels(container)).toEqual(['Jul 2026']);
     expect(container.querySelector('.month-separator-line')).toBeNull();
     expect(
       render({ ...rest, month_separator_label: false }).querySelector('.month-separator'),
@@ -363,8 +368,16 @@ describe('the month rule names its month', () => {
 
   it('leaves the first day alone where its date says the month and no heading says another', () => {
     const plain = { month_separator_label: true, start_date: '2026-06-29' };
-    expect(labels(render({ ...plain, show_month: true }))).toEqual(['Jul 2026']);
-    expect(labels(render({ ...plain, show_month: false }))).toEqual(['Jun 2026', 'Jul 2026']);
+    // Nor in the current month, whatever the dates say.
+    for (const show_month of [true, false]) {
+      expect(labels(render({ ...plain, show_month }))).toEqual(['Jul 2026']);
+    }
+    const later = { month_separator_label: true };
+    expect(labels(render({ ...later, show_month: true }, WEEK_START))).toEqual(['Feb 2027']);
+    expect(labels(render({ ...later, show_month: false }, WEEK_START))).toEqual([
+      'Jan 2027',
+      'Feb 2027',
+    ]);
     // Under a toolbar that names May, June is news.
     const may = new Date(2026, 4, 1);
     expect(
@@ -414,22 +427,21 @@ describe('the month rule names its month', () => {
     expect(
       labelsWith({ month_separator_label: true, list: { month_separator_label: false } }),
     ).toEqual([]);
-    expect(labelsWith({ list: { month_separator_label: true } })).toEqual(['Jun 2026', 'Jul 2026']);
+    expect(labelsWith({ list: { month_separator_label: true } })).toEqual(['Jul 2026']);
   });
 
   it('draws the label whether the dates show their month or not, on both paths', () => {
     for (const showMonth of [false, true]) {
       const on = { ...RULES, show_month: showMonth, month_separator_label: true };
-      expect(labels(render(on)), `plain ${showMonth}`).toEqual(['Jun 2026', 'Jul 2026']);
+      expect(labels(render(on)), `plain ${showMonth}`).toEqual(['Jul 2026']);
       expect(
         labels(render({ ...on, show_week_numbers: 'iso' }, WEEK_START)),
         `week row ${showMonth}`,
-      ).toEqual(['Jan 2027', 'Feb 2027']);
+      ).toEqual(showMonth ? ['Feb 2027'] : ['Jan 2027', 'Feb 2027']);
     }
   });
 
   it("writes the month in the card's language, on both paths", () => {
-    const june = new Date(2026, 5, 1);
     const july = new Date(2026, 6, 1);
     const january = new Date(2027, 0, 1);
     const february = new Date(2027, 1, 1);
@@ -442,7 +454,7 @@ describe('the month rule names its month', () => {
         language,
       );
       const row = render(WEEKS, WEEK_START, 'list', null, language);
-      expect(labels(plain), language).toEqual([monthOf(june, language), monthOf(july, language)]);
+      expect(labels(plain), language).toEqual([monthOf(july, language)]);
       expect(labels(row), language).toEqual([
         monthOf(january, language),
         monthOf(february, language),
@@ -461,7 +473,6 @@ describe('the month rule names its month', () => {
   it('names the month where the language would count it, on both paths', () => {
     // Which language abbreviates a month to its number is CLDR's to say and can change between
     // runtimes, so the language is found in the runtime's own data rather than named here.
-    const june = new Date(2026, 5, 1);
     const july = new Date(2026, 6, 1);
     const january = new Date(2027, 0, 1);
     const february = new Date(2027, 1, 1);
@@ -470,7 +481,7 @@ describe('the month rule names its month', () => {
         .formatToParts(date)
         .some((part) => part.type === 'month' && /\p{L}/u.test(part.value));
     const numeric = CARD_LANGUAGES.filter((language) =>
-      [june, july, january, february].every(
+      [july, january, february].every(
         (date) => !named(language, date, 'short') && named(language, date, 'long'),
       ),
     );
@@ -481,7 +492,7 @@ describe('the month rule names its month', () => {
       expect(
         labels(render({ ...RULES, month_separator_label: true }, MID_WEEK, 'list', null, language)),
         language,
-      ).toEqual([monthOf(june, language), monthOf(july, language)]);
+      ).toEqual([monthOf(july, language)]);
       expect(labels(render(WEEKS, WEEK_START, 'list', null, language)), language).toEqual([
         monthOf(january, language),
         monthOf(february, language),
@@ -498,24 +509,19 @@ describe('the month rule names its month', () => {
 
     // An English card on a right-to-left dashboard, and a Hebrew card on a left-to-right one,
     // each on both paths: marked in the card language's own direction.
-    expect(labels(render(on, MID_WEEK, 'list', dashboard('he')))).toEqual(
-      marked(LRM, 'Jun 2026', 'Jul 2026'),
-    );
+    expect(labels(render(on, MID_WEEK, 'list', dashboard('he')))).toEqual(marked(LRM, 'Jul 2026'));
     expect(labels(render(weeks, WEEK_START, 'list', dashboard('he')))).toEqual(
       marked(LRM, 'Jan 2027', 'Feb 2027'),
     );
     expect(labels(render(on, MID_WEEK, 'list', dashboard('en'), 'he'))).toEqual(
-      marked(RLM, hebrew(2026, 5), hebrew(2026, 6)),
+      marked(RLM, hebrew(2026, 6)),
     );
     expect(labels(render(weeks, WEEK_START, 'list', dashboard('en'), 'he'))).toEqual(
       marked(RLM, hebrew(2027, 0), hebrew(2027, 1)),
     );
     // The controls: where the two directions agree, nothing is added.
-    expect(labels(render(on, MID_WEEK, 'list', dashboard('en')))).toEqual(['Jun 2026', 'Jul 2026']);
-    expect(labels(render(on, MID_WEEK, 'list', dashboard('he'), 'he'))).toEqual([
-      hebrew(2026, 5),
-      hebrew(2026, 6),
-    ]);
+    expect(labels(render(on, MID_WEEK, 'list', dashboard('en')))).toEqual(['Jul 2026']);
+    expect(labels(render(on, MID_WEEK, 'list', dashboard('he'), 'he'))).toEqual([hebrew(2026, 6)]);
   });
 });
 
