@@ -499,12 +499,30 @@ function imagesReady(summary: HTMLElement): boolean {
   );
 }
 
+/** A label of words, which wraps where it is left to shrink. */
+const WORD_LABEL = '.calendar-label:not(.label-emoji)';
+
+/**
+ * What a to-do's title has to spare, in px, before its line changes: this much more room before it
+ * leaves the line below again, and this much less before a label kept whole gives way. A title that
+ * moves measures a few millionths of a pixel off, so an exact limit would answer both ways at one
+ * width.
+ */
+const TODO_RETURNS = 4;
+const TODO_HOLDS = 0.5;
+
 /**
  * Keeps a complete scrolling label run at natural width only when useful title text fits.
  *
  * WebKit may shrink even a short label to its automatically hyphenated min-content
  * width. Test the natural run as one batch, then leave longer runs on their existing
  * wrapping path. Native flex layout accounts for every label, gap, and authored unit.
+ *
+ * A to-do's title on a calendar day (`todos/row.ts`) is fitted here as an event's is, the parts
+ * of its list's label inside an element without a box. An avatar, a priority and faces can stand
+ * beside it as well, none of which gives way, so where even its shrunken label leaves it no
+ * useful start it is marked `data-scroll-below`, and takes a line of its own under them, as in a
+ * narrow Grid block.
  */
 export function reserveScrollingLabelWidths(titles: Iterable<HTMLElement>): void {
   const targets = Array.from(titles).flatMap((title) => {
@@ -518,67 +536,95 @@ export function reserveScrollingLabelWidths(titles: Iterable<HTMLElement>): void
     ) {
       return [];
     }
-    const labels = Array.from(summary.children).filter((label) => label !== title);
-    if (!labels.some((label) => label.matches('.calendar-label:not(.label-emoji)'))) {
+    const labels = Array.from(summary.children).flatMap((label) =>
+      label === title ? [] : label.matches('.todo-label') ? Array.from(label.children) : [label],
+    );
+    const todo = title.matches('.todo-title-text');
+    const reserved = summary.hasAttribute('data-scroll-labels');
+    const spare = !todo
+      ? 0
+      : summary.hasAttribute('data-scroll-below')
+        ? TODO_RETURNS
+        : reserved
+          ? -TODO_HOLDS
+          : 0;
+    if (todo) summary.removeAttribute('data-scroll-below');
+    // A priority goes below with its title, so on its own it leaves nothing for a line above.
+    const fits = (label: Element) =>
+      todo ? !label.matches('.todo-priority') : label.matches(WORD_LABEL);
+    if (!labels.some(fits)) {
       summary.removeAttribute('data-scroll-labels');
       return [];
     }
-    return [{ title, summary, labels, reserved: summary.hasAttribute('data-scroll-labels') }];
+    return [{ title, summary, labels, todo, spare, reserved }];
   });
   if (!targets.length) return;
 
   const canvas = targets[0].title.ownerDocument.createElement('canvas').getContext('2d');
+  /** Whether the labels fit and leave the title a useful start; undefined while unmeasurable. */
+  const leavesTitle = ({ title, summary, labels, todo, spare }: (typeof targets)[number]) => {
+    const style = getComputedStyle(summary);
+    const borderBox =
+      px(style.width) +
+      (style.boxSizing === 'border-box'
+        ? 0
+        : px(style.paddingLeft) +
+          px(style.paddingRight) +
+          px(style.borderLeftWidth) +
+          px(style.borderRightWidth));
+    const bounds = summary.getBoundingClientRect();
+    const scale = borderBox > 0 ? bounds.width / borderBox : 0;
+    const left = bounds.left + (px(style.borderLeftWidth) + px(style.paddingLeft)) * scale;
+    const right = bounds.right - (px(style.borderRightWidth) + px(style.paddingRight)) * scale;
+    const titleBox = title.getBoundingClientRect();
+    const viewportStyle = getComputedStyle(title);
+    const runs = textRuns(title);
+    const first = runs[0];
+    const titleStyle = getComputedStyle(first?.node.parentElement ?? title);
+    if (canvas) canvas.font = titleStyle.font || `${titleStyle.fontSize} ${titleStyle.fontFamily}`;
+    const ellipsis = canvas
+      ? (canvas.measureText('\u2026').width + px(titleStyle.letterSpacing)) * scale
+      : Infinity;
+    const titleInsets =
+      (px(viewportStyle.paddingLeft) +
+        px(viewportStyle.paddingRight) +
+        px(viewportStyle.borderLeftWidth) +
+        px(viewportStyle.borderRightWidth)) *
+      scale;
+    const labelsFit = labels.every((label) => {
+      const rect = label.getBoundingClientRect();
+      return rect.width > 0 && rect.left >= left - PRECISION && rect.right <= right + PRECISION;
+    });
+    if (!(scale > 0) || !imagesReady(summary)) return undefined;
+    // A to-do's title is as wide as its words, so the room it leaves beside it is its own too.
+    const line = [titleBox, ...labels.map((label) => label.getBoundingClientRect())];
+    const free = todo
+      ? PRECISION +
+        right -
+        left -
+        Math.max(...line.map((rect) => rect.right)) +
+        Math.min(...line.map((rect) => rect.left))
+      : 0;
+    return (
+      labelsFit &&
+      gridTitleHasUsefulWidth(
+        titleBox.width - titleInsets + Math.max(0, free) - spare * scale,
+        runsWidth(runs),
+        prefixWidth(runs),
+        ellipsis,
+      )
+    );
+  };
+
   const reserved = new Set<HTMLElement>();
+  const crowded: typeof targets = [];
   let measured = false;
   for (const { summary } of targets) summary.setAttribute('data-scroll-labels', '');
   try {
-    for (const { title, summary, labels } of targets) {
-      const style = getComputedStyle(summary);
-      const borderBox =
-        px(style.width) +
-        (style.boxSizing === 'border-box'
-          ? 0
-          : px(style.paddingLeft) +
-            px(style.paddingRight) +
-            px(style.borderLeftWidth) +
-            px(style.borderRightWidth));
-      const bounds = summary.getBoundingClientRect();
-      const scale = borderBox > 0 ? bounds.width / borderBox : 0;
-      const left = bounds.left + (px(style.borderLeftWidth) + px(style.paddingLeft)) * scale;
-      const right = bounds.right - (px(style.borderRightWidth) + px(style.paddingRight)) * scale;
-      const titleBox = title.getBoundingClientRect();
-      const viewportStyle = getComputedStyle(title);
-      const runs = textRuns(title);
-      const first = runs[0];
-      const titleStyle = getComputedStyle(first?.node.parentElement ?? title);
-      if (canvas)
-        canvas.font = titleStyle.font || `${titleStyle.fontSize} ${titleStyle.fontFamily}`;
-      const ellipsis = canvas
-        ? (canvas.measureText('\u2026').width + px(titleStyle.letterSpacing)) * scale
-        : Infinity;
-      const titleInsets =
-        (px(viewportStyle.paddingLeft) +
-          px(viewportStyle.paddingRight) +
-          px(viewportStyle.borderLeftWidth) +
-          px(viewportStyle.borderRightWidth)) *
-        scale;
-      const labelsFit = labels.every((label) => {
-        const rect = label.getBoundingClientRect();
-        return rect.width > 0 && rect.left >= left - PRECISION && rect.right <= right + PRECISION;
-      });
-      if (
-        scale > 0 &&
-        labelsFit &&
-        imagesReady(summary) &&
-        gridTitleHasUsefulWidth(
-          titleBox.width - titleInsets,
-          runsWidth(runs),
-          prefixWidth(runs),
-          ellipsis,
-        )
-      ) {
-        reserved.add(summary);
-      }
+    for (const target of targets) {
+      const leaves = leavesTitle(target);
+      if (leaves) reserved.add(target.summary);
+      else if (target.todo && leaves === false) crowded.push(target);
     }
     measured = true;
   } finally {
@@ -589,6 +635,8 @@ export function reserveScrollingLabelWidths(titles: Iterable<HTMLElement>): void
       );
     }
   }
+  const below = crowded.filter((target) => leavesTitle(target) === false);
+  for (const { summary } of below) summary.setAttribute('data-scroll-below', '');
 }
 
 function blockScale(block: HTMLElement): number {

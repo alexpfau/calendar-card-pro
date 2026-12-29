@@ -26,9 +26,10 @@ export const resetSize = (): void => void Object.assign(size, SIZE);
 const rect = (top: number, height: number, width = 0): DOMRect =>
   ({ top, bottom: top + height, left: 0, right: width, x: 0, y: top, width, height }) as DOMRect;
 
-/** An item's height: the number its title ends with, or 50px. */
+/** An item's height: the number its title ends with, or 50px, and 40px for a title below its label. */
 const heightOf = (row: Element): number =>
-  Number(row.querySelector('.event-title')?.textContent?.match(/@(\d+)/)?.[1] ?? 50);
+  Number(row.querySelector('.event-title')?.textContent?.match(/@(\d+)/)?.[1] ?? 50) +
+  (row.querySelector('[data-scroll-below]') ? 40 : 0);
 
 const isRow = (row: Element) => !row.classList.contains('event-gap-row');
 export const rowsIn = (within: Element) => [...within.querySelectorAll('tr')].filter(isRow);

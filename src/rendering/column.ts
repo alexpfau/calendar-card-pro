@@ -559,6 +559,7 @@ function renderColumnLaneCells(
             ? todos.rows('column', day.todos, {
                 events,
                 showLabels: config.show_labels !== false,
+                scrolls: Boolean(config.scroll_long_titles),
                 scaled: TextScale.scalerFor(config),
                 event,
                 lane: lane?.head.key ?? '',
@@ -698,6 +699,7 @@ function renderDayColumn(
               ? leaves.rows('column', day.todos, {
                   events: day.events,
                   showLabels: config.show_labels !== false,
+                  scrolls: Boolean(config.scroll_long_titles),
                   scaled: TextScale.scalerFor(config),
                   event: (index, at, rows, run) =>
                     renderColumnEvent(

@@ -906,6 +906,7 @@ export function createCalendar(
     time?: CalendarDay['time'],
     people?: RowPeople,
     avatar?: unknown,
+    scrolls?: boolean,
   ) =>
     rowTemplate(day.session, todo.list, todo.row, meta(day.session, todo, time), {
       press: (ev) => press(day.session, ev, todo.row),
@@ -917,6 +918,7 @@ export function createCalendar(
       avatar,
       calendarRow: true,
       people,
+      scrolls,
     });
 
   /**
@@ -1057,7 +1059,7 @@ export function createCalendar(
           ? listAvatar(day.session, item.todo.list.id, { lane: rows.lane })
           : undefined;
         const people = dayPeople(day.session, item.todo, !!rows.lane);
-        const content = html`${todoContent(day, item.todo, prefix, inPanel, label, time, people, avatar)}${at === firstTodo ? edit : nothing}`;
+        const content = html`${todoContent(day, item.todo, prefix, inPanel, label, time, people, avatar, rows.scrolls)}${at === firstTodo ? edit : nothing}`;
         const classes = {
           event: layout !== 'column',
           'todo-cal': true,
@@ -1065,6 +1067,7 @@ export function createCalendar(
           'todo-target': true,
           [`todo-cell-${item.kind}`]: true,
           'todo-time-beside': !!time?.beside,
+          'todo-scrolls': rows.scrolls,
           'event-first': at === 0,
           'event-last': at === count - 1,
           // The day's last item, where the day line ends (`styles.ts` › "The day line").

@@ -3023,6 +3023,7 @@ export function renderMonthDayRows(
         ? leaves.rows('day-rows', todos, {
             events,
             showLabels: rows.show_labels !== false,
+            scrolls: Boolean(rows.scroll_long_titles),
             scaled: TextScale.scalerFor(rows),
             event: eventRow,
             gap,

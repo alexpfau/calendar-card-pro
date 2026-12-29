@@ -286,6 +286,8 @@ describe('the rewrite', () => {
       'data-probe',
       // Full size drawn edge to edge, as on a phone (`overlay: { size: screen }`).
       'data-screen',
+      // A to-do's title on a line under its label, avatar and faces (utils/grid-title-fit.ts).
+      'data-scroll-below',
       'data-scroll-labels',
       // A list something of which has scrolled under the day's name over it (edge-fade.ts).
       'data-scrolled-under',

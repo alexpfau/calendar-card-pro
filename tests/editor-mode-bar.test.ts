@@ -374,7 +374,9 @@ describe('a part picked while one mode is edited', () => {
     const editor = await on(card({ full_month: { event_font_size: '20px' } }), GAP, 'weeks');
     expect(await pick(editor, '.event', false, 'full_month')).toBe('all');
     await press(editor, focus('mode:weeks'));
-    expect(await pick(editor, '.event-title', false, 'full_month')).toBe('full_month');
+    expect(await pick(editor, '.event-title:not(.todo-title-text)', false, 'full_month')).toBe(
+      'full_month',
+    );
   });
 
   it.each<[string, string, boolean, string, string]>([

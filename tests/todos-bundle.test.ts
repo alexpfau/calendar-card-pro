@@ -328,6 +328,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   261: ['e9e0024d67060122'],
   // Grid's "+N more" can count events that are over, with no row kept for it (backlog item 1035).
   262: ['a366e165ba238dc0'],
+  // Whether a day's titles scroll, by the configuration its event rows are drawn with (1038).
+  263: ['a4e6cc4e79e97c6a'],
 };
 
 describe('the kit version', () => {

@@ -31,6 +31,12 @@ export interface TodoRows {
   /** Whether the layout drawing these rows shows calendar and list labels. */
   readonly showLabels: boolean;
   /**
+   * Whether it keeps its titles to one line and scrolls the long ones (`scroll_long_titles`), by the
+   * configuration the event rows are drawn with: a Month that gives way to its Day List draws both
+   * by the Day List's.
+   */
+  readonly scrolls: boolean;
+  /**
    * What a list's to-do here writes on its element at its scale (`ListModel.scale`), as an event of
    * the linked calendar drawn here writes (`TextScale.scalerFor` over this layout's configuration):
    * nothing at 1 (backlog item 680).

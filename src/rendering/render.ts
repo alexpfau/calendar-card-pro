@@ -1278,6 +1278,7 @@ export function renderDay(
             ? leaves.rows('list', day.todos, {
                 events: day.events,
                 showLabels: config.show_labels !== false,
+                scrolls: Boolean(config.scroll_long_titles),
                 scaled: TextScale.scalerFor(config),
                 event: eventRow,
                 date: dateCell,
@@ -1732,6 +1733,7 @@ function renderListLaneCell(
                 ? todos.rows('list', day.todos, {
                     events,
                     showLabels: config.show_labels !== false,
+                    scrolls: Boolean(config.scroll_long_titles),
                     scaled: TextScale.scalerFor(config),
                     event: row,
                     gap: eventGap,
@@ -1813,6 +1815,7 @@ function renderListLaneAcross(
             ? leaves.rows('list', day.todos, {
                 events,
                 showLabels: config.show_labels !== false,
+                scrolls: Boolean(config.scroll_long_titles),
                 scaled: TextScale.scalerFor(config),
                 event: spaced,
                 gap,

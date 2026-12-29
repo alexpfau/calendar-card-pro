@@ -190,7 +190,8 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
   ],
   ['.summary-more, .summary-cell', { page: 'size_spacing', heading: 'heading_card_size' }],
   // A title in the Wide Month's days, a line's or a bar's, opens the size its days draw titles at;
-  // any other title, a row's in the Day List among them, the size every row's title takes.
+  // any other title, a row's in the Day List among them, the size every row's title takes. A to-do's
+  // scrolling title is drawn as an event's (`todos/row.ts`) and stays part of its row, its list's.
   [
     '.month-line-title, .month-bar .grid-banner-title',
     {
@@ -201,7 +202,7 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
     },
   ],
   [
-    '.event-title, .grid-banner-title',
+    '.event-title:not(.todo-title-text), .grid-banner-title',
     { page: 'events', heading: 'heading_title', field: 'events:event_font_size' },
   ],
   // Time left opens its own part, as the countdown beside it does not: Countdown & Progress holds
