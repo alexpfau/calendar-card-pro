@@ -878,6 +878,73 @@ describe('a phone', () => {
     }
   });
 
+  it.each(['list', 'summary'])(
+    'has no more days than fill it once those it opens with are taller, unless somebody moved: %s',
+    async (mode) => {
+      widen(390);
+      if (mode === 'summary') size.row = 0;
+      const grow = async (card: Card, height: number) => {
+        if (mode === 'list') many = () => height / 50;
+        else for (const day of drawn(card)) size.tall.set(day, height - size.day);
+        await card.refreshEvents();
+        await settle(card, 60);
+      };
+      const open = async () => {
+        many = () => 1;
+        size.tall = new Map();
+        const card = await mount({ days_to_show: 1, agenda: { mode } });
+        await come(card);
+        return card;
+      };
+      // As where one calendar answered before the others, whose events come on the same days.
+      const card = await open();
+      expect(drawn(card).length).toBeGreaterThanOrEqual(8);
+      await grow(card, 150);
+      expect(drawn(card)).toEqual(['2026-06-17', '2026-06-18', '2026-06-19']);
+      const read = await open();
+      await scroll(read, 60);
+      const days = drawn(read);
+      await grow(read, 150);
+      expect(drawn(read)).toEqual(days);
+    },
+  );
+
+  it.each([2, 3])(
+    'shows every day on the way back that it came by, %i turns out',
+    async (turns) => {
+      widen(390);
+      const card = await mount({ days_to_show: 1 });
+      await come(card);
+      // Somebody was there as the days became taller, so more are drawn than it takes to fill the card.
+      await scroll(card, 60);
+      await scroll(card, -60);
+      many = () => 3;
+      await card.refreshEvents();
+      await settle(card, 60);
+      expect(drawn(card)).toHaveLength(8);
+      const seen = [inView(card)];
+      const pages = [drawn(card)[0]];
+      while (new Set(pages).size < turns) {
+        await turn(card, 2);
+        seen.push(inView(card));
+        pages.push(drawn(card)[0]);
+      }
+      expect(seen.length).toBeGreaterThan(turns);
+      const back = [inView(card)];
+      for (let press = 1; press < seen.length; press += 1) {
+        await turn(card, 0);
+        back.unshift(inView(card));
+      }
+      expect(back).toEqual(seen);
+      // A card of another height then goes by its own days again.
+      await turn(card, 1);
+      size.area = 300;
+      card.requestUpdate();
+      await settle(card, 60);
+      expect(drawn(card)).toHaveLength(2);
+    },
+  );
+
   it('goes on where all of its days fit to the pixel, though the last leaves room after it', async () => {
     widen(390);
     size.row = 0;

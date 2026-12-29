@@ -689,13 +689,15 @@ would be cut to it. A `card_max_height` is no set height: the card would always 
 keep every finger from the dashboard around it. Drawn are the days from one on (`_span`) until they fill the height, and no
 fewer than a page has (`_lookIn`). How many that takes is only known once some are laid out, so `_fillUp` goes on from
 there, and once they do fill it, none is dropped any more: where the way back takes a line, the last day would go from
-under a reader. ‹ and › scroll through what is out of view, then change the days at once, without a slide (`_turnOver`): on,
+under a reader. Until somebody goes anywhere they may get fewer, as a card opens with the calendar that answers first and
+the others make its days taller. ‹ and › scroll through what is out of view, then change the days at once, without a slide (`_turnOver`): on,
 to begin with the first that wasn't wholly in view, and back, so that the last one before them is (`_standBack`). A card of
 another size, as on a phone that was turned, is filled anew. The days begin with the one asked for, which may have nothing on
 it (`_span.day`): an event that comes for today has to show.
 
 **A turn is undone by the one the other way** (`_trail`), on any screen: how many days fit is another number counted from
-their other end, so where each came from is kept until somebody scrolls or presses Today. Such a place counts as
+their other end, so where each came from is kept until somebody scrolls or presses Today. On a phone that is kept
+with the last day drawn (`Span.upTo`), as a place far down needs all the days under it that it had. Such a place counts as
 long as its day has as many events and it lies the way that was pressed; else the days in view decide.
 
 **One draws the list.** Column List has it while its columns stand or have the room (`ListColumnsController.columnsStand`),
