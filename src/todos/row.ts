@@ -108,6 +108,13 @@ export interface RowOptions {
    * leaving its source cut short at the end of its first line.
    */
   readonly sourceInMeta?: boolean;
+  /**
+   * Whether its title keeps to one line and scrolls where it is too long, as the events beside it
+   * on a calendar day do (`calendar.ts` › `scrollsTitles`). Drawn in the event title's own classes,
+   * which is what the card measures and moves: `_syncTitleScroll` there, and `_syncTitleFits` in
+   * the Day Panel, which keeps every title still.
+   */
+  readonly scrolls?: boolean;
 }
 
 /**
@@ -262,9 +269,18 @@ export function rowTemplate(
     options.calendarRow &&
     (session.kit.dashboardDirection(session.host.hass()) === 'rtl' ||
       session.kit.titleDirection(item.summary) === 'rtl');
-  const titleText = isolateTitle
-    ? html`<span class="todo-title-text" dir="auto">${item.summary}</span>`
-    : item.summary;
+  // A title that scrolls has the words in a box of their own too: only they move.
+  const titleText = options.scrolls
+    ? html`<span
+        class="todo-title-text event-title title-scrollable"
+        dir=${session.kit.titleDirection(item.summary) ?? nothing}
+        ><span class="event-title-scroll">${item.summary}</span></span
+      >`
+    : isolateTitle
+      ? html`<span class="todo-title-text" dir="auto">${item.summary}</span>`
+      : item.summary;
+  const split = isolateTitle || !!options.scrolls;
+  const titleClass = `todo-title${split ? ' todo-title-split' : ''}${options.scrolls ? ' summary-scroll' : ''}`;
   // Its priority's marks lead the title, and a lane's faces follow it; a row with neither keeps
   // the markup it always had.
   const title =
@@ -277,8 +293,8 @@ export function rowTemplate(
   const body =
     options.source === undefined || sourceBelow
       ? html`<span
-      class=${isolateTitle ? 'todo-title todo-title-split' : 'todo-title'}
-      dir=${isolateTitle ? nothing : 'auto'}
+      class=${titleClass}
+      dir=${split ? nothing : 'auto'}
       aria-hidden=${unread}
       style=${avatarSize === undefined ? nothing : `--ccp-avatar-size: ${avatarSize}`}
       >${labeled ? html`${label}${title}` : title}</span
@@ -287,8 +303,8 @@ export function rowTemplate(
     ${status ? html`<span class=${statusQuiet ? 'todo-line-status todo-line-quiet' : 'todo-line-status'} id=${statusId!}>${status}</span>` : nothing}`
       : html`<span class="todo-title-line" aria-hidden=${unread}
         ><span
-          class=${isolateTitle ? 'todo-title todo-title-split' : 'todo-title'}
-          dir=${isolateTitle ? nothing : 'auto'}
+          class=${titleClass}
+          dir=${split ? nothing : 'auto'}
           >${labeled ? html`${label}${title}` : title}</span
         >${options.source}</span
       >

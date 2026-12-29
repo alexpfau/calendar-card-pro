@@ -70,6 +70,8 @@ without a time comes after the all-day events. Times are written as those of eve
 - **Overdue** to-dos are counted on today, such as "⊙ 2" beside the date. A press opens them all. In the Day Panel, the
   arrow at the top leads back to the day, as Escape and your browser's Back do.
 - **Completed** ones stay on their day, dimmed. `todos → show_completed: false` hides them.
+- **A long title** follows `title_max_lines` and [`scroll_long_titles`](/features/event-content#scrolling-long-titles) in
+  List and Day Cards, as an event's does.
 - **In Grid,** a to-do that finds no room between the events goes into the day's "+2".
 - **On the small lines** of Month and Grid, a mouse can press the circle. A finger opens the to-do, and checks it off there.
   ::: details When a To-do Shows Twice
