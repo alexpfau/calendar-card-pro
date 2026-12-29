@@ -225,7 +225,7 @@ export interface Config {
   month_separator_color: string;
   /** Whether the list names the month at the start of each month rule it draws. */
   month_separator_label: boolean;
-  /** The month name's color on its rule; unset, the month rule's own color. */
+  /** The month name's color on its rule; unset, secondary text (`ViewConfig.MONTH_MARK`). */
   month_separator_label_color?: string;
   /** The month name's font size on its rule. */
   month_separator_label_font_size: string;
@@ -824,6 +824,8 @@ export type SummaryLines = 0 | 1 | 2 | 3;
  */
 export interface SummaryBlock {
   mode?: 'summary' | 'column_list';
+  /** Whether nobody wrote a width for the line beside a month's name (`ViewConfig.hasQuietMonths`). */
+  quiet_months?: true;
   lines?: SummaryLines;
 }
 

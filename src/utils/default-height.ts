@@ -71,6 +71,25 @@ export function saysHeight(config: Types.Config, view: Types.EffectiveView): boo
   );
 }
 
+/**
+ * Whether a List is as tall as its days because its author says so: with `card_height: auto`, or a cap
+ * alone. The card writes that `auto` for a cap by itself, but not on a phone (`withDefaultHeight`), so
+ * a look at the line would tell the two screens apart. A set height of the events area, or of the
+ * compact card, is no such thing: there one line more leaves the card as tall as it is.
+ *
+ * @param config - Merged configuration
+ * @returns True where it is, and false where nobody gave the card a height
+ */
+export function isTallAsDays(config: Types.Config): boolean {
+  const { height } = ViewConfig.resolveEffectiveConfig(config, 'list');
+  return (
+    ViewConfig.resolveCardSize(config, 'list').height === 'auto' &&
+    ViewConfig.resolveCompactCardSize(config).height === 'auto' &&
+    (height ?? 'auto') === 'auto' &&
+    saysHeight(config, 'list')
+  );
+}
+
 /** Whether the view a card opens in is to end with its days, or shows less than those until it is unfolded. */
 function stops(config: Types.Config, yearStops: boolean): boolean {
   const { view } = config;

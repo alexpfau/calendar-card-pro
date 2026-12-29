@@ -13,6 +13,7 @@ import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { DAY_PANEL_TAG, type DayPanelParams } from '../src/rendering/day-panel';
+import * as Editor from '../src/rendering/editor/profiles';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import type { SearchPanelParams } from '../src/rendering/search-panel';
 import { cardStyles } from '../src/rendering/styles';
@@ -743,6 +744,8 @@ describe('a Summary’s days', () => {
     [ANNA, 'Piano', '2027-01-03T11:00', '2027-01-03T12:00'],
   ];
   const labels = (card: Card) => all(card, '.month-separator-label').map(words);
+  /** A height of its own, whose pages the arrows turn: a List as tall as its days leaves its first day bare. */
+  const SIZED = { card_height: '600px', scroll: 'off' };
   const named = (card: Card) =>
     all(card, '.summary-date.names-month').map((date) => words(date).toUpperCase());
 
@@ -773,12 +776,142 @@ describe('a Summary’s days', () => {
     const card = await mount({}, NEW_YEAR);
     expect(labels(card)).toEqual(['Dec 2026', 'Jan 2027']);
     expect(all(card, '.summary-date').map(words)).toEqual(['Wed 30', 'Thu 31', 'Sat 2', 'Sun 3']);
-    // By the name alone, in the color a List writes it in.
-    expect(all(card, '.month-separator-line')).toEqual([]);
-    expect(all(card, '.month-separator-label')[0].style.color).toBe('var(--primary-text-color)');
+    // In gray, with a hairline beside each.
+    expect(all(card, '.month-separator-line')).toHaveLength(2);
+    expect(all(card, '.month-separator-label')[0].style.color).toBe('var(--secondary-text-color)');
     const headed = await mount({ toolbar: { show: true, navigation: true } }, NEW_YEAR);
     expect(labels(headed)).toEqual(['Jan 2027']);
     expect(all(headed, '.month-separator')[0].nextElementSibling!.textContent).toContain('Brunch');
+  });
+
+  describe.each(['list', 'column_list'])('in %s, with no month in the dates', (mode) => {
+    beforeEach(() => void vi.setSystemTime(new Date('2026-12-30T10:00:00Z')));
+    const over = async (config: Record<string, unknown>) =>
+      labels(await mount({ show_month: false, agenda: { mode }, ...config }, NEW_YEAR));
+    const BOTH = ['Dec 2026', 'Jan 2027'];
+    const NEXT = ['Jan 2027'];
+
+    it('leave the first month unnamed where the card is as tall as its days', async () => {
+      expect(await over({})).toEqual(NEXT);
+      expect(await over(SIZED)).toEqual(BOTH);
+      // Nobody gave this one a height.
+      expect(await over({ card_height: undefined, scroll: 'off' })).toEqual(BOTH);
+      // A rule has its name all the same, and under a toolbar nothing changes.
+      expect(await over({ month_separator_width: '1px' })).toEqual(BOTH);
+      const toolbar = { show: true, navigation: true };
+      expect(await over({ toolbar })).toEqual(NEXT);
+      expect(await over({ ...SIZED, toolbar })).toEqual(NEXT);
+    });
+
+    it('name it where another line sets the height, which a name more doesn’t change', async () => {
+      expect(await over({ height: '520px' })).toEqual(BOTH);
+      expect(await over({ card_height: undefined, height: '520px' })).toEqual(BOTH);
+      const compact = { compact_card_height: '580px', compact_days_to_show: 6 };
+      expect(await over(compact)).toEqual(BOTH);
+      // With a cap it is as tall as its days still.
+      expect(await over({ card_max_height: '900px' })).toEqual(NEXT);
+    });
+
+    it('do so with a cap alone, on a phone as on a wide screen', async () => {
+      const cap = { card_height: undefined, card_max_height: '900px' };
+      expect(await over(cap)).toEqual(NEXT);
+      vi.stubGlobal('innerWidth', 390);
+      try {
+        expect(await over(cap)).toEqual(NEXT);
+        expect(await over({ card_height: undefined, scroll: 'off' })).toEqual(BOTH);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  });
+
+  it('name the first month of a Summary as tall as its days, which nothing else says', async () => {
+    vi.setSystemTime(new Date('2026-12-30T10:00:00Z'));
+    const over = async (config: Record<string, unknown>) =>
+      labels(await mount({ agenda: { mode: 'summary' }, ...config }, NEW_YEAR));
+    const BOTH = ['Dec 2026', 'Jan 2027'];
+    const cap = { card_height: undefined, card_max_height: '900px' };
+    for (const config of [{}, cap, SIZED, { show_month: false }]) {
+      expect(await over(config)).toEqual(BOTH);
+    }
+    // Its dates or the toolbar's heading may say it.
+    expect(await over({ agenda: { mode: 'summary', show_month: true } })).toEqual(['Jan 2027']);
+    expect(await over({ toolbar: { show: true, navigation: true } })).toEqual(['Jan 2027']);
+  });
+
+  it.each(['list', 'column_list', 'summary'])(
+    'have a week’s line beside the month’s name where both begin, and the month’s hairline elsewhere: %s',
+    async (mode) => {
+      vi.setSystemTime(new Date('2027-01-30T06:00:00Z'));
+      // February begins with a week, March on its Monday too, and April on a Thursday.
+      const days: Entry[] = ['01-30', '02-01', '02-08', '03-30', '04-01'].map((day) => [
+        ANNA,
+        'Yoga',
+        `2027-${day}T09:00`,
+        `2027-${day}T10:00`,
+      ]);
+      const rules = async (config: Record<string, unknown>) => {
+        const card = await mount(
+          {
+            days_to_show: 70,
+            first_day_of_week: 'monday',
+            toolbar: { show: true, navigation: true },
+            agenda: { mode },
+            ...config,
+          },
+          days,
+        );
+        return all(card, '.month-separator, .week-separator').map((rule) => [
+          words(rule),
+          rule.style.getPropertyValue('--separator-border-color') || rule.style.borderTopColor,
+        ]);
+      };
+      const HAIRLINE = 'var(--divider-color)';
+      expect(await rules({})).toEqual([
+        ['Feb 2027', HAIRLINE],
+        ['Mar 2027', HAIRLINE],
+        ['Apr 2027', HAIRLINE],
+      ]);
+      const week = { week_separator_width: '3px', week_separator_color: 'red' };
+      expect(await rules(week)).toEqual([
+        ['Feb 2027', 'red'],
+        ['', 'red'],
+        ['Mar 2027', 'red'],
+        ['Apr 2027', HAIRLINE],
+      ]);
+      // A month's line that somebody wrote goes before a week's, as ever.
+      const named = { month_separator_width: '2px', month_separator_color: 'blue' };
+      expect(await rules({ ...week, ...named, month_separator_label: true })).toContainEqual([
+        'Feb 2027',
+        'blue',
+      ]);
+      expect(await rules({ ...week, month_separator_label: false })).toHaveLength(3);
+    },
+  );
+
+  it('leave the first day alone in a List whose dates have the month, for all its hairline', async () => {
+    vi.setSystemTime(new Date('2026-12-30T10:00:00Z'));
+    expect(labels(await mount({ ...SIZED, agenda: { mode: 'list' } }, NEW_YEAR))).toEqual([
+      'Jan 2027',
+    ]);
+  });
+
+  it('leave a small List of before v8 as tall as it was, once it was saved in the editor too', async () => {
+    vi.setSystemTime(new Date('2026-12-30T10:00:00Z'));
+    const old = {
+      type: 'custom:calendar-card-pro',
+      view: 'list',
+      entities: [ANNA],
+      days_to_show: 7,
+      show_month: false,
+    };
+    const saved = Editor.toNested(Editor.open(old).working);
+    expect(saved).toMatchObject({ config_version: 8, card_height: 'auto' });
+    expect(JSON.stringify(saved)).not.toContain('month_separator');
+    const bare = { card_height: undefined, agenda: undefined, profiles: undefined };
+    for (const config of [old, saved]) {
+      expect(labels(await mount({ ...bare, ...config }, NEW_YEAR))).toEqual(['Jan 2027']);
+    }
   });
 
   it.each<[string, (lines: object) => Record<string, unknown>]>([
@@ -799,7 +932,7 @@ describe('a Summary’s days', () => {
     const bare = await mount(card(ruled), NEW_YEAR);
     expect(labels(bare)).toEqual([]);
     expect(all(bare, '.month-separator')).toHaveLength(1);
-    // A name takes the color of its rule, as in List, unless it has one.
+    // The rule's color is not the name's, which has one of its own.
     const lineColors = (drawn: Card) => [
       all(drawn, '.month-separator')[0].style.getPropertyValue('--separator-border-color'),
       all(drawn, '.month-separator-label')[0].style.color,
@@ -808,7 +941,7 @@ describe('a Summary’s days', () => {
       card({ month_separator_width: '1px', month_separator_color: 'red' }),
       NEW_YEAR,
     );
-    expect(lineColors(red)).toEqual(['red', 'red']);
+    expect(lineColors(red)).toEqual(['red', 'var(--secondary-text-color)']);
     const label = {
       month_separator_width: '1px',
       month_separator_color: 'red',

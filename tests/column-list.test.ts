@@ -14,13 +14,18 @@ const read = (card: Raw) => migrate({ ...V8, ...card }) as Raw;
 const agenda = (card: Raw) => read(card).agenda;
 const runtime = (card: Raw) => toRuntime(read(card)) as unknown as Types.Config;
 const PLACE = { layout: 'agenda', mode: 'column_list' } as const;
+/** The gray name of a month and the hairline beside it. */
+const QUIET = {
+  quiet_months: true,
+  ...ViewConfig.MONTH_MARK,
+};
 
 describe('Column List', () => {
   it('is List’s view, marked in its block', () => {
     const card = runtime({ agenda: { mode: 'column_list', column_list: { scroll: 'off' } } });
     expect([card.view, card.list]).toEqual([
       undefined,
-      { mode: 'column_list', scroll: 'off', lanes: false },
+      { mode: 'column_list', scroll: 'off', lanes: false, ...QUIET },
     ]);
     expect(ViewConfig.isColumnList(card)).toBe(true);
     for (const mode of ['list', 'summary']) {

@@ -1450,7 +1450,6 @@
   "month_separator_width": "Bredde på månedsstreken",
   "month_separator_color": "Farge på månedsstreken",
   "month_separator_label": "Månedsnavn",
-  "month_separator_label.helper": "Over den første dagen i en måned. Streken etter vises først når bredden på månedsstreken er større enn 0.",
   "month_separator_label_color": "Farge på månedsnavnet",
   "month_separator_label_color.helper": "Når du velger en, får også ukens datoer den, unntatt i Dagskort.",
   "month_separator_label_font_size": "Skriftstørrelse på månedsnavnet",

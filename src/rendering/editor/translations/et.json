@@ -1448,7 +1448,6 @@
   "month_separator_width": "Kuujoone laius",
   "month_separator_color": "Kuujoone värv",
   "month_separator_label": "Kuu nimi",
-  "month_separator_label.helper": "Kuu esimese päeva kohal. Joon selle järel ilmub alles siis, kui kuujoone laius on suurem kui 0.",
   "month_separator_label_color": "Kuu nime värv",
   "month_separator_label_color.helper": "Kui valid värvi, on see ka nädala kuupäevadel, välja arvatud Päevakaartides.",
   "month_separator_label_font_size": "Kuu nime fondi suurus",

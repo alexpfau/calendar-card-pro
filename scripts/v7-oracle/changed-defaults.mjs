@@ -40,6 +40,12 @@ const runsAtFullSize = (line, { oracle }) =>
   (line !== undefined &&
     oracle.read({ [DAY_TAP]: line }).full.card[DAY_TAP]?.action !== 'add-event');
 
+/** Whether a width is none, as the card judges it (`src/config/view.ts`); `tests/v7-oracle.test.ts` compares the two. */
+export function isZeroLength(value) {
+  const match = /^([-+]?(?:\d*\.)?\d+)[a-z%]*$/i.exec(String(value).trim());
+  return match !== null && Number.parseFloat(match[1]) === 0;
+}
+
 export const CHANGED_DEFAULTS = {
   2: {
     title: 'Year is offered where the author wrote no list of layouts',
@@ -103,17 +109,37 @@ export const CHANGED_DEFAULTS = {
     },
   },
   1036: {
-    title: 'A month’s name stands over its first day in Agenda where nobody wrote anything for it',
-    expects({ where, what, option }, context) {
+    title:
+      'A month’s name stands over its first day in Agenda where nobody wrote anything for it, in gray with a hairline',
+    expects({ where, what, layout, option }, context) {
       const LABEL = 'month_separator_label';
       const WIDTH = 'month_separator_width';
-      if (what !== 'option' || option !== LABEL) return undefined;
+      const COLOR = 'month_separator_color';
+      const NAME = 'month_separator_label_color';
+      if (what !== 'option') return undefined;
       const { overlay, ...card } = context.profiles;
-      // Whoever said anything about the rule between two months, or the name on it, keeps what he has.
-      const says = (block) =>
-        [block?.list, block].some((lines) => has(lines, LABEL) || has(lines, WIDTH));
       const surfaces = where === 'full' ? [overlay, card] : [card];
-      return surfaces.some(says) ? undefined : true;
+      const says = (key) =>
+        surfaces.some((block) => [block?.list, block].some((lines) => has(lines, key)));
+      // Whoever said anything about the rule between two months, or the name on it, keeps what he has.
+      if (option === LABEL) return says(LABEL) || says(WIDTH) ? undefined : true;
+      if (layout !== 'list' || ![WIDTH, COLOR, NAME].includes(option)) return undefined;
+      // `null` is no line of anybody's.
+      const was = context.was[where].options.list;
+      if (says(option) && was[option] != null) return undefined;
+      // A line somebody wrote keeps v7's colors, its own the name's too, at full size as well where
+      // that takes the line away.
+      const ruled = [context.was[where], context.was.card]
+        .map((surface) => surface.options.list)
+        .find((options) => says(WIDTH) && options[WIDTH] != null && !isZeroLength(options[WIDTH]));
+      if (ruled && (option !== NAME || ruled[LABEL] === true)) {
+        // An empty color drew the text's.
+        const color = ruled[COLOR] ?? 'var(--primary-text-color)';
+        return option === NAME || (option === COLOR && was[COLOR] == null) ? color : undefined;
+      }
+      const isNamed = says(LABEL) ? was[LABEL] === true : !says(WIDTH);
+      if (option === WIDTH) return isNamed ? '1px' : undefined;
+      return option === COLOR ? 'var(--divider-color)' : 'var(--secondary-text-color)';
     },
   },
   E2: {

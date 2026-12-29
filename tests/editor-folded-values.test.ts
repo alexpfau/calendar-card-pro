@@ -276,8 +276,9 @@ describe('folded rows', () => {
       '80%',
       '100%',
     ]);
+    // A month's name has a color of its own, whatever its line has.
     expect(unsetWord('separators:month_separator_label_color', t, label)).toBe(
-      'value.same_as{"label":"<month_separator_color>"}',
+      'color.theme.secondary_text',
     );
     // The week-number pill is today's tile until it has colors of its own, and the week
     // separator is the pill's background (backlog item 325).
@@ -303,7 +304,6 @@ describe('folded rows', () => {
       today_weekday_color: 'weekday_color',
       today_day_color: 'day_color',
       today_month_color: 'month_color',
-      month_separator_label_color: 'month_separator_color',
       week_separator_color: 'week_number_background_color',
     });
   });

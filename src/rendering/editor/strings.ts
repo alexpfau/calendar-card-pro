@@ -2884,7 +2884,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   month_separator_color: 'Month Rule Color',
   month_separator_label: 'Month Name',
   'month_separator_label.helper':
-    'Over the first day of a month. The line after it is drawn only once Month Rule Width is more than 0.',
+    'Over the first day of a month, with a thin line beside it. Set Month Rule Width to 0px for the name alone.',
   month_separator_label_color: 'Month Name Color',
   'month_separator_label_color.helper':
     'Once you choose one, Week Dates have it too, except in Day Cards.',
