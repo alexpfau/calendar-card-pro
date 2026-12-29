@@ -2358,6 +2358,7 @@ export function renderGridGroupedEvents(
   takesHours = false,
   named?: NamedLanes,
   bandAt?: number,
+  dayOverLanes = false,
 ): TemplateResult {
   if (gridDays.length === 0) {
     return html`<div class="grid-container"></div>`;
@@ -2583,9 +2584,10 @@ export function renderGridGroupedEvents(
   const scrolls = scrollDayPx > 0;
   const dayFloor = scrolls ? `${scrollDayPx}px` : '0';
   const acrossLanes = scrolls && gridDays.length === 1 && lanes.length > 1;
-  // One day over lanes draws its date alone: the date's weather and week number would read as the
-  // first lane's, as they do where the heading names the date (`_datedByHeading`).
-  const laneDay = gridDays.length === 1 && lanes.length > 1;
+  // Day over lanes draws its date alone: the date's weather and week number would read as the first
+  // lane's, as they do where the heading names the date (`_datedByHeading`). Asked of the mode, as
+  // Several Days showing one day keeps them.
+  const laneDay = dayOverLanes && lanes.length > 1;
 
   // The now indicator, drawn only while the days shown hold today and the time is inside the
   // band: a pill on the axis, a faint line across every day, and today's own line and dot.

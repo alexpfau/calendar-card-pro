@@ -12993,6 +12993,7 @@ class CalendarCardPro extends LitElement {
           this._dayPresses.hours !== 'card',
           this._lanes.namedLanes(lanes),
           this._grid.decideBand(() => this._shownEvents),
+          this._dayOverLanes,
         );
       }
 
@@ -13585,6 +13586,18 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * Whether Grid draws its Day mode over lanes, where the date leaves out its weather and week number.
+   * Asked of the mode, never of how many days are drawn: Several Days showing one day keeps them.
+   */
+  private get _dayOverLanes(): boolean {
+    return (
+      this._layoutView === 'grid' &&
+      this._modes.modeDrawn === 'day' &&
+      lanesOn(this._layoutConfig, 'grid')
+    );
+  }
+
+  /**
    * What Grid draws of its own one day's date where the heading names it (`_gridDay`): what the date's
    * header says besides. Undefined where the day has its own date. With lanes it leaves out the
    * date's weather and week number: there they would be a third row above the lanes' heads, read
@@ -13596,10 +13609,10 @@ class CalendarCardPro extends LitElement {
   ): GridRender.DayNote | undefined {
     if (!this._weekDrawn || days.length !== 1) return undefined;
     const day = new Date(days[0].timestamp);
-    const inLanes = this._layoutView === 'grid' && lanesOn(this._layoutConfig, 'grid');
     return {
       headed: true,
-      note: this._day.dayFacts(day, this.effectiveConfig, undefined, !inLanes) ?? nothing,
+      note:
+        this._day.dayFacts(day, this.effectiveConfig, undefined, !this._dayOverLanes) ?? nothing,
       add: this._dayKeyAdd(days, toolbar),
     };
   }

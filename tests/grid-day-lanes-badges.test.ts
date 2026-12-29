@@ -9,7 +9,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type Card, ENTITY, RecordingResizeObserver, mount } from './helpers/weather-card';
+import { type Card, ENTITY, RecordingResizeObserver, flush, mount } from './helpers/weather-card';
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -81,5 +81,25 @@ describe('the date over one day of lanes', () => {
     expect([laned.weather, laned.week]).toEqual([0, 0]);
     // An event's own weather is the event's, and stays.
     expect(laned.event).toBe(plain.event);
+  });
+  it('keeps them in Several Days over lanes that shows one day, which is not Day', async () => {
+    const { card } = await mount(
+      {
+        ...day(true, true),
+        time_grid: { mode: 'days', lanes: true, show_empty_days: false },
+      },
+      900,
+    );
+    // One day with events, so Several Days draws a single column.
+    card.events = card.events.slice(0, 1);
+    (card as unknown as HTMLElement & { requestUpdate(): void }).requestUpdate();
+    await card.updateComplete;
+    await flush();
+    await card.updateComplete;
+
+    expect(card.shadowRoot!.querySelectorAll('.grid-day-header').length).toBe(1);
+    const several = badges(card);
+    expect(several.lanes).toBeGreaterThan(1);
+    expect([several.weather > 0, several.week]).toEqual([true, 1]);
   });
 });
