@@ -744,7 +744,7 @@ describe('a Summary’s days', () => {
     [ANNA, 'Piano', '2027-01-03T11:00', '2027-01-03T12:00'],
   ];
   const labels = (card: Card) => all(card, '.month-separator-label').map(words);
-  /** A height of its own, whose pages the arrows turn: one as tall as its days leaves its first day bare. */
+  /** A height of its own, whose pages the arrows turn: a List as tall as its days leaves its first day bare. */
   const SIZED = { card_height: '600px', scroll: 'off' };
   const named = (card: Card) =>
     all(card, '.summary-date.names-month').map((date) => words(date).toUpperCase());
@@ -773,7 +773,7 @@ describe('a Summary’s days', () => {
 
   it('name a month where it begins, and the first day’s unless a heading does', async () => {
     vi.setSystemTime(new Date('2026-12-30T10:00:00Z'));
-    const card = await mount(SIZED, NEW_YEAR);
+    const card = await mount({}, NEW_YEAR);
     expect(labels(card)).toEqual(['Dec 2026', 'Jan 2027']);
     expect(all(card, '.summary-date').map(words)).toEqual(['Wed 30', 'Thu 31', 'Sat 2', 'Sun 3']);
     // In gray, with a hairline beside each.
@@ -784,7 +784,7 @@ describe('a Summary’s days', () => {
     expect(all(headed, '.month-separator')[0].nextElementSibling!.textContent).toContain('Brunch');
   });
 
-  describe.each(['list', 'column_list', 'summary'])('in %s, with no month in the dates', (mode) => {
+  describe.each(['list', 'column_list'])('in %s, with no month in the dates', (mode) => {
     beforeEach(() => void vi.setSystemTime(new Date('2026-12-30T10:00:00Z')));
     const over = async (config: Record<string, unknown>) =>
       labels(await mount({ show_month: false, agenda: { mode }, ...config }, NEW_YEAR));
@@ -816,6 +816,20 @@ describe('a Summary’s days', () => {
     });
   });
 
+  it('name the first month of a Summary as tall as its days, which nothing else says', async () => {
+    vi.setSystemTime(new Date('2026-12-30T10:00:00Z'));
+    const over = async (config: Record<string, unknown>) =>
+      labels(await mount({ agenda: { mode: 'summary' }, ...config }, NEW_YEAR));
+    const BOTH = ['Dec 2026', 'Jan 2027'];
+    const cap = { card_height: undefined, card_max_height: '900px' };
+    for (const config of [{}, cap, SIZED, { show_month: false }]) {
+      expect(await over(config)).toEqual(BOTH);
+    }
+    // Its dates or the toolbar's heading may say it.
+    expect(await over({ agenda: { mode: 'summary', show_month: true } })).toEqual(['Jan 2027']);
+    expect(await over({ toolbar: { show: true, navigation: true } })).toEqual(['Jan 2027']);
+  });
+
   it.each(['list', 'column_list', 'summary'])(
     'have a week’s line beside the month’s name where both begin, and the month’s hairline elsewhere: %s',
     async (mode) => {
@@ -829,7 +843,13 @@ describe('a Summary’s days', () => {
       ]);
       const rules = async (config: Record<string, unknown>) => {
         const card = await mount(
-          { days_to_show: 70, first_day_of_week: 'monday', agenda: { mode }, ...config },
+          {
+            days_to_show: 70,
+            first_day_of_week: 'monday',
+            toolbar: { show: true, navigation: true },
+            agenda: { mode },
+            ...config,
+          },
           days,
         );
         return all(card, '.month-separator, .week-separator').map((rule) => [
@@ -946,8 +966,8 @@ describe('a Summary’s days', () => {
   });
 
   it.each<[string, Record<string, unknown>, string[]]>([
-    ['', {}, ['Jan 2027']],
-    ['latest first', { event_order: 'latest_first' }, ['Jan 2026']],
+    ['', {}, ['Jan 2026', 'Jan 2027']],
+    ['latest first', { event_order: 'latest_first' }, ['Jan 2027', 'Jan 2026']],
     ['page by page in a set height', { summary: { scroll: 'off' } }, ['Jan 2026', 'Jan 2027']],
   ])('name the same month of the next year %s', async (_, agenda, expected) => {
     vi.setSystemTime(new Date('2026-01-30T08:00:00Z'));
@@ -1016,7 +1036,7 @@ describe('a Summary’s days', () => {
     ['rules', {}, ['.separator', '.month-separator']],
     ['rules and a week’s number', { show_week_numbers: 'iso' }, ['.separator', '.week-row-table']],
   ])('begin where their %s do, with the date above their items', async (_, weeks, lines) => {
-    const card = await mount({ ...EVERY, ...SIZED, day_separator_width: '1px', ...weeks });
+    const card = await mount({ ...EVERY, day_separator_width: '1px', ...weeks });
     const START = /^(?:margin|padding)-inline(?:-start)?$/;
     const insets = declarations(cardStyles.cssText).filter(({ property }) => START.test(property));
     await resize(card, 160);

@@ -251,8 +251,8 @@ It helps most in a calendar with few events, where a week without any is missing
 
 A List and its columns name each month over its first day, "Jan 2027" in gray with a thin line beside it. So does a
 [Summary](/features/summary-view#where-a-month-begins). The toolbar names the first month; without a toolbar the first day
-says it only where the dates don't. A card as tall as its days, `card_height: auto`, doesn't name the month over its
-first day.
+says it only where the dates don't. A List or Column List as tall as its days, `card_height: auto`, doesn't name the
+month over its first day.
 
 - **`month_separator_width`** draws a line of your own there, in `month_separator_color`, which is then the name's color
   too. A width of `0px` leaves the name alone.

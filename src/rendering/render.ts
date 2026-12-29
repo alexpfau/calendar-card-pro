@@ -2131,8 +2131,9 @@ export function listDayLead(
   // The first day has no rule above it, and says its month all the same where nothing else does, so
   // every block of days sits under its own month's name: not where the toolbar's heading right above
   // names it, and without a heading only on a rule of its author's, or where the dates don't say it
-  // themselves. Nor then on a card that its author has be as tall as its days, which one more line
-  // would make taller.
+  // themselves. Nor then in a List that its author has be as tall as its days, which one more line
+  // would make taller: the month went from its dates by hand. A Summary's leave it out by default, so
+  // there the name stays.
   const names: TemplateResult[] = [];
   const opens = isFirstWeek || top;
   const isQuiet = ViewConfig.hasQuietMonths(config);
@@ -2143,7 +2144,8 @@ export function listDayLead(
         (headingMonth
           ? !namesMonthOf(headingMonth, day.timestamp)
           : (!isQuiet && !ViewConfig.isZeroLength(config.month_separator_width)) ||
-            (!config.show_month && !isTallAsDays(config)))));
+            (!config.show_month &&
+              (ViewConfig.summaryLines(config) !== undefined || !isTallAsDays(config))))));
   const dates = isNewWeek && ViewConfig.namesWeeks(config, 'list');
   if (namesMonth) {
     const color = config.month_separator_label_color || config.month_separator_color;
