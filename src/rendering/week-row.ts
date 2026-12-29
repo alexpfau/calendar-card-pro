@@ -39,7 +39,7 @@ export interface WeekRowHost {
   effectiveLanguage(): string;
   emptyDays(): EmptyDays;
   hass(): Types.Hass | undefined;
-  /** Whether the days have a height their content doesn't decide. */
+  /** Whether the card has a height its content doesn't decide, whatever caps it besides. */
   heightGiven(): boolean;
   isConnected(): boolean;
   /** The days the card's events were loaded for, or null before any. */
@@ -72,12 +72,19 @@ export class WeekRowController {
   /** The day whose button is the row's tab stop while focus is in it, where that is not the open one. */
   private _stop: string | null = null;
 
-  /** The events of a week the card's own load doesn't hold all of. */
+  /**
+   * The events of a week the card's own load doesn't hold all of, and whether every calendar answered
+   * for it, without which a day that holds none is not known to be empty.
+   */
   private _week: {
     readonly key: string;
     readonly from: unknown;
     events: Types.CalendarEventData[] | null;
+    whole: boolean;
   } | null = null;
+
+  /** The days the row stands over, whose every change of size is heard. */
+  private _heard: { readonly area: HTMLElement; readonly observer: ResizeObserver } | null = null;
 
   /** Whether the row is drawn over the day it is due for. */
   get shown(): boolean {
@@ -116,19 +123,23 @@ export class WeekRowController {
     const hass = host.hass();
     const config = host.marksConfig();
     const start = this._weekOf(day);
-    const whole = this._covers(start);
-    const own = this._week?.key === this._keyOf(start) ? this._week.events : null;
-    const known = (date: Date) => {
-      const loaded = host.loadedDays();
-      return own !== null || (loaded !== null && Paging.rangeContains(loaded, date));
-    };
-    const events = whole || !own ? host.shownEvents() : host.shownOf(own);
-    const lists = MonthDay.monthDayLists(events, config, start, 7, language, hass);
+    const week = this._week?.key === this._keyOf(start) ? this._week : null;
+    const listed = (events: Types.CalendarEventData[]) =>
+      MonthDay.monthDayLists(events, config, start, 7, language, hass);
+    const days = MonthDay.monthRows(start, 1)[0];
+    // What the card has loaded itself says each day it holds; the week's own load, the others.
+    const held = host.loadedDays();
+    const holds = days.map((date) => held !== null && Paging.rangeContains(held, date));
+    const own = listed(host.shownEvents());
+    const others =
+      week?.events && holds.includes(false) ? listed(host.shownOf(week.events)) : undefined;
+    const lists = own.map((list, at) => (holds[at] ? list : (others?.[at] ?? [])));
+    const known = (at: number): EmptyDays =>
+      holds[at] ? host.emptyDays() : others && week?.whole ? 'known' : 'unknown';
     const todos = host.todosOn(start, 7);
     const names = Localize.getTranslations(language).daysOfWeek;
     const mark = TextDirection.languageMark(language, hass);
     const open = Paging.pageKey(day);
-    const days = MonthDay.monthRows(start, 1)[0];
     const stop = days.some((date) => Paging.pageKey(date) === this._stop) ? this._stop : open;
 
     return html`<div
@@ -150,9 +161,7 @@ export class WeekRowController {
         const tile = isToday && Leaves.isTileIndicator(config);
         const colors = Leaves.ownDateColors(config, weekend, isToday, tile);
         const { weight, opacity } = Leaves.dateEmphasis(config, isToday, isPast);
-        const held = todos?.[at];
-        const todo = todoLeaves(held)?.narrow(held, lists[at]);
-        const said = known(date) ? host.emptyDays() : 'unknown';
+        const todo = todoLeaves(todos?.[at])?.narrow(todos?.[at], lists[at]);
         const picked = key === open;
         const offered = host.offers(date);
         return html`<button
@@ -160,7 +169,7 @@ export class WeekRowController {
           class=${classMap({ 'week-day': true, today: isToday, weekend, 'past-day': isPast })}
           data-day=${key}
           tabindex=${key === stop ? '0' : '-1'}
-          aria-label=${cellWords(date, lists[at], said, todo, config, language, hass).brief}
+          aria-label=${cellWords(date, lists[at], known(at), todo, config, language, hass).brief}
           aria-pressed=${String(picked)}
           aria-current=${isToday ? 'date' : nothing}
           aria-disabled=${offered ? nothing : 'true'}
@@ -219,29 +228,57 @@ export class WeekRowController {
    * After every update: gives the row up where the card is too low for it and a day under it, and
    * asks for what its days hold where the card has not loaded them.
    *
-   * What the row takes is counted in what the days have either way, so giving it up never leaves it
-   * room to come back.
-   *
    * @param day - The day whose week is due, or null where the card shows none
    */
   updated(day: Date | null): void {
+    const area = this._host.renderRoot()?.querySelector<HTMLElement>('.content-container') ?? null;
+    this._hear(day && area);
     if (day === null) {
       this._low = false;
       return;
     }
+    this._fit();
+    if (!this._low) this._load(this._weekOf(day));
+  }
+
+  /** Hears the size of the days change on its own, as a panel's or a height the page's styles set does. */
+  private _hear(area: HTMLElement | null): void {
+    if (this._heard?.area === area || (!area && !this._heard)) return;
+    this._heard?.observer.disconnect();
+    this._heard = null;
+    if (!area || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (this._host.isConnected()) this._fit();
+    });
+    observer.observe(area);
+    this._heard = { area, observer };
+  }
+
+  /**
+   * Whether the card, held to a height, has room for the row and the least a day needs.
+   *
+   * Told from what the row and the days have together, and what the card may still grow under its cap,
+   * so giving the row up never leaves it room to come back. A card nothing holds has room for both.
+   */
+  private _fit(): void {
     const root = this._host.renderRoot();
     const row = root?.querySelector<HTMLElement>('.week-row');
     const area = root?.querySelector<HTMLElement>('.content-container');
+    const card = area?.closest<HTMLElement>('ha-card');
+    if (!area || !card || area.clientHeight <= 0) return;
     if (row && row.offsetHeight > 0) {
       this._px = row.offsetHeight + computedPx(getComputedStyle(row).marginBottom);
     }
-    const room = area && area.clientHeight > 0 ? area.clientHeight + (row ? this._px : 0) : 0;
-    const low = this._host.heightGiven() && room > 0 && room < LEAST_ROOM + this._px;
-    if (low !== this._low) {
-      this._low = low;
-      this._host.requestUpdate();
-    }
-    if (!low) this._load(this._weekOf(day));
+    const grows = (): number => {
+      if (this._host.heightGiven()) return 0;
+      const cap = getComputedStyle(card).maxHeight;
+      return /px$/.test(cap) ? Math.max(0, computedPx(cap) - card.offsetHeight) : Infinity;
+    };
+    const room = area.clientHeight + (row ? this._px : 0) + grows();
+    const low = room < LEAST_ROOM + this._px;
+    if (low === this._low) return;
+    this._low = low;
+    this._host.requestUpdate();
   }
 
   /**
@@ -260,20 +297,24 @@ export class WeekRowController {
       key,
       from,
       events: this._week?.key === key ? this._week.events : null,
+      whole: this._week?.key === key && this._week.whole,
     };
     this._week = week;
+    // What a calendar that fails held before stays, as the store carries it on.
+    const take = ({ events, failedEntities }: Types.EventFetchResult) => {
+      week.events = [...events];
+      week.whole = !failedEntities?.length;
+      host.requestUpdate();
+    };
     const load = host.pageLoad(start, 7, true);
     const stored = EventUtils.readEventSnapshot(hass, load.config, load.instanceId, 'page');
     if (stored) {
-      week.events = [...stored.events];
-      host.requestUpdate();
+      take(stored);
       if (!stored.due) return;
     }
     EventUtils.fetchEventData(hass, load.config, load.instanceId, 'network', 0, undefined, 'page')
-      .then(({ events }) => {
-        if (this._week !== week) return;
-        week.events = [...events];
-        if (host.isConnected()) host.requestUpdate();
+      .then((result) => {
+        if (this._week === week && host.isConnected()) take(result);
       })
       // A week that could not be asked for keeps its dates, without marks.
       .catch(() => undefined);

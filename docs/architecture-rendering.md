@@ -868,9 +868,11 @@ state on the card and nowhere else.
   days turn under it, and a card that never shows one keeps its nodes. Its marks are Month's (`day-marks.ts`), from Month's
   configuration. In Grid's own day it stands for the date, and what a date's header says besides is drawn where that was
   (`_datedByWeek`). Its dates are buttons, so a press there is theirs, as a link's in a row is, and arms the card for a swipe
-  alone, which turns seven days (`_pressedWeek`). A height that was given has to leave the days 160 px under it
-  (`LEAST_ROOM`), or the row goes, before any hour does: told from what both take together, so going never brings it back.
-  A week the card's load doesn't hold, as where Month is not offered, is asked for by itself, and nothing waits for it.
+  alone, which turns seven days (`_pressedWeek`). A card held to a height, or grown to its cap, has to leave the days 160 px under it
+  (`LEAST_ROOM`), or the row goes, before any hour does: told from what both take together and what the cap still leaves,
+  so going never brings it back, and heard as the days change their size (`WeekRowController._fit`). What the card has
+  loaded says each day it holds. The other days of the week, as where Month is not offered, are asked for by themselves,
+  nothing waits for them, and one that holds nothing says so only where every calendar answered.
 - **The step.** A day grows out of the date pressed, and the view behind settles back around it, over
   `TIMING.STEP` (`utils/switch-motion.ts` › `step`), as full size grows out of what opened it. A month
   opened out of Year has the same step, out of its name and around it. Every way

@@ -941,12 +941,13 @@ export class OpenedDayController {
 
   /**
    * The month the way back leads to: the one the day was opened in until another day is turned to,
-   * whose own it is then (`carryDay`). Null where it leads to anything but a month.
+   * whose own it is then (`carryDay`). By the day drawn, as the way back goes by it while another loads.
+   * Null where it leads to anything but a month.
    */
   get monthBehind(): Date | null {
     const month = this._behind?.month;
     if (!this.dayIsOpen || !month) return null;
-    return this._asked === this._behind?.day ? month : this.dayAsked;
+    return this._drawn === this._behind?.day ? month : this.dayDrawn;
   }
 
   /**

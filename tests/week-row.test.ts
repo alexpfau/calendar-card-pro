@@ -212,6 +212,49 @@ describe('the week over Grid’s own day', () => {
   });
 });
 
+describe('a week some of which could not be loaded', () => {
+  const ALONE = {
+    ...DAY,
+    start_date: '2026-03-20',
+    toolbar: { show: true, navigation: true, view_switcher: false },
+  };
+  /** Has a calendar answer what is asked of one day, and refuse a week. */
+  const refusing = async (refused: string, config = {}) => {
+    const card = await cardWithDays({ ...ALONE, ...config });
+    const { callApi } = card.element.hass;
+    card.element.hass = {
+      ...card.element.hass,
+      callApi: (method: string, url: string) => {
+        const span = new URLSearchParams(url.split('?')[1]);
+        const days = (+new Date(span.get('end')!) - +new Date(span.get('start')!)) / 864e5;
+        return days > 2 && url.includes(refused)
+          ? Promise.reject(new Error('refused'))
+          : callApi(method, url);
+      },
+    };
+    for (let turns = 0; turns < 4; turns += 1) await turn(card);
+    await vi.advanceTimersByTimeAsync(5000);
+    await card.settle();
+    return card;
+  };
+  const said = (card: Card, day: string) => on(card, day).getAttribute('aria-label');
+
+  it('keeps what the card itself holds of it, and says of no other day that it is empty', async () => {
+    const card = await refusing('calendar.anna');
+    // Three days on from Friday the 20th and one: Tuesday the 24th, whose week nobody answered for.
+    expect(open(card)).toEqual(['2026-03-24']);
+    expect(said(card, '2026-03-24')).toBe('Tuesday, March 24, 2026, No events');
+    expect(said(card, '2026-03-25')).toBe('Wednesday, March 25, 2026');
+    expect(said(card, '2026-03-29')).toBe('Sunday, March 29, 2026');
+  });
+
+  it('shows what one calendar answered, and claims no empty day for the other', async () => {
+    const card = await refusing('calendar.ben', { entities: ['calendar.anna', 'calendar.ben'] });
+    expect(said(card, '2026-03-29')).toBe('Sunday, March 29, 2026, 1 event');
+    expect(said(card, '2026-03-25')).toBe('Wednesday, March 25, 2026');
+  });
+});
+
 describe('the keyboard and a finger on the week', () => {
   it('is one stop for Tab, whose arrows go from date to date', async () => {
     const card = await cardWithDays(DAY);
@@ -281,7 +324,7 @@ describe('the keyboard and a finger on the week', () => {
 
 describe('a card too low for the week', () => {
   /** Lays the days out this high, and the row 60px with the space under it. */
-  const layOut = (height: () => number) => {
+  const layOut = (height: () => number, card: () => number = height) => {
     const own = (name: 'clientHeight' | 'offsetHeight', of: (element: Element) => number) =>
       vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: Element) {
         return of(this);
@@ -291,7 +334,9 @@ describe('a card too low for the week', () => {
     own('clientHeight', (element) =>
       element.classList.contains('content-container') ? height() - drawn(element) : 0,
     );
-    own('offsetHeight', (element) => (element.classList.contains('week-row') ? 60 : 0));
+    own('offsetHeight', (element) =>
+      element.classList.contains('week-row') ? 60 : element.localName === 'ha-card' ? card() : 0,
+    );
     onTestFinished(() => {
       vi.restoreAllMocks();
     });
@@ -308,6 +353,52 @@ describe('a card too low for the week', () => {
     await card.settle();
     expect(keys(card)).toEqual(WEEK);
     expect(card.root.querySelector('.grid-day-header .day')).toBeNull();
+  });
+
+  it('hears a height that changes without the card being drawn', async () => {
+    let height = 400;
+    layOut(() => height);
+    const card = await cardWithDays({ ...DAY, card_height: 'var(--height)' });
+    expect(row(card)).not.toBeNull();
+    const area = card.root.querySelector('.content-container')!;
+    height = 200;
+    card.resized(area);
+    await card.settle();
+    expect(row(card)).toBeNull();
+    height = 400;
+    card.resized(area);
+    await card.settle();
+    expect(row(card)).not.toBeNull();
+  });
+
+  it('gives it up at a cap the card has reached, and only there', async () => {
+    let grown = 300;
+    layOut(
+      () => 180,
+      () => grown,
+    );
+    const card = await cardWithDays({ ...DAY, card_max_height: '300px' });
+    expect(row(card)).toBeNull();
+    grown = 250;
+    card.element.requestUpdate();
+    await card.settle();
+    expect(row(card)).not.toBeNull();
+  });
+
+  it('hands the focus in it to the date that takes its place', async () => {
+    let height = 400;
+    layOut(() => height);
+    const card = await cardWithDays({
+      ...DAY,
+      card_height: '400px',
+      day_tap_action: { action: 'add-event' },
+    });
+    dates(card)[0].focus();
+    height = 200;
+    card.element.requestUpdate();
+    await card.settle();
+    expect(row(card)).toBeNull();
+    expect(card.focused()).toContain('day-add-button');
   });
 
   it('keeps it on a card that grows with its days', async () => {
@@ -344,6 +435,29 @@ describe('the way back out of Month', () => {
     expect(back(card)[0]).toBe('March');
     await card.click('.day-way-back');
     expect(card.heading()).toBe('March 2026');
+  });
+
+  it('leads to the month it names while the day turned to still loads', async () => {
+    const card = await cardWithDays({ view: 'month' });
+    await card.pressDate(19);
+    const { callApi } = card.element.hass;
+    card.element.hass = {
+      ...card.element.hass,
+      callApi: async (...args: unknown[]) => {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        return callApi(...args);
+      },
+    };
+    card.element._day.slideToDay(new Date(2026, 5, 15));
+    await card.settle();
+    expect(card.day()).toBe('2026-03-19');
+    expect(back(card)[0]).toBe('March');
+    await card.click('.day-way-back');
+    expect(card.heading()).toBe('March 2026');
+    await vi.advanceTimersByTimeAsync(3000);
+    await card.settle();
+    expect(card.heading()).toBe('March 2026');
+    expect(card.focusedDay()).toBe('Thursday, March 19, 2026');
   });
 
   it('names it in the card’s language, capitalized as a heading is', async () => {
