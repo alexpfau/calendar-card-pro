@@ -73,6 +73,8 @@ const storedBlocks = Helpers.memoizeLast((config: Readonly<Types.Config>) =>
   Value.storedViewBlocks(config),
 );
 
+const AGENDA_KEYS: ReadonlyArray<string> = ViewConfig.AGENDA_KEYS;
+
 /**
  * Describes the source behind a projected control, without claiming implicit values were authored.
  *
@@ -101,8 +103,9 @@ export function valueSource(
   // A line for all of Agenda or the whole card counts over a default of the layout's own.
   return keys.some(
     (key) =>
-      ViewConfig.isBlockOnly(key, view) ||
-      (ViewConfig.hasDivergentDefault(key, view) && !inheritsLine(config, view, key)),
+      (ViewConfig.isBlockOnly(key, view) && !AGENDA_KEYS.includes(key)) ||
+      ((AGENDA_KEYS.includes(key) || ViewConfig.hasDivergentDefault(key, view)) &&
+        !inheritsLine(config, view, key)),
   )
     ? 'default'
     : 'inherited';
@@ -159,6 +162,19 @@ export const workspaceConfig: (
   resolveWorkspace(config, workspace),
 );
 
+/** What Agenda alone reads, which its views' blocks hold and no option of the card stands behind. */
+function agendaLines(
+  root: Readonly<Types.Config>,
+  view: Types.EffectiveView | undefined,
+): Partial<Types.AgendaOverrides> {
+  if (view === undefined || !ViewConfig.isBlockOnly('week_separator_label', view)) return {};
+  const agendas = view as 'list' | 'column';
+  return {
+    week_separator_label: ViewConfig.namesWeeks(root, agendas),
+    weekend_background_color: ViewConfig.weekendDateColor(root, agendas),
+  };
+}
+
 /** What {@link workspaceConfig} answers, worked out anew. */
 function resolveWorkspace(
   config: Readonly<Types.Config>,
@@ -183,7 +199,13 @@ function resolveWorkspace(
   );
   // An empty line for it is an answer to the card, which its control has to show.
   const scroll = ViewConfig.scrolling(effective.scroll);
-  return { ...effective, ...normalized, scroll, view: view ?? root.view };
+  return {
+    ...effective,
+    ...normalized,
+    ...agendaLines(root, view),
+    scroll,
+    view: view ?? root.view,
+  };
 }
 
 /**

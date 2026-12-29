@@ -354,6 +354,7 @@ function monthFields(blockKey: string, language: string): HaFormSchema[] {
  * @param lanes - Whether the layout draws lanes (`lanes`), which Minimum Lane Width sizes and,
  *   in List, When Lanes Don't Fit follows
  * @param ownColumns - Whether the page has Agenda's own, which only its own does
+ * @param weekendDates - Whether the layout can shade a weekend's dates, as Agenda can
  * @param gridModes - The modes Grid can draw, joined, on its own page
  * @returns The panel's schema
  */
@@ -368,6 +369,7 @@ const layoutSchema = Helpers.memoizeLast(
     language: string,
     lanes: boolean,
     ownColumns: boolean,
+    weekendDates: boolean,
     gridModes: string,
     nextDay: string,
   ): HaFormSchema[] => {
@@ -437,6 +439,10 @@ const layoutSchema = Helpers.memoizeLast(
     if (ownColumns && blockKey !== undefined) {
       schema.push(...listFields(blockKey, language));
     }
+
+    // Behind a weekend's dates in Agenda, whose two views store it alike; Grid's and Month's, behind
+    // the whole day, are fields of their own.
+    if (weekendDates) schema.push(color('weekend_background_color'));
 
     if (view === 'month' && blockKey !== undefined) {
       schema.push(...monthFields(blockKey, language));
@@ -511,6 +517,7 @@ export function buildLayoutSchema(ctx: SchemaCtx): HaFormSchema[] {
     drawsLanes(ctx),
     // The shared page is built as List's, and has no block to store them in.
     ViewConfig.isBlockOnly('column_width', view) && ctx.workspace !== 'shared',
+    ViewConfig.isBlockOnly('week_separator_label', view) && ctx.workspace !== 'shared',
     view === 'grid'
       ? everyMode('time_grid', ctx.config as unknown as Record<string, unknown>).join(' ')
       : '',

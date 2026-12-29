@@ -31,7 +31,15 @@ import { isConfigBlock } from '../../utils/helpers';
 import { toValidNumber } from '../config';
 import type { TodoKind } from '../todo-config';
 import type * as Types from '../types';
-import { QUIET_MONTH_RULE, VIEW_BLOCKS, hasDivergentDefault, scrolling } from '../view';
+import {
+  AGENDA_KEYS,
+  COLUMN_LIST_KEYS,
+  COLUMN_V8_KEYS,
+  VIEW_BLOCKS,
+  WITH_WEEK_DATES,
+  hasDivergentDefault,
+  scrolling,
+} from '../view';
 import { DRAWN_VIEWS, VIEWS } from '../views';
 
 /**
@@ -87,10 +95,10 @@ const COLUMN_LIST_LEAVES_OUT = { lanes: false };
 
 /**
  * What a Summary takes where no line says otherwise, for its mode, for Agenda or for the whole card.
- * Its date is one line, not three: a smaller number, and no month under the weekday, which a rule
- * names where a month begins.
+ * Its date is one line, not three: a smaller number, and no month under the weekday, which stands over
+ * its first day.
  */
-const SUMMARY_DEFAULTS: Raw = { day_font_size: '20px', show_month: false, ...QUIET_MONTH_RULE };
+const SUMMARY_DEFAULTS: Raw = { day_font_size: '20px', show_month: false };
 
 /**
  * A view's block, from the lines v8 finds for it.
@@ -110,27 +118,26 @@ export function viewBlock(
     const line = nearest(config, at, key);
     if (line && (line.from !== 'card' || hasDivergentDefault(key, view))) block[key] = line.value;
   };
+  const unlessSaid = (defaults: Raw) => {
+    for (const key of Object.keys(defaults)) {
+      if (nearest(config, place, key)?.value == null) block[key] = defaults[key];
+    }
+  };
   displayOptions(place).forEach((key) => take(key));
   VIEW_BLOCKS[view]!.onlyKeys.forEach((key) => take(key));
   take('weather');
-  if (view !== 'list' || place.mode === 'column_list') {
-    VIEW_BLOCKS[view]!.v8Keys?.forEach((key) => take(key));
-  }
+  if (place.layout === 'agenda') AGENDA_KEYS.forEach((key) => take(key));
+  if (view === 'column') COLUMN_V8_KEYS.forEach((key) => take(key));
   if (place.mode === 'column_list') {
+    COLUMN_LIST_KEYS.forEach((key) => take(key));
     Object.assign(block, COLUMN_LIST_LEAVES_OUT, { mode: 'column_list' });
   }
   if (place.mode === 'summary') {
     Object.assign(block, SUMMARY_LEAVES_OUT, { mode: 'summary' });
     take('lines');
-    const isSaid = (key: string) => nearest(config, place, key)?.value != null;
-    for (const key of Object.keys(SUMMARY_DEFAULTS)) {
-      if (!isSaid(key)) block[key] = SUMMARY_DEFAULTS[key];
-    }
-    // A name without a color of its own has its rule's, where somebody chose that.
-    if (isSaid('month_separator_color') && !isSaid('month_separator_label_color')) {
-      delete block.month_separator_label_color;
-    }
+    unlessSaid(SUMMARY_DEFAULTS);
   }
+  if (block.week_separator_label === true) unlessSaid(WITH_WEEK_DATES);
   if (view === 'grid') {
     // One day is a grid of one day, which fits its width as a grid of several does.
     for (const key of DAYS_FIT_KEYS) {

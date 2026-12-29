@@ -262,6 +262,9 @@ function stripBlock(
   view: 'column' | 'grid' | 'month',
 ): Record<string, unknown> | undefined {
   const { blockKey, overrideKeys, onlyKeys } = ViewConfig.viewBlockFor(view)!;
+  const ofAgenda: ReadonlyArray<string> = ViewConfig.isBlockOnly('week_separator_label', view)
+    ? ViewConfig.AGENDA_KEYS
+    : [];
   const block = config[blockKey];
   if (!Helpers.isConfigBlock(block)) return undefined;
 
@@ -281,7 +284,8 @@ function stripBlock(
     // Forms generate synthetic field names. A key the block owns is never one, though it may share
     // a synthetic field's name, and any other is a misplaced line, kept for its notice.
     const owned =
-      overrideKeys.includes(key) || onlyKeys.includes(key) || (view === 'grid' && ofModes(key));
+      [...overrideKeys, ...onlyKeys, ...ofAgenda].includes(key) ||
+      (view === 'grid' && ofModes(key));
     if (!owned && isSyntheticKey(key)) continue;
     if (owned && !LayoutLines.saysSomething(config, view, [key])) continue;
     result[key] = NORMALIZED[view](key, value);

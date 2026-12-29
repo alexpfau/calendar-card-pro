@@ -1512,7 +1512,12 @@ function ledRule(
     return separator === nothing ? renderDaySeparator(config, before, boundaryInfo) : separator;
   }
   if (!headingMonth) return nothing;
-  const alone = { ...config, show_week_numbers: null, week_separator_width: '0px' };
+  const alone = {
+    ...config,
+    show_week_numbers: null,
+    week_separator_width: '0px',
+    list: { ...config.list, week_separator_label: false },
+  };
   return listDayLead(pair, 1, alone, language, hass).separator;
 }
 

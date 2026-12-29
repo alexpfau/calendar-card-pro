@@ -36,6 +36,7 @@ import {
   STATE_INK,
   WASHED_INK,
 } from './styles/wash';
+import { weekendDateStyles } from './styles/weekend-dates';
 import * as Config from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -220,6 +221,9 @@ export function darkStrengths(config: Types.Config, dark: boolean): Record<strin
   };
 }
 
+/** The color behind Agenda's weekend dates, which marks the card where it is set (`weekend-dates`). */
+export const WEEKEND_DATES = '--calendar-card-weekend-date-background';
+
 /**
  * The inset a tint writes for its events' bars (generateCustomPropertiesObject), only while
  * `event_background_opacity` is above 0, which the card reads to say its events are tinted
@@ -229,6 +233,22 @@ export const TINTED_BAR_INSET = '--calendar-card-event-accent-bar-inset';
 
 /** Where a List's date stands in its cell (`date_vertical_alignment`). */
 export const DATE_ALIGNMENT = '--calendar-card-date-column-vertical-alignment';
+
+/**
+ * The color behind a weekend's dates where Agenda draws the card and has one.
+ *
+ * @param config - Card configuration, resolved for the view
+ * @param view - The view drawn
+ * @returns The property, or none
+ */
+export function weekendDates(
+  config: Types.Config,
+  view: Types.EffectiveView,
+): Record<string, string> {
+  const color =
+    view === 'list' || view === 'column' ? ViewConfig.weekendDateColor(config, view) : undefined;
+  return color === undefined ? {} : { [WEEKEND_DATES]: color };
+}
 
 /**
  * Generate CSS custom properties from card configuration.
@@ -3079,7 +3099,7 @@ const frameStyles = css`
     column-gap: 8px;
   }
 
-  .month-separator.month-separator-labeled {
+  :is(.month-separator, .week-separator).month-separator-labeled {
     border-top-style: none;
   }
 
@@ -3094,6 +3114,17 @@ const frameStyles = css`
     font-weight: 500;
     line-height: 1.25;
     overflow-wrap: anywhere;
+  }
+
+  /* A week's dates keep one line, whatever a narrow column leaves of them. */
+  .month-separator-label:has(+ .week-dates) {
+    flex: none;
+  }
+
+  .week-dates {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* Never shorter than a stub, so a wrapped name still stands on a rule. */
@@ -7002,6 +7033,7 @@ const PIECES: ReadonlyArray<CSSResult> = [
   gridStyles,
   monthStyles,
   summaryStyles,
+  weekendDateStyles,
   nowNextStyles,
   openedDayStyles,
   pinnedGroundStyles,

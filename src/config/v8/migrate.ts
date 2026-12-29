@@ -70,6 +70,7 @@ import { SIZE_OPTIONS, overlayConfig } from '../overlay';
 import { type TodoKind, resolveTodoSetup } from '../todo-config';
 import type * as Types from '../types';
 import {
+  AGENDA_KEYS,
   COLUMN_OVERRIDE_KEYS,
   VIEW_BLOCKS,
   drawnViewWeather,
@@ -317,7 +318,8 @@ function withoutAsleep(from: Block): Block {
 function moveBlocks(from: Raw, apart: ReadonlyArray<string> = []): Block {
   const awake = (view: 'list' | 'column') => {
     const { place } = OLD_BLOCKS[view];
-    const own = [...LAYOUTS.agenda.modes[place.mode].own, ...(view === 'list' ? COLUMN_LINES : [])];
+    const own: string[] = [...LAYOUTS.agenda.modes[place.mode].own, ...AGENDA_KEYS];
+    if (view === 'list') own.push(...COLUMN_LINES);
     const known = VIEW_BLOCKS[view]!.onlyKeys;
     const entries = Object.entries(clone(block(from[view])));
     return Object.fromEntries(entries.filter(([key]) => !own.includes(key) || known.includes(key)));
@@ -536,6 +538,20 @@ function keepLaneWidth(at: Block, now: Raw): void {
  */
 function keepHeight(at: Block): void {
   if (at.card_height === undefined) at.card_height = 'auto';
+}
+
+/**
+ * Says that months go without a name where a line of the card's is about the rule between two of them
+ * and none about the name, so that its author keeps what he set: a rule alone, or with a width of 0
+ * nothing at all. A card that says neither has the name without a rule, as a new one does.
+ *
+ * @param at - Where to write: the card, or its `overlay`
+ */
+function keepMonthRule(at: Block): void {
+  const { place } = OLD_BLOCKS.list;
+  if (!nearest(at, place, 'month_separator_width')) return;
+  if (nearest(at, place, 'month_separator_label')) return;
+  within(at, 'agenda').month_separator_label = false;
 }
 
 /** Where lines for a layout stand, in either shape. */
@@ -1069,6 +1085,7 @@ export function upgrade(input: Raw): Upgrade {
   if (!newOrder) keepLaneWidth(overlay, composed());
   // An empty line takes the card's own for the same place away, so it stays where it was put.
   shareAlike(overlay, COLUMN_OVERRIDE_KEYS.filter(emptyMeansNothing), addedFull, card);
+  if (!newOrder) [card, overlay].forEach(keepMonthRule);
 
   prune(card);
   prune(overlay);

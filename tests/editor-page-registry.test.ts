@@ -395,7 +395,8 @@ const APPROVED_MAP: ReadonlyArray<
       'day_header:weekend_weekday_color F',
       'day_header:weekend_day_color F',
       'day_header:weekend_month_color F',
-      // A day's background, not its date's color, so no member of the family.
+      // A background, not the date's color, so no member of the family.
+      'layout:weekend_background_color A LC',
       'layout:time_grid.weekend_background_color A G',
       'layout:month.weekend_background_color A M',
     ],
@@ -592,11 +593,12 @@ const APPROVED_MAP: ReadonlyArray<
       'separators:day_spacing A G',
       'separators:day_separator_width A SLCG',
       'separators:day_separator_color A SLCG',
+      'separators:week_separator_label A LC',
       'separators:week_separator_width A SLCG',
       'separators:week_separator_color A SLCG',
+      'separators:month_separator_label A L',
       'separators:month_separator_width A SLCG',
       'separators:month_separator_color A SLCG',
-      'separators:month_separator_label A L',
       'separators:month_separator_label_color A L',
       'separators:month_separator_label_font_size A L',
     ],
@@ -939,8 +941,9 @@ describe('the page registry places every built field exactly once', () => {
     // Then whether a Summary does (backlog item 1014).
     // Then when Grid goes on to the next day, and its time (backlog item 1029).
     // Then whether List's columns, a Summary and Month scroll on is one (backlog item 1022).
-    expect(BUILT.size).toBe(347);
-    expect(PLACED).toHaveLength(347);
+    // Then Week Dates and Agenda's Weekend Shading (backlog item 1036).
+    expect(BUILT.size).toBe(349);
+    expect(PLACED).toHaveLength(349);
   });
 
   it('has no field built but unplaced', () => {
@@ -1225,6 +1228,7 @@ describe('the page registry is consistent with itself', () => {
       after.push(...heading.fields.slice(count).map(([id]) => id));
     }
     expect(after).toEqual([
+      'layout:weekend_background_color',
       'layout:time_grid.weekend_background_color',
       'layout:month.weekend_background_color',
     ]);
@@ -1378,11 +1382,12 @@ describe('the registry heads what the builders used to', () => {
       'separators:day_spacing',
       'separators:day_separator_width',
       'separators:day_separator_color',
+      'separators:week_separator_label',
       'separators:week_separator_width',
       'separators:week_separator_color',
+      'separators:month_separator_label',
       'separators:month_separator_width',
       'separators:month_separator_color',
-      'separators:month_separator_label',
       'separators:month_separator_label_color',
       'separators:month_separator_label_font_size',
     ]);

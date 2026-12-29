@@ -87,6 +87,8 @@ const ACROSS_MONTH_BOUNDARY: Types.CalendarEventData[] = [
 function renderWithMonthSeparator(width: string): HTMLElement {
   const config = buildConfig({
     month_separator_width: width,
+    // The name a month has without a rule.
+    month_separator_label: false,
     week_separator_width: '0px',
     day_separator_width: '0px',
     days_to_show: 30,

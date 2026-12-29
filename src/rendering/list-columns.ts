@@ -18,13 +18,11 @@ import { type ListDayLead, acrossYears, listDayLead, renderDay } from './render'
 import { todoLeaves } from './todo-seam';
 import { stopCardGesture } from './toolbar';
 import type * as Types from '../config/types';
-import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
 import { eventIdentity, eventKey } from '../utils/event-key';
 import * as FormatUtils from '../utils/format';
 import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
-import * as Zone from '../utils/zone';
 
 /** A run of one day's rows in a column, and whether its one item is taller than the column. */
 export interface DrawnPart {
@@ -225,9 +223,7 @@ export function renderNote(
 
 /**
  * What stands above a day where the days scroll on. One a List would start with has what a List's first
- * day has, whichever days come in before it. A month is named by itself and its year, which no date
- * says: the first of another year than the day before it, or than the heading names, and on a card whose
- * dates don't name their month every other one too, since the next day may be months away.
+ * day has, whichever days come in before it.
  */
 function runDayLead(
   days: Types.EventsByDay[],
@@ -237,31 +233,11 @@ function runDayLead(
   { config, language, hass }: ListColumnsContext,
 ): ListDayLead {
   const day = days[at];
-  const date = new Date(day.timestamp);
   const start = starts.get(dayKey(day));
   const before = days[at - 1] as Types.EventsByDay | undefined;
-  const from = start ?? (before && new Date(before.timestamp));
-  if (!from) return listDayLead([day, day], 1, config, language, hass, undefined, false, true);
-  const isNewYear = Zone.year(date) !== Zone.year(from);
-  const says = isNewYear || (!config.show_month && Zone.month(date) !== Zone.month(from));
-  const drawn = says
-    ? {
-        ...config,
-        month_separator_label: true,
-        ...(ViewConfig.isZeroLength(config.month_separator_width) && ViewConfig.QUIET_MONTH_RULE),
-      }
-    : config;
-  if (start) return listDayLead([day], 0, drawn, language, hass, says ? undefined : start);
-  return listDayLead(
-    [acrossYears(before!, day), day],
-    1,
-    drawn,
-    language,
-    hass,
-    undefined,
-    false,
-    top,
-  );
+  if (start) return listDayLead([day], 0, config, language, hass, start);
+  const pair = [before ? acrossYears(before, day) : day, day];
+  return listDayLead(pair, 1, config, language, hass, undefined, false, top || !before);
 }
 
 /** A part of a day, or a whole one, with what stands above it. */

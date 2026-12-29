@@ -128,17 +128,17 @@ export const listColumnsStyles: CSSResult = css`
     grid-column: 1;
   }
 
-  /* The bent rule: down from the column's top edge, which cuts what reaches past it, along the
-     cell's start, and into the middle of the number's row. In the date's own ink, and as wide as
-     the accent bars, within what neither vanishes nor shouts. Borders, which forced colors keep. */
+  /* The bent rule: from beside the weekday into the middle of the number's row. It stays within the
+     date, whose background may end there (weekend_background_color). In the date's own ink. Borders,
+     which forced colors keep. */
   .again-rule {
-    --again-width: clamp(2px, var(--calendar-card-line-width-vertical, 2px), 3px);
+    --again-width: 1.5px;
     position: absolute;
     grid-row: 2;
     grid-column: 1;
-    inset-block: -100vh calc(50% - var(--again-width) / 2);
-    inset-inline-start: -7px;
-    width: 10px;
+    inset-block: -9px calc(50% - var(--again-width) / 2);
+    inset-inline-start: 2px;
+    width: 7px;
     box-sizing: border-box;
     border: 0 solid var(--secondary-text-color);
     border-inline-start-width: var(--again-width);

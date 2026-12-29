@@ -199,6 +199,15 @@ export const COLUMN_V8_KEYS = ['arrange'] as const satisfies ReadonlyArray<
 >;
 
 /**
+ * What every mode of Agenda reads from its blocks and no line for the whole card says, v8 alone
+ * ({@link ViewBlock.v8Keys}): Grid and Month have a weekend's background of their own.
+ */
+export const AGENDA_KEYS = [
+  'week_separator_label',
+  'weekend_background_color',
+] as const satisfies ReadonlyArray<keyof Types.AgendaOverrides>;
+
+/**
  * Options a `time_grid:` block may override, each with a top-level counterpart.
  *
  * Column's list plus `multiday_banners`. The question both views ask is otherwise identical —
@@ -537,7 +546,7 @@ type OnlyKeysWithCounterpart<OnlyKeys extends readonly PropertyKey[]> = Extract<
 
 export type _AssertEveryColumnKeyClassified = AssertNever<
   UnclassifiedKeys<
-    Omit<Types.ColumnOverrides, (typeof COLUMN_V8_KEYS)[number]>,
+    Omit<Types.ColumnOverrides, (typeof COLUMN_V8_KEYS | typeof AGENDA_KEYS)[number]>,
     typeof COLUMN_OVERRIDE_KEYS,
     typeof COLUMN_ONLY_KEYS
   >
@@ -667,6 +676,7 @@ export const VIEW_SCOPE: Readonly<Record<string, ReadonlySet<Types.EffectiveView
   day_separator_width: SCOPE_NOT_MONTH,
   day_separator_color: SCOPE_NOT_MONTH,
   week_separator_width: SCOPE_NOT_MONTH,
+  week_separator_label: SCOPE_LIST_COLUMN,
   week_separator_color: SCOPE_NOT_MONTH,
   month_separator_width: SCOPE_NOT_MONTH,
   month_separator_color: SCOPE_NOT_MONTH,
@@ -1643,15 +1653,40 @@ export function resolveMonthOption<K extends keyof typeof MONTH_DEFAULTS>(
 export const SUMMARY_LINES: ReadonlyArray<Types.SummaryLines> = [1, 2, 3, 0];
 
 /**
- * The rule a month's name stands on where its author draws none: a Summary's, and a Column List's where
- * no date says which year it is. A hairline in the divider's color, with the name in secondary text.
+ * What a week's dates over its days bring along where no line says otherwise: a hairline after them in
+ * the divider's color, and no name for a month, which the dates already say.
  */
-export const QUIET_MONTH_RULE = {
-  month_separator_label: true,
-  month_separator_width: '1px',
-  month_separator_color: 'var(--divider-color)',
-  month_separator_label_color: 'var(--secondary-text-color)',
+export const WITH_WEEK_DATES = {
+  week_separator_width: '1px',
+  week_separator_color: 'var(--divider-color)',
+  month_separator_label: false,
 } as const satisfies Partial<Types.Config>;
+
+/**
+ * Whether Agenda writes each week's dates over its first day (`week_separator_label`).
+ *
+ * @param config - Configuration as `config/v8/runtime.ts` hands it on
+ * @param view - Which of Agenda's two views draws it
+ * @returns `true` where it does
+ */
+export const namesWeeks = (config: Types.Config, view: 'list' | 'column'): boolean =>
+  (blockValues(config, view) as Types.AgendaOverrides | undefined)?.week_separator_label === true;
+
+/**
+ * The background Agenda draws behind a weekend's dates.
+ *
+ * @param config - Configuration as `config/v8/runtime.ts` hands it on
+ * @param view - Which of Agenda's two views draws it
+ * @returns `weekend_background_color`, or undefined where none is set
+ */
+export function weekendDateColor(
+  config: Types.Config,
+  view: 'list' | 'column',
+): string | undefined {
+  const written = (blockValues(config, view) as Types.AgendaOverrides | undefined)
+    ?.weekend_background_color;
+  return typeof written === 'string' && written.trim() !== '' ? written : undefined;
+}
 
 /**
  * How many lines a day takes at most where Agenda is drawn as its Summary: `agenda.summary.lines`,
@@ -2552,7 +2587,7 @@ export const VIEW_BLOCKS: Readonly<Partial<Record<Types.EffectiveView, ViewBlock
     blockKey: 'list',
     overrideKeys: LIST_OVERRIDE_KEYS,
     onlyKeys: LIST_ONLY_KEYS,
-    v8Keys: COLUMN_LIST_KEYS,
+    v8Keys: [...COLUMN_LIST_KEYS, ...AGENDA_KEYS],
     onlyDefaults: {},
     // Empty by definition, not by omission. A divergent default is a view disagreeing
     // with the shipped card-level value, and the card-level values *are* list's — every
@@ -2563,7 +2598,7 @@ export const VIEW_BLOCKS: Readonly<Partial<Record<Types.EffectiveView, ViewBlock
     blockKey: 'column',
     overrideKeys: COLUMN_OVERRIDE_KEYS,
     onlyKeys: COLUMN_ONLY_KEYS,
-    v8Keys: COLUMN_V8_KEYS,
+    v8Keys: [...COLUMN_V8_KEYS, ...AGENDA_KEYS],
     onlyDefaults: COLUMN_DEFAULTS,
     defaultOverrides: COLUMN_DEFAULT_OVERRIDES,
   },

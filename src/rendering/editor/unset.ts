@@ -147,6 +147,8 @@ export function unsetWord(
       const on = where.workspace && PROGRESS_BAR_DEPENDS_ON[where.workspace];
       return t('value.depends_on', { label: on ? label(on) : t('layouts.layout') });
     }
+    case 'weekend_background_color':
+      return t('value.none');
     case 'column_width':
       return ViewConfig.COLUMN_LIST_WIDTH;
     // Month's narrow form follows the card's Card Height and its cap, and so does a compact List.

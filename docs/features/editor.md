@@ -118,8 +118,6 @@ profiles:
         show_avatar: false
 agenda:
   mode: column_list
-  list:
-    month_separator_label: true
 ```
 
 :::
