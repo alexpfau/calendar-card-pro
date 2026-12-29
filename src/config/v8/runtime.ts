@@ -116,7 +116,11 @@ function quietMonths(config: Raw, place: Place, block: Record<string, unknown>):
   const said = (key: string) => block[key] ?? nearest(config, place, key)?.value ?? undefined;
   const width = said('month_separator_width');
   const isWritten = width !== undefined && !isZeroLength(String(width));
-  if (isWritten || said('month_separator_label') === false) return;
+  // On unless a line says otherwise, and one that says nothing (`null`) does: the card draws no name then.
+  const label = nearest(config, place, 'month_separator_label');
+  const isNamed =
+    'month_separator_label' in block ? block.month_separator_label : !label || label.value;
+  if (isWritten || isNamed !== true) return;
   const isColored = said('month_separator_color') !== undefined;
   if (width === undefined) {
     const { month_separator_width: hairline, month_separator_color: color } = QUIET_MONTH_RULE;

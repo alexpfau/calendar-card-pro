@@ -121,12 +121,14 @@ export const CHANGED_DEFAULTS = {
       // The line is the name's: a card without the name has none, and one its author wrote stays.
       const was = context.was[where].options.list;
       const isNamed = says(LABEL) ? was[LABEL] === true : !says(WIDTH);
-      const isRuled = says(WIDTH) && !/^0+(\.0+)?[a-z%]*$/.test(String(was[WIDTH]));
+      // `null` is no line of anybody's.
+      const wrote = (key) => says(key) && was[key] != null;
+      const isRuled = wrote(WIDTH) && !/^0+(\.0+)?[a-z%]*$/.test(String(was[WIDTH]));
       if (!isNamed || isRuled) return undefined;
-      if (option === WIDTH) return says(WIDTH) ? undefined : '1px';
-      if (says(COLOR)) return undefined;
-      if (option === COLOR) return says(WIDTH) ? undefined : 'var(--divider-color)';
-      return option === NAME && !says(NAME) ? 'var(--secondary-text-color)' : undefined;
+      if (option === WIDTH) return wrote(WIDTH) ? undefined : '1px';
+      if (wrote(COLOR)) return undefined;
+      if (option === COLOR) return wrote(WIDTH) ? undefined : 'var(--divider-color)';
+      return option === NAME && !wrote(NAME) ? 'var(--secondary-text-color)' : undefined;
     },
   },
   E2: {

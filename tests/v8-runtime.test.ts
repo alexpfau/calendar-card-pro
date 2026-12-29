@@ -476,7 +476,10 @@ describe('the modes a view draws', () => {
       // Without a line, the name alone; without the name, neither.
       expect(read({ month_separator_width: '0px' })).toEqual(['0px', INK, NAME, false]);
       const none = ['0px', INK, undefined, false];
-      expect(read({ month_separator_label: false })).toEqual(none);
+      for (const off of [false, null]) {
+        expect(read({ month_separator_label: off })).toEqual(none);
+        expect(read({}, { month_separator_label: off })).toEqual(none);
+      }
       expect(read({ week_separator_label: true })).toEqual(none);
       expect(read({ week_separator_label: true, month_separator_label: true })).toEqual(QUIET);
       // A line of the author's is his in all, wherever it stands, and so is a color.
