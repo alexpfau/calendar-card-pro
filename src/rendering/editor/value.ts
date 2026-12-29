@@ -242,6 +242,18 @@ const NORMALIZED: Readonly<
 };
 
 /**
+ * Whether an hour of Grid is as tall as the card has room for once this page has no line for it, so
+ * that even the default, written, says something (`default-height.ts` › `keepsHours`): the form shows
+ * none there, and the save keeps the one somebody wrote.
+ *
+ * @param config - The configuration as the page sees it
+ * @returns Whether it is
+ */
+const fitsUnsetHour = (config: Readonly<Types.Config>): boolean =>
+  config.card_height === undefined &&
+  LayoutLines.fromAgenda(asRaw(config), 'grid', 'hour_height') === undefined;
+
+/**
  * One layout's own block as it is stored.
  *
  * One rule, for every line of it. A line the YAML already holds stays as written, whatever it says,
@@ -287,7 +299,12 @@ function stripBlock(
       [...overrideKeys, ...onlyKeys, ...ofAgenda].includes(key) ||
       (view === 'grid' && ofModes(key));
     if (!owned && isSyntheticKey(key)) continue;
-    if (owned && !LayoutLines.saysSomething(config, view, [key])) continue;
+    const setsHour =
+      view === 'grid' &&
+      key === 'hour_height' &&
+      ViewConfig.saysHour(value) &&
+      fitsUnsetHour(config);
+    if (owned && !setsHour && !LayoutLines.saysSomething(config, view, [key])) continue;
     result[key] = NORMALIZED[view](key, value);
   }
   return Object.keys(result).length > 0 ? result : undefined;
@@ -901,7 +918,8 @@ function shownFloor(
  * to come last.
  *
  * @param config - Merged configuration, defaults already applied
- * @returns The block, with every unset option at its effective value
+ * @returns The block, with every unset option at its effective value, but an hour the card's height
+ *   sizes, which has none
  */
 export function timeGridFormBlock(config: Readonly<Types.Config>): Record<string, unknown> {
   return {
@@ -918,6 +936,7 @@ export function timeGridFormBlock(config: Readonly<Types.Config>): Record<string
     // What Grid opens in, and what viewers can pick there: Day alone on a card that counts one day.
     start: LayoutLines.opensIn('time_grid', asRaw(config)),
     modes: LayoutLines.everyMode('time_grid', asRaw(config)),
+    ...(fitsUnsetHour(config) && { hour_height: undefined }),
     ...(config.time_grid ?? {}),
     ...shownFloor(config, config.time_grid, 'grid'),
     // Anything but `false` leaves the switch to viewers.

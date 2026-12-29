@@ -228,8 +228,8 @@ no room for all twelve, they show the part of it with this month.
 
 It depends on where the card stands and how the year is drawn.
 
-- **Without a height,** Year is [10 rows tall](/features/layout-appearance#without-a-height) like any layout, and on a phone
-  the dates take up to 760 pixels, then they scroll.
+- **Without a height,** Year is [as tall as any layout](/features/layout-appearance#without-a-height), and on a phone the
+  dates take up to 760 pixels, then they scroll.
 - **With `card_height: auto`,** the planner takes what twelve months need, about 910 pixels, and never more than the screen.
   With `scroll: 'off'` it is as tall as its year. Month Columns take 24 for a day.
 - **In a panel view** the year fills the screen under the dashboard's header.

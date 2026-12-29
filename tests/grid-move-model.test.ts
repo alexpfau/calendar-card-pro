@@ -61,6 +61,18 @@ describe('isOffCalendar', () => {
     }
   });
 
+  it('ends below the last hour where room is left under it, by the same slip', () => {
+    for (const [type, slip] of [
+      ['mouse', 12],
+      ['touch', 24],
+    ] as const) {
+      const off = (y: number, end?: number) =>
+        GridMove.isOffCalendar(card, point(200, y, type), undefined, end);
+      expect([off(600 + slip, 600), off(600 + slip + 1, 600)]).toEqual([false, true]);
+      expect(off(600 + slip + 1)).toBe(false);
+    }
+  });
+
   it('has no outside before the card has a size', () => {
     const none = { left: 0, right: 0, top: 0, bottom: 0 };
     expect(GridMove.isOffCalendar(none, point(900, 900, 'mouse'))).toBe(false);

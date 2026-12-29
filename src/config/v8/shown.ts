@@ -13,7 +13,7 @@
 
 import { OLD_BLOCKS, viewOf } from './layouts';
 import { PICKABLE, type PickableMode, modeRow, offeredModes, openingMode } from './modes';
-import { type Raw, kindOf, readStarts } from './resolve';
+import { type Raw, kindOf, narrowStart, nearest, readStarts } from './resolve';
 import { placeOf, writtenBlock } from './runtime';
 import type { Layout } from './types';
 import { isConfigBlock } from '../../utils/helpers';
@@ -190,6 +190,42 @@ export function reachableModes(card: Types.Config, config: Raw): PickableMode[] 
     if (show && modeButton) return offeredModes(config, layout);
     return openingMode(config, layout) ?? [];
   });
+}
+
+/** What a card can be brought to show, whatever its width: the height it has by itself holds all of it. */
+export interface Reach {
+  readonly modes: ReadonlyArray<PickableMode>;
+  /** Whether To-do is one of its views. */
+  readonly todos: boolean;
+  /** Whether one of the modes has hours whose author said how tall each is. */
+  readonly sizesHours: boolean;
+}
+
+/**
+ * Everything a card can be brought to show by its switcher and its mode button, or by opening narrow:
+ * a card may be wide on one screen and narrow on another, and a start is always offered.
+ *
+ * @param card - The author's configuration, in the form the views read
+ * @param config - The same in v8's shape
+ * @param kind - Whether it holds calendars, lists or both; the editor's form tells it otherwise
+ * @returns It, the modes in no order that counts
+ */
+export function reachOf(card: Types.Config, config: Raw, kind = kindOf(config)): Reach {
+  const { show, viewSwitcher } = resolveToolbar(card);
+  const starts = [...new Set([config, narrowStart(config).config])];
+  const modes = [...new Set(starts.flatMap((each) => reachableModes(card, each)))];
+  return {
+    modes,
+    sizesHours: (['day', 'days'] as const).some(
+      (mode) =>
+        modes.includes(mode) &&
+        ViewConfig.saysHour(nearest(config, { layout: 'time_grid', mode }, 'hour_height')?.value),
+    ),
+    todos: starts.some((each) => {
+      const { start, offered } = readStarts(each, kind);
+      return start === 'todos' || (show && viewSwitcher && offered.includes('todos'));
+    }),
+  };
 }
 
 /** Everything the picks are worked out from. */

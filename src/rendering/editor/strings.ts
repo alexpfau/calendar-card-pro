@@ -188,6 +188,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'value.theme_default': 'Theme Default',
   'value.map_marker': 'Map Marker',
   'value.text_height': 'Text Height',
+  // How tall an hour of Grid is while no line says so, in a card that has a height.
+  'value.fit_card': 'Fit to Card',
   'value.first_calendar_color': "First Calendar's Color",
   'value.list_color': "Each List's Color",
   'value.text_or_calendar_color': 'Text Color, or Calendar Color in Lanes',
@@ -2006,7 +2008,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_grid.today_background_color.helper':
     'Any CSS color; keep it faint, since event text sits on top. On a weekend it replaces the weekend shading.',
   'time_grid.hour_height': 'Height Per Hour',
-  'time_grid.hour_height.helper': 'Ignored when a fixed Height is set: the hours compress to fit.',
+  'time_grid.hour_height.helper':
+    'The hours keep this height and scroll. With a Fixed height, or rows set on the dashboard, they fit the card instead.',
   'time_grid.hour_line_width': 'Hour Rule Width',
   'time_grid.hour_line_color': 'Hour Rule Color',
   'time_grid.allday_band_line_width': 'All-Day Band Rule Width',
