@@ -731,7 +731,8 @@ describe('editor: the grid block as the form shows it', () => {
   });
 
   it('is stripped straight back out again on the way to storage', () => {
-    const config = gridConfig();
+    // Of a height somebody chose: in the card's own, a written hour is one even where it is the default.
+    const config = gridConfig({ card_height: 'auto' });
     const withProjection = { ...config, time_grid: timeGridFormBlock(config) } as Types.Config;
 
     expect(stripTimeGridDefaults(withProjection)).toBeUndefined();

@@ -1,7 +1,8 @@
 /**
- * How tall a card is that nobody gave a height (`utils/default-height.ts`): ten rows on a tablet, a wall
- * and a desktop, as tall as its days on a phone, Month's own where it opens in Month, and the screen's in
- * a panel view, whichever kind of dashboard it stands on. The rule by itself first, then on the card.
+ * How tall a card is that nobody gave a height (`utils/default-height.ts`): on a tablet, a wall and a
+ * desktop the most that a view it offers needs, as tall as its days on a phone, Month's own where it opens
+ * in Month, and the screen's in a panel view, whichever kind of dashboard it stands on. The rule by itself
+ * first, then on the card.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,6 +10,7 @@ import { buildConfig } from './fixtures';
 import type * as Types from '../src/config/types';
 import { upgrade } from '../src/config/v8/migrate';
 import { resolveCardSize } from '../src/config/view';
+import { ownHeight } from '../src/rendering/editor/own-height';
 import { open } from '../src/rendering/editor/profiles';
 import { ScopePreview } from '../src/rendering/editor/views/scope-preview';
 import { type Around, defaultHeight, withDefaultHeight } from '../src/utils/default-height';
@@ -17,8 +19,10 @@ import type { CardGridOptions } from '../src/utils/sections';
 
 import '../src/calendar-card-pro';
 
-const DESK: Around = { phone: false, yearStops: false };
-const PHONE: Around = { phone: true, yearStops: false };
+// Agenda's and Grid's, without a month.
+const MODES: Around['modes'] = ['list', 'day_cards', 'days'];
+const DESK: Around = { phone: false, yearStops: false, modes: MODES };
+const PHONE: Around = { ...DESK, phone: true };
 
 const VIEWS = ['list', 'column', 'grid', 'year'] as const;
 
@@ -83,7 +87,53 @@ describe('a card nobody gave a height', () => {
 
   it('is as tall as its year where Year is told to stop', () => {
     const card = buildConfig({ view: 'year' });
-    expect(defaultHeight(card, { phone: false, yearStops: true })).toBeUndefined();
+    expect(defaultHeight(card, { ...DESK, yearStops: true })).toBeUndefined();
+  });
+});
+
+describe('the tallest of what it offers', () => {
+  const MONTH_TOO: Around = { ...DESK, modes: [...MODES, 'weeks'] };
+  const bar = { toolbar: { show: true } };
+  const HOURS = { time_grid: { hour_height: '56px' } };
+  const height = (says: Record<string, unknown>, around: Around) =>
+    defaultHeight(buildConfig(says), around);
+
+  it.each(VIEWS)('is a month’s in %s where Month is one press away', (view) => {
+    expect(height({ view, ...bar }, MONTH_TOO)).toEqual({ rows: 12, height: '760px' });
+    expect(height({ view }, MONTH_TOO)).toEqual({ rows: 10, height: '632px' });
+    expect(height({ view, ...bar }, DESK)).toEqual({ rows: 10, height: '632px' });
+    expect(height({ view, ...bar }, { ...MONTH_TOO, phone: true })).toBeUndefined();
+  });
+
+  it('is not a month’s where its author sized Month', () => {
+    for (const month of [{ card_height: '500px' }, { card_height: 'auto' }]) {
+      expect(height({ view: 'list', ...bar, month }, MONTH_TOO)?.rows).toBe(10);
+    }
+  });
+
+  it('is that of its events where it shows Day Cards alone', () => {
+    const alone: Around = { ...DESK, modes: ['day_cards'] };
+    expect(height({ view: 'column', ...bar }, alone)).toBeUndefined();
+    expect(height({ view: 'column', ...bar }, DESK)?.rows).toBe(10);
+  });
+
+  it('is that of its hours where it shows a Grid of set hours alone, in any of its modes', () => {
+    const alone: Around = { ...DESK, modes: ['day', 'days'] };
+    expect(height({ view: 'grid', ...bar, ...HOURS }, alone)).toBeUndefined();
+    expect(height({ view: 'grid', ...bar }, alone)?.rows).toBe(10);
+    expect(height({ view: 'grid', ...bar, ...HOURS }, DESK)?.rows).toBe(10);
+  });
+
+  it('keeps such hours in its own height, and in none somebody chose', () => {
+    const keeps = (says: Record<string, unknown>, panel = false) => {
+      const card = buildConfig({ view: 'list', ...bar, ...says });
+      return withDefaultHeight(card, card, { ...MONTH_TOO, panel })._gridKeepsHours === true;
+    };
+    expect(keeps(HOURS)).toBe(true);
+    expect(keeps({})).toBe(false);
+    expect(keeps(HOURS, true)).toBe(false);
+    expect(keeps({ ...HOURS, card_height: '600px' })).toBe(false);
+    expect(keeps({ time_grid: { ...HOURS.time_grid, card_height: '600px' } })).toBe(false);
   });
 });
 
@@ -265,6 +315,52 @@ describe.each(Object.entries(SCREENS))('on a %s', (name, [width, height]) => {
   });
 });
 
+describe('a new card with its toolbar', () => {
+  const BAR = { ...NEW, toolbar: { show: true } };
+  /** The rows it asks a section for, and the height it writes on a dashboard without any. */
+  const both = async (config: Record<string, unknown>) => [
+    (await mount(config, 'grid')).getGridOptions().rows,
+    written(await mount(config)).height,
+  ];
+  const DAY_CARDS = { views: ['agenda'], agenda: { mode: 'day_cards', modes: ['day_cards'] } };
+  const HOURS = { time_grid: { hour_height: '56px' } };
+
+  it.each<[string, Record<string, unknown>, ReadonlyArray<unknown>]>([
+    ['opens in Agenda', { view: 'agenda' }, [12, '760px']],
+    ['opens in Day Cards', { view: 'agenda', agenda: { mode: 'day_cards' } }, [12, '760px']],
+    ['opens in Grid', { view: 'time_grid' }, [12, '760px']],
+    ['opens in Year', { view: 'year' }, [12, '760px']],
+    ['opens in Month', { view: 'month' }, [12, '760px']],
+    ['sets its hours', { view: 'time_grid', ...HOURS }, [12, '760px']],
+    ['offers no Month', { views: ['agenda', 'time_grid'] }, [10, '632px']],
+    ['has no switcher', { toolbar: { show: true, view_switcher: false } }, [10, '632px']],
+    ['sizes its Month', { month: { card_height: '500px' } }, [10, '632px']],
+    ['shows Day Cards alone', DAY_CARDS, ['auto', '']],
+    ['shows its hours alone', { view: 'time_grid', views: ['time_grid'], ...HOURS }, ['auto', '']],
+  ])('has one height where it %s', async (_name, says, expected) => {
+    expect(await both({ ...BAR, ...says })).toEqual(expected);
+  });
+
+  it('is as tall in the editor’s words as on the page', async () => {
+    for (const says of [{}, { views: ['agenda', 'time_grid'] }, DAY_CARDS]) {
+      const { working } = open({ ...BAR, ...says });
+      const [rows] = await both({ ...BAR, ...says });
+      expect(ownHeight(working as unknown as Record<string, unknown>, false).rows).toBe(
+        rows === 'auto' ? undefined : rows,
+      );
+    }
+  });
+
+  it('scrolls through hours of a set height, and fits them to rows somebody chose', async () => {
+    const keeps = async (says: Record<string, unknown>, layout?: string) =>
+      (await mount({ ...BAR, view: 'time_grid', ...says }, layout)).config._gridKeepsHours === true;
+    for (const layout of ['grid', undefined]) expect(await keeps(HOURS, layout)).toBe(true);
+    expect(await keeps(HOURS, 'panel')).toBe(false);
+    expect(await keeps({ ...HOURS, grid_options: { rows: 9 } }, 'grid')).toBe(false);
+    expect(await keeps({}, 'grid')).toBe(false);
+  });
+});
+
 describe('a window that becomes a phone’s', () => {
   const resize = async (card: Card, windowPx: number) => {
     screenIs(1920, 1080, windowPx);
@@ -370,13 +466,14 @@ describe('a layout the editor tries in its preview', () => {
     ['a height for Agenda', { agenda: { card_height: '400px' } }, 'auto'],
     ['Agenda ending with its days', { agenda: { scroll: 'off' } }, 'auto'],
     ['Agenda as tall as its days', { agenda: { card_height: 'auto' } }, 'auto'],
-    ['a height for Grid', { time_grid: { card_height: '400px' } }, 10],
+    ['a height for Grid', { time_grid: { card_height: '400px' } }, 12],
     [
       'the same in rows that fit',
       { time_grid: { card_height: '400px' }, grid_options: { rows: 'auto' } },
-      10,
+      12,
     ],
-    ['no height at all', {}, 10],
+    ['no height at all', {}, 12],
+    ['hours of a set height', { time_grid: { hour_height: '56px' } }, 12],
   ])('is as tall as a card switched to it: %s', async (_name, says, rows) => {
     const config = { ...NEW, toolbar: { show: true, view_switcher: true }, ...says };
     for (const layout of ['grid', undefined]) {
@@ -425,7 +522,12 @@ describe('a card that waits for its width to say where it starts', () => {
 
   it.each<[string, Record<string, unknown>, string]>([
     ['Month, or a List', { view: 'month', narrow: { view: 'agenda', mode: 'list' } }, '760px'],
-    ['Agenda, or Grid', { narrow: { view: 'time_grid' } }, '632px'],
+    ['Agenda, or Grid', { narrow: { view: 'time_grid' } }, '760px'],
+    [
+      'the same without Month',
+      { views: ['agenda', 'time_grid'], narrow: { view: 'time_grid' } },
+      '632px',
+    ],
     ['a height of its own', { card_height: '500px', narrow: { view: 'time_grid' } }, '500px'],
     [
       'two heights',

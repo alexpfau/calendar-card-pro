@@ -12,6 +12,7 @@ import {
   type Around,
   defaultHeight,
   gridOptions,
+  keepsHours,
   opensAtMonthsHeight,
   withDefaultHeight,
 } from '../utils/default-height';
@@ -32,13 +33,15 @@ export interface DefaultHeightHost {
   requestUpdate(): void;
   /** Whether Year's own lines keep it from going on. */
   yearStops(): boolean;
+  /** The modes a viewer can bring the card into. */
+  modes(): Around['modes'];
 }
 
 export class DefaultHeightController {
   constructor(private readonly _host: DefaultHeightHost) {}
 
   /** What the height goes by while the editor's preview tries a layout ({@link keep}). */
-  private _kept?: { readonly card: Types.Config; readonly yearStops: boolean };
+  private _kept?: { readonly card: Types.Config } & Pick<Around, 'yearStops' | 'modes'>;
   /** What the card last answered the dashboard, until it is configured again. */
   private _asked?: Sections.CardGridOptions;
   /** Stops hearing of the window, while the height goes by it. */
@@ -64,7 +67,9 @@ export class DefaultHeightController {
   keep(on: boolean): void {
     if (on === (this._kept !== undefined)) return;
     const { _host: host } = this;
-    this._kept = on ? { card: host.authoredCard(), yearStops: host.yearStops() } : undefined;
+    this._kept = on
+      ? { card: host.authoredCard(), yearStops: host.yearStops(), modes: host.modes() }
+      : undefined;
     // The layout tried is configured next, and draws the card by itself.
     if (!on) host.requestUpdate();
   }
@@ -79,7 +84,11 @@ export class DefaultHeightController {
   }
 
   private _around(phone = isPhone()): Around {
-    return { phone, yearStops: this._kept?.yearStops ?? this._host.yearStops() };
+    const { yearStops, modes } = this._kept ?? {
+      yearStops: this._host.yearStops(),
+      modes: this._host.modes(),
+    };
+    return { phone, yearStops, modes };
   }
 
   /** Whether the card fills a slot of its own on a Sections dashboard. */
@@ -103,7 +112,7 @@ export class DefaultHeightController {
   /** What {@link drawn} goes by beside the configuration, as one word. */
   get place(): string {
     const layout = this._host.inFullSize() ? 'grid' : this._host.layout();
-    return `${this._kept !== undefined} ${layout === 'grid' ? layout : `${layout === 'panel'} ${isPhone()}`}`;
+    return `${this._kept !== undefined} ${layout === 'grid' ? `rows ${this.rowsHeld}` : `${layout === 'panel'} ${isPhone()}`}`;
   }
 
   /**
@@ -115,7 +124,9 @@ export class DefaultHeightController {
    */
   drawn(config: Types.Config): Types.Config {
     const host = this._host;
-    if (host.inFullSize() || host.layout() === 'grid') return config;
+    if (host.inFullSize()) return config;
+    // The rows of a section are the card's own height as well.
+    if (host.layout() === 'grid') return this.rowsHeld === undefined ? config : keepsHours(config);
     return withDefaultHeight(config, this._card, {
       ...this._around(),
       panel: host.layout() === 'panel',

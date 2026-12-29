@@ -2374,6 +2374,15 @@ export function asOpened(raw: Raw): Raw {
 export const yearStops = (raw: Raw): boolean => !yearOptions(layoutsOf(raw)).scrolls;
 
 /**
+ * The modes a viewer can bring the card into, by its switcher and its mode button.
+ *
+ * @param raw - The working form, as stored or as a page sees it
+ * @returns The modes
+ */
+export const modesReached = (raw: Raw): ReturnType<typeof reachableModes> =>
+  reachableModes(asOpened(raw) as unknown as Types.Config, layoutsOf(raw));
+
+/**
  * The mode a surface opens a layout in, as the card reads it.
  *
  * @param layout - The layout

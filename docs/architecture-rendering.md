@@ -158,8 +158,11 @@ the warning names a fault to fix.
   hours down to `UI.GRID_MIN_HOUR_HEIGHT` an hour and scrolls below that (`fillsCard`), and Month
   writes its own (`monthCardStyle`). `height` and `max_height` still size the events area alone,
   and a `card_height` that is a length sets `height` aside.
-- **`utils/default-height.ts`** is the height of a card nobody gave one: ten rows of a Sections
-  dashboard, or the same 632px where a dashboard has no rows, Month's own on a card that opens in
+- **`utils/default-height.ts`** is the height of a card nobody gave one, by its settings and never
+  by a day's events: a month's rows of a Sections dashboard where a viewer can reach Month
+  (`shown.ts` › `reachableModes`), else ten, or the same in pixels where a dashboard has no rows.
+  Day Cards alone, or a Grid alone whose hours are set, are as tall as what they show; beside others,
+  such a Grid scrolls through its hours (`keepsHours`). It is Month's own on a card that opens in
   Month, the screen's in a panel view, and none on a phone (`media.ts` › `isPhone`), under `scroll: off`
   or in a list with a limit. Only a missing `card_height` asks for it: `auto` is a line like any other, and
   the upgrade writes it into every older card without a height (`config/v8/migrate.ts` ›

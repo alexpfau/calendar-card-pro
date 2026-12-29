@@ -2567,7 +2567,11 @@ export function renderGridGroupedEvents(
   // the content area while there is room. Measured in Chromium, since happy-dom computes no
   // layout: 15 hours on a 400px events area hold 24px each and scroll by 39px, the band intact.
   const fixedHeight = fillsCard || ViewConfig.fixedHeight(config);
-  const bodyFloor = `calc(${bandHours} * min(${Constants.UI.GRID_MIN_HOUR_HEIGHT}, ${hourHeight}))`;
+  // A height nobody chose leaves the hours as they were set (`default-height.ts` › `keepsHours`).
+  const leastHour = config._gridKeepsHours
+    ? hourHeight
+    : `min(${Constants.UI.GRID_MIN_HOUR_HEIGHT}, ${hourHeight})`;
+  const bodyFloor = `calc(${bandHours} * ${leastHour})`;
   // A grid holding its days below `min_day_width` under `cramp` keeps each at that width, lanes
   // included (`resolveMinDayWidth`), and the events area scrolls them sideways, as it scrolls
   // Columns', the hour axis staying put (`ha-card.days-scroll`, backlog item 663). The area, not

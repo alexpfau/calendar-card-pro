@@ -453,7 +453,11 @@ describe('a line that covers another', () => {
     });
     expect(valueOf(editor, height)).toBe('48px');
 
-    const alone = await mount({ ...card, time_grid: { hour_height: '66px' } });
+    const alone = await mount({
+      ...card,
+      card_height: 'auto',
+      time_grid: { hour_height: '66px' },
+    });
     await editLayout(alone.editor, 'grid');
     await changeField(alone.editor, height, '48px');
     expect(alone.reports[0]).not.toHaveProperty('time_grid');

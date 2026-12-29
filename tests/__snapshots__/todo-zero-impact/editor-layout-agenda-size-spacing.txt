@@ -276,7 +276,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-layout_height_mode" hidden="">
                 #comment "?lit$#$"
-                #text "Automatic: 10 rows (632px), on a phone as tall as its days. A card that opens in Month has Month’s own height, one in a panel view fills the screen, and one that stops after its days is as tall as they are."
+                #text "Automatic: one height for every layout, what the tallest one offered needs: 12 rows (760px) with Month, else 10 (632px). On a phone it is as tall as its days, and Month keeps its own. A card in a panel view fills the screen, and one that stops after its days is as tall as they are."
               #text "\n            "
             #comment ""
             #comment ""

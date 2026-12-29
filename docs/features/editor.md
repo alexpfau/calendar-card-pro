@@ -197,7 +197,7 @@ A card from before v8 has its values written for List and for Day Cards. Agenda'
 ### Card Height
 
 First on **Size & Spacing**: **Automatic**, **Fit content**, **Fixed height** or **Maximum height**. Automatic is
-[10 rows, and on a phone as tall as its days](/features/layout-appearance#without-a-height). See
+[what its tallest layout needs, and on a phone as tall as its days](/features/layout-appearance#without-a-height). See
 [Card Dimensions & Scrolling](/features/layout-appearance#card-dimensions-scrolling) for the others.
 
 ### Narrow Cards

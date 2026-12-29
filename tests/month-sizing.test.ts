@@ -55,7 +55,7 @@ const ONE_CONTROL: ReadonlyArray<readonly [string, Types.ToolbarConfig]> = [
   ['a switcher of two layouts', { view_switcher: true, view_switcher_layouts: ['list'] }],
 ];
 
-const DESK = { phone: false, yearStops: false };
+const DESK = { phone: false, yearStops: false, modes: ['list', 'day_cards'] as const };
 
 describe('the card size a month resolves', () => {
   it.each<Case>([

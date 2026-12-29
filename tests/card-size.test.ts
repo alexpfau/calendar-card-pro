@@ -19,7 +19,7 @@ import { fitSummary, layoutExtras, monthWidthTable } from '../src/rendering/edit
 import * as Sections from '../src/utils/sections';
 
 const VIEWS: ReadonlyArray<Types.EffectiveView> = ['list', 'column', 'grid'];
-const DESK = { phone: false, yearStops: false };
+const DESK = { phone: false, yearStops: false, modes: ['list', 'day_cards'] as const };
 
 describe('the whole card’s height', () => {
   it.each(VIEWS)('leaves %s at its content’s height while nothing sets one', (view) => {

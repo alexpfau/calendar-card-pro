@@ -136,6 +136,22 @@ describe('the bar', () => {
     });
   });
 
+  it('keeps an hour of 48px where the card has a height by itself, which fits others to it', async () => {
+    for (const height of [undefined, 'auto']) {
+      const own = height && { card_height: height };
+      const editor = await on({ ...card({ hour_height: '52px' }), ...own }, HEIGHT);
+      await changeField(editor, HEIGHT, '48px');
+      expect(lastConfig(editor)!.time_grid).toEqual(height ? undefined : { hour_height: '48px' });
+      document.body.replaceChildren();
+    }
+  });
+
+  it('writes no hour with another of Grid’s settings', async () => {
+    const editor = await on(card({}), HEIGHT);
+    await changeField(editor, 'layout:time_grid.min_day_width' as FieldId, 120);
+    expect(lastConfig(editor)!.time_grid).toEqual({ days: { min_day_width: 120 } });
+  });
+
   it('keeps what one mode reads in one line, on both of its pages', async () => {
     const editor = await on(card({ days: { days_to_show: 5 } }), DAYS);
     expect(bar(editor)).toEqual(['All of Grid *', 'Day', 'Several Days']);

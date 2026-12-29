@@ -1,9 +1,14 @@
 /**
  * How tall a card is that nobody gave a height, which is the one place that says so.
  *
- * Ten rows of a Sections dashboard on a tablet, a wall and a desktop, in every column and every view,
- * and as tall as its days on a phone, where the page is what a finger scrolls. A card that opens in
- * Month keeps the height a month needs on both, and in a panel view a card fills the screen.
+ * One height in every view, on a tablet, a wall and a desktop: the most that any view it offers needs by
+ * its settings, never by a day's events. That is a month's twelve rows of a Sections dashboard where a
+ * viewer can reach Month, and ten rows where they can't. On a phone it is as tall as its days, as the page
+ * is what a finger scrolls there, but for a card that opens in Month. In a panel view it fills the screen.
+ *
+ * What needs more by itself has it alone: Day Cards, which are as tall as their events, and a Grid whose
+ * author set how tall an hour is. Where another view is offered too, both make do with the height that
+ * has, and such a Grid scrolls through its hours ({@link keepsHours}).
  *
  * Nobody gave it one where neither `card_height` nor another line that sizes the card is written for
  * the view it opens in. `card_height: auto` is such a line, as tall as its days on any screen, and so is
@@ -20,6 +25,7 @@ import { PANEL_HEIGHT, drawnLength } from './events-room';
 import * as Config from '../config/config';
 import { UI } from '../config/constants';
 import type * as Types from '../config/types';
+import { type PickableMode, modeRow } from '../config/v8/modes';
 import * as ViewConfig from '../config/view';
 import { VIEWS } from '../config/views';
 
@@ -35,6 +41,11 @@ export interface Around {
   readonly phone: boolean;
   /** Whether Year is told not to go on, which only its own lines say (`runtime.ts` › `yearOptions`). */
   readonly yearStops: boolean;
+  /**
+   * The modes a viewer can bring the card into, by its switcher and its mode button
+   * (`config/v8/shown.ts` › `reachableModes`). Not those of full size, whose height is the screen's.
+   */
+  readonly modes: ReadonlyArray<PickableMode>;
 }
 
 /**
@@ -72,8 +83,21 @@ function stops(config: Types.Config, yearStops: boolean): boolean {
   );
 }
 
+/** Whether a card's author said how tall an hour of Grid is. */
+export function setsHours(config: Types.Config): boolean {
+  const { time_grid: grid } = config as { time_grid?: { hour_height?: unknown } };
+  return grid?.hour_height !== undefined;
+}
+
+/** Whether a card shows nothing but what is as tall as it needs to be: Day Cards, or a Grid of set hours. */
+function standsAlone(config: Types.Config, modes: Around['modes']): boolean {
+  if (config.view === 'column') return modes.every((mode) => mode === 'day_cards');
+  if (config.view !== 'grid' || !setsHours(config)) return false;
+  return modes.every((mode) => modeRow(mode).layout === 'time_grid');
+}
+
 /**
- * The height a card has by itself, by the view it opens in.
+ * The height a card has by itself: the most that a view it offers needs.
  *
  * @param config - Merged configuration, as its author wrote it: neither a viewer's pick nor a narrow
  *   card's start moves the height
@@ -81,15 +105,32 @@ function stops(config: Types.Config, yearStops: boolean): boolean {
  * @returns The height, or undefined where the card is as tall as what it shows, or its author sized it
  */
 export function defaultHeight(config: Types.Config, around: Around): DefaultHeight | undefined {
-  if (config.view === 'month') {
-    if (ViewConfig.monthSetsCardSize(config)) return undefined;
-    const form = Config.asksForToolbar(config) ? 'toolbar' : 'plain';
-    return { rows: UI.MONTH_SECTIONS_ROWS[form], height: UI.MONTH_CARD_HEIGHT[form] };
-  }
-  if (around.phone || saysHeight(config, config.view) || stops(config, around.yearStops)) {
+  const form = Config.asksForToolbar(config) ? 'toolbar' : 'plain';
+  const months = { rows: UI.MONTH_SECTIONS_ROWS[form], height: UI.MONTH_CARD_HEIGHT[form] };
+  if (config.view === 'month') return ViewConfig.monthSetsCardSize(config) ? undefined : months;
+  if (
+    around.phone ||
+    saysHeight(config, config.view) ||
+    stops(config, around.yearStops) ||
+    standsAlone(config, around.modes)
+  ) {
     return undefined;
   }
-  return { rows: UI.CARD_SECTIONS_ROWS, height: UI.CARD_HEIGHT };
+  // One its author sized has that instead.
+  const offersMonth =
+    around.modes.some((mode) => modeRow(mode).layout === 'month') && !saysHeight(config, 'month');
+  return offersMonth ? months : { rows: UI.CARD_SECTIONS_ROWS, height: UI.CARD_HEIGHT };
+}
+
+/**
+ * Marks that Grid keeps its hours as tall as its author set them, and scrolls through them, where it would
+ * fit them to a height: one the card has by itself, which nobody chose over them.
+ *
+ * @param config - The configuration the card draws from
+ * @returns It, or a new one where that is so
+ */
+export function keepsHours(config: Types.Config): Types.Config {
+  return setsHours(config) ? { ...config, _gridKeepsHours: true } : config;
 }
 
 /** Where a card stands that has no rows to ask for. */
@@ -138,7 +179,8 @@ export function withDefaultHeight(
       ...(block?.small && { small: { card_height: 'auto', ...block.small } }),
     };
   }
-  return out as unknown as Types.Config;
+  const drawn = out as unknown as Types.Config;
+  return place.panel || saysHeight(config, 'grid') ? drawn : keepsHours(drawn);
 }
 
 /**

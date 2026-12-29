@@ -278,7 +278,8 @@ day_tap_action:
 ## 📏 How Tall the Month Is
 
 A month has one height, however busy it is. A card that opens in Month is `632px` tall while you give it no height, or
-`760px` with the toolbar, and on a Sections dashboard ten rows, or twelve. In a panel view it fills the screen.
+`760px` with the toolbar, and on a Sections dashboard 10 rows, or 12. In a panel view it fills the screen. A card that
+opens elsewhere and offers Month [is as tall](/features/layout-appearance#without-a-height), so it holds still as you switch.
 
 ```yaml
 # On a Sections dashboard

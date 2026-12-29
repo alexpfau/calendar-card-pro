@@ -283,7 +283,9 @@ function stripBlock(
     const owned =
       overrideKeys.includes(key) || onlyKeys.includes(key) || (view === 'grid' && ofModes(key));
     if (!owned && isSyntheticKey(key)) continue;
-    if (owned && !LayoutLines.saysSomething(config, view, [key])) continue;
+    // Written, a default hour is one the card's own height doesn't fit (`default-height.ts` › `keepsHours`).
+    const setsHour = view === 'grid' && key === 'hour_height' && config.card_height === undefined;
+    if (owned && !setsHour && !LayoutLines.saysSomething(config, view, [key])) continue;
     result[key] = NORMALIZED[view](key, value);
   }
   return Object.keys(result).length > 0 ? result : undefined;

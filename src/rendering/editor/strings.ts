@@ -991,7 +991,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // choice says so.
   height_mode: 'Card Height',
   'height_mode.helper':
-    'Automatic: 10 rows (632px), on a phone as tall as its days. A card that opens in Month has Month’s own height, one in a panel view fills the screen, and one that stops after its days is as tall as they are.',
+    'Automatic: one height for every layout, what the tallest one offered needs: 12 rows (760px) with Month, else 10 (632px). On a phone it is as tall as its days, and Month keeps its own. A card in a panel view fills the screen, and one that stops after its days is as tall as they are.',
   'height_mode.option.default.label': 'Automatic',
   'height_mode.option.auto.label': 'Fit content',
   'height_mode.option.fixed.label': 'Fixed height',
@@ -2003,7 +2003,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_grid.today_background_color.helper':
     'Any CSS color; keep it faint, since event text sits on top. On a weekend it replaces the weekend shading.',
   'time_grid.hour_height': 'Height Per Hour',
-  'time_grid.hour_height.helper': 'Ignored when a fixed Height is set: the hours compress to fit.',
+  'time_grid.hour_height.helper':
+    'The hours keep the height you set and scroll. With a Fixed height, or rows set on the dashboard, they fit the card instead.',
   'time_grid.hour_line_width': 'Hour Rule Width',
   'time_grid.hour_line_color': 'Hour Rule Color',
   'time_grid.allday_band_line_width': 'All-Day Band Rule Width',
@@ -2122,7 +2123,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // What comes after them, right under it.
   scroll: 'After These Days',
   'scroll.helper':
-    'A card with a height fills it with days and, with few exceptions, scrolls on. A height is the 10 rows a card has by itself anywhere but on a phone, a fixed Card Height, rows set on the dashboard or full size, and Column List always has one. Without a height, the card is as tall as its Days To Show. Stop there: it ends with them, and the arrows turn to the next. On a phone, a list goes on only until the card is full, never ending before those days, and then the page scrolls.',
+    'A card with a height fills it with days and, with few exceptions, scrolls on. A height is the one a card has by itself anywhere but on a phone, a fixed Card Height, rows set on the dashboard or full size, and Column List always has one. Without a height, the card is as tall as its Days To Show. Stop there: it ends with them, and the arrows turn to the next. On a phone, a list goes on only until the card is full, never ending before those days, and then the page scrolls.',
   'scroll.aliases':
     'scroll through dates, summary scroll, endless days, infinite scroll, fill the card, empty space, only these days, only today, list in columns',
   'scroll.option.auto.label': 'Scroll on, where the card has a height',

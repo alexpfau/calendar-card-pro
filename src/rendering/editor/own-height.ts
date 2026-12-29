@@ -3,7 +3,7 @@
  * as stored and the layout it opens in, whichever page is open. DOM-free.
  */
 
-import { asOpened, yearStops } from './layout-lines';
+import { asOpened, modesReached, yearStops } from './layout-lines';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
 import type { Around } from '../../utils/default-height';
@@ -27,7 +27,7 @@ export interface OwnHeight {
  */
 export function ownHeight(raw: Readonly<Record<string, unknown>>, phone: boolean): OwnHeight {
   const card = { ...Config.DEFAULT_CONFIG, ...asOpened(raw) } as unknown as Types.Config;
-  const around = { phone, yearStops: yearStops(raw) };
+  const around = { phone, yearStops: yearStops(raw), modes: modesReached(raw) };
   const rows = sectionRows(card, cardGridOptions(card, around));
   return { card, around, ...(typeof rows === 'number' && { rows }) };
 }
