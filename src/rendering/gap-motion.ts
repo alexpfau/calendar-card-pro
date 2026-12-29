@@ -613,25 +613,28 @@ export class GapMotion {
     const last = { duration: 0.2 * left, delay: 0.8 * left };
     this._play(dates ?? null, [{ opacity: 1 }, { opacity: 0 }], last);
     if (!row) return;
+    // All read before anything moves.
+    const down = numbersAt(row) - this._numbers!;
+    const places = [...datesIn(row)].map(([day, place]) => ({
+      place,
+      each: this._stand.get(day),
+      to: middleOf(place),
+      shows: getComputedStyle(place).opacity || 1,
+    }));
     this._play(row, [{ opacity: 0 }, { opacity: 1 }], {
       duration: 0.4 * left,
       delay: 0.5 * left,
       fill: 'backwards',
     });
     // Up or down together, and late, so they don't run into the week before them.
-    const down = numbersAt(row) - this._numbers!;
     this._play(dates ?? null, [{ transform: 'none' }, { transform: `translateY(${down}px)` }], {
       duration: 0.8 * left,
       easing: 'ease-in-out',
     });
-    for (const [day, place] of datesIn(row)) {
+    for (const { place, each, to, shows } of places) {
       // The row's own come once the others are there, or each would be seen twice.
-      const { opacity } = getComputedStyle(place);
-      const shown = [{ opacity: 0 }, { opacity: opacity || 1 }];
-      this._play(place, shown, { ...last, fill: 'backwards' });
-      const each = this._stand.get(day);
+      this._play(place, [{ opacity: 0 }, { opacity: shows }], { ...last, fill: 'backwards' });
       if (!each) continue;
-      const to = middleOf(place);
       const by = `translate(${to.x - each.x}px, ${to.y - down - each.y}px)`;
       this._go(each.what, 'none', by, 0.8 * left);
     }
