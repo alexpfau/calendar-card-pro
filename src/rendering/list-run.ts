@@ -488,8 +488,9 @@ export class ListRun {
 
   /**
    * Has the columns filled anew but for those in view that stood on the page and still hold what there
-   * is, so that nothing in view moves for what came or was measured elsewhere. One that only comes into
-   * view before them is cut anew from its end.
+   * is, so that nothing in view moves for what came or was measured elsewhere. Those right before them stay
+   * on the same terms, as cut anew from its end a column would hold other rows than a reader who turns back
+   * saw there; any other that comes into view before them is.
    *
    * @param number - The first column of which anything is in view
    * @param place - Its first row
@@ -508,6 +509,15 @@ export class ListRun {
       if (place) this._fillFrom(number, place);
       return;
     }
+    const stays = (each: number): boolean => {
+      const column = this._columns.get(each);
+      return (
+        column?.stood === true &&
+        this._changesFrom(each) >= next &&
+        this._heightOf(column) <= this._inner + 1
+      );
+    };
+    while (stays(first - 1)) first -= 1;
     for (const each of this._columns.keys()) {
       if (each < first || each >= next) this._columns.delete(each);
     }

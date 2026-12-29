@@ -518,6 +518,8 @@ export class MonthDays {
   even(isStuck = false): void {
     const box = this._place?.box;
     if (!box || !this._laid || this._ends || (!isStuck && (this._touched || this.scrolls))) return;
+    // Hidden, it stands nowhere, and its place is the one it is to come back to.
+    if (box.clientHeight === 0) return;
     const lead = this._above();
     const more = lead - this._lead;
     const least = this._host.before ? (lead === 0 ? 1 : box.clientHeight / 2) : LEAD_PX / 2;
