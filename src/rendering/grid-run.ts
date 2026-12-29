@@ -596,7 +596,10 @@ export class GridRun {
     this._track.keep();
   }
 
-  /** The days in view as they last rested, whatever the card's page is by then. */
+  /**
+   * The days in view as they last rested, which the card's page is only once its events are at hand. What
+   * is drawn of the page goes by the page alone.
+   */
   get daysInView(): Paging.PageRange | null {
     return this._strip && { start: this._dayOf(this._rests), days: this._count };
   }

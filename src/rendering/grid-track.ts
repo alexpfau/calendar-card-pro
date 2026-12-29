@@ -110,13 +110,19 @@ export class GridTrack {
    * @param step - How wide a day is, with the room before it
    */
   lay(area: HTMLElement, step: number): void {
-    const at = this.at;
+    const { at } = this;
     const isNew = area !== this._area;
-    if (isNew) this._bind(area);
     if (!isNew && step === this._step) return;
+    // On their way as another area takes this one's place, they are there at once.
+    const day = this._ends ? this._goal : this._hand ? Math.round(this._last) : null;
+    if (isNew) this._bind(area);
     this._step = step;
-    const stays = !isNew && (this._hand || this._ends);
-    area.scrollLeft = placeOn(stays ? at : this._goal, step);
+    if (!isNew) {
+      area.scrollLeft = placeOn(day === null ? this._goal : at, step);
+      return;
+    }
+    this.put(day ?? this._goal);
+    if (day !== null) queueMicrotask(() => this._area === area && this._host.moved(day, true));
   }
 
   /**

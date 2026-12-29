@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type HourEvent, column, wholeDayCard } from './helpers/whole-day-card';
+import { getLocalDateKey as localKey } from '../src/utils/dates';
 import { clearPageStore } from '../src/utils/events';
 
 vi.hoisted(() => {
@@ -165,6 +166,55 @@ describe('where the days rest', () => {
     touch(card.area(), 'touchend');
     await card.settle(DONE);
     expect(seen(card)).toEqual(days(1));
+  });
+
+  it.each([
+    ['‹ moves them', -3, ({ card }: Mounted) => card._pages.turnPage(-1)],
+    [
+      'they land after a finger',
+      1,
+      async (card: Mounted) => {
+        touch(card.area(), 'touchstart');
+        card.area().scrollLeft += 80;
+        await card.settle(40);
+        touch(card.area(), 'touchend');
+      },
+    ],
+  ])('is where they were going as they get another box while %s', async (_name, first, go) => {
+    const card = await slid();
+    await go(card);
+    await card.settle(60);
+    expect(card.area().scrollLeft % 100).not.toBe(0);
+    const old = card.area();
+    const next = old.cloneNode(false) as HTMLElement;
+    next.append(...old.childNodes);
+    old.replaceWith(next);
+    card.card._gridRun.sync();
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(first));
+    expect(card.card._pages.pageShown).toBe(localKey(on(first)));
+  });
+
+  it('is no page of the card’s until its events are at hand', async () => {
+    const card = await slid();
+    const { hass, _pages: pages } = card.card;
+    const load = hass.callApi;
+    const waits: Array<() => void> = [];
+    hass.callApi = async (...args: unknown[]) => {
+      await new Promise<void>((then) => waits.push(then));
+      return load(...args);
+    };
+    for (let slides = 0; slides < 8; slides += 1) await drag(card, 500);
+    const page = pages.pageShown;
+    expect(page).not.toBe('2026-07-26');
+    // What is drawn by the page goes by it, not by where the days are.
+    expect(localKey(pages.pageRange(page).start)).toBe(page ?? '2026-06-16');
+    for (let round = 0; round < 6; round += 1) {
+      for (const then of waits.splice(0)) then();
+      await card.settle(DONE);
+    }
+    expect(pages.pageShown).toBe('2026-07-26');
+    expect(seen(card)).toEqual(days(40));
   });
 
   it('is not where the days stood before a change of what is around them', async () => {

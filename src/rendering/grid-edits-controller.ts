@@ -180,7 +180,7 @@ export interface GridEditsHost {
   /** Whether an hour is set to take a new event, whichever calendars could take one now. */
   hoursAdd(): boolean;
   /** The days in view where more of them are drawn beside those, or null. */
-  columnsInView(): PageRange | null;
+  slidDays(): PageRange | null;
   /** Notes that a press scrolls the hours, so they stay where it leaves them. */
   hoursHandled(): void;
   /** Has the days that slide back where they rest, where a browser scrolled them of its own accord. */
@@ -440,7 +440,7 @@ export class GridEditsController {
 
   /** The days the grid shows, in its order: of those that slide, not the ones beside them. */
   private _daysShown(): Array<number | string> {
-    const inView = this._host.columnsInView();
+    const inView = this._host.slidDays();
     return [...this._host.renderRoot().querySelectorAll('.grid-day-body')].flatMap(
       (body): Array<number | string> => {
         const slot = Activation.daySlotOn(body);
