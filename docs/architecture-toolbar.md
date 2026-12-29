@@ -120,6 +120,15 @@ the configuration.
   (`SwipeController.syncSwipeArrival`); a page asked for since takes it with it. Starting it cancels the dim's
   opacity transition (`.page-pending`), which Chromium and WebKit otherwise ran on after the dim's
   class had gone, so the days flashed dim as the arrival ended. Keyboard paging slides nothing.
+- **Motion goes the way the view scrolls,** and from the side the goal lies on. Where the card scrolls up and down
+  (`scrollsDown`: List and Summary that scroll on or through a page without lanes, Weeks, a Day List that runs on, and
+  Year's Dates by `YearController._arrive`), what is asked for comes from below or above. Everything else turns
+  sideways, which alone right to left mirrors. The side is told by where the page asked for starts and what is on
+  screen now, never by a page asked for in between. Days that scroll on are often put somewhere without the page
+  being another, and say so (`DaysRun.takePut`). Weeks don't arrive as a whole: their track slides
+  (`MonthTrack.jump`), all of the way up to `WEEKS_DRAWN.beyond` weeks and from farther over the last one alone.
+  A swipe keeps the finger's axis, and what would slide or scroll up and down for an arrow is there at once
+  (`MonthDays.atOnce`, `MonthRun.jumpRun`). Search and a return to the start slide nothing.
 - **A step deeper or back out.** What is opened inside the card, a day over any view or a month out of
   Year, grows out of what was pressed, and what is behind it settles back around that
   (`SwipeController.playStep`; see [The step](/architecture-rendering#an-opened-day)). Every pair of a

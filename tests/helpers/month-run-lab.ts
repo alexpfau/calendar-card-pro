@@ -385,6 +385,27 @@ export const turn = async (card: CardUnderTest, to: 'previous' | 'home' | 'next'
   card.shadowRoot!.querySelectorAll<HTMLElement>('.date-navigation-segment')[at].click();
   await settle(card, after);
 };
+/** A finger's swipe to the left over the days, which turns to the next page. */
+export const swipeOn = async (card: CardUnderTest, after = REST) => {
+  const area = card.shadowRoot!.querySelector('.content-container')!;
+  const touch = (type: string, clientX: number) =>
+    area.dispatchEvent(
+      new PointerEvent(type, {
+        pointerId: 5,
+        pointerType: 'touch',
+        isPrimary: true,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+        clientX,
+        clientY: 200,
+      }),
+    );
+  touch('pointerdown', 500);
+  for (const x of [460, 400, 330]) touch('pointermove', x);
+  touch('pointerup', 330);
+  await settle(card, after);
+};
 export const key = async (card: CardUnderTest, name: string) => {
   (card.shadowRoot!.activeElement as HTMLElement).dispatchEvent(
     new KeyboardEvent('keydown', { key: name, bubbles: true, composed: true, cancelable: true }),

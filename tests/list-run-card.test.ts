@@ -8,6 +8,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { recordArrivals } from './helpers/arrivals';
 import { layOut, resetSize, rowsIn, size } from './helpers/columns-layout';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
@@ -1451,4 +1452,22 @@ describe('the days a page has', () => {
     const limited = await mount({}, { days_to_show: 7, compact_days_to_show: 7 });
     expect(runs(limited)).toBe(false);
   });
+});
+
+it('comes home from the side the start lies on', async () => {
+  const arrived = recordArrivals();
+  onDay = each(6);
+  const card = await mount();
+  for (const [segment, side] of [
+    [2, 'left'],
+    [0, 'right'],
+  ] as const) {
+    for (let press = 0; press < 8; press += 1) await turn(card, segment);
+    arrived();
+    await turn(card, 1);
+    await settle(card, 60);
+    expect(arrived().filter((one) => one.startsWith('content-container'))).toEqual([
+      `content-container from ${side}`,
+    ]);
+  }
 });

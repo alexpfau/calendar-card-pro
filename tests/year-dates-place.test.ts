@@ -136,6 +136,33 @@ it('opens at what comes next, at its top', () => {
   expect([titles()[0], area.scrollTop]).toEqual(['2027-01-10', 0]);
 });
 
+it('slides to a day picked in the year, and back, and is read as brought there', () => {
+  draw(EVENTS);
+  const goes = (day: Date) => {
+    const from = area.scrollTop;
+    dates.show(day, true, true);
+    draw(EVENTS);
+    const stops = [area.scrollTop];
+    for (let frame = 0; frame < 30; frame += 1) {
+      vi.advanceTimersToNextFrame();
+      stops.push(area.scrollTop);
+    }
+    expect(stops[0]).toBe(from);
+    expect(new Set(stops).size).toBeGreaterThan(5);
+    expect(dates.dayRead).toBeUndefined();
+    return stops[stops.length - 1];
+  };
+  const day = new Date(2027, 5, 10);
+  const there = goes(day);
+  expect(read()[0]).toBe('2027-06-10');
+  // Where it is brought at once as well.
+  area.scrollTop = 0;
+  dates.show(day);
+  draw(EVENTS);
+  expect(area.scrollTop).toBe(there);
+  expect(goes(NOW)).toBe(0);
+});
+
 /** Presses an arrow and has the list get there. */
 const step = (by: -1 | 1): boolean => {
   const leads = dates.step(by);

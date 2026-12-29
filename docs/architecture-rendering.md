@@ -748,7 +748,10 @@ ask whichever of the two runs (`_endless`), and it owns little beside what it jo
   are to be in view. A card nobody touches asks for no more than one that keeps pages where that page fills it; one
   that isn't full asks on until it is, which on a calendar of few events may take several requests.
 - **A day of List's may be taller than the card.** ‹ and › go through it by its rows (`MonthDays._turnThrough`), a scroll in
-  it stays where it was left, and that row is what another layout or an opened day comes back to (`into`).
+  it stays where it was left, and that row is what another layout or an opened day comes back to (`into`). Entries that
+  come in over the ones being read, as from a calendar that answers late, don't carry these away:
+  the first wholly in view before the draw stands where it stood after it (`_wholeIn`, `_whereSeen`), else the next that
+  is left, else the day. At the day's own start that stays.
 - **Without the toolbar's arrows a button leads back** (`wayBack`), while the card isn't where it opens, in a line of its
   own under the days: anything it stood over might be pressed. A card too low for both keeps pages, whether or not the
   line stands there (`_least`), and the focus it had goes to the days (`_keepFocus`).

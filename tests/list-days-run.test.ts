@@ -7,6 +7,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { recordArrivals } from './helpers/arrivals';
+import { pickHeadingDay } from './helpers/heading-date-picker';
 import { layOut, resetSize, resized, size, topOf } from './helpers/summary-run-layout';
 import * as EventUtils from '../src/utils/events';
 import '../src/calendar-card-pro';
@@ -1232,6 +1234,198 @@ describe('a phone', () => {
     await come(card);
     expect(drawn(card).length).toBeGreaterThan(8);
     expect(area(card).hasAttribute('data-goes-on')).toBe(true);
+  });
+});
+
+describe('the way the days come in', () => {
+  /** Picks a day in the date picker. */
+  async function pick(card: Card, day: string): Promise<void> {
+    pickHeadingDay(card, day);
+    await settle(card, SETTLED);
+  }
+
+  it.each(['list', 'summary'])(
+    'is from above where they lie before what is shown, else from below: %s',
+    async (mode) => {
+      if (mode === 'summary') size.row = 0;
+      const arrived = recordArrivals();
+      const card = await mount({ agenda: { mode } });
+      await come(card);
+      for (const segment of [2, 2, 2, 2] as const) await turn(card, segment);
+      // Those are scrolled to.
+      expect(arrived()).toEqual([]);
+      await turn(card, 1);
+      expect(arrived()).toEqual(['content-container from above']);
+      for (const segment of [0, 0, 0, 0] as const) await turn(card, segment);
+      expect(arrived()).toEqual([]);
+      await turn(card, 1);
+      expect(arrived()).toEqual(['content-container from below']);
+      await pick(card, '2026-09-09');
+      expect(arrived()).toEqual(['content-container from below']);
+      await turn(card, 1);
+      expect(arrived()).toEqual(['content-container from above']);
+      await pick(card, '2026-03-04');
+      expect(arrived()).toEqual(['content-container from above']);
+      await turn(card, 1);
+      expect(arrived()).toEqual(['content-container from below']);
+    },
+  );
+
+  it('is by what is on screen while other days are still on their way', async () => {
+    const arrived = recordArrivals();
+    const card = await mount();
+    await come(card);
+    await pick(card, '2026-03-04');
+    held = new Promise(() => {});
+    await pick(card, '2026-09-09');
+    arrived();
+    await turn(card, 1);
+    expect(Object.keys(inView(card))[0]).toBe('2026-06-17');
+    expect(arrived()).toEqual(['content-container from below']);
+  });
+
+  it.each(['list', 'summary'])(
+    'is that of the arrow on a phone, where others take their place: %s',
+    async (mode) => {
+      if (mode === 'summary') size.row = 0;
+      const arrived = recordArrivals();
+      widen(390);
+      const card = await mount({ agenda: { mode } });
+      await come(card);
+      // Through those drawn it scrolls.
+      for (let press = 0; press < 5; press += 1) await turn(card, 2);
+      expect(new Set(arrived())).toEqual(new Set(['content-container from below']));
+      await turn(card, 1);
+      expect(arrived()).toEqual(['content-container from above']);
+      await turn(card, 0);
+      expect(arrived()).toEqual(['content-container from above']);
+      await turn(card, 1);
+      expect(arrived()).toEqual(['content-container from below']);
+    },
+  );
+
+  it('is the finger’s after a swipe, and an arrow goes on from there', async () => {
+    const arrived = recordArrivals();
+    const card = await mount();
+    await come(card);
+    const smooth = vi.spyOn(area(card), 'scrollTo');
+    const reference = await mount();
+    await come(reference);
+    await turn(reference, 2);
+    const once = inView(reference);
+    await turn(reference, 2);
+    const twice = inView(reference);
+    arrived();
+    const touch = (type: string, x: number) =>
+      area(card).dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: 5,
+          pointerType: 'touch',
+          isPrimary: true,
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+          clientX: x,
+          clientY: 200,
+        }),
+      );
+    touch('pointerdown', 500);
+    for (const x of [460, 400, 330]) touch('pointermove', x);
+    touch('pointerup', 330);
+    await settle(card, SETTLED);
+    expect(inView(card)).toEqual(once);
+    expect(arrived().slice(-1)).toEqual(['content-container from right']);
+    expect(smooth.mock.calls.map(([to]) => (to as ScrollToOptions).behavior)).toEqual(['instant']);
+    await turn(card, 2);
+    expect(inView(card)).toEqual(twice);
+    expect(arrived()).toEqual([]);
+  });
+
+  it('is none for who wants less motion', async () => {
+    const arrived = recordArrivals(true);
+    const card = await mount();
+    await come(card);
+    for (const segment of [2, 2, 2, 1, 0, 0, 0, 1] as const) await turn(card, segment);
+    expect(arrived()).toEqual([]);
+    expect(Object.entries(inView(card))[0]).toEqual(['2026-06-17', 0]);
+  });
+});
+
+describe('a day read on into', () => {
+  const titleAt = (card: Card) => {
+    const rows = [...area(card).querySelectorAll<HTMLElement>('.day-table tr')];
+    const row = rows.find((each) => each.getBoundingClientRect().top >= 0)!;
+    return [
+      row.querySelector('.event-title')!.textContent!.trim(),
+      row.getBoundingClientRect().top,
+    ];
+  };
+  const ben = (hour: number, minute: number) => ({
+    summary: `Ben ${hour}:${minute}`,
+    uid: `ben ${hour}:${minute}`,
+    start: { dateTime: new Date(2026, 5, 17, hour, minute).toISOString() },
+    end: { dateTime: new Date(2026, 5, 17, hour, 55).toISOString() },
+  });
+  /** Has Ben have these that day. */
+  const gets = (...events: object[]) => {
+    more = (from, to) => (from <= '2026-06-17' && to > '2026-06-17' ? events : []);
+  };
+  const topIn = (card: Card, title: string) =>
+    [...area(card).querySelectorAll('.day-table tr')]
+      .find((row) => row.querySelector('.event-title')?.textContent?.trim() === title)!
+      .getBoundingClientRect().top;
+
+  it('keeps the event read where it stands as more come in over it', async () => {
+    many = (date) => (date === '2026-06-17' ? 14 : 1);
+    const card = await mount();
+    await come(card);
+    await scroll(card, 170);
+    const was = titleAt(card);
+    expect(was[0]).toBe('2026-06-17 5');
+    gets(ben(8, 10), ben(8, 20));
+    await card.refreshEvents();
+    await settle(card, LANDED);
+    expect(area(card).textContent).toContain('Ben 8:10');
+    expect(titleAt(card)).toEqual(was);
+  });
+
+  it('keeps the next one there where that is gone', async () => {
+    many = (date) => (date === '2026-06-17' ? 14 : 1);
+    gets(ben(12, 5));
+    const card = await mount();
+    await come(card);
+    await scroll(card, 240);
+    expect(titleAt(card)[0]).toBe('Ben 12:5');
+    const was = topIn(card, '2026-06-17 6');
+    gets(ben(8, 10), ben(8, 20));
+    await card.refreshEvents();
+    await settle(card, LANDED);
+    expect(area(card).textContent).not.toContain('Ben 12:5');
+    expect(topIn(card, '2026-06-17 6')).toBe(was);
+  });
+
+  it('stays at its own start as they do', async () => {
+    many = (date) => (date === '2026-06-17' ? 14 : 1);
+    const card = await mount();
+    await come(card);
+    gets(ben(8, 10), ben(8, 20));
+    await card.refreshEvents();
+    await settle(card, LANDED);
+    expect(Object.entries(inView(card))[0]).toEqual(['2026-06-17', 0]);
+  });
+
+  it('comes back to the foot of the days by › after ‹', async () => {
+    many = (date) => ({ '2026-06-17': 14, '2026-06-18': 2, '2026-06-19': 1 })[date] ?? 5;
+    widen(390);
+    size.area = 220;
+    const card = await mount({ days_to_show: 3 });
+    await come(card);
+    await scroll(card, area(card).scrollHeight);
+    const foot = [area(card).scrollTop, inView(card)];
+    await turn(card, 0);
+    expect(area(card).scrollTop).toBeLessThan(foot[0] as number);
+    await turn(card, 2);
+    expect([area(card).scrollTop, inView(card)]).toEqual(foot);
   });
 });
 

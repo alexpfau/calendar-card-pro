@@ -8,6 +8,7 @@ import { render } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { answerNullForFocusElsewhere } from './helpers/active-element';
+import { recordArrivals } from './helpers/arrivals';
 import { memoryStorage } from './memory-storage';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
@@ -1151,6 +1152,18 @@ describe('a year as a list of dates', () => {
       'Winter break | Wed, Dec 23 – Wed, Jan 6 · lasts 15 days',
       'Winter break | since Wed, Dec 23, until Wed, Jan 6',
     ]);
+  });
+
+  it('comes in from above for a year before, and from below for one after', async () => {
+    const arrived = recordArrivals();
+    const year = await dates();
+    const press = (at: number) => year.press(`.date-navigation button:nth-of-type(${at})`);
+    await press(1);
+    expect(arrived()).toEqual(['content-container from above']);
+    await press(2);
+    expect(arrived()).toEqual(['content-container from below']);
+    await press(3);
+    expect(arrived()).toEqual(['content-container from below']);
   });
 
   it('folds what is over behind a line that counts it, in the year of today alone', async () => {

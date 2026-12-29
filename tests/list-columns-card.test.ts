@@ -2022,27 +2022,39 @@ describe('reading on', () => {
     };
   }
 
-  /** What one column shows of two windows, in the order read, and the day after them. */
-  async function oneColumn({ days, list, more }: ReturnType<typeof anyCard>) {
+  /** What one column shows of a card's first pages, up to one of them, each in the order read. */
+  async function oneColumn({ list, more }: ReturnType<typeof anyCard>, last: number) {
     const card = await mount({ ...list, columns: 1 }, more);
-    const first = inView(card);
-    await turn(card, 2);
-    const shown = [...first, ...inView(card)];
+    const pages = [inView(card)];
+    while (pages.length <= last) {
+      await turn(card, 2);
+      pages.push(inView(card));
+    }
     card.remove();
-    return { shown, end: `2026-06-${17 + 2 * days}` };
+    return pages;
   }
+
+  const goTo = async (card: CardUnderTest, day: number) => {
+    const { _pages } = card as unknown as { _pages: { goToPage(day: Date): void } };
+    _pages.goToPage(new Date(2026, 5, day));
+    await settle(card);
+  };
 
   const cards = (count: number) => Array.from({ length: count }, (_, seed) => seed);
 
-  it.each(cards(36))(
-    'by › and by hand shows what one column does, once, and ‹ goes back over it (card %i)',
-    async (seed) => {
+  // Each page alone, on to the next and back: both in one took a slow runner as long as a test may.
+  it.each(cards(36).flatMap((seed) => [0, 1].map((at) => [seed, at])))(
+    'by › and by hand shows what one column does, once, and ‹ goes back over it (card %i, page %i)',
+    async (seed, at) => {
       const any = anyCard(seed);
-      const { shown, end } = await oneColumn(any);
-      const till = Number(end.slice(-2));
+      const shown = (await oneColumn(any, at))[at];
+      const from = 17 + at * any.days;
+      const till = from + any.days;
+      const end = `2026-06-${till}`;
       const day = (row: string) => row.split(' ')[0];
       const card = await mount(any.list, any.more);
-      const chance = random(seed + 100);
+      if (at > 0) await goTo(card, from);
+      const chance = random(seed + 100 * (at + 1));
       /** Every row in view, stop by stop, as it is and with nothing left out. */
       const stops: string[][] = [inView(card)];
       const left: string[] = [];
@@ -2078,7 +2090,7 @@ describe('reading on', () => {
         expect(stops.length).toBeLessThan(200);
       }
       const first = [...new Set(stops.flat())];
-      expect(first.filter((row) => parseInt(row) >= 17 && parseInt(row) < till)).toEqual(shown);
+      expect(first.filter((row) => parseInt(row) >= from && parseInt(row) < till)).toEqual(shown);
 
       // Back the way it came, stop by stop as each was left.
       for (const each of left.reverse()) {
@@ -2092,11 +2104,9 @@ describe('reading on', () => {
     'by ‹ from a day nothing led to passes over nothing either (card %i)',
     async (seed) => {
       const any = anyCard(seed + 50);
-      const { shown, end } = await oneColumn(any);
+      const shown = (await oneColumn(any, 1)).flat();
       const card = await mount(any.list, any.more);
-      const { _pages } = card as unknown as { _pages: { goToPage(day: Date): void } };
-      _pages.goToPage(new Date(2026, 5, Number(end.slice(-2))));
-      await settle(card);
+      await goTo(card, 17 + 2 * any.days);
       const back = new Set<string>();
       for (let presses = 0; page(card) > '2026-06-17' || area(card).scrollLeft > 0; presses += 1) {
         expect(presses).toBeLessThan(200);
