@@ -13585,7 +13585,9 @@ class CalendarCardPro extends LitElement {
 
   /**
    * What Grid draws of its own one day's date where the heading names it (`_gridDay`): what the date's
-   * header says besides. Undefined where the day has its own date.
+   * header says besides. Undefined where the day has its own date. With lanes it leaves out the
+   * date's weather and week number: there they would be a third row above the lanes' heads, read
+   * as the first lane's, and the week row above already says the date.
    */
   private _datedByHeading(
     days: ReadonlyArray<Types.EventsByDay>,
@@ -13593,9 +13595,10 @@ class CalendarCardPro extends LitElement {
   ): GridRender.DayNote | undefined {
     if (!this._weekDrawn || days.length !== 1) return undefined;
     const day = new Date(days[0].timestamp);
+    const inLanes = this._layoutView === 'grid' && lanesOn(this._layoutConfig, 'grid');
     return {
       headed: true,
-      note: this._day.dayFacts(day, this.effectiveConfig) ?? nothing,
+      note: this._day.dayFacts(day, this.effectiveConfig, undefined, !inLanes) ?? nothing,
       add: this._dayKeyAdd(days, toolbar),
     };
   }
