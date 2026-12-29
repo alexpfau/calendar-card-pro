@@ -1006,7 +1006,7 @@
   "month.weeks": "Rādītās nedēļas",
   "month.weeks.helper": "Režīmam „Nedēļas“. Jo mazāk nedēļu, jo augstāka katra; kartes augstums nemainās.",
   "month.scroll": "Pēc šīm dienām",
-  "month.scroll.helper": "Ja karte ir pietiekami augsta, „Nedēļas“ ritinās tālāk pa nākamajām nedēļām, bet dienas saraksts – pa visām dienām. „Apstāties tur“ šķir nedēļas pa lapām un rāda pa vienai dienai. Viss mēnesis vienmēr pāršķir pa mēnesim. Tālrunī dienas saraksts rāda pa vienai dienai, izņemot pilna izmēra skatā.",
+  "month.scroll.helper": "Ja karte ir pietiekami augsta, „Nedēļas“ ritinās tālāk pa nākamajām nedēļām, bet dienas saraksts – pa visām dienām. „Apstāties tur“ šķir nedēļas pa lapām un rāda pa vienai dienai. Viss mēnesis vienmēr pāršķir pa mēnesim. Tālrunī dienas saraksts rāda pa vienai dienai, izņemot pilna izmēra skatā un paneļa skatā, ko karte aizpilda.",
   "month.scroll.aliases": "ritināt cauri dienām, dienas saraksts zem mēneša, bez gala, lasīt tālāk, sakļaut mēnesi, rādīt nedēļu",
   "days_to_show": "Rādāmo dienu skaits",
   "days_to_show.aliases": "dienas uz priekšu, nedēļas uz priekšu, nākamās nedēļas, datumu diapazons, periods",

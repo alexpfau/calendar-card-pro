@@ -2110,7 +2110,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // `scroll` in Month's words, which has a height of its own and no Days To Show.
   'month.scroll': 'After These Days',
   'month.scroll.helper':
-    'Where the card is tall enough, Weeks scroll on through the coming weeks and the Day List through every day. Stop there turns Weeks page by page and shows one day at a time. Full Month always turns month by month. On a phone the Day List shows one day at a time, except at full size.',
+    'Where the card is tall enough, Weeks scroll on through the coming weeks and the Day List through every day. Stop there turns Weeks page by page and shows one day at a time. Full Month always turns month by month. On a phone the Day List shows one day at a time, except at full size and in a panel view it fills.',
   'month.scroll.aliases':
     'scroll through dates, day list under the month, endless, reading on, fold the month',
 

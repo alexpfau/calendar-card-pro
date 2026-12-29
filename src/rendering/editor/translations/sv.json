@@ -1007,7 +1007,7 @@
   "month.weeks": "Visade veckor",
   "month.weeks.helper": "I Veckor. Färre veckor gör varje vecka högre; kortet behåller sin höjd.",
   "month.scroll": "Efter de här dagarna",
-  "month.scroll.helper": "När kortet är tillräckligt högt rullar Veckor vidare genom de kommande veckorna och Dagslistan genom alla dagar. Stanna där bläddrar i Veckor sida för sida och visar en dag i taget. Hela månaden bläddrar alltid månad för månad. På en telefon visar Dagslistan en dag i taget, utom i full storlek.",
+  "month.scroll.helper": "När kortet är tillräckligt högt rullar Veckor vidare genom de kommande veckorna och Dagslistan genom alla dagar. Stanna där bläddrar i Veckor sida för sida och visar en dag i taget. Hela månaden bläddrar alltid månad för månad. På en telefon visar Dagslistan en dag i taget, utom i full storlek och i en panelvy som kortet fyller.",
   "month.scroll.aliases": "rulla genom dagarna, dagslista under månaden, oändlig, läsa vidare, fälla ihop månaden, visa vecka",
   "days_to_show": "Dagar att visa",
   "days_to_show.aliases": "antal dagar, dagar framåt, veckor framåt, kommande veckor, datumintervall, period",

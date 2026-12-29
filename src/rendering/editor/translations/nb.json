@@ -1008,7 +1008,7 @@
   "month.weeks": "Viste uker",
   "month.weeks.helper": "I Uker. Færre uker gjør hver uke høyere; kortet beholder høyden.",
   "month.scroll": "Etter disse dagene",
-  "month.scroll.helper": "Når kortet er høyt nok, ruller Uker videre gjennom de kommende ukene og Dagslisten gjennom alle dagene. Stopp der blar i Uker side for side og viser én dag om gangen. Hele måneden blar alltid måned for måned. På en telefon viser Dagslisten én dag om gangen, unntatt i full størrelse.",
+  "month.scroll.helper": "Når kortet er høyt nok, ruller Uker videre gjennom de kommende ukene og Dagslisten gjennom alle dagene. Stopp der blar i Uker side for side og viser én dag om gangen. Hele måneden blar alltid måned for måned. På en telefon viser Dagslisten én dag om gangen, unntatt i full størrelse og i en panelvisning som kortet fyller.",
   "month.scroll.aliases": "rull gjennom dagene, dagsliste under måneden, endeløs, lese videre, folde måneden, vis uke",
   "days_to_show": "Dager å vise",
   "days_to_show.aliases": "antall dager, dager fremover, uker fremover, kommende uker, datoområde, periode",

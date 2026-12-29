@@ -99,6 +99,10 @@ export interface MonthHost {
   overlayFrame(): Overlay.OverlayFrame | undefined;
   /** Whether the card is drawn as full size draws it: in its overlay, or in the editor's preview of it. */
   drawnFullSize(): boolean;
+  /** Whether the card is as tall as the screen in a panel view, with no page behind it either. */
+  fillsPanel(): boolean;
+  /** Whether it opens in Month at the height that has by itself (`DefaultHeightController.isMonths`). */
+  hasMonthsHeight(): boolean;
   /** Whether a tap on a day of a month too low for its list lists the day in the Day Panel. */
   monthTapLists(): boolean;
   /** Hears that Full Month gave way to a height too low for it, or came back. */
@@ -485,11 +489,12 @@ export class MonthController {
   }
 
   /**
-   * Whether a finger on the list is to scroll the page: on a phone, on its side as well, but at full size,
-   * which has no page behind it. The list then keeps to one day, under the weeks.
+   * Whether a finger on the list is to scroll the page: on a phone, on its side as well, but at full size
+   * and in a panel the card fills, which have no page behind them. The list then keeps to one day, under
+   * the weeks.
    */
   private get _leavesToPage(): boolean {
-    return isPhone() && !this._host.drawnFullSize();
+    return isPhone() && !this._host.drawnFullSize() && !this._host.fillsPanel();
   }
 
   /**
@@ -555,18 +560,19 @@ export class MonthController {
   }
 
   /**
-   * Whether the card was given a height to go on in, rather than having Month's own: its author's, the
-   * rows of a Sections dashboard, or full size. A low one will do then, and a narrow card goes on in no
+   * Whether the card was given a height to go on in: its author's, the rows of a Sections dashboard, full
+   * size, or the one a new card has by itself. A low one will do then, and a narrow card goes on in no
    * other. None is on a phone, whose page is to scroll.
    */
   private _isGiven(form: ViewConfig.MonthCardForm): boolean {
     return this._host.drawnFullSize() || (!this._leavesToPage && this._hasHeight(form));
   }
 
-  /** Whether its author or a Sections dashboard gave it a height. */
+  /** Whether it has a height, given or by itself, rather than being told to take what a month needs. */
   private _hasHeight(form: ViewConfig.MonthCardForm): boolean {
     return (
       this._host.holdsSectionsSlot() ||
+      this._host.hasMonthsHeight() ||
       ViewConfig.resolveCardSize(this._host.config(), 'month', form).height !== 'auto'
     );
   }

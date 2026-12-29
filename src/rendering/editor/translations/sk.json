@@ -1007,7 +1007,7 @@
   "month.weeks": "Zobrazené týždne",
   "month.weeks.helper": "V režime Týždne. Čím menej týždňov, tým je každý vyšší; karta si zachová výšku.",
   "month.scroll": "Po týchto dňoch",
-  "month.scroll.helper": "Ak je karta dosť vysoká, Týždne sa posúvajú ďalej cez nasledujúce týždne a Zoznam dňa cez všetky dni. Zastaviť tam listuje Týždne po stranách a zobrazí vždy jeden deň. Celý mesiac listuje vždy po mesiacoch. Na telefóne zobrazí Zoznam dňa vždy jeden deň, okrem plnej veľkosti.",
+  "month.scroll.helper": "Ak je karta dosť vysoká, Týždne sa posúvajú ďalej cez nasledujúce týždne a Zoznam dňa cez všetky dni. Zastaviť tam listuje Týždne po stranách a zobrazí vždy jeden deň. Celý mesiac listuje vždy po mesiacoch. Na telefóne zobrazí Zoznam dňa vždy jeden deň, okrem plnej veľkosti a zobrazenia panela, ktoré karta vyplní.",
   "month.scroll.aliases": "posúvanie dní, zoznam dňa pod mesiacom, bez konca, čítať ďalej, zbaliť mesiac, zobraziť týždeň",
   "days_to_show": "Zobrazované dni",
   "days_to_show.aliases": "počet dní, dni dopredu, týždne dopredu, nasledujúce týždne, rozsah dátumov, obdobie",

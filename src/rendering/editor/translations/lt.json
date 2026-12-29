@@ -1006,7 +1006,7 @@
   "month.weeks": "Rodomos savaitės",
   "month.weeks.helper": "Režimui „Savaitės“. Kuo mažiau savaičių, tuo kiekviena aukštesnė; kortelės aukštis nesikeičia.",
   "month.scroll": "Po šių dienų",
-  "month.scroll.helper": "Kai kortelė pakankamai aukšta, „Savaitės“ slenka toliau per būsimas savaites, o dienos sąrašas – per visas dienas. „Sustoti ten“ savaites verčia puslapiais ir rodo po vieną dieną. Visas mėnuo visada verčiamas po mėnesį. Telefone dienos sąrašas rodo po vieną dieną, išskyrus rodinį visu dydžiu.",
+  "month.scroll.helper": "Kai kortelė pakankamai aukšta, „Savaitės“ slenka toliau per būsimas savaites, o dienos sąrašas – per visas dienas. „Sustoti ten“ savaites verčia puslapiais ir rodo po vieną dieną. Visas mėnuo visada verčiamas po mėnesį. Telefone dienos sąrašas rodo po vieną dieną, išskyrus rodinį visu dydžiu ir skydelio rodinį, kurį kortelė užpildo.",
   "month.scroll.aliases": "slinkti per dienas, dienos sąrašas po mėnesiu, be pabaigos, skaityti toliau, suskleisti mėnesį, rodyti savaitę",
   "days_to_show": "Rodomų dienų skaičius",
   "days_to_show.aliases": "dienų į priekį, savaitės į priekį, ateinančios savaitės, datų intervalas, laikotarpis",

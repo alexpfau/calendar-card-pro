@@ -137,7 +137,8 @@ In the visual editor it is **After These Days**, on Month's **How It Opens**.
 ::: details When the List Goes Under the Month
 
 - Where the card has less than about 320 pixels for it, or 145 in a height you gave it.
-- On a phone, on its side as well, but for full size. It then shows one day at a time, so that a finger scrolls the page.
+- On a phone, on its side as well, but for full size and a panel view the card fills. It then shows one day at a time, so
+  that a finger scrolls the page.
 - Beside an open [to-do sidebar](/features/todos#the-sidebar), on a card narrower than about 870 pixels. It
   [goes on there](#reading-on-under-the-month) as it does beside the month, and keeps the day you are reading.
 - Without the toolbar's [date navigation](/features/header-toolbar#paging-through-dates) it stays beside the month, and
@@ -188,7 +189,8 @@ So it does on a card that is wide itself, while an open [to-do sidebar](/feature
 room beside the month. **Show week** folds the month to one week, so that most of the card is list, and **Show month**
 brings it back.
 
-A narrow card goes on too once it has a height, such as in a column on a wall tablet:
+A narrow card goes on too in a height, such as in a column on a wall tablet. A new card that opens in Month has
+[one by itself](#how-tall-the-month-is); this one is lower:
 
 ```yaml
 view: month
@@ -198,7 +200,7 @@ month:
 ```
 
 Rows chosen in a Sections dashboard's **Layout** tab are a height as well. On a phone the list shows one day at a time in
-any height but full size, so that a finger scrolls the page. `scroll: 'off'` under `day_list:` keeps it to one day
+any height, so that a finger scrolls the page, but for full size and a panel view the card fills. `scroll: 'off'` under `day_list:` keeps it to one day
 everywhere.
 
 ::: details When a Card Counts as Wide

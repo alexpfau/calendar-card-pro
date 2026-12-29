@@ -158,6 +158,8 @@ async function mount(list: object = {}, more: object = {}, given: object = hass(
     days_to_show: 4,
     event_gap: 0,
     toolbar: { show: true, view_switcher: false },
+    // As tall as its days: a height has a List and a Summary scroll on as well, not its columns alone.
+    card_height: 'auto',
     agenda: { list: { columns: 2, ...list } },
     ...more,
   });

@@ -155,6 +155,7 @@ import { inlineContentWidth } from './utils/content-box';
 import { CoreConditions } from './utils/core-conditions';
 import { type DashboardAround, dashboardAround, standsOnDashboard } from './utils/dashboard-around';
 import * as Dates from './utils/dates';
+import { fillsPanel } from './utils/default-height';
 import * as DeviceChoices from './utils/device-choices';
 import * as DialogsLoader from './utils/dialogs-loader';
 import { editorModuleUrl } from './utils/editor-url';
@@ -2680,6 +2681,8 @@ class CalendarCardPro extends LitElement {
       overdueOnEntry: () => this._overdueOn('entry'),
       overlayFrame: () => this.overlayFrame,
       drawnFullSize: () => this.overlayFrame !== undefined || this._previewsFullSize,
+      fillsPanel: () => this.layout === 'panel' && fillsPanel(this.config, this.effectiveView),
+      hasMonthsHeight: () => this._ownHeight.isMonths,
       pagePartial: () => this._pagePartial,
       adoptPage: (day) => {
         const adopted = this._pages.adoptPage(day);

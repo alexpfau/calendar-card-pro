@@ -298,6 +298,8 @@ export const CONFIG = {
   view: 'month',
   first_day_of_week: 'monday',
   toolbar: { show: true },
+  // Told to take the height a month needs, as every card from before v8 is.
+  card_height: 'auto',
   profiles: [{ id: 'anna', name: 'Anna', calendars: ['calendar.anna'] }],
 };
 

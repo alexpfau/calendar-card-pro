@@ -1005,7 +1005,7 @@
   "month.weeks": "Pokazane tygodnie",
   "month.weeks.helper": "W trybie Tygodnie. Im mniej tygodni, tym wyższy każdy z nich; karta zachowuje wysokość.",
   "month.scroll": "Po tych dniach",
-  "month.scroll.helper": "Gdy karta jest dość wysoka, Tygodnie przewijają się dalej przez kolejne tygodnie, a Lista dnia przez wszystkie dni. Zatrzymaj się tam przerzuca Tygodnie strona po stronie i pokazuje jeden dzień naraz. Cały miesiąc zawsze przechodzi miesiąc po miesiącu. Na telefonie Lista dnia pokazuje jeden dzień naraz, z wyjątkiem pełnego rozmiaru.",
+  "month.scroll.helper": "Gdy karta jest dość wysoka, Tygodnie przewijają się dalej przez kolejne tygodnie, a Lista dnia przez wszystkie dni. Zatrzymaj się tam przerzuca Tygodnie strona po stronie i pokazuje jeden dzień naraz. Cały miesiąc zawsze przechodzi miesiąc po miesiącu. Na telefonie Lista dnia pokazuje jeden dzień naraz, z wyjątkiem pełnego rozmiaru i widoku panelu, który karta wypełnia.",
   "month.scroll.aliases": "przewijanie dni, lista dnia pod miesiącem, bez końca, czytanie dalej, zwijanie miesiąca, pokaż tydzień",
   "days_to_show": "Dni do wyświetlenia",
   "days_to_show.aliases": "liczba dni, dni do przodu, tygodnie do przodu, kolejne tygodnie, zakres dat, okres",

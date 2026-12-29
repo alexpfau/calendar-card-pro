@@ -12,6 +12,7 @@ import {
   type Around,
   defaultHeight,
   gridOptions,
+  opensAtMonthsHeight,
   withDefaultHeight,
 } from '../utils/default-height';
 import { isPhone, onPhoneChange } from '../utils/media';
@@ -92,6 +93,11 @@ export class DefaultHeightController {
     const { rows } = this._asked ?? this._now;
     const isOwn = this.holdsSlot && gridOptions(this._card).rows === undefined;
     return isOwn && typeof rows === 'number' ? rows : undefined;
+  }
+
+  /** Whether the card has a month's height by itself, which counts as given wherever it stands. */
+  get isMonths(): boolean {
+    return opensAtMonthsHeight(this._card);
   }
 
   /** What {@link drawn} goes by beside the configuration, as one word. */

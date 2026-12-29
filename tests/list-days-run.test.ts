@@ -265,6 +265,18 @@ describe('a phone', () => {
     expect(card._pages.pageRequested).toBe('2026-06-21');
   });
 
+  it('has it go on in a panel the card fills, which has no page behind it', async () => {
+    widen(390);
+    const inPanel = async (more: More) =>
+      runs(await mount(more, (made) => (made.layout = 'panel')));
+    expect(await inPanel({ card_height: undefined })).toBe(true);
+    expect(await inPanel({ card_height: undefined, agenda: { mode: 'summary' } })).toBe(true);
+    // As tall as its days, or as its author wrote, it leaves the finger to the page.
+    expect(await inPanel({ card_height: 'auto' })).toBe(false);
+    expect(await inPanel({ card_height: '900px' })).toBe(false);
+    expect(await inPanel({ card_height: undefined, card_max_height: '500px' })).toBe(false);
+  });
+
   it('is told as the window becomes one, and as it is none any more', async () => {
     const card = await mount();
     expect(runs(card)).toBe(true);

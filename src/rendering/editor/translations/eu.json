@@ -1070,7 +1070,7 @@
   "month.weeks": "Erakutsitako asteak",
   "month.weeks.helper": "Asteak moduan. Aste gutxiagorekin, bakoitza altuagoa da; txartelak bere altuera mantentzen du.",
   "month.scroll": "Egun hauen ondoren",
-  "month.scroll.helper": "Txartela nahikoa altua bada, Asteak hurrengo asteetan zehar jarraitzen du, eta Eguneko zerrendak egun guztietan zehar. Gelditu hor aukerak asteak orriz orri pasatzen ditu eta egun bat erakusten du aldiko. Hilabete osoak beti hilabetez hilabete egiten du aurrera. Telefonoan, Eguneko zerrendak egun bat erakusten du aldiko, tamaina osoan izan ezik.",
+  "month.scroll.helper": "Txartela nahikoa altua bada, Asteak hurrengo asteetan zehar jarraitzen du, eta Eguneko zerrendak egun guztietan zehar. Gelditu hor aukerak asteak orriz orri pasatzen ditu eta egun bat erakusten du aldiko. Hilabete osoak beti hilabetez hilabete egiten du aurrera. Telefonoan, Eguneko zerrendak egun bat erakusten du aldiko, tamaina osoan eta txartelak betetzen duen panel-ikuspegian izan ezik.",
   "month.scroll.aliases": "korritu egunetan zehar, eguneko zerrenda hilabetearen azpian, amaigabea, irakurtzen jarraitu, hilabetea tolestu, astea erakutsi",
   "days_to_show": "Erakutsi beharreko egunak",
   "days_to_show.aliases": "zenbat egun, egun kopurua, datozen asteak, etorkizuneko asteak, data-tartea",

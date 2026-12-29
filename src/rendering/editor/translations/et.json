@@ -1006,7 +1006,7 @@
   "month.weeks": "Näidatavad nädalad",
   "month.weeks.helper": "Režiimis Nädalad. Mida vähem nädalaid, seda kõrgem on igaüks; kaart säilitab oma kõrguse.",
   "month.scroll": "Pärast neid päevi",
-  "month.scroll.helper": "Kui kaart on piisavalt kõrge, kerivad Nädalad edasi läbi tulevaste nädalate ja päeva loend läbi kõigi päevade. „Peatu seal“ lehitseb nädalaid lehekülje kaupa ja näitab korraga üht päeva. Terve kuu liigub alati kuu kaupa. Telefonis näitab päeva loend korraga üht päeva, välja arvatud täissuuruses vaates.",
+  "month.scroll.helper": "Kui kaart on piisavalt kõrge, kerivad Nädalad edasi läbi tulevaste nädalate ja päeva loend läbi kõigi päevade. „Peatu seal“ lehitseb nädalaid lehekülje kaupa ja näitab korraga üht päeva. Terve kuu liigub alati kuu kaupa. Telefonis näitab päeva loend korraga üht päeva, välja arvatud täissuuruses vaates ja paneelivaates, mille kaart täidab.",
   "month.scroll.aliases": "päevade kerimine, päeva loend kuu all, lõputu, edasi lugemine, kuu kokku voltimine, näita nädalat",
   "days_to_show": "Kuvatavate päevade arv",
   "days_to_show.aliases": "mitu päeva ette, mitu nädalat ette, järgmised nädalad, ajavahemik, kuupäevavahemik",

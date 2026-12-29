@@ -68,6 +68,8 @@ export interface DaysRunHost extends ListDaysHost {
   columnsStand(): boolean;
   /** Whether the card is drawn at full size, with no page behind it that waits to be scrolled. */
   drawnFullSize(): boolean;
+  /** Whether the card is as tall as the screen in a panel view, with no page behind it either. */
+  fillsPanel(): boolean;
   listLaneMode(): ViewConfig.ListLaneMode | null;
   /** Goes home as a press on its button does. */
   turnHome(): void;
@@ -287,10 +289,12 @@ export class DaysRun {
 
   /**
    * Whether the days scroll on: in a height the card is given, unless its limits count from a page's first
-   * day. On a phone they end with the page, which hands a finger on to the dashboard, but at full size.
+   * day. On a phone they end with the page, which hands a finger on to the dashboard, but at full size and
+   * in a panel the card fills, which have none behind them.
    */
   get runs(): boolean {
-    return this._may && (!isPhone() || this._host.drawnFullSize());
+    const { _host: host } = this;
+    return this._may && (!isPhone() || host.drawnFullSize() || host.fillsPanel());
   }
 
   /** The same, whatever the screen is. */

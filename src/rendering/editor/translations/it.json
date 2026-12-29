@@ -1004,7 +1004,7 @@
   "month.weeks": "Settimane mostrate",
   "month.weeks.helper": "In Settimane. Con meno settimane ognuna è più alta; la scheda mantiene la sua altezza.",
   "month.scroll": "Dopo questi giorni",
-  "month.scroll.helper": "Se la scheda è abbastanza alta, Settimane prosegue nelle settimane successive e l’Elenco del giorno in tutti i giorni. Fermati lì sfoglia Settimane una pagina alla volta e mostra un giorno alla volta. Mese intero passa sempre di mese in mese. Su un telefono l’Elenco del giorno mostra un giorno alla volta, tranne a dimensione intera.",
+  "month.scroll.helper": "Se la scheda è abbastanza alta, Settimane prosegue nelle settimane successive e l’Elenco del giorno in tutti i giorni. Fermati lì sfoglia Settimane una pagina alla volta e mostra un giorno alla volta. Mese intero passa sempre di mese in mese. Su un telefono l’Elenco del giorno mostra un giorno alla volta, tranne a dimensione intera o in una vista a pannello riempita dalla scheda.",
   "month.scroll.aliases": "scorri tra i giorni, elenco del giorno sotto il mese, senza fine, continuare a leggere, comprimere il mese, mostra settimana",
   "days_to_show": "Giorni da mostrare",
   "days_to_show.aliases": "numero di giorni, prossime settimane, settimane in avanti, intervallo di date, periodo",

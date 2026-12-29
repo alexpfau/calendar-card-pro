@@ -1008,7 +1008,7 @@
   "month.weeks": "Angezeigte Wochen",
   "month.weeks.helper": "Im Modus Wochen. Mit weniger Wochen wird jede höher; die Karte behält ihre Höhe.",
   "month.scroll": "Nach diesen Tagen",
-  "month.scroll.helper": "Wo die Karte hoch genug ist, scrollt Wochen durch die kommenden Wochen weiter und die Tagesliste durch alle Tage. Dort aufhören blättert Wochen seitenweise und zeigt immer nur einen Tag. Ganzer Monat blättert immer Monat für Monat. Auf dem Handy zeigt die Tagesliste immer nur einen Tag, außer in der Großansicht.",
+  "month.scroll.helper": "Wo die Karte hoch genug ist, scrollt Wochen durch die kommenden Wochen weiter und die Tagesliste durch alle Tage. Dort aufhören blättert Wochen seitenweise und zeigt immer nur einen Tag. Ganzer Monat blättert immer Monat für Monat. Auf dem Handy zeigt die Tagesliste immer nur einen Tag, außer in der Großansicht und in einer Panel-Ansicht, die sie füllt.",
   "month.scroll.aliases": "durch die Tage scrollen, Tagesliste unter dem Monat, endlos, weiterlesen, Monat einklappen, Woche anzeigen",
   "days_to_show": "Angezeigte Tage",
   "days_to_show.aliases": "Anzahl Tage, Zeitraum, Tage im Voraus, Wochen im Voraus, kommende Wochen, Datumsbereich",

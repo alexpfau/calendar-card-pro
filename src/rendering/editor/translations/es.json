@@ -1069,7 +1069,7 @@
   "month.weeks": "Semanas mostradas",
   "month.weeks.helper": "En Semanas. Menos semanas hacen cada una más alta; la tarjeta mantiene su altura.",
   "month.scroll": "Después de estos días",
-  "month.scroll.helper": "Si la tarjeta es lo bastante alta, Semanas sigue por las semanas siguientes y la Lista del día por todos los días. Parar ahí pasa Semanas página a página y muestra un día cada vez. Mes completo pasa siempre mes a mes. En un teléfono, la Lista del día muestra un día cada vez, salvo a tamaño completo.",
+  "month.scroll.helper": "Si la tarjeta es lo bastante alta, Semanas sigue por las semanas siguientes y la Lista del día por todos los días. Parar ahí pasa Semanas página a página y muestra un día cada vez. Mes completo pasa siempre mes a mes. En un teléfono, la Lista del día muestra un día cada vez, salvo a tamaño completo o en una vista de panel que la tarjeta llena.",
   "month.scroll.aliases": "desplazarse por los días, lista del día bajo el mes, sin fin, seguir leyendo, plegar el mes, mostrar semana",
   "days_to_show": "Días que mostrar",
   "days_to_show.aliases": "cuántos días, número de días, semanas por delante, semanas futuras, rango de fechas",

@@ -141,6 +141,34 @@ export function withDefaultHeight(
   return out as unknown as Types.Config;
 }
 
+/**
+ * Whether a card alone in a panel view is drawn as tall as the screen there, so that no page behind it
+ * waits to be scrolled.
+ *
+ * @param config - The configuration the card draws from
+ * @param view - The view drawn
+ * @returns Whether it is, in a panel
+ */
+export function fillsPanel(config: Types.Config, view: Types.EffectiveView): boolean {
+  return ViewConfig.resolveCardSize(config, view).height === drawnLength(PANEL_HEIGHT);
+}
+
+/**
+ * Whether a card opens in Month and nobody gave it a height there. It has one all the same on every
+ * dashboard, and on one with rows they count as given to it.
+ *
+ * @param authored - Merged configuration, as its author wrote it
+ * @returns Whether it does
+ */
+export function opensAtMonthsHeight(authored: Types.Config): boolean {
+  return (
+    authored.view === 'month' &&
+    ViewConfig.resolveEffectiveConfig(authored, 'month').card_height === undefined &&
+    !ViewConfig.monthSetsCardSize(authored) &&
+    gridOptions(authored).rows !== 'auto'
+  );
+}
+
 /** Whether a value is a plain object, which Home Assistant's options are. */
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
