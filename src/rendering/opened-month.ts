@@ -30,6 +30,7 @@ import { type HistoryDay, dayHistory } from '../interaction/day-history';
 import { SCREEN_ROOM, drawnLength } from '../utils/events-room';
 import { deepActiveElement } from '../utils/focus';
 import * as Logger from '../utils/logger';
+import { scrollBehind } from '../utils/page-scroll';
 import * as Paging from '../utils/paging';
 import { focusOn, guardPress } from '../utils/press-focus';
 
@@ -125,6 +126,8 @@ export class OpenedMonthController {
     readonly first: Date;
     readonly ring: boolean;
     readonly at?: { readonly top: number; readonly left: number };
+    /** Where the card stood on the page. */
+    readonly cardTop?: number;
     /** What has it until the name is drawn, which a list of dates may only be once a calendar answers. */
     readonly meanwhile?: HTMLElement | null;
   } | null = null;
@@ -220,7 +223,7 @@ export class OpenedMonthController {
       ViewConfig.resolveCardSize(config, 'month', 'wide'),
       ViewConfig.resolveCardSize(config, 'month', 'narrow'),
     ].every(({ height, max }) => height === 'auto' && max === 'none');
-    const card = host.renderRoot()?.querySelector<HTMLElement>('ha-card');
+    const card = this._card;
     if (!card?.offsetHeight || !isOwn || host.holdsSectionsSlot()) return null;
     return card.offsetHeight + host.yearSize().cut;
   }
@@ -265,11 +268,12 @@ export class OpenedMonthController {
     const { page, top, left } = behind;
     const shown = this._monthNow(behind);
     const stands = shown === behind.first;
+    const cardTop = this._card?.getBoundingClientRect().top;
     this._putBack();
     this._pages.sayDates();
     this._pages.goToPage(page === null ? null : Paging.pageStart(page));
     this._host.yearFromMonth(stands ? undefined : shown);
-    this._focus = { first: shown, ring: keyboard, ...(stands && { at: { top, left } }) };
+    this._focus = { first: shown, ring: keyboard, cardTop, ...(stands && { at: { top, left } }) };
     this._step.askStep(false, null);
     this._guard(keyboard);
     this._host.requestUpdate();
@@ -380,7 +384,12 @@ export class OpenedMonthController {
     }
     const area = this._area;
     // The year's file may still be on its way, as after a while on another page.
-    if (!area?.querySelector('.year') || this._host.yearDrawsAgain()) return;
+    if (!area?.querySelector('.year')) {
+      this._focus = { ...focus, cardTop: undefined };
+      return;
+    }
+    if (this._host.yearDrawsAgain()) return;
+    if (meanwhile === undefined) this._keepPage(focus.cardTop);
     const name = this._host.yearNameOf(focus.first);
     if (!name && this._host.yearLoadsDates()) {
       if (meanwhile === undefined) {
@@ -407,6 +416,18 @@ export class OpenedMonthController {
     focusOn(name ?? this._instead, focus.ring);
     this._cameFrom = name ? this._step.settleAround(name) : null;
     this._step.stepDrawn();
+  }
+
+  /**
+   * Puts the card back where it stood on the page. Chromium lays the page out as the month's focused
+   * control goes, before the year is in: a card as tall as its content is empty then, and a page too
+   * short to stay scrolled goes up.
+   */
+  private _keepPage(cardTop: number | undefined): void {
+    const card = this._card;
+    if (!card || cardTop === undefined) return;
+    const by = card.getBoundingClientRect().top - cardTop;
+    if (Math.abs(by) >= 1) scrollBehind(card, by);
   }
 
   /** What takes focus where the year has no name for it: it may be a list of dates with nothing in it. */
@@ -458,5 +479,9 @@ export class OpenedMonthController {
 
   private get _area(): HTMLElement | null {
     return this._host.renderRoot()?.querySelector<HTMLElement>('.content-container') ?? null;
+  }
+
+  private get _card(): HTMLElement | null {
+    return this._host.renderRoot()?.querySelector<HTMLElement>('ha-card') ?? null;
   }
 }
