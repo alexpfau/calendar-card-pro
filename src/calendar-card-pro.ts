@@ -3071,7 +3071,9 @@ class CalendarCardPro extends LitElement {
     bodyMoves: () => this._swipe.moves,
     menuStandsOpen: () => Menu.hasOpenMenu(this.renderRoot),
     shutMenus: () => Menu.closeMenus(this.renderRoot),
-    dashboardSeen: () => dashboardAround(this, this.given?.config),
+    // Full size stands on none, and asking for one would warn of that.
+    dashboardSeen: () =>
+      this.overlayFrame ? undefined : dashboardAround(this, this.given?.config),
     returnCard: (parts, reload) => this._returnToStart(parts, reload),
     owesReturn: () => this._choosing !== null && DeviceChoices.leavesOut(this._choosing),
   });

@@ -15,10 +15,16 @@ import { TIMING } from '../src/config/constants';
 import { readIdleReturn } from '../src/config/idle-return';
 import { loadPageAnew } from '../src/rendering/idle-return-controller';
 import { CARD_MEMORY_STORAGE_KEY, choose, readChoices } from '../src/utils/card-memory';
+import { dashboardAround } from '../src/utils/dashboard-around';
 import { choosingCard } from '../src/utils/device-choices';
 import { noteDialog } from '../src/utils/open-dialogs';
 import * as Paging from '../src/utils/paging';
 import '../src/calendar-card-pro';
+
+vi.mock('../src/utils/dashboard-around', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../src/utils/dashboard-around')>();
+  return { ...real, dashboardAround: vi.fn(real.dashboardAround) };
+});
 
 type Config = Record<string, unknown>;
 
@@ -363,6 +369,35 @@ describe('a card nobody touches', () => {
     const types = listens.mock.calls.map(([type]) => type);
     expect(types).not.toContain('wheel');
     expect(types).not.toContain('pageshow');
+  });
+});
+
+describe('a card that only asks whether somebody is there', () => {
+  const expiring = (id: string) => ({
+    id,
+    calendars: [{ entity: `calendar.${id}`, allday_expires_at: '10:00' }],
+  });
+  const quiet = { ...CARD, profiles: [expiring('anna'), expiring('ben')] };
+
+  it.each([
+    ['all-day events that are over', quiet],
+    ['the next day', { ...CARD, view: 'time_grid', time_grid: { next_day_at: '20:00' } }],
+  ])('looks for no dashboard at full size, which has none: %s', async (_for, config) => {
+    vi.mocked(dashboardAround).mockClear();
+    const full = document.createElement('calendar-card-pro-dev') as unknown as Card;
+    Object.assign(full, { overlayFrame: { close: () => {}, hidden: [] } });
+    full.setConfig(config);
+    full.hass = hass();
+    document.body.append(full);
+    await pass(2000);
+    expect(dashboardAround).not.toHaveBeenCalled();
+  });
+
+  it('is not taken for a reloaded one as its return is switched on', async () => {
+    await left(quiet);
+    const [card] = open([returning({}, { profiles: quiet.profiles })]);
+    await pass(2000);
+    expect(shows(card)).toEqual(['month', [BEN], 'home']);
   });
 });
 
