@@ -219,7 +219,7 @@ export function reachOf(card: Types.Config, config: Raw, kind = kindOf(config)):
     sizesHours: (['day', 'days'] as const).some(
       (mode) =>
         modes.includes(mode) &&
-        nearest(config, { layout: 'time_grid', mode }, 'hour_height') !== undefined,
+        ViewConfig.saysHour(nearest(config, { layout: 'time_grid', mode }, 'hour_height')?.value),
     ),
     todos: starts.some((each) => {
       const { start, offered } = readStarts(each, kind);

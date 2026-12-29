@@ -5388,8 +5388,15 @@ export class CalendarCardProEditor extends LitElement {
     if (action !== undefined && !keepsShortcut) {
       const outcome = Plan.resetOutcome(field, pctx);
       const hour = outcome?.kind === 'default' ? this._hourWord(field, undefined, ctx) : undefined;
-      const says = hour === undefined ? word : () => hour;
-      const text = Shown.resetText(action, outcome, label, t, says, names);
+      const left = hour === undefined ? outcome : { ...outcome!, value: hour };
+      const text = Shown.resetText(
+        action,
+        left,
+        label,
+        t,
+        hour === undefined ? word : String,
+        names,
+      );
       actions.push({
         label: text.label,
         name: text.name,
@@ -5568,8 +5575,8 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The word for an hour of Grid that no line sizes, in a card whose height its hours fit: not the
-   * default's 48px, which it has only where the card grows with them.
+   * The word for an hour of Grid that no line sizes: that it fits the card's height, or the default's
+   * 48px where the card grows with its hours.
    *
    * @param field - The field
    * @param config - The configuration of the scope that draws it, or undefined once no line is left
@@ -5583,7 +5590,9 @@ export class CalendarCardProEditor extends LitElement {
   ): string | undefined {
     if (field.id !== 'layout:time_grid.hour_height') return undefined;
     if (config && setsHours(config as Types.Config)) return undefined;
-    return fitsHours(this._rawConfig!, isPhone()) ? this._string(ctx, 'value.fit_card') : undefined;
+    return fitsHours(this._rawConfig!, isPhone())
+      ? this._string(ctx, 'value.fit_card')
+      : ViewConfig.TIME_GRID_DEFAULTS.hour_height;
   }
 
   /** The lines the layouts' modes have of their own, read again only once the configuration changes. */
@@ -5797,12 +5806,13 @@ export class CalendarCardProEditor extends LitElement {
         : Routing.atPath(data, field.dataPath, field.node.name);
     // Only what reads as words: an action or a list no summary words shows no value. Where nothing
     // names a value, the row says what applies (`unset.ts`).
-    const worded =
-      !folds || raw === undefined || raw === null || raw === ''
-        ? undefined
-        : (this._hourWord(field, ctx.config, ctx) ??
-          Summary.wordValue(field, raw, ctx.language, this._describe) ??
-          (typeof raw === 'object' ? undefined : String(raw)));
+    const worded = !folds
+      ? undefined
+      : (this._hourWord(field, ctx.config, ctx) ??
+        (raw === undefined || raw === null || raw === ''
+          ? undefined
+          : (Summary.wordValue(field, raw, ctx.language, this._describe) ??
+            (typeof raw === 'object' ? undefined : String(raw)))));
     const value = !folds
       ? undefined
       : (worded ??
@@ -21792,6 +21802,8 @@ export class CalendarCardProEditor extends LitElement {
       edited === undefined
         ? { config: whole }
         : seenState(whole, { ...built }, {}, edited.layout, edited.mode);
+    const hour = this._hourWord(field, config, ctx);
+    if (hour !== undefined) return hour;
     const value = Routing.atPath(
       Routing.workspaceFormData(config, workspace),
       field.dataPath,
@@ -21807,7 +21819,6 @@ export class CalendarCardProEditor extends LitElement {
       );
     }
     return (
-      this._hourWord(field, config, ctx) ??
       Summary.wordValue(field, value, ctx.language, this._describe) ??
       (typeof value === 'object' ? undefined : String(value))
     );

@@ -84,7 +84,7 @@ function stops(config: Types.Config, yearStops: boolean): boolean {
 /** Whether a card's author said how tall an hour of Grid is. */
 export function setsHours(config: Types.Config): boolean {
   const { time_grid: grid } = config as { time_grid?: { hour_height?: unknown } };
-  return grid?.hour_height !== undefined;
+  return ViewConfig.saysHour(grid?.hour_height);
 }
 
 /** Whether a card shows nothing but what is as tall as it needs to be: Day Cards, or a Grid of set hours. */

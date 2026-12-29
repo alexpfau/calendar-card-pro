@@ -127,7 +127,8 @@ describe('the bar', () => {
   it('shows a card that opens in Day what all of Grid has, too', async () => {
     const editor = await on(card({ mode: 'day', day: { hour_height: '64px' } }), HEIGHT);
     expect(bar(editor)[0]).toBe('All of Grid *');
-    expect(valueOf(editor, HEIGHT)).toBe('48px');
+    // Several Days has no line, so its hours fit the card, which 48px would say wrongly.
+    expect(valueOf(editor, HEIGHT)).toBeUndefined();
     await changeField(editor, HEIGHT, '50px');
     expect(lastConfig(editor)!.time_grid).toEqual({
       mode: 'day',
@@ -171,10 +172,36 @@ describe('the bar', () => {
     vi.unstubAllGlobals();
   });
 
-  it('writes no hour with another of Grid’s settings', async () => {
+  it('stores 48px chosen on a card that fits its hours, and takes it back', async () => {
     const editor = await on(card({}), HEIGHT);
-    await changeField(editor, 'layout:time_grid.min_day_width' as FieldId, 120);
-    expect(lastConfig(editor)!.time_grid).toEqual({ days: { min_day_width: 120 } });
+    expect(valueOf(editor, HEIGHT)).toBeUndefined();
+    await changeField(editor, HEIGHT, '48px');
+    expect(lastConfig(editor)!.time_grid).toEqual({ hour_height: '48px' });
+    await changeField(editor, HEIGHT, undefined);
+    expect(lastConfig(editor)!.time_grid).toBeUndefined();
+  });
+
+  it('writes no hour with another of Grid’s settings, on any page', async () => {
+    const before = {
+      type: 'custom:calendar-card-pro',
+      entities: ['calendar.anna'],
+      view: 'grid',
+      time_grid: { show_now_line: false },
+    };
+    const axis = 'layout:time_grid.show_axis_labels' as FieldId;
+    for (const own of [card({}), before]) {
+      for (const place of [undefined, 'mode:day', 'mode:days']) {
+        const editor = await on(own, HEIGHT);
+        if (place) await press(editor, focus(place));
+        await changeField(editor, axis, false);
+        const saved = JSON.stringify(lastConfig(editor));
+        expect([saved.includes('show_axis_labels'), saved.includes('hour_height')]).toEqual([
+          true,
+          false,
+        ]);
+        document.body.replaceChildren();
+      }
+    }
   });
 
   it('keeps what one mode reads in one line, on both of its pages', async () => {

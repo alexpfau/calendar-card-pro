@@ -144,6 +144,7 @@ describe('the tallest of what it offers', () => {
     };
     expect(keeps(HOURS)).toBe(true);
     expect(keeps({})).toBe(false);
+    for (const hour_height of ['', null]) expect(keeps({ time_grid: { hour_height } })).toBe(false);
     expect(keeps(HOURS, true)).toBe(false);
     expect(keeps({ ...HOURS, card_height: '600px' })).toBe(false);
     expect(keeps({ time_grid: { ...HOURS.time_grid, card_height: '600px' } })).toBe(false);
@@ -350,6 +351,11 @@ describe('a new card with its toolbar', () => {
   ];
   const DAY_CARDS = { views: ['agenda'], agenda: { mode: 'day_cards', modes: ['day_cards'] } };
   const HOURS = { time_grid: { hour_height: '56px' } };
+  const NO_HOUR = {
+    view: 'time_grid',
+    views: ['time_grid'],
+    time_grid: { hour_height: '', day: { hour_height: null } },
+  };
   const WITH_LIST = [{ calendars: ['calendar.anna'], todo_lists: ['todo.chores'] }];
   const TODO_TOO = { views: ['agenda', 'todos'], profiles: WITH_LIST };
 
@@ -360,6 +366,7 @@ describe('a new card with its toolbar', () => {
     ['opens in Year', { view: 'year' }, [12, '760px']],
     ['opens in Month', { view: 'month' }, [12, '760px']],
     ['sets its hours', { view: 'time_grid', ...HOURS }, [12, '760px']],
+    ['opens in Grid, its hour an empty line', NO_HOUR, [10, '632px']],
     ['offers no Month', { views: ['agenda', 'time_grid'] }, [10, '632px']],
     ['has no switcher', { toolbar: { show: true, view_switcher: false } }, [10, '632px']],
     ['sizes its Month', { month: { card_height: '500px' } }, [10, '632px']],
