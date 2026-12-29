@@ -137,6 +137,8 @@ interface Span {
   readonly isFull?: boolean;
   /** The last one that they had where a turn left them, which they have again on the way back. */
   readonly upTo?: string;
+  /** The day a turn came back from, before which all is to be in view. */
+  readonly before?: string;
 }
 
 /** What a day is drawn from, but for what they all are drawn with. */
@@ -399,10 +401,12 @@ export class DaysRun {
     return this._going ?? this._read;
   }
 
-  /** Whether the card stands where it opens: a day of List's may be read on without leaving it. */
+  /** Whether the card stands where it opens: a day may be read on without leaving it. */
   get atStart(): boolean {
     const isDay = this._indexOf(this._dayRead) === this._indexOf(this._home);
-    const isDayTop = this._going !== null || this._areLines || !this._area;
+    // A scroll that comes to rest leaves none of a Summary's days that fits.
+    const isLine = this._areLines && !this._list.isTall;
+    const isDayTop = this._going !== null || isLine || !this._area;
     return isDay && (isDayTop || this._list.into < READ_ON);
   }
 
@@ -679,9 +683,8 @@ export class DaysRun {
     this._fullAt = size;
     const were = this._fits || this._viewOf!.first;
     const isFirst = this._fits === 0;
-    const past = isOther ? Math.max(0, this._indexOf(this._read) - from) : 0;
     const isUntouched = !this._moved && this.atStart && !this._list.isDown;
-    const fits = isFull && !isOther && !isUntouched ? Math.max(were, fills) : fills + past;
+    const fits = isFull && !isOther && !isUntouched ? Math.max(were, fills) : fills;
     this._fits = fits;
     const isMore = way > 0 ? until < days.length : from > 0;
     const isShort = way > 0 ? from + fits > days.length : until - fits < 0;
@@ -689,9 +692,17 @@ export class DaysRun {
     if (asks || (fits !== were && (isMore || fits < were))) this._host.requestMove();
     else if (this._lacks === 0 && from < until) {
       if (way < 0) return this._standBack();
+      const { before } = this._span;
+      if (before && (this._indexOf(before) > until || !this._list.reaches(before))) {
+        // Something came in between since, so that the way back leads over it by the days there are.
+        this._trail = [];
+        this._startSpan({ day: before, way: -1 }, this._read);
+        this._host.requestMove();
+        return;
+      }
       this._turning = false;
       // By the day asked for, which may have nothing on it yet.
-      this._span = { ...this._span, isFull: true };
+      this._span = { ...this._span, isFull: true, before: undefined };
     }
   }
 
@@ -1228,7 +1239,8 @@ export class DaysRun {
 
   /**
    * Back to where a turn came from, and says to which day; null where that is no such place any more: its
-   * day isn't drawn or has other events, as where a calendar was hidden, or it doesn't lie that way.
+   * day isn't drawn or has other events, as where a calendar was hidden, it doesn't lie that way, or what
+   * came in between since wouldn't be in view. Days drawn anew tell only then (`_fillUp`).
    */
   private _turnBack(place: (typeof this._trail)[number]): string | null {
     const { way, span, upTo, day, within, into, many } = place;
@@ -1236,10 +1248,20 @@ export class DaysRun {
     if (!this._ends || !span || span === this._span?.day) {
       const at = this._list.placeOf(day, within);
       const isBack = at !== null && way * (this._list.stands!.at - at) >= 1;
-      return isBack && this._list.slideTo(day, within) ? day : null;
+      return isBack && !this._list.passesOver(at) && this._list.slideTo(day, within) ? day : null;
     }
     if (way * (this._indexOf(this._read) - this._indexOf(day)) < 0) return null;
-    this._startSpan({ day: span, way: 1, upTo }, day, into);
+    const { known, from, until } = this._drawn!;
+    if (way < 0) {
+      // On, to the first that isn't wholly in view here at the most.
+      const { ahead, stands } = this._list;
+      const cut = ahead?.isTall ? stands?.day : ahead?.day;
+      if (this._indexOf(day) > (cut ? this._indexOf(cut) : until)) return null;
+      this._startSpan({ day: span, way: 1, upTo }, day, into);
+    } else {
+      const before = dayKey(known.days[from]);
+      this._startSpan({ day: span, way: 1, upTo, before }, day, into);
+    }
     return day;
   }
 

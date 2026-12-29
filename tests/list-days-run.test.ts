@@ -166,7 +166,7 @@ async function come(card: Card): Promise<void> {
 function inView(card: Card): Record<string, number> {
   const { scrollTop } = area(card);
   const heightOf = (part: Element) =>
-    size.row > 0 ? part.querySelectorAll('.day-table tr').length * size.row : size.day;
+    size.row + size.line > 0 ? part.getBoundingClientRect().height : size.day;
   return Object.fromEntries(
     parts(card)
       .map((part) => [part, Math.round(topOf(part) - scrollTop)] as const)
@@ -739,6 +739,119 @@ describe('a calendar that fails for days past the page', () => {
   });
 });
 
+describe('‹ and ›', () => {
+  /** A List or a Summary of every event, on a phone or in a wide window. */
+  async function open(mode: string, px: number, count: number): Promise<Card> {
+    widen(px);
+    if (mode === 'summary') Object.assign(size, { row: 0, line: 30 });
+    const card = await mount({ days_to_show: count, agenda: { mode, summary: { lines: 0 } } });
+    await come(card);
+    return card;
+  }
+
+  const inOrder = (events: Iterable<string>): string[] =>
+    [...events].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+
+  /** What is wholly in view, as `2026-06-17 3` for a day's third event. */
+  const whole = (card: Card): string[] => {
+    const rows = size.row > 0 ? '.day-table tr' : '.summary-line > :not(.summary-more)';
+    return parts(card).flatMap((part) =>
+      [...part.querySelectorAll(rows)].flatMap((row, at) => {
+        const { top, bottom } = row.getBoundingClientRect();
+        const isIn = top >= -1 && bottom <= size.area - size.under + 1;
+        return isIn ? [`${part.dataset.day} ${at + 1}`] : [];
+      }),
+    );
+  };
+
+  /** Every event from the first of some to the last, by how many the days have. */
+  const between = (seen: Iterable<string>): string[] => {
+    const all = inOrder(seen);
+    const events: string[] = [];
+    const [first, last] = [all[0], lastOf(all)];
+    const day = new Date(`${first.slice(0, 10)}T12:00`);
+    for (; keyOf(day) <= last.slice(0, 10); day.setDate(day.getDate() + 1)) {
+      for (let at = 1; at <= many(keyOf(day)); at += 1) events.push(`${keyOf(day)} ${at}`);
+    }
+    return events.slice(events.indexOf(first), events.indexOf(last) + 1);
+  };
+
+  const PLACES = [
+    ['list', 390],
+    ['summary', 390],
+    ['list', 1000],
+    ['summary', 1000],
+  ] as const;
+
+  it.each(PLACES)('go through a day taller than the card: %s, %i', async (mode, px) => {
+    many = (date) => [2, 15, 1][Number(date.slice(-2)) % 3];
+    const card = await open(mode, px, 3);
+    for (const way of [2, 0] as const) {
+      const seen = new Set(whole(card));
+      for (let press = 0; press < 7; press += 1) {
+        const was = whole(card);
+        await turn(card, way);
+        expect(whole(card)).not.toEqual(was);
+        for (const each of whole(card)) seen.add(each);
+      }
+      expect(seen.size).toBeGreaterThan(30);
+      expect(between(seen).filter((each) => !seen.has(each))).toEqual([]);
+    }
+  });
+
+  it.each(PLACES)('pass over nothing that came in since: %s, %i', async (mode, px) => {
+    for (const [there, back] of [
+      [2, 0],
+      [0, 2],
+    ] as const) {
+      document.body.replaceChildren();
+      EventUtils.clearPageStore();
+      many = () => 1;
+      const card = await open(mode, px, 1);
+      const days = whole(card);
+      await turn(card, there);
+      // The one of those just left that lies next to these.
+      const late = (there === 2 ? lastOf(days) : days[0]).slice(0, 10);
+      many = (date) => (date === late ? 4 : 1);
+      await card.refreshEvents();
+      await settle(card, 60);
+      const seen = new Set(whole(card));
+      for (let press = 0; press < 2; press += 1) {
+        await turn(card, back);
+        for (const each of whole(card)) seen.add(each);
+      }
+      expect(between(seen).filter((each) => !seen.has(each))).toEqual([]);
+      expect(seen).toContain(`${late} 4`);
+    }
+  });
+
+  it.each(PLACES)('pass over no day that was empty before: %s, %i', async (mode, px) => {
+    many = () => 1;
+    // Seven or eight days to the pixel, so that none after them is drawn.
+    size.area = mode === 'list' ? 398 : 296;
+    const last = lastOf(whole(await open(mode, px, 1))).slice(0, 10);
+    const next = new Date(`${last}T12:00`);
+    next.setDate(next.getDate() + 1);
+    const empty = keyOf(next);
+    document.body.replaceChildren();
+    EventUtils.clearPageStore();
+    many = (date) => (date === empty ? 0 : 1);
+    const card = await open(mode, px, 1);
+    expect(lastOf(whole(card)).slice(0, 10)).toBe(last);
+    await turn(card, 2);
+    many = () => 1;
+    await card.refreshEvents();
+    await settle(card, 60);
+    const seen = new Set(whole(card));
+    for (let press = 0; press < 2; press += 1) {
+      await turn(card, 0);
+      for (const each of whole(card)) seen.add(each);
+    }
+    expect(between(seen).filter((each) => !seen.has(each))).toEqual([]);
+    expect(seen).toContain(`${empty} 1`);
+  });
+});
+
 describe('a phone', () => {
   const drawn = (card: Card) => parts(card).map((part) => part.dataset.day!);
   /** Whether a finger at its end goes on to the dashboard: nothing more to scroll, and nothing that says so. */
@@ -997,6 +1110,42 @@ describe('a phone', () => {
     await settle(card, 60);
     expect(Object.keys(inView(card))[0]).toBe('2026-06-18');
     expect(drawn(card)).toHaveLength(4);
+  });
+
+  it.each([
+    ['list', 'its last day has less'],
+    ['summary', 'its last day has less'],
+    ['list', 'every day has less'],
+    ['summary', 'every day has less'],
+    ['list', 'it is wider'],
+    ['summary', 'it is wider'],
+  ])('stays on the day being read with too few under it: %s, %s', async (mode, why) => {
+    widen(390);
+    if (mode === 'summary') Object.assign(size, { row: 0, line: 50 });
+    size.area = 560;
+    many = () => 5;
+    const card = await mount({ days_to_show: 4, agenda: { mode, summary: { lines: 0 } } });
+    await come(card);
+    await turn(card, 2);
+    // A day of List's that has less may end above where it was read.
+    const at = () => Object.entries(inView(card))[0].slice(0, mode === 'list' ? 1 : 2);
+    const was = at();
+    const last = lastOf(drawn(card));
+    // At the end of the days there are, or nearly.
+    expect([was[0] > '2026-06-17', area(card).scrollTop > 0]).toEqual([true, true]);
+    if (why === 'it is wider') {
+      size.width *= 2;
+      for (const each of ['row', 'line'] as const) size[each] /= 2;
+      resized();
+      card.requestUpdate();
+    } else {
+      many = (date) => (why === 'every day has less' || date === last ? 1 : 5);
+      await card.refreshEvents();
+    }
+    await settle(card, 60);
+    expect(at()).toEqual(was);
+    await settle(card, LANDED);
+    expect(at()).toEqual(was);
   });
 
   it('asks for no more than fills it, by what its days take', async () => {
