@@ -112,6 +112,34 @@ describe('a month opened out of Year', () => {
     expect([card.marked(), top]).toEqual(['Year', -40]);
   });
 
+  it('never moves the page for a name that is off the screen, and shows where a key’s focus is', async () => {
+    const card = await cardWithDays({ ...YEAR, year: { mode: 'dates' } });
+    const first = new Date(2026, 2, 1);
+    const moved = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    const brought = vi.fn();
+    Element.prototype.scrollIntoView = brought;
+    const own = Element.prototype.getBoundingClientRect;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      const isName = this.matches('.year-dates-open');
+      return isName ? new DOMRect(0, 5000, 100, 20) : own.call(this);
+    });
+    for (const [keyboard, on] of [
+      [false, 'year-dates-open'],
+      [true, 'toolbar-month-button'],
+    ] as const) {
+      card.element._visit.openMonth(first, keyboard);
+      await card.settle();
+      card.element._visit.leaveMonth(keyboard);
+      await card.settle();
+      expect(card.focused()).toContain(on);
+    }
+    expect(moved).not.toHaveBeenCalled();
+    expect(brought).not.toHaveBeenCalled();
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  });
+
   it('goes back to the month turned to since, in its year', async () => {
     const card = await cardWithDays(YEAR);
     await open(card, 'December 2026');

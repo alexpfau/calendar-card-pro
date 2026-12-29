@@ -43,11 +43,34 @@ const LEAST_HEIGHT = 632;
 /** What says that somebody goes on. */
 const GOES_ON = ['pointerdown', 'touchmove', 'wheel', 'keydown'];
 
+/** Whether the middle of an element is on the screen. */
+function isOnScreen(element: Element): boolean {
+  const { top, bottom } = element.getBoundingClientRect();
+  const middle = (top + bottom) / 2;
+  return middle >= 0 && middle <= window.innerHeight;
+}
+
 /** How far an element reaches out of a box that scrolls, up or down. */
 function outside(box: Element, element: Element): number {
   const [port, own] = [box.getBoundingClientRect(), element.getBoundingClientRect()];
   if (own.top < port.top) return own.top - port.top;
   return Math.max(0, Math.min(own.bottom - port.bottom, own.top - port.top));
+}
+
+/**
+ * Scrolls what an element is in, as far as the events area and never the page, until it shows.
+ *
+ * @param area - The events area
+ * @param element - The element
+ */
+function bringInto(area: Element, element: Element): void {
+  for (let box = element.parentElement; box; box = box === area ? null : box.parentElement) {
+    if (getComputedStyle(box).overflowY === 'visible') continue;
+    box.scrollTop += outside(box, element);
+    const [port, own] = [box.getBoundingClientRect(), element.getBoundingClientRect()];
+    if (own.left < port.left) box.scrollLeft += own.left - port.left;
+    else if (own.right > port.right) box.scrollLeft += own.right - port.right;
+  }
 }
 
 /** What a visited month asks of the card. */
@@ -58,6 +81,8 @@ export interface OpenedMonthHost extends OwedStepHost {
   /** Draws the page asked for at once, with what the year holds of it, while its events are on their way. */
   drawAhead(): void;
   fitConfig(): Types.Config;
+  /** Lets go of the year kept for the way back (`GapMotion`). */
+  forgetGap(): void;
   haString(key: string): string | undefined;
   holdsSectionsSlot(): boolean;
   yearSize(): YearController['yearSize'];
@@ -336,6 +361,7 @@ export class OpenedMonthController {
 
   /** One the browser went back from may still be come forward to; it is over now. */
   private _isOver(): void {
+    this._host.forgetGap();
     dayHistory.closed(this._inHistory);
     this._last = null;
     this._forgetFocus();
@@ -411,9 +437,11 @@ export class OpenedMonthController {
     // The page moves as the step back is taken and never for an answer that comes later.
     if (name && meanwhile !== undefined) area.scrollTop += outside(area, name);
     else if (name && (!at || isPlaced)) {
-      name.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+      bringInto(area, name);
     }
-    focusOn(name ?? this._instead, focus.ring);
+    // A key's focus has to be seen, and the page does not move for it.
+    const target = name && focus.ring && !isOnScreen(name) ? this._shownInstead(name) : name;
+    focusOn(target ?? this._instead, focus.ring);
     this._cameFrom = name ? this._step.settleAround(name) : null;
     this._step.stepDrawn();
   }
@@ -430,15 +458,24 @@ export class OpenedMonthController {
     if (Math.abs(by) >= 1) scrollBehind(card, by);
   }
 
+  /** What takes a key's focus where a name is off the screen: the first of the others that is on it. */
+  private _shownInstead(name: HTMLElement): HTMLElement {
+    return this._others.find(isOnScreen) ?? name;
+  }
+
   /** What takes focus where the year has no name for it: it may be a list of dates with nothing in it. */
   private get _instead(): HTMLElement | null {
+    return this._others[0] ?? null;
+  }
+
+  private get _others(): HTMLElement[] {
     const root = this._host.renderRoot();
     const those = [
       '.toolbar-month-button',
       '.view-switcher .selected, .view-switcher-pill',
       'ha-card',
     ].map((each) => root?.querySelector<HTMLElement>(each));
-    return those.find((each) => each) ?? null;
+    return those.filter((each): each is HTMLElement => !!each);
   }
 
   /** Lets the name go without focus once somebody presses, scrolls or types, on the card or beside it. */

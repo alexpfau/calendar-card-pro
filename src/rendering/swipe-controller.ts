@@ -249,6 +249,11 @@ export class SwipeController {
     this._gap.end();
   }
 
+  /** Lets go of the year kept for the way back out of a month. */
+  forgetGap(): void {
+    this._gap.forget();
+  }
+
   /** The step into what was opened or out of it while it plays (`playStep`). */
   private _step: Motion | null = null;
 

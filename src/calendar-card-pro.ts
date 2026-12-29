@@ -2441,6 +2441,7 @@ class CalendarCardPro extends LitElement {
       playStep: (into, at, stood, opens) => this._swipe.playStep(into, at, stood, opens),
       startGap: (into, day) => this._swipe.startGap(into, day),
       endGap: () => this._swipe.endGap(),
+      forgetGap: () => this._swipe.forgetGap(),
       drawAhead: () => this._drawAhead(),
       pageAhead: () => this._pageAhead,
       stepPlace: (element) => this._swipe.stepPlace(element),
