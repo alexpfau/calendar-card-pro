@@ -48,7 +48,7 @@ import {
 } from './gates';
 import * as LayoutLines from './layout-lines';
 import { humanize, lookup } from './localize';
-import { SEEN_TOGETHER, isOnlyOf, placesOf, readersOf, readsField } from './modes';
+import { SEEN_TOGETHER, isOnlyOf, placesOf, readersOf, readsField, readsLine } from './modes';
 import { normalizeRootValue } from './normalize';
 import { stateIn } from './one-mode';
 import {
@@ -1619,14 +1619,15 @@ function entryLayouts(
 }
 
 /**
- * The card's value behind a calendar option in each layout the option applies in, and whether
- * they differ: what Follow the Card takes, layout by layout.
+ * The card's value behind a calendar option in each layout the option applies in, and in each other
+ * mode of it viewers can be brought to: what Follow the Card takes there.
  *
  * @param field - A calendar entry's field
  * @param name - Its option
  * @param config - The configuration to read
  * @param ctx - Plan context naming the entry
- * @returns The values, one per layout; the starting layout's alone with no entry named
+ * @returns The values, each layout's first the one it opens in; the starting layout's alone with no entry
+ *   named
  */
 function cardValuesBehind(
   field: IndexedField,
@@ -1635,17 +1636,27 @@ function cardValuesBehind(
   ctx: PlanCtx,
 ): unknown[] {
   const views = entryLayouts(field, ctx)?.of ?? [cardScope(ctx)];
-  return views.map((view) =>
+  const raw = ctx.raw as Record<string, unknown>;
+  const full = FullSize.opensFullSize(raw);
+  const [key] = (CARD_COUNTERPART[name] ?? name).split('.');
+  const read = (from: Readonly<Types.Config>, view: EditorWorkspace): unknown =>
     // Year's page has countdowns of its own, the card's where it says nothing.
     view === 'year' && name.startsWith('show_countdown')
-      ? yearFormBlock(config)[name.slice('show_'.length)]
+      ? yearFormBlock(from)[name.slice('show_'.length)]
       : name in CARD_COUNTERPART
-        ? cardCounterpart(name, config, view)
-        : normalizeRootValue(
-            name,
-            Routing.workspaceConfig(config, view)[name as keyof Types.Config],
-          ),
-  );
+        ? cardCounterpart(name, from, view)
+        : normalizeRootValue(name, Routing.workspaceConfig(from, view)[name as keyof Types.Config]);
+  return views.flatMap((view) => [
+    read(config, view),
+    ...VIEW_LAYOUTS.flatMap(placesOf)
+      .filter(
+        (each) =>
+          LayoutLines.pageViewOf(each) === view &&
+          readsLine(key, each) &&
+          LayoutLines.isReached(raw, each, full),
+      )
+      .map((each) => read(seenAs({ ...ctx, config }, each).config, view)),
+  ]);
 }
 
 /**
@@ -2116,8 +2127,9 @@ function withoutLayoutLine(target: Reset.ResetTarget, ctx: PlanCtx): WriteState 
 }
 
 /**
- * The modes viewers can open that take a setting's line for the whole card. Without it each goes back to
- * a default of its own, as a month's line does in a List and in Day Cards.
+ * The modes viewers can be brought to that take a setting's line for the whole card: on the card, on a
+ * narrow one or at full size. Without it each goes back to a default of its own, as a month's line does
+ * in a List and in Day Cards.
  *
  * @param field - A card field with a copy per layout
  * @param ctx - Plan context
@@ -2125,22 +2137,20 @@ function withoutLayoutLine(target: Reset.ResetTarget, ctx: PlanCtx): WriteState 
  */
 function takingCardLine(field: IndexedField, ctx: PlanCtx): Place[] {
   const raw = ctx.raw as Record<string, unknown>;
-  const [group] = field.dataPath;
-  const keys = group === undefined ? field.configKeys : [group];
-  const views = entryViews(ctx.config as Types.Config, 'shared');
-  return CARD_LAYOUTS.flatMap((layout) => {
-    const offered = LayoutLines.offeredIn(layout, raw);
-    return placesOf(layout).filter(
-      (each) =>
-        offered.includes(each.mode) &&
-        views.includes(LayoutLines.pageViewOf(each)!) &&
-        readsField(field, each) &&
-        keys.some((key) => LayoutLines.takesCardLine(raw, each, key)),
-    );
-  });
+  const full = FullSize.opensFullSize(raw);
+  return VIEW_LAYOUTS.flatMap(placesOf).filter(
+    (each) =>
+      readsField(field, each) &&
+      linesOf(field).some((key) => LayoutLines.takesCardLine(raw, each, key, full)),
+  );
 }
 
-const CARD_LAYOUTS = ['agenda', 'time_grid', 'month'] as const;
+/** The layouts a view's block draws. */
+const VIEW_LAYOUTS = ['agenda', 'time_grid', 'month'] as const;
+
+/** What a field's lines are found by: its options, or the group they stand in. */
+const linesOf = ({ dataPath: [group], configKeys }: IndexedField): ReadonlyArray<string> =>
+  group === undefined ? configKeys : [group];
 
 /**
  * What a setting shows once the line that several modes share is gone, all of a layout's or the whole
@@ -2172,17 +2182,15 @@ function appliesAfter(
   }
   if (ctx.edited === undefined || ctx.place !== undefined) return own;
   const { layout } = ctx.edited;
-  // The line reaches no mode with one of its own.
+  const raw = ctx.raw as Record<string, unknown>;
+  // The line reaches no mode with one of its own, or of the mode it takes its values from.
   const reached = placesOf(layout).filter(
     (each) =>
       readsField(field, each) &&
-      !storedAt(seenAs(ctx, each).raw, field, LayoutLines.pageViewOf(each)!),
+      !storedAt(seenAs(ctx, each).raw, field, LayoutLines.pageViewOf(each)!) &&
+      linesOf(field).some((key) => LayoutLines.takesLayoutLine(raw, each, key)),
   );
-  const offered = LayoutLines.offeredIn(
-    layout as LayoutLines.ModePage,
-    ctx.raw as Record<string, unknown>,
-  );
-  const open = reached.filter(({ mode }) => offered.includes(mode));
+  const open = reached.filter((each) => LayoutLines.isReached(raw, each, false));
   const values = (open.length > 0 ? open : reached).map(at);
   return values.length === 0 ? own : agreed(values);
 }

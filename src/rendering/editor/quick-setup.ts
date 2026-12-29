@@ -1716,24 +1716,6 @@ function actionOf(value: unknown): unknown {
 }
 
 /**
- * Whether a configuration opens the card full size: a tap or a hold on the card, or the shown
- * toolbar's Open Full Size or a button of its own. The editor's preview opens none of them, so the
- * review says where full size opens (backlog item 438).
- *
- * @param config - Configuration as the YAML holds it
- * @returns `true` where something on the card opens full size
- */
-export function opensFullSize(config: Readonly<Record<string, unknown>>): boolean {
-  const opens = (action: unknown): boolean =>
-    Helpers.isConfigBlock(action) && action.action === Constants.OVERLAY_ACTION;
-  if (opens(config.tap_action) || opens(config.hold_action)) return true;
-  const toolbar = Config.resolveToolbar(config as Pick<Types.Config, 'toolbar'>);
-  return (
-    toolbar.show && (toolbar.overlay || toolbar.buttons.some((button) => opens(button.tap_action)))
-  );
-}
-
-/**
  * The hours Grid draws (`split-review.ts` › `gridBand`), on the card's clock: "7:00 AM" and
  * "10:00 PM", so the review shows which events Grid leaves out (backlog item 438).
  *

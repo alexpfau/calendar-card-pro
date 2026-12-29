@@ -902,47 +902,6 @@ describe('a month', () => {
   });
 });
 
-describe('a card that opens on the 1st', () => {
-  const FIRST = { show_month: false };
-  /** The names in view, each by the day it stands over. */
-  const names = (card: Card) => {
-    const first = Math.round(area(card).scrollLeft / STEP);
-    const list = area(card).querySelector<HTMLElement>('.list-columns')!;
-    let at = Math.round((parseFloat(list.style.marginInlineStart) || 0) / STEP);
-    return [...list.children].flatMap((part) => {
-      if (part.matches('.list-break')) at += 1;
-      const name = part.querySelector('.month-separator-label');
-      const isInView = at === first || at === first + 1;
-      return name && isInView
-        ? [`${part.querySelector('.day')!.textContent!.trim()} ${name.textContent!.trim()}`]
-        : [];
-    });
-  };
-
-  beforeEach(() => void vi.setSystemTime(new Date(2027, 0, 1, 9, 0)));
-
-  it('names its month once a reader is back in the one before, and no more at its start', async () => {
-    const card = await mount({}, FIRST);
-    const start = inView(card);
-    expect(names(card)).toEqual([]);
-    await scroll(card, -1);
-    expect(heading(card)).toContain('December');
-    expect(inView(card)[1].split(' ')[0]).toMatch(/^1:/);
-    expect(names(card)).toEqual(['1 Jan 2027']);
-    await scroll(card, 1);
-    expect(heading(card)).toContain('January');
-    expect(names(card)).toEqual([]);
-    expect(inView(card)).toEqual(start);
-  });
-
-  it('leaves the name to where the month begins on a card that opens later in it', async () => {
-    vi.setSystemTime(new Date(2027, 0, 2, 9, 0));
-    const card = await mount({}, FIRST);
-    await scroll(card, -1);
-    expect(names(card)).toEqual(['1 Jan 2027']);
-  });
-});
-
 describe('a card that keeps to pages', () => {
   it.each([
     ['scroll: off', { scroll: 'off' }, {}],

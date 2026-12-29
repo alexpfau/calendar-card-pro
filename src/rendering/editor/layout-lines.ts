@@ -2413,16 +2413,72 @@ export function opensIn(layout: ModePage, surface: Raw, card?: Raw): Mode {
 export const offeredIn = (layout: ModePage, card: Raw): ReadonlyArray<Mode> =>
   layoutModes(asRead(card[HELD]), layout).offered;
 
+/** What a viewer can be brought to see: the card, wide or narrow, and full size where something opens it. */
+interface Shown {
+  /** Its lines for the layouts, in v8's shape. */
+  readonly config: Raw;
+  readonly modes: ReadonlyArray<Mode>;
+  /** What it says for all of them over the card. */
+  readonly own: Raw;
+}
+const onCard = new WeakMap<Raw, Shown>();
+const atFullSize = new WeakMap<Raw, Shown>();
+
+function shownTo(raw: Raw, opensFullSize: boolean): Shown[] {
+  let card = onCard.get(raw);
+  if (card === undefined) {
+    card = { config: asRead(raw[HELD]), modes: reached(raw).modes, own: {} };
+    onCard.set(raw, card);
+  }
+  if (!opensFullSize) return [card];
+  let full = atFullSize.get(raw);
+  if (full === undefined) {
+    const config = composeFullSize(toLayouts(raw));
+    const modes = reachableModes(config as unknown as Types.Config, config);
+    full = { config, modes, own: block(raw.overlay) };
+    atFullSize.set(raw, full);
+  }
+  return [card, full];
+}
+
+/** Whether viewers can be brought to a mode, on the card or at full size. */
+export const isReached = (raw: Raw, { mode }: Place, opensFullSize: boolean): boolean =>
+  shownTo(raw, opensFullSize).some(({ modes }) => modes.includes(mode));
+
 /**
- * Whether a mode takes a line for the whole card where one is written: it has none nearer.
+ * Whether a mode viewers can be brought to takes a line for the whole card where one is written: it has
+ * none nearer.
  *
- * @param card - The card as the working form holds it
+ * @param raw - The working form as stored
+ * @param place - The mode
+ * @param key - The option, or the group it stands in
+ * @param opensFullSize - Whether something on the card opens it full size
+ * @returns `true` where it does
+ */
+export const takesCardLine = (
+  raw: Raw,
+  place: Place,
+  key: string,
+  opensFullSize: boolean,
+): boolean =>
+  shownTo(raw, opensFullSize).some(
+    ({ config, modes, own }) =>
+      modes.includes(place.mode) &&
+      (nearest(config, place, key)?.from ?? 'card') === 'card' &&
+      // A group is laid over the card's part by part.
+      (!isWritten(own, key) || isConfigBlock(own[key])),
+  );
+
+/**
+ * Whether a mode takes a line all of its layout's share, and none of its own or of the mode it is like.
+ *
+ * @param raw - The working form, as a page sees it
  * @param place - The mode
  * @param key - The option, or the group it stands in
  * @returns `true` where it does
  */
-export const takesCardLine = (card: Raw, place: Place, key: string): boolean =>
-  (nearest(asRead(card[HELD]), place, key)?.from ?? 'card') === 'card';
+export const takesLayoutLine = (raw: Raw, place: Place, key: string): boolean =>
+  !['mode', 'like'].includes(nearest(asRead(raw[HELD]), place, key)?.from ?? '');
 
 /**
  * The working form without what its pages say of the layouts' modes, which no view's block has.

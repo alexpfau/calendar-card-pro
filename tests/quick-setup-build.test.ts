@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 import { CURRENT_CONFIG_VERSION, pickerStarter } from '../src/config/config';
 import { migrate } from '../src/config/migrate';
+import { opensFullSize } from '../src/rendering/editor/full-size';
 import * as Profiles from '../src/rendering/editor/profiles';
 import {
   type QuickSetupAnswers,
@@ -16,7 +17,6 @@ import {
   carryTodoChoices,
   initialAnswers,
   isFreshCard,
-  opensFullSize,
   replacements,
   startedWith,
   storyColors,

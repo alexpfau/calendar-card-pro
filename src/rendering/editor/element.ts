@@ -8229,7 +8229,7 @@ export class CalendarCardProEditor extends LitElement {
     };
     const { narrow } = this._starts();
     const onNarrow = narrow?.entry === entry ? narrow.place?.mode : undefined;
-    const atFullSize = QuickSetup.opensFullSize(this._rawConfig)
+    const atFullSize = FullSize.opensFullSize(this._rawConfig)
       ? FullSize.fullSizeModeOf(this._rawConfig, layout)
       : undefined;
     const lines = [
@@ -8428,7 +8428,7 @@ export class CalendarCardProEditor extends LitElement {
   /**
    * The line leading to the Full-Size Settings page: Taps', while the card's tap or hold opens it,
    * and To-dos View's, while Offered On keeps the To-dos view for the card opened full size and
-   * something on the card opens it (`QuickSetup.opensFullSize`). Where nothing does, a hint says so
+   * something on the card opens it (`FullSize.opensFullSize`). Where nothing does, a hint says so
    * instead (`_renderSwitcherHint`).
    *
    * @param heading - The heading
@@ -8437,7 +8437,7 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _fullSizeLink(heading: HeadingDef, ctx: SchemaCtx): PageView.CrossLink | undefined {
     if (heading.extras?.includes('todos-full-size-link')) {
-      return viewFullSizeOnly(this._config!) && QuickSetup.opensFullSize(this._rawConfig)
+      return viewFullSizeOnly(this._config!) && FullSize.opensFullSize(this._rawConfig)
         ? this._fullSizeLinkTo('xlink:full_size:todos', ctx)
         : undefined;
     }
@@ -11235,7 +11235,7 @@ export class CalendarCardProEditor extends LitElement {
   private _modeHelp(place: Place, layout: string, ctx: SchemaCtx): string {
     const t = this._t(ctx);
     const mode = this._modeName(place, ctx);
-    const opensFullSize = QuickSetup.opensFullSize(this._rawConfig);
+    const opensFullSize = FullSize.opensFullSize(this._rawConfig);
     const taker = LayoutLines.takerOf(this._rawConfig, place, opensFullSize);
     const scope =
       taker === undefined
@@ -16791,7 +16791,7 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _renderFullSizeOnlyHint(ctx: SchemaCtx, where: 'overview' | 'page'): unknown {
     const config = this._config!;
-    if (!QuickSetup.opensFullSize(this._rawConfig)) {
+    if (!FullSize.opensFullSize(this._rawConfig)) {
       // The settings that open it: the card's tap, and the toolbar's button while it is shown.
       const openers: ReadonlyArray<readonly [FieldId, string, PageId]> = [
         ['actions:tap_action', 'card_tap_action', 'taps_refresh'],
@@ -21473,7 +21473,7 @@ export class CalendarCardProEditor extends LitElement {
       return parts.join(Summary.SUMMARY_SEPARATOR);
     };
     // What the card opens full size with, which the preview never opens.
-    const fullSize = QuickSetup.opensFullSize(built) ? FullSize.fullSizePreview(built) : undefined;
+    const fullSize = FullSize.opensFullSize(built) ? FullSize.fullSizePreview(built) : undefined;
     const showsGrid = layouts.includes('grid') || fullSize?.view === 'grid';
     const hoursNote = t('quick_setup.review.hours_note', { layout: this._layoutName(ctx)('grid') });
     // Show Toolbar turns on every control the example's toolbar holds, not the switcher alone.
