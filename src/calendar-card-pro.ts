@@ -2711,7 +2711,8 @@ class CalendarCardPro extends LitElement {
       listColumnsPins: () => this._listColumns?.pins,
       listColumnsScroll: () => this._listColumns?.scrolls === true,
       turnColumns: (direction, slides) =>
-        this._endless?.turnColumns(direction, slides) === true || this._steps.turn(direction),
+        this._endless?.turnColumns(direction, slides) === true ||
+        this._steps.turn(direction, slides),
       turnWholePage: (direction) => this._pages.turnWholePage(direction),
       laneCalendars: (lane) => this._lanes.laneCalendars(lane),
       lanesDrawnIn: (view) => this._layoutView === view && lanesOn(this._layoutConfig, view),
@@ -2841,8 +2842,12 @@ class CalendarCardPro extends LitElement {
         const day = this._pressedWeek && this._weekDrawn;
         if (day) this._pages.goToPickedDate(Paging.pageKey(Dates.addDays(day, direction * 7)));
         else this._pages.turnPage(direction, false);
-        // Days that scroll on turn without the page being another.
-        return this._pages.pageRequested !== before || !!this._daysRun?.takePut();
+        // Days that scroll on turn without the page being another, and so does a page higher than its room.
+        return (
+          this._pages.pageRequested !== before ||
+          !!this._daysRun?.takePut() ||
+          this._steps.takePut()
+        );
       },
       syncTitleScroll: () => this._syncTitleScroll(),
       titleMotion: () => this._titleMotion,

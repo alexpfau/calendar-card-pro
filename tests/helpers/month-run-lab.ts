@@ -7,6 +7,7 @@
  */
 import { afterEach, beforeEach, vi } from 'vitest';
 
+import { swipeAcross } from './arrivals';
 import { quickQueries } from './quick-queries';
 import type * as Types from '../../src/config/types';
 import * as EventUtils from '../../src/utils/events';
@@ -387,23 +388,7 @@ export const turn = async (card: CardUnderTest, to: 'previous' | 'home' | 'next'
 };
 /** A finger's swipe to the left over the days, which turns to the next page. */
 export const swipeOn = async (card: CardUnderTest, after = REST) => {
-  const area = card.shadowRoot!.querySelector('.content-container')!;
-  const touch = (type: string, clientX: number) =>
-    area.dispatchEvent(
-      new PointerEvent(type, {
-        pointerId: 5,
-        pointerType: 'touch',
-        isPrimary: true,
-        bubbles: true,
-        composed: true,
-        cancelable: true,
-        clientX,
-        clientY: 200,
-      }),
-    );
-  touch('pointerdown', 500);
-  for (const x of [460, 400, 330]) touch('pointermove', x);
-  touch('pointerup', 330);
+  swipeAcross(card.shadowRoot!.querySelector('.content-container')!, 500, 330);
   await settle(card, after);
 };
 export const key = async (card: CardUnderTest, name: string) => {

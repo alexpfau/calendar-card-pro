@@ -324,13 +324,16 @@ export class MonthDays {
 
   /**
    * What is wholly in view inside a day read on, for what comes in over it not to carry it away. At a day's
-   * own start that stays instead, and a scroll under way ends where it was to.
+   * own start that stays instead, and a scroll under way ends where it was to: a hand's until it rests,
+   * the card's own until it is there.
    *
    * @param at - How far the list is scrolled
    */
   private _wholeIn(box: HTMLElement, at: number): Seen[] {
     const { days, bodies, tops } = this._laid ?? {};
-    if (!this._host.parts || !days || this.scrolls || box.clientHeight === 0) return [];
+    if (!this._host.parts || !days || box.clientHeight === 0) return [];
+    const isThere = this._slides && !this._touched && Math.abs(this._heads(box) - at) < 1;
+    if (this.scrolls && !isThere) return [];
     const first = dayAt(tops!, at + 1);
     if (at <= bodies![first] + SLACK) return [];
     const foot = at + box.clientHeight;
@@ -547,6 +550,9 @@ export class MonthDays {
       under !== undefined && under >= 0
         ? tops[under] - (place.under!.top - at)
         : (this._whereSeen(box) ?? top + this._within(place, height, cut ? place.at : at));
+    // A scroll of the card's own that is there already ends where that is now.
+    const to = this._seen.length > 0 && this._slides ? days.indexOf(this._slides.day) : -1;
+    if (to >= 0) this._slides = { ...this._slides!, within: target - tops[to] };
     this._seen = [];
     const by = target - at;
     place.height = height;

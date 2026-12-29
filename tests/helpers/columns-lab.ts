@@ -4,7 +4,7 @@
  *
  * A test file still mocks `src/config/view` itself, for the width a column asks for.
  */
-import { afterEach, beforeEach, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 
 import { layOut, resetSize, rowsIn } from './columns-layout';
 import { pushed } from './todo-fakes';
@@ -219,9 +219,17 @@ export const NINE_ROWS = 118;
 export const WIDTH = (960 - 8 - 2 * 16 - 48) / 2;
 export const STEP = WIDTH + 16;
 
-/** Puts the page, the time and what is on right before each test, and all of it away after. */
-export function setUpColumns(): void {
-  beforeEach(() => {
+/**
+ * Puts the page, the time and what is on right before each test, and all of it away after.
+ *
+ * @param before - When: `beforeAll` for tests that go on with one card
+ * @param after - When it goes
+ */
+export function setUpColumns(
+  before: typeof beforeEach | typeof beforeAll = beforeEach,
+  after: typeof afterEach | typeof afterAll = afterEach,
+): void {
+  before(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
     resetSize();
@@ -229,7 +237,7 @@ export function setUpColumns(): void {
     restore = layOut();
   });
 
-  afterEach(() => {
+  after(() => {
     document.body.replaceChildren();
     localStorage.clear();
     restore();

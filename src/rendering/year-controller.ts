@@ -148,7 +148,7 @@ export class YearController {
       armDay: (cell) => this._host.setSpaceArmedOn(cell),
       listEvents: (events, title, from, anchor) =>
         this._host.openEventsPanel(events, title, from, anchor),
-      turnYear: (by) => this.turnYear(by),
+      turnYear: (by, glides) => this.turnYear(by, glides),
       openMonth: () => this._host.monthOpener(),
       showCalendars: () => this._host.showEveryCalendar(),
       // Read off the card, which may be drawn before its observer has said a width.

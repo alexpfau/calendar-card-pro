@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { recordArrivals } from './helpers/arrivals';
+import { recordArrivals, swipeAcross } from './helpers/arrivals';
 import { pickHeadingDay } from './helpers/heading-date-picker';
 import { layOut, resetSize, resized, size, topOf } from './helpers/summary-run-layout';
 import * as EventUtils from '../src/utils/events';
@@ -1424,22 +1424,7 @@ describe('the way the days come in', () => {
     await turn(reference, 2);
     const twice = inView(reference);
     arrived();
-    const touch = (type: string, x: number) =>
-      area(card).dispatchEvent(
-        new PointerEvent(type, {
-          pointerId: 5,
-          pointerType: 'touch',
-          isPrimary: true,
-          bubbles: true,
-          composed: true,
-          cancelable: true,
-          clientX: x,
-          clientY: 200,
-        }),
-      );
-    touch('pointerdown', 500);
-    for (const x of [460, 400, 330]) touch('pointermove', x);
-    touch('pointerup', 330);
+    swipeAcross(area(card), 500, 330);
     await settle(card, SETTLED);
     expect(inView(card)).toEqual(once);
     expect(arrived().slice(-1)).toEqual(['content-container from right']);
@@ -1494,6 +1479,57 @@ describe('a day read on into', () => {
     await card.refreshEvents();
     await settle(card, LANDED);
     expect(area(card).textContent).toContain('Ben 8:10');
+    expect(titleAt(card)).toEqual(was);
+  });
+
+  it.each(['list', 'summary'])(
+    'does where a press opens no event, as where it does: %s',
+    async (mode) => {
+      many = (date) => (date === '2026-06-17' ? 14 : 1);
+      if (mode === 'summary') Object.assign(size, { row: 0, line: 50 });
+      const card = await mount({
+        agenda: { mode, ...(mode === 'summary' && { summary: { lines: 0 } }) },
+        event_tap_action: { action: 'none' },
+      });
+      await come(card);
+      await scroll(card, 170);
+      expect(area(card).querySelector('.event-interactive')).toBeNull();
+      const drawn = mode === 'summary' ? '.summary-line > *' : '.day-table tr';
+      const entry = (title: string) =>
+        [...area(card).querySelectorAll(drawn)].find((each) =>
+          new RegExp(`${title}(?!\\d)`).test(each.textContent!),
+        )!;
+      const read = Array.from({ length: 14 }, (_, at) => `2026-06-17 ${at + 1}`).find(
+        (title) => entry(title).getBoundingClientRect().top >= 0,
+      )!;
+      const was = entry(read).getBoundingClientRect().top;
+      gets(ben(8, 10), ben(8, 20));
+      await card.refreshEvents();
+      await settle(card, LANDED);
+      expect(area(card).textContent).toContain('Ben 8:10');
+      expect(entry(read).getBoundingClientRect().top).toBe(was);
+    },
+  );
+
+  const settles = (card: Card) =>
+    (card as unknown as { _daysRun: { _list: { scrolls: boolean } } })._daysRun._list.scrolls;
+
+  it('does right after › is there, though the scroll has not settled, and stays there', async () => {
+    many = (date) => (date === '2026-06-17' ? 24 : 1);
+    const card = await mount();
+    await come(card);
+    root(card).querySelectorAll<HTMLElement>('.date-navigation-segment')[2].click();
+    await settle(card, 40);
+    expect(settles(card)).toBe(true);
+    const was = titleAt(card);
+    expect(was[0]).not.toBe('2026-06-17 1');
+    gets(ben(8, 10), ben(8, 20));
+    await card.refreshEvents();
+    await settle(card);
+    expect(area(card).textContent).toContain('Ben 8:10');
+    expect(titleAt(card)).toEqual(was);
+    await settle(card, SETTLED);
+    expect(settles(card)).toBe(false);
     expect(titleAt(card)).toEqual(was);
   });
 

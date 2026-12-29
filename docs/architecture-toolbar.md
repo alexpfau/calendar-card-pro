@@ -129,7 +129,8 @@ the configuration.
   (`MonthTrack.jump`), all of the way up to `WEEKS_DRAWN.beyond` weeks and from farther over the last one alone.
   A Day List beside its small weeks fades in place while those slide, since moving it cost a slowed browser frames.
   A swipe keeps the finger's axis, and what would slide or scroll up and down for an arrow is there at once
-  (`MonthDays.atOnce`, `MonthRun.jumpRun`). Search and a return to the start slide nothing.
+  (`MonthDays.atOnce`, `MonthRun.jumpRun`, `StepScroll.step` for more of the same page or year, which `PageSteps.takePut`
+  reports, since no page changes). Search and a return to the start slide nothing.
 - **A step deeper or back out.** What is opened inside the card, a day over any view or a month out of
   Year, grows out of what was pressed, and what is behind it settles back around that
   (`SwipeController.playStep`; see [The step](/architecture-rendering#an-opened-day)). Every pair of a

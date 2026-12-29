@@ -752,7 +752,9 @@ ask whichever of the two runs (`_endless`), and it owns little beside what it jo
   it stays where it was left, and that row is what another layout or an opened day comes back to (`into`). Entries that
   come in over the ones being read, as from a calendar that answers late, don't carry these away:
   the first wholly in view before the draw stands where it stood after it (`_wholeIn`, `_whereSeen`), else the next that
-  is left, else the day. At the day's own start that stays.
+  is left, else the day. At the day's own start that stays. An entry is known by the event it draws
+  (`calendarCardEvent`), since a press may open none. While a scroll is on its way nothing is held, but one of the card's
+  own counts as there once it is, not once it has settled.
 - **Without the toolbar's arrows a button leads back** (`wayBack`), while the card isn't where it opens, in a line of its
   own under the days: anything it stood over might be pressed. A card too low for both keeps pages, whether or not the
   line stands there (`_least`), and the focus it had goes to the days (`_keepFocus`).
