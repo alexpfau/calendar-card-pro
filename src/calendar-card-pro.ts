@@ -6323,6 +6323,7 @@ class CalendarCardPro extends LitElement {
     this._carryPendingChoice();
     this._watchIdle();
     this._ownHeight.watch();
+    if (this.hasUpdated && this.effectiveView === 'grid') this._gridRoom.watchPhone();
     // Somebody just opened it, however long ago the last one was closed.
     if (this.overlayFrame) this._idleReturn.somebodyThere();
     // The overlay's card says so on itself, for the stylesheet: its foot keeps clear of the
@@ -8566,7 +8567,8 @@ class CalendarCardPro extends LitElement {
     this._overlapFocus.keep();
     this._syncFontProbe();
     if (!calendarShown || this.effectiveView !== 'grid') this._gridRoom.release();
-    else if (!this._day.dayIsOpen) {
+    else this._gridRoom.watchPhone();
+    if (calendarShown && this.effectiveView === 'grid' && !this._day.dayIsOpen) {
       this._gridRoom.fitBand();
       this._gridRoom.placeHours();
     }

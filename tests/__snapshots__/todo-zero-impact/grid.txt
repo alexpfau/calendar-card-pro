@@ -4518,6 +4518,7 @@ todos: policy and lock: dom 1, activity 1
     "#20 requestAnimationFrame(\"-\") by CalendarCardPro._scheduleGridScaleSync @ src/calendar-card-pro.ts",
     "#21 requestAnimationFrame(\"-\") by GridController.applyGridDisclosureSafety @ src/rendering/grid-controller.ts",
     "#22 requestAnimationFrame(\"-\") by (anonymous) @ src/rendering/grid-controller.ts",
+    "clearTimeout(unknown) by GridRoom._stopPhone @ src/utils/media.ts",
     "clearTimeout(#11) by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "clearTimeout(#1) by GridController.stopNowLineTimer @ src/rendering/grid-controller.ts",
     "clearTimeout(#18) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts"
@@ -4601,6 +4602,8 @@ todos: policy and lock: dom 1, activity 1
     "window add calendar-card-pro-calendars-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add calendar-card-pro-legend-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add storage by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
+    "window add resize by onPhoneChange @ src/utils/media.ts",
+    "window remove resize by GridRoom._stopPhone @ src/utils/media.ts",
     "document remove visibilitychange by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-calendars-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-legend-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",

@@ -10,6 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AREA, HEAD, column, wholeDayCard } from './helpers/whole-day-card';
+import { clearPageStore } from '../src/utils/events';
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -55,6 +56,7 @@ beforeEach(() => {
 afterEach(() => {
   document.body.replaceChildren();
   localStorage.clear();
+  clearPageStore();
   vi.restoreAllMocks();
   vi.useRealTimers();
 });

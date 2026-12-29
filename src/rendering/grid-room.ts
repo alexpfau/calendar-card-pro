@@ -15,6 +15,7 @@ import { getLocalDateKey } from '../utils/format';
 import * as Grid from '../utils/grid';
 import { GRID_HOUR_PROPERTY, GRID_LEAD as LEAD_ROOM } from '../utils/grid-hours';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from '../utils/head-pin';
+import { isPhone, onPhoneChange } from '../utils/media';
 import * as Zone from '../utils/zone';
 
 /** The share of the events area the all-day band may take. */
@@ -60,12 +61,14 @@ interface HoursSeen {
   readonly from: number;
   readonly perMinute: number;
   readonly startMin: number;
+  /** How much of the area what stays over the hours covers. */
+  readonly pinned: number;
   top: number;
 }
 
-/** The minute of the day at the area's top, whatever is pinned over it. */
+/** The first minute of the day in view, under what is pinned over the hours. */
 const minuteAtTop = (seen: HoursSeen): number =>
-  seen.startMin + (seen.top - seen.from) / seen.perMinute;
+  seen.startMin + (seen.top + seen.pinned - seen.from) / seen.perMinute;
 
 /** The grid column a "+N more" stands in, which its style writes. */
 const columnOf = (more: Element): number => Number((more as HTMLElement).style.gridColumn);
@@ -268,6 +271,11 @@ export class GridRoom {
    * scrolled to: it may come back.
    */
   release(): void {
+    if (this._stopPhone) {
+      this._phoneLeft = isPhone();
+      this._stopPhone();
+      this._stopPhone = undefined;
+    }
     this._drawn = this._begun = null;
     this._rest?.();
     this.addsRest = false;
@@ -279,6 +287,22 @@ export class GridRoom {
     this._handledAt = -Infinity;
     this.rows = this._row = null;
     this._follow(false);
+  }
+
+  /** Stops hearing of a phone, while it does. */
+  private _stopPhone?: () => void;
+  /** Whether it was on one when Grid was last let go of. */
+  private _phoneLeft?: boolean;
+
+  /**
+   * Hears the window become a phone's or stop being one, while Grid is drawn: which hours it draws goes
+   * by that, and a card in a column keeps its width meanwhile.
+   */
+  watchPhone(): void {
+    if (this._stopPhone || !this._host.isConnected()) return;
+    this._stopPhone = onPhoneChange(() => this._host.requestUpdate());
+    if (this._phoneLeft !== undefined && this._phoneLeft !== isPhone()) this._host.requestUpdate();
+    this._phoneLeft = undefined;
   }
 
   /** Whether someone scrolled the hours to where they are, or came to read something there. */
@@ -529,7 +553,7 @@ export class GridRoom {
    * soon in view. Days that come with events at night as well would keep the first picture waiting for
    * what nobody sees yet, so those are drawn right after it (`drawRest`).
    *
-   * @param days - The days, as one word
+   * @param days - The days, joined by commas
    * @param timed - Their timed events
    * @returns From and until when, or undefined where everything is drawn at once
    */
@@ -539,7 +563,9 @@ export class GridRoom {
   ): readonly [number, number] | undefined {
     const whole = this._host.wholeDay();
     this._begun = null;
-    if (!whole || days === this._drawn || this._host.showsPick()) return undefined;
+    // One day may open anywhere in it, and has few events.
+    if (!whole || days === this._drawn || !days.includes(',') || this._host.showsPick())
+      return undefined;
     const { startMin, endMin } = whole.set;
     const span = endMin - startMin + BEFORE;
     const at = this._place?.minute ?? (this._place?.from ?? whole.opensAt ?? startMin) - BEFORE;
@@ -657,6 +683,7 @@ export class GridRoom {
     const scale = drawnScale(area);
     const perMinute = body.offsetHeight / (slot.endMin - slot.startMin);
     const was = area.scrollTop;
+    const pinned = computedPx(area.style.getPropertyValue(PINNED_HEAD_HEIGHT_PROPERTY));
     const seen: HoursSeen = {
       area,
       from:
@@ -665,14 +692,14 @@ export class GridRoom {
         was,
       perMinute,
       startMin: slot.startMin,
+      pinned,
       top: was,
     };
-    const pinned = computedPx(area.style.getPropertyValue(PINNED_HEAD_HEIGHT_PROPERTY));
     const { minute } = this._place!;
     const wanted =
       minute === null
         ? this._opening(body, seen, day, pinned, clientHeight, bodies.length === 1)
-        : seen.from + (minute - slot.startMin) * perMinute;
+        : seen.from + (minute - slot.startMin) * perMinute - pinned;
     const top = Math.max(0, Math.min(most, wanted));
     const shown = this._focusOut();
     if (Math.abs(top - was) > 1 && !(same && shown?.out === 0 && shown.outAfter(top - was))) {
@@ -732,9 +759,9 @@ export class GridRoom {
     if (set && from === undefined && !(alone && this._isTall(seen, pinned, height))) return opens;
     const firstPct = set ? (set.startMin / (24 * 60)) * 100 : 0;
     const first = Math.min(
-      ...[...body.querySelectorAll<HTMLElement>('.grid-event:not(.grid-new-event *)')]
-        .map((event) => Grid.blockSpanPct(event).top)
-        .filter((top) => top >= firstPct),
+      ...[...body.querySelectorAll<HTMLElement>('.grid-event:not(.grid-new-event *)')].map(
+        (event) => Grid.blockSpanPct(event).top,
+      ),
     );
     const until = from ?? (today ? Grid.minutesFromMidnight(now) : null);
     const at =
@@ -750,7 +777,10 @@ export class GridRoom {
     const y = seen.from + at - opens;
     if (set && from !== undefined && y >= over && y + LINE <= height) return opens;
     const top = seen.from - pinned + at - lead - LEAD_ROOM;
-    return set && from === undefined ? Math.max(opens, top) : top;
+    // No earlier than the first set hour, but for an event before it.
+    return set && from === undefined && (until !== null || first >= firstPct)
+      ? Math.max(opens, top)
+      : top;
   }
 
   /**
