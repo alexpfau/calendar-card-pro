@@ -851,13 +851,23 @@ describe('the label’s styles', () => {
       rules.filter(
         ({ selectors, property }) =>
           property.startsWith('margin') &&
-          selectors.some((each) =>
-            /(todo-grid-label|month-line-label).*\.(label-image|label-icon|calendar-label)/.test(
-              each,
-            ),
+          selectors.some(
+            (each) =>
+              !each.includes('.title-scrollable') &&
+              /(todo-grid-label|month-line-label).*\.(label-image|label-icon|calendar-label)/.test(
+                each,
+              ),
           ),
       ),
     ).toEqual([]);
+    // Before a title that scrolls, words that can be cut hand their 4px to the box around them.
+    const scrolls = '.todo-grid-marker:has(> .title-scrollable)';
+    expect(of(`${scrolls} .todo-label > .calendar-label:last-child`)).toEqual([
+      'margin-inline-end: 0',
+    ]);
+    expect(of(`${scrolls} > .todo-grid-label:has(.calendar-label:last-child)`)).toEqual([
+      `margin-inline-end: calc(4px - ${pillGap})`,
+    ]);
   });
 
   it('size a list’s mark by one token, a pane title’s 28px, centered on its line (500, 559)', () => {

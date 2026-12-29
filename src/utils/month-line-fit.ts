@@ -141,7 +141,9 @@ function keptWidth(title: Element, scale: number): number {
   if (text === '') return 0;
   const end = offsetAfter(text, TITLE_KEEPS);
   const width = textWidth(text.slice(0, end), node.parentElement) ?? rangeWidth(node, end) / scale;
-  const cut = end < text.length && title.scrollWidth > title.clientWidth;
+  // Words that scroll carry the title's own overflow with them as they move; their width stays.
+  const words = title.querySelector<HTMLElement>('.event-title-scroll');
+  const cut = end < text.length && (words?.offsetWidth ?? title.scrollWidth) > title.clientWidth;
   return cut ? (width * (TITLE_KEEPS + 1)) / TITLE_KEEPS : width;
 }
 

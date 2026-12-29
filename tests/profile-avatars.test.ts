@@ -612,6 +612,21 @@ describe('a Month line giving way', () => {
     expect(all.element.getAttribute(GIVEN)).toBe('all');
   });
 
+  it('gives the same wherever a scrolling title has got to (backlog item 1041)', () => {
+    // 65 pixels hold the six characters' 60, not a seventh's worth, which a title cut short keeps.
+    for (const scrollWidth of [140, 65]) {
+      const { host, element } = line(65, 30, TAG);
+      const title = element.querySelector('.month-line-title')!;
+      title.innerHTML = '<span class="event-title-scroll">Team meeting</span>';
+      vi.spyOn(title, 'clientWidth', 'get').mockReturnValue(65);
+      // What overflows the title shrinks as its words move out over its start.
+      vi.spyOn(title, 'scrollWidth', 'get').mockReturnValue(scrollWidth);
+      vi.spyOn(title.firstElementChild as HTMLElement, 'offsetWidth', 'get').mockReturnValue(140);
+      fitMonthLineLabels(host);
+      expect(element.getAttribute(GIVEN), `${scrollWidth}`).toBe('tag');
+    }
+  });
+
   it('gives an icon or a picture label with the avatar, after the tags (A24)', () => {
     const ICON = '<ha-icon class="label-icon"></ha-icon>';
     const tag = line(40, 30, AVATAR + ICON + TAG);

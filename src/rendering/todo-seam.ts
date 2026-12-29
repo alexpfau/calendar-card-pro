@@ -177,6 +177,8 @@ export interface TodoGridInput {
   readonly days: ReadonlyArray<unknown>;
   /** Whether Grid shows calendar and list labels. */
   readonly showLabels: boolean;
+  /** Whether its timed events scroll a title too long for its line, as in {@link TodoRows}. */
+  readonly scrolls: boolean;
   /** The banners as the band placed them: first column, columns spanned, row from 1. */
   readonly banners: ReadonlyArray<{
     readonly column: number;

@@ -264,8 +264,9 @@ time_grid:
   scroll_long_titles: true
 ```
 
-[To-dos on the days](/features/todos#on-calendar-days) scroll with the events around them; in Grid, theirs end in "…". On a
-device set to reduce motion, nothing moves, and every title that is too long ends in "…".
+[To-dos on the days](/features/todos#on-calendar-days) scroll with the events around them. In Grid, the
+all-day events and to-dos at the top keep still. On a device set to reduce motion, nothing moves, and every title that is
+too long ends in "…".
 
 ## ⏳ Countdown Display
 

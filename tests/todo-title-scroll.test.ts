@@ -208,7 +208,7 @@ describe('a to-do’s title on a calendar day with scroll_long_titles', () => {
     },
   );
 
-  it('leaves every other to-do as it is: the sidebar, a wide month and Grid', async () => {
+  it('leaves every other to-do as it is: the sidebar, a wide month and Grid’s band', async () => {
     for (const view of ['list', 'month', 'grid']) {
       const card = await mount({ ...ON, view, todos: { sidebar: 'open' } }, home(), TODAY);
       const root = card.shadowRoot!;
@@ -304,5 +304,47 @@ describe('the look of a to-do’s scrolling title', () => {
       'align-self': 'flex-end',
     });
     expect(of(`${below}::before`)).toMatchObject({ content: expect.stringContaining('200B') });
+  });
+});
+
+describe('an event’s look on a to-do’s label and its Grid marker', () => {
+  const of = (selector: string) =>
+    declarations(String(todoStyles))
+      .filter((each) => each.selectors.includes(selector))
+      .map(({ property, value }) => `${property}: ${value}`);
+
+  it('draws a list’s words in the row’s own weight, as a calendar’s before an event', () => {
+    expect(of(':where(.todo-cell .todo-title > .todo-label)')).toEqual(['font-weight: normal']);
+  });
+
+  it('takes event_color for its title in Grid, its label in the text color beside it', () => {
+    const color = 'color: var(--calendar-card-color-event, var(--primary-text-color))';
+    for (const part of ['.todo-grid-pill', '.todo-grid-marker']) expect(of(part)).toContain(color);
+    expect(of('.todo-grid-marker:not(.todo-completed) > .todo-grid-label')).toEqual([
+      'color: var(--primary-text-color)',
+    ]);
+    // Overdue, unsaved and completed keep the inks they have, whatever color is written.
+    for (const state of ['overdue', 'unsaved']) {
+      expect(of(`.todo-grid-marker.todo-${state} .todo-grid-title`)).toHaveLength(1);
+    }
+    expect(of('.todo-grid-marker.todo-completed')).toHaveLength(1);
+  });
+
+  it('keeps a scrolling title a start in Grid, its label’s words giving way or gone before it', () => {
+    expect(of('.todo-grid-marker > .todo-grid-title.title-scrollable')).toEqual(
+      expect.arrayContaining(['flex: 1 0 2em', 'max-inline-size: max-content', 'color: inherit']),
+    );
+    const label = '.todo-grid-marker:has(> .title-scrollable) > .todo-grid-label';
+    expect(of(`${label} > .todo-label`)).toEqual([
+      'min-inline-size: 0',
+      'overflow: hidden',
+      'text-overflow: ellipsis',
+    ]);
+    expect(of(`${label}:has(.calendar-label)`)).toEqual(['flex-wrap: wrap', 'block-size: 1lh']);
+    expect(of(`${label}:has(.calendar-label)::before`)).toEqual(["content: ''", 'block-size: 1lh']);
+    expect(of(`${label} > .todo-label:has(> .calendar-label)`)).toEqual([
+      'flex: 1 0 2em',
+      'max-inline-size: max-content',
+    ]);
   });
 });

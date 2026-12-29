@@ -5474,6 +5474,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       color: var(--calendar-card-color-event, var(--primary-text-color));
     }
 
+    /* A list's label in the row's own weight, as an event's calendar label is beside a title in the
+       titles' weight, and as in a pill (above). A tag keeps its own. */
+    :where(.todo-cell .todo-title > .todo-label) {
+      font-weight: normal;
+    }
+
     /* An event with rows under its title moves 0.13em of the room above the title under its rows,
        so its text sits on its bar by its ink (the card's --calendar-card-event-ink-shift). A to-do
        whose time line ends its row does the same (backlog item 561), so between two boxes its text
@@ -7146,7 +7152,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         --calendar-card-todo-marker,
         color-mix(in srgb, var(--secondary-text-color) 14%, transparent)
       );
-      color: var(--primary-text-color);
+      /* A color written for Grid's titles; its own, each event's calendar's, is no to-do's, and the
+         card then holds the text color here (generateCustomPropertiesObject). */
+      color: var(--calendar-card-color-event, var(--primary-text-color));
       line-height: 1.4;
       white-space: nowrap;
       text-align: start;
@@ -7170,6 +7178,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       font-weight: normal;
     }
 
+    /* A marker's label keeps the text color beside a title in a color written for it, as a timed
+       event's does; a pill's takes the title's, as a banner's does. */
+    .todo-grid-marker:not(.todo-completed) > .todo-grid-label {
+      color: var(--primary-text-color);
+    }
+
     .todo-grid-pill,
     .todo-grid-strut {
       font-size: var(--calendar-card-font-size-event);
@@ -7187,6 +7201,56 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       min-inline-size: 0;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    /* scroll_long_titles: a marker's title is an event's scrolling one, in the card's own classes and
+       motion (grid.ts), on the marker's one line and in its ink. It keeps room for a first letter and
+       the cut: what leads it gives way before that, its words cut at their end. It
+       grows from that room to its own length, so nothing before it is cut while the title has more. */
+    .todo-grid-marker > .todo-grid-title.title-scrollable {
+      display: block;
+      flex: 1 0 2em;
+      max-inline-size: max-content;
+      padding: 0;
+      font: inherit;
+      color: inherit;
+      white-space: nowrap;
+    }
+
+    .todo-grid-marker:has(> .title-scrollable) > .todo-grid-label > .todo-label {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* The gap after its last words stands outside what cuts them, so a cut label keeps it. */
+    .todo-grid-marker:has(> .title-scrollable) > .todo-grid-label:has(.calendar-label:last-child) {
+      margin-inline-end: calc(4px - 0.3em);
+    }
+
+    .todo-grid-marker:has(> .title-scrollable) .todo-label > .calendar-label:last-child {
+      margin-inline-end: 0;
+    }
+
+    /* Words with no room for a letter and the cut wrap below the one line drawn, so none is left
+       as a stray letter against the title. The box ahead, no width and a line high, is what they wrap from. */
+    @supports (block-size: 1lh) {
+      .todo-grid-marker:has(> .title-scrollable) > .todo-grid-label:has(.calendar-label) {
+        flex-wrap: wrap;
+        block-size: 1lh;
+      }
+
+      .todo-grid-marker:has(> .title-scrollable) > .todo-grid-label:has(.calendar-label)::before {
+        content: '';
+        block-size: 1lh;
+      }
+
+      .todo-grid-marker:has(> .title-scrollable)
+        > .todo-grid-label
+        > .todo-label:has(> .calendar-label) {
+        flex: 1 0 2em;
+        max-inline-size: max-content;
+      }
     }
 
     .todo-grid-extra {

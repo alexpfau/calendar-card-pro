@@ -257,7 +257,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
    * A to-do's ring and title, as a pill and a marker draw them, its list's label between them as an
    * event's calendar label leads its title. A marker that stands for several has a list's lines for a
    * ring, since a press on it opens them all and checks none off. In a lane whose header is drawn, what the header shows is
-   * left out, as an event there leaves it out.
+   * left out, as an event there leaves it out. A marker's title that scrolls is drawn in the classes of
+   * an event's, by which the card measures and moves it; a pill's stays still, as a banner's does.
    */
   const face = (
     session: Session,
@@ -267,6 +268,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     single = true,
     head?: LaneHead,
     time?: TemplateResult,
+    scrolls = false,
   ) => {
     // An assigned shared to-do's faces take its list's label (backlog item 817, decision D11); a
     // collapsed marker, which names its first to-do for several, keeps the label rule.
@@ -288,10 +290,18 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     const lead = time ? html`${time}${worn}` : worn;
     // One binding after the ring, so a pill or marker without a label keeps its markup.
     const mark = single ? ringMarks(todo.row) : ' group';
+    const { summary } = todo.row.item;
+    const title =
+      scrolls && !todo.row.adding
+        ? html`<span
+            class="todo-grid-title todo-title-text event-title title-scrollable"
+            dir=${session.kit.titleDirection(summary) ?? nothing}
+            ><span class="event-title-scroll">${summary}</span></span
+          >`
+        : html`<span class="todo-grid-title" dir="auto">${summary}</span>`;
     return html`<span class=${`todo-line-ring${mark}`}></span>${
         priority === undefined ? lead : html`${lead}${priorityMarks(session, priority)}`
-      }<span class="todo-grid-title" dir="auto">${todo.row.item.summary}</span
-      >${extra ? html`<span class="todo-grid-extra">${extra}</span>` : nothing}`;
+      }${title}${extra ? html`<span class="todo-grid-extra">${extra}</span>` : nothing}`;
   };
 
   /**
@@ -505,7 +515,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         @click=${(ev: MouseEvent) => pressOne(session, first.todo, ev)}
         .calendarCardDaySlot=${COVERED}
       >
-        ${face(session, first.todo, input.showLabels, undefined, true, head)}
+        ${face(session, first.todo, input.showLabels, undefined, true, head, undefined, input.scrolls)}
       </button>`;
     }
     // "Title · +1 more" (spec §4.4), opening the day's Day Panel.
@@ -538,7 +548,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       }}
       .calendarCardDaySlot=${COVERED}
     >
-      ${face(session, first.todo, labeled, ` · ${more}`, false, head)}
+      ${face(session, first.todo, labeled, ` · ${more}`, false, head, undefined, input.scrolls)}
     </button>`;
   };
 
