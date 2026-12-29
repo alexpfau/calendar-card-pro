@@ -150,6 +150,12 @@ async function settle(card: Card, ms = 0): Promise<void> {
   await settle(card);
 }
 
+/** Waits for something the card comes to by itself, however long this machine takes over it. */
+async function until(card: Card, isSo: () => boolean): Promise<void> {
+  const end = performance.now() + 10_000;
+  while (!isSo() && performance.now() < end) await settle(card, 5);
+}
+
 async function mount(list: object = {}, more: object = {}, given: object = hass()): Promise<Card> {
   const card = document.createElement('calendar-card-pro-dev') as unknown as Card;
   card.setConfig({
@@ -878,7 +884,11 @@ describe('a month', () => {
     onDay = (date) => (date.endsWith('-17') ? ['One'] : []);
     const named = async (list?: object) => {
       const card = await mount(list);
-      await scroll(card, 2);
+      // Both are in the columns in view, which keep them: those further off are let go of after a while.
+      const isDrawn = () => card.shadowRoot!.querySelector('.list-columns') !== null;
+      const seen = () => (isDrawn() ? inView(card).join(' ') : '');
+      await until(card, () => seen().includes('17Feb'));
+      expect(seen()).toMatch(/17Jan.* 17Feb/);
       expect(area(card).querySelector('.month-separator-line')).toBeNull();
       return [...area(card).querySelectorAll('.month-separator-label')].map((label) =>
         label.textContent!.trim(),
