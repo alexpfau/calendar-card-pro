@@ -50,6 +50,7 @@ import type { Layout, Mode, View } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
 import { DRAWN_VIEWS } from '../../config/views';
 import * as Helpers from '../../utils/helpers';
+import { isPhone } from '../../utils/media';
 import { weatherEntityOf } from '../../utils/weather-position';
 import * as Zone from '../../utils/zone';
 
@@ -1730,6 +1731,27 @@ export function gridHours(
     Days.formatTime(Zone.at(2000, 0, 1, 0, minutes), config, home);
   const { startMin, endMin } = ViewConfig.gridHours(config).set;
   return [at(startMin), at(endMin)];
+}
+
+/**
+ * Whether a Grid someone gets to shows its set hours alone, so it leaves out what lies outside them. One
+ * that scrolls through the whole day leaves out nothing, and full size can say otherwise than the card.
+ *
+ * @param card - The card's configuration, merged, and the layouts it shows
+ * @param fullSize - The same of full size and the layout it opens in, where something opens it
+ * @returns True where one does
+ */
+export function gridLeavesOut(
+  card: { readonly config: Types.Config; readonly layouts: ReadonlyArray<string> },
+  fullSize?: { readonly config: Types.Config; readonly view: string },
+): boolean {
+  const stops = (config: Types.Config): boolean =>
+    ViewConfig.wholeDay(ViewConfig.resolveEffectiveConfig(config, 'grid'), isPhone())
+      ._gridWholeDay !== true;
+  return (
+    (card.layouts.includes('grid') && stops(card.config)) ||
+    (fullSize?.view === 'grid' && stops(fullSize.config))
+  );
 }
 
 /** The Stored Settings groups whose lines Apply can replace. */

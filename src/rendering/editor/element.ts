@@ -21474,11 +21474,11 @@ export class CalendarCardProEditor extends LitElement {
     };
     // What the card opens full size with, which the preview never opens.
     const fullSize = FullSize.opensFullSize(built) ? FullSize.fullSizePreview(built) : undefined;
-    // On a card that scrolls through the whole day nothing is left out.
-    const leavesOut =
-      (layouts.includes('grid') || fullSize?.view === 'grid') &&
-      ViewConfig.wholeDay(ViewConfig.resolveEffectiveConfig(merged, 'grid'), isPhone())
-        ._gridWholeDay !== true;
+    const opened = fullSize && {
+      view: fullSize.view,
+      config: { ...Config.DEFAULT_CONFIG, ...(fullSize.config as unknown as Types.Config) },
+    };
+    const leavesOut = QuickSetup.gridLeavesOut({ config: merged, layouts }, opened);
     const hoursNote = t('quick_setup.review.hours_note', { layout: this._layoutName(ctx)('grid') });
     // Show Toolbar turns on every control the example's toolbar holds, not the switcher alone.
     const controls = this._toolbarControls(ctx, merged, built, answers);
@@ -21643,16 +21643,13 @@ export class CalendarCardProEditor extends LitElement {
       ...(shared === undefined
         ? []
         : [[at(IdleReturn.RETURN_MINUTES_FIELD), t('heading.idle_return'), returnRow()] as Row]),
-      ...(fullSize === undefined
+      ...(opened === undefined
         ? []
         : [
             [
               at('actions:overlay.view'),
               t('quick_setup.review.full_size'),
-              layoutLine(
-                { ...Config.DEFAULT_CONFIG, ...fullSize.config } as unknown as Types.Config,
-                fullSize.view,
-              ),
+              layoutLine(opened.config, opened.view),
             ] as Row,
           ]),
     ];
