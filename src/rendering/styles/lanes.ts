@@ -69,8 +69,8 @@ export const laneStyles: CSSResult = css`
     min-height: 2.25em;
   }
 
-  /* A picture is drawn round, as a face over a lane reads, with no ring: the card draws none
-     around a picture or a face on its own surfaces. */
+  /* A picture label is drawn round, as a face over a lane reads, with no ring: only a profile's
+     avatar carries one, in its color (identity-styles.ts). */
   .lane-label > .label-image,
   .lane-initial {
     width: 2.25em;
