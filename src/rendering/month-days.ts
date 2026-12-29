@@ -15,7 +15,7 @@ import { Landing, type Rest, type Way, restNear } from './landing';
 import { spansIn } from './step-scroll';
 import { TIMING } from '../config/constants';
 import * as Dates from '../utils/dates';
-import { type Span, dayAt, stepBack, stepOn } from '../utils/day-steps';
+import { SLACK, type Span, dayAt, stepBack, stepOn } from '../utils/day-steps';
 import { watchFingers } from '../utils/fingers';
 import * as FormatUtils from '../utils/format';
 import { prefersReducedMotion } from '../utils/media';
@@ -59,8 +59,8 @@ export interface DayParts {
   /** How tall a day is taken for that may be read. */
   readonly name: number;
   /**
-   * Whether each is a line or two, so that a scroll always rests on one (`landing.ts`). One of List's may
-   * be taller than its room, which ‹ and › go through by its rows (`utils/day-steps.ts`).
+   * Whether each is a few lines, so that a scroll always rests on one that fits (`landing.ts`). One taller
+   * than its room ‹ and › go through by its rows, as they do through all of List's (`utils/day-steps.ts`).
    */
   readonly bySteps?: boolean;
 }
@@ -308,11 +308,15 @@ export class MonthDays {
 
   /**
    * Whether the browser moved the list up rather than a hand: it is another height than it was placed
-   * in, or what it holds is, and it stands at the end of that.
+   * in, or what it holds is, and it stands at the end of that. Or the card put it no further than it went
+   * then, before the days came that it takes to stand where it is to.
    */
   private _isCut(box: HTMLElement): boolean {
     const at = box.scrollTop;
     if (this._touched || !this._place || at >= this._place.at) return false;
+    const { at: wanted } = this._place;
+    if (this.closes && this._put !== null && wanted - at >= 1 && Math.abs(at - this._put) < 1)
+      return true;
     const { clientHeight: height, scrollHeight: held } = box;
     const isSame = height === this._tall[0] && held === this._tall[1];
     return (this._gone || !isSame) && (this._gone || at + height >= held - 1);
@@ -410,7 +414,10 @@ export class MonthDays {
     const { box, at } = this._place ?? {};
     if (!box || !this._laid || box.clientHeight === 0) return;
     this._bound(box);
+    const stands = box.scrollTop;
     this._fill(box, at!);
+    // Days that are too few for a moment leave it no further than they go, which is no reading either.
+    if (this.closes && !this._isUnheard && box.scrollTop < stands - 1) this._put = box.scrollTop;
     this._note(box);
   }
 
@@ -530,7 +537,7 @@ export class MonthDays {
     const least = this._host.before ? (lead === 0 ? 1 : box.clientHeight / 2) : LEAD_PX / 2;
     if (Math.abs(more) < least) return;
     // Read first: a list left shorter than it was is moved up by the browser.
-    const at = box.scrollTop + more;
+    const at = (this._isCut(box) ? this._place!.at : box.scrollTop) + more;
     if (!isStuck) this._hearLater(box.scrollTop);
     this._shift(box, more);
     this._place = { ...this._place!, top: this._place!.top + more, at };
@@ -663,8 +670,12 @@ export class MonthDays {
     const { days, tops, ends } = this._laid ?? this._measure(box);
     const at = this._heads(box);
     const height = box.clientHeight;
-    if (this._host.parts?.bySteps === false) return this._turnThrough(box, at, direction, isLast);
     const now = dayAt(tops, at + 1);
+    // Back, one cut at the top is the first to come whole.
+    const last = at > tops[now] + 1 ? now : now - 1;
+    if (this._host.parts?.bySteps === false || this._isTall(direction > 0 ? now : last)) {
+      return this._turnThrough(box, at, direction, isLast);
+    }
     let to: number;
     if (direction > 0) {
       to = this._lastWhole(at) + 1;
@@ -673,8 +684,6 @@ export class MonthDays {
       const most = box.scrollHeight - height;
       while (to > now && (to >= days.length || tops[to] > most)) to -= 1;
     } else {
-      // One cut at the top is the first to come whole.
-      const last = at > tops[now] + 1 ? now : now - 1;
       to = last;
       while (to > 0 && ends[last] - tops[to - 1] <= height + 1) to -= 1;
       if (to <= 0 && !this.begins) return null;
@@ -682,6 +691,23 @@ export class MonthDays {
     const day = days[Math.max(0, to)] as string | undefined;
     if (day === undefined || !this.slideTo(day)) return null;
     return day;
+  }
+
+  /** Whether a day is taller than the list. */
+  private _isTall(index: number): boolean {
+    const { tops, ends } = this._laid!;
+    return ends[index] - tops[index] > this.box!.clientHeight + 1;
+  }
+
+  /** What is on a day, row by row: a line of a Summary holds an entry or more. */
+  private _rowsOf(box: HTMLElement, index: number): Span[] {
+    const table = this._sections(box)[index]?.lastElementChild;
+    if (!(table instanceof HTMLTableElement)) return [];
+    const entries = [...table.querySelectorAll('.summary-line > *')];
+    const rows = [...table.rows].filter((row) => !row.matches('.event-gap-row'));
+    return (entries.length > 0 ? entries : rows)
+      .map(spansIn(box))
+      .filter(({ from, to }) => to > from);
   }
 
   /** The same for days of any height: one taller than the list is gone through by its rows. */
@@ -694,20 +720,15 @@ export class MonthDays {
     const { days, tops, ends } = this._laid!;
     if (days.length === 0) return null;
     const height = box.clientHeight;
-    const rowsOf = (index: number) => (): Span[] => {
-      const table = this._sections(box)[index]?.lastElementChild;
-      if (!(table instanceof HTMLTableElement)) return [];
-      const span = spansIn(box);
-      return [...table.rows].filter((row) => !row.matches('.event-gap-row')).map(span);
-    };
     const spans = days.map((_day, index) => ({
       from: tops[index],
       to: ends[index],
-      rows: rowsOf(index),
+      rows: () => this._rowsOf(box, index),
     }));
-    const view = { from: at, to: at + height - this._pale };
-    // Inside a tall day the fade lies over its first rows.
+    const isAtEnd = this.closes && box.scrollHeight - height - at <= 1;
+    // Inside a tall day the fade lies over its first rows, and half of it over its last.
     const keep = Math.min(FADE, height / 3);
+    const view = { from: at, to: at + height - (isAtEnd ? 0 : keep / 2) };
     let to: number;
     if (direction > 0) {
       to = stepOn(spans, view, keep);
@@ -723,6 +744,46 @@ export class MonthDays {
     const index = dayAt(tops, to + 1);
     const day = days[index];
     return this.slideTo(day, Math.max(0, to - tops[index])) ? day : null;
+  }
+
+  /**
+   * Whether something stands between those in view here and those that would be at another place, wholly
+   * in view at neither. A row of a day that is too tall for either may go on from one to the other.
+   *
+   * @param to - How far the list would be scrolled
+   */
+  passesOver(to: number): boolean {
+    const { box } = this;
+    if (!box || !this._laid) return false;
+    const { tops, ends } = this._laid;
+    const height = box.clientHeight;
+    const [upper, lower] = [to, this._heads(box)].sort((a, b) => a - b);
+    const keep = Math.min(FADE, height / 3);
+    const index = dayAt(tops, lower + 1);
+    const isCut = lower > tops[index] + SLACK;
+    if (isCut && this._isTall(index)) {
+      const foot = upper + height - keep / 2;
+      const last = this._rowsOf(box, index)
+        .filter(({ from }) => from < lower + keep - 1)
+        .pop();
+      if (!last || last.to <= foot + 1) return false;
+      return last.to - last.from <= height / 3 || lower + keep > foot + 1;
+    }
+    const last = isCut ? index : index - 1;
+    return last >= 0 && ends[last] > upper + height - this._fade + 1;
+  }
+
+  /**
+   * Whether what is drawn before a day is in view up to it.
+   *
+   * @param day - The day, `YYYY-MM-DD`
+   */
+  reaches(day: string): boolean {
+    const { box } = this;
+    const { days, ends } = this._laid ?? {};
+    if (!box || !days || !ends) return true;
+    const last = days.filter((each) => each < day).length - 1;
+    return last >= 0 && ends[last] <= this._heads(box) + box.clientHeight - this._pale + 1;
   }
 
   /** Half the fade at the foot of days of any height: what lies in it is too pale to count as read. */
@@ -774,6 +835,13 @@ export class MonthDays {
     return box.scrollTop - tops[dayAt(tops, box.scrollTop + 1)];
   }
 
+  /** Whether the day at its top is taller than the list. */
+  get isTall(): boolean {
+    const { box } = this;
+    if (!box || !this._laid?.days.length) return false;
+    return this._isTall(dayAt(this._laid.tops, box.scrollTop + 1));
+  }
+
   /** How far the list is scrolled from where a day rests at its top. */
   get offRest(): number {
     const { box } = this;
@@ -811,8 +879,9 @@ export class MonthDays {
   }
 
   /**
-   * How many of the days drawn a list of its height takes to be full, from the first on or from the last
-   * back; more than are drawn, by how tall those are, where they don't fill it. Null while it has no height.
+   * How many of the days drawn a list of its height takes to be full, from the first on to where it is read,
+   * or from the last back; more than are drawn, by how tall those are, where they don't fill it. Null while
+   * it has no height.
    *
    * @param way - `1` from the first, `-1` from the last
    */
@@ -822,12 +891,18 @@ export class MonthDays {
     const height = box?.clientHeight;
     if (!height || !tops || !ends?.length) return null;
     const count = ends.length;
-    for (let at = 0; at < count; at += 1) {
-      const taken = way > 0 ? ends[at] - tops[0] : ends[count - 1] - tops[count - 1 - at];
-      if (taken >= height - 1) return at + 1;
+    // Not by how far it is scrolled: a list that is too short yet can't stand where it is to.
+    const at = this._slides ? this._heads(box) : (this._place?.at ?? 0);
+    const foot = height + (way > 0 ? at - tops[0] : 0);
+    // With the room after the last one, down to which it scrolls.
+    const until = (index: number) =>
+      (index < count ? tops[index] : Math.max(tops[index], box.scrollHeight)) - tops[0];
+    for (let index = 0; index < count; index += 1) {
+      const taken = way > 0 ? ends[index] - tops[0] : ends[count - 1] - tops[count - 1 - index];
+      if (taken >= height - 1 && (way < 0 || until(index + 1) >= foot - 1)) return index + 1;
     }
     const all = ends[count - 1] - tops[0];
-    return count + Math.max(1, Math.ceil((height - all) / Math.max(LEAST_DAY, all / count)));
+    return count + Math.max(1, Math.ceil((foot - all) / Math.max(LEAST_DAY, all / count)));
   }
 
   /**
