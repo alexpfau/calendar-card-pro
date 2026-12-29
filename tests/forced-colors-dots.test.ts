@@ -68,6 +68,14 @@ describe('forced colors keep color dots and chip states (backlog item 874)', () 
       'var(--calendar-card-todo-overdue, var(--todo-dot-ink))',
     ]);
     expect(forced(todos, off)).toEqual(['background: ButtonText', 'forced-color-adjust: none']);
+    // Its name and its number with it, and the one shown in one line of the selection's color.
+    for (const words of ['.todo-sb-choice-count', '.todo-sb-choice-name']) {
+      const from = words.endsWith('count') ? ' ' : ' > ';
+      expect(forced(todos, `.todo-sb-choice-off${from}${words}`)).toEqual(['color: GrayText']);
+    }
+    const shown = ".todo-sb-choice[aria-pressed='true'] .todo-sb-choice-face";
+    expect(forced(todos, shown)).toEqual(['outline: none']);
+    expect(forced(todos, `${shown}::after`)).toEqual(['border-color: Highlight']);
   });
 
   it('draws Only’s dot in the text color, as a list’s dot is', () => {
