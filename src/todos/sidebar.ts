@@ -44,10 +44,12 @@ import {
   SWITCHER_ITEM,
   type SwitcherItem,
   createRowHold,
+  cutCounts,
   pressedInView,
   renderSwitcher,
   revealPressed,
   switcherItems,
+  switcherWords,
 } from './list-switcher';
 import type { ListModel, Model, RowModel } from './model';
 import { createRowMotion, leaving } from './motion';
@@ -92,6 +94,8 @@ export const HOLD_SENT_MS = 15_000;
 export const TWO_LINE_BELOW = 110;
 /** How far past that line the title room must come back before rows take one line again. */
 const TWO_LINE_HYSTERESIS = 8;
+/** What the sidebar follows the size of without measuring its rows by it: a font arriving, say. */
+const FOLLOWED = '.todo-sb-block, .todo-sb-hidden, .todo-sb-choice-count';
 /** The gap between a one-line row's title and its due word. */
 const DUE_GAP = 8;
 /** The gap between a row's title and the source it names (backlog item 821). */
@@ -278,8 +282,13 @@ export function createSidebar(
   let revealed: { readonly key: string; readonly config: string | null } | undefined;
   /** Whether a viewer is moving the row, by hand or by wheel. */
   const rowHold = createRowHold();
-  /** Whether an avatar joining or leaving in this draw may bring the pressed one back into view. */
+  /**
+   * Whether an avatar that joins or leaves in this draw, or whose name changes, may bring
+   * the pressed one back into view.
+   */
   let follows = false;
+  /** What the row's widths follow from, as last drawn. */
+  let rowWords = '';
   /** The block drawn alone, every to-do in it, or none under All. */
   let alone: SwitcherItem | undefined;
   /**
@@ -288,7 +297,8 @@ export function createSidebar(
    */
   const tiled = () => !!alone?.key.startsWith('profile:');
   /** What the row last brought into view, and the scroller last started at the top for. */
-  let settledRow: { row: Element; key?: string; width: number; count: number } | undefined;
+  let settledRow:
+    { row: Element; key?: string; width: number; count: number; words: string } | undefined;
   /**
    * With the switcher, the place drawn, Today, All or a block, the one the scroller stands at with
    * how far down, and the one before it: a place starts at its top, but a step straight back undoes
@@ -502,8 +512,8 @@ export function createSidebar(
   };
   /**
    * Keeps the List Switcher's row in step: its pressed avatar in view once it changes or the row's
-   * width does, and as another joins or leaves, where it was in view and nobody moves the row; its
-   * fades with it, and the to-dos where the place shown was left.
+   * width does, and as another joins or leaves or a name changes, where it was in view and
+   * nobody moves the row; its fades with it, and the to-dos where the place shown was left.
    *
    * @param surface - The sidebar
    */
@@ -515,19 +525,24 @@ export function createSidebar(
         key: alone?.key,
         width: row.clientWidth,
         count: row.childElementCount,
+        words: rowWords,
       };
       const was = settledRow;
       // Never from under the keyboard: a second press on an avatar shows All, and focus stays there.
-      const kept = modality.keyboard && row.contains(deepActive());
+      const at = modality.keyboard ? deepActive() : null;
+      const kept = row.contains(at) && at?.getAttribute('aria-pressed') !== 'true';
       const reveals =
         was?.row !== row ||
-        (was.count === now.count ? was.key !== now.key || was.width !== now.width : follows);
+        (was.count !== now.count
+          ? follows
+          : was.key !== now.key || was.width !== now.width || (was.words !== now.words && follows));
       if (reveals && !kept) {
         revealPressed(row);
         rowHold.placed(row);
       }
       settledRow = now;
       kit.strip.edges(row);
+      cutCounts(row);
     }
     if (place === undefined || stands?.place === place) return;
     const top = left?.place === place ? left.top : 0;
@@ -2587,9 +2602,11 @@ export function createSidebar(
       }
       // Read while the row still stands as it was drawn before.
       const row = root()?.querySelector<HTMLElement>('.todo-sb-switcher');
-      if (row && row.childElementCount !== items.length + 1) {
+      const words = switcherWords(items);
+      if (row && (words !== rowWords || row.childElementCount !== items.length + 1)) {
         follows = !rowHold.held(row) && pressedInView(row);
       }
+      rowWords = words;
       place = session.todos().sidebar_list_switcher
         ? mode === 'today'
           ? 'today'
@@ -2892,19 +2909,17 @@ export function createSidebar(
       // What the observer watches: the sidebar, its scroller and every probe.
       const watched = [
         surface,
-        ...surface.querySelectorAll(
-          '.todo-sb-scroll, .todo-sb-block, .todo-sb-hidden, [data-measure]',
-        ),
+        ...surface.querySelectorAll(`.todo-sb-scroll, ${FOLLOWED}, [data-measure]`),
       ];
       if (!observer && typeof ResizeObserver === 'function') {
         observer = new ResizeObserver((entries) => {
           syncScrollCue();
           settle(surface);
-          if (entries.every(({ target }) => target.matches('.todo-sb-block, .todo-sb-hidden'))) {
+          if (entries.every(({ target }) => target.matches(FOLLOWED))) {
             return;
           }
           for (const entry of entries) {
-            if (entry.target.matches('.todo-sb-block, .todo-sb-hidden')) continue;
+            if (entry.target.matches(FOLLOWED)) continue;
             const box = entry.borderBoxSize?.[0];
             sizes.set(entry.target, {
               inline: entry.target.classList.contains('todo-sb-scroll')
