@@ -32,7 +32,14 @@ import * as Types from './types';
 import { DRAWN_VIEWS, VIEWS } from './views';
 import { addDays, getCalendarDayDiff, getLocalDateKey, nextNoon } from '../utils/dates';
 import * as EntityColors from '../utils/entity-colors';
-import { NEXT_DAY_AT, isNextDayAt, nextDayMinute, resolveBand } from '../utils/grid-hours';
+import {
+  type GridBand,
+  MINUTES_PER_DAY,
+  NEXT_DAY_AT,
+  isNextDayAt,
+  nextDayMinute,
+  resolveBand,
+} from '../utils/grid-hours';
 import * as Helpers from '../utils/helpers';
 import * as Lanes from '../utils/lanes';
 import * as Logger from '../utils/logger';
@@ -227,6 +234,7 @@ export const TIME_GRID_OVERRIDE_KEYS = [
   'multiday_banners',
   // How narrow a day's slice may be. Columns' lanes are rows, which no width decides.
   'min_lane_width',
+  'scroll',
 ] as const;
 
 /** Grid-only options — the ones describing the time axis and responsive density. */
@@ -613,7 +621,7 @@ export const VIEWS_WITH_WIDTH_FALLBACK: ReadonlySet<Types.EffectiveView> =
 const SCOPE_LIST = new Set<Types.EffectiveView>(['list']);
 const SCOPE_LIST_COLUMN = new Set<Types.EffectiveView>(['list', 'column']);
 const SCOPE_LIST_GRID = new Set<Types.EffectiveView>(['list', 'grid']);
-const SCOPE_LIST_MONTH = new Set<Types.EffectiveView>(['list', 'month']);
+const SCOPE_NOT_COLUMN = new Set<Types.EffectiveView>(['list', 'grid', 'month']);
 const SCOPE_GRID_MONTH = new Set<Types.EffectiveView>(['grid', 'month']);
 const SCOPE_NOT_MONTH = new Set<Types.EffectiveView>(['list', 'column', 'grid']);
 const SCOPE_NOT_GRID = new Set<Types.EffectiveView>(['list', 'column', 'month']);
@@ -650,9 +658,10 @@ export const VIEW_SCOPE: Readonly<Record<string, ReadonlySet<Types.EffectiveView
   // A column or grid shows its days whatever their events, so a skip would leave holes rather
   // than continue a list.
   skip_first_events: SCOPE_LIST,
-  // Day Cards and Grid stand their days side by side, and turn to the next ones. Year's Planner reads
-  // it too, from the lines as they are written (`config/v8/runtime.ts` › `yearOptions`).
-  scroll: SCOPE_LIST_MONTH,
+  // Day Cards stand their days side by side, and turn to the next ones. So does Grid, whose hours go by
+  // it (`wholeDay`). Year's Planner reads it too, from the lines as they are written
+  // (`config/v8/runtime.ts` › `yearOptions`).
+  scroll: SCOPE_NOT_COLUMN,
   // A column's or grid's month rule is a vertical line in the gutter between two days, which
   // has no room for words, and the Month layout draws no month separator at all.
   month_separator_label: SCOPE_LIST,
@@ -901,10 +910,12 @@ export const scrolling = (value: unknown): Types.Scrolling =>
  *
  * @param config - The card's configuration, merged: its blocks are those of the modes it draws
  * @param view - The view
- * @returns True unless it is told to stop there, and false for a view that never goes on
+ * @returns True unless it is told to stop there, and false for one whose days never go on, as Grid's,
+ *   whose hours do ({@link wholeDay})
  */
 export function scrollsOn(config: Types.Config, view: Types.EffectiveView): boolean {
   return (
+    view !== 'grid' &&
     appliesToView('scroll', view) &&
     scrolling(resolveEffectiveConfig(config, view).scroll) !== 'off'
   );
@@ -1493,14 +1504,43 @@ export function resolveTimeGridOption<K extends keyof typeof TIME_GRID_DEFAULTS>
 export function gridNextDayMinute(config: Types.Config): number | null {
   const at = resolveTimeGridOption(config, 'next_day_at');
   if (at === NEXT_DAY_AT.midnight) return null;
-  return nextDayMinute(
-    at,
-    resolveBand(
-      resolveTimeGridOption(config, 'start_time'),
-      resolveTimeGridOption(config, 'end_time'),
-    ),
-  );
+  return nextDayMinute(at, gridHours(config).set);
 }
+
+/** The hours of a Grid: those its author set, and those it draws. */
+export interface GridHours {
+  /** From `start_time` to `end_time`: what is in view before anyone scrolls. */
+  readonly set: GridBand;
+  /** The same, or the whole day where the card scrolls through it. */
+  readonly drawn: GridBand;
+}
+
+/**
+ * The hours of a Grid. The one place that says which are drawn, so whatever draws, measures, finds or
+ * drops something on them agrees.
+ *
+ * @param config - The configuration, resolved for Grid
+ * @returns The hours set and the hours drawn
+ */
+export function gridHours(config: Types.Config): GridHours {
+  const set = resolveBand(
+    resolveTimeGridOption(config, 'start_time'),
+    resolveTimeGridOption(config, 'end_time'),
+  );
+  const drawn = config._gridWholeDay ? { ...set, startMin: 0, endMin: MINUTES_PER_DAY } : set;
+  return { set, drawn };
+}
+
+/**
+ * A Grid's configuration, marked where it draws the whole day and scrolls through it: on every card but
+ * a phone's, where a finger scrolls the page, unless its author has the hours stop (`scroll: off`).
+ *
+ * @param config - The configuration, resolved for Grid
+ * @param phone - Whether the card is on a phone
+ * @returns It, or a new one with the mark
+ */
+export const wholeDay = (config: Types.Config, phone: boolean): Types.Config =>
+  phone || scrolling(config.scroll) === 'off' ? config : { ...config, _gridWholeDay: true };
 
 /**
  * Whether the events area has a height of its own: `height` with a length, which its content then

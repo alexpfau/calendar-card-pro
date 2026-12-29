@@ -99,6 +99,7 @@ async function mount(events: unknown[], items: unknown[]): Promise<Card> {
     entities: [ANNA],
     todo_lists: [CHORES],
     view: 'grid',
+    scroll: 'off',
     days_to_show: 3,
     todos: { sidebar: 'closed' },
   });

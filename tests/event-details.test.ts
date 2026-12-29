@@ -974,7 +974,7 @@ describe('the card around events that are buttons', () => {
     ['grid view has no event to show', { view: 'grid' }, []],
     [
       'grid view draws none of its events, all outside the hours shown',
-      { view: 'grid', time_grid: { start_time: '06:00', end_time: '10:00' } },
+      { view: 'grid', scroll: 'off', time_grid: { start_time: '06:00', end_time: '10:00' } },
       [RAW_EVENTS[0]],
     ],
     // A calendar of its own: once released, its fetch caches an empty answer, which a later
@@ -1001,6 +1001,7 @@ describe('the card around events that are buttons', () => {
         ...TAPPABLE,
         ...DETAILS,
         view: 'grid',
+        scroll: 'off',
         time_grid: { start_time: '12:00', end_time: '18:00' },
       },
       [RAW_EVENTS[0]],

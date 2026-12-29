@@ -78,6 +78,7 @@ async function mount(config: Record<string, unknown>, events: unknown[] = [DENTI
     days_to_show: 3,
     show_empty_days: true,
     view: 'grid',
+    scroll: 'off',
     ...config,
   });
   const callWS = vi.fn(async (_message: Record<string, unknown>) => undefined);

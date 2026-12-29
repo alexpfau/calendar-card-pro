@@ -1985,13 +1985,20 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_grid.min_days_to_show.helper': 'The fewest days side by side; 1 while unset.',
   'time_grid.start_time': 'First Hour',
   'time_grid.start_time.aliases': 'start hour, start time, opening hours, from',
-  'time_grid.start_time.helper':
-    'Choose a time to the minute. Clear it to use 07:00. Events entirely before it are not drawn.',
+  'time_grid.start_time.helper': 'Choose a time to the minute. Clear it to use 07:00.',
   'time_grid.end_time': 'Last Hour',
   'time_grid.end_time.aliases': 'end hour, end time, opening hours, until',
   'time_grid.end_time.end_of_day': 'End of Day (24:00)',
   'time_grid.end_time.helper':
     'Choose a time to the minute or toggle End of Day (24:00). Clear the clock to use 22:00. An invalid or reversed range falls back to 07:00–22:00.',
+  // `scroll` in Grid's words, whose hours go on rather than its days.
+  'time_grid.scroll': 'Outside These Hours',
+  'time_grid.scroll.helper':
+    'A wide card shows these hours and scrolls to the rest of the day. On a phone, or with Stop there, only these hours show, and a count says what lies outside them.',
+  'time_grid.scroll.aliases':
+    'whole day, midnight, night, early events, late events, missing event, scroll hours, 24 hours, outside hours',
+  'time_grid.scroll.option.auto.label': 'Scroll through the whole day',
+  'time_grid.scroll.option.off.label': 'Stop there',
   'time_grid.slot_minutes': 'Grid Lines Every',
   'time_grid.slot_minutes.helper': 'Only the rules: an hour is the same height whichever you pick.',
   'time_grid.slot_minutes.option.15.label': '15 minutes',
@@ -3099,7 +3106,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'scope.column_grid_list_year_only': 'Applies to every layout but the month.',
   'scope.column_list_year_only': 'Applies to List, Day Cards and Year, not to Grid or Month.',
   'scope.grid_month_only': 'Applies to the time grid and month layouts.',
-  'scope.list_month_only': 'Applies to Agenda, Month and Year, not to Day Cards or Grid.',
+  'scope.grid_list_month_only': 'Applies to every layout but Day Cards.',
   'scope.month_year_only': 'Applies to the month and year layouts.',
   'scope.grid_list_only': 'Applies to the list and time grid layouts.',
   'scope.list_only': 'Applies to the list layout, which this card also uses on narrow screens.',

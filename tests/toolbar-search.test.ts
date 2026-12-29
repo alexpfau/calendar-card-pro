@@ -1085,13 +1085,19 @@ describe('what a term finds', () => {
       time_grid: { start_time: '18:00', end_time: '22:00' },
     } as Partial<Types.Config>;
 
-    const grid = await mount(configFor({ ...config, view: 'grid' }), { width: 1100 });
-    expect((grid as unknown as { effectiveView: string }).effectiveView).toBe('grid');
-    await openSearch(grid);
-    expect(terms.map((term) => found(term).length)).toEqual([1, 0, 0, 1, 1, 1]);
-    await closeSearch(grid);
-    grid.remove();
-    manager.panel = null;
+    // Where the hours scroll through the whole day, each is there to go to.
+    for (const [scroll, counts] of [
+      ['off', [1, 0, 0, 1, 1, 1]],
+      ['auto', [1, 1, 1, 1, 1, 1]],
+    ] as const) {
+      const grid = await mount(configFor({ ...config, view: 'grid', scroll }), { width: 1100 });
+      expect((grid as unknown as { effectiveView: string }).effectiveView).toBe('grid');
+      await openSearch(grid);
+      expect(terms.map((term) => found(term).length)).toEqual(counts);
+      await closeSearch(grid);
+      grid.remove();
+      manager.panel = null;
+    }
 
     const list = await mount(configFor({ ...config, view: 'list' }));
     await openSearch(list);
@@ -1173,6 +1179,7 @@ describe('picking a result', () => {
           start_date: 'start_of_week',
           first_day_of_week: 'monday',
           entities: overnight ? [ANNA] : [{ entity: ANNA, days_of_week: 'weekdays' }],
+          scroll: 'off',
           time_grid: { start_time: '07:00', end_time: '22:00' },
           event_tap_action: { action: 'details' },
         }),

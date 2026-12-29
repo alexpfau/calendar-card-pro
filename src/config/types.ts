@@ -111,6 +111,12 @@ export interface Config {
   /** Whether Grid keeps its hours as tall as they were set in a height the card has by itself. */
   readonly _gridKeepsHours?: boolean;
   /**
+   * Set by the card on the configuration Grid is drawn with where it scrolls through the whole day,
+   * never written (`ViewConfig.wholeDay`): midnight to midnight is drawn, and `start_time` and
+   * `end_time` say which of its hours are in view.
+   */
+  readonly _gridWholeDay?: boolean;
+  /**
    * Set by the card while its lists put to-dos on its days, never written (backlog item 619):
    * whether List and Columns draw the day line there, which decides how far a to-do's ring reaches
    * past an event's accent bar, and so how much later every lane starts
@@ -776,7 +782,7 @@ export interface ListOverrides extends SharedViewOverrides {
   event_order?: EventOrder;
   skip_first_events?: number;
 
-  /** Whether the days go on past `days_to_show`. Month has it too; nothing else scrolls on. */
+  /** Whether the days go on past `days_to_show`. Month has it too, and Grid's hours go by it. */
   scroll?: Scrolling;
 
   // List-row layout.
@@ -898,8 +904,12 @@ export interface TimeGridOverrides extends SharedViewOverrides {
   /** What the grid does once even `min_days_to_show` columns will not fit. */
   min_days_fallback?: ColumnMinDaysFallback;
 
+  /** Whether the hours go on past `start_time` and `end_time` as they are scrolled. */
+  scroll?: Scrolling;
+
   /**
-   * First and last moment the axis draws, as `HH:mm`. `end_time` also accepts `24:00`.
+   * First and last moment the axis draws, or on a wide card shows before anyone scrolls it, as
+   * `HH:mm`. `end_time` also accepts `24:00`.
    *
    * Strings rather than integer hours because minute precision costs nothing here and a
    * band starting at `06:30` is a real thing to want. A bad value resets **both**, so a
@@ -3044,6 +3054,9 @@ export interface Translations {
    * where their number goes: "+{count} more", "+2 more".
    */
   moreEvents: string;
+  /** What of a day lies before the hours in view, and after them. */
+  countEarlier: string;
+  countLater: string;
   /**
    * How many events a month day holds, as its cell is named for assistive technology, with
    * `{count}` where the number goes: `eventCountOne` for the numbers the language's plural rules

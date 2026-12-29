@@ -70,7 +70,12 @@ describe('a press on a day', () => {
 
   it('finds Grid’s events as they lay, one over another, on the way back', async () => {
     const card = await cardWithDays(
-      { view: 'grid', time_grid: { start_time: '08:00', end_time: '18:00' }, ...OPENS },
+      {
+        view: 'grid',
+        scroll: 'off',
+        time_grid: { start_time: '08:00', end_time: '18:00' },
+        ...OPENS,
+      },
       900,
       [
         [18, 9, 11, 'Workshop'],
@@ -756,6 +761,23 @@ describe('what an opened day shows', () => {
     const text = card.root.querySelector('.grid-container')!.textContent!;
     expect(text).toContain('Early run');
     expect(text).toContain('Late film');
+    const hours = [...card.root.querySelectorAll('.grid-axis-label')].map((each) =>
+      each.textContent!.trim(),
+    );
+    expect(hours).toHaveLength(25);
+    // It opens at its first event, not at the first hour set.
+    const { _day: opened } = card.element as unknown as { _day: { dayOpensAt?: number } };
+    expect(opened.dayOpensAt).toBe(6 * 60);
+  });
+
+  it('reaches its first and last event where the hours stop there', async () => {
+    const card = await cardWithDays({
+      view: 'month',
+      show_past_events: false,
+      time_grid: { start_time: '09:00', end_time: '17:00', scroll: 'off' },
+      ...OPENS,
+    });
+    await card.pressDate(16);
     const hours = [...card.root.querySelectorAll('.grid-axis-label')].map((each) =>
       each.textContent!.trim(),
     );

@@ -68,6 +68,10 @@ export interface FadePins {
    * alone, as a day's date over its lanes.
    */
   readonly still?: number;
+  /** How long the fade under that is at most, where what lies there says itself that it goes on. */
+  readonly under?: number;
+  /** The same for the one at the foot. */
+  readonly over?: number;
   /** What stays at its foot, as a panel's buttons. */
   readonly bottom?: number;
   /** What stays at its inline start, as the hour axis or List's dates. */
@@ -444,8 +448,8 @@ class Region {
       longX,
       still: stays.still ?? 0,
       clearTop: stays.clearTop ?? pin.top,
-      before: this._options.before,
-      after: this._options.after,
+      before: stays.under ?? this._options.before,
+      after: stays.over ?? this._options.after,
       cut: stays.cut ?? 0,
       cutEnd,
       lead: stays.lead ?? Infinity,

@@ -238,6 +238,7 @@ function timeAxisFields(blockKey: string, language: string, nextDay: string): Ha
     blockScope(blockKey, [
       { name: 'start_time', selector: { text: { type: 'time' } } },
       { name: 'end_time', selector: { text: { type: 'time' } } },
+      select(language, 'scroll', ['auto', 'off'], `${blockKey}.scroll`),
       select(language, 'slot_minutes', [15, 20, 30, 60], `${blockKey}.slot_minutes`),
       text('hour_height'),
       text('axis_width'),
@@ -450,8 +451,11 @@ const layoutSchema = Helpers.memoizeLast(
 
     // Whether the days go on past the last of them, built in every layout and withheld by `VIEW_SCOPE`
     // where nothing does. Month explains it by its own modes.
+    // Grid's hours go by it instead, among which it stands (`timeAxisFields`).
     const scroll = select(language, 'scroll', ['auto', 'off']);
-    schema.push(view === 'month' ? { ...scroll, titleKey: 'month.scroll' } : scroll);
+    if (view !== 'grid') {
+      schema.push(view === 'month' ? { ...scroll, titleKey: 'month.scroll' } : scroll);
+    }
 
     // A fixed place in every day per lane, built in every layout and withheld where it has no
     // effect by `VIEW_SCOPE`. How narrow a lane may be, what List does once its lanes no longer

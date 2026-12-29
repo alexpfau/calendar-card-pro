@@ -288,17 +288,23 @@ describe("the Family Hub's two-day variation behaves as its page describes", () 
     expect(days(card)).toEqual(['2026-06-17', '2026-06-18']);
 
     const axis = [...shadow(card).querySelectorAll('.grid-axis-label')].map((l) => text(l));
-    expect(axis).toHaveLength(15);
-    expect([axis[0], axis[axis.length - 1]]).toEqual(['7 AM', '9 PM']);
+    // On the wall those hours are in view and the rest of the day is a scroll away, so the 06:00
+    // paper round is there, too. Friday's football is outside the two days.
+    expect(axis).toHaveLength(25);
+    expect(placed(card)).toEqual([
+      '2026-06-17 Standup',
+      '2026-06-17 Zoo 🦒',
+      '2026-06-18 Paper round',
+      '2026-06-18 Dinner',
+    ]);
 
-    // "An event wholly outside them is not drawn": the 06:00 paper round, on a day the card
-    // does draw. Friday's football is outside the two days.
-    expect(placed(card)).toEqual(['2026-06-17 Standup', '2026-06-17 Zoo 🦒', '2026-06-18 Dinner']);
-
-    // Controls. Start the axis at 06:00 and the paper round is drawn, so the bound removed it.
+    // Controls. Told to stop there, the card draws its own hours, without the paper round.
     // Show three days and Friday's football arrives, so the window kept it out.
-    const early = await mountStory(withTimeGrid({ start_time: '06:00' }), DAYS);
-    expect(placed(early)).toContain('2026-06-18 Paper round');
+    const own = await mountStory(withTimeGrid({ scroll: 'off' }), DAYS);
+    const hours = [...shadow(own).querySelectorAll('.grid-axis-label')].map((l) => text(l));
+    expect(hours).toHaveLength(15);
+    expect([hours[0], hours[hours.length - 1]]).toEqual(['7 AM', '9 PM']);
+    expect(placed(own)).not.toContain('2026-06-18 Paper round');
 
     const three = await mountStory(withOptions(CARD, { days_to_show: 3 }), DAYS);
     expect(days(three)).toEqual(['2026-06-17', '2026-06-18', '2026-06-19']);
@@ -345,6 +351,7 @@ describe("the Family Hub's two-day variation behaves as its page describes", () 
     expect(blocks(card).map((b) => [b.title, b.weather])).toEqual([
       ['Standup', { temperature: '19°', icon: 'mdi:weather-partly-cloudy', condition: null }],
       ['Zoo 🦒', { temperature: '24°', icon: 'mdi:weather-partly-cloudy', condition: null }],
+      ['Paper round', { temperature: '4°', icon: 'mdi:weather-partly-cloudy', condition: null }],
       ['Dinner', { temperature: '15°', icon: 'mdi:weather-partly-cloudy', condition: null }],
     ]);
 
@@ -355,12 +362,12 @@ describe("the Family Hub's two-day variation behaves as its page describes", () 
       DAYS,
     );
     expect(blocks(worded).map((b) => b.weather?.condition ?? null)).toEqual(
-      Array(3).fill('Partly cloudy'),
+      Array(4).fill('Partly cloudy'),
     );
 
     // Control: `both` is what puts it in both places. Each single position empties the other.
     const dateOnly = await mountStory(withWeatherAt('date'), DAYS);
-    expect(blocks(dateOnly).map((b) => b.weather)).toEqual(Array(3).fill(null));
+    expect(blocks(dateOnly).map((b) => b.weather)).toEqual(Array(4).fill(null));
     const eventOnly = await mountStory(withWeatherAt('event'), DAYS);
     expect(shadow(eventOnly).querySelectorAll('.grid-day-header .weather')).toHaveLength(0);
   });
@@ -371,6 +378,7 @@ describe("the Family Hub's two-day variation behaves as its page describes", () 
     expect(blocks(card).map((b) => [b.title, b.progress])).toEqual([
       ['Standup', '50%'],
       ['Zoo 🦒', null],
+      ['Paper round', null],
       ['Dinner', null],
     ]);
 

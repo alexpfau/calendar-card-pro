@@ -76,6 +76,7 @@ async function mount(config: Record<string, unknown>, preview = false, events = 
     days_to_show: 3,
     show_empty_days: true,
     view: 'grid',
+    scroll: 'off',
     ...config,
   });
   card.hass = {
@@ -1701,6 +1702,7 @@ describe('the all-day band while a new all-day event is drawn on days without on
         days_to_show: 3,
         show_empty_days: true,
         view: 'grid',
+        scroll: 'off',
         ...CONFIG,
         ...changes,
       });

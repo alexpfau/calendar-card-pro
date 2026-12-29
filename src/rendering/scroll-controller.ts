@@ -50,6 +50,12 @@ interface HeadPinParts {
   readonly area: HTMLElement;
 }
 
+/** How long the fade is under the dates of hours that scroll through the whole day. */
+const UNDER_DATES = 4;
+
+/** The same at their foot, where a count of what comes later stands. */
+const OVER_FOOT = 12;
+
 /** The rule under a wide month's pinned weekday names, in CSS pixels. */
 const MONTH_RULE = 1;
 
@@ -654,7 +660,16 @@ export class ScrollController {
       : [];
     // Layout pixels, as the fade is, whatever transform draws the card scaled.
     const start = (cut ?? 0) + ownSize(strip).width;
-    const pins = { top, clearTop: 0, start, cut, cutEnd };
+    // Hours that go on up to midnight are whole right under the dates, where an event's title stays.
+    const whole = area.querySelector('.grid-container.whole-day') !== null;
+    const pins = {
+      top,
+      clearTop: 0,
+      start,
+      cut,
+      cutEnd,
+      ...(whole && { under: UNDER_DATES, over: OVER_FOOT }),
+    };
     if (!this.dayLanesScroll) return pins;
     // A day's date stays in place over its lanes (`_holdDayHead`), and so do its all-day events where
     // the lanes share one band: as much of them as is pinned where the hours scroll too, else all.

@@ -75,6 +75,8 @@
   "openFullSize": "Atvērt pilnā izmērā",
   "openDay": "Atvērt dienu",
   "moreEvents": "Vēl +{count}",
+  "countEarlier": "{count} agrāk",
+  "countLater": "{count} vēlāk",
   "eventCount": "Notikumu skaits: {count}",
   "eventCountOne": "{count} notikums",
   "dayEnded": "Beigušies: {count}",

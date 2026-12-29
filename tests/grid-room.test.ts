@@ -89,6 +89,7 @@ const redraw = async (card: Card) => {
 
 const day = (over: Record<string, unknown> = {}) => ({
   view: 'grid',
+  scroll: 'off',
   days_to_show: 1,
   height: '300px',
   ...over,

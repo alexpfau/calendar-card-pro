@@ -28,6 +28,7 @@ function draw(raw: Record<string, unknown>): { first: string; last: string } {
   const card = document.createElement('calendar-card-pro-dev') as Card;
   card.setConfig({
     view: 'grid',
+    scroll: 'off',
     entities: ['calendar.anna'],
     days_to_show: 1,
     start_date: '2026-06-17',
@@ -103,6 +104,7 @@ it.each([
     const editor = await mountEditor({
       config_version: 5,
       view: 'grid',
+      scroll: 'off',
       entities: ['calendar.anna'],
       time_grid,
     });
@@ -145,6 +147,7 @@ it('toggles End of Day and its clock without moving focus or converting a revers
   const editor = await mountEditor({
     config_version: 5,
     view: 'grid',
+    scroll: 'off',
     entities: ['calendar.anna'],
     time_grid: { start_time: '19:00', end_time: '08:30' },
   });
@@ -195,6 +198,7 @@ it('returns from an authored End of Day to the default end clock', async () => {
   const editor = await mountEditor({
     config_version: 5,
     view: 'grid',
+    scroll: 'off',
     entities: ['calendar.anna'],
     time_grid: { start_time: '08:00', end_time: '24:00' },
   });
@@ -211,6 +215,7 @@ it('holds a focused empty clock, ignores 24:00 in the first clock, and removes o
   const editor = await mountEditor({
     config_version: 5,
     view: 'grid',
+    scroll: 'off',
     entities: ['calendar.anna'],
     time_grid: { start_time: '08:30', end_time: '23:30' },
   });
@@ -244,6 +249,7 @@ it('shows the stored clock again after leaving an empty input without focusout',
   const editor = await mountEditor({
     config_version: 5,
     view: 'grid',
+    scroll: 'off',
     entities: ['calendar.anna'],
     time_grid: { start_time: '08:00' },
   });

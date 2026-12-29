@@ -67,6 +67,8 @@
   "openFullSize": "拡大表示で開く",
   "openDay": "この日を開く",
   "moreEvents": "他{count}件",
+  "countEarlier": "前に{count}件",
+  "countLater": "後に{count}件",
   "eventCount": "{count}件の予定",
   "eventCountOne": "{count}件の予定",
   "dayEnded": "終了 {count}件",

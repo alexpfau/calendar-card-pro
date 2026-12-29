@@ -267,6 +267,16 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
       field: 'layout:time_grid.today_background_color',
     },
   ],
+  // The count of what lies outside the hours in view opens whether the rest of the day is a scroll away.
+  [
+    '.grid-past-mark',
+    {
+      page: 'opening',
+      heading: 'heading_hours',
+      scope: 'grid',
+      field: 'layout:time_grid.scroll',
+    },
+  ],
   // A day's body between its events is as tall as Height Per Hour makes it.
   [
     '.grid-day-body',

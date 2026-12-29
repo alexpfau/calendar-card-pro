@@ -45,11 +45,11 @@ import { computedPx } from '../utils/content-box';
 import * as Dates from '../utils/dates';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
-import * as Grid from '../utils/grid';
 import type { HeadingStep } from '../utils/heading-fit';
 import * as Helpers from '../utils/helpers';
 import * as Lanes from '../utils/lanes';
 import * as Logger from '../utils/logger';
+import { isPhone } from '../utils/media';
 import * as MonthDay from '../utils/month-day';
 import { scrollBehind, verticalScrollerOf } from '../utils/page-scroll';
 import * as Paging from '../utils/paging';
@@ -260,7 +260,10 @@ export class OpenedDayController {
     readonly lanes: boolean;
     readonly rows: number | null;
     readonly timeFont: number | undefined;
+    readonly phone: boolean;
     readonly resolved: Types.Config;
+    /** The hour of its first event, where it scrolls through the whole day and that is before the set hours. */
+    readonly opensAt?: number;
   } | null = null;
 
   //---------------------------------------------------------------------------
@@ -636,6 +639,7 @@ export class OpenedDayController {
     const events = this._host.shownEvents();
     const lanes = this._drawsLanes(config);
     const timeFont = this._host.fitConfig()._gridTimeFontPx;
+    const phone = isPhone();
     const memo = this._config;
     if (
       memo &&
@@ -644,15 +648,40 @@ export class OpenedDayController {
       memo.events === events &&
       memo.lanes === lanes &&
       memo.rows === this._room.rows &&
-      memo.timeFont === timeFont
+      memo.timeFont === timeFont &&
+      memo.phone === phone
     ) {
       return memo.resolved;
     }
-    const base = this._resolve(config, day, lanes, {});
-    const hours = this._hoursOf(base, events);
-    const resolved = hours ? this._resolve(config, day, lanes, hours) : base;
-    this._config = { config, day, events, lanes, rows: this._room.rows, timeFont, resolved };
+    const alone = this._resolve(config, day, lanes, {});
+    const base = ViewConfig.wholeDay(alone, phone);
+    const span = this._spanOf(base, events);
+    // Through the whole day it scrolls to what lies outside the set hours, and opens at the first of it.
+    const whole = base._gridWholeDay === true;
+    const hours = whole ? null : span;
+    const resolved = hours
+      ? this._resolve(config, day, lanes, {
+          start_time: clock(hours[0]),
+          end_time: clock(hours[1]),
+        })
+      : base;
+    this._config = {
+      config,
+      day,
+      events,
+      lanes,
+      rows: this._room.rows,
+      timeFont,
+      phone,
+      resolved,
+      ...(whole && span && { opensAt: span[0] }),
+    };
     return resolved;
+  }
+
+  /** The minute the day's hours open at where that isn't the first one set. */
+  get dayOpensAt(): number | undefined {
+    return this._config?.opensAt;
   }
 
   /**
@@ -699,12 +728,12 @@ export class OpenedDayController {
    *
    * @param config - The day's configuration, with the configured hours
    * @param events - The events shown
-   * @returns The hours, whole ones, or null where the configured ones do
+   * @returns From and until when, whole hours in minutes, or null where the configured ones do
    */
-  private _hoursOf(
+  private _spanOf(
     config: Types.Config,
     events: Types.CalendarEventData[],
-  ): { start_time: string; end_time: string } | null {
+  ): readonly [number, number] | null {
     const [day] = EventUtils.groupEventsByDay(
       events,
       config,
@@ -715,16 +744,13 @@ export class OpenedDayController {
     );
     const timed = day ? GridRender.timedOn(day) : [];
     if (timed.length === 0) return null;
-    const band = Grid.resolveBand(
-      ViewConfig.resolveTimeGridOption(config, 'start_time'),
-      ViewConfig.resolveTimeGridOption(config, 'end_time'),
-    );
+    const band = ViewConfig.gridHours(config).set;
     const first = Math.min(...timed.map((event) => event.startMin));
     const last = Math.ceil(Math.max(...timed.map((event) => event.endMin)) / 60);
     const from = Math.max(0, Math.min(band.startMin, Math.floor(first / 60) * 60));
     const until = Math.min(24 * 60, Math.max(band.endMin, last * 60));
     if (from === band.startMin && until === band.endMin) return null;
-    return { start_time: clock(from), end_time: clock(until) };
+    return [from, until];
   }
 
   /**
