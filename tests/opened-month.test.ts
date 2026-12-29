@@ -64,8 +64,8 @@ describe('a month opened out of Year', () => {
     const area = card.root.querySelector<HTMLElement>('.content-container')!;
     area.scrollTop = 120;
     await open(card, 'June 2026');
-    expect(shows(card)).toEqual(['Month', 'June 2026', 'Year']);
-    expect(card.root.querySelector('.day-way-back')!.getAttribute('aria-label')).toBe('Back, Year');
+    expect(shows(card)).toEqual(['Month', 'June 2026', '2026']);
+    expect(card.root.querySelector('.day-way-back')!.getAttribute('aria-label')).toBe('Back, 2026');
     await card.click('.day-way-back');
     expect([card.marked(), back(card), focused(card)]).toEqual(['Year', undefined, 'June 2026']);
     expect(card.root.querySelector('.content-container')!.scrollTop).toBe(120);
@@ -144,7 +144,8 @@ describe('a month opened out of Year', () => {
     const card = await cardWithDays(YEAR);
     await open(card, 'December 2026');
     await card.click('.date-navigation-segment[aria-label^="Next"]');
-    expect(heading(card)).toBe('January 2027');
+    // The way back says the year it leads to by now.
+    expect(shows(card)).toEqual(['Month', 'January 2027', '2027']);
     await card.click('.day-way-back');
     expect([card.marked(), focused(card)]).toEqual(['Year', 'January 2027']);
   });
@@ -164,6 +165,22 @@ describe('a month opened out of Year', () => {
     expect([card.marked(), focused(card)]).toEqual(['Year', weeks]);
   });
 
+  it.each(['monday', 'sunday', 'saturday'])(
+    'has the week with its 1st on top among weeks that start on a %s, though pages from home fall elsewhere',
+    async (first_day_of_week) => {
+      const card = await cardWithDays({ ...YEAR, first_day_of_week, month: { mode: 'weeks' } });
+      for (const month of ['June 2026', 'August 2026', 'February 2027']) {
+        await open(card, month);
+        const first = new Date(`${month} 1`);
+        const top = card.element._pages.pageRange(card.element._pages.pageRequested).start;
+        const days = Math.round((first.getTime() - top.getTime()) / 86_400_000);
+        expect([days >= 0 && days < 7, heading(card)]).toEqual([true, month]);
+        await card.click('.day-way-back');
+        expect(focused(card)).toBe(month);
+      }
+    },
+  );
+
   it('leads back to months side by side: as they stood, or with the month turned to in view', async () => {
     const card = await cardWithDays({ ...YEAR, year: { mode: 'month_columns' } });
     const next = '.date-navigation-segment[aria-label^="Next"]';
@@ -171,7 +188,7 @@ describe('a month opened out of Year', () => {
     const stood = card.heading();
     expect(stood).toContain('Aug – Dec 2026');
     await open(card, 'December 2026');
-    expect(shows(card)).toEqual(['Month', 'December 2026', 'Year']);
+    expect(shows(card)).toEqual(['Month', 'December 2026', '2026']);
     await card.click('.day-way-back');
     expect([card.marked(), card.heading(), focused(card)]).toEqual([
       'Year',
@@ -249,7 +266,7 @@ describe('a month opened out of Year', () => {
     await card.pressDate(19);
     expect([card.day(), back(card)]).toEqual(['2026-03-19', 'March']);
     await card.key('Escape');
-    expect([card.day(), ...shows(card)]).toEqual([null, 'Month', 'March 2026', 'Year']);
+    expect([card.day(), ...shows(card)]).toEqual([null, 'Month', 'March 2026', '2026']);
     await card.key('Escape');
     expect([card.marked(), back(card)]).toEqual(['Year', undefined]);
   });
@@ -258,7 +275,7 @@ describe('a month opened out of Year', () => {
     const card = await cardWithDays({ ...PICKED, view: 'year' });
     await open(card, 'June 2026');
     await pick(card, 'Month');
-    expect(shows(card)).toEqual(['Month', 'June 2026', 'Year']);
+    expect(shows(card)).toEqual(['Month', 'June 2026', '2026']);
     await pick(card, 'Year');
     expect([card.marked(), back(card)]).toEqual(['Year', undefined]);
     await open(card, 'June 2026');
@@ -322,11 +339,11 @@ describe('a month opened out of Year and the browser’s Back', () => {
     await card.pressDate(19);
     expect(history.index).toBe(index + 2);
     await step(card, -1);
-    expect([card.day(), card.marked(), back(card)]).toEqual([null, 'Month', 'Year']);
+    expect([card.day(), card.marked(), back(card)]).toEqual([null, 'Month', '2026']);
     await step(card, -1);
     expect([card.marked(), back(card)]).toEqual(['Year', undefined]);
     await step(card, 1);
-    expect(shows(card)).toEqual(['Month', 'March 2026', 'Year']);
+    expect(shows(card)).toEqual(['Month', 'March 2026', '2026']);
     await step(card, 1);
     expect([card.day(), back(card)]).toEqual(['2026-03-19', 'March']);
     await step(card, -2);
@@ -340,7 +357,7 @@ describe('a month opened out of Year and the browser’s Back', () => {
     await step(card, -1);
     expect(focused(card)).toBe('July 2026');
     await step(card, 1);
-    expect(shows(card)).toEqual(['Month', 'July 2026', 'Year']);
+    expect(shows(card)).toEqual(['Month', 'July 2026', '2026']);
   });
 
   it.each([

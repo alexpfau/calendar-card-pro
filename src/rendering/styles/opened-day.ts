@@ -48,6 +48,7 @@ export const openedDayStyles: CSSResult = css`
     font: inherit;
     font-size: var(--ha-font-size-m, 14px);
     font-weight: var(--ha-font-weight-medium, 500);
+    font-variant-numeric: tabular-nums;
     line-height: 1;
     white-space: nowrap;
     cursor: pointer;

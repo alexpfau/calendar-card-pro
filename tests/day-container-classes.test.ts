@@ -1008,6 +1008,7 @@ describe('theming.md card-mod selectors', () => {
         hass: () => undefined,
         heightGiven: () => false,
         isConnected: () => true,
+        lanesDrawn: () => true,
         loadedDays: () => null,
         marksConfig: () => buildConfig({ view: 'month' }),
         offers: () => true,

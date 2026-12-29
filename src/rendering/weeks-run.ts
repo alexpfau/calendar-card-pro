@@ -174,7 +174,7 @@ export class WeeksRun {
   }
 
   private _before(top: number): number {
-    return this._opens && top === this._count.weekNumber(this._opens) ? 0 : WEEKS_DRAWN.before;
+    return this._opens && top === this._count.weekOutside(this._opens) ? 0 : WEEKS_DRAWN.before;
   }
 
   /** A share of the height for each, less what is seen of those before and after, and at least a line. */
@@ -315,7 +315,7 @@ export class WeeksRun {
    * same wherever the reader is.
    */
   private _spanOf(week: number): HeldSpan {
-    const home = this._count.weekNumber(this._opens!);
+    const home = this._count.weekOutside(this._opens!);
     const first = home + Math.floor((week - home) / this._span) * this._span;
     return { first: this._count.weekStart(first), days: 7 * this._span, joins: 'days' };
   }

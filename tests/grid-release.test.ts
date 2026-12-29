@@ -52,8 +52,9 @@ const ROW = 23;
  * @param card - The card
  * @param fitted - How high its hours are where they share a height of their own with that row, which
  *   then takes from them what it pushes them down by; else 900 px, whatever stands over them
+ * @param room - How much of the events area is left under the hours, which the card is then higher by
  */
-function layOut(card: Card, fitted?: number) {
+function layOut(card: Card, fitted?: number, room?: number) {
   const root: ShadowRoot = card.shadowRoot;
   const area = root.querySelector('.content-container')!;
   const page = document.documentElement;
@@ -61,8 +62,9 @@ function layOut(card: Card, fitted?: number) {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     const up = page.scrollTop;
     if (this === card || this.localName === 'ha-card') {
-      return new DOMRect(CARD.left, CARD.top - up, 320, 990);
+      return new DOMRect(CARD.left, CARD.top - up, 320, 990 + (room ?? 0));
     }
+    if (room !== undefined && this === area) return new DOMRect(40, -up, 320, 980 + room);
     const { classList } = this;
     if (classList.contains('grid-day-header')) {
       const header = [...root.querySelectorAll('.grid-day-header')].indexOf(this);
@@ -139,7 +141,7 @@ const RELEASES: Record<string, (was: Place) => Place> = {
 };
 
 /** A card to press on over and over, whose presses end in a note of what they would have done. */
-async function mount(kind: Press, fitted?: number) {
+async function mount(kind: Press, fitted?: number, room?: number, config: object = {}) {
   const card: Card = document.createElement('calendar-card-pro-dev');
   card.setConfig({
     entities: [ANNA],
@@ -148,6 +150,7 @@ async function mount(kind: Press, fitted?: number) {
     view: 'grid',
     event_tap_action: { action: 'details' },
     day_tap_action: { action: 'add-event' },
+    ...config,
   });
   const events = kind === 'days drawn' ? [DENTIST, FAIR] : [DENTIST];
   card.hass = {
@@ -161,7 +164,7 @@ async function mount(kind: Press, fitted?: number) {
   document.body.append(card);
   for (let turn = 0; turn < 3; turn++) await vi.advanceTimersByTimeAsync(0);
   await card.updateComplete;
-  const laid = layOut(card, fitted);
+  const laid = layOut(card, fitted, room);
   let came: unknown[] = [];
   // Each writes or opens the times it is handed, which `grid-move.test.ts` and `grid-draw-add.test.ts`
   // follow to Home Assistant and the form.
@@ -323,4 +326,52 @@ it('prints the times the pointer is on where the banner’s row takes from the h
   expect(await run.release([X(1), 282])).toEqual([
     [Date.parse('2026-06-17T13:00:00Z'), Date.parse('2026-06-18T13:45:00Z')],
   ]);
+});
+
+/** Under the last hour, which ends at 980. */
+const UNDER = 980;
+
+it.each<[string, Press, string, object]>([
+  ['an event', 'an event moved', 'mouse', {}],
+  ['an event under a finger', 'an event moved', 'touch', {}],
+  ['a new event', 'an event drawn', 'mouse', {}],
+  ['a new event over days', 'days drawn', 'mouse', {}],
+  ['an event in its lane', 'an event moved', 'mouse', { time_grid: { lanes: true } }],
+  ['a new event in a lane', 'an event drawn', 'mouse', { time_grid: { lanes: true } }],
+])(
+  'writes nothing from the free room under the hours: %s',
+  async (_name, kind, pointer, config) => {
+    // The banner of days drawn pushes the hours down by its row.
+    const under = UNDER + (kind === 'days drawn' ? ROW : 0);
+    const slip = pointer === 'mouse' ? 12 : 24;
+    const press = await mount(kind, undefined, 300, config);
+    const pull = async (...ways: ReadonlyArray<Place>) => {
+      const run = await press('resting where it went down', 'nothing scrolled', pointer);
+      for (const to of ways) await run.move(to);
+      const shown = run.shown();
+      return { shown, came: await run.release(ways[ways.length - 1]) };
+    };
+    const below: Place = [X(1), under + slip + 1];
+    const origin = [Date.parse(DENTIST.start.dateTime), Date.parse(DENTIST.end.dateTime)];
+    for (const to of [below, [X(1), under + 251] as Place]) {
+      // An event is drawn where it was taken from, and a new one not at all.
+      expect(await pull(to)).toEqual({
+        shown: kind === 'an event moved' ? origin : null,
+        came: [],
+      });
+    }
+    // A slip past the last hour is still on it, and so is a way back.
+    for (const ways of [[[X(1), under + slip]], [below, [X(1), Y(12, 5)]]] as Place[][]) {
+      const { shown, came } = await pull(...ways);
+      expect(shown).not.toBeNull();
+      expect(came).toEqual([shown]);
+    }
+  },
+);
+
+it('lets go on the last hour at the foot of hours that fill their area', async () => {
+  const press = await mount('an event moved', undefined, 5);
+  const run = await press('resting where it went down', 'nothing scrolled', 'mouse');
+  await run.move([X(1), UNDER + 25]);
+  expect(await run.release([X(1), UNDER + 25])).toHaveLength(1);
 });

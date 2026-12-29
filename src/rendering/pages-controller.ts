@@ -919,7 +919,7 @@ export class PagesController {
       return;
     }
 
-    const page = this._pageFrom(start);
+    const page = this.pageOf(start);
     if (page === this.pageRequested) {
       this._month.weeksToPage();
       return;
@@ -937,7 +937,7 @@ export class PagesController {
    *
    * @param start - First day of the page, or null for home
    */
-  private _pageFrom(start: Date | null): string | null {
+  pageOf(start: Date | null): string | null {
     const month = this._host.effectiveView() === 'month';
     const first =
       start !== null && month && this._month.monthStartsAtWeek
@@ -967,7 +967,7 @@ export class PagesController {
    * @returns Whether it is the card's page now; not while another is on its way
    */
   adoptPage(start: Date): boolean {
-    const page = this._pageFrom(start);
+    const page = this.pageOf(start);
     if (page === this.pageRequested) return !this.pageLoads;
     const hass = this._host.hass();
     if (!hass || this._host.isBeingEdited() || this.pageLoads) return false;
@@ -1086,7 +1086,7 @@ export class PagesController {
    * @param alone - Whether to load those days and no others, whatever the page would
    */
   pageLoad(day: Date, days = 0, alone = false): PageLoad {
-    const page = this._pageFrom(day);
+    const page = this.pageOf(day);
     const own = { page, ...this._loadOf(page), drawn: this.drawnConfig(page, 'month') };
     const from = this._windowOf(own.config).start;
     const lacks = FormatUtils.getCalendarDayDiff(from, day) + days - own.config.days_to_show;

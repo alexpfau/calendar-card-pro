@@ -487,14 +487,10 @@ describe('a month opened out of Year', () => {
     },
   );
 
-  it.each([
-    ['full_month', 'June 2026'],
-    // Its four weeks start on May 11.
-    ['weeks', 'May 2026'],
-    ['day_list', 'June 2026'],
-  ])(
+  it.each(['full_month', 'weeks', 'day_list'])(
     'says of no day that it is empty before its own events are in, though the year has it so: %s',
-    async (mode, heading) => {
+    async (mode) => {
+      const heading = 'June 2026';
       const card = await cardWithDays({ ...YEAR, month: { mode } });
       const day = 'Wednesday, June 3, 2026';
       answerAfter(card, 700);
@@ -509,6 +505,21 @@ describe('a month opened out of Year', () => {
     },
   );
 
+  it('keeps focus on the 1st as its weeks, once measured, are drawn anew to scroll', async () => {
+    const card = await cardWithDays({ ...YEAR, month: { mode: 'weeks' } });
+    const month = card.element._month;
+    const measured = vi.spyOn(month, 'syncMonthRoom').mockImplementation(() => {
+      if (month._weeksFit || !card.root.querySelector('.month-container')) return;
+      month._weeksFit = true;
+      card.element.requestUpdate();
+    });
+    await card.clickOn(name(card));
+    await card.settle();
+    expect(measured).toHaveBeenCalled();
+    expect(card.root.activeElement?.closest('.month-track')).toBeTruthy();
+    expect(card.focusedDay()).toBe('Monday, June 1, 2026');
+  });
+
   it('has a month loaded whose days other weeks hold in part, though it is drawn already', async () => {
     const card = await cardWithDays({ ...YEAR, month: { mode: 'weeks' } });
     answerAfter(card, 700);
@@ -516,9 +527,9 @@ describe('a month opened out of Year', () => {
     card.element._month._weeksFit = true;
     const day = 'Wednesday, May 6, 2026';
     await card.clickOn(name(card, 'May 2026'));
-    expect(drawn(card, day)).toEqual(['April 2026', day, false]);
+    expect(drawn(card, day)).toEqual(['May 2026', day, false]);
     await vi.advanceTimersByTimeAsync(3000);
     await card.settle();
-    expect(drawn(card, day)).toEqual(['April 2026', `${day}, No events`, false]);
+    expect(drawn(card, day)).toEqual(['May 2026', `${day}, No events`, false]);
   });
 });

@@ -923,6 +923,17 @@ export function monthName(date: Date, language: string, form: MonthForm = 'long'
 }
 
 /**
+ * The month a run of weeks is headed by, which are of no month themselves: that of the last day of the
+ * week on top, so a month's 1st in that week names it.
+ *
+ * @param top - The first day of that week
+ * @returns A day of the month
+ */
+export function weeksMonth(top: Date): Date {
+  return addDays(startOfDay(top), 6);
+}
+
+/**
  * The month heading's words, as one string: `monthHeadingParts` joined.
  *
  * @param date - Any day of the month, usually the first day on screen

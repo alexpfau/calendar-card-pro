@@ -102,8 +102,9 @@ In the visual editor it is **Rows of Days**, on Agenda's Size & Spacing under **
 
 ::: details More About Two Rows
 
-- **Only a card that grows with its events has them,** so on a tablet or a computer one with `card_height: auto`. With
-  a height or a maximum, rows on a Sections dashboard, or at full size, there is one row.
+- **Only a card that grows with its events has them,** so on a tablet or a computer one with `card_height: auto`, or one
+  that shows [nothing but Day Cards](/features/layout-appearance#without-a-height). With a height or a
+  maximum, rows on a Sections dashboard, or at full size, there is one row.
 - **The arrows turn by both rows.** `min_days_to_show` counts the days of both.
 - **With [lanes](#a-row-per-profile)** each row of days has its own names.
 

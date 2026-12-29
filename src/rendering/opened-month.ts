@@ -80,6 +80,7 @@ export interface OpenedMonthHost extends OwedStepHost {
   closeOpenedDay(): void;
   /** Draws the page asked for at once, with what the year holds of it, while its events are on their way. */
   drawAhead(): void;
+  effectiveLanguage(): string;
   fitConfig(): Types.Config;
   /** Lets go of the year kept for the way back (`GapMotion`). */
   forgetGap(): void;
@@ -107,8 +108,6 @@ export interface OpenedMonthHost extends OwedStepHost {
   yearDrawsDates(): boolean;
   /** Whether a month's name may still come into the year, a list of dates that waits for a calendar. */
   yearLoadsDates(): boolean;
-  /** What the switcher calls Year. */
-  yearName(): string;
   /** The name of a month in the year drawn, which opens it. */
   yearNameOf(first: Date): HTMLElement | undefined;
   /** Has the year shown with a month in view, or as it stood where none is given. */
@@ -228,7 +227,8 @@ export class OpenedMonthController {
       { fade: false },
     );
     this._pages.sayDates();
-    this._pages.goToDay(first);
+    // Its first week on top among weeks too, where a day picked opens the page in step with home.
+    this._pages.goToPage(first);
     this._behind.opened = this._pages.pageRequested;
     this._month.takeFocusOn(first);
     hearEscape(this._opened);
@@ -368,7 +368,7 @@ export class OpenedMonthController {
   }
 
   /**
-   * The way back.
+   * The way back, named after the year of the month it leads to.
    *
    * @param form - How it is drawn (`renderWayBack`)
    * @returns The button, or undefined while no month is visited
@@ -376,7 +376,11 @@ export class OpenedMonthController {
   wayBack(form: WayBackForm): TemplateResult | undefined {
     if (!this._behind) return undefined;
     const back = this._host.haString('ui.common.back');
-    return renderWayBack(this._opened, this._host.yearName(), form, back);
+    const year = Paging.monthHeadingYear(
+      this._monthNow(this._behind),
+      this._host.effectiveLanguage(),
+    );
+    return renderWayBack(this._opened, year, form, back);
   }
 
   /**

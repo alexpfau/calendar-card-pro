@@ -521,11 +521,13 @@ describe('the field', () => {
       window.dispatchEvent(new Event('resize'));
     };
     window_(951, 669);
-    // Ten rows unfolded, which leave its days one row, and as tall as they are on a phone.
+    // Ten rows unfolded beside other layouts, which leave its days one row, and as tall as its days on
+    // a phone.
     const editor = await mountEditor({
       type: 'custom:calendar-card-pro',
       config_version: 8,
       profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+      toolbar: { show: true, view_switcher: true },
       agenda: { mode: 'day_cards', day_cards: { arrange: 'two_rows' } },
       days_to_show: 7,
     });

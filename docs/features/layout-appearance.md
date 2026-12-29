@@ -7,9 +7,9 @@ Nearly all of these can differ [per layout](/features/layouts#per-view-options).
 
 ## 📐 Card Dimensions & Scrolling
 
-On a tablet, a wall or a computer a card is 10 rows tall unless you give it a height, and on a phone it is as tall as its
-days. `card_height` sets the height of the whole card, title and toolbar included. What doesn't fit scrolls inside it, and
-at its end the scroll goes on to the page. At full size, the page behind stays where it is.
+On a tablet, a wall or a computer a card has [one height by itself](#without-a-height), 12 rows for most, and on a phone it
+is as tall as its days. `card_height` sets the height of the whole card, title and toolbar included. What doesn't fit
+scrolls inside it, and at its end the scroll goes on to the page. At full size, the page behind stays where it is.
 
 ```yaml
 card_height: 600px
@@ -17,7 +17,7 @@ card_height: 600px
 
 | Option                    | Type   | Default                      | Description                                                                        |
 | ------------------------- | ------ | ---------------------------- | ---------------------------------------------------------------------------------- |
-| `card_height`             | string | [10 rows](#without-a-height) | The whole card. `auto` is as tall as its events, and for Month a height of its own |
+| `card_height`             | string | [12 rows](#without-a-height) | The whole card. `auto` is as tall as its events, and for Month a height of its own |
 | `card_max_height`         | string | `none`                       | The most it may grow to                                                            |
 | `height`                  | string | `auto`                       | [The days alone](#the-events-area), without title and toolbar                      |
 | `max_height`              | string | `none`                       | The most they may grow to                                                          |
@@ -36,14 +36,20 @@ In the visual editor it is **Card Height**, on **Size & Spacing**.
 
 ### Without a Height
 
-A card you gave no height has one height in every layout, so it holds still as you switch:
+A card you gave no height has one height in every layout, so it holds still as you switch. It is what the tallest layout
+it offers needs:
 
 | Where                             | How tall                                                                         |
 | --------------------------------- | -------------------------------------------------------------------------------- |
-| On a tablet, a wall or a computer | `632px`, which is 10 rows on a Sections dashboard                                |
+| On a tablet, a wall or a computer | 12 rows on a Sections dashboard, and as tall as those elsewhere, `760px`         |
+| There, without Month              | 10 rows, or `632px`, as is a card without the toolbar                            |
 | On a phone                        | As tall as its days                                                              |
 | A card that opens in Month        | [Month's own height](/features/month-view#how-tall-the-month-is), on a phone too |
 | In a panel view                   | As tall as the screen                                                            |
+
+**A card with one kind of view** can be as tall as that needs. One that shows nothing but Day Cards is as tall as its
+events, and one that shows nothing but Grid, with an `hour_height`, as tall as its hours. Where a viewer can switch, to
+To-do or by [how a narrow card opens](/features/header-toolbar#starting-another-way-on-a-narrow-card) too, both keep to the height above.
 
 **A calendar with few events** leaves part of that empty. To have the card as tall as its days on every screen, choose
 **Fit content** as its **Card Height**, or turn on **Fit height to content** in the dashboard's Layout tab:
@@ -54,7 +60,7 @@ card_height: auto
 
 With `scroll: off` the card ends with its days as well.
 
-**On a low screen,** such as a wall display of 1024 × 600 pixels, 10 rows are taller than the screen. 7 rows fit:
+**On a low screen,** such as a wall display of 1024 × 600 pixels, 12 rows are taller than the screen. 7 rows fit:
 
 ```yaml
 grid_options:
@@ -63,6 +69,8 @@ grid_options:
 
 ::: details More About Cards Without a Height
 
+- **An opened day and a month's list stay on the screen,** so on a low one they can be a little lower than the rest, where
+  the dashboard has no rows.
 - **A phone** is a screen less than 600 pixels on its shorter side, held upright or on its side, or a window less than
   600 pixels wide. A narrow card on a tablet is on no phone. A folding phone counts by the screen you have open.
 - **A list that unfolds** is as tall as what it shows, before and after.
@@ -82,8 +90,8 @@ agenda:
     card_max_height: 320px
 ```
 
-**On a Sections dashboard,** the card keeps the rows of the layout it opens in. While that layout has 10 rows by itself, a height
-for another layout does nothing there.
+**On a Sections dashboard,** the card keeps the rows of the layout it opens in. While that layout has its rows by itself, a
+height for another layout does nothing there.
 
 ### Height in Day Cards
 
@@ -92,8 +100,9 @@ Day Cards are as tall as the fullest day. The dates stay at the top while the ev
 
 ### Height in Grid
 
-With a height, Grid fits its hours to the room, so a taller card has taller hours. An hour is never lower than 24 pixels, or
-your `hour_height` if that is less; below that, the hours scroll. See [How Tall an Hour Is](/features/grid-view#how-tall-an-hour-is).
+With a height you gave it, Grid fits its hours to the room, so a taller card has taller hours. An hour is never lower than
+24 pixels, or your `hour_height` if that is less; below that, the hours scroll. In the height a card has by itself, an
+hour is just as tall as your `hour_height`: more of them scroll, and fewer leave the rest of the card free. See [How Tall an Hour Is](/features/grid-view#how-tall-an-hour-is).
 
 ### The Events Area
 
@@ -250,15 +259,15 @@ It helps most in a calendar with few events, where a week without any is missing
 
 ### Naming the Month on Its Rule
 
-A List and its columns name each month over its first day, "Jan 2027" in gray with a thin line beside it. So does a
-[Summary](/features/summary-view#where-a-month-begins). The toolbar names the first month; without a toolbar the first day
-says it only where the dates don't. A List or Column List as tall as its days, `card_height: auto`, doesn't name the
-month over its first day.
+A List and its columns name each month where it begins, "Jan 2027" in gray with a thin line beside it. So does a
+[Summary](/features/summary-view#where-a-month-begins). The first day shown has no name over it, as its month is the
+current one. Where it isn't, as with a `start_date` in March, the name stands there too, unless the toolbar or the dates
+say it.
 
 - **`month_separator_width`** and **`month_separator_color`** change the line, each on its own. A width of `0px` leaves
   the name alone.
-- **A width of your own** has the month named over the first day as well, whatever the card's height, unless a toolbar
-  names it. Where a week with a line begins on the same day, your month line is the one drawn.
+- **Where a week with a line begins on the same day**, the week's line stands beside the name, unless you write a width
+  for the month's.
 - **`show_month: false`** takes the month out of every date, as the name says it.
 
 `agenda → month_separator_label: false` turns the name off, and with it the line, unless you write its width.

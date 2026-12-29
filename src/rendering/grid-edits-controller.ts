@@ -1417,7 +1417,20 @@ export class GridEditsController {
     const root = this._host.renderRoot();
     const card = root.querySelector('ha-card');
     const sidebar = root.querySelector('.todo-dock > .todo-sidebar')?.getBoundingClientRect();
-    return card !== null && GridMove.isOffCalendar(card.getBoundingClientRect(), at, sidebar);
+    if (card === null) return false;
+    return GridMove.isOffCalendar(card.getBoundingClientRect(), at, sidebar, this._hoursEnd());
+  }
+
+  /**
+   * Where the last hour ends on screen, where a height leaves room under it (`default-height.ts` ›
+   * `keepsHours`). Hours that fill their area, or scroll in it, end with the card.
+   */
+  private _hoursEnd(): number | undefined {
+    const day = this._host.renderRoot().querySelector<HTMLElement>('.grid-day-body');
+    const area = this.daysArea()?.getBoundingClientRect();
+    if (!day || !area) return undefined;
+    const { top, height } = this._hoursOf(day);
+    return area.bottom - (top + height) > Constants.UI.DROP_SLIP ? top + height : undefined;
   }
 
   /**

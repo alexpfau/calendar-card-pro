@@ -162,7 +162,7 @@ export const DAY_FORMS: ReadonlyArray<DayForm> = [
   { name: 'Grid, one day', day: 'heading', layout: 'time_grid', mode: 'day', width: 390 },
   {
     name: 'Grid, one day, lanes',
-    day: 'open',
+    day: 'heading',
     layout: 'time_grid',
     mode: 'day',
     width: 600,
@@ -170,7 +170,7 @@ export const DAY_FORMS: ReadonlyArray<DayForm> = [
   },
   {
     name: 'Grid, one day, lanes that scroll',
-    day: 'open',
+    day: 'heading',
     layout: 'time_grid',
     mode: 'day',
     width: 300,

@@ -393,10 +393,21 @@ describe('a List in a height it is given', () => {
       expect(said(card)).toContain('06-17 Jun 15 – 21');
     });
 
+    /** In another month than today's, which is June, so the day the card opens on names it. */
+    const JULY = { show_month: false, toolbar: { show: false } };
+
     it('a month too, where no toolbar and no date says it', async () => {
-      vi.setSystemTime(new Date(2026, 6, 3, 6, 0));
-      const card = await mount({ show_month: false, toolbar: { show: false } });
+      const card = await mount({ ...JULY, start_date: '2026-07-03' });
       expect(said(card)).toEqual(['07-03 Jul 2026']);
+      await come(card);
+      await scroll(card, -110);
+      expect(said(card)).toEqual(['07-01 Jul 2026']);
+    });
+
+    it('and the current one only where it begins', async () => {
+      vi.setSystemTime(new Date(2026, 6, 3, 6, 0));
+      const card = await mount(JULY);
+      expect(said(card)).toEqual([]);
       await come(card);
       await scroll(card, -110);
       expect(said(card)).toEqual(['07-01 Jul 2026']);
@@ -404,11 +415,10 @@ describe('a List in a height it is given', () => {
 
     it('and each of the two by itself', async () => {
       // A Monday, on which the week begins but not the month.
-      vi.setSystemTime(new Date(2026, 6, 6, 6, 0));
       const card = await mount({
+        ...JULY,
+        start_date: '2026-07-06',
         first_day_of_week: 'monday',
-        show_month: false,
-        toolbar: { show: false },
         agenda: { week_separator_label: true, month_separator_label: true },
       });
       expect(said(card)).toEqual(expect.arrayContaining(['07-06 Jul 2026', '07-06 Jul 6 – 12']));

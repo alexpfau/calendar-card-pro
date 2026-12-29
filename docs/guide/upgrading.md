@@ -88,9 +88,9 @@ The toolbar names the layouts anew, and has one button more. A card without a to
 They stay as tall as they were. The upgrade gives a card without a height the line `card_height: auto`, as tall as what it
 shows, which the visual editor writes with the first change you save.
 
-A card you add in v8 has a height by itself: [10 rows](/features/layout-appearance#without-a-height) on a tablet, a wall or
-a computer, and on a phone as tall as its days. For one of your cards to have that as well, choose **Automatic** as its
-**Card Height** under **Layout Defaults**, or take the line out.
+A card you add in v8 has a height by itself: [what its tallest layout needs](/features/layout-appearance#without-a-height)
+on a tablet, a wall or a computer, and on a phone as tall as its days. For one of your cards to have that as
+well, choose **Automatic** as its **Card Height** under **Layout Defaults**, or take the line out.
 
 ### Pressing a Day
 
@@ -112,7 +112,7 @@ Days open with a press now, which did nothing on most cards before.
 
 Both keep their look but for the names of months, long events, low cards, lanes and dates at the top of a List's days. Columns are called Day Cards now.
 
-- **A List names each month** over its first day, "Jan 2027" in gray with a thin line. If your card sets `month_separator_width`,
+- **A List names each month** where it begins, "Jan 2027" in gray with a thin line, but not the current one at the top. If your card sets `month_separator_width`,
   nothing changes: a line stays without a name, and with `0px` a month stays unmarked. The colors your line had are
   written into the card, as v8's own are quieter. `agenda → month_separator_label: false`
   takes the names away. Day Cards have none.
