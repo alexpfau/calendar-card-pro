@@ -405,6 +405,14 @@ describe('a phone', () => {
     expect(await inPanel({ card_height: undefined, card_max_height: '500px' })).toBe(false);
   });
 
+  it('has a Summary fill its height and go on', async () => {
+    widen(390);
+    size.row = 0;
+    const card = await mount({ days_to_show: 3, agenda: { mode: 'summary' } });
+    expect(runs(card)).toBe(true);
+    expect(Object.keys(inView(card)).length).toBeGreaterThan(5);
+  });
+
   it('is told as the window becomes one, and as it is none any more', async () => {
     const card = await mount();
     expect(runs(card)).toBe(true);
@@ -457,6 +465,30 @@ describe('a card without a toolbar', () => {
     expect(Object.entries(inView(card))[0]).toEqual(['2026-06-17', 0]);
     await scroll(card, -480);
     expect(back(card)!.textContent).toContain('↓');
+  });
+
+  it.each(['list', 'summary'])('hands the days the focus its way back had: %s', async (mode) => {
+    if (mode === 'summary') size.row = 0;
+    const card = await mount({ toolbar: { show: false }, agenda: { mode } });
+    await come(card);
+    await scroll(card, 480);
+    back(card)!.focus();
+    back(card)!.click();
+    await settle(card, SETTLED);
+    expect(back(card)).toBeNull();
+    expect(root(card).activeElement).toBe(area(card));
+  });
+
+  it('keeps pages where its way back would leave the days no room', async () => {
+    size.area = 60;
+    const bare = await mount({ toolbar: { show: false } });
+    expect(runs(bare)).toBe(false);
+    const card = await mount();
+    expect(runs(card)).toBe(true);
+    size.area = 90;
+    window.dispatchEvent(new Event('resize'));
+    await settle(bare, 20);
+    expect(runs(bare)).toBe(true);
   });
 
   it('counts a day read on as away, and one with arrows has them alone', async () => {

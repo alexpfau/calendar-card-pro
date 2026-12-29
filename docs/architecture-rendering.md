@@ -683,8 +683,9 @@ In a height it is given a List or a Summary fills it with days and scrolls on wi
 keeps its pages: with `off`, without a set height, in lanes, and with what counts from a page's first day
 (`DaysRun.runs`, `_isLimited`). A compact limit on the days counts even where a page has no more of them, as every load
 would be cut to it. A `card_max_height` is no set height: the card would always be as tall as it.
-On a phone (`isPhone`) both keep pages as well, but at full size: a list without an end would keep every finger from the
-dashboard around it, and a page's end hands it on. ‹ and › lead on from there as on any page (`page-steps.ts`).
+On a phone (`isPhone`) a List keeps pages as well, but at full size and in a panel the card fills: a list without an end would keep every finger from the
+dashboard around it, and a page's end hands it on. ‹ and › lead on from there as on any page (`page-steps.ts`). A Summary
+goes on there too, as its few days would leave most of a high card empty.
 
 **One draws the list.** Column List has it while its columns stand or have the room (`ListColumnsController.columnsStand`),
 and else the days one under another, whose width goes on being judged for columns (`_yield`).
@@ -721,7 +722,8 @@ ask whichever of the two runs (`_endless`), and it owns little beside what it jo
 - **A day of List's may be taller than the card.** ‹ and › go through it by its rows (`MonthDays._turnThrough`), a scroll in
   it stays where it was left, and that row is what another layout or an opened day comes back to (`into`).
 - **Without the toolbar's arrows a button leads back** (`wayBack`), while the card isn't where it opens, in a line of its
-  own under the days: anything it stood over might be pressed.
+  own under the days: anything it stood over might be pressed. A card too low for both keeps pages, whether or not the
+  line stands there (`_least`), and the focus it had goes to the days (`_keepFocus`).
   A quiet calendar's view may span years, so the loads ahead are bounded by days too (`RUN_LOADS.quiet`).
 - **Tab goes through the days that were in view as it came** (`_tabs`), then on past them. Each it brings into view would
   otherwise bring the next. The set is made anew once focus has left the days or was scrolled out of view, and as a
