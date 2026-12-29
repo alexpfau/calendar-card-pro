@@ -1088,6 +1088,7 @@ describe('a list under the weeks of a card that is wide itself', () => {
     await toggleLists(card);
     expect(form(card)).toBe('under');
     vi.stubGlobal('innerWidth', 844);
+    vi.stubGlobal('innerHeight', 390);
     vi.stubGlobal('screen', { width: 844, height: 390 });
     window.dispatchEvent(new Event('resize'));
     await settle(card);

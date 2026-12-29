@@ -548,7 +548,7 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-sb-mode ⊃ button.todo-sb-segment',
         '.todo-sb-mode ⊃ span.todo-count',
         // The List Switcher: its own setting.
-        '.todo-sb-switcher ⊃ span.todo-sb-choice-count',
+        '.todo-sb-switcher ⊃ bdi',
         '.todo-sb-switcher ⊃ span.todo-sb-choice-name',
         '.todo-sb-switcher ⊃ span.todo-sb-choice-overdue',
         '.todo-sb-switcher ⊃ svg.ccp-avatar-letters',
