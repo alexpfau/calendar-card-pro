@@ -720,7 +720,8 @@ ask whichever of the two runs (`_endless`), and it owns little beside what it jo
   then, the card moves it as well: what is said after that is still the reader's (`_hearLater`), and a notch dropped for it is
   made up for (`_keepWheel`).
 - **A hidden card stands nowhere,** as on a dashboard's tab turned away from. It has no height then, and the place it is to
-  come back to is left as it was, whatever is told meanwhile (`_hidden`, `even`).
+  come back to is left as it was, whatever is told meanwhile (`_hidden`, `even`). Nor is anything measured that goes by the
+  days in view, as what Tab and a screen reader find (`isHidden`): shown again, the card is drawn once more.
 - **The browser moves a list too,** and that is no scroll of the reader's: one that became shorter, or taller itself, is
   moved up to its new end. `_isCut` tells it from a hand by whether a size changed, and the place is taken again. So that
   it can be, the last thing drawn leaves the day read enough room to stand at the top (`_fill`). A test layout for

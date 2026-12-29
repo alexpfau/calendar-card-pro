@@ -820,6 +820,9 @@ export class DaysRun {
     this._bind(area);
     this._fresh = false;
     this._stand();
+    // On a dashboard's hidden tab nothing is in view, and all that follows goes by what is. Shown again, the
+    // card is drawn anew (`MonthDays._observe`).
+    if (this._list.isHidden) return;
     this._say(area);
     // Under a scroll no fewer, so that a day that comes in doesn't draw them all anew.
     const { holds, scrolls } = this._list;
