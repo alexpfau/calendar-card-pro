@@ -251,7 +251,8 @@ It helps most in a calendar with few events, where a week without any is missing
 
 A List and its columns name each month over its first day, "Jan 2027", without a line. So does a
 [Summary](/features/summary-view#where-a-month-begins). The toolbar names the first month; without a toolbar the first day
-says it only where the dates don't.
+says it only where the dates don't. A card as tall as its days, `card_height: auto`, doesn't name the month over its
+first day.
 
 To draw a line after the name, and take the month out of every date:
 

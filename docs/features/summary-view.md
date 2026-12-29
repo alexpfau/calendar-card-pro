@@ -50,7 +50,8 @@ otherwise. A summary shows no weather forecast. The rules between days, `event_o
 ### Where a Month Begins
 
 The month's name, "Jan 2027", stands above the month's first day. Without a toolbar to name
-it, the first month has one too. To have the month in the date instead:
+it, the first month has one too, but not on a card as tall as its days, `card_height: auto`. To have the month in the date
+instead:
 
 ```yaml
 agenda:

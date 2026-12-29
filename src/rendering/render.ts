@@ -34,6 +34,7 @@ import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
 import * as ColorMix from '../utils/color-mix';
 import { getCalendarDayDiff } from '../utils/dates';
+import { isTallAsDays } from '../utils/default-height';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Links from '../utils/links';
@@ -2129,7 +2130,8 @@ export function listDayLead(
 
   // The first day has no rule above it, and says its month all the same where nothing else does, so
   // every block of days sits under its own month's name: not where the toolbar's heading right above
-  // names it, and without a heading only on a rule, or where the dates don't say it themselves.
+  // names it, and without a heading only on a rule, or where the dates don't say it themselves. Nor
+  // then on a card that its author has be as tall as its days, which one more line would make taller.
   const names: TemplateResult[] = [];
   const opens = isFirstWeek || top;
   const namesMonth =
@@ -2138,7 +2140,8 @@ export function listDayLead(
       (isFirstWeek &&
         (headingMonth
           ? !namesMonthOf(headingMonth, day.timestamp)
-          : !config.show_month || !ViewConfig.isZeroLength(config.month_separator_width))));
+          : !ViewConfig.isZeroLength(config.month_separator_width) ||
+            (!config.show_month && !isTallAsDays(config)))));
   const dates = isNewWeek && ViewConfig.namesWeeks(config, 'list');
   if (namesMonth) {
     const color = config.month_separator_label_color || config.month_separator_color;
