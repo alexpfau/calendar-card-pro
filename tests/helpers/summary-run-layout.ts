@@ -8,9 +8,20 @@
 /**
  * A day's height, with the room to the next, what one takes besides, by its date, a note's, that of a
  * month's rule outside the days, and the area's. A List's days are as tall as their rows, where those have
- * a height, and the room. `under` is what a line of the card's own under them takes from it.
+ * a height, and the room, and a Summary's as its entries, one to a line, where a line has one. `under` is
+ * what a line of the card's own under them takes from it.
  */
-const SIZE = { day: 40, gap: 8, note: 32, rule: 30, area: 400, width: 800, row: 0, under: 0 };
+const SIZE = {
+  day: 40,
+  gap: 8,
+  note: 32,
+  rule: 30,
+  area: 400,
+  width: 800,
+  row: 0,
+  line: 0,
+  under: 0,
+};
 export const size = { ...SIZE, tall: new Map<string, number>() };
 
 /** Gives them back their sizes. */
@@ -19,9 +30,14 @@ export const resetSize = (): void => void Object.assign(size, SIZE, { tall: new 
 const pxOf = (each: Element | null, name: string): number =>
   parseFloat((each as HTMLElement | null)?.style.getPropertyValue(name) ?? '') || 0;
 
+const entriesIn = (part: Element): Element[] => [
+  ...part.querySelectorAll('.summary-line > :not(.summary-more)'),
+];
+
 const heightOf = (each: Element): number => {
   if (each.matches('.days-part')) {
     if (size.row > 0) return each.querySelectorAll('.day-table tr').length * size.row + size.gap;
+    if (size.line > 0) return entriesIn(each).length * size.line + size.gap;
     return size.day + (size.tall.get((each as HTMLElement).dataset.day!) ?? 0);
   }
   if (each.matches('.days-run-room')) return pxOf(each, 'height');
@@ -84,7 +100,7 @@ export function layOut(): () => void {
     if (isArea(this) || this.matches('ha-card')) return outerHeight(this);
     const part = this.closest('.days-part');
     if (part && part !== this) {
-      if (size.row > 0) return heightOf(part) - size.gap;
+      if (size.row > 0 || size.line > 0) return heightOf(part) - size.gap;
       const { day } = (part as HTMLElement).dataset;
       return size.day + (size.tall.get(day!) ?? 0) - size.gap;
     }
@@ -94,14 +110,16 @@ export function layOut(): () => void {
   define(any, 'getBoundingClientRect', {
     writable: true,
     value(this: Element) {
-      const part = size.row > 0 ? this.closest('.days-part') : null;
+      const isLaid = size.row > 0 || size.line > 0;
+      const part = isLaid ? this.closest('.days-part') : null;
       const area = this.closest('.content-container');
-      if (size.row === 0 || !area || (this !== area && !part)) return box.call(this);
+      if (!isLaid || !area || (this !== area && !part)) return box.call(this);
       if (this === area) return new DOMRect(0, 0, size.width, size.area - size.under);
-      const row = this.closest('tr');
-      const rows = [...part!.querySelectorAll('.day-table tr')];
-      const top = topOf(part!) - area.scrollTop + (row ? rows.indexOf(row) * size.row : 0);
-      return new DOMRect(0, top, size.width, row ? size.row : heightOf(part!) - size.gap);
+      const tall = size.row || size.line;
+      const rows = size.row > 0 ? [...part!.querySelectorAll('.day-table tr')] : entriesIn(part!);
+      const row = rows.findIndex((each) => each.contains(this));
+      const top = topOf(part!) - area.scrollTop + Math.max(0, row) * tall;
+      return new DOMRect(0, top, size.width, row < 0 ? heightOf(part!) - size.gap : tall);
     },
   });
   get('offsetWidth', () => size.width);
