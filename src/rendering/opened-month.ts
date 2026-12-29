@@ -23,13 +23,21 @@ import {
   leaveOnEscape,
   renderWayBack,
 } from './way-back';
+import type { YearController } from './year-controller';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { type HistoryDay, dayHistory } from '../interaction/day-history';
+import { SCREEN_ROOM, drawnLength } from '../utils/events-room';
 import { deepActiveElement } from '../utils/focus';
 import * as Logger from '../utils/logger';
 import * as Paging from '../utils/paging';
 import { focusOn, guardPress } from '../utils/press-focus';
+
+/**
+ * The least a visited month is tall, in pixels, though its year be lower, as on a low screen: what a month
+ * without a toolbar has by itself (`UI.MONTH_CARD_HEIGHT`), whose days show three events.
+ */
+const LEAST_HEIGHT = 632;
 
 /** What says that somebody goes on. */
 const GOES_ON = ['pointerdown', 'touchmove', 'wheel', 'keydown'];
@@ -50,6 +58,8 @@ export interface OpenedMonthHost extends OwedStepHost {
   drawAhead(): void;
   fitConfig(): Types.Config;
   haString(key: string): string | undefined;
+  holdsSectionsSlot(): boolean;
+  yearSize(): YearController['yearSize'];
   isBeingEdited(): boolean;
   isConnected(): boolean;
   layoutDrawn(): ViewConfig.ColumnFit;
@@ -95,6 +105,8 @@ export class OpenedMonthController {
     readonly first: Date;
     readonly top: number;
     readonly left: number;
+    /** How tall the year is by itself, or null where the card's height is not its content's. */
+    readonly height: number | null;
     /** The page the month opened on. */
     opened: string | null;
   } | null = null;
@@ -175,6 +187,7 @@ export class OpenedMonthController {
       first,
       top: area?.scrollTop ?? 0,
       left: area?.scrollLeft ?? 0,
+      height: this._heightNow,
       opened: null,
     };
     this._at = location.pathname;
@@ -193,6 +206,41 @@ export class OpenedMonthController {
     hearEscape(this._opened);
     this._guard(keyboard);
     Logger.debug(`Opened the month of ${Paging.pageKey(first)} over the year`);
+  }
+
+  /**
+   * The year's height without the screen's cap, where nothing but what the card draws says how tall it is
+   * in either view. The cap goes by the window, which may be turned while the month is open.
+   */
+  private get _heightNow(): number | null {
+    const host = this._host;
+    const config = host.config();
+    const isOwn = [
+      ViewConfig.resolveCardSize(config, 'year'),
+      ViewConfig.resolveCardSize(config, 'month', 'wide'),
+      ViewConfig.resolveCardSize(config, 'month', 'narrow'),
+    ].every(({ height, max }) => height === 'auto' && max === 'none');
+    const card = host.renderRoot()?.querySelector<HTMLElement>('ha-card');
+    if (!card?.offsetHeight || !isOwn || host.holdsSectionsSlot()) return null;
+    return card.offsetHeight + host.yearSize().cut;
+  }
+
+  /**
+   * What sizes the card of the visited month: its year's height in the window as it is now, as an opened
+   * day has its view's, so a press never moves the dashboard. Undefined where the card's height is given,
+   * which holds in both.
+   *
+   * @param onScreen - Whether the month scrolls inside the card, which then stays on the screen
+   * @returns The declarations
+   */
+  monthSize(onScreen: boolean): Record<string, string> | undefined {
+    const height = this._behind?.height;
+    if (!height) return undefined;
+    const { panel, most } = this._host.yearSize();
+    if (panel !== undefined) return { height: panel };
+    const px = `${Math.max(height, LEAST_HEIGHT)}px`;
+    if (onScreen) return { height: px, 'max-height': most ?? drawnLength(SCREEN_ROOM) };
+    return { height: px, ...(most && { 'max-height': most, 'min-height': `${LEAST_HEIGHT}px` }) };
   }
 
   /** What the press still sends must not act on what came up under it. */

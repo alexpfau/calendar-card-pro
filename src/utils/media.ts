@@ -29,15 +29,18 @@ const ROUNDING = 2;
 /**
  * Whether the window is on another screen than the one the browser names. A folding iPhone names its
  * outer screen, unfolded as well, and never turns it: 466 by 678 for a window of 951 by 669. So the
- * longer sides are compared, and the shorter ones. Larger has to be the page and the window around it,
- * since a page zoomed out has more pixels than its window.
+ * longer sides are compared, and the shorter ones. The window's own, never those of the page in it: a page
+ * zoomed out has more pixels than its window, and one in a frame or over a keyboard fewer. Where a browser
+ * leaves one unsaid, nothing tells.
  */
-function isOffItsScreen(screen: readonly number[]): boolean {
-  const isLarger = (...sides: number[]) =>
-    Math.max(...sides) > Math.max(...screen) + ROUNDING ||
-    Math.min(...sides) > Math.min(...screen) + ROUNDING;
-  const { innerWidth, innerHeight, outerWidth, outerHeight } = window;
-  return isLarger(innerWidth, innerHeight) && (!outerWidth || isLarger(outerWidth, outerHeight));
+function isOffItsScreen(): boolean {
+  const { outerWidth, outerHeight, screen } = window;
+  const window_ = [outerWidth, outerHeight];
+  const sides = [screen?.width, screen?.height];
+  return (
+    [...window_, ...sides].every((side) => side > 0) &&
+    [Math.max, Math.min].some((side) => side(...window_) > side(...sides) + ROUNDING)
+  );
 }
 
 /**
@@ -54,10 +57,12 @@ function isOffItsScreen(screen: readonly number[]): boolean {
 export function isPhone(): boolean {
   if (typeof window === 'undefined') return false;
   // A page still hidden in an app's web view may say none.
-  const isSaid = (side: number | undefined): side is number => side !== undefined && side > 0;
-  if (isSaid(window.innerWidth) && window.innerWidth < PHONE) return true;
-  const screen = [window.screen?.width, window.screen?.height].filter(isSaid);
-  return Math.min(...screen) < PHONE && !isOffItsScreen(screen);
+  const isShort = (side: number | undefined) => side !== undefined && side > 0 && side < PHONE;
+  const { innerWidth, screen } = window;
+  return (
+    isShort(innerWidth) ||
+    ((isShort(screen?.width) || isShort(screen?.height)) && !isOffItsScreen())
+  );
 }
 
 /** Who hears that the window became a phone's or stopped being one, and what it was when last looked at. */

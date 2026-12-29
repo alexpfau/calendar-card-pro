@@ -959,6 +959,13 @@ describe('the selected day', () => {
     const header = root(card).querySelector<HTMLElement>('.month-day-list-header > *')!;
     expect(header.getAttribute('role')).toBe('button');
     expect(header.getAttribute('aria-label')).toBe('Open Day, Thursday, November 19, 2026');
+    // An arrow says so to whoever looks, in each form of the name, and only once to who listens.
+    const forms = [...header.querySelectorAll('.month-day-list-form')];
+    expect(forms.length).toBeGreaterThan(1);
+    const marked = forms.map((form) => form.lastElementChild?.matches('.day-opens-mark') ?? false);
+    // The innermost is the shortest again without it, for a column with no room for both.
+    expect(marked).toEqual(forms.map((_, index) => index > 0));
+    expect(forms.every((form) => form.closest('[aria-hidden="true"]') !== null)).toBe(true);
     await tap(card, root(card).querySelector('.month-day-list-empty')!);
     const starts = dialogs
       .filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG)
@@ -1054,6 +1061,7 @@ describe('the selected day', () => {
     expect(header.getAttribute('role')).toBe('button');
     expect(header.hasAttribute('aria-label')).toBe(false);
     expect(header.hasAttribute('aria-describedby')).toBe(false);
+    expect(header.querySelector('.day-opens-mark')).toBeNull();
     await tap(card, header);
     await tap(card, root(card).querySelector('.month-day-list-empty')!);
 
@@ -1392,6 +1400,8 @@ describe('the list fitted to its room', () => {
       'Wed, Nov 18, 2026',
       'Wed, Nov 18',
       'Nov 18',
+      '18',
+      // Without the arrow the others end in.
       '18',
     ]);
     expect(fit.querySelectorAll('.month-day-list-rest:empty')).toHaveLength(1);

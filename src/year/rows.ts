@@ -68,6 +68,8 @@ interface Geometry {
   readonly repeats: boolean;
   /** How much of them is in view under the dates, and whether that is a whole year. */
   readonly view: number;
+  /** What twelve months take beyond that. */
+  readonly cut: number;
   readonly holdsYear: boolean;
   readonly places: string;
 }
@@ -179,7 +181,18 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
         return [year, { plan, read, heights }];
       }),
     );
-    return { room, start, years, home, repeats, view, holdsYear, places: String(++this._made) };
+    const cut = Math.max(0, sum(roomy.months) - view);
+    return {
+      room,
+      start,
+      years,
+      home,
+      repeats,
+      view,
+      cut,
+      holdsYear,
+      places: String(++this._made),
+    };
   }
 
   /** How tall a month is. */
@@ -224,6 +237,11 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
       places,
     });
     return geometry;
+  }
+
+  /** What twelve months take beyond their room, in pixels. */
+  get cut(): number {
+    return this._geometry?.cut ?? 0;
   }
 
   /** What the months were last drawn in, which other forms of the year go by first. */

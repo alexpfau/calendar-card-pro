@@ -2435,6 +2435,7 @@ class CalendarCardPro extends LitElement {
       yearName: () => Localize.getTranslations(this.effectiveLanguage).viewYear,
       yearNameOf: (first) => this._year.yearNameOf(first),
       yearDrawsAgain: () => this._year.yearDrawsAgain,
+      yearSize: () => this._year.yearSize,
       yearLoadsDates: () => this._year.yearLoadsDates,
       yearFromMonth: (first) => this._year.yearFromMonth(first),
       playStep: (into, at, stood) => this._swipe.playStep(into, at, stood),
@@ -9243,6 +9244,8 @@ class CalendarCardPro extends LitElement {
 
   /** The declarations a view writes for the card's own height. */
   private _cardSize(view: Types.EffectiveView): Record<string, string> {
+    const visited = view === 'month' && this._visit.monthSize(this._month.keepsHeight === 'screen');
+    if (visited) return visited;
     const panelHeight =
       view === 'list'
         ? (this._daysRun?.ownHeight ?? this._listColumns?.ownHeight)

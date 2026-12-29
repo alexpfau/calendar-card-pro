@@ -98,6 +98,15 @@ describe('a Planner that scrolls', () => {
     expect(inView(40)).toEqual([1, 'Dec 2026', 'Dec 2026']);
   });
 
+  it('says how much taller twelve of them are than their room', () => {
+    const cut = (room: number | null) => {
+      const { rows } = rowsIn(room);
+      void rows.inView;
+      return rows.cut;
+    };
+    expect([null, 1400, 24 + 12 * 62, 24 + 12 * 62 - 1, 619].map(cut)).toEqual([0, 0, 0, 1, 149]);
+  });
+
   it('counts the months in view by what each holds', () => {
     const { rows } = rowsIn(619, { 0: { 0: 4, 1: 2 } });
     expect(shown(rows)).toEqual([8, 'Dec 2026', 'Jul 2027']);

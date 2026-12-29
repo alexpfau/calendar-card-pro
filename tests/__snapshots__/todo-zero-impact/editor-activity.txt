@@ -59,6 +59,7 @@ activity 7: todos: policy and lock
     "#4 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#5 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#6 setTimeout(60000) by scheduleRetry @ src/utils/entity-colors.ts",
+    "clearTimeout(unknown) by CalendarCardProEditor._stopPhone @ src/utils/media.ts",
     "clearTimeout(#6) by clearRetry @ src/utils/entity-colors.ts",
     "clearTimeout(#2) by CalendarCardProEditor._finishWarmUp @ src/rendering/editor/element.ts"
   ],
@@ -160,6 +161,7 @@ activity 7: todos: policy and lock
     "ResizeObserver #0 disconnect by CalendarCardProEditor.disconnectedCallback @ src/rendering/editor/element.ts"
   ],
   "listeners": [
+    "window add resize by onPhoneChange @ src/utils/media.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
@@ -180,7 +182,8 @@ activity 7: todos: policy and lock
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
-    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts"
+    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
+    "window remove resize by CalendarCardProEditor._stopPhone @ src/utils/media.ts"
   ],
   "storage": [
     "removeItem calendar-card-pro-editor-essentials-only",
@@ -243,6 +246,7 @@ activity 7: todos: policy and lock
     "#4 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#5 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#6 setTimeout(60000) by scheduleRetry @ src/utils/entity-colors.ts",
+    "clearTimeout(unknown) by CalendarCardProEditor._stopPhone @ src/utils/media.ts",
     "clearTimeout(#6) by clearRetry @ src/utils/entity-colors.ts",
     "clearTimeout(#2) by CalendarCardProEditor._finishWarmUp @ src/rendering/editor/element.ts"
   ],
@@ -344,6 +348,7 @@ activity 7: todos: policy and lock
     "ResizeObserver #0 disconnect by CalendarCardProEditor.disconnectedCallback @ src/rendering/editor/element.ts"
   ],
   "listeners": [
+    "window add resize by onPhoneChange @ src/utils/media.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
@@ -364,7 +369,8 @@ activity 7: todos: policy and lock
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
-    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts"
+    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
+    "window remove resize by CalendarCardProEditor._stopPhone @ src/utils/media.ts"
   ],
   "storage": [
     "removeItem calendar-card-pro-editor-essentials-only",
@@ -427,6 +433,7 @@ activity 7: todos: policy and lock
     "#4 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#5 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#6 setTimeout(60000) by scheduleRetry @ src/utils/entity-colors.ts",
+    "clearTimeout(unknown) by CalendarCardProEditor._stopPhone @ src/utils/media.ts",
     "clearTimeout(#6) by clearRetry @ src/utils/entity-colors.ts",
     "clearTimeout(#2) by CalendarCardProEditor._finishWarmUp @ src/rendering/editor/element.ts"
   ],
@@ -528,6 +535,7 @@ activity 7: todos: policy and lock
     "ResizeObserver #0 disconnect by CalendarCardProEditor.disconnectedCallback @ src/rendering/editor/element.ts"
   ],
   "listeners": [
+    "window add resize by onPhoneChange @ src/utils/media.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
@@ -548,7 +556,8 @@ activity 7: todos: policy and lock
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
-    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts"
+    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
+    "window remove resize by CalendarCardProEditor._stopPhone @ src/utils/media.ts"
   ],
   "storage": [
     "removeItem calendar-card-pro-editor-essentials-only",
@@ -611,6 +620,7 @@ activity 7: todos: policy and lock
     "#4 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#5 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#6 setTimeout(60000) by scheduleRetry @ src/utils/entity-colors.ts",
+    "clearTimeout(unknown) by CalendarCardProEditor._stopPhone @ src/utils/media.ts",
     "clearTimeout(#6) by clearRetry @ src/utils/entity-colors.ts",
     "clearTimeout(#2) by CalendarCardProEditor._finishWarmUp @ src/rendering/editor/element.ts"
   ],
@@ -712,6 +722,7 @@ activity 7: todos: policy and lock
     "ResizeObserver #0 disconnect by CalendarCardProEditor.disconnectedCallback @ src/rendering/editor/element.ts"
   ],
   "listeners": [
+    "window add resize by onPhoneChange @ src/utils/media.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
@@ -732,7 +743,8 @@ activity 7: todos: policy and lock
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
-    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts"
+    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
+    "window remove resize by CalendarCardProEditor._stopPhone @ src/utils/media.ts"
   ],
   "storage": [
     "removeItem calendar-card-pro-editor-essentials-only",
@@ -795,6 +807,7 @@ activity 7: todos: policy and lock
     "#4 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#5 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#6 setTimeout(60000) by scheduleRetry @ src/utils/entity-colors.ts",
+    "clearTimeout(unknown) by CalendarCardProEditor._stopPhone @ src/utils/media.ts",
     "clearTimeout(#6) by clearRetry @ src/utils/entity-colors.ts",
     "clearTimeout(#2) by CalendarCardProEditor._finishWarmUp @ src/rendering/editor/element.ts"
   ],
@@ -896,6 +909,7 @@ activity 7: todos: policy and lock
     "ResizeObserver #0 disconnect by CalendarCardProEditor.disconnectedCallback @ src/rendering/editor/element.ts"
   ],
   "listeners": [
+    "window add resize by onPhoneChange @ src/utils/media.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
@@ -916,7 +930,8 @@ activity 7: todos: policy and lock
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
-    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts"
+    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
+    "window remove resize by CalendarCardProEditor._stopPhone @ src/utils/media.ts"
   ],
   "storage": [
     "removeItem calendar-card-pro-editor-essentials-only",
@@ -979,6 +994,7 @@ activity 7: todos: policy and lock
     "#4 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#5 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#6 setTimeout(60000) by scheduleRetry @ src/utils/entity-colors.ts",
+    "clearTimeout(unknown) by CalendarCardProEditor._stopPhone @ src/utils/media.ts",
     "clearTimeout(#6) by clearRetry @ src/utils/entity-colors.ts",
     "clearTimeout(#2) by CalendarCardProEditor._finishWarmUp @ src/rendering/editor/element.ts"
   ],
@@ -1080,6 +1096,7 @@ activity 7: todos: policy and lock
     "ResizeObserver #0 disconnect by CalendarCardProEditor.disconnectedCallback @ src/rendering/editor/element.ts"
   ],
   "listeners": [
+    "window add resize by onPhoneChange @ src/utils/media.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
@@ -1100,7 +1117,8 @@ activity 7: todos: policy and lock
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
-    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts"
+    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
+    "window remove resize by CalendarCardProEditor._stopPhone @ src/utils/media.ts"
   ],
   "storage": [
     "removeItem calendar-card-pro-editor-essentials-only",
@@ -1163,6 +1181,7 @@ activity 7: todos: policy and lock
     "#4 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#5 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#6 setTimeout(60000) by scheduleRetry @ src/utils/entity-colors.ts",
+    "clearTimeout(unknown) by CalendarCardProEditor._stopPhone @ src/utils/media.ts",
     "clearTimeout(#6) by clearRetry @ src/utils/entity-colors.ts",
     "clearTimeout(#2) by CalendarCardProEditor._finishWarmUp @ src/rendering/editor/element.ts"
   ],
@@ -1264,6 +1283,7 @@ activity 7: todos: policy and lock
     "ResizeObserver #0 disconnect by CalendarCardProEditor.disconnectedCallback @ src/rendering/editor/element.ts"
   ],
   "listeners": [
+    "window add resize by onPhoneChange @ src/utils/media.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
@@ -1284,7 +1304,8 @@ activity 7: todos: policy and lock
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
-    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts"
+    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
+    "window remove resize by CalendarCardProEditor._stopPhone @ src/utils/media.ts"
   ],
   "storage": [
     "removeItem calendar-card-pro-editor-essentials-only",
