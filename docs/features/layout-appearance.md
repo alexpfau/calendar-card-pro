@@ -64,7 +64,7 @@ grid_options:
 ::: details More About Cards Without a Height
 
 - **A phone** is a screen less than 600 pixels on its shorter side, held upright or on its side, or a window less than
-  600 pixels wide. A narrow card on a tablet is on no phone.
+  600 pixels wide. A narrow card on a tablet is on no phone. A folding phone counts by the screen you have open.
 - **A list that unfolds** is as tall as what it shows, before and after.
 - **A height or a maximum of your own** goes before all this, when it is one for the layout the card opens in.
 - **Cards from before v8** stay as tall as they were. The upgrade says `card_height: auto` for them.
