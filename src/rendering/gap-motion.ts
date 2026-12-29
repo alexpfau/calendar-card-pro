@@ -1,7 +1,7 @@
 /**
- * Opens a day out of a month, and a month out of the year, like a gap. For a day: the weeks before its own leave upward, those after it
- * downward with the list under them, and its own week goes to where the week over the day stands
- * (`week-row.ts`), which takes its place. The way back closes the gap.
+ * Opens a day out of a month, and a month out of the year, like a gap. For a day, the weeks before its
+ * own leave upward, those after it downward with the list under them, and its own week goes to where
+ * the week over the day stands (`week-row.ts`), which takes its place. The way back closes the gap.
  *
  * What moves is copies, in as few groups as there are ways to go, over a view that is out of sight
  * until they are done. On the way in they are made and under way before the card works out the day, on
@@ -12,9 +12,9 @@
  * The copies stand in a root of their own with the card's stylesheets, so nothing the card looks for in
  * itself finds them, no id is there twice, and neither a press, focus nor a screen reader gets to them.
  *
- * The year comes apart the same way around the month pressed, whose months stand in rows or side by side.
- * It takes a slow device several times as long to draw as a month, so its copies are kept for the way
- * back, where they close at once, and the year drawn meanwhile takes their place.
+ * The year comes apart the same way around the month pressed, whose months stand in rows or side by
+ * side. It takes several times as long to draw as a month, so its copies are kept for the way back,
+ * where they close at once, and the year drawn meanwhile takes their place.
  */
 
 import * as Activation from './activation';
@@ -643,8 +643,8 @@ export class GapMotion {
       port,
       low: port,
       side: null,
-      up: sideways ? port.left - box.right : port.top - box.top,
-      down: sideways ? port.right - box.left : port.bottom - box.bottom,
+      up: sideways ? port.left - box.left : port.top - box.top,
+      down: sideways ? port.right - box.right : port.bottom - box.bottom,
       sideways,
     };
   }

@@ -903,6 +903,12 @@ state on the card and nowhere else.
   `SwipeController` owns the gap as it owns every motion of the days, one at a time: whatever begins next, a
   page, a view, another step, another configuration or the card leaving, ends it at once with every copy. Where the card
   never draws what it leads to, it ends by itself (`GAP_LOST`).
+- **A month out of the year** opens by the same gap: the months before the one pressed leave one way and those after it
+  the other, rows up and down in Planner and Dates, side by side in Month Columns, and the pressed one fades where it
+  stands. The year takes several times as long to draw as a month, so its copies are kept while the month is open and
+  close as soon as the way back is taken; the year is drawn under them and takes their place once both are done. They
+  are kept for that month at that size alone: after ‹ ›, at another width or where the year behind stands elsewhere, the
+  way back has the step above. `OpenedMonthController` lets go of them (`forgetGap`) once the month is over.
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on
