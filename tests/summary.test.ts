@@ -744,8 +744,6 @@ describe('a Summary’s days', () => {
     [ANNA, 'Piano', '2027-01-03T11:00', '2027-01-03T12:00'],
   ];
   const labels = (card: Card) => all(card, '.month-separator-label').map(words);
-  /** A height of its own, whose pages the arrows turn: a List as tall as its days leaves its first day bare. */
-  const SIZED = { card_height: '600px', scroll: 'off' };
   const named = (card: Card) =>
     all(card, '.summary-date.names-month').map((date) => words(date).toUpperCase());
 
@@ -771,73 +769,65 @@ describe('a Summary’s days', () => {
     expect(await drawn({}, theirs)).toEqual([false, '']);
   });
 
-  it('name a month where it begins, and the first day’s unless a heading does', async () => {
+  it('name a month where it begins, in gray with a hairline', async () => {
     vi.setSystemTime(new Date('2026-12-30T10:00:00Z'));
     const card = await mount({}, NEW_YEAR);
-    expect(labels(card)).toEqual(['Dec 2026', 'Jan 2027']);
+    expect(labels(card)).toEqual(['Jan 2027']);
     expect(all(card, '.summary-date').map(words)).toEqual(['Wed 30', 'Thu 31', 'Sat 2', 'Sun 3']);
-    // In gray, with a hairline beside each.
-    expect(all(card, '.month-separator-line')).toHaveLength(2);
+    expect(all(card, '.month-separator-line')).toHaveLength(1);
     expect(all(card, '.month-separator-label')[0].style.color).toBe('var(--secondary-text-color)');
-    const headed = await mount({ toolbar: { show: true, navigation: true } }, NEW_YEAR);
-    expect(labels(headed)).toEqual(['Jan 2027']);
-    expect(all(headed, '.month-separator')[0].nextElementSibling!.textContent).toContain('Brunch');
+    expect(all(card, '.month-separator')[0].nextElementSibling!.textContent).toContain('Brunch');
   });
 
-  describe.each(['list', 'column_list'])('in %s, with no month in the dates', (mode) => {
-    beforeEach(() => void vi.setSystemTime(new Date('2026-12-30T10:00:00Z')));
-    const over = async (config: Record<string, unknown>) =>
-      labels(await mount({ show_month: false, agenda: { mode }, ...config }, NEW_YEAR));
-    const BOTH = ['Dec 2026', 'Jan 2027'];
-    const NEXT = ['Jan 2027'];
-
-    it('leave the first month unnamed where the card is as tall as its days', async () => {
-      expect(await over({})).toEqual(NEXT);
-      expect(await over(SIZED)).toEqual(BOTH);
-      // Nobody gave this one a height.
-      expect(await over({ card_height: undefined, scroll: 'off' })).toEqual(BOTH);
-      // A rule has its name all the same, and under a toolbar nothing changes.
-      expect(await over({ month_separator_width: '1px' })).toEqual(BOTH);
-      const toolbar = { show: true, navigation: true };
-      expect(await over({ toolbar })).toEqual(NEXT);
-      expect(await over({ ...SIZED, toolbar })).toEqual(NEXT);
-    });
-
-    it('name it where another line sets the height, which a name more doesn’t change', async () => {
-      expect(await over({ height: '520px' })).toEqual(BOTH);
-      expect(await over({ card_height: undefined, height: '520px' })).toEqual(BOTH);
-      const compact = { compact_card_height: '580px', compact_days_to_show: 6 };
-      expect(await over(compact)).toEqual(BOTH);
-      // With a cap it is as tall as its days still.
-      expect(await over({ card_max_height: '900px' })).toEqual(NEXT);
-    });
-
-    it('do so with a cap alone, on a phone as on a wide screen', async () => {
-      const cap = { card_height: undefined, card_max_height: '900px' };
-      expect(await over(cap)).toEqual(NEXT);
-      vi.stubGlobal('innerWidth', 390);
-      try {
-        expect(await over(cap)).toEqual(NEXT);
-        expect(await over({ card_height: undefined, scroll: 'off' })).toEqual(BOTH);
-      } finally {
-        vi.unstubAllGlobals();
-      }
-    });
-  });
-
-  it('name the first month of a Summary as tall as its days, which nothing else says', async () => {
-    vi.setSystemTime(new Date('2026-12-30T10:00:00Z'));
-    const over = async (config: Record<string, unknown>) =>
-      labels(await mount({ agenda: { mode: 'summary' }, ...config }, NEW_YEAR));
-    const BOTH = ['Dec 2026', 'Jan 2027'];
-    const cap = { card_height: undefined, card_max_height: '900px' };
-    for (const config of [{}, cap, SIZED, { show_month: false }]) {
-      expect(await over(config)).toEqual(BOTH);
+  it('begin with the first of the next five at the very top, on a card without a toolbar', async () => {
+    vi.setSystemTime(new Date('2026-12-14T10:00:00Z'));
+    const five = [14, 15, 16, 17, 18].map((day): Entry => [
+      ANNA,
+      'Gym',
+      `2026-12-${day}T18:00`,
+      `2026-12-${day}T19:00`,
+    ]);
+    const card = await mount({ days_to_show: 5 }, five);
+    const days = all(card, '.summary-day');
+    expect(days).toHaveLength(5);
+    expect(labels(card)).toEqual([]);
+    expect(all(card, '.month-separator, .week-separator, .separator')).toEqual([]);
+    // Nothing is drawn over it.
+    for (let each: Element = days[0]; !each.matches('.content-container');) {
+      expect(each.previousElementSibling).toBeNull();
+      each = each.parentElement!;
     }
-    // Its dates or the toolbar's heading may say it.
-    expect(await over({ agenda: { mode: 'summary', show_month: true } })).toEqual(['Jan 2027']);
-    expect(await over({ toolbar: { show: true, navigation: true } })).toEqual(['Jan 2027']);
   });
+
+  it.each(['list', 'column_list', 'summary'])(
+    'leave the current month unnamed over the first one, whatever the card is like: %s',
+    async (mode) => {
+      vi.setSystemTime(new Date('2026-12-30T10:00:00Z'));
+      const over = async (config: Record<string, unknown>, days = NEW_YEAR) =>
+        labels(await mount({ show_month: false, agenda: { mode }, ...config }, days));
+      const toolbar = { show: true, navigation: true };
+      for (const config of [
+        {},
+        { card_height: '600px', scroll: 'off' },
+        { card_height: undefined, scroll: 'off' },
+        { height: '520px' },
+        { card_max_height: '900px' },
+        { month_separator_width: '2px' },
+        { show_month: true },
+        { toolbar },
+      ]) {
+        expect(await over(config), JSON.stringify(config)).toEqual(['Jan 2027']);
+      }
+      // With nothing left of December the first is January's, which is not the current month.
+      const later = NEW_YEAR.slice(2);
+      expect(await over({}, later)).toEqual(['Jan 2027']);
+      expect(await over({ start_date: '2027-01-02' })).toEqual(['Jan 2027']);
+      // Unless its date says so.
+      expect(await over({ show_month: true, agenda: { mode, show_month: true } }, later)).toEqual(
+        [],
+      );
+    },
+  );
 
   it.each(['list', 'column_list', 'summary'])(
     'have a week’s line beside the month’s name where both begin, and the month’s hairline elsewhere: %s',
@@ -888,13 +878,6 @@ describe('a Summary’s days', () => {
       expect(await rules({ ...week, month_separator_label: false })).toHaveLength(3);
     },
   );
-
-  it('leave the first day alone in a List whose dates have the month, for all its hairline', async () => {
-    vi.setSystemTime(new Date('2026-12-30T10:00:00Z'));
-    expect(labels(await mount({ ...SIZED, agenda: { mode: 'list' } }, NEW_YEAR))).toEqual([
-      'Jan 2027',
-    ]);
-  });
 
   it('leave a small List of before v8 as tall as it was, once it was saved in the editor too', async () => {
     vi.setSystemTime(new Date('2026-12-30T10:00:00Z'));
@@ -975,9 +958,9 @@ describe('a Summary’s days', () => {
   });
 
   it.each<[string, Record<string, unknown>, string[]]>([
-    ['', {}, ['Jan 2026', 'Jan 2027']],
+    ['', {}, ['Jan 2027']],
     ['latest first', { event_order: 'latest_first' }, ['Jan 2027', 'Jan 2026']],
-    ['page by page in a set height', { summary: { scroll: 'off' } }, ['Jan 2026', 'Jan 2027']],
+    ['page by page in a set height', { summary: { scroll: 'off' } }, ['Jan 2027']],
   ])('name the same month of the next year %s', async (_, agenda, expected) => {
     vi.setSystemTime(new Date('2026-01-30T08:00:00Z'));
     const days: Entry[] = [
@@ -1003,7 +986,7 @@ describe('a Summary’s days', () => {
       },
       days,
     );
-    expect(labels(list)).toEqual(['Jan 2026']);
+    expect(labels(list)).toEqual([]);
   });
 
   it('keep room before every number for what marks today', async () => {
@@ -1045,7 +1028,10 @@ describe('a Summary’s days', () => {
     ['rules', {}, ['.separator', '.month-separator']],
     ['rules and a week’s number', { show_week_numbers: 'iso' }, ['.separator', '.week-row-table']],
   ])('begin where their %s do, with the date above their items', async (_, weeks, lines) => {
-    const card = await mount({ ...EVERY, day_separator_width: '1px', ...weeks });
+    // From another month, so that the first day has its month's name.
+    vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
+    const from = { start_date: '2026-12-09', day_separator_width: '1px' };
+    const card = await mount({ ...EVERY, ...from, ...weeks });
     const START = /^(?:margin|padding)-inline(?:-start)?$/;
     const insets = declarations(cardStyles.cssText).filter(({ property }) => START.test(property));
     await resize(card, 160);

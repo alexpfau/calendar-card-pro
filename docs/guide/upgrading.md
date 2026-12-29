@@ -112,7 +112,7 @@ Days open with a press now, which did nothing on most cards before.
 
 Both keep their look but for the names of months, long events, low cards, lanes and dates at the top of a List's days. Columns are called Day Cards now.
 
-- **A List names each month** over its first day, "Jan 2027" in gray with a thin line. If your card sets `month_separator_width`,
+- **A List names each month** where it begins, "Jan 2027" in gray with a thin line, but not the current one at the top. If your card sets `month_separator_width`,
   nothing changes: a line stays without a name, and with `0px` a month stays unmarked. The colors your line had are
   written into the card, as v8's own are quieter. `agenda → month_separator_label: false`
   takes the names away. Day Cards have none.

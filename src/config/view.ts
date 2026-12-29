@@ -1722,9 +1722,9 @@ export function summaryLines(config: Types.Config): Types.SummaryLines | undefin
 }
 
 /**
- * Whether nobody wrote a width for the line beside a month's name, so that a week's line goes before it,
- * and the first day has the name only where nothing else says the month. A card of before v8 with a line
- * of 1px in the divider's color looks the same and keeps both as they were, so no look at the values tells.
+ * Whether nobody wrote a width for the line beside a month's name, so that a week's line goes before it.
+ * A card of before v8 with a line of 1px in the divider's color looks the same and keeps its own line
+ * there, so no look at the values tells.
  *
  * @param config - Configuration, resolved or as `config/v8/runtime.ts` hands it on
  * @returns `true` where it is
