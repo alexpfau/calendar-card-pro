@@ -150,6 +150,8 @@ their own, such as "2 of 4", and a press lists them:
   says so. With lanes off, everything is there.
 - **Two lanes always stay,** and Others counts as one. If somebody's calendars leave the card, the next in Others gets a lane
   back.
+- **Lanes grayed out for want of room?** Separate Lanes is there all the same: uncheck somebody until they fit, then turn
+  **Lanes** on.
 
 The choice counts on this device, for every layout and at full size. To have somebody start in Others on every device, write
 [`lane: others`](/features/lanes#a-lane-for-everybody-else).

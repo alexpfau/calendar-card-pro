@@ -426,7 +426,7 @@ describe('a tap in a list’s own slice of Grid', () => {
   const X = { [ANNA]: 75 + SECOND, [BEN]: 125 + SECOND, Household: 175 + SECOND };
 
   async function grid(at: Home, config: Record<string, unknown> = {}, rtl = false) {
-    const card = await mount({ ...CARD, view: 'grid', ...config }, at);
+    const card = await mount({ ...CARD, view: 'grid', scroll: 'off', ...config }, at);
     const bodies = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.grid-day-body')];
     for (const [index, body] of bodies.entries()) {
       const rect = { left: 50 + index * 150, top: 80, width: 150, height: 900 };
@@ -846,7 +846,7 @@ describe('the list a lane’s press adds to', () => {
 describe.each([
   ['list', { view: 'agenda', agenda: { mode: 'list' } }],
   ['column', { view: 'agenda', agenda: { mode: 'day_cards' } }],
-  ['grid', { view: 'time_grid', time_grid: { mode: 'days' } }],
+  ['grid', { view: 'time_grid', scroll: 'off', time_grid: { mode: 'days' } }],
 ] as const)('a lane whose only calendar the viewer may not see, in %s', (view, layout) => {
   /** Anna holds a list in Ben's lane, whose calendar the other user sees alone. */
   const card = (anna: object, more: object[] = []) => ({

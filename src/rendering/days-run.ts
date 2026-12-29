@@ -32,6 +32,7 @@ import { FOCUSABLE, veil } from './veil';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
+import { afterPaint } from '../utils/after-paint';
 import { addDays, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
 import { PANEL_HEIGHT } from '../utils/events-room';
 import * as Helpers from '../utils/helpers';
@@ -192,30 +193,6 @@ const offsetIn = (each: Element, box: Element): number => {
   const [one, other] = [each, box].map((element) => element.getBoundingClientRect().top);
   return (one - other) / drawnScale(box as HTMLElement) + box.scrollTop;
 };
-
-/** How long after its first frame a card draws the days beside those in view, in milliseconds. */
-const REST_FOLLOWS = 30;
-
-/** The same where a browser draws no frame, as in a tab behind another one. */
-const NO_FRAME = 250;
-
-/**
- * Does something once what was just drawn is on the screen.
- *
- * @param then - What
- * @returns Has it left undone
- */
-function afterPaint(then: () => void): () => void {
-  let timer = setTimeout(then, NO_FRAME);
-  const frame = requestAnimationFrame(() => {
-    clearTimeout(timer);
-    timer = setTimeout(then, REST_FOLLOWS);
-  });
-  return () => {
-    cancelAnimationFrame(frame);
-    clearTimeout(timer);
-  };
-}
 
 /** The last day of a month, `YYYY-MM`. */
 const lastOf = (month: string): Date => {

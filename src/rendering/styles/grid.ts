@@ -1063,6 +1063,131 @@ export const gridStyles: CSSResult = css`
     min-width: 0;
   }
 
+  /* What of a day lies past the hours in view, counted at either end of them: over the events and
+     both now lines, under the rows pinned above. The layer is the day's, so where the hours scroll
+     each count stays at its end of what is seen of the day. */
+  /* While the dates over a new grid's hours are measured (_sizeHours). */
+  .grid-container[data-unlaid] > :is(.grid-axis, .grid-day-body) {
+    display: none;
+  }
+
+  .grid-past {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: calc(100% * var(--lane, 0) / var(--lanes, 1));
+    width: calc(100% / var(--lanes, 1));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .grid-past-mark {
+    position: sticky;
+    top: calc(var(--calendar-card-pinned-head-height, 0px) + 4px);
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    max-width: calc(100% - 4px);
+    margin: 4px 2px;
+    padding: 0;
+    padding-inline: 4px 7px;
+    border: none;
+    border-radius: 9px;
+    background: var(--secondary-background-color, #e8eaed);
+    color: var(--primary-text-color);
+    box-shadow: 0 0 0 1px var(--calendar-card-background-color, var(--card-background-color));
+    font: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 18px;
+    white-space: nowrap;
+    cursor: pointer;
+    pointer-events: auto;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (hover: hover) {
+    .grid-past-mark:hover {
+      background-image: linear-gradient(
+        var(--calendar-card-wash-hover),
+        var(--calendar-card-wash-hover)
+      );
+    }
+  }
+
+  .grid-past-mark:active {
+    background-image: linear-gradient(
+      var(--calendar-card-wash-pressed),
+      var(--calendar-card-wash-pressed)
+    );
+  }
+
+  .grid-past-mark[hidden] {
+    display: none;
+  }
+
+  .grid-past-mark[data-end='after'] {
+    top: auto;
+    bottom: 4px;
+    margin-top: auto;
+  }
+
+  /* Clear of the fade at the foot of the hours. */
+  .whole-day .grid-past-mark[data-end='after'] {
+    bottom: 14px;
+  }
+
+  .grid-past-mark[data-beside] {
+    align-self: flex-end;
+  }
+
+  /* A finger's reach around it. */
+  .grid-past-mark::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+  }
+
+  .grid-past-mark > svg {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    fill: currentColor;
+  }
+
+  .grid-past-mark:focus {
+    outline: none;
+  }
+
+  .grid-past-mark:focus-visible {
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    outline-offset: 1px;
+  }
+
+  /* An event that began before the hours in view keeps its words at the top of what is seen of it
+     (grid-past.ts), as many lines as fit there. Its block clips without being a scroller of its own,
+     which the words would stick to instead; where a browser can't, they scroll away as they are. */
+  @supports (overflow: clip) and (contain-intrinsic-size: 1px) {
+    .whole-day .grid-event[data-grid-cut],
+    .whole-day .grid-event[data-grid-cut] > .grid-event-disclosure {
+      overflow: clip;
+    }
+
+    .whole-day .grid-event[data-grid-cut] > .grid-event-disclosure > .event-content {
+      position: sticky;
+      top: calc(var(--calendar-card-pinned-head-height, 0px) + 2px);
+      flex: none;
+      height: auto;
+      overflow: clip;
+    }
+
+    .whole-day .grid-event[data-grid-cut] > .grid-event-disclosure > .event-content > * {
+      flex-shrink: 0;
+    }
+  }
+
   /* The blocks' own layer, exactly the size of the day body. It exists to be a size
      container: a raised block's backdrop repaints the hour rules, and has to size that copy
      to the band's height to land it on the real ones. 100cqh is that height, and a

@@ -88,6 +88,8 @@
   "openFullSize": "Ava täissuuruses",
   "openDay": "Ava päev",
   "moreEvents": "Veel +{count}",
+  "countEarlier": "{count} varem",
+  "countLater": "{count} hiljem",
   "eventCount": "{count} sündmust",
   "eventCountOne": "{count} sündmus",
   "dayEnded": "Lõppenud: {count}",

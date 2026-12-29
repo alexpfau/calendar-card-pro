@@ -161,8 +161,9 @@ describe('field ids', () => {
     // Without the height in one column, once Column List was a mode. Then whether a Summary scrolls on
     // (backlog item 1014). Then when Grid goes on to the next day, and its time (1029). Then three of
     // List's and Month's became one, for every layout (1022).
-    // Then Week Dates and Agenda's Weekend Shading (backlog item 1036).
-    expect(EVERY_FIELD.size).toBe(338);
+    // Then Week Dates and Agenda's Weekend Shading (backlog item 1036). Then Grid's own Outside These
+    // Hours (1051).
+    expect(EVERY_FIELD.size).toBe(339);
   });
 
   it('do not depend on the editor language', () => {

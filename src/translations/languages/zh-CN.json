@@ -80,6 +80,8 @@
   "openFullSize": "放大查看",
   "openDay": "打开当天",
   "moreEvents": "还有 {count} 项",
+  "countEarlier": "之前 {count} 项",
+  "countLater": "之后 {count} 项",
   "eventCount": "{count} 项活动",
   "eventCountOne": "{count} 项活动",
   "dayEnded": "{count} 项已结束",

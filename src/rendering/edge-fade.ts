@@ -68,6 +68,10 @@ export interface FadePins {
    * alone, as a day's date over its lanes.
    */
   readonly still?: number;
+  /** How long the fade under that is at most, where what lies there says itself that it goes on. */
+  readonly under?: number;
+  /** The same for the one at the foot. */
+  readonly over?: number;
   /** What stays at its foot, as a panel's buttons. */
   readonly bottom?: number;
   /** What stays at its inline start, as the hour axis or List's dates. */
@@ -444,8 +448,8 @@ class Region {
       longX,
       still: stays.still ?? 0,
       clearTop: stays.clearTop ?? pin.top,
-      before: this._options.before,
-      after: this._options.after,
+      before: stays.under ?? this._options.before,
+      after: stays.over ?? this._options.after,
       cut: stays.cut ?? 0,
       cutEnd,
       lead: stays.lead ?? Infinity,
@@ -928,6 +932,20 @@ export function speakEdges(root: Node, language: () => string): void {
  */
 export function measureEdges(element: Element | null | undefined): void {
   if (element) regions.get(element)?.measure();
+}
+
+/**
+ * Writes the ground of what stays in place over the events area before it is scrolled, for one that is
+ * from its first picture on: everything in it inherits the color, and is styled once more where that
+ * comes after it is laid out.
+ *
+ * @param area - The events area
+ * @returns Writes it, once whoever asked has read what they need too
+ */
+export function groundFor(area: HTMLElement): () => void {
+  const card = area.closest('ha-card');
+  const color = card ? cardGround(card) : undefined;
+  return () => setSurfaceColor(area, GROUND, color);
 }
 
 /**

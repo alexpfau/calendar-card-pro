@@ -145,6 +145,25 @@ describe('the week over Grid’s own day', () => {
     expect(card.element._pages.pageRequested).toBeNull();
   });
 
+  it('leaves the date’s week number out over lanes, and only there', async () => {
+    const weeks = { show_week_numbers: 'iso', show_current_week_number: true };
+    const lanes = {
+      entities: [
+        { entity: 'calendar.anna', lane: 'Anna' },
+        { entity: 'calendar.ben', lane: 'Ben' },
+      ],
+      time_grid: { day: { lanes: true }, lanes: true },
+    };
+    const facts = (card: Card) =>
+      card.root.querySelectorAll('.grid-day-undated .day-facts .week-number').length;
+    const plain = await cardWithDays({ ...DAY, ...weeks });
+    expect(facts(plain)).toBe(1);
+    const laned = await cardWithDays({ ...DAY, ...weeks, ...lanes });
+    expect(laned.root.querySelector('.grid-lane-heads')).not.toBeNull();
+    expect(laned.root.querySelector('.grid-day-undated')).not.toBeNull();
+    expect(facts(laned)).toBe(0);
+  });
+
   it.each([
     ['days nobody can turn', { ...DAY, toolbar: { show: false } }],
     ['several days', { ...DAY, days_to_show: 3 }],

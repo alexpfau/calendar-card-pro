@@ -15,7 +15,6 @@ import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
-import * as GridUtils from '../utils/grid';
 import * as CascadeThreshold from '../utils/grid-cascade-threshold';
 import {
   GRID_DETAIL_ROWS,
@@ -65,6 +64,9 @@ export interface GridHost {
   config(): Types.Config;
   /** Whether a day opened inside the card is drawn, a grid of its own over the layout's. */
   drawsDay(): boolean;
+  /** Before events are fitted to their blocks, and once they are. */
+  fitting(blocks: ReadonlyArray<HTMLElement>): void;
+  fitted(): void;
   effectiveConfig(): Types.Config;
   effectiveView(): Types.EffectiveView;
   /** The card itself. */
@@ -354,10 +356,7 @@ export class GridController {
    * @param scale - The scale as measured
    */
   private _syncCascadeThreshold(scale: CascadeThreshold.CascadeScale | null): void {
-    const band = GridUtils.resolveBand(
-      ViewConfig.resolveTimeGridOption(this._host.effectiveConfig(), 'start_time'),
-      ViewConfig.resolveTimeGridOption(this._host.effectiveConfig(), 'end_time'),
-    );
+    const band = ViewConfig.gridHours(this._host.effectiveConfig()).drawn;
     const previous = this.cascadeThresholds;
     const next = CascadeThreshold.cascadeThresholdsMin(
       scale,
@@ -493,6 +492,7 @@ export class GridController {
           .renderRoot()
           .querySelectorAll<HTMLElement>('.grid-event:not(.grid-event-overflow)'),
     );
+    this._host.fitting(pending);
     const titles = pending
       .map(GridTitleFit.gridTitleTarget)
       .filter((target): target is GridTitleFit.GridTitleTarget => target !== null);
@@ -659,6 +659,7 @@ export class GridController {
       if (resumed.length) this._host.measureTitleScroll(resumed);
       this._host.titleMotion()?.refresh();
     } finally {
+      this._host.fitted();
       // Two frames: layout from the class toggle, then the RO notifications that follow it.
       if (this.gridDisclosureReleaseRaf !== null) {
         cancelAnimationFrame(this.gridDisclosureReleaseRaf);
@@ -798,8 +799,11 @@ export class GridController {
    * reflows the title/block nodes we *do* observe even when the final clip state matches.
    * `document.fonts` covers detail-row font loads; `updated()` re-applies after
    * config/theme edits as a backstop.
+   *
+   * @param remeasure - Whether what is drawn has changed
+   * @param added - Whether it only gained events, which are fitted alone
    */
-  syncGridDisclosureSafety(remeasure = true): void {
+  syncGridDisclosureSafety(remeasure = true, added = false): void {
     if (
       !this._host.isConnected() ||
       this._host.effectiveView() !== 'grid' ||
@@ -841,8 +845,12 @@ export class GridController {
       });
       this._watchGridDisclosureFonts();
     }
+    const fresh = added
+      ? [...blocks].filter((block) => !this.gridDisclosureTargets.has(block))
+      : [];
     this._observeGridDisclosureTargets(blocks);
-    this.scheduleGridDisclosureSafety();
+    for (const block of fresh) this.gridDisclosureDirty.add(block);
+    this.scheduleGridDisclosureSafety(!added);
   }
 
   /**

@@ -75,6 +75,8 @@
   "openFullSize": "Atidaryti visu dydžiu",
   "openDay": "Atidaryti dieną",
   "moreEvents": "Dar +{count}",
+  "countEarlier": "{count} anksčiau",
+  "countLater": "{count} vėliau",
   "eventCount": "Įvykių: {count}",
   "eventCountOne": "{count} įvykis",
   "dayEnded": "Baigėsi: {count}",

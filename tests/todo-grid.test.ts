@@ -242,6 +242,7 @@ async function mount(
     entities: [ANNA, BEN],
     todo_lists: [CHORES, SHOPPING],
     view: 'grid',
+    scroll: 'off',
     days_to_show: 7,
     todos: { sidebar: 'closed' },
     ...config,

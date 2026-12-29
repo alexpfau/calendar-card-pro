@@ -273,10 +273,7 @@ export function drawnIn(
   view: Types.EffectiveView,
 ): Types.EventsByDay[] {
   if (view !== 'grid') return days;
-  const band = Grid.resolveBand(
-    ViewConfig.resolveTimeGridOption(config, 'start_time'),
-    ViewConfig.resolveTimeGridOption(config, 'end_time'),
-  );
+  const band = ViewConfig.gridHours(config).drawn;
   return days.map((day) => ({
     ...day,
     events: day.events.filter((event) => {

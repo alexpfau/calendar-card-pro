@@ -692,7 +692,7 @@ describe('the keyboard’s focus on a page turned (backlog item 946)', () => {
   };
   const GRID = {
     view: 'time_grid',
-    time_grid: { mode: 'days', days: { ...COLUMNS, days_to_show: 7 } },
+    time_grid: { mode: 'days', scroll: 'off', days: { ...COLUMNS, days_to_show: 7 } },
   };
   /** Dec 21 without an event, where the page before has four on Dec 14. */
   const emptied = (card: Card) => {
@@ -960,7 +960,7 @@ describe('the way back', () => {
   });
 
   it('is kept from the browser, which would move the days on for the rows that stay over them', async () => {
-    const card = await mount();
+    const card = await mount({ time_grid: { scroll: 'off' } });
     const anchor = () => areaOf(card).style.getPropertyValue('overflow-anchor');
     scrollTo(card, 'Dec 14 c');
     await show(card, 'grid');
@@ -1099,7 +1099,7 @@ describe('the way back', () => {
   });
 
   it('keeps the day read where the days change under it, by no hand', async () => {
-    const card = await mount();
+    const card = await mount({ time_grid: { scroll: 'off' } });
     scrollTo(card, 'Dec 14 c');
     await show(card, 'grid');
     await vi.advanceTimersByTimeAsync(5000);
@@ -1173,7 +1173,7 @@ it('is nothing any more once home was pressed, though nothing was scrolled there
 });
 
 it('is the day open over the list, not the row behind it', async () => {
-  const card = await mount();
+  const card = await mount({ time_grid: { scroll: 'off' } });
   scrollTo(card, 'Dec 14 c');
   card._day.openDay(new Date('2026-12-10T00:00:00'), false);
   await settle([card]);

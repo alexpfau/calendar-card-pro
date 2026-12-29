@@ -121,6 +121,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     scope: 'card',
     queries: ['one day', 'day view', 'week view'],
   },
+  'time_grid.scroll.aliases': {
+    field: 'scroll',
+    scope: 'card',
+    queries: ['whole day', 'midnight', 'early events'],
+  },
   'time_grid.modes.aliases': {
     field: 'modes',
     scope: 'card',

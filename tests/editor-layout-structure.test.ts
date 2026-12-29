@@ -157,6 +157,7 @@ describe('Layout panel structure', () => {
       'Go to the Next Day',
       'First Hour',
       'Last Hour',
+      'Outside These Hours',
       'Grid Lines Every',
       'Height Per Hour',
       'Hour Label Width',
@@ -176,7 +177,6 @@ describe('Layout panel structure', () => {
       ...COMPACT,
       ...EVENTS_AREA,
       ...DENSITY,
-      ...SCROLL,
       ...LANES,
     ]);
     // Lanes on: how narrow one may be, and what List does once they no longer fit, which the

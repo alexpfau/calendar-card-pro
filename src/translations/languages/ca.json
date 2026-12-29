@@ -75,6 +75,8 @@
   "openFullSize": "Obre a mida completa",
   "openDay": "Obre el dia",
   "moreEvents": "+{count} més",
+  "countEarlier": "{count} abans",
+  "countLater": "{count} després",
   "eventCount": "{count} esdeveniments",
   "eventCountOne": "{count} esdeveniment",
   "dayEnded": "Acabats: {count}",

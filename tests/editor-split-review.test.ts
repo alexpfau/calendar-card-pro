@@ -203,9 +203,20 @@ describe("Split's review names what the card shows, under UTC", () => {
 
     // The denominators beside the verdict: a table that names nothing would agree trivially.
     expect({ cases: cases.length, named: named > cases.length * 5 }).toEqual({
-      cases: 2105,
+      cases: 2121,
       named: true,
     });
+    expect(found).toEqual([]);
+  });
+
+  it('names what a phone shows too, whose Grid keeps to its set hours', () => {
+    vi.stubGlobal('innerWidth', 390);
+    const grids = cases.filter((each) => each.view === 'grid');
+    const found = grids.flatMap((each) =>
+      disagreements(cardFirstDays(each, events), mirrorFirstDays(each, events)),
+    );
+    vi.unstubAllGlobals();
+    expect(grids.length).toBeGreaterThan(20);
     expect(found).toEqual([]);
   });
 

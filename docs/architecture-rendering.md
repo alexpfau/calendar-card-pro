@@ -537,8 +537,8 @@ layout engine.
   `LanesController.namedLanes` names the lanes under each date (`NamedLanes`, `renderNamedDay`),
   and hands each event and to-do what its lane's header shows, to leave out. A busy column's "+N more" has the band's last row to itself, so no bar over
   several days is cut for one (`layoutBand`). `GridRoom` (`rendering/grid-room.ts`) holds the band to a third of a
-  height that is given, for Grid and an opened day alike, though not under a hand moving an event. It also says where one day's hours open (`placeHours`), after
-  every update and once the rows over them are pinned. Until someone scrolls it goes on with the time; then it
+  height that is given, for Grid and an opened day alike, though not under a hand moving an event. It also says where the hours open (`placeHours`), after
+  every update and once the rows over them are pinned; then it
   keeps the minute at the area's top, so the hour stays though the band, the area or the page changes. One day's named lanes
   divide the all-day band as well (`bandLanes`): `layoutBand` and the to-dos' `planGridBand` take the
   lanes as their columns in place of the days, an event several lanes hold spans neighbors
@@ -864,6 +864,17 @@ state on the card and nowhere else.
   Saturday, has the page before it loaded further rather than turned to (`goToDay`, `loadThrough`), so
   the view behind is found as it was. The day drawn lags the one asked for until its events are
   in (`settleDay`), as a page does.
+- **The whole day in Grid.** On every card but a phone's, unless `scroll: off`, Grid draws midnight to midnight
+  (`ViewConfig.wholeDay`, `Config._gridWholeDay`). `ViewConfig.gridHours` alone says which hours are set and which are
+  drawn, so whatever draws, measures, finds or drops something agrees. An hour's size comes from the set hours: in a
+  given height the card measures it (`GridRoom.fitHours`, `--calendar-card-grid-hour`), leaving room for one row of
+  the band whatever is in it; without one, a negative margin takes the other hours out of what sizes the area. The first draw of
+  new days holds only events near the hours in view (`GridRoom.drawsFirst`), the rest right after it is painted. A new grid's
+  hours stay out of the first layout until its dates are measured (`_sizeHours`): every event inherits what comes of that, and
+  would be styled twice. `GridPast`
+  (`rendering/grid-past.ts`) counts what is out of view from the days' data, not from what is drawn, and keeps the title of an
+  event that began earlier in sight, both on scroll alone, without a render. To-dos due outside the set hours stay
+  counted in the band.
 - **Height.** A card that grows with its events keeps the height it had, at least what the all-day
   band and four hours need (`_growToLeast`) and at most the screen's (`_bringOnScreen`). A card a
   slot or `card_height` holds too low for a day (`hasRoomForDay`) opens the Day Panel instead. The band

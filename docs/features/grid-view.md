@@ -66,9 +66,28 @@ time_grid:
 | ------------------------ | ------ | ------- | ------------------------------------------------------ |
 | `time_grid → start_time` | string | `07:00` | First hour shown, as `HH:mm`                           |
 | `time_grid → end_time`   | string | `22:00` | Last hour shown; `24:00` for midnight at the day's end |
+| `time_grid → scroll`     | string | `auto`  | `auto` scrolls to the rest of the day, `off` doesn't   |
 
-An event partly outside these hours is cut there, with a dashed edge, and one entirely outside isn't drawn. An event
-that runs past midnight has a block on each day: "22:05 - 1:35 (+1)" on the first.
+A wide card opens on these hours, and the rest of the day is a scroll away, up to midnight and down to midnight. Where
+something lies out of view, a small count says so at the top or the foot of its day: "1 earlier", "2 later". Press it to
+go there.
+
+- **The hours stay where you put them** as you turn to other days. **Today** brings `start_time` back, and so does
+  [returning to the start](/features/header-toolbar#returning-to-the-start-by-itself).
+- **On a phone** the card shows these hours alone and your finger scrolls the page. The counts are there too, and a press
+  opens the day.
+- **An event that began earlier** keeps its title at the top while you see the rest of it.
+- **An event past midnight** has a block on each day: "22:05 - 1:35 (+1)" on the first.
+
+To show these hours alone on every card:
+
+```yaml
+time_grid:
+  scroll: 'off'
+```
+
+An event partly outside them is then cut there, with a dashed edge. In the visual editor this is **Outside These Hours**,
+on Grid's **How It Opens**.
 
 ::: warning A Bad Time Resets Both
 Quote the times. Where the card can't read one, or the end isn't after the start, both go back to their defaults.
@@ -145,8 +164,10 @@ card_height: 600px
 
 - **An hour is never lower than 24 pixels,** or your `hour_height` if that is less. Below that, the hours scroll, and the dates stay at the top.
 - **All-day events take a third of the room at most,** or two rows.
-- **One day opens where it is worth reading:** today an hour before now, moving on with the time, and any other day at
-  its first event. Once you scroll, the hours stay where you put them. Several days open at `start_time`.
+- **One day whose hours are much taller than the card** opens where it is worth reading: today an hour before now, moving
+  on with the time, and any other day at its first event. Any other card opens at `start_time`.
+- **All-day events never change how tall an hour is** on a card that scrolls through the day. There is room for one row of
+  them; with more, the last hour is a short scroll away.
 - **A low card keeps two hours in view.** Its dates then take one line, and a count beside each stands for its all-day
   events.
 
@@ -394,6 +415,7 @@ Take a timed event and move it to another time or day:
 - **To leave it where it was,** drag it off the card, well below the last hour, or over the [to-do sidebar](/features/todos#the-sidebar), and let go; the
   block is back in its place as you leave the days. Escape, a second finger, or letting go where it started changes nothing
   either. Just past the edge still counts.
+- **To reach an hour out of view,** hold the event at the top or the foot of the hours. They move on until midnight.
 - **If the hours move under your finger,** as when a new all-day event needs a row, the drag ends and nothing is saved. Drag the event again.
 - **An event changed elsewhere meanwhile** keeps what was changed there; only its time is moved. If its time was changed there too, or it is gone, it goes back and a message says so. So it does where its calendar doesn't answer within five seconds: nothing is saved, and you can try again.
 

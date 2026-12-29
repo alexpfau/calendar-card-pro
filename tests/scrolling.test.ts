@@ -16,7 +16,7 @@ import {
 } from '../src/config/v8/layouts';
 import { composeFullSize } from '../src/config/v8/overlay';
 import { toRuntime, yearOptions } from '../src/config/v8/runtime';
-import { scrollsOn } from '../src/config/view';
+import { resolveEffectiveConfig, scrollsOn, wholeDay } from '../src/config/view';
 
 const PLACES: ReadonlyArray<Place> = LAYOUT_NAMES.flatMap((layout) =>
   modesOf(layout).map((mode) => ({ layout, mode })),
@@ -40,13 +40,19 @@ const cardIn = ({ layout, mode }: Place, [card, all, own]: ReadonlyArray<unknown
 const goesOn = (card: Raw, place: Place): boolean =>
   place.layout === 'year'
     ? yearOptions(card, place.mode).scrolls
-    : scrollsOn(configure(toRuntime(card)).merged, viewOf(place)!);
+    : place.layout === 'time_grid'
+      ? wholeDay(resolveEffectiveConfig(configure(toRuntime(card)).merged, 'grid'), false)
+          ._gridWholeDay === true
+      : scrollsOn(configure(toRuntime(card)).merged, viewOf(place)!);
 
 describe('scroll', () => {
   const READERS = [
     'agenda.list',
     'agenda.column_list',
     'agenda.summary',
+    // Its hours, not its days.
+    'time_grid.day',
+    'time_grid.days',
     'month.weeks',
     'month.day_list',
     'year.planner',

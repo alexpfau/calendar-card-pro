@@ -54,7 +54,9 @@ const ROW = 23;
  *   then takes from them what it pushes them down by; else 900 px, whatever stands over them
  * @param room - How much of the events area is left under the hours, which the card is then higher by
  */
-function layOut(card: Card, fitted?: number, room?: number) {
+function layOut(card: Card, fitted?: number, room?: number, whole = false) {
+  // The whole day is 1,440 px, scrolled so that 07:00 is where the first set hour otherwise is.
+  const opened = whole ? 7 * 60 : 0;
   const root: ShadowRoot = card.shadowRoot;
   const area = root.querySelector('.content-container')!;
   const page = document.documentElement;
@@ -64,7 +66,9 @@ function layOut(card: Card, fitted?: number, room?: number) {
     if (this === card || this.localName === 'ha-card') {
       return new DOMRect(CARD.left, CARD.top - up, 320, 990 + (room ?? 0));
     }
-    if (room !== undefined && this === area) return new DOMRect(40, -up, 320, 980 + room);
+    if (this === area && (whole || room !== undefined)) {
+      return new DOMRect(40, -up, 320, 980 + (room ?? 0));
+    }
     const { classList } = this;
     if (classList.contains('grid-day-header')) {
       const header = [...root.querySelectorAll('.grid-day-header')].indexOf(this);
@@ -74,7 +78,7 @@ function layOut(card: Card, fitted?: number, room?: number) {
     const day = [...root.querySelectorAll('.grid-day-body')].indexOf(this);
     // A drawing's banner has a row of its own, which pushes the hours down.
     const row = root.querySelector('.grid-allday-band > .grid-new-event') ? ROW : 0;
-    const height = fitted === undefined ? 900 : fitted - row;
+    const height = whole ? 1440 : fitted === undefined ? 900 : fitted - row;
     return new DOMRect(50 + day * 100, 80 + row - up - area.scrollTop, 100, height);
   });
   return {
@@ -83,7 +87,7 @@ function layOut(card: Card, fitted?: number, room?: number) {
       document.dispatchEvent(new Event('scroll'));
     },
     hours: (to: number) => {
-      area.scrollTop = to;
+      area.scrollTop = opened + to;
       area.dispatchEvent(new Event('scroll'));
     },
     isOff: ([x, y]: Place, slip: number) =>
@@ -141,7 +145,13 @@ const RELEASES: Record<string, (was: Place) => Place> = {
 };
 
 /** A card to press on over and over, whose presses end in a note of what they would have done. */
-async function mount(kind: Press, fitted?: number, room?: number, config: object = {}) {
+async function mount(
+  kind: Press,
+  fitted?: number,
+  room?: number,
+  config: object = {},
+  whole = false,
+) {
   const card: Card = document.createElement('calendar-card-pro-dev');
   card.setConfig({
     entities: [ANNA],
@@ -150,6 +160,7 @@ async function mount(kind: Press, fitted?: number, room?: number, config: object
     view: 'grid',
     event_tap_action: { action: 'details' },
     day_tap_action: { action: 'add-event' },
+    scroll: whole ? 'auto' : 'off',
     ...config,
   });
   const events = kind === 'days drawn' ? [DENTIST, FAIR] : [DENTIST];
@@ -164,7 +175,7 @@ async function mount(kind: Press, fitted?: number, room?: number, config: object
   document.body.append(card);
   for (let turn = 0; turn < 3; turn++) await vi.advanceTimersByTimeAsync(0);
   await card.updateComplete;
-  const laid = layOut(card, fitted, room);
+  const laid = layOut(card, fitted, room, whole);
   let came: unknown[] = [];
   // Each writes or opens the times it is handed, which `grid-move.test.ts` and `grid-draw-add.test.ts`
   // follow to Home Assistant and the form.
@@ -253,18 +264,24 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const HOLDS: ReadonlyArray<readonly [Press, string]> = [
-  ['an event moved', 'mouse'],
-  ['an event moved', 'touch'],
-  ['an event drawn', 'mouse'],
-  ['days drawn', 'mouse'],
-];
+const HOLDS = (
+  [
+    ['an event moved', 'mouse'],
+    ['an event moved', 'touch'],
+    ['an event drawn', 'mouse'],
+    ['days drawn', 'mouse'],
+  ] as const
+).flatMap(([kind, pointer]) =>
+  ([false, true] as const).map(
+    (whole) => [kind, pointer, whole ? 'the whole day' : 'its hours', whole] as const,
+  ),
+);
 
 it.each(HOLDS)(
-  'comes to what was shown: %s, with a %s',
+  'comes to what was shown: %s, with a %s, where the grid draws %s',
   { timeout: 60_000 },
-  async (kind, pointerType) => {
-    const press = await mount(kind);
+  async (kind, pointerType, _name, whole) => {
+    const press = await mount(kind, undefined, undefined, {}, whole);
     const origin = [Date.parse(DENTIST.start.dateTime), Date.parse(DENTIST.end.dateTime)];
     const held = await press('resting where it went down', 'nothing scrolled', pointerType);
     const untouched = held.shown();

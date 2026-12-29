@@ -41,6 +41,7 @@ import {
   fullSizeSource,
 } from '../src/rendering/editor/full-size';
 import { toNested, toWorking } from '../src/rendering/editor/profiles';
+import { gridLeavesOut } from '../src/rendering/editor/quick-setup';
 import { overlayFormBlock, stripOverlayDefaults } from '../src/rendering/editor/value';
 import { SWITCHER_LAYOUTS } from '../src/rendering/editor/workspace';
 
@@ -1030,6 +1031,37 @@ describe('the preview on Full-Size Settings', () => {
     });
     const drawn = toRuntime(toNested(fullSizePreview(raw).config)) as unknown as Types.Config;
     expect(scrollsOn(smallMonthConfig(drawn), 'month')).toBe(runs);
+  });
+
+  it.each([
+    ['nothing, where neither stops', {}, {}, ['grid'], false],
+    [
+      'what the card’s Grid does',
+      { time_grid: { scroll: 'off' } },
+      { scroll: 'auto' },
+      ['grid'],
+      true,
+    ],
+    [
+      'nothing of a Grid the card doesn’t show',
+      { scroll: 'off' },
+      { scroll: 'auto' },
+      ['list'],
+      false,
+    ],
+    ['what full size’s Grid does', {}, { time_grid: { scroll: 'off' } }, ['list'], true],
+    ['that beside a card that goes on', {}, { time_grid: { scroll: 'off' } }, ['grid'], true],
+  ])('has Quick Setup say Grid leaves out %s', (_name, card, full, layouts, leavesOut) => {
+    const raw = toWorking({
+      ...migrate(LEAN),
+      ...card,
+      overlay: { view: 'time_grid', ...full },
+    });
+    const merged = (config: unknown) => ({ ...Config.DEFAULT_CONFIG, ...(config as Types.Config) });
+    const { view, config } = fullSizePreview(raw);
+    expect(gridLeavesOut({ config: merged(raw), layouts }, { view, config: merged(config) })).toBe(
+      leavesOut,
+    );
   });
 
   it('takes the opener’s lists and body, as the full-size card does', async () => {

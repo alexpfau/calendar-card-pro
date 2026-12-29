@@ -75,6 +75,8 @@
   "openFullSize": "Abrir em tamanho completo",
   "openDay": "Abrir o dia",
   "moreEvents": "+{count} a mais",
+  "countEarlier": "{count} antes",
+  "countLater": "{count} depois",
   "eventCount": "{count} eventos",
   "eventCountOne": "{count} evento",
   "dayEnded": "Terminados: {count}",

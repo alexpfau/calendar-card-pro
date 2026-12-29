@@ -117,6 +117,9 @@ const RULES = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selectors, body
 }));
 
 const INLINE_AXIS = { 'overflow-x': 'clip', 'overflow-y': 'visible' };
+/** A block whose words stay at the top of what is seen of it. */
+const CUT = '.whole-day .grid-event[data-grid-cut]';
+
 const COMPACT =
   ".grid-event:is([data-grid-title-fit='measuring'], [data-grid-title-fit='compact'], " +
   "[data-grid-title-fit='blank']) .summary > .event-title";
@@ -169,6 +172,17 @@ describe('a box that hides its overflow only as a backstop for a long word', () 
       // A list's scrolling lanes, cut where the last one ends (backlog item 427), in both axes,
       // as Safari on iOS shakes a sticky row under a box that clips one axis (backlog item 730).
       '.lane-matrix-scrolls': { overflow: 'clip' },
+      // The words of an event that began before the hours in view, cut after a whole line (backlog
+      // item 1051).
+      [`${CUT}, ${CUT} > .grid-event-disclosure`]: { overflow: 'clip' },
+      [`${CUT} > .grid-event-disclosure > .event-content`]: {
+        position: 'sticky',
+        top: 'calc(var(--calendar-card-pinned-head-height, 0px) + 2px)',
+        flex: 'none',
+        height: 'auto',
+        overflow: 'clip',
+      },
+      [`${CUT} > .grid-event-disclosure > .event-content > *`]: { 'flex-shrink': '0' },
     });
   });
 
@@ -183,6 +197,8 @@ describe('a box that hides its overflow only as a backstop for a long word', () 
         // Never hidden: that would make the scrolling lanes a scroll container, and the dates
         // that stay beside them would stick to it rather than to the events area.
         if (selector === '.lane-matrix-scrolls') continue;
+        // Cut both ways, and only while its words stick: the block hides its overflow without it.
+        if (selector.includes('[data-grid-cut]')) continue;
         // Declared on the selector itself, or on the bare class of the box it names, as grid's
         // compact title takes it from .event-title.
         const subject = selector.split(/[\s>]+/).pop()!;
@@ -395,6 +411,8 @@ const CONDITION_ROOM = 'var(--calendar-card-weather-condition-inline-room, 0px)'
  * none. A rule's own padding counts as room where the box has enough of it.
  */
 const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
+  [`${CUT}, ${CUT} > .grid-event-disclosure`]: 'the block itself, which cuts its words as before',
+  [`${CUT} > .grid-event-disclosure > .event-content`]: 'the block’s words, whose rows keep it',
   'ha-card': 'the card, whose padding keeps its rows off its edges',
   '.content-container': 'the scroller, whose rows keep their own padding',
   'ha-card.lanes-scroll .content-container':

@@ -292,12 +292,13 @@ export const PAGES: ReadonlyArray<PageDef> = [
         ],
       },
       {
-        // Grid's hours, after the days: an event outside them is not drawn, so they bound which
-        // events show as the dates do.
+        // Grid's hours, after the days, and whether the rest of the day is a scroll away: they bound
+        // which events show first, as the dates do.
         key: 'heading_hours',
         fields: [
           ['layout:time_grid.start_time', E],
           ['layout:time_grid.end_time', E],
+          ['layout:time_grid.scroll', A],
           ['layout:next_day_mode', A],
           ['layout:next_day_time', withMode('layout:next_day_mode')],
         ],

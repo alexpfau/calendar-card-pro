@@ -80,7 +80,7 @@ export interface ReadingPlaceHost {
   focusedInCard(): Element | null;
   /** The view drawn, and which of the modes that draw alike. */
   form(): string;
-  /** Where Grid places the hours of one day itself, whether somebody scrolled them; else null. */
+  /** Where Grid places its hours itself, whether somebody scrolled them; else null. */
   hours(): { readonly scrolled: boolean } | null;
   /** The layout and the mode shown, each of which keeps where it stood last. */
   layoutShown(): string;
@@ -644,6 +644,8 @@ export class ReadingPlace {
     if (!at) return false;
     if (hours || at.closest(LIST)) {
       if (!again) this._host.bringItem(at);
+      // Several days may have to be scrolled along to it as well.
+      if (!again && hours) this._reveal(at, false);
       return false;
     }
     if (grid || form.startsWith('month')) {
@@ -818,7 +820,8 @@ export class ReadingPlace {
     // Asked for since the last draw, which the days on screen don't show yet.
     if (this._anchors && !same(this._anchors, this._host.anchors())) return null;
     // The hours open further down by themselves, and go on with the time.
-    return this._host.hours()?.scrolled === false ? null : this._top(area);
+    const isOpened = this._host.hours()?.scrolled === false && Math.abs(area.scrollLeft) <= 1;
+    return isOpened ? null : this._top(area);
   }
 
   /**

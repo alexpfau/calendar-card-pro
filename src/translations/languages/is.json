@@ -75,6 +75,8 @@
   "openFullSize": "Opna í fullri stærð",
   "openDay": "Opna daginn",
   "moreEvents": "+{count} í viðbót",
+  "countEarlier": "{count} fyrr",
+  "countLater": "{count} síðar",
   "eventCount": "{count} viðburðir",
   "eventCountOne": "{count} viðburður",
   "dayEnded": "Lokið: {count}",
