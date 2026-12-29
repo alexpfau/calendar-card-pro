@@ -12964,13 +12964,15 @@ export class CalendarCardProEditor extends LitElement {
    *
    * @param profile - The profile
    * @param config - The configuration it is read in: the editor's, or one Move & Copy would write
+   * @param fallback - The name to use instead of the id when no other name applies
    * @returns The name
    */
   private _profileName(
     profile: Types.Profile,
     config: Record<string, unknown> = this._config as unknown as Record<string, unknown>,
+    fallback?: string,
   ): string {
-    return Profiles.nameOf(profile, config, this.hass ?? undefined);
+    return Profiles.nameOf(profile, config, this.hass ?? undefined, fallback);
   }
 
   /**
@@ -13429,17 +13431,21 @@ export class CalendarCardProEditor extends LitElement {
   @state() private _moveCopy?: MoveCopy.Flow;
 
   /**
-   * The profiles emptied by the last Move, with their names before they lost their sources.
+   * The profiles emptied by the last Move, with fallback names for those named by a source.
    */
-  @state() private _moveEmptied: ReadonlyArray<{ id: string; name: string }> = [];
+  @state() private _moveEmptied: ReadonlyArray<{ id: string; fallbackName?: string }> = [];
 
   private _namesBeforeMove(
     ids: ReadonlyArray<string>,
-    config: Record<string, unknown>,
+    before: Record<string, unknown>,
+    after: Record<string, unknown>,
   ): typeof this._moveEmptied {
     return ids.map((id) => {
-      const profile = Profiles.profileOf(config, id);
-      return { id, name: profile === undefined ? id : this._profileName(profile, config) };
+      const profile = Profiles.profileOf(before, id);
+      const empty = Profiles.profileOf(after, id);
+      const lostName =
+        profile !== undefined && empty !== undefined && this._profileName(empty, after, '') === '';
+      return { id, fallbackName: lostName ? this._profileName(profile, before) : undefined };
     });
   }
 
@@ -14291,7 +14297,7 @@ export class CalendarCardProEditor extends LitElement {
           current,
           this._mintEntryKey,
         );
-        emptied = this._namesBeforeMove(result.emptied, current.config);
+        emptied = this._namesBeforeMove(result.emptied, current.config, result.tree.config);
         return result.tree;
       }),
     );
@@ -14366,7 +14372,9 @@ export class CalendarCardProEditor extends LitElement {
       );
     });
     if (left.length === 0) return nothing;
-    return html`${left.map(({ id, name }) => {
+    return html`${left.map(({ id, fallbackName }) => {
+      const profile = Profiles.profileOf(this._rawConfig, id)!;
+      const name = this._profileName(profile, undefined, fallbackName);
       return html`<p class="people-note move-emptied" data-move-emptied=${id}>
         <span>${this._string(ctx, 'profiles.flow.emptied', { name })}</span>
         ${CalendarView.textButton(
@@ -14710,7 +14718,7 @@ export class CalendarCardProEditor extends LitElement {
         this._writeTree((tree) => {
           const result = SourceMove.place(tree, source, slot);
           if (result.emptied !== undefined) {
-            emptied = this._namesBeforeMove([result.emptied], tree.config);
+            emptied = this._namesBeforeMove([result.emptied], tree.config, result.tree.config);
           }
           return result.tree;
         }),
