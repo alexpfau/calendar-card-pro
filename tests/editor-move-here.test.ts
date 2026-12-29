@@ -176,6 +176,27 @@ describe('Move & Copy’s review', () => {
     await click(editor, '[data-focus="move-next"]');
   }
 
+  it('keeps the name of the calendar that named the profile before the move emptied it', async () => {
+    const [anna, ben] = CARD.profiles;
+    const editor = await mountEditor({
+      ...CARD,
+      profiles: [
+        { ...anna, calendars: [{ entity: 'calendar.anna', name: 'School' }], todo_lists: [] },
+        ben,
+      ],
+    });
+    await reviewAnnaToBen(editor);
+    await click(editor, '[data-focus="check:acknowledge"]');
+    await click(editor, '[data-focus="move-next"]');
+
+    expect($(editor, '[data-move-emptied="anna"] > span')?.textContent).toBe(
+      'School holds no calendars or lists now.',
+    );
+    expect($(editor, '[data-focus="move-emptied-remove:anna"]')?.textContent?.trim()).toBe(
+      'Remove School',
+    );
+  });
+
   it('lets a word badge use the comparison cell’s remaining space with or without an avatar', async () => {
     const [anna, ben] = CARD.profiles;
     const editor = await mountEditor({
