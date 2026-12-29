@@ -503,6 +503,15 @@ function imagesReady(summary: HTMLElement): boolean {
 const WORD_LABEL = '.calendar-label:not(.label-emoji)';
 
 /**
+ * What a to-do's title has to spare, in px, before its line changes: this much more room before it
+ * leaves the line below again, and this much less before a label kept whole gives way. A title that
+ * moves measures a few millionths of a pixel off, so an exact limit would answer both ways at one
+ * width.
+ */
+const TODO_RETURNS = 4;
+const TODO_HOLDS = 0.5;
+
+/**
  * Keeps a complete scrolling label run at natural width only when useful title text fits.
  *
  * WebKit may shrink even a short label to its automatically hyphenated min-content
@@ -531,18 +540,26 @@ export function reserveScrollingLabelWidths(titles: Iterable<HTMLElement>): void
       label === title ? [] : label.matches('.todo-label') ? Array.from(label.children) : [label],
     );
     const todo = title.matches('.todo-title-text');
+    const reserved = summary.hasAttribute('data-scroll-labels');
+    const spare = !todo
+      ? 0
+      : summary.hasAttribute('data-scroll-below')
+        ? TODO_RETURNS
+        : reserved
+          ? -TODO_HOLDS
+          : 0;
     if (todo) summary.removeAttribute('data-scroll-below');
     if (!(todo ? labels.length : labels.some((label) => label.matches(WORD_LABEL)))) {
       summary.removeAttribute('data-scroll-labels');
       return [];
     }
-    return [{ title, summary, labels, todo, reserved: summary.hasAttribute('data-scroll-labels') }];
+    return [{ title, summary, labels, todo, spare, reserved }];
   });
   if (!targets.length) return;
 
   const canvas = targets[0].title.ownerDocument.createElement('canvas').getContext('2d');
   /** Whether the labels fit and leave the title a useful start; undefined while unmeasurable. */
-  const leavesTitle = ({ title, summary, labels }: (typeof targets)[number]) => {
+  const leavesTitle = ({ title, summary, labels, todo, spare }: (typeof targets)[number]) => {
     const style = getComputedStyle(summary);
     const borderBox =
       px(style.width) +
@@ -576,10 +593,19 @@ export function reserveScrollingLabelWidths(titles: Iterable<HTMLElement>): void
       return rect.width > 0 && rect.left >= left - PRECISION && rect.right <= right + PRECISION;
     });
     if (!(scale > 0) || !imagesReady(summary)) return undefined;
+    // A to-do's title is as wide as its words, so the room it leaves beside it is its own too.
+    const line = [titleBox, ...labels.map((label) => label.getBoundingClientRect())];
+    const free = todo
+      ? PRECISION +
+        right -
+        left -
+        Math.max(...line.map((rect) => rect.right)) +
+        Math.min(...line.map((rect) => rect.left))
+      : 0;
     return (
       labelsFit &&
       gridTitleHasUsefulWidth(
-        titleBox.width - titleInsets,
+        titleBox.width - titleInsets + Math.max(0, free) - spare * scale,
         runsWidth(runs),
         prefixWidth(runs),
         ellipsis,

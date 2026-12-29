@@ -8,7 +8,7 @@
  * column for such heights is `list-columns.test.ts`'s; how it looks was checked in Chromium and
  * WebKit.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { layOut, resetSize, rowsIn, size } from './helpers/columns-layout';
 import { declarations } from './helpers/css-declarations';
@@ -17,6 +17,7 @@ import { DEFAULT_CONFIG } from '../src/config/config';
 import type * as Types from '../src/config/types';
 import { cardStyles } from '../src/rendering/styles';
 import * as EventUtils from '../src/utils/events';
+import { reserveScrollingLabelWidths } from '../src/utils/grid-title-fit';
 import * as Loader from '../src/utils/todos-loader';
 import '../src/calendar-card-pro';
 
@@ -36,6 +37,11 @@ vi.mock('../src/utils/logger', () => ({
   initializeLogger: vi.fn(),
   printVersionInfo: vi.fn(),
 }));
+
+vi.mock('../src/utils/grid-title-fit', async (load) => {
+  const original = await load<typeof import('../src/utils/grid-title-fit')>();
+  return { ...original, reserveScrollingLabelWidths: vi.fn(original.reserveScrollingLabelWidths) };
+});
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
@@ -1209,6 +1215,34 @@ describe('to-dos', () => {
     expect(beside(card)).toBe(false);
     expect(titles(card)).toEqual(drawn);
   });
+
+  it.each(['off', 'auto'])(
+    'stand still where a title that scrolls goes below its label (scroll: %s)',
+    async (scroll) => {
+      onTestFinished(() => void vi.mocked(reserveScrollingLabelWidths).mockReset());
+      // As in a browser, a to-do's row has its title below its label once it is fitted, and not before.
+      vi.mocked(reserveScrollingLabelWidths).mockImplementation((titles) => {
+        for (const title of titles) {
+          if (title.closest('.todo-cell')) title.parentElement!.dataset.scrollBelow = '';
+        }
+      });
+      due = Array.from({ length: 12 }, (_, at) => `Chore ${at}`);
+      june = { 17: 2, 18: 2 };
+      const more = { ...people, todos: { sidebar: 'closed' }, scroll_long_titles: true };
+      const card = await mount({ columns: 2, scroll }, more);
+      await loaded(card);
+      const rows = all(card, '.list-part .todo-cell');
+      const drawn = columns(card);
+      expect(drawn.filter(Boolean)).toEqual(['17:5', '17*:5', '17*:4 18:2']);
+      expect(rows.every((row) => row.querySelector('[data-scroll-below]'))).toBe(true);
+      for (let frame = 0; frame < 5; frame += 1) {
+        (card as unknown as { _measureTitleScroll(): void })._measureTitleScroll();
+        await redraw(card);
+        expect(columns(card)).toEqual(drawn);
+        expect(all(card, '.list-part .todo-cell').every((row, at) => row === rows[at])).toBe(true);
+      }
+    },
+  );
 
   it('leave a cut event on their day the button that opens it', async () => {
     due = ['Chore'];

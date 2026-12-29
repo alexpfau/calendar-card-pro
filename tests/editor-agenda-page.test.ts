@@ -576,7 +576,9 @@ describe('a part picked in the preview', () => {
     host.attachShadow({ mode: 'open' }).innerHTML = '<div class="event-title">Dentist</div>';
     document.body.append(host);
     const element = host.shadowRoot!.firstElementChild!;
-    const target = PICK_PARTS.find(([parts]) => parts.split(', ').includes('.event-title'))![1];
+    const target = PICK_PARTS.find(([parts]) =>
+      parts.split(', ').includes('.event-title:not(.todo-title-text)'),
+    )![1];
     (editor as unknown as { _pickPart(part: PickedPart): void })._pickPart({
       element,
       target,

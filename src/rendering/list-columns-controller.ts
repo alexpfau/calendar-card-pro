@@ -39,6 +39,7 @@ import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
 import { PANEL_HEIGHT, drawnLength, roomHeight } from '../utils/events-room';
 import * as FormatUtils from '../utils/format';
+import { reserveScrollingLabelWidths } from '../utils/grid-title-fit';
 import * as Helpers from '../utils/helpers';
 import * as Columns from '../utils/list-columns';
 import { prefersReducedMotion } from '../utils/media';
@@ -645,6 +646,7 @@ export class ListColumnsController {
       return this._redraw(MOST_RUN_PASSES);
     }
     this._setWidth(list, width);
+    fitTitles(list);
     this._readRun(list, run);
     if (run.settleHeights()) {
       const now = run.again();
@@ -922,6 +924,7 @@ export class ListColumnsController {
     const draw = this._drawn!;
     const { days } = draw;
     this._setWidth(list, width);
+    fitTitles(list);
     const rows = this._readRows(list);
     const { _dates: dates, _againDates: again } = this;
     const opens = (draw.columns[0]?.[0]?.from ?? 0) > 0;
@@ -1670,6 +1673,15 @@ export class ListColumnsController {
       this._host.requestUpdate();
     }
   }
+}
+
+/**
+ * Fits the labels before the titles that scroll at the width their rows have now, as the card does a
+ * frame later (`_measureTitleScroll`). A title that goes below its label makes its row taller: read
+ * before, the rows would move the breaks, and the rows drawn anew for that would start unfitted.
+ */
+function fitTitles(list: HTMLElement): void {
+  reserveScrollingLabelWidths(list.querySelectorAll<HTMLElement>('.event-title.title-scrollable'));
 }
 
 /** Writes a declaration only where it changes something, so that nothing is styled anew for it. */

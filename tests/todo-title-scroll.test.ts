@@ -257,6 +257,12 @@ describe('the look of a to-do’s scrolling title', () => {
       flex: '1 1 0',
       'min-inline-size': '0',
     });
+    // The button a list that can't be changed draws its whole row in is a grid too.
+    expect(of('.todo-cell.todo-scrolls .todo-body.todo-body-whole')).toEqual({ display: 'flex' });
+    expect(of('.todo-cell.todo-scrolls .todo-body-whole > .todo-text')).toEqual({
+      flex: '1 1 0',
+      'min-inline-size': '0',
+    });
     // What the circle and a time beside the title are set on, whatever leads the line.
     expect(of('.todo-cell.todo-scrolls .todo-title::before')).toEqual({
       content: expect.stringContaining('200B'),
@@ -287,5 +293,14 @@ describe('the look of a to-do’s scrolling title', () => {
       flex: 'none',
       'max-inline-size': 'calc(60% - 12px)',
     });
+    // Where the title is on the line below its label, the time stands on that line with it.
+    const below =
+      '.todo-cell.todo-scrolls.todo-time-beside .todo-title[data-scroll-below] + .todo-meta';
+    expect(of(below)).toEqual({
+      'flex-direction': 'row',
+      'align-items': 'baseline',
+      'align-self': 'flex-end',
+    });
+    expect(of(`${below}::before`)).toMatchObject({ content: expect.stringContaining('200B') });
   });
 });
