@@ -49,6 +49,8 @@ export class GridTrack {
   /** Whether a hand moved the days, until they rest. */
   private _hand = false;
   private _touched = false;
+  /** Whether what was on the days last scrolls: a finger or a wheel, and no mouse, which only presses. */
+  private _scrolls = false;
 
   private readonly _landing = new Landing({
     box: () => this._area,
@@ -111,6 +113,20 @@ export class GridTrack {
   }
 
   /**
+   * Has the days back where they rest, if no hand scrolled them. Of its own accord a browser scrolls to
+   * what has focus, and WebKit after a mouse that drags an event past the edge, for as long as it is held
+   * there: years away. It tells of that only in the next frame, when a day may have been read by then.
+   *
+   * @returns Whether no hand moves them
+   */
+  keep(): boolean {
+    if (!this._area || this._step === 0 || this._hand || this._scrolls || this._ends) return false;
+    const place = placeOn(this._goal, this._step);
+    if (Math.abs(this._at - place) > NEAR) this._area.scrollLeft = place;
+    return true;
+  }
+
+  /**
    * Has a day stand first at once.
    *
    * @param day - Its number
@@ -163,9 +179,19 @@ export class GridTrack {
     const { signal } = this._listens;
     area.addEventListener('scroll', this._scrolled, { passive: true, signal });
     area.addEventListener('wheel', this._wheel, { passive: false, signal });
-    area.addEventListener('pointerdown', () => this._catch(), { passive: true, signal });
+    area.addEventListener(
+      'pointerdown',
+      ({ pointerType }) => {
+        this._scrolls = pointerType === 'touch';
+        this._catch();
+      },
+      { capture: true, passive: true, signal },
+    );
     watchFingers(area, signal, (down) => {
-      if (down) this._catch();
+      if (down) {
+        this._scrolls = true;
+        this._catch();
+      }
       this._touched = down;
       this._landing.finger(down);
       this._host.held(down);
@@ -179,7 +205,7 @@ export class GridTrack {
     this._listens.abort();
     this._listens = new AbortController();
     this._area = null;
-    this._touched = false;
+    this._touched = this._scrolls = false;
     this._step = 0;
   }
 
@@ -190,6 +216,7 @@ export class GridTrack {
       return;
     }
     if (!this._hand && Math.abs(this._at - placeOn(this._goal, this._step)) <= NEAR) return;
+    if (this.keep()) return;
     this._hand = true;
     this._host.moved(this.at, false);
     this._landing.scrolled();
@@ -205,6 +232,7 @@ export class GridTrack {
     const by = notchOf(area, ev, 'scrollLeft');
     if (by === 0 || Math.abs(by) < Math.abs(ev.shiftKey ? 0 : ev.deltaY)) return;
     const had = this._at;
+    this._scrolls = true;
     this._catch(Math.sign(by) as Way);
     this._landing.byHand();
     if (getComputedStyle(area).overflowX !== 'hidden') {

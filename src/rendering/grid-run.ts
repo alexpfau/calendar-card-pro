@@ -191,7 +191,9 @@ export class GridRun {
       return null;
     }
     const start = Paging.pageStart(Paging.pageKey(new Date(page[0].timestamp)));
-    if (this._page !== Paging.pageKey(start)) this._turnTo(start, page.length);
+    if (this._page !== Paging.pageKey(start) || this._isAtEnd(start)) {
+      this._turnTo(start, page.length);
+    }
     if (this._count !== page.length) this._recount(page.length);
     if (!this._isOut || !this._room) return null;
 
@@ -287,11 +289,25 @@ export class GridRun {
     ];
   }
 
+  /** Whether the track goes on far enough on either side of a day. */
+  private _fits(number: number, count: number): boolean {
+    return number >= 4 * count && number <= TRACK_DAYS - 5 * count;
+  }
+
+  /** Whether the days rest on the page's first and near an end of the track, which is laid anew then. */
+  private _isAtEnd(start: Date): boolean {
+    return (
+      this._isResting &&
+      this._rests === this._numberOf(start) &&
+      !this._fits(this._rests, this._count)
+    );
+  }
+
   /** Another page was asked for than the one the days came to: it is there at once. */
   private _turnTo(start: Date, count: number): void {
     this._page = Paging.pageKey(start);
     let number = this._numberOf(start);
-    if (number < 4 * count || number > TRACK_DAYS - 5 * count) {
+    if (!this._fits(number, count)) {
       this._origin.day = addDays(start, -TRACK_DAYS / 2);
       number = TRACK_DAYS / 2;
       this._drawn = null;
@@ -407,7 +423,9 @@ export class GridRun {
         next ??= item.querySelector<HTMLElement>(FOCUSABLE) ?? undefined;
       }
     }
-    if (isLost) (next ?? area).focus({ preventScroll: true });
+    if (!isLost) return;
+    if (!next && !area.hasAttribute('tabindex')) area.tabIndex = -1;
+    (next ?? area).focus({ preventScroll: true });
   }
 
   /**
@@ -514,6 +532,11 @@ export class GridRun {
     const top = this._track.glides ? this._track.goal : this._rests;
     const to = Math.min(number, Math.max(top, number - this._count + 1));
     if (to !== top) this._goTo(to);
+  }
+
+  /** Has the days back where they rest, where the browser scrolled them of its own accord. */
+  keep(): void {
+    this._track.keep();
   }
 
   /** The days in view as they last rested, whatever the card's page is by then. */

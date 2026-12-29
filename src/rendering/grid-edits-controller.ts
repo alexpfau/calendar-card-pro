@@ -179,6 +179,8 @@ export interface GridEditsHost {
   hoursAdd(): boolean;
   /** Notes that a press scrolls the hours, so they stay where it leaves them. */
   hoursHandled(): void;
+  /** Has the days that slide back where they rest, where a browser scrolled them of its own accord. */
+  keepDays(): void;
   isBeingEdited(): boolean;
   isExpanded(): boolean;
   laneCalendars(lane: string | undefined): ReadonlyArray<string>;
@@ -744,6 +746,7 @@ export class GridEditsController {
    * @param at - The pointer
    */
   follow(at: PointerEvent): void {
+    this._host.keepDays();
     if (!this.draftStillShown()) return;
     const began = this._began;
     const last = this._read;

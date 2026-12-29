@@ -2494,6 +2494,7 @@ class CalendarCardPro extends LitElement {
         this._lanes.settleNotes();
       },
       hoursHandled: () => this._gridRoom.handled(),
+      keepDays: () => this._gridRun.keep(),
       fitting: (blocks) => this._gridPast.whole(blocks),
       fitted: () => this._gridPast.again(),
       headPinned: () => this._reading.settle(),
@@ -10787,7 +10788,7 @@ class CalendarCardPro extends LitElement {
     if (this.effectiveView !== 'grid' || Activation.dayAddOn(ev.target) === undefined) return false;
     const dates = [
       ...this.renderRoot.querySelectorAll<HTMLElement>('.grid-head [role="button"]'),
-    ].filter((each) => Activation.dayAddOn(each) !== undefined);
+    ].filter((each) => Activation.dayAddOn(each) !== undefined && !each.closest('[aria-hidden]'));
     if (dates.length < 2) return false;
     ev.preventDefault();
     ev.stopPropagation();
