@@ -324,7 +324,9 @@ todos:
   in the event title's weight and `event_color`, its time on a line of its own after the event's
   clock, in `time_color`. Its time follows `time_24h`, `time_two_digit_hours`, `time_position`,
   `time_max_lines` and `event_icon_vertical_alignment` as an event's does, and `show_time: false`
-  leaves it out as it leaves out an event's. Its circle stands where an event's colored bar stands. With its time under its title, its text sits in its row as an event's sits
+  leaves it out as it leaves out an event's. A title too long for its row follows
+  `title_max_lines`, or keeps to one line and scrolls with
+  [`scroll_long_titles`](/features/event-content#scrolling-long-titles), as an event's does. Its circle stands where an event's colored bar stands. With its time under its title, its text sits in its row as an event's sits
   in its box, so between two events it keeps about as much room above its title as below its
   time. The day's panel and a narrow month's list under its weeks draw their to-dos the same way,
   each to-do's time at the end of its title's line, where those events put theirs.

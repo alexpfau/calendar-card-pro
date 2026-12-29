@@ -5665,6 +5665,72 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       text-align: start;
     }
 
+    /* scroll_long_titles: the title is an event's scrolling one, in the card's own classes and
+       motion (row.ts), so what is set here is only where a to-do's differs. Its color is the
+       to-do's, completed and overdue included, and it is as wide as its words, so a lane's faces
+       stay right after a short one. Its label keeps its place and its width, up to where it would
+       leave the title less than about four characters of the row; a longer one wraps between its
+       words, as an event's does. */
+    .todo-cell.todo-scrolls .todo-title > .todo-title-text {
+      flex: 0 1 auto;
+      padding-block: 0.375em 0.2em;
+      font-weight: inherit;
+      color: inherit;
+    }
+
+    .todo-cell.todo-scrolls .todo-title > :not(.todo-title-text) {
+      flex: none;
+    }
+
+    .todo-cell.todo-scrolls .todo-text {
+      flex: 1 1 auto;
+    }
+
+    .todo-cell.todo-scrolls .todo-title > .todo-label {
+      min-inline-size: min-content;
+      max-inline-size: calc(100% - 4em);
+      overflow-wrap: normal;
+      hyphens: manual;
+    }
+
+    /* A label's row centered on the title's line (above) holds no text to set on its baseline, so it
+       starts where the line does. */
+    @supports (block-size: 1lh) {
+      .todo-cell.todo-scrolls
+        .todo-title
+        > .todo-label:has(> .label-image):not(:has(> .calendar-label)),
+      .todo-cell.todo-scrolls
+        .todo-title
+        > .todo-label:has(> .label-icon):not(:has(> .calendar-label)),
+      .todo-cell.todo-scrolls .todo-title > .todo-avatar-lead {
+        align-self: flex-start;
+      }
+    }
+
+    /* With time_position: title the time keeps the end of that one line, taking at most what an
+       event's takes there (.title-aside), and the title scrolls in the rest. */
+    .todo-cell.todo-scrolls.todo-time-beside .todo-title {
+      flex: 1 1 0;
+      min-inline-size: 0;
+    }
+
+    .todo-cell.todo-scrolls.todo-time-beside .todo-meta {
+      flex: none;
+      max-inline-size: calc(60% - 12px);
+      min-inline-size: min-content;
+    }
+
+    /* A check-off's status keeps a line of its own under them, which the Day List's one-line rows
+       have no room for. */
+    .todo-cell.todo-scrolls.todo-time-beside .todo-line-status {
+      flex-basis: 100%;
+    }
+
+    .month-day-list .todo-cell.todo-scrolls.todo-time-beside .todo-line-status,
+    .month-day-list-probe .todo-cell.todo-scrolls.todo-time-beside .todo-line-status {
+      flex-basis: auto;
+    }
+
     /* A Columns row narrower than 140px is one target, which opens the details (spec 4.1). */
     .column-events > .todo-cell {
       container: todo-cell / inline-size;
