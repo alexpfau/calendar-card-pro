@@ -58,8 +58,13 @@ const topOf = (element: Element): number | undefined => {
 const isMarch = (month: Element) =>
   month.querySelector('.year-month-name')?.getAttribute('aria-label')?.startsWith('March 2026') ??
   false;
-/** Columns of months are 200 px wide. */
+/** Columns of months are 200 px wide, a day of a month 100 and one of the week over a day 50. */
 const leftOf = (element: Element): number => {
+  const days = element.closest('.month-week, .week-row');
+  if (days && element.matches('.day')) {
+    const at = [...days.querySelectorAll('.month-date .day, .week-day > .day')].indexOf(element);
+    return at * (days.matches('.week-row') ? 50 : 100);
+  }
   const month = element.closest('.columns-month');
   if (!month) return 0;
   const all = [...month.parentElement!.querySelectorAll('.columns-month')];
@@ -153,6 +158,15 @@ const moves = () =>
       `${from.transform} > ${to.transform}`,
     ]);
 
+/** Seven dates each stand in a week of their own, as far as a copy of theirs goes. */
+const DATES = [16];
+/** The dates that go by themselves, and how far. */
+const ways = (end: 'from' | 'to') =>
+  played.flatMap((each) => {
+    const by = /^translate\((\S+)px, (\S+)px\)$/.exec(String(each[end].transform));
+    return by ? [[Number(each.on.textContent), Number(by[1]), Number(by[2])]] : [];
+  });
+
 describe('a day opened out of a month', () => {
   it('has the weeks before its own leave upward, those after it downward, and its own take their place', async () => {
     const card = await month();
@@ -160,14 +174,20 @@ describe('a day opened out of a month', () => {
     press(card);
     // March 16 is the first of the fourth week: three stand over it, two under it.
     expect(moves()).toEqual([
-      [[23, 2, 9], 'translateY(0px) > translateY(-300px)'],
+      [[23, 2, 9], 'translateY(0px) > translateY(-332px)'],
       [[23, 30], 'translateY(0px) > translateY(200px)'],
+      // The week by itself, and its dates.
       [[16], 'translateY(0px) > translateY(-300px)'],
+      [DATES, 'translateY(0px) > translateY(-300px)'],
     ]);
     await card.settle();
     expect(card.day()).toBe('2026-03-17');
     // Onto the numbers of the week over the day, which stand 4 px higher.
     expect(played.map(({ to }) => to.transform)).toContain('translateY(-4px)');
+    // Each on its own way there: Friday from 400 px in to 200.
+    expect(ways('to')).toEqual(
+      [16, 17, 18, 19, 20, 21, 22].map((day, at) => [day, 0 - 50 * at, 0]),
+    );
     await over();
     expect(copies(card)).toBeNull();
   });
@@ -183,10 +203,14 @@ describe('a day opened out of a month', () => {
     await card.key('Escape');
     expect(card.day()).toBeNull();
     expect(moves()).toEqual([
-      [[23, 2, 9], 'translateY(-300px) > translateY(0px)'],
+      [[23, 2, 9], 'translateY(-332px) > translateY(0px)'],
       [[23, 30], 'translateY(200px) > translateY(0px)'],
       [[16], 'translateY(-304px) > translateY(0px)'],
     ]);
+    // And its dates from where they stood in the week over the day.
+    expect(ways('from')).toEqual(
+      [16, 17, 18, 19, 20, 21, 22].map((day, at) => [day, 0 - 50 * at, -304]),
+    );
     await over();
     expect(copies(card)).toBeNull();
   });
@@ -308,8 +332,8 @@ describe('a day opened out of a month', () => {
     press(card);
     const root = copies(card)!.shadowRoot!;
     expect(root.querySelectorAll('[id]')).toHaveLength(0);
-    const [, named] = /^\.(\S+) \.month-week \{ --ha-card-border-radius: 3px \}$/.exec(
-      root.querySelector('style')!.textContent!,
+    const [, named] = /^\.(\S+) \.month-week \{ --ha-card-border-radius: 3px \}$/m.exec(
+      [...root.querySelectorAll('style')].map(({ textContent }) => textContent).join('\n'),
     )!;
     expect(root.querySelector(`.${named} .month-week`)).not.toBeNull();
   });
@@ -338,7 +362,8 @@ describe('a day opened out of a month', () => {
     const layer = copies(card)!;
     expect([layer.inert, layer.getAttribute('aria-hidden')]).toEqual([true, 'true']);
     expect(card.root.querySelectorAll('.month-week')).toHaveLength(weeks);
-    expect(layer.shadowRoot!.querySelectorAll('.month-week:not(:empty)')).toHaveLength(weeks);
+    // The week of the day twice, for its dates.
+    expect(layer.shadowRoot!.querySelectorAll('.month-week:not(:empty)')).toHaveLength(weeks + 1);
   });
 });
 
