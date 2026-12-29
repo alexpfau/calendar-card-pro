@@ -35,6 +35,7 @@ import {
   AGENDA_KEYS,
   COLUMN_LIST_KEYS,
   COLUMN_V8_KEYS,
+  MONTH_MARK,
   VIEW_BLOCKS,
   WITH_WEEK_DATES,
   hasDivergentDefault,
@@ -138,6 +139,16 @@ export function viewBlock(
     unlessSaid(SUMMARY_DEFAULTS);
   }
   if (block.week_separator_label === true) unlessSaid(WITH_WEEK_DATES);
+  if (view === 'list') {
+    unlessSaid(MONTH_MARK);
+    if (nearest(config, place, 'month_separator_width')?.value == null) {
+      // An empty line for the name says none, as `false` does.
+      const said = nearest(config, place, 'month_separator_label');
+      const isNamed = 'month_separator_label' in block ? block.month_separator_label : said?.value;
+      if (isNamed === true || (isNamed === undefined && !said)) block.quiet_months = true;
+      else block.month_separator_width = '0px';
+    }
+  }
   if (view === 'grid') {
     // One day is a grid of one day, which fits its width as a grid of several does.
     for (const key of DAYS_FIT_KEYS) {

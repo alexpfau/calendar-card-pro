@@ -1446,7 +1446,6 @@
   "month_separator_width": "Szerokość dzielnika miesiąca",
   "month_separator_color": "Kolor dzielnika miesiąca",
   "month_separator_label": "Nazwa miesiąca",
-  "month_separator_label.helper": "Nad pierwszym dniem miesiąca. Linia za nią pojawia się dopiero, gdy szerokość dzielnika miesiąca jest większa niż 0.",
   "month_separator_label_color": "Kolor nazwy miesiąca",
   "month_separator_label_color.helper": "Gdy go wybierzesz, mają go też daty tygodnia, z wyjątkiem Kart dni.",
   "month_separator_label_font_size": "Rozmiar czcionki nazwy miesiąca",

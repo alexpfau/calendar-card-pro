@@ -1449,7 +1449,6 @@
   "month_separator_width": "Breite der Monatstrennlinie",
   "month_separator_color": "Farbe der Monatstrennlinie",
   "month_separator_label": "Monatsname",
-  "month_separator_label.helper": "Über dem ersten Tag eines Monats. Die Linie dahinter erscheint erst, wenn die Breite der Monatstrennlinie größer als 0 ist.",
   "month_separator_label_color": "Farbe des Monatsnamens",
   "month_separator_label_color.helper": "Sobald du eine wählst, hat sie auch der Wochenzeitraum, außer in Tageskarten.",
   "month_separator_label_font_size": "Schriftgröße des Monatsnamens",

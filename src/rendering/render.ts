@@ -34,6 +34,7 @@ import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
 import * as ColorMix from '../utils/color-mix';
 import { getCalendarDayDiff } from '../utils/dates';
+import { isTallAsDays } from '../utils/default-height';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Links from '../utils/links';
@@ -2129,25 +2130,31 @@ export function listDayLead(
 
   // The first day has no rule above it, and says its month all the same where nothing else does, so
   // every block of days sits under its own month's name: not where the toolbar's heading right above
-  // names it, and without a heading only on a rule, or where the dates don't say it themselves.
+  // names it, and without a heading only on a rule of its author's, or where the dates don't say it
+  // themselves. Nor then in a List that its author has be as tall as its days, which one more line
+  // would make taller: the month went from its dates by hand. A Summary's leave it out by default, so
+  // there the name stays.
   const names: TemplateResult[] = [];
   const opens = isFirstWeek || top;
+  const isQuiet = ViewConfig.hasQuietMonths(config);
   const namesMonth =
     config.month_separator_label === true &&
     (isNewMonth ||
       (isFirstWeek &&
         (headingMonth
           ? !namesMonthOf(headingMonth, day.timestamp)
-          : !config.show_month || !ViewConfig.isZeroLength(config.month_separator_width))));
+          : (!isQuiet && !ViewConfig.isZeroLength(config.month_separator_width)) ||
+            (!config.show_month &&
+              (ViewConfig.summaryLines(config) !== undefined || !isTallAsDays(config))))));
   const dates = isNewWeek && ViewConfig.namesWeeks(config, 'list');
+  const color =
+    config.month_separator_label_color || ViewConfig.MONTH_MARK.month_separator_label_color;
   if (namesMonth) {
-    const color = config.month_separator_label_color || config.month_separator_color;
     const text = Paging.monthRuleLabel(new Date(day.timestamp), language);
     names.push(renderRuleName(text, color, language, hass));
   }
   if (dates) {
     const text = weekDates(day, prevDay, config, language, hass, namesMonth);
-    const color = config.month_separator_label_color || 'var(--secondary-text-color)';
     names.push(renderRuleName(text, color, language, hass, true));
   }
   // Under lanes the first week's number stands in the row naming them, so the first week takes the
@@ -2161,12 +2168,17 @@ export function listDayLead(
 
   if (names.length > 0) {
     // One line after them all: the month's where one begins and has one, else the week's, else the
-    // one between any two days.
+    // one between any two days. The card's own beside a month's name gives way to a week's.
     const { month_separator_width: monthWidth, week_separator_width: weekWidth } = config;
     let line: RuleWords['line'] = null;
-    if ((namesMonth || isNewMonth) && !ViewConfig.isZeroLength(monthWidth)) {
+    const isWeekLine = (dates || (isNewWeek && !opens)) && !ViewConfig.isZeroLength(weekWidth);
+    const isMonthLine =
+      (namesMonth || isNewMonth) &&
+      !ViewConfig.isZeroLength(monthWidth) &&
+      !(isQuiet && isWeekLine);
+    if (isMonthLine) {
       line = { width: monthWidth, color: config.month_separator_color };
-    } else if ((dates || (isNewWeek && !opens)) && !ViewConfig.isZeroLength(weekWidth)) {
+    } else if (isWeekLine) {
       const [color, ink] = [Leaves.weekSeparatorColor(config), Leaves.weekSeparatorInk(config)];
       line = { width: weekWidth, color, ink };
     } else if (!opens) {

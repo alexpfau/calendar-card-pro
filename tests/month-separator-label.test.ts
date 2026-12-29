@@ -13,7 +13,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW, buildConfig } from './fixtures';
 import { headingOracle } from './helpers/short-month';
-import { DEFAULT_CONFIG } from '../src/config/config';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
 import * as Grid from '../src/rendering/grid';
@@ -536,25 +535,16 @@ describe("the month name's color and size", () => {
     return container.querySelector<HTMLElement>('.month-separator-label')!.style;
   };
 
-  it("takes the month rule's color while its own is unset, on both paths", () => {
+  it('is secondary text while its own is unset, whatever color the rule has, on both paths', () => {
+    const SECONDARY = asWritten('var(--secondary-text-color)');
+    expect(SECONDARY).not.toBe('');
     for (const weekRow of [false, true]) {
-      expect(labelStyle({}, weekRow).color, String(weekRow)).toBe(asWritten('#ff0000'));
-      expect(labelStyle({ month_separator_color: '#0000ff' }, weekRow).color).toBe(
-        asWritten('#0000ff'),
-      );
+      expect(labelStyle({}, weekRow).color, String(weekRow)).toBe(SECONDARY);
+      expect(labelStyle({ month_separator_color: '#0000ff' }, weekRow).color).toBe(SECONDARY);
     }
-    // The control: the rule's color reaches the label only because it is the rule's, so a
-    // label drawn in the theme's text color would fail above.
-    expect(asWritten('#ff0000')).not.toBe(asWritten('var(--primary-text-color)'));
   });
 
-  it("follows the default month rule color, the theme's text", () => {
-    const shipped = DEFAULT_CONFIG.month_separator_color;
-    expect(shipped).toBe('var(--primary-text-color)');
-    expect(labelStyle({ month_separator_color: shipped }).color).toBe(asWritten(shipped));
-  });
-
-  it('writes a shipped mix as the browser can draw it, inherited or its own, on both paths', () => {
+  it('writes a shipped mix as the browser can draw it, on both paths', () => {
     // The grid rules' shipped color: a mix the card floors to a translucent gray where the
     // browser has no color-mix().
     const mix = ViewConfig.TIME_GRID_DEFAULTS.hour_line_color;
@@ -562,20 +552,15 @@ describe("the month name's color and size", () => {
     expect(floor).toBeDefined();
     expect(asWritten(floor)).not.toBe('');
     expect(asWritten(mix)).not.toBe(asWritten(floor));
-    const cases: Array<Partial<Types.Config>> = [
-      { month_separator_color: mix },
-      { month_separator_color: '#ff0000', month_separator_label_color: mix },
-    ];
+    const overrides = { month_separator_color: '#ff0000', month_separator_label_color: mix };
     try {
       for (const supported of [true, false]) {
         vi.stubGlobal('CSS', { supports: () => supported });
         ColorMix.resetColorMixSupport();
-        for (const overrides of cases) {
-          for (const weekRow of [false, true]) {
-            expect(labelStyle(overrides, weekRow).color, `${supported} ${weekRow}`).toBe(
-              asWritten(supported ? mix : floor),
-            );
-          }
+        for (const weekRow of [false, true]) {
+          expect(labelStyle(overrides, weekRow).color, `${supported} ${weekRow}`).toBe(
+            asWritten(supported ? mix : floor),
+          );
         }
       }
     } finally {

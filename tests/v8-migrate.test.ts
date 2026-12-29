@@ -83,21 +83,50 @@ describe('the height nobody gave a card', () => {
 
 describe('the months of a List', () => {
   const LABEL = { month_separator_label: false };
+  const INK = { month_separator_color: 'var(--primary-text-color)' };
 
   it('go without a name where the card says how wide the line between them is', () => {
     // A line alone stays one, and a width of 0 still means no month at all.
-    for (const width of ['1px', '0px', '0', 2]) {
+    for (const width of ['1px', '0px', '0', '-0px', 2]) {
       const line = { month_separator_width: width };
-      expect(upgraded(line)).toEqual({ ...line, ...LABEL });
-      expect(upgraded({ list: line })).toEqual({ ...LABEL, agenda: { list: line } });
+      const color = Number.parseFloat(String(width)) === 0 ? {} : INK;
+      expect(upgraded(line)).toEqual({ ...line, ...LABEL, ...color });
+      expect(upgraded({ list: line })).toEqual({
+        ...LABEL,
+        agenda: { list: { ...line, ...color } },
+      });
     }
+  });
+
+  it('keep the colors of a line of the card’s, written where they can be seen and reset', () => {
+    const line = { month_separator_width: '1px', month_separator_label: true };
+    const NAMED = { month_separator_label_color: 'var(--primary-text-color)' };
+    expect(upgraded(line)).toEqual({ ...line, ...INK, ...NAMED });
+    // The name was in its line's color, unless it had one of its own.
+    const red = { ...line, month_separator_color: 'red' };
+    expect(upgraded(red)).toEqual({ ...red, month_separator_label_color: 'red' });
+    const both = { ...red, month_separator_label_color: 'blue' };
+    expect(upgraded(both)).toEqual(both);
+    // An empty line says nothing in the other layouts still.
+    const empty = { ...line, month_separator_color: null };
+    expect(upgraded(empty)).toEqual({ ...empty, ...NAMED, agenda: { list: INK } });
+    // At full size by what that shows: its own line, or its own color on the card's.
+    const full = upgraded({ overlay: line });
+    expect(full.overlay).toMatchObject({ ...line, ...INK, ...NAMED });
+    expect(full).not.toHaveProperty('month_separator_color');
+    const blue = upgraded({ ...red, overlay: { month_separator_color: 'blue' } });
+    expect(blue).toMatchObject({ month_separator_label_color: 'red' });
+    expect(blue.overlay).toMatchObject({ month_separator_label_color: 'blue' });
+    expect(upgraded({ ...red, overlay: { show_title: false } }).overlay).not.toHaveProperty(
+      'month_separator_label_color',
+    );
   });
 
   it('have one where the card says nothing of them, or says so itself', () => {
     expect(upgraded({})).toEqual({});
     expect(upgraded({ month_separator_color: 'red' })).toEqual({ month_separator_color: 'red' });
     const named = { month_separator_width: '1px', month_separator_label: true };
-    expect(upgraded(named)).toEqual(named);
+    expect(upgraded(named)).toMatchObject(named);
     expect(upgraded({ month_separator_label: false })).toEqual({ month_separator_label: false });
     // Another layout's line is none of a List's.
     const grid = { time_grid: { month_separator_width: '2px' } };
