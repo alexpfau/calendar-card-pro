@@ -124,7 +124,7 @@ describe('editor strings resolve in the requested language', () => {
     // and it is still told on both fields they actually manipulate.
     expect(EDITOR_STRINGS['time_grid.axis.helper']).toBeUndefined();
     expect(EDITOR_STRINGS['time_grid.hour_height.helper']).toContain(
-      'Ignored when a fixed Height is set',
+      'With a Fixed height, or rows set on the dashboard, they fit the card instead',
     );
   });
 

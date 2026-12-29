@@ -4,7 +4,7 @@
  * writes is held to the card in `editor-one-mode.test.ts`; this is what the pages say, above all where
  * a count of one day leaves nothing to pick and where a setting is one mode's or both modes'.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   type EditorElement,
@@ -127,13 +127,81 @@ describe('the bar', () => {
   it('shows a card that opens in Day what all of Grid has, too', async () => {
     const editor = await on(card({ mode: 'day', day: { hour_height: '64px' } }), HEIGHT);
     expect(bar(editor)[0]).toBe('All of Grid *');
-    expect(valueOf(editor, HEIGHT)).toBe('48px');
+    // Several Days has no line, so its hours fit the card, which 48px would say wrongly.
+    expect(valueOf(editor, HEIGHT)).toBeUndefined();
     await changeField(editor, HEIGHT, '50px');
     expect(lastConfig(editor)!.time_grid).toEqual({
       mode: 'day',
       day: { hour_height: '64px' },
       hour_height: '50px',
     });
+  });
+
+  it('keeps an hour of 48px where the card has a height by itself, which fits others to it', async () => {
+    for (const height of [undefined, 'auto']) {
+      const own = height && { card_height: height };
+      const editor = await on({ ...card({ hour_height: '52px' }), ...own }, HEIGHT);
+      await changeField(editor, HEIGHT, '48px');
+      expect(lastConfig(editor)!.time_grid).toEqual(height ? undefined : { hour_height: '48px' });
+      document.body.replaceChildren();
+    }
+  });
+
+  it('says that hours no line sizes fit the card, but where the card grows with them', async () => {
+    const says = async (own: Raw) => {
+      const editor = await on({ ...card({}), ...own }, HEIGHT);
+      const folded = text($(editor, setting(HEIGHT)));
+      await changeField(editor, HEIGHT, '52px');
+      const reset = text(lineOf(editor, HEIGHT));
+      document.body.replaceChildren();
+      return [folded.includes('Fit to Card'), reset.includes('Reset (Fit to Card)')];
+    };
+    for (const own of [
+      {},
+      { card_height: '600px' },
+      { card_height: 'auto', grid_options: { rows: 9 } },
+    ]) {
+      expect(await says(own)).toEqual([true, true]);
+    }
+    expect(await says({ views: ['time_grid'] })).toEqual([true, true]);
+    expect(await says({ card_height: 'auto' })).toEqual([false, false]);
+    // On a phone the card grows with them, but for one that has a height there.
+    vi.stubGlobal('innerWidth', 390);
+    expect(await says({})).toEqual([false, false]);
+    expect(await says({ card_height: '600px' })).toEqual([true, true]);
+    vi.unstubAllGlobals();
+  });
+
+  it('stores 48px chosen on a card that fits its hours, and takes it back', async () => {
+    const editor = await on(card({}), HEIGHT);
+    expect(valueOf(editor, HEIGHT)).toBeUndefined();
+    await changeField(editor, HEIGHT, '48px');
+    expect(lastConfig(editor)!.time_grid).toEqual({ hour_height: '48px' });
+    await changeField(editor, HEIGHT, undefined);
+    expect(lastConfig(editor)!.time_grid).toBeUndefined();
+  });
+
+  it('writes no hour with another of Grid’s settings, on any page', async () => {
+    const before = {
+      type: 'custom:calendar-card-pro',
+      entities: ['calendar.anna'],
+      view: 'grid',
+      time_grid: { show_now_line: false },
+    };
+    const axis = 'layout:time_grid.show_axis_labels' as FieldId;
+    for (const own of [card({}), before]) {
+      for (const place of [undefined, 'mode:day', 'mode:days']) {
+        const editor = await on(own, HEIGHT);
+        if (place) await press(editor, focus(place));
+        await changeField(editor, axis, false);
+        const saved = JSON.stringify(lastConfig(editor));
+        expect([saved.includes('show_axis_labels'), saved.includes('hour_height')]).toEqual([
+          true,
+          false,
+        ]);
+        document.body.replaceChildren();
+      }
+    }
   });
 
   it('keeps what one mode reads in one line, on both of its pages', async () => {

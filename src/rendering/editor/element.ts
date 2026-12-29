@@ -88,7 +88,7 @@ import * as MoveCopy from './move-copy';
 import * as Navigation from './navigation';
 import { foldsWhileTyped, optionPath } from './normalize';
 import { inMode, stateIn } from './one-mode';
-import { ownHeight } from './own-height';
+import { fitsHours, ownHeight } from './own-height';
 import {
   type Appearance,
   CALENDARS_BLOCK,
@@ -221,12 +221,12 @@ import * as TodoConfig from '../../todos/config';
 import { loadIntlLocaleData } from '../../translations/intl-locale-data';
 import * as LanguageCodes from '../../translations/language-codes';
 import { configuredCalendarName } from '../../utils/calendar-names';
-import { withDefaultHeight } from '../../utils/default-height';
+import { setsHours, withDefaultHeight } from '../../utils/default-height';
 import * as EntityColors from '../../utils/entity-colors';
 import { parseTimeOfDay } from '../../utils/grid-hours';
 import * as Helpers from '../../utils/helpers';
 import * as Logger from '../../utils/logger';
-import { onPhoneChange } from '../../utils/media';
+import { isPhone, onPhoneChange } from '../../utils/media';
 import * as PersonPictures from '../../utils/person-pictures';
 import * as TemplateValues from '../../utils/template-values';
 import * as Templates from '../../utils/templates';
@@ -5386,7 +5386,17 @@ export class CalendarCardProEditor extends LitElement {
     const keepsShortcut =
       field.id === START_DATE_EXPRESSION && this._monthStartDateShortcut(ctx) !== undefined;
     if (action !== undefined && !keepsShortcut) {
-      const text = Shown.resetText(action, Plan.resetOutcome(field, pctx), label, t, word, names);
+      const outcome = Plan.resetOutcome(field, pctx);
+      const hour = outcome?.kind === 'default' ? this._hourWord(field, undefined, ctx) : undefined;
+      const left = hour === undefined ? outcome : { ...outcome!, value: hour };
+      const text = Shown.resetText(
+        action,
+        left,
+        label,
+        t,
+        hour === undefined ? word : String,
+        names,
+      );
       actions.push({
         label: text.label,
         name: text.name,
@@ -5562,6 +5572,27 @@ export class CalendarCardProEditor extends LitElement {
     return Audit.outsideOptions(field.node, value)
       ? this._string(ctx, 'value.from_yaml', { value: String(value) })
       : this._auditWord(field, value, ctx);
+  }
+
+  /**
+   * The word for an hour of Grid that no line sizes: that it fits the card's height, or the default's
+   * 48px where the card grows with its hours.
+   *
+   * @param field - The field
+   * @param config - The configuration of the scope that draws it, or undefined once no line is left
+   * @param ctx - Schema context
+   * @returns The word, or undefined where the value says it
+   */
+  private _hourWord(
+    field: IndexedField,
+    config: Readonly<Types.Config> | undefined,
+    ctx: SchemaCtx,
+  ): string | undefined {
+    if (field.id !== 'layout:time_grid.hour_height') return undefined;
+    if (config && setsHours(config as Types.Config)) return undefined;
+    return fitsHours(this._rawConfig!, isPhone())
+      ? this._string(ctx, 'value.fit_card')
+      : ViewConfig.TIME_GRID_DEFAULTS.hour_height;
   }
 
   /** The lines the layouts' modes have of their own, read again only once the configuration changes. */
@@ -5775,11 +5806,13 @@ export class CalendarCardProEditor extends LitElement {
         : Routing.atPath(data, field.dataPath, field.node.name);
     // Only what reads as words: an action or a list no summary words shows no value. Where nothing
     // names a value, the row says what applies (`unset.ts`).
-    const worded =
-      !folds || raw === undefined || raw === null || raw === ''
-        ? undefined
-        : (Summary.wordValue(field, raw, ctx.language, this._describe) ??
-          (typeof raw === 'object' ? undefined : String(raw)));
+    const worded = !folds
+      ? undefined
+      : (this._hourWord(field, ctx.config, ctx) ??
+        (raw === undefined || raw === null || raw === ''
+          ? undefined
+          : (Summary.wordValue(field, raw, ctx.language, this._describe) ??
+            (typeof raw === 'object' ? undefined : String(raw)))));
     const value = !folds
       ? undefined
       : (worded ??
@@ -21769,6 +21802,8 @@ export class CalendarCardProEditor extends LitElement {
       edited === undefined
         ? { config: whole }
         : seenState(whole, { ...built }, {}, edited.layout, edited.mode);
+    const hour = this._hourWord(field, config, ctx);
+    if (hour !== undefined) return hour;
     const value = Routing.atPath(
       Routing.workspaceFormData(config, workspace),
       field.dataPath,

@@ -122,17 +122,20 @@ editor it is **Go to the Next Day**, under **Hours** on Grid's How It Opens.
 
 ## 📏 How Tall an Hour Is
 
-On a phone the card grows with the hours it shows, and `hour_height` sets how tall each is, `48px` by default. On a tablet
-or a computer it does so with `card_height: auto`:
+`hour_height` sets how tall each hour is. What doesn't fit the card scrolls, and room left over stays free:
 
 ```yaml
-card_height: auto
 time_grid:
   hour_height: 64px
 ```
 
-A card with a height fits the hours into it instead. That is `card_height`, rows on a Sections dashboard, or the
-[10 rows a card has by itself](/features/layout-appearance#without-a-height):
+Without it, a card on a tablet or a computer fits its hours into
+[the height it has by itself](/features/layout-appearance#without-a-height). On a phone, and anywhere with
+`card_height: auto`, the card grows with its hours instead, each `48px` by default. So does a card that shows nothing but
+Grid, once you set an `hour_height`.
+
+In a height you gave it, a `card_height` or rows on a Sections dashboard, the card always fits its hours, whatever
+`hour_height` says:
 
 ```yaml
 view: time_grid
@@ -387,7 +390,7 @@ Take a timed event and move it to another time or day:
 - **It moves in quarter hours** and is saved when you let go. A message in the card says where it went and offers **Undo**
   for 8 seconds, and as long as the pointer is on it. The Tab key goes straight to it.
 - **A repeating event** opens its details first, which ask whether to move this one or all that follow.
-- **To leave it where it was,** drag it off the card, or over the [to-do sidebar](/features/todos#the-sidebar), and let go; the
+- **To leave it where it was,** drag it off the card, well below the last hour, or over the [to-do sidebar](/features/todos#the-sidebar), and let go; the
   block is back in its place as you leave the days. Escape, a second finger, or letting go where it started changes nothing
   either. Just past the edge still counts.
 - **If the hours move under your finger,** as when a new all-day event needs a row, the drag ends and nothing is saved. Drag the event again.

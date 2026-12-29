@@ -108,6 +108,8 @@ export interface Config {
    * dates then take one line, each with a count of its all-day items, and there is no band.
    */
   readonly _gridLow?: boolean;
+  /** Whether Grid keeps its hours as tall as they were set in a height the card has by itself. */
+  readonly _gridKeepsHours?: boolean;
   /**
    * Set by the card while its lists put to-dos on its days, never written (backlog item 619):
    * whether List and Columns draw the day line there, which decides how far a to-do's ring reaches

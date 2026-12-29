@@ -1363,6 +1363,15 @@ export function normalizeAxisWidth(value: unknown): { value: string; usedFallbac
 }
 
 /**
+ * Whether a line says how tall an hour of Grid is: an empty one doesn't.
+ *
+ * @param value - `hour_height` as written
+ * @returns Whether it does
+ */
+export const saysHour = (value: unknown): boolean =>
+  value !== undefined && value !== null && value !== '';
+
+/**
  * Normalizes a grid-only option to a usable value of its declared type.
  *
  * These values never pass through `normalizeConfig`, so a malformed `slot_minutes` or a

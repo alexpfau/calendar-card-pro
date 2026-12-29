@@ -48,6 +48,7 @@ import * as OverlayV8 from './config/v8/overlay';
 import * as ResolveV8 from './config/v8/resolve';
 import * as RuntimeV8 from './config/v8/runtime';
 import * as ShapeV8 from './config/v8/shape';
+import { reachOf } from './config/v8/shown';
 import * as ViewConfig from './config/view';
 import * as Actions from './interaction/actions';
 import * as AddEvent from './interaction/add-event';
@@ -3234,6 +3235,7 @@ class CalendarCardPro extends LitElement {
       this.dispatchEvent(new CustomEvent('card-updated', { bubbles: true, composed: true })),
     requestUpdate: () => this.requestUpdate(),
     yearStops: () => !RuntimeV8.yearOptions(this._upgrade.config).scrolls,
+    reach: () => reachOf(this._modes.card ?? this.config, this._upgrade.config),
   });
 
   /** Year, on a card that shows it. */

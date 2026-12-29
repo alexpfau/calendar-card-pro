@@ -342,9 +342,9 @@ const VERIFIED_RUNTIME_FALLBACKS = new Map([
   ['language', '`System`, fallback `en`'],
   // Absent renders no title at all; there is nothing to fall back to.
   ['title', '-'],
-  // utils/default-height.ts `defaultHeight` — absent, the card has ten rows by itself, a month's height
-  // where it opens in Month, and none on a phone. A written `auto` is as tall as what it shows.
-  ['card_height', '10 rows'],
+  // utils/default-height.ts `defaultHeight` — absent, the card has a month's rows by itself where a viewer
+  // can reach Month, else ten, and none on a phone. A written `auto` is as tall as what it shows.
+  ['card_height', '12 rows'],
   // config/view.ts `daySeparatorRule` — absent, a layout drawing lanes draws `LANE_DAY_RULE`, a
   // quiet 1px rule, and any other layout none. A written `0px` is the card's own: no rule.
   ['day_separator_width', 'unset'],
