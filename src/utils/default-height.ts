@@ -25,7 +25,8 @@ import { PANEL_HEIGHT, drawnLength } from './events-room';
 import * as Config from '../config/config';
 import { UI } from '../config/constants';
 import type * as Types from '../config/types';
-import { type PickableMode, modeRow } from '../config/v8/modes';
+import { modeRow } from '../config/v8/modes';
+import type { Reach } from '../config/v8/shown';
 import * as ViewConfig from '../config/view';
 import { VIEWS } from '../config/views';
 
@@ -41,11 +42,8 @@ export interface Around {
   readonly phone: boolean;
   /** Whether Year is told not to go on, which only its own lines say (`runtime.ts` › `yearOptions`). */
   readonly yearStops: boolean;
-  /**
-   * The modes a viewer can bring the card into, by its switcher and its mode button
-   * (`config/v8/shown.ts` › `reachableModes`). Not those of full size, whose height is the screen's.
-   */
-  readonly modes: ReadonlyArray<PickableMode>;
+  /** What a viewer can bring the card to show. Not at full size, whose height is the screen's. */
+  readonly reach: Reach;
 }
 
 /**
@@ -90,10 +88,28 @@ export function setsHours(config: Types.Config): boolean {
 }
 
 /** Whether a card shows nothing but what is as tall as it needs to be: Day Cards, or a Grid of set hours. */
-function standsAlone(config: Types.Config, modes: Around['modes']): boolean {
+function standsAlone(config: Types.Config, { modes, todos }: Reach): boolean {
+  if (todos) return false;
   if (config.view === 'column') return modes.every((mode) => mode === 'day_cards');
   if (config.view !== 'grid' || !setsHours(config)) return false;
   return modes.every((mode) => modeRow(mode).layout === 'time_grid');
+}
+
+/**
+ * Whether the card has the height that its views share: off a phone, where nobody gave it one, it goes on
+ * past its days and it shows more than what is as tall as it needs to be.
+ *
+ * @param config - Merged configuration, as its author wrote it
+ * @param around - What it doesn't say
+ * @returns Whether it has
+ */
+function sharesHeight(config: Types.Config, around: Around): boolean {
+  return !(
+    around.phone ||
+    saysHeight(config, config.view) ||
+    stops(config, around.yearStops) ||
+    standsAlone(config, around.reach)
+  );
 }
 
 /**
@@ -108,29 +124,31 @@ export function defaultHeight(config: Types.Config, around: Around): DefaultHeig
   const form = Config.asksForToolbar(config) ? 'toolbar' : 'plain';
   const months = { rows: UI.MONTH_SECTIONS_ROWS[form], height: UI.MONTH_CARD_HEIGHT[form] };
   if (config.view === 'month') return ViewConfig.monthSetsCardSize(config) ? undefined : months;
-  if (
-    around.phone ||
-    saysHeight(config, config.view) ||
-    stops(config, around.yearStops) ||
-    standsAlone(config, around.modes)
-  ) {
-    return undefined;
-  }
+  if (!sharesHeight(config, around)) return undefined;
   // One its author sized has that instead.
   const offersMonth =
-    around.modes.some((mode) => modeRow(mode).layout === 'month') && !saysHeight(config, 'month');
+    around.reach.modes.some((mode) => modeRow(mode).layout === 'month') &&
+    !saysHeight(config, 'month');
   return offersMonth ? months : { rows: UI.CARD_SECTIONS_ROWS, height: UI.CARD_HEIGHT };
 }
 
 /**
  * Marks that Grid keeps its hours as tall as its author set them, and scrolls through them, where it would
- * fit them to a height: one the card has by itself, which nobody chose over them.
+ * fit them to a height: the one the views share, which nobody chose over them. Month's own height is none
+ * of these where a card has it for another reason, as on a phone.
  *
  * @param config - The configuration the card draws from
+ * @param authored - The same as its author wrote it, which decides the height
+ * @param around - What it doesn't say
  * @returns It, or a new one where that is so
  */
-export function keepsHours(config: Types.Config): Types.Config {
-  return setsHours(config) ? { ...config, _gridKeepsHours: true } : config;
+export function keepsHours(
+  config: Types.Config,
+  authored: Types.Config,
+  around: Around,
+): Types.Config {
+  const keeps = setsHours(config) && sharesHeight(authored, around) && !saysHeight(config, 'grid');
+  return keeps ? { ...config, _gridKeepsHours: true } : config;
 }
 
 /** Where a card stands that has no rows to ask for. */
@@ -145,17 +163,17 @@ export interface Place extends Around {
  * has a height finds one, and every view fills it as it fills any other. A view its author sized
  * otherwise keeps that.
  *
- * @param config - Merged configuration: a viewer's picks and a narrow start may be in it
+ * @param shown - Merged configuration: a viewer's picks and a narrow start may be in it
  * @param authored - The same as its author wrote it, which decides the height
  * @param place - Where the card stands
  * @returns A new configuration, or the one it was given where the card has no such height
  */
 export function withDefaultHeight(
-  config: Types.Config,
+  shown: Types.Config,
   authored: Types.Config,
   place: Place,
 ): Types.Config {
-  if (config.card_height !== undefined) return config;
+  if (shown.card_height !== undefined) return shown;
   // The dashboard's "Fit height to content" is written for its rows; a panel has none.
   const fitted = gridOptions(authored).rows === 'auto';
   const height = place.panel
@@ -163,7 +181,8 @@ export function withDefaultHeight(
     : fitted
       ? undefined
       : defaultHeight(authored, place)?.height;
-  if (height === undefined) return config;
+  if (height === undefined) return shown;
+  const config = place.panel ? shown : keepsHours(shown, authored, place);
   const out = { ...config, card_height: drawnLength(height) } as Record<string, unknown>;
   const own = config as unknown as Readonly<Record<string, object | undefined>>;
   for (const view of VIEWS) {
@@ -179,8 +198,7 @@ export function withDefaultHeight(
       ...(block?.small && { small: { card_height: 'auto', ...block.small } }),
     };
   }
-  const drawn = out as unknown as Types.Config;
-  return place.panel || saysHeight(config, 'grid') ? drawn : keepsHours(drawn);
+  return out as unknown as Types.Config;
 }
 
 /**

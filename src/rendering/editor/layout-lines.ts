@@ -71,7 +71,7 @@ import {
   yearOptions,
 } from '../../config/v8/runtime';
 import { V8_CONFIG_VERSION } from '../../config/v8/shape';
-import { reachableModes } from '../../config/v8/shown';
+import { type Reach, reachOf, reachableModes } from '../../config/v8/shown';
 import type { Layout, Mode, View } from '../../config/v8/types';
 import {
   type COLUMN_DEFAULTS,
@@ -2379,13 +2379,13 @@ export function asOpened(raw: Raw): Raw {
 export const yearStops = (raw: Raw): boolean => !yearOptions(layoutsOf(raw)).scrolls;
 
 /**
- * The modes a viewer can bring the card into, by its switcher and its mode button.
+ * What the card can be brought to show, by its switcher, its mode button or its narrow start.
  *
  * @param raw - The working form, as stored or as a page sees it
- * @returns The modes
+ * @returns It
  */
-export const modesReached = (raw: Raw): ReturnType<typeof reachableModes> =>
-  reachableModes(asOpened(raw) as unknown as Types.Config, layoutsOf(raw));
+export const reached = (raw: Raw): Reach =>
+  reachOf(asOpened(raw) as unknown as Types.Config, layoutsOf(raw), kindOf(raw));
 
 /**
  * The mode a surface opens a layout in, as the card reads it.

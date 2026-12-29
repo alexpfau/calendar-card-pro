@@ -109,6 +109,7 @@
   "value.theme_default": "Predeterminado del tema",
   "value.map_marker": "Marcador de mapa",
   "value.text_height": "Altura del texto",
+  "value.fit_card": "Ajustada a la tarjeta",
   "value.first_calendar_color": "Color del primer calendario",
   "value.list_color": "Color de cada lista",
   "value.text_or_calendar_color": "Color del texto, o del calendario en carriles",

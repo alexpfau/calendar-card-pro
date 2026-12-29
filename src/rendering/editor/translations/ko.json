@@ -101,6 +101,7 @@
   "value.theme_default": "테마 기본값",
   "value.map_marker": "지도 마커",
   "value.text_height": "텍스트 높이",
+  "value.fit_card": "카드에 맞춤",
   "value.first_calendar_color": "첫 번째 캘린더 색상",
   "value.list_color": "각 목록의 색상",
   "value.text_or_calendar_color": "텍스트 색상(레인에서는 캘린더 색상)",

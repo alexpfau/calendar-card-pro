@@ -48,8 +48,8 @@ it offers needs:
 | In a panel view                   | As tall as the screen                                                            |
 
 **A card with one kind of view** can be as tall as that needs. One that shows nothing but Day Cards is as tall as its
-events, and one that shows nothing but Grid, with an `hour_height`, as tall as its hours. Where a viewer can switch, both
-keep to the height above.
+events, and one that shows nothing but Grid, with an `hour_height`, as tall as its hours. Where a viewer can switch, to
+To-do or by [how a narrow card opens](/features/header-toolbar#starting-another-way-on-a-narrow-card) too, both keep to the height above.
 
 **A calendar with few events** leaves part of that empty. To have the card as tall as its days on every screen, choose
 **Fit content** as its **Card Height**, or turn on **Fit height to content** in the dashboard's Layout tab:
@@ -69,6 +69,8 @@ grid_options:
 
 ::: details More About Cards Without a Height
 
+- **An opened day and a month's list stay on the screen,** so on a low one they can be a little lower than the rest, where
+  the dashboard has no rows.
 - **A phone** is a screen less than 600 pixels on its shorter side, held upright or on its side, or a window less than
   600 pixels wide. A narrow card on a tablet is on no phone. A folding phone counts by the screen you have open.
 - **A list that unfolds** is as tall as what it shows, before and after.
@@ -100,7 +102,7 @@ Day Cards are as tall as the fullest day. The dates stay at the top while the ev
 
 With a height you gave it, Grid fits its hours to the room, so a taller card has taller hours. An hour is never lower than
 24 pixels, or your `hour_height` if that is less; below that, the hours scroll. In the height a card has by itself, an
-`hour_height` stays as you set it. See [How Tall an Hour Is](/features/grid-view#how-tall-an-hour-is).
+hour is just as tall as your `hour_height`: more of them scroll, and fewer leave the rest of the card free. See [How Tall an Hour Is](/features/grid-view#how-tall-an-hour-is).
 
 ### The Events Area
 

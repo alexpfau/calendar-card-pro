@@ -3,10 +3,11 @@
  * as stored and the layout it opens in, whichever page is open. DOM-free.
  */
 
-import { asOpened, modesReached, yearStops } from './layout-lines';
+import { asOpened, reached, yearStops } from './layout-lines';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
-import type { Around } from '../../utils/default-height';
+import * as ViewConfig from '../../config/view';
+import { type Around, setsHours, withDefaultHeight } from '../../utils/default-height';
 import { cardGridOptions, sectionRows } from '../../utils/sections';
 
 /** What the card's height goes by. */
@@ -27,7 +28,25 @@ export interface OwnHeight {
  */
 export function ownHeight(raw: Readonly<Record<string, unknown>>, phone: boolean): OwnHeight {
   const card = { ...Config.DEFAULT_CONFIG, ...asOpened(raw) } as unknown as Types.Config;
-  const around = { phone, yearStops: yearStops(raw), modes: modesReached(raw) };
+  const around = { phone, yearStops: yearStops(raw), reach: reached(raw) };
   const rows = sectionRows(card, cardGridOptions(card, around));
   return { card, around, ...(typeof rows === 'number' && { rows }) };
+}
+
+/**
+ * Whether Grid's hours are as tall as the card has room for while no line says how tall one is, as in any
+ * height the card has: its own, a written one or rows on the dashboard. Off a phone, where the card grows
+ * with them.
+ *
+ * @param raw - The working form, as stored
+ * @returns Whether they are
+ */
+export function fitsHours(raw: Readonly<Record<string, unknown>>): boolean {
+  const { card, around } = ownHeight(raw, false);
+  const bare = setsHours(card)
+    ? ({ ...card, time_grid: { ...card.time_grid, hour_height: undefined } } as Types.Config)
+    : card;
+  if (typeof sectionRows(bare, cardGridOptions(bare, around)) === 'number') return true;
+  const drawn = withDefaultHeight(bare, bare, { ...around, panel: false });
+  return ViewConfig.resolveCardSize(drawn, 'grid').height !== 'auto';
 }

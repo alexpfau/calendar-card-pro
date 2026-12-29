@@ -101,6 +101,7 @@
   "value.theme_default": "テーマのデフォルト",
   "value.map_marker": "地図マーカー",
   "value.text_height": "文字の高さ",
+  "value.fit_card": "カードに合わせる",
   "value.first_calendar_color": "最初のカレンダーの色",
   "value.list_color": "各リストの色",
   "value.text_or_calendar_color": "文字色（レーンではカレンダーの色）",

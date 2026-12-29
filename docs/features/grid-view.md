@@ -122,7 +122,7 @@ editor it is **Go to the Next Day**, under **Hours** on Grid's How It Opens.
 
 ## 📏 How Tall an Hour Is
 
-`hour_height` sets how tall each hour is. What doesn't fit the card scrolls:
+`hour_height` sets how tall each hour is. What doesn't fit the card scrolls, and room left over stays free:
 
 ```yaml
 time_grid:

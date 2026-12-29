@@ -188,6 +188,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'value.theme_default': 'Theme Default',
   'value.map_marker': 'Map Marker',
   'value.text_height': 'Text Height',
+  // How tall an hour of Grid is while no line says so, in a card that has a height.
+  'value.fit_card': 'Fit to Card',
   'value.first_calendar_color': "First Calendar's Color",
   'value.list_color': "Each List's Color",
   'value.text_or_calendar_color': 'Text Color, or Calendar Color in Lanes',

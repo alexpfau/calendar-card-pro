@@ -33,15 +33,15 @@ export interface DefaultHeightHost {
   requestUpdate(): void;
   /** Whether Year's own lines keep it from going on. */
   yearStops(): boolean;
-  /** The modes a viewer can bring the card into. */
-  modes(): Around['modes'];
+  /** What a viewer can bring the card to show. */
+  reach(): Around['reach'];
 }
 
 export class DefaultHeightController {
   constructor(private readonly _host: DefaultHeightHost) {}
 
   /** What the height goes by while the editor's preview tries a layout ({@link keep}). */
-  private _kept?: { readonly card: Types.Config } & Pick<Around, 'yearStops' | 'modes'>;
+  private _kept?: { readonly card: Types.Config } & Pick<Around, 'yearStops' | 'reach'>;
   /** What the card last answered the dashboard, until it is configured again. */
   private _asked?: Sections.CardGridOptions;
   /** Stops hearing of the window, while the height goes by it. */
@@ -68,7 +68,7 @@ export class DefaultHeightController {
     if (on === (this._kept !== undefined)) return;
     const { _host: host } = this;
     this._kept = on
-      ? { card: host.authoredCard(), yearStops: host.yearStops(), modes: host.modes() }
+      ? { card: host.authoredCard(), yearStops: host.yearStops(), reach: host.reach() }
       : undefined;
     // The layout tried is configured next, and draws the card by itself.
     if (!on) host.requestUpdate();
@@ -84,11 +84,11 @@ export class DefaultHeightController {
   }
 
   private _around(phone = isPhone()): Around {
-    const { yearStops, modes } = this._kept ?? {
+    const { yearStops, reach } = this._kept ?? {
       yearStops: this._host.yearStops(),
-      modes: this._host.modes(),
+      reach: this._host.reach(),
     };
-    return { phone, yearStops, modes };
+    return { phone, yearStops, reach };
   }
 
   /** Whether the card fills a slot of its own on a Sections dashboard. */
@@ -112,7 +112,7 @@ export class DefaultHeightController {
   /** What {@link drawn} goes by beside the configuration, as one word. */
   get place(): string {
     const layout = this._host.inFullSize() ? 'grid' : this._host.layout();
-    return `${this._kept !== undefined} ${layout === 'grid' ? `rows ${this.rowsHeld}` : `${layout === 'panel'} ${isPhone()}`}`;
+    return `${this._kept !== undefined} ${layout} ${layout === 'grid' && this.rowsHeld} ${isPhone()}`;
   }
 
   /**
@@ -126,7 +126,9 @@ export class DefaultHeightController {
     const host = this._host;
     if (host.inFullSize()) return config;
     // The rows of a section are the card's own height as well.
-    if (host.layout() === 'grid') return this.rowsHeld === undefined ? config : keepsHours(config);
+    if (host.layout() === 'grid') {
+      return this.rowsHeld === undefined ? config : keepsHours(config, this._card, this._around());
+    }
     return withDefaultHeight(config, this._card, {
       ...this._around(),
       panel: host.layout() === 'panel',
@@ -144,7 +146,12 @@ export class DefaultHeightController {
     this.release();
     const host = this._host;
     if (!host.isConnected() || host.inFullSize()) return;
-    const height = (phone: boolean) => defaultHeight(this._card, this._around(phone))?.rows;
+    // A card that opens in Month has its rows on a phone too, and Grid's hours may differ in them.
+    const height = (phone: boolean) => {
+      const around = this._around(phone);
+      const keeps = keepsHours(this._card, this._card, around) !== this._card;
+      return `${defaultHeight(this._card, around)?.rows} ${keeps}`;
+    };
     if (height(true) === height(false)) return;
     this._stopPhone = onPhoneChange(() => {
       if (host.layout() === 'grid') host.rowsChanged();

@@ -146,6 +146,26 @@ describe('the bar', () => {
     }
   });
 
+  it('says that hours no line sizes fit the card, but where the card grows with them', async () => {
+    const says = async (own: Raw) => {
+      const editor = await on({ ...card({}), ...own }, HEIGHT);
+      const folded = text($(editor, setting(HEIGHT)));
+      await changeField(editor, HEIGHT, '52px');
+      const reset = text(lineOf(editor, HEIGHT));
+      document.body.replaceChildren();
+      return [folded.includes('Fit to Card'), reset.includes('Reset (Fit to Card)')];
+    };
+    for (const own of [
+      {},
+      { card_height: '600px' },
+      { card_height: 'auto', grid_options: { rows: 9 } },
+    ]) {
+      expect(await says(own)).toEqual([true, true]);
+    }
+    expect(await says({ views: ['time_grid'] })).toEqual([true, true]);
+    expect(await says({ card_height: 'auto' })).toEqual([false, false]);
+  });
+
   it('writes no hour with another of Grid’s settings', async () => {
     const editor = await on(card({}), HEIGHT);
     await changeField(editor, 'layout:time_grid.min_day_width' as FieldId, 120);

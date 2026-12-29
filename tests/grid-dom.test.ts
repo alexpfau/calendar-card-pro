@@ -444,7 +444,7 @@ describe('a fixed height compresses the hours down to a floor, a max height does
     expect(bodyHeightVar(node)).toBe('minmax(calc(15 * min(24px, 12px)), 1fr)');
   });
 
-  it('keeps a set hour_height as the floor in a height the card has by itself', () => {
+  it('keeps a set hour_height in a height the card has by itself, what is left staying free', () => {
     const config = buildConfig({
       view: 'grid',
       days_to_show: 3,
@@ -453,7 +453,9 @@ describe('a fixed height compresses the hours down to a floor, a max height does
     });
     const node = renderGrid(oneEvent, { ...config, _gridKeepsHours: true });
 
-    expect(bodyHeightVar(node)).toBe('minmax(calc(15 * 56px), 1fr)');
+    expect(bodyHeightVar(node)).toBe('calc(56px * 15)');
+    // Stretched, the rows of dates over them would take the rest.
+    expect(container(node).style.minHeight).toBe('');
   });
 
   it('keeps every all-day banner under any height, with no scroller of its own', () => {
