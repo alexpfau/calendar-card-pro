@@ -215,6 +215,44 @@ describe('a day opened out of a month', () => {
     expect(copies(card)).toBeNull();
   });
 
+  it.each(['ja', 'en'])(
+    'tells a 1st that names its month from the 4th, there and back (%s)',
+    async (language) => {
+      const card = await month({ month: { mode: 'day_list' }, language });
+      const travel = () =>
+        played
+          .filter(({ from, to }) =>
+            /^translate\(/.test(`${from.transform}${to.transform}`.replace('none', '')),
+          )
+          .map(({ on }) => on.textContent!.replace(/\s+/g, ''));
+      const first = language === 'ja' ? '4月1日' : 'Apr1';
+      const week = ['30', '31', first, '2', '3', '4', '5'];
+      card.element._day.openDay(new Date(2026, 3, 4), true);
+      await card.settle();
+      expect(card.day()).toBe('2026-04-04');
+      expect(travel()).toEqual(week);
+      // Each goes to a place of its own: that of its date in the week over the day.
+      expect(new Set(ways('to').map(([, x]) => x)).size).toBe(7);
+      await over();
+      played = [];
+      await card.key('Escape');
+      expect(travel()).toEqual(week);
+      expect(new Set(ways('from').map(([, x]) => x)).size).toBe(7);
+    },
+  );
+
+  it('has the dates of the week over the day come in as pale as they stay', async () => {
+    const card = await month({ past_date_opacity: 20 });
+    played = [];
+    card.element._day.openDay(new Date(2026, 2, 10), true);
+    await card.settle();
+    const comes = [...card.root.querySelectorAll('.week-day > .day')].map((date) =>
+      Number(played.find(({ on }) => on === date)!.to.opacity),
+    );
+    // All of that week is over, and the open one never pales.
+    expect(comes).toEqual([0.2, 1, 0.2, 0.2, 0.2, 0.2, 0.2]);
+  });
+
   it('is on its way before the card works out the day, which waits for one frame', async () => {
     const card = await month();
     press(card);
@@ -523,6 +561,10 @@ describe('a month opened out of the year', () => {
     const loads = vi.spyOn(card.element._year, 'yearLoads', 'get').mockReturnValue(true);
     await open(card);
     loads.mockRestore();
+    await card.settle();
+    await over();
+    // Nothing of it stays in memory either.
+    expect(card.element._swipe._gap._kept).toBeNull();
     await card.settle();
     await over();
     card.element._visit.leaveMonth(true);

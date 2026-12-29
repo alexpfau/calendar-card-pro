@@ -21,6 +21,7 @@
 import * as Activation from './activation';
 import { TIMING } from '../config/constants';
 import * as Dates from '../utils/dates';
+import { pageKey } from '../utils/paging';
 import { fromFirstFrame, staysStill } from '../utils/switch-motion';
 
 /** Fast at once, slow to arrive. */
@@ -129,7 +130,7 @@ interface Blocks {
 /** The copies a year came apart in, which close again on the way back to it. */
 interface Kept {
   readonly date: Date;
-  readonly from: ReadonlyArray<unknown> | undefined;
+  readonly from: ReadonlyArray<unknown>;
   readonly layer: HTMLElement;
   /** What went away, and how far. */
   readonly ways: ReadonlyArray<{ what: HTMLElement; by: number; sideways: boolean }>;
@@ -178,23 +179,30 @@ function middleOf(element: HTMLElement): { x: number; y: number } {
   return { x: (left + right) / 2, y: (top + bottom) / 2 };
 }
 
+/** The days of a week, in a month or in the week over a day, and their numbers and marks, each after its day. */
+const DATES = '.month-day, .week-day, .month-date .day, .week-day > .day, .month-narrow-marks';
+
 /**
  * The numbers of a week and the marks under them, in a month or in the week over a day.
  *
- * @param week - The week, or a copy of it
- * @returns Each by its day of the month, which a week has once
+ * @param week - The week
+ * @param copy - A copy of it to take them from instead, which knows no day itself
+ * @returns Each by its date, never by what it says: a 1st may name its month first
  */
-function datesIn(week: HTMLElement): Map<string, HTMLElement> {
+function datesIn(week: HTMLElement, copy?: HTMLElement): Map<string, HTMLElement> {
   const dates = new Map<string, HTMLElement>();
-  let day = '';
-  for (const each of week.querySelectorAll<HTMLElement>(
-    '.month-date .day, .week-day > .day, .month-narrow-marks',
-  )) {
+  const copies = copy?.querySelectorAll<HTMLElement>(DATES);
+  let day: string | undefined;
+  week.querySelectorAll<HTMLElement>(DATES).forEach((each, at) => {
+    if (each.matches('.month-day, .week-day')) {
+      const cell = Activation.monthCellOn(each);
+      day = each.dataset.day ?? (cell === undefined ? undefined : pageKey(new Date(cell)));
+      return;
+    }
     const isNumber = each.matches('.day');
-    if (isNumber) day = /\d+/.exec(each.textContent ?? '')?.[0] ?? '';
-    if (day && (isNumber || each.childElementCount))
-      dates.set(isNumber ? day : `${day} marks`, each);
-  }
+    if (!day || !(isNumber || each.childElementCount)) return;
+    dates.set(isNumber ? day : `${day} marks`, copies?.[at] ?? each);
+  });
   return dates;
 }
 
@@ -515,7 +523,8 @@ export class GapMotion {
     this._ebb(over);
     const ends = this._pale(card, own);
     for (const each of ends) this._fade(each, 1, 0);
-    if (kind === 'week') return;
+    // A year that couldn't be told from another later is not kept for the way back.
+    if (kind === 'week' || !from) return;
     this._apart = {
       date,
       from,
@@ -539,7 +548,7 @@ export class GapMotion {
   private _keptFor(card: HTMLElement, { date, from }: GapAt): Kept | null {
     const kept = this._kept;
     if (kept?.date.getTime() !== date.getTime() || kept.size !== sizeOf(card)) return null;
-    return from?.every((each, at) => each === kept.from?.[at]) ? kept : null;
+    return from?.every((each, at) => each === kept.from[at]) ? kept : null;
   }
 
   /** Has the year close as it was kept, over the month going. */
@@ -593,7 +602,7 @@ export class GapMotion {
       const what = copy.closest<HTMLElement>('.month-day') ?? copy;
       if (date.matches('.day')) this._stand.set(day, { what, ...stood[at] });
     });
-    for (const date of datesIn(block).values()) date.style.visibility = 'hidden';
+    for (const date of datesIn(week, block).values()) date.style.visibility = 'hidden';
   }
 
   /** Has each of the week's dates go to its place in the week over the day, or all go where none is drawn. */
@@ -617,7 +626,9 @@ export class GapMotion {
     });
     for (const [day, place] of datesIn(row)) {
       // The row's own come once the others are there, or each would be seen twice.
-      this._play(place, [{ opacity: 0 }, { opacity: 1 }], { ...last, fill: 'backwards' });
+      const { opacity } = getComputedStyle(place);
+      const shown = [{ opacity: 0 }, { opacity: opacity || 1 }];
+      this._play(place, shown, { ...last, fill: 'backwards' });
       const each = this._stand.get(day);
       if (!each) continue;
       const to = middleOf(place);
@@ -639,7 +650,7 @@ export class GapMotion {
     const block = this._copy(card, [row])!;
     this._ebb(block);
     // Where the month's dates set out from, and what gives way to them.
-    const copies = datesIn(block);
+    const copies = datesIn(row, block);
     for (const [day, date] of datesIn(row)) {
       this._stand.set(day, { what: copies.get(day)!, ...middleOf(date) });
     }
