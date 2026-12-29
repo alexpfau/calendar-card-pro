@@ -1327,6 +1327,27 @@ it('names a calendar that failed for days in a column cut at the end, where its 
   expect(notice(card)).toContain('Ben');
 });
 
+it.each([
+  [2, 0],
+  [3, 2],
+  [2, 4],
+])(
+  'shows the same columns again as the arrows come back over them, %i turns on, %i more a day',
+  async (turns, more) => {
+    onDay = (date) => uneven(date, more);
+    const card = await mount();
+    const been = [inView(card)];
+    const go = async (segment: 0 | 2) => {
+      await turn(card, segment);
+      await settle(card, 400);
+      return inView(card);
+    };
+    for (let at = 0; at < turns; at += 1) been.push(await go(2));
+    for (let at = turns - 1; at >= 0; at -= 1) expect(await go(0)).toEqual(been[at]);
+    for (let at = 1; at <= turns; at += 1) expect(await go(2)).toEqual(been[at]);
+  },
+);
+
 describe('the days a page has', () => {
   /** Ten days on end, by which the loads after them are sized. */
   const ten = Array.from({ length: 10 }, (_day, at) => `2026-10-${12 + at}`);

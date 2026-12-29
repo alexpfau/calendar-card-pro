@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { layOut, resetSize, size, topOf } from './helpers/summary-run-layout';
+import { layOut, resetSize, resized, size, topOf } from './helpers/summary-run-layout';
 import * as EventUtils from '../src/utils/events';
 import '../src/calendar-card-pro';
 
@@ -554,6 +554,32 @@ describe('the days it is made of', () => {
     await turn(card, 0);
     expect(first() <= '2026-06-17').toBe(true);
   });
+
+  it.each(['list', 'summary'])(
+    'is where it was after a change that came while it was hidden: %s',
+    async (mode) => {
+      if (mode === 'summary') size.row = 0;
+      const card = await mount({ agenda: { mode } });
+      await come(card);
+      await settle(card, 60);
+      const before = Object.entries(inView(card)).slice(0, 2);
+      const [px, wide, top] = [size.area, size.width, area(card).scrollTop];
+      // A tab of a dashboard turned away from: the browser has no place for it meanwhile, and gives it back.
+      size.area = size.width = 0;
+      area(card).scrollTop = 0;
+      many = (date) => (date < '2026-06-01' ? 0 : date === '2026-06-17' ? 2 : 1);
+      await card.refreshEvents();
+      await settle(card, 60);
+      card.requestUpdate();
+      await settle(card, 20);
+      Object.assign(size, { area: px, width: wide });
+      area(card).scrollTop = top;
+      resized();
+      card.requestUpdate();
+      await settle(card, 60);
+      expect(Object.entries(inView(card))[0]).toEqual(before[0]);
+    },
+  );
 });
 
 describe('a calendar that fails for days past the page', () => {

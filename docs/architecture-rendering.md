@@ -474,7 +474,8 @@ measured for it, and it is written by a move of the card's alone, never under a 
   holds the note and stands first, so no order of answers opens the card elsewhere. Until a reader moves, what comes
   in fills the columns from it.
 - **What is in view stays.** The two ways to fill cut a day at different rows, so columns that stood on the page
-  are kept while they hold what there is and still fit (`_keepInView`), and only those around them are filled anew.
+  are kept while they hold what there is and still fit (`_keepInView`), and only those around them are filled anew. Those
+  right before them are kept on the same terms, so a reader who turns back finds the columns as they were.
 - **From right to left, the track's end stays while a hand has it** (`ListColumnsController._endOf`). Chromium counts
   the scroll position from that end then, so an end moved for days that came in would take the reader along. It is
   laid some columns past the last one for that, as long as more may come. What says where it is (`.list-reach`) stands
@@ -718,6 +719,8 @@ ask whichever of the two runs (`_endless`), and it owns little beside what it jo
 - **A wheel is told of late in Safari.** The list may have moved before its `scroll` comes, and as days come in above just
   then, the card moves it as well: what is said after that is still the reader's (`_hearLater`), and a notch dropped for it is
   made up for (`_keepWheel`).
+- **A hidden card stands nowhere,** as on a dashboard's tab turned away from. It has no height then, and the place it is to
+  come back to is left as it was, whatever is told meanwhile (`_hidden`, `even`).
 - **The browser moves a list too,** and that is no scroll of the reader's: one that became shorter, or taller itself, is
   moved up to its new end. `_isCut` tells it from a hand by whether a size changed, and the place is taken again. So that
   it can be, the last thing drawn leaves the day read enough room to stand at the top (`_fill`). A test layout for
