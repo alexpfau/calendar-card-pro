@@ -82,7 +82,7 @@ export class WeekCount {
    * @returns The number
    */
   weekNumber(day: Date): number {
-    const by = `${this._firstWeekday()} ${Zone.currentRevision()}`;
+    const by = this._by;
     const count = (origin: Date) => Math.floor(FormatUtils.getCalendarDayDiff(origin, day) / 7);
     const number = this._origin?.by === by ? count(this._origin.day) : -1;
     const near = ViewConfig.MONTH_ROWS + FOLLOW.beyond;
@@ -91,6 +91,22 @@ export class WeekCount {
     this._origin = { by, day: Dates.addDays(start, (-7 * TRACK_WEEKS) / 2) };
     this._laid();
     return count(this._origin.day);
+  }
+
+  private get _by(): string {
+    return `${this._firstWeekday()} ${Zone.currentRevision()}`;
+  }
+
+  /**
+   * The number of a week that is not to be shown, however far away: the track stays as it is laid, so it
+   * may lie outside.
+   *
+   * @param day - Any of its days
+   * @returns The number
+   */
+  weekOutside(day: Date): number {
+    if (this._origin?.by !== this._by) return this.weekNumber(day);
+    return Math.floor(FormatUtils.getCalendarDayDiff(this._origin.day, day) / 7);
   }
 
   /** A week's first day. */

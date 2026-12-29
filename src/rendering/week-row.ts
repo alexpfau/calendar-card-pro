@@ -44,6 +44,8 @@ export interface WeekRowHost {
   /** Whether the card has a height its content doesn't decide, whatever caps it besides. */
   heightGiven(): boolean;
   isConnected(): boolean;
+  /** Whether the day under it is drawn in lanes. */
+  lanesDrawn(): boolean;
   /** The days the card's events were loaded for, or null before any. */
   loadedDays(): Paging.PageRange | null;
   /** Month's configuration, whose rules say what a day's capsule holds. */
@@ -161,7 +163,7 @@ export class WeekRowController {
     const stop = days.some((date) => Paging.pageKey(date) === this._stop) ? this._stop : open;
 
     return html`<div
-      class="week-row"
+      class=${host.lanesDrawn() ? 'week-row over-lanes' : 'week-row'}
       role="group"
       aria-label=${Paging.rangeLabel({ start, days: 7 }, language, new Date())}
       style=${styleMap({
