@@ -7,8 +7,9 @@
 
 import * as Activation from './activation';
 import type { EmptyDays } from './month';
-import { MonthTrack, WEEK, WeekCount, veilWeeks } from './month-track';
+import { DOWN, MonthTrack, WEEK, WeekCount, veilWeeks } from './month-track';
 import { type HeldSpan, MonthsHeld, type MonthsHeldHost } from './months-held';
+import type { Arrival } from './swipe-controller';
 import * as Types from '../config/types';
 import * as Dates from '../utils/dates';
 import * as FormatUtils from '../utils/format';
@@ -19,6 +20,8 @@ import * as Zone from '../utils/zone';
 
 /** What the scrolling weeks ask of the card. */
 export interface WeeksRunHost extends MonthsHeldHost {
+  /** The page asked for that is to slide in, if one is. */
+  arrival(): Arrival | null;
   cardFirstWeekday(): number;
   focusedInCard(): Element | null;
   isInitialLoad(): boolean;
@@ -61,6 +64,8 @@ export class WeeksRun {
       this._sized();
     },
     (top) => this._before(top),
+    // As many as are drawn on either side of those in view.
+    { ...DOWN, far: WEEKS_DRAWN.beyond },
   );
   private readonly _held: MonthsHeld;
   private readonly _count = new WeekCount(
@@ -265,7 +270,7 @@ export class WeeksRun {
       if (this._top.day?.getTime() !== start.getTime()) {
         this._top.day = start;
         this._part = 0;
-        this._track.jump();
+        this._track.jump(this._host.arrival()?.down);
       }
       this._page.day = page.start;
     }

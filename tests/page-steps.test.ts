@@ -7,6 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { recordArrivals } from './helpers/arrivals';
 import '../src/calendar-card-pro';
 
 interface Card extends HTMLElement {
@@ -448,6 +449,26 @@ describe('a page higher than its card', () => {
     await settle(card, 300);
     expect(stands()).toEqual(['2026-06-22', '2026-06-22', 200]);
   });
+});
+
+it('goes on from below and back from above where the page is scrolled through, else sideways', async () => {
+  const arrived = recordArrivals();
+  const card = await mount();
+  /** Presses an arrow until the page turns. */
+  const turn = async (direction: -1 | 1): Promise<string[]> => {
+    const page = card._pages.pageRequested;
+    for (let at = 0; at < 9 && card._pages.pageRequested === page; at += 1) {
+      await press(card, direction);
+    }
+    return arrived();
+  };
+  expect(await turn(1)).toEqual(['content-container from below']);
+  expect(await turn(-1)).toEqual(['content-container from above']);
+  const tall = await mount({ card_height: 'auto' });
+  await press(tall, 1);
+  expect(arrived()).toEqual(['content-container from right']);
+  await press(tall, -1);
+  expect(arrived()).toEqual(['content-container from left']);
 });
 
 it('turns at once on a card as tall as its days', async () => {

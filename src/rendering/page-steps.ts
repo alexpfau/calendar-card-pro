@@ -6,14 +6,13 @@
  * (`days-run.ts`, `list-run.ts`), and a card as tall as its days turns as it always has.
  */
 
-import { daySlotOn, tapTargetOn } from './activation';
-import { ITEMS } from './reading-place';
+import { daySlotOn } from './activation';
+import { rowKey } from './reading-place';
 import { type StepDays, StepScroll, type Stepped, spansIn } from './step-scroll';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
 import { getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
-import { eventKey } from '../utils/event-key';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from '../utils/head-pin';
 import * as Paging from '../utils/paging';
 
@@ -84,6 +83,11 @@ export class PageSteps {
 
   private get _area(): HTMLElement | null {
     return this._host.renderRoot().querySelector<HTMLElement>('.content-container');
+  }
+
+  /** Whether the page is scrolled through by the arrows, so that what follows it lies under it. */
+  get scrolls(): boolean {
+    return this._isBound;
   }
 
   /** The days a press brought into view, for what is said of the page; none where it shows them all. */
@@ -224,7 +228,7 @@ export class PageSteps {
           day instanceof HTMLTableElement
             ? [...day.rows]
                 .filter((row) => !row.matches('.event-gap-row'))
-                .map((row) => ({ ...span(row), key: keyOf(row) }))
+                .map((row) => ({ ...span(row), key: rowKey(row) }))
             : [],
       };
     });
@@ -235,13 +239,6 @@ export class PageSteps {
     };
   }
 }
-
-/** What a row draws, however its day's others come and go. */
-const keyOf = (row: Element): string | undefined => {
-  const item = row.querySelector<HTMLElement>(ITEMS);
-  const event = tapTargetOn(item)?.event;
-  return event ? eventKey(event) : item?.dataset.key;
-};
 
 const dateOf = (day: Element): Date => {
   const slot = daySlotOn(day);

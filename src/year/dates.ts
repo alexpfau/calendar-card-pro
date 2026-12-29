@@ -221,6 +221,8 @@ export class YearDates {
    * every calendar has answered. The page stays then: its reader may be somewhere else on it.
    */
   private _comes: 'step' | 'late' | undefined;
+  /** Whether the day asked for is slid to, once the list it is in is drawn. */
+  private _slides = false;
   /** Whether that may scroll the page, where nothing in the card scrolls the list. */
   private _movesPage = true;
   private _place: Place | undefined;
@@ -273,8 +275,10 @@ export class YearDates {
    *
    * @param day - Any moment of the day
    * @param movesPage - Whether the page may be scrolled to it, where the list grows with the page
+   * @param slides - Whether the card's own events area slides there
    */
-  show(day: Date, movesPage = true): void {
+  show(day: Date, movesPage = true, slides = false): void {
+    this._slides = slides;
     this._reveal = this._to = day;
     this._byMonth = false;
     this._isRead = false;
@@ -888,6 +892,7 @@ export class YearDates {
       // Until every row is in, the day is brought back as others come in, unless somebody scrolls.
       const settled = !this._loading;
       const opens = this._opens;
+      const was = this._position;
       const stepped = opens && this._area && this._steps.open(this._area, opens < 0);
       if (!stepped) this._bring(list, reveal, settled);
       else if (settled) {
@@ -897,6 +902,8 @@ export class YearDates {
       }
       if (settled) this._opens = undefined;
       this._put = this._position;
+      if (this._slides && settled && this._area) this._steps.slideFrom(this._area, was);
+      this._slides = false;
       if (settled) this._reveal = undefined;
     } else if (isBack && this._area) {
       // Another layout, or a day opened over the year, left the events area where it was read.
@@ -1345,7 +1352,7 @@ export class YearDates {
       this._frame = 0;
       // Rows that wrap anew move what is in view: the place is the one read before (`resized`).
       if (this._list?.offsetWidth !== this._width) return;
-      if (Math.abs(this._position - this._put) >= 1) {
+      if (!this._steps.slides && Math.abs(this._position - this._put) >= 1) {
         this._reveal = undefined;
         this._isRead = true;
       }

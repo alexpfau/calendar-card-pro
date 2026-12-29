@@ -8,6 +8,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { recordArrivals } from './helpers/arrivals';
 import {
   $,
   CONFIG,
@@ -25,6 +26,7 @@ import {
   read,
   setUpLab,
   settle,
+  swipeOn,
   turn,
   words,
 } from './helpers/month-run-lab';
@@ -597,6 +599,64 @@ describe('weeks that scroll', () => {
     await scroll(card, 700, 0);
     await turn(card, 'home');
     expect(shown(card)).toEqual(['2026-11-16', '2026-12-13', 0]);
+  });
+
+  it('slide up and down to a page asked for, from the side it lies on', async () => {
+    const arrived = recordArrivals();
+    const slid = vi.spyOn(Element.prototype, 'animate');
+    /** How far the weeks slid last. */
+    const by = () => {
+      const at = slid.mock.contexts.lastIndexOf($(card, '.month-track-weeks'));
+      return (slid.mock.calls[at][0] as Keyframe[])[0].transform;
+    };
+    const card = await wide();
+    await turn(card, 'next');
+    expect(arrived()).toEqual(['month-track-weeks from below']);
+    // All of the way, with what is seen of the week before; and as far back, from no such week.
+    expect(by()).toBe('translateY(392px)');
+    await turn(card, 'home');
+    expect([arrived(), by()]).toEqual([['month-track-weeks from above'], 'translateY(-392px)']);
+    await turn(card, 'previous');
+    expect([arrived(), by()]).toEqual([['month-track-weeks from above'], 'translateY(-408px)']);
+    await turn(card, 'previous');
+    arrived();
+    await turn(card, 'home');
+    // From farther away over the last week alone.
+    expect([arrived(), by()]).toEqual([['month-track-weeks from below'], 'translateY(100px)']);
+    expect(shown(card)).toEqual(['2026-11-16', '2026-12-13', 0]);
+    // A hand still has them.
+    await scroll(card, 200, 0);
+    await turn(card, 'home');
+    expect(arrived()).toEqual(['month-track-weeks from above']);
+    expect(shown(card)).toEqual(['2026-11-16', '2026-12-13', 0]);
+  });
+
+  it('come in from the finger’s side after a swipe, and the arrows go on from there', async () => {
+    const arrived = recordArrivals();
+    const card = await wide();
+    await swipeOn(card);
+    expect(arrived().slice(-1)).toEqual(['content-container from right']);
+    expect(shown(card)).toEqual(['2026-12-14', '2027-01-10', 8]);
+    await turn(card, 'next');
+    expect(arrived()).toEqual(['month-track-weeks from below']);
+    expect(shown(card)).toEqual(['2027-01-11', '2027-02-07', 8]);
+  });
+
+  it('are there at once for who wants less motion', async () => {
+    const arrived = recordArrivals(true);
+    const card = await wide();
+    for (const to of ['next', 'next', 'home', 'previous'] as const) await turn(card, to, 0);
+    expect(arrived()).toEqual([]);
+    expect(shown(card)).toEqual(['2026-10-19', '2026-11-15', 8]);
+  });
+
+  it('turn sideways where they don’t scroll', async () => {
+    const arrived = recordArrivals();
+    const card = await wide({ scroll: 'off' });
+    await turn(card, 'next');
+    expect(arrived()).toEqual(['content-container from right']);
+    await turn(card, 'home');
+    expect(arrived()).toEqual(['content-container from left']);
   });
 
   it('go on a week at a time with the arrow keys, and a page with Page Down', async () => {

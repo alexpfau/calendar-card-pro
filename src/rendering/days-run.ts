@@ -71,6 +71,8 @@ export interface DaysRunHost extends ListDaysHost {
   /** Whether the card is as tall as the screen in a panel view, with no page behind it either. */
   fillsPanel(): boolean;
   listLaneMode(): ViewConfig.ListLaneMode | null;
+  /** Has days put in the place of others slide in from the side they come from. */
+  slideIn(way: -1 | 1): void;
   /** Goes home as a press on its button does. */
   turnHome(): void;
   /** Whether the card has the arrows, and with them a way back of its own. */
@@ -1173,24 +1175,48 @@ export class DaysRun {
    * Turns by the days in view, once those to go to are there.
    *
    * @param direction - `-1` for back, `1` for forward
+   * @param slides - Whether they are scrolled there; after a swipe they come in sideways instead
    * @returns Whether it does; false where no Summary scrolls on
    */
-  turnColumns(direction: -1 | 1): boolean {
+  turnColumns(direction: -1 | 1, slides = true): boolean {
     if (!this._drawn || !this.runs || this._host.isBeingEdited()) return false;
     this._onward = direction;
     this._moved = true;
     const wish = this._due;
     const owed = wish && 'turns' in wish ? wish.turns : 0;
     const waits = owed !== 0 || this._awaitsPage || this._turning;
+    this._list.atOnce = !slides;
     const day = waits ? null : this._turn(direction);
+    this._list.atOnce = false;
+    if (day && !(this._slides && slides)) this._placed = direction;
     if (day) this._goes(this._slides ? day : null);
     else this._goes(this._going, owed + direction === 0 ? null : { turns: owed + direction });
     this._host.requestUpdate();
     return true;
   }
 
+  /**
+   * Which way the days were put somewhere since this was last asked, rather than scrolled there.
+   *
+   * @returns `1` for on, `-1` for back, 0 where they weren't
+   */
+  takePut(): -1 | 0 | 1 {
+    const placed = this._placed;
+    this._placed = 0;
+    return placed;
+  }
+
+  /** Which way a day lies from what is at the top, 0 where that is its start. */
+  private _wayTo(day: string): -1 | 0 | 1 {
+    const read = this._dayRead;
+    if (day !== read) return day < read ? -1 : 1;
+    return this._list.into > 0 ? -1 : 0;
+  }
+
   /** Whether the last turn slid there, or had other days drawn in the place of these. */
   private _slides = true;
+  /** Which way the days in view were put in the place of others, until asked (`takePut`). */
+  private _placed: -1 | 0 | 1 = 0;
   /** Whether those are still to be drawn, or as many of them as fill the card. */
   private _turning = false;
 
@@ -1334,6 +1360,7 @@ export class DaysRun {
     }
     const day = this._turn(direction);
     const left = wish.turns - direction;
+    if (day && !this._slides) this._host.slideIn(direction);
     if (day) this._goes(this._slides ? day : null, left === 0 ? null : { turns: left });
     else if (!isMore) this._goes(null);
   }
@@ -1351,7 +1378,10 @@ export class DaysRun {
       ? this._drawn.from === home
       : Math.abs(home - this._indexOf(this._read)) <= this._view;
     if (isNear && days[home] && this._list.slideTo(dayKey(days[home]))) this._goes(this._home);
-    else this._startAt(this._home);
+    else {
+      this._placed = this._wayTo(this._home);
+      this._startAt(this._home);
+    }
     this._host.requestUpdate();
   }
 
@@ -1364,6 +1394,7 @@ export class DaysRun {
     this._wish = null;
     // One on a page still to come is put there with it.
     if (!this._drawn || this._awaitsPage) return;
+    this._placed = this._wayTo(day);
     this._startAt(day);
     this._host.requestUpdate();
   }

@@ -6,6 +6,7 @@
  */
 
 import type { MonthController, PageLoad } from './month-controller';
+import type { Arrival } from './swipe-controller';
 import * as Toolbar from './toolbar';
 import * as Config from '../config/config';
 import * as Constants from '../config/constants';
@@ -67,7 +68,7 @@ export interface PagesHost {
   writtenConfig(): Readonly<Record<string, unknown>>;
   requestUpdate(): void;
   /** Turns the page where List's days run in columns; false for any other view. */
-  turnColumns(direction: -1 | 1): boolean;
+  turnColumns(direction: -1 | 1, slides?: boolean): boolean;
   /** Whether List's columns scroll on without an end, and the days in view then. */
   columnsRun(): boolean;
   columnsInView(): Paging.PageRange | null;
@@ -75,6 +76,13 @@ export interface PagesHost {
   columnsGather(page: string): boolean;
   /** Brings List's columns back to the page's first. */
   columnsToStart(): void;
+  /** Whether what the arrows lead to lies above and below what is shown, rather than beside it. */
+  scrollsDown(): boolean;
+  /**
+   * Which way the days that scroll on were put since this was last asked, without the page being another:
+   * `1` for on, `-1` for back, 0 where they weren't, or scroll there.
+   */
+  takePut(): -1 | 0 | 1;
   /** Scrolls the days to where they start, a year aside, which finds its day alone. */
   daysToStart(smooth: boolean): void;
   /** Whether List's columns turn whole windows, whose limits count from their first day. */
@@ -85,9 +93,7 @@ export interface PagesHost {
   columnsDay(): Date | null;
   searchRing(): { readonly page: string | null } | null;
   setHomeStale(value: boolean): void;
-  setSwipeArrival(
-    value: { page: string | null; from: -1 | 1; step?: true; edge?: true } | null,
-  ): void;
+  setSwipeArrival(value: Arrival | null): void;
   settleSearchRing(): void;
   shedColumns(): number;
   todoSetup(): TodoConfig.TodoSetup;
@@ -576,7 +582,11 @@ export class PagesController {
   pageRange(page: string | null, now: Date = new Date()): Paging.PageRange {
     // Weeks that scroll are where a hand has them, whether or not their events are there yet.
     const inView = this._month.weeksOver(page) ?? this._columnsOver(page);
-    if (inView) return inView;
+    return inView ?? this._ownRange(page, now);
+  }
+
+  /** The days a page is made of, wherever a hand has them. */
+  private _ownRange(page: string | null, now: Date = new Date()): Paging.PageRange {
     if (page === null) return this.homePageRange(now);
     if (this._host.effectiveView() === 'month') {
       return { start: this._month.monthRowsStart(page, now), days: this._month.monthPageDays };
@@ -684,23 +694,46 @@ export class PagesController {
   /**
    * Turns the page as `turn` does, and has the page it asks for slide in once drawn, as a swipe's
    * does (`SwipeController.syncSwipeArrival`): from the inline end going forward in time, from the inline start
-   * going back, so the side it comes from says which way the card went (backlog item 556).
+   * going back, so the side it comes from says which way the card went (backlog item 556). Where the view
+   * scrolls up and down it comes from below or from above, as it would if it were scrolled to (1045).
    *
    * @param turn - What turns the page: an arrow, home or the date picker
    */
   slidePage(turn: () => void): void {
     const before = this.pageRequested;
-    const was = this.pageRange(before).start.getTime();
+    const was = this._startShown;
+    this._host.takePut();
     this.sayDates();
     turn();
     const page = this.pageRequested;
-    if (page === before) return;
-    const forward = this.pageRange(page).start.getTime() > was;
+    const put = this._host.takePut();
+    // Weeks that a hand has elsewhere come back to a page that is the card's already.
+    if (page === before && put === 0 && !this._month.weeksScroll) return;
+    // The page's own days: those in view are still the ones before it.
+    const way = put || Math.sign(this._ownRange(page).start.getTime() - was);
+    if (way !== 0) this.slideIn(way > 0 ? 1 : -1);
+  }
+
+  /**
+   * Has the page asked for slide in once it is drawn, as after a press.
+   *
+   * @param way - `1` where it comes after what is shown, `-1` before
+   */
+  slideIn(way: -1 | 1): void {
+    const down = this._host.scrollsDown();
     this._host.setSwipeArrival({
-      page,
-      from: forward !== this._host.cardRightToLeft() ? 1 : -1,
+      page: this.pageRequested,
+      from: way > 0 !== (!down && this._host.cardRightToLeft()) ? 1 : -1,
       step: true,
+      down,
     });
+  }
+
+  /** Where what is on screen starts, a page asked for since still on its way or not. */
+  private get _startShown(): number {
+    const page = this.pageShown;
+    const inView = this._month.weeksOver(page) ?? this._host.columnsInView();
+    return (inView ?? this._ownRange(page)).start.getTime();
   }
 
   /** Goes home as a press on its button does. */
@@ -762,9 +795,10 @@ export class PagesController {
    * is still loading. List's columns turn by the days read (`ListColumnsController.turnColumns`).
    *
    * @param direction - `-1` for back, `1` for forward
+   * @param slides - Whether days that scroll on are scrolled there, as by an arrow
    */
-  turnPage(direction: -1 | 1): void {
-    if (!this._host.turnColumns(direction)) this.turnWholePage(direction);
+  turnPage(direction: -1 | 1, slides = true): void {
+    if (!this._host.turnColumns(direction, slides)) this.turnWholePage(direction);
   }
 
   /**

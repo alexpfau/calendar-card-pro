@@ -1135,12 +1135,24 @@ const frameStyles = css`
     padding-bottom: 1px;
     hyphens: auto;
 
-    scrollbar-width: none; /* Firefox */
+    scrollbar-width: none;
   }
 
-  .content-container:hover {
-    scrollbar-width: thin; /* Firefox */
-    scrollbar-color: var(--secondary-text-color) transparent; /* Firefox */
+  /* A mouse has a bar to drag while it is over the days. A finger scrolls them itself and gets none:
+     a touch screen keeps :hover on what was tapped last, so without the query a tap would leave the
+     bar on for every scroll after it. */
+  @media (hover: hover) and (pointer: fine) {
+    .content-container:hover {
+      scrollbar-width: thin;
+      scrollbar-color: var(--secondary-text-color) transparent;
+    }
+  }
+
+  /* Safari before 18.2 knows no scrollbar-width. */
+  @media (hover: none), (pointer: coarse) {
+    .content-container::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   /* ----- Pinned rows -----
