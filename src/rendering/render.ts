@@ -1001,20 +1001,22 @@ const ruleLineStyle = ({ line }: RuleWords): Record<string, string> =>
  * @param words - What it says
  * @param config - Card configuration
  * @param first - Whether it heads the list, where it has no day above it to keep its distance from
+ * @param laned - Whether the lanes' names stand above it then, from which it keeps a day's
  * @returns The row
  */
 function renderNamedRule(
   kind: 'week' | 'month',
   words: RuleWords,
   config: Types.Config,
-  first = false,
+  first: boolean,
+  laned: boolean,
 ): TemplateResult {
   const { marginTop, marginBottom } = createSeparatorStyle('', '', config, kind);
 
   return html`<div
     class="${kind}-separator month-separator-labeled"
     style=${styleMap({
-      marginTop: first ? '0px' : marginTop,
+      marginTop: first ? (laned ? config.day_spacing : '0px') : marginTop,
       marginBottom,
       ...ruleLineStyle(words),
     })}
@@ -2171,7 +2173,7 @@ export function listDayLead(
     const words = { names, isWeek: dates, line };
     separator = numbered
       ? renderWeekRow(weekNumber, Boolean(isNewMonth), config, opens, words)
-      : renderNamedRule(namesMonth ? 'month' : 'week', words, config, opens);
+      : renderNamedRule(namesMonth ? 'month' : 'week', words, config, opens, laned);
     rules = !opens && !numbered;
   } else if (top) {
     if (numbered) separator = renderWeekRow(weekNumber, false, config, true);

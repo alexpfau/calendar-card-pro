@@ -137,8 +137,8 @@ export const listColumnsStyles: CSSResult = css`
     grid-row: 2;
     grid-column: 1;
     inset-block: -9px calc(50% - var(--again-width) / 2);
-    inset-inline-start: 2px;
-    width: 7px;
+    inset-inline-start: 0;
+    width: 6px;
     box-sizing: border-box;
     border: 0 solid var(--secondary-text-color);
     border-inline-start-width: var(--again-width);
@@ -151,9 +151,9 @@ export const listColumnsStyles: CSSResult = css`
     content: '';
     position: absolute;
     inset-inline-end: 0;
-    bottom: calc(var(--again-width) / -2 - 3.5px);
-    width: 7px;
-    height: 7px;
+    bottom: calc(var(--again-width) / -2 - 2.5px);
+    width: 5px;
+    height: 5px;
     box-sizing: border-box;
     border: 0 solid var(--secondary-text-color);
     border-block-start-width: var(--again-width);
