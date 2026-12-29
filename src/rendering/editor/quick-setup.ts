@@ -36,7 +36,6 @@ import {
 import * as Profiles from './profiles';
 import * as People from './quick-setup-people';
 import * as Routing from './routing';
-import { gridBand } from './split-review';
 import { type Story, type StoryId, shellOf, storyById } from './stories';
 import * as Synthetic from './synthetic';
 import * as Value from './value';
@@ -1716,8 +1715,8 @@ function actionOf(value: unknown): unknown {
 }
 
 /**
- * The hours Grid draws (`split-review.ts` › `gridBand`), on the card's clock: "7:00 AM" and
- * "10:00 PM", so the review shows which events Grid leaves out (backlog item 438).
+ * The hours Grid opens on, on the card's clock: "7:00 AM" and "10:00 PM", so the review shows which
+ * events lie outside them (backlog item 438).
  *
  * @param config - Merged configuration
  * @param home - Home Assistant, for its clock
@@ -1729,8 +1728,8 @@ export function gridHours(
 ): readonly [string, string] {
   const at = (minutes: number): string =>
     Days.formatTime(Zone.at(2000, 0, 1, 0, minutes), config, home);
-  const [from, until] = gridBand(config);
-  return [at(from), at(until)];
+  const { startMin, endMin } = ViewConfig.gridHours(config).set;
+  return [at(startMin), at(endMin)];
 }
 
 /** The Stored Settings groups whose lines Apply can replace. */

@@ -599,7 +599,7 @@ describe('Quick Setup', () => {
       'Layouts › Month › How It Opens: Opens In',
     ]);
     // Nothing on the Hub opens full size, so the review says nothing of it.
-    expect(hints(editor)).toEqual(['Grid leaves out events entirely outside its hours.']);
+    expect(hints(editor)).toEqual([]);
     // The example's color beside its calendar, drawn.
     expect(
       root(editor)
@@ -710,6 +710,12 @@ describe('Quick Setup', () => {
       // Grid and a week, whatever the card itself shows.
       'Full Size: Grid · 7 days · 7:00 AM–10:00 PM',
     ]);
+    expect(hints(editor)).toEqual(['Full size opens on the dashboard, not in this preview.']);
+    // On a phone Grid shows its hours alone, where a wide card scrolls on through the day.
+    vi.stubGlobal('innerWidth', 390);
+    editor.requestUpdate();
+    await editor.updateComplete;
+    vi.unstubAllGlobals();
     expect(hints(editor)).toEqual([
       'Grid leaves out events entirely outside its hours.',
       'Full size opens on the dashboard, not in this preview.',
@@ -747,7 +753,7 @@ describe('Quick Setup', () => {
       await click(editor, '[data-quick-setup-next]');
     }
     expect(reviewRows(editor).some((row) => row.startsWith('Full Size'))).toBe(false);
-    expect(hints(editor)).toEqual(['Grid leaves out events entirely outside its hours.']);
+    expect(hints(editor)).toEqual([]);
 
     // A List card that opens nothing has neither note.
     for (let i = 0; i < 6; i++) await click(editor, '[data-quick-setup-back]');

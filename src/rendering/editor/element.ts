@@ -21474,7 +21474,11 @@ export class CalendarCardProEditor extends LitElement {
     };
     // What the card opens full size with, which the preview never opens.
     const fullSize = FullSize.opensFullSize(built) ? FullSize.fullSizePreview(built) : undefined;
-    const showsGrid = layouts.includes('grid') || fullSize?.view === 'grid';
+    // On a card that scrolls through the whole day nothing is left out.
+    const leavesOut =
+      (layouts.includes('grid') || fullSize?.view === 'grid') &&
+      ViewConfig.wholeDay(ViewConfig.resolveEffectiveConfig(merged, 'grid'), isPhone())
+        ._gridWholeDay !== true;
     const hoursNote = t('quick_setup.review.hours_note', { layout: this._layoutName(ctx)('grid') });
     // Show Toolbar turns on every control the example's toolbar holds, not the switcher alone.
     const controls = this._toolbarControls(ctx, merged, built, answers);
@@ -21691,7 +21695,7 @@ export class CalendarCardProEditor extends LitElement {
             )
           : nothing
       }
-      ${showsGrid ? html`<p class="hint">${hoursNote}</p>` : nothing}
+      ${leavesOut ? html`<p class="hint">${hoursNote}</p>` : nothing}
       ${this._renderNoForecast(ctx, session.opening, answers)}
       ${
         fullSize !== undefined
