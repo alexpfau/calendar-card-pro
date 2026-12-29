@@ -309,8 +309,13 @@ export class ListRun {
 
   /** The days in view, first to last, or null before any are. */
   get inView(): PageRange | null {
+    return this._daysTo(this._top + (this._size?.inView ?? 0));
+  }
+
+  /** The days from the first in view to those of a column, which is not counted itself. */
+  private _daysTo(until: number): PageRange | null {
     if (!this._size || !this._known) return null;
-    const parts = this._numbers(this._top, this._top + this._size.inView).flatMap(
+    const parts = this._numbers(this._top, until).flatMap(
       (number) => this._columns.get(number)?.parts ?? [],
     );
     const start = Paging.pageStart(this.dayRead);
@@ -1106,10 +1111,28 @@ export class ListRun {
     return this._days.heldEvents;
   }
 
-  /** The calendars that failed for some of the days in view. */
-  get failedInView(): ReadonlyArray<string> {
-    const { inView } = this;
-    return inView ? this._days.failedIn(inView) : [];
+  /**
+   * The days of which something can be read, first to last.
+   *
+   * @param isCut - Whether that goes for a column cut at the end as well
+   */
+  readable(isCut: boolean): PageRange | null {
+    return this._daysTo(this._top + (this._size?.inView ?? 0) + (isCut ? 1 : 0));
+  }
+
+  /** The calendars that failed for some days. */
+  failedIn(days: PageRange | null): ReadonlyArray<string> {
+    return days ? this._days.failedIn(days) : [];
+  }
+
+  /** Whether some days are asked for again, or still. */
+  awaits(days: PageRange | null): boolean {
+    return days !== null && this._days.awaits(days);
+  }
+
+  /** Whether an event's calendar failed for the days it was loaded with, or undefined where none here was. */
+  hasFailed(event: Types.CalendarEventData): boolean | undefined {
+    return this._days.hasFailed(event);
   }
 
   /** Hears that events may have changed. */

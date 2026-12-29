@@ -327,6 +327,30 @@ export class ListDays {
     return this._unheard(start, addDays(start, days));
   }
 
+  /**
+   * Whether some days are asked for again or still, beside the card's page.
+   *
+   * @param range - The days
+   */
+  awaits({ start, days }: Paging.PageRange): boolean {
+    return this._held.awaitsDays(start, addDays(start, days));
+  }
+
+  /**
+   * Whether an event is one kept from before its calendar failed: for every load that has its days.
+   *
+   * @param event - The event
+   * @returns Whether it is, or undefined where no load has them
+   */
+  hasFailed(event: Types.CalendarEventData): boolean | undefined {
+    const { start, end = event.end } = event._source ?? event;
+    const loads = this._loads.filter((load) =>
+      EventUtils.fallsIn({ ...event, start, end }, { start: +load.first, end: +untilOf(load) }),
+    );
+    if (loads.length === 0) return undefined;
+    return loads.every(({ failed }) => failed.includes(event._entityId ?? ''));
+  }
+
   /** The calendars shown that some days were never loaded of. */
   private _unheard(from: Date, until: Date): ReadonlyArray<string> {
     const failed = new Set(this._loads.flatMap((load) => load.failed));

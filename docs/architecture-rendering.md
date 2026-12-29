@@ -689,8 +689,12 @@ keep every finger from the dashboard around it. Drawn are the days from one on (
 fewer than a page has (`_lookIn`). How many that takes is only known once some are laid out, so `_fillUp` goes on from
 there, and once they do fill it, none is dropped any more: where the way back takes a line, the last day would go from
 under a reader. ‹ and › scroll through what is out of view, then change the days at once, without a slide (`_turnOver`): on,
-to begin with the first that wasn't wholly in view, and back, so that the last one before them is (`_standBack`), and the
-same presses the other way lead to the same days.
+to begin with the first that wasn't wholly in view, and back, so that the last one before them is (`_standBack`). A card of
+another size, as on a phone that was turned, is filled anew. The days begin with the one asked for, which may have nothing on
+it (`_span.day`): an event that comes for today has to show.
+
+**A turn is undone by the one the other way** (`_trail`), on any screen: how many days fit is another number counted from
+their other end, so where each came from is kept until somebody scrolls.
 
 **One draws the list.** Column List has it while its columns stand or have the room (`ListColumnsController.columnsStand`),
 and else the days one under another, whose width goes on being judged for columns (`_yield`).
@@ -710,6 +714,9 @@ ask whichever of the two runs (`_endless`), and it owns little beside what it jo
 - **What stays is the day itself,** not the rule over it (`Laid.bodies`), which the day before may bring. The day the
   card opens on keeps the rule it opened with, whatever comes in before it. What parts it from the day before, a line or
   a month the heading named, comes in with that day and stands between the two (`ledRule`).
+- **A wheel is told of late in Safari.** The list may have moved before its `scroll` comes, and as days come in above just
+  then, the card moves it as well: what is said after that is still the reader's (`_hearLater`), and a notch dropped for it is
+  made up for (`_keepWheel`).
 - **The browser moves a list too,** and that is no scroll of the reader's: one that became shorter, or taller itself, is
   moved up to its new end. `_isCut` tells it from a hand by whether a size changed, and the place is taken again. So that
   it can be, the last thing drawn leaves the day read enough room to stand at the top (`_fill`). A test layout for
@@ -734,8 +741,10 @@ ask whichever of the two runs (`_endless`), and it owns little beside what it jo
   otherwise bring the next. The set is made anew once focus has left the days or was scrolled out of view, and as a
   reader scrolls (`_follows`): by wheel, finger, scroll bar or keys, until focus next moves. Of a day of List's partly in
   view only the rows that are count, for Tab, a screen reader and Enter (`rowsOf`, `inView`); what has focus stays.
-- **A calendar that failed for days past the page** is named in the notice as soon as such a day is in view
-  (`failedInView`). The notice takes room from the days, so the day it is about may go from view, and the notice with it, and
+- **A calendar that failed for days past the page** is named in the notice as soon as something of such a day can be
+  read (`lastReadable`, `failedInView`), and a refresh that was asked for is judged by the same calendars, once the days in
+  view have their answers (`awaitsInView`). An event kept from before is not deleted here, by the load it came from
+  (`hasFailed`). The notice takes room from the days, so the day it is about may go from view, and the notice with it, and
   so on without an end: a day seen counts until another is first (`ListDays.failedIn`).
 - **Something else in the days' place,** as that every calendar is hidden, has the run let go of the area (`rest`). It
   keeps the day read and comes back to it.

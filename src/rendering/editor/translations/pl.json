@@ -1011,7 +1011,7 @@
   "days_to_show.aliases": "liczba dni, dni do przodu, tygodnie do przodu, kolejne tygodnie, zakres dat, okres",
   "days_to_show.helper": "Każdy układ może mieć własną liczbę. Karta wczytuje najdłuższy zakres raz, więc przełączenie układu nigdy nie wczytuje danych ponownie.",
   "scroll": "Po tych dniach",
-  "scroll.helper": "Karta z wysokością wypełnia się dniami i, poza kilkoma wyjątkami, przewija się dalej. Wysokość to 10 wierszy, które karta ma sama z siebie wszędzie poza telefonem, stała wysokość karty, wiersze ustawione w panelu albo pełny rozmiar; Lista kolumnowa zawsze ją ma. Bez wysokości karta jest tak wysoka jak jej dni. Zatrzymaj się tam: kończy się na nich, a strzałki przechodzą do następnych. Na telefonie lista ciągnie się tylko do wypełnienia karty, a dalej przewija się strona.",
+  "scroll.helper": "Karta z wysokością wypełnia się dniami i, poza kilkoma wyjątkami, przewija się dalej. Wysokość to 10 wierszy, które karta ma sama z siebie wszędzie poza telefonem, stała wysokość karty, wiersze ustawione w panelu albo pełny rozmiar; Lista kolumnowa zawsze ją ma. Bez wysokości karta jest tak wysoka jak jej dni. Zatrzymaj się tam: kończy się na nich, a strzałki przechodzą do następnych. Na telefonie lista ciągnie się tylko do wypełnienia karty i nigdy nie kończy się przed tymi dniami, a dalej przewija się strona.",
   "scroll.aliases": "przewijanie dni, przewijanie podsumowania, dni bez końca, nieskończone przewijanie, wypełnij kartę, puste miejsce, tylko te dni, tylko dzisiaj, lista w kolumnach",
   "scroll.option.auto.label": "Przewijaj dalej, gdy karta ma wysokość",
   "scroll.option.off.label": "Zatrzymaj się tam",

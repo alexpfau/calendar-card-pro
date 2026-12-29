@@ -36,8 +36,9 @@ interface Card extends HTMLElement {
     readonly hiddenCalendars: ReadonlySet<string>;
     showCalendars(ids: string[], shown: boolean): void;
   };
-  readonly _pages: { pageRequested: string | null };
+  readonly _pages: { pageRequested: string | null; goToPage(page: string | null): void };
   toggleExpanded(): void;
+  _scrollsToStart: boolean;
 }
 
 /** Wednesday, June 17, 2026. */
@@ -60,13 +61,15 @@ let more: (from: string, to: string) => object[] = () => [];
 let fails: (id: string, from: string) => boolean = () => false;
 /** What the answers wait for. */
 let held: Promise<void> | null = null;
+/** The same for the days past the page alone. */
+let late: Promise<void> | null = null;
 let restore = () => {};
 
 const hass = () => ({
   states: Object.fromEntries(
     ['calendar.anna', 'calendar.ben'].map((id) => [
       id,
-      { entity_id: id, state: 'off', attributes: {} },
+      { entity_id: id, state: 'off', attributes: { supported_features: 7 } },
     ]),
   ),
   connection: {
@@ -85,6 +88,7 @@ const hass = () => ({
     const [day, to] = [new Date(query.get('start')!), new Date(query.get('end')!)];
     asked.push(keyOf(day));
     if (held) await held;
+    if (late && keyOf(day) > '2026-06-19') await late;
     if (fails(path.match(/calendar\.\w+/)![0], keyOf(day))) throw new Error('no answer');
     const events: unknown[] = trips
       .filter(([first, end]) => end > keyOf(day) && first < keyOf(to))
@@ -210,7 +214,7 @@ beforeEach(() => {
   trips = [];
   more = () => [];
   fails = () => false;
-  held = null;
+  held = late = null;
   restore = layOut();
 });
 
@@ -471,6 +475,44 @@ describe('the days it is made of', () => {
     expect(runs(card)).toBe(false);
     expect(area(card).textContent).toContain(`${day} 1`);
   });
+
+  it.each([
+    ['a scroll the browser is still to tell of', false],
+    ['one it tells of after days came in above', true],
+  ])('folds to the day that is in view after %s', async (_name, isDrawn) => {
+    const card = await mount({ days_to_show: 1, agenda: { compact_days_to_show: 1 } });
+    await turn(card, 2);
+    card.toggleExpanded();
+    await settle(card, 60);
+    haCard(card).dispatchEvent(new Event('pointerenter'));
+    area(card).dispatchEvent(new Event('wheel'));
+    area(card).scrollTop += 174;
+    if (isDrawn) {
+      card.requestUpdate();
+      await settle(card, LANDED);
+    }
+    const [day] = Object.keys(inView(card));
+    expect(day).toBe('2026-06-21');
+    card.toggleExpanded();
+    await settle(card, SETTLED);
+    expect(area(card).textContent).toContain(`${day} 1`);
+  });
+
+  it.each(['list', 'summary', 'column_list'])(
+    'asks for nothing once the card has left the page, though it was still to draw: %s',
+    async (mode) => {
+      if (mode === 'summary') size.row = 0;
+      const card = await mount({ agenda: { mode } });
+      await come(card);
+      card.requestUpdate();
+      card.remove();
+      localStorage.clear();
+      EventUtils.clearPageStore();
+      asked = [];
+      await settle(card, 60);
+      expect(asked).toEqual([]);
+    },
+  );
 });
 
 describe('a calendar that fails for days past the page', () => {
@@ -504,6 +546,79 @@ describe('a calendar that fails for days past the page', () => {
     await settle(card, 20);
     expect(lastOf(Object.keys(inView(card))) < '2026-06-21').toBe(true);
     expect(notice(card)).toContain('calendar.ben');
+  });
+
+  it.each(['list', 'summary'])(
+    'is named once something of such a day can be read, though it is cut: %s',
+    async (mode) => {
+      if (mode === 'summary') size.row = 0;
+      fails = (id, from) => id === 'calendar.ben' && from > '2026-06-19';
+      // Three days wholly, and of the fourth nothing, or a line and more.
+      const three = 3 * (mode === 'summary' ? 40 : 108);
+      size.area = three + 10;
+      const none = await mount({ days_to_show: 3, profiles: both, agenda: { mode } });
+      expect(notice(none)).toBe('');
+      size.area = three + (mode === 'summary' ? 30 : 45);
+      const some = await mount({ days_to_show: 3, profiles: both, agenda: { mode } });
+      expect(notice(some)).toContain('calendar.ben');
+    },
+  );
+
+  const button = (card: Card) => root(card).querySelector('.refresh-button')!.classList;
+
+  it.each([
+    ['fails again', true, false],
+    ['answers', false, false],
+    ['fails again, after the page', true, true],
+    ['answers after the page', false, true],
+  ])('says how a Retry went by those days as well: it %s', async (_name, isLeft, isLate) => {
+    fails = (id, from) => id === 'calendar.ben' && from > '2026-06-19';
+    const card = await mount({
+      days_to_show: 3,
+      profiles: both,
+      toolbar: { show: true, view_switcher: false, refresh: true },
+    });
+    await settle(card, 60);
+    expect(notice(card)).toContain('calendar.ben');
+    if (!isLeft) fails = () => false;
+    let answer = () => {};
+    if (isLate) late = new Promise((resolve) => (answer = resolve));
+    root(card).querySelector<HTMLElement>('.fetch-error button')!.click();
+    await settle(card, 1200);
+    if (isLate) {
+      expect([
+        button(card).contains('refresh-done'),
+        button(card).contains('refresh-failed'),
+      ]).toEqual([false, false]);
+      answer();
+      // The clock stands still here, so the button turns for its least once more.
+      await settle(card, 1200);
+    }
+    expect([
+      button(card).contains('refresh-done'),
+      button(card).contains('refresh-failed'),
+    ]).toEqual([!isLeft, isLeft]);
+    expect(notice(card) !== '').toBe(isLeft);
+  });
+
+  it('keeps an event of those days from being deleted, and none of the page', async () => {
+    const opened: Array<{ canDelete: boolean; entry: { summary: string } }> = [];
+    const card = await mount({ days_to_show: 3, profiles: both });
+    card.addEventListener('show-dialog', (ev) =>
+      opened.push((ev as CustomEvent).detail.dialogParams),
+    );
+    fails = (id, from) => id === 'calendar.ben' && from > '2026-06-19';
+    await card.refreshEvents();
+    await settle(card, 60);
+    expect(notice(card)).toContain('calendar.ben');
+    const deletes = async (day: string) => {
+      const part = parts(card).find(({ dataset }) => dataset.day === day)!;
+      for (const row of part.querySelectorAll<HTMLElement>('.event-button')) row.click();
+      await settle(card, 20);
+      return opened.splice(0).map(({ canDelete }) => canDelete);
+    };
+    expect(await deletes('2026-06-18')).toEqual([true, true]);
+    expect(await deletes('2026-06-20')).toEqual([true, false]);
   });
 });
 
@@ -609,11 +724,104 @@ describe('a phone', () => {
     const days = drawn(card);
     await scroll(card, 56);
     expect(back(card)).not.toBeNull();
-    size.area -= 60;
-    window.dispatchEvent(new Event('resize'));
+    size.under = 60;
     card.requestUpdate();
     await settle(card, 40);
     expect(drawn(card)).toEqual(days);
+  });
+
+  /** Days of one to four events each. */
+  const uneven = (date: string) => 1 + ((Number(date.slice(-2)) * 7) % 4);
+
+  it.each([
+    ['list', 217, 3],
+    ['list', 330, 14],
+    ['list', 400, 1],
+    ['summary', 217, 3],
+    ['summary', 400, 14],
+  ])('leads back by as many turns the other way: %s, %i px, %i days', async (mode, px, count) => {
+    widen(390);
+    size.area = px;
+    if (mode === 'summary') size.row = 0;
+    many = uneven;
+    const card = await mount({ days_to_show: count, agenda: { mode } });
+    await come(card);
+    const at = () => Object.entries(inView(card))[0];
+    for (const way of [2, 0] as const) {
+      const been = [at()];
+      for (let press = 0; press < 3; press += 1) {
+        await turn(card, way);
+        expect(at()).not.toEqual(been[been.length - 1]);
+        been.push(at());
+      }
+      for (const was of been.slice(0, 3).reverse()) {
+        await turn(card, way === 2 ? 0 : 2);
+        expect(at()).toEqual(was);
+      }
+    }
+  });
+
+  it('goes on where all of its days fit to the pixel, though the last leaves room after it', async () => {
+    widen(390);
+    size.row = 0;
+    // Eight days of 40, and 8 px after the last.
+    size.area = 312;
+    const card = await mount({ days_to_show: 3, agenda: { mode: 'summary' } });
+    await come(card);
+    expect(drawn(card)).toHaveLength(8);
+    await turn(card, 2);
+    expect(Object.entries(inView(card))[0]).toEqual(['2026-06-25', 0]);
+  });
+
+  it.each(['list', 'summary'])(
+    'shows what comes for today, where it had nothing: %s',
+    async (mode) => {
+      widen(390);
+      if (mode === 'summary') size.row = 0;
+      many = (date) => (date >= '2026-06-19' ? 1 : 0);
+      const card = await mount({ days_to_show: 3, agenda: { mode } });
+      await settle(card, 60);
+      expect(drawn(card)[0]).toBe('2026-06-19');
+      many = (date) => (date >= '2026-06-19' || date === '2026-06-17' ? 1 : 0);
+      await card.refreshEvents();
+      await settle(card, 60);
+      expect(Object.entries(inView(card))[0]).toEqual(['2026-06-17', 0]);
+    },
+  );
+
+  it('is back at its start by itself after a while, from other days', async () => {
+    widen(390);
+    const card = await mount({ days_to_show: 3 });
+    await come(card);
+    await turn(card, 2);
+    await turn(card, 2);
+    card._pages.goToPage(null);
+    card._scrollsToStart = true;
+    card.requestUpdate();
+    await expect(card.updateComplete).resolves.toBeDefined();
+    await settle(card, SETTLED);
+    expect([drawn(card)[0], area(card).scrollTop]).toEqual(['2026-06-17', 0]);
+  });
+
+  it('has no more days than fill it once it was turned, from the one being read', async () => {
+    widen(390);
+    const card = await mount({ days_to_show: 1 });
+    await come(card);
+    await scroll(card, 58);
+    size.area = 150;
+    card.requestUpdate();
+    await settle(card, 60);
+    expect(Object.keys(inView(card))[0]).toBe('2026-06-18');
+    expect(drawn(card)).toHaveLength(4);
+  });
+
+  it('asks for no more than fills it, by what its days take', async () => {
+    widen(390);
+    size.row = 0;
+    const card = await mount({ days_to_show: 12, agenda: { mode: 'summary' } });
+    await settle(card, 60);
+    expect(drawn(card)).toHaveLength(12);
+    expect(asked).toEqual(['2026-06-17']);
   });
 
   it('is told as the window becomes one, and as it is none any more', async () => {

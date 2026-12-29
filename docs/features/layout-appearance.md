@@ -134,7 +134,7 @@ In the visual editor it is **After These Days**, right under **Days To Show** on
 - **‹, › and a swipe** go on from what is in view, so no day is skipped. **Today** comes back. A List or a Summary without
   the toolbar shows a small **Today** button once you have scrolled away.
 - **On a phone** a list goes on only until the card is full, and never ends before `days_to_show`. Then your finger scrolls
-  the page. ‹ and › show the days before and after, with none left out. At full size, and in a panel view the card
+  the page. ‹ and › show the days before and after, with none left out, and either undoes the other. At full size, and in a panel view the card
   fills, it goes on without an end there too.
 
 It may differ by layout or mode, and the nearest line wins:

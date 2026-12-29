@@ -1313,6 +1313,20 @@ it.each([0, 2])(
   },
 );
 
+it('names a calendar that failed for days in a column cut at the end, where its titles can be read', async () => {
+  onDay = each(5);
+  fails = (from, _to, whose) => whose === 'ben' && from > '2026-06-18';
+  const profiles = ['anna', 'ben'].map((name) => ({ name, calendars: [`calendar.${name}`] }));
+  const notice = (card: Card) => card.shadowRoot!.querySelector('.fetch-error')?.textContent ?? '';
+  const card = await mount({}, { profiles, days_to_show: 2 });
+  expect(inView(card).map((column) => column.split(':')[0])).toEqual(['17Jun', '18Jun']);
+  expect(notice(card)).toBe('');
+  Object.defineProperty(area(card), 'clientWidth', { configurable: true, get: () => 936 + 200 });
+  card.requestUpdate();
+  await settle(card, 20);
+  expect(notice(card)).toContain('Ben');
+});
+
 describe('the days a page has', () => {
   /** Ten days on end, by which the loads after them are sized. */
   const ten = Array.from({ length: 10 }, (_day, at) => `2026-10-${12 + at}`);

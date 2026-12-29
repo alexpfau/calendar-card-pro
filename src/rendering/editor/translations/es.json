@@ -1075,7 +1075,7 @@
   "days_to_show.aliases": "cuántos días, número de días, semanas por delante, semanas futuras, rango de fechas",
   "days_to_show.helper": "Cada diseño puede establecer el suyo. La tarjeta carga el más largo una vez, así que cambiar de diseño nunca recarga.",
   "scroll": "Después de estos días",
-  "scroll.helper": "Una tarjeta con altura se llena de días y, salvo pocas excepciones, sigue desplazándose. Cuentan como altura las 10 filas que una tarjeta tiene por sí sola salvo en un teléfono, una altura de tarjeta fija, las filas del panel y el tamaño completo; Lista en columnas siempre tiene una. Sin altura, la tarjeta es tan alta como sus días. Parar ahí: termina con ellos, y las flechas pasan a los siguientes. En un teléfono, una lista solo sigue hasta llenar la tarjeta, y después se desplaza la página.",
+  "scroll.helper": "Una tarjeta con altura se llena de días y, salvo pocas excepciones, sigue desplazándose. Cuentan como altura las 10 filas que una tarjeta tiene por sí sola salvo en un teléfono, una altura de tarjeta fija, las filas del panel y el tamaño completo; Lista en columnas siempre tiene una. Sin altura, la tarjeta es tan alta como sus días. Parar ahí: termina con ellos, y las flechas pasan a los siguientes. En un teléfono, una lista solo sigue hasta llenar la tarjeta, sin terminar nunca antes de esos días, y después se desplaza la página.",
   "scroll.aliases": "desplazarse por los días, desplazar resumen, días sin fin, desplazamiento infinito, llenar la tarjeta, espacio vacío, solo estos días, solo hoy, lista en columnas",
   "scroll.option.auto.label": "Seguir, si la tarjeta tiene altura",
   "scroll.option.off.label": "Parar ahí",
