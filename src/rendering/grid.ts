@@ -2583,6 +2583,9 @@ export function renderGridGroupedEvents(
   const scrolls = scrollDayPx > 0;
   const dayFloor = scrolls ? `${scrollDayPx}px` : '0';
   const acrossLanes = scrolls && gridDays.length === 1 && lanes.length > 1;
+  // One day over lanes draws its date alone: the date's weather and week number would read as the
+  // first lane's, as they do where the heading names the date (`_datedByHeading`).
+  const laneDay = gridDays.length === 1 && lanes.length > 1;
 
   // The now indicator, drawn only while the days shown hold today and the time is inside the
   // band: a pill on the axis, a faint line across every day, and today's own line and dot.
@@ -2717,7 +2720,7 @@ export function renderGridGroupedEvents(
     >
       ${renderDayTints(gridDays, hass, weekendTint, todayTint, bodyRows)}
       <div class="grid-head">
-        ${dayNote?.headed || low ? nothing : renderWeekNumbers(gridDays, config)}
+        ${dayNote?.headed || low || laneDay ? nothing : renderWeekNumbers(gridDays, config)}
         ${withTodoPart(
           gridDays.map((day, index) => {
             const end = low ? mores.findIndex(({ column }) => column === index) : -1;
@@ -2741,7 +2744,7 @@ export function renderGridGroupedEvents(
                   config,
                   language,
                   index,
-                  low ? undefined : weatherForecasts,
+                  low || laneDay ? undefined : weatherForecasts,
                   hass,
                   dayLabelIds[index],
                   dayAdd,
