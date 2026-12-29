@@ -152,6 +152,8 @@ src/
 │   ├── notice.ts                 # The card's messages, Undo after a drag above all, and their place
 │   ├── day-panel.ts              # The day panel a month's "+N more" opens: List's rows
 │   ├── opened-day.ts             # A day opened inside the card: Grid laid over the view behind it
+│   ├── week-row.ts               # The week over a single day
+│   ├── day-marks.ts              # What a day holds as a capsule of colors, in Month and that week
 │   ├── opened-month.ts           # A month opened out of Year: a visit, with the year behind it
 │   ├── owed-step.ts              # The step into an opened day or month and out, until it plays
 │   ├── column.ts                 # The column view
@@ -212,6 +214,7 @@ src/
 │       ├── summary.ts            # Agenda's Summary: its date, its lines and "+N"
 │       ├── now-next.ts           # Now & Next: its size and what a line gives up
 │       ├── day-press.ts          # A day that answers a tap: its button and its wash, in every view
+│       ├── week-row.ts           # The week over a single day
 │       ├── opened-day.ts         # The way back from an opened day, and the marks of a date that opens
 │       └── wash.ts               # The washes and the focus ring, as values other sheets write
 ├── todos/                        # `todos.js`, the third bundle: only a card with lists loads it

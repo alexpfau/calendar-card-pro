@@ -769,7 +769,7 @@ interface CellWords {
  * @param hass - Home Assistant instance
  * @returns Them
  */
-function cellWords(
+export function cellWords(
   date: Date,
   events: ReadonlyArray<Types.CalendarEventData>,
   emptyDays: EmptyDays | undefined,

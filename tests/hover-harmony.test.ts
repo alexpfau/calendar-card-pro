@@ -234,6 +234,8 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .month-day-list-more:hover | wash',
       'card | .month-day-list-more:active | wash',
       'card | .month-day-list-header.day-add-button:hover | wash',
+      "card | .week-day:not([aria-pressed='true'], [aria-disabled]):hover > .day | linear-gradient( var(--calendar-card-day-mark-hover), var(--calendar-card-day-mark-hover) )",
+      "card | .week-day:not([aria-pressed='true'], [aria-disabled]):active > .day | linear-gradient( var(--calendar-card-day-mark-pressed), var(--calendar-card-day-mark-pressed) )",
       // A Summary day's "+N" is a filled chip, a step up its gray (backlog item 769).
       'card | .summary-more:hover | fill',
       'card | .summary-more:active | fill',

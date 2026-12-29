@@ -1,0 +1,281 @@
+/**
+ * The week over a single day (backlog item 1040): seven dates above an opened day and above Grid's own
+ * one day, each with a capsule of what it holds, as a small month draws it. A press shows that day in
+ * the open one's place. The row stands outside the days, so it stays while they turn under it.
+ */
+
+import { type TemplateResult, html, nothing } from 'lit';
+import { classMap } from 'lit/directives/class-map.js';
+import { styleMap } from 'lit/directives/style-map.js';
+
+import { renderDayMarks } from './day-marks';
+import * as Leaves from './leaves';
+import { type EmptyDays, cellWords } from './month';
+import type { PageLoad } from './month-controller';
+import { LEAST_ROOM } from './opened-day';
+import { todoLeaves } from './todo-seam';
+import * as Types from '../config/types';
+import { monthRowsStart, scaleFontSize } from '../config/view';
+import * as Localize from '../translations/localize';
+import { computedPx } from '../utils/content-box';
+import * as Dates from '../utils/dates';
+import * as EventUtils from '../utils/events';
+import * as FormatUtils from '../utils/format';
+import * as MonthDay from '../utils/month-day';
+import * as Paging from '../utils/paging';
+import * as TextDirection from '../utils/text-direction';
+import * as Zone from '../utils/zone';
+
+/** How tall the row is taken to be before it was drawn, in pixels. */
+const HEIGHT_UNMEASURED = 60;
+
+/** How large a weekday is beside its number, of the size it has over a month. */
+const WEEKDAY_SCALE = 0.8125;
+
+/** What the row asks of the card. */
+export interface WeekRowHost {
+  cardFirstWeekday(): number;
+  cardRightToLeft(): boolean;
+  effectiveLanguage(): string;
+  emptyDays(): EmptyDays;
+  hass(): Types.Hass | undefined;
+  /** Whether the days have a height their content doesn't decide. */
+  heightGiven(): boolean;
+  isConnected(): boolean;
+  /** The days the card's events were loaded for, or null before any. */
+  loadedDays(): Paging.PageRange | null;
+  /** Month's configuration, whose rules say what a day's capsule holds. */
+  marksConfig(): Types.Config;
+  /** Whether a day can be shown here. */
+  offers(day: Date): boolean;
+  pageLoad(day: Date, days?: number, alone?: boolean): PageLoad;
+  renderRoot(): HTMLElement | DocumentFragment | undefined;
+  requestUpdate(): void;
+  /** Shows a day in the place of the one shown. */
+  showDay(day: Date): void;
+  shownEvents(): Types.CalendarEventData[];
+  /** Of any events, those the card draws. */
+  shownOf(events: Types.CalendarEventData[]): Types.CalendarEventData[];
+  todosOn(start: Date, days: number): unknown[] | undefined;
+}
+
+/** One card's week. */
+export class WeekRowController {
+  constructor(private readonly _host: WeekRowHost) {}
+
+  /** Whether the card is too low for the row, which gives way before any hour does. */
+  private _low = false;
+
+  /** The row's height with the space under it, as last drawn. */
+  private _px = HEIGHT_UNMEASURED;
+
+  /** The day whose button is the row's tab stop while focus is in it, where that is not the open one. */
+  private _stop: string | null = null;
+
+  /** The events of a week the card's own load doesn't hold all of. */
+  private _week: {
+    readonly key: string;
+    readonly from: unknown;
+    events: Types.CalendarEventData[] | null;
+  } | null = null;
+
+  /** Whether the row is drawn over the day it is due for. */
+  get shown(): boolean {
+    return !this._low;
+  }
+
+  private _weekOf(day: Date): Date {
+    return monthRowsStart(day, this._host.cardFirstWeekday());
+  }
+
+  /** Whether the card holds the events of every day of a week by itself. */
+  private _covers(start: Date): boolean {
+    const loaded = this._host.loadedDays();
+    return (
+      loaded !== null &&
+      Paging.rangeContains(loaded, start) &&
+      Paging.rangeContains(loaded, Dates.addDays(start, 6))
+    );
+  }
+
+  private _keyOf(start: Date): string {
+    return `${FormatUtils.getLocalDateKey(start)} ${Zone.currentRevision()}`;
+  }
+
+  /**
+   * The row.
+   *
+   * @param day - The day asked for, whose week it is
+   * @param inert - Whether nothing on it answers, as while the card is edited
+   * @returns It, or nothing where the card is too low for it
+   */
+  render(day: Date, inert: boolean): TemplateResult | typeof nothing {
+    if (this._low) return nothing;
+    const host = this._host;
+    const language = host.effectiveLanguage();
+    const hass = host.hass();
+    const config = host.marksConfig();
+    const start = this._weekOf(day);
+    const whole = this._covers(start);
+    const own = this._week?.key === this._keyOf(start) ? this._week.events : null;
+    const known = (date: Date) => {
+      const loaded = host.loadedDays();
+      return own !== null || (loaded !== null && Paging.rangeContains(loaded, date));
+    };
+    const events = whole || !own ? host.shownEvents() : host.shownOf(own);
+    const lists = MonthDay.monthDayLists(events, config, start, 7, language, hass);
+    const todos = host.todosOn(start, 7);
+    const names = Localize.getTranslations(language).daysOfWeek;
+    const mark = TextDirection.languageMark(language, hass);
+    const open = Paging.pageKey(day);
+    const days = MonthDay.monthRows(start, 1)[0];
+    const stop = days.some((date) => Paging.pageKey(date) === this._stop) ? this._stop : open;
+
+    return html`<div
+      class="week-row"
+      role="group"
+      aria-label=${Paging.rangeLabel({ start, days: 7 }, language, new Date())}
+      style=${styleMap({
+        '--calendar-card-font-size-weekday': scaleFontSize(config.weekday_font_size, WEEKDAY_SCALE),
+        '--calendar-card-font-size-day': config.day_font_size,
+      })}
+      ?inert=${inert}
+      @keydown=${(ev: KeyboardEvent) => this._onKey(ev, start)}
+      @focusout=${this._onFocusOut}
+    >
+      ${days.map((date, at) => {
+        const key = Paging.pageKey(date);
+        const { isToday, isPast } = Leaves.classifyDay(date.getTime());
+        const weekend = FormatUtils.isWeekendDate(date, hass);
+        const tile = isToday && Leaves.isTileIndicator(config);
+        const colors = Leaves.ownDateColors(config, weekend, isToday, tile);
+        const { weight, opacity } = Leaves.dateEmphasis(config, isToday, isPast);
+        const held = todos?.[at];
+        const todo = todoLeaves(held)?.narrow(held, lists[at]);
+        const said = known(date) ? host.emptyDays() : 'unknown';
+        const picked = key === open;
+        const offered = host.offers(date);
+        return html`<button
+          type="button"
+          class=${classMap({ 'week-day': true, today: isToday, weekend, 'past-day': isPast })}
+          data-day=${key}
+          tabindex=${key === stop ? '0' : '-1'}
+          aria-label=${cellWords(date, lists[at], said, todo, config, language, hass).brief}
+          aria-pressed=${String(picked)}
+          aria-current=${isToday ? 'date' : nothing}
+          aria-disabled=${offered ? nothing : 'true'}
+          @click=${() => {
+            if (offered && !picked) host.showDay(date);
+          }}
+        >
+          <span class="weekday" style=${Leaves.datePartStyle({ color: colors.weekday })}
+            >${TextDirection.inLanguageDirection(names[Zone.day(date)], mark)}</span
+          ><span
+            class=${tile ? 'day today-tile' : 'day'}
+            style=${Leaves.datePartStyle({
+              // The mark of the open day sets its own ink, and today's tile the day's.
+              color: picked && !tile ? undefined : colors.day,
+              'font-weight': weight,
+              opacity: picked ? undefined : opacity,
+            })}
+            >${Zone.date(date)}</span
+          >${renderDayMarks(lists[at], config, todo?.marks, hass)}
+        </button>`;
+      })}
+    </div>`;
+  }
+
+  /** Arrows, Home and End go from day to day; Tab leaves the row. */
+  private _onKey(ev: KeyboardEvent, start: Date): void {
+    if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+    if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') return;
+    const row = ev.currentTarget as HTMLElement;
+    const from = (ev.target as Element).closest<HTMLElement>('.week-day')?.dataset.day;
+    if (!from) return;
+    const to = MonthDay.monthGridDay(
+      Paging.pageStart(from),
+      ev.key,
+      this._host.cardFirstWeekday(),
+      this._host.cardRightToLeft(),
+    );
+    if (!to) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (!Paging.rangeContains({ start, days: 7 }, to)) return;
+    this._stop = Paging.pageKey(to);
+    row.querySelector<HTMLElement>(`[data-day="${this._stop}"]`)?.focus();
+    this._host.requestUpdate();
+  }
+
+  private readonly _onFocusOut = (ev: FocusEvent): void => {
+    if (this._stop === null) return;
+    const row = ev.currentTarget as HTMLElement;
+    if (row.contains(ev.relatedTarget as Node | null)) return;
+    this._stop = null;
+    this._host.requestUpdate();
+  };
+
+  /**
+   * After every update: gives the row up where the card is too low for it and a day under it, and
+   * asks for what its days hold where the card has not loaded them.
+   *
+   * What the row takes is counted in what the days have either way, so giving it up never leaves it
+   * room to come back.
+   *
+   * @param day - The day whose week is due, or null where the card shows none
+   */
+  updated(day: Date | null): void {
+    if (day === null) {
+      this._low = false;
+      return;
+    }
+    const root = this._host.renderRoot();
+    const row = root?.querySelector<HTMLElement>('.week-row');
+    const area = root?.querySelector<HTMLElement>('.content-container');
+    if (row && row.offsetHeight > 0) {
+      this._px = row.offsetHeight + computedPx(getComputedStyle(row).marginBottom);
+    }
+    const room = area && area.clientHeight > 0 ? area.clientHeight + (row ? this._px : 0) : 0;
+    const low = this._host.heightGiven() && room > 0 && room < LEAST_ROOM + this._px;
+    if (low !== this._low) {
+      this._low = low;
+      this._host.requestUpdate();
+    }
+    if (!low) this._load(this._weekOf(day));
+  }
+
+  /**
+   * Loads a week the card's own load leaves out some of, which a card that never shows Month may do:
+   * its marks come once they are there, and the day itself waits for none of it.
+   */
+  private _load(start: Date): void {
+    const host = this._host;
+    const hass = host.hass();
+    const from = host.shownEvents();
+    if (!hass || !host.isConnected() || !host.loadedDays() || this._covers(start)) return;
+    const key = this._keyOf(start);
+    // Again with every load of the card's own, which the store answers while it is fresh.
+    if (this._week?.key === key && this._week.from === from) return;
+    const week = {
+      key,
+      from,
+      events: this._week?.key === key ? this._week.events : null,
+    };
+    this._week = week;
+    const load = host.pageLoad(start, 7, true);
+    const stored = EventUtils.readEventSnapshot(hass, load.config, load.instanceId, 'page');
+    if (stored) {
+      week.events = [...stored.events];
+      host.requestUpdate();
+      if (!stored.due) return;
+    }
+    EventUtils.fetchEventData(hass, load.config, load.instanceId, 'network', 0, undefined, 'page')
+      .then(({ events }) => {
+        if (this._week !== week) return;
+        week.events = [...events];
+        if (host.isConnected()) host.requestUpdate();
+      })
+      // A week that could not be asked for keeps its dates, without marks.
+      .catch(() => undefined);
+  }
+}

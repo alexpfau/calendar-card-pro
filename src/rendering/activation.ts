@@ -181,6 +181,24 @@ export function startsOnRowLink(
 }
 
 /**
+ * Whether an input event started on the week over a single day (`week-row.ts`), whose dates are
+ * buttons of their own.
+ *
+ * @param path - The input event's composed path, innermost first
+ * @param boundary - Where the walk ends, exclusive
+ * @returns True when the press began there
+ */
+export function startsOnWeek(
+  path: ReadonlyArray<EventTarget>,
+  boundary: EventTarget | null,
+): boolean {
+  const end = path.indexOf(boundary as EventTarget);
+  return path
+    .slice(0, end < 0 ? path.length : end)
+    .some((node) => (node as Element).classList?.contains('week-row'));
+}
+
+/**
  * The class every to-do target carries (a check cell, a details button, a dense line, a marker,
  * "+N more"), so a press on one is its own as a row link's is: it never falls through to a
  * day-add, Grid's drag or the card's action (spec §4.1).

@@ -1,0 +1,364 @@
+/**
+ * The week over a single day (backlog item 1040): where it stands, what its dates say and do, what a
+ * finger over it turns, and when it gives way; and the month's name in the way back out of Month.
+ */
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+
+import { answerNullForFocusElsewhere } from './helpers/active-element';
+import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
+import * as Localize from '../src/translations/localize';
+
+vi.mock('../src/utils/logger', () => ({
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  setLogLevel: vi.fn(),
+  initializeLogger: vi.fn(),
+  printVersionInfo: vi.fn(),
+}));
+
+answerNullForFocusElsewhere();
+beforeEach(startDays);
+afterEach(stopDays);
+
+type Card = Awaited<ReturnType<typeof cardWithDays>>;
+
+/** Grid's own one day, whose days can be turned. */
+const DAY = { view: 'grid', days_to_show: 1 };
+
+const dates = (card: Card) => [...card.root.querySelectorAll<HTMLElement>('.week-row > .week-day')];
+const row = (card: Card) => card.root.querySelector<HTMLElement>('.week-row');
+const keys = (card: Card) => dates(card).map((each) => each.dataset.day);
+const open = (card: Card) =>
+  dates(card)
+    .filter((each) => each.getAttribute('aria-pressed') === 'true')
+    .map((each) => each.dataset.day);
+const on = (card: Card, day: string) => dates(card).find((each) => each.dataset.day === day)!;
+const marks = (card: Card) =>
+  dates(card).map((each) => each.querySelectorAll('.month-narrow-mark').length);
+/** The days Grid draws, as their own columns say them. */
+const shown = (card: Card) =>
+  [...card.root.querySelectorAll('.grid-day-header')].map((head) =>
+    new Date(
+      (head as Element & { calendarCardDaySlot: { timestamp: number } }).calendarCardDaySlot
+        .timestamp,
+    ).getDate(),
+  );
+const turn = (card: Card) => card.click('.date-navigation-segment[aria-label="Next"]');
+
+const WEEK = [16, 17, 18, 19, 20, 21, 22].map((day) => `2026-03-${day}`);
+
+describe('the week over an opened day', () => {
+  it.each(['list', 'column', 'grid', 'month'])(
+    'stands over the days, out of what scrolls, from %s',
+    async (view) => {
+      const card = await cardWithDays({ view });
+      expect(row(card)).toBeNull();
+      await card.pressDate(19);
+      expect(row(card)!.nextElementSibling!.classList.contains('content-container')).toBe(true);
+      expect(keys(card)).toEqual(WEEK);
+      expect(open(card)).toEqual(['2026-03-19']);
+      await card.click('.day-way-back');
+      expect(row(card)).toBeNull();
+    },
+  );
+
+  it('says of each date what it holds, and marks today and the open one', async () => {
+    const card = await cardWithDays({ view: 'month' });
+    await card.pressDate(19);
+    expect(row(card)!.getAttribute('role')).toBe('group');
+    expect(on(card, '2026-03-21').getAttribute('aria-label')).toBe(
+      'Saturday, March 21, 2026, 2 events',
+    );
+    expect(dates(card).map((each) => each.getAttribute('aria-current'))).toEqual([
+      'date',
+      ...Array(6).fill(null),
+    ]);
+    expect(marks(card)).toEqual([3, 1, 1, 1, 1, 2, 1]);
+  });
+
+  it('shows a date pressed in the open one’s place, and leaves the row where it is', async () => {
+    const card = await cardWithDays({ view: 'month' });
+    await card.pressDate(19);
+    const [loads, before] = [card.loads(), dates(card)];
+    await card.clickOn(on(card, '2026-03-21'));
+    expect([card.day(), card.heading(), open(card)]).toEqual([
+      '2026-03-21',
+      'Saturday, March 21',
+      ['2026-03-21'],
+    ]);
+    expect(dates(card)).toEqual(before);
+    expect(card.loads()).toBe(loads);
+  });
+
+  it('is the week of the day turned to', async () => {
+    const card = await cardWithDays({ view: 'month' });
+    await card.pressDate(22);
+    await turn(card);
+    expect(keys(card)[0]).toBe('2026-03-23');
+    expect(open(card)).toEqual(['2026-03-23']);
+  });
+
+  it('starts with the card’s first weekday', async () => {
+    const card = await cardWithDays({ view: 'month', first_day_of_week: 'sunday' });
+    await card.pressDate(19);
+    expect(keys(card)[0]).toBe('2026-03-15');
+  });
+
+  it('keeps the day’s own date where no heading names the day', async () => {
+    const card = await cardWithDays({ view: 'list', toolbar: { show: false } });
+    await card.pressDate(19);
+    expect(keys(card)).toEqual(WEEK);
+    expect(card.root.querySelector('.grid-day-undated')).toBeNull();
+  });
+
+  it('is not drawn over lanes, whose heads its dates would read as', async () => {
+    const card = await cardWithDays({
+      view: 'month',
+      entities: [
+        { entity: 'calendar.anna', lane: 'Anna' },
+        { entity: 'calendar.ben', lane: 'Ben' },
+      ],
+      time_grid: { day: { lanes: true }, lanes: true },
+    });
+    await card.pressDate(19);
+    expect(card.root.querySelector('.grid-lane-heads')).not.toBeNull();
+    expect(row(card)).toBeNull();
+  });
+});
+
+describe('the week over Grid’s own day', () => {
+  it('stands for the day’s date, which the days then don’t repeat', async () => {
+    const card = await cardWithDays(DAY);
+    expect(keys(card)).toEqual(WEEK);
+    expect(open(card)).toEqual(['2026-03-16']);
+    expect(card.root.querySelector('.grid-day-undated')).not.toBeNull();
+    expect(card.root.querySelector('.grid-day-header .day')).toBeNull();
+    await card.clickOn(on(card, '2026-03-18'));
+    expect(card.day()).toBeNull();
+    expect(open(card)).toEqual(['2026-03-18']);
+    expect(shown(card)).toEqual([18]);
+    await card.clickOn(on(card, '2026-03-16'));
+    expect(card.element._pages.pageRequested).toBeNull();
+  });
+
+  it.each([
+    ['days nobody can turn', { ...DAY, toolbar: { show: false } }],
+    ['several days', { ...DAY, days_to_show: 3 }],
+  ])('is not drawn over %s, whose dates stay', async (_name, config) => {
+    const card = await cardWithDays(config);
+    expect(row(card)).toBeNull();
+    expect(card.root.querySelector('.grid-day-header .day')).not.toBeNull();
+  });
+
+  it('answers nothing while the card is edited', async () => {
+    const card = await cardWithDays(DAY);
+    card.element.preview = true;
+    await card.settle();
+    expect(row(card)!.hasAttribute('inert')).toBe(true);
+  });
+
+  it('offers a working week’s own days alone, one at a time', async () => {
+    const card = await cardWithDays({
+      config_version: 8,
+      view: 'time_grid',
+      start_date: 'start_of_week',
+      time_grid: { mode: 'day', days: { days_to_show: 5 } },
+    });
+    await card.clickOn(on(card, '2026-03-18'));
+    expect(shown(card)).toEqual([18]);
+    const left = dates(card).filter((each) => each.getAttribute('aria-disabled') === 'true');
+    expect(left.length).toBeGreaterThan(1);
+    await card.clickOn(left[left.length - 1]);
+    expect(shown(card)).toEqual([18]);
+  });
+
+  it('keeps the date of the one day a narrow card has room for of several, which opens it', async () => {
+    const card = await cardWithDays({ view: 'grid', days_to_show: 5 }, 240);
+    expect(shown(card)).toEqual([16]);
+    expect(row(card)).toBeNull();
+  });
+
+  it('asks for what a week holds that the card’s own load leaves out, and waits for none of it', async () => {
+    const card = await cardWithDays({
+      ...DAY,
+      start_date: '2026-03-20',
+      toolbar: { show: true, navigation: true, view_switcher: false },
+    });
+    // Its own load is one day.
+    expect(card.element._pages.loadedDays().days).toBe(1);
+    expect(open(card)).toEqual(['2026-03-20']);
+    expect(marks(card)).toEqual([3, 1, 1, 1, 1, 2, 1]);
+    const loads = card.loads();
+    await card.clickOn(on(card, '2026-03-21'));
+    await card.clickOn(on(card, '2026-03-20'));
+    expect(marks(card)).toEqual([3, 1, 1, 1, 1, 2, 1]);
+    // The day's own, once; the week's not again.
+    expect(card.loads()).toBeLessThanOrEqual(loads + 1);
+  });
+
+  it('claims nothing of a date before its events are in', async () => {
+    const card = await cardWithDays({
+      ...DAY,
+      start_date: '2026-03-20',
+      toolbar: { show: true, navigation: true, view_switcher: false },
+    });
+    card.element.hass = { ...card.element.hass, callApi: () => new Promise(() => {}) };
+    await turn(card);
+    await turn(card);
+    await turn(card);
+    expect(on(card, '2026-03-25').getAttribute('aria-label')).toBe('Wednesday, March 25, 2026');
+  });
+});
+
+describe('the keyboard and a finger on the week', () => {
+  it('is one stop for Tab, whose arrows go from date to date', async () => {
+    const card = await cardWithDays(DAY);
+    const stops = () => dates(card).filter((each) => each.tabIndex === 0);
+    expect(stops().map((each) => each.dataset.day)).toEqual(['2026-03-16']);
+    dates(card)[0].focus();
+    await card.key('ArrowRight');
+    await card.key('ArrowRight');
+    expect((card.root.activeElement as HTMLElement).dataset.day).toBe('2026-03-18');
+    expect(stops().map((each) => each.dataset.day)).toEqual(['2026-03-18']);
+    await card.key('End');
+    await card.key('ArrowRight');
+    expect((card.root.activeElement as HTMLElement).dataset.day).toBe('2026-03-22');
+    // Nothing is shown before it is pressed.
+    expect(open(card)).toEqual(['2026-03-16']);
+    (card.root.activeElement as HTMLElement).blur();
+    await card.settle();
+    expect(stops().map((each) => each.dataset.day)).toEqual(['2026-03-16']);
+  });
+
+  it('runs nothing of the card’s own under a press', async () => {
+    const card = await cardWithDays({
+      ...DAY,
+      tap_action: { action: 'navigate', navigation_path: '/x' },
+    });
+    await card.clickOn(on(card, '2026-03-18'));
+    expect([open(card), card.actions()]).toEqual([['2026-03-18'], []]);
+  });
+
+  const swipe = async (card: Card, target: Element, by: number) => {
+    const at = (x: number) => ({
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+      clientX: x,
+      clientY: 100,
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      pointerType: 'touch',
+    });
+    target.dispatchEvent(new PointerEvent('pointerdown', at(400)));
+    target.dispatchEvent(new PointerEvent('pointermove', at(400 + by / 2)));
+    target.dispatchEvent(new PointerEvent('pointermove', at(400 + by)));
+    target.dispatchEvent(new PointerEvent('pointerup', at(400 + by)));
+    await vi.advanceTimersByTimeAsync(350);
+    await card.settle();
+  };
+
+  it.each([
+    ['an opened day', async (card: Card) => card.pressDate(19), { view: 'month' }, '19'],
+    ['Grid’s own', async () => {}, DAY, '16'],
+  ])(
+    'turns a week with a finger over it, on %s, and a day under it',
+    async (_, go, config, day) => {
+      const card = await cardWithDays(config);
+      await go(card);
+      await swipe(card, on(card, `2026-03-${day}`), -160);
+      expect(open(card)).toEqual([`2026-03-${Number(day) + 7}`]);
+      await swipe(card, on(card, `2026-03-${Number(day) + 7}`), 160);
+      expect(open(card)).toEqual([`2026-03-${day}`]);
+      await swipe(card, card.root.querySelector('.grid-day-body')!, -160);
+      expect(open(card)).toEqual([`2026-03-${Number(day) + 1}`]);
+    },
+  );
+});
+
+describe('a card too low for the week', () => {
+  /** Lays the days out this high, and the row 60px with the space under it. */
+  const layOut = (height: () => number) => {
+    const own = (name: 'clientHeight' | 'offsetHeight', of: (element: Element) => number) =>
+      vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: Element) {
+        return of(this);
+      });
+    const drawn = (element: Element) =>
+      (element.getRootNode() as ShadowRoot).querySelector('.week-row') ? 60 : 0;
+    own('clientHeight', (element) =>
+      element.classList.contains('content-container') ? height() - drawn(element) : 0,
+    );
+    own('offsetHeight', (element) => (element.classList.contains('week-row') ? 60 : 0));
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+  };
+
+  it('gives it up before the hours, takes its date back, and has it again with the room', async () => {
+    let height = 219;
+    layOut(() => height);
+    const card = await cardWithDays({ ...DAY, card_height: '300px' });
+    expect(row(card)).toBeNull();
+    expect(card.root.querySelector('.grid-day-header .day')).not.toBeNull();
+    height = 220;
+    card.element.requestUpdate();
+    await card.settle();
+    expect(keys(card)).toEqual(WEEK);
+    expect(card.root.querySelector('.grid-day-header .day')).toBeNull();
+  });
+
+  it('keeps it on a card that grows with its days', async () => {
+    layOut(() => 100);
+    const card = await cardWithDays(DAY);
+    expect(keys(card)).toEqual(WEEK);
+  });
+});
+
+describe('the way back out of Month', () => {
+  const back = (card: Card) => [
+    card.root.querySelector('.day-way-back > span')!.textContent,
+    card.root.querySelector('.day-way-back')!.getAttribute('aria-label'),
+  ];
+
+  it('names the month it leads to, and the next one once the day is in it', async () => {
+    const card = await cardWithDays({ view: 'month' });
+    await card.pressDate(31);
+    expect(back(card)).toEqual(['March', 'Back, March']);
+    await turn(card);
+    expect(back(card)).toEqual(['April', 'Back, April']);
+    await card.click('.day-way-back');
+    expect(card.heading()).toBe('April 2026');
+  });
+
+  it('names the month a day of the next was pressed in, which is where it leads', async () => {
+    const card = await cardWithDays({ view: 'month' });
+    const april = [...card.root.querySelectorAll<HTMLElement>('.month-day')].find((each) =>
+      each.getAttribute('aria-label')?.startsWith('Thursday, April 2,'),
+    )!;
+    card.element._day.pressDay(new Date(2026, 3, 2), april);
+    await vi.advanceTimersByTimeAsync(1000);
+    await card.settle();
+    expect(back(card)[0]).toBe('March');
+    await card.click('.day-way-back');
+    expect(card.heading()).toBe('March 2026');
+  });
+
+  it('names it in the card’s language, capitalized as a heading is', async () => {
+    const card = await cardWithDays({ view: 'month', language: 'fr' });
+    await card.pressDate(19);
+    expect(back(card)[0]).toBe('Mars');
+  });
+
+  it.each([
+    [{ view: 'grid' }, 'viewGrid'],
+    [{ view: 'list' }, 'viewAgenda'],
+    [{ view: 'month', month: { start: 'week' } }, 'viewMonth'],
+  ] as const)('names the view where %o leads to none', async (config, word) => {
+    const card = await cardWithDays({ ...config });
+    await card.pressDate(19);
+    expect(back(card)[0]).toBe(Localize.getTranslations('en')[word]);
+  });
+});
