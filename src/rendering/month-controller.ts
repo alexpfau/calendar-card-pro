@@ -13,6 +13,7 @@ import { COVERED_NAME, MonthDays, READ } from './month-days';
 import { MonthRun } from './month-run';
 import { gatherPage } from './months-held';
 import type * as Overlay from './overlay';
+import type { Arrival } from './swipe-controller';
 import { todoLeaves } from './todo-seam';
 import { slideMonth } from './toolbar';
 import { WeeksRun, type WeeksView } from './weeks-run';
@@ -56,6 +57,8 @@ const LIST_NAME = 41;
 export interface MonthHost {
   /** Makes a day's month the card's page without turning to it (`PagesController.adoptPage`). */
   adoptPage(day: Date): boolean;
+  /** The page asked for that is to slide in, if one is. */
+  arrival(): Arrival | null;
   cardRightToLeft(): boolean;
   config(): Types.Config;
   dayAddButtons(): Activation.DayAddButtons | undefined;
@@ -611,6 +614,11 @@ export class MonthController {
    */
   private get _runsOn(): boolean {
     return this._runs && this._host.wantsNavigation();
+  }
+
+  /** Whether what the arrows lead to lies above and below what is shown: weeks or days that scroll on. */
+  get scrollsDown(): boolean {
+    return this.weeksScroll || this._runsOn;
   }
 
   /** Whether other weeks can come into view than those the page starts with. */
@@ -2001,6 +2009,8 @@ export class MonthController {
       // Midnight moves the day read, never weeks someone is looking at.
       const passed = was?.page === page && chosen === null && was.chosen === null;
       this._run.putMonth(day, passed);
+      const arrival = this._host.arrival();
+      if (arrival && !arrival.down) this._run.jumpRun();
       this._say(this._run.weeksInView!);
     } else {
       was.chosen = chosen;

@@ -1662,10 +1662,11 @@ describe('the motion of a swipe', () => {
     await settle(card);
     expect(range(card)).toBe(NEXT);
     expect(internals(card)._pages.pageShown).not.toBeNull();
-    // The swipe's spring-back, then one arrival, the last arrow's: back, from the inline start.
+    // The swipe's spring-back, then one arrival, the last arrow's: from the inline end, since the page
+    // comes after the one on screen till then, whatever was asked for in between.
     expect(asked).toHaveLength(2);
     expect(asked[1].keyframes[0]).toEqual({
-      transform: `translateX(-${Constants.UI.STEP_ARRIVAL_OFFSET}px)`,
+      transform: `translateX(${Constants.UI.STEP_ARRIVAL_OFFSET}px)`,
       opacity: Constants.UI.ARRIVAL_OPACITY,
     });
   });

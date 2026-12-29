@@ -10,6 +10,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
 import { renderDateLevel } from './date-level';
+import { weekDates } from './day-separators';
 import { type FadeOptions, fadeEdges } from './edge-fade';
 import { gridDrawsEvent, gridDrawsMore } from './grid';
 import * as LaneRender from './lanes';
@@ -32,6 +33,7 @@ import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
 import * as ColorMix from '../utils/color-mix';
+import { getCalendarDayDiff } from '../utils/dates';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Links from '../utils/links';
@@ -503,6 +505,9 @@ export function renderMainCardStructure(
       ? ' events-tinted'
       : '';
 
+  // Whether a weekend's dates have a background, in Agenda.
+  const weekendClass = customStyles[Styles.WEEKEND_DATES] === undefined ? '' : ' weekend-dates';
+
   if (todo) {
     // A card with to-do lists draws through a template of its own, so a card without keeps this
     // one, node for node (spec §6.1). Docked, the toolbar's heading row moves into the calendar
@@ -522,7 +527,7 @@ export function renderMainCardStructure(
     // Focusable from script on a card with lists, the end of every focus chain (spec §13.3), through
     // its own focus rather than a tabindex (`focusCardItself`).
     return html`<ha-card
-      class=${`${todo.className ? `${cardClasses} ${todo.className}` : cardClasses}${topClass}${tintClass}`}
+      class=${`${todo.className ? `${cardClasses} ${todo.className}` : cardClasses}${topClass}${tintClass}${weekendClass}`}
       style=${styleMap({ ...customStyles, ...todo.style })}
       tabindex=${hasTapAction && tapButton === nothing ? '0' : nothing}
       .focus=${focusCardItself}
@@ -574,7 +579,7 @@ export function renderMainCardStructure(
   // prettier-ignore
   return html`
     <ha-card
-      class=${cardClasses + topClass + tintClass}
+      class=${cardClasses + topClass + tintClass + weekendClass}
       style=${styleMap(customStyles)}
       tabindex=${hasTapAction && tapButton === nothing ? '0' : nothing}
       role=${isCardButton ? 'button' : nothing}
@@ -952,87 +957,102 @@ function renderHorizontalSeparator(
   return html`<div class="${className}" style=${styleMap(separatorStyle)}></div>`;
 }
 
-/**
- * Render a month separator line
- *
- * @param config - Card configuration
- * @param label - The month's name for the start of the rule, or undefined for the rule alone
- * @param first - Whether it heads the list, where it has no day above it to keep its distance
- *   from
- * @returns TemplateResult or nothing
- */
-function renderMonthSeparator(
-  config: Types.Config,
-  label?: TemplateResult,
-  first = false,
-): TemplateResult | typeof nothing {
-  if (label === undefined || ViewConfig.isZeroLength(config.month_separator_width)) {
-    return renderHorizontalSeparator(
-      config.month_separator_width,
-      config.month_separator_color,
-      'month-separator',
-      config,
-      false,
-      'month',
-    );
-  }
-
-  // The rule is drawn by the line after the label rather than by the container's own border, so
-  // it starts where the label ends; the spacing around it is the plain rule's.
-  const { marginTop, marginBottom } = createSeparatorStyle(
+/** A month's rule without its name. */
+const renderMonthSeparator = (config: Types.Config): TemplateResult | typeof nothing =>
+  renderHorizontalSeparator(
     config.month_separator_width,
     config.month_separator_color,
+    'month-separator',
     config,
+    false,
     'month',
   );
 
+/** What a rule says at its start: the names, in order, and the line after them, if one is drawn. */
+interface RuleWords {
+  readonly names: ReadonlyArray<TemplateResult>;
+  /** Whether a week's dates are among them, which stand closer to its days than to those above. */
+  readonly isWeek: boolean;
+  readonly line: { readonly width: string; readonly color: string; readonly ink?: string } | null;
+}
+
+/** Names at the start of a rule, and the line after them. */
+const renderRuleWords = ({ names, line }: RuleWords): TemplateResult =>
+  html`${names.map((name, at) => (at > 0 ? html` ${name}` : name))}${
+    line ? html`<div class="month-separator-line"></div>` : nothing
+  }`;
+
+/** The line's width and color, as its element and the week row's read them. */
+const ruleLineStyle = ({ line }: RuleWords): Record<string, string> =>
+  line
+    ? {
+        '--separator-border-width': line.width,
+        '--separator-border-color': ColorMix.floorColor(line.color),
+        ...(line.ink && { color: line.ink }),
+      }
+    : {};
+
+/**
+ * What a day opens said on a row of its own: the month's name, the week's dates or both, and the line
+ * after them where one is drawn. The line starts where the words end, so it is an element rather than
+ * the container's own border; the spacing around it is the plain rule's.
+ *
+ * @param kind - The rule whose spacing it keeps
+ * @param words - What it says
+ * @param config - Card configuration
+ * @param first - Whether it heads the list, where it has no day above it to keep its distance from
+ * @param laned - Whether the lanes' names stand above it then, from which it keeps a day's
+ * @returns The row
+ */
+function renderNamedRule(
+  kind: 'week' | 'month',
+  words: RuleWords,
+  config: Types.Config,
+  first: boolean,
+  laned: boolean,
+): TemplateResult {
+  const { marginTop, marginBottom } = createSeparatorStyle('', '', config, kind);
+
   return html`<div
-    class="month-separator month-separator-labeled"
+    class="${kind}-separator month-separator-labeled"
     style=${styleMap({
-      marginTop: first ? '0px' : marginTop,
+      marginTop: first ? (laned ? config.day_spacing : '0px') : marginTop,
       marginBottom,
-      '--separator-border-width': config.month_separator_width,
-      '--separator-border-color': ColorMix.floorColor(config.month_separator_color),
+      ...ruleLineStyle(words),
     })}
   >
-    ${label}
+    ${renderRuleWords(words)}
   </div>`;
 }
 
 /**
- * The month's name at the start of a month rule, and the rule after it, for
- * `month_separator_label`: the month the rule opens, abbreviated, with its year ("Dec 2026"),
- * in the card's language and in its direction.
+ * What the first day of a month or a week is named with: "Dec 2026", or "Jan 4 – 10", in the card's
+ * language and in its direction.
  *
- * Its color is `month_separator_label_color`, or the rule's own color where that is unset,
- * written inline as the rule's own is. Its size reaches it through the card's custom properties,
- * as every font size does.
+ * Its size reaches it through the card's custom properties, as every font size does; its color is
+ * written inline, as the rule's own is.
  *
  * Marked with the card's language, so a screen reader speaks it in that language on a dashboard
  * set to another. It is plain text, read where it stands, between the two days it divides.
  *
- * @param date - The first day after the rule
- * @param config - Card configuration
+ * @param text - The words
+ * @param color - Their color
  * @param language - Card language
  * @param hass - Home Assistant instance, whose language decides the dashboard's direction
- * @returns The label and the line
+ * @param isWeek - Whether they are a week's dates, which keep one line
+ * @returns The words
  */
-function renderMonthLabel(
-  date: Date,
-  config: Types.Config,
+function renderRuleName(
+  text: string,
+  color: string,
   language: string,
   hass?: Types.Hass | null,
+  isWeek = false,
 ): TemplateResult {
-  const text = TextDirection.inLanguageDirection(
-    Paging.monthRuleLabel(date, language),
-    TextDirection.languageMark(language, hass),
-  );
-  const style = styleMap({
-    color: ColorMix.floorColor(config.month_separator_label_color || config.month_separator_color),
-  });
-
-  return html`<span class="month-separator-label" lang=${language} style=${style}>${text}</span>
-    <div class="month-separator-line"></div>`;
+  const drawn = TextDirection.inLanguageDirection(text, TextDirection.languageMark(language, hass));
+  const style = styleMap({ color: ColorMix.floorColor(color) });
+  const name = isWeek ? 'month-separator-label week-dates' : 'month-separator-label';
+  return html`<span class=${name} lang=${language} style=${style}>${drawn}</span>`;
 }
 
 /**
@@ -1064,8 +1084,8 @@ function renderWeekSeparator(
  * @param isMonthBoundary - Whether this is also a month boundary
  * @param config - Card configuration
  * @param isFirstWeek - Whether this is the first week in the view
- * @param monthLabel - The month's name for the start of a month rule, or undefined for none; on
- *   the first week, the first month's, which is drawn although no rule is
+ * @param words - What stands beside the number: the month's name or the week's dates, and the line
+ *   after them; undefined for the line alone
  * @returns TemplateResult or nothing
  */
 function renderWeekRow(
@@ -1073,7 +1093,7 @@ function renderWeekRow(
   isMonthBoundary: boolean,
   config: Types.Config,
   isFirstWeek: boolean = false,
-  monthLabel?: TemplateResult,
+  words?: RuleWords,
 ): TemplateResult | typeof nothing {
   if (weekNumber === null) {
     return nothing;
@@ -1085,42 +1105,37 @@ function renderWeekRow(
 
   // The row carries half the separator spacing below it, and pulls up by whatever the
   // day table's own margin already contributed, so the rule lands centered on the gap.
+  const [above, below] = words?.isWeek ? [0.25, 0.75] : [multiplier / 2 - 1, multiplier / 2];
   const rowStyle = {
-    marginTop: isFirstWeek ? '0px' : ViewConfig.scaleLength(config.day_spacing, multiplier / 2 - 1),
-    marginBottom: ViewConfig.scaleLength(config.day_spacing, multiplier / 2),
+    marginTop: isFirstWeek ? '0px' : ViewConfig.scaleLength(config.day_spacing, above),
+    marginBottom: ViewConfig.scaleLength(config.day_spacing, below),
   };
 
   const lineStyle: Record<string, string> = {};
-  let labeled = false;
 
-  if (!isFirstWeek || monthLabel !== undefined) {
-    if (
-      (isMonthBoundary || isFirstWeek) &&
-      !ViewConfig.isZeroLength(config.month_separator_width)
-    ) {
-      lineStyle['--separator-border-width'] = config.month_separator_width;
-      lineStyle['--separator-border-color'] = ColorMix.floorColor(config.month_separator_color);
-      lineStyle['--separator-display'] = 'block';
-      labeled = monthLabel !== undefined;
-    } else if (!ViewConfig.isZeroLength(config.week_separator_width)) {
-      lineStyle['--separator-border-width'] = config.week_separator_width;
-      lineStyle['--separator-border-color'] = ColorMix.floorColor(
-        Leaves.weekSeparatorColor(config),
-      );
-      const ink = Leaves.weekSeparatorInk(config);
-      if (ink) lineStyle.color = ink;
-      lineStyle['--separator-display'] = 'block';
-    } else {
-      lineStyle['--separator-display'] = 'none';
-    }
+  if (words) {
+    Object.assign(lineStyle, ruleLineStyle(words));
+    lineStyle['--separator-display'] = words.line ? 'block' : 'none';
+  } else if (isFirstWeek) {
+    lineStyle['--separator-display'] = 'none';
+  } else if (isMonthBoundary && !ViewConfig.isZeroLength(config.month_separator_width)) {
+    lineStyle['--separator-border-width'] = config.month_separator_width;
+    lineStyle['--separator-border-color'] = ColorMix.floorColor(config.month_separator_color);
+    lineStyle['--separator-display'] = 'block';
+  } else if (!ViewConfig.isZeroLength(config.week_separator_width)) {
+    lineStyle['--separator-border-width'] = config.week_separator_width;
+    lineStyle['--separator-border-color'] = ColorMix.floorColor(Leaves.weekSeparatorColor(config));
+    const ink = Leaves.weekSeparatorInk(config);
+    if (ink) lineStyle.color = ink;
+    lineStyle['--separator-display'] = 'block';
   } else {
     lineStyle['--separator-display'] = 'none';
   }
 
-  // A table cell lays out no flex row, so the label and its line get a row of their own, just
+  // A table cell lays out no flex row, so the words and their line get a row of their own, just
   // after the week number.
-  const rule = labeled
-    ? html`<div class="month-separator-labeled">${monthLabel}</div>`
+  const rule = words
+    ? html`<div class="month-separator-labeled">${renderRuleWords(words)}</div>`
     : html`<div class="separator-line"></div>`;
 
   // The whitespace either side of the rule's binding is the whitespace the cell held around its
@@ -2054,6 +2069,8 @@ export interface ListDayLead {
   readonly boundaryInfo: { readonly isNewWeek: boolean; readonly isNewMonth: boolean };
   /** Whether what stands above is a rule, which keeps the days' distance itself. */
   readonly rules: boolean;
+  /** Which words stand there: the month's name, the week's dates and its number. */
+  readonly names: { readonly month: boolean; readonly week: boolean; readonly number: boolean };
 }
 
 /**
@@ -2097,7 +2114,12 @@ export function listDayLead(
   const day = days[index];
   const prevDay = index > 0 ? days[index - 1] : undefined;
   const weekNumber = day.weekNumber ?? null;
-  const isNewWeek = !prevDay || day.weekNumber !== prevDay.weekNumber;
+  // By its number alone the same week of another year would be no other, and have no dates.
+  const isNewWeek =
+    !prevDay ||
+    day.weekNumber !== prevDay.weekNumber ||
+    (ViewConfig.namesWeeks(config, 'list') &&
+      Math.abs(getCalendarDayDiff(new Date(prevDay.timestamp), new Date(day.timestamp))) > 6);
   const isNewMonth = prevDay && day.monthNumber !== prevDay.monthNumber;
   const isFirstWeek = index === 0;
   const boundaryInfo = { isNewWeek, isNewMonth: Boolean(isNewMonth) };
@@ -2105,61 +2127,88 @@ export function listDayLead(
   let separator: TemplateResult | typeof nothing = nothing;
   let rules = false;
 
-  // Built only where a month rule is drawn; both paths below draw it at the rule's start. The
-  // first day has no rule above it, and gets one with its month's name all the same, so every
-  // block of days sits under its own month's name: a list whose first days have no events
-  // otherwise read under the month of the page's first day, which a toolbar names. Not where
-  // the toolbar's heading right above already names that month, which would say it twice.
-  const monthLabel =
-    (isNewMonth || (isFirstWeek && !namesMonthOf(headingMonth, day.timestamp))) &&
+  // The first day has no rule above it, and says its month all the same where nothing else does, so
+  // every block of days sits under its own month's name: not where the toolbar's heading right above
+  // names it, and without a heading only on a rule, or where the dates don't say it themselves.
+  const names: TemplateResult[] = [];
+  const opens = isFirstWeek || top;
+  const namesMonth =
     config.month_separator_label === true &&
-    !ViewConfig.isZeroLength(config.month_separator_width)
-      ? renderMonthLabel(new Date(day.timestamp), config, language, hass)
-      : undefined;
-
-  if (top && index > 0) {
-    if (isNewWeek && config.show_week_numbers !== null) {
-      separator = renderWeekRow(weekNumber, false, config, true, monthLabel);
-    } else if (monthLabel) {
-      separator = renderMonthSeparator(config, monthLabel, true);
-    }
-    return { separator, prevDay: undefined, boundaryInfo, rules: false };
+    (isNewMonth ||
+      (isFirstWeek &&
+        (headingMonth
+          ? !namesMonthOf(headingMonth, day.timestamp)
+          : !config.show_month || !ViewConfig.isZeroLength(config.month_separator_width))));
+  const dates = isNewWeek && ViewConfig.namesWeeks(config, 'list');
+  if (namesMonth) {
+    const color = config.month_separator_label_color || config.month_separator_color;
+    const text = Paging.monthRuleLabel(new Date(day.timestamp), language);
+    names.push(renderRuleName(text, color, language, hass));
   }
+  if (dates) {
+    const text = weekDates(day, prevDay, config, language, hass, namesMonth);
+    const color = config.month_separator_label_color || 'var(--secondary-text-color)';
+    names.push(renderRuleName(text, color, language, hass, true));
+  }
+  // Under lanes the first week's number stands in the row naming them, so the first week takes the
+  // path it takes where that number is off, and the number is drawn where its rule would be
+  // (renderLaneWeekNumber).
+  const numbered =
+    isNewWeek &&
+    weekNumber !== null &&
+    config.show_week_numbers !== null &&
+    !(isFirstWeek && (!config.show_current_week_number || laned));
 
-  if (
+  if (names.length > 0) {
+    // One line after them all: the month's where one begins and has one, else the week's, else the
+    // one between any two days.
+    const { month_separator_width: monthWidth, week_separator_width: weekWidth } = config;
+    let line: RuleWords['line'] = null;
+    if ((namesMonth || isNewMonth) && !ViewConfig.isZeroLength(monthWidth)) {
+      line = { width: monthWidth, color: config.month_separator_color };
+    } else if ((dates || (isNewWeek && !opens)) && !ViewConfig.isZeroLength(weekWidth)) {
+      const [color, ink] = [Leaves.weekSeparatorColor(config), Leaves.weekSeparatorInk(config)];
+      line = { width: weekWidth, color, ink };
+    } else if (!opens) {
+      line = ViewConfig.daySeparatorRule(config, laned) ?? null;
+    }
+    const words = { names, isWeek: dates, line };
+    separator = numbered
+      ? renderWeekRow(weekNumber, Boolean(isNewMonth), config, opens, words)
+      : renderNamedRule(namesMonth ? 'month' : 'week', words, config, opens, laned);
+    rules = !opens && !numbered;
+  } else if (top) {
+    if (numbered) separator = renderWeekRow(weekNumber, false, config, true);
+  } else if (
     isNewMonth &&
     !ViewConfig.isZeroLength(config.month_separator_width) &&
     (!isNewWeek || config.show_week_numbers === null)
   ) {
-    separator = renderMonthSeparator(config, monthLabel);
+    separator = renderMonthSeparator(config);
     rules = true;
+  } else if (numbered) {
+    separator = renderWeekRow(weekNumber, Boolean(isNewMonth), config, isFirstWeek);
   } else if (isNewWeek) {
-    // Under lanes the first week's number stands in the row naming them, so the first week
-    // takes the path it takes where that number is off, and the number is drawn where its
-    // rule would be (renderLaneWeekNumber).
-    if (
-      isFirstWeek &&
-      config.show_week_numbers !== null &&
-      (!config.show_current_week_number || laned)
-    ) {
-      const rule = monthLabel
-        ? renderMonthSeparator(config, monthLabel, true)
-        : renderWeekSeparator(config, isFirstWeek);
-      separator =
-        laned && config.show_current_week_number && weekNumber !== null
-          ? html`${renderLaneWeekNumber(weekNumber)}${rule}`
-          : rule;
-    } else if (config.show_week_numbers !== null) {
-      separator = renderWeekRow(weekNumber, Boolean(isNewMonth), config, isFirstWeek, monthLabel);
-    } else {
-      separator =
-        isFirstWeek && monthLabel
-          ? renderMonthSeparator(config, monthLabel, true)
-          : renderWeekSeparator(config, isFirstWeek);
-      rules = separator !== nothing;
-    }
+    separator = renderWeekSeparator(config, isFirstWeek);
+    rules = separator !== nothing;
   }
-  return { separator, prevDay, boundaryInfo, rules };
+  if (
+    isFirstWeek &&
+    laned &&
+    config.show_week_numbers !== null &&
+    config.show_current_week_number &&
+    weekNumber !== null
+  ) {
+    separator = html`${renderLaneWeekNumber(weekNumber)}${separator}`;
+  }
+  // A name's row parts the two by itself.
+  return {
+    separator,
+    prevDay: top || names.length > 0 ? undefined : prevDay,
+    boundaryInfo,
+    rules,
+    names: { month: namesMonth, week: dates, number: numbered },
+  };
 }
 
 /**
@@ -2424,6 +2473,7 @@ function renderEvent(
         : ''}
       <td
         class=${classMap(eventClasses)}
+        .calendarCardEvent=${event._isEmptyDay ? undefined : event}
         .calendarCardDaySlot=${event._isEmptyDay ? undefined : Activation.COVERED}
         style="--calendar-card-event-accent-bar-color: ${presentation.entityAccentColor}; background-color: ${presentation.entityAccentBackgroundColor};${Helpers.styleDeclarations(
           { ...presentation.accentTextProperties, ...presentation.textScaleProperties },

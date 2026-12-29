@@ -25,6 +25,7 @@ import {
   renderDay,
   renderDaySeparator,
 } from './render';
+import { type SaidAbove, saidAbove, saidAgain, sayOnce } from './said-once';
 import { type SummaryDays, summaryDates } from './summary';
 import { stopCardGesture } from './toolbar';
 import { FOCUSABLE, veil } from './veil';
@@ -71,6 +72,8 @@ export interface DaysRunHost extends ListDaysHost {
   /** Whether the card is as tall as the screen in a panel view, with no page behind it either. */
   fillsPanel(): boolean;
   listLaneMode(): ViewConfig.ListLaneMode | null;
+  /** Has days put in the place of others slide in from the side they come from. */
+  slideIn(way: -1 | 1): void;
   /** Goes home as a press on its button does. */
   turnHome(): void;
   /** Whether the card has the arrows, and with them a way back of its own. */
@@ -148,6 +151,7 @@ type DrawnFrom = readonly [
   namesMonth: boolean,
   /** Whether the card opens on it and the day before it is drawn, with the rule between. */
   isLed: boolean,
+  said: SaidAbove,
 ];
 
 /** What the days are drawn with. */
@@ -775,11 +779,15 @@ export class DaysRun {
       const before = isFirst ? undefined : days[at - 1];
       const isStart = isFirst || at === start;
       const isLed = at === start && index > 0;
-      const of: DrawnFrom = [day, before, dates?.[at].namesMonth === true, isLed];
+      const page = this._ends ? from : null;
+      const said = isLed
+        ? saidAbove(days, at, (each) => each >= from, page, config, context.hass)
+        : '';
+      const of: DrawnFrom = [day, before, dates?.[at].namesMonth === true, isLed, said];
       const was = context.onlyMoved && this._parts.get(dayKey(day));
       parts.set(dayKey(day), of);
       if (was && was.every((each, nth) => each === of[nth])) return noChange;
-      return renderPart(day, before, isStart, isLed, dates?.[at], context);
+      return renderPart(of, isStart, dates?.[at], context);
     });
     this._parts = parts;
     return html`<div class="days-run">
@@ -1037,6 +1045,8 @@ export class DaysRun {
         veil(rule, top + rule.offsetHeight > 1 && top < area.clientHeight - 1);
       }
     }
+    const led = area.querySelector(':scope > .days-run > [data-again]');
+    if (led) sayOnce(led, this._indexOf(this._drawn!.stands) < this._indexOf(this._home));
     const { before, after } = this._drawn!.known;
     const isMore = (area.scrollTop <= 1 ? before : after).edge === 'more';
     area.toggleAttribute(GOES_ON, isMore && !this._ends);
@@ -1173,24 +1183,48 @@ export class DaysRun {
    * Turns by the days in view, once those to go to are there.
    *
    * @param direction - `-1` for back, `1` for forward
+   * @param slides - Whether they are scrolled there; after a swipe they come in sideways instead
    * @returns Whether it does; false where no Summary scrolls on
    */
-  turnColumns(direction: -1 | 1): boolean {
+  turnColumns(direction: -1 | 1, slides = true): boolean {
     if (!this._drawn || !this.runs || this._host.isBeingEdited()) return false;
     this._onward = direction;
     this._moved = true;
     const wish = this._due;
     const owed = wish && 'turns' in wish ? wish.turns : 0;
     const waits = owed !== 0 || this._awaitsPage || this._turning;
+    this._list.atOnce = !slides;
     const day = waits ? null : this._turn(direction);
+    this._list.atOnce = false;
+    if (day && !(this._slides && slides)) this._placed = direction;
     if (day) this._goes(this._slides ? day : null);
     else this._goes(this._going, owed + direction === 0 ? null : { turns: owed + direction });
     this._host.requestUpdate();
     return true;
   }
 
+  /**
+   * Which way the days were put somewhere since this was last asked, rather than scrolled there.
+   *
+   * @returns `1` for on, `-1` for back, 0 where they weren't
+   */
+  takePut(): -1 | 0 | 1 {
+    const placed = this._placed;
+    this._placed = 0;
+    return placed;
+  }
+
+  /** Which way a day lies from what is at the top, 0 where that is its start. */
+  private _wayTo(day: string): -1 | 0 | 1 {
+    const read = this._dayRead;
+    if (day !== read) return day < read ? -1 : 1;
+    return this._list.into > 0 ? -1 : 0;
+  }
+
   /** Whether the last turn slid there, or had other days drawn in the place of these. */
   private _slides = true;
+  /** Which way the days in view were put in the place of others, until asked (`takePut`). */
+  private _placed: -1 | 0 | 1 = 0;
   /** Whether those are still to be drawn, or as many of them as fill the card. */
   private _turning = false;
 
@@ -1334,6 +1368,7 @@ export class DaysRun {
     }
     const day = this._turn(direction);
     const left = wish.turns - direction;
+    if (day && !this._slides) this._host.slideIn(direction);
     if (day) this._goes(this._slides ? day : null, left === 0 ? null : { turns: left });
     else if (!isMore) this._goes(null);
   }
@@ -1351,7 +1386,10 @@ export class DaysRun {
       ? this._drawn.from === home
       : Math.abs(home - this._indexOf(this._read)) <= this._view;
     if (isNear && days[home] && this._list.slideTo(dayKey(days[home]))) this._goes(this._home);
-    else this._startAt(this._home);
+    else {
+      this._placed = this._wayTo(this._home);
+      this._startAt(this._home);
+    }
     this._host.requestUpdate();
   }
 
@@ -1364,6 +1402,7 @@ export class DaysRun {
     this._wish = null;
     // One on a page still to come is put there with it.
     if (!this._drawn || this._awaitsPage) return;
+    this._placed = this._wayTo(day);
     this._startAt(day);
     this._host.requestUpdate();
   }
@@ -1538,16 +1577,19 @@ function ledRule(
     return separator === nothing ? renderDaySeparator(config, before, boundaryInfo) : separator;
   }
   if (!headingMonth) return nothing;
-  const alone = { ...config, show_week_numbers: null, week_separator_width: '0px' };
+  const alone = {
+    ...config,
+    show_week_numbers: null,
+    week_separator_width: '0px',
+    list: { ...config.list, week_separator_label: false },
+  };
   return listDayLead(pair, 1, alone, language, hass).separator;
 }
 
 /** One day of the run, with the rule that parts it from the day before. */
 function renderPart(
-  day: Types.EventsByDay,
-  before: Types.EventsByDay | undefined,
+  [day, before, , isLed, said]: DrawnFrom,
   isStart: boolean,
-  isLed: boolean,
   date: ReturnType<typeof summaryDates>[number] | undefined,
   context: DaysRunContext,
 ): TemplateResult {
@@ -1561,7 +1603,7 @@ function renderPart(
     : listDayLead([before ? acrossYears(before, day) : day, day], 1, config, language, hass);
   const rule = isLed && before ? ledRule(before, day, lead.separator, context) : nothing;
   return html`${rule}
-    <div class="days-part" data-day=${dayKey(day)}>
+    <div class="days-part" data-day=${dayKey(day)} data-again=${saidAgain(lead, said) ?? nothing}>
       ${lead.separator}
       ${renderDay(
         day,

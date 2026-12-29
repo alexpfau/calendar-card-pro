@@ -208,7 +208,7 @@ describe('a to-do’s title on a calendar day with scroll_long_titles', () => {
     },
   );
 
-  it('leaves every other to-do as it is: the sidebar, a wide month and Grid', async () => {
+  it('leaves every other to-do as it is: the sidebar, a wide month and Grid’s band', async () => {
     for (const view of ['list', 'month', 'grid']) {
       const card = await mount({ ...ON, view, todos: { sidebar: 'open' } }, home(), TODAY);
       const root = card.shadowRoot!;
@@ -304,5 +304,53 @@ describe('the look of a to-do’s scrolling title', () => {
       'align-self': 'flex-end',
     });
     expect(of(`${below}::before`)).toMatchObject({ content: expect.stringContaining('200B') });
+  });
+});
+
+describe('an event’s look on a to-do’s label and its Grid marker', () => {
+  const of = (selector: string) =>
+    declarations(String(todoStyles))
+      .filter((each) => each.selectors.includes(selector))
+      .map(({ property, value }) => `${property}: ${value}`);
+
+  it('draws a list’s words in the row’s own weight, as a calendar’s before an event', () => {
+    expect(of(':where(.todo-cell .todo-title > .todo-label)')).toEqual(['font-weight: normal']);
+  });
+
+  it('keeps those words in the text color beside a title in event_color', () => {
+    expect(
+      of('.todo-cell .todo-row:not(.todo-completed):not(.todo-overdue) .todo-title > .todo-label'),
+    ).toEqual(['color: var(--primary-text-color)']);
+  });
+
+  it('takes event_color for its title in Grid, its label in the text color beside it', () => {
+    const color = 'color: var(--calendar-card-color-event, var(--primary-text-color))';
+    for (const part of ['.todo-grid-pill', '.todo-grid-marker']) expect(of(part)).toContain(color);
+    expect(of('.todo-grid-marker:not(.todo-completed) > .todo-grid-label')).toEqual([
+      'color: var(--primary-text-color)',
+    ]);
+    // Overdue, unsaved and completed keep the inks they have, whatever color is written.
+    for (const state of ['overdue', 'unsaved']) {
+      expect(of(`.todo-grid-marker.todo-${state} .todo-grid-title`)).toHaveLength(1);
+    }
+    expect(of('.todo-grid-marker.todo-completed')).toHaveLength(1);
+  });
+
+  it('keeps a scrolling title a start in Grid, its label’s words cut before it', () => {
+    // What gives way after them is todo-marker-fit.test.ts's.
+    const fits = ".todo-grid-marker[data-yields~='fit']";
+    expect(of('.todo-grid-scrolls > .todo-grid-title')).toContain('color: inherit');
+    expect(of(`${fits} > .todo-grid-title`)).toEqual([
+      'flex: 1 0 clamp(2em, 40%, 4em)',
+      'max-inline-size: max-content',
+    ]);
+    expect(of(".todo-grid-scrolls[data-yields~='fit'] > .todo-grid-title")).toEqual([
+      'flex-basis: 2em',
+    ]);
+    expect(of(`${fits} > .todo-grid-label > .todo-label`)).toEqual([
+      'min-inline-size: 0',
+      'overflow: hidden',
+      'text-overflow: ellipsis',
+    ]);
   });
 });

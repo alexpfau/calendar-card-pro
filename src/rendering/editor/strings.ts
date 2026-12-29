@@ -602,7 +602,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.full_size_days':
     'full size opens in Agenda or Grid, or its Layout Switcher offers one of them',
   'gate.when.week_numbers': 'week numbers are shown',
-  'gate.when.month_rule': 'a month rule is drawn',
+  'gate.when.month_or_week_name': 'months or weeks are named',
   'gate.when.duplicates': 'duplicates are filtered',
   'gate.when.weather_entity': 'a Weather Entity is chosen',
   'gate.when.label_icon': 'the label is an icon or has several parts',
@@ -617,6 +617,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // The same, as noun phrases for search's Needs tag, where the control's own label does not say
   // it. Read from the gate table by a condition, or by a gate for any of its conditions without a
   // phrase of its own: "Needs the forecast beside each event".
+  'gate.needs.month_or_week_name': 'Month Name or Week Dates',
   'gate.needs.indicator_shown': 'a Style other than None',
   'gate.needs.indicator_marker': 'a dot, icon or emoji Style',
   'gate.needs.empty_days_off': 'Show Empty Days off',
@@ -1996,6 +1997,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_grid.slot_minutes.option.20.label': '20 minutes',
   'time_grid.slot_minutes.option.30.label': '30 minutes',
   'time_grid.slot_minutes.option.60.label': '1 hour',
+  weekend_background_color: 'Weekend Shading',
+  'weekend_background_color.helper':
+    'A round background behind the date of a weekend day. None until you choose a color.',
   'time_grid.weekend_background_color': 'Weekend Shading',
   'time_grid.weekend_background_color.helper':
     'Any CSS color; keep it faint, since event text sits on top. Weekend days follow the country set in Home Assistant.',
@@ -2870,11 +2874,19 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Unset, lanes are parted by a quiet rule and other layouts by none. 0 removes it.',
   week_separator_width: 'Week Rule Width',
   week_separator_color: 'Week Rule Color',
+  week_separator_label: 'Week Dates',
+  'week_separator_label.helper':
+    'The week’s dates over its first day, such as “Jan 4 – 10”. They bring a thin line along and leave out the month’s name, unless you set those yourself.',
+  'week_separator_label.aliases': 'week range, week heading, week header, week start',
   month_separator_width: 'Month Rule Width',
   month_separator_color: 'Month Rule Color',
-  month_separator_label: 'Month Name on Rule',
+  month_separator_label: 'Month Name',
+  'month_separator_label.helper':
+    'Over the first day of a month. The line after it is drawn only once Month Rule Width is more than 0.',
   month_separator_label_color: 'Month Name Color',
+  'month_separator_label_color.helper': 'Week Dates have it as well, once you choose one.',
   month_separator_label_font_size: 'Month Name Font Size',
+  'month_separator_label_font_size.helper': 'Week Dates have it as well.',
   lane_separator_width: 'Lane Rule Width',
   'lane_separator_width.helper': 'The line between two lanes, the whole way through. 0 removes it.',
   lane_separator_color: 'Lane Rule Color',

@@ -369,6 +369,21 @@ export const columnStyles: CSSResult = css`
     margin-bottom: 2px;
   }
 
+  /* A week's dates run across its days, after its number where one is drawn. */
+  .column-grid > .column-week-dates {
+    display: flex;
+    margin-bottom: 6px;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+    color: var(--secondary-text-color);
+  }
+
+  .column-week-dates > .week-number {
+    flex: none;
+  }
+
   /* The day headers stay at the top of the scrolling events area while the events scroll under
      them, marked on the grid with data-pinned while they take at most two thirds of it (headPin
      in utils/head-pin.ts). A sticky header sticks only within its own day column, which is why a

@@ -8,15 +8,39 @@
  * column for such heights is `list-columns.test.ts`'s; how it looks was checked in Chromium and
  * WebKit.
  */
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
-import { layOut, resetSize, rowsIn, size } from './helpers/columns-layout';
+import {
+  $,
+  CONFIG,
+  type CardUnderTest,
+  LANES,
+  NINE_ROWS,
+  NOW,
+  STEP,
+  WIDTH,
+  all,
+  area,
+  beside,
+  columns,
+  controller,
+  fake,
+  hass,
+  mount,
+  mountAgain,
+  pick,
+  press,
+  redraw,
+  setUpColumns,
+  settle,
+  turn,
+} from './helpers/columns-lab';
+import { size } from './helpers/columns-layout';
+import { COLUMNS_WALK } from './helpers/columns-walk';
 import { declarations } from './helpers/css-declarations';
-import { pushed } from './helpers/todo-fakes';
+import { expectedShardFiles, shardFiles } from './helpers/file-shards';
 import { DEFAULT_CONFIG } from '../src/config/config';
-import type * as Types from '../src/config/types';
 import { cardStyles } from '../src/rendering/styles';
-import * as EventUtils from '../src/utils/events';
 import { reserveScrollingLabelWidths } from '../src/utils/grid-title-fit';
 import * as Loader from '../src/utils/todos-loader';
 import '../src/calendar-card-pro';
@@ -51,227 +75,7 @@ vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   };
 });
 
-interface CardUnderTest extends HTMLElement {
-  setConfig(config: unknown): void;
-  hass: unknown;
-  layout?: string;
-  readonly updateComplete: Promise<boolean>;
-  fitToWidth(width: number): void;
-  updateEvents(force?: boolean): Promise<void>;
-  requestUpdate(): void;
-}
-
-//-----------------------------------------------------------------------------
-// A CARD
-//-----------------------------------------------------------------------------
-
-/** Wednesday, June 17, 2026. */
-const NOW = new Date(2026, 5, 17, 6, 0);
-
-/** Items a day by its date in June: how many, each 50px, or their titles. */
-let june: Record<number, number | string[]> = {};
-/** The same of a second calendar. */
-let ben: typeof june = {};
-/** The second one's trips, by their first day and the one after their last. */
-let trips: Array<readonly [from: number, to: number]> = [];
-/** To-dos due on the 17th, by title. */
-let due: string[] = [];
-let restore = () => {};
-
-const events = (of = june): Types.CalendarEventData[] =>
-  Object.entries(of).flatMap(([day, items]) =>
-    (typeof items === 'number' ? Array.from({ length: items }, (_, at) => `${day}-${at}`) : items)
-      // What stands after a ~ was edited in later, which leaves an event its id and its time.
-      .map((summary, index) => ({ summary, uid: summary.split('~')[0], index }))
-      .map(({ summary, uid, index }) => ({ summary, uid, at: Number(uid.split('-')[1] ?? index) }))
-      .map(({ summary, uid, at }) => ({
-        summary,
-        uid,
-        start: { dateTime: new Date(2026, 5, Number(day), 8, at).toISOString() },
-        end: { dateTime: new Date(2026, 5, Number(day), 9, at).toISOString() },
-      })),
-  );
-
-const tripEvents = (): Types.CalendarEventData[] =>
-  trips.map(([from, to]) => ({
-    summary: `Trip ${from}`,
-    uid: `Trip ${from}`,
-    start: { date: `2026-06-${String(from).padStart(2, '0')}` },
-    end: { date: `2026-06-${String(to).padStart(2, '0')}` },
-  }));
-
-const hass = () => ({
-  states: Object.fromEntries(
-    ['calendar.anna', 'calendar.ben', 'todo.chores'].map((id) => [
-      id,
-      { entity_id: id, state: 'off', attributes: { supported_features: 127 } },
-    ]),
-  ),
-  connection: {
-    connected: true,
-    subscribeMessage: async (heard: (message: unknown) => void, { type }: { type: string }) => {
-      if (type !== 'todo/item/subscribe') throw { code: 'unknown_command' };
-      heard({ items: due.map((title) => pushed(title, title, { due: '2026-06-17' })) });
-      return () => undefined;
-    },
-    subscribeEvents: async () => () => undefined,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-  },
-  locale: { language: 'en' },
-  translationMetadata: { translations: { en: { isRTL: false } } },
-  language: 'en',
-  user: { id: 'me' },
-  callApi: async (_method: string, path: string) => {
-    const query = new URLSearchParams(path.split('?')[1]);
-    const [from, to] = [new Date(query.get('start')!), new Date(query.get('end')!)];
-    const moment = ({ dateTime, date }: Types.CalendarEventData['start']) =>
-      new Date(dateTime ?? `${date}T00:00`);
-    const own = path.includes('calendar.ben') ? [...events(ben), ...tripEvents()] : events(june);
-    return own.filter(({ start, end }) => moment(end) > from && moment(start) < to);
-  },
-  localize: (key: string) => key,
-});
-
-async function settle(card: CardUnderTest): Promise<void> {
-  for (let round = 0; round < 6; round += 1) {
-    await new Promise((resolve) => setImmediate(resolve));
-    await card.updateComplete;
-  }
-}
-
-/** Draws the card again at the size it has now. */
-async function redraw(card: CardUnderTest): Promise<void> {
-  card.requestUpdate();
-  await settle(card);
-}
-
-/** Two people side by side. */
-const LANES = {
-  lanes: true,
-  profiles: [
-    { name: 'Anna', calendars: ['calendar.anna'] },
-    { name: 'Ben', calendars: ['calendar.ben'] },
-  ],
-};
-
-const CONFIG = {
-  type: 'custom:calendar-card-pro-dev',
-  config_version: 8,
-  card_height: 'auto',
-  profiles: [{ calendars: ['calendar.anna'] }],
-  days_to_show: 4,
-  event_gap: 0,
-  toolbar: { show: true },
-};
-
-async function mount(
-  list: unknown = { columns: 'auto' },
-  more: object = {},
-): Promise<CardUnderTest> {
-  localStorage.clear();
-  return mountAgain(list, more);
-}
-
-/** Mounts a card on a device that keeps what was chosen before. */
-async function mountAgain(list: unknown, more: object = {}): Promise<CardUnderTest> {
-  EventUtils.clearPageStore();
-  const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
-  card.setConfig({
-    ...CONFIG,
-    // Kept to pages: columns that scroll on without an end are `list-run-card.test.ts`'s.
-    ...(list === undefined ? {} : { agenda: { list: { scroll: 'off', ...(list as object) } } }),
-    ...more,
-  });
-  card.hass = hass();
-  document.body.append(card);
-  await settle(card);
-  return card;
-}
-
-const $ = <T extends HTMLElement = HTMLElement>(card: CardUnderTest, selector: string) =>
-  card.shadowRoot!.querySelector<T>(selector);
-const all = (card: CardUnderTest, selector: string) => [
-  ...card.shadowRoot!.querySelectorAll<HTMLElement>(selector),
-];
-const area = (card: CardUnderTest) => $(card, '.content-container')!;
-
-/** The columns as drawn: each day's number and items, `*` where it goes on. */
-function columns(card: CardUnderTest): string[] {
-  const drawn: string[][] = [[]];
-  for (const each of $(card, '.list-columns')!.children) {
-    if (each.classList.contains('list-break')) drawn.push([]);
-    if (!each.classList.contains('list-part')) continue;
-    const goesOn = each.querySelector('.date-again') ? '*' : '';
-    drawn[drawn.length - 1].push(
-      `${each.querySelector('.day')!.textContent!.trim()}${goesOn}:${rowsIn(each).length}`,
-    );
-  }
-  return drawn.map((parts) => parts.join(' '));
-}
-
-/** What runs the card's columns, if anything does. */
-const controller = (card: CardUnderTest) =>
-  (
-    card as unknown as {
-      _listColumns?: { active: boolean; refit(): void; _layout: { inView: number } | null };
-    }
-  )._listColumns;
-
-const beside = (card: CardUnderTest) => $(card, '.list-columns.beside') !== null;
-
-/** Picks a row of the menu beside the date, which the caller opened. */
-async function pick(card: CardUnderTest, mode: string): Promise<void> {
-  $(card, `[data-mode="${mode}"]`)!.click();
-  await settle(card);
-}
-
-/** Presses ‹ (0), the home button (1) or › (2). */
-async function turn(card: CardUnderTest, segment: 0 | 1 | 2): Promise<void> {
-  all(card, '.date-navigation-segment')[segment].click();
-  await settle(card);
-}
-
-/** Presses a key on the events area. Returns whether the card took it. */
-async function press(card: CardUnderTest, key: string, more: KeyboardEventInit = {}) {
-  const ev = new KeyboardEvent('keydown', {
-    key,
-    bubbles: true,
-    composed: true,
-    cancelable: true,
-    ...more,
-  });
-  area(card).dispatchEvent(ev);
-  await settle(card);
-  return ev.defaultPrevented;
-}
-
-/** What stands over the columns where they hold nine items of 50px, and not a tenth. */
-const NINE_ROWS = 118;
-
-/** Two columns that scroll: their width, and from one to the next. */
-const WIDTH = (960 - 8 - 2 * 16 - 48) / 2;
-const STEP = WIDTH + 16;
-
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(NOW);
-  resetSize();
-  june = { 17: 4, 18: 3, 19: 2, 20: 3 };
-  ben = {};
-  trips = [];
-  due = [];
-  restore = layOut();
-});
-
-afterEach(() => {
-  document.body.replaceChildren();
-  localStorage.clear();
-  restore();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
+setUpColumns();
 
 //-----------------------------------------------------------------------------
 
@@ -315,7 +119,7 @@ describe('a card without the line', () => {
   });
 
   it('is Day Cards until a viewer picks Column List', async () => {
-    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    fake.june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const agenda = {
       mode: 'day_cards',
       modes: ['list', 'column_list', 'day_cards'],
@@ -376,7 +180,7 @@ describe('a card without the line', () => {
 
     beforeEach(() => {
       localStorage.clear();
-      june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+      fake.june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     });
 
     it('draws them on a card `narrow` starts in Agenda, with no switcher to it', async () => {
@@ -843,9 +647,9 @@ describe('the columns', () => {
 
   it('are of one width, however few there are and however wide the card is', async () => {
     const width = async () => $(await mount(), '.list-part')!.style.width;
-    june = { 17: 2 };
+    fake.june = { 17: 2 };
     expect(await width()).toBe('436px');
-    june = { 17: 4, 18: 4, 19: 4 };
+    fake.june = { 17: 4, 18: 4, 19: 4 };
     size.width = 1400;
     expect(await width()).toBe('436px');
     // But never wider than the events area, less what it keeps clear.
@@ -858,7 +662,7 @@ describe('the columns', () => {
     size.column = '300px';
     const set = { columns: 'auto', card_height: '600px' };
     expect(columns(await mount(set))).toEqual(['17:4 18:3 19:2', '20:3']);
-    june = { 17: 4, 18: 3 };
+    fake.june = { 17: 4, 18: 3 };
     expect(columns(await mount(set))).toEqual(['17:4 18:3']);
   });
 
@@ -881,7 +685,7 @@ describe('the columns', () => {
   });
 
   it('draw a day that runs on with its date again, for the eye alone', async () => {
-    june = { 17: 14, 18: 2 };
+    fake.june = { 17: 14, 18: 2 };
     const card = await mount({ columns: 2 });
     expect(columns(card)).toEqual(['17:8', '17*:6 18:2']);
     const again = $(card, '.date-again')!;
@@ -892,7 +696,7 @@ describe('the columns', () => {
   });
 
   it('scroll where they don’t all fit, filled to the area’s end, and say what goes on to a screen reader alone', async () => {
-    june = { 17: 24, 18: 9 };
+    fake.june = { 17: 24, 18: 9 };
     const card = await mount({ columns: 2 });
     // Ten items in 500px, with nothing kept free under them.
     expect(columns(card)).toEqual(['17:10', '17*:10', '17*:4 18:5', '18*:4']);
@@ -916,7 +720,7 @@ describe('the columns', () => {
   });
 
   it('cut an item taller than a column, with a button that opens it', async () => {
-    june = { 17: 2, 18: ['Camp @900'], 19: 2 };
+    fake.june = { 17: 2, 18: ['Camp @900'], 19: 2 };
     const card = await mount();
     expect(columns(card)).toEqual(['17:2', '18:1', '19:2']);
     const cut = $(card, '.list-part.cut')!;
@@ -928,7 +732,7 @@ describe('the columns', () => {
   });
 
   it('take their sizes on the elements, not as properties every row would inherit', async () => {
-    june = { 17: 24 };
+    fake.june = { 17: 24 };
     const card = await mount({ columns: 2 });
     const list = $(card, '.list-columns')!;
     // Two of them, and 48px of the third.
@@ -940,7 +744,7 @@ describe('the columns', () => {
   });
 
   it('count what a date keeps above it, whatever the texts’ sizes make of it', async () => {
-    june = { 17: 1 };
+    fake.june = { 17: 1 };
     const tall = async () =>
       $(await mount({ columns: 2 }, { days_to_show: 1, event_spacing: '0px' }), '.list-columns')!
         .style.height;
@@ -974,8 +778,8 @@ describe('the columns', () => {
   });
 
   it('leave out a day whose every event a limit left out, as one column does', async () => {
-    june = { 17: 3, 18: 1 };
-    ben = { 19: ['Concert'] };
+    fake.june = { 17: 3, 18: 1 };
+    fake.ben = { 19: ['Concert'] };
     const more = {
       show_empty_days: true,
       days_to_show: 3,
@@ -1029,7 +833,7 @@ describe('the columns', () => {
 
   it('are fitted again as a title that wraps leaves the area lower', async () => {
     const tell = observing();
-    june = { 17: 9 };
+    fake.june = { 17: 9 };
     const card = await mount({ columns: 2, card_height: '600px' });
     expect($(card, '.list-columns')!.style.height).toBe('500px');
     size.chrome = 160;
@@ -1152,7 +956,7 @@ describe('the card’s height', () => {
   });
 
   it('is a layout inside the events area’s own height or most, where one is written', async () => {
-    june = { 17: 24 };
+    fake.june = { 17: 24 };
     const tall = (card: CardUnderTest) => $(card, '.list-columns')!.style.height;
     expect(tall(await mount({ columns: 2, max_height: '400px' }))).toBe('400px');
     expect(tall(await mount({ columns: 2, height: '360px' }))).toBe('360px');
@@ -1202,8 +1006,8 @@ describe('to-dos', () => {
   };
 
   it('run on with their day, each once and in the order one column has', async () => {
-    due = Array.from({ length: 6 }, (_, at) => `Chore ${at}`);
-    june = { 17: 6, 18: 2 };
+    fake.due = Array.from({ length: 6 }, (_, at) => `Chore ${at}`);
+    fake.june = { 17: 6, 18: 2 };
     const card = await mount({ columns: 2 }, { ...people, todos: { sidebar: 'closed' } });
     await loaded(card);
     expect(columns(card)).toEqual(['17:7', '17*:5 18:2']);
@@ -1226,8 +1030,8 @@ describe('to-dos', () => {
           if (title.closest('.todo-cell')) title.parentElement!.dataset.scrollBelow = '';
         }
       });
-      due = Array.from({ length: 12 }, (_, at) => `Chore ${at}`);
-      june = { 17: 2, 18: 2 };
+      fake.due = Array.from({ length: 12 }, (_, at) => `Chore ${at}`);
+      fake.june = { 17: 2, 18: 2 };
       const more = { ...people, todos: { sidebar: 'closed' }, scroll_long_titles: true };
       const card = await mount({ columns: 2, scroll }, more);
       await loaded(card);
@@ -1245,8 +1049,8 @@ describe('to-dos', () => {
   );
 
   it('leave a cut event on their day the button that opens it', async () => {
-    due = ['Chore'];
-    june = { 17: ['Camp @900'], 18: 1 };
+    fake.due = ['Chore'];
+    fake.june = { 17: ['Camp @900'], 18: 1 };
     const card = await mount({ columns: 2 }, { ...people, todos: { sidebar: 'closed' } });
     await loaded(card);
     const cut = all(card, '.list-part.cut');
@@ -1329,7 +1133,7 @@ describe('to-dos', () => {
 
 describe('the keys', () => {
   const long = () => {
-    june = { 17: 24, 18: 9 };
+    fake.june = { 17: 24, 18: 9 };
     return mount({ columns: 2 });
   };
 
@@ -1371,7 +1175,7 @@ describe('the keys', () => {
     // A day with nothing to focus is passed over.
     own.blur();
     card.remove();
-    june = { 17: 0, 18: 24 };
+    fake.june = { 17: 0, 18: 24 };
     const empty = await mount({ columns: 2 }, { show_empty_days: true });
     await press(empty, 'Enter');
     expect(title(empty)).toBe('18-0');
@@ -1404,7 +1208,7 @@ describe('the keys', () => {
   });
 
   it('take it along from the button under an event cut too', async () => {
-    june = { 17: ['Camp @900'], 18: 9, 19: 9 };
+    fake.june = { 17: ['Camp @900'], 18: 9, 19: 9 };
     const card = await mount({ columns: 2 });
     const button = $(card, '.list-show-all')!;
     button.focus();
@@ -1420,7 +1224,7 @@ describe('the keys', () => {
   });
 
   it('come into view at once for a key, whose item the edge would else stop halfway', async () => {
-    june = { 17: ['Camp @900'], 18: 9, 19: 9 };
+    fake.june = { 17: ['Camp @900'], 18: 9, 19: 9 };
     const card = await mount({ columns: 2 });
     const button = $(card, '.list-show-all')!;
     const [last] = all(card, '.event-button').slice(-1);
@@ -1461,7 +1265,7 @@ describe('the keys', () => {
     const card = await long();
     expect(await press(card, 'ArrowRight', { altKey: true })).toBe(false);
     expect(area(card).scrollLeft).toBe(0);
-    june = { 17: 2, 18: 2 };
+    fake.june = { 17: 2, 18: 2 };
     expect(await press(await mount(), 'End')).toBe(false);
   });
 });
@@ -1471,7 +1275,7 @@ describe('paging', () => {
     (card as unknown as { _pages: { pageRequested: string | null } })._pages.pageRequested;
 
   it('opens at the first day not wholly in view, and goes back as it was read', async () => {
-    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    fake.june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2 });
     expect(columns(card)).toEqual(['17:9', '18:9', '19:9', '20:9']);
     await press(card, 'ArrowRight');
@@ -1484,7 +1288,7 @@ describe('paging', () => {
   });
 
   it('goes on with the first day cut off by a card grown a scroll bar narrower', async () => {
-    june = { 17: 9, 18: 9, 19: 9, 20: 9, 21: 9 };
+    fake.june = { 17: 9, 18: 9, 19: 9, 20: 9, 21: 9 };
     // Three of 260px need 8 + 3 * 260 + 2 * 16.
     Object.assign(size, { column: '260px', width: 820 });
     const card = await mount();
@@ -1504,7 +1308,7 @@ describe('paging', () => {
 
   it('goes on inside a day taller than a page, whose date then heads it', async () => {
     size.chrome = NINE_ROWS;
-    june = { 17: 24, 18: 2 };
+    fake.june = { 17: 24, 18: 2 };
     const card = await mount({ columns: 2 });
     await turn(card, 2);
     expect(page(card)).toBeNull();
@@ -1534,7 +1338,7 @@ describe('paging', () => {
   });
 
   it('opens the days just before a page nothing led to, at their end', async () => {
-    june = { 13: 9, 14: 9, 15: 9, 16: 9, 17: 1 };
+    fake.june = { 13: 9, 14: 9, 15: 9, 16: 9, 17: 1 };
     const card = await mount({ columns: 2 });
     await turn(card, 0);
     expect(page(card)).toBe('2026-06-13');
@@ -1543,7 +1347,7 @@ describe('paging', () => {
   });
 
   it('counts what is in view at the width the card has, told of it or not', async () => {
-    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    fake.june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     size.column = '300px';
     const card = await mount();
     expect(controller(card)!._layout!.inView).toBe(3);
@@ -1557,7 +1361,7 @@ describe('paging', () => {
   });
 
   it('goes back while the next page is still loading', async () => {
-    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    fake.june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2 });
     let answer = () => {};
     const held = new Promise<void>((resolve) => (answer = resolve));
@@ -1577,7 +1381,7 @@ describe('paging', () => {
 
   it('forgets where a page opened inside a day at midnight, in one column and on another card', async () => {
     size.chrome = NINE_ROWS;
-    june = { 17: 24, 18: 24, 19: 1 };
+    fake.june = { 17: 24, 18: 24, 19: 1 };
     const inside = async () => {
       const card = await mount({ columns: 2 });
       await turn(card, 2);
@@ -1605,7 +1409,7 @@ describe('paging', () => {
 
   it('goes on in the next tall day where that one was left, not further on', async () => {
     size.chrome = NINE_ROWS;
-    june = { 17: 24, 18: 40, 19: 2 };
+    fake.june = { 17: 24, 18: 40, 19: 2 };
     const card = await mount({ columns: 2 });
     await turn(card, 2);
     expect(columns(card)[0]).toBe('17*:6 18:3');
@@ -1649,7 +1453,7 @@ describe('paging', () => {
   ])(
     'draws the rest of the window before the next one where %s',
     async (_name, list, [rest, all], byHand) => {
-      june = { 17: 9, 18: 9, 19: 9, 20: 9, 21: 1 };
+      fake.june = { 17: 9, 18: 9, 19: 9, 20: 9, 21: 1 };
       const card = await mount({ columns: 2, ...list });
       expect(columns(card)).toEqual(all);
       // One column on by hand, so that an odd number is left.
@@ -1674,7 +1478,7 @@ describe('paging', () => {
     ['skip_first_events', { skip_first_events: 1 }, /^List, Jun 19\s–\s22$/],
     ['latest_first', { event_order: 'latest_first' }, /^List, Jun 17\s–\s20$/],
   ])('names the days it still draws of a window (%s)', async (_name, list, named) => {
-    june = { 17: 9, 18: 9, 19: 9, 20: 9, 21: 9, 22: 9 };
+    fake.june = { 17: 9, 18: 9, 19: 9, 20: 9, 21: 9, 22: 9 };
     const card = await mount({ columns: 2, ...list }, { days_to_show: 6 });
     expect(area(card).getAttribute('aria-label')).toMatch(/^List, Jun 17\s–\s22$/);
     await turn(card, 2);
@@ -1683,7 +1487,7 @@ describe('paging', () => {
   });
 
   it('counts no limit of a calendar the card shows nothing of', async () => {
-    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    fake.june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const profiles = (visibility?: object[]) => ({
       profiles: [
         { calendars: ['calendar.anna'] },
@@ -1708,7 +1512,7 @@ describe('paging', () => {
     ['some are skipped', { skip_first_events: 1 }, 'null 19:9 20:9'],
     ['the latest day is first', { event_order: 'latest_first' }, 'null 18:9 17:9'],
   ])('comes back from Day Cards to the day it was on where %s', async (_name, list, there) => {
-    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    fake.june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const agenda = { mode: 'list', modes: ['list', 'day_cards'], list: { columns: 2, ...list } };
     const card = await mount(undefined, { agenda });
     const pick = async (mode: string) => {
@@ -1749,7 +1553,7 @@ describe('paging', () => {
     }
 
     it('keeps one press, which the opposite one takes back', async () => {
-      june = { 17: 9, 18: 9, 19: 9, 20: 9, 21: 9, 22: 9, 23: 9, 24: 9 };
+      fake.june = { 17: 9, 18: 9, 19: 9, 20: 9, 21: 9, 22: 9, 23: 9, 24: 9 };
       for (const [presses, lands] of [
         [[2, 2], '2026-06-21'],
         [[2, 2, 2, 2], '2026-06-21'],
@@ -1773,7 +1577,7 @@ describe('paging', () => {
       ['some are skipped', { skip_first_events: 1 }],
       ['the latest day is first', { event_order: 'latest_first' }],
     ])('keeps the columns last read on screen (%s)', async (_name, list) => {
-      june = { 17: 9, 18: 9, 19: 9, 20: 9, 21: 9, 22: 9, 23: 9, 24: 9 };
+      fake.june = { 17: 9, 18: 9, 19: 9, 20: 9, 21: 9, 22: 9, 23: 9, 24: 9 };
       const card = await mount({ columns: 2, ...list });
       // Read on inside the window: by scrolling, or on the page of its unread rest.
       if (Object.keys(list).length) await turn(card, 2);
@@ -1792,8 +1596,8 @@ describe('paging', () => {
     });
 
     it('waits for the calendars still to answer, whatever the first one has drawn', async () => {
-      june = { 17: 9, 18: 9, 21: 1 };
-      ben = { 22: Array.from({ length: 24 }, (_, at) => `Ben-${at}`) };
+      fake.june = { 17: 9, 18: 9, 21: 1 };
+      fake.ben = { 22: Array.from({ length: 24 }, (_, at) => `Ben-${at}`) };
       const two = { profiles: [{ calendars: ['calendar.anna', 'calendar.ben'] }] };
       const card = await mount({ columns: 2 }, two);
       const release = hold(card, 'calendar.ben');
@@ -1810,7 +1614,7 @@ describe('paging', () => {
     });
 
     it('turns on in one column where the card grew too narrow meanwhile', async () => {
-      june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+      fake.june = { 17: 9, 18: 9, 19: 9, 20: 9 };
       const card = await mount({ columns: 2 });
       const release = hold(card);
       await turn(card, 2);
@@ -1824,7 +1628,7 @@ describe('paging', () => {
 
   it('puts a day picked first, on the page shown too, and leads back no other way', async () => {
     size.chrome = NINE_ROWS;
-    june = { 17: 24, 18: 9, 19: 9, 20: 9 };
+    fake.june = { 17: 24, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2 });
     const { _pages } = card as unknown as {
       _pages: { goToPickedDate(day: string): void; dateInView(): Date | null };
@@ -1844,7 +1648,7 @@ describe('paging', () => {
     expect(columns(card)[0]).toMatch(/^17\*/);
     expect(await pick('2026-06-17')).toBe('null 17:9');
     // A day nothing is on: the one read next.
-    june = { 17: 9, 18: 9, 20: 9, 21: 9 };
+    fake.june = { 17: 9, 18: 9, 20: 9, 21: 9 };
     const other = await mount({ columns: 2 });
     (other as unknown as typeof card & { _pages: typeof _pages })._pages.goToPickedDate(
       '2026-06-19',
@@ -1854,7 +1658,7 @@ describe('paging', () => {
   });
 
   it('arrives at a page’s start, though it holds the day read before too', async () => {
-    june = { 17: 9, 18: 9, 19: 9, 20: 9, 21: 9, 22: 9 };
+    fake.june = { 17: 9, 18: 9, 19: 9, 20: 9, 21: 9, 22: 9 };
     const card = await mount({ columns: 2 });
     await turn(card, 2);
     expect(columns(card)).toEqual(['19:9', '20:9', '21:9', '22:9']);
@@ -1876,7 +1680,7 @@ describe('paging', () => {
 
   it('brings an event a search picked into view, from inside its day too', async () => {
     size.chrome = NINE_ROWS;
-    june = { 17: 40, 18: 2 };
+    fake.june = { 17: 40, 18: 2 };
     const card = await mount({ columns: 2 });
     await turn(card, 2);
     const search = card as unknown as {
@@ -1899,7 +1703,7 @@ describe('paging', () => {
   });
 
   it('keeps the column and the focus as an earlier event arrives', async () => {
-    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    fake.june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2 });
     await press(card, 'ArrowRight');
     await press(card, 'ArrowRight');
@@ -1907,7 +1711,10 @@ describe('paging', () => {
     const row = all(card, '.event-title').find((each) => each.textContent!.includes('19-0'))!;
     row.closest<HTMLElement>('[tabindex], button')!.focus();
     expect(title()).toContain('19-0');
-    june = { ...june, 19: ['Earlier--1', ...Array.from({ length: 8 }, (_, at) => `19-${at}`)] };
+    fake.june = {
+      ...fake.june,
+      19: ['Earlier--1', ...Array.from({ length: 8 }, (_, at) => `19-${at}`)],
+    };
     await card.updateEvents(true);
     await settle(card);
     expect(columns(card)[2]).toBe('19:9');
@@ -1918,7 +1725,7 @@ describe('paging', () => {
 
   it('keeps the focus as a limit lets an event in at the start and one go at the end', async () => {
     size.chrome = NINE_ROWS;
-    june = { 17: 40 };
+    fake.june = { 17: 40 };
     const card = await mount({ columns: 2, compact_events_to_show: 30 });
     expect(columns(card)).toEqual(['17:9', '17*:9', '17*:9', '17*:3']);
     await press(card, 'ArrowRight');
@@ -1926,7 +1733,7 @@ describe('paging', () => {
     // The last of its column, which goes to the next one.
     const row = all(card, '.event-title').find((each) => each.textContent!.includes('17-26'))!;
     row.closest<HTMLElement>('[tabindex], button')!.focus();
-    june = { 17: ['Earlier--1', ...Array.from({ length: 40 }, (_, at) => `17-${at}`)] };
+    fake.june = { 17: ['Earlier--1', ...Array.from({ length: 40 }, (_, at) => `17-${at}`)] };
     await card.updateEvents(true);
     await settle(card);
     expect(columns(card)).toEqual(['17:9', '17*:9', '17*:9', '17*:3']);
@@ -1935,7 +1742,7 @@ describe('paging', () => {
   });
 
   it('starts over at home', async () => {
-    june = { 17: 24, 18: 9 };
+    fake.june = { 17: 24, 18: 9 };
     const card = await mount({ columns: 2 });
     await press(card, 'End');
     await turn(card, 1);
@@ -1944,167 +1751,9 @@ describe('paging', () => {
   });
 });
 
-describe('reading on', () => {
-  /** Numbers that come out the same every time. */
-  const random = (seed: number) => (below: number) => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return (seed >>> 8) % below;
-  };
-
-  /** The rows of days in the columns in view, or of every day in one column: date and title. */
-  function inView(card: CardUnderTest): string[] {
-    const list = $(card, '.list-columns.beside');
-    const parts = list ? [...list.children] : all(card, '.day-table');
-    const first = list
-      ? Math.round(area(card).scrollLeft / (parseFloat($(card, '.list-part')!.style.width) + 16))
-      : 0;
-    let column = 0;
-    return parts.flatMap((part) => {
-      if (part.classList.contains('list-break')) column += 1;
-      if (list && (column < first || column >= first + controller(card)!._layout!.inView))
-        return [];
-      return [...part.querySelectorAll('.event-title')].map(
-        (each) => `${part.querySelector('.day')!.textContent!.trim()} ${each.textContent!.trim()}`,
-      );
-    });
-  }
-
-  const page = (card: CardUnderTest) =>
-    (card as unknown as { _pages: { pageRequested: string | null } })._pages.pageRequested ??
-    '2026-06-17';
-
-  /** A card, its calendars and its room, all by chance. */
-  function anyCard(seed: number) {
-    const chance = random(seed);
-    const one = <T>(...of: T[]): T => of[chance(of.length)];
-    const days = 1 + chance(5);
-    const some = () =>
-      Object.fromEntries(
-        Array.from({ length: 24 }, (_, at) => [7 + at, one(0, 1, 2, 4, 7, 12, 26)] as const).filter(
-          ([, count]) => count > 0,
-        ),
-      );
-    june = some();
-    ben = Object.fromEntries(
-      Object.entries(some()).map(([day, count]) => [
-        day,
-        Array.from({ length: Math.min(3, count as number) }, (_, at) => `Ben ${day}-${at * 7}`),
-      ]),
-    );
-    trips = Array.from({ length: chance(3) }, () => 7 + chance(20)).map((from) => [
-      from,
-      from + 1 + chance(3),
-    ]);
-    const [width, column] = [380 + chance(1100), `${200 + chance(300)}px`];
-    Object.assign(size, { width, column, screen: 440 + chance(320) });
-    const kind = seed % 6;
-    return {
-      days,
-      list: {
-        columns: one<string | number>('auto', 'auto', 2, 3),
-        ...(kind === 1 && { event_order: 'latest_first' }),
-        ...(kind === 2 && { skip_first_events: 1 + chance(20) }),
-        ...(kind === 3 && { compact_events_to_show: 5 + chance(40) }),
-        ...(kind === 4 && { compact_days_to_show: 1 + chance(days) }),
-      },
-      more: {
-        days_to_show: days,
-        show_empty_days: chance(3) === 0,
-        profiles: [
-          {
-            calendars: [
-              { entity: 'calendar.anna', ...(kind === 5 && { compact_events_to_show: 9 }) },
-              'calendar.ben',
-            ],
-          },
-        ],
-      },
-    };
-  }
-
-  /** What one column shows of two windows, in the order read, and the day after them. */
-  async function oneColumn({ days, list, more }: ReturnType<typeof anyCard>) {
-    const card = await mount({ ...list, columns: 1 }, more);
-    const first = inView(card);
-    await turn(card, 2);
-    const shown = [...first, ...inView(card)];
-    card.remove();
-    return { shown, end: `2026-06-${17 + 2 * days}` };
-  }
-
-  const cards = (count: number) => Array.from({ length: count }, (_, seed) => seed);
-
-  it.each(cards(36))(
-    'by › and by hand shows what one column does, once, and ‹ goes back over it (card %i)',
-    async (seed) => {
-      const any = anyCard(seed);
-      const { shown, end } = await oneColumn(any);
-      const till = Number(end.slice(-2));
-      const day = (row: string) => row.split(' ')[0];
-      const card = await mount(any.list, any.more);
-      const chance = random(seed + 100);
-      /** Every row in view, stop by stop, as it is and with nothing left out. */
-      const stops: string[][] = [inView(card)];
-      const left: string[] = [];
-      const state = () => [page(card), ...columns(card), area(card).scrollLeft].join(' ');
-      while (page(card) < end) {
-        let now = inView(card);
-        if (chance(3) === 0) {
-          await press(card, 'ArrowRight');
-          now = inView(card);
-          stops.push(now);
-        }
-        const every = all(card, '.day-table').flatMap((table) =>
-          [...table.querySelectorAll('.event-title')].map(
-            (each) =>
-              `${table.querySelector('.day')!.textContent!.trim()} ${each.textContent!.trim()}`,
-          ),
-        );
-        const last = now[now.length - 1];
-        const goesOn =
-          last && every.slice(every.indexOf(last) + 1).some((row) => day(row) === day(last));
-        const read = new Set(stops.flat());
-        left.push(state());
-        await turn(card, 2);
-        if (page(card) >= end) break;
-        // Another stop shows again only the day the last one ended in, from its start.
-        const next = inView(card);
-        const again = next.filter((row) => read.has(row));
-        if (again.length > 0) {
-          expect(goesOn && day(next[0]) === day(last)).toBe(true);
-          expect(new Set(again.map(day))).toEqual(new Set([day(last)]));
-        }
-        stops.push(next);
-        expect(stops.length).toBeLessThan(200);
-      }
-      const first = [...new Set(stops.flat())];
-      expect(first.filter((row) => parseInt(row) >= 17 && parseInt(row) < till)).toEqual(shown);
-
-      // Back the way it came, stop by stop as each was left.
-      for (const each of left.reverse()) {
-        await turn(card, 0);
-        expect(state()).toBe(each);
-      }
-    },
-  );
-
-  it.each(cards(18))(
-    'by ‹ from a day nothing led to passes over nothing either (card %i)',
-    async (seed) => {
-      const any = anyCard(seed + 50);
-      const { shown, end } = await oneColumn(any);
-      const card = await mount(any.list, any.more);
-      const { _pages } = card as unknown as { _pages: { goToPage(day: Date): void } };
-      _pages.goToPage(new Date(2026, 5, Number(end.slice(-2))));
-      await settle(card);
-      const back = new Set<string>();
-      for (let presses = 0; page(card) > '2026-06-17' || area(card).scrollLeft > 0; presses += 1) {
-        expect(presses).toBeLessThan(200);
-        await turn(card, 0);
-        inView(card).forEach((row) => back.add(row));
-      }
-      expect(shown.filter((row) => !back.has(row))).toEqual([]);
-    },
+it('has a file for every shard of the walks that read on', () => {
+  expect(shardFiles(COLUMNS_WALK.prefix)).toEqual(
+    expectedShardFiles(COLUMNS_WALK.prefix, COLUMNS_WALK.count),
   );
 });
 
@@ -2121,7 +1770,7 @@ describe('from columns to one and back', () => {
 
   it('keeps the row read where it stood', async () => {
     const down = screen();
-    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    fake.june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2 });
     await press(card, 'End');
     expect(down(card, '19-0')).toBe(100);
@@ -2141,7 +1790,7 @@ describe('from columns to one and back', () => {
     const down = screen();
     // Low enough that the row read leaves it on the way up to the toolbar.
     vi.stubGlobal('innerHeight', 520);
-    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    fake.june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     size.column = '300px';
     const card = await mount({}, { profiles: LANES.profiles });
     card.fitToWidth(size.width);
@@ -2170,7 +1819,7 @@ describe('from columns to one and back', () => {
   describe('left for one column where the page has to scroll', () => {
     const off = async (more: object = {}) => {
       screen();
-      june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+      fake.june = { 17: 9, 18: 9, 19: 9, 20: 9 };
       // With people to give lanes, the menu stays open on a pick, and closes for the page alone.
       const card = await mount({ columns: 2 }, { profiles: LANES.profiles, ...more });
       card.fitToWidth(size.width);
@@ -2220,8 +1869,8 @@ describe('from columns to one and back', () => {
   });
 
   it('is of one width to what lays the card out, however many columns there are', async () => {
-    for (const days of [{ 17: 4 }, { 17: 9, 18: 9, 19: 9, 20: 9 }] as Array<typeof june>) {
-      june = days;
+    for (const days of [{ 17: 4 }, { 17: 9, 18: 9, 19: 9, 20: 9 }] as Array<typeof fake.june>) {
+      fake.june = days;
       const { style } = $(await mount({ columns: 2 }), '.list-columns')!;
       const end = parseFloat(style.marginInlineEnd);
       expect(end).toBeLessThan(0);
@@ -2230,7 +1879,7 @@ describe('from columns to one and back', () => {
   });
 
   it('stands where it was in another width, wherever the browser snapped to', async () => {
-    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    fake.june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2 });
     size.width = 900;
     area(card).scrollLeft = STEP;
@@ -2242,7 +1891,7 @@ describe('from columns to one and back', () => {
 
   it('goes to the row scrolled to in between', async () => {
     screen();
-    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    fake.june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2 });
     size.width = 360;
     await redraw(card);
@@ -2281,7 +1930,7 @@ describe('a day opened from the columns', () => {
 
   it('is the day of the date pressed, the one that goes on too, and comes back to its column', async () => {
     size.chrome = NINE_ROWS;
-    june = { 17: 14, 18: 9, 19: 9, 20: 9 };
+    fake.june = { 17: 14, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2 }, OPENS);
     expect(columns(card)).toEqual(['17:9', '17*:5 18:4', '18*:5 19:4', '19*:5 20:4', '20*:5']);
     await press(card, 'ArrowRight');
@@ -2304,7 +1953,7 @@ describe('a day opened from the columns', () => {
 
   it('comes back to the part pressed where the day began in a column out of view', async () => {
     size.chrome = NINE_ROWS;
-    june = { 17: 24, 18: 9 };
+    fake.june = { 17: 24, 18: 9 };
     const card = await mount({ columns: 2 }, OPENS);
     expect(columns(card)).toEqual(['17:9', '17*:9', '17*:6 18:3', '18*:6']);
     await press(card, 'ArrowRight');
@@ -2329,7 +1978,7 @@ describe('a day opened from the columns', () => {
   });
 
   it('draws a day again that the page left out as read', async () => {
-    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    fake.june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2, skip_first_events: 1 }, OPENS);
     await turn(card, 2);
     expect(columns(card)).toEqual(['19:9', '20:9']);
@@ -2343,7 +1992,7 @@ describe('a day opened from the columns', () => {
   });
 
   it('brings the column of the day read last into view', async () => {
-    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    fake.june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2 }, OPENS);
     await tap(card, $(card, '.day')!);
     expect(opened(card).dayDrawn!.getDate()).toBe(17);
@@ -2378,12 +2027,12 @@ describe('a day opened from the columns', () => {
 
 describe('what stays as the columns move', () => {
   it('is where the reader is, not an item with focus they scrolled away from', async () => {
-    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    fake.june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2 });
     all(card, '.day-table .event-button')[0].focus();
     area(card).scrollLeft = 2 * STEP;
     area(card).dispatchEvent(new Event('scroll'));
-    june = { ...june, 20: 12 };
+    fake.june = { ...fake.june, 20: 12 };
     await card.updateEvents(true);
     await settle(card);
     expect(area(card).scrollLeft).toBe(2 * STEP);
@@ -2392,12 +2041,12 @@ describe('what stays as the columns move', () => {
 
   it('is the day in the first column, as items arrive before it', async () => {
     size.chrome = NINE_ROWS;
-    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    fake.june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2 });
     await press(card, 'End');
     expect(area(card).scrollLeft).toBe(2 * STEP);
     // A column's worth more on Wednesday puts Friday one further.
-    june = { ...june, 17: 18 };
+    fake.june = { ...fake.june, 17: 18 };
     await card.updateEvents(true);
     await settle(card);
     expect(columns(card)).toEqual(['17:9', '17*:9', '18:9', '19:9', '20:9']);
@@ -2405,7 +2054,7 @@ describe('what stays as the columns move', () => {
   });
 
   it('is the day in the first column, in an area drawn anew at its start', async () => {
-    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    fake.june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2 });
     await press(card, 'ArrowRight');
     // As a sidebar docking beside it leaves the controller: holding an area no longer drawn.
@@ -2418,7 +2067,7 @@ describe('what stays as the columns move', () => {
 
   it('is the item with focus, as others come in before it and in other days', async () => {
     size.chrome = NINE_ROWS;
-    june = { 17: 9, 18: 12, 19: 1 };
+    fake.june = { 17: 9, 18: 12, 19: 1 };
     const card = await mount({ columns: 2 });
     expect(columns(card)).toEqual(['17:9', '18:9', '18*:3 19:1']);
     const focused = () => card.shadowRoot!.activeElement?.textContent;
@@ -2426,7 +2075,11 @@ describe('what stays as the columns move', () => {
       .find((each) => each.textContent!.includes('18-10'))!
       .focus();
     expect(focused()).toContain('18-10');
-    june = { 17: 9, 18: ['Early', ...Array.from({ length: 12 }, (_, at) => `18-${at}`)], 19: 3 };
+    fake.june = {
+      17: 9,
+      18: ['Early', ...Array.from({ length: 12 }, (_, at) => `18-${at}`)],
+      19: 3,
+    };
     await card.updateEvents(true);
     await settle(card);
     expect(columns(card)).toEqual(['17:9', '18:9', '18*:4 19:3']);
@@ -2435,19 +2088,23 @@ describe('what stays as the columns move', () => {
 
   it('is the item with focus, as its title is edited and it moves', async () => {
     const items = Array.from({ length: 12 }, (_, at) => `18-${at}`);
-    june = { 17: 9, 18: ['Early', ...items], 19: 1 };
+    fake.june = { 17: 9, 18: ['Early', ...items], 19: 1 };
     const card = await mount({ columns: 2 });
     all(card, '.day-table .event-button')
       .find((each) => each.textContent!.includes('18-10'))!
       .focus();
-    june = { 17: 9, 18: items.map((each) => (each === '18-10' ? '18-10~ later' : each)), 19: 1 };
+    fake.june = {
+      17: 9,
+      18: items.map((each) => (each === '18-10' ? '18-10~ later' : each)),
+      19: 1,
+    };
     await card.updateEvents(true);
     await settle(card);
     expect(card.shadowRoot!.activeElement?.textContent).toContain('18-10~ later');
   });
 
   it('is the item with focus, from columns to one and back', async () => {
-    june = { 17: 12, 18: 9 };
+    fake.june = { 17: 12, 18: 9 };
     const card = await mount({ columns: 2 });
     const focused = () => card.shadowRoot!.activeElement?.textContent;
     all(card, '.day-table .event-button')

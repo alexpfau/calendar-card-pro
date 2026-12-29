@@ -111,6 +111,9 @@ const LIST_ONLY = [
   'layout:list.lines',
 ];
 
+/** Offered in Agenda alone, in both of the views that draw it, and stored in its blocks. */
+const AGENDA_ONLY = ['layout:weekend_background_color', 'separators:week_separator_label'];
+
 /** Offered only in Columns. */
 const COLUMN_ONLY = [
   'day_header:column.day_header_gap',
@@ -341,6 +344,7 @@ const WEATHER_BY_DAY = LAYOUT_WEATHER.filter((id) => id.startsWith('weather:weat
 /** What each workspace's universe lacks, pinned by value. */
 const LACKS: Readonly<Record<Exclude<EditorWorkspace, 'year'>, ReadonlyArray<FieldId>>> = {
   shared: [
+    ...AGENDA_ONLY,
     ...LIST_ONLY,
     ...COLUMN_ONLY,
     ...GRID_ONLY,
@@ -366,6 +370,7 @@ const LACKS: Readonly<Record<Exclude<EditorWorkspace, 'year'>, ReadonlyArray<Fie
     ...LIST_AND_MONTH,
   ],
   grid: [
+    ...AGENDA_ONLY,
     ...LIST_ONLY,
     ...COLUMN_ONLY,
     ...MONTH_ONLY,
@@ -375,6 +380,7 @@ const LACKS: Readonly<Record<Exclude<EditorWorkspace, 'year'>, ReadonlyArray<Fie
     ...LIST_AND_MONTH,
   ],
   month: [
+    ...AGENDA_ONLY,
     ...LIST_ONLY,
     ...COLUMN_ONLY,
     ...GRID_ONLY,
@@ -489,6 +495,7 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   // Zero in three spellings, a length and a keyword; the card draws a rule for the last two.
   month_separator_width: ['0px', '0', '0em', '1px', 'thin'],
   month_separator_label: [true, false],
+  week_separator_label: [undefined, true, false],
   lanes: [true, false],
   scroll: [undefined, 'auto', 'off', false],
   // Anything but `week` reads as a calendar month, which draws no Weeks Shown.
@@ -1121,8 +1128,8 @@ describe('the universe', () => {
     // has too, and Month's list under it went into it (1022).
     expect(sizes).toEqual({
       shared: { card: 208, calendar: 40 },
-      list: { card: 243, calendar: 40 },
-      column: { card: 230, calendar: 39 },
+      list: { card: 245, calendar: 40 },
+      column: { card: 232, calendar: 39 },
       grid: { card: 232, calendar: 38 },
       month: { card: 173, calendar: 34 },
     });
@@ -1321,21 +1328,18 @@ describe('the gate table', () => {
         ],
         requires: [p('day_header:show_month', true, ON)],
       },
-      month_label: {
-        kind: 'gate',
-        fields: ['separators:month_separator_label'],
-        requires: [p('separators:month_separator_width', '1px', ['1px', 'thin'])],
-      },
       month_label_style: {
         kind: 'gate',
         fields: [
           'separators:month_separator_label_color',
           'separators:month_separator_label_font_size',
         ],
-        requires: [
-          p('separators:month_separator_width', '1px', ['1px', 'thin']),
-          p('separators:month_separator_label', true, ON),
+        requires: [],
+        anyOf: [
+          [p('separators:month_separator_label', true, ON)],
+          [p('separators:week_separator_label', true, ON)],
         ],
+        needsKey: 'gate.needs.month_or_week_name',
       },
       week_numbers: {
         kind: 'gate',
@@ -1801,7 +1805,7 @@ describe('the gate table', () => {
       gate.needsKey,
       ...[...gate.requires, ...(gate.anyOf ?? []).flat()].map((prereq) => prereq.needsKey),
     ]).filter((key): key is string => key !== undefined);
-    expect(new Set(keys).size).toBe(14);
+    expect(new Set(keys).size).toBe(15);
     expect(keys.filter((key) => !(key in EDITOR_STRINGS))).toEqual([]);
   });
 });

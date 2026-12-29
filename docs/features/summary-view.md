@@ -49,7 +49,7 @@ otherwise. A summary shows no weather forecast. The rules between days, `event_o
 
 ### Where a Month Begins
 
-A line with the month's name, "Jan 2027", stands above the month's first day. Without a toolbar to name
+The month's name, "Jan 2027", stands above the month's first day. Without a toolbar to name
 it, the first month has one too. To have the month in the date instead:
 
 ```yaml
@@ -57,19 +57,18 @@ agenda:
   mode: summary
   summary:
     show_month: true
-    month_separator_width: 0px
+    month_separator_label: false
 ```
 
-| Option                        | Type    | Default                       | Description                                              |
-| ----------------------------- | ------- | ----------------------------- | -------------------------------------------------------- |
-| `show_month`                  | boolean | `false`                       | The month under the weekday, on its first day            |
-| `month_separator_width`       | string  | `1px`                         | Width of the line; `0px` draws none                      |
-| `month_separator_color`       | string  | `var(--divider-color)`        | Its color                                                |
-| `month_separator_label`       | boolean | `true`                        | The month's name on the line                             |
-| `month_separator_label_color` | string  | `var(--secondary-text-color)` | The name's color; the line's own where you have set that |
+| Option                  | Type    | Default | Description                                                                                 |
+| ----------------------- | ------- | ------- | ------------------------------------------------------------------------------------------- |
+| `show_month`            | boolean | `false` | The month under the weekday, on its first day                                               |
+| `month_separator_label` | boolean | `true`  | The month's name over its first day                                                         |
+| `month_separator_width` | string  | `0px`   | Width of a line after the name                                                              |
+| `week_separator_label`  | boolean | `false` | [Each week's dates](/features/layout-appearance#week-dates) over its first day, with a line |
 
-These are a summary's own defaults. A value you wrote for the whole card or for all of `agenda` goes
-before them, as everywhere.
+`show_month: false` is a summary's own default. A value you wrote for the whole card or for all of `agenda` goes
+before it, as everywhere.
 
 ## 🔢 How Many Lines a Day Takes
 

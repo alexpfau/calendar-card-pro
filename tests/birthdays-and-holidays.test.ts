@@ -120,8 +120,9 @@ describe('the Birthdays & Holidays card behaves as its page describes', () => {
         refresh: false,
         view_switcher: false,
       },
-      agenda: { list: { month_separator_label: true } },
     });
+    // Its rules name their months by default.
+    expect(CARD.agenda).toEqual({ mode: 'column_list' });
     // A tap opens the entry by default, which the page relies on rather than writing it out.
     expect(CARD).not.toHaveProperty('event_tap_action');
   });
@@ -277,11 +278,11 @@ describe('the Birthdays & Holidays card behaves as its page describes', () => {
     expect(text(shadow(july).querySelector('.toolbar-month-button'))).toContain('June');
     expect(rules(july)).toEqual(['Jul 2026', 'Aug 2026']);
 
-    // Controls. Without `month_separator_label` the rules stay and say nothing; without
+    // Controls. With `month_separator_label: false` the rules stay and say nothing; without
     // `show_month: false` every date carries its month again; without `month_separator_width`
-    // there is no rule, and so no label, at all.
+    // the names stand alone.
     expect(
-      rules(await mountStory(dropOption(CARD, 'agenda.list.month_separator_label'), SEASON)),
+      rules(await mountStory(withOptions(CARD, { month_separator_label: false }), SEASON)),
     ).toEqual([null, null]);
     expect(datedMonths(await mountStory(dropOption(CARD, 'show_month'), SEASON))).toEqual([
       'Jun',
@@ -291,7 +292,9 @@ describe('the Birthdays & Holidays card behaves as its page describes', () => {
       'Jul',
       'Aug',
     ]);
-    expect(rules(await mountStory(dropOption(CARD, 'month_separator_width'), SEASON))).toEqual([]);
+    const ruleless = await mountStory(dropOption(CARD, 'month_separator_width'), SEASON);
+    expect(rules(ruleless)).toEqual(['Jul 2026', 'Aug 2026']);
+    expect(shadow(ruleless).querySelector('.month-separator-line')).toBeNull();
   });
 
   it('carries a toolbar for its search, with only the arrows search comes with', async () => {

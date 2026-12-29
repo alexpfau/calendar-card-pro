@@ -1,8 +1,7 @@
 /**
  * The month's name on a list's month rule (`month_separator_label`).
  *
- * The suite is built from default config, where the month rule is `0px` and the label off, so
- * nothing else in it draws either. Every assertion below is paired with the case that shows the
+ * The suite is built from default config, where the month rule is `0px` and the name stands alone. Every assertion below is paired with the case that shows the
  * branch is reachable at all, and the three rule widths differ wherever more than one could be
  * drawn, so a branch that picks the wrong rule shows up as the wrong width.
  */
@@ -52,6 +51,7 @@ const RULES: Partial<Types.Config> = {
   week_separator_width: '2px',
   month_separator_width: '5px',
   month_separator_color: '#ff0000',
+  month_separator_label: false,
 };
 
 /**
@@ -333,16 +333,62 @@ describe('the month rule names its month', () => {
     );
   });
 
-  it('draws no label where no month rule is drawn', () => {
+  it('stands alone where no month rule is drawn, with the spacing it has on one', () => {
+    const on = render({ ...RULES, month_separator_label: true });
     for (const width of ['0px', '0', '0em']) {
       const container = render({
         ...RULES,
+        day_separator_width: '0px',
         month_separator_width: width,
         month_separator_label: true,
       });
-      expect(labels(container), width).toEqual([]);
-      expect(container.querySelector('.month-separator'), width).toBeNull();
+      expect(labels(container), width).toEqual(['Jun 2026', 'Jul 2026']);
+      expect(container.querySelector('.month-separator-line'), width).toBeNull();
+      const [first, second] = container.querySelectorAll<HTMLElement>('.month-separator');
+      const [, ruled] = on.querySelectorAll<HTMLElement>('.month-separator');
+      expect(first.style.marginTop, width).toBe('0px');
+      expect(second.style.marginTop, width).toBe(ruled.style.marginTop);
+      expect(second.style.marginBottom, width).toBe(ruled.style.marginBottom);
     }
+  });
+
+  it('is on unless it is turned off, and draws no line by itself', () => {
+    const rest = { show_month: false, start_date: '2026-06-29' };
+    const container = render(rest);
+    expect(labels(container)).toEqual(['Jun 2026', 'Jul 2026']);
+    expect(container.querySelector('.month-separator-line')).toBeNull();
+    expect(
+      render({ ...rest, month_separator_label: false }).querySelector('.month-separator'),
+    ).toBe(null);
+  });
+
+  it('leaves the first day alone where its date says the month and no heading says another', () => {
+    const plain = { month_separator_label: true, start_date: '2026-06-29' };
+    expect(labels(render({ ...plain, show_month: true }))).toEqual(['Jul 2026']);
+    expect(labels(render({ ...plain, show_month: false }))).toEqual(['Jun 2026', 'Jul 2026']);
+    // Under a toolbar that names May, June is news.
+    const may = new Date(2026, 4, 1);
+    expect(
+      labels(render({ ...plain, show_month: true }, MID_WEEK, 'list', null, 'en', may)),
+    ).toEqual(['Jun 2026', 'Jul 2026']);
+  });
+
+  it('takes the place of the line between two days, the week’s before the day’s', () => {
+    const drawn = (config: Partial<Types.Config>, events = MID_WEEK) => {
+      const container = render(
+        { ...RULES, month_separator_width: '0px', month_separator_label: true, ...config },
+        events,
+      );
+      const last = [...container.querySelectorAll('.month-separator')].pop()!;
+      // Nothing else parts the two days.
+      expect(last.nextElementSibling?.className).toContain('day-table');
+      return property(last, '--separator-border-width');
+    };
+    // July 1 is a Wednesday, February 1 a Monday.
+    expect(drawn({})).toBe('1px');
+    expect(drawn({}, WEEK_START)).toBe('2px');
+    expect(drawn({ week_separator_width: '0px' }, WEEK_START)).toBe('1px');
+    expect(drawn({ day_separator_width: '0px' })).toBeUndefined();
   });
 
   it('keeps the width as written, in any unit', () => {

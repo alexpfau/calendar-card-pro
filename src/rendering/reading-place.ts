@@ -11,7 +11,7 @@
  * content by the time somebody comes back to it.
  */
 
-import { dayControlOn, daySlotOn, tapTargetOn } from './activation';
+import { type DrawnEventElement, dayControlOn, daySlotOn, tapTargetOn } from './activation';
 import { offRest } from './edge-fade';
 import type * as Types from '../config/types';
 import { computedPx } from '../utils/content-box';
@@ -25,6 +25,19 @@ import * as Zone from '../utils/zone';
 const EVENT = '.event-interactive';
 /** An event as drawn, or a to-do among them by its list and uid. */
 export const ITEMS = `${EVENT}, [data-todo-day][data-key]`;
+
+/**
+ * What a row draws, however its day's others come and go, and whether or not a press opens it.
+ *
+ * @param row - The row, or the item itself
+ * @returns Its event's key or its to-do's, or undefined where it draws neither
+ */
+export function rowKey(row: Element): string | undefined {
+  const item = row.matches(ITEMS) ? (row as HTMLElement) : row.querySelector<HTMLElement>(ITEMS);
+  const drawn: DrawnEventElement | null = row.matches('.event') ? row : row.querySelector('.event');
+  const event = tapTargetOn(item)?.event ?? drawn?.calendarCardEvent;
+  return event ? eventKey(event) : item?.dataset.key;
+}
 /** A date a press opens (`dayControlOn`): one button, or the date beside one that adds an event. */
 const DATES = ['.day-add-button', '.day-opens-apart'];
 /** A day as each form draws it, with its slot on it (`daySlotOn`). */

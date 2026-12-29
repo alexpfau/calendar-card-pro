@@ -128,12 +128,16 @@ function fitted({
   /** Each label's box, left to right, and where the title starts after them. */
   const layout = () => {
     let x = 4;
+    // Beside a title, a label cut short leaves it 4em of its 12px, or its whole width where that is
+    // less (the stylesheet's flex).
+    const kept =
+      block.dataset.gridTitleFit === 'blank' ? 0 : (Math.min(48, title.width) + 4) * scale();
     const boxes = labels.map((label, index) => {
       const element = elements[index];
       if (element.hasAttribute(LABEL_OMITTED)) return new DOMRect(x, top(), 0, 0);
       const natural = label.width * scale();
       const width = element.hasAttribute(LABEL_CUT)
-        ? Math.max(0, Math.min(natural, 4 + room - x))
+        ? Math.max(0, Math.min(natural, 4 + room - x - kept))
         : natural;
       const box = new DOMRect(x, top(), width, line());
       x += width + 4 * scale();
@@ -419,6 +423,58 @@ describe('a blank block in a lane', () => {
     expect(narrow.querySelector(`[${LABEL_OMITTED}]`)).toBeNull();
   });
 
+  it('cuts, then leaves out, a text label that takes its title’s room outside lanes (backlog item 1041)', () => {
+    // "Neighborhood" is 100px. In 110px "Swim" keeps its 40px beside "Neighb…"; in 60px the 16px
+    // left would hold "N…" (14.3px), in 50px not even that; and in 12px "S…" has no room alone.
+    const label = () => [text('Neighborhood', 100)];
+    const at = (room: number, lane = false) => fitted({ room, labels: label(), lane });
+    const blocks = [at(150), at(110), at(60), at(50), at(12), at(60, true)];
+
+    fit(...blocks);
+
+    const drawn = blocks.map((block) => {
+      const words = block.querySelector('.calendar-label')!;
+      return [
+        block.dataset.gridTitleFit,
+        words.hasAttribute(LABEL_CUT) ? 'cut' : words.hasAttribute(LABEL_OMITTED) ? 'out' : 'whole',
+      ];
+    });
+    expect(drawn).toEqual([
+      ['compact', 'whole'],
+      ['compact', 'cut'],
+      ['compact', 'cut'],
+      ['compact', 'out'],
+      ['blank', 'whole'],
+      // In a lane the label says whose the event is, and is shown alone.
+      ['blank', 'cut'],
+    ]);
+    expect(blocks.map((block) => block.hasAttribute(LABELS_ALONE)).indexOf(true)).toBe(5);
+    blocks.forEach((block) => resetGridTitle(gridTitleTarget(block)!));
+    for (const block of blocks) {
+      expect(block.querySelector(`[${LABEL_CUT}], [${LABEL_OMITTED}]`)).toBeNull();
+    }
+  });
+
+  it('marks a cut label with the direction it reads in where the card runs the other way', () => {
+    const cut = (label: string, dir: string) => {
+      const block = fitted({ room: 110, labels: [text(label, 100)], lane: false });
+      block.querySelector<HTMLElement>('.calendar-label')!.style.direction = dir;
+      return block;
+    };
+    const blocks = [
+      cut('Neighborhood', 'ltr'),
+      cut('Neighborhood', 'rtl'),
+      cut('שכונה', 'ltr'),
+      cut('שכונה', 'rtl'),
+    ];
+
+    fit(...blocks);
+
+    expect(
+      blocks.map((block) => block.querySelector('.calendar-label')!.getAttribute(LABEL_CUT)),
+    ).toEqual(['', 'ltr', 'rtl', '']);
+  });
+
   it('decides each block of a pass on its own', () => {
     const [picture, lanesOff, cut, title] = [
       fitted({ room: 28, labels: [PICTURE] }),
@@ -693,6 +749,27 @@ describe('the stylesheet', () => {
       [`${unreserved} > .calendar-label:not(.label-emoji)`, 'min-width: 0;'],
     ]);
     for (const { selectors } of own) expect(selectors.startsWith(normal)).toBe(true);
+  });
+
+  it('gives a title beside a cut label its start, and cuts the label at its own end', () => {
+    const fitting =
+      ".grid-event:is([data-grid-title-fit='measuring'], [data-grid-title-fit='compact']) .summary";
+    const body = (selector: string) =>
+      rules.find(({ selectors }) => selectors === selector)?.body.trim();
+    expect(body(`${fitting} > .calendar-label[${LABEL_CUT}]`)).toMatch(
+      /flex:\s*0 1 auto;[^}]*min-width:\s*0/,
+    );
+    expect(body(`${fitting}:has(> .calendar-label[${LABEL_CUT}]) > .event-title`)).toMatch(
+      /flex:\s*1 0 4em;[^}]*max-width:\s*max-content/,
+    );
+    for (const dir of ['ltr', 'rtl']) {
+      expect(body(`.grid-event-disclosure .calendar-label[${LABEL_CUT}='${dir}']`)).toBe(
+        `direction: ${dir};`,
+      );
+    }
+    expect(
+      body(`.grid-event .summary > :is(.private-lock, .calendar-label)[${LABEL_OMITTED}]`),
+    ).toBe('display: none;');
   });
 
   it('lets a cut label shrink beside a picture in the one-line fallback, and leaves one out', () => {

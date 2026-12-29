@@ -330,6 +330,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   262: ['a366e165ba238dc0'],
   // Whether a day's titles scroll, by the configuration its event rows are drawn with (1038).
   263: ['a4e6cc4e79e97c6a'],
+  // Whether Grid's timed titles scroll, for its to-dos' markers (backlog item 1041).
+  265: ['80d5c1041d464249'],
 };
 
 describe('the kit version', () => {

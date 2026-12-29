@@ -12,7 +12,7 @@
 
 import { inlineContentBox } from './content-box';
 import { GRID_FIT_TOLERANCE_PX } from './grid-detail-fit';
-import { splitTitleWords } from './title-words';
+import { splitTitleWords, titleDirection } from './title-words';
 
 const PRECISION = 1 / 64;
 const FLOOR = 10;
@@ -29,12 +29,14 @@ const CUT = 'data-grid-title-cut';
 const LINES = 'data-grid-title-lines';
 /**
  * A text label kept to one line and cut short: one the line broke inside a word (cutGridLabels),
- * or one too wide to show alone in a lane even at the smallest size (fitCompactGridTitles).
+ * one too wide to show alone in a lane even at the smallest size, or one that would leave a title on
+ * one line no start (fitCompactGridTitles). Its value is the direction it reads in where that is not
+ * the card's, for the stylesheet to cut it at its own end.
  */
 const LABEL_CUT = 'data-grid-label-cut';
 /**
  * A label left out: a text one of a block showing its labels alone, beside a picture or an icon, or
- * a private event's lock where its title has no room beside it.
+ * a text one or a private event's lock where the title has no room beside it.
  */
 const LABEL_OMITTED = 'data-grid-label-omitted';
 /**
@@ -459,7 +461,20 @@ export function cutGridLabels(targets: GridTitleTarget[]): void {
         hasWordWiderThanLine(label, line),
     );
   });
-  for (const label of cut) label.setAttribute(LABEL_CUT, '');
+  markLabels(cut, LABEL_CUT);
+}
+
+/**
+ * Marks text labels as cut short, each with the direction it reads in where that is not the
+ * card's: cut at the card's end instead, "Anna…" lost its first letters in a right-to-left card.
+ * Or as left out. Reads every label, then writes every label.
+ */
+function markLabels(labels: readonly Element[], mark: Exclude<TextLabels, 'whole'>): void {
+  const reads = labels.map((label) => {
+    const own = mark === LABEL_CUT ? titleDirection(label.textContent ?? '') : undefined;
+    return own && own !== getComputedStyle(label).direction ? own : '';
+  });
+  labels.forEach((label, index) => label.setAttribute(mark, reads[index]));
 }
 
 function union(bounds: Bounds[]): Bounds {
@@ -1216,6 +1231,7 @@ function measureCompact(
     textFits: glyphs.every((glyph) => inside(glyph, title)),
     readable:
       labelsFit &&
+      cutLabelsUseful &&
       picturesReady &&
       gridTitleHasUsefulWidth(title.width, fullWidth, usefulWidth, ellipsis),
     labelsFit: calendarLabel && labelsFit && picturesReady && cutLabelsUseful,
@@ -1252,7 +1268,7 @@ function hasOtherLabel(target: GridTitleTarget): boolean {
 }
 
 /**
- * How a block showing its labels alone lays out its text labels: as they are, cut short with
+ * How a block on one line lays out its text labels: as they are, cut short with
  * "…" (LABEL_CUT), or left out beside a picture, icon or emoji (LABEL_OMITTED).
  */
 type TextLabels = 'whole' | typeof LABEL_CUT | typeof LABEL_OMITTED;
@@ -1273,15 +1289,15 @@ function tryLabelsAlone(
   text: TextLabels,
   canvas: CanvasRenderingContext2D | null,
 ): LabelsAloneAttempt[] {
-  const mark = (target: GridTitleTarget, on: boolean) => {
-    if (text === 'whole') return;
-    for (const label of proseLabels(target)) label.toggleAttribute(text, on);
-  };
   for (const { target, floor } of entries) {
     target.summary.style.setProperty('--calendar-card-grid-title-scale', String(floor));
     target.row.style.removeProperty('--calendar-card-grid-title-shift');
-    mark(target, true);
   }
+  if (text !== 'whole')
+    markLabels(
+      entries.flatMap(({ target }) => proseLabels(target)),
+      text,
+    );
   const results = entries.map(({ target }) => measureCompact(target, canvas));
   const rejected: LabelsAloneAttempt[] = [];
   entries.forEach((entry, index) => {
@@ -1291,7 +1307,9 @@ function tryLabelsAlone(
       entry.target.block.setAttribute(LABELS_ALONE, '');
       return;
     }
-    mark(entry.target, false);
+    if (text !== 'whole') {
+      for (const label of proseLabels(entry.target)) label.removeAttribute(text);
+    }
     rejected.push(entry);
   });
   return rejected;
@@ -1311,8 +1329,11 @@ function tryLabelsAlone(
  * its line is in the normal title (cutGridLabels), "Anna…" rather than an empty block; and last,
  * where a picture, an icon or an emoji is among them, with the text labels left out. A block
  * whose labels fit none of these is blank, with the size and shift it was given.
+ *
+ * @param targets - The titles to fit
+ * @param text - How their text labels are laid out beside the title
  */
-function fitOneLineTitles(targets: GridTitleTarget[]): void {
+function fitOneLineTitles(targets: GridTitleTarget[], text: TextLabels = 'whole'): void {
   if (!targets.length) return;
   const canvas = document.createElement('canvas').getContext('2d');
   for (const target of targets) {
@@ -1322,6 +1343,7 @@ function fitOneLineTitles(targets: GridTitleTarget[]): void {
       label.removeAttribute(LABEL_CUT);
     }
   }
+  if (text !== 'whole') markLabels(targets.flatMap(proseLabels), text);
   try {
     const measured = targets.map((target) => measureCompact(target, canvas));
     const candidates = measured.map((measurement) => {
@@ -1409,21 +1431,37 @@ function fitOneLineTitles(targets: GridTitleTarget[]): void {
 const lockOf = (target: GridTitleTarget): Element | null =>
   target.summary.querySelector(':scope > .private-lock');
 
+/** Whether a block's text labels give way to its title: in a lane they say whose it is. */
+const labelsGiveWay = (target: GridTitleTarget): boolean =>
+  !target.block.hasAttribute('data-lane') && proseLabels(target).length > 0;
+
 /**
- * Fit the titles that have no room as authored, each on one line ({@link fitOneLineTitles}). A
- * private event's lock gives way to its title: left without room for one, the block is fitted again
- * without the lock, and keeps the lock where that shows no title either.
+ * Fit the titles that have no room as authored, each on one line ({@link fitOneLineTitles}). What
+ * leads a title gives way to it: left without room for one, a block is fitted again without a
+ * private event's lock, then, outside lanes, with its text labels cut short, then without them. It
+ * keeps them all where none of that shows a title either, as in a block too low for any.
  */
 export function fitCompactGridTitles(targets: GridTitleTarget[]): void {
   fitOneLineTitles(targets);
   const blank = (target: GridTitleTarget) => target.block.dataset.gridTitleFit === 'blank';
-  const locked = targets.filter((target) => blank(target) && lockOf(target));
-  for (const target of locked) {
-    resetGridTitle(target);
-    lockOf(target)?.setAttribute(LABEL_OMITTED, '');
+  const empty = targets.filter(blank);
+  const refit = (tried: GridTitleTarget[], text?: TextLabels) => {
+    for (const target of tried) {
+      resetGridTitle(target);
+      lockOf(target)?.setAttribute(LABEL_OMITTED, '');
+    }
+    fitOneLineTitles(tried, text);
+  };
+  refit(empty.filter(lockOf));
+  for (const text of [LABEL_CUT, LABEL_OMITTED] as const) {
+    refit(
+      empty.filter((target) => blank(target) && labelsGiveWay(target)),
+      text,
+    );
   }
-  fitOneLineTitles(locked);
-  const still = locked.filter(blank);
+  const still = empty.filter(
+    (target) => blank(target) && (lockOf(target) || labelsGiveWay(target)),
+  );
   still.forEach(resetGridTitle);
   fitOneLineTitles(still);
 }

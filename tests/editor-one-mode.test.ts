@@ -238,7 +238,13 @@ describe('one mode of a layout, edited by itself', () => {
           });
           const value = Routing.atPath(shown, dataPath, node.name);
           // `month.scroll: on`, which the card still reads, goes on as the page says.
-          const drawnAs = node.name === 'scroll' ? scrolling(at) : at;
+          // A week's dates are off where nobody asks for them.
+          const drawnAs =
+            node.name === 'scroll'
+              ? scrolling(at)
+              : node.name === 'week_separator_label'
+                ? at === true
+                : at;
           // One day's lanes have a least width of their own where no line says one (`view.ts`).
           const ofDay = place.mode === 'day' && node.name === 'min_lane_width';
           const said = !ofDay || hasOwn((merged.time_grid ?? {}) as object, node.name);
@@ -671,7 +677,9 @@ describe.each(LAYOUTS_TO_EDIT)('all of $layout, its modes edited together', (EDI
         expect([card, path, Routing.atPath(shown, dataPath, node.name) ?? null]).toEqual([
           card,
           path,
-          path.reduce<unknown>((from, each) => (from as Raw)?.[each], drawn) ?? null,
+          path.reduce<unknown>((from, each) => (from as Raw)?.[each], drawn) ??
+            // A week's dates are off where nobody asks for them.
+            (key === 'week_separator_label' ? false : null),
         ]);
       }
     }

@@ -240,7 +240,7 @@ export const STORIES: ReadonlyArray<Story> = [
     tap_action: { action: 'overlay' },
     toolbar: { show: true, legend: false, add_event: false, refresh: false, view_switcher: false },
     overlay: { view: 'month' },
-    agenda: { mode: 'column_list', list: { month_separator_label: true } },
+    agenda: { mode: 'column_list' },
   }),
   story('house_log', '/guide/house-log', ['#8d6e63'], {
     title: 'House Log',

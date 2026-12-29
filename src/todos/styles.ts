@@ -1204,6 +1204,25 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       flex-shrink: 1000;
     }
 
+    /* Words that read against the card are cut at their own end: a Latin name in a right-to-left
+       card lost its first letters. In their direction, their gap to the title is at their start. */
+    .todo-grid-label > .todo-label[data-reads] {
+      min-inline-size: 0;
+      overflow: hidden;
+    }
+
+    .todo-grid-label > .todo-label[data-reads] > .calendar-label {
+      margin-inline: 4px 0;
+    }
+
+    .todo-grid-label > .todo-label[data-reads='ltr'] {
+      direction: ltr;
+    }
+
+    .todo-grid-label > .todo-label[data-reads='rtl'] {
+      direction: rtl;
+    }
+
     /* A timed to-do in the band, ahead of its label and title as a banner's start time is. */
     .todo-grid-time {
       flex: none;
@@ -5522,6 +5541,18 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       color: var(--calendar-card-color-event, var(--primary-text-color));
     }
 
+    /* A list's label in the row's own weight, as an event's calendar label is beside a title in the
+       titles' weight, and as in a pill (above). A tag keeps its own. */
+    :where(.todo-cell .todo-title > .todo-label) {
+      font-weight: normal;
+    }
+
+    /* And in the text color, as an event's is beside a title in event_color. A completed or overdue
+       to-do's takes the title's ink with it. */
+    .todo-cell .todo-row:not(.todo-completed):not(.todo-overdue) .todo-title > .todo-label {
+      color: var(--primary-text-color);
+    }
+
     /* An event with rows under its title moves 0.13em of the room above the title under its rows,
        so its text sits on its bar by its ink (the card's --calendar-card-event-ink-shift). A to-do
        whose time line ends its row does the same (backlog item 561), so between two boxes its text
@@ -7194,7 +7225,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         --calendar-card-todo-marker,
         color-mix(in srgb, var(--secondary-text-color) 14%, transparent)
       );
-      color: var(--primary-text-color);
+      /* A color written for Grid's titles; its own, each event's calendar's, is no to-do's, and the
+         card then holds the text color here (generateCustomPropertiesObject). */
+      color: var(--calendar-card-color-event, var(--primary-text-color));
       line-height: 1.4;
       white-space: nowrap;
       text-align: start;
@@ -7218,6 +7251,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       font-weight: normal;
     }
 
+    /* A marker's label keeps the text color beside a title in a color written for it, as a timed
+       event's does; a pill's takes the title's, as a banner's does. */
+    .todo-grid-marker:not(.todo-completed) > .todo-grid-label {
+      color: var(--primary-text-color);
+    }
+
     .todo-grid-pill,
     .todo-grid-strut {
       font-size: var(--calendar-card-font-size-event);
@@ -7235,6 +7274,84 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       min-inline-size: 0;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    /* scroll_long_titles: a marker's title is an event's scrolling one, in the card's own classes and
+       motion (grid.ts), on the marker's one line and in its ink. */
+    .todo-grid-scrolls > .todo-grid-title {
+      display: block;
+      padding: 0;
+      font: inherit;
+      color: inherit;
+      white-space: nowrap;
+    }
+
+    /* A marker fitted to its title (marker-fit.ts): the title keeps room for its start, and grows from
+       there to its own length, so nothing beside it is cut while it has more. One that scrolls
+       needs a first letter and the cut; one that stands still, about four letters where there is
+       room for them. Its list's words are cut at their end; then the marker gives up what the marks
+       say, in that file's order. */
+    .todo-grid-marker[data-yields~='fit'] > .todo-grid-title {
+      flex: 1 0 clamp(2em, 40%, 4em);
+      max-inline-size: max-content;
+    }
+
+    .todo-grid-scrolls[data-yields~='fit'] > .todo-grid-title {
+      flex-basis: 2em;
+    }
+
+    .todo-grid-marker[data-yields~='fit'] > .todo-grid-label > .todo-label {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* The gap after its last words stands outside what cuts them, so a cut label keeps it. */
+    .todo-grid-marker[data-yields~='fit'] > .todo-grid-label:has(.calendar-label:last-child) {
+      margin-inline-end: calc(4px - 0.3em);
+    }
+
+    .todo-grid-marker[data-yields~='fit']
+      > .todo-grid-label
+      > .todo-label
+      > .calendar-label:last-child {
+      margin-inline: 0;
+    }
+
+    .todo-grid-marker[data-yields~='count'] .todo-grid-more,
+    .todo-grid-marker[data-yields~='label'] > .todo-grid-label,
+    .todo-grid-marker[data-yields~='more'] > .todo-grid-extra,
+    .todo-grid-marker[data-yields~='priority'] > .todo-priority {
+      display: none;
+    }
+
+    .todo-grid-marker[data-yields~='count'] > .todo-grid-extra::after {
+      content: attr(data-few);
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+
+    /* No room for a title beside the ring: as it is drawn unfitted, with nothing past its edge. Its
+       target reaches a pixel above and below it, which only clip leaves alone. */
+    .todo-grid-marker[data-yields~='none'] {
+      overflow: hidden;
+      overflow-x: clip;
+      overflow-y: visible;
+    }
+
+    .todo-grid-marker[data-yields~='none'] > .todo-grid-title {
+      text-overflow: ellipsis;
+    }
+
+    .todo-grid-marker[data-yields~='none'] .event-title-scroll {
+      display: inline;
+      animation: none !important;
+      transform: none !important;
+    }
+
+    /* An icon holds its place before Home Assistant has drawn it, as the marker is measured then. */
+    .todo-grid-marker > .todo-grid-label .label-icon {
+      min-inline-size: var(--mdc-icon-size);
     }
 
     .todo-grid-extra {

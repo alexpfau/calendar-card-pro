@@ -478,7 +478,8 @@ function checkDefaults(defaults, rows, resolveConstant, tables) {
 
   for (const key of rows.keys()) {
     // What v8 alone reads is never merged into the older shape's defaults; `card_id` is the editor's.
-    if (!defaults.has(key) && !(key in tables.V8_KEYS.root) && key !== 'card_id') {
+    const ofV8 = key in tables.V8_KEYS.root || tables.AGENDA_KEYS.includes(key);
+    if (!defaults.has(key) && !ofV8 && key !== 'card_id') {
       warn(
         `${key}: documented in the reference but not in DEFAULT_CONFIG — stale row, or an optional field with no default`,
       );

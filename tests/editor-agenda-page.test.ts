@@ -265,14 +265,12 @@ describe('how a Summary names its months', () => {
     await openPageOf(editor, MONTH);
     expect(valueOf(editor, MONTH)).toBe(false);
     await openPageOf(editor, WIDTH);
-    expect([valueOf(editor, WIDTH), valueOf(editor, LABEL)]).toEqual(['1px', true]);
+    expect([valueOf(editor, WIDTH), valueOf(editor, LABEL)]).toEqual(['0px', true]);
     // Folded, the row says what applies.
-    expect(row(editor, WIDTH)).toBe('Month Rule Width1px Default');
+    expect(row(editor, WIDTH)).toBe('Month Rule Width0px Default');
     await editLayout(editor, 'agenda');
     await openPageOf(editor, MONTH);
     expect(factsOf(editor, MONTH)).toEqual(['Summary Default: Off']);
-    await openPageOf(editor, WIDTH);
-    expect(factsOf(editor, WIDTH)).toEqual(['Summary Default: 1px']);
   });
 
   it('is written where it is another, and leaves with its default', async () => {
@@ -280,13 +278,94 @@ describe('how a Summary names its months', () => {
     await editLayout(editor, 'summary');
     await changeField(editor, MONTH, true);
     expect(lastConfig(editor)!.agenda).toEqual({ summary: { show_month: true } });
-    await changeField(editor, WIDTH, '0px');
-    expect(lastConfig(editor)!.agenda).toEqual({
-      summary: { show_month: true, month_separator_width: '0px' },
-    });
     await changeField(editor, WIDTH, '1px');
+    expect(lastConfig(editor)!.agenda).toEqual({
+      summary: { show_month: true, month_separator_width: '1px' },
+    });
+    await changeField(editor, WIDTH, '0px');
     await changeField(editor, MONTH, false);
     expect(lastConfig(editor)!.agenda).toBeUndefined();
+  });
+});
+
+describe('the week’s dates and the weekend’s background', () => {
+  const DATES = 'separators:week_separator_label' as FieldId;
+  const WEEK = 'separators:week_separator_width' as FieldId;
+  const NAME = 'separators:month_separator_label' as FieldId;
+  const SHADE = 'layout:weekend_background_color' as FieldId;
+
+  const values = async (editor: EditorElement, ids: FieldId[]) => {
+    const read: unknown[] = [];
+    for (const id of ids) {
+      await openPageOf(editor, id);
+      read.push(valueOf(editor, id));
+    }
+    return read;
+  };
+
+  it('are one switch, which brings the line along and leaves out the month’s name', async () => {
+    const editor = await mountEditor(card());
+    await editLayout(editor, 'agenda');
+    expect(await values(editor, [DATES, WEEK, NAME])).toEqual([false, '0px', true]);
+    await changeField(editor, DATES, true);
+    expect(lastConfig(editor)!.agenda).toEqual({ week_separator_label: true });
+    expect(await values(editor, [DATES, WEEK, NAME])).toEqual([true, '1px', false]);
+    // Each can still be said otherwise, and goes again with what the switch brings.
+    await changeField(editor, WEEK, '0px');
+    await changeField(editor, NAME, true);
+    expect(lastConfig(editor)!.agenda).toEqual({
+      week_separator_label: true,
+      week_separator_width: '0px',
+      month_separator_label: true,
+    });
+    await changeField(editor, WEEK, '1px');
+    await changeField(editor, NAME, false);
+    await changeField(editor, DATES, false);
+    expect(lastConfig(editor)!.agenda).toBeUndefined();
+  });
+
+  it.each([
+    ['list', 'list'],
+    ['column_list', 'column_list'],
+    ['summary', 'summary'],
+    ['column', 'day_cards'],
+  ])('are written for one mode on its own page: %s', async (scope, mode) => {
+    const editor = await mountEditor(card({ week_separator_label: true }));
+    await editLayout(editor, scope);
+    expect(await values(editor, [DATES, WEEK])).toEqual([true, '1px']);
+    await changeField(editor, DATES, false);
+    await changeField(editor, SHADE, 'gray');
+    expect(lastConfig(editor)!.agenda).toEqual({
+      week_separator_label: true,
+      [mode]: { week_separator_label: false, weekend_background_color: 'gray' },
+    });
+    await changeField(editor, DATES, true);
+    expect(lastConfig(editor)!.agenda).toEqual({
+      week_separator_label: true,
+      [mode]: { weekend_background_color: 'gray' },
+    });
+  });
+
+  it('say on a mode’s page where they come from', async () => {
+    const editor = await mountEditor(
+      card({ week_separator_label: true, weekend_background_color: 'gray' }),
+    );
+    await editLayout(editor, 'summary');
+    for (const id of [DATES, SHADE]) {
+      await openPageOf(editor, id);
+      expect(factsOf(editor, id), id).toEqual(['From Agenda']);
+    }
+  });
+
+  it('are no setting of the other layouts’, whose shading is their own', async () => {
+    const editor = await mountEditor(card());
+    for (const layout of ['grid', 'month']) {
+      await editLayout(editor, layout);
+      await openPageOf(editor, 'layout:day_spacing' as FieldId).catch(() => undefined);
+      await unfoldAll(editor);
+      expect($(editor, `[data-setting="${CSS.escape(DATES)}"]`), layout).toBeNull();
+      expect($(editor, `[data-setting="${CSS.escape(SHADE)}"]`), layout).toBeNull();
+    }
   });
 });
 
@@ -306,14 +385,6 @@ describe('a value a mode shares with all of Agenda', () => {
   it.each<[string, string, unknown, FieldId, Record<string, unknown>?]>([
     ['summary', 'show_month', false, 'day_header:show_month'],
     ['summary', 'day_font_size', '20px', 'day_header:day_font_size'],
-    ['summary', 'month_separator_width', '1px', 'separators:month_separator_width'],
-    [
-      'summary',
-      'month_separator_label',
-      true,
-      'separators:month_separator_label',
-      { month_separator_width: '2px' },
-    ],
     ['column', 'show_empty_days', true, 'content:show_empty_days'],
     ['column', 'split_multiday_events', true, 'content:split_multiday_events'],
   ])('is not the default %s has of its own for %s', async (layout, key, value, id, shared = {}) => {
