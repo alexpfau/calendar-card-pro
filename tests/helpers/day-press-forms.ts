@@ -24,7 +24,7 @@ export interface DayForm {
   /**
    * What its day is to a press: named by its `date`, which stands apart where the rest of the day
    * adds an event; a `cell`, whose number does; the whole view, so it is `open` already, under its
-   * date or in the card's `heading`; or a day of a `year`, whose presses are its own.
+   * date or in the card's `heading` or the week over it; or a day of a `year`, whose presses are its own.
    */
   readonly day: 'date' | 'cell' | 'open' | 'heading' | 'year';
 }
@@ -159,7 +159,7 @@ export const DAY_FORMS: ReadonlyArray<DayForm> = [
     lanes: true,
     ...DAYS,
   },
-  { name: 'Grid, one day', day: 'open', layout: 'time_grid', mode: 'day', width: 390 },
+  { name: 'Grid, one day', day: 'heading', layout: 'time_grid', mode: 'day', width: 390 },
   {
     name: 'Grid, one day, lanes',
     day: 'open',

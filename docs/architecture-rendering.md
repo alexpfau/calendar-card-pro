@@ -862,6 +862,18 @@ state on the card and nowhere else.
   Where a height leaves less than two hours under the dates and one row of it, Grid draws both on one
   line (`GridRoom.fitHead`, `Config._gridLow`), told from what they took at full height for these days at
   this width, so what the one line changes never brings them back.
+- **The week over it** (`week-row.ts`) stands over an opened day and over Grid's own where it is set to one, the days of
+  which can be turned (`_weekDay`), and never over lanes, whose heads its dates would read as. It is a part of its own, drawn
+  before `.content-container` after each update (`_drawWeek`): outside the area that scrolls and moves, so it stays while
+  days turn under it, and a card that never shows one keeps its nodes. Its marks are Month's (`day-marks.ts`), from Month's
+  configuration. In Grid's own day it stands for the date, and what a date's header says besides is drawn where that was
+  (`_datedByWeek`). Its dates are buttons, so a press there is theirs, as a link's in a row is, and arms the card for a swipe
+  alone, which turns seven days (`_pressedWeek`). A card held to a height, or grown to its cap, has to leave the days 160 px under it
+  (`LEAST_ROOM`), or the row goes, before any hour does: told from what both take together and what the cap still leaves,
+  so going never brings it back, and heard as the days change their size (`WeekRowController._fit`). What the card has
+  loaded says each day it holds. The other days of the week, as where Month is not offered, are asked for by themselves,
+  nothing waits for them, and one that holds nothing says so only where every calendar answered. A calendar that did not
+  answer the card for a day is drawn as it answered the week. At another width the row is drawn once to be measured.
 - **The step.** A day grows out of the date pressed, and the view behind settles back around it, over
   `TIMING.STEP` (`utils/switch-motion.ts` › `step`), as full size grows out of what opened it. A month
   opened out of Year has the same step, out of its name and around it. Every way
@@ -882,7 +894,7 @@ state on the card and nowhere else.
 **The way back** (`way-back.ts`) is one button for the day and for a month opened out of Year. The
 card always draws it in the heading's row, before the mode button, and measures what it takes
 (`_wayBackRoom`) and what else the row holds (`_openedRow`). `heading-fit.ts` › `openedStep` then says
-what gives way: the date's long form, the filter's chips, which scroll or fold in what is left, the
+what gives way: the name of the month it leads to, which is then short, the date's long form, the filter's chips, which scroll or fold in what is left, the
 week number and the forecast, the mode button, whose place the button takes, the spacing, and last the
 button's words, which leaves its arrow. All of it is told from one figure, the room the shortest date
 and the controls leave over (`over`), so nothing is given out twice: the date takes a longer form only

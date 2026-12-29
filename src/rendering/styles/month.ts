@@ -1271,8 +1271,9 @@ export const monthStyles: CSSResult = css`
   /* Today's tile selected: filled, in the indicator's color, with Home Assistant's text on it.
      The ink is redefined rather than the color set, as on the wide month's tile, since the
      digits take it inline (Leaves.ownDateColors), so a today_day_color or weekend_day_color
-     still wins as on every tile. */
-  .month-narrow .month-day.month-selected .month-date > .day.today-tile {
+     still wins as on every tile. The week over a single day marks its open day the same. */
+  .month-narrow .month-day.month-selected .month-date > .day.today-tile,
+  .week-day[aria-pressed='true'] > .day.today-tile {
     background: var(--calendar-card-today-indicator-color);
     font-weight: 600;
     --calendar-card-today-indicator-ink: ${todayTileInk};
@@ -1292,7 +1293,8 @@ export const monthStyles: CSSResult = css`
   @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
     (width: round(1px, 1px)) {
     .month-container:not(.month-narrow) .month-date > .day.today-tile,
-    .month-narrow .month-day.month-selected .month-date > .day.today-tile {
+    .month-narrow .month-day.month-selected .month-date > .day.today-tile,
+    .week-day[aria-pressed='true'] > .day.today-tile {
       background: ${todayTileFill};
       --calendar-card-today-indicator-ink: ${todayTileWhite};
     }

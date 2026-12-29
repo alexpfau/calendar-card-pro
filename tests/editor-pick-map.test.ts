@@ -416,6 +416,7 @@ describe('Pick From Preview part map', () => {
       '.month-date ⊃ span.month-date-month',
       '.month-date ⊃ span.month-first-day',
       '.month-date ⊃ span.month-first-over',
+      '.month-day-list-date ⊃ span.month-day-list-form',
       '.month-day-list-date ⊃ span.month-day-list-name',
       '.month-day-list-date ⊃ span.month-day-list-rest',
       '.month-day-list-date ⊃ svg.day-opens-mark',
