@@ -244,6 +244,11 @@ export class MonthDays {
     keepNotch(box, ev, last);
   }
 
+  /** Whether the list was hidden as it was last drawn, so that nothing of it could be measured. */
+  get isHidden(): boolean {
+    return this._hidden !== null;
+  }
+
   /** Whether a reader's scroll has not come to rest yet. */
   get scrolls(): boolean {
     return this._settling !== undefined;
@@ -1091,8 +1096,12 @@ export class MonthDays {
     const run = box?.firstElementChild;
     if (!box || !run || typeof ResizeObserver === 'undefined') return;
     this._watch ??= new ResizeObserver(() => {
-      if (this._hidden) this.sync(...this._hidden);
-      else this._keep();
+      if (!this._hidden) this._keep();
+      else {
+        this.sync(...this._hidden);
+        // What goes by the days in view was left as it was meanwhile.
+        if (!this._hidden) this._host.resized?.();
+      }
     });
     this._watch.observe(box);
     this._watch.observe(run);

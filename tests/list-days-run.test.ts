@@ -580,6 +580,33 @@ describe('the days it is made of', () => {
       expect(Object.entries(inView(card))[0]).toEqual(before[0]);
     },
   );
+
+  it.each([
+    ['list', 1000],
+    ['summary', 1000],
+    ['list', 390],
+  ])('is read out and in Tab’s way once it is shown again: %s, %i', async (mode, px) => {
+    widen(px);
+    if (mode === 'summary') size.row = 0;
+    const card = await mount({ days_to_show: 3, agenda: { mode } });
+    await come(card);
+    const [area_, wide] = [size.area, size.width];
+    const dates = () => root(card).querySelector('.toolbar-month-button')!.getAttribute('title');
+    const before = dates();
+    size.area = size.width = 0;
+    for (const events of [2, 1]) {
+      many = (date) => (date === '2026-06-17' ? events : 1);
+      await card.refreshEvents();
+      await settle(card, 20);
+    }
+    Object.assign(size, { area: area_, width: wide });
+    resized();
+    await settle(card, 60);
+    const seen = parts(card).filter((part) => part.dataset.day! in inView(card));
+    expect(seen.map((part) => part.getAttribute('aria-hidden'))).toEqual(seen.map(() => null));
+    expect(seen[0].querySelector<HTMLElement>('button, [role="button"]')!.tabIndex).toBe(0);
+    expect(dates()).toBe(before);
+  });
 });
 
 describe('a calendar that fails for days past the page', () => {
