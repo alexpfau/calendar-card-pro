@@ -163,6 +163,19 @@ it('slides to a day picked in the year, and back, and is read as brought there',
   expect(goes(NOW)).toBe(0);
 });
 
+it('is further on at once after a swipe, which comes in sideways, where an arrow scrolls there', () => {
+  draw(EVENTS);
+  expect(dates.step(1)).toBe(true);
+  expect(area.scrollTop).toBe(0);
+  vi.advanceTimersByTime(1000);
+  const there = area.scrollTop;
+  expect(there).toBeGreaterThan(0);
+  dates.step(-1, false);
+  expect(area.scrollTop).toBe(0);
+  dates.step(1, false);
+  expect(area.scrollTop).toBe(there);
+});
+
 /** Presses an arrow and has the list get there. */
 const step = (by: -1 | 1): boolean => {
   const leads = dates.step(by);

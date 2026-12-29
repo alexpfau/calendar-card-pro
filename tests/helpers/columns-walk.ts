@@ -3,7 +3,7 @@
  * item is shown, once, and the way back leads over the same places. Split across the files named by
  * `COLUMNS_WALK`, since a run keeps every card it drew and these are many.
  */
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   $,
@@ -15,6 +15,7 @@ import {
   fake,
   mount,
   press,
+  setUpColumns,
   settle,
   turn,
 } from './columns-lab';
@@ -133,23 +134,25 @@ export function walkColumns(shard: number): void {
 
     const cards = (count: number) => Array.from({ length: count }, (_, seed) => seed);
 
-    // Each page alone, on to the next and back: both in one took a slow runner as long as a test may.
-    it.each(mine(cards(36).flatMap((seed) => [0, 1].map((at) => [seed, at]))))(
-      'by › and by hand shows what one column does, once, and ‹ goes back over it (card %i, page %i)',
-      async (seed, at) => {
+    // Both pages in one walk: what a stop remembers of the page before is what the way back goes by. Out
+    // and back are a test each, on one card: together they took a slow runner as long as a test may.
+    describe.each(mine(cards(36)))('card %i', (seed) => {
+      setUpColumns(beforeAll, afterAll);
+
+      let card: CardUnderTest;
+      const left: string[] = [];
+      const state = () => [page(card), ...columns(card), area(card).scrollLeft].join(' ');
+
+      it('shows by › and by hand what one column does, once', async () => {
         const any = anyCard(seed);
-        const shown = (await oneColumn(any, at))[at];
-        const from = 17 + at * any.days;
-        const till = from + any.days;
+        const shown = (await oneColumn(any, 1)).flat();
+        const till = 17 + 2 * any.days;
         const end = `2026-06-${till}`;
         const day = (row: string) => row.split(' ')[0];
-        const card = await mount(any.list, any.more);
-        if (at > 0) await goTo(card, from);
-        const chance = random(seed + 100 * (at + 1));
+        card = await mount(any.list, any.more);
+        const chance = random(seed + 100);
         /** Every row in view, stop by stop, as it is and with nothing left out. */
         const stops: string[][] = [inView(card)];
-        const left: string[] = [];
-        const state = () => [page(card), ...columns(card), area(card).scrollLeft].join(' ');
         while (page(card) < end) {
           let now = inView(card);
           if (chance(3) === 0) {
@@ -181,19 +184,22 @@ export function walkColumns(shard: number): void {
           expect(stops.length).toBeLessThan(200);
         }
         const first = [...new Set(stops.flat())];
-        expect(first.filter((row) => parseInt(row) >= from && parseInt(row) < till)).toEqual(shown);
+        expect(first.filter((row) => parseInt(row) >= 17 && parseInt(row) < till)).toEqual(shown);
+      });
 
-        // Back the way it came, stop by stop as each was left.
+      it('goes back by ‹ over the same stops, each as it was left', async () => {
+        expect(left.length).toBeGreaterThan(0);
         for (const each of left.reverse()) {
           await turn(card, 0);
           expect(state()).toBe(each);
         }
-      },
-    );
+      });
+    });
 
-    it.each(mine(cards(18)))(
-      'by ‹ from a day nothing led to passes over nothing either (card %i)',
-      async (seed) => {
+    describe('from a day nothing led to', () => {
+      setUpColumns();
+
+      it.each(mine(cards(18)))('passes over nothing by ‹ either (card %i)', async (seed) => {
         const any = anyCard(seed + 50);
         const shown = (await oneColumn(any, 1)).flat();
         const card = await mount(any.list, any.more);
@@ -209,7 +215,7 @@ export function walkColumns(shard: number): void {
           inView(card).forEach((row) => back.add(row));
         }
         expect(shown.filter((row) => !back.has(row))).toEqual([]);
-      },
-    );
+      });
+    });
   });
 }

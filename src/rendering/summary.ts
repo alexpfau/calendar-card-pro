@@ -218,6 +218,7 @@ function renderSnippet(
     data-once=${once?.at ?? nothing}
     ?hidden=${unseen}
     .calendarCardOnce=${once}
+    .calendarCardEvent=${event}
     .calendarCardEventTap=${tap}
     .calendarCardDaySlot=${Activation.COVERED}
   >

@@ -2424,6 +2424,7 @@ function renderEvent(
         : ''}
       <td
         class=${classMap(eventClasses)}
+        .calendarCardEvent=${event._isEmptyDay ? undefined : event}
         .calendarCardDaySlot=${event._isEmptyDay ? undefined : Activation.COVERED}
         style="--calendar-card-event-accent-bar-color: ${presentation.entityAccentColor}; background-color: ${presentation.entityAccentBackgroundColor};${Helpers.styleDeclarations(
           { ...presentation.accentTextProperties, ...presentation.textScaleProperties },

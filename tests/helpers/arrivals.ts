@@ -46,3 +46,23 @@ export function recordArrivals(calm = false): () => string[] {
     return taken;
   };
 }
+
+/** Swipes a finger across the days, from one place to another and at one height. */
+export function swipeAcross(days: Element, from: number, to: number): void {
+  const touch = (type: string, clientX: number) =>
+    days.dispatchEvent(
+      new PointerEvent(type, {
+        pointerId: 5,
+        pointerType: 'touch',
+        isPrimary: true,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+        clientX,
+        clientY: 200,
+      }),
+    );
+  touch('pointerdown', from);
+  for (const part of [0.25, 0.6, 1]) touch('pointermove', from + (to - from) * part);
+  touch('pointerup', to);
+}
