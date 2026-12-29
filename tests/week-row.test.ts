@@ -113,7 +113,7 @@ describe('the week over an opened day', () => {
     expect(card.root.querySelector('.grid-day-undated')).toBeNull();
   });
 
-  it('is not drawn over lanes, whose heads its dates would read as', async () => {
+  it('is a tray of its own over lanes, whose heads its dates would read as', async () => {
     const card = await cardWithDays({
       view: 'month',
       entities: [
@@ -124,7 +124,9 @@ describe('the week over an opened day', () => {
     });
     await card.pressDate(19);
     expect(card.root.querySelector('.grid-lane-heads')).not.toBeNull();
-    expect(row(card)).toBeNull();
+    expect(row(card)!.className).toBe('week-row over-lanes');
+    await card.clickOn(on(card, '2026-03-20'));
+    expect([card.day(), row(card)!.className]).toEqual(['2026-03-20', 'week-row over-lanes']);
   });
 });
 

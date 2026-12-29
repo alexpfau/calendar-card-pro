@@ -868,7 +868,8 @@ state on the card and nowhere else.
   line (`GridRoom.fitHead`, `Config._gridLow`), told from what they took at full height for these days at
   this width, so what the one line changes never brings them back.
 - **The week over it** (`week-row.ts`) stands over an opened day and over Grid's own where it is set to one, the days of
-  which can be turned (`_weekDay`), and never over lanes, whose heads its dates would read as. It is a part of its own, drawn
+  which can be turned (`_weekDay`). Over lanes, whose heads its dates would read as, it is one gray tray with steps of its
+  own (`.over-lanes`). It is a part of its own, drawn
   before `.content-container` after each update (`_drawWeek`): outside the area that scrolls and moves, so it stays while
   days turn under it, and a card that never shows one keeps its nodes. Its marks are Month's (`day-marks.ts`), from Month's
   configuration. In Grid's own day it stands for the date, and what a date's header says besides is drawn where that was
