@@ -45,6 +45,22 @@ const to = async (card: Card, day: string) => {
 };
 const both = (side: string) => [`content-container from ${side}`, `week-row from ${side}`];
 
+/** Grid's own day on a card that loads one day at a time, each from now on 2 s after it is asked for. */
+const slow = async (day: string) => {
+  const toolbar = { show: true, navigation: true, view_switcher: false };
+  const card = await cardWithDays({ ...DAY, toolbar });
+  await to(card, day);
+  const { callApi } = card.element.hass;
+  card.element.hass = {
+    ...card.element.hass,
+    callApi: async (...args: unknown[]) => {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      return callApi(...args);
+    },
+  };
+  return card;
+};
+
 /** A finger on something, and what moves under it. */
 const finger = (card: Card, on: Element) => {
   const send = (type: string, x: number) =>
@@ -122,20 +138,7 @@ describe('the week as its day turns', () => {
   });
 
   it('waits for a day of another week to load, and comes in with it', async () => {
-    // Its own load is one day.
-    const card = await cardWithDays({
-      ...DAY,
-      toolbar: { show: true, navigation: true, view_switcher: false },
-    });
-    await to(card, '2026-03-29');
-    const { callApi } = card.element.hass;
-    card.element.hass = {
-      ...card.element.hass,
-      callApi: async (...args: unknown[]) => {
-        await new Promise((resolve) => setTimeout(resolve, 2000));
-        return callApi(...args);
-      },
-    };
+    const card = await slow('2026-03-29');
     const came = recordArrivals();
     const first = () => row(card).querySelector<HTMLElement>('.week-day')!.dataset.day;
     await press(card, NEXT);
@@ -170,6 +173,22 @@ describe('the week under a finger', () => {
     expect(again.move(30)).toEqual([true, false]);
     await again.lift(0);
     expect(came()).toEqual(['content-container from right']);
+  });
+
+  it('goes by the week on screen while the first day of the next one still loads', async () => {
+    const card = await slow('2026-03-29');
+    await press(card, NEXT);
+    expect(card.heading()).toBe('Monday, March 30');
+    // On to Tuesday, of another week than the one drawn; back is Sunday, which is of that one.
+    const { move, lift } = finger(card, area(card));
+    expect(move(-30)).toEqual([true, true]);
+    expect(row(card).style.transform).toBe(area(card).style.transform);
+    expect(move(30)).toEqual([true, false]);
+    await lift(-160);
+    const came = recordArrivals();
+    await vi.advanceTimersByTimeAsync(2500);
+    await card.settle();
+    expect([card.heading(), came()]).toEqual(['Tuesday, March 31', both('right')]);
   });
 
   it('goes along from the last day a working week shows', async () => {

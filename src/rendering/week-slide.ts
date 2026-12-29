@@ -48,17 +48,18 @@ export class WeekSlide {
   }
 
   /**
-   * What goes with the days under a finger.
+   * What goes with the days under a finger. They turn from the day asked for, while another week may
+   * still be the one drawn.
    *
    * @param direction - Which way they would turn: `-1` back, `1` forward
-   * @returns The row, where that leads to another week
+   * @returns The row, where that leads to another week than it shows
    */
   turnsToo(direction: -1 | 1): HTMLElement | null {
-    const { _host: host } = this;
+    const { _host: host, _drawn: drawn } = this;
     const day = host.day();
-    if (!day) return null;
+    if (!day || !drawn) return null;
     const next = Dates.addDays(day, direction * (host.overWeek() ? 7 : 1));
-    const stays = host.weekOf(next).getTime() === host.weekOf(day).getTime() && host.onPages(next);
-    return stays ? null : host.row();
+    const stays = host.weekOf(next).getTime() === drawn.start && host.onPages(next);
+    return stays ? null : drawn.row;
   }
 }
