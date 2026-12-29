@@ -579,15 +579,20 @@ export class GapMotion {
   /** Copies a week's dates once more, each by itself, and leaves them out of the week's own copy. */
   private _takeDates(card: HTMLElement, week: HTMLElement, block: HTMLElement): void {
     const dates = [...datesIn(week)];
-    const copies: HTMLElement[] = [];
     const parts = dates.map(([, date]) => date);
-    this._dates = this._copy(card, parts, undefined, copies);
-    this._stand = new Map(
-      dates.map(([day, date], at) => [day, { what: copies[at], ...middleOf(date) }]),
-    );
-    // What pales a day of another month stands around it, and is left out of its copy.
+    // All read first. What pales a day of another month stands around it, and is left out of its copy.
+    const stood = parts.map(middleOf);
     const paleness = parts.map((date) => palenessOf(date, week));
-    copies.forEach((copy, at) => (copy.style.opacity = `${paleness[at]}`));
+    const copies: HTMLElement[] = [];
+    this._dates = this._copy(card, parts, undefined, copies);
+    this._stand.clear();
+    dates.forEach(([day, date], at) => {
+      const copy = copies[at];
+      copy.style.opacity = `${paleness[at]}`;
+      // A number takes its marks along in what both stand in: half as many ways for the browser to draw.
+      const what = copy.closest<HTMLElement>('.month-day') ?? copy;
+      if (date.matches('.day')) this._stand.set(day, { what, ...stood[at] });
+    });
     for (const date of datesIn(block).values()) date.style.visibility = 'hidden';
   }
 
@@ -689,16 +694,16 @@ export class GapMotion {
     this._fade(week, 0, 1, TIMING.GAP_FADE, 0.4 * TIMING.GAP_FADE);
     const stood = new Map(this._stand);
     this._takeDates(card, own, week);
+    for (const day of datesIn(own).keys()) {
+      const left = stood.get(day);
+      if (left) left.what.style.visibility = 'hidden';
+    }
     for (const [day, { what, x, y }] of this._stand) {
       const at = stood.get(day);
-      if (at) {
-        at.what.style.visibility = 'hidden';
-        this._go(what, `translate(${at.x - x}px, ${at.y - y}px)`, 'none', TIMING.GAP);
-      } else {
-        this._go(what, `translateY(${from}px)`, 'none', TIMING.GAP);
-        this._fade(what, 0, Number(what.style.opacity));
-      }
+      const by = at ? `translate(${at.x - x}px, ${at.y - y}px)` : `translateY(${from}px)`;
+      this._go(what, by, 'none', TIMING.GAP);
     }
+    if (!stood.size) this._fade(this._dates, 0, 1);
     for (const each of this._pale(card, own)) this._fade(each, 0, 1);
     this._show();
     this._hide(...before, own, ...after, ...under);
