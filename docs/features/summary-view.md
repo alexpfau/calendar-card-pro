@@ -49,7 +49,7 @@ otherwise. A summary shows no weather forecast. The rules between days, `event_o
 
 ### Where a Month Begins
 
-The month's name, "Jan 2027", stands above the month's first day. Without a toolbar to name
+The month's name, "Jan 2027", stands above the month's first day, with a thin line beside it. Without a toolbar to name
 it, the first month has one too. To have the month in the date instead:
 
 ```yaml
@@ -64,7 +64,7 @@ agenda:
 | ----------------------- | ------- | ------- | ------------------------------------------------------------------------------------------- |
 | `show_month`            | boolean | `false` | The month under the weekday, on its first day                                               |
 | `month_separator_label` | boolean | `true`  | The month's name over its first day                                                         |
-| `month_separator_width` | string  | `0px`   | Width of a line after the name                                                              |
+| `month_separator_width` | string  | `1px`   | Width of the line beside the name; `0px` for none                                           |
 | `week_separator_label`  | boolean | `false` | [Each week's dates](/features/layout-appearance#week-dates) over its first day, with a line |
 
 `show_month: false` is a summary's own default. A value you wrote for the whole card or for all of `agenda` goes

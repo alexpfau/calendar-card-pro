@@ -294,7 +294,9 @@ describe('the Birthdays & Holidays card behaves as its page describes', () => {
     ]);
     const ruleless = await mountStory(dropOption(CARD, 'month_separator_width'), SEASON);
     expect(rules(ruleless)).toEqual(['Jul 2026', 'Aug 2026']);
-    expect(shadow(ruleless).querySelector('.month-separator-line')).toBeNull();
+    // Beside a gray name, not one in the page's own line's color.
+    const name = shadow(ruleless).querySelector<HTMLElement>('.month-separator-label')!;
+    expect(name.style.color).toBe('var(--secondary-text-color)');
   });
 
   it('carries a toolbar for its search, with only the arrows search comes with', async () => {

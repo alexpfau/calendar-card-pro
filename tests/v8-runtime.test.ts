@@ -31,9 +31,11 @@ import type { Layout, Mode, ModeOf } from '../src/config/v8/types';
 import {
   COLUMN_DEFAULTS,
   MONTH_DEFAULTS,
+  MONTH_MARK,
   TIME_GRID_DEFAULTS,
   VIEW_BLOCKS,
   appliesToView,
+  hasQuietMonths,
   isPinned,
   monthPageDays,
   namesWeeks,
@@ -77,6 +79,14 @@ describe('the nearest line wins', () => {
     month: (card: Raw) => [card.month?.full_month, card.month],
   };
 
+  /** How a list marks a month where no line says otherwise. */
+  const quiet = (card: Raw, key: string): unknown => {
+    const isNamed = byHand(card, READS.list(card), 'month_separator_label') !== false;
+    if (key === 'month_separator_width' && !isNamed) return undefined;
+    const said = byHand(card, READS.list(card), key) ?? undefined;
+    return said === undefined ? MONTH_MARK[key as keyof typeof MONTH_MARK] : undefined;
+  };
+
   /** The options the card resolves to something else. */
   const wrong = (card: Raw, runtime: Raw) => {
     const { merged } = configure(runtime);
@@ -87,7 +97,8 @@ describe('the nearest line wins', () => {
         const value = byHand(card, READS[view](card), key);
         // Unwritten, the layout's own default comes before the card's; reset, only the card's is left.
         const own = VIEW_BLOCKS[view]!.defaultOverrides[key];
-        const shipped = (DEFAULT_CONFIG as unknown as Raw)[key];
+        const beside = view === 'list' ? quiet(card, key) : undefined;
+        const shipped = beside ?? (DEFAULT_CONFIG as unknown as Raw)[key];
         const want = value === undefined ? (own ?? shipped) : (value ?? shipped);
         const drawn = coercePixelLength(key, want) ?? null;
         return String(effective[key] ?? null) !== String(drawn);
@@ -433,6 +444,41 @@ describe('the modes a view draws', () => {
       if (view === 'list') expect(read({ ...dates, month_separator_label: true })[3]).toBe(true);
       // The card's own line says nothing: only Agenda has them.
       expect(read({}, dates)).toEqual(read({}));
+    },
+  );
+
+  it.each(['list', 'column_list', 'summary'] as const)(
+    'a month’s name in %s in gray with a hairline, each value until a line says another',
+    (mode) => {
+      const read = (agenda: Raw = {}, card: Raw = {}) => {
+        const { merged } = configure(toRuntime({ ...ANNA, ...card, agenda: { mode, ...agenda } }));
+        const config = resolveEffectiveConfig(merged, 'list');
+        const { month_separator_width: width, month_separator_color: color } = config;
+        return [width, color, config.month_separator_label_color, hasQuietMonths(merged)];
+      };
+      const LINE = 'var(--divider-color)';
+      const NAME = 'var(--secondary-text-color)';
+      expect(read()).toEqual(['1px', LINE, NAME, true]);
+      // One line changes one value, wherever it stands; an empty one none.
+      for (const at of [read, (lines: Raw) => read({ [mode]: lines }), (l: Raw) => read({}, l)]) {
+        expect(at({ month_separator_width: '0px' })).toEqual(['0px', LINE, NAME, false]);
+        expect(at({ month_separator_width: '1px' })).toEqual(['1px', LINE, NAME, false]);
+        expect(at({ month_separator_width: '2px' })).toEqual(['2px', LINE, NAME, false]);
+        expect(at({ month_separator_width: null })).toEqual(['1px', LINE, NAME, true]);
+        expect(at({ month_separator_color: 'red' })).toEqual(['1px', 'red', NAME, true]);
+        expect(at({ month_separator_label_color: 'red' })).toEqual(['1px', LINE, 'red', true]);
+        expect(at({ month_separator_label_font_size: '20px' })).toEqual(read());
+        // Without the name no hairline either, but a width somebody writes.
+        const bare = { month_separator_label: false };
+        expect(at(bare)).toEqual(['0px', LINE, NAME, false]);
+        expect(at({ month_separator_label: null })).toEqual(read(bare));
+        expect(at({ ...bare, month_separator_width: '1px' })[0]).toBe('1px');
+      }
+      expect(read({ week_separator_label: true })[0]).toBe('0px');
+      expect(read({ week_separator_label: true, month_separator_label: true })).toEqual(read());
+      // Day Cards have no name, and no line for one.
+      const { merged } = configure(toRuntime({ ...ANNA, agenda: { mode: 'day_cards' } }));
+      expect(resolveEffectiveConfig(merged, 'column').month_separator_width).toBe('0px');
     },
   );
 
