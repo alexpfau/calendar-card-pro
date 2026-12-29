@@ -17,8 +17,7 @@ const PLACE = { layout: 'agenda', mode: 'column_list' } as const;
 /** The gray name of a month and the hairline beside it. */
 const QUIET = {
   quiet_months: true,
-  ...ViewConfig.QUIET_MONTH_RULE,
-  month_separator_label_color: ViewConfig.QUIET_MONTH_NAME,
+  ...ViewConfig.MONTH_MARK,
 };
 
 describe('Column List', () => {

@@ -220,7 +220,8 @@ month_separator_width: 2px
 - **`show_current_week_number: false`** leaves out the number of the first week shown, which has often begun already.
 - **Lines** between days, weeks and months have a `width`, `0px` by default but `1px` between Grid's days and beside a month's name, and a `color` each: `day_separator_`,
   `week_separator_` and `month_separator_`. Where two would meet, a month's
-  goes before a week's, and that before a day's. In a List they lie between the
+  goes before a week's, and that before a day's; the thin line a month's name has by itself
+  gives way to a week's. In a List they lie between the
   days, and in Day Cards and Grid they stand.
 - **The week begins** on the day set in your Home Assistant profile. `first_day_of_week: monday` or `sunday` changes it for
   this card.
@@ -254,12 +255,14 @@ A List and its columns name each month over its first day, "Jan 2027" in gray wi
 says it only where the dates don't. A List or Column List as tall as its days, `card_height: auto`, doesn't name the
 month over its first day.
 
-- **`month_separator_width`** draws a line of your own there, in `month_separator_color`, which is then the name's color
-  too. A width of `0px` leaves the name alone.
-- **Where a week begins as well** and has a line, that one stands beside the name.
+- **`month_separator_width`** and **`month_separator_color`** change the line, each on its own. A width of `0px` leaves
+  the name alone.
+- **A width of your own** has the month named over the first day as well, whatever the card's height, unless a toolbar
+  names it. Where a week with a line begins on the same day, your month line is the one drawn.
 - **`show_month: false`** takes the month out of every date, as the name says it.
 
-`agenda → month_separator_label: false` turns the name off, and its thin line with it. `month_separator_label_color` and `month_separator_label_font_size`
+`agenda → month_separator_label: false` turns the name off, and with it the line, unless you write its width.
+`month_separator_label_color` and `month_separator_label_font_size`
 style it. Day Cards have the month in every date and no name over it.
 
 ### Week Numbers in Day Cards

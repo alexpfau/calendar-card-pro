@@ -596,8 +596,9 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
 `ViewConfig.summaryLines` reads: undefined for a List, else the most lines a day takes.
 
 - **What it takes without a line** is in `SUMMARY_DEFAULTS` (`config/v8/runtime.ts`): a smaller number and no month in
-  the date. Any line, the whole card's too, goes before it. The hairline beside a month's name (`QUIET_MONTH_RULE`) is
-  List's and Column List's too, and only where no width is written (`quietMonths`).
+  the date. Any line, the whole card's too, goes before it. How a month is marked
+  (`MONTH_MARK`) is List's and Column List's too; `quiet_months` says that no width is written, for a week's line then
+  goes before the month's.
 - **Its days are List's and those that are over.** `_summaryGrouped` counts what each day's panel
   lists (`MonthDay.monthDayLists`) and what List still has on; a day where nothing is, which List
   leaves out, joins the others (`utils/summary-days.ts`) and reads "2 ended". An event

@@ -2147,14 +2147,14 @@ export function listDayLead(
             (!config.show_month &&
               (ViewConfig.summaryLines(config) !== undefined || !isTallAsDays(config))))));
   const dates = isNewWeek && ViewConfig.namesWeeks(config, 'list');
+  const color =
+    config.month_separator_label_color || ViewConfig.MONTH_MARK.month_separator_label_color;
   if (namesMonth) {
-    const color = config.month_separator_label_color || config.month_separator_color;
     const text = Paging.monthRuleLabel(new Date(day.timestamp), language);
     names.push(renderRuleName(text, color, language, hass));
   }
   if (dates) {
     const text = weekDates(day, prevDay, config, language, hass, namesMonth);
-    const color = config.month_separator_label_color || 'var(--secondary-text-color)';
     names.push(renderRuleName(text, color, language, hass, true));
   }
   // Under lanes the first week's number stands in the row naming them, so the first week takes the

@@ -24,7 +24,6 @@ export const FOLLOWS: Readonly<Record<string, string>> = {
   today_weekday_color: 'weekday_color',
   today_day_color: 'day_color',
   today_month_color: 'month_color',
-  month_separator_label_color: 'month_separator_color',
   week_separator_color: 'week_number_background_color',
 };
 
@@ -131,6 +130,9 @@ export function unsetWord(
       : t('color.theme.secondary_text');
   }
   switch (name) {
+    // What Agenda's lists give it (`ViewConfig.MONTH_MARK`), the only ones that draw a month's name.
+    case 'month_separator_label_color':
+      return t('color.theme.secondary_text');
     case 'title_font_size':
     case 'title_color':
       return t('value.theme_default');

@@ -31,14 +31,12 @@ import type { Layout, Mode, ModeOf } from '../src/config/v8/types';
 import {
   COLUMN_DEFAULTS,
   MONTH_DEFAULTS,
-  QUIET_MONTH_NAME,
-  QUIET_MONTH_RULE,
+  MONTH_MARK,
   TIME_GRID_DEFAULTS,
   VIEW_BLOCKS,
   appliesToView,
   hasQuietMonths,
   isPinned,
-  isZeroLength,
   monthPageDays,
   namesWeeks,
   narrowFit,
@@ -81,20 +79,12 @@ describe('the nearest line wins', () => {
     month: (card: Raw) => [card.month?.full_month, card.month],
   };
 
-  /** What a list has for a line beside a month's name, by the lines there are for it. */
+  /** How a list marks a month where no line says otherwise. */
   const quiet = (card: Raw, key: string): unknown => {
-    const said = (of: string) => byHand(card, READS.list(card), of) ?? undefined;
-    const width = said('month_separator_width');
-    if (
-      said('month_separator_label') === false ||
-      (width !== undefined && !isZeroLength(width as string))
-    )
-      return undefined;
-    if (key === 'month_separator_width') return QUIET_MONTH_RULE[key];
-    if (said('month_separator_color') !== undefined) return undefined;
-    if (key === 'month_separator_color')
-      return width === undefined ? QUIET_MONTH_RULE[key] : undefined;
-    return key === 'month_separator_label_color' ? QUIET_MONTH_NAME : undefined;
+    const isNamed = byHand(card, READS.list(card), 'month_separator_label') !== false;
+    if (key === 'month_separator_width' && !isNamed) return undefined;
+    const said = byHand(card, READS.list(card), key) ?? undefined;
+    return said === undefined ? MONTH_MARK[key as keyof typeof MONTH_MARK] : undefined;
   };
 
   /** The options the card resolves to something else. */
@@ -458,7 +448,7 @@ describe('the modes a view draws', () => {
   );
 
   it.each(['list', 'column_list', 'summary'] as const)(
-    'a month’s name in %s in gray with a hairline, unless a line is written',
+    'a month’s name in %s in gray with a hairline, each value until a line says another',
     (mode) => {
       const read = (agenda: Raw = {}, card: Raw = {}) => {
         const { merged } = configure(toRuntime({ ...ANNA, ...card, agenda: { mode, ...agenda } }));
@@ -466,31 +456,26 @@ describe('the modes a view draws', () => {
         const { month_separator_width: width, month_separator_color: color } = config;
         return [width, color, config.month_separator_label_color, hasQuietMonths(merged)];
       };
-      const [LINE, NAME, INK] = [
-        'var(--divider-color)',
-        'var(--secondary-text-color)',
-        'var(--primary-text-color)',
-      ];
-      const QUIET = ['1px', LINE, NAME, true];
-      expect(read()).toEqual(QUIET);
-      // Without a line, the name alone; without the name, neither.
-      expect(read({ month_separator_width: '0px' })).toEqual(['0px', INK, NAME, false]);
-      const none = ['0px', INK, undefined, false];
-      for (const off of [false, null]) {
-        expect(read({ month_separator_label: off })).toEqual(none);
-        expect(read({}, { month_separator_label: off })).toEqual(none);
+      const LINE = 'var(--divider-color)';
+      const NAME = 'var(--secondary-text-color)';
+      expect(read()).toEqual(['1px', LINE, NAME, true]);
+      // One line changes one value, wherever it stands; an empty one none.
+      for (const at of [read, (lines: Raw) => read({ [mode]: lines }), (l: Raw) => read({}, l)]) {
+        expect(at({ month_separator_width: '0px' })).toEqual(['0px', LINE, NAME, false]);
+        expect(at({ month_separator_width: '1px' })).toEqual(['1px', LINE, NAME, false]);
+        expect(at({ month_separator_width: '2px' })).toEqual(['2px', LINE, NAME, false]);
+        expect(at({ month_separator_width: null })).toEqual(['1px', LINE, NAME, true]);
+        expect(at({ month_separator_color: 'red' })).toEqual(['1px', 'red', NAME, true]);
+        expect(at({ month_separator_label_color: 'red' })).toEqual(['1px', LINE, 'red', true]);
+        expect(at({ month_separator_label_font_size: '20px' })).toEqual(read());
+        // Without the name no hairline either, but a width somebody writes.
+        const bare = { month_separator_label: false };
+        expect(at(bare)).toEqual(['0px', LINE, NAME, false]);
+        expect(at({ month_separator_label: null })).toEqual(read(bare));
+        expect(at({ ...bare, month_separator_width: '1px' })[0]).toBe('1px');
       }
-      expect(read({ week_separator_label: true })).toEqual(none);
-      expect(read({ week_separator_label: true, month_separator_label: true })).toEqual(QUIET);
-      // A line of the author's is his in all, wherever it stands, and so is a color.
-      for (const said of [
-        read({ month_separator_width: '2px' }),
-        read({}, { month_separator_width: '2px' }),
-      ]) {
-        expect(said).toEqual(['2px', INK, undefined, false]);
-      }
-      expect(read({ month_separator_color: 'red' })).toEqual(['1px', 'red', undefined, true]);
-      expect(read({ month_separator_label_color: 'red' })).toEqual(['1px', LINE, 'red', true]);
+      expect(read({ week_separator_label: true })[0]).toBe('0px');
+      expect(read({ week_separator_label: true, month_separator_label: true })).toEqual(read());
       // Day Cards have no name, and no line for one.
       const { merged } = configure(toRuntime({ ...ANNA, agenda: { mode: 'day_cards' } }));
       expect(resolveEffectiveConfig(merged, 'column').month_separator_width).toBe('0px');

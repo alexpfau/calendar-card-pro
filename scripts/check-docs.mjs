@@ -331,6 +331,9 @@ const VERIFIED_RUNTIME_FALLBACKS = new Map([
   // rendering/now-next.ts `renderNowNext` — absent leaves `--now-next-size`, `event_font_size`
   // scaled by 1.5.
   ['now_next_font_size', '1.5 × `event_font_size`'],
+  // config/view.ts `MONTH_MARK` — what `runtime.ts` gives Agenda's lists, the only ones that name a
+  // month, and what `listDayLead` falls back to.
+  ['month_separator_label_color', '`var(--secondary-text-color)`'],
   // config/secondary-calendars.ts `secondaryCalendarNamed` — absent, or any value it does not
   // take, names no calendar, and every caller then hands back what it was given: no second date.
   ['secondary_calendar', '-'],

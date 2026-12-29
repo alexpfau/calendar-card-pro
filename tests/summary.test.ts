@@ -803,6 +803,15 @@ describe('a Summary’s days', () => {
       expect(await over({ ...SIZED, toolbar })).toEqual(NEXT);
     });
 
+    it('name it where another line sets the height, which a name more doesn’t change', async () => {
+      expect(await over({ height: '520px' })).toEqual(BOTH);
+      expect(await over({ card_height: undefined, height: '520px' })).toEqual(BOTH);
+      const compact = { compact_card_height: '580px', compact_days_to_show: 6 };
+      expect(await over(compact)).toEqual(BOTH);
+      // With a cap it is as tall as its days still.
+      expect(await over({ card_max_height: '900px' })).toEqual(NEXT);
+    });
+
     it('do so with a cap alone, on a phone as on a wide screen', async () => {
       const cap = { card_height: undefined, card_max_height: '900px' };
       expect(await over(cap)).toEqual(NEXT);
@@ -923,7 +932,7 @@ describe('a Summary’s days', () => {
     const bare = await mount(card(ruled), NEW_YEAR);
     expect(labels(bare)).toEqual([]);
     expect(all(bare, '.month-separator')).toHaveLength(1);
-    // A name takes the color of its rule, as in List, unless it has one.
+    // The rule's color is not the name's, which has one of its own.
     const lineColors = (drawn: Card) => [
       all(drawn, '.month-separator')[0].style.getPropertyValue('--separator-border-color'),
       all(drawn, '.month-separator-label')[0].style.color,
@@ -932,7 +941,7 @@ describe('a Summary’s days', () => {
       card({ month_separator_width: '1px', month_separator_color: 'red' }),
       NEW_YEAR,
     );
-    expect(lineColors(red)).toEqual(['red', 'red']);
+    expect(lineColors(red)).toEqual(['red', 'var(--secondary-text-color)']);
     const label = {
       month_separator_width: '1px',
       month_separator_color: 'red',

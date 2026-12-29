@@ -40,6 +40,12 @@ const runsAtFullSize = (line, { oracle }) =>
   (line !== undefined &&
     oracle.read({ [DAY_TAP]: line }).full.card[DAY_TAP]?.action !== 'add-event');
 
+/** Whether a width is none, as the card judges it (`src/config/view.ts`); `tests/v7-oracle.test.ts` compares the two. */
+export function isZeroLength(value) {
+  const match = /^([-+]?(?:\d*\.)?\d+)[a-z%]*$/i.exec(String(value).trim());
+  return match !== null && Number.parseFloat(match[1]) === 0;
+}
+
 export const CHANGED_DEFAULTS = {
   2: {
     title: 'Year is offered where the author wrote no list of layouts',
@@ -117,18 +123,23 @@ export const CHANGED_DEFAULTS = {
         surfaces.some((block) => [block?.list, block].some((lines) => has(lines, key)));
       // Whoever said anything about the rule between two months, or the name on it, keeps what he has.
       if (option === LABEL) return says(LABEL) || says(WIDTH) ? undefined : true;
-      if (layout !== 'list') return undefined;
-      // The line is the name's: a card without the name has none, and one its author wrote stays.
-      const was = context.was[where].options.list;
-      const isNamed = says(LABEL) ? was[LABEL] === true : !says(WIDTH);
+      if (layout !== 'list' || ![WIDTH, COLOR, NAME].includes(option)) return undefined;
       // `null` is no line of anybody's.
-      const wrote = (key) => says(key) && was[key] != null;
-      const isRuled = wrote(WIDTH) && !/^0+(\.0+)?[a-z%]*$/.test(String(was[WIDTH]));
-      if (!isNamed || isRuled) return undefined;
-      if (option === WIDTH) return wrote(WIDTH) ? undefined : '1px';
-      if (wrote(COLOR)) return undefined;
-      if (option === COLOR) return wrote(WIDTH) ? undefined : 'var(--divider-color)';
-      return option === NAME && !wrote(NAME) ? 'var(--secondary-text-color)' : undefined;
+      const was = context.was[where].options.list;
+      if (says(option) && was[option] != null) return undefined;
+      // A line somebody wrote keeps v7's colors, its own the name's too, at full size as well where
+      // that takes the line away.
+      const ruled = [context.was[where], context.was.card]
+        .map((surface) => surface.options.list)
+        .find((options) => says(WIDTH) && options[WIDTH] != null && !isZeroLength(options[WIDTH]));
+      if (ruled && (option !== NAME || ruled[LABEL] === true)) {
+        // An empty color drew the text's.
+        const color = ruled[COLOR] ?? 'var(--primary-text-color)';
+        return option === NAME || (option === COLOR && was[COLOR] == null) ? color : undefined;
+      }
+      const isNamed = says(LABEL) ? was[LABEL] === true : !says(WIDTH);
+      if (option === WIDTH) return isNamed ? '1px' : undefined;
+      return option === COLOR ? 'var(--divider-color)' : 'var(--secondary-text-color)';
     },
   },
   E2: {
