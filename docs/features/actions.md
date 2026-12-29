@@ -40,7 +40,7 @@ day_tap_action:
   found no room.
 - **In Year** a press always opens the day, whatever `day_tap_action` says, but for `day-panel`.
 - **The week over the day** shows its seven dates, with a mark for each event and to-do. A press on one opens that day in this one's
-  place, and a swipe across the dates turns a week. In lanes the dates stand on a gray strip of their own, over the names.
+  place, and a swipe across the dates turns a week, which slides in with its day. In lanes the dates stand on a gray strip of their own, over the names.
 - **In the day,** ‹ and ›, or a swipe, turn a day at a time, and the day's name picks another date. **Lanes** give each
   [profile](/features/lanes) a place where two or more fit.
 - **The way back** is the button before ‹, named after where it leads: "← March" to Month, "← 2027" to Year, "← Grid" or
