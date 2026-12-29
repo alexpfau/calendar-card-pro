@@ -230,7 +230,17 @@ describe('the week over Grid’s own day', () => {
       start_date: '2026-03-20',
       toolbar: { show: true, navigation: true, view_switcher: false },
     });
-    card.element.hass = { ...card.element.hass, callApi: () => new Promise(() => {}) };
+    const { callApi } = card.element.hass;
+    // The day's own answer comes, and its week's never does.
+    const daysOf = (path: string) => {
+      const span = new URLSearchParams(path.split('?')[1]);
+      return (Date.parse(span.get('end')!) - Date.parse(span.get('start')!)) / 86_400_000;
+    };
+    card.element.hass = {
+      ...card.element.hass,
+      callApi: (method: string, path: string) =>
+        daysOf(path) > 2 ? new Promise(() => {}) : callApi(method, path),
+    };
     await turn(card);
     await turn(card);
     await turn(card);

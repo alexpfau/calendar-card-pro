@@ -153,6 +153,7 @@ src/
 │   ├── day-panel.ts              # The day panel a month's "+N more" opens: List's rows
 │   ├── opened-day.ts             # A day opened inside the card: Grid laid over the view behind it
 │   ├── week-row.ts               # The week over a single day
+│   ├── week-slide.ts             # That week turning with its day
 │   ├── day-marks.ts              # What a day holds as a capsule of colors, in Month and that week
 │   ├── opened-month.ts           # A month opened out of Year: a visit, with the year behind it
 │   ├── gap-motion.ts             # A month opening around a day like a gap, and closing again

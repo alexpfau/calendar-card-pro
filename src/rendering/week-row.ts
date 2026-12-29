@@ -96,8 +96,19 @@ export class WeekRowController {
     return !this._low;
   }
 
-  private _weekOf(day: Date): Date {
+  /** The first day of a day's week. */
+  weekOf(day: Date): Date {
     return monthRowsStart(day, this._host.cardFirstWeekday());
+  }
+
+  /** Whether two days are of one week. */
+  sameWeek(one: Date, other: Date): boolean {
+    return this.weekOf(one).getTime() === this.weekOf(other).getTime();
+  }
+
+  /** Whether a day can be shown here. */
+  offers(day: Date): boolean {
+    return this._host.offers(day);
   }
 
   /** Whether the card holds the events of every day of a week by itself. */
@@ -127,7 +138,7 @@ export class WeekRowController {
     const language = host.effectiveLanguage();
     const hass = host.hass();
     const config = host.marksConfig();
-    const start = this._weekOf(day);
+    const start = this.weekOf(day);
     const week = this._week?.key === this._keyOf(start) ? this._week : null;
     const listed = (events: Types.CalendarEventData[]) =>
       MonthDay.monthDayLists(events, config, start, 7, language, hass);
@@ -258,7 +269,7 @@ export class WeekRowController {
       return;
     }
     this._fit();
-    if (!this._low) this._load(this._weekOf(day));
+    if (!this._low) this._load(this.weekOf(day));
   }
 
   /** Hears the size of the days change on its own, as a panel's or a height the page's styles set does. */

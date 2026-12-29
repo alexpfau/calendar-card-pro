@@ -871,7 +871,7 @@ state on the card and nowhere else.
 - **The week over it** (`week-row.ts`) stands over an opened day and over Grid's own where it is set to one, the days of
   which can be turned (`_weekDay`). Over lanes, whose heads its dates would read as, it is one gray tray with steps of its
   own (`.over-lanes`). It is a part of its own, drawn
-  before `.content-container` after each update (`_drawWeek`): outside the area that scrolls and moves, so it stays while
+  before `.content-container` after each update (`_drawWeek`): outside the area that scrolls, so it stays while
   days turn under it, and a card that never shows one keeps its nodes. Its marks are Month's (`day-marks.ts`), from Month's
   configuration. Grid's own day (`_gridDay`) is named in the heading as an opened one is, so it draws no date of its own, whether
   or not the week has room, and what a date's header says besides is drawn where that was (`_datedByHeading`). Its dates are buttons, so a press there is theirs, as a link's in a row is, and arms the card for a swipe
@@ -881,6 +881,9 @@ state on the card and nowhere else.
   loaded says each day it holds. The other days of the week, as where Month is not offered, are asked for by themselves,
   nothing waits for them, and one that holds nothing says so only where every calendar answered. A calendar that did not
   answer the card for a day is drawn as it answered the week. At another width the row is drawn once to be measured.
+  Where another day is of another week, the row turns with it (`week-slide.ts`): it goes along under a finger, springs back
+  and comes in from the same side, all as a second part of the one motion `SwipeController` owns, so whatever ends that ends
+  both. Until that day has loaded it keeps the week drawn, as the days do. Within a week only its mark moves.
 - **The step.** A day grows out of the date pressed, and the view behind settles back around it, over
   `TIMING.STEP` (`utils/switch-motion.ts` › `step`), as full size grows out of what opened it. A month
   opened out of Year has the same step, out of its name and around it. Every way
