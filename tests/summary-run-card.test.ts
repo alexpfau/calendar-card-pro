@@ -141,6 +141,12 @@ async function settle(card: Card, ms = 0): Promise<void> {
   await settle(card);
 }
 
+/** Waits for something the card comes to by itself, however long this machine takes over it. */
+async function until(card: Card, isSo: () => boolean): Promise<void> {
+  const end = performance.now() + 10_000;
+  while (!isSo() && performance.now() < end) await settle(card, 5);
+}
+
 /** Lines of a card's own over the test's. */
 type More = { readonly agenda?: object } & Readonly<Record<string, unknown>>;
 
@@ -929,22 +935,30 @@ describe('what changes around the reader', () => {
 
   it('has a screen reader read the rule over the day it opened on only while it is in view', async () => {
     vi.setSystemTime(new Date(2026, 6, 1, 6, 0));
-    const card = await mount();
-    await settle(card, 50);
-    const rule = () => root(card).querySelector('.month-separator')!;
-    const isRead = () => rule().getAttribute('aria-hidden') === null;
+    const card = await mount({}, undefined, false);
+    // The days before are asked for as somebody comes, which the card hears once it has days.
+    await until(card, () => parts(card).length > 0);
+    await come(card);
+    // Outside the days, which is this one alone: August's stands in its day.
+    const rule = () => root(card).querySelector('.days-run > .month-separator');
+    const isRead = () => rule()?.getAttribute('aria-hidden') === null;
+    await until(card, () => rule() !== null);
     // Over the day at the top.
     expect(isRead()).toBe(false);
-    await scroll(card, -80);
-    expect(isRead()).toBe(true);
+    /** Scrolls until that is another, which it is only once the days have come to rest. */
+    const turns = async (by: number) => {
+      const was = isRead();
+      await scroll(card, by, false);
+      await until(card, () => isRead() !== was);
+      return isRead();
+    };
+    expect(await turns(-80)).toBe(true);
     // As far up as the area is tall, and more: under the last day in view.
-    await scroll(card, -size.area - size.day);
+    expect(await turns(-size.area - size.day)).toBe(false);
     expect(Object.keys(inView(card))).not.toContain('2026-07-01');
-    expect(isRead()).toBe(false);
-    await scroll(card, 200 + size.day);
-    expect(isRead()).toBe(true);
-    await scroll(card, 600);
-    expect(isRead()).toBe(false);
+    expect(await turns(200 + size.day)).toBe(true);
+    expect(await turns(600)).toBe(false);
+    expect(rule()).not.toBeNull();
   });
 
   it('names the same month of another year where nothing lies between', async () => {
