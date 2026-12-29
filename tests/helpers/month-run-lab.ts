@@ -27,6 +27,7 @@ export interface CardUnderTest extends HTMLElement {
     readonly pageRequested: string | null;
     readonly dateInView: () => Date | null;
     goToPage(page: null): void;
+    goToDay(day: Date): void;
   };
   readonly _drawnRange: { readonly start: Date };
   _newEventDate(): Date;

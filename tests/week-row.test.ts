@@ -533,7 +533,7 @@ describe('the way back out of Month', () => {
     expect(card.heading()).toBe('March 2026');
   });
 
-  it.each([
+  describe.each([
     ['a day list', { mode: 'day_list' }, 900],
     ['a day list on a phone', { mode: 'day_list' }, 390],
     ['weeks', { mode: 'weeks' }, 900],
@@ -541,39 +541,37 @@ describe('the way back out of Month', () => {
     ['three weeks headed by the next month', { mode: 'weeks', weeks: { count: 3 } }, 900],
     ['a single week', { mode: 'weeks', weeks: { count: 1 } }, 900],
     ['the whole month', { mode: 'full_month' }, 900],
-  ])('says the month in the heading it leads to, out of %s', async (_name, month, width) => {
-    const start_date = '2026-12-28';
-    const card = await cardWithDays({ config_version: 8, view: 'month', start_date, month }, width);
-    const day = card.element._day;
-    const opened = new Date(2026, 11, 29);
-    const home = '.date-navigation-segment:nth-child(2)';
-    const turns: Array<[string, () => unknown]> = [
-      ['not turned', () => undefined],
-      ['into the next month', () => day.slideToDay(new Date(2027, 0, 5))],
-      ['far off', () => day.slideToDay(new Date(2027, 2, 30))],
-      ['a week by a swipe', () => day.turnDay(1, 7)],
-      ['far off and home', () => card.click(home)],
-      ['far off and back', () => day.slideToDay(opened)],
+  ])('says the month in the heading it leads to, out of %s', (_name, month, width) => {
+    const [opened, near, far] = [
+      new Date(2026, 11, 29),
+      new Date(2027, 0, 5),
+      new Date(2027, 2, 30),
     ];
-    const said: string[][] = [];
-    for (const [how, turnTo] of turns) {
+    it.each<[string, Array<Date | 'home' | 'week'>]>([
+      ['as it was opened', []],
+      ['turned into the next month', [near]],
+      ['turned far off', [far]],
+      ['turned a week by a swipe', ['week']],
+      ['turned far off and home', [far, 'home']],
+      ['turned far off and back', [far, opened]],
+    ])('%s', async (_how, turns) => {
+      const start_date = '2026-12-28';
+      const config = { config_version: 8, view: 'month', start_date, month };
+      const card = await cardWithDays(config, width);
+      const day = card.element._day;
       day.openDay(opened, true);
       await card.settle();
-      if (how.startsWith('far off and')) {
-        day.slideToDay(new Date(2027, 2, 30));
+      for (const to of turns) {
+        if (to === 'home') await card.click('.date-navigation-segment:nth-child(2)');
+        else if (to === 'week') day.turnDay(1, 7);
+        else day.slideToDay(to);
         await card.settle();
       }
-      await turnTo();
-      await card.settle();
-      const says = card.root.querySelector('.day-way-back')!.getAttribute('aria-label')!;
+      const says = card.root.querySelector('.day-way-back')!.getAttribute('aria-label');
       await card.click('.day-way-back');
       // Said in full, whichever form is drawn.
-      const headed = card.heading()!.match(/([A-Z][a-z]+) \d{4}$/)?.[1];
-      said.push([how, says, `Back, ${headed}`]);
-      card.element._pages.goToPage(null);
-      await card.settle();
-    }
-    expect(said.map(([how, says]) => [how, says])).toEqual(said.map(([how, , to]) => [how, to]));
+      expect(says).toBe(`Back, ${card.heading()!.match(/([A-Z][a-z]+) \d{4}$/)?.[1]}`);
+    });
   });
 
   it('names the year out of Year, and the next one once the day is in it', async () => {

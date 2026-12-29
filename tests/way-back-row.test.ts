@@ -260,12 +260,12 @@ describe('the way back from an opened day', () => {
       const style = styleOf(element);
       const drawn: Record<string, string> = { fontWeight: '500', fontSize: '14px', font: '' };
       return new Proxy(style, {
-        get: (from, key) =>
-          element.matches('.day-way-back > span') && String(key) in drawn
-            ? drawn[String(key)]
-            : typeof from[key as never] === 'function'
-              ? (from[key as never] as () => unknown).bind(from)
-              : from[key as never],
+        get: (from, key) => {
+          if (element.matches('.day-way-back > span') && String(key) in drawn)
+            return drawn[String(key)];
+          const held: unknown = Reflect.get(from, key);
+          return typeof held === 'function' ? held.bind(from) : held;
+        },
       });
     });
     const card = await open(TWO);
