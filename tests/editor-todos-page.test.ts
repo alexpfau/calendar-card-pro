@@ -620,7 +620,7 @@ describe('Card & Header on a card with lists', () => {
       ...editor.shadowRoot!.querySelectorAll('.page-group[data-heading="heading_toolbar"] p.hint'),
     ].map((each) => each.textContent?.trim());
     expect(hint).toContain(
-      'Pressed controls show in the toolbar. Search needs Date Navigation. Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while Layout Switcher is, unless you press it. Sidebar Button shows or hides the to-do sidebar and the To-do view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
+      'Pressed controls show in the toolbar. Search needs Date Navigation. Mode Button lets viewers change the mode, the number of days or weeks, and lanes. It comes and goes with Layout Switcher, unless you press it. Sidebar Button shows or hides the to-do sidebar and the To-do view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
     );
     // Calendar Filter's forms say it hides lists too.
     expect(
@@ -630,7 +630,7 @@ describe('Card & Header on a card with lists', () => {
         ),
       ].map((each) => each.textContent?.trim()),
     ).toEqual([
-      'Hides calendars on this device. Chips fall back to the menu where they do not fit. Shown where there are two or more calendars or lists to hide, as chips from two profiles on.',
+      'Hides calendars on this device, once there are two or more. Chips need two profiles, and become the menu where they don’t fit.',
       'Also hides to-do lists, in the To-do view too, where the filter is always a menu.',
     ]);
 
@@ -1060,7 +1060,7 @@ describe('the card opened full size, and a card with lists alone (backlog item 6
     const group = editor.shadowRoot!.querySelector('.page-group[data-heading="heading_toolbar"]')!;
     const hints = [...group.querySelectorAll('p.hint')].map((each) => each.textContent?.trim());
     expect(hints).toContain(
-      'Pressed controls show in the toolbar. Search needs Date Navigation. Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while Layout Switcher is, unless you press it. Sidebar Button shows or hides the to-do sidebar and the To-do view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
+      'Pressed controls show in the toolbar. Search needs Date Navigation. Mode Button lets viewers change the mode, the number of days or weeks, and lanes. It comes and goes with Layout Switcher, unless you press it. Sidebar Button shows or hides the to-do sidebar and the To-do view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
     );
     expect(hints).toContain(
       'Also hides to-do lists, in the To-do view too, where the filter is always a menu.',

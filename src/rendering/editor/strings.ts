@@ -106,7 +106,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'What the card opens in. A narrow card opens in the same, unless Narrow Cards says otherwise.',
   'heading.narrow_cards': 'Narrow Cards',
   'heading.narrow_cards.helper':
-    'What the card opens in where it is narrow, as on a phone or in a narrow dashboard column. It is decided once, as the card loads: turning the device or resizing the window changes nothing. A layout someone picked on their device goes before it, until they reset the card.',
+    'What a narrow card opens in, as on a phone. Decided once, as it loads. A layout picked on the device goes first.',
   'heading.switching': 'Layout Switcher',
   'heading.switching.toolbar': 'Whether the switcher is drawn:',
   'heading.full_size_more.helper':
@@ -778,7 +778,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     '{names} go by the same name here, “{word}”, so each also shows the others’ events. Give each the name the titles tell them apart by.',
   'quick_setup.only_named': 'Each Shows Only What Names Them',
   'quick_setup.only_named.helper':
-    'On, each shows only the events with their name in the title, and an event that names nobody is not shown. Off, every event is drawn once for each of them.',
+    'Each shows only events with their name in the title, and one that names nobody isn’t shown. Off, everyone shows every event.',
   // What a step still needs, right above Next.
   'quick_setup.story_needed': 'Choose an example to go on.',
   'quick_setup.people.needed': 'Add someone with a calendar to go on.',
@@ -991,7 +991,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // choice says so.
   height_mode: 'Card Height',
   'height_mode.helper':
-    'Automatic: 10 rows (632px), on a phone as tall as its days. A card that opens in Month has Month’s own height, one in a panel view fills the screen, and one that stops after its days is as tall as they are.',
+    'Automatic is the same height in every layout, and on a phone as tall as its days.',
   'height_mode.option.default.label': 'Automatic',
   'height_mode.option.auto.label': 'Fit content',
   'height_mode.option.fixed.label': 'Fixed height',
@@ -1496,8 +1496,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'entry.showing': 'Showing {name}.',
   'entry.calendar': 'Calendar',
   'entry.calendar.helper':
-    'Picking another keeps this entry’s settings. A calendar already private or filtered on this ' +
-    'card stays so: any filters it has replace this entry’s.',
+    'Picking another keeps these settings. One that is already private on this card stays private, and one with filters keeps its own.',
   'entry.duplicate_warning':
     'Both entries show the same events until one sets Event Type or a word list, so each ' +
     'event shows twice for now.',
@@ -1866,14 +1865,14 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'entity.day_tint.aliases':
     'day tint, school holidays, school breaks, public holidays, vacation, background color, highlight days',
   'entity.day_tint.helper':
-    'In Month and Year, its all-day events shade the days they cover instead of taking a line in each. Meant for school breaks and public holidays.',
+    'In Month and Year, its all-day events shade their days instead of taking a line. For school breaks and public holidays.',
 
   // Last under Name & Look. The word is the one the card draws on the events (`private` in the
   // card's translations), so the switch and what it does read the same.
   'entity.private': 'Private',
   'entity.private.aliases': 'privacy, hide titles, hide details, confidential, busy, show as busy',
   'entity.private.helper':
-    'Everyone sees Private in place of its events’ titles, locations and descriptions, you too, in their details as well, and nobody can change or delete them here. To see your own titles, put the calendar in two profiles and choose Who Sees It on each: one for you without Private, one for the others with it.',
+    'Everyone, you too, sees only “Private” for its events and can’t change them here. To hide them only from others, use two profiles.',
 
   'entity.event_type': 'Event Type',
   'entity.event_type.option.inherit.label': 'Follow the card',
@@ -1976,7 +1975,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_grid.lanes_switch': 'Viewers Can Turn Lanes On & Off',
   'time_grid.lanes_switch.aliases': 'lanes on and off, lanes switch, lock lanes, toggle lanes',
   'time_grid.lanes_switch.helper':
-    'In every layout, viewers can turn lanes on and off and choose who has one, in the menu beside the date, once the card has two lanes. Off, each layout keeps what its Calendar Lanes says.',
+    'In every layout, the menu beside the date turns lanes on and off and lets viewers pick who has one. Off, only Calendar Lanes decides.',
   'time_grid.min_day_width': 'Minimum Day Width',
   'time_grid.min_day_width.helper': 'The default, 100px, fits three days at 383px.',
   'time_grid.min_days_to_show': 'Down To',
@@ -2042,7 +2041,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Options one of Agenda's modes has to itself, labeled under `list` (`schemas/common.ts` › `blockScope`).
   'list.column_width': 'Column Width',
   'list.column_width.helper':
-    'Every column is this wide on any card; a wider card shows more of them. Unset, it is 260px, and more with larger text. Any CSS length works, but not a percentage.',
+    'Columns keep this width, and a wider card shows more of them. Any CSS length but a percentage.',
   'list.column_width.aliases':
     'list in columns, two columns, multiple columns, wide card, tablet, newspaper',
   // --- The month's own block --------------------------------------------------
@@ -2096,21 +2095,21 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'month.start.aliases':
     'next weeks, coming weeks, upcoming weeks, rolling weeks, current week, this week, weeks ahead, four weeks, first week, compact month, mini month, agenda beside month',
   'month.start.helper':
-    'Weeks starts at the start date’s week, or today’s, and pages by them. Day List is a small month beside a list of its days, or above it on a narrow card.',
+    'Weeks starts with this week, or the week of Start Date. Day List is a small month beside a list of its days, or above it on a narrow card.',
   'month.start.option.month.label': 'Full Month',
   'month.start.option.week.label': 'Weeks',
   'month.start.option.day_list.label': 'Day List',
   'month.modes': 'Viewers Can Pick',
   'month.modes.aliases': 'mode menu, mode button, allowed modes, lock the mode',
   'month.modes.helper':
-    'What the button beside the date offers. With only Full Month or only Day List, that button goes. With only Weeks, it still sets how many weeks show.',
+    'What the button beside the date offers. With only Weeks, it still sets how many. With only Full Month or Day List, there is no button.',
   'month.modes.narrow': 'A narrow card opens in {mode}, so viewers can always pick it there.',
   'month.weeks': 'Weeks Shown',
   'month.weeks.helper': 'In Weeks. Fewer weeks make each one taller; the card keeps its height.',
   // `scroll` in Month's words, which has a height of its own and no Days To Show.
   'month.scroll': 'After These Days',
   'month.scroll.helper':
-    'Where the card is tall enough, Weeks scroll on through the coming weeks and the Day List through every day. Stop there turns Weeks page by page and shows one day at a time. Full Month always turns month by month. On a phone the Day List shows one day at a time, except at full size and in a panel view it fills.',
+    'Weeks scroll on week after week, the Day List day after day. Stop there turns Weeks by the page and shows one day at a time.',
   'month.scroll.aliases':
     'scroll through dates, day list under the month, endless, reading on, fold the month',
 
@@ -2122,7 +2121,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // What comes after them, right under it.
   scroll: 'After These Days',
   'scroll.helper':
-    'A card with a height fills it with days and, with few exceptions, scrolls on. A height is the 10 rows a card has by itself anywhere but on a phone, a fixed Card Height, rows set on the dashboard or full size, and Column List always has one. Without a height, the card is as tall as its Days To Show. Stop there: it ends with them, and the arrows turn to the next. On a phone, a list goes on only until the card is full, never ending before those days, and then the page scrolls.',
+    'Scroll on: later days keep coming, past Days To Show. Stop there: only those days show, and the arrows turn to the next ones.',
   'scroll.aliases':
     'scroll through dates, summary scroll, endless days, infinite scroll, fill the card, empty space, only these days, only today, list in columns',
   'scroll.option.auto.label': 'Scroll on, where the card has a height',
@@ -2320,7 +2319,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Its value while it is not set, in search and Stored Settings.
   'toolbar.mode_button.follows': 'As Layout Switcher',
   'toolbar.mode_button.helper':
-    'Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while Layout Switcher is, unless you press it.',
+    'Mode Button lets viewers change the mode, the number of days or weeks, and lanes. It comes and goes with Layout Switcher, unless you press it.',
   // Which layouts the switcher offers, a checkbox each, under the controls while Layout Switcher is
   // pressed.
   'toolbar.view_switcher_layouts': 'Layouts in Switcher',
@@ -2340,7 +2339,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'toolbar.add_event.todos': 'Add Button',
   'toolbar.legend': 'Calendar Filter',
   'toolbar.legend.helper':
-    'Hides calendars on this device. Chips fall back to the menu where they do not fit. Shown where there are two or more calendars or lists to hide, as chips from two profiles on.',
+    'Hides calendars on this device, once there are two or more. Chips need two profiles, and become the menu where they don’t fit.',
   // A second line under Calendar Filter's forms on a card with to-do lists.
   'toolbar.legend.helper_todos':
     'Also hides to-do lists, in the To-do view too, where the filter is always a menu.',
@@ -2375,7 +2374,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'narrow.view.option.same.label': 'Same as Wide Cards',
   'narrow.mode': 'Mode on Narrow Cards',
   'narrow.mode.helper':
-    'In Grid, Day shows one day and Several Days as many as fit. A narrow Month shows the chosen day’s list under its weeks. Year’s Planner scrolls sideways on a narrow card, which shows Dates unless you pick Planner here.',
+    'Several Days shows as many as fit. Year’s Planner scrolls sideways, so a narrow card opens in Dates unless you pick Planner here.',
   'narrow.mode.option.same.label': 'Same as the Layout',
   'narrow.mode.option.list.label': 'List',
   'narrow.mode.option.column_list.label': 'Column List',
@@ -2413,7 +2412,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'year.start': 'Opens In',
   'year.start.aliases': 'planner, wall planner, list of dates',
   'year.start.helper':
-    'Planner has a row per month and a column per date, and scrolls sideways where not all of them fit. A narrow card opens in Dates, and Planner can be picked there. Month Columns has months side by side. Dates lists the year’s events.',
+    'Planner has a row per month, Month Columns a column, Dates a list of events. A narrow card opens in Dates instead of Planner.',
   'year.start.option.planner.label': 'Planner',
   'year.start.option.month_columns.label': 'Month Columns',
   'year.start.option.dates.label': 'Dates',
@@ -2426,7 +2425,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'year.scrolling.aliases':
     'scroll through months, vertical scroll, endless, all twelve months, whole year',
   'year.scrolling.helper':
-    'The months go on up and down inside the card, in rows that read well. Stop there shows one year at a time, all twelve months in the card’s height, for a wall that should show the year at a glance.',
+    'Scroll on: months in rows easy to read, and more as you scroll. Stop there: all twelve at once, in the card’s height.',
   'year.scrolling.option.auto.label': 'Scroll on',
   'year.scrolling.option.off.label': 'Stop there, one year at a time',
   'year.months': 'Months Side by Side',
@@ -2449,7 +2448,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'year.start_month': 'First Month',
   'year.start_month.aliases': 'school year, fiscal year, January',
   'year.start_month.helper':
-    'With a month of its own, the year shown is the one that holds today. Fewer than twelve months side by side stay inside it, with this month in view.',
+    'Pick a month for a year that always starts there, such as a school year. The card shows the one that holds today.',
   'year.start_month.option.current.label': 'This Month',
   'year.start_month.option.january.label': 'January',
   'year.start_month.option.2.label': 'February',
@@ -2465,7 +2464,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'year.start_month.option.12.label': 'December',
   'year.max_rows': 'Trips Stacked per Month',
   'year.max_rows.helper':
-    'Trips at the same time stack in rows in Planner and stand side by side in Month Columns. Past this, “+3 more” counts the rest. Narrow months show two.',
+    'Trips at the same time: stacked in Planner, side by side in Month Columns. The rest is counted, as in “+3 more”.',
   'year.max_rows.option.2.label': 'Up to 2',
   'year.max_rows.option.3.label': 'Up to 3',
   'year.max_rows.option.4.label': 'Up to 4',
@@ -2546,7 +2545,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'heading.todos_changing': 'Changing To-dos',
   'todos.sidebar': 'Sidebar',
   'todos.sidebar.helper':
-    'Beside the calendar, and as the To-do view’s list rail, where the card is wide enough. Automatic opens it, except on Month cards under about 1,000 px and beside Day Cards or Grid where they would drop below three days; choose Open to show it there too. It starts this way with or without a toolbar; the toolbar’s sidebar button lets each viewer change it, and their device remembers.',
+    'How it starts. Automatic opens it where the calendar keeps enough room. Each device remembers what its viewer changes.',
   'todos.sidebar.option.auto.label': 'Automatic',
   'todos.sidebar.option.open.label': 'Open',
   'todos.sidebar.option.closed.label': 'Closed',
@@ -2571,7 +2570,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Automatic scales the sidebar from 256 to 320 pixels. Enter a width to set the card’s default. Resizing on the dashboard applies only in that browser.',
   'todos.view_in': 'Offered On',
   'todos.view_in.helper':
-    'Full Size Only keeps the To-do view, and To-do in the switcher, for the card opened full size. The card itself then shows its to-dos on its days and in the sidebar.',
+    'With Full Size Only, the To-do view opens only at full size. The card still shows to-dos on its days and in the sidebar.',
   'todos.view_in.option.card.label': 'Card & Full Size',
   'todos.view_in.option.full_size.label': 'Full Size Only',
   'todos.view_in.aliases': 'small card, compact card, overlay, to-dos entry',
@@ -2983,7 +2982,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'card_action.option.day-panel.label': 'Open Day Panel',
   day_tap_action: 'Day Tap Action',
   'day_tap_action.helper':
-    'Open Day shows the tapped day by the hour, inside the card. Add Event opens a new event when you tap an empty spot of a day; its date still opens the day. In Grid you can also hold and drag to draw one. Home Assistant\u2019s own actions can use the tapped day\u2019s date and time.',
+    'Open Day shows the tapped day by the hour. Add Event starts one where you tap, and the date still opens the day.',
   // Home Assistant's action editor, as for the card's two. `details` is the one action only an
   // event takes, labeled as the dropdown's other card actions are; "Show Event Details" is the
   // wording the event's own two-choice dropdown carried before, in every language.

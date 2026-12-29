@@ -38,6 +38,9 @@ export const PAGE_DOCS: Readonly<Record<DocsPage, string>> = {
 /** The settings whose help leaves its exceptions to the site, by field, as a path and anchor there. */
 export const SETTING_DOCS: Readonly<Record<string, string>> = {
   'layout:scroll': '/features/layout-appearance#scrolling-on',
+  'layout:height_mode': '/features/layout-appearance#without-a-height',
+  'card:todos.sidebar': '/features/todos#the-sidebar',
+  'calendar:private': '/features/core-settings#private-for-everyone-but-you',
 };
 
 /**

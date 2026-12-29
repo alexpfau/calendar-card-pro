@@ -11502,7 +11502,7 @@ export class CalendarCardProEditor extends LitElement {
   /**
    * Under After These Days, that a List or a Summary without a height ends with them: on its own page,
    * and on Agenda's and Layout Defaults' of a card that opens in it. A card nobody gave one has the one
-   * it has by itself (`utils/default-height.ts`), but on a phone, which the setting's help speaks of.
+   * it has by itself (`utils/default-height.ts`), but on a phone, which the site speaks of.
    *
    * @param ctx - Schema context
    * @returns The line, or nothing

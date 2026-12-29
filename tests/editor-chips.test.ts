@@ -502,7 +502,7 @@ describe('the toolbar on Card & Header', () => {
     ]);
     const heading = editor.shadowRoot!.querySelector('[data-heading="heading_toolbar"]')!;
     expect(heading.textContent).toContain(
-      'Pressed controls show in the toolbar. Search needs Date Navigation. Mode Button, beside the date,',
+      'Pressed controls show in the toolbar. Search needs Date Navigation. Mode Button lets viewers change the mode,',
     );
 
     chips(editor, 'Controls')[4].click();
