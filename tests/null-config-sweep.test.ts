@@ -171,9 +171,9 @@ describe('null-valued config options', () => {
     // through — and asserts the harness sees it.
     //
     // Measured denominators at the time of writing: 93 keys total, 19 of them altered by
-    // the length coercion, of which 3 (the widths of the day's, the
-    // week's and the month's line) crash the list render without it. The first two are exactly the
-    // originally-reported defect, so this control reproduces the real bug rather than a synthetic one.
+    // the length coercion, of which 2 (the widths of the day's and the week's line) crash the list
+    // render without it. They are exactly the originally-reported defect, so this control reproduces
+    // the real bug rather than a synthetic one. The month's is read where one begins, and none does here.
     //
     // A null that becomes `undefined` is altered too: `day_separator_width` ships unset, so the
     // coercion turns a blank value into that rather than into a length, and reading both as null
@@ -207,11 +207,7 @@ describe('null-valued config options', () => {
       }
     });
 
-    expect(crashed).toEqual([
-      'day_separator_width',
-      'week_separator_width',
-      'month_separator_width',
-    ]);
+    expect(crashed).toEqual(['day_separator_width', 'week_separator_width']);
   });
 
   it('detects a crash in the column renderer too (positive control, second path)', () => {

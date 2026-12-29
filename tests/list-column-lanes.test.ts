@@ -563,9 +563,12 @@ describe('a list drawing lanes, its weeks numbered', () => {
     expect($$(none.card, '.week-number')).toHaveLength(0);
   });
 
-  it('still names the first month over the first day, the number beside the lanes', async () => {
+  it('still names a first month other than today’s over the first day, the number beside the lanes', async () => {
+    vi.setSystemTime(new Date('2026-05-31T10:00:00.000Z'));
     const { card } = await mount({
       ...WEEKS,
+      start_date: '2026-06-17',
+      show_month: false,
       month_separator_width: '2px',
       month_separator_label: true,
       toolbar: { show: false },

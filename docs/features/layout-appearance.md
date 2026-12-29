@@ -250,15 +250,15 @@ It helps most in a calendar with few events, where a week without any is missing
 
 ### Naming the Month on Its Rule
 
-A List and its columns name each month over its first day, "Jan 2027" in gray with a thin line beside it. So does a
-[Summary](/features/summary-view#where-a-month-begins). The toolbar names the first month; without a toolbar the first day
-says it only where the dates don't. A List or Column List as tall as its days, `card_height: auto`, doesn't name the
-month over its first day.
+A List and its columns name each month where it begins, "Jan 2027" in gray with a thin line beside it. So does a
+[Summary](/features/summary-view#where-a-month-begins). The first day shown has no name over it, as its month is the
+current one. Where it isn't, as with a `start_date` in March, the name stands there too, unless the toolbar or the dates
+say it.
 
 - **`month_separator_width`** and **`month_separator_color`** change the line, each on its own. A width of `0px` leaves
   the name alone.
-- **A width of your own** has the month named over the first day as well, whatever the card's height, unless a toolbar
-  names it. Where a week with a line begins on the same day, your month line is the one drawn.
+- **Where a week with a line begins on the same day**, the week's line stands beside the name, unless you write a width
+  for the month's.
 - **`show_month: false`** takes the month out of every date, as the name says it.
 
 `agenda → month_separator_label: false` turns the name off, and with it the line, unless you write its width.
