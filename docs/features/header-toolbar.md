@@ -181,7 +181,7 @@ narrow:
 | `narrow → below` | number | `600`            | A card is narrow below this width, in pixels                                          |
 
 - **The card's width counts,** not the screen's, once as it loads. Turning the phone changes nothing.
-- **What somebody picked on their device** goes first.
+- **What somebody picked on their device** goes first, until they [reset the card](#resetting-the-card).
 - **Full size** opens in what [`overlay`](/features/actions#opening-the-card-full-size) says, on a phone too.
 
 In the visual editor it is **Narrow Cards**, on [Start & Layout Switcher](/features/editor#where-the-card-opens).

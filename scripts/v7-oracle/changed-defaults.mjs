@@ -102,6 +102,20 @@ export const CHANGED_DEFAULTS = {
       return layout === context.was.full.back ? 1 : context.was.card.options[layout][option];
     },
   },
+  1036: {
+    title: 'A month’s name stands over its first day in Agenda where nobody wrote anything for it',
+    expects({ where, what, option }, context) {
+      const LABEL = 'month_separator_label';
+      const WIDTH = 'month_separator_width';
+      if (what !== 'option' || option !== LABEL) return undefined;
+      const { overlay, ...card } = context.profiles;
+      // Whoever said anything about the rule between two months, or the name on it, keeps what he has.
+      const says = (block) =>
+        [block?.list, block].some((lines) => has(lines, LABEL) || has(lines, WIDTH));
+      const surfaces = where === 'full' ? [overlay, card] : [card];
+      return surfaces.some(says) ? undefined : true;
+    },
+  },
   E2: {
     title: 'A view only v8 has counts in any card',
     expects({ where, what, was }, context) {

@@ -12,6 +12,7 @@
 import { FADE } from './edge-fade';
 import { glide, keepNotch, notchOf } from './glide';
 import { Landing, type Rest, type Way, restNear } from './landing';
+import { rowKey } from './reading-place';
 import { spansIn } from './step-scroll';
 import { TIMING } from '../config/constants';
 import * as Dates from '../utils/dates';
@@ -122,6 +123,18 @@ interface Laid {
   readonly name: number;
 }
 
+/** What is on a day, one after another. */
+interface Row extends Span {
+  readonly row: Element;
+}
+
+/** Something that was in view: its day, what it is (`rowKey`), and how far down the list's box it began. */
+interface Seen {
+  readonly day: string;
+  readonly key: string;
+  readonly at: number;
+}
+
 /** A day of the list as drawn, by its place among them. */
 const dayOf = (section: Element): string => (section as HTMLElement).dataset.day ?? '';
 
@@ -164,6 +177,8 @@ export class MonthDays {
   private _hidden: Parameters<MonthDays['sync']> | null = null;
   /** How far the list was scrolled as the draw under way began (`beforeDraw`). */
   private _stood: number | null = null;
+  /** What was wholly in view then, and how far down each of it, for one who reads on inside a day. */
+  private _seen: ReadonlyArray<Seen> = [];
   /** Whether the list was hidden since it was last kept, whose place the browser may have lost. */
   private _gone = false;
   /**
@@ -303,7 +318,48 @@ export class MonthDays {
   beforeDraw(): void {
     const box = this._place?.box;
     this._stood = box ? (this._isCut(box) ? this._place!.at : box.scrollTop) : null;
+    this._seen = box ? this._wholeIn(box, this._stood!) : [];
     if (box && this._host.parts) put(box.firstElementChild, 'padding-bottom', LEAD_PX);
+  }
+
+  /**
+   * What is wholly in view inside a day read on, for what comes in over it not to carry it away. At a day's
+   * own start that stays instead, and a scroll under way ends where it was to: a hand's until it rests,
+   * the card's own until it is there.
+   *
+   * @param at - How far the list is scrolled
+   */
+  private _wholeIn(box: HTMLElement, at: number): Seen[] {
+    const { days, bodies, tops } = this._laid ?? {};
+    if (!this._host.parts || !days || box.clientHeight === 0) return [];
+    const isThere = this._slides && !this._touched && Math.abs(this._heads(box) - at) < 1;
+    if (this.scrolls && !isThere) return [];
+    const first = dayAt(tops!, at + 1);
+    if (at <= bodies![first] + SLACK) return [];
+    const foot = at + box.clientHeight;
+    const drawn = days.slice(first).filter((_day, index) => tops![first + index] < foot);
+    return drawn.flatMap((day, index) =>
+      this._rowsOf(box, first + index)
+        .filter(({ from, to }) => from >= at - SLACK && to <= foot + 1)
+        .flatMap(({ from, row }) => {
+          const key = rowKey(row);
+          return key === undefined ? [] : [{ day, key, at: from - at }];
+        }),
+    );
+  }
+
+  /** How far the list is scrolled with the first of what was in view where it stood, if any is still drawn. */
+  private _whereSeen(box: HTMLElement): number | null {
+    const { days } = this._laid!;
+    const rows = new Map<string, Row[]>();
+    for (const { day, key, at } of this._seen) {
+      const index = days.indexOf(day);
+      if (index < 0) continue;
+      if (!rows.has(day)) rows.set(day, this._rowsOf(box, index));
+      const row = rows.get(day)!.find((each) => rowKey(each.row) === key);
+      if (row) return row.from - at;
+    }
+    return null;
   }
 
   /**
@@ -359,6 +415,7 @@ export class MonthDays {
       this._keep(stood);
       return;
     }
+    this._seen = [];
     this._measure(box);
     if (this._host.before) this._shift(box, this._above() - this._lead);
     const { days, tops, bodies } = this._laid!;
@@ -492,7 +549,11 @@ export class MonthDays {
     const target =
       under !== undefined && under >= 0
         ? tops[under] - (place.under!.top - at)
-        : top + this._within(place, height, cut ? place.at : at);
+        : (this._whereSeen(box) ?? top + this._within(place, height, cut ? place.at : at));
+    // A scroll of the card's own that is there already ends where that is now.
+    const to = this._seen.length > 0 && this._slides ? days.indexOf(this._slides.day) : -1;
+    if (to >= 0) this._slides = { ...this._slides!, within: target - tops[to] };
+    this._seen = [];
     const by = target - at;
     place.height = height;
     place.waits = this._laid?.waits.has(place.day);
@@ -569,6 +630,9 @@ export class MonthDays {
     this._isUnheard ||= !isAt(this._place?.at) && !isAt(this._put);
   }
 
+  /** Set while it goes there at once, as the days come in sideways after a swipe. */
+  atOnce = false;
+
   /**
    * Scrolls to a day drawn, which is read on the way there as by a hand.
    *
@@ -586,7 +650,7 @@ export class MonthDays {
     this._slides = { day, within };
     this._slid = true;
     this._aim = null;
-    const behavior = prefersReducedMotion() ? 'instant' : 'smooth';
+    const behavior = this.atOnce || prefersReducedMotion() ? 'instant' : 'smooth';
     box.scrollTo?.({ top: tops[index] + within, behavior });
     this._settle();
     return true;
@@ -700,13 +764,14 @@ export class MonthDays {
   }
 
   /** What is on a day, row by row: a line of a Summary holds an entry or more. */
-  private _rowsOf(box: HTMLElement, index: number): Span[] {
+  private _rowsOf(box: HTMLElement, index: number): Row[] {
     const table = this._sections(box)[index]?.lastElementChild;
     if (!(table instanceof HTMLTableElement)) return [];
     const entries = [...table.querySelectorAll('.summary-line > *')];
     const rows = [...table.rows].filter((row) => !row.matches('.event-gap-row'));
+    const span = spansIn(box);
     return (entries.length > 0 ? entries : rows)
-      .map(spansIn(box))
+      .map((row) => ({ ...span(row), row }))
       .filter(({ from, to }) => to > from);
   }
 
@@ -725,7 +790,8 @@ export class MonthDays {
       to: ends[index],
       rows: () => this._rowsOf(box, index),
     }));
-    const isAtEnd = this.closes && box.scrollHeight - height - at <= 1;
+    // Back from the end it leads to where a fade is over the foot again.
+    const isAtEnd = direction > 0 && this.closes && box.scrollHeight - height - at <= 1;
     // Inside a tall day the fade lies over its first rows, and half of it over its last.
     const keep = Math.min(FADE, height / 3);
     const view = { from: at, to: at + height - (isAtEnd ? 0 : keep / 2) };
@@ -770,7 +836,9 @@ export class MonthDays {
       return last.to - last.from <= height / 3 || lower + keep > foot + 1;
     }
     const last = isCut ? index : index - 1;
-    return last >= 0 && ends[last] > upper + height - this._fade + 1;
+    // One pixel as a turn allows, and one as what is laid out is told in whole pixels: the same days
+    // may measure one more at another place.
+    return last >= 0 && ends[last] > upper + height - this._fade + 2;
   }
 
   /**

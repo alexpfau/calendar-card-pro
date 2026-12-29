@@ -376,6 +376,13 @@ export class MonthRun {
     if (stays && this._browse.day && this._browse.day.getTime() !== this._top.day.getTime()) return;
     this._browse.day = null;
     this._reads = false;
+    // A hand that still has the weeks lets go of them, or they would come to rest where it left them.
+    if (this._track.held) this._track.jump(true);
+  }
+
+  /** Has the weeks stand where the month is put at once, as it slides in as a whole. */
+  jumpRun(): void {
+    this._track.jump();
   }
 
   /**

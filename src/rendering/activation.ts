@@ -37,6 +37,11 @@ export interface TappableEventElement extends Element {
   calendarCardEventTap?: EventTapTarget;
 }
 
+/** A row of List or an entry of Summary, with the event it draws, whether or not a press opens that. */
+export interface DrawnEventElement extends Element {
+  calendarCardEvent?: Types.CalendarEventData;
+}
+
 /**
  * The tap target one rendered event carries, or undefined to leave it inert.
  *

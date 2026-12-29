@@ -579,7 +579,7 @@ describe('events in the cells', () => {
           text(more),
           more.style.gridRow,
           // Nothing in the card's own styles sizes anything for a coarse pointer but its menus'
-          // rows, 44px under a finger (DESIGN A37).
+          // rows, 44px under a finger (DESIGN A37). The other rule only hides a scrollbar.
           [...cardStyles.cssText.matchAll(/pointer: coarse\)\s*\{([^{]*)\{/g)].map((rule) =>
             rule[1].replace(/\s+/g, ' ').trim(),
           ),
@@ -589,7 +589,12 @@ describe('events in the cells', () => {
       }
     };
     expect(await lines(true)).toEqual(await lines(false));
-    expect(await lines(true)).toEqual([3, '+2 more', '5', ['.custom-menu-row, .layout-menu-row']]);
+    expect(await lines(true)).toEqual([
+      3,
+      '+2 more',
+      '5',
+      ['.content-container::-webkit-scrollbar', '.custom-menu-row, .layout-menu-row'],
+    ]);
   });
 
   it('keeps a press on "+N more" from reaching the card', async () => {

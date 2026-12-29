@@ -20,6 +20,7 @@ import type {
 } from './types';
 import type * as Types from '../types';
 import {
+  AGENDA_KEYS,
   COLUMN_LIST_KEYS,
   COLUMN_ONLY_KEYS,
   COLUMN_V8_KEYS,
@@ -156,7 +157,7 @@ export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
       summary: { view: 'list', own: ['lines'], skips: SUMMARY_IGNORED_KEYS },
     },
     opens: 'list',
-    shared: ['weather'],
+    shared: ['weather', ...AGENDA_KEYS],
     frame: FRAME,
   },
   time_grid: {

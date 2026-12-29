@@ -116,6 +116,21 @@ describe('the Documentation link', () => {
     expect(link()?.closest('.setting-help')).toBeNull();
   });
 
+  it('is under every such setting, once its help is shown', async () => {
+    editor = await mountEditor({
+      config_version: 8,
+      profiles: [{ calendars: ['calendar.anna'], todo_lists: ['todo.chores'] }],
+    });
+    for (const [id, path] of Object.entries(SETTING_DOCS)) {
+      await openPageOf(editor, id as FieldId);
+      const row = editor.shadowRoot!.querySelector(`[data-setting="${id}"]`)!;
+      row.querySelector<HTMLElement>('.setting-info')!.click();
+      await editor.updateComplete;
+      const href = row.querySelector('.docs-link')?.getAttribute('href');
+      expect(href, id).toBe(`${DOCS_SITE}${path}`);
+    }
+  });
+
   it('is an absolute address on the site', () => {
     expect(DOCS_SITE).toBe('https://calendar-card-pro.alexpfau.com');
     for (const page of Object.keys(PAGE_DOCS) as Array<keyof typeof PAGE_DOCS>) {

@@ -207,6 +207,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     scope: 'card',
     queries: ['week numbers'],
   },
+  'week_separator_label.aliases': {
+    field: 'week_separator_label',
+    scope: 'card',
+    queries: ['week range', 'week heading', 'week header', 'week start'],
+  },
   'search.ha_tab.layout.aliases': { field: 'layout', scope: 'ha-tab', queries: ['full width'] },
   'page.size_spacing.aliases': {
     field: 'size_spacing',

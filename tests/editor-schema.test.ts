@@ -970,6 +970,8 @@ describe('editor: applicability', () => {
       // A column's or grid's month rule is a vertical line in a gutter, with no room for words,
       // and the Month layout draws no month separator at all.
       month_separator_label: ['list'],
+      // Agenda's, whose two views store it in their blocks.
+      week_separator_label: ['column', 'list'],
       month_separator_label_color: ['list'],
       month_separator_label_font_size: ['list'],
       // A month sizes its whole card with the heights in its own block, so the events area's
@@ -2573,6 +2575,11 @@ describe('editor: the Separators panel', () => {
         'week_separator_color',
         'month_separator_width',
         'month_separator_color',
+        // What names a week or a month; `VIEW_SCOPE` withholds a month's in Columns.
+        'week_separator_label',
+        'month_separator_label',
+        'month_separator_label_color',
+        'month_separator_label_font_size',
       ]);
     }
   });
@@ -2598,6 +2605,10 @@ describe('editor: the Separators panel', () => {
       'week_separator_color',
       'month_separator_width',
       'month_separator_color',
+      // A month's name, which `VIEW_SCOPE` withholds here.
+      'month_separator_label',
+      'month_separator_label_color',
+      'month_separator_label_font_size',
       'time_grid',
       'hour_line_width',
       'hour_line_color',

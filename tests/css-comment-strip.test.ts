@@ -279,7 +279,9 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(376_000);
+    expect(saved).toBeLessThan(378_000);
+    // Those notes beside the ones on scrollbars and on to-dos in Grid (items 1043 and 1041) move it to 378,000.
+    // The notes on a week's dates and the box behind a weekend's (backlog item 1036) move it to 377,000.
     // The week over a single day (backlog item 1040) moves it to 376,000.
     // The notes on the room over a date at the top of its day and on a Summary's date (backlog item 1021)
     // move it to 375,000.

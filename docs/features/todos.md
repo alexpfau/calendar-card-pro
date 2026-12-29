@@ -71,7 +71,7 @@ without a time comes after the all-day events. Times are written as those of eve
   arrow at the top leads back to the day, as Escape and your browser's Back do.
 - **Completed** ones stay on their day, dimmed. `todos → show_completed: false` hides them.
 - **A long title** follows `title_max_lines` and [`scroll_long_titles`](/features/event-content#scrolling-long-titles) in
-  List and Day Cards, as an event's does.
+  List and Day Cards, as an event's does. In Grid it stays on one line, and scrolls where a timed event's does.
 - **In Grid,** a to-do that finds no room between the events goes into the day's "+2".
 - **On the small lines** of Month and Grid, a mouse can press the circle. A finger opens the to-do, and checks it off there.
   ::: details When a To-do Shows Twice
@@ -120,6 +120,8 @@ todos:
 - **Each device remembers** whether it is open, and on what. Open it again, and it is scrolled to where you left it.
 - **The calendar gets what is left.** Grid and Day Cards may show fewer days beside it, and Month may turn
   [narrow](/features/month-view#the-narrow-month). Where Day Cards or Grid would turn into a list, there is no sidebar.
+- **`auto` opens it** in Month from about 1,000 pixels, or 1,200 where the month's own list stands beside it, and beside
+  Day Cards and Grid where three days stay in view. `open` opens it wherever it fits. Either counts without the toolbar too.
 - **Where opening it leaves a mode no room,** as Full Month on a card of 800 pixels, a message at the foot of the screen says
   which mode comes back once the lists are closed, for as long as that is so. The [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)
   goes on offering it, and picking it closes them. Year's Planner stays, and its days

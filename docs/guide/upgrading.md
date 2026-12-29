@@ -38,6 +38,8 @@ card then reaches layouts that kept their own.
 
 ```yaml
 show_multiday_allday_time: false # no "Day 2 of 3" on all-day events
+agenda:
+  month_separator_label: false # no month's name over its first day in a list
 day_tap_action:
   action: none # a tap on a day does what a tap on the card does: nothing, or your tap_action
 views: [agenda, time_grid, month] # the ones yours offered, without year; todos too if it had them
@@ -108,7 +110,11 @@ Days open with a press now, which did nothing on most cards before.
 
 ### List & Day Cards
 
-Both keep their look but for long events, low cards, lanes and dates at the top of a List's days. Columns are called Day Cards now.
+Both keep their look but for the names of months, long events, low cards, lanes and dates at the top of a List's days. Columns are called Day Cards now.
+
+- **A List names each month** over its first day, "Jan 2027", without a line. If your card sets `month_separator_width`,
+  nothing changes: a line stays without a name, and with `0px` a month stays unmarked. `agenda → month_separator_label: false`
+  takes the names away. Day Cards have none.
 
 - **A List with a height [scrolls on](/features/layout-appearance#scrolling-on).** A `card_height`, a `height`, the rows of a
   Sections dashboard and full size are filled with days, back and forward without an end, where the list stopped at the last

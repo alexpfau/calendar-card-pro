@@ -15,16 +15,15 @@ import { repeat } from 'lit/directives/repeat.js';
 import type * as Activation from './activation';
 import type { RunEdge } from './list-days';
 import { type ListDayLead, acrossYears, listDayLead, renderDay } from './render';
+import { saidAbove, saidAgain } from './said-once';
 import { todoLeaves } from './todo-seam';
 import { stopCardGesture } from './toolbar';
 import type * as Types from '../config/types';
-import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
 import { eventIdentity, eventKey } from '../utils/event-key';
 import * as FormatUtils from '../utils/format';
 import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
-import * as Zone from '../utils/zone';
 
 /** A run of one day's rows in a column, and whether its one item is taller than the column. */
 export interface DrawnPart {
@@ -225,9 +224,7 @@ export function renderNote(
 
 /**
  * What stands above a day where the days scroll on. One a List would start with has what a List's first
- * day has, whichever days come in before it. A month is named by itself and its year, which no date
- * says: the first of another year than the day before it, or than the heading names, and on a card whose
- * dates don't name their month every other one too, since the next day may be months away.
+ * day has, whichever days come in before it.
  */
 function runDayLead(
   days: Types.EventsByDay[],
@@ -237,31 +234,11 @@ function runDayLead(
   { config, language, hass }: ListColumnsContext,
 ): ListDayLead {
   const day = days[at];
-  const date = new Date(day.timestamp);
   const start = starts.get(dayKey(day));
   const before = days[at - 1] as Types.EventsByDay | undefined;
-  const from = start ?? (before && new Date(before.timestamp));
-  if (!from) return listDayLead([day, day], 1, config, language, hass, undefined, false, true);
-  const isNewYear = Zone.year(date) !== Zone.year(from);
-  const says = isNewYear || (!config.show_month && Zone.month(date) !== Zone.month(from));
-  const drawn = says
-    ? {
-        ...config,
-        month_separator_label: true,
-        ...(ViewConfig.isZeroLength(config.month_separator_width) && ViewConfig.QUIET_MONTH_RULE),
-      }
-    : config;
-  if (start) return listDayLead([day], 0, drawn, language, hass, says ? undefined : start);
-  return listDayLead(
-    [acrossYears(before!, day), day],
-    1,
-    drawn,
-    language,
-    hass,
-    undefined,
-    false,
-    top,
-  );
+  if (start) return listDayLead([day], 0, config, language, hass, start);
+  const pair = [before ? acrossYears(before, day) : day, day];
+  return listDayLead(pair, 1, config, language, hass, undefined, false, top || !before);
 }
 
 /** A part of a day, or a whole one, with what stands above it. */
@@ -270,6 +247,7 @@ function renderPart(
   days: Types.EventsByDay[],
   context: ListColumnsContext,
   starts?: ReadonlyMap<string, Date>,
+  leads: ReadonlySet<number> = new Set(),
 ): TemplateResult {
   const { config, language, hass, weatherForecasts, eventsTappable, dayAdd } = context;
   const day = days[part.day];
@@ -299,6 +277,10 @@ function renderPart(
             false,
             top && part.day > 0,
           );
+  const opensOn = lead !== undefined && starts?.has(dayKey(day)) === true;
+  const said = opensOn
+    ? saidAbove(days, part.day, (each) => leads.has(each), null, config, hass)
+    : '';
   const cut = part.cutPx === undefined ? undefined : dayRowAt(day, part.from);
   const event = typeof cut === 'object' ? cut : undefined;
   return html`<div
@@ -309,6 +291,7 @@ function renderPart(
       'under-rule': lead?.rules === true,
       cut: part.cutPx !== undefined,
     })}
+    data-again=${(lead && saidAgain(lead, said)) ?? nothing}
   >
     ${lead?.separator ?? nothing}
     ${renderDay(
@@ -373,13 +356,17 @@ export function renderListColumns(
       items.push({ key: 'after', note: run.after, earlier: false });
     }
   });
+  // The days with their first row drawn, and what stands above it.
+  const leads = new Set(
+    items.flatMap((item) => ('part' in item && item.part.from === 0 ? [item.part.day] : [])),
+  );
   return html`<div class=${classMap({ 'list-columns': true, beside: draw.beside })}>
       ${repeat(
         items,
         ({ key }) => key,
         (item) =>
           'part' in item
-            ? renderPart(item, days, context, run?.starts)
+            ? renderPart(item, days, context, run?.starts, leads)
             : 'note' in item
               ? renderNote(item.note, item.earlier, context)
               : html`<div class="list-break"></div>`,

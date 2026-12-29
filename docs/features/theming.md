@@ -259,7 +259,9 @@ card_mod:
     }
 ```
 
-Grid and Month shade weekends by themselves, with `weekend_background_color` in their own blocks: see
+Without card-mod, `weekend_background_color` in the `agenda` block puts a round background behind
+[a weekend's dates](/features/layout-appearance#date-column-customization) alone. Grid and Month shade the whole day by
+themselves, with the same option in their own blocks: see
 [Grid](/features/grid-view#shading-the-weekend) and [Month](/features/month-view#shading-the-weekend-today).
 
 ### Frameless Calendar Integration

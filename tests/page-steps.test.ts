@@ -7,6 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { recordArrivals, swipeAcross } from './helpers/arrivals';
 import '../src/calendar-card-pro';
 
 interface Card extends HTMLElement {
@@ -448,6 +449,50 @@ describe('a page higher than its card', () => {
     await settle(card, 300);
     expect(stands()).toEqual(['2026-06-22', '2026-06-22', 200]);
   });
+});
+
+it('goes on from below and back from above where the page is scrolled through, else sideways', async () => {
+  const arrived = recordArrivals();
+  const card = await mount();
+  /** Presses an arrow until the page turns. */
+  const turn = async (direction: -1 | 1): Promise<string[]> => {
+    const page = card._pages.pageRequested;
+    for (let at = 0; at < 9 && card._pages.pageRequested === page; at += 1) {
+      await press(card, direction);
+    }
+    return arrived();
+  };
+  expect(await turn(1)).toEqual(['content-container from below']);
+  expect(await turn(-1)).toEqual(['content-container from above']);
+  const tall = await mount({ card_height: 'auto' });
+  await press(tall, 1);
+  expect(arrived()).toEqual(['content-container from right']);
+  await press(tall, -1);
+  expect(arrived()).toEqual(['content-container from left']);
+});
+
+it('goes on in its page sideways and at once after a swipe, to where an arrow scrolls', async () => {
+  const arrived = recordArrivals();
+  const reference = await mount();
+  await press(reference, 1);
+  const there = area(reference).scrollTop;
+  expect(there).toBeGreaterThan(0);
+  const card = await mount();
+  arrived();
+  const swipe = (to: number) => {
+    swipeAcross(area(card), 300, to);
+    return area(card).scrollTop;
+  };
+  expect(swipe(120)).toBe(there);
+  await settle(card, 300);
+  expect(area(card).scrollTop).toBe(there);
+  expect(arrived().slice(-1)).toEqual(['content-container from right']);
+  expect(swipe(480)).toBe(0);
+  await settle(card, 300);
+  expect(arrived().slice(-1)).toEqual(['content-container from left']);
+  // The next arrow scrolls again, and nothing comes in for it.
+  await press(card, 1);
+  expect([area(card).scrollTop, arrived()]).toEqual([there, []]);
 });
 
 it('turns at once on a card as tall as its days', async () => {

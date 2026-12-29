@@ -151,6 +151,22 @@ function clearInlineTransform(element: HTMLElement): void {
   if (!element.getAttribute('style')) element.removeAttribute('style');
 }
 
+/** Days asked for that slide in once they are drawn. */
+export interface Arrival {
+  readonly page: string | null;
+  /**
+   * The side they come from: `1` from the right, `-1` from the left. Physical rather than logical: a
+   * swipe's come from where the finger came from, in either reading direction.
+   */
+  readonly from: -1 | 1;
+  /** Whether a press asked for them, and not a swipe. */
+  readonly step?: true;
+  /** Whether the swipe took over at a horizontal scroll edge. */
+  readonly edge?: true;
+  /** Whether they go up and down, as the view scrolls: `1` from below, `-1` from above. */
+  readonly down?: boolean;
+}
+
 /** What the swipe asks of the card. */
 export interface SwipeHost {
   activePointerId(): number | null;
@@ -208,12 +224,8 @@ export class SwipeController {
     readonly again: () => void;
   } | null = null;
 
-  /**
-   * The page a swipe asked for, until it is drawn, and the side its days arrive from: `1` from
-   * the right, `-1` from the left. Physical rather than logical: the days arrive from where the
-   * finger came from, in either reading direction.
-   */
-  swipeArrival: { page: string | null; from: -1 | 1; step?: true; edge?: true } | null = null;
+  /** The page a swipe or a step asked for, until it is drawn. */
+  swipeArrival: Arrival | null = null;
   /**
    * What the next draw has arrive: the side it comes from, none for a fade in place, and what stood
    * as it was asked for (`_arriving`); `whole` where all under the toolbar's row is new though it still
@@ -434,13 +446,21 @@ export class SwipeController {
     if (this._host.pageShown() !== arrival.page || this._host.isInitialLoad()) return;
 
     this.swipeArrival = null;
-    const element = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
+    const root = this._host.renderRoot();
+    // Weeks that scroll slide there by themselves, up or down (`MonthTrack`). The list beside a small
+    // month's fades in place meanwhile: moved as well, it would cost a slow tablet frames.
+    if (arrival.down && root.querySelector('.month-track')) {
+      const list = root.querySelector<HTMLElement>('.month-days');
+      if (list) this._play([list], (part) => arrive(part));
+      return;
+    }
+    const element = root.querySelector<HTMLElement>('.content-container');
     if (!element) return;
 
     const offset =
       arrival.from *
       (arrival.step ? Constants.UI.STEP_ARRIVAL_OFFSET : Constants.UI.SWIPE_ARRIVAL_OFFSET);
-    this._play([element], (part) => arrive(part, offset));
+    this._play([element], (part) => arrive(part, offset, arrival.down ? 'Y' : 'X'));
   }
 
   /** What stands under the toolbar's row now, if the card is drawn. */

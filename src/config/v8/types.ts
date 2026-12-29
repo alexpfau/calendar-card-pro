@@ -43,15 +43,18 @@ interface Modes<L extends Layout> {
 // LAYOUT BLOCKS
 //-----------------------------------------------------------------------------
 
+/** What Agenda's rows of days read, and what all of its modes do. */
+type AgendaOptions = Types.ListOverrides & Types.AgendaOverrides;
+
 /** `agenda.list`, which Column List reads as well where it has no line of its own. */
-export type AgendaListBlock = Types.ListOverrides;
+export type AgendaListBlock = AgendaOptions;
 
 /** What a List needs for its lanes, which Column List never draws (`COLUMN_LIST_IGNORED_KEYS`). */
 export type ColumnListIgnoredKeys =
   'lanes' | 'lane_separator_width' | 'lane_separator_color' | 'min_lane_width' | 'lanes_fallback';
 
 /** `agenda.column_list`. */
-export interface AgendaColumnListBlock extends Omit<Types.ListOverrides, ColumnListIgnoredKeys> {
+export interface AgendaColumnListBlock extends Omit<AgendaOptions, ColumnListIgnoredKeys> {
   /** How wide a column is, whatever the card's width. */
   column_width?: string | number;
 }
@@ -105,7 +108,7 @@ export type SummaryIgnoredKeys =
   | 'event_icon_vertical_alignment';
 
 /** `agenda.summary`. */
-export interface AgendaSummaryBlock extends Omit<Types.ListOverrides, SummaryIgnoredKeys> {
+export interface AgendaSummaryBlock extends Omit<AgendaOptions, SummaryIgnoredKeys> {
   /** Lines a day takes at most; 0 for all. */
   lines?: Types.SummaryLines;
 }
@@ -114,7 +117,7 @@ export interface AgendaSummaryBlock extends Omit<Types.ListOverrides, SummaryIgn
 export type AgendaDayCardsBlock = Types.ColumnOverrides;
 
 /** `agenda`: what its modes share, and what only List reads of the card's display options. */
-export interface AgendaBlock extends Types.ListOverrides, Modes<'agenda'> {
+export interface AgendaBlock extends AgendaOptions, Modes<'agenda'> {
   list?: AgendaListBlock;
   column_list?: AgendaColumnListBlock;
   summary?: AgendaSummaryBlock;

@@ -104,7 +104,8 @@ They stand in rows, and the month grows with them. `max_rows` says how far:
 | ----------------- | ------ | ------- | -------------------------------------------------------------------------- |
 | `year → max_rows` | number | `4`     | The most rows of trips in a month, at least `2`; `0` for as many as needed |
 
-What finds no row is counted over its days, "+3 more", and a press on that lists it.
+What finds no row is counted over its days, "+3 more", and a press on that lists it. Side by side in
+[Month Columns](#months-side-by-side), a narrow month may have room for only two.
 
 ## 🗂️ Months Side by Side
 

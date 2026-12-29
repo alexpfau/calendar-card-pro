@@ -41,8 +41,8 @@ it offers needs:
 
 | Where                             | How tall                                                                         |
 | --------------------------------- | -------------------------------------------------------------------------------- |
-| On a tablet, a wall or a computer | `760px`, which is 12 rows on a Sections dashboard                                |
-| There, without Month              | `632px`, or 10 rows, as is a card without the toolbar                            |
+| On a tablet, a wall or a computer | 12 rows on a Sections dashboard, and as tall as those elsewhere, `760px`         |
+| There, without Month              | 10 rows, or `632px`, as is a card without the toolbar                            |
 | On a phone                        | As tall as its days                                                              |
 | A card that opens in Month        | [Month's own height](/features/month-view#how-tall-the-month-is), on a phone too |
 | In a panel view                   | As tall as the screen                                                            |
@@ -226,7 +226,7 @@ month_separator_width: 2px
   January 1.
 - **`show_current_week_number: false`** leaves out the number of the first week shown, which has often begun already.
 - **Lines** between days, weeks and months have a `width`, `0px` by default but `1px` between Grid's days, and a `color` each: `day_separator_`,
-  `week_separator_` and `month_separator_`. A Summary draws a month's by default. Where two would meet, a month's
+  `week_separator_` and `month_separator_`. Where two would meet, a month's
   goes before a week's, and that before a day's. In a List they lie between the
   days, and in Day Cards and Grid they stand.
 - **The week begins** on the day set in your Home Assistant profile. `first_day_of_week: monday` or `sunday` changes it for
@@ -234,19 +234,41 @@ month_separator_width: 2px
 
 Colors and sizes are in the [reference](/reference/configuration#week-numbers-separators).
 
+### Week Dates
+
+Head each week with its dates, such as "Jan 4 – 10", and a thin line after them. In Agenda, one line of YAML does it, or
+**Week Dates** on Agenda's **Size & Spacing** page:
+
+```yaml
+agenda:
+  week_separator_label: true
+```
+
+It helps most in a calendar with few events, where a week without any is missing from the list and the dates show it.
+
+- **The line** has the color of the theme's dividers. `week_separator_width` and `week_separator_color` change it, and a
+  width of `0px` leaves the dates alone.
+- **A month's name goes** while weeks have their dates, which name the month already. `month_separator_label: true` brings
+  it back.
+- **With `show_week_numbers`** the number stands before the dates, in the same row.
+- **The year** is named in the week it begins in, "Dec 28 – Jan 3, 2027".
+- **In Day Cards** the dates stand over the week's days, and the line stands between two weeks.
+
 ### Naming the Month on Its Rule
 
-Show the month's name on the line between two months, and not in every date:
+A List and its columns name each month over its first day, "Jan 2027", without a line. So does a
+[Summary](/features/summary-view#where-a-month-begins). The toolbar names the first month; without a toolbar the first day
+says it only where the dates don't.
+
+To draw a line after the name, and take the month out of every date:
 
 ```yaml
 show_month: false
 month_separator_width: 1px
-agenda:
-  month_separator_label: true
 ```
 
-A List and a Summary do this, and for a Summary it is
-[the default](/features/summary-view#where-a-month-begins). `month_separator_label_color` and `month_separator_label_font_size` style it.
+`agenda → month_separator_label: false` turns the name off. `month_separator_label_color` and `month_separator_label_font_size`
+style it. Day Cards have the month in every date and no name over it.
 
 ### Week Numbers in Day Cards
 
@@ -277,6 +299,9 @@ today_day_color: '#03a9f4'
 - **Colors** are the whole card's. A weekend without one of its own takes the ordinary one, and today the weekend's or the
   ordinary one. On the [date tile](#the-date-tile) today's number has a shade of the tile's.
 - **`show_month: false`** leaves the month out, as a Summary does by default.
+- **`agenda → weekend_background_color`** puts a round background behind a weekend's dates. There is none until you set one,
+  for example `color-mix(in srgb, var(--primary-text-color) 9%, transparent)` for a quiet gray. Grid and Month shade
+  the [whole day](/features/grid-view#shading-the-weekend) instead.
 - **For all your cards,** set them [in your theme](/features/theming#date-colors-from-your-theme).
 
 ### A Second Calendar

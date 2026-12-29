@@ -2026,6 +2026,10 @@ function answer(config: Raw, view: Types.EffectiveView, [key, ...rest]: Path): u
   if (key === 'min_days_to_show') return resolveMinDaysToShow(read, view);
   // What only Column List or Summary has, has no default to resolve: a line is what it says.
   const ofMode: ReadonlyArray<string> = [...LIST_SUMMARY_KEYS, ...COLUMN_LIST];
+  // Nor has what only Agenda has.
+  if (LAYOUTS.agenda.shared.includes(key) && OLD_BLOCKS[view].place.layout === 'agenda') {
+    return block(config[OLD_BLOCKS[view].key])[key] || null;
+  }
   if (view === 'list' && ofMode.includes(key)) {
     return block(config.list)[key] ?? null;
   }
@@ -2133,7 +2137,8 @@ export function fromAgenda(
   if (homeOf(view, key).length === 2) return undefined;
   const agenda = at(config[HELD], ['agenda']);
   const { place } = OLD_BLOCKS[view];
-  if (key !== 'weather' && !isDisplayOption(place, key)) return undefined;
+  const isShared = LAYOUTS.agenda.shared.includes(key);
+  if (!isShared && !isDisplayOption(place, key)) return undefined;
   return isWritten(agenda, key) ? { value: agenda[key] } : undefined;
 }
 

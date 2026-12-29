@@ -116,6 +116,12 @@ export const identityStyles: CSSResult = css`
     display: none;
   }
 
+  /* Its icon holds its place from the start: Home Assistant's icon has no width until it has drawn
+     itself, after the line was measured, and nothing measures the line again for that. */
+  [data-gives-way] .label-icon {
+    min-inline-size: var(--mdc-icon-size);
+  }
+
   /* A wrapped title hangs after an avatar, as it does after an icon label: weighed as one class,
      so an icon, a picture or an emoji label beside it hangs the title as it always did, and Grid's
      own indent and a scrolling title's below still win. */

@@ -1484,7 +1484,7 @@ describe('the to-do stylesheet under reduced motion (backlog item 459)', () => {
       (each) =>
         !reduced(each) &&
         ((each.property === 'transition' && moves(each.value)) ||
-          (each.property === 'animation' && each.value !== 'none')),
+          (each.property === 'animation' && !/^none( !important)?$/.test(each.value))),
     );
     expect(playing.length).toBeGreaterThan(5);
     const stopped = new Set(

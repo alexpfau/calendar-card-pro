@@ -34,7 +34,7 @@ import * as Workspace from './workspace';
 import * as Config from '../../config/config';
 import { todoListIds } from '../../config/todo-config';
 import type * as Types from '../../config/types';
-import { VIEWS, isZeroLength } from '../../config/view';
+import { VIEWS } from '../../config/view';
 import { eventActionKind } from '../../interaction/event-action-kind';
 import * as Helpers from '../../utils/helpers';
 
@@ -206,17 +206,6 @@ const BY_EVENT = phrased(
   'gate.when.forecast_by_event',
 );
 
-// A month rule is drawn, read as the card reads the width: unless the width is a zero length.
-const MONTH_RULE = phrased(
-  needs(
-    'separators:month_separator_width',
-    '1px',
-    (value) => typeof value === 'string' && !isZeroLength(value),
-  ),
-  undefined,
-  'gate.when.month_rule',
-);
-
 export const GATES: Readonly<Record<string, Gate>> = {
   time: {
     fields: [
@@ -293,18 +282,17 @@ export const GATES: Readonly<Record<string, Gate>> = {
     requires: [on('day_header:show_month')],
     kind: 'gate',
   },
-  month_label: {
-    fields: ['separators:month_separator_label'],
-    requires: [MONTH_RULE],
-    kind: 'gate',
-  },
   month_label_style: {
     fields: [
       'separators:month_separator_label_color',
       'separators:month_separator_label_font_size',
     ],
-    requires: [MONTH_RULE, on('separators:month_separator_label')],
+    requires: [],
+    // They style what stands over a week's first day as well.
+    anyOf: [[on('separators:month_separator_label')], [on('separators:week_separator_label')]],
     kind: 'gate',
+    needsKey: 'gate.needs.month_or_week_name',
+    whenKey: 'gate.when.month_or_week_name',
   },
   week_numbers: {
     fields: [

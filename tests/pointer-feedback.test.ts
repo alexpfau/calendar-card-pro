@@ -217,6 +217,9 @@ describe('the rewrite', () => {
       // A one-line entry's tags and avatar giving way to its title (utils/month-line-fit.ts).
       // How the mode button is drawn: its word, a shorter one or a pictogram.
       'data-form',
+      // Words over a day that an earlier one says already (rendering/said-once.ts).
+      'data-again',
+      'data-said-above',
       // A Summary with more days the way it is scrolled (rendering/days-run.ts).
       'data-goes-on',
       // A month whose weeks scroll (rendering/weeks-run.ts).
@@ -224,6 +227,10 @@ describe('the rewrite', () => {
       // What an item the last line of a short month's day ends with is drawn beside.
       'data-ends',
       'data-given',
+      // A list's words that read against the dashboard, for their cut (backlog item 1041).
+      'data-reads',
+      // What a Grid marker gives up for a title that scrolls (todos/marker-fit.ts).
+      'data-yields',
       'data-gives-way',
       // An event being drawn by a drag in Grid, which a drag needs to see.
       'data-add-draft',

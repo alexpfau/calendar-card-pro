@@ -148,9 +148,10 @@ export class StepScroll {
    *
    * @param area - What scrolls
    * @param direction - `-1` for back, `1` for on
+   * @param slides - Whether it is scrolled there, rather than being there at once
    * @returns What is in view then, or null at that end of it
    */
-  step(area: HTMLElement | null, direction: -1 | 1): Stepped | null {
+  step(area: HTMLElement | null, direction: -1 | 1, slides = true): Stepped | null {
     if (!area || !this.leadsOn(area, direction)) return null;
     const read = this._measure(area);
     const { view, fade } = this._view(area, read, this._at(area));
@@ -162,7 +163,7 @@ export class StepScroll {
     const rest = most - at;
     const wasSeen = rest <= LITTLE && at + read.top + rest + fade <= view.to;
     if (direction > 0 && (rest <= SLACK || wasSeen)) at = most;
-    this._go(area, read, at, LANDING.slide);
+    this._go(area, read, at, slides ? LANDING.slide : 0);
     return this._stepped(area, read, at);
   }
 
@@ -215,6 +216,24 @@ export class StepScroll {
     if (!this.leadsOn(area, -1)) return false;
     this._go(area!, this._measure(area!), 0, LANDING.slide);
     return true;
+  }
+
+  /** Whether the list is on its way somewhere. */
+  get slides(): boolean {
+    return this._glides !== null;
+  }
+
+  /**
+   * Has the list slide to where it was just put.
+   *
+   * @param area - What scrolls
+   * @param from - How far down it was before
+   */
+  slideFrom(area: HTMLElement, from: number): void {
+    const to = area.scrollTop;
+    if (Math.abs(to - from) < 1) return;
+    area.scrollTop = from;
+    this._go(area, this._measure(area), to, LANDING.slide);
   }
 
   private _stop(): void {
