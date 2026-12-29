@@ -848,8 +848,12 @@ export class DaysRun {
     this._fresh = false;
     this._stand();
     // On a dashboard's hidden tab nothing is in view, and all that follows goes by what is. Shown again, the
-    // card is drawn anew (`MonthDays._observe`).
-    if (this._list.isHidden) return;
+    // card is drawn anew (`MonthDays._observe`), and the heading once more: that draw may give the toolbar
+    // other rows and the days another height than it named them by.
+    if (this._list.isHidden) {
+      this._said = '';
+      return;
+    }
     this._say(area);
     // Under a scroll no fewer, so that a day that comes in doesn't draw them all anew.
     const { holds, scrolls } = this._list;

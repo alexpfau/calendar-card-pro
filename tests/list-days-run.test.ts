@@ -607,6 +607,40 @@ describe('the days it is made of', () => {
     expect(seen[0].querySelector<HTMLElement>('button, [role="button"]')!.tabIndex).toBe(0);
     expect(dates()).toBe(before);
   });
+
+  it.each(['list', 'summary'])(
+    'names every day in view once it is shown again, though the draw that shows it makes room: %s',
+    async (mode) => {
+      if (mode === 'summary') size.row = 0;
+      const card = await mount({ days_to_show: 3, agenda: { mode } });
+      await come(card);
+      const dates = () => root(card).querySelector('.toolbar-month-button')!.getAttribute('title');
+      const [before, px, wide] = [dates(), size.area, size.width];
+      size.area = size.width = 0;
+      many = (date) => (date === '2026-06-17' ? 2 : 1);
+      await card.refreshEvents();
+      many = () => 1;
+      await card.refreshEvents();
+      await settle(card, 20);
+      // The toolbar has two rows until it is drawn at the card's new width.
+      Object.assign(size, { area: px, width: wide, under: 150 });
+      const drawn = card as unknown as { update(changed: unknown): void };
+      const { update } = drawn;
+      const named: Array<string | null> = [];
+      drawn.update = function (changed) {
+        update.call(this, changed);
+        named.push(dates());
+        size.under = 0;
+      };
+      // The card hears of its width before the days hear of their height.
+      card.requestUpdate();
+      await settle(card, 20);
+      resized();
+      await settle(card, 60);
+      expect(named[0]).not.toBe(before);
+      expect(dates()).toBe(before);
+    },
+  );
 });
 
 describe('a calendar that fails for days past the page', () => {

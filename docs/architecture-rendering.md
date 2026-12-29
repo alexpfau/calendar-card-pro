@@ -476,6 +476,9 @@ measured for it, and it is written by a move of the card's alone, never under a 
 - **What is in view stays.** The two ways to fill cut a day at different rows, so columns that stood on the page
   are kept while they hold what there is and still fit (`_keepInView`), and only those around them are filled anew. Those
   right before them are kept on the same terms, so a reader who turns back finds the columns as they were.
+- **So does a long way back.** Where each column in view began is remembered by the row the next one began with
+  (`_seen`, for the last few hundred), so days let go of meanwhile are cut again as they were read. It holds only
+  while they still fill that column right up to the next one (`_cutAsSeen`). Where they don't, it is filled upward.
 - **From right to left, the track's end stays while a hand has it** (`ListColumnsController._endOf`). Chromium counts
   the scroll position from that end then, so an end moved for days that came in would take the reader along. It is
   laid some columns past the last one for that, as long as more may come. What says where it is (`.list-reach`) stands
