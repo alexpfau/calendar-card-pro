@@ -129,6 +129,16 @@ interface Drawn {
   readonly stands: string;
 }
 
+/** Days that end with the card's height: from one on, or for `-1` those before it. */
+interface Span {
+  readonly day: string;
+  readonly way: -1 | 1;
+  /** Whether they were found to fill it. */
+  readonly isFull?: boolean;
+  /** The last one that they had where a turn left them, which they have again on the way back. */
+  readonly upTo?: string;
+}
+
 /** What a day is drawn from, but for what they all are drawn with. */
 type DrawnFrom = readonly [
   day: Types.EventsByDay,
@@ -233,10 +243,9 @@ export class DaysRun {
   private _into = 0;
   /**
    * Where the days that end with the card's height begin, or for `-1` the day they end before, until how
-   * many fill it is known; and how many that are.
+   * many fill it is known; and how many that are. Those come back to go up to the day they went to at least.
    */
-  private _span: { readonly day: string; readonly way: -1 | 1; readonly isFull?: boolean } | null =
-    null;
+  private _span: Span | null = null;
   private _fits = 0;
   /** How large the card was then. */
   private _fullAt = '';
@@ -623,12 +632,13 @@ export class DaysRun {
   /** The same where the days end with the card's height. */
   private _lookIn(known: KnownDays): Drawn {
     const { days } = known;
-    const { day, way } = (this._span ??= { day: this._read, way: 1 });
+    const { day, way, upTo } = (this._span ??= { day: this._read, way: 1 });
     const count = this._host.daysConfig().days_to_show;
     const fits = this._fits || this._viewOf!.first;
     const at = this._indexOf(day);
     // As many dates as a page has at least, whatever is on them.
-    const least = this._indexOf(keyOf(addDays(Paging.pageStart(day), count)));
+    const page = this._indexOf(keyOf(addDays(Paging.pageStart(day), count)));
+    const least = Math.max(page, upTo ? this._indexOf(upTo) + 1 : 0);
     const [from, until] =
       way > 0
         ? [at, Math.min(days.length, Math.max(least, at + fits))]
@@ -646,7 +656,8 @@ export class DaysRun {
 
   /**
    * Has as many days drawn as fill the card, once those drawn are laid out. From then on no fewer: where the
-   * way back takes a line of the card, the last of them would go from under a reader. A card of another
+   * way back takes a line of the card, the last of them would go from under a reader. Only where nobody went
+   * anywhere yet do they get fewer, as a calendar that answers later makes them taller. A card of another
    * size, as on a phone that was turned, is filled anew, from the day being read.
    */
   private _fillUp(area: HTMLElement): void {
@@ -660,12 +671,17 @@ export class DaysRun {
     const { offsetWidth, offsetHeight } = area.closest<HTMLElement>('ha-card') ?? area;
     const size = `${offsetWidth} ${offsetHeight}`;
     const isOther = isFull && size !== this._fullAt;
-    if (isOther) this._trail = [];
+    if (isOther) {
+      this._trail = [];
+      if (this._span.upTo) this._host.requestMove();
+      this._span = { ...this._span, upTo: undefined };
+    }
     this._fullAt = size;
     const were = this._fits || this._viewOf!.first;
     const isFirst = this._fits === 0;
     const past = isOther ? Math.max(0, this._indexOf(this._read) - from) : 0;
-    const fits = isFull && !isOther ? Math.max(were, fills) : fills + past;
+    const isUntouched = !this._moved && this.atStart && !this._list.isDown;
+    const fits = isFull && !isOther && !isUntouched ? Math.max(were, fills) : fills + past;
     this._fits = fits;
     const isMore = way > 0 ? until < days.length : from > 0;
     const isShort = way > 0 ? from + fits > days.length : until - fits < 0;
@@ -1168,6 +1184,8 @@ export class DaysRun {
     readonly way: -1 | 1;
     /** The first of the days that ended with the card then. */
     readonly span: string | undefined;
+    /** The last of them, as more may have been drawn than it takes to fill the card now. */
+    readonly upTo: string | undefined;
     readonly day: string;
     readonly within: number;
     readonly into: number;
@@ -1196,11 +1214,13 @@ export class DaysRun {
       this._trail = [];
     }
     const span = this._span?.day;
+    const upTo = this._edges?.[1];
     const isLast = until === known.days.length && known.after.edge !== 'more';
     const day = this._ends ? this._turnOver(direction) : this._list.turnDays(direction, isLast);
     if (day && from) {
       const { day: read, within, into } = from;
-      const place = { way: direction, span, day: read, within, into, many: this._eventsOf(read) };
+      const many = this._eventsOf(read);
+      const place = { way: direction, span, upTo, day: read, within, into, many };
       this._trail = [...this._trail, place].slice(-TRAIL);
     }
     return day;
@@ -1211,7 +1231,7 @@ export class DaysRun {
    * day isn't drawn or has other events, as where a calendar was hidden, or it doesn't lie that way.
    */
   private _turnBack(place: (typeof this._trail)[number]): string | null {
-    const { way, span, day, within, into, many } = place;
+    const { way, span, upTo, day, within, into, many } = place;
     if (this._eventsOf(day) !== many) return null;
     if (!this._ends || !span || span === this._span?.day) {
       const at = this._list.placeOf(day, within);
@@ -1219,12 +1239,12 @@ export class DaysRun {
       return isBack && this._list.slideTo(day, within) ? day : null;
     }
     if (way * (this._indexOf(this._read) - this._indexOf(day)) < 0) return null;
-    this._startSpan({ day: span, way: 1 }, day, into);
+    this._startSpan({ day: span, way: 1, upTo }, day, into);
     return day;
   }
 
   /** Has other days drawn that end with the card, and one of them at the top. */
-  private _startSpan(span: { readonly day: string; readonly way: -1 | 1 }, read: string, into = 0) {
+  private _startSpan(span: Span, read: string, into = 0) {
     this._span = span;
     this._read = read;
     this._into = into;
