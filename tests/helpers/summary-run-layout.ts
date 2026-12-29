@@ -8,9 +8,9 @@
 /**
  * A day's height, with the room to the next, what one takes besides, by its date, a note's, that of a
  * month's rule outside the days, and the area's. A List's days are as tall as their rows, where those have
- * a height, and the room.
+ * a height, and the room. `under` is what a line of the card's own under them takes from it.
  */
-const SIZE = { day: 40, gap: 8, note: 32, rule: 30, area: 400, width: 800, row: 0 };
+const SIZE = { day: 40, gap: 8, note: 32, rule: 30, area: 400, width: 800, row: 0, under: 0 };
 export const size = { ...SIZE, tall: new Map<string, number>() };
 
 /** Gives them back their sizes. */
@@ -60,7 +60,7 @@ const outerHeight = (each: HTMLElement): number => {
   const card = each.closest<HTMLElement>('ha-card')!;
   const isPaged = card.style.height === '' && !card.querySelector('.days-run');
   const area = isPaged ? PAGED.area : size.area;
-  return each === card ? PAGED.head + area : area;
+  return each === card ? PAGED.head + area : area - size.under;
 };
 
 /** Lays the card out until the returned function is called. */
@@ -97,7 +97,7 @@ export function layOut(): () => void {
       const part = size.row > 0 ? this.closest('.days-part') : null;
       const area = this.closest('.content-container');
       if (size.row === 0 || !area || (this !== area && !part)) return box.call(this);
-      if (this === area) return new DOMRect(0, 0, size.width, size.area);
+      if (this === area) return new DOMRect(0, 0, size.width, size.area - size.under);
       const row = this.closest('tr');
       const rows = [...part!.querySelectorAll('.day-table tr')];
       const top = topOf(part!) - area.scrollTop + (row ? rows.indexOf(row) * size.row : 0);
@@ -106,14 +106,14 @@ export function layOut(): () => void {
   });
   get('offsetWidth', () => size.width);
   get('clientHeight', function () {
-    return isArea(this) ? size.area : 0;
+    return isArea(this) ? size.area - size.under : 0;
   });
   get('clientWidth', () => size.width);
   get('scrollHeight', function () {
     const last = isArea(this) && this.querySelector(':scope > .days-run')?.lastElementChild;
     if (!last) return 0;
     const room = pxOf(last.parentElement, 'padding-bottom');
-    return Math.max(size.area, topOf(last) + heightOf(last) + room);
+    return Math.max(size.area - size.under, topOf(last) + heightOf(last) + room);
   });
   // Heard with the next frame, whether a hand, the card or the browser moved it.
   const move = (area: Element, to: number): number => {

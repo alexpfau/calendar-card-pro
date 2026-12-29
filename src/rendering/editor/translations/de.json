@@ -1014,7 +1014,7 @@
   "days_to_show.aliases": "Anzahl Tage, Zeitraum, Tage im Voraus, Wochen im Voraus, kommende Wochen, Datumsbereich",
   "days_to_show.helper": "Jedes Layout kann eine eigene Anzahl haben. Die Karte lädt den längsten Zeitraum einmal, daher lädt ein Wechsel des Layouts nie nach.",
   "scroll": "Nach diesen Tagen",
-  "scroll.helper": "Eine Karte mit Höhe füllt sich mit Tagen und scrollt, bis auf wenige Ausnahmen, weiter. Eine Höhe sind die 10 Zeilen, die eine Karte überall außer auf dem Handy von selbst hat, eine feste Kartenhöhe, Zeilen im Dashboard oder die Großansicht; die Spaltenliste hat immer eine. Ohne Höhe ist die Karte so hoch wie ihre angezeigten Tage. Dort aufhören: Sie endet mit ihnen, und die Pfeile blättern zu den nächsten. Auf dem Handy endet eine Liste so oder so dort, und die Seite scrollt weiter.",
+  "scroll.helper": "Eine Karte mit Höhe füllt sich mit Tagen und scrollt, bis auf wenige Ausnahmen, weiter. Eine Höhe sind die 10 Zeilen, die eine Karte überall außer auf dem Handy von selbst hat, eine feste Kartenhöhe, Zeilen im Dashboard oder die Großansicht; die Spaltenliste hat immer eine. Ohne Höhe ist die Karte so hoch wie ihre angezeigten Tage. Dort aufhören: Sie endet mit ihnen, und die Pfeile blättern zu den nächsten. Auf dem Handy geht eine Liste nur weiter, bis die Karte voll ist, und endet nie vor diesen Tagen; danach scrollt die Seite.",
   "scroll.aliases": "durch die Tage scrollen, Überblick scrollen, endlose Tage, endlos scrollen, Karte füllen, leerer Platz, nur diese Tage, nur heute, Liste in Spalten",
   "scroll.option.auto.label": "Weiterscrollen, wenn die Karte eine Höhe hat",
   "scroll.option.off.label": "Dort aufhören",

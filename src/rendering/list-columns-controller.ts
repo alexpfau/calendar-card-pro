@@ -54,6 +54,9 @@ import { textLengthIn } from '../utils/text-zoom';
  */
 const START = 8;
 
+/** How much of a column cut at the end has to be in view to be read: its dates, and where titles begin. */
+const READABLE_PX = 96;
+
 /** How much less than the calendar's the width is that the columns count for (`_write`). */
 const LESS = 48;
 
@@ -1623,6 +1626,30 @@ export class ListColumnsController {
   /** Every event the days drawn were made of, where they are more than the card's page. */
   get eventsHeld(): Types.CalendarEventData[] | undefined {
     return this._onTrack?.heldEvents;
+  }
+
+  /** The calendars that failed for some of the days in view, which may be past the card's page. */
+  get failedInView(): ReadonlyArray<string> {
+    return this._onTrack?.failedIn(this._readable) ?? [];
+  }
+
+  /** Whether some of the days in view are asked for again, or still. */
+  get awaitsInView(): boolean {
+    return this._onTrack?.awaits(this._readable) ?? false;
+  }
+
+  /** Whether an event's calendar failed for the days it was loaded with, or undefined where none here was. */
+  hasFailed(event: Types.CalendarEventData): boolean | undefined {
+    return this._onTrack?.hasFailed(event);
+  }
+
+  /** The days in view, those of a column cut at the end as well where its titles can be read. */
+  private get _readable(): Paging.PageRange | null {
+    const run = this._onTrack;
+    if (!run?.size) return null;
+    const { width, inView } = run.size;
+    const past = (this._area?.clientWidth ?? 0) - START - inView * (width + Columns.COLUMN_GAP);
+    return run.readable(past >= READABLE_PX);
   }
 
   /**
