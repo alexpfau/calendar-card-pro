@@ -100,8 +100,9 @@ export class GridRun {
     held: (isHeld) => {
       if (isHeld) {
         this._waits?.();
-        this._waits = this._due = null;
-      } else this.fill();
+        this._waits = null;
+      } else if (this._due !== null) this._goTo(this._due);
+      else this.fill();
     },
   });
 
@@ -136,6 +137,11 @@ export class GridRun {
   private _watched: Element[] = [];
   private _limits: { readonly of: Types.Config; readonly by: string; config: Types.Config } | null =
     null;
+
+  /** Whether the update under way draws Grid's days at all. */
+  private _isAsked = false;
+  /** Whether it draws other days in the elements of those before. */
+  private _isTurned = false;
 
   /** Whether the update under way only added days beside those there, all of which are as they were. */
   onlyAdds = false;
@@ -178,6 +184,12 @@ export class GridRun {
   // WHAT IS DRAWN
   //---------------------------------------------------------------------------
 
+  /** Before every draw, which may be of something else than Grid's days. */
+  beforeDraw(): void {
+    this._strip = null;
+    this._isAsked = this.onlyAdds = this._isTurned = false;
+  }
+
   /**
    * What Grid draws, or null where it draws the page as it is: before what is in view is on the screen, and
    * where the days don't slide.
@@ -192,8 +204,7 @@ export class GridRun {
     limited: (config: Types.Config) => Types.Config,
     ring: (days: Types.EventsByDay[]) => Types.EventsByDay[],
   ): GridRunDraw | null {
-    this._strip = null;
-    this.onlyAdds = false;
+    this._isAsked = true;
     if (!this._may(page)) {
       this._isOut = false;
       this._page = '';
@@ -224,6 +235,7 @@ export class GridRun {
         : said + JSON.stringify(day.events.map((event) => event._searchRing === true));
     });
     this.onlyAdds =
+      !this._isTurned &&
       this._saidBy === config &&
       says.every((said, at) => (this._said.get(from + at) ?? said) === said);
     this._saidBy = config;
@@ -342,6 +354,7 @@ export class GridRun {
     // The elements there are take the days turned to, as those of a page do.
     const keys = Array.from({ length: count }, (_day, at) => String(at));
     this._keys = new Map(keys.map((key, at) => [number + at, key]));
+    this._isTurned = true;
     this._said.clear();
     this._rests = number;
     this._count = count;
@@ -354,6 +367,7 @@ export class GridRun {
   /** As many days as there is room for now, from the same one on. */
   private _recount(count: number): void {
     this._count = count;
+    this._isTurned = true;
     this._drawn = this._turnedTo = [this._rests, this._rests + count];
     this._from = this._rests - 2 * count;
     this._due = null;
@@ -367,7 +381,7 @@ export class GridRun {
   /** Puts the days where they stand, and holds those around them. */
   sync(): void {
     const area = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
-    if (!this._page || !area || !this._host.isConnected()) {
+    if (!this._isAsked || !this._page || !area || !this._host.isConnected()) {
       this.rest(area);
       return;
     }
@@ -430,7 +444,6 @@ export class GridRun {
 
   /** Keeps Tab and a screen reader to the days in view, and the focus with them. */
   private _veil(area: HTMLElement): void {
-    if (!this._isResting) return;
     const { from, first, inView } = this._strip!;
     const start = 2 + from + first;
     const items = area.querySelectorAll<HTMLElement>(
@@ -449,7 +462,7 @@ export class GridRun {
         next ??= item.querySelector<HTMLElement>(FOCUSABLE) ?? undefined;
       }
     }
-    if (!isLost) return;
+    if (!isLost || !this._isResting) return;
     if (!next && !area.hasAttribute('tabindex')) area.tabIndex = -1;
     (next ?? area).focus({ preventScroll: true });
   }
@@ -505,6 +518,8 @@ export class GridRun {
     }
     // Where the card has them go, the way is drawn before they set off.
     if (!this._track.held) return;
+    // They go where the hand has them, and no more where they were about to.
+    this._due = null;
     const [from, until] = this._drawn!;
     const isNear = this._onward < 0 ? at < from + SPARE : at + this._count > until - SPARE;
     if (isNear) this._host.requestUpdate();

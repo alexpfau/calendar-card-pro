@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type HourEvent, column, wholeDayCard } from './helpers/whole-day-card';
+import { byColumn } from '../src/todos/grid';
 import { getLocalDateKey as localKey } from '../src/utils/dates';
 import { clearPageStore } from '../src/utils/events';
 
@@ -195,6 +196,35 @@ describe('where the days rest', () => {
     expect(card.card._pages.pageShown).toBe(localKey(on(first)));
   });
 
+  it('is where ‹ and › were taking them, though a finger came before they set off', async () => {
+    const card = await slid();
+    for (let press = 0; press < 3; press += 1) card.card._pages.turnPage(1);
+    await card.settle(20);
+    touch(card.area(), 'touchstart');
+    await card.settle(100);
+    touch(card.area(), 'touchend');
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(9));
+    expect(card.card._pages.pageShown).toBe(localKey(on(9)));
+  });
+
+  it('has every event of a date picked fitted anew, in elements another day had', async () => {
+    const card = await slid();
+    const { _grid: grid, _gridRun: run } = card.card;
+    const fit = grid.syncGridDisclosureSafety.bind(grid);
+    const had = run._page;
+    const fits: Array<unknown[]> = [];
+    grid.syncGridDisclosureSafety = (...args: unknown[]) => {
+      if (run._page !== had) fits.push(args);
+      fit(...args);
+    };
+    card.card._pages.goToPickedDate('2026-08-01');
+    await card.settle(DONE);
+    // The days beside them come in after, and leave them as they are.
+    expect(fits[0]).toEqual([true]);
+    expect(fits).toContainEqual([true, true]);
+  });
+
   it('is no page of the card’s until its events are at hand', async () => {
     const card = await slid();
     const { hass, _pages: pages } = card.card;
@@ -335,6 +365,29 @@ describe('a press', () => {
     expect(context()).not.toBe(had);
   });
 
+  it('draws a new all-day event on its day, whatever is drawn before it', async () => {
+    const card = await slid();
+    const { _edits: edits } = card.card;
+    edits.newShown = {
+      times: { allDay: true, start: on(1), end: on(1) },
+      title: 'Trip',
+      context: edits.draftContext(),
+      inPopover: true,
+      saved: false,
+      arrived: false,
+    };
+    edits.paintNew();
+    await card.settle(50);
+    const drawnIn = (selector: string) =>
+      [...card.card.shadowRoot.querySelectorAll(selector)].map((each: HTMLElement) =>
+        parseInt(each.style.gridColumn, 10),
+      );
+    const [first] = drawnIn('.grid-day-header:not([aria-hidden])');
+    expect(drawnIn('.grid-new-event .grid-banner, .grid-banner.grid-new-event')).toEqual([
+      first + 1,
+    ]);
+  });
+
   it('has no day drawn beside it while it is held', async () => {
     const card = await wholeDayCard(EACH_DAY);
     const y = 130 + 9 * 60 - card.top();
@@ -346,6 +399,38 @@ describe('a press', () => {
     await press.release();
     await card.settle(DONE);
     expect(drawn(card)).toBe(9);
+  });
+});
+
+describe('as something else is drawn for a while', () => {
+  it('lets go of the days, and goes on from where they were', async () => {
+    const card = await slid();
+    await drag(card, 100);
+    const { _calendarFilter: filter, _gridRun: run, _pages: pages } = card.card;
+    filter.setAllCalendars(false);
+    await card.card.updateComplete;
+    expect(card.card.shadowRoot.querySelector('.days-slide')).toBeNull();
+    await card.settle(DONE);
+    expect(card.card.shadowRoot.querySelector('.grid-container')).toBeNull();
+    expect(run.slides).toBe(false);
+    // Without the days there is nothing to scroll.
+    card.area().scrollLeft = 0;
+    filter.setAllCalendars(true);
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(1));
+    pages.turnPage(1);
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(4));
+  });
+
+  it('has them back in place after a draw that found them elsewhere', async () => {
+    const card = await slid();
+    const { scrollLeft } = card.area();
+    vi.spyOn(card.area(), 'dispatchEvent').mockReturnValue(true);
+    card.area().scrollLeft = 0;
+    card.card.requestUpdate();
+    await card.settle(50);
+    expect(card.area().scrollLeft).toBe(scrollLeft);
   });
 });
 
@@ -406,6 +491,19 @@ describe('the keyboard', () => {
     await drag(card, 100);
     expect([0, 1, 3, 4].map(stops)).toEqual(['-1', '0', '0', '-1']);
   });
+});
+
+it('finds the days a to-do is drawn on by their column', () => {
+  const day = (column: string) => {
+    const each = document.createElement('div');
+    each.style.gridColumn = column;
+    return each;
+  };
+  const [one, other] = [day('7'), day('8 / span 1')];
+  expect([...byColumn([one, other])]).toEqual([
+    [5, one],
+    [6, other],
+  ]);
 });
 
 describe('the days stay a page', () => {

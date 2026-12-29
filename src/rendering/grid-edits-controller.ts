@@ -878,7 +878,10 @@ export class GridEditsController {
         return slot?.kind === kind ? [{ element, slot, day: GridDraft.dayOf(slot.timestamp) }] : [];
       });
     const wanted = new Map<Element, unknown>();
-    const dayStarts = daysOn('.grid-day-header', 'day').map(({ day }) => day);
+    const headers = daysOn('.grid-day-header', 'day');
+    const dayStarts = headers.map(({ day }) => day);
+    // Days that slide have columns of the grid before them.
+    const before = GridRender.columnOf(headers[0]?.element);
     const byHeaderDay = this._newEventByDay(shown, dayStarts);
     // A timed event a full day or longer is drawn as the banner it will be once saved
     // (`multiday_banners`), so drawing or editing it across that length moves it to the band.
@@ -909,7 +912,7 @@ export class GridEditsController {
             banners.push(
               GridRender.renderNewBanner(
                 event,
-                { ...placement, columnIndex: placement.columnIndex + first },
+                { ...placement, columnIndex: placement.columnIndex + first + before },
                 config,
                 language,
                 hass,

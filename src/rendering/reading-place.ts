@@ -1002,7 +1002,12 @@ export class ReadingPlace {
   private _days(): HTMLElement[] {
     return [
       ...this._host.renderRoot().querySelectorAll<HTMLElement>(`.content-container :is(${DAY})`),
-    ].filter((each) => daySlotOn(each)?.kind === 'day');
+    ].filter(
+      (each) =>
+        daySlotOn(each)?.kind === 'day' &&
+        // Days that slide are drawn beside those in view too.
+        !(this._host.gridSlides() && each.hasAttribute('aria-hidden')),
+    );
   }
 
   private _keyOf(day: Element | null): string | null {

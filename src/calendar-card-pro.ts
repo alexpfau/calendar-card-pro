@@ -12958,6 +12958,7 @@ class CalendarCardPro extends LitElement {
    * Render method with consistent, stable DOM structure for card-mod
    */
   render() {
+    this._gridRun.beforeDraw();
     // A card that starts elsewhere where it is narrow shows no layout before its width has settled.
     const waits = this._futureConfig ? 'futureConfig' : this._modes.startOpen && 'loading';
     if (waits) {

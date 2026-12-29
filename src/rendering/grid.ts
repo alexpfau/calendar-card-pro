@@ -77,6 +77,17 @@ type GridRows = '3' | '4' | '3 / span 2';
 const FIRST_DAY = 2;
 
 /**
+ * Which of the grid's columns for days one is in.
+ *
+ * @param element - A day's date or its hours
+ * @returns The column, from 0, and 0 for none
+ */
+export const columnOf = (element: Element | undefined): number => {
+  const [column] = /\d+/.exec((element as HTMLElement)?.style.gridColumn ?? '') ?? [];
+  return column === undefined ? 0 : Number(column) - FIRST_DAY;
+};
+
+/**
  * Days drawn on either side of those in view, which slide through the events area (`grid-run.ts`). The
  * grid has columns for more of them than are drawn, so that one that comes or goes moves none of the
  * others, and its axis is a column wide enough to stand where the first of those columns is on the track.

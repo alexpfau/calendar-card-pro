@@ -79,6 +79,13 @@ export const gridSlideStyles: CSSResult = css`
     grid-row: 3;
   }
 
+  /* The rows are as high as what is in view needs: a taller one on a day beside it would move the hours
+     as that day comes in. */
+  .slides .grid-allday-band > [aria-hidden='true'] {
+    align-self: start;
+    margin-block-end: -100px;
+  }
+
   .slides > .grid-now-pill-track {
     position: sticky;
     inset-inline-start: calc(-1 * var(--calendar-card-grid-pill-reach));

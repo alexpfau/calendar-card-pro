@@ -112,7 +112,10 @@ export class GridTrack {
   lay(area: HTMLElement, step: number): void {
     const { at } = this;
     const isNew = area !== this._area;
-    if (!isNew && step === this._step) return;
+    if (!isNew && step === this._step) {
+      this.keep();
+      return;
+    }
     // On their way as another area takes this one's place, they are there at once.
     const day = this._ends ? this._goal : this._hand ? Math.round(this._last) : null;
     if (isNew) this._bind(area);
