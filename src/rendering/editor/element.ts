@@ -226,6 +226,7 @@ import * as EntityColors from '../../utils/entity-colors';
 import { parseTimeOfDay } from '../../utils/grid-hours';
 import * as Helpers from '../../utils/helpers';
 import * as Logger from '../../utils/logger';
+import { onPhoneChange } from '../../utils/media';
 import * as PersonPictures from '../../utils/person-pictures';
 import * as TemplateValues from '../../utils/template-values';
 import * as Templates from '../../utils/templates';
@@ -930,6 +931,9 @@ export class CalendarCardProEditor extends LitElement {
   /** Names the card's actions where Home Assistant's forms ask for its localizer themselves. */
   private readonly _localizerRelay = new LocalizerRelay(() => this._drawnLanguage ?? 'en');
 
+  /** Stops hearing of the window become a phone's or stop being one. */
+  private _stopPhone?: () => void;
+
   override connectedCallback(): void {
     super.connectedCallback();
     // Back from the code editor, which Home Assistant opens by removing the editor and closes by
@@ -943,6 +947,8 @@ export class CalendarCardProEditor extends LitElement {
     // Back from the code editor, Home Assistant's calendar colors are watched again at once,
     // where a control already asked for them.
     this._holdRegistry();
+    // The table of widths goes by it (`schemas/layout.ts` › `asPlaced`).
+    this._stopPhone ??= onPhoneChange(() => this.requestUpdate());
     if (typeof ResizeObserver === 'undefined') return;
     this._widthObserver ??= new ResizeObserver(() => {
       const root = this.renderRoot.querySelector('.card-config');
@@ -980,6 +986,8 @@ export class CalendarCardProEditor extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._stopPhone?.();
+    this._stopPhone = undefined;
     this._widthObserver?.disconnect();
     this._titleCheck.destroy();
     this._titleError = undefined;

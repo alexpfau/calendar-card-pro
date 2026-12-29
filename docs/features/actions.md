@@ -7,7 +7,7 @@ While you edit a card or a dashboard, none of this opens or adds anything.
 
 ## 🔎 Opening a Day
 
-A press on a day opens it large, inside the card, hour by hour. **← Month**, or whatever layout you came from, leads back,
+A press on a day opens it large, inside the card, hour by hour. **← March**, or the layout you came from, leads back,
 as Escape and the browser's or the phone's Back do.
 
 ```yaml
@@ -35,13 +35,15 @@ day_tap_action:
 | `none`                                                       | Leaves it to the card's `tap_action`                                                          |
 
 - **Where to press:** the date in List and Day Cards, the day's top in Grid, anywhere on a day in Month and Year. In a small
-  month, a day already chosen, or its name over the list.
+  month, a day already chosen, or its name over the list, which ends in a small arrow.
 - **An event keeps its own press,** and "+2 more" opens the Day Panel, which ends in **Open Day**. In Year it lists only what
   found no room.
 - **In Year** a press always opens the day, whatever `day_tap_action` says, but for `day-panel`.
+- **The week over the day** shows its seven dates, with a mark for each event and to-do. A press on one opens that day in this one's
+  place, and a swipe across the dates turns a week. In lanes the week is not drawn.
 - **In the day,** ‹ and ›, or a swipe, turn a day at a time, and the day's name picks another date. **Lanes** give each
   [profile](/features/lanes) a place where two or more fit.
-- **The way back** is the button before ‹, named after the layout it leads to. On a narrow card it takes the place of the
+- **The way back** is the button before ‹, named after the month it leads to, or the layout. On a narrow card it takes the place of the
   mode button, and on the narrowest it is an arrow alone. To turn lanes on or off for an opened day there, do it in the mode
   menu of Grid's Day.
 
@@ -51,7 +53,8 @@ A card whose `tap_action` does something keeps it on its days too. To open days 
 :::
 
 ::: details When Something Else Opens
-A card too low for a day opens the Day Panel instead. A day that is open stays while you visit another page and come back,
+A card too low for a day opens the Day Panel instead, and one with room for a day but not for the week over it leaves the
+week out. A day that is open stays while you visit another page and come back,
 but is not kept when the dashboard is loaded again.
 :::
 
@@ -481,8 +484,8 @@ Everything a press does works without a mouse.
 
 - **The first Tab** finds **Skip to events**, or **Skip to to-dos** in the To-do view: past the toolbar and the sidebar, to what
   the card is about.
-- **Tab** goes from event to event, and to each day's date. A month, a year and Grid's row of dates are one stop each, where
-  the arrows move.
+- **Tab** goes from event to event, and to each day's date. A month, a year, Grid's row of dates and the week over a single
+  day are one stop each, where the arrows move.
 - **Enter** or **Space** does what a press does, and **Shift+Enter** on an event what a hold does. In a wide month and a year,
   Space lists the day.
 - **The card's own `tap_action`** has a stop of its own near the start of the card, and its `hold_action` the next one. That

@@ -23,10 +23,10 @@ activity 7: todos: policy and lock
     "entities": 1,
     "formatEntityState": 1,
     "language": 1,
-    "locale": 465,
-    "locale.language": 357,
+    "locale": 466,
+    "locale.language": 356,
     "locale.time_zone": 1,
-    "localize": 477,
+    "localize": 479,
     "states": 189,
     "states.calendar.anna": 94,
     "states.calendar.anna.attributes": 90,
@@ -34,7 +34,7 @@ activity 7: todos: policy and lock
     "states.calendar.ben": 94,
     "states.calendar.ben.attributes": 90,
     "states.calendar.ben.attributes.friendly_name": 90,
-    "themes": 108,
+    "themes": 110,
     "themes.darkMode": 1,
     "user": 1
   },
@@ -59,6 +59,7 @@ activity 7: todos: policy and lock
     "#4 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#5 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#6 setTimeout(60000) by scheduleRetry @ src/utils/entity-colors.ts",
+    "clearTimeout(unknown) by CalendarCardProEditor._stopPhone @ src/utils/media.ts",
     "clearTimeout(#6) by clearRetry @ src/utils/entity-colors.ts",
     "clearTimeout(#2) by CalendarCardProEditor._finishWarmUp @ src/rendering/editor/element.ts"
   ],
@@ -118,6 +119,8 @@ activity 7: todos: policy and lock
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
+    "ResizeObserver #0 observe div.setting-control by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
+    "ResizeObserver #0 observe div.setting-control by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
@@ -160,6 +163,7 @@ activity 7: todos: policy and lock
     "ResizeObserver #0 disconnect by CalendarCardProEditor.disconnectedCallback @ src/rendering/editor/element.ts"
   ],
   "listeners": [
+    "window add resize by onPhoneChange @ src/utils/media.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
@@ -180,7 +184,8 @@ activity 7: todos: policy and lock
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
-    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts"
+    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
+    "window remove resize by CalendarCardProEditor._stopPhone @ src/utils/media.ts"
   ],
   "storage": [
     "removeItem calendar-card-pro-editor-essentials-only",
@@ -207,10 +212,10 @@ activity 7: todos: policy and lock
     "entities": 1,
     "formatEntityState": 1,
     "language": 1,
-    "locale": 465,
-    "locale.language": 357,
+    "locale": 466,
+    "locale.language": 356,
     "locale.time_zone": 1,
-    "localize": 477,
+    "localize": 479,
     "states": 189,
     "states.calendar.anna": 94,
     "states.calendar.anna.attributes": 90,
@@ -218,7 +223,7 @@ activity 7: todos: policy and lock
     "states.calendar.ben": 94,
     "states.calendar.ben.attributes": 90,
     "states.calendar.ben.attributes.friendly_name": 90,
-    "themes": 108,
+    "themes": 110,
     "themes.darkMode": 1,
     "user": 1
   },
@@ -243,6 +248,7 @@ activity 7: todos: policy and lock
     "#4 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#5 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#6 setTimeout(60000) by scheduleRetry @ src/utils/entity-colors.ts",
+    "clearTimeout(unknown) by CalendarCardProEditor._stopPhone @ src/utils/media.ts",
     "clearTimeout(#6) by clearRetry @ src/utils/entity-colors.ts",
     "clearTimeout(#2) by CalendarCardProEditor._finishWarmUp @ src/rendering/editor/element.ts"
   ],
@@ -302,6 +308,8 @@ activity 7: todos: policy and lock
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
+    "ResizeObserver #0 observe div.setting-control by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
+    "ResizeObserver #0 observe div.setting-control by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
@@ -344,6 +352,7 @@ activity 7: todos: policy and lock
     "ResizeObserver #0 disconnect by CalendarCardProEditor.disconnectedCallback @ src/rendering/editor/element.ts"
   ],
   "listeners": [
+    "window add resize by onPhoneChange @ src/utils/media.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
@@ -364,7 +373,8 @@ activity 7: todos: policy and lock
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
-    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts"
+    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
+    "window remove resize by CalendarCardProEditor._stopPhone @ src/utils/media.ts"
   ],
   "storage": [
     "removeItem calendar-card-pro-editor-essentials-only",
@@ -391,10 +401,10 @@ activity 7: todos: policy and lock
     "entities": 1,
     "formatEntityState": 1,
     "language": 1,
-    "locale": 465,
-    "locale.language": 357,
+    "locale": 466,
+    "locale.language": 356,
     "locale.time_zone": 1,
-    "localize": 477,
+    "localize": 479,
     "states": 189,
     "states.calendar.anna": 94,
     "states.calendar.anna.attributes": 90,
@@ -402,7 +412,7 @@ activity 7: todos: policy and lock
     "states.calendar.ben": 94,
     "states.calendar.ben.attributes": 90,
     "states.calendar.ben.attributes.friendly_name": 90,
-    "themes": 108,
+    "themes": 110,
     "themes.darkMode": 1,
     "user": 1
   },
@@ -427,6 +437,7 @@ activity 7: todos: policy and lock
     "#4 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#5 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#6 setTimeout(60000) by scheduleRetry @ src/utils/entity-colors.ts",
+    "clearTimeout(unknown) by CalendarCardProEditor._stopPhone @ src/utils/media.ts",
     "clearTimeout(#6) by clearRetry @ src/utils/entity-colors.ts",
     "clearTimeout(#2) by CalendarCardProEditor._finishWarmUp @ src/rendering/editor/element.ts"
   ],
@@ -486,6 +497,8 @@ activity 7: todos: policy and lock
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
+    "ResizeObserver #0 observe div.setting-control by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
+    "ResizeObserver #0 observe div.setting-control by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
@@ -528,6 +541,7 @@ activity 7: todos: policy and lock
     "ResizeObserver #0 disconnect by CalendarCardProEditor.disconnectedCallback @ src/rendering/editor/element.ts"
   ],
   "listeners": [
+    "window add resize by onPhoneChange @ src/utils/media.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
@@ -548,7 +562,8 @@ activity 7: todos: policy and lock
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
-    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts"
+    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
+    "window remove resize by CalendarCardProEditor._stopPhone @ src/utils/media.ts"
   ],
   "storage": [
     "removeItem calendar-card-pro-editor-essentials-only",
@@ -575,10 +590,10 @@ activity 7: todos: policy and lock
     "entities": 1,
     "formatEntityState": 1,
     "language": 1,
-    "locale": 465,
-    "locale.language": 357,
+    "locale": 466,
+    "locale.language": 356,
     "locale.time_zone": 1,
-    "localize": 477,
+    "localize": 479,
     "states": 189,
     "states.calendar.anna": 94,
     "states.calendar.anna.attributes": 90,
@@ -586,7 +601,7 @@ activity 7: todos: policy and lock
     "states.calendar.ben": 94,
     "states.calendar.ben.attributes": 90,
     "states.calendar.ben.attributes.friendly_name": 90,
-    "themes": 108,
+    "themes": 110,
     "themes.darkMode": 1,
     "user": 1
   },
@@ -611,6 +626,7 @@ activity 7: todos: policy and lock
     "#4 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#5 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#6 setTimeout(60000) by scheduleRetry @ src/utils/entity-colors.ts",
+    "clearTimeout(unknown) by CalendarCardProEditor._stopPhone @ src/utils/media.ts",
     "clearTimeout(#6) by clearRetry @ src/utils/entity-colors.ts",
     "clearTimeout(#2) by CalendarCardProEditor._finishWarmUp @ src/rendering/editor/element.ts"
   ],
@@ -670,6 +686,8 @@ activity 7: todos: policy and lock
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
+    "ResizeObserver #0 observe div.setting-control by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
+    "ResizeObserver #0 observe div.setting-control by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
@@ -712,6 +730,7 @@ activity 7: todos: policy and lock
     "ResizeObserver #0 disconnect by CalendarCardProEditor.disconnectedCallback @ src/rendering/editor/element.ts"
   ],
   "listeners": [
+    "window add resize by onPhoneChange @ src/utils/media.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
@@ -732,7 +751,8 @@ activity 7: todos: policy and lock
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
-    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts"
+    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
+    "window remove resize by CalendarCardProEditor._stopPhone @ src/utils/media.ts"
   ],
   "storage": [
     "removeItem calendar-card-pro-editor-essentials-only",
@@ -759,10 +779,10 @@ activity 7: todos: policy and lock
     "entities": 1,
     "formatEntityState": 1,
     "language": 1,
-    "locale": 465,
-    "locale.language": 357,
+    "locale": 466,
+    "locale.language": 356,
     "locale.time_zone": 1,
-    "localize": 477,
+    "localize": 479,
     "states": 189,
     "states.calendar.anna": 94,
     "states.calendar.anna.attributes": 90,
@@ -770,7 +790,7 @@ activity 7: todos: policy and lock
     "states.calendar.ben": 94,
     "states.calendar.ben.attributes": 90,
     "states.calendar.ben.attributes.friendly_name": 90,
-    "themes": 108,
+    "themes": 110,
     "themes.darkMode": 1,
     "user": 1
   },
@@ -795,6 +815,7 @@ activity 7: todos: policy and lock
     "#4 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#5 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#6 setTimeout(60000) by scheduleRetry @ src/utils/entity-colors.ts",
+    "clearTimeout(unknown) by CalendarCardProEditor._stopPhone @ src/utils/media.ts",
     "clearTimeout(#6) by clearRetry @ src/utils/entity-colors.ts",
     "clearTimeout(#2) by CalendarCardProEditor._finishWarmUp @ src/rendering/editor/element.ts"
   ],
@@ -854,6 +875,8 @@ activity 7: todos: policy and lock
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
+    "ResizeObserver #0 observe div.setting-control by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
+    "ResizeObserver #0 observe div.setting-control by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
@@ -896,6 +919,7 @@ activity 7: todos: policy and lock
     "ResizeObserver #0 disconnect by CalendarCardProEditor.disconnectedCallback @ src/rendering/editor/element.ts"
   ],
   "listeners": [
+    "window add resize by onPhoneChange @ src/utils/media.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
@@ -916,7 +940,8 @@ activity 7: todos: policy and lock
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
-    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts"
+    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
+    "window remove resize by CalendarCardProEditor._stopPhone @ src/utils/media.ts"
   ],
   "storage": [
     "removeItem calendar-card-pro-editor-essentials-only",
@@ -943,10 +968,10 @@ activity 7: todos: policy and lock
     "entities": 1,
     "formatEntityState": 1,
     "language": 1,
-    "locale": 465,
-    "locale.language": 357,
+    "locale": 466,
+    "locale.language": 356,
     "locale.time_zone": 1,
-    "localize": 477,
+    "localize": 479,
     "states": 189,
     "states.calendar.anna": 94,
     "states.calendar.anna.attributes": 90,
@@ -954,7 +979,7 @@ activity 7: todos: policy and lock
     "states.calendar.ben": 94,
     "states.calendar.ben.attributes": 90,
     "states.calendar.ben.attributes.friendly_name": 90,
-    "themes": 108,
+    "themes": 110,
     "themes.darkMode": 1,
     "user": 1
   },
@@ -979,6 +1004,7 @@ activity 7: todos: policy and lock
     "#4 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#5 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#6 setTimeout(60000) by scheduleRetry @ src/utils/entity-colors.ts",
+    "clearTimeout(unknown) by CalendarCardProEditor._stopPhone @ src/utils/media.ts",
     "clearTimeout(#6) by clearRetry @ src/utils/entity-colors.ts",
     "clearTimeout(#2) by CalendarCardProEditor._finishWarmUp @ src/rendering/editor/element.ts"
   ],
@@ -1038,6 +1064,8 @@ activity 7: todos: policy and lock
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
+    "ResizeObserver #0 observe div.setting-control by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
+    "ResizeObserver #0 observe div.setting-control by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
@@ -1080,6 +1108,7 @@ activity 7: todos: policy and lock
     "ResizeObserver #0 disconnect by CalendarCardProEditor.disconnectedCallback @ src/rendering/editor/element.ts"
   ],
   "listeners": [
+    "window add resize by onPhoneChange @ src/utils/media.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
@@ -1100,7 +1129,8 @@ activity 7: todos: policy and lock
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
-    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts"
+    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
+    "window remove resize by CalendarCardProEditor._stopPhone @ src/utils/media.ts"
   ],
   "storage": [
     "removeItem calendar-card-pro-editor-essentials-only",
@@ -1127,10 +1157,10 @@ activity 7: todos: policy and lock
     "entities": 1,
     "formatEntityState": 1,
     "language": 1,
-    "locale": 465,
-    "locale.language": 357,
+    "locale": 466,
+    "locale.language": 356,
     "locale.time_zone": 1,
-    "localize": 477,
+    "localize": 479,
     "states": 189,
     "states.calendar.anna": 94,
     "states.calendar.anna.attributes": 90,
@@ -1138,7 +1168,7 @@ activity 7: todos: policy and lock
     "states.calendar.ben": 94,
     "states.calendar.ben.attributes": 90,
     "states.calendar.ben.attributes.friendly_name": 90,
-    "themes": 108,
+    "themes": 110,
     "themes.darkMode": 1,
     "user": 1
   },
@@ -1163,6 +1193,7 @@ activity 7: todos: policy and lock
     "#4 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#5 setTimeout(500) by CalendarCardProEditor._syncPick @ src/rendering/editor/element.ts",
     "#6 setTimeout(60000) by scheduleRetry @ src/utils/entity-colors.ts",
+    "clearTimeout(unknown) by CalendarCardProEditor._stopPhone @ src/utils/media.ts",
     "clearTimeout(#6) by clearRetry @ src/utils/entity-colors.ts",
     "clearTimeout(#2) by CalendarCardProEditor._finishWarmUp @ src/rendering/editor/element.ts"
   ],
@@ -1222,6 +1253,8 @@ activity 7: todos: policy and lock
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
+    "ResizeObserver #0 observe div.setting-control by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
+    "ResizeObserver #0 observe div.setting-control by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
     "ResizeObserver #0 observe div.card-config by CalendarCardProEditor._watchSizes @ src/rendering/editor/element.ts",
@@ -1264,6 +1297,7 @@ activity 7: todos: policy and lock
     "ResizeObserver #0 disconnect by CalendarCardProEditor.disconnectedCallback @ src/rendering/editor/element.ts"
   ],
   "listeners": [
+    "window add resize by onPhoneChange @ src/utils/media.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
@@ -1284,7 +1318,8 @@ activity 7: todos: policy and lock
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
     "window add resize {\"passive\":true} by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
-    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts"
+    "window remove resize by PinnedBar.sync @ src/rendering/editor/views/pinned-bar.ts",
+    "window remove resize by CalendarCardProEditor._stopPhone @ src/utils/media.ts"
   ],
   "storage": [
     "removeItem calendar-card-pro-editor-essentials-only",

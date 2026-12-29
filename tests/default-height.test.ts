@@ -154,6 +154,8 @@ interface Card extends HTMLElement {
 /** The window and the screen, as a browser says them. */
 function screenIs(width: number, height: number, windowPx = width): void {
   vi.stubGlobal('innerWidth', windowPx);
+  vi.stubGlobal('outerWidth', windowPx);
+  vi.stubGlobal('outerHeight', height);
   Object.defineProperty(window.screen, 'width', { configurable: true, value: width });
   Object.defineProperty(window.screen, 'height', { configurable: true, value: height });
 }

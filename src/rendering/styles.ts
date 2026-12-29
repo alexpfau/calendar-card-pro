@@ -36,6 +36,8 @@ import {
   STATE_INK,
   WASHED_INK,
 } from './styles/wash';
+import { weekRowStyles } from './styles/week-row';
+import { weekendDateStyles } from './styles/weekend-dates';
 import * as Config from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -220,6 +222,9 @@ export function darkStrengths(config: Types.Config, dark: boolean): Record<strin
   };
 }
 
+/** The color behind Agenda's weekend dates, which marks the card where it is set (`weekend-dates`). */
+export const WEEKEND_DATES = '--calendar-card-weekend-date-background';
+
 /**
  * The inset a tint writes for its events' bars (generateCustomPropertiesObject), only while
  * `event_background_opacity` is above 0, which the card reads to say its events are tinted
@@ -229,6 +234,22 @@ export const TINTED_BAR_INSET = '--calendar-card-event-accent-bar-inset';
 
 /** Where a List's date stands in its cell (`date_vertical_alignment`). */
 export const DATE_ALIGNMENT = '--calendar-card-date-column-vertical-alignment';
+
+/**
+ * The color behind a weekend's dates where Agenda draws the card and has one.
+ *
+ * @param config - Card configuration, resolved for the view
+ * @param view - The view drawn
+ * @returns The property, or none
+ */
+export function weekendDates(
+  config: Types.Config,
+  view: Types.EffectiveView,
+): Record<string, string> {
+  const color =
+    view === 'list' || view === 'column' ? ViewConfig.weekendDateColor(config, view) : undefined;
+  return color === undefined ? {} : { [WEEKEND_DATES]: color };
+}
 
 /**
  * Generate CSS custom properties from card configuration.
@@ -1134,12 +1155,24 @@ const frameStyles = css`
     padding-bottom: 1px;
     hyphens: auto;
 
-    scrollbar-width: none; /* Firefox */
+    scrollbar-width: none;
   }
 
-  .content-container:hover {
-    scrollbar-width: thin; /* Firefox */
-    scrollbar-color: var(--secondary-text-color) transparent; /* Firefox */
+  /* A mouse has a bar to drag while it is over the days. A finger scrolls them itself and gets none:
+     a touch screen keeps :hover on what was tapped last, so without the query a tap would leave the
+     bar on for every scroll after it. */
+  @media (hover: hover) and (pointer: fine) {
+    .content-container:hover {
+      scrollbar-width: thin;
+      scrollbar-color: var(--secondary-text-color) transparent;
+    }
+  }
+
+  /* Safari before 18.2 knows no scrollbar-width. */
+  @media (hover: none), (pointer: coarse) {
+    .content-container::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   /* ----- Pinned rows -----
@@ -3079,7 +3112,7 @@ const frameStyles = css`
     column-gap: 8px;
   }
 
-  .month-separator.month-separator-labeled {
+  :is(.month-separator, .week-separator).month-separator-labeled {
     border-top-style: none;
   }
 
@@ -3094,6 +3127,33 @@ const frameStyles = css`
     font-weight: 500;
     line-height: 1.25;
     overflow-wrap: anywhere;
+  }
+
+  /* A week's dates keep one line, whatever a narrow column leaves of them. */
+  .month-separator-label:has(+ .week-dates) {
+    flex: none;
+  }
+
+  /* Said over an earlier day in view already (said-once.ts). The row keeps its height, so no day
+     moves: all of it hidden, or one of two names gone from beside the other. */
+  [data-said-above][data-again='all'] > :is(.week-row-table, .month-separator-labeled) {
+    visibility: hidden;
+  }
+
+  [data-said-above][data-again='month'] .month-separator-label:not(.week-dates),
+  [data-said-above][data-again='week'] .week-dates {
+    display: none;
+  }
+
+  /* Its number goes with a week's dates, and keeps its room, as the month's name beside it stays put. */
+  [data-said-above][data-again='week'] .week-number {
+    visibility: hidden;
+  }
+
+  .week-dates {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* Never shorter than a stub, so a wrapped name still stands on a rule. */
@@ -7001,7 +7061,9 @@ const PIECES: ReadonlyArray<CSSResult> = [
   laneStyles,
   gridStyles,
   monthStyles,
+  weekRowStyles,
   summaryStyles,
+  weekendDateStyles,
   nowNextStyles,
   openedDayStyles,
   pinnedGroundStyles,

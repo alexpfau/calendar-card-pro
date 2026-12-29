@@ -8,6 +8,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { recordArrivals } from './helpers/arrivals';
 import { layOut, resetSize, rowsIn, size } from './helpers/columns-layout';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
@@ -872,16 +873,21 @@ describe('where nothing more comes', () => {
   });
 });
 
-describe('a new year', () => {
-  it('is said where it begins, on a card that rules no months', async () => {
+describe('a month', () => {
+  it('is named with its year where it begins, without a line, unless its name is off', async () => {
     onDay = (date) => (date.endsWith('-17') ? ['One'] : []);
-    const card = await mount();
-    await scroll(card, 2);
-    const labels = [...area(card).querySelectorAll('.month-separator-label')].map((label) =>
-      label.textContent!.trim(),
-    );
+    const named = async (list?: object) => {
+      const card = await mount(list);
+      await scroll(card, 2);
+      expect(area(card).querySelector('.month-separator-line')).toBeNull();
+      return [...area(card).querySelectorAll('.month-separator-label')].map((label) =>
+        label.textContent!.trim(),
+      );
+    };
+    const labels = await named();
     expect(labels).toContain('Jan 2027');
-    expect(labels.every((label) => label.startsWith('Jan'))).toBe(true);
+    expect(labels).toContain('Feb 2027');
+    expect(await named({ month_separator_label: false })).toEqual([]);
   });
 });
 
@@ -1229,6 +1235,80 @@ describe('a long way', () => {
     expect(most.heights).toBeLessThanOrEqual(250);
     expect(inView(card)[0]).not.toMatch(/Jun:/);
   }, 180_000);
+
+  /** The run's days and the cuts it remembers. */
+  const kept = (card: Card) =>
+    (
+      card as unknown as {
+        _listColumns: { _run: { _at: Map<string, number>; _seen: Map<string, unknown> } };
+      }
+    )._listColumns._run;
+
+  it('leads back over the same columns, past days let go of on the way', async () => {
+    onDay = (date) => uneven(date);
+    const card = await mount();
+    const read = [inView(card)];
+    for (let press = 0; press < 30; press += 1) {
+      await turn(card, 2);
+      read.push(inView(card));
+    }
+    expect(kept(card)._at.has('2026-06-17')).toBe(false);
+    const back = [inView(card)];
+    for (let press = 0; press < 30; press += 1) {
+      await turn(card, 0);
+      back.unshift(inView(card));
+    }
+    expect(back).toEqual(read);
+  }, 60_000);
+
+  it('leaves no day out and none twice where days let go of have changed', async () => {
+    onDay = (date) => uneven(date);
+    const card = await mount();
+    for (let press = 0; press < 30; press += 1) await turn(card, 2);
+    expect(kept(card)._at.has('2026-06-17')).toBe(false);
+    // Of the days gone by then some have more, some less and some nothing.
+    onDay = (date) => {
+      const day = Number(date.slice(-2));
+      if (date > '2026-07-15' || day % 3 === 0) return uneven(date);
+      return day % 3 === 1 ? uneven(date, 2) : uneven(date).slice(2);
+    };
+    await card.refreshEvents();
+    await settle(card, 5);
+    const rows: string[] = [];
+    for (let press = 0; press < 30; press += 1) {
+      await turn(card, 0);
+      rows.unshift(...inView(card).flatMap((column) => column.split(' ').filter(Boolean)));
+    }
+    const days = new Map<string, number>();
+    for (const row of rows) {
+      const [day, count] = row.replace('*', '').split(':');
+      days.set(day, (days.get(day) ?? 0) + Number(count));
+    }
+    // The first and the last may go on out of view.
+    const names = [...days.keys()].slice(1, -1);
+    const wanted = new Map<string, number>();
+    for (
+      const day = new Date(2026, 5, 1);
+      day < new Date(2026, 11, 1);
+      day.setDate(day.getDate() + 1)
+    ) {
+      const name = `${day.getDate()}${day.toLocaleDateString('en-US', { month: 'short' })}`;
+      const { length } = onDay(keyOf(day));
+      if (length > 0) wanted.set(name, length);
+    }
+    const all = [...wanted.keys()];
+    const first = all.indexOf(names[0]);
+    expect(names).toEqual(all.slice(first, first + names.length));
+    expect(names.map((name) => days.get(name))).toEqual(names.map((name) => wanted.get(name)));
+    expect(names.length).toBeGreaterThan(40);
+  }, 60_000);
+
+  it('remembers so many columns and no more', async () => {
+    onDay = () => ['Item @300'];
+    const card = await mount();
+    for (let press = 0; press < 160; press += 1) await turn(card, 2);
+    expect(kept(card)._seen.size).toBe(300);
+  }, 120_000);
 });
 
 describe('Tab', () => {
@@ -1288,6 +1368,29 @@ describe('the months of days far apart', () => {
     const card = await mount({}, { show_month: false });
     expect(labels(card)).toEqual(['Jul 2026']);
   });
+});
+
+it('says a week once as its start comes in view, in the columns around the one it opened in', async () => {
+  onDay = () => ['One', 'Two', 'Three'];
+  const card = await mount(
+    { week_separator_label: true },
+    { first_day_of_week: 'monday', show_week_numbers: 'iso' },
+  );
+  const over = () =>
+    [...area(card).querySelectorAll<HTMLElement>('.list-part')].flatMap((part) => {
+      const name = part.querySelector('.week-dates')?.textContent?.replace(/\s+/g, ' ').trim();
+      const isAway = part.hasAttribute('data-said-above') && part.dataset.again === 'all';
+      const day = part.querySelector('.day')!.textContent!.trim();
+      return name === 'Jun 15 – 21' && !isAway ? [day] : [];
+    });
+  // Its Monday is drawn already, in a column before those in view.
+  expect(over()).toEqual(['15', '17']);
+  const tall = track(card);
+  await scroll(card, -2);
+  expect(over()).toEqual(['15']);
+  for (const [at, column] of track(card)) if (tall.has(at)) expect(column).toBe(tall.get(at));
+  await scroll(card, 2);
+  expect(over()).toEqual(['15', '17']);
 });
 
 it.each([0, 2])(
@@ -1377,4 +1480,22 @@ describe('the days a page has', () => {
     const limited = await mount({}, { days_to_show: 7, compact_days_to_show: 7 });
     expect(runs(limited)).toBe(false);
   });
+});
+
+it('comes home from the side the start lies on', async () => {
+  const arrived = recordArrivals();
+  onDay = each(6);
+  const card = await mount();
+  for (const [segment, side] of [
+    [2, 'left'],
+    [0, 'right'],
+  ] as const) {
+    for (let press = 0; press < 8; press += 1) await turn(card, segment);
+    arrived();
+    await turn(card, 1);
+    await settle(card, 60);
+    expect(arrived().filter((one) => one.startsWith('content-container'))).toEqual([
+      `content-container from ${side}`,
+    ]);
+  }
 });

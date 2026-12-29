@@ -315,6 +315,8 @@ const onPhone = () => vi.stubGlobal('innerWidth', 390);
 /** The same on its side, as wide as a small tablet. */
 const onItsSide = () => {
   vi.stubGlobal('innerWidth', 844);
+  vi.stubGlobal('outerWidth', 844);
+  vi.stubGlobal('outerHeight', 390);
   vi.stubGlobal('screen', { width: 844, height: 390 });
 };
 
@@ -787,6 +789,27 @@ describe('the Day List beside the weeks', () => {
     vi.stubGlobal('ResizeObserver', RecordingResizeObserver);
     vi.stubGlobal('localStorage', memoryStorage());
     expect((await forms({})).slice(0, 3)).toEqual([true, false, true]);
+  });
+
+  it('stands beside them on a folding phone unfolded, which names its outer screen, and not on that', async () => {
+    const window_ = (width: number, height: number) => {
+      for (const name of ['innerWidth', 'outerWidth']) vi.stubGlobal(name, width);
+      for (const name of ['innerHeight', 'outerHeight']) vi.stubGlobal(name, height);
+      vi.stubGlobal('screen', { width: 466, height: 678 });
+      window.dispatchEvent(new Event('resize'));
+    };
+    window_(951, 669);
+    heights = beside(500);
+    const card = await mount(DAY_LIST, 746);
+    await setArea(card, 500, beside(500));
+    expect(find(card, BESIDE)).not.toBeNull();
+    // Folded, and unfolded again.
+    window_(466, 678);
+    await setWidth(card, 450);
+    expect([find(card, BESIDE), find(card, '.month-days')]).toEqual([null, null]);
+    window_(951, 669);
+    await setWidth(card, 746);
+    expect(find(card, BESIDE)).not.toBeNull();
   });
 
   it('hears the window cross a phone’s width while the card keeps its own, for as long as it is there', async () => {

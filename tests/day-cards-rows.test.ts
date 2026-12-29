@@ -511,4 +511,41 @@ describe('the field', () => {
     await changeField(editor, ROWS, 'strip');
     expect(dayCards(editor)).toEqual({ min_day_width: 160 });
   });
+
+  it('has the widths follow a phone folded and opened, until the editor closes', async () => {
+    const window_ = (width: number, height: number) => {
+      vi.stubGlobal('innerWidth', width);
+      vi.stubGlobal('outerWidth', width);
+      vi.stubGlobal('outerHeight', height);
+      vi.stubGlobal('screen', { width: 466, height: 678 });
+      window.dispatchEvent(new Event('resize'));
+    };
+    window_(951, 669);
+    // Ten rows unfolded, which leave its days one row, and as tall as they are on a phone.
+    const editor = await mountEditor({
+      type: 'custom:calendar-card-pro',
+      config_version: 8,
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+      agenda: { mode: 'day_cards', day_cards: { arrange: 'two_rows' } },
+      days_to_show: 7,
+    });
+    await editLayout(editor, 'column');
+    await openPageOf(editor, ROWS);
+    const says = async (width: number, height: number) => {
+      window_(width, height);
+      await editor.updateComplete;
+      return editor.shadowRoot!.textContent!.includes('7 days in two rows');
+    };
+    expect([await says(951, 669), await says(466, 678), await says(951, 669)]).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    const updates = vi.spyOn(editor, 'requestUpdate');
+    editor.remove();
+    updates.mockClear();
+    window_(466, 678);
+    expect(updates).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
 });

@@ -15,7 +15,7 @@ import * as Dates from '../utils/dates';
 import { watchFingers } from '../utils/fingers';
 import * as FormatUtils from '../utils/format';
 import { prefersReducedMotion } from '../utils/media';
-import { FOLLOW, TRACK_WEEKS } from '../utils/month-follow';
+import { FOLLOW, TRACK_WEEKS, WEEKS_DRAWN } from '../utils/month-follow';
 import * as Zone from '../utils/zone';
 
 /** The height of a week in the track, which the card writes on the box. */
@@ -50,7 +50,7 @@ export interface TrackLine {
 }
 
 /** A track of weeks, one under another. */
-const DOWN: TrackLine = {
+export const DOWN: TrackLine = {
   at: (box) => box.scrollTop,
   put: (box, px) => (box.scrollTop = px),
   axis: 'scrollTop',
@@ -379,7 +379,9 @@ export class MonthTrack {
    * @param ms - How long it takes
    */
   private _glide(away: number, far = this._line.far, ms: number = LANDING.slide): void {
-    const by = Math.abs(away) > far * this._week ? Math.sign(away) * this._week : away;
+    // What is seen of the week before one on top is no week more.
+    const most = far * this._week + WEEKS_DRAWN.before;
+    const by = Math.abs(away) > most ? Math.sign(away) * this._week : away;
     const weeks = this._box?.querySelector<HTMLElement>(this._line.drawn);
     if (Math.abs(by) < 1 || typeof weeks?.animate !== 'function') return;
     this._slide = weeks.animate([{ transform: this._line.shift(by) }, { transform: 'none' }], {
@@ -408,12 +410,19 @@ export class MonthTrack {
     return at + this._before(Math.round(at)) / this._week;
   }
 
-  /** Has the next update put its week in view at once, as a page turned, which slides in as a whole. */
-  jump(): void {
+  /**
+   * Has the next update put its week in view at once, as a page turned, which slides in as a whole.
+   *
+   * @param slides - Whether it slides there instead, for a page asked for along the track. For a viewer
+   *   who asked for less motion it is there at once
+   */
+  jump(slides = false): void {
     this._landing.stop();
+    if (!slides || prefersReducedMotion()) this._top = null;
+    // Where a hand has them no week is on top, and the way goes on from there.
+    else if (this._hand) this._top = NaN;
     this._taken = this._hand;
     this._hand = false;
-    this._top = null;
   }
 
   /** How far the weeks still are from where they come to rest. */

@@ -171,13 +171,17 @@ async function settle(card: CardUnderTest): Promise<void> {
   }
 }
 
-/** Each layout, and List with the options that read the clock most. */
+/**
+ * Each layout, and List with the options that read the clock most. A List names each month since
+ * backlog item 1036, which these records are older than, so its cards leave the name out.
+ */
 const LAYOUTS: ReadonlyArray<[string, Record<string, unknown>]> = [
-  ['list', { view: 'list' }],
+  ['list', { view: 'list', month_separator_label: false }],
   [
     'list-split',
     {
       view: 'list',
+      month_separator_label: false,
       split_multiday_events: true,
       show_countdown: true,
       show_week_numbers: 'iso',

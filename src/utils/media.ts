@@ -23,11 +23,32 @@ export function mediaMatches(query: string): boolean {
 /** Under how many pixels the shorter side of a screen is a phone's. */
 const PHONE = 600;
 
+/** How much larger than its screen a window has to be, in pixels, to be more than rounding. */
+const ROUNDING = 2;
+
+/**
+ * Whether the window is on another screen than the one the browser names. A folding iPhone names its
+ * outer screen, unfolded as well, and never turns it: 466 by 678 for a window of 951 by 669. So the
+ * longer sides are compared, and the shorter ones. The window's own, never those of the page in it: a page
+ * zoomed out has more pixels than its window, and one in a frame or over a keyboard fewer. Where a browser
+ * leaves one unsaid, nothing tells.
+ */
+function isOffItsScreen(): boolean {
+  const { outerWidth, outerHeight, screen } = window;
+  const window_ = [outerWidth, outerHeight];
+  const sides = [screen?.width, screen?.height];
+  return (
+    [...window_, ...sides].every((side) => side > 0) &&
+    [Math.max, Math.min].some((side) => side(...window_) > side(...sides) + ROUNDING)
+  );
+}
+
 /**
  * Whether the card is on a phone, where the page is what a finger scrolls and a card takes only so much
- * of it. By the screen's shorter side, so a phone on its side is one still, and by the window's width, as
- * a narrow window beside another app is used like one; never by the window's height, which a keyboard
- * takes from, nor by the card's own width, which a wall's narrow column has too.
+ * of it. By the window's width, as a narrow window beside another app is used like one, and by its
+ * screen's shorter side, so a phone on its side is one still, unless the window is larger than that
+ * screen ({@link isOffItsScreen}). Never by the window's height, which a keyboard or the browser's bars
+ * take from, nor by the card's own width, which a wall's narrow column has too.
  *
  * Asked at each use, since a window changes; {@link onPhoneChange} tells when.
  *
@@ -35,10 +56,13 @@ const PHONE = 600;
  */
 export function isPhone(): boolean {
   if (typeof window === 'undefined') return false;
-  const { width = Infinity, height = Infinity } = window.screen ?? {};
   // A page still hidden in an app's web view may say none.
-  const sides = [window.innerWidth, width, height].filter((side) => side > 0);
-  return Math.min(...sides) < PHONE;
+  const isShort = (side: number | undefined) => side !== undefined && side > 0 && side < PHONE;
+  const { innerWidth, screen } = window;
+  return (
+    isShort(innerWidth) ||
+    ((isShort(screen?.width) || isShort(screen?.height)) && !isOffItsScreen())
+  );
 }
 
 /** Who hears that the window became a phone's or stopped being one, and what it was when last looked at. */

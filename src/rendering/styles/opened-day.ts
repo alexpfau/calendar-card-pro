@@ -359,6 +359,21 @@ export const openedDayStyles: CSSResult = css`
     background: none;
   }
 
+  /* The arrow after a name that opens its day, low enough to leave its line as it was. The empty
+     sides of the picture are taken back, so it stands close to the name. */
+  .day-opens-mark {
+    width: 1.1em;
+    height: 1.1em;
+    margin-inline: -0.1em -0.25em;
+    vertical-align: -0.22em;
+    fill: var(--secondary-text-color);
+    pointer-events: none;
+  }
+
+  .month-day-list-form:dir(rtl) > .day-opens-mark {
+    transform: scaleX(-1);
+  }
+
   .day-opens-apart .month-day-list-rest {
     width: 0;
   }

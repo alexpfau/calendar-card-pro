@@ -1006,6 +1006,13 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       color: var(--todo-heading-ink);
     }
 
+    /* A count with a list still loading or failed is written "12+" on a right-to-left card too, where
+       its + went to the other side. */
+    .todo-count {
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+
     .todo-count,
     .todo-count-sep,
     .todo-tag {
@@ -1195,6 +1202,25 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     .todo-grid-label ~ .todo-grid-title {
       flex-shrink: 1000;
+    }
+
+    /* Words that read against the card are cut at their own end: a Latin name in a right-to-left
+       card lost its first letters. In their direction, their gap to the title is at their start. */
+    .todo-grid-label > .todo-label[data-reads] {
+      min-inline-size: 0;
+      overflow: hidden;
+    }
+
+    .todo-grid-label > .todo-label[data-reads] > .calendar-label {
+      margin-inline: 4px 0;
+    }
+
+    .todo-grid-label > .todo-label[data-reads='ltr'] {
+      direction: ltr;
+    }
+
+    .todo-grid-label > .todo-label[data-reads='rtl'] {
+      direction: rtl;
     }
 
     /* A timed to-do in the band, ahead of its label and title as a banner's start time is. */
@@ -4111,6 +4137,11 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       --todo-sb-face: 32px;
     }
 
+    .todo-sb-choice-head {
+      position: relative;
+      flex: none;
+    }
+
     .todo-sb-choice-face {
       position: relative;
       display: grid;
@@ -4136,19 +4167,53 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       fill: currentColor;
     }
 
-    /* The one shown is ringed in its color, a hair off its avatar. */
-    .todo-sb-choice[aria-pressed='true'] > .todo-sb-choice-face::after {
+    /* The one shown is marked by one line on its avatar's edge, nothing between them, in its color
+       mixed halfway to the text color, so a yellow on a light card and a black on a dark one still
+       show it (backlog item 1039). On an avatar as dark as the text on a light card, or as light on a
+       dark one, it cannot be told from the disc: there the others' gray and the bold name say which
+       one is shown. A color with almost
+       no hue weighs less in the mix, as in a list's name (--todo-heading-ink). Where the browser
+       cannot mix, the text color. */
+    .todo-sb-choice[aria-pressed='true'] .todo-sb-choice-face::after {
       content: '';
       position: absolute;
-      inset: -3px;
-      border: 2px solid
-        color-mix(in srgb, var(--calendar-card-todo-ring, var(--todo-chosen-ink)) 80%, currentColor);
+      inset: -1px;
+      border: 2px solid var(--primary-text-color);
       border-radius: 50%;
       pointer-events: none;
     }
 
+    @supports (color: color-mix(in oklab, red, blue)) {
+      .todo-sb-choice[aria-pressed='true'] .todo-sb-choice-face::after {
+        border-color: color-mix(
+          in oklab,
+          var(--calendar-card-todo-ring, var(--todo-chosen-ink)) 50%,
+          var(--primary-text-color)
+        );
+      }
+    }
+
+    @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      .todo-sb-choice[aria-pressed='true'] .todo-sb-choice-face::after {
+        border-color: oklab(
+          from
+            color-mix(
+              in oklab,
+              oklch(
+                  from var(--calendar-card-todo-ring, var(--todo-chosen-ink)) l c h /
+                    calc(alpha * clamp(0.45, c * 20, 1))
+                )
+                50%,
+              var(--primary-text-color)
+            )
+            l calc(a * 1.2) calc(b * 1.2) / 1
+        );
+      }
+    }
+
     /* Another is shown alone: grayed out, on a disc that still stands off a dark card. */
-    .todo-sb-choice-off > .todo-sb-choice-face {
+    .todo-sb-choice-off .todo-sb-choice-face {
       background: rgba(127, 127, 127, 0.24);
     }
 
@@ -4157,7 +4222,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       opacity: 0.62;
     }
 
-    .todo-sb-choice-off > .todo-sb-choice-face > .todo-icon {
+    .todo-sb-choice-off .todo-sb-choice-face > .todo-icon {
       opacity: 0.6;
     }
 
@@ -4176,8 +4241,11 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       font-weight: 600;
     }
 
-    /* The open to-dos, as large as the count beside Today, on the card's own ground whatever the
-       avatar's color. Amber is the overdue dot's alone, ◧'s own (--todo-dot-ink). */
+    /* The open to-dos, as large as the count beside Today, over the avatar's corner, which is cut
+       out in this box's own shape (list-switcher.ts › cutCounts): as wide as what it holds, with the
+       same room around it, and nothing painted in it, so what is behind the row shows through, a
+       see-through card and a hover alike (backlog item 1039). Amber is the overdue dot's alone, ◧'s
+       own (--todo-dot-ink). */
     .todo-sb-choice-count {
       position: absolute;
       z-index: 1;
@@ -4191,15 +4259,20 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       min-inline-size: 15px;
       block-size: 15px;
       padding-inline: 4px;
-      border-radius: 8px;
-      background: var(--card-background-color, #fff);
-      box-shadow: 0 0 0 1px rgba(127, 127, 127, 0.35);
+      border-radius: 7.5px;
       color: var(--primary-text-color);
       font-size: calc(var(--todo-sb-tab-size) * 0.75);
       font-weight: 400;
       font-variant-numeric: tabular-nums;
       line-height: 1;
       white-space: nowrap;
+    }
+
+    /* A browser that cannot cut paints the box in the card's background instead. */
+    @supports not (clip-path: path('M0 0')) {
+      .todo-sb-choice-count {
+        background: var(--calendar-card-background-color, var(--card-background-color));
+      }
     }
 
     .todo-sb-choice-off .todo-sb-choice-count {
@@ -4233,12 +4306,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .todo-sb-choice:focus-visible {
       outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: -2px;
-    }
-
-    @supports not (color: color-mix(in srgb, red, blue)) {
-      .todo-sb-choice[aria-pressed='true'] > .todo-sb-choice-face::after {
-        border-color: var(--calendar-card-todo-ring, currentColor);
-      }
     }
 
     /* The scroller fills what the mode control leaves; its gutter is kept, so a scrollbar coming
@@ -5472,6 +5539,18 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       font-weight: var(--calendar-card-font-weight-event, 500);
       line-height: 1.2;
       color: var(--calendar-card-color-event, var(--primary-text-color));
+    }
+
+    /* A list's label in the row's own weight, as an event's calendar label is beside a title in the
+       titles' weight, and as in a pill (above). A tag keeps its own. */
+    :where(.todo-cell .todo-title > .todo-label) {
+      font-weight: normal;
+    }
+
+    /* And in the text color, as an event's is beside a title in event_color. A completed or overdue
+       to-do's takes the title's ink with it. */
+    .todo-cell .todo-row:not(.todo-completed):not(.todo-overdue) .todo-title > .todo-label {
+      color: var(--primary-text-color);
     }
 
     /* An event with rows under its title moves 0.13em of the room above the title under its rows,
@@ -7146,7 +7225,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         --calendar-card-todo-marker,
         color-mix(in srgb, var(--secondary-text-color) 14%, transparent)
       );
-      color: var(--primary-text-color);
+      /* A color written for Grid's titles; its own, each event's calendar's, is no to-do's, and the
+         card then holds the text color here (generateCustomPropertiesObject). */
+      color: var(--calendar-card-color-event, var(--primary-text-color));
       line-height: 1.4;
       white-space: nowrap;
       text-align: start;
@@ -7170,6 +7251,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       font-weight: normal;
     }
 
+    /* A marker's label keeps the text color beside a title in a color written for it, as a timed
+       event's does; a pill's takes the title's, as a banner's does. */
+    .todo-grid-marker:not(.todo-completed) > .todo-grid-label {
+      color: var(--primary-text-color);
+    }
+
     .todo-grid-pill,
     .todo-grid-strut {
       font-size: var(--calendar-card-font-size-event);
@@ -7187,6 +7274,84 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       min-inline-size: 0;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    /* scroll_long_titles: a marker's title is an event's scrolling one, in the card's own classes and
+       motion (grid.ts), on the marker's one line and in its ink. */
+    .todo-grid-scrolls > .todo-grid-title {
+      display: block;
+      padding: 0;
+      font: inherit;
+      color: inherit;
+      white-space: nowrap;
+    }
+
+    /* A marker fitted to its title (marker-fit.ts): the title keeps room for its start, and grows from
+       there to its own length, so nothing beside it is cut while it has more. One that scrolls
+       needs a first letter and the cut; one that stands still, about four letters where there is
+       room for them. Its list's words are cut at their end; then the marker gives up what the marks
+       say, in that file's order. */
+    .todo-grid-marker[data-yields~='fit'] > .todo-grid-title {
+      flex: 1 0 clamp(2em, 40%, 4em);
+      max-inline-size: max-content;
+    }
+
+    .todo-grid-scrolls[data-yields~='fit'] > .todo-grid-title {
+      flex-basis: 2em;
+    }
+
+    .todo-grid-marker[data-yields~='fit'] > .todo-grid-label > .todo-label {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* The gap after its last words stands outside what cuts them, so a cut label keeps it. */
+    .todo-grid-marker[data-yields~='fit'] > .todo-grid-label:has(.calendar-label:last-child) {
+      margin-inline-end: calc(4px - 0.3em);
+    }
+
+    .todo-grid-marker[data-yields~='fit']
+      > .todo-grid-label
+      > .todo-label
+      > .calendar-label:last-child {
+      margin-inline: 0;
+    }
+
+    .todo-grid-marker[data-yields~='count'] .todo-grid-more,
+    .todo-grid-marker[data-yields~='label'] > .todo-grid-label,
+    .todo-grid-marker[data-yields~='more'] > .todo-grid-extra,
+    .todo-grid-marker[data-yields~='priority'] > .todo-priority {
+      display: none;
+    }
+
+    .todo-grid-marker[data-yields~='count'] > .todo-grid-extra::after {
+      content: attr(data-few);
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+
+    /* No room for a title beside the ring: as it is drawn unfitted, with nothing past its edge. Its
+       target reaches a pixel above and below it, which only clip leaves alone. */
+    .todo-grid-marker[data-yields~='none'] {
+      overflow: hidden;
+      overflow-x: clip;
+      overflow-y: visible;
+    }
+
+    .todo-grid-marker[data-yields~='none'] > .todo-grid-title {
+      text-overflow: ellipsis;
+    }
+
+    .todo-grid-marker[data-yields~='none'] .event-title-scroll {
+      display: inline;
+      animation: none !important;
+      transform: none !important;
+    }
+
+    /* An icon holds its place before Home Assistant has drawn it, as the marker is measured then. */
+    .todo-grid-marker > .todo-grid-label .label-icon {
+      min-inline-size: var(--mdc-icon-size);
     }
 
     .todo-grid-extra {
@@ -7876,29 +8041,28 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     @media (forced-colors: active) {
-      /* Forced colors drop the grays: the one shown keeps a solid ring, the others a dashed edge and
-         a grayed name. */
+      /* Forced colors drop the grays: the one shown keeps a solid line, the others a dashed edge and
+         a grayed name and number. */
       .todo-sb-choice-face {
         outline: 1px solid ButtonText;
         outline-offset: -1px;
       }
 
-      .todo-sb-choice-off > .todo-sb-choice-face {
+      .todo-sb-choice-off .todo-sb-choice-face {
         outline: 1px dashed GrayText;
       }
 
+      .todo-sb-choice-off .todo-sb-choice-count,
       .todo-sb-choice-off > .todo-sb-choice-name {
         color: GrayText;
       }
 
-      .todo-sb-choice[aria-pressed='true'] > .todo-sb-choice-face::after {
-        border-color: Highlight;
+      .todo-sb-choice[aria-pressed='true'] .todo-sb-choice-face {
+        outline: none;
       }
 
-      .todo-sb-choice-count {
-        border: 1px solid ButtonText;
-        background: ButtonFace;
-        color: ButtonText;
+      .todo-sb-choice[aria-pressed='true'] .todo-sb-choice-face::after {
+        border-color: Highlight;
       }
 
       [data-pinned] > .todo-sb-tile::before,

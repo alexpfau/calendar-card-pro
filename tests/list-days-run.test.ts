@@ -7,6 +7,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { recordArrivals, swipeAcross } from './helpers/arrivals';
+import { pickHeadingDay } from './helpers/heading-date-picker';
 import { layOut, resetSize, resized, size, topOf } from './helpers/summary-run-layout';
 import * as EventUtils from '../src/utils/events';
 import '../src/calendar-card-pro';
@@ -166,7 +168,7 @@ async function come(card: Card): Promise<void> {
 function inView(card: Card): Record<string, number> {
   const { scrollTop } = area(card);
   const heightOf = (part: Element) =>
-    size.row > 0 ? part.querySelectorAll('.day-table tr').length * size.row : size.day;
+    size.row + size.line > 0 ? part.getBoundingClientRect().height : size.day;
   return Object.fromEntries(
     parts(card)
       .map((part) => [part, Math.round(topOf(part) - scrollTop)] as const)
@@ -338,6 +340,93 @@ describe('a List in a height it is given', () => {
     expect((line.nextElementSibling as HTMLElement).dataset.day).toBe('2026-06-17');
     expect((line.previousElementSibling as HTMLElement).dataset.day).toBe('2026-06-16');
     expect(inView(card)['2026-06-17']).toBe(top);
+  });
+
+  describe('names a week or a month once', () => {
+    /** The words over the days drawn that can be read, by the day they stand over. */
+    const said = (card: Card) =>
+      parts(card).flatMap((part) => {
+        const isAway = part.hasAttribute('data-said-above');
+        const again = part.dataset.again;
+        if (isAway && again === 'all') return [];
+        return [...part.querySelectorAll('.month-separator-label')]
+          .filter((name) => {
+            const isWeek = name.matches('.week-dates');
+            return !(isAway && again === (isWeek ? 'week' : 'month'));
+          })
+          .map(
+            (name) =>
+              `${part.dataset.day!.slice(5)} ${name.textContent!.replace(/\s+/g, ' ').trim()}`,
+          );
+      });
+    const WEEKS = { first_day_of_week: 'monday', agenda: { week_separator_label: true } };
+
+    it.each(['list', 'summary'])('as a reader goes back over its start: %s', async (mode) => {
+      const agenda = { mode, week_separator_label: true };
+      const card = await mount({ ...WEEKS, show_week_numbers: 'iso', agenda });
+      expect(said(card)).toContain('06-17 Jun 15 – 21');
+      await come(card);
+      // Its Monday is drawn by now, above what is in view.
+      expect(said(card)).toEqual(
+        expect.arrayContaining(['06-15 Jun 15 – 21', '06-17 Jun 15 – 21']),
+      );
+      const height = area(card).scrollHeight;
+      await scroll(card, -110);
+      expect(Object.keys(inView(card))).toEqual(
+        expect.arrayContaining(['2026-06-15', '2026-06-17']),
+      );
+      expect(said(card).filter((each) => each.endsWith('Jun 15 – 21'))).toEqual([
+        '06-15 Jun 15 – 21',
+      ]);
+      expect(area(card).scrollHeight).toBe(height);
+      await turn(card, 1);
+      expect(Object.keys(inView(card))[0]).toBe('2026-06-17');
+      expect(said(card)).toContain('06-17 Jun 15 – 21');
+    });
+
+    it('but for a start with nothing on it, whose words only the later day has', async () => {
+      many = (date) => (date < '2026-06-17' && date > '2026-06-13' ? 0 : 1);
+      const card = await mount(WEEKS);
+      await come(card);
+      await scroll(card, -110);
+      expect(Object.keys(inView(card))).toContain('2026-06-13');
+      expect(said(card)).toContain('06-17 Jun 15 – 21');
+    });
+
+    it('a month too, where no toolbar and no date says it', async () => {
+      vi.setSystemTime(new Date(2026, 6, 3, 6, 0));
+      const card = await mount({ show_month: false, toolbar: { show: false } });
+      expect(said(card)).toEqual(['07-03 Jul 2026']);
+      await come(card);
+      await scroll(card, -110);
+      expect(said(card)).toEqual(['07-01 Jul 2026']);
+    });
+
+    it('and each of the two by itself', async () => {
+      // A Monday, on which the week begins but not the month.
+      vi.setSystemTime(new Date(2026, 6, 6, 6, 0));
+      const card = await mount({
+        first_day_of_week: 'monday',
+        show_month: false,
+        toolbar: { show: false },
+        agenda: { week_separator_label: true, month_separator_label: true },
+      });
+      expect(said(card)).toEqual(expect.arrayContaining(['07-06 Jul 2026', '07-06 Jul 6 – 12']));
+      await come(card);
+      await scroll(card, -110);
+      expect(said(card)).toContain('07-06 Jul 6 – 12');
+      expect(said(card)).toContain('07-01 Jul 2026');
+      expect(said(card)).not.toContain('07-06 Jul 2026');
+    });
+
+    it('on a phone, where the first of the days drawn begins a page', async () => {
+      widen(390);
+      const card = await mount(WEEKS);
+      await come(card);
+      await turn(card, 0);
+      const names = said(card);
+      expect(new Set(names.map((each) => each.slice(6))).size).toBe(names.length);
+    });
   });
 });
 
@@ -607,6 +696,40 @@ describe('the days it is made of', () => {
     expect(seen[0].querySelector<HTMLElement>('button, [role="button"]')!.tabIndex).toBe(0);
     expect(dates()).toBe(before);
   });
+
+  it.each(['list', 'summary'])(
+    'names every day in view once it is shown again, though the draw that shows it makes room: %s',
+    async (mode) => {
+      if (mode === 'summary') size.row = 0;
+      const card = await mount({ days_to_show: 3, agenda: { mode } });
+      await come(card);
+      const dates = () => root(card).querySelector('.toolbar-month-button')!.getAttribute('title');
+      const [before, px, wide] = [dates(), size.area, size.width];
+      size.area = size.width = 0;
+      many = (date) => (date === '2026-06-17' ? 2 : 1);
+      await card.refreshEvents();
+      many = () => 1;
+      await card.refreshEvents();
+      await settle(card, 20);
+      // The toolbar has two rows until it is drawn at the card's new width.
+      Object.assign(size, { area: px, width: wide, under: 150 });
+      const drawn = card as unknown as { update(changed: unknown): void };
+      const { update } = drawn;
+      const named: Array<string | null> = [];
+      drawn.update = function (changed) {
+        update.call(this, changed);
+        named.push(dates());
+        size.under = 0;
+      };
+      // The card hears of its width before the days hear of their height.
+      card.requestUpdate();
+      await settle(card, 20);
+      resized();
+      await settle(card, 60);
+      expect(named[0]).not.toBe(before);
+      expect(dates()).toBe(before);
+    },
+  );
 });
 
 describe('a calendar that fails for days past the page', () => {
@@ -736,6 +859,140 @@ describe('a calendar that fails for days past the page', () => {
     };
     expect(await deletes('2026-06-18')).toEqual([true, true]);
     expect(await deletes('2026-06-20')).toEqual([true, false]);
+  });
+});
+
+describe('‹ and ›', () => {
+  /** A List or a Summary of every event, on a phone or in a wide window. */
+  async function open(mode: string, px: number, count: number): Promise<Card> {
+    widen(px);
+    if (mode === 'summary') Object.assign(size, { row: 0, line: 30 });
+    const card = await mount({ days_to_show: count, agenda: { mode, summary: { lines: 0 } } });
+    await come(card);
+    return card;
+  }
+
+  const inOrder = (events: Iterable<string>): string[] =>
+    [...events].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+
+  /** What is wholly in view, as `2026-06-17 3` for a day's third event. */
+  const whole = (card: Card): string[] => {
+    const rows = size.row > 0 ? '.day-table tr' : '.summary-line > :not(.summary-more)';
+    return parts(card).flatMap((part) =>
+      [...part.querySelectorAll(rows)].flatMap((row, at) => {
+        const { top, bottom } = row.getBoundingClientRect();
+        const isIn = top >= -1 && bottom <= size.area - size.under + 1;
+        return isIn ? [`${part.dataset.day} ${at + 1}`] : [];
+      }),
+    );
+  };
+
+  /** Every event from the first of some to the last, by how many the days have. */
+  const between = (seen: Iterable<string>): string[] => {
+    const all = inOrder(seen);
+    const events: string[] = [];
+    const [first, last] = [all[0], lastOf(all)];
+    const day = new Date(`${first.slice(0, 10)}T12:00`);
+    for (; keyOf(day) <= last.slice(0, 10); day.setDate(day.getDate() + 1)) {
+      for (let at = 1; at <= many(keyOf(day)); at += 1) events.push(`${keyOf(day)} ${at}`);
+    }
+    return events.slice(events.indexOf(first), events.indexOf(last) + 1);
+  };
+
+  const PLACES = [
+    ['list', 390],
+    ['summary', 390],
+    ['list', 1000],
+    ['summary', 1000],
+  ] as const;
+
+  it.each(PLACES)('go through a day taller than the card: %s, %i', async (mode, px) => {
+    many = (date) => [2, 15, 1][Number(date.slice(-2)) % 3];
+    const card = await open(mode, px, 3);
+    for (const way of [2, 0] as const) {
+      const seen = new Set(whole(card));
+      for (let press = 0; press < 7; press += 1) {
+        const was = whole(card);
+        await turn(card, way);
+        expect(whole(card)).not.toEqual(was);
+        for (const each of whole(card)) seen.add(each);
+      }
+      expect(seen.size).toBeGreaterThan(30);
+      expect(between(seen).filter((each) => !seen.has(each))).toEqual([]);
+    }
+  });
+
+  it.each(PLACES)('pass over nothing that came in since: %s, %i', async (mode, px) => {
+    for (const [there, back] of [
+      [2, 0],
+      [0, 2],
+    ] as const) {
+      document.body.replaceChildren();
+      EventUtils.clearPageStore();
+      many = () => 1;
+      const card = await open(mode, px, 1);
+      const days = whole(card);
+      await turn(card, there);
+      // The one of those just left that lies next to these.
+      const late = (there === 2 ? lastOf(days) : days[0]).slice(0, 10);
+      many = (date) => (date === late ? 4 : 1);
+      await card.refreshEvents();
+      await settle(card, 60);
+      const seen = new Set(whole(card));
+      for (let press = 0; press < 2; press += 1) {
+        await turn(card, back);
+        for (const each of whole(card)) seen.add(each);
+      }
+      expect(between(seen).filter((each) => !seen.has(each))).toEqual([]);
+      expect(seen).toContain(`${late} 4`);
+    }
+  });
+
+  it('come back to a Summary’s days where they measure a pixel more than on the way there', async () => {
+    // Ten days, whose last one ends as far past the foot as a turn on allows.
+    Object.assign(size, { row: 0, area: 391 });
+    const card = await mount({ agenda: { mode: 'summary' } });
+    const first = () => Object.keys(inView(card))[0];
+    await come(card);
+    await turn(card, 2);
+    size.tall.set('2026-06-20', 1);
+    resized();
+    await turn(card, 2);
+    await turn(card, 0);
+    await turn(card, 0);
+    expect(first()).toBe('2026-06-17');
+    // Where one of them grew by more, there would be a day in view at neither place.
+    await turn(card, 2);
+    size.tall.set('2026-06-20', 60);
+    resized();
+    await turn(card, 0);
+    expect(first() > '2026-06-17').toBe(true);
+  });
+
+  it.each(PLACES)('pass over no day that was empty before: %s, %i', async (mode, px) => {
+    many = () => 1;
+    // Seven or eight days to the pixel, so that none after them is drawn.
+    size.area = mode === 'list' ? 398 : 296;
+    const last = lastOf(whole(await open(mode, px, 1))).slice(0, 10);
+    const next = new Date(`${last}T12:00`);
+    next.setDate(next.getDate() + 1);
+    const empty = keyOf(next);
+    document.body.replaceChildren();
+    EventUtils.clearPageStore();
+    many = (date) => (date === empty ? 0 : 1);
+    const card = await open(mode, px, 1);
+    expect(lastOf(whole(card)).slice(0, 10)).toBe(last);
+    await turn(card, 2);
+    many = () => 1;
+    await card.refreshEvents();
+    await settle(card, 60);
+    const seen = new Set(whole(card));
+    for (let press = 0; press < 2; press += 1) {
+      await turn(card, 0);
+      for (const each of whole(card)) seen.add(each);
+    }
+    expect(between(seen).filter((each) => !seen.has(each))).toEqual([]);
+    expect(seen).toContain(`${empty} 1`);
   });
 });
 
@@ -999,6 +1256,42 @@ describe('a phone', () => {
     expect(drawn(card)).toHaveLength(4);
   });
 
+  it.each([
+    ['list', 'its last day has less'],
+    ['summary', 'its last day has less'],
+    ['list', 'every day has less'],
+    ['summary', 'every day has less'],
+    ['list', 'it is wider'],
+    ['summary', 'it is wider'],
+  ])('stays on the day being read with too few under it: %s, %s', async (mode, why) => {
+    widen(390);
+    if (mode === 'summary') Object.assign(size, { row: 0, line: 50 });
+    size.area = 560;
+    many = () => 5;
+    const card = await mount({ days_to_show: 4, agenda: { mode, summary: { lines: 0 } } });
+    await come(card);
+    await turn(card, 2);
+    // A day of List's that has less may end above where it was read.
+    const at = () => Object.entries(inView(card))[0].slice(0, mode === 'list' ? 1 : 2);
+    const was = at();
+    const last = lastOf(drawn(card));
+    // At the end of the days there are, or nearly.
+    expect([was[0] > '2026-06-17', area(card).scrollTop > 0]).toEqual([true, true]);
+    if (why === 'it is wider') {
+      size.width *= 2;
+      for (const each of ['row', 'line'] as const) size[each] /= 2;
+      resized();
+      card.requestUpdate();
+    } else {
+      many = (date) => (why === 'every day has less' || date === last ? 1 : 5);
+      await card.refreshEvents();
+    }
+    await settle(card, 60);
+    expect(at()).toEqual(was);
+    await settle(card, LANDED);
+    expect(at()).toEqual(was);
+  });
+
   it('asks for no more than fills it, by what its days take', async () => {
     widen(390);
     size.row = 0;
@@ -1049,6 +1342,234 @@ describe('a phone', () => {
     await come(card);
     expect(drawn(card).length).toBeGreaterThan(8);
     expect(area(card).hasAttribute('data-goes-on')).toBe(true);
+  });
+});
+
+describe('the way the days come in', () => {
+  /** Picks a day in the date picker. */
+  async function pick(card: Card, day: string): Promise<void> {
+    pickHeadingDay(card, day);
+    await settle(card, SETTLED);
+  }
+
+  it.each(['list', 'summary'])(
+    'is from above where they lie before what is shown, else from below: %s',
+    async (mode) => {
+      if (mode === 'summary') size.row = 0;
+      const arrived = recordArrivals();
+      const card = await mount({ agenda: { mode } });
+      await come(card);
+      for (const segment of [2, 2, 2, 2] as const) await turn(card, segment);
+      // Those are scrolled to.
+      expect(arrived()).toEqual([]);
+      await turn(card, 1);
+      expect(arrived()).toEqual(['content-container from above']);
+      for (const segment of [0, 0, 0, 0] as const) await turn(card, segment);
+      expect(arrived()).toEqual([]);
+      await turn(card, 1);
+      expect(arrived()).toEqual(['content-container from below']);
+      await pick(card, '2026-09-09');
+      expect(arrived()).toEqual(['content-container from below']);
+      await turn(card, 1);
+      expect(arrived()).toEqual(['content-container from above']);
+      await pick(card, '2026-03-04');
+      expect(arrived()).toEqual(['content-container from above']);
+      await turn(card, 1);
+      expect(arrived()).toEqual(['content-container from below']);
+    },
+  );
+
+  it('is by what is on screen while other days are still on their way', async () => {
+    const arrived = recordArrivals();
+    const card = await mount();
+    await come(card);
+    await pick(card, '2026-03-04');
+    held = new Promise(() => {});
+    await pick(card, '2026-09-09');
+    arrived();
+    await turn(card, 1);
+    expect(Object.keys(inView(card))[0]).toBe('2026-06-17');
+    expect(arrived()).toEqual(['content-container from below']);
+  });
+
+  it.each(['list', 'summary'])(
+    'is that of the arrow on a phone, where others take their place: %s',
+    async (mode) => {
+      if (mode === 'summary') size.row = 0;
+      const arrived = recordArrivals();
+      widen(390);
+      const card = await mount({ agenda: { mode } });
+      await come(card);
+      // Through those drawn it scrolls.
+      for (let press = 0; press < 5; press += 1) await turn(card, 2);
+      expect(new Set(arrived())).toEqual(new Set(['content-container from below']));
+      await turn(card, 1);
+      expect(arrived()).toEqual(['content-container from above']);
+      await turn(card, 0);
+      expect(arrived()).toEqual(['content-container from above']);
+      await turn(card, 1);
+      expect(arrived()).toEqual(['content-container from below']);
+    },
+  );
+
+  it('is the finger’s after a swipe, and an arrow goes on from there', async () => {
+    const arrived = recordArrivals();
+    const card = await mount();
+    await come(card);
+    const smooth = vi.spyOn(area(card), 'scrollTo');
+    const reference = await mount();
+    await come(reference);
+    await turn(reference, 2);
+    const once = inView(reference);
+    await turn(reference, 2);
+    const twice = inView(reference);
+    arrived();
+    swipeAcross(area(card), 500, 330);
+    await settle(card, SETTLED);
+    expect(inView(card)).toEqual(once);
+    expect(arrived().slice(-1)).toEqual(['content-container from right']);
+    expect(smooth.mock.calls.map(([to]) => (to as ScrollToOptions).behavior)).toEqual(['instant']);
+    await turn(card, 2);
+    expect(inView(card)).toEqual(twice);
+    expect(arrived()).toEqual([]);
+  });
+
+  it('is none for who wants less motion', async () => {
+    const arrived = recordArrivals(true);
+    const card = await mount();
+    await come(card);
+    for (const segment of [2, 2, 2, 1, 0, 0, 0, 1] as const) await turn(card, segment);
+    expect(arrived()).toEqual([]);
+    expect(Object.entries(inView(card))[0]).toEqual(['2026-06-17', 0]);
+  });
+});
+
+describe('a day read on into', () => {
+  const titleAt = (card: Card) => {
+    const rows = [...area(card).querySelectorAll<HTMLElement>('.day-table tr')];
+    const row = rows.find((each) => each.getBoundingClientRect().top >= 0)!;
+    return [
+      row.querySelector('.event-title')!.textContent!.trim(),
+      row.getBoundingClientRect().top,
+    ];
+  };
+  const ben = (hour: number, minute: number) => ({
+    summary: `Ben ${hour}:${minute}`,
+    uid: `ben ${hour}:${minute}`,
+    start: { dateTime: new Date(2026, 5, 17, hour, minute).toISOString() },
+    end: { dateTime: new Date(2026, 5, 17, hour, 55).toISOString() },
+  });
+  /** Has Ben have these that day. */
+  const gets = (...events: object[]) => {
+    more = (from, to) => (from <= '2026-06-17' && to > '2026-06-17' ? events : []);
+  };
+  const topIn = (card: Card, title: string) =>
+    [...area(card).querySelectorAll('.day-table tr')]
+      .find((row) => row.querySelector('.event-title')?.textContent?.trim() === title)!
+      .getBoundingClientRect().top;
+
+  it('keeps the event read where it stands as more come in over it', async () => {
+    many = (date) => (date === '2026-06-17' ? 14 : 1);
+    const card = await mount();
+    await come(card);
+    await scroll(card, 170);
+    const was = titleAt(card);
+    expect(was[0]).toBe('2026-06-17 5');
+    gets(ben(8, 10), ben(8, 20));
+    await card.refreshEvents();
+    await settle(card, LANDED);
+    expect(area(card).textContent).toContain('Ben 8:10');
+    expect(titleAt(card)).toEqual(was);
+  });
+
+  it.each(['list', 'summary'])(
+    'does where a press opens no event, as where it does: %s',
+    async (mode) => {
+      many = (date) => (date === '2026-06-17' ? 14 : 1);
+      if (mode === 'summary') Object.assign(size, { row: 0, line: 50 });
+      const card = await mount({
+        agenda: { mode, ...(mode === 'summary' && { summary: { lines: 0 } }) },
+        event_tap_action: { action: 'none' },
+      });
+      await come(card);
+      await scroll(card, 170);
+      expect(area(card).querySelector('.event-interactive')).toBeNull();
+      const drawn = mode === 'summary' ? '.summary-line > *' : '.day-table tr';
+      const entry = (title: string) =>
+        [...area(card).querySelectorAll(drawn)].find((each) =>
+          new RegExp(`${title}(?!\\d)`).test(each.textContent!),
+        )!;
+      const read = Array.from({ length: 14 }, (_, at) => `2026-06-17 ${at + 1}`).find(
+        (title) => entry(title).getBoundingClientRect().top >= 0,
+      )!;
+      const was = entry(read).getBoundingClientRect().top;
+      gets(ben(8, 10), ben(8, 20));
+      await card.refreshEvents();
+      await settle(card, LANDED);
+      expect(area(card).textContent).toContain('Ben 8:10');
+      expect(entry(read).getBoundingClientRect().top).toBe(was);
+    },
+  );
+
+  const settles = (card: Card) =>
+    (card as unknown as { _daysRun: { _list: { scrolls: boolean } } })._daysRun._list.scrolls;
+
+  it('does right after › is there, though the scroll has not settled, and stays there', async () => {
+    many = (date) => (date === '2026-06-17' ? 24 : 1);
+    const card = await mount();
+    await come(card);
+    root(card).querySelectorAll<HTMLElement>('.date-navigation-segment')[2].click();
+    await settle(card, 40);
+    expect(settles(card)).toBe(true);
+    const was = titleAt(card);
+    expect(was[0]).not.toBe('2026-06-17 1');
+    gets(ben(8, 10), ben(8, 20));
+    await card.refreshEvents();
+    await settle(card);
+    expect(area(card).textContent).toContain('Ben 8:10');
+    expect(titleAt(card)).toEqual(was);
+    await settle(card, SETTLED);
+    expect(settles(card)).toBe(false);
+    expect(titleAt(card)).toEqual(was);
+  });
+
+  it('keeps the next one there where that is gone', async () => {
+    many = (date) => (date === '2026-06-17' ? 14 : 1);
+    gets(ben(12, 5));
+    const card = await mount();
+    await come(card);
+    await scroll(card, 240);
+    expect(titleAt(card)[0]).toBe('Ben 12:5');
+    const was = topIn(card, '2026-06-17 6');
+    gets(ben(8, 10), ben(8, 20));
+    await card.refreshEvents();
+    await settle(card, LANDED);
+    expect(area(card).textContent).not.toContain('Ben 12:5');
+    expect(topIn(card, '2026-06-17 6')).toBe(was);
+  });
+
+  it('stays at its own start as they do', async () => {
+    many = (date) => (date === '2026-06-17' ? 14 : 1);
+    const card = await mount();
+    await come(card);
+    gets(ben(8, 10), ben(8, 20));
+    await card.refreshEvents();
+    await settle(card, LANDED);
+    expect(Object.entries(inView(card))[0]).toEqual(['2026-06-17', 0]);
+  });
+
+  it('comes back to the foot of the days by › after ‹', async () => {
+    many = (date) => ({ '2026-06-17': 14, '2026-06-18': 2, '2026-06-19': 1 })[date] ?? 5;
+    widen(390);
+    size.area = 220;
+    const card = await mount({ days_to_show: 3 });
+    await come(card);
+    await scroll(card, area(card).scrollHeight);
+    const foot = [area(card).scrollTop, inView(card)];
+    await turn(card, 0);
+    expect(area(card).scrollTop).toBeLessThan(foot[0] as number);
+    await turn(card, 2);
+    expect([area(card).scrollTop, inView(card)]).toEqual(foot);
   });
 });
 

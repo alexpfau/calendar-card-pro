@@ -13,6 +13,8 @@ import * as Grid from '../src/rendering/grid';
 import * as LaneRender from '../src/rendering/lanes';
 import * as MonthRender from '../src/rendering/month';
 import * as Render from '../src/rendering/render';
+import * as Styles from '../src/rendering/styles';
+import { WeekRowController } from '../src/rendering/week-row';
 import * as EventUtils from '../src/utils/events';
 import * as Lanes from '../src/utils/lanes';
 import * as MonthDay from '../src/utils/month-day';
@@ -560,6 +562,22 @@ describe('theming.md card-mod selectors', () => {
       litRender(Render.renderGroupedEvents(days, config, 'en', undefined, null, true), container);
       collect(container);
     }
+    // Each week's dates over its first day are asked for, in either view.
+    for (const view of ['list', 'column'] as const) {
+      const config = buildConfig({
+        ...base,
+        view,
+        first_day_of_week: 'monday',
+        show_empty_days: true,
+        [view]: { week_separator_label: true, week_separator_width: '1px' },
+      });
+      const days = EventUtils.groupEventsByDay(EVENTS, config, false, 'en', view);
+      const container = document.createElement('div');
+      const draw = view === 'list' ? Render.renderGroupedEvents : Column.renderColumnGroupedEvents;
+      litRender(draw(days, config, 'en', undefined, null), container);
+      expect(container.querySelector('.week-dates')).not.toBeNull();
+      collect(container);
+    }
     // Countdowns are off by default, and a finished event's count-up is drawn only while they are
     // on. EVENTS holds events that have ended at the frozen 10:00, so one list render draws both
     // classes, in the same element every view draws.
@@ -654,7 +672,8 @@ describe('theming.md card-mod selectors', () => {
       const container = document.createElement('div');
       litRender(
         Render.renderMainCardStructure(
-          {},
+          // What a weekend's dates have behind them, which the card's own class goes by.
+          { [Styles.WEEKEND_DATES]: 'gray' },
           'Family',
           html`<div></div>`,
           HANDLERS,
@@ -935,7 +954,8 @@ describe('theming.md card-mod selectors', () => {
       const container = document.createElement('div');
       litRender(
         Render.renderMainCardStructure(
-          {},
+          // What a weekend's dates have behind them, which the card's own class goes by.
+          { [Styles.WEEKEND_DATES]: 'gray' },
           'Family',
           html`<div></div>`,
           HANDLERS,
@@ -976,6 +996,34 @@ describe('theming.md card-mod selectors', () => {
       );
       collect(container);
     }
+    // The week over a single day, which the card draws beside its days.
+    const week = document.createElement('div');
+    litRender(
+      new WeekRowController({
+        cardFirstWeekday: () => 1,
+        cardRightToLeft: () => false,
+        effectiveLanguage: () => 'en',
+        emptyDays: () => 'known',
+        failedCalendars: () => [],
+        hass: () => undefined,
+        heightGiven: () => false,
+        isConnected: () => true,
+        loadedDays: () => null,
+        marksConfig: () => buildConfig({ view: 'month' }),
+        offers: () => true,
+        pageLoad: () => {
+          throw new Error('nothing is loaded here');
+        },
+        renderRoot: () => undefined,
+        requestUpdate: noop,
+        showDay: noop,
+        shownEvents: () => [],
+        shownOf: (events) => events,
+        todosOn: () => undefined,
+      }).render(new Date(2026, 5, 17), false),
+      week,
+    );
+    collect(week);
     return union;
   }
 

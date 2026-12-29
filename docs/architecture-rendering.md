@@ -113,7 +113,8 @@ the warning names a fault to fix.
   read (`_keepReading`), and weeks that scroll stand on its week before its events are there (`_backOn`). Where the author
   has one day at a time, that day scrolls under the weeks of such a card as it does beside them (`_dayScrolls`), as long as
   the weeks leave it a row; "+N more" is a narrow card's. On a phone (`utils/media.ts` › `isPhone`) neither list runs on but at full size, and the
-  one day stands under the weeks at every width, so a finger scrolls the page (`_leavesToPage`); `onPhoneChange` tells a card whose own box
+  one day stands under the weeks at every width, so a finger scrolls the page (`_leavesToPage`). A folding iPhone names its
+  outer screen unfolded too, so a window larger than its screen goes by its own width. `onPhoneChange` tells a card whose own box
   stays as the window around it becomes a phone's. The editor's preview of full size says that it is one
   (`setPreviewFullSize`). It is drawn by the same three modules: a run knows how many weeks it shows, six or the one being read
   (`MonthRun.foldRun`), and every rule takes that number. There the box is as tall as its weeks, which
@@ -476,6 +477,9 @@ measured for it, and it is written by a move of the card's alone, never under a 
 - **What is in view stays.** The two ways to fill cut a day at different rows, so columns that stood on the page
   are kept while they hold what there is and still fit (`_keepInView`), and only those around them are filled anew. Those
   right before them are kept on the same terms, so a reader who turns back finds the columns as they were.
+- **So does a long way back.** Where each column in view began is remembered by the row the next one began with
+  (`_seen`, for the last few hundred), so days let go of meanwhile are cut again as they were read. It holds only
+  while they still fill that column right up to the next one (`_cutAsSeen`). Where they don't, it is filled upward.
 - **From right to left, the track's end stays while a hand has it** (`ListColumnsController._endOf`). Chromium counts
   the scroll position from that end then, so an end moved for days that came in would take the reader along. It is
   laid some columns past the last one for that, as long as more may come. What says where it is (`.list-reach`) stands
@@ -692,13 +696,19 @@ there, and once they do fill it, none is dropped any more: where the way back ta
 under a reader. Until somebody goes anywhere they may get fewer, as a card opens with the calendar that answers first and
 the others make its days taller. ‹ and › scroll through what is out of view, then change the days at once, without a slide (`_turnOver`): on,
 to begin with the first that wasn't wholly in view, and back, so that the last one before them is (`_standBack`). A card of
-another size, as on a phone that was turned, is filled anew. The days begin with the one asked for, which may have nothing on
+another size, as on a phone that was turned, is filled anew. What fills it counts down to where the day being read stands
+(`MonthDays.fills`), so that day stays where it is as others get lower, though the browser moves a list that is too short
+for a moment up (`_isCut`). The days begin with the one asked for, which may have nothing on
 it (`_span.day`): an event that comes for today has to show.
 
 **A turn is undone by the one the other way** (`_trail`), on any screen: how many days fit is another number counted from
 their other end, so where each came from is kept until somebody scrolls or presses Today. On a phone that is kept
 with the last day drawn (`Span.upTo`), as a place far down needs all the days under it that it had. Such a place counts as
-long as its day has as many events and it lies the way that was pressed; else the days in view decide.
+long as its day has as many events, it lies the way that was pressed and nothing that came in between would be in view
+neither there nor here (`MonthDays.passesOver`, `reaches`); else the days in view decide.
+
+**A day taller than the card is gone through by its rows,** a Summary's by its entries (`MonthDays._turnThrough`). All
+other days of a Summary are turned whole.
 
 **One draws the list.** Column List has it while its columns stand or have the room (`ListColumnsController.columnsStand`),
 and else the days one under another, whose width goes on being judged for columns (`_yield`).
@@ -739,7 +749,12 @@ ask whichever of the two runs (`_endless`), and it owns little beside what it jo
   are to be in view. A card nobody touches asks for no more than one that keeps pages where that page fills it; one
   that isn't full asks on until it is, which on a calendar of few events may take several requests.
 - **A day of List's may be taller than the card.** ‹ and › go through it by its rows (`MonthDays._turnThrough`), a scroll in
-  it stays where it was left, and that row is what another layout or an opened day comes back to (`into`).
+  it stays where it was left, and that row is what another layout or an opened day comes back to (`into`). Entries that
+  come in over the ones being read, as from a calendar that answers late, don't carry these away:
+  the first wholly in view before the draw stands where it stood after it (`_wholeIn`, `_whereSeen`), else the next that
+  is left, else the day. At the day's own start that stays. An entry is known by the event it draws
+  (`calendarCardEvent`), since a press may open none. While a scroll is on its way nothing is held, but one of the card's
+  own counts as there once it is, not once it has settled.
 - **Without the toolbar's arrows a button leads back** (`wayBack`), while the card isn't where it opens, in a line of its
   own under the days: anything it stood over might be pressed. A card too low for both keeps pages, whether or not the
   line stands there (`_least`), and the focus it had goes to the days (`_keepFocus`).
@@ -852,6 +867,18 @@ state on the card and nowhere else.
   Where a height leaves less than two hours under the dates and one row of it, Grid draws both on one
   line (`GridRoom.fitHead`, `Config._gridLow`), told from what they took at full height for these days at
   this width, so what the one line changes never brings them back.
+- **The week over it** (`week-row.ts`) stands over an opened day and over Grid's own where it is set to one, the days of
+  which can be turned (`_weekDay`), and never over lanes, whose heads its dates would read as. It is a part of its own, drawn
+  before `.content-container` after each update (`_drawWeek`): outside the area that scrolls and moves, so it stays while
+  days turn under it, and a card that never shows one keeps its nodes. Its marks are Month's (`day-marks.ts`), from Month's
+  configuration. In Grid's own day it stands for the date, and what a date's header says besides is drawn where that was
+  (`_datedByWeek`). Its dates are buttons, so a press there is theirs, as a link's in a row is, and arms the card for a swipe
+  alone, which turns seven days (`_pressedWeek`). A card held to a height, or grown to its cap, has to leave the days 160 px under it
+  (`LEAST_ROOM`), or the row goes, before any hour does: told from what both take together and what the cap still leaves,
+  so going never brings it back, and heard as the days change their size (`WeekRowController._fit`). What the card has
+  loaded says each day it holds. The other days of the week, as where Month is not offered, are asked for by themselves,
+  nothing waits for them, and one that holds nothing says so only where every calendar answered. A calendar that did not
+  answer the card for a day is drawn as it answered the week. At another width the row is drawn once to be measured.
 - **The step.** A day grows out of the date pressed, and the view behind settles back around it, over
   `TIMING.STEP` (`utils/switch-motion.ts` › `step`), as full size grows out of what opened it. A month
   opened out of Year has the same step, out of its name and around it. Every way
@@ -872,7 +899,7 @@ state on the card and nowhere else.
 **The way back** (`way-back.ts`) is one button for the day and for a month opened out of Year. The
 card always draws it in the heading's row, before the mode button, and measures what it takes
 (`_wayBackRoom`) and what else the row holds (`_openedRow`). `heading-fit.ts` › `openedStep` then says
-what gives way: the date's long form, the filter's chips, which scroll or fold in what is left, the
+what gives way: the name of the month it leads to, which is then short, the date's long form, the filter's chips, which scroll or fold in what is left, the
 week number and the forecast, the mode button, whose place the button takes, the spacing, and last the
 button's words, which leaves its arrow. All of it is told from one figure, the room the shortest date
 and the controls leave over (`over`), so nothing is given out twice: the date takes a longer form only
@@ -892,7 +919,10 @@ middle where the year names none. The month pressed is drawn at once, before Mon
 page Month was on is one nobody there has seen (`_drawAhead`): with every event the year holds of its days
 (`YearEvents.heldIn`), and with nothing said of a day without any until Month's own answer is in, since a
 calendar may send a year fewer days than it was asked for. Its own events then take their place. Picking Year in the switcher goes back, picking Month stays, and any other layout,
-a reset, To-do or editing ends it.
+a reset, To-do or editing ends it. A card whose height nobody gave keeps the one the year had, 632px at the
+least, so that each day has room for three events (`monthSize`), and a day opened there keeps it on,
+up to what a low screen has room for. It goes by the window as it is, so a turned tablet has the height the
+month would open at there, and in a panel view it is the panel's.
 
 **A view joins** by what its days carry, so the controller knows no view by name:
 

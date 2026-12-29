@@ -69,6 +69,7 @@ const DISTINCT_RULES = {
   show_week_numbers: 'iso',
   week_separator_width: '1px',
   month_separator_width: '5px',
+  month_separator_label: false,
 } as Partial<Types.Config>;
 
 describe('the day separator suppresses itself at zero width', () => {
@@ -178,11 +179,13 @@ describe('week numbers bring their own row', () => {
       show_week_numbers: 'iso',
       week_separator_width: '0px',
       day_separator_width: '2px',
+      month_separator_label: false,
     });
     const withoutNumbers = renderList({
       show_week_numbers: null,
       week_separator_width: '0px',
       day_separator_width: '2px',
+      month_separator_label: false,
     });
 
     // The pair is the assertion: the same fixture draws one fewer day rule once the week row

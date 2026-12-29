@@ -79,7 +79,7 @@ describe('the registry is the single source', () => {
     expect(viewBlockFor('column')).toEqual({
       blockKey: 'column',
       overrideKeys: COLUMN_OVERRIDE_KEYS,
-      v8Keys: ['arrange'],
+      v8Keys: ['arrange', 'week_separator_label', 'weekend_background_color'],
       onlyKeys: COLUMN_ONLY_KEYS,
       onlyDefaults: COLUMN_DEFAULTS,
       defaultOverrides: expect.any(Object),

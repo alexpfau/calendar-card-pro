@@ -25,6 +25,7 @@ import {
   renderDay,
   renderDaySeparator,
 } from './render';
+import { type SaidAbove, saidAbove, saidAgain, sayOnce } from './said-once';
 import { type SummaryDays, summaryDates } from './summary';
 import { stopCardGesture } from './toolbar';
 import { FOCUSABLE, veil } from './veil';
@@ -71,6 +72,8 @@ export interface DaysRunHost extends ListDaysHost {
   /** Whether the card is as tall as the screen in a panel view, with no page behind it either. */
   fillsPanel(): boolean;
   listLaneMode(): ViewConfig.ListLaneMode | null;
+  /** Has days put in the place of others slide in from the side they come from. */
+  slideIn(way: -1 | 1): void;
   /** Goes home as a press on its button does. */
   turnHome(): void;
   /** Whether the card has the arrows, and with them a way back of its own. */
@@ -137,6 +140,8 @@ interface Span {
   readonly isFull?: boolean;
   /** The last one that they had where a turn left them, which they have again on the way back. */
   readonly upTo?: string;
+  /** The day a turn came back from, before which all is to be in view. */
+  readonly before?: string;
 }
 
 /** What a day is drawn from, but for what they all are drawn with. */
@@ -146,6 +151,7 @@ type DrawnFrom = readonly [
   namesMonth: boolean,
   /** Whether the card opens on it and the day before it is drawn, with the rule between. */
   isLed: boolean,
+  said: SaidAbove,
 ];
 
 /** What the days are drawn with. */
@@ -399,10 +405,12 @@ export class DaysRun {
     return this._going ?? this._read;
   }
 
-  /** Whether the card stands where it opens: a day of List's may be read on without leaving it. */
+  /** Whether the card stands where it opens: a day may be read on without leaving it. */
   get atStart(): boolean {
     const isDay = this._indexOf(this._dayRead) === this._indexOf(this._home);
-    const isDayTop = this._going !== null || this._areLines || !this._area;
+    // A scroll that comes to rest leaves none of a Summary's days that fits.
+    const isLine = this._areLines && !this._list.isTall;
+    const isDayTop = this._going !== null || isLine || !this._area;
     return isDay && (isDayTop || this._list.into < READ_ON);
   }
 
@@ -679,9 +687,8 @@ export class DaysRun {
     this._fullAt = size;
     const were = this._fits || this._viewOf!.first;
     const isFirst = this._fits === 0;
-    const past = isOther ? Math.max(0, this._indexOf(this._read) - from) : 0;
     const isUntouched = !this._moved && this.atStart && !this._list.isDown;
-    const fits = isFull && !isOther && !isUntouched ? Math.max(were, fills) : fills + past;
+    const fits = isFull && !isOther && !isUntouched ? Math.max(were, fills) : fills;
     this._fits = fits;
     const isMore = way > 0 ? until < days.length : from > 0;
     const isShort = way > 0 ? from + fits > days.length : until - fits < 0;
@@ -689,9 +696,17 @@ export class DaysRun {
     if (asks || (fits !== were && (isMore || fits < were))) this._host.requestMove();
     else if (this._lacks === 0 && from < until) {
       if (way < 0) return this._standBack();
+      const { before } = this._span;
+      if (before && (this._indexOf(before) > until || !this._list.reaches(before))) {
+        // Something came in between since, so that the way back leads over it by the days there are.
+        this._trail = [];
+        this._startSpan({ day: before, way: -1 }, this._read);
+        this._host.requestMove();
+        return;
+      }
       this._turning = false;
       // By the day asked for, which may have nothing on it yet.
-      this._span = { ...this._span, isFull: true };
+      this._span = { ...this._span, isFull: true, before: undefined };
     }
   }
 
@@ -764,11 +779,15 @@ export class DaysRun {
       const before = isFirst ? undefined : days[at - 1];
       const isStart = isFirst || at === start;
       const isLed = at === start && index > 0;
-      const of: DrawnFrom = [day, before, dates?.[at].namesMonth === true, isLed];
+      const page = this._ends ? from : null;
+      const said = isLed
+        ? saidAbove(days, at, (each) => each >= from, page, config, context.hass)
+        : '';
+      const of: DrawnFrom = [day, before, dates?.[at].namesMonth === true, isLed, said];
       const was = context.onlyMoved && this._parts.get(dayKey(day));
       parts.set(dayKey(day), of);
       if (was && was.every((each, nth) => each === of[nth])) return noChange;
-      return renderPart(day, before, isStart, isLed, dates?.[at], context);
+      return renderPart(of, isStart, dates?.[at], context);
     });
     this._parts = parts;
     return html`<div class="days-run">
@@ -837,8 +856,12 @@ export class DaysRun {
     this._fresh = false;
     this._stand();
     // On a dashboard's hidden tab nothing is in view, and all that follows goes by what is. Shown again, the
-    // card is drawn anew (`MonthDays._observe`).
-    if (this._list.isHidden) return;
+    // card is drawn anew (`MonthDays._observe`), and the heading once more: that draw may give the toolbar
+    // other rows and the days another height than it named them by.
+    if (this._list.isHidden) {
+      this._said = '';
+      return;
+    }
     this._say(area);
     // Under a scroll no fewer, so that a day that comes in doesn't draw them all anew.
     const { holds, scrolls } = this._list;
@@ -1022,6 +1045,8 @@ export class DaysRun {
         veil(rule, top + rule.offsetHeight > 1 && top < area.clientHeight - 1);
       }
     }
+    const led = area.querySelector(':scope > .days-run > [data-again]');
+    if (led) sayOnce(led, this._indexOf(this._drawn!.stands) < this._indexOf(this._home));
     const { before, after } = this._drawn!.known;
     const isMore = (area.scrollTop <= 1 ? before : after).edge === 'more';
     area.toggleAttribute(GOES_ON, isMore && !this._ends);
@@ -1158,24 +1183,48 @@ export class DaysRun {
    * Turns by the days in view, once those to go to are there.
    *
    * @param direction - `-1` for back, `1` for forward
+   * @param slides - Whether they are scrolled there; after a swipe they come in sideways instead
    * @returns Whether it does; false where no Summary scrolls on
    */
-  turnColumns(direction: -1 | 1): boolean {
+  turnColumns(direction: -1 | 1, slides = true): boolean {
     if (!this._drawn || !this.runs || this._host.isBeingEdited()) return false;
     this._onward = direction;
     this._moved = true;
     const wish = this._due;
     const owed = wish && 'turns' in wish ? wish.turns : 0;
     const waits = owed !== 0 || this._awaitsPage || this._turning;
+    this._list.atOnce = !slides;
     const day = waits ? null : this._turn(direction);
+    this._list.atOnce = false;
+    if (day && !(this._slides && slides)) this._placed = direction;
     if (day) this._goes(this._slides ? day : null);
     else this._goes(this._going, owed + direction === 0 ? null : { turns: owed + direction });
     this._host.requestUpdate();
     return true;
   }
 
+  /**
+   * Which way the days were put somewhere since this was last asked, rather than scrolled there.
+   *
+   * @returns `1` for on, `-1` for back, 0 where they weren't
+   */
+  takePut(): -1 | 0 | 1 {
+    const placed = this._placed;
+    this._placed = 0;
+    return placed;
+  }
+
+  /** Which way a day lies from what is at the top, 0 where that is its start. */
+  private _wayTo(day: string): -1 | 0 | 1 {
+    const read = this._dayRead;
+    if (day !== read) return day < read ? -1 : 1;
+    return this._list.into > 0 ? -1 : 0;
+  }
+
   /** Whether the last turn slid there, or had other days drawn in the place of these. */
   private _slides = true;
+  /** Which way the days in view were put in the place of others, until asked (`takePut`). */
+  private _placed: -1 | 0 | 1 = 0;
   /** Whether those are still to be drawn, or as many of them as fill the card. */
   private _turning = false;
 
@@ -1228,7 +1277,8 @@ export class DaysRun {
 
   /**
    * Back to where a turn came from, and says to which day; null where that is no such place any more: its
-   * day isn't drawn or has other events, as where a calendar was hidden, or it doesn't lie that way.
+   * day isn't drawn or has other events, as where a calendar was hidden, it doesn't lie that way, or what
+   * came in between since wouldn't be in view. Days drawn anew tell only then (`_fillUp`).
    */
   private _turnBack(place: (typeof this._trail)[number]): string | null {
     const { way, span, upTo, day, within, into, many } = place;
@@ -1236,10 +1286,20 @@ export class DaysRun {
     if (!this._ends || !span || span === this._span?.day) {
       const at = this._list.placeOf(day, within);
       const isBack = at !== null && way * (this._list.stands!.at - at) >= 1;
-      return isBack && this._list.slideTo(day, within) ? day : null;
+      return isBack && !this._list.passesOver(at) && this._list.slideTo(day, within) ? day : null;
     }
     if (way * (this._indexOf(this._read) - this._indexOf(day)) < 0) return null;
-    this._startSpan({ day: span, way: 1, upTo }, day, into);
+    const { known, from, until } = this._drawn!;
+    if (way < 0) {
+      // On, to the first that isn't wholly in view here at the most.
+      const { ahead, stands } = this._list;
+      const cut = ahead?.isTall ? stands?.day : ahead?.day;
+      if (this._indexOf(day) > (cut ? this._indexOf(cut) : until)) return null;
+      this._startSpan({ day: span, way: 1, upTo }, day, into);
+    } else {
+      const before = dayKey(known.days[from]);
+      this._startSpan({ day: span, way: 1, upTo, before }, day, into);
+    }
     return day;
   }
 
@@ -1308,6 +1368,7 @@ export class DaysRun {
     }
     const day = this._turn(direction);
     const left = wish.turns - direction;
+    if (day && !this._slides) this._host.slideIn(direction);
     if (day) this._goes(this._slides ? day : null, left === 0 ? null : { turns: left });
     else if (!isMore) this._goes(null);
   }
@@ -1325,7 +1386,10 @@ export class DaysRun {
       ? this._drawn.from === home
       : Math.abs(home - this._indexOf(this._read)) <= this._view;
     if (isNear && days[home] && this._list.slideTo(dayKey(days[home]))) this._goes(this._home);
-    else this._startAt(this._home);
+    else {
+      this._placed = this._wayTo(this._home);
+      this._startAt(this._home);
+    }
     this._host.requestUpdate();
   }
 
@@ -1338,6 +1402,7 @@ export class DaysRun {
     this._wish = null;
     // One on a page still to come is put there with it.
     if (!this._drawn || this._awaitsPage) return;
+    this._placed = this._wayTo(day);
     this._startAt(day);
     this._host.requestUpdate();
   }
@@ -1512,16 +1577,19 @@ function ledRule(
     return separator === nothing ? renderDaySeparator(config, before, boundaryInfo) : separator;
   }
   if (!headingMonth) return nothing;
-  const alone = { ...config, show_week_numbers: null, week_separator_width: '0px' };
+  const alone = {
+    ...config,
+    show_week_numbers: null,
+    week_separator_width: '0px',
+    list: { ...config.list, week_separator_label: false },
+  };
   return listDayLead(pair, 1, alone, language, hass).separator;
 }
 
 /** One day of the run, with the rule that parts it from the day before. */
 function renderPart(
-  day: Types.EventsByDay,
-  before: Types.EventsByDay | undefined,
+  [day, before, , isLed, said]: DrawnFrom,
   isStart: boolean,
-  isLed: boolean,
   date: ReturnType<typeof summaryDates>[number] | undefined,
   context: DaysRunContext,
 ): TemplateResult {
@@ -1535,7 +1603,7 @@ function renderPart(
     : listDayLead([before ? acrossYears(before, day) : day, day], 1, config, language, hass);
   const rule = isLed && before ? ledRule(before, day, lead.separator, context) : nothing;
   return html`${rule}
-    <div class="days-part" data-day=${dayKey(day)}>
+    <div class="days-part" data-day=${dayKey(day)} data-again=${saidAgain(lead, said) ?? nothing}>
       ${lead.separator}
       ${renderDay(
         day,

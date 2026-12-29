@@ -911,6 +911,34 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     expect(mores(card)).toEqual(['0/3 +2 more']);
   });
 
+  it.each([true, false])(
+    'draws a marker’s title as a timed event’s with scroll_long_titles %s, a pill’s as a banner’s (backlog item 1041)',
+    async (on) => {
+      unlayOut = layOutGrid();
+      const card = await mount({ scroll_long_titles: on });
+      const words = (part: string) =>
+        $$(card, `${part} > .todo-grid-title`).map((title) =>
+          text(title.querySelector(':scope > .event-title-scroll')),
+        );
+      expect(words('.todo-grid-marker')).toEqual(
+        // One to-do's marker, and one that stands for several, whose count stays outside.
+        on ? ['Feed the cat', 'Pick up the parcel'] : ['', ''],
+      );
+      expect(words('.todo-grid-pill').join('')).toBe('');
+      // "+1" for where the count is too long; the name says all of it either way.
+      expect($(card, '.todo-grid-extra')!.dataset.few).toBe('+1');
+      expect($(card, '.todo-grid-group')!.getAttribute('aria-label')).toContain('+1 more');
+      expect($$(card, '.todo-grid-scrolls')).toHaveLength(on ? 2 : 0);
+      expect($$(card, '.todo-grid-marker > .event-title.title-scrollable')).toHaveLength(
+        on ? 2 : 0,
+      );
+      expect(markers(card).map((marker) => marker.replace(/ [\d.]+%$/, ''))).toEqual([
+        '0 Feed the cat · +1 more',
+        '1 Pick up the parcel',
+      ]);
+    },
+  );
+
   it('bounds a marker at a list’s scale by its own probe, not the day’s first (backlog item 680)', async () => {
     unlayOut = layOutGrid();
     // Thursday: Shopping's 10:30 probe is the day's first, 22px; Chores, linked to Anna at 2, is

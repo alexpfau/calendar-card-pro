@@ -23,6 +23,9 @@ export const GIVES_WAY = 'data-gives-way';
 /** What a line has given way: `tag`, its tags; `all`, its tags, its avatars and its icon labels. */
 export const GIVEN = 'data-given';
 
+/** What a Grid marker gives up after that, for a title that scrolls (`todos/marker-fit.ts`). */
+const YIELDS = 'data-yields';
+
 /** Set on a narrow month's 1st whose month stands over its number (`fitNarrowFirsts`). */
 const STACKED = 'data-stacked';
 
@@ -141,7 +144,9 @@ function keptWidth(title: Element, scale: number): number {
   if (text === '') return 0;
   const end = offsetAfter(text, TITLE_KEEPS);
   const width = textWidth(text.slice(0, end), node.parentElement) ?? rangeWidth(node, end) / scale;
-  const cut = end < text.length && title.scrollWidth > title.clientWidth;
+  // Words that scroll carry the title's own overflow with them as they move; their width stays.
+  const words = title.querySelector<HTMLElement>('.event-title-scroll');
+  const cut = end < text.length && (words?.offsetWidth ?? title.scrollWidth) > title.clientWidth;
   return cut ? (width * (TITLE_KEEPS + 1)) / TITLE_KEEPS : width;
 }
 
@@ -170,7 +175,23 @@ function titleSqueezed(line: Element): boolean {
 export function fitMonthLineLabels(root: ParentNode): void {
   const lines = Array.from(root.querySelectorAll(`[${GIVES_WAY}]`));
   if (lines.length === 0) return;
-  for (const line of lines) line.removeAttribute(GIVEN);
+  // What a Grid marker gave up after this (`todos/marker-fit.ts`) is set aside while its title is
+  // measured, so the answer is the same whatever that was, and put back: it is fitted again only
+  // where its day has changed, and until then stands inside its day.
+  const yielded = lines.map((line) => line.getAttribute(YIELDS));
+  for (const line of lines) {
+    line.removeAttribute(GIVEN);
+    line.removeAttribute(YIELDS);
+  }
+  giveWay(lines);
+  lines.forEach((line, index) => {
+    const was = yielded[index];
+    if (was !== null) line.setAttribute(YIELDS, was);
+  });
+}
+
+/** Marks what each line gives way: its tags, then its avatars and icon labels too. */
+function giveWay(lines: readonly Element[]): void {
   const squeezed = lines.filter(
     (line) => line.querySelector(GIVES) !== null && titleSqueezed(line),
   );

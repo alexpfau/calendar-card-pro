@@ -583,8 +583,8 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['day_header:weekend_weekday_color', member('weekend_colors')],
           ['day_header:weekend_day_color', member('weekend_colors')],
           ['day_header:weekend_month_color', member('weekend_colors')],
-          // Grid's and Month's weekend shading: a day's background rather than its date, so neither
-          // is a member of the family the date's colors are.
+          // What lies behind it: behind the date in Agenda, behind the whole day in Grid and Month.
+          ['layout:weekend_background_color', A],
           ['layout:time_grid.weekend_background_color', A],
           ['layout:month.weekend_background_color', A],
         ],
@@ -810,11 +810,13 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['separators:day_spacing', A],
           ['separators:day_separator_width', A],
           ['separators:day_separator_color', A],
+          // What names a week or a month, then the line after it, which the week's dates bring along.
+          ['separators:week_separator_label', A],
           ['separators:week_separator_width', A],
           ['separators:week_separator_color', A],
+          ['separators:month_separator_label', A],
           ['separators:month_separator_width', A],
           ['separators:month_separator_color', A],
-          ['separators:month_separator_label', A],
           ['separators:month_separator_label_color', A],
           ['separators:month_separator_label_font_size', A],
         ],

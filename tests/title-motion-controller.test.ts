@@ -488,6 +488,47 @@ describe('native title cohort adapter', () => {
     expect(targets[4].title.getAttribute('data-title-motion')).toBe('pending');
   });
 
+  it('keeps every other title on one clock beside a Grid to-do with no room for its own', () => {
+    // Two events of different lengths, and a to-do whose title is narrow but not 0 wide, which its
+    // marker keeps still (backlog item 1041): waited for, it took the card off its clock for good.
+    const { root, targets, controller, remeasure } = setup([268, 713, 299]);
+    const [short, long, todo] = targets;
+    const marker = document.createElement('button');
+    marker.className = 'todo-grid-marker';
+    root.append(marker);
+    marker.append(todo.title);
+    const together = (of: TitleScrollMeasurement[]) => {
+      const starts = of.map((each) => effect(each)?.startTime);
+      const periods = of.map((each) => effect(each)?.effect.getComputedTiming().duration);
+      return starts[0] != null && new Set(starts).size === 1 && new Set(periods).size === 1;
+    };
+    // The stylesheet stops the animation with the mark.
+    const effects = todo.content.getAnimations.bind(todo.content);
+    vi.spyOn(todo.content, 'getAnimations').mockImplementation(() =>
+      marker.dataset.yields?.includes('none') ? [] : effects(),
+    );
+    const yields = (mark: string) => {
+      marker.dataset.yields = mark;
+      controller.refresh();
+      flush();
+    };
+    yields('count none');
+    expect(todo.title.getAttribute('data-title-motion')).toBe('pending');
+    boundary(short);
+    expect(controller.enhanced).toBe(true);
+    expect(together([short, long])).toBe(true);
+    // Widened, it fits, and joins them at their next beginning.
+    yields('fit');
+    boundary(short);
+    expect(together([short, long, todo])).toBe(true);
+    marker.remove();
+    controller.sync([short.title, long.title]);
+    boundary(short);
+    expect(controller.enhanced).toBe(true);
+    expect(together([short, long])).toBe(true);
+    expect(remeasure).not.toHaveBeenCalled();
+  });
+
   it.each(['blank', 'measuring'])(
     'withdraws %s Grid content and readmits a partial recovery',
     (mode) => {

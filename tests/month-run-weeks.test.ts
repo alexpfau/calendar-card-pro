@@ -4,6 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
+import { recordArrivals } from './helpers/arrivals';
 import { CHORES } from './helpers/dock-month';
 import { headingDatePicker } from './helpers/heading-date-picker';
 import {
@@ -28,6 +29,7 @@ import {
   seen,
   setUpLab,
   settle,
+  swipeOn,
   turn,
   words,
 } from './helpers/month-run-lab';
@@ -595,6 +597,32 @@ describe('the weeks browsed by hand', () => {
     expect(shown(card)).toEqual(HOME);
   });
 
+  it('go up and down as the list beside them fades in, and sideways as one after a swipe', async () => {
+    const arrived = recordArrivals();
+    const card = await mount();
+    const both = (side: string) => ['month-days in place', `month-track-weeks from ${side}`];
+    await turn(card, 'next');
+    expect(arrived()).toEqual(both('below'));
+    await turn(card, 'home');
+    expect(arrived()).toEqual(both('above'));
+    await turn(card, 'previous');
+    expect(arrived()).toEqual(both('above'));
+    await turn(card, 'home');
+    expect(arrived()).toEqual(both('below'));
+    await swipeOn(card);
+    const came = arrived();
+    expect(came.slice(-1)).toEqual(['content-container from right']);
+    expect(came.filter((one) => one.startsWith('month'))).toEqual([]);
+  });
+
+  it('are let go of by a hand as Home is pressed', async () => {
+    const card = await mount();
+    await browse(card, 3, 0);
+    await turn(card, 'home');
+    await settle(card, REST);
+    expect(shown(card)).toEqual(HOME);
+  });
+
   it('hold the months they show, and say of no day there that it is free before', async () => {
     const card = await mount();
     let answer = () => {};
@@ -1088,6 +1116,8 @@ describe('a list under the weeks of a card that is wide itself', () => {
     await toggleLists(card);
     expect(form(card)).toBe('under');
     vi.stubGlobal('innerWidth', 844);
+    vi.stubGlobal('outerWidth', 844);
+    vi.stubGlobal('outerHeight', 390);
     vi.stubGlobal('screen', { width: 844, height: 390 });
     window.dispatchEvent(new Event('resize'));
     await settle(card);

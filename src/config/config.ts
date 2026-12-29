@@ -109,7 +109,7 @@ export const DEFAULT_CONFIG: Types.Config = {
   week_separator_color: undefined, // Inherit from week_number_background_color
   month_separator_width: '0px',
   month_separator_color: 'var(--primary-text-color)',
-  month_separator_label: false,
+  month_separator_label: true,
   month_separator_label_color: undefined, // Inherit from month_separator_color
   month_separator_label_font_size: '12px',
   // The card's rule between parts of one whole, as Month's cells and Grid's hour lines.

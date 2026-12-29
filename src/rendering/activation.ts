@@ -37,6 +37,11 @@ export interface TappableEventElement extends Element {
   calendarCardEventTap?: EventTapTarget;
 }
 
+/** A row of List or an entry of Summary, with the event it draws, whether or not a press opens that. */
+export interface DrawnEventElement extends Element {
+  calendarCardEvent?: Types.CalendarEventData;
+}
+
 /**
  * The tap target one rendered event carries, or undefined to leave it inert.
  *
@@ -178,6 +183,24 @@ export function startsOnRowLink(
     }
   }
   return false;
+}
+
+/**
+ * Whether an input event started on the week over a single day (`week-row.ts`), whose dates are
+ * buttons of their own.
+ *
+ * @param path - The input event's composed path, innermost first
+ * @param boundary - Where the walk ends, exclusive
+ * @returns True when the press began there
+ */
+export function startsOnWeek(
+  path: ReadonlyArray<EventTarget>,
+  boundary: EventTarget | null,
+): boolean {
+  const end = path.indexOf(boundary as EventTarget);
+  return path
+    .slice(0, end < 0 ? path.length : end)
+    .some((node) => (node as Element).classList?.contains('week-row'));
 }
 
 /**

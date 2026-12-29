@@ -406,6 +406,7 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.toolbar-month-text': [OUTSIDE_TEXT],
   '.summary-date::before, .summary-date::after':
     'invisible copies of the weekdays and months, which keep their room in every date',
+  '.week-dates': 'the dates a week is named by, no text of an event',
   '.summary-date:not(.names-month) > .month': 'a month read out with its date, never drawn',
   '.summary-snippet .calendar-label:not(.label-emoji)':
     'a calendar’s label in words on a Summary’s line, cut after a short one, no event text',
@@ -447,6 +448,7 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.month-bar-start-label': 'a separate calendar tag, capped so it leaves room for the title',
   '.month-bar-title': ['.month-bar-title'],
   '.month-weekday': 'a weekday name, whose own padding is its room',
+  '.week-day > .weekday': 'a weekday name in a cell wider than it',
   '.month-week': 'a row of day cells, whose lines, bars and dates keep their own',
   '.month-line': 'a line, whose own padding is its room',
   '.month-line-title': ['.month-line-title'],
@@ -590,6 +592,11 @@ describe('the room a box keeps at its inline edges (backlog item 263)', () => {
         'padding-inline': INLINE_ROOM,
         'margin-inline': `calc(-1 * ${INLINE_ROOM}) calc(4px - ${INLINE_ROOM})`,
       },
+      // The same for one that reads against the card, whose start is the card's end.
+      ".grid-event-disclosure .calendar-label:is([data-grid-label-cut='ltr'], [data-grid-label-cut='rtl'])":
+        {
+          'margin-inline': `calc(4px - ${INLINE_ROOM}) calc(-1 * ${INLINE_ROOM})`,
+        },
       // The row keeps the 12px end margin every .time has, less the room.
       '.grid-event-disclosure .time': {
         'padding-inline': INLINE_ROOM,

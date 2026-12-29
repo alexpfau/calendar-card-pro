@@ -16,14 +16,13 @@ const RULES = ['day', 'week', 'month'] as const;
  * Builds the Separators panel schema: every rule dividing one day, week or month from the next,
  * and in Grid also the gutter those rules sit in and the rules running across the grid.
  *
- * The month's name on its rule is built only while a month rule is drawn, and its color and
- * size only while it is on, as the date column's month size and color are only while the month is
- * shown. Which layouts offer them is `VIEW_SCOPE`'s to say.
+ * The color and size of a month's name are built only while it or a week's dates are on, which they
+ * style as well, as the date column's month size and color are only while the month is shown. Which layouts offer them is `VIEW_SCOPE`'s to say.
  *
  * @param view - View the card is configured to render
  * @param blockKey - Config key holding this view's override block, if it has one
- * @param monthRule - Whether a month rule is drawn
- * @param monthLabel - Whether the month's name is drawn on it
+ * @param weekDates - Whether the layout can write a week's dates, as Agenda can
+ * @param named - Whether a month's name or a week's dates are drawn
  * @param lanes - Whether the layout draws lanes, which the line between two lanes parts
  * @returns The panel's schema
  */
@@ -31,8 +30,8 @@ const separatorsSchema = Helpers.memoizeLast(
   (
     view: Types.EffectiveView,
     blockKey: string | undefined,
-    monthRule: boolean,
-    monthLabel: boolean,
+    weekDates: boolean,
+    named: boolean,
     lanes: boolean,
   ): HaFormSchema[] => {
     const boundaryRules = [
@@ -40,8 +39,9 @@ const separatorsSchema = Helpers.memoizeLast(
         text(`${rule}_separator_width`),
         color(`${rule}_separator_color`),
       ]),
-      ...(monthRule ? [bool('month_separator_label')] : []),
-      ...(monthRule && monthLabel
+      ...(weekDates ? [bool('week_separator_label')] : []),
+      bool('month_separator_label'),
+      ...(named
         ? [color('month_separator_label_color'), text('month_separator_label_font_size')]
         : []),
       // The line between two lanes, in the layouts that draw lanes as columns or rows
@@ -80,8 +80,9 @@ export function buildSeparatorsSchema(ctx: SchemaCtx): HaFormSchema[] {
   return separatorsSchema(
     ctx.view,
     block?.onlyKeys.includes('hour_line_width') === true ? block.blockKey : undefined,
-    !ViewConfig.isZeroLength(ctx.config.month_separator_width),
-    ctx.config.month_separator_label === true,
+    ctx.workspace !== 'shared' && ViewConfig.isBlockOnly('week_separator_label', ctx.view),
+    ctx.config.month_separator_label === true ||
+      (ctx.config as Types.AgendaOverrides).week_separator_label === true,
     drawsLanes(ctx),
   );
 }

@@ -7,6 +7,7 @@
  */
 import { afterEach, beforeEach, vi } from 'vitest';
 
+import { swipeAcross } from './arrivals';
 import { quickQueries } from './quick-queries';
 import type * as Types from '../../src/config/types';
 import * as EventUtils from '../../src/utils/events';
@@ -383,6 +384,11 @@ export const press = async (card: CardUnderTest, day: string) => {
 export const turn = async (card: CardUnderTest, to: 'previous' | 'home' | 'next', after = REST) => {
   const at = { previous: 0, home: 1, next: 2 }[to];
   card.shadowRoot!.querySelectorAll<HTMLElement>('.date-navigation-segment')[at].click();
+  await settle(card, after);
+};
+/** A finger's swipe to the left over the days, which turns to the next page. */
+export const swipeOn = async (card: CardUnderTest, after = REST) => {
+  swipeAcross(card.shadowRoot!.querySelector('.content-container')!, 500, 330);
   await settle(card, after);
 };
 export const key = async (card: CardUnderTest, name: string) => {

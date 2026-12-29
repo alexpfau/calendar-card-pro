@@ -20,7 +20,7 @@ import {
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
-import { VIEWS, VIEW_SCOPE, appliesToView } from '../src/config/view';
+import { AGENDA_KEYS, VIEWS, VIEW_SCOPE, appliesToView } from '../src/config/view';
 import { entryViews, parseFieldId } from '../src/rendering/editor/field-index';
 import type { HaFormSchema } from '../src/rendering/editor/ha-form';
 import { PAGES, WHOLE_CARD_PAGES } from '../src/rendering/editor/pages';
@@ -241,7 +241,11 @@ function assertWorkspaceFields(editor: EditorHost, current: EditorWorkspace): vo
       !kept &&
       !(ofCard && !WHOLE_CARD_KEYS.has(key)) &&
       !TODO_KEYS.has(key) &&
-      (WHOLE_CARD_KEYS.has(key) || (current === 'shared' ? scope.size > 1 : scope.has(current)));
+      (WHOLE_CARD_KEYS.has(key) ||
+        // Agenda's own, which no line of the card's stands behind.
+        (current === 'shared'
+          ? scope.size > 1 && !(AGENDA_KEYS as ReadonlyArray<string>).includes(key)
+          : scope.has(current)));
     expect(main.includes(key), `${current}: ${key}`).toBe(expected);
   }
   expect(main.includes('hour_height')).toBe(current === 'grid');
