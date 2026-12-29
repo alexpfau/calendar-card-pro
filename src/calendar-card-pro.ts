@@ -14354,7 +14354,7 @@ class CalendarCardPro extends LitElement {
       own
         ? Paging.dayHeadingParts(own, language, of, now)
         : Paging.monthHeadingParts(named, language, of);
-    // A day's all with a year, so one of another year takes no more room than was kept for it.
+    // A day's all with a year, so that one of another year moves neither the chips nor any other day.
     const all = (of: Paging.HeadingForm) =>
       own
         ? Paging.dayHeadings(language, of, now, Zone.at(Zone.year(now) + 1, 0, 1))

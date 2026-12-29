@@ -30,8 +30,7 @@ export const HEADING_STEPS: ReadonlyArray<HeadingStep> = [
 
 /**
  * The same for a day by its name, which is a date without its year too: that goes before the button
- * gives up anything. Measured with a year whichever day is drawn, so turning from day to day, into
- * another year too, never changes the button.
+ * gives up anything, so turning from day to day, into another year too, never changes the button.
  */
 export const DAY_STEPS: ReadonlyArray<HeadingStep> = [
   { month: 'long', mode: 'full' },

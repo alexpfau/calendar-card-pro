@@ -364,10 +364,13 @@ describe('Grid’s own day in the heading', () => {
       };
     };
     const said: string[] = [];
-    for (let width = 520; width >= 220; width -= 20) {
+    const whole = (await turnedTo('2026-12-31')).controls;
+    for (let width = 520; width >= 220; width -= 5) {
       await resize(card, width);
       const [last, first] = [await turnedTo('2026-12-31'), await turnedTo('2027-01-01')];
       expect([width, ...first.controls]).toEqual([width, ...last.controls]);
+      if (first.says !== 'Fri, Jan 1')
+        expect([width, ...first.controls]).toEqual([width, ...whole]);
       said.push(first.says);
     }
     expect([...new Set(said)]).toEqual(['all', 'Fri, Jan 1, 2027', 'Fri, Jan 1']);
