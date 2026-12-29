@@ -264,7 +264,7 @@ const CASES: ReadonlyArray<Case> = [
   { name: 'day-panel', config: { view: 'month', ...ADD }, width: 1200, open: fromDayPanel },
   {
     name: 'grid-slot',
-    config: { view: 'grid', days_to_show: 3, show_empty_days: true, ...ADD },
+    config: { view: 'grid', scroll: 'off', days_to_show: 3, show_empty_days: true, ...ADD },
     width: 900,
     open: holdingGridSlot,
   },

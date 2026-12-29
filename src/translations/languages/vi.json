@@ -67,6 +67,8 @@
   "openFullSize": "Mở kích thước đầy đủ",
   "openDay": "Mở ngày",
   "moreEvents": "+{count} nữa",
+  "countEarlier": "{count} trước đó",
+  "countLater": "{count} sau đó",
   "eventCount": "{count} sự kiện",
   "eventCountOne": "{count} sự kiện",
   "dayEnded": "{count} đã kết thúc",

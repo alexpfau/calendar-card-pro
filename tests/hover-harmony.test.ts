@@ -221,6 +221,8 @@ describe('every hover and press, by family (backlog item 558)', () => {
       "card | .grid-day-named:has(> .grid-day-header > .day-add-button):has(> :hover):where( :not(:has(.grid-lane-heads :is(button, [role='button']):hover)) ) | wash",
       'card | .grid-more:hover | wash',
       'card | .grid-more:active | wash',
+      'card | .grid-past-mark:hover | wash as an image',
+      'card | .grid-past-mark:active | wash as an image',
       'card | button.grid-event-overflow-label:hover | wash',
       'card | button.grid-event-overflow-label:active | wash',
       'card | .month-more:hover | wash',

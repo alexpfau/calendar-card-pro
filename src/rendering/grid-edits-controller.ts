@@ -8,6 +8,7 @@ import { render as litRender } from 'lit';
 
 import * as Activation from './activation';
 import { holdEdges } from './edge-fade';
+import { EdgeScroll, edgeSpeed, hoursSeen } from './edge-scroll';
 import * as GridRender from './grid';
 import type { GridController } from './grid-controller';
 import type { Box, Notice } from './notice';
@@ -176,6 +177,8 @@ export interface GridEditsHost {
   holdIndicator(): HTMLElement | null;
   /** Whether an hour is set to take a new event, whichever calendars could take one now. */
   hoursAdd(): boolean;
+  /** Notes that a press scrolls the hours, so they stay where it leaves them. */
+  hoursHandled(): void;
   isBeingEdited(): boolean;
   isExpanded(): boolean;
   laneCalendars(lane: string | undefined): ReadonlyArray<string>;
@@ -700,6 +703,28 @@ export class GridEditsController {
     window.removeEventListener('pointerdown', this._draftSecondContact, true);
     for (const each of this._scrollers) each.removeEventListener('scroll', this._scrolled);
     this._scrollers = [];
+    this._edge.stop();
+  }
+
+  /** Moves the hours on while a drag is held at their edge. */
+  private readonly _edge = new EdgeScroll(
+    () => {
+      const area = this.daysArea();
+      const at = this._read?.at;
+      const isTimed = this.heldDraft ? !this.heldDraft.anchor.allDay : this.heldMove?.started;
+      if (!area || !at || !isTimed || !this._dragged || this.isOff) return 0;
+      return edgeSpeed(at.clientY, hoursSeen(area));
+    },
+    () => this._host.hoursHandled(),
+    () => this._scrolled(),
+  );
+
+  /** Where the pointer is on the hours in view, which an hour under the dates or past the end isn't. */
+  private _onHours(y: number): number {
+    const area = this.daysArea();
+    if (!area) return y;
+    const { top, bottom } = hoursSeen(area);
+    return bottom > top ? Math.min(bottom, Math.max(top, y)) : y;
   }
 
   private readonly _scrolled = (): void => {
@@ -738,6 +763,7 @@ export class GridEditsController {
     if (this.heldDraft) this._followDraft(at, wasOff, mayDrag);
     else this._followMove(at, mayDrag);
     this._dragged ||= Boolean(this.heldDraft ? this.heldDraft.moved : this.heldMove?.left);
+    this._edge.follow(this.daysArea());
   }
 
   /**
@@ -783,7 +809,7 @@ export class GridEditsController {
       const { startMin, endMin } = day.band;
       const point = {
         timestamp: day.timestamp,
-        minute: Activation.minuteAt(this._hoursOf(day.element), y, startMin, endMin),
+        minute: Activation.minuteAt(this._hoursOf(day.element), this._onHours(y), startMin, endMin),
       };
       if (!GridDraft.sameSlot(point, anchor.point)) draft.moved = true;
       shown.times = GridDraft.timedDraft(anchor.point, point, draft.moved);
@@ -1463,7 +1489,12 @@ export class GridEditsController {
     const { startMin, endMin } = day.band;
     const point = {
       timestamp: day.timestamp,
-      minute: GridMove.preciseMinuteAt(this._hoursOf(day.element), y, startMin, endMin),
+      minute: GridMove.preciseMinuteAt(
+        this._hoursOf(day.element),
+        this._onHours(y),
+        startMin,
+        endMin,
+      ),
     };
     const times = GridMove.movedTimes(move.times, move.grab, point);
     move.under = day.element;

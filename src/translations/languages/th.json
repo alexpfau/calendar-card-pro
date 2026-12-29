@@ -80,6 +80,8 @@
   "openFullSize": "เปิดแบบเต็มขนาด",
   "openDay": "เปิดวัน",
   "moreEvents": "อีก {count} รายการ",
+  "countEarlier": "ก่อนหน้า {count}",
+  "countLater": "ถัดไป {count}",
   "eventCount": "{count} เหตุการณ์",
   "eventCountOne": "{count} เหตุการณ์",
   "dayEnded": "จบแล้ว {count} รายการ",

@@ -67,6 +67,8 @@
   "openFullSize": "Otvoriť v plnej veľkosti",
   "openDay": "Otvoriť deň",
   "moreEvents": "+{count} navyše",
+  "countEarlier": "{count} skôr",
+  "countLater": "{count} neskôr",
   "eventCount": "Udalosti: {count}",
   "eventCountOne": "{count} udalosť",
   "dayEnded": "Skončené: {count}",

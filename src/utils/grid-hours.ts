@@ -18,6 +18,15 @@ export const DEFAULT_BAND_START = '07:00';
 /** @see DEFAULT_BAND_START */
 export const DEFAULT_BAND_END = '22:00';
 
+/**
+ * What an hour gets of the events area where the hours scroll through the whole day in a height of the
+ * card's own, which the card measures and writes on the area.
+ */
+export const GRID_HOUR_PROPERTY = '--calendar-card-grid-hour';
+
+/** What stays over the hour the hours open at, so its label is whole, in pixels. */
+export const GRID_LEAD = 8;
+
 //-----------------------------------------------------------------------------
 // TIME OF DAY
 //-----------------------------------------------------------------------------

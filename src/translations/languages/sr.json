@@ -67,6 +67,8 @@
   "openFullSize": "Отвори у пуној величини",
   "openDay": "Отвори дан",
   "moreEvents": "Још +{count}",
+  "countEarlier": "{count} раније",
+  "countLater": "{count} касније",
   "eventCount": "{count} догађаја",
   "eventCountOne": "{count} догађај",
   "dayEnded": "Завршено: {count}",

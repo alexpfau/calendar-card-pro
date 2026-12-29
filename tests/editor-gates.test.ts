@@ -155,6 +155,7 @@ const GRID_ONLY = [
   'layout:time_grid.start',
   'layout:time_grid.modes',
   'layout:time_grid.lanes_switch',
+  'layout:time_grid.scroll',
 ];
 
 /**
@@ -163,7 +164,10 @@ const GRID_ONLY = [
  */
 const LIST_AND_GRID = ['layout:min_lane_width'];
 
-/** Whether the days go on after the last, in List and Month, and so All Layouts too. */
+/**
+ * Whether the days go on after the last, in List and Month, and so All Layouts too. Grid's is a field
+ * of its own, among its hours.
+ */
 const LIST_AND_MONTH = ['layout:scroll'];
 
 /**
@@ -1130,7 +1134,7 @@ describe('the universe', () => {
       shared: { card: 208, calendar: 40 },
       list: { card: 245, calendar: 40 },
       column: { card: 232, calendar: 39 },
-      grid: { card: 232, calendar: 38 },
+      grid: { card: 233, calendar: 38 },
       month: { card: 173, calendar: 34 },
     });
   });

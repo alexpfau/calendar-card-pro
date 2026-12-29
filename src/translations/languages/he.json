@@ -73,6 +73,8 @@
   "openFullSize": "פתיחה בגודל מלא",
   "openDay": "פתיחת היום הזה",
   "moreEvents": "עוד +{count}",
+  "countEarlier": "{count} קודם",
+  "countLater": "{count} אחר כך",
   "eventCount": "{count} אירועים",
   "eventCountOne": "{count} אירוע",
   "dayEnded": "הסתיימו: {count}",

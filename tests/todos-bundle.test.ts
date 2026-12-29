@@ -332,6 +332,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   263: ['a4e6cc4e79e97c6a'],
   // Whether Grid's timed titles scroll, for its to-dos' markers (backlog item 1041).
   265: ['80d5c1041d464249'],
+  // Two more words of the card's own, and how long the fade is at either end of Grid's hours (backlog
+  // item 1051). 266 was held for another branch.
+  267: ['ef5ea947ce9f4946'],
 };
 
 describe('the kit version', () => {

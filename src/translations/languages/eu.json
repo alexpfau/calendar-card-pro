@@ -75,6 +75,8 @@
   "openFullSize": "Ireki tamaina osoan",
   "openDay": "Ireki eguna",
   "moreEvents": "+{count} gehiago",
+  "countEarlier": "{count} lehenago",
+  "countLater": "{count} geroago",
   "eventCount": "{count} gertaera",
   "eventCountOne": "{count} gertaera",
   "dayEnded": "Amaituta: {count}",

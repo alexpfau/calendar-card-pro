@@ -88,6 +88,8 @@
   "openFullSize": "Avaa täysikokoisena",
   "openDay": "Avaa päivä",
   "moreEvents": "+{count} lisää",
+  "countEarlier": "{count} aiemmin",
+  "countLater": "{count} myöhemmin",
   "eventCount": "{count} tapahtumaa",
   "eventCountOne": "{count} tapahtuma",
   "dayEnded": "Päättynyt: {count}",

@@ -89,6 +89,7 @@ import {
   type NewShown,
 } from './rendering/grid-edits-controller';
 import { OverlapFocus, focusDate } from './rendering/grid-overlaps';
+import { GridPast } from './rendering/grid-past';
 import { GridRoom } from './rendering/grid-room';
 import {
   hasIdentityStyles,
@@ -188,7 +189,7 @@ import { COLUMNS_LINE } from './utils/list-columns';
 import * as LiveCalendars from './utils/live-calendars';
 import { LogLevel, askedLogLevel } from './utils/log-level';
 import * as Logger from './utils/logger';
-import { mediaMatches, prefersReducedMotion } from './utils/media';
+import { isPhone, mediaMatches, prefersReducedMotion } from './utils/media';
 import * as MonthDay from './utils/month-day';
 import * as MonthLineFit from './utils/month-line-fit';
 import { noticeTime } from './utils/notice-time';
@@ -816,6 +817,8 @@ class CalendarCardPro extends LitElement {
     standsIn: boolean;
     /** How the list draws its lanes (`_lanes.listLaneMode`), whose `list` draws it without them. */
     laneMode: ViewConfig.ListLaneMode | null;
+    /** Whether Grid is on a phone, which draws its set hours alone. */
+    phone: boolean;
     /** Whether a month is drawn small (`MonthController.monthNarrow`). */
     small: boolean;
     resolved: Types.Config;
@@ -2493,10 +2496,15 @@ class CalendarCardPro extends LitElement {
       fitConfig: () => this._fitConfig,
       gridPinned: () => {
         if (this.effectiveView !== 'grid') return;
+        this._gridRoom.fitHours();
         this._gridRoom.fitHead();
         if (!this._day.dayPending) this._gridRoom.placeHours();
+        this._gridPast.measure();
         this._lanes.settleNotes();
       },
+      hoursHandled: () => this._gridRoom.handled(),
+      fitting: (blocks) => this._gridPast.whole(blocks),
+      fitted: () => this._gridPast.again(),
       headPinned: () => this._reading.settle(),
       gridWidthPx: () => {
         const width = this._cardWidthPx;
@@ -3135,6 +3143,17 @@ class CalendarCardPro extends LitElement {
       // As drawn: working it out again reads the page.
       ViewConfig.fixedHeight(this._effectiveConfigCache?.resolved ?? this.config),
     held: () => this._edits.pressHeld,
+    wholeDay: () => {
+      const config = this._day.dayIsOpen
+        ? this.effectiveConfig
+        : this._effectiveConfigCache?.resolved;
+      if (this.effectiveView !== 'grid' || !config?._gridWholeDay) return null;
+      return {
+        set: ViewConfig.gridHours(config).set,
+        fits: config._gridKeepsHours !== true,
+        ...(this._day.dayIsOpen && { opensAt: this._day.dayOpensAt }),
+      };
+    },
     holds: (from, days) => {
       const todos = this._todosOn(from, days) ?? [];
       return [
@@ -3148,6 +3167,11 @@ class CalendarCardPro extends LitElement {
     renderRoot: () => this.renderRoot,
     requestUpdate: () => this.requestUpdate(),
     showsPick: () => this._searchRing !== null,
+  });
+  /** What of Grid's days lies past the hours in view. */
+  private readonly _gridPast = new GridPast({
+    renderRoot: () => this.renderRoot,
+    handled: () => this._gridRoom.handled(),
   });
   /** The focus of Grid's overlapping events and their counts. */
   private readonly _overlapFocus = new OverlapFocus({
@@ -4414,6 +4438,27 @@ class CalendarCardPro extends LitElement {
     // Days and dates are all that ask for it, so a card still loading has nothing laid out for it.
     if (this.isInitialLoad && this._todoSetup.kind === 'none' && !this._yearDrawn) return;
     syncTextZoom(this.renderRoot.querySelector('ha-card'));
+  }
+
+  /**
+   * Says how tall an hour is and what stays over the hours, before anything on them is measured.
+   *
+   * Every event goes by both, and neither is known before the dates are laid out. So where a new grid
+   * scrolls through the whole day its hours stay out of the first layout, or the browser would style
+   * all of them for it and once more after it.
+   */
+  private _sizeHours(): void {
+    const grid = this.renderRoot.querySelector('.grid-container.whole-day');
+    const area = grid?.closest('.content-container');
+    if (!grid || !area || !this._scroll.isNew(grid)) {
+      this._gridRoom.fitHours();
+      return;
+    }
+    grid.toggleAttribute('data-unlaid', true);
+    this._gridRoom.fitHours((given) =>
+      this._scroll.syncHeadPin(given ? area.clientHeight : Number.MAX_SAFE_INTEGER),
+    );
+    grid.removeAttribute('data-unlaid');
   }
 
   /** After every update: measures those sizes where the card can draw Grid with one. */
@@ -5702,6 +5747,7 @@ class CalendarCardPro extends LitElement {
     const laneMode = this._lanes.listLaneMode;
     // A month drawn small reads what `day_list:` says of it, whichever mode it was asked for.
     const small = view === 'month' && this._month.monthNarrow;
+    const phone = view === 'grid' && isPhone();
     // A low card's list in place of Day Cards has its date at the top of a day, where it shows: in the
     // middle of a full day it would be below the card.
     const standsIn = view === 'list' && this.requestedView === 'column' && this._dayCards.low;
@@ -5715,7 +5761,8 @@ class CalendarCardPro extends LitElement {
       cache.dayKey === dayKey &&
       cache.standsIn === standsIn &&
       cache.laneMode === laneMode &&
-      cache.small === small
+      cache.small === small &&
+      cache.phone === phone
     ) {
       return cache.resolved;
     }
@@ -5728,6 +5775,7 @@ class CalendarCardPro extends LitElement {
       resolved = { ...resolved, days_to_show: room };
     }
 
+    if (view === 'grid') resolved = ViewConfig.wholeDay(resolved, phone);
     if (standsIn && resolved.date_vertical_alignment === 'middle') {
       resolved = { ...resolved, date_vertical_alignment: 'top' };
     }
@@ -5740,6 +5788,7 @@ class CalendarCardPro extends LitElement {
       standsIn,
       laneMode,
       small,
+      phone,
       resolved,
       configuredDays,
     };
@@ -6285,6 +6334,7 @@ class CalendarCardPro extends LitElement {
     this._carryPendingChoice();
     this._watchIdle();
     this._ownHeight.watch();
+    if (this.hasUpdated && this.effectiveView === 'grid') this._gridRoom.watchPhone();
     // Somebody just opened it, however long ago the last one was closed.
     if (this.overlayFrame) this._idleReturn.somebodyThere();
     // The overlay's card says so on itself, for the stylesheet: its foot keeps clear of the
@@ -6419,6 +6469,7 @@ class CalendarCardPro extends LitElement {
     this._steps.forget();
     this._dayCards.release();
     this._gridRoom.release();
+    this._gridPast.release();
     this._lanes.laneScrollArea?.removeEventListener('scroll', this._lanes.markLanesBefore);
     this._lanes.laneScrollArea = null;
     this._lanes.dateColumnObserver?.disconnect();
@@ -8516,7 +8567,9 @@ class CalendarCardPro extends LitElement {
     // Read before the passes below run: each can request another update from in here, and
     // that request belongs to the next update, not to this one.
     this._bareUpdateRequestsSeen = this._bareUpdateRequests;
-    this._grid.syncGridDisclosureSafety(gridChanged);
+    if (calendarShown && this.effectiveView === 'grid') this._sizeHours();
+    if (this._gridRoom.addsRest) this._grid.syncGridDisclosureSafety(true, true);
+    else this._grid.syncGridDisclosureSafety(gridChanged);
     this._scroll.syncHeadPin();
     if (this._yearDrawn) this._year.yearDrawn();
     this._visit.monthUpdated();
@@ -8525,11 +8578,16 @@ class CalendarCardPro extends LitElement {
     this._overlapFocus.keep();
     this._syncFontProbe();
     if (!calendarShown || this.effectiveView !== 'grid') this._gridRoom.release();
-    else if (!this._day.dayIsOpen) {
+    else this._gridRoom.watchPhone();
+    if (calendarShown && this.effectiveView === 'grid' && !this._day.dayIsOpen) {
       this._gridRoom.fitBand();
       this._gridRoom.placeHours();
     }
-    if (calendarShown && this.effectiveView === 'grid') this._lanes.settleNotes();
+    if (calendarShown && this.effectiveView === 'grid') {
+      this._gridPast.measure();
+      this._gridRoom.drawRest();
+      this._lanes.settleNotes();
+    } else this._gridPast.release();
     // What the list's lanes were drawn as, which the next fit holds against. Not before the card
     // is measured: lanes drawn side by side for want of a width are no history to hold to.
     this._lanes.listLaneModeDrawn =
@@ -13005,6 +13063,10 @@ class CalendarCardPro extends LitElement {
           this._lanes.namedLanes(lanes),
           this._grid.decideBand(() => this._shownEvents),
           dayOverLanes,
+          this._gridRoom.drawsFirst(
+            days.map(({ timestamp }) => timestamp).join(),
+            days.flatMap(GridRender.timedOn),
+          ),
         );
       }
 

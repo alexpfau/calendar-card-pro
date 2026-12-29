@@ -80,6 +80,8 @@
   "openFullSize": "Отвори в пълен размер",
   "openDay": "Отвори деня",
   "moreEvents": "Още +{count}",
+  "countEarlier": "{count} по-рано",
+  "countLater": "{count} по-късно",
   "eventCount": "{count} събития",
   "eventCountOne": "{count} събитие",
   "dayEnded": "Приключили: {count}",

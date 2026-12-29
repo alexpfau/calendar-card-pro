@@ -80,6 +80,8 @@
   "openFullSize": "放大檢視",
   "openDay": "開啟當天",
   "moreEvents": "還有 {count} 項",
+  "countEarlier": "之前 {count} 項",
+  "countLater": "之後 {count} 項",
   "eventCount": "{count} 項活動",
   "eventCountOne": "{count} 項活動",
   "dayEnded": "{count} 項已結束",

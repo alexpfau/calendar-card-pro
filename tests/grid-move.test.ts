@@ -96,6 +96,7 @@ async function mount(
     days_to_show: 3,
     show_empty_days: true,
     view: 'grid',
+    scroll: 'off',
     ...config,
   });
   const callWS = vi.fn(write);
@@ -1070,7 +1071,7 @@ describe('moving an event in a grid by drag', () => {
       vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (
         this: Element,
       ) {
-        return this === area ? new DOMRect(0, 0, 450, 270) : boxOf.call(this);
+        return this === area ? new DOMRect(0, 0, 450, 900) : boxOf.call(this);
       });
       Object.defineProperty(area, 'offsetWidth', { configurable: true, value: 500 });
       const dentist = block(card, 'Dentist');
@@ -1164,6 +1165,7 @@ describe('moving an event in a grid by drag', () => {
         days_to_show: 3,
         show_empty_days: true,
         view: 'grid',
+        scroll: 'off',
         time_grid: { start_time: '06:00', end_time: '21:00' },
         ...DETAILS,
       });
@@ -1236,6 +1238,7 @@ describe('moving an event in a grid by drag', () => {
         days_to_show: 3,
         show_empty_days: true,
         view: 'grid',
+        scroll: 'off',
         todo_lists: ['todo.chores'],
         ...DETAILS,
       });

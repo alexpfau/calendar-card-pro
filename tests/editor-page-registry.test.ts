@@ -187,6 +187,8 @@ const APPROVED_MAP: ReadonlyArray<
     [
       'layout:time_grid.start_time E G',
       'layout:time_grid.end_time E G',
+      // Then whether the rest of the day is a scroll away (backlog item 1051).
+      'layout:time_grid.scroll A G',
       // Then when it goes on to the next day, which its last hour may say.
       'layout:next_day_mode A G',
       'layout:next_day_time W G',
@@ -942,8 +944,9 @@ describe('the page registry places every built field exactly once', () => {
     // Then when Grid goes on to the next day, and its time (backlog item 1029).
     // Then whether List's columns, a Summary and Month scroll on is one (backlog item 1022).
     // Then Week Dates and Agenda's Weekend Shading (backlog item 1036).
-    expect(BUILT.size).toBe(349);
-    expect(PLACED).toHaveLength(349);
+    // Then whether Grid's hours scroll on (backlog item 1051).
+    expect(BUILT.size).toBe(350);
+    expect(PLACED).toHaveLength(350);
   });
 
   it('has no field built but unplaced', () => {
@@ -1446,6 +1449,7 @@ describe('the registry heads what the builders used to', () => {
     expect(under('opening', 'heading_hours')).toEqual([
       'layout:time_grid.start_time',
       'layout:time_grid.end_time',
+      'layout:time_grid.scroll',
       'layout:next_day_mode',
       'layout:next_day_time',
     ]);

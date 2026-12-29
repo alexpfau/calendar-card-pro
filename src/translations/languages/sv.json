@@ -67,6 +67,8 @@
   "openFullSize": "Öppna i full storlek",
   "openDay": "Öppna dagen",
   "moreEvents": "+{count} till",
+  "countEarlier": "{count} tidigare",
+  "countLater": "{count} senare",
   "eventCount": "{count} händelser",
   "eventCountOne": "{count} händelse",
   "dayEnded": "Avslutat: {count}",

@@ -67,6 +67,8 @@
   "openFullSize": "Odpri v polni velikosti",
   "openDay": "Odpri dan",
   "moreEvents": "+{count} več",
+  "countEarlier": "{count} prej",
+  "countLater": "{count} pozneje",
   "eventCount": "Dogodki: {count}",
   "eventCountOne": "{count} dogodek",
   "dayEnded": "Končano: {count}",

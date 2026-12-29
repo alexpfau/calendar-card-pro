@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 260346 81c09f610269bce9
+      #adopted 263004 cc1eb0af543e85f9
       #adopted 17552 71356c3598c16448
       #comment ""
       #text "\n    "
@@ -1129,7 +1129,7 @@ todos: policy and lock: dom 1, activity 1
         <div class="content-container" role="region" aria-label="Grid">
           #comment "?lit$#$"
           #text "\n    "
-          <div class="grid-container" style="grid-template-columns: max-content repeat(3, minmax(0, 1fr)); column-gap: 1px; --calendar-card-grid-gap: 1px; --calendar-card-grid-now-color: #34d399; --calendar-card-grid-body-height: calc(48px * 15); --calendar-card-column-header-gap: 8px; --calendar-card-grid-band-top-width: 1px; --calendar-card-grid-band-bottom-width: 2px; --calendar-card-grid-rule-width: 1px; --calendar-card-grid-rule-color: color-mix(in srgb, var(--divider-color) 75%, transparent); --calendar-card-grid-slot-color: transparent; --calendar-card-grid-slot-pct: 6.666666666666667%; --calendar-card-grid-hour-pct: 6.666666666666667%; --calendar-card-grid-slot-offset: 0%; --calendar-card-grid-hour-offset: 0%; --calendar-card-grid-weekend: color-mix(in srgb, var(--primary-text-color) 4%, transparent);">
+          <div class="grid-container whole-day" style="grid-template-columns: max-content repeat(3, minmax(0, 1fr)); column-gap: 1px; --calendar-card-grid-gap: 1px; --calendar-card-grid-now-color: #34d399; --calendar-card-grid-body-height: calc(48px * 24); margin-bottom: calc(-1 * 48px * 9); --calendar-card-column-header-gap: 8px; --calendar-card-grid-band-top-width: 1px; --calendar-card-grid-band-bottom-width: 2px; --calendar-card-grid-rule-width: 1px; --calendar-card-grid-rule-color: color-mix(in srgb, var(--divider-color) 75%, transparent); --calendar-card-grid-slot-color: transparent; --calendar-card-grid-slot-pct: 4.166666666666666%; --calendar-card-grid-hour-pct: 4.166666666666666%; --calendar-card-grid-slot-offset: 0%; --calendar-card-grid-hour-offset: 0%; --calendar-card-grid-weekend: color-mix(in srgb, var(--primary-text-color) 4%, transparent);">
             #text "\n      "
             #comment "?lit$#$"
             #text "\n      "
@@ -1337,11 +1337,46 @@ todos: policy and lock: dom 1, activity 1
             #text "\n      "
             #comment "?lit$#$"
             #text "\n    "
-            <div class="grid-axis grid-axis-pill" style="grid-column: 1; grid-row: 4; --calendar-card-grid-now-top: 20%;">
+            <div class="grid-axis grid-axis-pill" style="grid-column: 1; grid-row: 4; --calendar-card-grid-now-top: 41.66666666666667%;">
               #text "\n      "
               <div class="grid-axis-sizer" aria-hidden="true">
                 #text "\n        "
                 #comment "?lit$#$"
+                #comment ""
+                <span>
+                  #comment "?lit$#$"
+                  #text "0"
+                #comment ""
+                #comment ""
+                <span>
+                  #comment "?lit$#$"
+                  #text "1"
+                #comment ""
+                #comment ""
+                <span>
+                  #comment "?lit$#$"
+                  #text "2"
+                #comment ""
+                #comment ""
+                <span>
+                  #comment "?lit$#$"
+                  #text "3"
+                #comment ""
+                #comment ""
+                <span>
+                  #comment "?lit$#$"
+                  #text "4"
+                #comment ""
+                #comment ""
+                <span>
+                  #comment "?lit$#$"
+                  #text "5"
+                #comment ""
+                #comment ""
+                <span>
+                  #comment "?lit$#$"
+                  #text "6"
+                #comment ""
                 #comment ""
                 <span>
                   #comment "?lit$#$"
@@ -1422,6 +1457,16 @@ todos: policy and lock: dom 1, activity 1
                   #comment "?lit$#$"
                   #text "22"
                 #comment ""
+                #comment ""
+                <span>
+                  #comment "?lit$#$"
+                  #text "23"
+                #comment ""
+                #comment ""
+                <span>
+                  #comment "?lit$#$"
+                  #text "0"
+                #comment ""
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="grid-now-pill-sample">
@@ -1435,118 +1480,181 @@ todos: policy and lock: dom 1, activity 1
               <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 0%;">
                 #text "\n            "
                 #comment "?lit$#$"
+                #text "0"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 4.166666666666666%;">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "1"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 8.333333333333332%;">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "2"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 12.5%;">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "3"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 16.666666666666664%;">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "4"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 20.833333333333336%;">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "5"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 25%;">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "6"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 29.166666666666668%;">
+                #text "\n            "
+                #comment "?lit$#$"
                 #text "7"
-                #text "\n          "
-              #comment ""
-              #comment ""
-              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 6.666666666666667%;">
-                #text "\n            "
-                #comment "?lit$#$"
-                #text "8"
-                #text "\n          "
-              #comment ""
-              #comment ""
-              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 13.333333333333334%;">
-                #text "\n            "
-                #comment "?lit$#$"
-                #text "9"
-                #text "\n          "
-              #comment ""
-              #comment ""
-              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 20%;">
-                #text "\n            "
-                #comment "?lit$#$"
-                #text "10"
-                #text "\n          "
-              #comment ""
-              #comment ""
-              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 26.666666666666668%;">
-                #text "\n            "
-                #comment "?lit$#$"
-                #text "11"
                 #text "\n          "
               #comment ""
               #comment ""
               <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 33.33333333333333%;">
                 #text "\n            "
                 #comment "?lit$#$"
+                #text "8"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 37.5%;">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "9"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 41.66666666666667%;">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "10"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 45.83333333333333%;">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "11"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 50%;">
+                #text "\n            "
+                #comment "?lit$#$"
                 #text "12"
                 #text "\n          "
               #comment ""
               #comment ""
-              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 40%;">
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 54.166666666666664%;">
                 #text "\n            "
                 #comment "?lit$#$"
                 #text "13"
                 #text "\n          "
               #comment ""
               #comment ""
-              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 46.666666666666664%;">
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 58.333333333333336%;">
                 #text "\n            "
                 #comment "?lit$#$"
                 #text "14"
                 #text "\n          "
               #comment ""
               #comment ""
-              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 53.333333333333336%;">
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 62.5%;">
                 #text "\n            "
                 #comment "?lit$#$"
                 #text "15"
                 #text "\n          "
               #comment ""
               #comment ""
-              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 60%;">
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 66.66666666666666%;">
                 #text "\n            "
                 #comment "?lit$#$"
                 #text "16"
                 #text "\n          "
               #comment ""
               #comment ""
-              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 66.66666666666666%;">
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 70.83333333333334%;">
                 #text "\n            "
                 #comment "?lit$#$"
                 #text "17"
                 #text "\n          "
               #comment ""
               #comment ""
-              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 73.33333333333333%;">
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 75%;">
                 #text "\n            "
                 #comment "?lit$#$"
                 #text "18"
                 #text "\n          "
               #comment ""
               #comment ""
-              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 80%;">
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 79.16666666666666%;">
                 #text "\n            "
                 #comment "?lit$#$"
                 #text "19"
                 #text "\n          "
               #comment ""
               #comment ""
-              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 86.66666666666667%;">
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 83.33333333333334%;">
                 #text "\n            "
                 #comment "?lit$#$"
                 #text "20"
                 #text "\n          "
               #comment ""
               #comment ""
-              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 93.33333333333333%;">
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 87.5%;">
                 #text "\n            "
                 #comment "?lit$#$"
                 #text "21"
                 #text "\n          "
               #comment ""
               #comment ""
-              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 100%;">
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 91.66666666666666%;">
                 #text "\n            "
                 #comment "?lit$#$"
                 #text "22"
                 #text "\n          "
               #comment ""
+              #comment ""
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 95.83333333333334%;">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "23"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <div class="grid-axis-label" style="--calendar-card-grid-axis-label-top: 100%;">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "0"
+                #text "\n          "
+              #comment ""
               #text "\n    "
             #text "\n    "
             #comment "?lit$#$"
-            <div class="grid-now-pill-track" style="grid-column: 1; grid-row: 4; --calendar-card-grid-now-top: 20%;">
+            <div class="grid-now-pill-track" style="grid-column: 1; grid-row: 4; --calendar-card-grid-now-top: 41.66666666666667%;">
               #text "\n            "
               <div class="grid-now-pill-anchor">
                 #text "\n              "
@@ -1570,7 +1678,7 @@ todos: policy and lock: dom 1, activity 1
             #text "\n  "
             #text "\n      "
             #comment "?lit$#$"
-            <div class="grid-now-rail" aria-hidden="true" style="--calendar-card-grid-now-top: 20%;">
+            <div class="grid-now-rail" aria-hidden="true" style="--calendar-card-grid-now-top: 41.66666666666667%;">
             #text "\n      "
             #comment "?lit$#$"
             #comment ""
@@ -1578,7 +1686,7 @@ todos: policy and lock: dom 1, activity 1
             <div class=" grid-day-body today " style="grid-column: 2; grid-row: 4;">
               #text "\n      "
               #comment "?lit$#$"
-              <div aria-hidden="true" class="grid-now-line grid-now-line-from-pill" style="top: 20%;">
+              <div aria-hidden="true" class="grid-now-line grid-now-line-from-pill" style="top: 41.66666666666667%;">
               #text "\n      "
               <div class="grid-day-plane">
                 #text "\n        "
@@ -1587,7 +1695,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n    "
                 #comment "?lit$#$"
                 #text "\n    "
-                <div class=" event grid-event past-event event-interactive " style="--calendar-card-grid-block-top: 6.666666666666667%; --calendar-card-grid-block-height: 1.6666666666666667%; --calendar-card-grid-block-gap-below: 0px; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--primary-color, #03a9f4); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--primary-color, #03a9f4);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17" data-grid-title-fit="blank">
+                <div class=" event grid-event past-event event-interactive " style="--calendar-card-grid-block-top: 33.33333333333333%; --calendar-card-grid-block-height: 1.0416666666666665%; --calendar-card-grid-block-gap-below: 0px; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--primary-color, #03a9f4); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--primary-color, #03a9f4);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17" data-grid-title-fit="blank">
                   #text "\n      "
                   #comment "?lit$#$"
                   <span class="event-accent-bar">
@@ -1667,7 +1775,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n    "
                 #comment "?lit$#$"
                 #text "\n    "
-                <div class=" event grid-event event-interactive " style="--calendar-card-grid-block-top: 53.333333333333336%; --calendar-card-grid-block-height: 6.666666666666667%; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--primary-color, #03a9f4); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--primary-color, #03a9f4);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17" data-grid-title-fit="blank">
+                <div class=" event grid-event event-interactive " style="--calendar-card-grid-block-top: 62.5%; --calendar-card-grid-block-height: 4.166666666666666%; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--primary-color, #03a9f4); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--primary-color, #03a9f4);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17" data-grid-title-fit="blank">
                   #text "\n      "
                   #comment "?lit$#$"
                   <span class="event-accent-bar">
@@ -1747,7 +1855,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n    "
                 #comment "?lit$#$"
                 #text "\n    "
-                <div class=" event grid-event event-interactive " style="--calendar-card-grid-block-top: 73.33333333333333%; --calendar-card-grid-block-height: 10%; --calendar-card-grid-block-gap-below: 0px; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--red-color); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--red-color); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--red-color);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17" data-grid-title-fit="blank">
+                <div class=" event grid-event event-interactive " style="--calendar-card-grid-block-top: 75%; --calendar-card-grid-block-height: 6.25%; --calendar-card-grid-block-gap-below: 0px; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--red-color); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--red-color); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--red-color);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17" data-grid-title-fit="blank">
                   #text "\n      "
                   #comment "?lit$#$"
                   <span class="event-accent-bar">
@@ -1828,6 +1936,38 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n      "
               #text "\n      "
               #comment "?lit$#$"
+              #comment "?lit$#$"
+              #comment "?lit$#$"
+              #comment ""
+              <div class="grid-past" style="">
+                #text "\n    "
+                #comment "?lit$#$"
+                #comment ""
+                <button class="grid-past-mark" type="button" hidden="" data-end="before">
+                  #text "\n          "
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    #text "\n            "
+                    <path d="M13,20H11V8L5.5,13.5L4.08,12.08L12,4.16L19.92,12.08L18.5,13.5L13,8V20Z">
+                    #text "\n          "
+                  #text "\n          "
+                  <span>
+                  #text "\n        "
+                #comment ""
+                #comment ""
+                <button class="grid-past-mark" type="button" data-end="after" data-told="false true 3 later, Wednesday, June 17" aria-label="3 later, Wednesday, June 17">
+                  #text "\n          "
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    #text "\n            "
+                    <path d="M11,4H13V16L18.5,10.5L19.92,11.92L12,19.84L4.08,11.92L5.5,10.5L11,16V4Z">
+                    #text "\n          "
+                  #text "\n          "
+                  <span>
+                    #text "3"
+                  #text "\n        "
+                #comment ""
+                #text "\n  "
+              #comment ""
+              #comment "?"
               #text "\n    "
             #text "\n  "
             #comment ""
@@ -1844,7 +1984,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n    "
                 #comment "?lit$#$"
                 #text "\n    "
-                <div class=" event grid-event event-interactive " style="--calendar-card-grid-block-top: 13.333333333333334%; --calendar-card-grid-block-height: 6.666666666666667%; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--primary-color, #03a9f4); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--primary-color, #03a9f4);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18" data-grid-title-fit="blank">
+                <div class=" event grid-event event-interactive " style="--calendar-card-grid-block-top: 37.5%; --calendar-card-grid-block-height: 4.166666666666666%; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--primary-color, #03a9f4); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--primary-color, #03a9f4);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18" data-grid-title-fit="blank">
                   #text "\n      "
                   #comment "?lit$#$"
                   <span class="event-accent-bar">
@@ -1924,7 +2064,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n    "
                 #comment "?lit$#$"
                 #text "\n    "
-                <div class=" event grid-event event-interactive " style="--calendar-card-grid-block-top: 33.33333333333333%; --calendar-card-grid-block-height: 6.666666666666667%; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--primary-color, #03a9f4); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--primary-color, #03a9f4);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18" data-grid-title-fit="blank">
+                <div class=" event grid-event event-interactive " style="--calendar-card-grid-block-top: 50%; --calendar-card-grid-block-height: 4.166666666666666%; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--primary-color, #03a9f4); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--primary-color, #03a9f4);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18" data-grid-title-fit="blank">
                   #text "\n      "
                   #comment "?lit$#$"
                   <span class="event-accent-bar">
@@ -2020,7 +2160,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n    "
                 #comment "?lit$#$"
                 #text "\n    "
-                <div class=" event grid-event event-interactive " style="--calendar-card-grid-block-top: 60%; --calendar-card-grid-block-height: 6.666666666666667%; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--red-color); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--red-color); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--red-color);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18" data-grid-title-fit="blank">
+                <div class=" event grid-event event-interactive " style="--calendar-card-grid-block-top: 66.66666666666666%; --calendar-card-grid-block-height: 4.166666666666666%; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--red-color); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--red-color); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--red-color);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18" data-grid-title-fit="blank">
                   #text "\n      "
                   #comment "?lit$#$"
                   <span class="event-accent-bar">
@@ -2100,7 +2240,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n    "
                 #comment "?lit$#$"
                 #text "\n    "
-                <div class=" event grid-event event-interactive " style="--calendar-card-grid-block-top: 70%; --calendar-card-grid-block-height: 5%; --calendar-card-grid-block-gap-above: var(--calendar-card-grid-event-gap); --calendar-card-grid-block-gap-below: 0px; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--red-color); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--red-color); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--red-color);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18" data-grid-title-fit="blank">
+                <div class=" event grid-event event-interactive " style="--calendar-card-grid-block-top: 72.91666666666666%; --calendar-card-grid-block-height: 3.125%; --calendar-card-grid-block-gap-above: var(--calendar-card-grid-event-gap); --calendar-card-grid-block-gap-below: 0px; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--red-color); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--red-color); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--red-color);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18" data-grid-title-fit="blank">
                   #text "\n      "
                   #comment "?lit$#$"
                   <span class="event-accent-bar">
@@ -2180,7 +2320,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n    "
                 #comment "?lit$#$"
                 #text "\n    "
-                <div class=" event grid-event event-interactive " style="--calendar-card-grid-block-top: 80%; --calendar-card-grid-block-height: 13.333333333333334%; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--primary-color, #03a9f4); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--primary-color, #03a9f4);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18" data-grid-title-fit="blank">
+                <div class=" event grid-event event-interactive " style="--calendar-card-grid-block-top: 79.16666666666666%; --calendar-card-grid-block-height: 8.333333333333332%; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--primary-color, #03a9f4); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--primary-color, #03a9f4);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18" data-grid-title-fit="blank">
                   #text "\n      "
                   #comment "?lit$#$"
                   <span class="event-accent-bar">
@@ -2269,6 +2409,38 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n      "
               #text "\n      "
               #comment "?lit$#$"
+              #comment "?lit$#$"
+              #comment "?lit$#$"
+              #comment ""
+              <div class="grid-past" style="">
+                #text "\n    "
+                #comment "?lit$#$"
+                #comment ""
+                <button class="grid-past-mark" type="button" hidden="" data-end="before">
+                  #text "\n          "
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    #text "\n            "
+                    <path d="M13,20H11V8L5.5,13.5L4.08,12.08L12,4.16L19.92,12.08L18.5,13.5L13,8V20Z">
+                    #text "\n          "
+                  #text "\n          "
+                  <span>
+                  #text "\n        "
+                #comment ""
+                #comment ""
+                <button class="grid-past-mark" type="button" data-end="after" data-told="false true 5 later, Thursday, June 18" aria-label="5 later, Thursday, June 18">
+                  #text "\n          "
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    #text "\n            "
+                    <path d="M11,4H13V16L18.5,10.5L19.92,11.92L12,19.84L4.08,11.92L5.5,10.5L11,16V4Z">
+                    #text "\n          "
+                  #text "\n          "
+                  <span>
+                    #text "5"
+                  #text "\n        "
+                #comment ""
+                #text "\n  "
+              #comment ""
+              #comment "?"
               #text "\n    "
             #text "\n  "
             #comment ""
@@ -2286,6 +2458,37 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n      "
               #text "\n      "
               #comment "?lit$#$"
+              #comment "?lit$#$"
+              #comment "?lit$#$"
+              #comment ""
+              <div class="grid-past" style="">
+                #text "\n    "
+                #comment "?lit$#$"
+                #comment ""
+                <button class="grid-past-mark" type="button" hidden="" data-end="before">
+                  #text "\n          "
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    #text "\n            "
+                    <path d="M13,20H11V8L5.5,13.5L4.08,12.08L12,4.16L19.92,12.08L18.5,13.5L13,8V20Z">
+                    #text "\n          "
+                  #text "\n          "
+                  <span>
+                  #text "\n        "
+                #comment ""
+                #comment ""
+                <button class="grid-past-mark" type="button" hidden="" data-end="after">
+                  #text "\n          "
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    #text "\n            "
+                    <path d="M11,4H13V16L18.5,10.5L19.92,11.92L12,19.84L4.08,11.92L5.5,10.5L11,16V4Z">
+                    #text "\n          "
+                  #text "\n          "
+                  <span>
+                  #text "\n        "
+                #comment ""
+                #text "\n  "
+              #comment ""
+              #comment "?"
               #text "\n    "
             #text "\n  "
             #comment ""
@@ -2313,7 +2516,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 260346 81c09f610269bce9
+      #adopted 263004 cc1eb0af543e85f9
       #adopted 17552 71356c3598c16448
       #comment ""
       #text "\n    "
@@ -4258,8 +4461,8 @@ todos: policy and lock: dom 1, activity 1
     "connection.connected": 3,
     "connection.subscribeMessage": 13,
     "language": 69,
-    "locale": 177,
-    "locale.first_weekday": 123,
+    "locale": 171,
+    "locale.first_weekday": 117,
     "locale.language": 1,
     "locale.time_format": 51,
     "locale.time_zone": 2,
@@ -4317,6 +4520,7 @@ todos: policy and lock: dom 1, activity 1
     "#20 requestAnimationFrame(\"-\") by CalendarCardPro._scheduleGridScaleSync @ src/calendar-card-pro.ts",
     "#21 requestAnimationFrame(\"-\") by GridController.applyGridDisclosureSafety @ src/rendering/grid-controller.ts",
     "#22 requestAnimationFrame(\"-\") by (anonymous) @ src/rendering/grid-controller.ts",
+    "clearTimeout(unknown) by GridRoom._stopPhone @ src/utils/media.ts",
     "clearTimeout(#11) by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "clearTimeout(#1) by GridController.stopNowLineTimer @ src/rendering/grid-controller.ts",
     "clearTimeout(#18) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
@@ -4332,6 +4536,7 @@ todos: policy and lock: dom 1, activity 1
     "#30 setTimeout(50398900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
     "#31 requestAnimationFrame(\"-\") by GridController.applyGridDisclosureSafety @ src/rendering/grid-controller.ts",
     "#32 requestAnimationFrame(\"-\") by (anonymous) @ src/rendering/grid-controller.ts",
+    "clearTimeout(unknown) by GridRoom._stopPhone @ src/utils/media.ts",
     "clearTimeout(#24) by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "clearTimeout(#29) by GridController.stopNowLineTimer @ src/rendering/grid-controller.ts",
     "clearTimeout(#30) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts"
@@ -4355,47 +4560,47 @@ todos: policy and lock: dom 1, activity 1
     "ResizeObserver #3 observe div.calendar-card by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 unobserve div.content-container by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 observe div.content-container by Region._watch @ src/rendering/edge-fade.ts",
-    "ResizeObserver #4 created by GridController.syncGridDisclosureSafety @ src/rendering/grid-controller.ts",
+    "ResizeObserver #4 created by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #4 observe div.grid-head by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #4 observe div.grid-allday-row by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #4 observe div.grid-container.whole-day by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #4 observe div.content-container by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #5 created by GridController.syncGridDisclosureSafety @ src/rendering/grid-controller.ts",
     "MutationObserver #0 created by GridController._watchGridDisclosureFonts @ src/rendering/grid-controller.ts",
     "MutationObserver #0 observe #shadow-root of calendar-card-pro-dev {\"childList\":true,\"characterData\":true,\"subtree\":true} by GridController._watchGridDisclosureFonts @ src/rendering/grid-controller.ts",
     "MutationObserver #0 observe calendar-card-pro-dev {\"attributes\":true,\"attributeOldValue\":true,\"attributeFilter\":[\"style\",\"class\",\"dir\",\"lang\"]} by observeTypographyAncestors @ src/utils/typography-watch.ts",
     "MutationObserver #0 observe body {\"attributes\":true,\"attributeOldValue\":true,\"attributeFilter\":[\"style\",\"class\",\"dir\",\"lang\"]} by observeTypographyAncestors @ src/utils/typography-watch.ts",
     "MutationObserver #0 observe html {\"attributes\":true,\"attributeOldValue\":true,\"attributeFilter\":[\"style\",\"class\",\"dir\",\"lang\"]} by observeTypographyAncestors @ src/utils/typography-watch.ts",
-    "ResizeObserver #4 observe div.event.grid-event.past-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #5 created by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
-    "ResizeObserver #5 observe div.grid-head by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
-    "ResizeObserver #5 observe div.grid-allday-row by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
-    "ResizeObserver #5 observe div.grid-container by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
-    "ResizeObserver #5 observe div.content-container by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #5 observe div.event.grid-event.past-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
     "ResizeObserver #1 unobserve div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 observe div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 unobserve div.calendar-card by Region._watch @ src/rendering/edge-fade.ts",
-    "ResizeObserver #3 observe div.grid-container by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #3 observe div.grid-container.whole-day by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 unobserve div.content-container by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 observe div.content-container by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 disconnect by Region.release @ src/rendering/edge-fade.ts",
@@ -4406,9 +4611,9 @@ todos: policy and lock: dom 1, activity 1
     "ResizeObserver #1 disconnect by Region.release @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 disconnect by Region.release @ src/rendering/edge-fade.ts",
     "ResizeObserver #0 disconnect by CalendarCardPro._stopWidthObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #4 disconnect by GridController.stopGridDisclosureObserver @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 disconnect by GridController.stopGridDisclosureObserver @ src/rendering/grid-controller.ts",
     "MutationObserver #0 disconnect by GridController.stopGridDisclosureObserver @ src/rendering/grid-controller.ts",
-    "ResizeObserver #5 disconnect by ScrollController.stopHeadPinObserver @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #4 disconnect by ScrollController.stopHeadPinObserver @ src/rendering/scroll-controller.ts",
     "ResizeObserver #6 created by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
     "ResizeObserver #6 observe calendar-card-pro-dev by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
     "ResizeObserver #7 created by GridController.syncGridDisclosureSafety @ src/rendering/grid-controller.ts",
@@ -4444,13 +4649,13 @@ todos: policy and lock: dom 1, activity 1
     "ResizeObserver #8 created by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
     "ResizeObserver #8 observe div.grid-head by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
     "ResizeObserver #8 observe div.grid-allday-row by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
-    "ResizeObserver #8 observe div.grid-container by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #8 observe div.grid-container.whole-day by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
     "ResizeObserver #8 observe div.content-container by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
     "ResizeObserver #1 observe div.legend-menu-only-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe div.legend-menu-only-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 unobserve div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
-    "ResizeObserver #3 observe div.grid-container by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #3 observe div.grid-container.whole-day by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 unobserve div.content-container by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 observe div.content-container by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 unobserve div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
@@ -4469,14 +4674,18 @@ todos: policy and lock: dom 1, activity 1
     "window add calendar-card-pro-calendars-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add calendar-card-pro-legend-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add storage by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
+    "window add resize by onPhoneChange @ src/utils/media.ts",
+    "window remove resize by GridRoom._stopPhone @ src/utils/media.ts",
     "document remove visibilitychange by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-calendars-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-legend-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove storage by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
+    "window add resize by onPhoneChange @ src/utils/media.ts",
     "document add visibilitychange by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add calendar-card-pro-calendars-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add calendar-card-pro-legend-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add storage by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
+    "window remove resize by GridRoom._stopPhone @ src/utils/media.ts",
     "document remove visibilitychange by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-calendars-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-legend-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",

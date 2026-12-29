@@ -75,6 +75,8 @@
   "openFullSize": "Άνοιγμα σε πλήρες μέγεθος",
   "openDay": "Άνοιγμα ημέρας",
   "moreEvents": "+{count} ακόμη",
+  "countEarlier": "{count} νωρίτερα",
+  "countLater": "{count} αργότερα",
   "eventCount": "{count} γεγονότα",
   "eventCountOne": "{count} γεγονός",
   "dayEnded": "Έληξαν: {count}",

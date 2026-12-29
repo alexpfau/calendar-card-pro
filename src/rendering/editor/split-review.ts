@@ -34,13 +34,14 @@ import { compiles } from './word-lists';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
 import {
+  gridHours,
   monthHomeDay,
   monthOpensToday,
   monthPageDays,
   monthPageRowsStart,
   multidaySplitPolicy,
   resolveEffectiveConfig,
-  resolveTimeGridOption,
+  wholeDay,
 } from '../../config/view';
 import { intlLocales } from '../../translations/intl-locales';
 import {
@@ -52,7 +53,7 @@ import {
   reachesFullDay,
   startOfDay,
 } from '../../utils/dates';
-import { resolveBand } from '../../utils/grid-hours';
+import { isPhone } from '../../utils/media';
 import { parseStartDateExpression } from '../../utils/start-date';
 import { readStartWindow, startsInWindow } from '../../utils/start-window';
 import { wordPattern } from '../../utils/word-match';
@@ -376,17 +377,14 @@ function listRows(event: Types.CalendarEventData, split: boolean): Row[] {
 }
 
 /**
- * The hours Grid draws (`grid-hours.ts` › `resolveBand`), in minutes from midnight: its `start_time`
- * and `end_time`, both falling back to 07:00 and 22:00 where either cannot be read.
+ * The hours Grid draws, by the card's own rule (`view.ts` › `gridHours`), in minutes from midnight: the
+ * whole day, or its `start_time` to `end_time` on a phone and with `scroll: off`.
  *
  * @param config - The configuration, resolved for Grid
  * @returns The first minute and the minute after the last
  */
-export function gridBand(config: Types.Config): readonly [number, number] {
-  const { startMin, endMin } = resolveBand(
-    resolveTimeGridOption(config, 'start_time'),
-    resolveTimeGridOption(config, 'end_time'),
-  );
+function gridBand(config: Types.Config): readonly [number, number] {
+  const { startMin, endMin } = gridHours(wholeDay(config, isPhone())).drawn;
   return [startMin, endMin];
 }
 

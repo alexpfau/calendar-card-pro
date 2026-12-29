@@ -67,6 +67,8 @@
   "openFullSize": "Tam boyutta aç",
   "openDay": "Günü aç",
   "moreEvents": "+{count} daha",
+  "countEarlier": "{count} önce",
+  "countLater": "{count} sonra",
   "eventCount": "{count} etkinlik",
   "eventCountOne": "{count} etkinlik",
   "dayEnded": "{count} sona erdi",

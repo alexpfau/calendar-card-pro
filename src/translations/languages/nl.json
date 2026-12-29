@@ -75,6 +75,8 @@
   "openFullSize": "Openen op volledige grootte",
   "openDay": "Dag openen",
   "moreEvents": "+{count} meer",
+  "countEarlier": "{count} eerder",
+  "countLater": "{count} later",
   "eventCount": "{count} afspraken",
   "eventCountOne": "{count} afspraak",
   "dayEnded": "{count} afgelopen",

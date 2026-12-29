@@ -56,8 +56,8 @@ describe('hide_when_empty counts the qualifying date range before drawing limits
     expect(card.hidden).toBe(true);
   });
 
-  it('keeps a card whose qualifying event falls outside the Grid time band', async () => {
-    const card = await mount([timed('2026-06-18', '06:00', '06:30')]);
+  it('keeps a card whose qualifying event falls outside the hours Grid shows alone', async () => {
+    const card = await mount([timed('2026-06-18', '06:00', '06:30')], { scroll: 'off' });
     expect(card.shadowRoot?.querySelectorAll('.grid-event')).toHaveLength(0);
     expect(card.visibleEventCount).toBe(1);
     expect(card.hidden).toBe(false);

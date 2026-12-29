@@ -19,11 +19,18 @@ import { entryKeeps, reviewWindow, shownOn } from '../../src/rendering/editor/sp
 import { toStoredConfig } from '../../src/rendering/editor/value';
 import * as EventUtils from '../../src/utils/events';
 import { getFirstDayOfWeek, getLocalDateKey } from '../../src/utils/format';
+import { isPhone } from '../../src/utils/media';
 import { drawnIn } from '../../src/utils/search';
 import { isSource, lastsADay } from '../../src/year/events';
 import { type YearMonth, yearMonths } from '../../src/year/months';
 import { planYear } from '../../src/year/plan';
 import { buildConfig } from '../fixtures';
+
+/** A configuration as the card draws it in a layout: Grid through the whole day, where it does. */
+const asDrawn = (config: Types.Config, view: Types.EffectiveView): Types.Config =>
+  view === 'grid'
+    ? ViewConfig.wholeDay(ViewConfig.resolveEffectiveConfig(config, view), isPhone())
+    : config;
 
 /** The moment every case is judged at. */
 export function reviewNow(): Date {
@@ -191,6 +198,8 @@ export function reviewCases(): ReviewCase[] {
       ['Grid 07:00 to 22:00', {}],
       ['Grid 09:00 to 18:00', { start_time: '09:00', end_time: '18:00' }],
       ['Grid 00:00 to 24:00', { start_time: '00:00', end_time: '24:00' }],
+      ['Grid 07:00 to 22:00 alone', { scroll: 'off' }],
+      ['Grid 09:00 to 18:00 alone', { start_time: '09:00', end_time: '18:00', scroll: 'off' }],
     ] as const) {
       for (const banners of [true, false]) {
         for (const past of [false, true]) {
@@ -336,7 +345,7 @@ export function cardFirstDays(each: ReviewCase, events: Types.CalendarEventData[
       each.view,
       each.hass,
     ),
-    config,
+    asDrawn(config, each.view),
     each.view,
   );
   const first = new Map<string, string>();
@@ -584,7 +593,7 @@ export function budgetDisagreements(
         each.view,
         each.hass,
       ),
-      config,
+      asDrawn(config, each.view),
       each.view,
     ).flatMap((bucket) =>
       bucket.events

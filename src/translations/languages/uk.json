@@ -67,6 +67,8 @@
   "openFullSize": "Відкрити в повному розмірі",
   "openDay": "Відкрити день",
   "moreEvents": "Ще +{count}",
+  "countEarlier": "{count} раніше",
+  "countLater": "{count} пізніше",
   "eventCount": "Подій: {count}",
   "eventCountOne": "{count} подія",
   "dayEnded": "Завершено: {count}",

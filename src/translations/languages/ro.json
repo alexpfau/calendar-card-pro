@@ -67,6 +67,8 @@
   "openFullSize": "Deschide la dimensiune completă",
   "openDay": "Deschide ziua",
   "moreEvents": "+{count} în plus",
+  "countEarlier": "{count} mai devreme",
+  "countLater": "{count} mai târziu",
   "eventCount": "Evenimente: {count}",
   "eventCountOne": "{count} eveniment",
   "dayEnded": "Încheiate: {count}",

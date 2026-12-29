@@ -23,6 +23,7 @@ import { type DaySeparator, computeDayBoundaries, resolveSeparator } from './day
 import { gridBannerAccessibleName, gridEventAccessibleName } from './grid-accessibility';
 import { GRID_BLOCK_GAP_ABOVE, GRID_BLOCK_TOP } from './grid-block';
 import * as Overlaps from './grid-overlaps';
+import { renderPast } from './grid-past';
 import type * as LaneRender from './lanes';
 import * as Leaves from './leaves';
 import * as Presentation from './presentation';
@@ -44,6 +45,7 @@ import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import * as Grid from '../utils/grid';
 import * as CascadeThreshold from '../utils/grid-cascade-threshold';
+import { GRID_HOUR_PROPERTY } from '../utils/grid-hours';
 import * as Lanes from '../utils/lanes';
 import * as TextDirection from '../utils/text-direction';
 import * as Zone from '../utils/zone';
@@ -2155,10 +2157,7 @@ export function gridDrawsMore(
   const layout = layoutBand(gridDays, config, maxRows, across, undefined, folds);
   if (config._gridLow && layout.banners.length > 0) return true;
   if (layout.hidden.some((count) => count > 0)) return true;
-  const band = Grid.resolveBand(
-    ViewConfig.resolveTimeGridOption(config, 'start_time'),
-    ViewConfig.resolveTimeGridOption(config, 'end_time'),
-  );
+  const band = ViewConfig.gridHours(config).drawn;
   const maxLanes = ViewConfig.resolveTimeGridOption(config, 'max_simultaneous_events');
   return gridDays.some(
     (day) =>
@@ -2196,10 +2195,7 @@ export function gridDrawsEvent(
   const layout = layoutBand(gridDays, config, maxRows, bandLanes(gridDays, config, lanes));
   if (!config._gridLow && layout.banners.length > 0) return true;
 
-  const band = Grid.resolveBand(
-    ViewConfig.resolveTimeGridOption(config, 'start_time'),
-    ViewConfig.resolveTimeGridOption(config, 'end_time'),
-  );
+  const band = ViewConfig.gridHours(config).drawn;
   return gridDays.some((day) =>
     sortDayEvents(day).timed.some((event) =>
       Grid.intersectsBand(event.startMin, event.endMin, band),
@@ -2237,10 +2233,7 @@ export function gridDrawsRing(
     return true;
   }
 
-  const band = Grid.resolveBand(
-    ViewConfig.resolveTimeGridOption(config, 'start_time'),
-    ViewConfig.resolveTimeGridOption(config, 'end_time'),
-  );
+  const band = ViewConfig.gridHours(config).drawn;
   const maxLanes = ViewConfig.resolveTimeGridOption(config, 'max_simultaneous_events');
   return gridDays.some((day) =>
     layoutDayBlocks(
@@ -2335,6 +2328,8 @@ export function ringedMoreColumn(
  * @param named - How its lanes are named under each date, or undefined where they are not
  * @param bandAt - The moment what is over by its set time folds for in the all-day band
  *   (`GridController.bandAt`), or undefined where nothing does
+ * @param first - The minutes of the day whose events are drawn now, the others right after, or
+ *   undefined for all of them (`GridRoom.drawsFirst`)
  * @returns Rendered grid
  */
 export function renderGridGroupedEvents(
@@ -2359,15 +2354,13 @@ export function renderGridGroupedEvents(
   named?: NamedLanes,
   bandAt?: number,
   dayOverLanes = false,
+  first?: readonly [number, number],
 ): TemplateResult {
   if (gridDays.length === 0) {
     return html`<div class="grid-container"></div>`;
   }
 
-  const band = Grid.resolveBand(
-    ViewConfig.resolveTimeGridOption(config, 'start_time'),
-    ViewConfig.resolveTimeGridOption(config, 'end_time'),
-  );
+  const { set: setHours, drawn: band } = ViewConfig.gridHours(config);
   const slotMinutes = ViewConfig.resolveTimeGridOption(config, 'slot_minutes');
   const hourHeight = ViewConfig.resolveTimeGridOption(config, 'hour_height');
   const axisWidth = ViewConfig.resolveTimeGridOption(config, 'axis_width');
@@ -2384,6 +2377,7 @@ export function renderGridGroupedEvents(
   const hourLineColor = ViewConfig.resolveTimeGridOption(config, 'hour_line_color');
 
   const bandHours = (band.endMin - band.startMin) / 60;
+  const scrollsDay = config._gridWholeDay === true;
   const gutter = ViewConfig.sanitizeGutter(config.day_spacing);
   const boundaries = computeDayBoundaries(gridDays);
   // Each day's header names the day for its tappable events and its add button; ids only
@@ -2410,8 +2404,9 @@ export function renderGridGroupedEvents(
     maxRows,
     reserved: layout.reserved,
     ...(layout.folded && { folded: layout.folded.map(Boolean) }),
-    startMin: band.startMin,
-    endMin: band.endMin,
+    // One due outside the set hours is counted in the band, wherever the hours are scrolled to.
+    startMin: setHours.startMin,
+    endMin: setHours.endMin,
     lanes: lanes.map((lane) => lane.key),
     ...(named?.of && { laneHeads: named.of }),
     ...(across && { bandInLanes: true, laneNames: across.map(({ name }) => name) }),
@@ -2572,7 +2567,17 @@ export function renderGridGroupedEvents(
   // A height nobody chose leaves the hours as they were set, what they don't fill of it staying free
   // (`default-height.ts` › `keepsHours`).
   const fitsHours = fixedHeight && config._gridKeepsHours !== true;
-  const bodyFloor = `calc(${bandHours} * min(${Constants.UI.GRID_MIN_HOUR_HEIGHT}, ${hourHeight}))`;
+  const hourFloor = `min(${Constants.UI.GRID_MIN_HOUR_HEIGHT}, ${hourHeight})`;
+  // Where the hours scroll through the whole day, the set ones take the room and the rest is past the
+  // edge. In a height of its own the card measures what an hour gets of it (`GridRoom.fitHours`), the
+  // same whatever all-day events stand over it. Without one it is as tall as its set hours: the margin
+  // takes the others back out of what the area is sized by, while it scrolls through them all the same.
+  const hour = fitsHours ? `max(${hourFloor}, var(${GRID_HOUR_PROPERTY}, 0px))` : hourHeight;
+  const bodyHeight =
+    fitsHours && !scrollsDay
+      ? `minmax(calc(${bandHours} * ${hourFloor}), 1fr)`
+      : `calc(${hour} * ${bandHours})`;
+  const pastHours = bandHours - (setHours.endMin - setHours.startMin) / 60;
   // A grid holding its days below `min_day_width` under `cramp` keeps each at that width, lanes
   // included (`resolveMinDayWidth`), and the events area scrolls them sideways, as it scrolls
   // Columns', the hour axis staying put (`ha-card.days-scroll`, backlog item 663). The area, not
@@ -2662,7 +2667,7 @@ export function renderGridGroupedEvents(
 
   return html`
     <div
-      class=${`grid-container${scrolls && showAxisLabels ? ' axis-pinned' : ''}${acrossLanes ? ' lanes-across' : ''}${takesHours ? ' takes-hours' : ''}${low ? ' grid-low' : ''}`}
+      class=${`grid-container${scrolls && showAxisLabels ? ' axis-pinned' : ''}${acrossLanes ? ' lanes-across' : ''}${takesHours ? ' takes-hours' : ''}${low ? ' grid-low' : ''}${scrollsDay ? ' whole-day' : ''}`}
       style=${styleMap({
         gridTemplateColumns: `${axisWidth} repeat(${gridDays.length}, minmax(${dayFloor}, 1fr))`,
         columnGap: gutter,
@@ -2686,10 +2691,11 @@ export function renderGridGroupedEvents(
         // `calc(3vh + 2px)` survive intact. Under a fixed content height it is a track
         // function instead of a length, and the block above stretches the container so the
         // `1fr` has room to fill.
-        '--calendar-card-grid-body-height': fitsHours
-          ? `minmax(${bodyFloor}, 1fr)`
-          : `calc(${hourHeight} * ${bandHours})`,
-        ...(fitsHours ? { minHeight: '100%' } : {}),
+        '--calendar-card-grid-body-height': bodyHeight,
+        ...(fitsHours && !scrollsDay ? { minHeight: '100%' } : {}),
+        ...(!fixedHeight && pastHours > 0
+          ? { marginBottom: `calc(-1 * ${hour} * ${pastHours})` }
+          : {}),
         '--calendar-card-column-header-gap': headerGap,
         // The band's padding is sized from the two rules it has to clear, one per edge, so
         // the banners keep the same clear space under the upper rule as above the lower one
@@ -2837,6 +2843,7 @@ export function renderGridGroupedEvents(
           index === 0 && pillShown,
           openDay,
           named?.of,
+          first,
         ),
       )}
       ${withTodoPart(separators(bodyRows), todos?.plane)}
@@ -3306,6 +3313,8 @@ function layoutDayBlocks(
  * @param fromPill - Whether the now pill ends at the column's leading rule, so today's line starts
  *   at the pill and draws no dot
  * @param openDay - Opens the day's panel from the "+N" of an overlap
+ * @param ofLane - Whose lane each is, for its events' names
+ * @param first - As `renderGridGroupedEvents` takes it
  * @returns Rendered column
  */
 function renderDayBody(
@@ -3328,6 +3337,7 @@ function renderDayBody(
   fromPill = false,
   openDay?: (date: Date, button: HTMLElement) => void,
   ofLane?: ReadonlyArray<LaneRender.LaneOfEvent>,
+  first?: readonly [number, number],
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isPast } = Leaves.classifyDay(day.timestamp);
@@ -3402,6 +3412,40 @@ function renderDayBody(
       ? nothing
       : html`<div class="grid-now-dot" aria-hidden="true" style=${nowTop}></div>`;
 
+  // What lies past the hours in view is counted at either end, in one day by its lanes. Where the set
+  // hours alone are drawn, only a day they leave something out of has the counts.
+  const { set } = ViewConfig.gridHours(config);
+  const isWhole = config._gridWholeDay === true;
+  const { timed } = sortDayEvents(day);
+  const counted = (events: typeof timed) =>
+    isWhole || events.some(({ startMin, endMin }) => !Grid.intersectsBand(startMin, endMin, set));
+  const pastOf = (events: typeof timed, lane?: { index: number; of: number }) =>
+    counted(events)
+      ? [
+          renderPast(
+            {
+              spans: events.map(({ startMin, endMin }) => ({ startMin, endMin })),
+              band: isWhole ? null : set,
+              language,
+              day: `${lane ? `${lanes[lane.index].name}, ` : ''}${Leaves.dayName(dayDate, language)}`,
+              open: openDay && ((button) => openDay(Dates.startOfDay(dayDate), button)),
+            },
+            lane,
+          ),
+        ]
+      : [];
+  const pasts =
+    ofLane && lanes.length > 0
+      ? lanes.flatMap(({ key }, index) =>
+          pastOf(
+            timed.filter((event) => Lanes.eventLaneKey(event, config) === key),
+            { index, of: lanes.length },
+          ),
+        )
+      : pastOf(timed);
+
+  const last = says.length > 0 ? html`${says}${dot}` : dot;
+
   // The line and the dot are drawn over the blocks by a z-index. The line goes before the plane, so
   // an event a drag moves, on the same rung, is drawn over it. See `.grid-now-line` in the
   // stylesheet.
@@ -3427,7 +3471,10 @@ function renderDayBody(
           blocks,
           ({ event }, index) => `${event._entityId}-${event.summary}-${index}`,
           ({ event, horizontal, lane }, index) => {
-            const placement = Grid.computeEventPlacement(event.startMin, event.endMin, band);
+            const waits = first && (event.startMin >= first[1] || event.endMin <= first[0]);
+            const placement = waits
+              ? null
+              : Grid.computeEventPlacement(event.startMin, event.endMin, band);
 
             return placement
               ? renderTimedEvent(
@@ -3471,7 +3518,7 @@ function renderDayBody(
             : nothing;
         })}
       </div>
-      ${says.length > 0 ? html`${says}${dot}` : dot}
+      ${pasts.length > 0 ? html`${last}${pasts}` : last}
     </div>
   `;
 }

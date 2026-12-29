@@ -9,10 +9,13 @@ import { drawnScale } from './edge-fade';
 import { focusDate } from './grid-overlaps';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import { afterPaint } from '../utils/after-paint';
 import { computedPx } from '../utils/content-box';
 import { getLocalDateKey } from '../utils/format';
 import * as Grid from '../utils/grid';
+import { GRID_HOUR_PROPERTY, GRID_LEAD as LEAD_ROOM } from '../utils/grid-hours';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from '../utils/head-pin';
+import { isPhone, onPhoneChange } from '../utils/media';
 import * as Zone from '../utils/zone';
 
 /** The share of the events area the all-day band may take. */
@@ -27,8 +30,14 @@ const ONE_LINE = 30;
 /** How much more than it needs a card has to have for the dates to take their own height again. */
 const BACK_AT = 4;
 
-/** What stays over the hour the hours open at, so its label is whole, in pixels. */
-const LEAD_ROOM = 8;
+/** One row of the all-day band, and what is around it, in pixels: what the hours leave room for. */
+const BAND_ROW = 24;
+
+/** How much more than the set hours can be in view, with no all-day row over them, in minutes. */
+const BEFORE = 60;
+
+/** How much of the set hours may be past the edge before a day opens at what is in it, in minutes. */
+const TALL_BY = 120;
 
 /** What the hours leave above the event or the moment they open at, in minutes. */
 const LEAD_MINUTES = { now: 60, event: 15 } as const;
@@ -52,12 +61,14 @@ interface HoursSeen {
   readonly from: number;
   readonly perMinute: number;
   readonly startMin: number;
+  /** How much of the area what stays over the hours covers. */
+  readonly pinned: number;
   top: number;
 }
 
-/** The minute of the day at the area's top, whatever is pinned over it. */
+/** The first minute of the day in view, under what is pinned over the hours. */
 const minuteAtTop = (seen: HoursSeen): number =>
-  seen.startMin + (seen.top - seen.from) / seen.perMinute;
+  seen.startMin + (seen.top + seen.pinned - seen.from) / seen.perMinute;
 
 /** The grid column a "+N more" stands in, which its style writes. */
 const columnOf = (more: Element): number => Number((more as HTMLElement).style.gridColumn);
@@ -75,6 +86,16 @@ export interface GridRoomHost {
   heightGiven(): boolean;
   /** Whether a press may draw or move an event, which tells the hour by where it lies. */
   held(): boolean;
+  /**
+   * The hours its author set, where the card scrolls through the whole day, and whether each is as tall
+   * as the card has room for; null where it draws those hours alone.
+   */
+  wholeDay(): {
+    readonly set: Grid.GridBand;
+    readonly fits: boolean;
+    /** Where the hours open, where that isn't the first one set. */
+    readonly opensAt?: number;
+  } | null;
   isConnected(): boolean;
   /**
    * How many events and to-dos the card holds for its days, and how many of them all day, whatever
@@ -123,12 +144,18 @@ export class GridRoom {
 
   /**
    * The one day whose hours scroll, and the minute someone scrolled to the top, null until they do.
-   * Until then, `from` is the minute they came to read (`bringTo`).
+   * Until then, `from` is the minute they came to read (`bringTo`). Hours that scroll through the whole
+   * day stay there whatever days they are of.
    */
-  private _place: { readonly key: string; minute: number | null; readonly from?: number } | null =
-    null;
+  private _place: {
+    readonly key: string;
+    /** The day it was when they came there, since which it holds where the whole day scrolls. */
+    readonly today: string;
+    minute: number | null;
+    readonly from?: number;
+  } | null = null;
 
-  /** Whether one day's hours scroll, whose place is kept here. */
+  /** Whether the hours scroll and their place is kept here: one day's, or the whole day's of any. */
   placesHours = false;
 
   private _seen: HoursSeen | null = null;
@@ -244,6 +271,14 @@ export class GridRoom {
    * scrolled to: it may come back.
    */
   release(): void {
+    if (this._stopPhone) {
+      this._phoneLeft = isPhone();
+      this._stopPhone();
+      this._stopPhone = undefined;
+    }
+    this._drawn = this._begun = null;
+    this._rest?.();
+    this.addsRest = false;
     this._watch(null);
     this._hear(null);
     this._seen = null;
@@ -252,6 +287,22 @@ export class GridRoom {
     this._handledAt = -Infinity;
     this.rows = this._row = null;
     this._follow(false);
+  }
+
+  /** Stops hearing of a phone, while it does. */
+  private _stopPhone?: () => void;
+  /** Whether it was on one when Grid was last let go of. */
+  private _phoneLeft?: boolean;
+
+  /**
+   * Hears the window become a phone's or stop being one, while Grid is drawn: which hours it draws goes
+   * by that, and a card in a column keeps its width meanwhile.
+   */
+  watchPhone(): void {
+    if (this._stopPhone || !this._host.isConnected()) return;
+    this._stopPhone = onPhoneChange(() => this._host.requestUpdate());
+    if (this._phoneLeft !== undefined && this._phoneLeft !== isPhone()) this._host.requestUpdate();
+    this._phoneLeft = undefined;
   }
 
   /** Whether someone scrolled the hours to where they are, or came to read something there. */
@@ -289,7 +340,7 @@ export class GridRoom {
    * @param minute - The minute of the day it starts at
    */
   bringTo(day: string, minute: number): void {
-    this._place = { key: day, minute: null, from: minute };
+    this._place = { key: day, today: getLocalDateKey(new Date()), minute: null, from: minute };
     this._seen = null;
   }
 
@@ -320,6 +371,7 @@ export class GridRoom {
    * height, a to-do could leave for want of room, and come back for the room it left, without end.
    */
   fitBand(): void {
+    this.fitHours();
     if (this._host.held()) {
       this._waits = true;
       return;
@@ -435,7 +487,8 @@ export class GridRoom {
     this._watched = { band, observer };
   }
 
-  private readonly _handled = (): void => {
+  /** Notes a hand on the hours, or what stands for one, as an event dragged to their edge. */
+  readonly handled = (): void => {
     this._handledAt = performance.now();
   };
 
@@ -454,7 +507,7 @@ export class GridRoom {
     if (Math.abs(top - seen.top) <= 1 || !(theirs || this._host.showsPick())) return;
     // Cut short by an area that has less to scroll, whatever a hand did just before.
     if (seen.top > most && top >= most - 1) return;
-    if (theirs) this._handled();
+    if (theirs) this.handled();
     seen.top = top;
     // At the very top it is what stands over the hours that is read.
     this._place.minute = top > 0 ? minuteAtTop(seen) : -Infinity;
@@ -472,12 +525,12 @@ export class GridRoom {
   private _hear(area: HTMLElement | null): void {
     const was = this._heard;
     if (was === area) return;
-    for (const type of HANDS) was?.removeEventListener(type, this._handled);
+    for (const type of HANDS) was?.removeEventListener(type, this.handled);
     was?.removeEventListener('scroll', this._scrolled);
     was?.removeEventListener('focusin', this._focused);
     was?.style.removeProperty('overflow-anchor');
     this._heard = area;
-    for (const type of HANDS) area?.addEventListener(type, this._handled, { passive: true });
+    for (const type of HANDS) area?.addEventListener(type, this.handled, { passive: true });
     area?.addEventListener('scroll', this._scrolled, { passive: true });
     area?.addEventListener('focusin', this._focused);
     // What is put in place here would be moved again by the browser, which keeps still what the rows
@@ -491,12 +544,106 @@ export class GridRoom {
     this._host.followed();
   }
 
+  /** The days whose every event is drawn, and those only what is in view was drawn of. */
+  private _drawn: string | null = null;
+  private _begun: string | null = null;
+
   /**
-   * Puts one day's hours where it is worth reading from, where they scroll: today an hour before now,
-   * and on with it, any other day at its first timed event. An hour someone scrolled to is kept for as
-   * long as no other day is shown alone, whatever comes and goes over the hours, takes the area's place
-   * or is shown in between. Nothing moves under a hand that may move an event. Several days open at
-   * their first hour.
+   * The minutes of the day to draw first where the hours scroll through the whole day: those in view, or
+   * soon in view. Days that come with events at night as well would keep the first picture waiting for
+   * what nobody sees yet, so those are drawn right after it (`drawRest`).
+   *
+   * @param days - The days, joined by commas
+   * @param timed - Their timed events
+   * @returns From and until when, or undefined where everything is drawn at once
+   */
+  drawsFirst(
+    days: string,
+    timed: ReadonlyArray<{ readonly startMin: number; readonly endMin: number }>,
+  ): readonly [number, number] | undefined {
+    const whole = this._host.wholeDay();
+    this._begun = null;
+    // One day may open anywhere in it, and has few events.
+    if (!whole || days === this._drawn || !days.includes(',') || this._host.showsPick())
+      return undefined;
+    const { startMin, endMin } = whole.set;
+    const span = endMin - startMin + BEFORE;
+    const at = this._place?.minute ?? (this._place?.from ?? whole.opensAt ?? startMin) - BEFORE;
+    // Midnight is where they end, so what stands at the top is never later than leaves them their room.
+    const from = Math.max(0, Math.min(at, 24 * 60 - span));
+    const first = [from, from + span] as const;
+    if (timed.every((event) => event.startMin < first[1] && event.endMin > first[0]))
+      return undefined;
+    this._begun = days;
+    return first;
+  }
+
+  /** Has what was left out stay so, while it waits. */
+  private _rest?: () => void;
+
+  /** Whether this draw only adds what the last one left out. */
+  addsRest = false;
+
+  /** After every update: draws what the last one left out, once it is on screen. */
+  drawRest(): void {
+    this.addsRest = false;
+    const days = this._begun;
+    if (days === null) return;
+    this._rest?.();
+    this._rest = afterPaint(() => {
+      if (this._begun !== days || !this._host.isConnected()) return;
+      this._drawn = days;
+      this.addsRest = true;
+      this._host.requestUpdate();
+    });
+  }
+
+  /**
+   * Says how tall an hour is where the hours scroll through the whole day in a height of the card's own:
+   * the set ones fill what the dates and one all-day row leave. Whatever stands in the all-day band, an
+   * hour keeps its size, so paging to a day with more in it moves no hour.
+   *
+   * After every update, before anything on the hours is measured, and as the area changes its size.
+   *
+   * @param between - What else is read and written then: after what this reads and before what it writes,
+   *   as everything on the hours is styled anew for either. Told whether the card's height is given.
+   */
+  fitHours(between?: (isGiven: boolean) => void): void {
+    const px = this._hourPx();
+    between?.(this._host.heightGiven());
+    const area = this._area;
+    if (!area || px === null) return;
+    if (px === undefined) area.style.removeProperty(GRID_HOUR_PROPERTY);
+    else if (area.style.getPropertyValue(GRID_HOUR_PROPERTY) !== px) {
+      area.style.setProperty(GRID_HOUR_PROPERTY, px);
+    }
+  }
+
+  /** How tall an hour is, undefined where the card doesn't say, or null for as it is. */
+  private _hourPx(): string | null | undefined {
+    const area = this._area;
+    if (!area) return null;
+    const whole = this._host.wholeDay();
+    if (!whole?.fits || !this._host.heightGiven()) return undefined;
+    if (this._host.held()) {
+      this._waits = true;
+      return null;
+    }
+    const head = area.querySelector<HTMLElement>('.grid-head');
+    if (!head || area.clientHeight <= 0) return null;
+    const { startMin, endMin } = whole.set;
+    const room = area.clientHeight - head.offsetHeight - BAND_ROW - (startMin > 0 ? LEAD_ROOM : 0);
+    return `${Math.max(0, (room * 60) / (endMin - startMin)).toFixed(3)}px`;
+  }
+
+  /**
+   * Puts the hours where they are worth reading from, where they scroll. Through the whole day, that is
+   * the first hour set, and an hour someone scrolled to is kept whatever days they turn to, until they
+   * go home or the day is over. One day whose set hours alone are taller than the card opens within
+   * them: today an hour before now, and on with it, any other day at its first timed event; an hour
+   * someone scrolled to there is kept for as long as no other day is shown alone, whatever comes and
+   * goes over the hours, takes the area's place or is shown in between. Nothing moves under a hand that
+   * may move an event. Several days that draw their set hours alone open at the first.
    *
    * After every update, and once the rows over the hours are pinned or their size changed.
    */
@@ -504,7 +651,8 @@ export class GridRoom {
     const area = this._area;
     const bodies = area?.querySelectorAll<HTMLElement>('.grid-day-body') ?? [];
     const slot = daySlotOn(bodies[0]);
-    if (!area || bodies.length !== 1 || slot?.kind !== 'time') {
+    const whole = this._host.wholeDay();
+    if (!area || slot?.kind !== 'time' || (bodies.length !== 1 && !whole)) {
       this._hear(null);
       this._leaveDay(area);
       this.placesHours = false;
@@ -519,10 +667,12 @@ export class GridRoom {
     if (clientHeight <= 0) return;
     const day = new Date(slot.timestamp);
     const key = getLocalDateKey(day);
-    const same = this._place?.key === key;
+    const now = new Date();
+    const today = getLocalDateKey(now);
+    const same = whole ? this._place?.today === today : this._place?.key === key;
     // Before what moved the hours is read: a scroll the browser hasn't told of yet.
     if (same && this._seen?.area === area) this._scrolled();
-    if (!same) this._place = { key, minute: null };
+    if (!same) this._place = { key, today, minute: null };
     const most = area.scrollHeight - clientHeight;
     this.placesHours = most > 0;
     // All of it was in view while there was nothing to scroll, and nobody heard where focus went.
@@ -533,6 +683,7 @@ export class GridRoom {
     const scale = drawnScale(area);
     const perMinute = body.offsetHeight / (slot.endMin - slot.startMin);
     const was = area.scrollTop;
+    const pinned = computedPx(area.style.getPropertyValue(PINNED_HEAD_HEIGHT_PROPERTY));
     const seen: HoursSeen = {
       area,
       from:
@@ -541,14 +692,14 @@ export class GridRoom {
         was,
       perMinute,
       startMin: slot.startMin,
+      pinned,
       top: was,
     };
-    const pinned = computedPx(area.style.getPropertyValue(PINNED_HEAD_HEIGHT_PROPERTY));
     const { minute } = this._place!;
     const wanted =
       minute === null
-        ? this._opening(body, seen, day, pinned, clientHeight)
-        : seen.from + (minute - slot.startMin) * perMinute;
+        ? this._opening(body, seen, day, pinned, clientHeight, bodies.length === 1)
+        : seen.from + (minute - slot.startMin) * perMinute - pinned;
     const top = Math.max(0, Math.min(most, wanted));
     const shown = this._focusOut();
     if (Math.abs(top - was) > 1 && !(same && shown?.out === 0 && shown.outAfter(top - was))) {
@@ -558,7 +709,20 @@ export class GridRoom {
     this._seen = seen;
     if (same) this._keepFocusInView();
     if (this._focusOut()?.out === 0) this._inView = this._host.focusedInCard();
-    this._follow(!this.hourRead && this.placesHours && Zone.sameDay(day, new Date()));
+    this._follow(
+      !this.hourRead &&
+        this.placesHours &&
+        Zone.sameDay(day, now) &&
+        bodies.length === 1 &&
+        (!whole || this._isTall(seen, pinned, clientHeight)),
+    );
+  }
+
+  /** Whether the set hours of one day are so tall that it opens at what is in them. */
+  private _isTall({ perMinute }: HoursSeen, pinned: number, height: number): boolean {
+    const set = this._host.wholeDay()?.set;
+    const over = set ? (set.endMin - set.startMin) * perMinute - (height - pinned) : 0;
+    return over > TALL_BY * perMinute;
   }
 
   /** Takes back the scroll the hours of one day had, as several days open at their first hour. */
@@ -580,10 +744,20 @@ export class GridRoom {
     day: Date,
     pinned: number,
     height: number,
+    alone: boolean,
   ): number {
     const now = new Date();
     const today = Zone.sameDay(day, now);
     const from = this._place?.from;
+    const { set, opensAt } = this._host.wholeDay() ?? {};
+    // The first set hour, under what is pinned, or where one all-day row would have it: a day with none
+    // has its hours stand where a day with one does.
+    const head = this._area?.querySelector<HTMLElement>('.grid-head')?.offsetHeight ?? 0;
+    const over = this._host.heightGiven() ? Math.max(pinned, head + BAND_ROW) : pinned;
+    const minute = set ? (opensAt ?? set.startMin) : 0;
+    const opens = minute > 0 ? seen.from + minute * seen.perMinute - over - LEAD_ROOM : 0;
+    if (set && from === undefined && !(alone && this._isTall(seen, pinned, height))) return opens;
+    const firstPct = set ? (set.startMin / (24 * 60)) * 100 : 0;
     const first = Math.min(
       ...[...body.querySelectorAll<HTMLElement>('.grid-event:not(.grid-new-event *)')].map(
         (event) => Grid.blockSpanPct(event).top,
@@ -597,8 +771,16 @@ export class GridRoom {
       (height - pinned) * LEAD_SHARE,
     );
     // From the first hour on, what stands over the hours is in view as well, where it leaves room.
-    if (!Number.isFinite(at) || at < 0 || (at <= lead && seen.from + at + LINE <= height)) return 0;
-    return seen.from - pinned + at - lead - LEAD_ROOM;
+    const isFirst = at <= lead && seen.from + at + LINE <= height;
+    if (!Number.isFinite(at) || at < 0 || (!set && isFirst)) return opens;
+    // What someone comes to read may be in view where the hours open.
+    const y = seen.from + at - opens;
+    if (set && from !== undefined && y >= over && y + LINE <= height) return opens;
+    const top = seen.from - pinned + at - lead - LEAD_ROOM;
+    // No earlier than the first set hour, but for an event before it.
+    return set && from === undefined && (until !== null || first >= firstPct)
+      ? Math.max(opens, top)
+      : top;
   }
 
   /**

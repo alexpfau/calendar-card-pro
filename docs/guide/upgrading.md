@@ -50,7 +50,7 @@ time_grid:
   lanes_switch: false # lanes stay as you set them, in every layout; viewers can't change them
   days:
     min_days_to_show: 2 # with several days, a list again where two of them have no room
-scroll: 'off' # a list with a height ends at days_to_show, and a month's weeks and days turn page by page
+scroll: 'off' # a list with a height ends at days_to_show, a month's weeks and days turn page by page, and Grid shows its hours alone
 overlay:
   day_tap_action:
     action: add-event # at full size, a tap beside a date adds an event; the date opens the day
@@ -160,8 +160,15 @@ Most of what is new concerns lanes, and cards that are narrow or low.
   `min_lane_width` makes room.
 - **A new lane is 56 pixels wide** at least over several days, so that a name fits. A card that draws lanes already
   keeps 40. For more days on a new one, write `min_lane_width: 40`.
-- **One day opens at now,** or at its first event on another day, where a card with a height of its own opened at
-  `start_time`.
+- **The whole day is there.** On a tablet or a computer, Grid still opens on the hours from `start_time` to `end_time`, and
+  a card keeps its height, but the hours now scroll on to midnight both ways. So over the hours a finger moves them first, and
+  the page once they end. `time_grid → scroll: 'off'` shows your hours alone again.
+- **A count says what lies outside your hours,** "1 earlier" or "2 later", on a phone too. Before, such an event was
+  nowhere to be seen.
+- **An hour keeps its height** whatever all-day events a day has, on a card with a height. Before, more of them made the
+  hours lower.
+- **One day opens at now,** or at its first event on another day, where its hours are much taller than a card with a
+  height of its own, which opened at `start_time`.
 - **On a low card** the all-day events take a third of the room at most, and where less than two hours would stay
   in view, the dates take one line.
 - **Overlapping events keep a title.** Where a narrow day has no room for all, the rest is a "+2" beside them.

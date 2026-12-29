@@ -101,6 +101,7 @@ const CONFIG = {
   entities: [ANNA],
   todo_lists: [CHORES, { entity: ERRANDS, color: '#00897b' }, DATES],
   view: 'grid',
+  scroll: 'off',
   start_date: '2026-06-15',
   days_to_show: 5,
   day_tap_action: { action: 'add-event' },

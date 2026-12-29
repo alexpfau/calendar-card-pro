@@ -67,6 +67,8 @@
   "openFullSize": "크게 열기",
   "openDay": "이 날 열기",
   "moreEvents": "+{count}개 더",
+  "countEarlier": "앞에 {count}개",
+  "countLater": "뒤에 {count}개",
   "eventCount": "일정 {count}개",
   "eventCountOne": "일정 {count}개",
   "dayEnded": "{count}개 종료",

@@ -244,7 +244,7 @@ describe('day_tap_action: add-event', () => {
   );
 
   it('opens the new event at the point a day was tapped, with no box', async () => {
-    const { card, dialogs } = await mount({ view: 'grid', ...ADD });
+    const { card, dialogs } = await mount({ view: 'grid', scroll: 'off', ...ADD });
     tap(daySpace(card)[1], 120, 80);
     await settle();
     const anchor = dialogs[dialogs.length - 1].dialogParams.anchor;
@@ -300,7 +300,7 @@ describe('day_tap_action: add-event', () => {
   });
 
   it('adds at the quarter hour under the pointer in a grid, rounded down, for an hour', async () => {
-    const { card, dialogs } = await mount({ view: 'grid', ...ADD });
+    const { card, dialogs } = await mount({ view: 'grid', scroll: 'off', ...ADD });
 
     // The default band runs 07:00 to 22:00: 900 minutes over 1500 px.
     const body = all(card, '.grid-day-body')[2];
@@ -318,7 +318,7 @@ describe('day_tap_action: add-event', () => {
   });
 
   it('washes the hour pressed in a grid, and only while it is pressed', async () => {
-    const { card } = await mount({ view: 'grid', ...ADD });
+    const { card } = await mount({ view: 'grid', scroll: 'off', ...ADD });
 
     const body = all(card, '.grid-day-body')[2];
     placeAt(body, { left: 200, top: 0, width: 100, height: 1500 });
@@ -339,7 +339,7 @@ describe('day_tap_action: add-event', () => {
   });
 
   it("adds from a grid's all-day band on the day whose column holds the pointer", async () => {
-    const { card, dialogs } = await mount({ view: 'grid', ...ADD });
+    const { card, dialogs } = await mount({ view: 'grid', scroll: 'off', ...ADD });
 
     // Each day's header and time area share a column, as they do on screen.
     all(card, '.grid-day-header').forEach((header, index) =>
@@ -363,7 +363,7 @@ describe('day_tap_action: add-event', () => {
   });
 
   it('never adds from a banner in the all-day band', async () => {
-    const { card, dialogs } = await mount({ view: 'grid', ...ADD });
+    const { card, dialogs } = await mount({ view: 'grid', scroll: 'off', ...ADD });
 
     tap(leafShowing(card, 'Sports day'));
     await settle();
@@ -608,7 +608,7 @@ describe("day_tap_action: Home Assistant's actions", () => {
   });
 
   it('names the quarter hour tapped in a grid, with its offset, and an hour after it', async () => {
-    const { card, hassActions } = await mount({ view: 'grid', ...SCRIPT });
+    const { card, hassActions } = await mount({ view: 'grid', scroll: 'off', ...SCRIPT });
 
     const body = all(card, '.grid-day-body')[2];
     placeAt(body, { left: 200, top: 0, width: 100, height: 1500 });
@@ -635,7 +635,7 @@ describe("day_tap_action: Home Assistant's actions", () => {
   });
 
   it("names the whole day from a grid's all-day band", async () => {
-    const { card, hassActions } = await mount({ view: 'grid', ...SCRIPT });
+    const { card, hassActions } = await mount({ view: 'grid', scroll: 'off', ...SCRIPT });
 
     all(card, '.grid-day-header').forEach((header, index) =>
       placeAt(header, { left: 50 + index * 100, top: 0, width: 100, height: 40 }),
@@ -657,6 +657,7 @@ describe("day_tap_action: Home Assistant's actions", () => {
   it("draws nothing from a hold in a grid, which runs the card's hold action", async () => {
     const { card, dialogs, hassActions } = await mount({
       view: 'grid',
+      scroll: 'off',
       ...SCRIPT,
       hold_action: { action: 'more-info' },
     });
@@ -922,7 +923,11 @@ describe('add-event as the card action', () => {
   });
 
   it('adds at the quarter hour under a hold in a grid, through an event', async () => {
-    const { card, dialogs } = await mount({ view: 'grid', hold_action: { action: 'add-event' } });
+    const { card, dialogs } = await mount({
+      view: 'grid',
+      scroll: 'off',
+      hold_action: { action: 'add-event' },
+    });
 
     const body = all(card, '.grid-day-body')[0];
     placeAt(body, { left: 0, top: 0, width: 100, height: 1500 });

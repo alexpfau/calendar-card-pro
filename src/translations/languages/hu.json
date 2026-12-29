@@ -73,6 +73,8 @@
   "openFullSize": "Megnyitás teljes méretben",
   "openDay": "Nap megnyitása",
   "moreEvents": "+{count} további",
+  "countEarlier": "{count} korábban",
+  "countLater": "{count} később",
   "eventCount": "{count} esemény",
   "eventCountOne": "{count} esemény",
   "dayEnded": "{count} véget ért",

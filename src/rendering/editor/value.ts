@@ -937,6 +937,8 @@ export function timeGridFormBlock(config: Readonly<Types.Config>): Record<string
     start: LayoutLines.opensIn('time_grid', asRaw(config)),
     modes: LayoutLines.everyMode('time_grid', asRaw(config)),
     ...(fitsUnsetHour(config) && { hour_height: undefined }),
+    // Whether the rest of the day is a scroll away, which the card's own `scroll` says as well.
+    scroll: ViewConfig.scrolling(config.scroll),
     ...(config.time_grid ?? {}),
     ...shownFloor(config, config.time_grid, 'grid'),
     // Anything but `false` leaves the switch to viewers.

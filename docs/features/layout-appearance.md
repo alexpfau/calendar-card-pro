@@ -101,7 +101,8 @@ Day Cards are as tall as the fullest day. The dates stay at the top while the ev
 ### Height in Grid
 
 With a height you gave it, Grid fits its hours to the room, so a taller card has taller hours. An hour is never lower than
-24 pixels, or your `hour_height` if that is less; below that, the hours scroll. In the height a card has by itself, an
+24 pixels, or your `hour_height` if that is less. The hours it fits are the ones from `start_time` to `end_time`; the
+[rest of the day](/features/grid-view#choosing-the-hours-the-card-shows) is a scroll away. In the height a card has by itself, an
 hour is just as tall as your `hour_height`: more of them scroll, and fewer leave the rest of the card free. See [How Tall an Hour Is](/features/grid-view#how-tall-an-hour-is).
 
 ### The Events Area
@@ -164,7 +165,9 @@ agenda:
 - **[Month](/features/month-view)**: Weeks go on through the weeks, and the Day List through the days. Full Month turns by month.
 - **[Year](/features/year-view#all-twelve-months-at-once)**: the Planner goes on through the months; `off` shows one year at a
   time. Month Columns and Dates don't use it.
-- **Day Cards and Grid** don't use it: their days stand side by side, and ‹ and › turn to the next.
+- **[Grid](/features/grid-view#choosing-the-hours-the-card-shows)** scrolls through the hours of its days, from midnight to
+  midnight; `off` shows those from `start_time` to `end_time` alone. ‹ and › turn to the next days either way.
+- **Day Cards** don't use it: their days stand side by side, and ‹ and › turn to the next.
 
 :::
 

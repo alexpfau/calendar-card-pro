@@ -188,7 +188,7 @@ const LAYOUTS: ReadonlyArray<[string, Record<string, unknown>]> = [
     },
   ],
   ['column', { view: 'column' }],
-  ['grid', { view: 'grid', time_grid: { start_time: '00:00', end_time: '24:00' } }],
+  ['grid', { view: 'grid', scroll: 'off', time_grid: { start_time: '00:00', end_time: '24:00' } }],
   ['month', { view: 'month' }],
 ];
 
