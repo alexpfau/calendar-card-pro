@@ -914,8 +914,9 @@ state on the card and nowhere else.
   the other, rows up and down in Planner and Dates, side by side in Month Columns, and the pressed one fades where it
   stands. The year takes several times as long to draw as a month, so its copies are kept while the month is open and
   close as soon as the way back is taken; the year is drawn under them and takes their place once both are done. They
-  are kept for that month at that size alone: after ‹ ›, at another width or where the year behind stands elsewhere, the
-  way back has the step above. `OpenedMonthController` lets go of them (`forgetGap`) once the month is over.
+  are kept for that month at that size alone, and for a year drawn from the same (`yearDrawnFrom`), which is asked before
+  a frame shows them close: after ‹ ›, at another width, with a calendar filtered since or on another day, the way back
+  has the step above. Where the year drawn stands elsewhere all the same, it takes over from them halfway. `OpenedMonthController` lets go of them (`forgetGap`) once the month is over.
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on

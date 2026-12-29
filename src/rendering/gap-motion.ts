@@ -88,6 +88,8 @@ export interface GapHost {
 export interface GapAt {
   readonly kind: 'week' | 'month';
   readonly date: Date;
+  /** For a month: what the year is drawn from, or undefined where that may not be known any more. */
+  readonly from?: ReadonlyArray<unknown>;
 }
 
 /** A place on the screen, in pixels. */
@@ -118,6 +120,7 @@ interface Blocks {
 /** The copies a year came apart in, which close again on the way back to it. */
 interface Kept {
   readonly date: Date;
+  readonly from: ReadonlyArray<unknown> | undefined;
   readonly layer: HTMLElement;
   /** What went away, and how far. */
   readonly ways: ReadonlyArray<{ what: HTMLElement; by: number; sideways: boolean }>;
@@ -443,7 +446,7 @@ export class GapMotion {
   private _part(card: HTMLElement, area: HTMLElement, blocks: Blocks): void {
     const { names, before, own, after, under, beside, port, low, side, up, down, sideways } =
       blocks;
-    const { kind, date } = this._at!;
+    const { kind, date, from } = this._at!;
     this._ebb(this._copy(card, beside, side ?? undefined));
     const first = this._copy(card, before, port);
     const rest = this._copy(card, [...after, ...under], low);
@@ -462,6 +465,7 @@ export class GapMotion {
     if (kind === 'week') return;
     this._apart = {
       date,
+      from,
       layer: this._layer!,
       ways: [
         { what: first, by: up, sideways },
@@ -475,10 +479,14 @@ export class GapMotion {
     };
   }
 
-  /** The year kept, where it is the one to go back to and the card has the size it was drawn for. */
-  private _keptFor(card: HTMLElement, { date }: GapAt): Kept | null {
+  /**
+   * The year kept, where it is the one to go back to: the card has the size it was drawn for, and it would
+   * be drawn from the same. Asked before a frame shows it close, as nobody could take that back.
+   */
+  private _keptFor(card: HTMLElement, { date, from }: GapAt): Kept | null {
     const kept = this._kept;
-    return kept?.date.getTime() === date.getTime() && kept.size === sizeOf(card) ? kept : null;
+    if (kept?.date.getTime() !== date.getTime() || kept.size !== sizeOf(card)) return null;
+    return from?.every((each, at) => each === kept.from?.[at]) ? kept : null;
   }
 
   /** Has the year close as it was kept, over the month going. */

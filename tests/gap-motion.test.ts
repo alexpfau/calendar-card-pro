@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import { TIMING } from '../src/config/constants';
+import { getCacheDuration } from '../src/utils/events';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year';
 
@@ -28,6 +29,8 @@ let calm = false;
 /** The card's own color, and what something around it draws it at. */
 let ground = '';
 let scale = 1;
+/** How much farther down than it was the year stands. */
+let shift = 0;
 
 /** March's weeks, 100 px each under 20 px of names, in an events area that starts at 100. */
 const AREA = 100;
@@ -39,7 +42,7 @@ const topOf = (element: Element): number | undefined => {
   const months = element.closest('.year-month');
   if (months) {
     const all = [...months.parentElement!.querySelectorAll('.year-month')];
-    return AREA + NAMES + WEEK * (all.indexOf(months) - all.findIndex(isMarch));
+    return AREA + NAMES + shift + WEEK * (all.indexOf(months) - all.findIndex(isMarch));
   }
   if (element.matches('.year-dates, .year-track, .columns-track, .columns-down, .columns-month'))
     return AREA;
@@ -84,6 +87,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(800);
   ground = 'rgb(255, 255, 255)';
   scale = 1;
+  shift = 0;
   const styles = window.getComputedStyle.bind(window);
   vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
     const own = styles(element);
@@ -345,7 +349,13 @@ describe('a month opened out of the year', () => {
   );
 
   const year = (mode: string) =>
-    cardWithDays({ view: 'year', views: ['agenda', 'month', 'year'], year: { mode } });
+    cardWithDays({
+      view: 'year',
+      views: ['agenda', 'month', 'year'],
+      year: { mode },
+      entities: ['calendar.anna', 'calendar.ben'],
+      toolbar: { show: true, legend: 'menu' },
+    });
   const APRIL = new Date(2026, 3, 1);
   const open = async (card: Card) => {
     played = [];
@@ -413,6 +423,23 @@ describe('a month opened out of the year', () => {
       false,
       async () => void vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500),
     ],
+    [
+      'does not close with a calendar in it that was filtered since',
+      false,
+      (card: Card) => card.click('.legend-menu-only'),
+    ],
+    [
+      'does not close on another day than it was drawn on',
+      false,
+      async () => void vi.setSystemTime(Date.now() + 86_400_000),
+    ],
+    [
+      'does not close once the year has let go of its events',
+      false,
+      async (card: Card) => {
+        vi.setSystemTime(Date.now() + getCacheDuration(card.element.config));
+      },
+    ],
   ])('%s', async (_name, closes, between) => {
     const card = await year('planner');
     await open(card);
@@ -424,5 +451,22 @@ describe('a month opened out of the year', () => {
     await card.settle();
     await over();
     expect([copies(card), card.marked()]).toEqual([null, 'Year']);
+  });
+
+  it('gives way to the other step where the year turns out to stand elsewhere', async () => {
+    const card = await year('planner');
+    await open(card);
+    await card.settle();
+    await over();
+    card.element._visit.leaveMonth(true);
+    expect(copies(card)).not.toBeNull();
+    shift = 30;
+    played = [];
+    await card.settle();
+    expect(copies(card)).toBeNull();
+    const area = card.root.querySelector<HTMLElement>('.content-container')!;
+    expect(played.some(({ on }) => on === area || area.contains(on))).toBe(true);
+    await over();
+    expect(card.marked()).toBe('Year');
   });
 });

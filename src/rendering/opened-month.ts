@@ -27,6 +27,7 @@ import type { YearController } from './year-controller';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { type HistoryDay, dayHistory } from '../interaction/day-history';
+import { getCacheDuration } from '../utils/events';
 import { SCREEN_ROOM, drawnLength } from '../utils/events-room';
 import { deepActiveElement } from '../utils/focus';
 import * as Logger from '../utils/logger';
@@ -108,6 +109,8 @@ export interface OpenedMonthHost extends OwedStepHost {
   yearDrawsDates(): boolean;
   /** Whether a month's name may still come into the year, a list of dates that waits for a calendar. */
   yearLoadsDates(): boolean;
+  /** What the year is drawn from beside its events, for a year drawn before to be told from it. */
+  yearDrawnFrom(): ReadonlyArray<unknown>;
   /** The name of a month in the year drawn, which opens it. */
   yearNameOf(first: Date): HTMLElement | undefined;
   /** Has the year shown with a month in view, or as it stood where none is given. */
@@ -132,6 +135,8 @@ export class OpenedMonthController {
     readonly left: number;
     /** How tall the year is by itself, or null where the card's height is not its content's. */
     readonly height: number | null;
+    /** When it opened, in epoch milliseconds. */
+    readonly since: number;
     /** The page the month opened on. */
     opened: string | null;
   } | null = null;
@@ -207,7 +212,7 @@ export class OpenedMonthController {
 
   private _open(first: Date, keyboard: boolean, at: StepPlace | null): void {
     const area = this._area;
-    this._step.askStep(true, at, { kind: 'month', date: first });
+    this._step.askStep(true, at, { kind: 'month', date: first, from: this._host.yearDrawnFrom() });
     this._behind = {
       choice: this._host.viewChoice(),
       page: this._pages.pageRequested,
@@ -215,6 +220,7 @@ export class OpenedMonthController {
       top: area?.scrollTop ?? 0,
       left: area?.scrollLeft ?? 0,
       height: this._heightNow,
+      since: Date.now(),
       opened: null,
     };
     this._at = location.pathname;
@@ -290,7 +296,7 @@ export class OpenedMonthController {
   private _leave(keyboard: boolean): boolean {
     const behind = this._behind;
     if (!behind) return false;
-    const { page, top, left } = behind;
+    const { page, top, left, since } = behind;
     const shown = this._monthNow(behind);
     const stands = shown === behind.first;
     const cardTop = this._card?.getBoundingClientRect().top;
@@ -299,7 +305,13 @@ export class OpenedMonthController {
     this._pages.goToPage(page === null ? null : Paging.pageStart(page));
     this._host.yearFromMonth(stands ? undefined : shown);
     this._focus = { first: shown, ring: keyboard, cardTop, ...(stands && { at: { top, left } }) };
-    this._step.askStep(false, null, { kind: 'month', date: shown });
+    // After that long the year has let go of its events (`YearEvents.rest`) and is drawn without them first.
+    const isHeld = Date.now() - since < getCacheDuration(this._host.config());
+    this._step.askStep(false, null, {
+      kind: 'month',
+      date: shown,
+      from: isHeld ? this._host.yearDrawnFrom() : undefined,
+    });
     this._guard(keyboard);
     this._host.requestUpdate();
     return true;
