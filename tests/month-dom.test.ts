@@ -596,8 +596,8 @@ describe('events in the cells', () => {
       '5',
       [
         '.content-container::-webkit-scrollbar',
-        'ha-card.days-slide .content-container',
         '.custom-menu-row, .layout-menu-row',
+        'ha-card.days-slide .content-container',
       ],
     ]);
   });
