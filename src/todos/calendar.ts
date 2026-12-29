@@ -222,7 +222,9 @@ export function createCalendar(
     const entry = getComputedStyle(after);
     const room =
       parseFloat(entry.width) + (parseFloat(entry.getPropertyValue('--todo-dl-gap')) || 0);
-    const under = least + room + fold > parseFloat(of.width) + 0.5;
+    const mark = name.querySelector('.day-opens-mark');
+    const arrow = mark ? parseFloat(getComputedStyle(mark).width) || 0 : 0;
+    const under = least + arrow + room + fold > parseFloat(of.width) + 0.5;
     if (after.hasAttribute('data-under') !== under) after.toggleAttribute('data-under', under);
     list.style.setProperty('--todo-dl-room', `${room}px`);
     list.style.setProperty('--todo-dl-head', `${heading.offsetHeight}px`);

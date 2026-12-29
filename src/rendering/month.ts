@@ -29,6 +29,7 @@
  * @see utils/month-day.ts, which lists a day and decides the narrow form and the selected day
  */
 
+import { mdiChevronRight } from '@mdi/js';
 import { TemplateResult, html, nothing, render } from 'lit';
 import { Directive, type ElementPart, directive } from 'lit/directive.js';
 import { classMap } from 'lit/directives/class-map.js';
@@ -3180,6 +3181,11 @@ function renderListStaging(
   </div>`;
 }
 
+/** The arrow after a day's name that opens the day, beside the button's own name, which says it. */
+const OPENS_MARK = html`<svg class="day-opens-mark" viewBox="0 0 24 24" focusable="false">
+  <path d=${mdiChevronRight}></path>
+</svg>`;
+
 /**
  * What a box of a day's list title holds, the box being one line tall and wrapping: a box for
  * the shorter forms, then the form. The form shows where it fits on the line beside that box, and
@@ -3191,23 +3197,32 @@ function renderListStaging(
  * A form that is a button `alone` is as wide as its words: a third box takes the spare room after it,
  * in the form's place, so a press there is not the date's.
  *
+ * One that opens its day ends in a small arrow, which says so before anything is touched, as somebody at a
+ * wall decides. It is part of each form, so it follows the one shown and has its room.
+ *
  * @param titles - The title's forms, longest first, at least one
  * @param mark - The card language's direction mark, if the page reads the other way
+ * @param alone - Whether the form alone is the button
+ * @param opens - Whether it opens the day
  * @returns The box's contents
  */
 function renderDayTitleFit(
   titles: ReadonlyArray<string>,
   mark: TextDirection.LanguageMark,
   alone = false,
+  opens = false,
 ): TemplateResult {
   const [title, ...shorter] = titles;
+  const words = TextDirection.inLanguageDirection(title, mark);
   const line = html`<span class="month-day-list-rest"
       >${
         shorter.length > 0
-          ? html`<span class="month-day-list-fit">${renderDayTitleFit(shorter, mark, alone)}</span>`
+          ? html`<span class="month-day-list-fit"
+              >${renderDayTitleFit(shorter, mark, alone, opens)}</span
+            >`
           : nothing
       }</span
-    ><span class="month-day-list-form">${TextDirection.inLanguageDirection(title, mark)}</span>`;
+    ><span class="month-day-list-form">${opens ? html`${words}${OPENS_MARK}` : words}</span>`;
   return alone ? html`${line}<span class="month-day-list-room"></span>` : line;
 }
 
@@ -3280,7 +3295,7 @@ export function renderMonthDayList(
   const name = html`<span class="month-day-list-date" id=${labelId ?? nothing} lang=${language}
     ><span class="month-day-list-name">${TextDirection.inLanguageDirection(titles[0], mark)}</span
     ><span class="month-day-list-fit" aria-hidden="true"
-      >${renderDayTitleFit(titles, mark, dayAdd?.apart)}</span
+      >${renderDayTitleFit(titles, mark, dayAdd?.apart, dayAdd?.name !== undefined)}</span
     ></span
   >`;
   // Every row the day lists, its to-dos after its events: one fit runs over them all, so the day

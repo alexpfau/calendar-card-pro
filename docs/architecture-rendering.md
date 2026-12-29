@@ -902,7 +902,8 @@ middle where the year names none. The month pressed is drawn at once, before Mon
 page Month was on is one nobody there has seen (`_drawAhead`): with every event the year holds of its days
 (`YearEvents.heldIn`), and with nothing said of a day without any until Month's own answer is in, since a
 calendar may send a year fewer days than it was asked for. Its own events then take their place. Picking Year in the switcher goes back, picking Month stays, and any other layout,
-a reset, To-do or editing ends it.
+a reset, To-do or editing ends it. A card whose height nobody gave keeps the one the year had, 632px at the
+least, so that each day has room for three events (`monthHeight`), and a day opened there keeps it on.
 
 **A view joins** by what its days carry, so the controller knows no view by name:
 

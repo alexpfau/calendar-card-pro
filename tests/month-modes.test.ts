@@ -315,7 +315,8 @@ const onPhone = () => vi.stubGlobal('innerWidth', 390);
 /** The same on its side, as wide as a small tablet. */
 const onItsSide = () => {
   vi.stubGlobal('innerWidth', 844);
-  vi.stubGlobal('innerHeight', 390);
+  vi.stubGlobal('outerWidth', 844);
+  vi.stubGlobal('outerHeight', 390);
   vi.stubGlobal('screen', { width: 844, height: 390 });
 };
 

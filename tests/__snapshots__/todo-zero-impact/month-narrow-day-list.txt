@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 254270 2b261316e672fba9
+      #adopted 254507 93afdf840102f8e6
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -1564,22 +1564,64 @@ todos: policy and lock: dom 1, activity 1
                                         #comment "?lit$#$"
                                       <span class="month-day-list-form">
                                         #comment "?lit$#$"
+                                        #comment "?lit$#$"
                                         #text "17"
+                                        #comment "?lit$#$"
+                                        <svg class="day-opens-mark" viewBox="0 0 24 24" focusable="false">
+                                          #text "\n  "
+                                          <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                                          #text "\n"
+                                        #comment "?"
                                   <span class="month-day-list-form">
                                     #comment "?lit$#$"
+                                    #comment "?lit$#$"
                                     #text "Jun 17"
+                                    #comment "?lit$#$"
+                                    <svg class="day-opens-mark" viewBox="0 0 24 24" focusable="false">
+                                      #text "\n  "
+                                      <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                                      #text "\n"
+                                    #comment "?"
                               <span class="month-day-list-form">
                                 #comment "?lit$#$"
+                                #comment "?lit$#$"
                                 #text "Wed, Jun 17"
+                                #comment "?lit$#$"
+                                <svg class="day-opens-mark" viewBox="0 0 24 24" focusable="false">
+                                  #text "\n  "
+                                  <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                                  #text "\n"
+                                #comment "?"
                           <span class="month-day-list-form">
                             #comment "?lit$#$"
+                            #comment "?lit$#$"
                             #text "Wed, Jun 17, 2026"
+                            #comment "?lit$#$"
+                            <svg class="day-opens-mark" viewBox="0 0 24 24" focusable="false">
+                              #text "\n  "
+                              <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                              #text "\n"
+                            #comment "?"
                       <span class="month-day-list-form">
                         #comment "?lit$#$"
+                        #comment "?lit$#$"
                         #text "Wed, June 17, 2026"
+                        #comment "?lit$#$"
+                        <svg class="day-opens-mark" viewBox="0 0 24 24" focusable="false">
+                          #text "\n  "
+                          <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                          #text "\n"
+                        #comment "?"
                   <span class="month-day-list-form">
                     #comment "?lit$#$"
+                    #comment "?lit$#$"
                     #text "Wednesday, June 17, 2026"
+                    #comment "?lit$#$"
+                    <svg class="day-opens-mark" viewBox="0 0 24 24" focusable="false">
+                      #text "\n  "
+                      <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                      #text "\n"
+                    #comment "?"
               #text "\n      "
             #text "\n    "
             <div class="month-day-list-rows" lang="en">
@@ -1826,7 +1868,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 254270 2b261316e672fba9
+      #adopted 254507 93afdf840102f8e6
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "

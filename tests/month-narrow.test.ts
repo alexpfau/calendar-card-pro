@@ -959,6 +959,11 @@ describe('the selected day', () => {
     const header = root(card).querySelector<HTMLElement>('.month-day-list-header > *')!;
     expect(header.getAttribute('role')).toBe('button');
     expect(header.getAttribute('aria-label')).toBe('Open Day, Thursday, November 19, 2026');
+    // An arrow says so to whoever looks, in each form of the name, and only once to who listens.
+    const forms = [...header.querySelectorAll('.month-day-list-form')];
+    expect(forms.length).toBeGreaterThan(1);
+    expect(forms.every((form) => form.lastElementChild!.matches('.day-opens-mark'))).toBe(true);
+    expect(forms.every((form) => form.closest('[aria-hidden="true"]') !== null)).toBe(true);
     await tap(card, root(card).querySelector('.month-day-list-empty')!);
     const starts = dialogs
       .filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG)
@@ -1054,6 +1059,7 @@ describe('the selected day', () => {
     expect(header.getAttribute('role')).toBe('button');
     expect(header.hasAttribute('aria-label')).toBe(false);
     expect(header.hasAttribute('aria-describedby')).toBe(false);
+    expect(header.querySelector('.day-opens-mark')).toBeNull();
     await tap(card, header);
     await tap(card, root(card).querySelector('.month-day-list-empty')!);
 

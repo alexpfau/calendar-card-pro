@@ -149,6 +149,32 @@ describe('a month opened out of Year', () => {
     expect([again.marked(), back(again)]).toEqual(['Year', undefined]);
   });
 
+  it('keeps the height the year had, which nobody gave the card, and has a day in it do so', async () => {
+    let px = 740;
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => px);
+    const height = (card: Card) => card.root.querySelector<HTMLElement>('ha-card')!.style.height;
+    const visited = async (rest: object = {}) => {
+      const card = await cardWithDays({ ...YEAR, card_height: 'auto', ...rest });
+      const before = height(card);
+      await open(card, 'March 2026');
+      return { card, before, during: height(card) };
+    };
+    const { card, before, during } = await visited();
+    expect([before, during]).toEqual(['', '740px']);
+    await card.pressDate(19);
+    expect([card.day(), height(card)]).toEqual(['2026-03-19', '740px']);
+    await card.key('Escape');
+    expect([card.day(), height(card)]).toEqual([null, '740px']);
+    await card.key('Escape');
+    expect(card.marked()).toBe('Year');
+    // A low year still gives way to a month whose days show three events.
+    px = 528;
+    expect((await visited()).during).toBe('632px');
+    // One somebody gave, for the month alone too, holds.
+    expect((await visited({ card_height: '700px' })).during).toBe('700px');
+    expect((await visited({ month: { card_height: '700px' } })).during).toBe('700px');
+  });
+
   it('holds a day, which goes back to it first', async () => {
     const card = await cardWithDays(YEAR);
     await open(card, 'March 2026');

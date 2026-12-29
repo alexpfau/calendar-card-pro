@@ -35,7 +35,7 @@ day_tap_action:
 | `none`                                                       | Leaves it to the card's `tap_action`                                                          |
 
 - **Where to press:** the date in List and Day Cards, the day's top in Grid, anywhere on a day in Month and Year. In a small
-  month, a day already chosen, or its name over the list.
+  month, a day already chosen, or its name over the list, which ends in a small arrow.
 - **An event keeps its own press,** and "+2 more" opens the Day Panel, which ends in **Open Day**. In Year it lists only what
   found no room.
 - **In Year** a press always opens the day, whatever `day_tap_action` says, but for `day-panel`.

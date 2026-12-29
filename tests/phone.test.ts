@@ -59,6 +59,7 @@ describe('a phone', () => {
     ['unfolded, a keyboard on the page', false, [951, 337], [951, 669]],
     ['unfolded, beside another app', true, [470, 669]],
     ['unfolded, beside a narrow one', false, [630, 669]],
+    ['unfolded, in a low frame', false, [630, 350], [951, 669]],
     ['an Android one, which names its inner screen', false, [841, 673], undefined, [841, 673]],
   ])('that folds is one by its window, where that is no window of its screen: %s', (...given) => {
     const [, phone, inner, around, screen = OUTER] = given;
@@ -70,10 +71,20 @@ describe('a phone', () => {
     ['a page zoomed out', [780, 1688], [390, 844], [390, 844]],
     ['one on its side', [1126, 520], [844, 390], [390, 844]],
     ['a pixel of rounding', [846, 391], [846, 391], [390, 844]],
-    ['a browser that says nothing of its window', [844, 390], [0, 0], [390, 844]],
+    ['a browser that says nothing of its window', [1126, 520], [0, 0], [390, 844]],
+    ['a browser that says one side of its screen', [844, 390], [844, 390], [390, 0]],
   ])('is one still with %s', (_name, inner, around, screen) => {
     page(inner, screen, around);
     expect(isPhone()).toBe(true);
+  });
+
+  it('is told of nothing as only its page gets lower, as under a keyboard', () => {
+    const heard = vi.fn();
+    page([630, 669], OUTER, [630, 669]);
+    const stop = onPhoneChange(heard);
+    for (const height of [469, 468, 337, 669]) page([630, height], OUTER, [630, 669]);
+    expect([heard.mock.calls.length, isPhone()]).toEqual([0, false]);
+    stop();
   });
 
   it('is told of as the answer changes, over one listener, which goes with the last who asked', () => {

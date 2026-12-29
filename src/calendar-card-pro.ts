@@ -9143,6 +9143,12 @@ class CalendarCardPro extends LitElement {
 
   /** The declarations a view writes for the card's own height. */
   private _cardSize(view: Types.EffectiveView): Record<string, string> {
+    const visited = view === 'month' ? this._visit.monthHeight : undefined;
+    if (visited !== undefined) {
+      // One that scrolls inside the card stays on the screen, as it does unvisited.
+      const most = this._month.keepsHeight === 'screen' ? EventsRoom.SCREEN_ROOM : 'none';
+      return { height: `${visited}px`, 'max-height': EventsRoom.drawnLength(most) };
+    }
     const panelHeight =
       view === 'list'
         ? (this._daysRun?.ownHeight ?? this._listColumns?.ownHeight)
