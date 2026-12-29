@@ -51,6 +51,9 @@ const NEVER_SCROLLS =
 /** What draws the pale ends of something that scrolls. */
 const MASK = ['image', 'position', 'size', 'repeat', 'composite'].map((name) => `mask-${name}`);
 
+/** The rest of such a mask: what it leaves out. Each in front of the mask's own. */
+const LEFT_OUT = ['linear-gradient(#000 0 0)', '0 0', '100% 100%', 'no-repeat', 'exclude'];
+
 /** Takes off a copy's surroundings what they draw themselves: they are there for the stylesheet alone. */
 const BARE = {
   position: 'absolute',
@@ -121,6 +124,8 @@ interface Kept {
   /** What faded: the month itself, and the names over the year. */
   readonly month: HTMLElement;
   readonly names: HTMLElement | null;
+  /** The card's color over the ends that pale. */
+  ends: HTMLElement[];
   /** How large the card was, and where on it the month stood. */
   readonly size: string;
   readonly place: { readonly left: number; readonly top: number };
@@ -452,6 +457,8 @@ export class GapMotion {
     } else this._ebb(block); // It has no place to go to in the month it opens.
     const over = names && this._copy(card, [names]);
     this._ebb(over);
+    const ends = this._pale(card, own);
+    for (const each of ends) this._fade(each, 1, 0);
     if (kind === 'week') return;
     this._apart = {
       date,
@@ -462,6 +469,7 @@ export class GapMotion {
       ].flatMap(({ what, ...way }) => (what ? [{ what, ...way }] : [])),
       month: block,
       names: over,
+      ends,
       size: sizeOf(card),
       place: placeOn(card, own),
     };
@@ -475,7 +483,7 @@ export class GapMotion {
 
   /** Has the year close as it was kept, over the month going. */
   private _closeKept(card: HTMLElement, area: HTMLElement, kept: Kept): void {
-    const { layer, ways, month: own, names } = kept;
+    const { layer, ways, month: own, names, ends } = kept;
     this._layer = layer;
     this._closing = kept;
     this._root = layer.shadowRoot;
@@ -485,6 +493,7 @@ export class GapMotion {
     this._fade(month, 1, 0);
     for (const { what, by, sideways } of ways) this._slide(what, by, 0, sideways);
     this._fade(own, 0, 1);
+    for (const each of ends) this._fade(each, 0, 1);
     this._fade(names, 0, 1, TIMING.GAP_FADE, 0.4 * TIMING.GAP_FADE);
   }
 
@@ -534,6 +543,30 @@ export class GapMotion {
   }
 
   /**
+   * Has what the copies go by under pale at its ends as what scrolls does (`edge-fade.ts`): the card's
+   * color over them, where a mask would have to be drawn again with every frame they move in.
+   */
+  private _pale(card: HTMLElement, from: HTMLElement): HTMLElement[] {
+    const covers: HTMLElement[] = [];
+    const on = card.getBoundingClientRect();
+    for (let each = from.parentElement; each && each !== card; each = each.parentElement) {
+      const { style } = each;
+      if (!style.getPropertyValue(MASK[0])) continue;
+      const { left, top, width, height } = each.getBoundingClientRect();
+      const cover = document.createElement('div');
+      cover.style.cssText = `position:absolute;left:${left - on.left - card.clientLeft}px;top:${
+        top - on.top - card.clientTop
+      }px;width:${width}px;height:${height}px;background:${backing(card)};will-change:opacity`;
+      MASK.forEach((name, at) => {
+        cover.style.setProperty(name, `${LEFT_OUT[at]}, ${style.getPropertyValue(name)}`);
+      });
+      covers.push(cover);
+    }
+    this._root!.append(...covers);
+    return covers;
+  }
+
+  /**
    * Has something begin to go. Not for good: what comes next can take a slow device longer than any fade,
    * and nothing would be there then.
    */
@@ -555,6 +588,7 @@ export class GapMotion {
     const week = this._copy(card, [own], area.getBoundingClientRect());
     this._slide(week, this._numbers === null ? up : this._numbers - numbersAt(own), 0);
     this._fade(week, 0, 1, 0.6 * TIMING.GAP_FADE);
+    for (const each of this._pale(card, own)) this._fade(each, 0, 1);
     this._show();
     this._hide(...before, own, ...after, ...under);
     if (side && !under.length) this._fade(side, 0, 1, TIMING.GAP);
@@ -750,20 +784,9 @@ export class GapMotion {
     if (port) {
       const pane = document.createElement('div');
       pane.style.overflow = 'hidden';
-      let [outer, at]: [HTMLElement, Box] = [pane, port];
-      // What scrolls pales at its ends (`edge-fade.ts`), and stands still as the copies go by.
-      for (let each = parts[0].parentElement; each && each !== card; each = each.parentElement) {
-        if (!each.style.getPropertyValue(MASK[0])) continue;
-        const pale = document.createElement('div');
-        for (const name of MASK) pale.style.setProperty(name, each.style.getPropertyValue(name));
-        const box = boxOf(each);
-        put(outer, at, box);
-        pale.append(outer);
-        [outer, at] = [pale, box];
-      }
-      put(outer, at, origin);
+      put(pane, port, origin);
       pane.append(mover);
-      this._root!.append(outer);
+      this._root!.append(pane);
     } else this._root!.append(mover);
 
     const shells = new Map<Element, HTMLElement>();

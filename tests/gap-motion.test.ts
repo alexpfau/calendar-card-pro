@@ -313,14 +313,18 @@ describe('a day opened out of a month', () => {
   it('pales at the ends of what scrolls, as the month does', async () => {
     const card = await month();
     const area = card.root.querySelector<HTMLElement>('.content-container')!;
-    area.style.setProperty('mask-image', 'linear-gradient(#000 0 0)');
+    area.style.setProperty('mask-image', 'linear-gradient(to bottom, #0000, #000)');
     press(card);
-    const pale = [...copies(card)!.shadowRoot!.children].filter(
+    const covers = [...copies(card)!.shadowRoot!.children].filter(
       (each) => (each as HTMLElement).style.getPropertyValue('mask-image') !== '',
-    );
-    expect(pale.length).toBeGreaterThan(1);
-    // Held still, so that what goes by pales and its ends stay where they are.
-    expect(played.some(({ on }) => pale.includes(on))).toBe(false);
+    ) as HTMLElement[];
+    expect(covers.map(({ style }) => style.getPropertyValue('mask-image'))).toEqual([
+      'linear-gradient(#000 0 0), linear-gradient(to bottom, #0000, #000)',
+    ]);
+    // It goes as the weeks do, in its place.
+    expect(played.filter(({ on }) => on === covers[0])).toMatchObject([
+      { from: { opacity: 1 }, to: { opacity: 0 } },
+    ]);
   });
 
   it('has its copies out of the way of focus, a screen reader and the card itself', async () => {
