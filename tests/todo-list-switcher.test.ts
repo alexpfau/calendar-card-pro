@@ -860,6 +860,10 @@ describe('how the avatars are marked (backlog item 1039)', () => {
       expect(box(four.cut())).toEqual({ left: 27, top: -4, width: 15, r: 7.5 });
       expect(box(long.cut())).toEqual({ left: 6.25, top: -4, width: 35.75, r: 7.5 });
       expect(box(other.cut())).toEqual({ left: -6, top: -4, width: 23.5, r: 4 });
+      // All the way round, corner by corner, back to where it began.
+      expect(other.cut()).toBe(
+        'path(evenodd, "M-9 -9H99V99H-9ZM-2 -4h15.5a4 4 0 0 1 4 4v7a4 4 0 0 1 -4 4h-15.5a4 4 0 0 1 -4 -4v-7a4 4 0 0 1 4 -4Z")',
+      );
       expect(none.cut()).toBe('');
       // As the number grows, and whole again once it is gone.
       four.at(20, 22);
@@ -869,6 +873,35 @@ describe('how the avatars are marked (backlog item 1039)', () => {
       expect(long.cut()).toBe('');
     } finally {
       row.remove();
+    }
+  });
+
+  it('cuts in a mounted sidebar as it draws, and again as a number alone changes its size', async () => {
+    const width = { value: 15 };
+    const read = window.getComputedStyle;
+    const laidOut = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
+      element.classList.contains('todo-sb-choice-count')
+        ? ({
+            left: `${42 - width.value}px`,
+            top: '-4px',
+            width: `${width.value}px`,
+            height: '15px',
+            borderTopLeftRadius: '7.5px',
+          } as CSSStyleDeclaration)
+        : read.call(window, element, pseudo),
+    );
+    try {
+      const card = await mount();
+      const cut = (key: string) =>
+        $(card, `[data-choice="${key}"] .todo-sb-choice-face`)!.style.clipPath;
+      expect(cut(LIST.anna)).toContain('M34.5 -4');
+      expect(cut('all')).toBe('');
+      // A font that arrives late widens the number, and nothing is drawn again.
+      width.value = 25;
+      deliverWidth($(card, `[data-choice="${LIST.anna}"] .todo-sb-choice-count`)!, 25, 15);
+      expect(cut(LIST.anna)).toContain('M24.5 -4');
+    } finally {
+      laidOut.mockRestore();
     }
   });
 
