@@ -1,9 +1,11 @@
 /**
  * The ring a profile's color draws on its avatar where profiles are listed (DESIGN A42, backlog
  * item 868): the editor's Profiles block, All Calendars & Lists and a profile's page, the filter's
- * menu, a lane's head and the to-do surfaces. It is one 1px line in the color on every kind (DESIGN
- * A46), moved toward the text color only where relative colors work, and the card's own sheet stays
- * as it was, since only a card with profiles adopts the identity sheet.
+ * menu, a lane's head (`laneRingStyles`, drawn in `mode-menu.test.ts`) and the to-do surfaces
+ * (drawn in `todo-list-switcher.test.ts` and `todo-assignee-surfaces.test.ts`). It is one 1px line
+ * in the color on every kind (DESIGN A46), moved toward the text color only where relative colors
+ * work, and the card's own sheet stays as it was, since only a card with profiles adopts the
+ * identity sheet.
  */
 
 import { css, html, render, unsafeCSS } from 'lit';
@@ -66,15 +68,14 @@ describe('where the ring is drawn', () => {
     expect(cardStyles.cssText).not.toContain('--ccp-ring');
   });
 
-  it("rings a lane's head and the to-do surfaces' avatars, and no chip of the filter", () => {
-    const identity = flat(identityStyles.cssText);
-    expect(identity).toContain(`.lane-label .ccp-avatar::after { ${RING} }`);
-    expect(identity).toContain(`.todo-surface .ccp-avatar::after { ${RING} }`);
-    // Every scope the ring is drawn in, so a chip filled in the color never gains one.
+  it("keeps the identity sheet to the filter menu's ring, which every card with profiles adopts", () => {
+    // A lane's head and the to-dos ring theirs from sheets only a card drawing them adopts.
     const scopes = [
-      ...identity.matchAll(/([^{}]+?) \.ccp-avatar::after \{ box-shadow: inset 0 0 0 1px var/g),
+      ...flat(identityStyles.cssText).matchAll(
+        /([^{}]+?) \.ccp-avatar::after \{ box-shadow: inset 0 0 0 1px var/g,
+      ),
     ].map(([, scope]) => scope.trim());
-    expect(scopes).toEqual(['.legend-menu-face', '.lane-label', '.todo-surface']);
+    expect(scopes).toEqual(['.legend-menu-face']);
   });
 
   const roots: HTMLElement[] = [];

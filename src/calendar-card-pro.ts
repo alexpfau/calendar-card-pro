@@ -95,6 +95,7 @@ import {
   mayDrawAvatar,
   needsIdentityStyles,
   syncIdentityStyles,
+  syncLaneRingStyles,
 } from './rendering/identity-styles';
 import { IdleReturnController } from './rendering/idle-return-controller';
 import * as LaneRender from './rendering/lanes';
@@ -15743,6 +15744,10 @@ class CalendarCardPro extends LitElement {
         '.ccp-avatar, .label-tag, [data-gives-way], .legend-menu-kind, .legend-menu-disclose',
       ) !== null;
     syncIdentityStyles(this.shadowRoot, wanted, wanted && this._panelsDark());
+    syncLaneRingStyles(
+      this.shadowRoot,
+      wanted && this.shadowRoot.querySelector('.lane-label .ccp-avatar') !== null,
+    );
   }
 
   /**

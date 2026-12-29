@@ -11,7 +11,7 @@
 
 import type { CSSResult } from 'lit';
 
-import { avatarStyles } from './avatar';
+import { avatarRingStyles, avatarStyles } from './avatar';
 import type { TodoKit } from './kit';
 
 /**
@@ -25,8 +25,14 @@ import type { TodoKit } from './kit';
  */
 export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSResult {
   const choiceSheet = choice ?? css``;
+  // A profile's color as a ring on every avatar the to-do surfaces and a to-do's details draw
+  // (backlog item 1055), as the filter's menu draws it (DESIGN A42), but in the List Switcher, whose
+  // own ring says which list is chosen. The face holds its avatar as its child.
+  // prettier-ignore
+  const ringScope = css`:is(.todo-surface, .todo-panel) :not(.todo-sb-choice-face) >`;
   return css`
     ${choiceSheet}
+    ${avatarRingStyles(css, ringScope)}
 
     /* Every to-do surface sizes from its own box, so a long title never widens its column. */
     .todo-surface {

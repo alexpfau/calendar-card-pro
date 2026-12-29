@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ringSelectors, ringed } from './helpers/avatar-ring';
 import {
   CHOICES_KEY,
   VIEW_CHOICE_BEFORE_V8,
@@ -1346,6 +1347,24 @@ describe('who has a lane of their own', () => {
       await press(card, '[data-switch="lanes"]');
       // Three of their own and the others'.
       expect([label(card), heads(card)]).toEqual(['2 Days · Lanes', 4]);
+    });
+
+    it('rings each lane head’s avatar and the menu’s, in a sheet only a card with them adopts', async () => {
+      const kept = raw();
+      const card = await mount(kept, { width: 1000 });
+      const root = card.shadowRoot!;
+      // Without lanes, the card adopts no ring for a lane's head.
+      expect(root.querySelector('.lane-label .ccp-avatar')).toBeNull();
+      expect(ringSelectors(root).filter((each) => each.includes('.lane-label'))).toEqual([]);
+      await open(card);
+      await press(card, '[data-switch="lanes"]');
+      const heads = [...root.querySelectorAll('.grid-day-named .lane-label .ccp-avatar')];
+      expect(heads.length).toBeGreaterThan(5);
+      expect(heads.every(ringed)).toBe(true);
+      await press(card, '.lanes-choice');
+      const rows = [...root.querySelectorAll('.lane-check .lane-label .ccp-avatar')];
+      expect(rows.length).toBe(6);
+      expect(rows.every(ringed)).toBe(true);
     });
 
     it('is reached and pressed from the keyboard', async () => {

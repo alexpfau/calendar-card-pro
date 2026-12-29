@@ -10,6 +10,7 @@ import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { ringed } from './helpers/avatar-ring';
 import { declarations } from './helpers/css-declarations';
 import { storedChoices } from './helpers/device-choice';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
@@ -772,6 +773,22 @@ describe('the List Switcher', () => {
     } finally {
       restore();
     }
+  });
+
+  it('rings the avatars of the lists, and none of the switcher’s, chosen or not', async () => {
+    const card = await mount();
+    const faces = () => $$(card, '.todo-sb-choice-face > .ccp-avatar');
+    const lists = () =>
+      $$(card, '.todo-surface .ccp-avatar').filter((each) => !faces().includes(each));
+    expect(faces().length).toBe(3);
+    expect(faces().filter(ringed)).toEqual([]);
+    expect(lists().length).toBeGreaterThan(0);
+    expect(lists().every(ringed)).toBe(true);
+    await choose(card, LIST.anna);
+    expect(pressed(card)).toEqual([LIST.anna]);
+    // The chosen one's own line says which is chosen: no second ring under it, none on the others.
+    expect(faces().filter(ringed)).toEqual([]);
+    expect(lists().every(ringed)).toBe(true);
   });
 
   it('draws no row for a single list', async () => {
