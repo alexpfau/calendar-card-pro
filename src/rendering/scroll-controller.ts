@@ -20,7 +20,9 @@ import * as Helpers from '../utils/helpers';
  */
 const FOCUSABLE =
   '[tabindex]:not([tabindex^="-"]), ' +
-  ':is(button, input:not([type="hidden"]), select, textarea):not(:disabled):not([tabindex^="-"])';
+  ':is(button, input:not([type="hidden"]), select, textarea)' +
+  // Grid's counts are there while they count nothing, two to a lane.
+  ':not(:disabled, [hidden], [tabindex^="-"])';
 
 /**
  * Whether anything drawn in `area` takes focus from Tab (`FOCUSABLE`). One inside an inert subtree,
