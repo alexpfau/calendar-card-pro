@@ -125,6 +125,18 @@ export interface OpenedStep {
 }
 
 /**
+ * How much of a row gave way to the way back, for one of its names to be weighed against a shorter one.
+ *
+ * @param step - How the row takes it in
+ * @returns The more, the higher
+ */
+export function givesUp({ month, alone, brief, tight, wraps }: OpenedStep): number {
+  const date = { long: 0, short: 1, bare: 2 }[month];
+  // An arrow says less than any word.
+  return date + [alone, brief, brief, tight, wraps].filter(Boolean).length;
+}
+
+/**
  * How a row this wide takes the way back in, always as a button in the line of the arrows. What
  * gives way, in turn: the date's long form, the filter's chips, which scroll and then fold, what a day
  * says beside its date, the mode button, the spacing, and last the button's words. All of it is taken

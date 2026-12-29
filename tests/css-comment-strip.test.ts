@@ -279,7 +279,8 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(375_000);
+    expect(saved).toBeLessThan(376_000);
+    // The week over a single day (backlog item 1040) moves it to 376,000.
     // The notes on the room over a date at the top of its day and on a Summary's date (backlog item 1021)
     // move it to 375,000.
     // The notes on what covers rows at rest (backlog item 1015) and on a Summary that scrolls on (1014)

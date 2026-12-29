@@ -36,6 +36,7 @@ import {
   STATE_INK,
   WASHED_INK,
 } from './styles/wash';
+import { weekRowStyles } from './styles/week-row';
 import * as Config from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -7001,6 +7002,7 @@ const PIECES: ReadonlyArray<CSSResult> = [
   laneStyles,
   gridStyles,
   monthStyles,
+  weekRowStyles,
   summaryStyles,
   nowNextStyles,
   openedDayStyles,

@@ -89,6 +89,8 @@ const UNLOCALIZED_BACK = 'Back';
 export interface WayBackForm {
   readonly alone: boolean;
   readonly brief: boolean;
+  /** Whether a month it leads to is named short. */
+  readonly short?: boolean;
 }
 
 /**
@@ -100,6 +102,7 @@ export interface WayBackForm {
  * @param form - How it is drawn
  * @param back - Home Assistant's word for it
  * @param says - What is open, read after its name where no heading says it
+ * @param drawn - The name as drawn, where that is a shorter one
  * @returns The button
  */
 export function renderWayBack(
@@ -108,6 +111,7 @@ export function renderWayBack(
   form: WayBackForm,
   back: string = UNLOCALIZED_BACK,
   says?: string,
+  drawn = name,
 ): TemplateResult {
   const label = `${back}, ${name}`;
   return html`<button
@@ -124,6 +128,6 @@ export function renderWayBack(
   >
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <path d=${mdiArrowLeft}></path></svg
-    ><span>${name}</span>
+    ><span>${drawn}</span>
   </button>`;
 }
