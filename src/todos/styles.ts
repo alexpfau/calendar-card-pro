@@ -5820,16 +5820,28 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     /* Where not even that leaves it one, beside an avatar, a priority and faces that do not give
-       way, the title takes the line under them, as it does in a narrow Grid block. The label then
+       way, the title takes the line under them, as it does in a narrow Grid block, its priority
+       before it. The label then
        wraps beside the avatar where its longest word has room there. One that leads the line gives
        it its own baseline: a word wider than the row would leave the line before it empty. */
     .todo-cell.todo-scrolls .todo-title[data-scroll-below] {
       flex-wrap: wrap;
     }
 
-    .todo-cell.todo-scrolls .todo-title[data-scroll-below] > .todo-title-text {
+    .todo-cell.todo-scrolls .todo-title[data-scroll-below]::after {
+      content: '';
       order: 1;
       flex-basis: 100%;
+    }
+
+    .todo-cell.todo-scrolls .todo-title[data-scroll-below] > .todo-priority {
+      order: 2;
+    }
+
+    .todo-cell.todo-scrolls .todo-title[data-scroll-below] > .todo-title-text {
+      order: 2;
+      /* Not of 0, which would still fit on the line the break takes whole. */
+      flex: 1 1 1px;
     }
 
     .todo-cell.todo-scrolls .todo-title[data-scroll-below] > .todo-label > .calendar-label {
