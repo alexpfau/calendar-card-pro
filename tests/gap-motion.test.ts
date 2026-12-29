@@ -310,6 +310,19 @@ describe('a day opened out of a month', () => {
     expect(root.querySelector(`.${named} .month-week`)).not.toBeNull();
   });
 
+  it('pales at the ends of what scrolls, as the month does', async () => {
+    const card = await month();
+    const area = card.root.querySelector<HTMLElement>('.content-container')!;
+    area.style.setProperty('mask-image', 'linear-gradient(#000 0 0)');
+    press(card);
+    const pale = [...copies(card)!.shadowRoot!.children].filter(
+      (each) => (each as HTMLElement).style.getPropertyValue('mask-image') !== '',
+    );
+    expect(pale.length).toBeGreaterThan(1);
+    // Held still, so that what goes by pales and its ends stay where they are.
+    expect(played.some(({ on }) => pale.includes(on))).toBe(false);
+  });
+
   it('has its copies out of the way of focus, a screen reader and the card itself', async () => {
     const card = await month();
     const weeks = card.root.querySelectorAll('.month-week').length;

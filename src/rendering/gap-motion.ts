@@ -48,6 +48,9 @@ const MONTHS = '.year-month, .columns-month, .year-dates-month';
 const NEVER_SCROLLS =
   '.month-week, .month-weekdays, .week-row, .month-days-day, .year-month, .year-dates, .year-dates-month';
 
+/** What draws the pale ends of something that scrolls. */
+const MASK = ['image', 'position', 'size', 'repeat', 'composite'].map((name) => `mask-${name}`);
+
 /** Takes off a copy's surroundings what they draw themselves: they are there for the stylesheet alone. */
 const BARE = {
   position: 'absolute',
@@ -747,9 +750,20 @@ export class GapMotion {
     if (port) {
       const pane = document.createElement('div');
       pane.style.overflow = 'hidden';
-      put(pane, port, origin);
+      let [outer, at]: [HTMLElement, Box] = [pane, port];
+      // What scrolls pales at its ends (`edge-fade.ts`), and stands still as the copies go by.
+      for (let each = parts[0].parentElement; each && each !== card; each = each.parentElement) {
+        if (!each.style.getPropertyValue(MASK[0])) continue;
+        const pale = document.createElement('div');
+        for (const name of MASK) pale.style.setProperty(name, each.style.getPropertyValue(name));
+        const box = boxOf(each);
+        put(outer, at, box);
+        pale.append(outer);
+        [outer, at] = [pale, box];
+      }
+      put(outer, at, origin);
       pane.append(mover);
-      this._root!.append(pane);
+      this._root!.append(outer);
     } else this._root!.append(mover);
 
     const shells = new Map<Element, HTMLElement>();
