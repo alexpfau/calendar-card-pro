@@ -218,7 +218,7 @@ export class SwipeController {
 
   /** What the next draw waits for, a frame at most: a month on its way apart. */
   get gapHeld(): Promise<void> | null {
-    return this._gap.held;
+    return this._gap.handedOver;
   }
 
   /** Has a month open around a day, or close, before the card draws that. */
@@ -694,10 +694,10 @@ export class SwipeController {
    * @param at - Where in the days, or null for the middle
    * @param stood - What stood before (`stands`)
    */
-  playStep(into: boolean, at: StepPlace | null, stood: Stood, gap?: Date): void {
+  playStep(into: boolean, at: StepPlace | null, stood: Stood, opens = false): void {
     this.bodyArrival = undefined;
     if (this._host.isBeingEdited()) return;
-    if (gap && this._gap.goOn(gap)) return;
+    if (opens && this._gap.goOn()) return;
     const begun = this._begin(
       stood,
       false,

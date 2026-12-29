@@ -889,6 +889,18 @@ state on the card and nowhere else.
   otherwise, so a later draw finds the step held
   where it ends (`SwipeController.atRest`), and the card draws once more when it is over. Without motion
   the day and the view are simply there, and a full-size card that opens on a day grows by itself.
+- **The gap** (`gap-motion.ts`). Out of a month, and back into it, a day opens like a gap instead: the weeks before
+  its own leave upward, those after it downward with the list under them, and its own week goes onto the numbers of the
+  week over the day, which takes its place. The step is asked for as any other (`OwedStep.askStep`) and falls back to the
+  one above where no week of the month shows. What moves is copies, one group for each way, so the browser
+  can go on moving them however long the card takes to draw: on the way in they are under way before the day is worked
+  out, on the way back the day fades meanwhile. The draw waits for the one frame that hands them over
+  (`CalendarCardPro.scheduleUpdate`), or `FRAME_WAIT` where the browser gives none. They stand in a shadow root of their
+  own inside the card, with its stylesheets, so no selector of the card's finds them and no press, focus or screen reader
+  gets to them. Only `transform` and `opacity` may change there; anything else is drawn by the page and stutters.
+  `SwipeController` owns the gap as it owns every motion of the days, one at a time: whatever begins next, a
+  page, a view, another step, another configuration or the card leaving, ends it at once with every copy. Where the card
+  never draws what it leads to, it ends by itself (`GAP_LOST`).
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on
