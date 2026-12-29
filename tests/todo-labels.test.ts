@@ -875,7 +875,7 @@ describe('the label’s styles', () => {
           property.startsWith('margin') &&
           selectors.some(
             (each) =>
-              !each.includes('.todo-grid-scrolls') &&
+              !each.includes("[data-yields~='fit']") &&
               !each.includes('[data-reads]') &&
               /(todo-grid-label|month-line-label).*\.(label-image|label-icon|calendar-label)/.test(
                 each,
@@ -883,8 +883,8 @@ describe('the label’s styles', () => {
           ),
       ),
     ).toEqual([]);
-    // Before a title that scrolls, words that can be cut hand their 4px to the box around them.
-    const scrolls = ".todo-grid-scrolls:not([data-yields~='none'])";
+    // In a marker fitted to its title, words that can be cut hand their 4px to the box around them.
+    const scrolls = ".todo-grid-marker[data-yields~='fit']";
     expect(of(`${scrolls} > .todo-grid-label > .todo-label > .calendar-label:last-child`)).toEqual([
       'margin-inline: 0',
     ]);

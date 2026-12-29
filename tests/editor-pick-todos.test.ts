@@ -478,7 +478,7 @@ describe('Pick From Preview’s to-do parts', () => {
         // the To-dos page; a pill or a marker of one to-do: its list.
         '.todo-grid-entry ⊃ span.todo-grid-title',
         '.todo-grid-entry ⊃ svg.todo-entry-glyph',
-        '.todo-grid-group ⊃ span.todo-grid-extra',
+        '.todo-grid-group ⊃ span.todo-grid-more',
         '.todo-grid-group ⊃ span.todo-grid-title',
         '.todo-grid-group ⊃ span.todo-line-ring.group',
         '.todo-grid-mark ⊃ span',

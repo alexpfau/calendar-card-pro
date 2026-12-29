@@ -167,7 +167,10 @@ export class TitleMotionController {
         !title.classList.contains('empty-day-title') &&
         measurement.distance > TITLE_SCROLL.MIN_OVERFLOW_PX &&
         mode !== 'blank' &&
-        mode !== 'measuring'
+        mode !== 'measuring' &&
+        // A to-do in Grid with no room for its title keeps it still (`todos/marker-fit.ts`): waited
+        // for, its missing animation would take the whole card off its one clock.
+        !title.parentElement?.matches("[data-yields~='none']")
       ) {
         desired.set(measurement.content, measurement);
       }

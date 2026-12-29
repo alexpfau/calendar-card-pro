@@ -255,20 +255,13 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
           .join('');
 
   /**
-   * " · +1 more" after a collapsed marker's title. Beside one that scrolls, "+1" stands ready for
-   * where that is too long (`marker-fit.ts`).
+   * " · +1 more" after a collapsed marker's title, and "+1" ready for where that is too long, which
+   * the stylesheet writes in its place (`marker-fit.ts`).
    */
-  const extraOf = (session: Session, more: number, scrolls: boolean) => {
-    const text = ` · ${h.moreText(session, more)}`;
-    return html`<span class="todo-grid-extra"
-      >${
-        scrolls
-          ? html`<span class="todo-grid-more">${text}</span
-              ><span class="todo-grid-few" dir="ltr">+${more}</span>`
-          : text
-      }</span
+  const extraOf = (session: Session, more: number) =>
+    html`<span class="todo-grid-extra" data-few=${`+${more}`}
+      ><span class="todo-grid-more">${` · ${h.moreText(session, more)}`}</span></span
     >`;
-  };
 
   /**
    * A to-do's ring and title, as a pill and a marker draw them, its list's label between them as an
@@ -318,7 +311,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         : html`<span class="todo-grid-title" dir="auto">${summary}</span>`;
     return html`<span class=${`todo-line-ring${mark}`}></span>${
         priority === undefined ? lead : html`${lead}${priorityMarks(session, priority)}`
-      }${title}${more ? extraOf(session, more, scrolls) : nothing}`;
+      }${title}${more ? extraOf(session, more) : nothing}`;
   };
 
   /**
@@ -499,7 +492,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     </div>`;
   };
 
-  /** A marker's classes; one whose title scrolls is fitted to it (`marker-fit.ts`). */
+  /** A marker's classes; one whose title scrolls says so. */
   const markerClass = (input: TodoGridInput, todo: DayTodo) =>
     input.scrolls && !todo.row.adding ? 'todo-grid-marker todo-grid-scrolls' : 'todo-grid-marker';
 
@@ -1061,9 +1054,9 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     fitDateButtons(root, buttons);
     observe(session, state, watched);
     for (const layer of layersIn(session)) layer.removeAttribute('data-stale');
-    // Drawn anew, they are measured again, and fitted then.
-    if (changed) session.host.requestUpdate();
-    else fitMarkers(layersIn(session));
+    // Drawn anew, they are measured again, and fitted then. A title that comes to stand still, or
+    // may move again, is told to the card, which moves them all on one clock.
+    if (changed || fitMarkers(layersIn(session))) session.host.requestUpdate();
   };
 
   /** Each day's marker layer the card draws now. */

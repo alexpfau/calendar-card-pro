@@ -338,11 +338,14 @@ describe('an event’s look on a to-do’s label and its Grid marker', () => {
 
   it('keeps a scrolling title a start in Grid, its label’s words cut before it', () => {
     // What gives way after them is todo-marker-fit.test.ts's.
-    const fits = ".todo-grid-scrolls:not([data-yields~='none'])";
+    const fits = ".todo-grid-marker[data-yields~='fit']";
     expect(of('.todo-grid-scrolls > .todo-grid-title')).toContain('color: inherit');
     expect(of(`${fits} > .todo-grid-title`)).toEqual([
-      'flex: 1 0 2em',
+      'flex: 1 0 clamp(2em, 40%, 4em)',
       'max-inline-size: max-content',
+    ]);
+    expect(of(".todo-grid-scrolls[data-yields~='fit'] > .todo-grid-title")).toEqual([
+      'flex-basis: 2em',
     ]);
     expect(of(`${fits} > .todo-grid-label > .todo-label`)).toEqual([
       'min-inline-size: 0',

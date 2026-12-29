@@ -7286,57 +7286,71 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       white-space: nowrap;
     }
 
-    /* It keeps room for a first letter and the cut, and grows from there to its own length, so
-       nothing beside it is cut while it has more. Its list's words are cut at their end; then the
-       marker gives up what the marks say, in marker-fit.ts's order. */
-    .todo-grid-scrolls:not([data-yields~='none']) > .todo-grid-title {
-      flex: 1 0 2em;
+    /* A marker fitted to its title (marker-fit.ts): the title keeps room for its start, and grows from
+       there to its own length, so nothing beside it is cut while it has more. One that scrolls
+       needs a first letter and the cut; one that stands still, about four letters where there is
+       room for them. Its list's words are cut at their end; then the marker gives up what the marks
+       say, in that file's order. */
+    .todo-grid-marker[data-yields~='fit'] > .todo-grid-title {
+      flex: 1 0 clamp(2em, 40%, 4em);
       max-inline-size: max-content;
     }
 
-    .todo-grid-scrolls:not([data-yields~='none']) > .todo-grid-label > .todo-label {
+    .todo-grid-scrolls[data-yields~='fit'] > .todo-grid-title {
+      flex-basis: 2em;
+    }
+
+    .todo-grid-marker[data-yields~='fit'] > .todo-grid-label > .todo-label {
       min-inline-size: 0;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
     /* The gap after its last words stands outside what cuts them, so a cut label keeps it. */
-    .todo-grid-scrolls:not([data-yields~='none'])
-      > .todo-grid-label:has(.calendar-label:last-child) {
+    .todo-grid-marker[data-yields~='fit'] > .todo-grid-label:has(.calendar-label:last-child) {
       margin-inline-end: calc(4px - 0.3em);
     }
 
-    .todo-grid-scrolls:not([data-yields~='none'])
+    .todo-grid-marker[data-yields~='fit']
       > .todo-grid-label
       > .todo-label
       > .calendar-label:last-child {
       margin-inline: 0;
     }
 
-    .todo-grid-scrolls:not([data-yields~='count']) .todo-grid-few,
-    .todo-grid-scrolls[data-yields~='count'] .todo-grid-more,
-    .todo-grid-scrolls[data-yields~='label'] > .todo-grid-label,
-    .todo-grid-scrolls[data-yields~='more'] > .todo-grid-extra,
-    .todo-grid-scrolls[data-yields~='priority'] > .todo-priority {
+    .todo-grid-marker[data-yields~='count'] .todo-grid-more,
+    .todo-grid-marker[data-yields~='label'] > .todo-grid-label,
+    .todo-grid-marker[data-yields~='more'] > .todo-grid-extra,
+    .todo-grid-marker[data-yields~='priority'] > .todo-priority {
       display: none;
     }
 
-    /* No room for a title beside the ring: as where titles end in "…", with nothing past its edge.
-       Its target reaches a pixel above and below it, which only clip leaves alone. */
-    .todo-grid-scrolls[data-yields~='none'] {
+    .todo-grid-marker[data-yields~='count'] > .todo-grid-extra::after {
+      content: attr(data-few);
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+
+    /* No room for a title beside the ring: as it is drawn unfitted, with nothing past its edge. Its
+       target reaches a pixel above and below it, which only clip leaves alone. */
+    .todo-grid-marker[data-yields~='none'] {
       overflow: hidden;
       overflow-x: clip;
       overflow-y: visible;
     }
 
-    .todo-grid-scrolls[data-yields~='none'] .event-title-scroll {
+    .todo-grid-marker[data-yields~='none'] > .todo-grid-title {
+      text-overflow: ellipsis;
+    }
+
+    .todo-grid-marker[data-yields~='none'] .event-title-scroll {
       display: inline;
       animation: none !important;
       transform: none !important;
     }
 
     /* An icon holds its place before Home Assistant has drawn it, as the marker is measured then. */
-    .todo-grid-scrolls > .todo-grid-label .label-icon {
+    .todo-grid-marker > .todo-grid-label .label-icon {
       min-inline-size: var(--mdc-icon-size);
     }
 
