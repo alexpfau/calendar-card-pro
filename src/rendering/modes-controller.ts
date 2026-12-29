@@ -851,8 +851,9 @@ export class ModesController {
    * as one, since a single lane is none.
    *
    * @param view - The layout whose lanes are drawn, Grid for an opened day
+   * @param drawn - Whether they are drawn now; while they are not, nobody is hidden with Others
    */
-  private _ownLanes(view: Types.EffectiveView): ModeMenu['ownLanes'] {
+  private _ownLanes(view: Types.EffectiveView, drawn = true): ModeMenu['ownLanes'] {
     if (this._lanesFixed) return undefined;
     const heads = this._host.lanesToChoose(view);
     if (heads.length < 3) return undefined;
@@ -880,7 +881,7 @@ export class ModesController {
         },
       }),
       least: words.twoLanesAtLeast,
-      ...(left.length > 0 && !others && { hiding: words.othersHidden }),
+      ...(drawn && left.length > 0 && !others && { hiding: words.othersHidden }),
       onList: () => {
         this._lanesListed = !this._lanesListed;
         this._switcher.redraw(() => undefined, { fade: false });
@@ -1357,6 +1358,18 @@ export class ModesController {
     return { label, on, note: this._words.widerCard.replace('{modes}', () => label) };
   }
 
+  /**
+   * Whether the choice of who has a lane is offered while the mode draws none: where the card is too
+   * narrow for everybody's, so that leaving some out can make the room the switch waits for, and
+   * wherever this device already left somebody out, so that the choice doesn't go once it fits.
+   *
+   * @param lanes - The mode's switch for lanes
+   */
+  private _choosesWhoFirst(lanes: ModeMenu['lanes']): boolean {
+    if (!lanes || lanes.on) return false;
+    return lanes.note !== undefined || this._activePicks.who !== undefined || this._lanesListed;
+  }
+
   /** Whether a mode has that switch, on screen or once it is picked. */
   private _hasLanes(mode: PickableMode): boolean {
     if (!isLaneMode(mode) || this._lanesFixed) return false;
@@ -1516,7 +1529,9 @@ export class ModesController {
     this._countHeld = count ? drawn : null;
     const lanes = this._lanes(drawn);
     const view = this._host.effectiveView();
-    const ownLanes = this._host.lanesDrawnIn(view) ? this._ownLanes(view) : undefined;
+    const inLanes = this._host.lanesDrawnIn(view);
+    const ownLanes =
+      inLanes || this._choosesWhoFirst(lanes) ? this._ownLanes(view, inLanes) : undefined;
     if (rows.length < 2 && !count) {
       if (!(lanes || ownLanes) || !this._offersLanesAlone(drawn)) return undefined;
     }
