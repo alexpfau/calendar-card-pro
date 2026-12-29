@@ -1006,6 +1006,13 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       color: var(--todo-heading-ink);
     }
 
+    /* A count with a list still loading or failed is written "12+" on a right-to-left card too, where
+       its + went to the other side. */
+    .todo-count {
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+
     .todo-count,
     .todo-count-sep,
     .todo-tag {
