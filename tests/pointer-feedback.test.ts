@@ -316,6 +316,7 @@ describe('the rewrite', () => {
       'data-title-unhyphenated',
       'data-todo-place',
       'data-under',
+      'data-unlaid',
       'data-week',
       'dir',
       'disabled',

@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 262751 a2ab98829306fcd0
+      #adopted 263004 cc1eb0af543e85f9
       #adopted 17552 71356c3598c16448
       #comment ""
       #text "\n    "
@@ -2514,7 +2514,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 262751 a2ab98829306fcd0
+      #adopted 263004 cc1eb0af543e85f9
       #adopted 17552 71356c3598c16448
       #comment ""
       #text "\n    "
@@ -4541,41 +4541,41 @@ todos: policy and lock: dom 1, activity 1
     "ResizeObserver #3 observe div.calendar-card by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 unobserve div.content-container by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 observe div.content-container by Region._watch @ src/rendering/edge-fade.ts",
-    "ResizeObserver #4 created by GridController.syncGridDisclosureSafety @ src/rendering/grid-controller.ts",
+    "ResizeObserver #4 created by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #4 observe div.grid-head by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #4 observe div.grid-allday-row by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #4 observe div.grid-container.whole-day by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #4 observe div.content-container by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #5 created by GridController.syncGridDisclosureSafety @ src/rendering/grid-controller.ts",
     "MutationObserver #0 created by GridController._watchGridDisclosureFonts @ src/rendering/grid-controller.ts",
     "MutationObserver #0 observe #shadow-root of calendar-card-pro-dev {\"childList\":true,\"characterData\":true,\"subtree\":true} by GridController._watchGridDisclosureFonts @ src/rendering/grid-controller.ts",
     "MutationObserver #0 observe calendar-card-pro-dev {\"attributes\":true,\"attributeOldValue\":true,\"attributeFilter\":[\"style\",\"class\",\"dir\",\"lang\"]} by observeTypographyAncestors @ src/utils/typography-watch.ts",
     "MutationObserver #0 observe body {\"attributes\":true,\"attributeOldValue\":true,\"attributeFilter\":[\"style\",\"class\",\"dir\",\"lang\"]} by observeTypographyAncestors @ src/utils/typography-watch.ts",
     "MutationObserver #0 observe html {\"attributes\":true,\"attributeOldValue\":true,\"attributeFilter\":[\"style\",\"class\",\"dir\",\"lang\"]} by observeTypographyAncestors @ src/utils/typography-watch.ts",
-    "ResizeObserver #4 observe div.event.grid-event.past-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #4 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
-    "ResizeObserver #5 created by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
-    "ResizeObserver #5 observe div.grid-head by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
-    "ResizeObserver #5 observe div.grid-allday-row by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
-    "ResizeObserver #5 observe div.grid-container.whole-day by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
-    "ResizeObserver #5 observe div.content-container by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #5 observe div.event.grid-event.past-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.event.grid-event.event-interactive by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe div.summary by GridController._observeBlock @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 observe span.event-title by GridController._observeBlock @ src/rendering/grid-controller.ts",
     "ResizeObserver #1 unobserve div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
@@ -4592,9 +4592,9 @@ todos: policy and lock: dom 1, activity 1
     "ResizeObserver #1 disconnect by Region.release @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 disconnect by Region.release @ src/rendering/edge-fade.ts",
     "ResizeObserver #0 disconnect by CalendarCardPro._stopWidthObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #4 disconnect by GridController.stopGridDisclosureObserver @ src/rendering/grid-controller.ts",
+    "ResizeObserver #5 disconnect by GridController.stopGridDisclosureObserver @ src/rendering/grid-controller.ts",
     "MutationObserver #0 disconnect by GridController.stopGridDisclosureObserver @ src/rendering/grid-controller.ts",
-    "ResizeObserver #5 disconnect by ScrollController.stopHeadPinObserver @ src/rendering/scroll-controller.ts"
+    "ResizeObserver #4 disconnect by ScrollController.stopHeadPinObserver @ src/rendering/scroll-controller.ts"
   ],
   "listeners": [
     "document add visibilitychange by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",

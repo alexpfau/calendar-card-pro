@@ -699,6 +699,7 @@ describe('editor: the grid block as the form shows it', () => {
       min_days_fallback: 'list',
       start_time: '07:00',
       end_time: '22:00',
+      scroll: 'auto',
       next_day_at: 'midnight',
       slot_minutes: 60,
       weekend_background_color: 'color-mix(in srgb, var(--primary-text-color) 4%, transparent)',

@@ -869,7 +869,9 @@ state on the card and nowhere else.
   drawn, so whatever draws, measures, finds or drops something agrees. An hour's size comes from the set hours: in a
   given height the card measures it (`GridRoom.fitHours`, `--calendar-card-grid-hour`), leaving room for one row of
   the band whatever is in it; without one, a negative margin takes the other hours out of what sizes the area. The first draw of
-  new days holds only events near the hours in view (`GridRoom.drawsFirst`), the rest right after it is painted. `GridPast`
+  new days holds only events near the hours in view (`GridRoom.drawsFirst`), the rest right after it is painted. A new grid's
+  hours stay out of the first layout until its dates are measured (`_sizeHours`): every event inherits what comes of that, and
+  would be styled twice. `GridPast`
   (`rendering/grid-past.ts`) counts what is out of view from the days' data, not from what is drawn, and keeps the title of an
   event that began earlier in sight, both on scroll alone, without a render. To-dos due outside the set hours stay
   counted in the band.

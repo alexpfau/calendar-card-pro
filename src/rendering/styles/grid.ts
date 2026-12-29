@@ -1066,6 +1066,11 @@ export const gridStyles: CSSResult = css`
   /* What of a day lies past the hours in view, counted at either end of them: over the events and
      both now lines, under the rows pinned above. The layer is the day's, so where the hours scroll
      each count stays at its end of what is seen of the day. */
+  /* While the dates over a new grid's hours are measured (_sizeHours). */
+  .grid-container[data-unlaid] > :is(.grid-axis, .grid-day-body) {
+    display: none;
+  }
+
   .grid-past {
     position: absolute;
     inset-block: 0;

@@ -4429,6 +4429,27 @@ class CalendarCardPro extends LitElement {
     syncTextZoom(this.renderRoot.querySelector('ha-card'));
   }
 
+  /**
+   * Says how tall an hour is and what stays over the hours, before anything on them is measured.
+   *
+   * Every event goes by both, and neither is known before the dates are laid out. So where a new grid
+   * scrolls through the whole day its hours stay out of the first layout, or the browser would style
+   * all of them for it and once more after it.
+   */
+  private _sizeHours(): void {
+    const grid = this.renderRoot.querySelector('.grid-container.whole-day');
+    const area = grid?.closest('.content-container');
+    if (!grid || !area || !this._scroll.isNew(grid)) {
+      this._gridRoom.fitHours();
+      return;
+    }
+    grid.toggleAttribute('data-unlaid', true);
+    this._gridRoom.fitHours((given) =>
+      this._scroll.syncHeadPin(given ? area.clientHeight : Number.MAX_SAFE_INTEGER),
+    );
+    grid.removeAttribute('data-unlaid');
+  }
+
   /** After every update: measures those sizes where the card can draw Grid with one. */
   private _syncFontProbe(): void {
     const { config } = this;
@@ -8534,7 +8555,7 @@ class CalendarCardPro extends LitElement {
     // Read before the passes below run: each can request another update from in here, and
     // that request belongs to the next update, not to this one.
     this._bareUpdateRequestsSeen = this._bareUpdateRequests;
-    if (calendarShown && this.effectiveView === 'grid') this._gridRoom.fitHours();
+    if (calendarShown && this.effectiveView === 'grid') this._sizeHours();
     if (this._gridRoom.addsRest) this._grid.syncGridDisclosureSafety(true, true);
     else this._grid.syncGridDisclosureSafety(gridChanged);
     this._scroll.syncHeadPin();

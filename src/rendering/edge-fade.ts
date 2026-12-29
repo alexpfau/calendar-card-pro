@@ -935,6 +935,20 @@ export function measureEdges(element: Element | null | undefined): void {
 }
 
 /**
+ * Writes the ground of what stays in place over the events area before it is scrolled, for one that is
+ * from its first picture on: everything in it inherits the color, and is styled once more where that
+ * comes after it is laid out.
+ *
+ * @param area - The events area
+ * @returns Writes it, once whoever asked has read what they need too
+ */
+export function groundFor(area: HTMLElement): () => void {
+  const card = area.closest('ha-card');
+  const color = card ? cardGround(card) : undefined;
+  return () => setSurfaceColor(area, GROUND, color);
+}
+
+/**
  * Has a region draw no fade while a pointer holds something over it that is drawn inside it, as an
  * event being moved or drawn in Grid: a mask pales everything in the region, whatever lies on top.
  *

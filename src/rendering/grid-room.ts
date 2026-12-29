@@ -32,8 +32,8 @@ const BACK_AT = 4;
 /** One row of the all-day band, and what is around it, in pixels: what the hours leave room for. */
 const BAND_ROW = 24;
 
-/** How far around the hours in view is drawn with them, in minutes. */
-const AROUND = 30;
+/** How much more than the set hours can be in view, with no all-day row over them, in minutes. */
+const BEFORE = 60;
 
 /** How much of the set hours may be past the edge before a day opens at what is in it, in minutes. */
 const TALL_BY = 120;
@@ -541,11 +541,11 @@ export class GridRoom {
     this._begun = null;
     if (!whole || days === this._drawn || this._host.showsPick()) return undefined;
     const { startMin, endMin } = whole.set;
-    const at = this._place?.minute ?? this._place?.from ?? whole.opensAt ?? startMin;
+    const span = endMin - startMin + BEFORE;
+    const at = this._place?.minute ?? (this._place?.from ?? whole.opensAt ?? startMin) - BEFORE;
     // Midnight is where they end, so what stands at the top is never later than leaves them their room.
-    const span = endMin - startMin;
-    const from = Math.max(0, Math.min(at, 24 * 60 - span) - AROUND);
-    const first = [from, from + span + 2 * AROUND] as const;
+    const from = Math.max(0, Math.min(at, 24 * 60 - span));
+    const first = [from, from + span] as const;
     if (timed.every((event) => event.startMin < first[1] && event.endMin > first[0]))
       return undefined;
     this._begun = days;
@@ -578,27 +578,36 @@ export class GridRoom {
    * hour keeps its size, so paging to a day with more in it moves no hour.
    *
    * After every update, before anything on the hours is measured, and as the area changes its size.
+   *
+   * @param between - What else is read and written then: after what this reads and before what it writes,
+   *   as everything on the hours is styled anew for either. Told whether the card's height is given.
    */
-  fitHours(): void {
+  fitHours(between?: (isGiven: boolean) => void): void {
+    const px = this._hourPx();
+    between?.(this._host.heightGiven());
     const area = this._area;
-    if (!area) return;
-    const whole = this._host.wholeDay();
-    if (!whole?.fits || !this._host.heightGiven()) {
-      area.style.removeProperty(GRID_HOUR_PROPERTY);
-      return;
-    }
-    if (this._host.held()) {
-      this._waits = true;
-      return;
-    }
-    const head = area.querySelector<HTMLElement>('.grid-head');
-    if (!head || area.clientHeight <= 0) return;
-    const { startMin, endMin } = whole.set;
-    const room = area.clientHeight - head.offsetHeight - BAND_ROW - (startMin > 0 ? LEAD_ROOM : 0);
-    const px = `${Math.max(0, (room * 60) / (endMin - startMin)).toFixed(3)}px`;
-    if (area.style.getPropertyValue(GRID_HOUR_PROPERTY) !== px) {
+    if (!area || px === null) return;
+    if (px === undefined) area.style.removeProperty(GRID_HOUR_PROPERTY);
+    else if (area.style.getPropertyValue(GRID_HOUR_PROPERTY) !== px) {
       area.style.setProperty(GRID_HOUR_PROPERTY, px);
     }
+  }
+
+  /** How tall an hour is, undefined where the card doesn't say, or null for as it is. */
+  private _hourPx(): string | null | undefined {
+    const area = this._area;
+    if (!area) return null;
+    const whole = this._host.wholeDay();
+    if (!whole?.fits || !this._host.heightGiven()) return undefined;
+    if (this._host.held()) {
+      this._waits = true;
+      return null;
+    }
+    const head = area.querySelector<HTMLElement>('.grid-head');
+    if (!head || area.clientHeight <= 0) return null;
+    const { startMin, endMin } = whole.set;
+    const room = area.clientHeight - head.offsetHeight - BAND_ROW - (startMin > 0 ? LEAD_ROOM : 0);
+    return `${Math.max(0, (room * 60) / (endMin - startMin)).toFixed(3)}px`;
   }
 
   /**
