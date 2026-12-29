@@ -44,6 +44,7 @@ interface Card extends HTMLElement {
     readonly _drawn: { readonly stands: string; readonly known: Known };
     readonly _list: {
       readonly scrolls: boolean;
+      readonly offRest: number;
       readonly _settling?: ReturnType<typeof setTimeout>;
     };
     readonly _days: { _grouped: unknown; daysAround(day: string): Known };
@@ -201,6 +202,13 @@ function inView(card: Card): Record<string, number> {
 }
 const first = (card: Card) => Object.keys(inView(card))[0];
 
+/** Lets the days come to rest, however late a timer comes: after a hand's scroll with one at the top. */
+async function rest(card: Card, after: typeof SETTLED | typeof LANDED): Promise<void> {
+  await settle(card, after);
+  const { _list: list } = card._daysRun;
+  await until(card, () => !list.scrolls && (after === SETTLED || Math.abs(list.offRest) < 1));
+}
+
 /** Puts a finger on the days, under which nothing comes to rest, or lifts it. */
 function finger(card: Card, type: 'touchstart' | 'touchend'): void {
   const box = area(card);
@@ -341,7 +349,7 @@ describe('a Summary in a height it is given', () => {
     expect(card._pages.pageRequested).toBeNull();
     const close = vi.fn();
     headingDatePicker(card).attach!(close);
-    await settle(card, LANDED);
+    await rest(card, LANDED);
     expect(card._pages.pageRequested).toBe('2026-06-18');
     expect(close).not.toHaveBeenCalled();
     // Not on a page that was asked for since.
@@ -706,7 +714,7 @@ describe('where the card goes, and who may say so', () => {
     expect(inView(card)['2026-06-17']).toBe(under);
     // It comes to rest on the day it had nearly reached.
     finger(card, 'touchend');
-    await settle(card, LANDED);
+    await rest(card, LANDED);
     expect(under % size.day).not.toBe(0);
     expect(inView(card)['2026-06-17']! % size.day).toBe(0);
   });
@@ -801,7 +809,7 @@ describe('what changes around the reader', () => {
     // The browser brings what takes focus into view, and the next day with it.
     snippet(seen[3]).focus();
     area(card).scrollTop += 2 * size.day;
-    await settle(card, SETTLED);
+    await rest(card, SETTLED);
     expect(inView(card)[seen[3]]).toBeDefined();
     expect(stops()).toEqual(seen);
     snippet(seen[3]).blur();
@@ -833,10 +841,10 @@ describe('what changes around the reader', () => {
       const snippet = (date: string) =>
         root(card).querySelector<HTMLElement>(`[data-day="${date}"] .summary-snippet`)!;
       snippet(seen[2]).focus();
-      await settle(card, SETTLED);
+      await rest(card, SETTLED);
       scrolls(card);
       area(card).scrollTop += 2 * size.day;
-      await settle(card, SETTLED);
+      await rest(card, SETTLED);
       const now = stops();
       expect(now[0]).toBe(seen[2]);
       expect(now).toEqual(Object.keys(inView(card)));
@@ -844,7 +852,7 @@ describe('what changes around the reader', () => {
       // Tab goes on through those, and its own scrolling adds none, so that it gets past them.
       snippet(now[3]).focus();
       area(card).scrollTop += 2 * size.day;
-      await settle(card, SETTLED);
+      await rest(card, SETTLED);
       expect(stops()).toEqual(now);
     },
   );
@@ -859,7 +867,7 @@ describe('what changes around the reader', () => {
     const before = open();
     finger(card, 'touchstart');
     area(card).scrollTop += Math.floor(size.day * 0.4);
-    await settle(card, SETTLED);
+    await rest(card, SETTLED);
     expect(first(card)).toBe(before[0]);
     expect(open()).toEqual(Object.keys(inView(card)));
     expect(open()).toHaveLength(before.length + 1);
