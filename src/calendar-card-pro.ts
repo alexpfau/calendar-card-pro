@@ -2517,7 +2517,16 @@ class CalendarCardPro extends LitElement {
         this._endless?.toStart();
       },
       slidePage: (turn) => this._pages.slidePage(turn),
+      slideIn: (way) => this._pages.slideIn(way),
       stepRead: () => this._reading.stepped(),
+      arrival: () => this._swipe.swipeArrival,
+      scrollsDown: () => {
+        if (this.effectiveView === 'month') return this._month.scrollsDown;
+        if (this._daysRun?.runs) return true;
+        const isAcross = this._listColumns?.beside || this._lanes.lanesDrawn.length > 0;
+        return !isAcross && this._steps.scrolls;
+      },
+      takePut: () => this._daysRun?.takePut() ?? 0,
       columnsRun: () => this._endless?.runs === true,
       daysRunOn: () => this._daysRun?.runs === true,
       daysStoodOver: (day) => this._daysRun?.stoodOver(day) === true,
@@ -2634,8 +2643,8 @@ class CalendarCardPro extends LitElement {
       columnListConfig: () => this._modes.columnListConfig,
       listColumnsPins: () => this._listColumns?.pins,
       listColumnsScroll: () => this._listColumns?.scrolls === true,
-      turnColumns: (direction) =>
-        this._endless?.turnColumns(direction) === true || this._steps.turn(direction),
+      turnColumns: (direction, slides) =>
+        this._endless?.turnColumns(direction, slides) === true || this._steps.turn(direction),
       turnWholePage: (direction) => this._pages.turnWholePage(direction),
       laneCalendars: (lane) => this._lanes.laneCalendars(lane),
       lanesDrawnIn: (view) => this._layoutView === view && lanesOn(this._layoutConfig, view),
@@ -2761,8 +2770,10 @@ class CalendarCardPro extends LitElement {
         if (this._year.yearShown) return this._year.turnYear(direction, false);
         const before = this._pages.pageRequested;
         this._pages.sayDates();
-        this._pages.turnPage(direction);
-        return this._pages.pageRequested !== before;
+        this._daysRun?.takePut();
+        this._pages.turnPage(direction, false);
+        // Days that scroll on turn without the page being another.
+        return this._pages.pageRequested !== before || !!this._daysRun?.takePut();
       },
       syncTitleScroll: () => this._syncTitleScroll(),
       titleMotion: () => this._titleMotion,

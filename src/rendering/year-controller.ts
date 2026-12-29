@@ -8,6 +8,7 @@ import type { TemplateResult } from 'lit';
 
 import type * as Activation from './activation';
 import * as Render from './render';
+import type { Arrival } from './swipe-controller';
 import type * as Toolbar from './toolbar';
 import * as Config from '../config/config';
 import type * as Types from '../config/types';
@@ -68,7 +69,7 @@ export interface YearControllerHost {
   panelsDark(): boolean;
   requestUpdate(): void;
   safeHass(): Types.Hass | null;
-  setSwipeArrival(value: { page: string | null; from: -1 | 1; step?: true } | null): void;
+  setSwipeArrival(value: Arrival | null): void;
   shadowRoot(): ShadowRoot | null;
   showEveryCalendar(): void;
   showsTodos(): boolean;
@@ -336,7 +337,7 @@ export class YearController {
       onPrevious: () => this.turnYear(-1),
       onHome: (keyboard) => {
         if (this._host.isBeingEdited()) return;
-        this._slide(() => this._view?.showDay(new Date()));
+        this._slide(() => this._view?.showDay(new Date(), true));
         if (keyboard) this._view?.focusToday();
       },
       onNext: () => this.turnYear(1),
@@ -445,12 +446,14 @@ export class YearController {
     if (by) this._arrive(by);
   }
 
-  /** Has the year asked for slide in from the side it comes from, as a page does. */
+  /** Has the year asked for slide in from the side it comes from, as a page does: a list from below or above. */
   private _arrive(by: number): void {
+    const down = this.yearDrawsDates;
     this._host.setSwipeArrival({
       page: this._host.pageRequested(),
-      from: by > 0 !== this._host.cardRightToLeft() ? 1 : -1,
+      from: by > 0 !== (!down && this._host.cardRightToLeft()) ? 1 : -1,
       step: true,
+      down,
     });
   }
 

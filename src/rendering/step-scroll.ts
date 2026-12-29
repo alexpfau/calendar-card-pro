@@ -217,6 +217,24 @@ export class StepScroll {
     return true;
   }
 
+  /** Whether the list is on its way somewhere. */
+  get slides(): boolean {
+    return this._glides !== null;
+  }
+
+  /**
+   * Has the list slide to where it was just put.
+   *
+   * @param area - What scrolls
+   * @param from - How far down it was before
+   */
+  slideFrom(area: HTMLElement, from: number): void {
+    const to = area.scrollTop;
+    if (Math.abs(to - from) < 1) return;
+    area.scrollTop = from;
+    this._go(area, this._measure(area), to, LANDING.slide);
+  }
+
   private _stop(): void {
     this._halt();
     this._landing.stop();

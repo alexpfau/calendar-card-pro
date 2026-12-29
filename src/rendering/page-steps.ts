@@ -86,6 +86,11 @@ export class PageSteps {
     return this._host.renderRoot().querySelector<HTMLElement>('.content-container');
   }
 
+  /** Whether the page is scrolled through by the arrows, so that what follows it lies under it. */
+  get scrolls(): boolean {
+    return this._isBound;
+  }
+
   /** The days a press brought into view, for what is said of the page; none where it shows them all. */
   get said(): Paging.PageRange | null {
     return this._said?.page === this._host.pageRequested() ? this._said.days : null;

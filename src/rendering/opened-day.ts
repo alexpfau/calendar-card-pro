@@ -26,7 +26,7 @@ import * as MonthRender from './month';
 import type { MonthController } from './month-controller';
 import { OwedStep, type OwedStepHost } from './owed-step';
 import type { PagesController } from './pages-controller';
-import type { StepPlace } from './swipe-controller';
+import type { Arrival, StepPlace } from './swipe-controller';
 import * as Toolbar from './toolbar';
 import {
   type Opened,
@@ -136,7 +136,7 @@ export interface OpenedDayHost extends OwedStepHost {
   /** The card's shadow root, from its first time on the page on. */
   renderRoot(): HTMLElement | DocumentFragment | undefined;
   requestUpdate(): void;
-  setSwipeArrival(value: { page: string | null; from: -1 | 1; step?: true } | null): void;
+  setSwipeArrival(value: Arrival | null): void;
   shownEvents(): Types.CalendarEventData[];
   /** Whether a Summary that scrolls on is behind the day, and whether it had a day wholly in view. */
   daysRunOn(): boolean;

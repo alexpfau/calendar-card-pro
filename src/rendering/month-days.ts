@@ -569,6 +569,9 @@ export class MonthDays {
     this._isUnheard ||= !isAt(this._place?.at) && !isAt(this._put);
   }
 
+  /** Set while it goes there at once, as the days come in sideways after a swipe. */
+  atOnce = false;
+
   /**
    * Scrolls to a day drawn, which is read on the way there as by a hand.
    *
@@ -586,7 +589,7 @@ export class MonthDays {
     this._slides = { day, within };
     this._slid = true;
     this._aim = null;
-    const behavior = prefersReducedMotion() ? 'instant' : 'smooth';
+    const behavior = this.atOnce || prefersReducedMotion() ? 'instant' : 'smooth';
     box.scrollTo?.({ top: tops[index] + within, behavior });
     this._settle();
     return true;

@@ -457,9 +457,10 @@ export class YearView {
    * Shows the year that holds a day.
    *
    * @param day - Any moment of it
+   * @param slides - Whether a list of dates is scrolled to it within its year, as after a press
    * @returns How many years on that is, or 0 where a track is scrolled to it
    */
-  showDay(day: Date): number {
+  showDay(day: Date, slides = false): number {
     this._picked = undefined;
     this._forgetTurns();
     if (this._tracked) {
@@ -468,7 +469,7 @@ export class YearView {
       return 0;
     }
     const by = this._yearsTo(day) - this._turned;
-    this._go(this._turned + by, day);
+    this._go(this._turned + by, day, slides && by === 0);
     return by;
   }
 
@@ -498,7 +499,7 @@ export class YearView {
    * @returns As {@link showDay}
    */
   pickDay(day: Date): number {
-    const by = this.showDay(day);
+    const by = this.showDay(day, true);
     const isToday = getLocalDateKey(day) === getLocalDateKey(new Date());
     this._picked = isToday ? undefined : day;
     return by;
@@ -531,11 +532,11 @@ export class YearView {
     return this._focus.name(first);
   }
 
-  private _go(turned: number, day?: Date): void {
+  private _go(turned: number, day?: Date, slides = false): void {
     this._isTurned = false;
     if (turned !== this._turned) this._dates.fold();
     this._turned = turned;
-    this._dates.show(day ?? this.day);
+    this._dates.show(day ?? this.day, true, slides);
     const isToday = day !== undefined && getLocalDateKey(day) === getLocalDateKey(new Date());
     this._reading.bring(isToday ? undefined : day);
     this._sideways.bring(day ?? this.day);
