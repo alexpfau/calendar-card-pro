@@ -64,6 +64,8 @@ export interface ReadingPlaceHost {
   columnFirst(item: Element | null): boolean;
   /** Whether days that scroll on by themselves are drawn, beside each other or one under another. */
   columnsRun(): boolean;
+  /** Whether Grid's days slide. */
+  gridSlides(): boolean;
   /**
    * The row that stands first there, null where that is the page's own first, and undefined where the
    * days don't stand side by side. A page may be drawn from a later day on, with nothing scrolled.
@@ -588,8 +590,8 @@ export class ReadingPlace {
 
   /**
    * Scrolls the events area, the only thing here that does. Days that scroll on by themselves have a place
-   * of their own, which nothing writes but they (`list-run.ts`, `days-run.ts`): what is written over it
-   * would read as a hand's.
+   * of their own, which nothing writes but they (`list-run.ts`, `days-run.ts`, `grid-run.ts`): what is
+   * written over it would read as a hand's.
    *
    * @param area - The area
    * @param top - How far down, or null for as it is
@@ -597,7 +599,8 @@ export class ReadingPlace {
    */
   private _put(area: Element, top: number | null, across: number | null = null): void {
     if (top !== null && !this._host.daysRunOn()) area.scrollTop = top;
-    if (across !== null && !this._host.columnsRun()) area.scrollLeft = across;
+    if (across === null || this._host.columnsRun() || this._host.gridSlides()) return;
+    area.scrollLeft = across;
   }
 
   /** Takes back what the view before had scrolled, but for the hours, which Grid has placed by now. */

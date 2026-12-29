@@ -16803,6 +16803,8 @@ class CalendarCardPro extends LitElement {
     )) {
       if (placed?.contains(element)) continue;
       if (element.scrollTop !== 0) element.scrollTop = 0;
+      // Days that slide go back to their first by themselves.
+      if (this._gridRun.slides && element.matches('.content-container')) continue;
       if (element.scrollLeft !== 0) element.scrollLeft = 0;
     }
     this._viewHost.gridPinned();

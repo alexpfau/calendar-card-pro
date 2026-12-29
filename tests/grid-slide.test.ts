@@ -155,6 +155,28 @@ describe('where the days rest', () => {
     expect(card.card._pages.pageShown).toBeNull();
   });
 
+  it('is not the start of all days, where something puts them there under a finger', async () => {
+    const card = await slid();
+    touch(card.area(), 'touchstart');
+    card.area().scrollLeft += 100;
+    await card.settle(40);
+    card.area().scrollLeft = 0;
+    await card.settle(40);
+    touch(card.area(), 'touchend');
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(1));
+  });
+
+  it('is not where the days stood before a change of what is around them', async () => {
+    const card = await slid();
+    card.card._reading.hold();
+    await drag(card, 100);
+    card.card._reading._given = null;
+    card.card._reading._put(card.area(), null, 0);
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(1));
+  });
+
   it('is not left while the finger is still on them', async () => {
     const card = await slid();
     await drag(card, 130, false);
@@ -190,10 +212,13 @@ describe('where the days rest', () => {
 
   it('is where the week starts, by ‹ and › on a card that opens on it', async () => {
     const week = { start_date: 'start_of_week', first_day_of_week: 'monday', days_to_show: 7 };
-    const card = await slid({
-      ...week,
-      time_grid: { mode: 'days', days: { min_days_to_show: 7, min_days_fallback: 'cramp' } },
-    });
+    const card = await slid(
+      {
+        ...week,
+        time_grid: { mode: 'days', days: { min_days_to_show: 7, min_days_fallback: 'cramp' } },
+      },
+      [],
+    );
     const first = () => card.card._pages.pageShown;
     const step = 300 / 7;
     await drag(card, 3 * step);
@@ -201,11 +226,11 @@ describe('where the days rest', () => {
     card.card._pages.turnPage(1);
     await card.settle(DONE);
     expect(first()).toBe('2026-06-22');
-    card.card._pages.turnPage(1);
-    await card.settle(DONE);
-    expect(first()).toBe('2026-06-29');
     await drag(card, 2 * step);
     card.card._pages.turnPage(-1);
+    await card.settle(DONE);
+    expect(first()).toBe('2026-06-22');
+    card.card._pages.turnPage(1);
     await card.settle(DONE);
     expect(first()).toBe('2026-06-29');
   });

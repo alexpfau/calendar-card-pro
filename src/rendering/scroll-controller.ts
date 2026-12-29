@@ -496,7 +496,7 @@ export class ScrollController {
    */
   bringAcross(element: HTMLElement): void {
     const area = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
-    if (!area || element === area || !area.contains(element)) return;
+    if (!area || element === area || !area.contains(element) || this._host.gridSlides()) return;
     const scale = drawnScale(area);
     const item = element.getBoundingClientRect();
     const { direction, scrollPaddingLeft, scrollPaddingRight } = getComputedStyle(area);

@@ -17,6 +17,9 @@ import { watchFingers } from '../utils/fingers';
 /** How far off a place, in pixels, still counts as on it: a browser may hold a scroll to its own. */
 const NEAR = 1.5;
 
+/** How many days on at once is no hand's doing, on a card too busy to hear all of a fling either. */
+const JUMP = 200;
+
 /**
  * How far along the track a day is: in whole pixels, as browsers hold a scroll to theirs in different ways.
  *
@@ -44,6 +47,8 @@ export class GridTrack {
   private _oneWay: OneWay | null = null;
   /** How wide a day is, with the room before it. */
   private _step = 0;
+  /** Where the days were last seen. */
+  private _last = 0;
   /** The day the track was put on, or is on its way to. */
   private _goal = 0;
   /** Ends the card's own way there, while there is one. */
@@ -135,7 +140,7 @@ export class GridTrack {
    */
   put(day: number): void {
     this._stop();
-    this._goal = day;
+    this._goal = this._last = day;
     if (this._area && this._step > 0) this._area.scrollLeft = placeOn(day, this._step);
   }
 
@@ -158,6 +163,8 @@ export class GridTrack {
     this._hand = false;
     const there = (): void => {
       this._ends = null;
+      this._scrolls = this._touched;
+      this._last = day;
       this._host.moved(day, true);
     };
     if (Math.abs(this._at - placeOn(day, this._step)) < 1) {
@@ -215,7 +222,8 @@ export class GridTrack {
   }
 
   private readonly _scrolled = (ev: Event): void => {
-    if (ev.target !== this._area || this._step === 0) return;
+    const area = this._area;
+    if (!area || ev.target !== area || this._step === 0) return;
     this._oneWay?.scrolled();
     if (this._ends) {
       this._host.moved(this.at, false);
@@ -223,6 +231,12 @@ export class GridTrack {
     }
     if (!this._hand && Math.abs(this._at - placeOn(this._goal, this._step)) <= NEAR) return;
     if (this.keep()) return;
+    // Something put the area at its start, years away.
+    if (Math.abs(this.at - this._last) > JUMP) {
+      area.scrollLeft = placeOn(this._last, this._step);
+      return;
+    }
+    this._last = this.at;
     this._hand = true;
     this._host.moved(this.at, false);
     this._landing.scrolled();
