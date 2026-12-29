@@ -4,7 +4,7 @@
  * single day goes along where it turns (`week-slide.ts`).
  */
 
-import { GapMotion } from './gap-motion';
+import { type GapAt, GapMotion } from './gap-motion';
 import type { WeekSlide } from './week-slide';
 import * as Constants from '../config/constants';
 import * as ScrollEdge from '../interaction/scroll-edge';
@@ -192,6 +192,8 @@ export interface SwipeHost {
   pageShown(): string | null;
   renderRoot(): HTMLElement | DocumentFragment;
   scrollsSideways(): boolean;
+  /** The name of a month in the year drawn. */
+  yearNameOf(first: Date): HTMLElement | undefined;
   /** Turns to the next page or the one before; whether it turned. */
   turnPage(direction: -1 | 1): boolean;
   /** The week over a single day, which turns with it. */
@@ -229,7 +231,10 @@ export class SwipeController {
   /** The motion last started on the content container, and the week over it: a spring-back or an arrival. */
   swipeMotion: Motion | null = null;
 
-  private readonly _gap = new GapMotion({ renderRoot: () => this._host.renderRoot() });
+  private readonly _gap = new GapMotion({
+    renderRoot: () => this._host.renderRoot(),
+    yearNameOf: (first) => this._host.yearNameOf(first),
+  });
 
   /** What the next draw waits for, a frame at most: a month on its way apart. */
   get gapHeld(): Promise<void> | null {
@@ -237,12 +242,12 @@ export class SwipeController {
   }
 
   /** Has a month open around a day, or close, before the card draws that. */
-  startGap(into: boolean, day: Date): boolean {
+  startGap(into: boolean, at: GapAt): boolean {
     if (this._host.isBeingEdited()) return false;
     this.swipeArrival = null;
     this.bodyArrival = undefined;
     this.swipeMotion?.cancel();
-    if (!this._gap.start(into, day)) return false;
+    if (!this._gap.start(into, at)) return false;
     const gap = this._gap;
     this.swipeMotion = {
       get playState() {
@@ -257,6 +262,11 @@ export class SwipeController {
 
   endGap(): void {
     this._gap.end();
+  }
+
+  /** Lets go of the year kept for the way back out of a month. */
+  forgetGap(): void {
+    this._gap.forget();
   }
 
   /** The step into what was opened or out of it while it plays (`playStep`). */

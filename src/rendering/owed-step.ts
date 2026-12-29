@@ -3,13 +3,14 @@
  * asks for it to the draw that plays it (`SwipeController.playStep`).
  */
 
+import type { GapAt } from './gap-motion';
 import type { StepPlace, Stood } from './swipe-controller';
 
 /** What a step owed asks of the card. */
 export interface OwedStepHost {
   playStep(into: boolean, at: StepPlace | null, stood: Stood, opens?: boolean): void;
-  /** Has a month open around a day, or close, before the card draws that (`GapMotion`). */
-  startGap(into: boolean, day: Date): boolean;
+  /** Has the view open around something, or close, before the card draws that (`GapMotion`). */
+  startGap(into: boolean, at: GapAt): boolean;
   endGap(): void;
   /** What the step may leave standing, as it stands now (`SwipeController.standsNow`). */
   standsNow(): Stood;
@@ -37,9 +38,9 @@ export class OwedStep {
    *
    * @param into - Whether it is one deeper into the card
    * @param at - Where it grows from, or null for the middle
-   * @param gap - The day a month opens or closes around, or undefined over any other view
+   * @param gap - What the view opens or closes around, or undefined where it is no gap
    */
-  askStep(into: boolean, at: StepPlace | null, gap?: Date): void {
+  askStep(into: boolean, at: StepPlace | null, gap?: GapAt): void {
     const stood = this._host.standsNow();
     const opens = gap !== undefined && this._host.startGap(into, gap);
     this._step = { into, at, stood, opens };

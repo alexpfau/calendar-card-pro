@@ -18,6 +18,7 @@ import { TemplateResult, html, nothing } from 'lit';
 
 import * as Activation from './activation';
 import { FILL_CARD } from './card-size';
+import type { GapAt } from './gap-motion';
 import * as GridRender from './grid';
 import type { GridRoom } from './grid-room';
 import * as Leaves from './leaves';
@@ -371,7 +372,7 @@ export class OpenedDayController {
     const again = this._cameFrom?.day === key ? this._cameFrom.at : null;
     const at = from ? this._host.stepPlace(from) : again;
     this._cameFrom = { day: key, at };
-    this._step.askStep(true, at, this._host.layoutView() === 'month' ? day : undefined);
+    this._step.askStep(true, at, this._gapAt(day));
     if (this._host.layoutView() === 'year') this._host.yearOpensDay(from);
     this._onScreen = false;
     this._broughtTo = null;
@@ -429,7 +430,7 @@ export class OpenedDayController {
   private _leave(keyboard: boolean): boolean {
     const day = this._close();
     if (!day) return false;
-    this._step.askStep(false, null, this._host.layoutView() === 'month' ? day : undefined);
+    this._step.askStep(false, null, this._gapAt(day));
     this.revealDay(day, keyboard);
     this._returned = { page: this._pages.pageRequested, view: this._host.layoutName() };
     this._pages.sayDates();
@@ -455,6 +456,11 @@ export class OpenedDayController {
   /** Closes the day with the month it was opened in, which the browser went back past. */
   closeDay(): void {
     this._close();
+  }
+
+  /** Out of a month a day opens like a gap (`GapMotion`). */
+  private _gapAt(date: Date): GapAt | undefined {
+    return this._host.layoutView() === 'month' ? { kind: 'week', date } : undefined;
   }
 
   /** Lets go of the day drawn. */
