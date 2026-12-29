@@ -44,6 +44,7 @@ interface Card extends HTMLElement {
     readonly _drawn: { readonly stands: string; readonly known: Known };
     readonly _list: {
       readonly scrolls: boolean;
+      readonly offRest: number;
       readonly _settling?: ReturnType<typeof setTimeout>;
     };
     readonly _days: { _grouped: unknown; daysAround(day: string): Known };
@@ -141,6 +142,12 @@ async function settle(card: Card, ms = 0): Promise<void> {
   await settle(card);
 }
 
+/** Waits for something the card comes to by itself, however long this machine takes over it. */
+async function until(card: Card, isSo: () => boolean): Promise<void> {
+  const end = performance.now() + 10_000;
+  while (!isSo() && performance.now() < end) await settle(card, 5);
+}
+
 /** Lines of a card's own over the test's. */
 type More = { readonly agenda?: object } & Readonly<Record<string, unknown>>;
 
@@ -194,6 +201,13 @@ function inView(card: Card): Record<string, number> {
   );
 }
 const first = (card: Card) => Object.keys(inView(card))[0];
+
+/** Lets the days come to rest, however late a timer comes: after a hand's scroll with one at the top. */
+async function rest(card: Card, after: typeof SETTLED | typeof LANDED): Promise<void> {
+  await settle(card, after);
+  const { _list: list } = card._daysRun;
+  await until(card, () => !list.scrolls && (after === SETTLED || Math.abs(list.offRest) < 1));
+}
 
 /** Puts a finger on the days, under which nothing comes to rest, or lifts it. */
 function finger(card: Card, type: 'touchstart' | 'touchend'): void {
@@ -335,7 +349,7 @@ describe('a Summary in a height it is given', () => {
     expect(card._pages.pageRequested).toBeNull();
     const close = vi.fn();
     headingDatePicker(card).attach!(close);
-    await settle(card, LANDED);
+    await rest(card, LANDED);
     expect(card._pages.pageRequested).toBe('2026-06-18');
     expect(close).not.toHaveBeenCalled();
     // Not on a page that was asked for since.
@@ -700,7 +714,7 @@ describe('where the card goes, and who may say so', () => {
     expect(inView(card)['2026-06-17']).toBe(under);
     // It comes to rest on the day it had nearly reached.
     finger(card, 'touchend');
-    await settle(card, LANDED);
+    await rest(card, LANDED);
     expect(under % size.day).not.toBe(0);
     expect(inView(card)['2026-06-17']! % size.day).toBe(0);
   });
@@ -795,7 +809,7 @@ describe('what changes around the reader', () => {
     // The browser brings what takes focus into view, and the next day with it.
     snippet(seen[3]).focus();
     area(card).scrollTop += 2 * size.day;
-    await settle(card, SETTLED);
+    await rest(card, SETTLED);
     expect(inView(card)[seen[3]]).toBeDefined();
     expect(stops()).toEqual(seen);
     snippet(seen[3]).blur();
@@ -827,10 +841,10 @@ describe('what changes around the reader', () => {
       const snippet = (date: string) =>
         root(card).querySelector<HTMLElement>(`[data-day="${date}"] .summary-snippet`)!;
       snippet(seen[2]).focus();
-      await settle(card, SETTLED);
+      await rest(card, SETTLED);
       scrolls(card);
       area(card).scrollTop += 2 * size.day;
-      await settle(card, SETTLED);
+      await rest(card, SETTLED);
       const now = stops();
       expect(now[0]).toBe(seen[2]);
       expect(now).toEqual(Object.keys(inView(card)));
@@ -838,7 +852,7 @@ describe('what changes around the reader', () => {
       // Tab goes on through those, and its own scrolling adds none, so that it gets past them.
       snippet(now[3]).focus();
       area(card).scrollTop += 2 * size.day;
-      await settle(card, SETTLED);
+      await rest(card, SETTLED);
       expect(stops()).toEqual(now);
     },
   );
@@ -853,7 +867,7 @@ describe('what changes around the reader', () => {
     const before = open();
     finger(card, 'touchstart');
     area(card).scrollTop += Math.floor(size.day * 0.4);
-    await settle(card, SETTLED);
+    await rest(card, SETTLED);
     expect(first(card)).toBe(before[0]);
     expect(open()).toEqual(Object.keys(inView(card)));
     expect(open()).toHaveLength(before.length + 1);
@@ -929,22 +943,30 @@ describe('what changes around the reader', () => {
 
   it('has a screen reader read the rule over the day it opened on only while it is in view', async () => {
     vi.setSystemTime(new Date(2026, 6, 1, 6, 0));
-    const card = await mount();
-    await settle(card, 50);
-    const rule = () => root(card).querySelector('.month-separator')!;
-    const isRead = () => rule().getAttribute('aria-hidden') === null;
+    const card = await mount({}, undefined, false);
+    // The days before are asked for as somebody comes, which the card hears once it has days.
+    await until(card, () => parts(card).length > 0);
+    await come(card);
+    // Outside the days, which is this one alone: August's stands in its day.
+    const rule = () => root(card).querySelector('.days-run > .month-separator');
+    const isRead = () => rule()?.getAttribute('aria-hidden') === null;
+    await until(card, () => rule() !== null);
     // Over the day at the top.
     expect(isRead()).toBe(false);
-    await scroll(card, -80);
-    expect(isRead()).toBe(true);
+    /** Scrolls until that is another, which it is only once the days have come to rest. */
+    const turns = async (by: number) => {
+      const was = isRead();
+      await scroll(card, by, false);
+      await until(card, () => isRead() !== was);
+      return isRead();
+    };
+    expect(await turns(-80)).toBe(true);
     // As far up as the area is tall, and more: under the last day in view.
-    await scroll(card, -size.area - size.day);
+    expect(await turns(-size.area - size.day)).toBe(false);
     expect(Object.keys(inView(card))).not.toContain('2026-07-01');
-    expect(isRead()).toBe(false);
-    await scroll(card, 200 + size.day);
-    expect(isRead()).toBe(true);
-    await scroll(card, 600);
-    expect(isRead()).toBe(false);
+    expect(await turns(200 + size.day)).toBe(true);
+    expect(await turns(600)).toBe(false);
+    expect(rule()).not.toBeNull();
   });
 
   it('names the same month of another year where nothing lies between', async () => {
