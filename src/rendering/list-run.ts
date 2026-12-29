@@ -92,6 +92,9 @@ interface Column {
 /** The room the note at an end takes with the last days, in pixels. */
 const NOTE = 44;
 
+/** How many of the columns seen are remembered, about a hundred turns of three. */
+const SEEN = 300;
+
 export class ListRun {
   private readonly _days: ListDays;
   private readonly _track: MonthTrack;
@@ -111,6 +114,11 @@ export class ListRun {
   private _columns = new Map<number, Column>();
   private _low = 0;
   private _high = -1;
+  /**
+   * Where the columns a reader has seen began, by the row the next one began with, the one seen last at the
+   * end: once their days were let go of, a reader who turns back finds them cut as they were.
+   */
+  private readonly _seen = new Map<string, RowPlace>();
   /** Whether every day known on a side is in a column, or fills none by itself. */
   private _done = { low: false, high: false };
 
@@ -366,6 +374,7 @@ export class ListRun {
     if (was?.width !== size.width) {
       this._heights.clear();
       this._leads.clear();
+      this._seen.clear();
     }
     if (was) {
       if (place) this._fillFrom(this._near, place);
@@ -647,7 +656,8 @@ export class ListRun {
       const at = below
         ? { day: this._at.get(below.key)!, row: below.from }
         : (this._spotOf(pin.place) ?? { day: days.length, row: 0 });
-      const column = Flow.fillBackward(flow, at, this._inner);
+      const column =
+        (below && this._cutAsSeen(flow, below, at)) ?? Flow.fillBackward(flow, at, this._inner);
       this._done.low = !column.full;
       // What isn't full yet may still move, so it is drawn once it is, or where nothing more comes.
       if (column.parts.length === 0 || (!column.full && before.edge === 'more')) break;
@@ -655,6 +665,29 @@ export class ListRun {
       take(this._low, column);
       if (!column.full) break;
     }
+  }
+
+  /** The column a reader saw before one, or undefined where its days no longer fill it right up to that one. */
+  private _cutAsSeen(
+    flow: Flow.Flow,
+    below: Column['parts'][number],
+    at: Flow.Spot,
+  ): Flow.FilledColumn | undefined {
+    const place = this._seen.get(cutKey(below));
+    const from = place && this._spotOf(place);
+    const column = from && Flow.fillForward(flow, from, this._inner);
+    return column?.next.day === at.day && column.next.row === at.row ? column : undefined;
+  }
+
+  /** Keeps where a column in view began. */
+  private _keepCut(number: number): void {
+    const next = this._columns.get(number + 1)?.parts[0];
+    const place = this.placeAt(number);
+    if (!next || !place) return;
+    const key = cutKey(next);
+    this._seen.delete(key);
+    this._seen.set(key, place);
+    if (this._seen.size > SEEN) this._seen.delete(this._seen.keys().next().value!);
   }
 
   /** The note at one end of the days known, once they are all in columns. */
@@ -874,6 +907,7 @@ export class ListRun {
     for (const number of this._numbers(this._from ?? 0, this._until)) {
       const column = this._columns.get(number);
       if (column) column.stood = true;
+      if (number >= this._top && number < this._top + this._size.inView) this._keepCut(number);
     }
     // Laid anew they are scrolled to once drawn there, with as far to go as that takes.
     if (!this._track.grasped) {
@@ -1167,6 +1201,9 @@ export class ListRun {
  * from how many on what is there is let go of.
  */
 const AHEAD = { onward: 2, behind: 1, kept: 3 } as const;
+
+/** A column by the row it begins with. */
+const cutKey = ({ key, from }: Column['parts'][number]): string => `${key} ${from}`;
 
 const drawnRows = new WeakMap<Types.EventsByDay, string>();
 
