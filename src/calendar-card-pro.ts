@@ -2440,7 +2440,9 @@ class CalendarCardPro extends LitElement {
       yearSize: () => this._year.yearSize,
       yearLoadsDates: () => this._year.yearLoadsDates,
       yearFromMonth: (first) => this._year.yearFromMonth(first),
-      playStep: (into, at, stood) => this._swipe.playStep(into, at, stood),
+      playStep: (into, at, stood, opens) => this._swipe.playStep(into, at, stood, opens),
+      startGap: (into, day) => this._swipe.startGap(into, day),
+      endGap: () => this._swipe.endGap(),
       drawAhead: () => this._drawAhead(),
       pageAhead: () => this._pageAhead,
       stepPlace: (element) => this._swipe.stepPlace(element),
@@ -6188,6 +6190,8 @@ class CalendarCardPro extends LitElement {
    * @returns What Lit waits for before the update, if anything
    */
   protected override scheduleUpdate(): void | Promise<unknown> {
+    const parting = this._swipe.gapHeld;
+    if (parting) return parting.then(() => this.scheduleUpdate());
     if (this.hasUpdated && this._drawsWithoutEnd()) return this._drawInNextFrame();
     if (this.hasUpdated || !this.isConnected) return super.scheduleUpdate();
     this._askLanguage();

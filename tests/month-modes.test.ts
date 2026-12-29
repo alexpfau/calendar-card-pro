@@ -1175,13 +1175,17 @@ describe('the Day List beside the weeks', () => {
     };
     scroll(card, 2530);
     const was = list(card);
+    // The month parts and closes around the day, which its next draw waits a frame for.
+    const frame = () => vi.advanceTimersByTimeAsync(50);
     opened._day.openDay(new Date('2026-11-20T12:00:00Z'));
+    await frame();
     await settle(card);
     expect(find(card, '.month-days')).toBeNull();
     // The list taken away is scrolled to its top by the browser.
     was.scrollTop = 0;
     was.dispatchEvent(new Event('scroll'));
     opened._day.leaveDay();
+    await frame();
     await settle(card);
     expect(list(card)).not.toBe(was);
     expect([place(card), ...selected(card)]).toEqual([2530, 'November 20']);

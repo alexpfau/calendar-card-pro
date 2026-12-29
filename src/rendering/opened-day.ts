@@ -371,7 +371,7 @@ export class OpenedDayController {
     const again = this._cameFrom?.day === key ? this._cameFrom.at : null;
     const at = from ? this._host.stepPlace(from) : again;
     this._cameFrom = { day: key, at };
-    this._step.askStep(true, at);
+    this._step.askStep(true, at, this._host.layoutView() === 'month' ? day : undefined);
     if (this._host.layoutView() === 'year') this._host.yearOpensDay(from);
     this._onScreen = false;
     this._broughtTo = null;
@@ -429,7 +429,7 @@ export class OpenedDayController {
   private _leave(keyboard: boolean): boolean {
     const day = this._close();
     if (!day) return false;
-    this._step.askStep(false, null);
+    this._step.askStep(false, null, this._host.layoutView() === 'month' ? day : undefined);
     this.revealDay(day, keyboard);
     this._returned = { page: this._pages.pageRequested, view: this._host.layoutName() };
     this._pages.sayDates();
