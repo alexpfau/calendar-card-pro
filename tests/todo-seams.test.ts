@@ -1861,6 +1861,9 @@ describe('the seams’ stylesheet', () => {
         .filter((decl) => decl.selectors.includes('.todo-count'))
         .map((decl) => [decl.property, decl.value]),
     ).toEqual([
+      // "12+", a list still loading or failed, on a right-to-left card too (backlog item 1042).
+      ['direction', 'ltr'],
+      ['unicode-bidi', 'isolate'],
       ['color', 'var(--secondary-text-color)'],
       ['font-weight', '400'],
     ]);
