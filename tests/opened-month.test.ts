@@ -92,6 +92,26 @@ describe('a month opened out of Year', () => {
     expect(card.marked() || 'Year').toBe('Year');
   });
 
+  it('leaves the page where it was, though the browser moved it as the month went', async () => {
+    const card = await cardWithDays(YEAR);
+    await open(card, 'June 2026');
+    let top = -40;
+    const own = Element.prototype.getBoundingClientRect;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      return this.localName === 'ha-card' ? new DOMRect(0, top, 390, 700) : own.call(this);
+    });
+    vi.spyOn(window, 'scrollBy').mockImplementation(((to: ScrollToOptions) => {
+      top -= to.top!;
+    }) as typeof window.scrollBy);
+    card.root.querySelector<HTMLElement>('.day-way-back')!.click();
+    // The page goes up between the press and the year being drawn, as Chromium has it.
+    top = 80;
+    await card.settle();
+    expect([card.marked(), top]).toEqual(['Year', -40]);
+  });
+
   it('goes back to the month turned to since, in its year', async () => {
     const card = await cardWithDays(YEAR);
     await open(card, 'December 2026');
