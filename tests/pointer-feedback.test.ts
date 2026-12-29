@@ -224,6 +224,10 @@ describe('the rewrite', () => {
       // What an item the last line of a short month's day ends with is drawn beside.
       'data-ends',
       'data-given',
+      // A list's words that read against the dashboard, for their cut (backlog item 1041).
+      'data-reads',
+      // What a Grid marker gives up for a title that scrolls (todos/marker-fit.ts).
+      'data-yields',
       'data-gives-way',
       // An event being drawn by a drag in Grid, which a drag needs to see.
       'data-add-draft',

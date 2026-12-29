@@ -925,11 +925,14 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
         on ? ['Feed the cat', 'Pick up the parcel'] : ['', ''],
       );
       expect(words('.todo-grid-pill').join('')).toBe('');
+      expect($(card, '.todo-grid-group')!.getAttribute('aria-label')).toContain('+1 more');
+      expect($$(card, '.todo-grid-scrolls')).toHaveLength(on ? 2 : 0);
       expect($$(card, '.todo-grid-marker > .event-title.title-scrollable')).toHaveLength(
         on ? 2 : 0,
       );
       expect(markers(card).map((marker) => marker.replace(/ [\d.]+%$/, ''))).toEqual([
-        '0 Feed the cat · +1 more',
+        // "+1" for where the count is too long; the name says all of it either way.
+        on ? '0 Feed the cat · +1 more+1' : '0 Feed the cat · +1 more',
         '1 Pick up the parcel',
       ]);
     },

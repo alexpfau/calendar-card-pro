@@ -397,6 +397,28 @@ describe('the label the card draws for a list', () => {
     );
   });
 
+  it('says which way its words read where the dashboard runs the other way (backlog item 1041)', () => {
+    const reads = (label: string | string[], language: string | undefined) => {
+      const translations = { he: { isRTL: true }, en: {} };
+      const hass = {
+        ...fakeHass(),
+        ...(language && { language, translationMetadata: { translations } }),
+      } as Types.Hass;
+      const host = document.createElement('div');
+      render(html`${Loader.todoListLabel({ label }, CHORES, hass)}`, host);
+      return $(host, '.todo-label')!.getAttribute('data-reads');
+    };
+    expect(reads('Home', 'he')).toBe('ltr');
+    expect(reads('בית', 'en')).toBe('rtl');
+    // Not with the dashboard, not on one whose direction is unknown, and not for what is no word or
+    // several parts, whose order is the card's.
+    expect(reads('Home', 'en')).toBeNull();
+    expect(reads('בית', 'he')).toBeNull();
+    expect(reads('Home', undefined)).toBeNull();
+    expect(reads('mdi:broom', 'he')).toBeNull();
+    expect(reads(['Home', 'mdi:broom'], 'he')).toBeNull();
+  });
+
   it('leaves out only the one label a lane’s header draws the same way', () => {
     const picture = { value: ANNA_PICTURE, type: 'image' } as const;
     expect($(drawn({ label: PERSON_ANNA }, picture), '.todo-label')).toBeNull();
@@ -853,7 +875,8 @@ describe('the label’s styles', () => {
           property.startsWith('margin') &&
           selectors.some(
             (each) =>
-              !each.includes('.title-scrollable') &&
+              !each.includes('.todo-grid-scrolls') &&
+              !each.includes('[data-reads]') &&
               /(todo-grid-label|month-line-label).*\.(label-image|label-icon|calendar-label)/.test(
                 each,
               ),
@@ -861,10 +884,13 @@ describe('the label’s styles', () => {
       ),
     ).toEqual([]);
     // Before a title that scrolls, words that can be cut hand their 4px to the box around them.
-    const scrolls = '.todo-grid-marker:has(> .title-scrollable)';
-    expect(of(`${scrolls} .todo-label > .calendar-label:last-child`)).toEqual([
-      'margin-inline-end: 0',
+    const scrolls = ".todo-grid-scrolls:not([data-yields~='none'])";
+    expect(of(`${scrolls} > .todo-grid-label > .todo-label > .calendar-label:last-child`)).toEqual([
+      'margin-inline: 0',
     ]);
+    // Words set in their own direction hold it at their start, which is the card's end.
+    const against = '.todo-grid-label > .todo-label[data-reads]';
+    expect(of(`${against} > .calendar-label`)).toEqual(['margin-inline: 4px 0']);
     expect(of(`${scrolls} > .todo-grid-label:has(.calendar-label:last-child)`)).toEqual([
       `margin-inline-end: calc(4px - ${pillGap})`,
     ]);

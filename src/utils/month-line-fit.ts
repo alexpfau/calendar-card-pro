@@ -172,7 +172,11 @@ function titleSqueezed(line: Element): boolean {
 export function fitMonthLineLabels(root: ParentNode): void {
   const lines = Array.from(root.querySelectorAll(`[${GIVES_WAY}]`));
   if (lines.length === 0) return;
-  for (const line of lines) line.removeAttribute(GIVEN);
+  for (const line of lines) {
+    line.removeAttribute(GIVEN);
+    // What a Grid marker gave up after this (`todos/marker-fit.ts`), which fits it again.
+    line.removeAttribute('data-yields');
+  }
   const squeezed = lines.filter(
     (line) => line.querySelector(GIVES) !== null && titleSqueezed(line),
   );

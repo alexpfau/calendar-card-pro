@@ -627,6 +627,12 @@ describe('a Month line giving way', () => {
     }
   });
 
+  it('holds an icon’s width before Home Assistant has drawn it, as the line is measured once', () => {
+    expect(identityStyles.cssText.replace(/\s+/g, ' ')).toContain(
+      '[data-gives-way] .label-icon { min-inline-size: var(--mdc-icon-size); }',
+    );
+  });
+
   it('gives an icon or a picture label with the avatar, after the tags (A24)', () => {
     const ICON = '<ha-icon class="label-icon"></ha-icon>';
     const tag = line(40, 30, AVATAR + ICON + TAG);

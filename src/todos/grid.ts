@@ -40,6 +40,7 @@ import {
 import type { LaneLabel, TodoKit } from './kit';
 import { labelPartsOf } from './label-parts';
 import { listAvatar } from './list-avatar';
+import { fitMarkers } from './marker-fit';
 import { assigneesShown, drawsPeople, priorityMarks, priorityShown, slotAvatar } from './people';
 import type { DayTodo } from './project';
 import { ringChecks, ringClicked, ringDown, ringHover, ringMarks } from './ring';
@@ -254,6 +255,22 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
           .join('');
 
   /**
+   * " · +1 more" after a collapsed marker's title. Beside one that scrolls, "+1" stands ready for
+   * where that is too long (`marker-fit.ts`).
+   */
+  const extraOf = (session: Session, more: number, scrolls: boolean) => {
+    const text = ` · ${h.moreText(session, more)}`;
+    return html`<span class="todo-grid-extra"
+      >${
+        scrolls
+          ? html`<span class="todo-grid-more">${text}</span
+              ><span class="todo-grid-few" dir="ltr">+${more}</span>`
+          : text
+      }</span
+    >`;
+  };
+
+  /**
    * A to-do's ring and title, as a pill and a marker draw them, its list's label between them as an
    * event's calendar label leads its title. A marker that stands for several has a list's lines for a
    * ring, since a press on it opens them all and checks none off. In a lane whose header is drawn, what the header shows is
@@ -264,7 +281,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     session: Session,
     todo: DayTodo,
     labeled: boolean,
-    extra?: string,
+    more = 0,
     single = true,
     head?: LaneHead,
     time?: TemplateResult,
@@ -301,7 +318,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         : html`<span class="todo-grid-title" dir="auto">${summary}</span>`;
     return html`<span class=${`todo-line-ring${mark}`}></span>${
         priority === undefined ? lead : html`${lead}${priorityMarks(session, priority)}`
-      }${title}${extra ? html`<span class="todo-grid-extra">${extra}</span>` : nothing}`;
+      }${title}${more ? extraOf(session, more, scrolls) : nothing}`;
   };
 
   /**
@@ -375,7 +392,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       @click=${(ev: MouseEvent) => pressOne(session, todo, ev)}
       .calendarCardDaySlot=${COVERED}
     >
-      ${face(session, todo, input.showLabels, undefined, true, head, time)}
+      ${face(session, todo, input.showLabels, 0, true, head, time)}
     </button>`;
   };
 
@@ -482,6 +499,10 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     </div>`;
   };
 
+  /** A marker's classes; one whose title scrolls is fitted to it (`marker-fit.ts`). */
+  const markerClass = (input: TodoGridInput, todo: DayTodo) =>
+    input.scrolls && !todo.row.adding ? 'todo-grid-marker todo-grid-scrolls' : 'todo-grid-marker';
+
   /** A marker's button: one to-do's, or a collapsed one's. */
   const markerButton = (
     day: CalendarDay,
@@ -498,7 +519,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       const status = h.denseStatus(session, first.todo);
       return html`<button
         type="button"
-        class=${classesOf('todo-grid-marker', first.todo, true, !!status)}
+        class=${classesOf(markerClass(input, first.todo), first.todo, true, !!status)}
         style=${style}
         title=${status || nothing}
         aria-label=${h.denseName(session, first.todo)}
@@ -515,7 +536,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         @click=${(ev: MouseEvent) => pressOne(session, first.todo, ev)}
         .calendarCardDaySlot=${COVERED}
       >
-        ${face(session, first.todo, input.showLabels, undefined, true, head, undefined, input.scrolls)}
+        ${face(session, first.todo, input.showLabels, 0, true, head, undefined, input.scrolls)}
       </button>`;
     }
     // "Title · +1 more" (spec §4.4), opening the day's Day Panel.
@@ -535,7 +556,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       placed.ids.every((id) => todos.get(id)?.todo.list.id === first.todo.list.id);
     return html`<button
       type="button"
-      class=${classesOf('todo-grid-marker todo-grid-group', first.todo, false)}
+      class=${classesOf(`${markerClass(input, first.todo)} todo-grid-group`, first.todo, false)}
       style=${style}
       aria-haspopup="dialog"
       aria-label=${`${title} · ${more}${h.moreParts(session, 0, placed.ids.length)}${h.separator(session)}${dayName(day.date, session.host.language())}${h.separator(session)}${session.t().showAll}`}
@@ -548,7 +569,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       }}
       .calendarCardDaySlot=${COVERED}
     >
-      ${face(session, first.todo, labeled, ` · ${more}`, false, head, undefined, input.scrolls)}
+      ${face(session, first.todo, labeled, placed.ids.length - 1, false, head, undefined, input.scrolls)}
     </button>`;
   };
 
@@ -1040,7 +1061,9 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     fitDateButtons(root, buttons);
     observe(session, state, watched);
     for (const layer of layersIn(session)) layer.removeAttribute('data-stale');
+    // Drawn anew, they are measured again, and fitted then.
     if (changed) session.host.requestUpdate();
+    else fitMarkers(layersIn(session));
   };
 
   /** Each day's marker layer the card draws now. */

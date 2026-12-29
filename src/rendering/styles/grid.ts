@@ -1450,6 +1450,21 @@ export const gridStyles: CSSResult = css`
       calc(4px - var(--calendar-card-inline-room));
   }
 
+  /* One that reads against the card is cut at its own end, its gap to the title at its start. */
+  .grid-event-disclosure
+    .calendar-label:is([data-grid-label-cut='ltr'], [data-grid-label-cut='rtl']) {
+    margin-inline: calc(4px - var(--calendar-card-inline-room))
+      calc(-1 * var(--calendar-card-inline-room));
+  }
+
+  .grid-event-disclosure .calendar-label[data-grid-label-cut='ltr'] {
+    direction: ltr;
+  }
+
+  .grid-event-disclosure .calendar-label[data-grid-label-cut='rtl'] {
+    direction: rtl;
+  }
+
   .grid-event-disclosure
     .summary:has(> .label-icon, > .label-image)
     > .calendar-label[data-grid-label-cut] {
@@ -2414,6 +2429,23 @@ export const gridStyles: CSSResult = css`
     --calendar-card-title-ink-room: 0px;
   }
 
+  /* A label that leaves its title no start is cut short to give it one: about four letters and the
+     cut, or a shorter title whole. The label takes the rest, or is left out (below) where not even
+     a letter of it fits there (fitCompactGridTitles in grid-title-fit.ts). */
+  .grid-event:is([data-grid-title-fit='measuring'], [data-grid-title-fit='compact'])
+    .summary
+    > .calendar-label[data-grid-label-cut] {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .grid-event:is([data-grid-title-fit='measuring'], [data-grid-title-fit='compact'])
+    .summary:has(> .calendar-label[data-grid-label-cut])
+    > .event-title {
+    flex: 1 0 4em;
+    max-width: max-content;
+  }
+
   /* One line, cut along the inline axis for its ellipsis and nowhere else. See "Marks above and
      below the line". */
   @supports (overflow: clip) and (contain-intrinsic-size: 1px) {
@@ -2516,8 +2548,9 @@ export const gridStyles: CSSResult = css`
     display: none;
   }
 
-  /* A private event's lock gives way to its title, in every mode of the one-line fallback. */
-  .grid-event .summary > .private-lock[data-grid-label-omitted] {
+  /* A text label and a private event's lock give way to the title, in every mode of the one-line
+     fallback. */
+  .grid-event .summary > :is(.private-lock, .calendar-label)[data-grid-label-omitted] {
     display: none;
   }
 

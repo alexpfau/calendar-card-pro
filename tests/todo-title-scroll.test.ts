@@ -317,6 +317,12 @@ describe('an event’s look on a to-do’s label and its Grid marker', () => {
     expect(of(':where(.todo-cell .todo-title > .todo-label)')).toEqual(['font-weight: normal']);
   });
 
+  it('keeps those words in the text color beside a title in event_color', () => {
+    expect(
+      of('.todo-cell .todo-row:not(.todo-completed):not(.todo-overdue) .todo-title > .todo-label'),
+    ).toEqual(['color: var(--primary-text-color)']);
+  });
+
   it('takes event_color for its title in Grid, its label in the text color beside it', () => {
     const color = 'color: var(--calendar-card-color-event, var(--primary-text-color))';
     for (const part of ['.todo-grid-pill', '.todo-grid-marker']) expect(of(part)).toContain(color);
@@ -330,21 +336,18 @@ describe('an event’s look on a to-do’s label and its Grid marker', () => {
     expect(of('.todo-grid-marker.todo-completed')).toHaveLength(1);
   });
 
-  it('keeps a scrolling title a start in Grid, its label’s words giving way or gone before it', () => {
-    expect(of('.todo-grid-marker > .todo-grid-title.title-scrollable')).toEqual(
-      expect.arrayContaining(['flex: 1 0 2em', 'max-inline-size: max-content', 'color: inherit']),
-    );
-    const label = '.todo-grid-marker:has(> .title-scrollable) > .todo-grid-label';
-    expect(of(`${label} > .todo-label`)).toEqual([
+  it('keeps a scrolling title a start in Grid, its label’s words cut before it', () => {
+    // What gives way after them is todo-marker-fit.test.ts's.
+    const fits = ".todo-grid-scrolls:not([data-yields~='none'])";
+    expect(of('.todo-grid-scrolls > .todo-grid-title')).toContain('color: inherit');
+    expect(of(`${fits} > .todo-grid-title`)).toEqual([
+      'flex: 1 0 2em',
+      'max-inline-size: max-content',
+    ]);
+    expect(of(`${fits} > .todo-grid-label > .todo-label`)).toEqual([
       'min-inline-size: 0',
       'overflow: hidden',
       'text-overflow: ellipsis',
-    ]);
-    expect(of(`${label}:has(.calendar-label)`)).toEqual(['flex-wrap: wrap', 'block-size: 1lh']);
-    expect(of(`${label}:has(.calendar-label)::before`)).toEqual(["content: ''", 'block-size: 1lh']);
-    expect(of(`${label} > .todo-label:has(> .calendar-label)`)).toEqual([
-      'flex: 1 0 2em',
-      'max-inline-size: max-content',
     ]);
   });
 });
