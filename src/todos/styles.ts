@@ -5678,6 +5678,19 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       margin-inline: calc(-1 * var(--calendar-card-inline-room));
     }
 
+    /* A flex line for the grid the row is elsewhere, of the same measures: a title centered on a
+       label moves its baseline with every wrap, and WebKit set the grid's row by where the title
+       stood before the label had its width, so such a label ran over the row above. */
+    .todo-cell.todo-scrolls > .todo-row {
+      display: flex;
+    }
+
+    .todo-cell.todo-scrolls > .todo-row > .todo-body,
+    .todo-cell.todo-scrolls > .todo-row > .todo-text {
+      flex: 1 1 0;
+      min-inline-size: 0;
+    }
+
     @supports (overflow: clip) and (contain-intrinsic-size: 1px) {
       .todo-cell.todo-scrolls .todo-title {
         overflow-x: clip;

@@ -247,6 +247,12 @@ describe('the look of a to-do’s scrolling title', () => {
       'overflow-x': 'clip',
       'overflow-y': 'visible',
     });
+    // As a grid, WebKit set the row's height before a wrapped label had its width.
+    expect(of('.todo-cell.todo-scrolls > .todo-row')).toEqual({ display: 'flex' });
+    expect(of('.todo-cell.todo-scrolls > .todo-row > .todo-body')).toEqual({
+      flex: '1 1 0',
+      'min-inline-size': '0',
+    });
     // What the circle and a time beside the title are set on, whatever leads the line.
     expect(of('.todo-cell.todo-scrolls .todo-title::before')).toEqual({
       content: expect.stringContaining('200B'),
