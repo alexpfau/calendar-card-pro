@@ -23,6 +23,9 @@ export const GIVES_WAY = 'data-gives-way';
 /** What a line has given way: `tag`, its tags; `all`, its tags, its avatars and its icon labels. */
 export const GIVEN = 'data-given';
 
+/** What a Grid marker gives up after that, for a title that scrolls (`todos/marker-fit.ts`). */
+const YIELDS = 'data-yields';
+
 /** Set on a narrow month's 1st whose month stands over its number (`fitNarrowFirsts`). */
 const STACKED = 'data-stacked';
 
@@ -172,11 +175,23 @@ function titleSqueezed(line: Element): boolean {
 export function fitMonthLineLabels(root: ParentNode): void {
   const lines = Array.from(root.querySelectorAll(`[${GIVES_WAY}]`));
   if (lines.length === 0) return;
+  // What a Grid marker gave up after this (`todos/marker-fit.ts`) is set aside while its title is
+  // measured, so the answer is the same whatever that was, and put back: it is fitted again only
+  // where its day has changed, and until then stands inside its day.
+  const yielded = lines.map((line) => line.getAttribute(YIELDS));
   for (const line of lines) {
     line.removeAttribute(GIVEN);
-    // What a Grid marker gave up after this (`todos/marker-fit.ts`), which fits it again.
-    line.removeAttribute('data-yields');
+    line.removeAttribute(YIELDS);
   }
+  giveWay(lines);
+  lines.forEach((line, index) => {
+    const was = yielded[index];
+    if (was !== null) line.setAttribute(YIELDS, was);
+  });
+}
+
+/** Marks what each line gives way: its tags, then its avatars and icon labels too. */
+function giveWay(lines: readonly Element[]): void {
   const squeezed = lines.filter(
     (line) => line.querySelector(GIVES) !== null && titleSqueezed(line),
   );

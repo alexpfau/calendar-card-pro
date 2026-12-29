@@ -627,6 +627,19 @@ describe('a Month line giving way', () => {
     }
   });
 
+  it('leaves what a Grid marker gave up after it as it was, and measures without it', () => {
+    // Its label given up, the title would have all the room it wants, and the tag come back.
+    const { host, element } = line(40, 30, TAG);
+    element.setAttribute('data-yields', 'count label');
+    const title = element.querySelector('.month-line-title')!;
+    vi.mocked(title.getBoundingClientRect).mockImplementation(
+      () => new DOMRect(0, 0, element.hasAttribute('data-yields') ? 200 : 40, 14),
+    );
+    fitMonthLineLabels(host);
+    expect(element.getAttribute(GIVEN)).toBe('all');
+    expect(element.getAttribute('data-yields')).toBe('count label');
+  });
+
   it('holds an icon’s width before Home Assistant has drawn it, as the line is measured once', () => {
     expect(identityStyles.cssText.replace(/\s+/g, ' ')).toContain(
       '[data-gives-way] .label-icon { min-inline-size: var(--mdc-icon-size); }',
