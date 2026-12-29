@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { declarations } from './helpers/css-declarations';
+import { measureInk } from './helpers/ink-canvas';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -340,8 +341,7 @@ describe('the List Switcher', () => {
     expect(count.previousElementSibling).toBe(anna.querySelector('.todo-sb-choice-name'));
     expect(count.getAttribute('aria-hidden')).toBe('true');
     // "12+" is written that way round on a right-to-left dashboard too.
-    expect(count.getAttribute('dir')).toBe('ltr');
-    expect(count.childElementCount).toBe(0);
+    expect(count.innerHTML.replace(/<!--.*?-->/g, '')).toBe('<bdi dir="ltr">3</bdi>');
     const dot = anna.querySelector('.todo-sb-choice-overdue')!;
     expect(dot.parentElement).toBe(anna.querySelector('.todo-sb-choice-face'));
     expect(text(dot)).toBe('');
@@ -830,6 +830,59 @@ describe('how the avatars are marked (backlog item 1039)', () => {
       overflow: 'hidden',
       'text-overflow': 'ellipsis',
     });
+  });
+
+  it('stands a number at the end of a name cut short, not after what the cut leaves empty', async () => {
+    // Ten px a letter and for the "…".
+    const ink = measureInk(5);
+    vi.resetModules();
+    const { closeCuts } = await import('../src/todos/list-switcher');
+    const row = document.createElement('div');
+    const label = (name: string, width: number, direction = 'ltr') => {
+      const element = document.createElement('span');
+      element.className = 'todo-sb-choice-label';
+      element.innerHTML = `<span style="direction: ${direction}">${name}</span><span>3</span>`;
+      const drawn = element.firstElementChild as HTMLElement;
+      Object.defineProperty(drawn, 'clientWidth', { value: Math.round(width) });
+      Object.defineProperty(drawn, 'scrollWidth', { configurable: true, value: name.length * 10 });
+      drawn.getBoundingClientRect = () => new DOMRect(0, 0, width, 14);
+      row.append(element);
+      return () => element.style.getPropertyValue('--todo-choice-spare');
+    };
+    try {
+      document.body.append(row);
+      const whole = label('Anna', 40);
+      const cut = label('Weekly shopping', 67.5);
+      // It runs away from its number, which stands right beside its start.
+      const other = label('Weekly shopping', 67.5, 'rtl');
+      closeCuts(row);
+      expect([whole(), cut(), other()]).toEqual(['', '7.50px', '']);
+      // Whole again once there is room.
+      const name = row.children[1].firstElementChild!;
+      Object.defineProperty(name, 'scrollWidth', { value: 60 });
+      closeCuts(row);
+      expect(cut()).toBe('');
+    } finally {
+      row.remove();
+      ink.restore();
+    }
+    // Moved there, and the two centered again, without a new layout, which would cut it elsewhere.
+    expect(plain('.todo-sb-choice-count')).toMatchObject({
+      position: 'relative',
+      'inset-inline-end': 'var(--todo-choice-spare, 0px)',
+    });
+    expect(plain('.todo-sb-choice-label')).toMatchObject({
+      position: 'relative',
+      'inset-inline-start': 'calc(var(--todo-choice-spare, 0px) / 2)',
+    });
+  });
+
+  it('stands a number closer to its own name than to the next', () => {
+    const inline = (padding: string) => Number.parseFloat(padding.split(' ')[1]);
+    const between = 2 * inline(plain('.todo-sb-choice').padding);
+    expect(between).toBeGreaterThanOrEqual(
+      3 * Number.parseFloat(plain('.todo-sb-choice-label').gap),
+    );
   });
 
   it('cuts the dot’s room out of what is under it, on the side the dot stands', () => {

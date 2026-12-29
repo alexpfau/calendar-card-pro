@@ -3960,7 +3960,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       font-size: var(--todo-sb-meta-size);
     }
 
-    /* The row: a choice's avatar over its name and number, 48px wide at least and 78px at most, past
+    /* The row: a choice's avatar over its name and number, 44px wide at least and 80px at most, past
        which a name is cut short, so a few spread out and more scroll, as the calendar filter's chips do (rendering/chip-strip.ts):
        no scrollbar, a 16px fade on a side with more. The page keeps its place as the row's end is
        reached. */
@@ -4015,11 +4015,11 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       align-items: center;
       gap: 3px;
       box-sizing: border-box;
-      min-inline-size: 48px;
-      max-inline-size: 78px;
+      min-inline-size: 44px;
+      max-inline-size: 80px;
       min-block-size: 44px;
       margin: 0;
-      padding: 6px 4px 2px;
+      padding: 6px 5px 2px;
       border: 0;
       border-radius: 10px;
       background: none;
@@ -4060,8 +4060,10 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     /* The one shown is marked by one line on its avatar's edge, nothing between them, in its color
-       mixed halfway to the text color: a yellow on a light card and a black on a dark one still show
-       it, and a disc filled in the same color stands off it (backlog item 1039). A color with almost
+       mixed halfway to the text color, so a yellow on a light card and a black on a dark one still
+       show it (backlog item 1039). On an avatar as dark as the text on a light card, or as light on a
+       dark one, it cannot be told from the disc: there the others' gray and the bold name say which
+       one is shown. A color with almost
        no hue weighs less in the mix, as in a list's name (--todo-heading-ink). Where the browser
        cannot mix, the text color. */
     .todo-sb-choice[aria-pressed='true'] > .todo-sb-choice-face::after {
@@ -4165,8 +4167,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .todo-sb-choice-late::before {
         --todo-choice-cut: radial-gradient(
           circle at var(--todo-choice-dot) 3px,
-          transparent 5.75px,
-          #000 6.25px
+          transparent 5.5px,
+          #000 6.5px
         );
         -webkit-mask-image: var(--todo-choice-cut);
         mask-image: var(--todo-choice-cut);
@@ -4175,8 +4177,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .todo-sb-choice[aria-pressed='true'] > .todo-sb-choice-late::after {
         --todo-choice-cut: radial-gradient(
           circle at var(--todo-choice-line-dot) 4px,
-          transparent 5.75px,
-          #000 6.25px
+          transparent 5.5px,
+          #000 6.5px
         );
         -webkit-mask-image: var(--todo-choice-cut);
         mask-image: var(--todo-choice-cut);
@@ -4184,13 +4186,17 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     /* Its name and, beside it, its open to-dos, as Today's stand beside Today: smaller, in regular
-       weight and gray. A name with no room is cut short, never the number, whose line takes no height: it can be
-       larger than a name the author made small, and the row stays as high with it as without. */
+       weight and gray. A name with no room is cut short, never the number, which stands closer to its
+       own name than to the next one: it takes the room a cut leaves after the "…" (list-switcher.ts ›
+       closeCuts). Its line takes no height: it can be larger than a name the author made small, and
+       the row stays as high with it as without. */
     .todo-sb-choice-label {
       display: flex;
       align-items: baseline;
       justify-content: center;
-      gap: 4px;
+      gap: 3px;
+      position: relative;
+      inset-inline-start: calc(var(--todo-choice-spare, 0px) / 2);
       max-inline-size: 100%;
       color: var(--todo-sb-meta-color, var(--secondary-text-color));
       font-size: var(--todo-sb-meta-size);
@@ -4210,6 +4216,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     .todo-sb-choice-count {
+      position: relative;
+      inset-inline-end: var(--todo-choice-spare, 0px);
       flex: none;
       font-size: calc(var(--todo-sb-tab-size) * 0.75);
       font-variant-numeric: tabular-nums;

@@ -43,6 +43,7 @@ import type { TodoHost, TodoSurfaceHandle } from './kit';
 import {
   SWITCHER_ITEM,
   type SwitcherItem,
+  closeCuts,
   createRowHold,
   pressedInView,
   renderSwitcher,
@@ -539,6 +540,7 @@ export function createSidebar(
       }
       settledRow = now;
       kit.strip.edges(row);
+      closeCuts(row);
     }
     if (place === undefined || stands?.place === place) return;
     const top = left?.place === place ? left.top : 0;

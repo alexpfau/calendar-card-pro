@@ -13,7 +13,7 @@
 
 import type { TemplateResult } from 'lit';
 
-import { type AvatarData, renderAvatar } from './avatar';
+import { type AvatarData, graphemes, renderAvatar } from './avatar';
 import { ICON_ALL } from './icons';
 import { listAvatarData } from './list-avatar';
 import type { ListModel } from './model';
@@ -198,7 +198,9 @@ export function renderSwitcher(
       ><span class="todo-sb-choice-label"
         ><span class="todo-sb-choice-name" dir="auto">${item?.name ?? s.all}</span>${
           number
-            ? html`<span class="todo-sb-choice-count" dir="ltr" aria-hidden="true">${number}</span>`
+            ? html`<span class="todo-sb-choice-count" aria-hidden="true"
+                ><bdi dir="ltr">${number}</bdi></span
+              >`
             : nothing
         }</span
       >
@@ -225,6 +227,58 @@ export function renderSwitcher(
   >
     ${choice()}${repeat(items, (item) => item.key, choice)}
   </div>`;
+}
+
+/** A canvas to measure names on, made once; null where the browser has none. */
+let canvas: CanvasRenderingContext2D | null | undefined;
+
+/**
+ * What a name cut short leaves empty after its "…": the letter that did not fit is up to 10px wide,
+ * and its number stood that much further from it than from the next choice. Measured from the text
+ * rather than its layout, which WebKit reports only as far as the letters it still draws.
+ *
+ * @param name - The name, as drawn
+ * @returns The room, in px; none where it is whole or nothing can measure it
+ */
+function roomAfterCut(name: HTMLElement): number {
+  const text = name.textContent ?? '';
+  if (name.scrollWidth <= name.clientWidth || !text) return 0;
+  if (canvas === undefined) {
+    try {
+      canvas = document.createElement('canvas').getContext('2d');
+    } catch {
+      canvas = null;
+    }
+  }
+  const style = getComputedStyle(name);
+  // A name that runs the other way is cut at its far side, and starts right beside its number.
+  if (!canvas || style.direction !== getComputedStyle(name.parentElement!).direction) return 0;
+  canvas.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  const { width } = name.getBoundingClientRect();
+  const spacing = Number.parseFloat(style.letterSpacing) || 0;
+  const letters = graphemes(text);
+  for (let count = letters.length - 1; count > 0; count--) {
+    const drawn = `${letters.slice(0, count).join('')}…`;
+    const room = width - canvas.measureText(drawn).width - spacing * (count + 1);
+    if (room >= 0) return room;
+  }
+  return 0;
+}
+
+/**
+ * Draws each number beside the end of its name, over what a name cut short leaves empty, and the
+ * two centered under their avatar. Nothing is laid out anew, so no choice changes its width.
+ *
+ * @param row - The row
+ */
+export function closeCuts(row: HTMLElement): void {
+  const labels = [...row.querySelectorAll<HTMLElement>('.todo-sb-choice-label')];
+  const rooms = labels.map((label) => roomAfterCut(label.firstElementChild as HTMLElement));
+  labels.forEach((label, at) => {
+    const room = rooms[at] ? `${rooms[at].toFixed(2)}px` : '';
+    if (label.style.getPropertyValue('--todo-choice-spare') === room) return;
+    label.style.setProperty('--todo-choice-spare', room);
+  });
 }
 
 /** How long after its last scroll the row counts as still moving, in ms: a fling's frames are closer. */
