@@ -822,6 +822,13 @@
                               #comment "?lit$#$"
                               <span class="month-day-list-rest">
                                 #comment "?lit$#$"
+                                <span class="month-day-list-fit">
+                                  #comment "?lit$#$"
+                                  <span class="month-day-list-rest">
+                                    #comment "?lit$#$"
+                                  <span class="month-day-list-form">
+                                    #comment "?lit$#$"
+                                    #text "17"
                               <span class="month-day-list-form">
                                 #comment "?lit$#$"
                                 #comment "?lit$#$"

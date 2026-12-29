@@ -603,6 +603,16 @@ export class YearView {
     return this._as === 'dates' || this._as === 'rows';
   }
 
+  /**
+   * How much taller the card would be if it could, in pixels, where the year scrolls in it: by what twelve
+   * months take beyond its room, or by the rest of the list.
+   */
+  get cut(): number {
+    if (this._as === 'rows') return this._rows.cut;
+    const area = this._area;
+    return this.scrollsDown && area ? area.scrollHeight - area.clientHeight : 0;
+  }
+
   /** Whether the card itself is a narrow one, which draws Dates unless somebody asks for another mode. */
   get narrow(): boolean {
     return this._form.narrow;

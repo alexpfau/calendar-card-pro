@@ -3214,11 +3214,13 @@ function renderDayTitleFit(
 ): TemplateResult {
   const [title, ...shorter] = titles;
   const words = TextDirection.inLanguageDirection(title, mark);
+  // Without the arrow where the shortest has no room for it.
+  const next = shorter.length > 0 ? shorter : opens ? [title] : [];
   const line = html`<span class="month-day-list-rest"
       >${
-        shorter.length > 0
+        next.length > 0
           ? html`<span class="month-day-list-fit"
-              >${renderDayTitleFit(shorter, mark, alone, opens)}</span
+              >${renderDayTitleFit(next, mark, alone, opens && shorter.length > 0)}</span
             >`
           : nothing
       }</span

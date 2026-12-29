@@ -962,7 +962,9 @@ describe('the selected day', () => {
     // An arrow says so to whoever looks, in each form of the name, and only once to who listens.
     const forms = [...header.querySelectorAll('.month-day-list-form')];
     expect(forms.length).toBeGreaterThan(1);
-    expect(forms.every((form) => form.lastElementChild!.matches('.day-opens-mark'))).toBe(true);
+    const marked = forms.map((form) => form.lastElementChild?.matches('.day-opens-mark') ?? false);
+    // The innermost is the shortest again without it, for a column with no room for both.
+    expect(marked).toEqual(forms.map((_, index) => index > 0));
     expect(forms.every((form) => form.closest('[aria-hidden="true"]') !== null)).toBe(true);
     await tap(card, root(card).querySelector('.month-day-list-empty')!);
     const starts = dialogs
@@ -1398,6 +1400,8 @@ describe('the list fitted to its room', () => {
       'Wed, Nov 18, 2026',
       'Wed, Nov 18',
       'Nov 18',
+      '18',
+      // Without the arrow the others end in.
       '18',
     ]);
     expect(fit.querySelectorAll('.month-day-list-rest:empty')).toHaveLength(1);

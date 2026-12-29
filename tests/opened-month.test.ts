@@ -170,9 +170,24 @@ describe('a month opened out of Year', () => {
     // A low year still gives way to a month whose days show three events.
     px = 528;
     expect((await visited()).during).toBe('632px');
+    // By the year's own cap in the window as it is, so a tablet may be turned.
+    const { maxHeight, minHeight } = (await visited()).card.root.querySelector<HTMLElement>(
+      'ha-card',
+    )!.style;
+    expect([maxHeight, minHeight]).toEqual([expect.stringContaining('100svh'), '632px']);
     // One somebody gave, for the month alone too, holds.
     expect((await visited({ card_height: '700px' })).during).toBe('700px');
     expect((await visited({ month: { card_height: '700px' } })).during).toBe('700px');
+  });
+
+  it('is as tall as the panel its year filled, whichever way the screen is turned', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(1124);
+    const card = await cardWithDays({ ...YEAR, card_height: 'auto' });
+    (card.element as unknown as { layout: string }).layout = 'panel';
+    await card.element.updateComplete;
+    await open(card, 'March 2026');
+    const { height, maxHeight } = card.root.querySelector<HTMLElement>('ha-card')!.style;
+    expect([height, maxHeight]).toEqual([expect.stringContaining('100svh'), '']);
   });
 
   it('holds a day, which goes back to it first', async () => {

@@ -206,6 +206,11 @@ export class YearController {
     return height === 'auto' && config.height === 'auto' ? PANEL_HEIGHT : undefined;
   }
 
+  /** The height a panel view gives the year, the most it takes by itself, and what it would beyond that. */
+  get yearSize(): { readonly panel?: string; readonly most?: string; readonly cut: number } {
+    return { panel: this.yearPanelHeight, most: this.yearMost, cut: this._view?.cut ?? 0 };
+  }
+
   /** Whether a finger scrolls the year sideways, so that no swipe turns it. */
   get yearScrollsSideways(): boolean {
     return this.yearShown && this._view?.scrollsSideways === true;
