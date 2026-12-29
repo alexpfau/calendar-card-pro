@@ -5804,6 +5804,17 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       min-inline-size: min-content;
     }
 
+    /* Below its label the title keeps room for a first letter and the cut, and for the priority
+       before them; the time then takes a line of its own, as where a title that wraps leaves it no
+       room. The Day List's rows, which have no other line, give way as before. */
+    .todo-cell.todo-scrolls.todo-time-beside .todo-title[data-scroll-below] {
+      flex-basis: 2em;
+    }
+
+    .todo-cell.todo-scrolls.todo-time-beside .todo-title[data-scroll-below]:has(> .todo-priority) {
+      flex-basis: 3.25em;
+    }
+
     /* On the title's line where that is the line below its label, as at the last line of a title
        that wraps: against the title's foot, on a line the title's own height. Not by the last
        baseline, which in Chromium takes the circle down with it. */
