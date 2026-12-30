@@ -709,7 +709,11 @@ describe('another layout, picked over days that slide', () => {
     if (by > 0) await drag(card, by);
     for (const layout of ['Day', 'Agenda'] as const) {
       await LAYOUTS[layout](card);
-      expect(card.area().scrollLeft).toBe(0);
+      if (layout === 'Day') {
+        const day = card.block(name(by / 100))!.closest('.grid-day-body')!;
+        expect(day.hasAttribute('aria-hidden')).toBe(false);
+        expect(Math.abs(day.getBoundingClientRect().left - 50)).toBeLessThanOrEqual(1);
+      } else expect(card.area().scrollLeft).toBe(0);
       await press(card, layout === 'Day' ? '.mode-button[aria-haspopup]' : '.view-switcher-pill');
       await press(card, layout === 'Day' ? '[data-mode="days"]' : '[data-view="time_grid"][role]');
       expect(card.card._gridRun.slides).toBe(true);
