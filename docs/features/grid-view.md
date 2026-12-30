@@ -74,6 +74,9 @@ go there.
 
 - **The hours stay where you put them** as you turn to other days. **Today** brings `start_time` back, and so does
   [returning to the start](/features/header-toolbar#returning-to-the-start-by-itself).
+- **Several days slide sideways** under a finger or a trackpad, as far as you like, and come to rest on a day. ‹ and ›
+  still turn a whole page, on a card that [starts with the week](/features/start-date-offset) to where the next or the last
+  one starts. A phone, lanes and [full size](/features/header-toolbar#opening-the-card-full-size) turn a page at a time.
 - **On a phone** the card shows these hours alone and your finger scrolls the page. The counts are there too, and a press
   opens the day.
 - **An event that began earlier** keeps its title at the top while you see the rest of it.

@@ -579,7 +579,8 @@ describe('events in the cells', () => {
           text(more),
           more.style.gridRow,
           // Nothing in the card's own styles sizes anything for a coarse pointer but its menus'
-          // rows, 44px under a finger (DESIGN A37). The other rule only hides a scrollbar.
+          // rows, 44px under a finger (DESIGN A37). The others hide a scrollbar and have a finger
+          // scroll Grid's days sideways.
           [...cardStyles.cssText.matchAll(/pointer: coarse\)\s*\{([^{]*)\{/g)].map((rule) =>
             rule[1].replace(/\s+/g, ' ').trim(),
           ),
@@ -593,7 +594,11 @@ describe('events in the cells', () => {
       3,
       '+2 more',
       '5',
-      ['.content-container::-webkit-scrollbar', '.custom-menu-row, .layout-menu-row'],
+      [
+        '.content-container::-webkit-scrollbar',
+        '.custom-menu-row, .layout-menu-row',
+        'ha-card.days-slide .content-container',
+      ],
     ]);
   });
 

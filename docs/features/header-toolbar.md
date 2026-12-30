@@ -56,6 +56,7 @@ dashboard you are editing, the controls do nothing.
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_swipe.mp4#t=0.001" width="390" height="685" loop muted playsinline controls preload="auto" aria-label="A two-day list card on a phone: two swipes to the left page forward to Wednesday and then Friday, and two swipes to the right page back to Monday"></video><br>
 
 - **The arrows,** or a swipe across the days, turn a page: as many days as the card shows, or a month in Month and its weeks in Weeks.
+  Where the days [slide in Grid](/features/grid-view#choosing-the-hours-the-card-shows), a swipe goes as far as you take it.
   Where the days are higher than the card, they show the rest of the page before the next one, so no day is passed over.
 - **The house** between them leads back to the days the card opens with.
 - **The month's name,** or the day's in Grid's Day, opens a calendar to pick any day.

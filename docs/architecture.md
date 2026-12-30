@@ -161,6 +161,10 @@ src/
 │   ├── column.ts                 # The column view
 │   ├── grid.ts                   # The timed grid and spanning all-day band
 │   ├── grid-controller.ts        # Grid's part of the card: fitting its blocks, its scale, its now line's clock
+│   ├── grid-run.ts               # Grid's days as they slide sideways: which are drawn, and the page that follows
+│   ├── grid-track.ts             # What they are scrolled on, and how they come to rest
+│   ├── grid-days.ts              # The days they are filled from, beside the card's page
+│   ├── one-way.ts                # Has a slanted finger scroll one way at a time
 │   ├── grid-edits-controller.ts  # A new event drawn into Grid, and one dragged to another time
 │   ├── grid-accessibility.ts     # Full configured names for timed Grid events
 │   ├── month.ts                  # The month view: six week rows, bars, lines and "+N more"
@@ -181,6 +185,7 @@ src/
 │   ├── list-columns-controller.ts # What that needs of the page: measuring, scrolling, paging, the place kept
 │   ├── list-run.ts               # Those columns as they scroll on without an end: which row stands where
 │   ├── list-days.ts              # The days they are filled from, beside the card's page
+│   ├── loaded-days.ts            # What both have in common: which load knows a day, each event once
 │   ├── days-run.ts            # Agenda's List and Summary as they scroll on through those days in a set height
 │   ├── landing.ts                # How a scroll of days, weeks or columns comes to rest
 │   ├── page-steps.ts             # ‹ and › on a page of List or Summary higher than its room
@@ -211,6 +216,7 @@ src/
 │       ├── column.ts             # Columns
 │       ├── lanes.ts              # Lanes in List and Columns
 │       ├── grid.ts               # Grid, its banners and its now indicator
+│       ├── grid-slide.ts         # The axis and the pinned rows over Grid's days as they slide
 │       ├── month.ts              # Month, wide and narrow, and its day list
 │       ├── mode-menu.ts          # The mode button and its menu
 │       ├── summary.ts            # Agenda's Summary: its date, its lines and "+N"

@@ -4,7 +4,7 @@
  * is always drawn from its own month's load, so an event two loads hold is never drawn twice.
  */
 
-import type { LoadedDays } from './list-days';
+import type { LoadedDays } from './loaded-days';
 import type { EmptyDays } from './month';
 import type { PageLoad } from './month-controller';
 import * as Types from '../config/types';

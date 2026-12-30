@@ -28,6 +28,10 @@
  * as the card without, each is now recorded on its own, and the two differ in those calendars'
  * colors alone.
  *
+ * Grid's days are told by their own keys since they slide (backlog item 1051), and Lit leaves an empty
+ * comment where a keyed one goes. So `grid-narrow`, whose seven days become three, has four of them more
+ * among the dates and four among the days. No element, word or attribute of it moved.
+ *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
 

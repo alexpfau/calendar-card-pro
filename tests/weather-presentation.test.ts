@@ -235,7 +235,7 @@ describe('weather presentation', () => {
     it('carries no separator rule that can reach the title badge', () => {
       // The scoping claim, asserted against the real stylesheet rather than trusted.
       const rules = cardStyles.cssText.replace(/\/\*[\s\S]*?\*\//g, '');
-      const separators = rules.match(/[^}]*span \+ span::before[^{]*\{/g) ?? [];
+      const separators = rules.match(/[^}]*span:not\(:first-child\)::before[^{]*\{/g) ?? [];
 
       // Two: the separator itself and its right-to-left isolation (rtl-mirroring.test.ts).
       expect(separators).toHaveLength(2);

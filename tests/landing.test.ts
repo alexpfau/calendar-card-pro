@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { glide, keepNotch } from '../src/rendering/glide';
 import { LANDING, Landing, MOMENTUM, type Rest, landsOn, restNear } from '../src/rendering/landing';
+import { MonthDays } from '../src/rendering/month-days';
 
 /** Days of 40 one under another in a room of 200, or of the heights given. */
 const starts = (bySteps: boolean, ...heights: number[]) => {
@@ -329,6 +330,50 @@ describe('a wheel in the frame the card scrolled in', () => {
     expect(box.scrollTop).toBe(78);
   });
 
+  it('gets it in a later frame too, though the first was had', async () => {
+    box.scrollTop = 0;
+    const [first, second] = [50, 90].map((deltaY) => new WheelEvent('wheel', { deltaY }));
+    keepNotch(box, first, 0);
+    box.scrollTop = 50;
+    await vi.advanceTimersByTimeAsync(16);
+    box.dispatchEvent(second);
+    keepNotch(box, second, 50);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(box.scrollTop).toBe(140);
+  });
+
+  it('gets it from where a list moves along with its days, and waits no longer than that is there', async () => {
+    const root = document.createElement('div');
+    root.append(box);
+    box.className = 'month-days';
+    box.append(document.createElement('div'));
+    const days = new MonthDays({ root: () => root } as never) as unknown as {
+      _observe(list: Element): void;
+      _put: number;
+      _lands: () => number;
+      _keepWheel(list: Element, at: number): void;
+      leave(): void;
+    };
+    days._observe(box);
+    const wheeled = (glides: boolean): void => {
+      box.scrollTop = days._put = 100;
+      if (glides) days._lands = () => 100;
+      box.dispatchEvent(new WheelEvent('wheel', { deltaY: 50 }));
+      box.scrollTop = 300;
+      days._keepWheel(box, 100);
+    };
+    for (const glides of [true, false]) {
+      wheeled(glides);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(box.scrollTop).toBe(350);
+      wheeled(glides);
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+      days.leave();
+      expect(vi.getTimerCount()).toBe(0);
+      days._observe(box);
+    }
+  });
+
   /** A notch more, which the browser scrolls the box by, if it does. */
   const more = (by: number, had = by) => {
     box.scrollTop += had;
@@ -459,5 +504,63 @@ it('goes to where a day stands by then, though others came in above it on the wa
   await vi.advanceTimersByTimeAsync(200);
   expect(box.scrollTop).toBe(400);
   expect(done).toHaveBeenCalledOnce();
+  vi.useRealTimers();
+});
+
+describe('for who wants less motion', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is there at once, and says so unless something else took the box first', async () => {
+    const box = document.createElement('div');
+    const done = vi.fn();
+    glide(box, () => 40, 240, done);
+    expect(box.scrollTop).toBe(40);
+    await Promise.resolve();
+    expect(done).toHaveBeenCalledOnce();
+    expect(glide(box, () => 80, 240, done)()).toBe(80);
+    await Promise.resolve();
+    expect(done).toHaveBeenCalledOnce();
+  });
+});
+
+it('waits no longer for a wheel once the box is let go of', () => {
+  vi.useFakeTimers();
+  const box = document.createElement('div');
+  const until = new AbortController();
+  const wheel = new WheelEvent('wheel', { deltaY: 50 });
+  keepNotch(box, wheel, 0, 'scrollTop', until.signal);
+  until.abort();
+  expect(vi.getTimerCount()).toBe(0);
+  vi.advanceTimersByTime(500);
+  expect(box.scrollTop).toBe(0);
+  keepNotch(box, wheel, 0, 'scrollTop', new AbortController().signal);
+  vi.advanceTimersByTime(500);
+  expect(box.scrollTop).toBe(50);
+  vi.useRealTimers();
+});
+
+it('hears all of a wheel’s turns with one wait, and makes up for those dropped', () => {
+  vi.useFakeTimers();
+  const box = document.createElement('div');
+  const frames = vi.spyOn(globalThis, 'requestAnimationFrame');
+  const turn = () => {
+    const wheel = new WheelEvent('wheel', { deltaY: 50 });
+    box.dispatchEvent(wheel);
+    keepNotch(box, wheel, box.scrollTop);
+  };
+  // Two in the frame the browser drops, and a hundred it scrolls by.
+  turn();
+  turn();
+  vi.advanceTimersByTime(17);
+  for (let at = 0; at < 100; at += 1) {
+    box.scrollTop += 50;
+    turn();
+  }
+  expect(frames.mock.calls.length).toBeLessThan(4);
+  vi.advanceTimersByTime(500);
+  expect(box.scrollTop).toBe(102 * 50);
   vi.useRealTimers();
 });

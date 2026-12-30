@@ -7,6 +7,7 @@
  * none whose calendar failed or is older; and a day is empty only once every calendar shown said so.
  */
 
+import { type LoadedDays, eventsOnce, hasAnswered, heardAt, untilOf } from './loaded-days';
 import { type HeldSpan, MonthsHeld, type MonthsHeldHost } from './months-held';
 import type * as Types from '../config/types';
 import { addDays, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
@@ -48,17 +49,6 @@ export interface ListDaysHost extends MonthsHeldHost {
   calendarsShown(): ReadonlyArray<string>;
 }
 
-/** Days whose events are there, those the calendar filter hides too. */
-export interface LoadedDays {
-  readonly first: Date;
-  readonly days: number;
-  readonly events: Types.CalendarEventData[];
-  /** The calendars that failed. */
-  readonly failed: ReadonlyArray<string>;
-  /** When each calendar last answered, before one that failed too, whose events are from then. */
-  readonly loadedAt: Readonly<Record<string, number>>;
-}
-
 /** What lies past the days known: more, on the way or not; nothing within a year; or a calendar that failed. */
 export interface RunEdge {
   readonly edge: 'more' | 'ended' | 'failed';
@@ -84,10 +74,6 @@ interface Span {
 
 const startOf = ({ first }: Span): Date => Paging.pageStart(first);
 const endOf = (span: Span): Date => addDays(startOf(span), span.days);
-const untilOf = ({ first, days }: LoadedDays): Date => addDays(first, days);
-/** When a load last heard from a calendar. */
-const heardAt = ({ failed, loadedAt }: LoadedDays, id: string): number =>
-  loadedAt[id] ?? (failed.includes(id) ? -Infinity : 0);
 const MORE: RunEdge = { edge: 'more', failed: [] };
 
 const same = (one: ReadonlyArray<unknown>, other: ReadonlyArray<unknown>): boolean =>
@@ -277,7 +263,7 @@ export class ListDays {
 
   /**
    * The load of some days, or undefined until they are there: the page where that has them all, unless it
-   * heard from a calendar earlier than they did, as where it failed since. Both count then (`_eventsOnce`).
+   * heard from a calendar earlier than they did, as where it failed since. Both count then (`eventsOnce`).
    */
   private _loadOf(span: Span, page: LoadedDays | null): LoadedDays | undefined {
     const paged = page && startOf(span) >= page.first && endOf(span) <= untilOf(page);
@@ -299,10 +285,8 @@ export class ListDays {
   private readonly _was = new WeakMap<Span, LoadedDays>();
 
   /** Whether any calendar shown said something of a load's days, then or before. */
-  private _answered({ failed, loadedAt }: LoadedDays): boolean {
-    const shown = this._host.calendarsShown();
-    const has = (id: string) => !failed.includes(id) || loadedAt[id] !== undefined;
-    return shown.length === 0 || shown.some(has);
+  private _answered(load: LoadedDays): boolean {
+    return hasAnswered(load, this._host.calendarsShown());
   }
 
   private _spanOf(span: Span): HeldSpan {
@@ -429,7 +413,7 @@ export class ListDays {
     let grouped = this._grouped;
     const isCurrent = !!grouped && same(grouped.of[0], by) && now.getTime() < grouped.until;
     if (!isCurrent || !same(grouped!.of.slice(1), of.slice(1))) {
-      const once = this._eventsOnce();
+      const once = eventsOnce(this._loads, this._host);
       const kept = isCurrent ? this._eventsKept(grouped!, once, first, end) : null;
       const events = kept ?? once;
       const read = this._from === null ? home : Paging.pageStart(this._from);
@@ -496,45 +480,6 @@ export class ListDays {
     return events.some((event) => !known.has(event) && EventUtils.fallsIn(event, span))
       ? null
       : events;
-  }
-
-  /**
-   * The events shown of the loads known, each once: from the load that heard from its calendar last among
-   * those it falls in, the first of them where two did at once. So one that was moved or taken away since
-   * is gone, though a load from before still has it.
-   */
-  private _eventsOnce(): Types.CalendarEventData[] {
-    const windows = this._loads.map((load) => ({
-      start: load.first.getTime(),
-      end: untilOf(load).getTime(),
-      load,
-    }));
-    const events = this._loads.flatMap((load, at) =>
-      this._host.shownOf(load.events).filter((event) => {
-        const id = event._entityId ?? '';
-        const own = heardAt(load, id);
-        return !windows.some((each, other) => {
-          const heard = heardAt(each.load, id);
-          return (heard > own || (heard === own && other < at)) && EventUtils.fallsIn(event, each);
-        });
-      }),
-    );
-    // Those that start together stand in the calendars' order, and one calendar's as it named them first,
-    // though a later load may say one of them again.
-    const order = new Map(this._host.calendarsShown().map((id, at) => [id, at]));
-    const place = ({ _entityId: id }: Types.CalendarEventData) => order.get(id ?? '') ?? 0;
-    const byCalendar = (one: Types.CalendarEventData, other: Types.CalendarEventData) =>
-      place(one) - place(other);
-    if (this._loads.length < 2) return events.sort(byCalendar);
-    const named = new Map<string, number>();
-    const says = ({ _entityId: id, uid, _source, summary, start, end }: Types.CalendarEventData) =>
-      JSON.stringify([id, _source?.uid ?? uid, summary, start, end]);
-    // By date: all that start with one that is in two loads are in the earlier of them.
-    for (const { events: all } of [...this._loads].sort((a, b) => +a.first - +b.first)) {
-      for (const event of all) if (!named.has(says(event))) named.set(says(event), named.size);
-    }
-    const at = new Map(events.map((event) => [event, named.get(says(event)) ?? named.size]));
-    return events.sort((one, other) => byCalendar(one, other) || at.get(one)! - at.get(other)!);
   }
 
   /** Some days as a List that starts with the first of them draws them. */
