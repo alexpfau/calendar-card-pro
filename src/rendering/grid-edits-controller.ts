@@ -880,7 +880,12 @@ export class GridEditsController {
         return slot?.kind === kind ? [{ element, slot, day: GridDraft.dayOf(slot.timestamp) }] : [];
       });
     const wanted = new Map<Element, unknown>();
-    const headers = daysOn('.grid-day-header', 'day');
+    // One day's band is divided among its lanes, once it is open; that of the day in view.
+    const root = this._host.renderRoot();
+    const laneBand = root.querySelector('.grid-band-lanes:not([aria-hidden])');
+    const headers = daysOn('.grid-day-header', 'day').filter(
+      ({ element }) => !laneBand || !element.closest('[aria-hidden]'),
+    );
     const dayStarts = headers.map(({ day }) => day);
     // Days that slide have columns of the grid before them.
     const before = GridRender.columnOf(headers[0]?.element);
@@ -892,9 +897,6 @@ export class GridEditsController {
       const columns = dayStarts.flatMap((day, column) => (byDay.has(day) ? [column] : []));
       const shownAs = byDay.values().next().value;
       const banners: unknown[] = [];
-      // One day's band is divided among its lanes, once it is open.
-      const root = this._host.renderRoot();
-      const laneBand = root.querySelector('.grid-band-lanes');
       const lanes = laneBand
         ? {
             count: this._host.lanesDrawn().length,

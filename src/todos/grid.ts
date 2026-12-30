@@ -631,6 +631,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     if (!first) {
       return { bandRows: 0, band: nothing, head: nothing, plane: nothing, more: [], reserve: [] };
     }
+    // The column of the one day a band in lanes is of.
+    const at = days.indexOf(first);
     const { session } = first;
     const state = stateOf(session);
     const timed = days.map((day) => (day ? timedOf(session, day, input) : undefined));
@@ -667,7 +669,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       ? planAcross(
           [
             ...first.todos.filter((todo) => todo.minute === null && laneAt(todo) < 0),
-            ...lifted[days.indexOf(first)],
+            ...lifted[at],
           ],
           input.banners,
           input.maxRows,
@@ -678,16 +680,16 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     // It asks a column a lane, and no row for its overdue to-dos: each lane's header counts its own.
     // What of the others is not drawn, every lane counts, as it does an event of everyone.
     const asks = across
-      ? input.lanes.map((_lane, at) => ({
-          todos: first.todos.filter((todo) => todo.minute === null && laneAt(todo) === at),
+      ? input.lanes.map((_lane, index) => ({
+          todos: first.todos.filter((todo) => todo.minute === null && laneAt(todo) === index),
           entry: false,
           extra:
             across.left +
-            (timed[0]?.slotted ?? []).filter(
+            (timed[at]?.slotted ?? []).filter(
               ({ todo, lane }) =>
-                (lane === at || lane < 0) &&
-                measured[0]?.hidden.includes(todo.row.key) &&
-                !lifted[0].includes(todo),
+                (lane === index || lane < 0) &&
+                measured[at]?.hidden.includes(todo.row.key) &&
+                !lifted[at].includes(todo),
             ).length,
         }))
       : days.map(
@@ -749,7 +751,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       // A list in no lane drawn has no header to count it: its own stay beside the date.
       const rest = (listId: string) => !input.lanes.includes(h.laneOf(session, listId) ?? '');
       const day = counted(rest);
-      if (day) marks.push(mark(day, 0, state.head, rest));
+      if (day) marks.push(mark(day, at, state.head, rest));
     }
     days.forEach((day, column) => {
       if (!day) return;
@@ -1138,7 +1140,9 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       // The band's "+N more" in the day's column, or its lane's (`renderBandMore`).
       const more = () => {
         const button = [...root.querySelectorAll<HTMLElement>('.grid-more')].find(
-          (each) => each.style.gridColumn === String(inBand + firstOf(input)),
+          (each) =>
+            each.style.gridColumn === String(inBand + firstOf(input)) &&
+            !each.closest('[aria-hidden]'),
         );
         return button ? { anchor: button } : 'wait';
       };

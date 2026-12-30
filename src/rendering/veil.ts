@@ -6,6 +6,18 @@
 /** What of a day Tab can go to. */
 export const FOCUSABLE = '[tabindex]:not([tabindex^="-"]), button, a[href], input';
 
+/**
+ * What matches of what is in view, the veiled left out.
+ *
+ * @param root - Where to look
+ * @param selector - What for
+ * @returns It, in its order in the page
+ */
+export const seenIn = (root: ParentNode, selector: string): HTMLElement[] =>
+  [...root.querySelectorAll<HTMLElement>(selector)].filter(
+    (each) => !each.closest('[aria-hidden]'),
+  );
+
 /** What matches in a box, itself included. */
 const within = (box: Element, selector: string): HTMLElement[] =>
   [box, ...box.querySelectorAll<HTMLElement>(selector)].filter((each): each is HTMLElement =>

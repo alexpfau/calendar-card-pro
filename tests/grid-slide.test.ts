@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type HourEvent, column, wholeDayCard } from './helpers/whole-day-card';
+import { findDayHit } from '../src/rendering/activation';
 import { byColumn } from '../src/todos/grid';
 import { getLocalDateKey as localKey } from '../src/utils/dates';
 import { clearPageStore } from '../src/utils/events';
@@ -684,7 +685,6 @@ it('finds the days a to-do is drawn on by their column', () => {
 
 describe('the days stay a page', () => {
   it.each([
-    ['of a day over lanes', { time_grid: { mode: 'day', lanes: true } }],
     ['where the hours don’t scroll', { scroll: 'off' }],
     ['without a way to turn it', { toolbar: { show: false }, swipe_navigation: false }],
   ])('%s', async (_name, config) => {
@@ -830,6 +830,81 @@ describe('the days slide as well', () => {
     await drag(card, 900);
     expect(stands(6)).toBe('26');
     expect(plays.mock.calls.map(([parts]) => parts)).toEqual([[root.querySelector('.week-row')]]);
+  });
+
+  it.each([
+    ['stay where they are under a finger', true],
+    ['are those of the day ‹ and › lead to', false],
+  ])('the hours of a day taller than the card %s', async (_name, isByHand) => {
+    const noon = { summary: 'Noon', start: on(1, 14), end: on(1, 15) };
+    const card = await wholeDayCard(
+      [{ summary: 'Early', start: on(0, 13), end: on(0, 14) }, noon],
+      { days_to_show: 1, card_height: '400px', time_grid: { mode: 'day', hour_height: '60px' } },
+      true,
+      300,
+    );
+    await card.settle(DONE);
+    const opened = card.top();
+    if (isByHand) await drag(card, 300);
+    else card.card._pages.turnPage(1);
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(['Noon']);
+    expect(card.top() === opened).toBe(isByHand);
+  });
+
+  it('one over lanes, each with its own all-day items under their names', async () => {
+    const trips = [0, 2].map((day) => ({
+      summary: `Trip ${day}`,
+      start: on(day),
+      end: on(day + 2),
+    }));
+    const card = await slid(
+      {
+        time_grid: { mode: 'day', lanes: true, min_day_width: '20px' },
+        profiles: [
+          { id: 'anna', name: 'Anna', calendars: ['calendar.anna'] },
+          { id: 'ben', name: 'Ben', calendars: ['calendar.ben'] },
+        ],
+      },
+      [...EACH_DAY, ...trips],
+    );
+    const inView = (selector: string) =>
+      [...card.card.shadowRoot.querySelectorAll(selector)]
+        .filter(
+          (each: Element) =>
+            !each.closest(
+              '.slides > [aria-hidden], .grid-head > [aria-hidden], .grid-band-lanes[aria-hidden]',
+            ),
+        )
+        .map((each: Element) => each.textContent?.trim().replace(/\s+/g, ' '));
+    expect(card.card._gridRun.slides).toBe(true);
+    expect(card.card.shadowRoot.querySelectorAll('.grid-band-lanes')).toHaveLength(3);
+    // Both calendars hold the same.
+    const stands = (day: number) => {
+      expect(inView('.grid-event .event-title')).toEqual([name(day), name(day)]);
+      expect(new Set(inView('.grid-band-lanes .grid-banner'))).toEqual(
+        new Set([`Trip ${day - (day % 2)}`]),
+      );
+      expect(inView('.grid-lane-heads > *')).toHaveLength(2);
+    };
+    stands(0);
+    await drag(card, 300);
+    stands(1);
+    card.card._pages.turnPage(1);
+    await card.settle(DONE);
+    stands(2);
+    // A press in the band is on the day in view, in the lane under it.
+    const band = card.card.shadowRoot.querySelector('.grid-allday-band');
+    const boxes = [...band.querySelectorAll('.grid-band-lanes')] as HTMLElement[];
+    boxes.forEach((box) => {
+      const isIn = !box.hasAttribute('aria-hidden');
+      box.getBoundingClientRect = () => new DOMRect(isIn ? 50 : 900, 100, 300, 20);
+    });
+    const hit = findDayHit([band], card.card, { x: 260, y: 110 });
+    expect([new Date(hit!.timestamp).getDate(), hit!.lane]).toEqual([
+      on(2).getDate(),
+      card.card._lanes.lanesDrawn[1].key,
+    ]);
   });
 
   describe('on a card with a working week', () => {

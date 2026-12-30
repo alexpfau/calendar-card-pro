@@ -141,6 +141,7 @@ import { SwitcherController, type SwitcherHost } from './rendering/switcher-cont
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams, todoSeamStyles } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
+import { seenIn } from './rendering/veil';
 import { WeekRowController } from './rendering/week-row';
 import { WeekSlide } from './rendering/week-slide';
 import { YearController, type YearControllerHost } from './rendering/year-controller';
@@ -2618,7 +2619,7 @@ class CalendarCardPro extends LitElement {
       gridCame: () => this._gridRun.takeCame(),
       gridDaysConfig: () => this._gridDaysConfig(),
       daysScroll: () => this._scroll.daysScroll,
-      dayOverLanes: () => this._drawnGridDays === 1 && this._lanes.lanesDrawn.length > 0,
+      hoursStay: () => this._gridRoom.stay(),
       cutsWeeks: () => this._pages.cutsWeeks,
       weekTurn: (from, direction) => this._pages.weekTurn(from, direction),
       pressHeld: () => this._edits.pressHeld,
@@ -15818,7 +15819,7 @@ class CalendarCardPro extends LitElement {
   private _gridRingMore(): { button: HTMLElement; day: Date } | null {
     const at = this._searchRingGridDay;
     if (!at || this.renderRoot.querySelector('.search-ring')) return null;
-    const button = [...this.renderRoot.querySelectorAll<HTMLElement>('.grid-more')].find(
+    const button = seenIn(this.renderRoot, '.grid-more').find(
       (each) => each.style.gridColumn === at.column,
     );
     return button ? { button, day: at.day } : null;

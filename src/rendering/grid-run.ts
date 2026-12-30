@@ -50,8 +50,6 @@ export interface GridRunHost extends GridDaysHost {
   cardRightToLeft(): boolean;
   config(): Types.Config;
   dayIsOpen(): boolean;
-  /** Whether one day is in view, divided among lanes. */
-  dayOverLanes(): boolean;
   /** Whether the days are wider together than the card, which scrolls through a page of them. */
   daysScroll(): boolean;
   /** The days with the to-dos of theirs. */
@@ -61,6 +59,8 @@ export interface GridRunHost extends GridDaysHost {
     count: number,
   ): ReadonlyArray<Types.EventsByDay>;
   effectiveView(): Types.EffectiveView;
+  /** Has the hours stay where they stand as another day comes into view (`GridRoom.stay`). */
+  hoursStay(): void;
   focusedInCard(): Element | null;
   /** The configuration Grid draws its days with, the same object while nothing changes it. */
   gridDaysConfig(): Types.Config;
@@ -149,6 +149,9 @@ export class GridRun {
   private _limits: { readonly of: Types.Config; readonly by: string; config: Types.Config } | null =
     null;
 
+  /** Whether a hand moved the days last. */
+  private _isByHand = false;
+
   /** Whether the update under way draws Grid's days at all. */
   private _isAsked = false;
   /** Whether it draws other days in the elements of those before. */
@@ -180,7 +183,7 @@ export class GridRun {
   get may(): boolean {
     const host = this._host;
     if (host.effectiveView() !== 'grid' || !host.canSwipeDates() || host.dayIsOpen()) return false;
-    if (host.daysScroll() || host.cutsWeeks() || host.dayOverLanes()) return false;
+    if (host.daysScroll() || host.cutsWeeks()) return false;
     const config = host.gridDaysConfig();
     return (
       ViewConfig.scrolling(config.scroll) !== 'off' &&
@@ -474,6 +477,7 @@ export class GridRun {
     if (isAway && this._host.adoptPage(day)) {
       this._page = Paging.pageKey(day);
       this._comes = this._onward;
+      if (this._isByHand) this._host.hoursStay();
     }
   }
 
@@ -555,6 +559,7 @@ export class GridRun {
     if (!this._track.held) return;
     // They go where the hand has them, and no more where they were about to.
     this._due = null;
+    this._isByHand = true;
     const [from, until] = this._drawn!;
     const isNear = this._onward < 0 ? at < from + SPARE : at + this._count > until - SPARE;
     if (isNear) this._host.requestUpdate();
@@ -595,6 +600,7 @@ export class GridRun {
 
   /** Has the days go to one, at once where those on the way are drawn, and else once they are. */
   private _goTo(day: number): void {
+    this._isByHand = false;
     this._onward = day < this._track.at ? -1 : 1;
     this._waits?.();
     this._waits = null;
