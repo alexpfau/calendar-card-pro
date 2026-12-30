@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import { TIMING } from '../src/config/constants';
+import { FilterController } from '../src/rendering/filter-controller';
 import { getCacheDuration } from '../src/utils/events';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year';
@@ -46,6 +47,9 @@ const topOf = (element: Element): number | undefined => {
   }
   if (element.matches('.year-dates, .year-track, .columns-track, .columns-down, .columns-month'))
     return AREA;
+  // The heads over several days stand 6 px under the numbers of the week over one.
+  if (element.closest('.grid-day-header')) return AREA + NAMES + 2;
+  if (element.matches('.legend-chips')) return 50;
   const week = element.closest('.month-week');
   if (week) {
     const weeks = [...week.parentElement!.querySelectorAll('.month-week')];
@@ -58,8 +62,15 @@ const topOf = (element: Element): number | undefined => {
 const isMarch = (month: Element) =>
   month.querySelector('.year-month-name')?.getAttribute('aria-label')?.startsWith('March 2026') ??
   false;
-/** Columns of months are 200 px wide, a day of a month 100 and one of the week over a day 50. */
+/** Columns of months are 200 px wide, a day of a month 100, one of Grid 120 and one of the week over a day 50. */
 const leftOf = (element: Element): number => {
+  const head = element.closest('.grid-day-header');
+  if (head)
+    return 120 * [...head.parentElement!.querySelectorAll('.grid-day-header')].indexOf(head);
+  // The filters stand beside a heading that is longer over one day.
+  if (element.matches('.legend-chips')) {
+    return (element.getRootNode() as ShadowRoot).querySelector('.week-row') ? 330 : 300;
+  }
   const days = element.closest('.month-week, .week-row');
   if (days && element.matches('.day')) {
     const at = [...days.querySelectorAll('.month-date .day, .week-day > .day')].indexOf(element);
@@ -96,6 +107,12 @@ beforeEach(() => {
   const styles = window.getComputedStyle.bind(window);
   vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
     const own = styles(element);
+    if (element.matches('.day')) {
+      const fontSize = element.closest('.grid-day-header') ? '32px' : '16px';
+      return new Proxy(own, {
+        get: (all, key) => (key === 'fontSize' ? fontSize : Reflect.get(all, key)),
+      });
+    }
     if (element.localName !== 'ha-card') return own;
     return new Proxy(own, {
       get: (all, key) =>
@@ -416,6 +433,125 @@ describe('a day opened out of a month', () => {
     expect(card.root.querySelectorAll('.month-week')).toHaveLength(weeks);
     // The week of the day twice, for its dates.
     expect(layer.shadowRoot!.querySelectorAll('.month-week:not(:empty)')).toHaveLength(weeks + 1);
+  });
+});
+
+describe('one day out of several, and back', () => {
+  const several = (rest: object = {}) =>
+    cardWithDays({
+      config_version: 8,
+      days_to_show: undefined,
+      view: 'time_grid',
+      time_grid: { mode: 'several_days', days_to_show: 7 },
+      toolbar: { show: true, navigation: true, legend: 'chips' },
+      ...rest,
+    });
+  const pick = (card: Card, mode: string) =>
+    card.root.querySelector<HTMLElement>(`.layout-menu-row[data-mode="${mode}"]`)!.click();
+  /** The dates that go by themselves, how far, and how large they are drawn at the other end. */
+  const travels = (end: 'from' | 'to') =>
+    played.flatMap((each) => {
+      const by = /^translate\((\S+)px, (\S+)px\) scale\((\S+)\)$/.exec(String(each[end].transform));
+      return by ? [[Number(each.on.textContent), Number(by[1]), Number(by[2]), Number(by[3])]] : [];
+    });
+  const WEEK_DAYS = [16, 17, 18, 19, 20, 21, 22];
+
+  it.each([
+    ['the mode picked in the menu', (card: Card) => pick(card, 'day')],
+    ['a day pressed', (card: Card) => card.element._day.openDay(new Date(2026, 2, 18), true)],
+  ])('has the dates go to the week over the day by %s', async (_, go) => {
+    const card = await several();
+    played = [];
+    go(card);
+    expect(copies(card)).not.toBeNull();
+    await card.settle();
+    // From 120 px apart to 50, 6 px up, at half the size.
+    expect(travels('to')).toEqual(WEEK_DAYS.map((day, at) => [day, 0 - 70 * at, 0, 0.5]));
+    expect(played.map(({ to }) => to.transform)).toContain('translateY(-6px)');
+    await over();
+    expect(copies(card)).toBeNull();
+  });
+
+  it.each([
+    [
+      'the mode picked in the menu',
+      (card: Card) => pick(card, 'day'),
+      (card: Card) => pick(card, 'days'),
+    ],
+    [
+      'the way back',
+      (card: Card) => card.element._day.openDay(new Date(2026, 2, 18), true),
+      (card: Card) => card.element._day.leaveDay(true),
+    ],
+  ])('has them go back over the days by %s, and their months after them', async (_, go, back) => {
+    const card = await several();
+    go(card);
+    await card.settle();
+    await over();
+    played = [];
+    back(card);
+    await card.settle();
+    expect(travels('from')).toEqual(WEEK_DAYS.map((day, at) => [day, 0 - 70 * at, -6, 0.5]));
+    const months = [...card.root.querySelectorAll('.grid-day-header .month')];
+    expect(months).toHaveLength(7);
+    for (const month of months) {
+      expect(played.find(({ on }) => on === month)).toMatchObject({
+        from: { opacity: 0 },
+        to: { opacity: 1 },
+      });
+    }
+    await over();
+    expect(copies(card)).toBeNull();
+  });
+
+  it('has the filters go to their place beside the other heading', async () => {
+    // Every box here is as wide as the card, so they would fold and unfold without an end.
+    vi.spyOn(FilterController.prototype, 'syncLegendFit').mockImplementation(() => {});
+    const card = await several({
+      entities: ['calendar.anna', 'calendar.ben'],
+      toolbar: { show: true, legend: 'chips' },
+    });
+    expect(card.root.querySelector('.legend-chips')).not.toBeNull();
+    const chips = () => played.filter(({ on }) => on.matches('.legend-chips'));
+    played = [];
+    pick(card, 'day');
+    await card.settle();
+    expect(chips().map(({ from }) => from.transform)).toEqual(['translate(-30px, 0px)']);
+  });
+
+  it('has the dates of another week fade where they stand', async () => {
+    const card = await several();
+    card.element._pages.goToPage(new Date(2026, 2, 20));
+    await card.settle();
+    played = [];
+    // Friday to Thursday, and the week of Monday, March 23 over the day.
+    card.element._day.openDay(new Date(2026, 2, 23), true);
+    await card.settle();
+    expect(travels('to').map(([day]) => day)).toEqual([23, 24, 25, 26]);
+    const gone = played.filter(
+      ({ on, from, to }) => on.matches('.day') && from.opacity === 1 && to.opacity === 0,
+    );
+    expect(gone.map(({ on }) => Number(on.textContent))).toEqual([20, 21, 22]);
+  });
+
+  it('leaves the change to the fade for less motion, and between days without dates over them', async () => {
+    calm = true;
+    const card = await several();
+    pick(card, 'day');
+    expect([copies(card), card.element._swipe.gapHeld]).toEqual([null, null]);
+    calm = false;
+    const day = await several({ time_grid: { mode: 'day' } });
+    day.element._day.openDay(new Date(2026, 2, 18), true);
+    expect(copies(day)).toBeNull();
+  });
+
+  it('does not write the place of days that slide into a Grid drawn anew', async () => {
+    const card = await several();
+    const area = () => card.root.querySelector('.content-container')!;
+    vi.spyOn(card.element._gridRun, 'slides', 'get').mockReturnValue(true);
+    area().scrollLeft = 5000;
+    card.element._day.openDay(new Date(2026, 2, 18), true);
+    expect(card.element._day._behind.left).toBe(0);
   });
 });
 

@@ -16,6 +16,9 @@
  * The year comes apart the same way around the month pressed, whose months stand in rows or side by
  * side. It takes several times as long to draw as a month, so its copies are kept for the way back,
  * where they close at once, and the year drawn meanwhile takes their place.
+ *
+ * Between several days of Grid and one, nothing parts: the days fade, and the dates over them go to the
+ * week over the one day, or back.
  */
 
 import * as Activation from './activation';
@@ -689,6 +692,9 @@ export class GapMotion {
       const from = stood.get(day)!;
       from.what.style.visibility = 'hidden';
       this._go(what, wayTo(from.at, at), 'none', TIMING.GAP);
+      // Its month stands where others pass on their way, and comes behind them.
+      const month = heads.get(day)!.parentElement?.querySelector<HTMLElement>('.month');
+      this._fade(month ?? null, 0, 1, 0.4 * TIMING.GAP, 0.5 * TIMING.GAP);
     }
   }
 
@@ -699,10 +705,17 @@ export class GapMotion {
     const left = Math.max(1, TIMING.GAP - (performance.now() - this._began));
     const last = { duration: 0.2 * left, delay: 0.8 * left };
     this._play(dates ?? null, [{ opacity: 1 }, { opacity: 0 }], last);
+    // Several days reach into another week than the one over the day, and a low card has none.
+    const landing = row ? datesIn(row) : new Map<string, HTMLElement>();
+    if (this._at!.kind === 'columns') {
+      for (const [day, { what }] of this._stand) {
+        if (!landing.has(day)) this._fade(what, Number(what.style.opacity), 0, 0.4 * left);
+      }
+    }
     if (!row) return;
     // All read before anything moves.
     const down = numbersAt(row) - this._numbers!;
-    const places = [...datesIn(row)].map(([day, place]) => ({
+    const places = [...landing].map(([day, place]) => ({
       place,
       each: this._stand.get(day),
       to: standOf(place),
