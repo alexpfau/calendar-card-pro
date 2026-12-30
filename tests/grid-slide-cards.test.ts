@@ -314,6 +314,20 @@ describe('the days stay a page', () => {
   });
 });
 
+describe('a day opened over them', () => {
+  it('turns by itself, and leads back to days that slide', async () => {
+    const card = await slid();
+    card.card._day.openDay(on(1));
+    await card.settle(DONE);
+    expect(card.card._day.dayIsOpen).toBe(true);
+    expect(card.card._gridRun.slides).toBe(false);
+    card.card._day.closeDay();
+    await card.settle(DONE);
+    expect(card.card._gridRun.slides).toBe(true);
+    expect(seen(card)).toEqual(days(0));
+  });
+});
+
 describe('the days slide as well', () => {
   /** Slides on by a day, turns a page and goes home, wherever the days start. */
   const goesAround = async (card: Mounted, first = 0, count = 3) => {
@@ -545,6 +559,33 @@ describe('the days slide as well', () => {
       expect(pages.pageRange(pages.pageShown).days).toBe(5);
       expect(await turned(card, 1)).toEqual(days(6, 5));
       expect(await turned(card, 1)).toEqual(days(13, 5));
+    });
+
+    it('and a single day from Friday to Monday, over columns that are all there', async () => {
+      const card = await slid({
+        start_date: 'start_of_week',
+        first_day_of_week: 'monday',
+        days_to_show: 5,
+        time_grid: { mode: 'day', days: { min_days_to_show: 1 } },
+      });
+      const strips = vi.spyOn(card.card._gridRun, 'draw');
+      const { _track: track } = card.card._gridRun;
+      for (const day of [1, 2, 3, 6, 7]) {
+        const from = track.at;
+        const turns = turned(card, 1);
+        // The whole way there, a weekend too.
+        expect(track.at).toBe(from);
+        await turns;
+        expect(seen(card)).toEqual(days(day, 1));
+      }
+      expect(await turned(card, -1)).toEqual(days(6, 1));
+      expect(await turned(card, -1)).toEqual(days(3, 1));
+      const drew = strips.mock.results.flatMap(({ value }) => (value ? [value] : []));
+      expect(drew.length).toBeGreaterThan(0);
+      for (const { strip, days: each } of drew) {
+        expect(strip.from).toBeGreaterThanOrEqual(0);
+        expect(strip.from + each.length).toBeLessThanOrEqual(strip.columns);
+      }
     });
 
     it('and from a Saturday to the Monday before it or after', async () => {
