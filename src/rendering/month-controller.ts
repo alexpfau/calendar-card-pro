@@ -631,6 +631,22 @@ export class MonthController {
     return this.weeksScroll || this._runsOn;
   }
 
+  /**
+   * Whether the month turns as a whole month sliding up or down, whatever turns it: Full Month, whose
+   * weeks stand still on their page (backlog item 1066). The next month comes from below.
+   */
+  get turnsDown(): boolean {
+    return this.drawnMode === 'full_month' && !this.scrollsDown;
+  }
+
+  /**
+   * Whether a finger up or down on those weeks turns the month as well: on a card that scrolls on its own,
+   * given a height, at full size or in a panel view. One that grows with the page leaves that to the page.
+   */
+  get swipesDown(): boolean {
+    return this.turnsDown && (this._isGiven('wide') || this._host.inPanelView());
+  }
+
   /** Whether other weeks can come into view than those the page starts with. */
   private get _weeksMove(): boolean {
     return this._runsOn || (this._runs && this.listsUnder && this._folded);
@@ -2033,7 +2049,7 @@ export class MonthController {
       const passed = was?.page === page && chosen === null && was.chosen === null;
       this._run.putMonth(day, passed);
       const arrival = this._host.arrival();
-      if (arrival && !arrival.down) this._run.jumpRun();
+      if (arrival && !(arrival.down && this.scrollsDown)) this._run.jumpRun();
       this._say(this._run.weeksInView!);
     } else {
       was.chosen = chosen;
