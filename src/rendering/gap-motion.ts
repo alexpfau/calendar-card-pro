@@ -194,6 +194,12 @@ function standOf(date: HTMLElement): Stand {
   return { x: (left + right) / 2, y: (top + bottom) / 2, size };
 }
 
+/** The same on its card, wherever that is on the screen. */
+function standOn(card: HTMLElement, date: HTMLElement): Stand {
+  const [{ left, top }, { x, y, size }] = [boxOf(card), standOf(date)];
+  return { x: x - left, y: y - top, size };
+}
+
 /** What takes a date from where it stands to another place, in the size of that. */
 function wayTo(to: Stand, from: Stand): string {
   const by = `translate(${to.x - from.x}px, ${to.y - from.y}px)`;
@@ -348,12 +354,6 @@ function placeOn(card: HTMLElement, element: HTMLElement): { left: number; top: 
   return { left: own.left - on.left, top: own.top - on.top };
 }
 
-/** How far its left, right and top edges are from its card's start. */
-function edgesOn(card: HTMLElement, element: HTMLElement): number[] {
-  const [on, own] = [boxOf(card), boxOf(element)];
-  return [own.left - on.left, own.right - on.left, own.top - on.top];
-}
-
 /** Whether something around a card draws it larger or smaller than it is laid out. */
 function isScaled(card: HTMLElement): boolean {
   const { width, height } = card.getBoundingClientRect();
@@ -381,8 +381,8 @@ export class GapMotion {
   private _dates: HTMLElement | null = null;
   private _stand = new Map<string, { readonly what: HTMLElement; at: Stand }>();
 
-  /** What the copies end on, and where on the card it stood as they set out for it. */
-  private _landing: { readonly on: HTMLElement; readonly at: ReadonlyArray<number> } | null = null;
+  /** The dates that copies go to, and where on the card each stood as they set out for it. */
+  private _landing: ReadonlyArray<{ readonly on: HTMLElement; readonly at: Stand }> = [];
 
   /** Where the filters stood in the toolbar, where they may have another place now. */
   private _chips: Box | null = null;
@@ -546,19 +546,23 @@ export class GapMotion {
     return true;
   }
 
-  /** Notes where the copies end, before anything there moves: the last of them, as the first may never. */
-  private _landOn(on: HTMLElement | undefined): void {
+  /** Notes the dates that copies go to, before anything there moves. */
+  private _landOn(dates: Iterable<HTMLElement>): void {
     const card = this._find('ha-card');
-    this._landing = on && card ? { on, at: edgesOn(card, on) } : null;
+    if (card) this._landing = [...dates].map((on) => ({ on, at: standOn(card, on) }));
   }
 
-  /** Ends it where what the copies end on has moved since, by another width or a later draw. */
+  /** Ends it where one of those has moved since: by another width, a later draw or a later scroll. */
   check(): void {
-    const landing = this._landing;
-    const card = landing && this._find('ha-card');
-    if (!landing || !card) return;
-    const now = edgesOn(card, landing.on);
-    if (now.some((edge, at) => Math.abs(edge - landing.at[at]) > 1)) this.end();
+    const card = this._landing.length > 0 && this._find('ha-card');
+    if (!card) return;
+    const hasMoved = this._landing.some(({ on, at }) => {
+      const { x, y, size } = standOn(card, on);
+      return (
+        Math.abs(x - at.x) > 1 || Math.abs(y - at.y) > 1 || Math.abs(size / at.size - 1) > 0.01
+      );
+    });
+    if (hasMoved) this.end();
   }
 
   /** The filters in the toolbar have another place beside a longer heading, and go there. */
@@ -592,7 +596,8 @@ export class GapMotion {
     this._owed = [];
     this._going = [];
     this._layer = this._root = this._made = this._dates = this._numbers = null;
-    this._chips = this._landing = null;
+    this._chips = null;
+    this._landing = [];
     this._stand.clear();
     this._at = this._apart = this._closing = null;
   }
@@ -727,7 +732,7 @@ export class GapMotion {
     const stood = new Map(this._stand);
     const heads = new Map([...headsIn(area)].filter(([day]) => stood.has(day)));
     if (!heads.size) return;
-    this._landOn([...heads.values()].pop());
+    this._landOn(heads.values());
     this._takeDates(card, heads, area);
     this._hide(...heads.values());
     for (const [day, { what, at }] of this._stand) {
@@ -750,7 +755,7 @@ export class GapMotion {
     this._play(dates ?? null, [{ opacity: 1 }, { opacity: 0 }], last);
     // Several days reach into another week than the one over the day, and a low card has none.
     const landing = row ? datesIn(row) : new Map<string, HTMLElement>();
-    this._landOn([...landing.values()].filter((date) => date.matches('.day')).pop());
+    this._landOn([...landing].flatMap(([day, place]) => (this._stand.has(day) ? [place] : [])));
     if (this._at!.kind === 'columns') {
       for (const [day, { what }] of this._stand) {
         if (!landing.has(day)) this._fade(what, Number(what.style.opacity), 0, 0.4 * left);
@@ -848,7 +853,8 @@ export class GapMotion {
     this._slide(this._copy(card, [...after, ...under], low), down, 0);
     const week = this._copy(card, [own], area.getBoundingClientRect())!;
     const from = this._numbers === null ? up : this._numbers - numbersAt(own);
-    this._landOn(own);
+    const dates = datesIn(own);
+    this._landOn([...dates.values()].filter((date) => date.matches('.day')));
     this._slide(week, from, 0);
     this._fade(week, 0, 1, TIMING.GAP_FADE, 0.4 * TIMING.GAP_FADE);
     const stood = new Map(this._stand);

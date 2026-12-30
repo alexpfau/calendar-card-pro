@@ -23,6 +23,7 @@ interface Played {
   readonly on: HTMLElement;
   readonly from: Keyframe;
   readonly to: Keyframe;
+  readonly motion: { readonly playState: string };
 }
 
 let played: Played[] = [];
@@ -30,10 +31,12 @@ let calm = false;
 /** The card's own color, and what something around it draws it at. */
 let ground = '';
 let scale = 1;
-/** How much farther down than it was the year stands, or the week over a day. */
+/** How much farther down than it was the year stands. */
 let shift = 0;
 /** How far over their place the dates over several days are, scrolled along with the hours. */
 let above = 0;
+/** A date that stands 40 px lower than the others by now. */
+let moved: Element | null = null;
 
 /** March's weeks, 100 px each under 20 px of names, in an events area that starts at 100. */
 const AREA = 100;
@@ -50,16 +53,19 @@ const topOf = (element: Element): number | undefined => {
   if (element.matches('.year-dates, .year-track, .columns-track, .columns-down, .columns-month'))
     return AREA;
   // The heads over several days stand 6 px under the numbers of the week over one.
-  if (element.closest('.grid-day-header')) return AREA + NAMES + 2 - above;
+  if (element.closest('.grid-day-header')) {
+    const stays = element.closest('.grid-head')?.hasAttribute('data-pinned');
+    return AREA + NAMES + 2 - (stays ? 0 : above);
+  }
   if (element.matches('.legend-chips')) return 50;
-  if (element.matches('.grid-axis')) return AREA;
+  if (element.matches('.grid-axis, .grid-head, .grid-allday-row')) return AREA;
   const week = element.closest('.month-week');
   if (week) {
     const weeks = [...week.parentElement!.querySelectorAll('.month-week')];
     return AREA + NAMES + WEEK * weeks.indexOf(week);
   }
   // The numbers of the week over the day stand 4 px over a week's own.
-  return element.closest('.week-row') ? AREA + NAMES - 4 + shift : undefined;
+  return element.closest('.week-row') ? AREA + NAMES - 4 : undefined;
 };
 /** March is the first month in view, by the name that opens it. */
 const isMarch = (month: Element) =>
@@ -115,6 +121,7 @@ beforeEach(() => {
   scale = 1;
   shift = 0;
   above = 0;
+  moved = null;
   const styles = window.getComputedStyle.bind(window);
   vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
     const own = styles(element);
@@ -138,10 +145,14 @@ beforeEach(() => {
     const top = topOf(this);
     return top === undefined
       ? new DOMRect()
-      : new DOMRect(leftOf(this), top, widthOf(this) * scale, heightOf(this) * scale);
+      : new DOMRect(
+          leftOf(this),
+          top + (this === moved ? 40 : 0),
+          widthOf(this) * scale,
+          heightOf(this) * scale,
+        );
   });
   const animate = function (this: HTMLElement, [from, to]: Keyframe[]) {
-    played.push({ on: this, from, to });
     let end = () => {};
     const motion = {
       playState: 'running',
@@ -150,6 +161,7 @@ beforeEach(() => {
       cancel: () => void (motion.playState = 'idle'),
     };
     setTimeout(() => end(), TIMING.GAP);
+    played.push({ on: this, from, to, motion });
     return motion;
   };
   Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate });
@@ -588,8 +600,11 @@ describe('one day out of several, and back', () => {
     pick(card, 'day');
     await card.settle();
     await over();
+    // The hours are scrolled by 300, and nothing stays over them until the rows are measured.
     above = 300;
-    vi.spyOn(card.element._scroll, 'pinNow').mockImplementation(() => void (above = 0));
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(1000);
+    card.root.querySelector('.grid-head')?.removeAttribute('data-pinned');
     played = [];
     pick(card, 'days');
     await card.settle();
@@ -609,21 +624,34 @@ describe('one day out of several, and back', () => {
   });
 
   it.each([
-    ['another draw', (card: Card) => card.element.requestUpdate()],
-    ['another width', (card: Card) => card.resized(card.element)],
-  ])('ends where its place has moved by %s', async (_, again) => {
+    ['another draw', 'day', (card: Card) => card.element.requestUpdate()],
+    ['another width', 'day', (card: Card) => card.resized(card.element)],
+    ['a later scroll', 'days', (card: Card) => card.element._reading.settleLate()],
+  ])('ends where one of its places has moved by %s', async (_, mode, again) => {
     const card = await several();
-    pick(card, 'day');
+    if (mode === 'days') {
+      pick(card, 'day');
+      await card.settle();
+      await over();
+    }
+    played = [];
+    pick(card, mode);
     await card.settle();
-    again(card);
-    await Promise.resolve();
-    await card.element.updateComplete;
+    const tell = async () => {
+      again(card);
+      await Promise.resolve();
+      await card.element.updateComplete;
+    };
+    await tell();
     expect(copies(card)).not.toBeNull();
-    shift = 40;
-    again(card);
-    await Promise.resolve();
-    await card.element.updateComplete;
+    // The second of them alone.
+    moved = card.root.querySelectorAll('.grid-day-header .day, .week-day > .day')[1];
+    await tell();
     expect(copies(card)).toBeNull();
+    // And what it kept out of sight or let come in is there again.
+    const own = played.filter(({ on }) => on.getRootNode() === card.root);
+    expect(own.length).toBeGreaterThan(0);
+    expect(own.filter(({ motion }) => motion.playState !== 'idle')).toEqual([]);
   });
 
   it('leaves the change to the fade for less motion, and between days without dates over them', async () => {

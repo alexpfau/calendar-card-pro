@@ -2514,7 +2514,7 @@ class CalendarCardPro extends LitElement {
       daysStand: () => this._gridRun.stands,
       fitting: (blocks) => this._gridPast.whole(blocks),
       fitted: () => this._gridPast.again(),
-      headPinned: () => this._reading.settle(),
+      headPinned: () => this._reading.settleLate(),
       gridWidthPx: () => {
         const width = this._cardWidthPx;
         return width !== null && this._effectiveView === 'grid' ? this._layoutWidth(width) : width;
@@ -2736,6 +2736,7 @@ class CalendarCardPro extends LitElement {
       }),
       pageMoved: (on) => this._pageMoved(on),
       openStand: (on, day) => this._openStand(on, day),
+      placedLate: () => this._swipe.checkGap(),
       goBackToPlace: () => this._reading.standAgain(),
       aimPlace: () => this._reading.aim(),
       holdPlace: (opened) => this._reading.hold(opened),
