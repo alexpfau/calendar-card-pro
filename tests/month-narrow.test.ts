@@ -2574,21 +2574,23 @@ describe('today’s tile in the wide month', () => {
       ink: wide['--calendar-card-today-indicator-ink'],
       weight: wide['font-weight'],
     }).toEqual({
-      background: 'var(--calendar-card-today-indicator-color)',
+      background: 'var(--calendar-card-selection-fill)',
       ink: 'var(--text-primary-color, #fff)',
       weight: '600',
     });
-    // Drawn as the narrow form draws today while it is the selected day, its ink redefined
-    // the same way.
-    expect([
-      wide.background,
+    // The narrow form draws the same fill behind the number, where it can scale on its own.
+    expect(rule(`${NARROW_DAY}::after`).background).toBe(wide.background);
+    expect(rule('.month-date > .day.today-tile')['--calendar-card-selection-fill']).toBe(
+      'var(--calendar-card-today-indicator-color)',
+    );
+    expect(selected['--calendar-card-today-indicator-ink']).toBe(
       wide['--calendar-card-today-indicator-ink'],
-      wide['font-weight'],
-    ]).toEqual([
-      selected.background,
-      selected['--calendar-card-today-indicator-ink'],
-      selected['font-weight'],
-    ]);
+    );
+    expect(
+      rule('.month-narrow .month-day.month-selected .month-date > .day:not(.month-first)'),
+    ).toMatchObject({
+      'font-weight': wide['font-weight'],
+    });
   });
 
   it('rounds its corners as the narrow tile does, short of a pill, and leaves the list’s', () => {

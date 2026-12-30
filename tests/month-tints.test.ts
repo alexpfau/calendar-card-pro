@@ -332,26 +332,23 @@ describe('the stylesheet', () => {
   });
 
   it('keeps the today tile, the selection mark and the focus ring above a tinted cell', () => {
-    // The tile and the mark are the date's number, drawn inside the cell, never the cell.
+    // The selection paints on the number or its moving fill, never on the cell.
     const all = declarations(cardStyles.cssText);
     const marks = all.filter(
       (d) =>
         d.property === 'background' &&
         !d.at.includes('@media (forced-colors: active)') &&
         d.selectors.some(
-          (s) => s.includes('.month-selected') || s.includes(".month-day[aria-selected='true']"),
+          (s) =>
+            s.includes('.month-selected') ||
+            s.includes(".month-day[aria-selected='true']") ||
+            (s.includes('.month-narrow') && s.endsWith('.day::after')),
         ),
     );
     expect(marks.flatMap((d) => d.selectors)).toEqual([
-      '.month-narrow .month-day.month-selected .month-date > .day:not(.today-tile)',
       ".month-day[aria-selected='true'] + .month-date > .day:not(.today-tile)",
-      '.month-narrow .month-day.month-selected .month-date > .day.today-tile',
-      // The open day of the week over a single day, whose tile is the same.
-      ".week-day[aria-pressed='true'] > .day.today-tile",
-      // The darkened fill where the browser has relative colors, shared with the wide tile.
-      '.month-container:not(.month-narrow) .month-date > .day.today-tile',
-      '.month-narrow .month-day.month-selected .month-date > .day.today-tile',
-      ".week-day[aria-pressed='true'] > .day.today-tile",
+      '.month-narrow .month-date > .day::after',
+      '.week-day > .day::after',
     ]);
     const forced = all.filter(
       (d) =>
