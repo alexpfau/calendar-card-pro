@@ -951,7 +951,9 @@ state on the card and nowhere else.
   (`ReadingPlace.settleLate`), a gap ends at once: every date a copy goes to is looked at (`GapMotion.check`). A date under the hour axis takes no part, as its copy would not go under it.
 - **A month out of the year** opens by the same gap: the months before the one pressed leave one way and those after it
   the other, rows up and down in Planner and Dates, side by side in Month Columns, and the pressed one fades where it
-  stands. The year takes several times as long to draw as a month, so its copies are kept while the month is open and
+  stands. The month drawn comes in one fade with the pressed one going, as long as the months around it take to leave,
+  and what leaves is kept until it is out of sight, however soon the month is drawn: taken away earlier, rows still in
+  view vanished at once (backlog item 1058). The year takes several times as long to draw as a month, so its copies are kept while the month is open and
   close as soon as the way back is taken; the year is drawn under them and takes their place once both are done. They
   are kept for that month at that size alone, and for a year drawn from the same (`yearDrawnFrom`), which is asked before
   a frame shows them close: after ‹ ›, at another width, with a calendar filtered since or on another day, the way back

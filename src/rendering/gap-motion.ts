@@ -398,6 +398,9 @@ export class GapMotion {
   /** What has begun to go, and does once what comes next is there. */
   private _going: HTMLElement[] = [];
 
+  /** What leaves on the way in: it goes on until it is out of sight, however soon the rest is there. */
+  private _leaving: Animation[] = [];
+
   /** Copies made while others are on the page: each put there by itself would have it laid out again. */
   private _made: DocumentFragment | null = null;
 
@@ -520,15 +523,18 @@ export class GapMotion {
     const blocks = this._into || at.kind === 'columns' ? null : this._blocksAround(area, at);
     const from = this._motions.length;
     this._made = document.createDocumentFragment();
-    for (const each of this._going) {
-      this._play(each, [{ opacity: 1 }, { opacity: 0 }], { duration: 0.6 * TIMING.GAP_FADE });
-    }
+    // A month out of the year takes the place of the one pressed in one fade, as long as the months
+    // around it take to leave. Each faster, a month of many days showed at once over what was there.
+    const crosses = this._into && at.kind === 'month';
+    const going = crosses
+      ? { duration: TIMING.GAP, easing: 'ease-in-out' }
+      : { duration: 0.6 * TIMING.GAP_FADE };
+    for (const each of this._going) this._play(each, [{ opacity: 1 }, { opacity: 0 }], going);
     if (blocks) this._close(card, area, blocks);
     else {
       this._show();
       this._play(area, [{ opacity: 0 }, { opacity: 1 }], {
-        duration: TIMING.GAP_FADE,
-        easing: 'ease-out',
+        ...(crosses ? going : { duration: TIMING.GAP_FADE, easing: 'ease-out' }),
         fill: 'backwards',
       });
       if (this._into) this._land();
@@ -540,7 +546,8 @@ export class GapMotion {
     this._finish();
     const comes = this._motions.slice(from);
     comes.forEach(fromFirstFrame);
-    void Promise.allSettled(comes.map((each) => each.finished)).then(() => {
+    const done = [...comes, ...this._leaving].map((each) => each.finished);
+    void Promise.allSettled(done).then(() => {
       if (this._layer === layer) this.end();
     });
     return true;
@@ -595,6 +602,7 @@ export class GapMotion {
     this._motions = [];
     this._owed = [];
     this._going = [];
+    this._leaving = [];
     this._layer = this._root = this._made = this._dates = this._numbers = null;
     this._chips = null;
     this._landing = [];
@@ -614,8 +622,10 @@ export class GapMotion {
     this._ebb(this._copy(card, beside, side ?? undefined));
     const first = this._copy(card, before, port);
     const rest = this._copy(card, [...after, ...under], low);
-    this._slide(first, 0, kind === 'week' ? up - AHEAD : up, sideways);
-    this._slide(rest, 0, down, sideways);
+    this._leaving = [
+      this._slide(first, 0, kind === 'week' ? up - AHEAD : up, sideways),
+      this._slide(rest, 0, down, sideways),
+    ].filter((each) => each !== null);
     const block = this._copy(card, [own], area.getBoundingClientRect())!;
     // It has no place to go to in what opens: only its dates have, in the week over a day.
     this._ebb(block);
@@ -890,9 +900,14 @@ export class GapMotion {
     this._veils = [];
   }
 
-  private _slide(what: HTMLElement | null, from: number, to: number, sideways = false): void {
+  private _slide(
+    what: HTMLElement | null,
+    from: number,
+    to: number,
+    sideways = false,
+  ): Animation | null {
     const way = sideways ? 'X' : 'Y';
-    this._play(
+    return this._play(
       what,
       [{ transform: `translate${way}(${from}px)` }, { transform: `translate${way}(${to}px)` }],
       { duration: TIMING.GAP, easing: EASING },

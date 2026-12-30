@@ -24,6 +24,7 @@ interface Played {
   readonly from: Keyframe;
   readonly to: Keyframe;
   readonly motion: { readonly playState: string };
+  readonly options: KeyframeAnimationOptions;
 }
 
 let played: Played[] = [];
@@ -37,6 +38,8 @@ let shift = 0;
 let above = 0;
 /** A date that stands 40 px lower than the others by now. */
 let moved: Element | null = null;
+/** How long what slides takes, where that is longer than all else. */
+let slides = TIMING.GAP;
 
 /** March's weeks, 100 px each under 20 px of names, in an events area that starts at 100. */
 const AREA = 100;
@@ -122,6 +125,7 @@ beforeEach(() => {
   shift = 0;
   above = 0;
   moved = null;
+  slides = TIMING.GAP;
   const styles = window.getComputedStyle.bind(window);
   vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
     const own = styles(element);
@@ -152,7 +156,11 @@ beforeEach(() => {
           heightOf(this) * scale,
         );
   });
-  const animate = function (this: HTMLElement, [from, to]: Keyframe[]) {
+  const animate = function (
+    this: HTMLElement,
+    [from, to]: Keyframe[],
+    options: KeyframeAnimationOptions = {},
+  ) {
     let end = () => {};
     const motion = {
       playState: 'running',
@@ -160,8 +168,11 @@ beforeEach(() => {
       finished: new Promise<void>((resolve) => (end = resolve)),
       cancel: () => void (motion.playState = 'idle'),
     };
-    setTimeout(() => end(), TIMING.GAP);
-    played.push({ on: this, from, to, motion });
+    setTimeout(
+      () => end(),
+      /translate[XY]\(0px\)/.test(String(from.transform)) ? slides : TIMING.GAP,
+    );
+    played.push({ on: this, from, to, motion, options });
     return motion;
   };
   Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate });
@@ -853,6 +864,34 @@ describe('a month opened out of the year', () => {
     expect(gap._kept).not.toBeNull();
     end(card);
     expect(gap._kept).toBeNull();
+  });
+
+  it('keeps the months that leave until they are out of sight, however soon the month is drawn', async () => {
+    slides = 4 * TIMING.GAP;
+    const card = await year('planner');
+    await open(card);
+    await card.settle();
+    await over();
+    // The month is in and has come, but those before and after it are still on their way out.
+    expect(copies(card)).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(slides);
+    expect(copies(card)).toBeNull();
+  });
+
+  it('has the month come as the one pressed goes, in one fade', async () => {
+    const card = await year('planner');
+    await open(card);
+    played = [];
+    await card.settle();
+    const area = card.root.querySelector<HTMLElement>('.content-container')!;
+    const fades = played.filter(({ from }) => 'opacity' in from);
+    const comes = fades.find(({ on }) => on === area)!;
+    const goes = fades.filter(({ on }) => on !== area);
+    expect(goes.length).toBeGreaterThan(0);
+    for (const { options } of [comes, ...goes]) {
+      expect([options.duration, options.easing]).toEqual([TIMING.GAP, 'ease-in-out']);
+    }
+    await over();
   });
 
   it('gives way to the other step where the year turns out to stand elsewhere', async () => {
