@@ -281,13 +281,29 @@ export class SwipeController {
 
   /** Decides the Year leg before a route change can cancel its existing owner. */
   requestYearRoute(route: YearRoute, eligible: boolean): void {
-    this._begun = null;
-    this.bodyArrival = undefined;
+    const admitted = !this.moves && !this._gap.runs;
+    this._retire();
     if (!eligible || this._host.isBeingEdited()) {
       this._aperture.left();
       return;
     }
-    this._aperture.request(route, !this.moves && !this._gap.runs);
+    this._aperture.request(route, admitted);
+  }
+
+  /**
+   * Ends whatever moved before a Year route, its effects and what it holds, so none of it plays on
+   * over Year: a step back from a day still under way, an arrival, or a month apart around a day.
+   */
+  private _retire(): void {
+    this._begun = null;
+    this.bodyArrival = undefined;
+    this.swipeArrival = null;
+    this._columnsGo = false;
+    this.swipeMotion?.cancel();
+    this.swipeMotion = null;
+    this._step?.cancel();
+    this._step = null;
+    this._gap.end();
   }
 
   /** Supplies the fitted native layout, or clears its eligibility if the card is elsewhere. */

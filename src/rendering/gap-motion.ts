@@ -768,6 +768,7 @@ export class GapMotion {
   end(): void {
     this._run += 1;
     clearTimeout(this._lost);
+    this.handedOver = null;
     this._layer?.remove();
     for (const each of this._motions) each.cancel();
     this._show();

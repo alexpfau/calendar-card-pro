@@ -36,6 +36,8 @@ let ends = () => {};
 let measured: Array<number | undefined> = [];
 
 let played: Played[] = [];
+/** Every motion begun on the card, a gap's veils too, and where. */
+let begun: Array<{ on: Element; motion: { playState: string } }> = [];
 let calm = false;
 
 /** Where the date pressed, or gone back to, stands, and the events area around it. */
@@ -96,12 +98,14 @@ function animate(
     finished: new Promise<void>((resolve) => (ends = resolve)),
   };
   if (holds(this, 'content-container')) step = motion;
+  begun.push({ on: this, motion });
   return motion as unknown as Animation;
 }
 
 beforeEach(() => {
   startDays();
   played = [];
+  begun = [];
   step = null;
   measured = [];
   calm = visiting = false;
@@ -429,6 +433,30 @@ describe('a month opened out of Year', () => {
       ['day', UI.STEP_INTO_SCALE],
       ['month', UI.STEP_OUT_SCALE],
     ]);
+  });
+
+  it('has a second Back to Year retire the step the first began, and all it holds', async () => {
+    const card = await year();
+    await open(card);
+    card.element._day.openDay(new Date(2026, 5, 17));
+    await passed();
+    await card.key('Escape');
+    await passed();
+    const first = step!;
+    expect([card.marked(), first.playState, taken().pop()?.over]).toEqual([
+      'Month',
+      'running',
+      'month',
+    ]);
+    await card.key('Escape');
+    await passed();
+    expect(card.marked()).toBe('Year');
+    expect(first.playState).toBe('idle');
+    const running = begun.filter(({ motion }) => motion.playState === 'running');
+    expect(running.map(({ on }) => on.className)).toEqual([]);
+    expect(card.element._swipe.moves).toBe(false);
+    expect(card.element._swipe.gapHeld).toBeNull();
+    expect(card.root.querySelector('.gap-copies')).toBeNull();
   });
 
   it('returns to Year without a generic effect for reduced motion', async () => {
