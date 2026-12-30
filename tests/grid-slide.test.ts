@@ -653,14 +653,16 @@ describe('another layout, picked over days that slide', () => {
   // An event of a later day stands over all others in view.
   const early = { summary: 'Early', start: on(2, 7, 30), end: on(2, 8) };
   const late = { summary: 'Late', start: on(4, 7, 15), end: on(4, 8) };
-  const press = async (card: Mounted, selector: string) => {
+  const click = (card: Mounted, selector: string) =>
     card.card.shadowRoot.querySelector(selector).click();
+  const press = async (card: Mounted, selector: string) => {
+    click(card, selector);
     await card.settle(DONE);
   };
   const LAYOUTS = {
-    Day: async (card: Mounted) => {
-      await press(card, '.mode-button[aria-haspopup]');
-      await press(card, '[data-mode="day"]');
+    Day: (card: Mounted) => {
+      click(card, '.mode-button[aria-haspopup]');
+      return press(card, '[data-mode="day"]');
     },
     Agenda: (card: Mounted) => press(card, '.layout-menu-row[data-view="agenda"]'),
     Month: (card: Mounted) => press(card, '.layout-menu-row[data-view="month"]'),
@@ -704,22 +706,25 @@ describe('another layout, picked over days that slide', () => {
     },
   );
 
-  it.each([0, 300])('starts what comes next at its own start, slid by %s', async (by) => {
+  it.each([
+    ['Day', 0],
+    ['Day', 300],
+    ['Agenda', 0],
+    ['Agenda', 300],
+  ] as const)('starts %s at its own start, slid by %s, and leads back', async (layout, by) => {
     const card = await slides();
     if (by > 0) await drag(card, by);
-    for (const layout of ['Day', 'Agenda'] as const) {
-      await LAYOUTS[layout](card);
-      if (layout === 'Day') {
-        const day = card.block(name(by / 100))!.closest('.grid-day-body')!;
-        expect(day.hasAttribute('aria-hidden')).toBe(false);
-        expect(Math.abs(day.getBoundingClientRect().left - 50)).toBeLessThanOrEqual(1);
-      } else expect(card.area().scrollLeft).toBe(0);
-      await press(card, layout === 'Day' ? '.mode-button[aria-haspopup]' : '.view-switcher-pill');
-      await press(card, layout === 'Day' ? '[data-mode="days"]' : '[data-view="time_grid"][role]');
-      expect(card.card._gridRun.slides).toBe(true);
-      expect(card.area().scrollLeft).toBeGreaterThan(0);
-      expect(seen(card)).toEqual(by > 0 ? [name(3), 'Late', name(5)] : [name(0), name(1), 'Early']);
-    }
+    await LAYOUTS[layout](card);
+    if (layout === 'Day') {
+      const day = card.block(name(by / 100))!.closest('.grid-day-body')!;
+      expect(day.hasAttribute('aria-hidden')).toBe(false);
+      expect(Math.abs(day.getBoundingClientRect().left - 50)).toBeLessThanOrEqual(1);
+    } else expect(card.area().scrollLeft).toBe(0);
+    click(card, layout === 'Day' ? '.mode-button[aria-haspopup]' : '.view-switcher-pill');
+    await press(card, layout === 'Day' ? '[data-mode="days"]' : '[data-view="time_grid"][role]');
+    expect(card.card._gridRun.slides).toBe(true);
+    expect(card.area().scrollLeft).toBeGreaterThan(0);
+    expect(seen(card)).toEqual(by > 0 ? [name(3), 'Late', name(5)] : [name(0), name(1), 'Early']);
   });
 
   it.each(Object.keys(LAYOUTS) as Layout[])('opens %s on the day they rest on', async (layout) => {
@@ -731,6 +736,64 @@ describe('another layout, picked over days that slide', () => {
     const { _pages: pages, _month: month } = card.card;
     expect(pages.pageRequested).toBe(layout === 'Month' ? null : localKey(on(3)));
     expect(month.headingSelection).toBeNull();
+    expect(month.monthSelection?.day).toBe(layout === 'Month' ? localKey(on(3)) : undefined);
+  });
+
+  describe.each([
+    ['› takes them on', 3, (card: Mounted) => card.card._pages.turnPage(1)],
+    ['‹ takes them back', -3, (card: Mounted) => card.card._pages.turnPage(-1)],
+    [
+      'a finger has flung them',
+      1,
+      async (card: Mounted) => {
+        touch(card.area(), 'touchstart');
+        card.area().scrollLeft += 80;
+        await card.settle(40);
+        touch(card.area(), 'touchend');
+        await card.settle(60);
+      },
+    ],
+    [
+      'the events of the day they rest on are awaited',
+      40,
+      async (card: Mounted) => {
+        heldBack(card);
+        for (let slides = 0; slides < 4; slides += 1) await drag(card, 1000);
+      },
+    ],
+  ])('while %s', (_name, day, go) => {
+    it.each(Object.keys(LAYOUTS) as Layout[])('opens %s on the day they go to', async (layout) => {
+      const card = await slides();
+      await go(card);
+      await card.settle(100);
+      const { _pages: pages, _month: month } = card.card;
+      expect(pages.pageRequested).not.toBe(localKey(on(day)));
+      await LAYOUTS[layout](card);
+      if (layout === 'Month') expect(month.monthSelection?.day).toBe(localKey(on(day)));
+      else expect(pages.pageRequested).toBe(localKey(on(day)));
+    });
+  });
+
+  it('keeps the day they go to in view as they get room for more', async () => {
+    const card = await slides();
+    card.card._pages.turnPage(1);
+    await card.settle(100);
+    const { _gridRun: run } = card.card;
+    run._recount(run._count);
+    card.card.requestUpdate();
+    await card.settle(DONE);
+    expect(card.card._pages.pageRequested).toBe(localKey(on(3)));
+  });
+
+  it('comes back to several days where they were going', async () => {
+    const card = await slides();
+    card.card._pages.turnPage(1);
+    await card.settle(100);
+    await LAYOUTS.Agenda(card);
+    await press(card, '.view-switcher-pill');
+    await press(card, '[data-view="time_grid"][role]');
+    expect(card.card._pages.pageRequested).toBe(localKey(on(3)));
+    expect(card.card._gridRun.slides).toBe(true);
   });
 });
 

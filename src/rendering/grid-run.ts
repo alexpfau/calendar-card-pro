@@ -399,8 +399,9 @@ export class GridRun {
     this._track.put(number);
   }
 
-  /** As many days as there is room for now, from the same one on. */
+  /** As many days as there is room for now, from the same one on, or the one they were on their way to. */
   private _recount(count: number): void {
+    if (this._track.isLaid) this._rests = this._goal;
     this._count = count;
     this._isTurned = true;
     this._drawn = this._turnedTo = [this._rests, this._rests + count];
@@ -668,6 +669,16 @@ export class GridRun {
    */
   get daysInView(): Paging.PageRange | null {
     return this._strip && { start: this._dayOf(this._rests), days: this._count };
+  }
+
+  /**
+   * The day that starts what is in view, or will once the days are where they go, while the card's page is
+   * still another: on their way by an arrow or a finger, or at rest before that day's events are loaded.
+   */
+  get dayAhead(): Date | null {
+    if (!this._strip || this._host.pageRequested() !== this._host.pageShown()) return null;
+    const day = this._dayOf(this._goal);
+    return Paging.pageKey(day) === this._page ? null : day;
   }
 
   /** The events a day drawn was loaded with, where that is not on the card's page. */

@@ -66,6 +66,8 @@ export interface ReadingPlaceHost {
   columnsRun(): boolean;
   /** Whether Grid's days slide. */
   gridSlides(): boolean;
+  /** The day those days are on their way to, which nothing in view may say. */
+  gridDayAhead(): Date | null;
   /**
    * The row that stands first there, null where that is the page's own first, and undefined where the
    * days don't stand side by side. A page may be drawn from a later day on, with nothing scrolled.
@@ -310,9 +312,11 @@ export class ReadingPlace {
     const ringed = this._ringed();
     const day = at ? this._keyOf(at) : null;
     const page = this._host.pageRequested();
-    if (opened || !this._stays(area)) this._stands.clear();
+    // Days still on their way stand nowhere to come back to, and leave what was read before behind.
+    const isAhead = this._host.gridDayAhead() !== null;
+    if (opened || isAhead || !this._stays(area)) this._stands.clear();
     this._row = opened ? { day: getLocalDateKey(opened), page } : this._read(area);
-    if (!opened) {
+    if (!opened && !isAhead) {
       this._stands.set(this._shown ?? this._host.layoutShown(), {
         on: this._host.pageStand(),
         top: area.scrollTop,
@@ -817,6 +821,8 @@ export class ReadingPlace {
 
   /** What is read in the events area: the row before, unless somebody has scrolled or gone on since. */
   private _read(area: HTMLElement): ReadingRow | null {
+    // They go on to another day, and so does whatever is drawn next.
+    if (this._host.gridDayAhead()) return null;
     if (this._stays(area)) return this._row;
     const went = this._host.wentTo();
     if (went) {
