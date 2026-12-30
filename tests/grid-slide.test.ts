@@ -723,6 +723,15 @@ describe('another layout, picked over days that slide', () => {
     expect(picked.card._pages.pageRequested).toBe(page);
   });
 
+  it('goes by where a finger has them, though the browser put the area at its start since', async () => {
+    const card = await slides();
+    await drag(card, 100, false);
+    // Nothing has told the card of it yet.
+    card.area().scrollLeft = 0;
+    await LAYOUTS.Day(card);
+    expect(card.card._pages.pageRequested).toBe(localKey(on(1)));
+  });
+
   it('goes by where they rest, though something else scrolled them just now', async () => {
     const card = await slides();
     card.area().scrollLeft += 200;
