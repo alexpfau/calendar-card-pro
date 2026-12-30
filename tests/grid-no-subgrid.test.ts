@@ -93,6 +93,7 @@ interface Card extends HTMLElement {
   setConfig(config: Record<string, unknown>): void;
   hass: Types.Hass;
   readonly updateComplete: Promise<boolean>;
+  requestUpdate(): void;
 }
 
 class RecordingResizeObserver {
@@ -172,16 +173,24 @@ async function mount(
  * Lays the day headers out 288px wide with this gutter between them, as a browser would report
  * them, left to right or right to left. happy-dom computes no layout.
  */
-const layout = { gap: 48, rtl: false, gridWidth: 0 };
+const layout = { gap: 48, rtl: false, gridWidth: 1000 };
 function layOut(): void {
+  // Laid out 1,000px wide; drawn as wide unless a test scales it.
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.classList.contains('grid-container') ? 1000 : 0;
+  });
   const real = HTMLElement.prototype.getBoundingClientRect;
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
   ) {
-    if (layout.gridWidth && this.classList.contains('grid-container')) {
+    if (this.classList.contains('grid-container')) {
       return { width: layout.gridWidth, height: 0 } as DOMRect;
     }
     if (!this.classList.contains('grid-day-header')) return real.call(this);
+    if (!layout.gridWidth)
+      return { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 } as DOMRect;
     const index = Array.from(this.parentElement!.children)
       .filter((child) => child.classList.contains('grid-day-header'))
       .indexOf(this);
@@ -203,7 +212,7 @@ describe('the gutter the band lays its days out with, without subgrids (#1826)',
   beforeEach(() => {
     layout.gap = 48;
     layout.rtl = false;
-    layout.gridWidth = 0;
+    layout.gridWidth = 1000;
     layOut();
   });
 
@@ -277,10 +286,27 @@ describe('the gutter the band lays its days out with, without subgrids (#1826)',
     const { grid } = await mount(3);
     // Drawn at 0.8 of its 1,000px: a 40px gap on screen is 50px in the grid.
     layout.gap = 40;
-    Object.defineProperty(grid, 'offsetWidth', { configurable: true, value: 1000 });
     layout.gridWidth = 800;
     fire(grid);
     expect(gapOf(grid)).toBe('50px');
+  });
+
+  it('is not read from a grid collapsed to no width, and comes back once it is drawn', async () => {
+    subgrid.supported = false;
+    const { card, grid } = await mount(3);
+    expect(gapOf(grid)).toBe('48px');
+
+    // Under scaleX(0) every header collapses onto one line: no reading, and the band takes the
+    // gutter as written until the next one.
+    layout.gridWidth = 0;
+    fire(grid);
+    expect(gapOf(grid)).toBe('');
+
+    // Revealed by the transform alone, which no resize reports: the next update reads again.
+    layout.gridWidth = 1000;
+    card.requestUpdate();
+    await card.updateComplete;
+    expect(gapOf(grid)).toBe('48px');
   });
 
   it('is not measured without a band', async () => {

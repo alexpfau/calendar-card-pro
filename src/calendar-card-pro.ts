@@ -7655,7 +7655,8 @@ class CalendarCardPro extends LitElement {
    * scaled ancestor shrinks, so the reading is divided by the grid's scale.
    *
    * @param parts - The rows and the area
-   * @returns The gutter, or `null` with subgrids or without a band, where nothing is read
+   * @returns The gutter, or `null` where nothing can be read: with subgrids, without a band, or
+   *   with the grid collapsed to no width, where the band takes the gutter as written
    */
   private _readBandGap(parts: HeadPinParts): string | null {
     if (parts.kind !== 'grid' || Lanes.supportsSubgrid()) return null;
@@ -7663,11 +7664,14 @@ class CalendarCardPro extends LitElement {
     if (!grid.querySelector(':scope > .grid-allday-row > .grid-allday-band')) return null;
     const headers = grid.querySelectorAll(':scope > .grid-head > .grid-day-header');
     if (headers.length < 2) return '0px';
+    const drawn = grid.getBoundingClientRect().width;
+    const laid = grid.offsetWidth;
+    // Collapsed, as under scaleX(0) or display: none, the headers' distance says nothing, and a
+    // reveal by a transform alone sends no resize: the next update or resize measures again.
+    if (!(drawn > 0 && laid > 0)) return null;
     const a = headers[0].getBoundingClientRect();
     const b = headers[1].getBoundingClientRect();
-    const drawn = grid.getBoundingClientRect().width;
-    const scale = drawn > 0 && grid.offsetWidth > 0 ? drawn / grid.offsetWidth : 1;
-    return `${Math.max(0, b.left - a.right, a.left - b.right) / scale}px`;
+    return `${Math.max(0, b.left - a.right, a.left - b.right) / (drawn / laid)}px`;
   }
 
   /**
