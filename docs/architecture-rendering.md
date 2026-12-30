@@ -935,7 +935,9 @@ state on the card and nowhere else.
   its own leave upward, those after it downward with the list under them. Its own week fades, but for its dates, which go
   one by one to their places in the week over the day (`_takeDates`, `_land`): that week is as wide as the card, or a tray
   over lanes, and the month may have half the card beside its Day List. Until the day is drawn nobody knows those places,
-  so the dates go up with their week and turn to them then. The row's own numbers show once the others are there. The step is asked for as any other (`OwedStep.askStep`) and falls back to the
+  so the dates go up with their week and turn to them then. That turn is a whole way from where each stands, from rest,
+  however long the draw took: fitted into what the draw left of the parting, it was a leap where the draw was slow
+  (backlog item 1058). On the way back the dates set out from rest too, once the month is there. The row's own numbers show once the others are there. The step is asked for as any other (`OwedStep.askStep`) and falls back to the
   one above where no week of the month shows. What moves is copies, one group for each way, so the browser
   can go on moving them however long the card takes to draw: on the way in they are under way before the day is worked
   out, on the way back the day begins to fade and stays in sight until the weeks are there. A card one sees through, or one

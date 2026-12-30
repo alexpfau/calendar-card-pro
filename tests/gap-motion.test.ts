@@ -24,12 +24,15 @@ interface Played {
   readonly from: Keyframe;
   readonly to: Keyframe;
   readonly motion: { readonly playState: string };
+  readonly options: KeyframeAnimationOptions;
 }
 
 let played: Played[] = [];
 let calm = false;
 /** The card's own color, and what something around it draws it at. */
 let ground = '';
+/** The ha-card's max-height, where a test holds it to one. */
+let cap: string | null = null;
 let scale = 1;
 /** How much farther down than it was the year stands. */
 let shift = 0;
@@ -118,6 +121,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(900);
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(800);
   ground = 'rgb(255, 255, 255)';
+  cap = null;
   scale = 1;
   shift = 0;
   above = 0;
@@ -134,11 +138,13 @@ beforeEach(() => {
     if (element.localName !== 'ha-card') return own;
     return new Proxy(own, {
       get: (all, key) =>
-        key === 'backgroundColor'
-          ? ground
-          : key === 'backgroundImage'
-            ? 'none'
-            : Reflect.get(all, key),
+        key === 'maxHeight' && cap
+          ? cap
+          : key === 'backgroundColor'
+            ? ground
+            : key === 'backgroundImage'
+              ? 'none'
+              : Reflect.get(all, key),
     });
   });
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
@@ -152,7 +158,11 @@ beforeEach(() => {
           heightOf(this) * scale,
         );
   });
-  const animate = function (this: HTMLElement, [from, to]: Keyframe[]) {
+  const animate = function (
+    this: HTMLElement,
+    [from, to]: Keyframe[],
+    options: KeyframeAnimationOptions = {},
+  ) {
     let end = () => {};
     const motion = {
       playState: 'running',
@@ -161,7 +171,7 @@ beforeEach(() => {
       cancel: () => void (motion.playState = 'idle'),
     };
     setTimeout(() => end(), TIMING.GAP);
-    played.push({ on: this, from, to, motion });
+    played.push({ on: this, from, to, motion, options });
     return motion;
   };
   Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate });
@@ -286,6 +296,89 @@ describe('a day opened out of a month', () => {
     );
     // All of that week is over, and the open one never pales.
     expect(comes).toEqual([0.2, 1, 0.2, 0.2, 0.2, 0.2, 0.2]);
+  });
+
+  /** How each date that goes by itself goes: how long it takes, and how it sets out. */
+  const travels = (end: 'from' | 'to') =>
+    played
+      .filter((each) => /^translate\(/.test(String(each[end].transform)))
+      .map(({ options }) => [options.duration, options.easing]);
+
+  it('has each date go the whole way to its place from rest, however long the day took to draw', async () => {
+    const card = await month();
+    const began = performance.now();
+    press(card);
+    await Promise.resolve();
+    // The day is drawn long after the month has parted.
+    vi.spyOn(performance, 'now').mockReturnValue(began + 2 * TIMING.GAP);
+    played = [];
+    await frame();
+    await card.element.updateComplete;
+    const going = travels('to');
+    expect(going.length).toBeGreaterThan(0);
+    expect(going).toEqual(going.map(() => [0.8 * TIMING.GAP, 'ease-in-out']));
+  });
+
+  it('has each date set out back from rest, once the month is drawn', async () => {
+    const card = await month();
+    press(card);
+    await card.settle();
+    await over();
+    played = [];
+    card.element._day.leaveDay(true);
+    await card.settle();
+    const going = travels('from');
+    expect(going.length).toBeGreaterThan(0);
+    expect(going).toEqual(going.map(() => [TIMING.GAP, 'ease-in-out']));
+  });
+
+  /** A card too low for the week over the day: its days 150 px high, the row never drawn. */
+  const low = async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+      this: Element,
+    ) {
+      return this.classList.contains('content-container') ? 150 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: Element,
+    ) {
+      return this.classList.contains('week-row') ? 60 : 800;
+    });
+    cap = '300px';
+    return month({ card_height: '300px' });
+  };
+
+  it('has the dates fade at once where the card is too low for a week to land in', async () => {
+    const card = await low();
+    card.element._day.openDay(new Date(2026, 2, 17), true);
+    await card.settle();
+    expect(card.day()).toBe('2026-03-17');
+    expect(card.root.querySelector('.week-row')).toBeNull();
+    const fades = played.filter(({ from, to }) => from.opacity === 1 && to.opacity === 0);
+    const dates = fades.filter(({ on }) => on.querySelector('.day'));
+    expect(dates.length).toBeGreaterThan(0);
+    expect(dates.map(({ options }) => options.delay ?? 0)).toEqual(dates.map(() => 0));
+  });
+
+  it('has the dates come back with their week where the card is too low for one over the day', async () => {
+    const card = await low();
+    card.element._day.openDay(new Date(2026, 2, 17), true);
+    await card.settle();
+    await over();
+    played = [];
+    card.element._day.leaveDay(true);
+    await card.settle();
+    const week = played.find(
+      ({ on, from }) =>
+        /^translateY\(/.test(String(from.transform)) && on.querySelector('.month-week'),
+    )!;
+    const going = played
+      .filter(({ from }) => /^translateY\(/.test(String(from.transform)))
+      .filter(({ on }) => on.matches('.day'));
+    expect(going.length).toBeGreaterThan(0);
+    expect(going.map(({ options }) => options.easing)).toEqual(
+      going.map(() => week.options.easing),
+    );
   });
 
   it('puts what closes on the page at once, so it is laid out no more than that', async () => {
