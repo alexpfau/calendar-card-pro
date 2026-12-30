@@ -279,6 +279,43 @@ afterEach(() => {
 });
 
 describe('the month grid', () => {
+  it('releases a named date’s outgoing slot when its fill ends', async () => {
+    const card = await mount({ show_month: true, toolbar: { show: true, navigation: true } });
+    const grid = month(card);
+    pickHeadingDay(card, '2026-11-01');
+    await vi.waitFor(() => {
+      const day = grid.querySelector('.month-date-month + .day.month-picked');
+      expect(text(day)).toBe('1');
+    });
+    pickHeadingDay(card, '2026-11-02');
+    await vi.waitFor(() => expect(text(grid.querySelector('.day.month-picked'))).toBe('2'));
+    const digit = grid.querySelector('.month-date-month + .day')!;
+    expect(text(digit)).toBe('1');
+
+    const release = vi.fn();
+    const other = vi.fn();
+    Object.defineProperty(digit, 'getAnimations', {
+      value: () => [
+        { transitionProperty: 'min-width', finish: release },
+        { transitionProperty: 'opacity', finish: other },
+      ],
+    });
+    const send = (type: string, pseudoElement: string) =>
+      digit.dispatchEvent(
+        Object.assign(new Event(type, { bubbles: true }), {
+          pseudoElement,
+          propertyName: 'transform',
+        }),
+      );
+    send('transitionend', '');
+    send('transitionrun', '::after');
+    expect(digit.hasAttribute('data-selection-moving')).toBe(true);
+    expect(release).not.toHaveBeenCalled();
+    send('transitionend', '::after');
+    expect(release).toHaveBeenCalledOnce();
+    expect(other).not.toHaveBeenCalled();
+  });
+
   it('does not recycle the picked date’s node for a different date on a replacement page', async () => {
     const card = await mount({ toolbar: { show: true, navigation: true } });
     const picked = () => month(card).querySelector('.month-day + .month-date > .day.month-picked');

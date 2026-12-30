@@ -82,6 +82,7 @@ export interface MonthHost {
   /** Hears a font finish loading, for as long as the card is on the page. */
   watchToolbarFonts(): void;
   focusedInCard(): Element | null;
+  focusLost(): boolean;
   goToPage(start: Date | null): void;
   /** Turns to the page that holds a day, as a pick in the date picker does. */
   goToPickedDate(day: string): void;
@@ -2646,7 +2647,8 @@ export class MonthController {
     if (!cell) return;
     this.monthFocusPending = false;
     const active = this._host.focusedInCard();
-    const replaced = active === null && before !== null && !before.isConnected;
+    const replaced =
+      active === null && before !== null && !before.isConnected && this._host.focusLost();
     if (!replaced && active !== cell && !active?.closest('.month-container')) {
       return;
     }
