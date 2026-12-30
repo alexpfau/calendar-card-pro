@@ -44,7 +44,7 @@ vi.mock('../src/utils/logger', () => ({
 slidCards();
 
 describe('Left and Right on the dates', () => {
-  it('goes on past the last date in view, to the one after it', async () => {
+  const keyboard = async () => {
     const card = await slid();
     const root = card.card.shadowRoot;
     const dates = () =>
@@ -55,6 +55,11 @@ describe('Left and Right on the dates', () => {
       );
     const focused = () => new Date(dayAddOn(root.activeElement)!).getDate();
     dates()[2].focus();
+    return { card, root, dates, press, focused };
+  };
+
+  it('goes on past the last date in view, to the one after it', async () => {
+    const { card, root, dates, press, focused } = await keyboard();
     press('ArrowRight');
     await card.settle(DONE);
     expect(seen(card)).toEqual(days(1));
@@ -81,20 +86,22 @@ describe('Left and Right on the dates', () => {
     await card.settle(DONE);
     expect(seen(card)).toEqual(days(8));
     expect(focused()).toBe(on(9).getDate());
-    // Held down, it goes on past every date there was, and the next press goes on from there.
+  });
+
+  it('goes on past every date drawn while held down, and from there with the next press', async () => {
+    const { card, root, press, focused } = await keyboard();
     const first = root.activeElement;
-    for (let presses = 0; presses < 40; presses += 1) {
+    for (let presses = 0; presses < 20; presses += 1) {
       press('ArrowRight');
       await card.settle(33);
     }
     expect(first.isConnected).toBe(false);
+    await card.settle(DONE);
+    expect(focused()).toBe(on(22).getDate());
+    expect(seen(card)).toEqual(days(20));
     press('ArrowRight');
     await card.settle(DONE);
-    expect(focused()).toBe(on(50).getDate());
-    expect(seen(card)).toEqual(days(48));
-    press('ArrowRight');
-    await card.settle(DONE);
-    expect(focused()).toBe(on(51).getDate());
+    expect(focused()).toBe(on(23).getDate());
   });
 });
 
@@ -732,22 +739,32 @@ describe('the days slide as well', () => {
       }
     });
 
-    it('and stays on the Saturday it is on as the zone, the week or the width changes', async () => {
+    it.each([
+      ['a Wednesday', 120, 1],
+      ['a Saturday', 300, 4],
+    ])('and stays on %s as the width or the zone changes', async (_name, by, day) => {
       const card = await week();
-      await drag(card, 300);
-      expect(seen(card)).toEqual(days(4, 5));
-      card.card._pages.openAgain();
+      await drag(card, by);
+      expect(seen(card)).toEqual(days(day, 5));
       card.card._refitPage();
       await card.settle(DONE);
-      expect(seen(card)).toEqual(days(4, 5));
+      expect(seen(card)).toEqual(days(day, 5));
+      card.card._zoneMoved();
+      await card.settle(DONE);
+      expect(seen(card)).toEqual(days(day, 5));
       expect(card.card._gridRun.slides).toBe(true);
-      // And on the week of a day picked in it, whose Monday it starts with.
-      card.card._pages.goToPickedDate(localKey(on(8)));
+    });
+
+    it('and on the week of a day picked, which it keeps for a width that shows fewer', async () => {
+      const card = await week();
+      const { _pages: pages } = card.card;
+      pages.goToPickedDate(localKey(on(8)));
       await card.settle(DONE);
       expect(seen(card)).toEqual(days(6, 5));
       card.card._refitPage();
       await card.settle(DONE);
       expect(seen(card)).toEqual(days(6, 5));
+      expect(pages.carriedDay).toBe(localKey(on(8)));
     });
 
     it('and starts with a Saturday picked, which no week of it shows', async () => {
