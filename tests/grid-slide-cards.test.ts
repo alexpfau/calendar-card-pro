@@ -73,6 +73,12 @@ describe('Left and Right on the dates', () => {
     expect(seen(card)).toEqual(days(5));
     expect(focused()).toBe(on(5).getDate());
     expect(dates().filter(({ tabIndex }) => tabIndex === 0)).toEqual([root.activeElement]);
+    // One back while they still move on is one less.
+    for (let presses = 0; presses < 5; presses += 1) press('ArrowRight');
+    press('ArrowLeft');
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(8));
+    expect(focused()).toBe(on(9).getDate());
   });
 });
 
@@ -559,6 +565,42 @@ describe('the days slide as well', () => {
       on(2).getDate(),
       card.card._lanes.lanesDrawn[1].key,
     ]);
+  });
+
+  it('one over lanes, whose band is the one things are looked for and put in', async () => {
+    const each = [0, 1, 2, 3].flatMap((day) =>
+      ['Bins', 'Holiday', 'Fair', 'Market'].map((what) => ({
+        summary: `${what} ${day}`,
+        start: on(day),
+        end: on(day + 2),
+      })),
+    );
+    const card = await slid(
+      {
+        time_grid: { mode: 'day', lanes: true, min_day_width: '20px' },
+        profiles: [
+          { id: 'anna', name: 'Anna', calendars: ['calendar.anna'] },
+          { id: 'ben', name: 'Ben', calendars: ['calendar.ben'] },
+        ],
+      },
+      [...EACH_DAY, ...each],
+    );
+    await drag(card, 300);
+    const root = card.card.shadowRoot;
+    const band = root.querySelector('.grid-band-lanes:not([aria-hidden])');
+    // A found event that has no row there is behind the count of the day in view.
+    expect(root.querySelectorAll('.grid-more').length).toBeGreaterThan(2);
+    card.card._searchRingGridDay = { column: '1', day: on(1) };
+    expect(band.contains(card.card._gridRingMore().button)).toBe(true);
+    // A new event of two days is cut at the end of the one in view.
+    card.card._edits.newShown = {
+      title: 'Trip',
+      times: { allDay: true, start: on(1), end: on(2) },
+    };
+    card.card._edits._paintNewBlocks();
+    expect(band.querySelector('.grid-new-event .grid-banner').className).toContain(
+      'continues-after',
+    );
   });
 
   describe('on a card with a working week', () => {
