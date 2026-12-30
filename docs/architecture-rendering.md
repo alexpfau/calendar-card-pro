@@ -863,7 +863,10 @@ state on the card and nowhere else.
   for, so the way back waits for nothing. A day that page leaves out, as a working week does a
   Saturday, has the page before it loaded further rather than turned to (`goToDay`, `loadThrough`), so
   the view behind is found as it was. The day drawn lags the one asked for until its events are
-  in (`settleDay`), as a page does.
+  in (`settleDay`), as a page does. A day opened outside the events held, as a far one from Year
+  is, has nothing to lag behind: its week and heading are drawn at once, and the card's loading words
+  where its hours go, undimmed (`dayLoads`, backlog item 1058). The hours come once its events are in,
+  at the place they are read from, and fade in there, so no empty day is drawn and no hour moves.
 - **The whole day in Grid.** On every card but a phone's, unless `scroll: off`, Grid draws midnight to midnight
   (`ViewConfig.wholeDay`, `Config._gridWholeDay`). `ViewConfig.gridHours` alone says which hours are set and which are
   drawn, so whatever draws, measures, finds or drops something agrees. An hour's size comes from the set hours: in a

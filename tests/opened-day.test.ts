@@ -8,7 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { type DayEvents, cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
+import * as EventUtils from '../src/utils/events';
 import * as GridModel from '../src/utils/grid';
+import { SERVER_ZONE, setZoneImporter } from '../src/utils/zone-loader';
+import * as ZoneModule from '../src/zone/index';
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -25,6 +28,8 @@ beforeEach(startDays);
 afterEach(stopDays);
 
 const OPENS = { day_tap_action: { action: 'open-day' } };
+const ANNA = 'calendar.anna';
+const BEN = 'calendar.ben';
 
 describe('a press on a day', () => {
   it.each([
@@ -725,6 +730,578 @@ describe('paging an opened day', () => {
     for (const go of waiting) go();
     await card.settle();
     expect([card.day(), area.hasAttribute('inert')]).toEqual(['2026-06-19', false]);
+  });
+
+  it('draws a day opened outside the events held without hours until its own are in', async () => {
+    const card = await cardWithDays({ view: 'month', ...OPENS });
+    const waiting: Array<() => void> = [];
+    const load = card.element.hass.callApi;
+    card.element.hass.callApi = async (...args: unknown[]) => {
+      await new Promise<void>((resolve) => waiting.push(resolve));
+      return load(...args);
+    };
+    card.element._day.openDay(new Date(2026, 8, 14));
+    await card.settle();
+    const drawn = () => [
+      card.day(),
+      card.heading(),
+      card.root.querySelector('.day-loads')?.textContent?.trim() ?? null,
+      card.root.querySelectorAll('.grid-day-body, .day-empty').length,
+      card.root.querySelector('.page-pending') !== null,
+    ];
+    // Neither an empty day nor its hours, which would move as the events land, and nothing dimmed.
+    expect(drawn()).toEqual([
+      '2026-09-14',
+      'Monday, September 14',
+      'Loading calendar events...',
+      0,
+      false,
+    ]);
+
+    for (const go of waiting) go();
+    await card.settle();
+    expect(drawn()).toEqual(['2026-09-14', 'Monday, September 14', null, 2, false]);
+  });
+
+  it('keeps a far day opened from Year waiting until every calendar has answered', async () => {
+    const card = await cardWithDays({ view: 'year', ...OPENS, entities: [ANNA, BEN] });
+    const held: Array<[string, () => void]> = [];
+    const at = (hour: number) => new Date(2026, 8, 14, hour).toISOString();
+    card.element.hass.callApi = async (_method: string, path: string) => {
+      const id = path.includes(BEN) ? BEN : ANNA;
+      await new Promise<void>((resolve) => held.push([id, resolve]));
+      // Anna's call first; then Ben's trips, which add a row over the hours.
+      return id === ANNA
+        ? [{ uid: 'a', summary: 'Call', start: { dateTime: at(10) }, end: { dateTime: at(11) } }]
+        : [1, 2, 3].map((n) => ({
+            uid: `b${n}`,
+            summary: `Trip ${n}`,
+            start: { date: '2026-09-14' },
+            end: { date: '2026-09-15' },
+          }));
+    };
+    const answer = async (id: string) => {
+      for (const [, go] of held.filter(([each]) => each === id)) go();
+      await card.settle();
+    };
+    const waits = () => [
+      card.root.querySelector('.day-loads') !== null,
+      card.root.querySelectorAll('.grid-day-body').length,
+    ];
+    card.element._day.openDay(new Date(2026, 8, 14));
+    await card.settle();
+    expect(waits()).toEqual([true, 0]);
+    await answer(ANNA);
+    expect(card.element._pagePartial).toBe(true);
+    expect(waits()).toEqual([true, 0]);
+    await answer(BEN);
+    expect(waits()).toEqual([false, 1]);
+  });
+
+  const WAITS_CONFIG = {
+    entities: [ANNA, BEN],
+    days_to_show: 7,
+    first_day_of_week: 'monday',
+    toolbar: { show: true, navigation: true, view_switcher: true },
+    view: 'year',
+    ...OPENS,
+  };
+  type Mounted = Awaited<ReturnType<typeof cardWithDays>>['element'];
+  it.each<[string, (card: Mounted) => void, 'waits' | 'closes']>([
+    ['a scheduled refresh', (card) => void card.updateEvents('cache'), 'waits'],
+    [
+      'reconnecting',
+      (card) => {
+        const parent = card.parentNode as ParentNode;
+        card.remove();
+        parent.append(card);
+      },
+      'waits',
+    ],
+    [
+      'a change of time zone',
+      (card) => {
+        const shipped = SERVER_ZONE.enabled;
+        SERVER_ZONE.enabled = true;
+        setZoneImporter(() => Promise.resolve(ZoneModule));
+        onTestFinished(() => {
+          SERVER_ZONE.enabled = shipped;
+          setZoneImporter(undefined);
+        });
+        card.hass = {
+          ...card.hass,
+          locale: { ...card.hass.locale, time_zone: 'server' },
+          config: { ...card.hass.config, time_zone: 'Pacific/Honolulu' },
+        };
+      },
+      'waits',
+    ],
+    [
+      'a configuration that loads again',
+      (card) => card.setConfig({ ...WAITS_CONFIG, refresh_interval: 45 }),
+      'closes',
+    ],
+    [
+      'a calendar edited in place',
+      (card) =>
+        card.setConfig({ ...WAITS_CONFIG, entities: [{ entity: ANNA, color: 'red' }, BEN] }),
+      'closes',
+    ],
+  ])(
+    'keeps a far day waiting through %s while a calendar has not answered',
+    async (_, replace, then) => {
+      const card = await cardWithDays(WAITS_CONFIG);
+      const held: Array<[string, () => void]> = [];
+      const at = (hour: number) => new Date(2026, 8, 14, hour).toISOString();
+      card.element.hass.callApi = async (_method: string, path: string) => {
+        const id = path.includes(BEN) ? BEN : ANNA;
+        await new Promise<void>((resolve) => held.push([id, resolve]));
+        return id === ANNA
+          ? [{ uid: 'a', summary: 'Call', start: { dateTime: at(10) }, end: { dateTime: at(11) } }]
+          : [
+              {
+                uid: 'b',
+                summary: 'Trip',
+                start: { date: '2026-09-14' },
+                end: { date: '2026-09-15' },
+              },
+            ];
+      };
+      const answer = async (id: string) => {
+        for (const [, go] of held.filter(([each]) => each === id)) go();
+        await card.settle();
+      };
+      const waits = () => [
+        card.root.querySelector('.day-loads') !== null,
+        card.root.querySelectorAll('.grid-day-body').length,
+      ];
+      card.element._day.openDay(new Date(2026, 8, 14));
+      await card.settle();
+      await answer(ANNA);
+      expect(waits()).toEqual([true, 0]);
+      const asked = card.element._eventRequestGeneration;
+      replace(card.element);
+      await card.settle();
+      card.element.requestUpdate();
+      await card.settle();
+      if (then === 'closes') {
+        // A new configuration closes the day, so there is nothing left to wait for or to draw.
+        expect(card.day()).toBeNull();
+        expect(waits()).toEqual([false, 0]);
+        await answer(ANNA);
+        await answer(BEN);
+        expect(card.day()).toBeNull();
+        return;
+      }
+      expect(card.day()).toBe('2026-09-14');
+      // A request of its own replaced the one out, and the wait carried over to it.
+      expect(card.element._eventRequestGeneration).toBeGreaterThan(asked);
+      expect(waits()).toEqual([true, 0]);
+      await answer(ANNA);
+      await answer(BEN);
+      expect(waits()).toEqual([false, 1]);
+    },
+  );
+
+  it('draws a held day at once, left for while a far one still waits', async () => {
+    const card = await cardWithDays(WAITS_CONFIG);
+    const held: Array<[string, () => void]> = [];
+    const at = (hour: number) => new Date(2026, 8, 14, hour).toISOString();
+    const answers = card.element.hass.callApi;
+    let holding = true;
+    card.element.hass.callApi = async (method: string, path: string) => {
+      if (!holding) return answers(method, path);
+      const id = path.includes(BEN) ? BEN : ANNA;
+      await new Promise<void>((resolve) => held.push([id, resolve]));
+      return [
+        { uid: 'a', summary: 'Call', start: { dateTime: at(10) }, end: { dateTime: at(11) } },
+      ];
+    };
+    card.element._day.openDay(new Date(2026, 8, 14));
+    await card.settle();
+    for (const [, go] of held.filter(([id]) => id === ANNA)) go();
+    await card.settle();
+    expect(card.element._pagePartial).toBe(true);
+    expect(card.root.querySelector('.day-loads')).not.toBeNull();
+    holding = false;
+    card.element._day.openDay(new Date(2026, 2, 19));
+    await card.settle();
+    expect(card.day()).toBe('2026-03-19');
+    expect(card.root.querySelector('.day-loads')).toBeNull();
+    expect(card.root.querySelectorAll('.grid-day-body')).toHaveLength(1);
+    for (const [, go] of held) go();
+    await card.settle();
+  });
+
+  /** A card of two calendars whose answers are held until each is released, as they came. */
+  async function heldCard() {
+    const card = await cardWithDays(WAITS_CONFIG);
+    const held: Array<[string, () => void]> = [];
+    card.element.hass.callApi = async (_method: string, path: string) => {
+      const id = path.includes(BEN) ? BEN : ANNA;
+      const from = new URLSearchParams(path.split('?')[1]).get('start') ?? '';
+      await new Promise<void>((resolve) => held.push([id, resolve]));
+      const day = from.slice(0, 7) === '2026-11' ? '2026-12-14' : '2026-09-14';
+      return id === ANNA
+        ? [
+            {
+              uid: `a${day}`,
+              summary: 'Call',
+              start: { dateTime: `${day}T10:00:00Z` },
+              end: { dateTime: `${day}T11:00:00Z` },
+            },
+          ]
+        : [{ uid: `b${day}`, summary: 'Trip', start: { date: day }, end: { date: day } }];
+    };
+    /** Releases what is held of a calendar, from the `since`th call on. */
+    const answer = async (id: string, since = 0) => {
+      for (const [, go] of held.slice(since).filter(([each]) => each === id)) go();
+      await card.settle();
+    };
+    const waits = () => [
+      card.root.querySelector('.day-loads') !== null,
+      card.root.querySelectorAll('.grid-day-body').length,
+    ];
+    return { card, held, answer, waits };
+  }
+
+  it('keeps waiting on the last day of a window through a change of time zone', async () => {
+    const { card, answer, waits } = await heldCard();
+    const shipped = SERVER_ZONE.enabled;
+    SERVER_ZONE.enabled = true;
+    setZoneImporter(() => Promise.resolve(ZoneModule));
+    onTestFinished(() => {
+      SERVER_ZONE.enabled = shipped;
+      setZoneImporter(undefined);
+    });
+    card.element._day.openDay(new Date(2026, 8, 14));
+    await card.settle();
+    await answer(ANNA);
+    card.element._day.openDay(new Date(2026, 9, 11));
+    await card.settle();
+    expect(waits()).toEqual([true, 0]);
+    card.element.hass = {
+      ...card.element.hass,
+      locale: { ...card.element.hass.locale, time_zone: 'server' },
+      config: { ...card.element.hass.config, time_zone: 'Pacific/Honolulu' },
+    };
+    await card.settle();
+    await answer(ANNA);
+    expect(card.day()).toBe('2026-10-11');
+    expect(waits()).toEqual([true, 0]);
+    await answer(BEN);
+    expect(waits()).toEqual([false, 1]);
+  });
+
+  it('waits on a far day of another window, chosen while the first still loads', async () => {
+    const { card, held, answer, waits } = await heldCard();
+    card.element._day.openDay(new Date(2026, 8, 14));
+    await card.settle();
+    await answer(ANNA);
+    const since = held.length;
+    card.element._day.openDay(new Date(2026, 11, 14));
+    await card.settle();
+    expect(waits()).toEqual([true, 0]);
+    await answer(ANNA, since);
+    expect(card.day()).toBe('2026-12-14');
+    expect(waits()).toEqual([true, 0]);
+    await answer(BEN);
+    expect(waits()).toEqual([false, 1]);
+  });
+
+  it('waits again as a load that failed after its first answers is retried', async () => {
+    const { card, answer } = await heldCard();
+    // Every load out ends in a rejection once it has drawn its first answers: the week row's as well.
+    const fetch = EventUtils.fetchEventData;
+    const rejects: Array<(error: Error) => void> = [];
+    let failing = true;
+    const fails = vi.spyOn(EventUtils, 'fetchEventData').mockImplementation((...args) => {
+      if (!failing) return fetch(...args);
+      void fetch(...args).catch(() => {});
+      return new Promise((_, reject) => rejects.push(reject));
+    });
+    const fail = () => {
+      failing = false;
+      for (const reject of rejects) reject(new Error('down'));
+    };
+    onTestFinished(() => fails.mockRestore());
+    card.element._day.openDay(new Date(2026, 8, 14));
+    await card.settle();
+    await answer(ANNA);
+    expect(card.element._pagePartial).toBe(true);
+    fail();
+    await card.settle();
+    expect(card.element.isLoading).toBe(false);
+    expect(card.element._failedAttempt).toBe(card.element._eventRequestGeneration);
+    expect(card.element._day.dayLoads).toBe(false);
+    const asked = card.element._eventRequestGeneration;
+    // As Retry on the failure's notice does.
+    void card.element.refreshEvents();
+    await card.settle();
+    expect(card.element._eventRequestGeneration).toBeGreaterThan(asked);
+    expect(card.element._day.dayLoads).toBe(true);
+    expect(card.root.querySelectorAll('.grid-day-body')).toHaveLength(0);
+    await answer(ANNA);
+    await answer(BEN);
+    expect(card.element._day.dayLoads).toBe(false);
+    expect(card.root.querySelectorAll('.grid-day-body')).toHaveLength(1);
+  });
+
+  it('gives up waiting on a far day whose load failed', async () => {
+    const card = await cardWithDays({ view: 'year', ...OPENS });
+    const fails = vi.spyOn(EventUtils, 'fetchEventData').mockRejectedValue(new Error('down'));
+    onTestFinished(() => fails.mockRestore());
+    card.element._day.openDay(new Date(2026, 8, 14));
+    await card.settle();
+    expect(card.element.isLoading).toBe(false);
+    expect(card.element._day.dayLoads).toBe(false);
+    expect(card.root.querySelector('.day-loads')).toBeNull();
+  });
+
+  it('keeps waiting on another day the same request loads, chosen while it is out', async () => {
+    const card = await cardWithDays({ view: 'year', ...OPENS, entities: [ANNA, BEN] });
+    const held: Array<[string, () => void]> = [];
+    card.element.hass.callApi = async (_method: string, path: string) => {
+      const id = path.includes(BEN) ? BEN : ANNA;
+      await new Promise<void>((resolve) => held.push([id, resolve]));
+      const at = (hour: number) => new Date(2026, 8, 15, hour).toISOString();
+      return id === ANNA
+        ? [{ uid: 'a', summary: 'Call', start: { dateTime: at(10) }, end: { dateTime: at(11) } }]
+        : [
+            {
+              uid: 'b',
+              summary: 'Trip',
+              start: { date: '2026-09-15' },
+              end: { date: '2026-09-16' },
+            },
+          ];
+    };
+    const answer = async (id: string) => {
+      for (const [, go] of held.filter(([each]) => each === id)) go();
+      await card.settle();
+    };
+    card.element._day.openDay(new Date(2026, 8, 14));
+    await card.settle();
+    await answer(ANNA);
+    card.element._day.openDay(new Date(2026, 8, 15));
+    await card.settle();
+    expect(card.day()).toBe('2026-09-15');
+    expect(card.element._pagePartial).toBe(true);
+    expect(card.root.querySelector('.day-loads')).not.toBeNull();
+    expect(card.root.querySelectorAll('.grid-day-body')).toHaveLength(0);
+    await answer(ANNA);
+    await answer(BEN);
+    expect(card.root.querySelector('.day-loads')).toBeNull();
+    expect(card.root.querySelectorAll('.grid-day-body')).toHaveLength(1);
+  });
+
+  it('waits again on a far day as its load is retried', async () => {
+    const card = await cardWithDays({ view: 'year', ...OPENS });
+    const fails = vi.spyOn(EventUtils, 'fetchEventData').mockRejectedValue(new Error('down'));
+    onTestFinished(() => fails.mockRestore());
+    card.element._day.openDay(new Date(2026, 8, 14));
+    await card.settle();
+    expect(card.root.querySelector('.day-loads')).toBeNull();
+    expect(card.element._day.dayLoads).toBe(false);
+    expect(card.root.querySelector('.fetch-error')).not.toBeNull();
+    fails.mockRestore();
+    card.element.hass.callApi = () => new Promise(() => {});
+    // As Retry on the failure's notice does.
+    void card.element.refreshEvents();
+    await card.settle();
+    expect(card.element.isLoading).toBe(true);
+    // The new attempt waits on its own, so a first calendar's answer cannot draw Grid.
+    expect(card.element._day.dayLoads).toBe(true);
+    // And says so where the hours go, ahead of the failure's notice.
+    expect(card.root.querySelector('.day-loads')).not.toBeNull();
+    expect(card.root.querySelectorAll('.grid-day-body')).toHaveLength(0);
+  });
+
+  it('waits again on a far day one of whose calendars failed, as it is retried', async () => {
+    const { card, answer, waits } = await heldCard();
+    const holds = card.element.hass.callApi;
+    let benFails = true;
+    card.element.hass.callApi = (method: string, path: string) =>
+      benFails && path.includes(BEN) ? Promise.reject(new Error('down')) : holds(method, path);
+    card.element._day.openDay(new Date(2026, 8, 14));
+    await card.settle();
+    await answer(ANNA);
+    expect(card.element.isLoading).toBe(false);
+    expect(card.element._day.dayLoads).toBe(false);
+    benFails = false;
+    // As Retry on the failure's notice does, every answer held.
+    void card.element.refreshEvents();
+    await card.settle();
+    expect(card.element.isLoading).toBe(true);
+    expect(waits()).toEqual([true, 0]);
+    await answer(ANNA);
+    expect(waits()).toEqual([true, 0]);
+    await answer(BEN);
+    expect(waits()).toEqual([false, 1]);
+  });
+
+  it('waits on a held day again once another configuration asks other calendars for it', async () => {
+    const card = await cardWithDays({ ...WAITS_CONFIG, entities: [ANNA] });
+    const waits = () => [
+      card.root.querySelector('.day-loads') !== null,
+      card.root.querySelectorAll('.grid-day-body').length,
+    ];
+    card.element._day.openDay(new Date(2026, 2, 19));
+    await card.settle();
+    expect(waits()).toEqual([false, 1]);
+    const held: Array<() => void> = [];
+    const at = (hour: number) => new Date(2026, 2, 19, hour).toISOString();
+    card.element.hass.callApi = async () => {
+      await new Promise<void>((resolve) => held.push(resolve));
+      return [{ uid: 'b', summary: 'Trip', start: { dateTime: at(9) }, end: { dateTime: at(10) } }];
+    };
+    card.element.setConfig({ ...WAITS_CONFIG, entities: [BEN] });
+    await card.settle();
+    if (card.element._day.dayIsOpen) card.element._day.leaveDay();
+    await card.settle();
+    card.element._day.openDay(new Date(2026, 2, 19));
+    await card.settle();
+    expect(card.day()).toBe('2026-03-19');
+    expect(waits()).toEqual([true, 0]);
+    for (const go of held) go();
+    await card.settle();
+    expect(waits()).toEqual([false, 1]);
+  });
+
+  it('reopens a held Friday while Saturday widens the same page', async () => {
+    const card = await cardWithDays({
+      view: 'grid',
+      days_to_show: 5,
+      start_date: 'start_of_week',
+      // No Month to reach, so the card holds its working week alone.
+      toolbar: { show: true, navigation: true, view_switcher: false },
+      ...OPENS,
+    });
+    const waits = () => card.root.querySelector('.day-loads') !== null;
+    const hasGrid = () => card.root.querySelector('.grid-day-body') !== null;
+    await card.pressDate(20);
+    expect(hasGrid()).toBe(true);
+    const before = card.element._eventsInstanceId;
+    const answers = card.element.hass.callApi;
+    const released: Array<() => void> = [];
+    const held = vi.fn(async (method: string, path: string) => {
+      await new Promise<void>((resolve) => released.push(resolve));
+      return answers(method, path);
+    });
+    card.element.hass.callApi = held;
+    // Released whatever the outcome: a load left out would hold the next test's same request.
+    onTestFinished(() => {
+      for (const go of released) go();
+    });
+    card.element._day.openDay(new Date(2026, 2, 21));
+    await card.settle();
+    const { pageShown, pageRequested } = card.element._pages;
+    expect(pageShown).toBe(pageRequested);
+    // Saturday widens the page, which is a query of its own, held.
+    expect(card.element._pages.instanceIdForPage(pageShown)).not.toBe(before);
+    expect(
+      held.mock.calls.some(([, path]) => {
+        const query = new URLSearchParams(path.split('?')[1]);
+        return (
+          query.get('start') === '2026-03-16T00:00:00.000Z' &&
+          query.get('end') === '2026-03-23T00:00:00.000Z'
+        );
+      }),
+    ).toBe(true);
+    card.element._day.leaveDay();
+    await card.settle();
+    card.element._day.openDay(new Date(2026, 2, 20));
+    await card.settle();
+    expect(card.day()).toBe('2026-03-20');
+    expect([waits(), hasGrid()]).toEqual([false, true]);
+  });
+
+  it('waits again on a far day whose window the cache no longer holds, and not on one it does', async () => {
+    const { card, held, answer, waits } = await heldCard();
+    const open = async (month: number) => {
+      const since = held.length;
+      // From Year, as the far day is opened.
+      if (card.element._day.dayIsOpen) card.element._day.leaveDay();
+      await card.settle();
+      card.element._day.openDay(new Date(2026, month, 14));
+      await card.settle();
+      return since;
+    };
+    let since = await open(8);
+    await answer(ANNA, since);
+    await answer(BEN, since);
+    expect(waits()).toEqual([false, 1]);
+    since = await open(11);
+    await answer(ANNA, since);
+    await answer(BEN, since);
+    expect(card.day()).toBe('2026-12-14');
+    expect(waits()).toEqual([false, 1]);
+    // Held in the cache: drawn at once.
+    await open(8);
+    expect(card.day()).toBe('2026-09-14');
+    expect(waits()).toEqual([false, 1]);
+    await open(11);
+    expect(waits()).toEqual([false, 1]);
+    // Held no more: loaded again, and waited on until every calendar has answered.
+    EventUtils.clearPageStore();
+    since = await open(8);
+    expect(card.day()).toBe('2026-09-14');
+    expect(waits()).toEqual([true, 0]);
+    await answer(ANNA, since);
+    expect(waits()).toEqual([true, 0]);
+    await answer(BEN, since);
+    expect(waits()).toEqual([false, 1]);
+  });
+
+  it('forgets the rows over the hours of a day it closed, before a far one loads', async () => {
+    const card = await cardWithDays({ view: 'year', ...OPENS });
+    const rect = Element.prototype.getBoundingClientRect;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      return this.classList.contains('grid-day-body')
+        ? new DOMRect(0, 60, 900, 400)
+        : rect.call(this);
+    });
+    const own = (name: 'offsetHeight' | 'clientHeight', of: (element: Element) => number) =>
+      vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: Element) {
+        return of(this);
+      });
+    own('offsetHeight', (element) => (element.localName === 'ha-card' ? 200 : 0));
+    own('clientHeight', (element) => (element.classList.contains('content-container') ? 150 : 0));
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    card.element._day.openDay(new Date(2026, 2, 19));
+    await card.settle();
+    // A day with a row 60 px high over its hours.
+    expect(card.element._day._held).toBe(200 - 150 + 60 + 4 * 48);
+    card.element._day.leaveDay();
+    await card.settle();
+    card.element.hass.callApi = () => new Promise(() => {});
+    card.element._day.openDay(new Date(2026, 8, 14));
+    await card.settle();
+    expect(card.root.querySelector('.day-loads')).not.toBeNull();
+    expect(card.element._day._held).toBe(200 - 150 + 4 * 48);
+  });
+
+  it('holds the least a day needs while a far one loads, on a card that grows', async () => {
+    const card = await cardWithDays({ view: 'year', ...OPENS });
+    const own = (name: 'offsetHeight' | 'clientHeight', of: (element: Element) => number) =>
+      vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: Element) {
+        return of(this);
+      });
+    own('offsetHeight', (element) => (element.localName === 'ha-card' ? 200 : 0));
+    own('clientHeight', (element) => (element.classList.contains('content-container') ? 150 : 0));
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    card.element.hass.callApi = () => new Promise(() => {});
+    card.element._day.openDay(new Date(2026, 8, 14));
+    await card.settle();
+    expect(card.root.querySelector('.day-loads')).not.toBeNull();
+    // The card around the days, and four hours of 48 px.
+    expect(card.element._day._held).toBe(200 - 150 + 4 * 48);
   });
 
   it('goes home by the home button and stays open', async () => {

@@ -695,6 +695,27 @@ class CalendarCardPro extends LitElement {
   /** Whether the page shown lacks a calendar still to answer. */
   private _pagePartial = false;
 
+  /** The request whose load failed, by its generation: a new attempt waits again on its own. */
+  private _failedAttempt = -1;
+
+  /**
+   * The zone and calendars the events held were loaded for (`_wholeKey`), where every calendar
+   * answered them (`OpenedDay.dayLoads`), or null while what is held is short of one: drawn as the
+   * first calendars answered, or with one that failed. A day is complete while it lies in the
+   * window held and that key is the card's now. Dates stay out of it: the window held says which
+   * days the events cover, so a page widened around a loaded day keeps it whole.
+   */
+  private _heldWhole: string | null = null;
+
+  /**
+   * The zone and the calendars a load asks of (`calendarEntityIds`, as the request does), which
+   * decide what its events are, dates left out. A calendar's other options are drawn from the
+   * same answers (`reprocess`), so they leave it alone.
+   */
+  private _wholeKey(config: Types.Config): string {
+    return `${Zone.key()}|${EventUtils.calendarEntityIds(config.entities).sort().join(',')}`;
+  }
+
   /** Whether the page shown is drawn with what another view holds of it, its own events still on their way (`_drawAhead`). */
   private _pageAhead = false;
 
@@ -2825,6 +2846,16 @@ class CalendarCardPro extends LitElement {
       fillsPanel: () => this.layout === 'panel' && fillsPanel(this.config, this.effectiveView),
       hasMonthsHeight: () => this._ownHeight.isMonths,
       pagePartial: () => this._pagePartial,
+      pageFailed: () => this._failedAttempt === this._eventRequestGeneration,
+      dayComplete: (key: string) => {
+        const held = this._pages.loadedDays();
+        return (
+          this._heldWhole === this._wholeKey(this.config) &&
+          held !== null &&
+          Paging.rangeContains(held, Paging.pageStart(key))
+        );
+      },
+      eventsLoad: () => this.isLoading,
       adoptPage: (day, asked?: boolean) => {
         const adopted = this._pages.adoptPage(day, asked);
         if (adopted && this.effectiveView === 'list') this._reading.follow();
@@ -12506,6 +12537,7 @@ class CalendarCardPro extends LitElement {
       Logger.error('Failed to update events:', error);
       this._failureCountHint += 1;
       this._setFailures(EventUtils.calendarEntityIds(config.entities));
+      this._failedAttempt = generation;
       this._pagePartial = false;
       this._pageAhead = false;
       this.isLoading = false;
@@ -12546,6 +12578,7 @@ class CalendarCardPro extends LitElement {
     this._eventsInstanceId = instanceId;
     this._pages.pageShown = page;
     this._recordLoadedWindow(loaded, result.window);
+    this._heldWhole = failedEntities.length === 0 ? this._wholeKey(loaded) : null;
     this._eventsFetchedAt = result.loadedAt ?? result.fetchedAt ?? Date.now();
     this._drawnRaw = result.raw ?? [];
     this._drawnLoadedAt = result.lastSuccess ?? {};
@@ -12730,6 +12763,7 @@ class CalendarCardPro extends LitElement {
     if (page !== this._pages.pageShown) this._pageAhead = false;
     this.events = [...partial.events];
     this._pagePartial = true;
+    this._heldWhole = null;
     this._drawnRaw = partial.raw ?? [];
     this._drawnLoadedAt = partial.lastSuccess ?? {};
     this._eventsInstanceId = instanceId;
@@ -13124,6 +13158,8 @@ class CalendarCardPro extends LitElement {
     const renderDays = (days: Types.EventsByDay[]): TemplateResult => {
       if (this.effectiveView === 'grid') {
         if (days.length === 1) this._weekDrawn = this._weekDay();
+        if (this._day.dayLoads)
+          return Render.renderDayLoading(this.effectiveLanguage, this.safeHass);
         const lanes = this._lanes.tellFailures(
           this._lanes.laneHeadings(this._lanes.lanesDrawn),
           true,
@@ -13239,6 +13275,8 @@ class CalendarCardPro extends LitElement {
       this._daysHidden = true;
     } else if (
       noCalendarAnswered &&
+      // A day that waits for its events says so where its hours go, before what failed.
+      !this._day.dayLoads &&
       !this._month.keepsReading &&
       !this._endless?.runs &&
       !this._drawsDaysBesideFailures(
@@ -13394,7 +13432,7 @@ class CalendarCardPro extends LitElement {
           (!!nowNext &&
             nowNextTakesPresses(nowNext, this._eventsActivatable, this._lines.namesOne)),
       ),
-      this._pages.pageLoads && !this.isInitialLoad && !this._yearDrawn,
+      this._pages.pageLoads && !this.isInitialLoad && !this._yearDrawn && !this._day.dayLoads,
       this._refreshPhase,
       this._swipe.headSwipeAvailable ? 'head' : this._swipe.swipeAvailable,
       this._tapControl(),
