@@ -11,6 +11,7 @@ import { type HourEvent, column, wholeDayCard } from './helpers/whole-day-card';
 import { byColumn } from '../src/todos/grid';
 import { getLocalDateKey as localKey } from '../src/utils/dates';
 import { clearPageStore } from '../src/utils/events';
+import * as Zone from '../src/utils/zone';
 import { setZoneImporter } from '../src/utils/zone-loader';
 import * as ZoneModule from '../src/zone/index';
 
@@ -107,6 +108,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // A card in another time zone leaves the page's behind.
+  Zone.use(undefined);
+  setZoneImporter(undefined);
   document.body.replaceChildren();
   localStorage.clear();
   clearPageStore();
@@ -516,28 +520,22 @@ describe('a press', () => {
     setZoneImporter(() => Promise.resolve(ZoneModule));
     const card = await slid();
     const { hass } = card.card;
-    try {
-      // Noon here is the first minute of the next day there, and 9:00 is 21:00.
-      card.card.hass = {
-        ...hass,
-        locale: { ...hass.locale, time_zone: 'server' },
-        config: { ...hass.config, time_zone: 'Pacific/Auckland' },
-      };
-      await card.settle(DONE);
-      expect(seen(card)).toEqual(days(1));
-      await drag(card, 200);
-      expect(seen(card)).toEqual(days(3));
-      expect(card.card._pages.pageShown).toBe('2026-06-19');
-      await card.scroll(900);
-      const y = 60 + 21 * 60 + 10 - card.top();
-      const press = await card.press(card.block(name(3))!, [column(0), y]);
-      await press.move(column(2), y);
-      expect((await press.release()).start).toEqual(on(5, 9));
-    } finally {
-      card.card.hass = hass;
-      await card.settle(DONE);
-      setZoneImporter(undefined);
-    }
+    // Noon here is the first minute of the next day there, and 9:00 is 21:00.
+    card.card.hass = {
+      ...hass,
+      locale: { ...hass.locale, time_zone: 'server' },
+      config: { ...hass.config, time_zone: 'Pacific/Auckland' },
+    };
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(1));
+    await drag(card, 200);
+    expect(seen(card)).toEqual(days(3));
+    expect(card.card._pages.pageShown).toBe('2026-06-19');
+    await card.scroll(900);
+    const y = 60 + 21 * 60 + 10 - card.top();
+    const press = await card.press(card.block(name(3))!, [column(0), y]);
+    await press.move(column(2), y);
+    expect((await press.release()).start).toEqual(on(5, 9));
   });
 
   it('has no day drawn beside it while it is held', async () => {

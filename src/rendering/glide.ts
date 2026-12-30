@@ -66,8 +66,29 @@ export function glide(
 /** For how many frames a wheel's own scroll is waited for. */
 const NOTCH = 4;
 
-/** What is waited for now: one wait a box and way hears all of a wheel's turns. */
-const waiting = new WeakMap<HTMLElement, Set<Axis>>();
+/** A notch that may have been dropped. */
+interface Notch {
+  readonly ev: Event;
+  /** Where the box was as it came, and by how much what came since should have scrolled it. */
+  readonly at: number;
+  said: number;
+  /** What may be dropped, together: the notch, or it and those that came in its frame. */
+  readonly may: number[];
+  readonly frame: number;
+}
+
+/** What is waited for now, one wait a box and way. */
+interface Wait {
+  notches: Notch[];
+  /** How many frames it goes on for, and how many it has. */
+  left: number;
+  frame: number;
+}
+
+const waits: Record<Axis, WeakMap<HTMLElement, Wait>> = {
+  scrollTop: new WeakMap(),
+  scrollLeft: new WeakMap(),
+};
 
 /**
  * How far a wheel says to scroll a box.
@@ -105,41 +126,54 @@ export function keepNotch(
   const by = notchOf(box, ev, axis);
   const at = box[axis];
   if (by === 0 || typeof requestAnimationFrame !== 'function' || Math.abs(at - last) >= 1) return;
-  const axes = waiting.get(box) ?? new Set();
-  if (axes.has(axis)) return;
-  waiting.set(box, axes.add(axis));
-  let [left, said, seen] = [NOTCH, by, at];
-  // What may be dropped: the first, or it and those that came in its frame.
-  const dropped = [by];
-  let isFirst = true;
+  const known = waits[axis].get(box);
+  const wait: Wait = known ?? { notches: [], left: NOTCH, frame: 0 };
+  // Heard of before, it is waited for from where the card has put the box since.
+  const others = wait.notches.filter((each) => each.ev !== ev);
+  wait.notches = [...others, { ev: ev!, at, said: by, may: [by], frame: wait.frame }];
+  wait.left = NOTCH;
+  if (known) return;
+
+  waits[axis].set(box, wait);
+  let seen = at;
+  let next = 0;
   const ends = new AbortController();
   const { signal } = ends;
-  signal.addEventListener('abort', () => axes.delete(axis));
+  signal.addEventListener('abort', () => {
+    waits[axis].delete(box);
+    cancelAnimationFrame(next);
+  });
   until?.addEventListener('abort', () => ends.abort(), { signal });
   const listens = { capture: true, passive: true, signal } as const;
   for (const type of ['pointerdown', 'touchstart', 'keydown']) {
     window.addEventListener(type, () => ends.abort(), listens);
   }
-  const heard = (next: Event): void => {
-    if (next === ev) return;
-    said += notchOf(box, next, axis);
-    if (isFirst) dropped.push(said);
-    left = NOTCH;
+  const heard = (more: Event): void => {
+    const on = notchOf(box, more, axis);
+    for (const notch of wait.notches) {
+      if (notch.ev === more) continue;
+      notch.said += on;
+      if (notch.frame === wait.frame) notch.may.push(notch.said);
+    }
+    wait.left = NOTCH;
   };
   box.addEventListener('wheel', heard, listens);
   const look = (): void => {
-    if (signal.aborted) return;
-    isFirst = false;
+    wait.frame += 1;
     // One that scrolls smoothly is waited for until it stands.
-    left = Math.abs(box[axis] - seen) < 1 ? left - 1 : NOTCH - 1;
+    wait.left = Math.abs(box[axis] - seen) < 1 ? wait.left - 1 : NOTCH - 1;
     seen = box[axis];
-    if (left > 0) {
-      requestAnimationFrame(look);
+    if (wait.left > 0) {
+      next = requestAnimationFrame(look);
       return;
     }
     ends.abort();
-    const lost = dropped.find((each) => Math.abs(said - (seen - at) - each) < 1.5);
-    if (lost !== undefined) box[axis] = seen + lost;
+    for (const { at: from, said, may } of wait.notches) {
+      const lost = may.find((each) => Math.abs(said - (seen - from) - each) < 1.5);
+      if (lost === undefined) continue;
+      box[axis] = seen + lost;
+      return;
+    }
   };
-  requestAnimationFrame(look);
+  next = requestAnimationFrame(look);
 }

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { glide, keepNotch } from '../src/rendering/glide';
 import { LANDING, Landing, MOMENTUM, type Rest, landsOn, restNear } from '../src/rendering/landing';
+import { MonthDays } from '../src/rendering/month-days';
 
 /** Days of 40 one under another in a room of 200, or of the heights given. */
 const starts = (bySteps: boolean, ...heights: number[]) => {
@@ -329,6 +330,50 @@ describe('a wheel in the frame the card scrolled in', () => {
     expect(box.scrollTop).toBe(78);
   });
 
+  it('gets it in a later frame too, though the first was had', async () => {
+    box.scrollTop = 0;
+    const [first, second] = [50, 90].map((deltaY) => new WheelEvent('wheel', { deltaY }));
+    keepNotch(box, first, 0);
+    box.scrollTop = 50;
+    await vi.advanceTimersByTimeAsync(16);
+    box.dispatchEvent(second);
+    keepNotch(box, second, 50);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(box.scrollTop).toBe(140);
+  });
+
+  it('gets it from where a list moves along with its days, and waits no longer than that is there', async () => {
+    const root = document.createElement('div');
+    root.append(box);
+    box.className = 'month-days';
+    box.append(document.createElement('div'));
+    const days = new MonthDays({ root: () => root } as never) as unknown as {
+      _observe(list: Element): void;
+      _put: number;
+      _lands: () => number;
+      _keepWheel(list: Element, at: number): void;
+      leave(): void;
+    };
+    days._observe(box);
+    const wheeled = (glides: boolean): void => {
+      box.scrollTop = days._put = 100;
+      if (glides) days._lands = () => 100;
+      box.dispatchEvent(new WheelEvent('wheel', { deltaY: 50 }));
+      box.scrollTop = 300;
+      days._keepWheel(box, 100);
+    };
+    for (const glides of [true, false]) {
+      wheeled(glides);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(box.scrollTop).toBe(350);
+      wheeled(glides);
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+      days.leave();
+      expect(vi.getTimerCount()).toBe(0);
+      days._observe(box);
+    }
+  });
+
   /** A notch more, which the browser scrolls the box by, if it does. */
   const more = (by: number, had = by) => {
     box.scrollTop += had;
@@ -488,6 +533,7 @@ it('waits no longer for a wheel once the box is let go of', () => {
   const wheel = new WheelEvent('wheel', { deltaY: 50 });
   keepNotch(box, wheel, 0, 'scrollTop', until.signal);
   until.abort();
+  expect(vi.getTimerCount()).toBe(0);
   vi.advanceTimersByTime(500);
   expect(box.scrollTop).toBe(0);
   keepNotch(box, wheel, 0, 'scrollTop', new AbortController().signal);
