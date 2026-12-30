@@ -765,18 +765,66 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
 }
 
 /**
- * The ring a profile's color draws on its avatar wherever profiles are listed (DESIGN A42 and A46,
- * backlog item 868): the editor's Profiles block, All Calendars & Lists and a profile's page, the
- * filter's menu, a lane's head, and the to-do surfaces and a to-do's details, which `todos.js` draws
- * through its own stylesheet.
+ * The accent line a profile's or a list's color draws round its avatar, one recipe for every ring
+ * the card and its editor draw in it (backlog item 1056): an avatar's ring ({@link avatarRingStyles})
+ * and the List Switcher's mark on the list shown (`todos/styles.ts`). The color is mixed halfway to
+ * the text color, so a yellow on a light card and a black on a dark one still show, the softer side
+ * of the color the to-dos' checkboxes take. A color with almost no hue weighs less in the mix, as in
+ * a list's name (--todo-heading-ink), and the hue is lifted back a little once mixed.
  *
- * One 1px line in the profile's color, drawn above what the circle holds, and nothing else: a
- * picture, letters, an icon and an emoji fill the circle alike, so every avatar keeps one
- * diameter, and an icon's or an emoji's disc, filled in the color already, shows it once. Where
- * relative colors work, a color too close to the surface is moved toward the text color, only as
- * far as it takes to stay in sight: a light card caps its lightness at 0.72, which keeps white
- * and pale yellow about 2.5:1 off white, and a dark one raises it to 0.5, which keeps black and
- * navy about 2.8:1 off Home Assistant's dark card. Elsewhere it is the color as given.
+ * @param css - The css tag of the Lit adopting it
+ * @param selector - What draws the line, as Lit's unsafeCSS()
+ * @param property - The property the line's color goes into, as Lit's unsafeCSS()
+ * @param color - The color it is drawn from, a var() with its fallback, as Lit's unsafeCSS()
+ * @param fallback - The color where the browser cannot mix, as Lit's unsafeCSS()
+ * @returns The stylesheet
+ */
+export function accentLineStyles(
+  css: typeof cssTag,
+  selector: CSSResult,
+  property: CSSResult,
+  color: CSSResult,
+  fallback: CSSResult,
+): CSSResult {
+  return css`
+    ${selector} {
+      ${property}: ${fallback};
+    }
+
+    @supports (color: color-mix(in oklab, red, blue)) {
+      ${selector} {
+        ${property}: color-mix(in oklab, ${color} 50%, var(--primary-text-color));
+      }
+    }
+
+    @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      ${selector} {
+        ${property}: oklab(
+          from
+            color-mix(
+              in oklab,
+              oklch(from ${color} l c h / calc(alpha * clamp(0.45, c * 20, 1))) 50%,
+              var(--primary-text-color)
+            )
+            l calc(a * 1.2) calc(b * 1.2) / 1
+        );
+      }
+    }
+  `;
+}
+
+/**
+ * The ring a profile's color draws on its avatar wherever profiles are listed (DESIGN A42 and A46,
+ * backlog items 868 and 1056): the editor's Profiles block, All Calendars & Lists and a profile's
+ * page, the filter's menu, a lane's head, and the to-do surfaces and a to-do's details, which
+ * `todos.js` draws through its own stylesheet.
+ *
+ * One line in the profile's accent ({@link accentLineStyles}), as wide as a checkbox's on a face of
+ * 28px or more and thinner on a smaller one, never under 1px, since a fixed 2px swallows a small
+ * picture, drawn above
+ * what the circle holds, and nothing else: a picture, letters, an icon and an emoji fill the circle
+ * alike, so every avatar keeps one diameter. Where the browser cannot mix, the color as given.
  *
  * @param css - The css tag of the Lit adopting it
  * @param scope - The avatars it rings: the selector of their ancestor, as Lit's unsafeCSS()
@@ -784,35 +832,21 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
  * @returns The stylesheet
  */
 export function avatarRingStyles(css: typeof cssTag, scope: CSSResult): CSSResult {
+  // Built outside the template: the build's comment stripper ends a css template at its first
+  // backtick, so a template nested in an interpolation would leave the rest of the sheet unstripped.
+  // prettier-ignore
+  const line = accentLineStyles(css, css`${scope} .ccp-avatar`, css`--ccp-ring-color`, css`var(--ccp-avatar-color)`, css`var(--ccp-avatar-color)`);
   return css`
-    ${scope} .ccp-avatar {
-      --ccp-ring-color: var(--ccp-avatar-color);
-    }
-
-    /* Behind content-visibility and round() as the letters' ink is (avatarStyles), for the same
-       Safari and Chrome versions. --calendar-card-avatar-dark is 1 on a dark card or editor. */
-    @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
-      (width: round(1px, 1px)) {
-      ${scope} .ccp-avatar {
-        --ccp-ring-color: oklch(
-          from var(--ccp-avatar-color)
-            clamp(
-              calc(0.5 * var(--calendar-card-avatar-dark, 0)),
-              l,
-              calc(0.72 + 0.28 * var(--calendar-card-avatar-dark, 0))
-            )
-            c h
-        );
-      }
-    }
+    ${line}
 
     ${scope} .ccp-avatar::after {
-      box-shadow: inset 0 0 0 1px var(--ccp-ring-color);
+      --ccp-ring-width: clamp(1px, calc(var(--ccp-avatar-diameter) * 0.07), 2px);
+      box-shadow: inset 0 0 0 var(--ccp-ring-width) var(--ccp-ring-color);
     }
 
     @media (forced-colors: active) {
       ${scope} .ccp-avatar::after {
-        box-shadow: inset 0 0 0 1px CanvasText;
+        box-shadow: inset 0 0 0 var(--ccp-ring-width) CanvasText;
       }
     }
   `;
