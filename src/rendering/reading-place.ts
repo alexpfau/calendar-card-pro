@@ -316,7 +316,7 @@ export class ReadingPlace {
       this._stands.set(this._shown ?? this._host.layoutShown(), {
         on: this._host.pageStand(),
         top: area.scrollTop,
-        across: area.scrollLeft,
+        across: this._across(area),
         size: sizeOf(area),
         marks: this._marks(area),
       });
@@ -334,7 +334,7 @@ export class ReadingPlace {
       hours: hours !== null,
       under: item ? this._from(area, item) : 0,
       share: area.scrollTop / area.scrollHeight,
-      across: area.scrollLeft,
+      across: this._across(area),
       was: active,
       event,
       date,
@@ -511,7 +511,10 @@ export class ReadingPlace {
     const isBack = back !== undefined && this._isUnchanged(area, back);
     // Later on the browser keeps what is read where it is, as it is let again by then (`_holdStill`).
     const changed = given.exact && !isBack && performance.now() - given.at < RESTS_MS;
-    if (isBack ? isExact(area, back) : !changed && covered(area) === given.covered) return;
+    if (
+      isBack ? isExact(area, back, this._across(area)) : !changed && covered(area) === given.covered
+    )
+      return;
     // The list beside a month's weeks has its item under a name, whatever stays over the weeks.
     if (!isBack && area.querySelector(LIST)) return;
     if (!this._stays(area)) {
@@ -823,7 +826,7 @@ export class ReadingPlace {
     // Asked for since the last draw, which the days on screen don't show yet.
     if (this._anchors && !same(this._anchors, this._host.anchors())) return null;
     // The hours open further down by themselves, and go on with the time.
-    const isOpened = this._host.hours()?.scrolled === false && Math.abs(area.scrollLeft) <= 1;
+    const isOpened = this._host.hours()?.scrolled === false && Math.abs(this._across(area)) <= 1;
     return isOpened ? null : this._top(area);
   }
 
@@ -835,7 +838,7 @@ export class ReadingPlace {
     if (/^(month|year)/.test(this._host.form())) return null;
     const row = this._host.columnRow();
     if (row !== undefined) return row && this._rowIn(row);
-    if (area.scrollTop <= 1 && Math.abs(area.scrollLeft) <= 1) return null;
+    if (area.scrollTop <= 1 && Math.abs(this._across(area)) <= 1) return null;
     const clear = this._clear(area);
     // A day that rests at the top has no fade over it.
     const rests = offRest.get(area)?.() === 0 ? fadeOf(area) * drawnAt(area) : 0;
@@ -862,6 +865,14 @@ export class ReadingPlace {
       this._days().find((each) => shows(each.getBoundingClientRect())) ?? null,
     );
     return day === null ? null : { day, page: this._host.pageRequested() };
+  }
+
+  /**
+   * How far sideways somebody scrolled the area. Days that slide stand years along it, and rest with the
+   * page's first at its start: their page says it all, and whatever is drawn next starts at its own.
+   */
+  private _across(area: HTMLElement): number {
+    return this._host.gridSlides() ? 0 : area.scrollLeft;
   }
 
   private _first(): string {
@@ -1035,16 +1046,17 @@ const fadeOf = (area: HTMLElement): number => computedPx(getComputedStyle(area).
 const sizeOf = ({ clientWidth, clientHeight, scrollWidth, scrollHeight }: Element): string =>
   [clientWidth, clientHeight, scrollWidth, scrollHeight].join();
 
-const isExact = (area: Element, { top, across }: { top: number; across: number }): boolean =>
-  Math.abs(top - area.scrollTop) <= 1 && isAcross(area, across);
-
-const isAcross = (area: Element, across: number): boolean =>
-  Math.abs(across - area.scrollLeft) <= 1;
+/** Whether an area is where it was; how far sideways, for one whose days slide, is given. */
+const isExact = (
+  area: Element,
+  { top, across }: { top: number; across: number },
+  isAcross = area.scrollLeft,
+): boolean => Math.abs(top - area.scrollTop) <= 1 && Math.abs(across - isAcross) <= 1;
 
 /** Whether an area is where it was, or only as far from it as days grown shorter leave it. */
 const isAt = (area: Element, top: number, across: number): boolean =>
   (Math.abs(top - area.scrollTop) <= 1 || (area.scrollTop < top && atFoot(area))) &&
-  isAcross(area, across);
+  Math.abs(across - area.scrollLeft) <= 1;
 
 /** At its end, where days that turned out shorter have the browser move an area up, and no hand. */
 const atFoot = ({ scrollTop, clientHeight, scrollHeight }: Element) =>
