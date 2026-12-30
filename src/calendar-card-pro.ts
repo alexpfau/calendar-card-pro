@@ -879,6 +879,9 @@ class CalendarCardPro extends LitElement {
   /** The day whose date was Grid's one Tab stop as last drawn (`_gridDateStop`). */
   private _gridDate: number | undefined;
 
+  /** The day whose date the keyboard is on its way to, while days that slide bring it into view. */
+  private _gridDateDue: Date | null = null;
+
   /**
    * The day a press on a day landed on, read at pointer-down while a tap on a day runs
    * something (`_dayTapsActive`); null otherwise. Never set for a press on an event, which
@@ -2815,8 +2818,8 @@ class CalendarCardPro extends LitElement {
       fillsPanel: () => this.layout === 'panel' && fillsPanel(this.config, this.effectiveView),
       hasMonthsHeight: () => this._ownHeight.isMonths,
       pagePartial: () => this._pagePartial,
-      adoptPage: (day) => {
-        const adopted = this._pages.adoptPage(day);
+      adoptPage: (day, asked?: boolean) => {
+        const adopted = this._pages.adoptPage(day, asked);
         if (adopted && this.effectiveView === 'list') this._reading.follow();
         return adopted;
       },
@@ -10815,6 +10818,20 @@ class CalendarCardPro extends LitElement {
    */
   private _followGridDate(): void {
     const held = this.effectiveView === 'grid' ? this._focusedInCard() : null;
+    const due = this._gridDateDue;
+    if (due && (!this._gridRun.slides || !held?.closest('.grid-container'))) {
+      this._gridDateDue = null;
+    } else if (due && this._gridRun.stands) {
+      this._gridDateDue = null;
+      const isDue = (each: HTMLElement) => {
+        const day = Activation.dayAddOn(each);
+        return day !== undefined && Zone.sameDay(new Date(day), due);
+      };
+      const date = seenIn(this.renderRoot, '.grid-head [role="button"]').find(isDue);
+      date?.focus({ preventScroll: true });
+      if (date) this.requestUpdate();
+      return;
+    }
     if (held?.getAttribute('tabindex') === '-1' && Activation.dayAddOn(held) !== undefined) {
       this.requestUpdate();
     }
@@ -10822,7 +10839,8 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Left and Right on one of Grid's dates move to the next date drawn that way, and bring it into
-   * view; the first and the last keep focus. Every other key is the browser's, which scrolls the
+   * view. Past the last in view days that slide go on by one, whose date takes the focus as they rest;
+   * others keep it. Every other key is the browser's, which scrolls the
    * hours with it.
    *
    * @param ev - A keydown bubbling to `ha-card`
@@ -10835,12 +10853,17 @@ class CalendarCardPro extends LitElement {
     const dates = [
       ...this.renderRoot.querySelectorAll<HTMLElement>('.grid-head [role="button"]'),
     ].filter((each) => Activation.dayAddOn(each) !== undefined && !each.closest('[aria-hidden]'));
-    if (dates.length < 2) return false;
+    const { slides } = this._gridRun;
+    if (dates.length < (slides ? 1 : 2)) return false;
     ev.preventDefault();
     ev.stopPropagation();
     const step = (ev.key === 'ArrowRight') === this._cardRightToLeft ? -1 : 1;
     const next = dates[dates.indexOf(ev.target as HTMLElement) + step];
-    if (next) {
+    if (slides && (!next || this._gridDateDue)) {
+      const from = this._gridDateDue ?? new Date(Activation.dayAddOn(ev.target)!);
+      this._gridDateDue = Dates.addDays(from, step);
+      this._gridRun.showDay(this._gridDateDue);
+    } else if (next) {
       next.focus();
       this._scroll.bringAcross(next);
       // The stop follows focus as the days are drawn again (`_gridDateStop`).

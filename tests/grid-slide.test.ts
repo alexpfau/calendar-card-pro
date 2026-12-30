@@ -8,7 +8,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type HourEvent, column, wholeDayCard } from './helpers/whole-day-card';
-import { findDayHit } from '../src/rendering/activation';
+import { dayAddOn, findDayHit } from '../src/rendering/activation';
+import { seenIn } from '../src/rendering/veil';
 import { byColumn } from '../src/todos/grid';
 import { getLocalDateKey as localKey } from '../src/utils/dates';
 import { clearPageStore } from '../src/utils/events';
@@ -553,6 +554,68 @@ describe('a press', () => {
   });
 });
 
+describe('the keyboard', () => {
+  it('goes on past the last date in view, to the one after it', async () => {
+    const card = await slid();
+    const root = card.card.shadowRoot;
+    const dates = () =>
+      seenIn(root, '.grid-head [role="button"]').filter((each) => dayAddOn(each) !== undefined);
+    const press = (key: string) =>
+      root.activeElement.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }),
+      );
+    const focused = () => new Date(dayAddOn(root.activeElement)!).getDate();
+    dates()[2].focus();
+    press('ArrowRight');
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(1));
+    expect(focused()).toBe(on(3).getDate());
+    // Each press counts, those while the days move too.
+    for (let presses = 0; presses < 5; presses += 1) press('ArrowRight');
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(6));
+    expect(focused()).toBe(on(8).getDate());
+    // Within what is in view only the focus moves.
+    press('ArrowLeft');
+    press('ArrowLeft');
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(6));
+    expect(focused()).toBe(on(6).getDate());
+    press('ArrowLeft');
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(5));
+    expect(focused()).toBe(on(5).getDate());
+    expect(dates().filter(({ tabIndex }) => tabIndex === 0)).toEqual([root.activeElement]);
+  });
+});
+
+describe('the dates', () => {
+  it.each([
+    ['are said as ‹ or › brings them', true],
+    ['are left unsaid under a finger', false],
+  ])('%s', async (_name, isAsked) => {
+    const card = await slid();
+    const range = () => card.card.shadowRoot.querySelector('.toolbar-range-text');
+    const had = range().textContent;
+    let last = had;
+    const heard: string[] = [];
+    const { updated } = card.card;
+    card.card.updated = function (...args: unknown[]) {
+      updated.apply(this, args);
+      const { textContent } = range();
+      const region = range().closest('[aria-live]');
+      if (textContent !== last && region.getAttribute('aria-live') !== 'off')
+        heard.push(textContent);
+      last = textContent;
+    };
+    if (isAsked) card.card._pages.turnPage(1);
+    else await drag(card, 300);
+    await card.settle(500);
+    expect(range().textContent).not.toBe(had);
+    expect(heard.length > 0).toBe(isAsked);
+  });
+});
+
 describe('as something else is drawn for a while', () => {
   it('lets go of the days, and goes on from where they were', async () => {
     const card = await slid();
@@ -898,9 +961,9 @@ describe('the days slide as well', () => {
     const boxes = [...band.querySelectorAll('.grid-band-lanes')] as HTMLElement[];
     boxes.forEach((box) => {
       const isIn = !box.hasAttribute('aria-hidden');
-      box.getBoundingClientRect = () => new DOMRect(isIn ? 50 : 900, 100, 300, 20);
+      box.getBoundingClientRect = () => new DOMRect(isIn ? 50 : 900, 100, 100, 20);
     });
-    const hit = findDayHit([band], card.card, { x: 260, y: 110 });
+    const hit = findDayHit([band], card.card, { x: 120, y: 110 });
     expect([new Date(hit!.timestamp).getDate(), hit!.lane]).toEqual([
       on(2).getDate(),
       card.card._lanes.lanesDrawn[1].key,

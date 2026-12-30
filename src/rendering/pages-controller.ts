@@ -982,9 +982,10 @@ export class PagesController {
    * still out for the page before.
    *
    * @param start - First day of the page
+   * @param asked - Whether somebody turned the card there, as by an arrow, so that its dates are said
    * @returns Whether it is the card's page now; not while another is on its way
    */
-  adoptPage(start: Date): boolean {
+  adoptPage(start: Date, asked = false): boolean {
     const page = this.pageOf(start);
     if (page === this.pageRequested) return !this.pageLoads;
     const hass = this._host.hass();
@@ -1000,7 +1001,10 @@ export class PagesController {
     // Home from before a write or a refresh is due (`EventUtils.readStoredEntry`), and so asked again.
     if (page === null) this._host.setHomeStale(false);
     this._host.updateEvents('page');
-    this.leaveUnsaid();
+    if (asked) {
+      this.sayDates();
+      this._host.requestUpdate();
+    } else this.leaveUnsaid();
     return this.pageShown === page;
   }
 
