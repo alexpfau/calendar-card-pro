@@ -861,19 +861,6 @@ describe('the days slide as well', () => {
       expect(pages.carriedDay).toBe(localKey(on(8)));
     });
 
-    it('and starts with a Saturday picked, which no week of it shows', async () => {
-      const card = await week();
-      card.card._pages.goToPickedDate(localKey(on(11)));
-      await card.settle(DONE);
-      expect(seen(card)[0]).toBe(name(11));
-      card.card._pages.openOnDate(on(18));
-      await card.settle(DONE);
-      expect(seen(card)[0]).toBe(name(18));
-      card.card._pages.openOnDate(on(22));
-      await card.settle(DONE);
-      expect(seen(card)[0]).toBe(name(20));
-    });
-
     it('and from a Saturday to the Monday before it or after', async () => {
       const card = await week();
       await drag(card, 300);

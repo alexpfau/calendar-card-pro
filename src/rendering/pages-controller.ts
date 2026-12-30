@@ -1248,8 +1248,7 @@ export class PagesController {
    * for none. A month opens on the weeks of the month holding the day, with the day selected,
    * listed where the month is narrow and kept where it is wide, and its cell the tab stop either
    * way. Any other view opens on the page starting that day, or on a layout that pages through
-   * weeks on the page of its week's window that holds it; a Grid whose days slide starts with a day
-   * those windows leave out. A page that draws what home does is
+   * weeks on the page of its week's window that holds it. A page that draws what home does is
    * home (`goToPage`), which keeps the day for the next switch (`carriedDay`). List's columns open
    * on the window the arrows would reach the day in where its limits count from the first day, so
    * that none counts again from the day.
@@ -1279,12 +1278,14 @@ export class PagesController {
     }
   }
 
-  /** The first day of the page of its week's window that shows a day, or the day where none does. */
+  /** The first day of the page of its week's window that a day is on, or is nearest to. */
   private _weekPageFor(day: Date): Date {
-    const first = this._host.cardFirstWeekday();
-    const start = Paging.weekPageStart(day, this.weekWindow(), this._weekColumns, first);
-    const holds = Paging.rangeContains({ start, days: this._weekColumns }, day);
-    return holds || !this._host.gridMaySlide() ? start : day;
+    return Paging.weekPageStart(
+      day,
+      this.weekWindow(),
+      this._weekColumns,
+      this._host.cardFirstWeekday(),
+    );
   }
 
   /**
