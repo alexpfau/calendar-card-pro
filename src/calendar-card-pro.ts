@@ -699,24 +699,11 @@ class CalendarCardPro extends LitElement {
   private _failedAttempt = -1;
 
   /**
-   * The days a load every calendar answered has covered, as `zone|YYYY-MM-DD` (`OpenedDay.dayLoads`):
-   * a day of another zone is another day. Emptied with a new configuration, whose calendars they
-   * were not loaded for.
+   * The zone the events held were loaded in, where every calendar answered them (`OpenedDay.dayLoads`),
+   * or null while what is held is short of one: drawn as the first calendars answered, or with one
+   * that failed. A day is complete while it lies in the window held and that zone is the card's.
    */
-  private _completeDays = new Set<string>();
-
-  /** Notes the days of the window just loaded whole as complete. */
-  private _noteComplete(): void {
-    const range = this._pages.loadedDays();
-    if (!range) return;
-    // A bound on what is kept: a day dropped is only loaded again when it is opened.
-    if (this._completeDays.size > 4000) this._completeDays.clear();
-    const { start } = range;
-    for (let offset = 0; offset < range.days; offset += 1) {
-      const day = Zone.at(Zone.year(start), Zone.month(start), Zone.date(start) + offset);
-      this._completeDays.add(`${Zone.key()}|${Paging.pageKey(day)}`);
-    }
-  }
+  private _heldWhole: string | null = null;
 
   /** Whether the page shown is drawn with what another view holds of it, its own events still on their way (`_drawAhead`). */
   private _pageAhead = false;
@@ -2848,7 +2835,14 @@ class CalendarCardPro extends LitElement {
       hasMonthsHeight: () => this._ownHeight.isMonths,
       pagePartial: () => this._pagePartial,
       pageFailed: () => this._failedAttempt === this._eventRequestGeneration,
-      dayComplete: (key: string) => this._completeDays.has(`${Zone.key()}|${key}`),
+      dayComplete: (key: string) => {
+        const held = this._pages.loadedDays();
+        return (
+          this._heldWhole === Zone.key() &&
+          held !== null &&
+          Paging.rangeContains(held, Paging.pageStart(key))
+        );
+      },
       eventsLoad: () => this.isLoading,
       adoptPage: (day, asked?: boolean) => {
         const adopted = this._pages.adoptPage(day, asked);
@@ -11507,7 +11501,6 @@ class CalendarCardPro extends LitElement {
       if (this.isConnected) this._startCard();
     } else if (configChanged) {
       Logger.debug('Configuration changed, refreshing data');
-      this._completeDays.clear();
       // A card configured after it was attached has not had its appear load yet, so it
       // still gets to draw from the cache first.
       this.updateEvents(this._appearLoadPending ? 'navigate' : 'network');
@@ -11520,7 +11513,6 @@ class CalendarCardPro extends LitElement {
       // appear to do nothing or, against a calendar that is failing, cost a fetch per
       // keystroke.
       Logger.debug('Per-calendar configuration changed, reprocessing cached data');
-      this._completeDays.clear();
       this.updateEvents('reprocess');
     } else if (leftPage) {
       this._pages.loadPage();
@@ -12574,7 +12566,7 @@ class CalendarCardPro extends LitElement {
     this._eventsInstanceId = instanceId;
     this._pages.pageShown = page;
     this._recordLoadedWindow(loaded, result.window);
-    this._noteComplete();
+    this._heldWhole = failedEntities.length === 0 ? Zone.key() : null;
     this._eventsFetchedAt = result.loadedAt ?? result.fetchedAt ?? Date.now();
     this._drawnRaw = result.raw ?? [];
     this._drawnLoadedAt = result.lastSuccess ?? {};
@@ -12759,6 +12751,7 @@ class CalendarCardPro extends LitElement {
     if (page !== this._pages.pageShown) this._pageAhead = false;
     this.events = [...partial.events];
     this._pagePartial = true;
+    this._heldWhole = null;
     this._drawnRaw = partial.raw ?? [];
     this._drawnLoadedAt = partial.lastSuccess ?? {};
     this._eventsInstanceId = instanceId;
@@ -13270,6 +13263,8 @@ class CalendarCardPro extends LitElement {
       this._daysHidden = true;
     } else if (
       noCalendarAnswered &&
+      // A day that waits for its events says so where its hours go, before what failed.
+      !this._day.dayLoads &&
       !this._month.keepsReading &&
       !this._endless?.runs &&
       !this._drawsDaysBesideFailures(

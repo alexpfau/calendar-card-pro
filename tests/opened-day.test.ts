@@ -1112,6 +1112,69 @@ describe('paging an opened day', () => {
     expect(card.element.isLoading).toBe(true);
     // The new attempt waits on its own, so a first calendar's answer cannot draw Grid.
     expect(card.element._day.dayLoads).toBe(true);
+    // And says so where the hours go, ahead of the failure's notice.
+    expect(card.root.querySelector('.day-loads')).not.toBeNull();
+    expect(card.root.querySelectorAll('.grid-day-body')).toHaveLength(0);
+  });
+
+  it('waits again on a far day one of whose calendars failed, as it is retried', async () => {
+    const { card, answer, waits } = await heldCard();
+    const holds = card.element.hass.callApi;
+    let benFails = true;
+    card.element.hass.callApi = (method: string, path: string) =>
+      benFails && path.includes(BEN) ? Promise.reject(new Error('down')) : holds(method, path);
+    card.element._day.openDay(new Date(2026, 8, 14));
+    await card.settle();
+    await answer(ANNA);
+    expect(card.element.isLoading).toBe(false);
+    expect(card.element._day.dayLoads).toBe(false);
+    benFails = false;
+    // As Retry on the failure's notice does, every answer held.
+    void card.element.refreshEvents();
+    await card.settle();
+    expect(card.element.isLoading).toBe(true);
+    expect(waits()).toEqual([true, 0]);
+    await answer(ANNA);
+    expect(waits()).toEqual([true, 0]);
+    await answer(BEN);
+    expect(waits()).toEqual([false, 1]);
+  });
+
+  it('waits again on a far day whose window the cache no longer holds, and not on one it does', async () => {
+    const { card, held, answer, waits } = await heldCard();
+    const open = async (month: number) => {
+      const since = held.length;
+      // From Year, as the far day is opened.
+      if (card.element._day.dayIsOpen) card.element._day.leaveDay();
+      await card.settle();
+      card.element._day.openDay(new Date(2026, month, 14));
+      await card.settle();
+      return since;
+    };
+    let since = await open(8);
+    await answer(ANNA, since);
+    await answer(BEN, since);
+    expect(waits()).toEqual([false, 1]);
+    since = await open(11);
+    await answer(ANNA, since);
+    await answer(BEN, since);
+    expect(card.day()).toBe('2026-12-14');
+    expect(waits()).toEqual([false, 1]);
+    // Held in the cache: drawn at once.
+    await open(8);
+    expect(card.day()).toBe('2026-09-14');
+    expect(waits()).toEqual([false, 1]);
+    await open(11);
+    expect(waits()).toEqual([false, 1]);
+    // Held no more: loaded again, and waited on until every calendar has answered.
+    EventUtils.clearPageStore();
+    since = await open(8);
+    expect(card.day()).toBe('2026-09-14');
+    expect(waits()).toEqual([true, 0]);
+    await answer(ANNA, since);
+    expect(waits()).toEqual([true, 0]);
+    await answer(BEN, since);
+    expect(waits()).toEqual([false, 1]);
   });
 
   it('forgets the rows over the hours of a day it closed, before a far one loads', async () => {
