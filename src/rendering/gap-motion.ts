@@ -96,6 +96,8 @@ export interface GapHost {
   renderRoot(): HTMLElement | DocumentFragment | undefined;
   /** The name of a month in the year drawn. */
   yearNameOf(first: Date): HTMLElement | undefined;
+  /** Has the dates over Grid's days stay at its top now, if they do (`ScrollController.pinNow`). */
+  pinHead(): void;
 }
 
 /** What opens or closes: a day's week in a month, a month in the year, or a day out of several beside it. */
@@ -721,6 +723,7 @@ export class GapMotion {
 
   /** Has the dates of the week over the one day go to the several they stand over, while those come in. */
   private _returnToColumns(card: HTMLElement, area: HTMLElement): void {
+    this._host.pinHead();
     const stood = new Map(this._stand);
     const heads = new Map([...headsIn(area)].filter(([day]) => stood.has(day)));
     if (!heads.size) return;

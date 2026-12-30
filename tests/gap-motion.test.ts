@@ -32,6 +32,8 @@ let ground = '';
 let scale = 1;
 /** How much farther down than it was the year stands, or the week over a day. */
 let shift = 0;
+/** How far over their place the dates over several days are, scrolled along with the hours. */
+let above = 0;
 
 /** March's weeks, 100 px each under 20 px of names, in an events area that starts at 100. */
 const AREA = 100;
@@ -48,7 +50,7 @@ const topOf = (element: Element): number | undefined => {
   if (element.matches('.year-dates, .year-track, .columns-track, .columns-down, .columns-month'))
     return AREA;
   // The heads over several days stand 6 px under the numbers of the week over one.
-  if (element.closest('.grid-day-header')) return AREA + NAMES + 2;
+  if (element.closest('.grid-day-header')) return AREA + NAMES + 2 - above;
   if (element.matches('.legend-chips')) return 50;
   if (element.matches('.grid-axis')) return AREA;
   const week = element.closest('.month-week');
@@ -112,6 +114,7 @@ beforeEach(() => {
   ground = 'rgb(255, 255, 255)';
   scale = 1;
   shift = 0;
+  above = 0;
   const styles = window.getComputedStyle.bind(window);
   vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
     const own = styles(element);
@@ -577,6 +580,21 @@ describe('one day out of several, and back', () => {
     // Two days are off the card by now, and Wednesday, the third of the week, comes to its start.
     expect(travels('from')).toEqual(
       [18, 19, 20, 21, 22].map((day, at) => [day, 50 - 70 * at, -6, 0.5]),
+    );
+  });
+
+  it('has them go to the top of the days, where the dates stay from this draw on', async () => {
+    const card = await several();
+    pick(card, 'day');
+    await card.settle();
+    await over();
+    above = 300;
+    vi.spyOn(card.element._scroll, 'pinNow').mockImplementation(() => void (above = 0));
+    played = [];
+    pick(card, 'days');
+    await card.settle();
+    expect(travels('from').map(([day, , down]) => [day, down])).toEqual(
+      WEEK_DAYS.map((day) => [day, -6]),
     );
   });
 

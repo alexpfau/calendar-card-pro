@@ -2451,6 +2451,7 @@ class CalendarCardPro extends LitElement {
       forgetMonth: () => this._visit.forgetMonth(),
       closeOpenedDay: () => this._day.closeDay(),
       yearNameOf: (first) => this._year.yearNameOf(first),
+      pinHead: () => this._scroll.pinNow(),
       yearDrawnFrom: () =>
         this._year.yearLoads
           ? undefined

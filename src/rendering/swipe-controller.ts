@@ -196,6 +196,8 @@ export interface SwipeHost {
   gridSlides(): boolean;
   /** The name of a month in the year drawn. */
   yearNameOf(first: Date): HTMLElement | undefined;
+  /** Has the rows over Grid's hours stay at its top now, if they do (`ScrollController.pinNow`). */
+  pinHead(): void;
   /** Turns to the next page or the one before; whether it turned. */
   turnPage(direction: -1 | 1): boolean;
   /** The week over a single day, which turns with it. */
@@ -236,6 +238,7 @@ export class SwipeController {
   private readonly _gap = new GapMotion({
     renderRoot: () => this._host.renderRoot(),
     yearNameOf: (first) => this._host.yearNameOf(first),
+    pinHead: () => this._host.pinHead(),
   });
 
   /** What the next draw waits for, a frame at most: a month on its way apart. */
