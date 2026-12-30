@@ -172,10 +172,13 @@ describe('the operations', () => {
   });
 
   it('reads and writes a lane choice, keeping a lane named in YAML', () => {
-    expect(Profiles.laneChoiceOf(undefined, ['ben'])).toEqual({ mode: 'own' });
-    expect(Profiles.laneChoiceOf(false, ['ben'])).toEqual({ mode: 'none' });
-    expect(Profiles.laneChoiceOf('ben', ['ben'])).toEqual({ mode: 'share', with: 'ben' });
-    expect(Profiles.laneChoiceOf('Kids', ['ben'])).toEqual({ mode: 'named' });
+    expect(Profiles.laneChoiceOf(undefined, ['ben'], 'anna')).toEqual({ mode: 'own' });
+    expect(Profiles.laneChoiceOf(false, ['ben'], 'anna')).toEqual({ mode: 'none' });
+    expect(Profiles.laneChoiceOf('ben', ['ben'], 'anna')).toEqual({ mode: 'share', with: 'ben' });
+    expect(Profiles.laneChoiceOf('Kids', ['ben'], 'anna')).toEqual({
+      mode: 'named',
+      named: 'Kids',
+    });
     expect(Profiles.laneFor('named', 'ben', 'Kids')).toBe('Kids');
     expect(Profiles.laneFor('none', 'ben', 'Kids')).toBe(false);
     expect(Profiles.laneFor('own', 'ben', 'Kids')).toBeUndefined();
@@ -315,5 +318,88 @@ describe('the swatch a new profile’s Automatic picks', () => {
     expect(Colors.mostDistinctSwatch([ACCENT, 'home-assistant', '{{ states("x") }}'])).toBe(
       'var(--pink-color)',
     );
+  });
+});
+
+describe('naming and removing profiles (backlog item 1068)', () => {
+  const lanes = (profiles: unknown[]) => {
+    const working = Profiles.toWorking({ config_version: 7, profiles });
+    const tree = Profiles.removeProfile({ config: working, keys: [] }, 'demo_leo');
+    return (tree.config.profiles as Array<Record<string, unknown>>).map(
+      ({ id, lane }) => `${String(id)}:${lane === undefined ? '-' : String(lane)}`,
+    );
+  };
+
+  it('hands a removed profile’s own lane to the first profile sharing it, and the rest to that one', () => {
+    expect(
+      lanes([
+        { id: 'demo_leo', calendars: ['calendar.leo'] },
+        { id: 'ben', name: 'Ben', lane: 'demo_leo' },
+        { id: 'cara', name: 'Cara', lane: 'demo_leo' },
+        { id: 'dan', name: 'Dan', lane: 'ben' },
+      ]),
+    ).toEqual(['ben:-', 'cara:ben', 'dan:ben']);
+  });
+
+  it('points those sharing a removed profile’s lane at the lane it shared', () => {
+    expect(
+      lanes([
+        { id: 'anna', name: 'Anna' },
+        { id: 'demo_leo', calendars: ['calendar.leo'], lane: 'anna' },
+        { id: 'ben', name: 'Ben', lane: 'demo_leo' },
+      ]),
+    ).toEqual(['anna:-', 'ben:anna']);
+  });
+
+  it('puts the first profile sharing a removed profile’s lane in Others when it was in Others', () => {
+    expect(
+      lanes([
+        { id: 'anna', name: 'Anna', lane: 'others' },
+        { id: 'demo_leo', calendars: ['calendar.leo'], lane: 'others' },
+        { id: 'ben', name: 'Ben', lane: 'demo_leo' },
+        { id: 'cara', name: 'Cara', lane: 'demo_leo' },
+      ]),
+    ).toEqual(['anna:others', 'ben:others', 'cara:ben']);
+  });
+
+  it('points them at a profile whose id is `others`, which is not the Others lane', () => {
+    expect(
+      lanes([
+        { id: 'others', name: 'Others' },
+        { id: 'demo_leo', calendars: ['calendar.leo'], lane: 'others' },
+        { id: 'ben', name: 'Ben', lane: 'demo_leo' },
+      ]),
+    ).toEqual(['others:-', 'ben:others']);
+  });
+
+  it('reads a lane naming the removed profile as the card does, spaces and all', () => {
+    expect(
+      lanes([
+        { id: 'demo_leo', calendars: ['calendar.leo'] },
+        { id: 'ben', name: 'Ben', lane: ' demo_leo ' },
+      ]),
+    ).toEqual(['ben:-']);
+  });
+
+  it('reads a removed profile whose lane names itself as owning its lane', () => {
+    expect(
+      lanes([
+        { id: 'demo_leo', calendars: ['calendar.leo'], lane: 'demo_leo' },
+        { id: 'ben', name: 'Ben', lane: 'demo_leo' },
+        { id: 'cara', name: 'Cara', lane: 'demo_leo' },
+      ]),
+    ).toEqual(['ben:-', 'cara:ben']);
+  });
+
+  it('names a profile from its own entry of a calendar before another profile’s', () => {
+    const working = Profiles.toWorking({
+      config_version: 7,
+      profiles: [
+        { id: 'one', calendars: [{ entity: 'calendar.shared', name: 'First' }] },
+        { id: 'two', calendars: [{ entity: 'calendar.shared', name: 'Second' }] },
+      ],
+    });
+    const names = Profiles.profilesOf(working).map((profile) => Profiles.nameOf(profile, working));
+    expect(names).toEqual(['First', 'Second']);
   });
 });

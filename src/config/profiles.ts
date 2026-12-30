@@ -360,6 +360,38 @@ const startsInOthers = (
   byId: ReadonlyMap<string, Types.Profile>,
 ): boolean => profile.lane === OTHERS && !byId.has(OTHERS);
 
+/** What a profile's `lane` says, one step: before any other profile's is followed. */
+export type LaneReference =
+  /** No `lane`: a lane of its own. */
+  | { readonly kind: 'own' }
+  /** `lane: false`: no lane. */
+  | { readonly kind: 'none' }
+  /** `lane: others` with no profile of that id: the lane everybody set that way shares. */
+  | { readonly kind: 'others' }
+  /** Another profile's lane, or its own where it names itself. */
+  | { readonly kind: 'profile'; readonly id: string }
+  /** A lane named by text, which no profile's id is. */
+  | { readonly kind: 'text'; readonly text: string };
+
+/**
+ * What a profile's `lane` says, read as {@link profileLane} reads it: `others` names a profile
+ * of that id where there is one, and the shared Others lane where there is none.
+ *
+ * @param profile - The profile, as {@link readProfiles} reads it (its `lane` trimmed)
+ * @param byId - Every profile, by id
+ * @returns The reference
+ */
+export function laneReference(
+  profile: Types.Profile,
+  byId: ReadonlyMap<string, Types.Profile>,
+): LaneReference {
+  const lane = profile.lane;
+  if (lane === undefined) return { kind: 'own' };
+  if (lane === false) return { kind: 'none' };
+  if (startsInOthers(profile, byId)) return { kind: 'others' };
+  return byId.has(lane) ? { kind: 'profile', id: lane } : { kind: 'text', text: lane };
+}
+
 /**
  * The lane a profile's children draw into: its own (`profile:<id>`) unless its `lane` names
  * another profile, whose lane it shares (followed until a profile draws its own), or names a
@@ -377,12 +409,12 @@ export function profileLane(
   let at = profile;
   for (;;) {
     seen.add(at.id);
-    const lane = at.lane;
-    if (lane === undefined || lane === false || startsInOthers(at, byId)) {
-      return { key: profileKey(at.id), drawn: !(at === profile && lane === false) };
+    const ref = laneReference(at, byId);
+    if (ref.kind === 'own' || ref.kind === 'none' || ref.kind === 'others') {
+      return { key: profileKey(at.id), drawn: !(at === profile && ref.kind === 'none') };
     }
-    const next = byId.get(lane);
-    if (next === undefined) return { key: lane, drawn: true };
+    if (ref.kind === 'text') return { key: ref.text, drawn: true };
+    const next = byId.get(ref.id)!;
     if (seen.has(next.id)) return { key: profileKey(at.id), drawn: true };
     at = next;
   }
@@ -520,9 +552,26 @@ export function listsAsSeen(
 }
 
 /**
+ * What a profile with nothing to name it goes by: its id read as words, as Home Assistant reads an
+ * entity's object id with no name, so `demo_leo` is "Demo Leo". An id is a slug of a name or of
+ * a calendar's object id (`slugId`), so the words are the ones it was made from. Never the id
+ * itself, which is the YAML's handle and not a name.
+ *
+ * @param id - The profile's id
+ * @returns The words
+ */
+export function unnamedProfileName(id: string): string {
+  const words = id
+    .split(/[_\s]+/)
+    .filter((word) => word !== '')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1));
+  return words.length === 0 ? id : words.join(' ');
+}
+
+/**
  * The name a profile goes by: as written, else its Home Assistant person's, else its first
  * calendar's (as the card names it: written on it, else Home Assistant's, else its entity id),
- * else its first list's, else its id.
+ * else its first list's, else its id read as words ({@link unnamedProfileName}).
  *
  * @param profile - The profile
  * @param hass - Home Assistant, for a person's, a calendar's or a list's name
@@ -542,7 +591,9 @@ export function profileName(
   const first = profile.calendars[0] ?? profile.lists[0];
   return (
     friendly(profile.person) ??
-    (first === undefined ? profile.id : (childName?.(first) ?? friendly(first) ?? first))
+    (first === undefined
+      ? unnamedProfileName(profile.id)
+      : (childName?.(first) ?? friendly(first) ?? first))
   );
 }
 

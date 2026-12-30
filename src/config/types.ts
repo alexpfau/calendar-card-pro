@@ -1728,7 +1728,7 @@ export interface Profile {
   readonly idWritten: boolean;
   /**
    * Its name as written; unset, its Home Assistant person's, else its first calendar's, else its
-   * first list's, else its id (`config/profiles.ts` › `profileName`).
+   * first list's, else its id read as words (`config/profiles.ts` › `profileName`).
    */
   readonly name?: string;
   /** A `person.*` id, whose name and picture it takes. */
