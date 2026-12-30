@@ -2146,7 +2146,7 @@ describe('Grid’s lanes', () => {
     const layers = $$(card, '.todo-grid-day');
     const columns = $$(card, '.grid-day-body').map((body) => styleOf(body, 'grid-column'));
     (card as Card & { _pages: { turnPage(by: number): void } })._pages.turnPage(1);
-    await play(card, 2000);
+    await play(card, 600);
     expect(tabbed().map(text)).toEqual(['Pick up the parcel']);
     expect(read().map(text)).toEqual(['Pick up the parcel']);
     // A day has gone from before them, and each keeps its own.

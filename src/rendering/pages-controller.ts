@@ -74,6 +74,8 @@ export interface PagesHost {
   columnsInView(): Paging.PageRange | null;
   /** Whether Grid's days slide, or will once they are drawn, so that a page may start on any of them. */
   gridMaySlide(): boolean;
+  /** The days of it in view as they last rested, or null where they don't slide now. */
+  slidDays(): Paging.PageRange | null;
   /** The day Grid's days are on their way to, or rest on before the card's page is there. */
   gridDayAhead(): Date | null;
   /** Has Grid's days back on the card's page, where they were on their way to another. */
@@ -1291,11 +1293,12 @@ export class PagesController {
   /**
    * Opens the page asked for again after a change of its width, its zone or the first weekday: around the
    * day it was opened for on a layout that pages through weeks, whose windows may have moved. Days that
-   * slide rest on any day, and stay on theirs.
+   * slide rest on any day, and stay on theirs, but for those that only begin to at a new width.
    */
   openAgain(): void {
     const page = this.pageRequested;
-    const stays = page !== null && this.turnsByWeek && this._host.gridMaySlide();
+    const slides = this._host.slidDays() !== null && this._host.gridMaySlide();
+    const stays = page !== null && this.turnsByWeek && slides;
     const day = stays ? page : (this.carriedDay ?? page);
     if (day === null) return;
     if (stays) this.goToPage(Paging.pageStart(day));
