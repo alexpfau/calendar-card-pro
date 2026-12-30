@@ -256,6 +256,7 @@ export class SwipeController {
     if (this._host.isBeingEdited()) return false;
     this.swipeArrival = null;
     this.bodyArrival = undefined;
+    if (!into && at.kind === 'columns' && this._gap.skipInterruptedGridClose()) return true;
     this.swipeMotion?.cancel();
     if (!this._gap.start(into, at)) return false;
     const gap = this._gap;

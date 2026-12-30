@@ -43,6 +43,7 @@ let moved: Element | null = null;
 let rightToLeft = false;
 let gutterWidth = 50;
 let gridHeightChange = 0;
+let narrowGrid = false;
 /** How long what slides takes, where that is longer than all else. */
 let slides = TIMING.GAP;
 /** Whether each motion takes as long as it is asked to, and fails as a browser's does once canceled. */
@@ -83,13 +84,16 @@ const isMarch = (month: Element) =>
   false;
 /** Columns of months are 200 px wide, a day of a month 100, one of Grid 120 beside 50 of hours and one of the week over a day 50. */
 const leftOf = (element: Element): number => {
+  const narrowInset = narrowGrid ? 16 : 0;
   const head = element.closest('.grid-day-header');
   if (head) {
     const at = [...head.parentElement!.querySelectorAll('.grid-day-header')].indexOf(head);
-    const left = 50 + 120 * at - head.closest('.content-container')!.scrollLeft;
+    const gutter = head.closest('.grid-container')?.querySelector('.grid-axis') ? 50 : 0;
+    const left = narrowInset + gutter + 120 * at - head.closest('.content-container')!.scrollLeft;
     return rightToLeft ? 900 - left - widthOf(element) : left;
   }
-  if (rightToLeft && element.matches('.grid-axis')) return 900 - gutterWidth;
+  if (element.matches('.grid-axis')) return rightToLeft ? 900 - gutterWidth : narrowInset;
+  if (element.matches('.days-scroll .content-container')) return narrowInset;
   // The filters stand beside a heading that is longer over one day.
   if (element.matches('.legend-chips')) {
     return (element.getRootNode() as ShadowRoot).querySelector('.week-row') ? 330 : 300;
@@ -108,7 +112,12 @@ const widthOf = (element: Element): number => {
   if (element.closest('.columns-month')) return 200;
   if (element.matches('.grid-axis')) return gutterWidth;
   if (element.matches('.grid-day-header')) {
-    return element.parentElement!.querySelectorAll('.grid-day-header').length === 1 ? 850 : 120;
+    if (element.parentElement!.querySelectorAll('.grid-day-header').length !== 1) return 120;
+    const axis = element.closest('.grid-container')?.querySelector('.grid-axis');
+    return (narrowGrid ? 364 : 900) - (axis ? 50 : 0);
+  }
+  if (narrowGrid && element.matches('ha-card, .content-container')) {
+    return element.matches('.days-scroll .content-container') ? 364 : 380;
   }
   return element.matches('.day') ? 30 : 900;
 };
@@ -130,7 +139,11 @@ beforeEach(() => {
     addEventListener: () => {},
     removeEventListener: () => {},
   }));
-  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(900);
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return narrowGrid && this.matches('ha-card, .content-container') ? widthOf(this) : 900;
+  });
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(800);
   ground = 'rgb(255, 255, 255)';
   cap = null;
@@ -141,6 +154,7 @@ beforeEach(() => {
   rightToLeft = false;
   gutterWidth = 50;
   gridHeightChange = 0;
+  narrowGrid = false;
   slides = TIMING.GAP;
   honest = false;
   const styles = window.getComputedStyle.bind(window);
@@ -591,15 +605,18 @@ describe('a day opened out of a month', () => {
 });
 
 describe('one day out of several, and back', () => {
-  const several = (rest: object = {}) =>
-    cardWithDays({
-      config_version: 8,
-      days_to_show: undefined,
-      view: 'time_grid',
-      time_grid: { mode: 'several_days', days_to_show: 7 },
-      toolbar: { show: true, navigation: true, legend: 'chips' },
-      ...rest,
-    });
+  const several = (rest: object = {}, width?: number) =>
+    cardWithDays(
+      {
+        config_version: 8,
+        days_to_show: undefined,
+        view: 'time_grid',
+        time_grid: { mode: 'several_days', days_to_show: 7 },
+        toolbar: { show: true, navigation: true, legend: 'chips' },
+        ...rest,
+      },
+      width,
+    );
   const pick = (card: Card, mode: string) =>
     card.root.querySelector<HTMLElement>(`.layout-menu-row[data-mode="${mode}"]`)!.click();
   /** The dates that go by themselves, how far, and how large they are drawn at the other end. */
@@ -670,6 +687,64 @@ describe('one day out of several, and back', () => {
     another.root.querySelector('ha-card')!.dispatchEvent(new Event('touchmove'));
     expect(copies(another)).toBeNull();
     expect(opening.motion.playState).toBe('idle');
+  });
+
+  it('reveals from a fully visible date when only Several Days overflows', async () => {
+    narrowGrid = true;
+    const card = await several(
+      {
+        time_grid: {
+          mode: 'days',
+          days: { days_to_show: 7, min_days_to_show: 7, min_days_fallback: 'cramp' },
+        },
+      },
+      380,
+    );
+    expect(card.root.querySelector('ha-card.days-scroll')).not.toBeNull();
+    played = [];
+    card.element._day.openDay(new Date(2026, 2, 17), true);
+    await card.settle();
+    expect(card.root.querySelector('ha-card.days-scroll')).toBeNull();
+    expect(apertures().map(({ from }) => from.clipPath)).toEqual([
+      'polygon(0px 0%, 306px 0%, 306px 100%, 186px 100%, 186px 0%, 66px 0%, 66px 100%, 0px 100%)',
+    ]);
+    await over();
+    played = [];
+    card.element._day.leaveDay(true);
+    await card.settle();
+    expect(card.root.querySelector('ha-card.days-scroll')).not.toBeNull();
+    expect(apertures().map(({ to }) => to.clipPath)).toEqual(['inset(0px 74px 0px 186px)']);
+  });
+
+  it('reveals and closes with the hour labels hidden', async () => {
+    const card = await several({ time_grid: { mode: 'days', show_axis_labels: false } });
+    expect(card.root.querySelector('.grid-axis')).toBeNull();
+    played = [];
+    card.element._day.openDay(new Date(2026, 2, 18), true);
+    await card.settle();
+    expect(apertures().map(({ from }) => from.clipPath)).toEqual(['inset(0px 540px 0px 240px)']);
+    await over();
+    played = [];
+    card.element._day.leaveDay(true);
+    await card.settle();
+    expect(apertures().map(({ to }) => to.clipPath)).toEqual(['inset(0px 540px 0px 240px)']);
+  });
+
+  it('does not make a full-width Day copy on Back halfway through the reveal', async () => {
+    honest = true;
+    const card = await several();
+    played = [];
+    card.element._day.openDay(new Date(2026, 2, 18), true);
+    await card.settle();
+    expect(apertures()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(TIMING.GAP / 2);
+    expect(copies(card)).not.toBeNull();
+    played = [];
+    card.root.querySelector<HTMLElement>('.day-way-back')!.click();
+    expect(copies(card)).toBeNull();
+    await card.settle();
+    expect(card.root.querySelectorAll('.grid-day-header').length).toBeGreaterThan(1);
+    expect(played).toEqual([]);
   });
 
   it('keeps the reveal through a height change but ends it when the gutter moves', async () => {
