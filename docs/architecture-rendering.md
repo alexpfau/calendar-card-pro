@@ -648,8 +648,8 @@ browser snaps itself, need none of it. Grid's hours, lanes sideways, the to-do l
 
 - **What scrolls up and down scrolls freely** (`Landing`'s `free`): Summary, List, a year's Dates, the Day List and Weeks. A
   finger's movement ends where the browser ends it, a day or a week cut or not; only a scroll that stood, as a finger lifted
-  from standing, a wheel or keys, is taken on to a start it ended within `LANDING.near` of, the way it went where that one is
-  close, in `LANDING.nudge`. Whatever moves the box after a finger lifted was left to it by the finger, heard of before
+  from standing, a wheel or keys, is taken on to a start it ended within `LANDING.near` of, the way it went, in
+  `LANDING.nudge`; only a finger lifted from standing may also go back to one it stopped just past (`Landing._near`). Whatever moves the box after a finger lifted was left to it by the finger, heard of before
   the lift or not (`_liftedAt`), and is nudged nowhere. Weeks resting so have the one mostly in view as the card's page (`MonthTrack`'s `stays`), and keep
   their place within a week as the card gets another height (`MonthTrack._read`). What
   moves sideways, Grid's days and Column List, and the weeks beside a Day List, are brought to a start every time.

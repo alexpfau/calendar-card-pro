@@ -187,6 +187,11 @@ export class Landing {
    * however late its movement is heard of, until a hand is back.
    */
   private _nudges = true;
+  /**
+   * Whether a finger lifted from standing is what it rests from: that may take it back to the start it
+   * stopped just past. A wheel, keys or the browser bringing something into view only ever go on.
+   */
+  private _isLifted = false;
   /** Lets the box be scrolled again (`_brake`). */
   private _release: (() => void) | null = null;
   /** Where it was left as a finger lifted that was no swipe, and stays until it moves by itself (`decides`). */
@@ -256,6 +261,7 @@ export class Landing {
     this._isTouched = isDown;
     this._isFlung = !isDown && this._heard;
     this._nudges = true;
+    this._isLifted = !isDown;
     // Told of or not yet, whatever moves a free box after the lift was left to it by the finger.
     if (!isDown && this._free) this._liftedAt = this._host.at();
     if (isDown) {
@@ -388,6 +394,7 @@ export class Landing {
     this.unkeep();
     this._isFlung = false;
     this._nudges = true;
+    this._isLifted = false;
     this._liftedAt = undefined;
     this._release?.();
     if (this._owes) this._wait();
@@ -403,6 +410,7 @@ export class Landing {
   /** Whatever was heard so far counts no more: it stands, or was put somewhere. */
   stop(keepsWatch = false): void {
     if (!keepsWatch) this.unkeep();
+    this._isLifted = false;
     this._owes = false;
     this._came = 0;
     this._forget();
@@ -459,13 +467,15 @@ export class Landing {
 
   /**
    * The start a scroll that stood ended close to: the way it went where that is close, as a wheel's notch
-   * goes on, else the nearest; null where neither is.
+   * goes on, else, after a finger lifted from standing, the nearest; null where neither is. A wheel, keys
+   * or the browser bringing something into view never take it back to a start it passed.
    */
   private _near(): Rest | null {
     const isClose = (rest: Rest | null) =>
       rest !== null && Math.abs(rest() - this._host.at()) <= LANDING.near;
     const onward = this._rest(0);
     if (isClose(onward)) return onward;
+    if (!this._isLifted) return null;
     const nearest = this._rest(0, 0);
     return isClose(nearest) ? nearest : null;
   }
