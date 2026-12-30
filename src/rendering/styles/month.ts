@@ -1225,8 +1225,19 @@ export const monthStyles: CSSResult = css`
     }
   }
 
-  /* Keep a Wide Month number at its natural width. A fill can overhang it where there is no
-     label, but on a named date it grows into the space on the side away from the label. */
+  /* Keep an unselected Wide Month number at its natural width. When the month comes first,
+     the selected number takes the original tile's slot against the cell's padded end. Clip
+     the outgoing fill to the number once that slot is released so it cannot cover the label. */
+  .month-day + .month-date .month-date-month + .day:not(.today-tile) {
+    clip-path: inset(-1em 0);
+  }
+
+  .month-day[aria-selected='true'] + .month-date .month-date-month + .day:not(.today-tile) {
+    flex: none;
+    width: max(1.5em, calc(1.45 * var(--calendar-card-text-em, 1em)));
+    text-align: center;
+  }
+
   .month-day + .month-date .day:not(.today-tile)::after {
     border-radius: 0.51em;
     height: max(1.5em, calc(1.2 * var(--calendar-card-text-em, 1em)));
@@ -1240,13 +1251,6 @@ export const monthStyles: CSSResult = css`
   .month-day + .month-date .month-date-month + .day:not(.today-tile)::after,
   .month-day + .month-date .day:not(.today-tile):has(+ .month-date-month)::after {
     width: max(1.5em, 100%);
-  }
-
-  .month-day + .month-date .month-date-month + .day:not(.today-tile)::after {
-    inset-inline: 0 auto;
-  }
-
-  .month-day + .month-date .day:not(.today-tile):has(+ .month-date-month)::after {
     inset-inline: auto 0;
   }
 

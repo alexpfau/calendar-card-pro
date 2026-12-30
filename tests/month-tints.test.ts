@@ -383,10 +383,11 @@ describe('the stylesheet', () => {
     expect(rule(unnamedFill)['inset-inline']).toContain('100% - 1.5em');
   });
 
-  it.each([false, true])('sizes named fills with hidden labels and a date wrapper: %s', (wrap) => {
+  it.each([false, true])('keeps named fills inside the date with hidden labels: %s', (wrap) => {
     const row = document.createElement('div');
     const digits = '<span class="day">1</span>';
     const name = '<span class="month-date-month">Dec</span>';
+    const sheet = declarations(cardStyles.cssText);
     for (const monthFirst of [false, true]) {
       const named = monthFirst ? name + digits : digits + name;
       row.innerHTML = `<div class="month-day"></div><div class="month-date">
@@ -395,7 +396,7 @@ describe('the stylesheet', () => {
         <span class="label-name">December 1</span>
       </div>`;
       const day = row.querySelector('.day')!;
-      const sizing = declarations(cardStyles.cssText).filter(
+      const sizing = sheet.filter(
         (d) =>
           !d.at.length &&
           (d.property === 'width' || d.property === 'inset-inline') &&
@@ -405,8 +406,17 @@ describe('the stylesheet', () => {
       );
       expect(sizing.map(({ property, value }) => [property, value])).toEqual([
         ['width', 'max(1.5em, 100%)'],
-        ['inset-inline', monthFirst ? '0 auto' : 'auto 0'],
+        ['inset-inline', 'auto 0'],
       ]);
+      const slot = () =>
+        sheet.find(
+          (d) => !d.at.length && d.property === 'width' && d.selectors.some((s) => day.matches(s)),
+        )?.value;
+      expect(slot()).toBeUndefined();
+      row.firstElementChild!.setAttribute('aria-selected', 'true');
+      expect(slot()).toBe(
+        monthFirst ? 'max(1.5em, calc(1.45 * var(--calendar-card-text-em, 1em)))' : undefined,
+      );
     }
   });
 
