@@ -222,6 +222,8 @@ describe('a start date names its own query and cache entry, in any case', () => 
     '2026-06-17',
     '2026-06-24',
     '2026-06-24T08:00:00',
+    '2026-03-16T00:30:00+02:00',
+    '2026-03-16T00:30:00-02:00',
   ];
   const windowOf = (startDate: string): string =>
     StartDate.getTimeWindow(7, startDate, 1, NOW).start.toISOString();
@@ -242,8 +244,11 @@ describe('a start date names its own query and cache entry, in any case', () => 
     expect(new Set(startDates.map(windowOf)).size).toBeGreaterThan(5);
   });
 
-  it('still names an ISO date-time by its date', () => {
+  it('names an ISO date-time by the day it resolves to', () => {
     expect(Helpers.startDateKeyPart('2026-06-24T08:00:00')).toBe('2026-06-24');
+    expect(Helpers.startDateKeyPart(' 2026-03-16T00:30:00+02:00 ')).toBe('2026-03-15');
+    expect(Helpers.startDateKeyPart('2026-03-16T00:30:00-02:00')).toBe('2026-03-16');
+    expect(Helpers.startDateKeyPart('2026-03-15T12:00:00Z')).toBe('2026-03-15');
     expect(Helpers.startDateKeyPart('Today+7')).toBe('Today+7');
     expect(Helpers.startDateKeyPart('THU')).toBe('THU');
     expect(Helpers.startDateKeyPart(undefined)).toBe('');

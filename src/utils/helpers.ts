@@ -7,6 +7,7 @@
  */
 
 import * as ColorMix from './color-mix';
+import { getLocalDateKey } from './dates';
 import * as EntityIcons from './entity-icons';
 import * as PersonPictures from './person-pictures';
 import { isWeekRelative } from './start-date';
@@ -456,20 +457,22 @@ export function firstDayKeyPart(startDate: string, firstDayOfWeek: number | unde
 }
 
 /**
- * A `start_date` as a query's identity names it: an ISO date-time by its date alone, anything
- * else as written. Shared by the card's query identity ({@link generateDeterministicId}) and the
- * cache key (`getBaseCacheKey` in `events.ts`).
+ * A `start_date` as a query's identity names it: an ISO date-time by its day in the card's zone,
+ * anything else as written. Shared by the card's query identity ({@link generateDeterministicId})
+ * and the cache key (`getBaseCacheKey` in `events.ts`).
  *
- * Only a value that begins with a date loses what follows its `T`. Relative expressions are
- * case-insensitive, so `Today+7`, `THU` and `START_OF_WEEK` hold a `T` of their own; cutting
- * there once keyed them as no start date at all, or as a stray letter.
+ * Parse the whole timestamp as the fetch does: an offset can move it to a different day.
+ * Relative expressions such as `Today+7` stay as written, even if they contain `T`.
  *
  * @param startDate Start date as configured
  * @returns Its part of the identity, empty where there is none
  */
 export function startDateKeyPart(startDate: string | undefined): string {
   if (!startDate) return '';
-  return /^\s*\d{4}-\d{1,2}-\d{1,2}(?=T)/.exec(startDate)?.[0] ?? startDate;
+  const trimmed = String(startDate).trim();
+  if (!/^\d{4}-\d{1,2}-\d{1,2}T/.test(trimmed)) return startDate;
+  const date = Zone.parse(trimmed);
+  return Number.isNaN(date.getTime()) ? startDate : getLocalDateKey(date);
 }
 
 /**
