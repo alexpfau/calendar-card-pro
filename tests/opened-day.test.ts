@@ -1168,6 +1168,54 @@ describe('paging an opened day', () => {
     expect(waits()).toEqual([false, 1]);
   });
 
+  it('reopens a held Friday while Saturday widens the same page', async () => {
+    const card = await cardWithDays({
+      view: 'grid',
+      days_to_show: 5,
+      start_date: 'start_of_week',
+      // No Month to reach, so the card holds its working week alone.
+      toolbar: { show: true, navigation: true, view_switcher: false },
+      ...OPENS,
+    });
+    const waits = () => card.root.querySelector('.day-loads') !== null;
+    const hasGrid = () => card.root.querySelector('.grid-day-body') !== null;
+    await card.pressDate(20);
+    expect(hasGrid()).toBe(true);
+    const before = card.element._eventsInstanceId;
+    const answers = card.element.hass.callApi;
+    const released: Array<() => void> = [];
+    const held = vi.fn(async (method: string, path: string) => {
+      await new Promise<void>((resolve) => released.push(resolve));
+      return answers(method, path);
+    });
+    card.element.hass.callApi = held;
+    // Released whatever the outcome: a load left out would hold the next test's same request.
+    onTestFinished(() => {
+      for (const go of released) go();
+    });
+    card.element._day.openDay(new Date(2026, 2, 21));
+    await card.settle();
+    const { pageShown, pageRequested } = card.element._pages;
+    expect(pageShown).toBe(pageRequested);
+    // Saturday widens the page, which is a query of its own, held.
+    expect(card.element._pages.instanceIdForPage(pageShown)).not.toBe(before);
+    expect(
+      held.mock.calls.some(([, path]) => {
+        const query = new URLSearchParams(path.split('?')[1]);
+        return (
+          query.get('start') === '2026-03-16T00:00:00.000Z' &&
+          query.get('end') === '2026-03-23T00:00:00.000Z'
+        );
+      }),
+    ).toBe(true);
+    card.element._day.leaveDay();
+    await card.settle();
+    card.element._day.openDay(new Date(2026, 2, 20));
+    await card.settle();
+    expect(card.day()).toBe('2026-03-20');
+    expect([waits(), hasGrid()]).toEqual([false, true]);
+  });
+
   it('waits again on a far day whose window the cache no longer holds, and not on one it does', async () => {
     const { card, held, answer, waits } = await heldCard();
     const open = async (month: number) => {
