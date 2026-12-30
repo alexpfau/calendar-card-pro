@@ -262,6 +262,17 @@ export class SwipeController {
     return true;
   }
 
+  /**
+   * Has several days of Grid give way to one, or come back, with the next draw, as a mode picked does.
+   *
+   * @param into - Whether one day comes
+   * @returns Whether it began
+   */
+  startColumns(into: boolean): boolean {
+    this._columnsGo = this.startGap(into, { kind: 'columns' });
+    return this._columnsGo;
+  }
+
   endGap(): void {
     this._gap.end();
   }
@@ -270,6 +281,9 @@ export class SwipeController {
   forgetGap(): void {
     this._gap.forget();
   }
+
+  /** Whether the next draw is the one a change between several days and one waits for. */
+  private _columnsGo = false;
 
   /** The step into what was opened or out of it while it plays (`playStep`). */
   private _step: Motion | null = null;
@@ -705,12 +719,17 @@ export class SwipeController {
    */
   queueBodyArrival(side?: SwitchSide, whole = false): void {
     this.swipeArrival = null;
+    this._columnsGo = false;
     const { stood } = this.bodyArrival ?? { stood: this.stands };
     this.bodyArrival = { side, stood, whole };
   }
 
   /** Plays before the paint of the new layout, without replaying on its later data updates. */
   syncBodyArrival(): boolean {
+    if (this._columnsGo) {
+      this._columnsGo = false;
+      if (this._gap.goOn()) return true;
+    }
     const arrival = this.bodyArrival;
     if (!arrival) return false;
     this.bodyArrival = undefined;

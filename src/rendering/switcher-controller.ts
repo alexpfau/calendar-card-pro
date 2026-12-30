@@ -78,6 +78,8 @@ export interface SwitcherHost {
   setPreviewChoice(choice: Types.SwitcherEntry, again?: boolean): void;
   /** Has the card's body arrive as it is next drawn (`SwipeController.queueBodyArrival`). */
   queueBodyArrival(side: SwitchSide | undefined): void;
+  /** Has Grid's dates go along between several days and one (`GapMotion`); whether they do. */
+  startColumns(into: boolean): boolean;
   reconcileDock(switchingView: boolean): void;
   refitPage(): void;
   renderRoot(): HTMLElement | DocumentFragment;
@@ -466,7 +468,10 @@ export class SwitcherController {
     this._host.aimPlace();
     const configured = this._host.config() !== config;
     if (motion.fade && (other || configured || this._host.drawnIn() !== drawnIn)) {
-      this._host.queueBodyArrival(motion.side);
+      const isOne = after.columns === 1;
+      const inGrid = before.view === 'grid' && after.view === 'grid';
+      const goes = inGrid && isOne !== (before.columns === 1) && this._host.startColumns(isOne);
+      if (!goes) this._host.queueBodyArrival(motion.side);
     }
     // More days than were loaded; a page asked for just now is loading already.
     if (

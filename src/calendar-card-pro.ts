@@ -2825,6 +2825,7 @@ class CalendarCardPro extends LitElement {
       previewCanSwitch: () => this._previewCanSwitch,
       previewLayout: () => this._previewLayout,
       queueBodyArrival: (side) => this._swipe.queueBodyArrival(side),
+      startColumns: (into) => this._swipe.startColumns(into),
       reconcileDock: (switchingView) => this._reconcileDock(switchingView),
       refitPage: () => this._refitPage(),
       writtenConfig: () => this._rawConfig,
