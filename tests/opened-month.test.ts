@@ -150,36 +150,60 @@ describe('a month opened out of Year', () => {
     expect([card.marked(), focused(card)]).toEqual(['Year', 'January 2027']);
   });
 
-  it('goes back to the year of the weeks turned to since, where Month shows the coming weeks', async () => {
-    const card = await cardWithDays({ ...YEAR, month: { mode: 'weeks' } });
+  it('opens the full month even when standalone Month only offers Weeks', async () => {
+    const card = await cardWithDays({ ...YEAR, month: { mode: 'weeks', modes: ['weeks'] } });
     await open(card, 'December 2026');
+    expect(card.root.querySelector('.month-container.month-narrow')).toBeNull();
+    expect(card.element._month.drawnMode).toBe('full_month');
+    await card.click('.date-navigation-segment[aria-label^="Next"]');
+    expect(shows(card)).toEqual(['Month', 'January 2027', '2027']);
     await card.click('.day-way-back');
-    expect(focused(card)).toBe('December 2026');
-    await open(card, 'December 2026');
-    for (let turn = 0; turn < 2; turn += 1) {
-      await card.click('.date-navigation-segment[aria-label^="Next"]');
-    }
-    const weeks = heading(card)!;
-    expect(weeks).toMatch(/2027$/);
-    await card.click('.day-way-back');
-    expect([card.marked(), focused(card)]).toEqual(['Year', weeks]);
+    expect([card.marked(), focused(card)]).toEqual(['Year', 'January 2027']);
+    await pick(card, 'Month');
+    expect(card.element._month.drawnMode).toBe('weeks');
   });
 
-  it.each(['monday', 'sunday', 'saturday'])(
-    'has the week with its 1st on top among weeks that start on a %s, though pages from home fall elsewhere',
-    async (first_day_of_week) => {
-      const card = await cardWithDays({ ...YEAR, first_day_of_week, month: { mode: 'weeks' } });
-      for (const month of ['June 2026', 'August 2026', 'February 2027']) {
-        await open(card, month);
-        const first = new Date(`${month} 1`);
-        const top = card.element._pages.pageRange(card.element._pages.pageRequested).start;
-        const days = Math.round((first.getTime() - top.getTime()) / 86_400_000);
-        expect([days >= 0 && days < 7, heading(card)]).toEqual([true, month]);
-        await card.click('.day-way-back');
-        expect(focused(card)).toBe(month);
-      }
-    },
-  );
+  it('loads the whole month it opens, though Month was left showing fewer weeks', async () => {
+    const card = await cardWithDays({
+      ...YEAR,
+      card_id: 'hall',
+      month: { mode: 'weeks', modes: ['weeks'], weeks: { count: 3 } },
+    });
+    await pick(card, 'Month');
+    await card.click('button.mode-button');
+    await card.click('.mode-step[aria-label="Fewer weeks"]');
+    await card.root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await card.settle();
+    expect(card.element._modes.modeOf('month')).toBe('weeks');
+    await pick(card, 'Year');
+    const api = card.element.hass.callApi as unknown as { mock: { calls: unknown[][] } };
+    const before = api.mock.calls.length;
+    await open(card, 'June 2026');
+    await vi.advanceTimersByTimeAsync(1000);
+    await card.settle();
+    expect(card.element._month.drawnMode).toBe('full_month');
+    const ends = api.mock.calls
+      .slice(before)
+      .map(([, path]) => new URL(`http://x/${path as string}`).searchParams.get('end')!)
+      .map((end) => new Date(end).getTime());
+    expect(Math.max(...ends)).toBeGreaterThanOrEqual(new Date(2026, 5, 30).getTime());
+  });
+
+  it('keeps the Day List picked for standalone Month after a full-month visit', async () => {
+    const card = await cardWithDays({ ...YEAR, card_id: 'hall', toolbar: { show: true } });
+    await pick(card, 'Month');
+    await card.click('.mode-button');
+    await card.click('.mode-menu [data-mode="day_list"]');
+    expect(card.element._month.drawnMode).toBe('day_list');
+    await pick(card, 'Year');
+    await open(card, 'June 2026');
+    expect(card.element._month.drawnMode).toBe('full_month');
+    expect(card.root.querySelector('.mode-button')).toBeNull();
+    await card.click('.day-way-back');
+    expect([card.marked(), focused(card)]).toEqual(['Year', 'June 2026']);
+    await pick(card, 'Month');
+    expect(card.element._month.drawnMode).toBe('day_list');
+  });
 
   it('leads back to months side by side: as they stood, or with the month turned to in view', async () => {
     const card = await cardWithDays({ ...YEAR, year: { mode: 'month_columns' } });

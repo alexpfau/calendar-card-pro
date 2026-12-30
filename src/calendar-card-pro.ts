@@ -11570,13 +11570,13 @@ class CalendarCardPro extends LitElement {
       typeof id === 'string' ? id : (this._choosing?.key ?? ''),
     );
     if (this.isConnected) this._watchIdle();
-    this._modes.settleShown();
     // Any other configuration starts at home, as a reload does. The days on screen stay until
     // home's events are committed, so nothing is drawn under the wrong dates meanwhile.
     if (replaced) {
       this._day.dropDay();
       this._visit.forgetMonth();
     }
+    this._modes.settleShown();
     const leftPage = replaced && this._pages.pageRequested !== null;
     if (leftPage) this._pages.requestPage(null);
     if (replaced) {

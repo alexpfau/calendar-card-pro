@@ -806,11 +806,12 @@ describe('a month opened out of the year', () => {
     setYearImporter((async () => file) as unknown as Parameters<typeof setYearImporter>[0]),
   );
 
-  const year = (mode: string) =>
+  const year = (mode: string, month?: { mode: string; modes: string[] }) =>
     cardWithDays({
       view: 'year',
       views: ['agenda', 'month', 'year'],
       year: { mode },
+      ...(month && { month }),
       entities: [
         'calendar.anna',
         'calendar.ben',
@@ -1012,11 +1013,12 @@ describe('a month opened out of the year', () => {
   });
 
   it('has the month come as the one pressed goes, in one fade', async () => {
-    const card = await year('planner');
+    const card = await year('planner', { mode: 'day_list', modes: ['day_list'] });
     await open(card);
     played = [];
     await card.settle();
     const area = card.root.querySelector<HTMLElement>('.content-container')!;
+    expect(area.querySelector('.month-container:not(.month-narrow)')).not.toBeNull();
     const fades = played.filter(({ from }) => 'opacity' in from);
     const comes = fades.find(({ on }) => on === area)!;
     const goes = fades.filter(({ on }) => on !== area);

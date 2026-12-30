@@ -160,8 +160,9 @@ What you press is what opens.
 - **A press anywhere else on a day** opens [the whole day](/features/actions#opening-a-day), appointments included. **← 2027**
   leads back, as Escape and the browser's Back do.
 - **A press on "+3 more",** or on a number in an avatar's place, lists those events.
-- **A press on a month's name** goes to that month in [Month](/features/month-view), where the switcher offers it, with **←
-  2027** back.
+- **A press on a month's name** opens [Full Month](/features/month-view) when the switcher offers Month. If the card is
+  too narrow or short, it shows the Day List instead. This doesn't change how Month opens from the switcher.
+  **← 2027** goes back to Year.
 
 Of the choices for [`day_tap_action`](/features/actions#running-another-action-from-a-day), only `day-panel` counts in Year: a
 press on a day then lists it.
