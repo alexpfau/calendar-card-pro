@@ -286,6 +286,7 @@ profiles for more people, and each one's avatar leads its events.
 - 🔁 **Safer Changes to Repeating Events**: choose **Only this event** or **This and all future events** first, and [nothing changes until you save](https://calendar-card-pro.alexpfau.com/features/actions#saving-discarding)
 - ⚙️ **Less to Type in the Visual Editor**: [pick the color and label](https://calendar-card-pro.alexpfau.com/features/editor#label-color-by-words) that words in a title give an event, and press a part of the preview to [open its settings](https://calendar-card-pro.alexpfau.com/features/editor#pick-from-preview) in a stack too
 - 🐛 **Previews in a Stack**: Quick Setup and Split This Calendar no longer change a card inside a stack before you apply them
+- 🐛 **Grid on Older iPads**: on iPadOS 15, [Grid](https://calendar-card-pro.alexpfau.com/features/grid-view) no longer draws its all-day events on top of the dates
 
 ### v7.2
 
