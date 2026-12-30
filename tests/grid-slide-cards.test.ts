@@ -806,6 +806,50 @@ describe('the days slide as well', () => {
       expect(await turned(card, 1)).toEqual(days(13, 5));
     });
 
+    it('and on a card too narrow for it, whose last page ends with the week', async () => {
+      const card = await slid({
+        start_date: 'start_of_week',
+        first_day_of_week: 'monday',
+        days_to_show: 5,
+        time_grid: { mode: 'days', days: { min_days_to_show: 2, min_days_fallback: 'cramp' } },
+      });
+      // Two days at a time, as a card that measures as narrow draws them.
+      card.card._takeFit({ view: 'grid', columns: 2 });
+      card.card._refitPage();
+      await card.settle(DONE);
+      await drag(card, 150);
+      expect(card.card._gridRun.slides).toBe(true);
+      expect(seen(card)).toEqual(days(2, 2));
+      // Thursday and Friday, the next week, and Thursday again on the way back: never Friday alone.
+      expect(await turned(card, 1)).toEqual(days(6, 2));
+      expect(await turned(card, 1)).toEqual(days(8, 2));
+      expect(await turned(card, 1)).toEqual(days(9, 2));
+      expect(await turned(card, 1)).toEqual(days(13, 2));
+      expect(await turned(card, -1)).toEqual(days(9, 2));
+      expect(await turned(card, -1)).toEqual(days(8, 2));
+    });
+
+    it('and on its last page, cut again with the week as the card grows', async () => {
+      const card = await slid({
+        start_date: 'start_of_week',
+        first_day_of_week: 'monday',
+        days_to_show: 5,
+        time_grid: { mode: 'days', days: { min_days_to_show: 2, min_days_fallback: 'cramp' } },
+      });
+      card.card._takeFit({ view: 'grid', columns: 2 });
+      card.card._refitPage();
+      await card.settle(DONE);
+      expect(await turned(card, 1)).toEqual(days(1, 2));
+      expect(await turned(card, 1)).toEqual(days(2, 2));
+      expect(card.card._gridRun.slides).toBe(true);
+      // Three days now fit: Wednesday to Friday, never Thursday to Saturday.
+      card.card._takeFit({ view: 'grid', columns: 3 });
+      card.card._refitPage();
+      await card.settle(DONE);
+      expect(card.card._gridRun.slides).toBe(true);
+      expect(seen(card)).toEqual(days(1, 3));
+    });
+
     it('and a single day from Friday to Monday, over columns that are all there', async () => {
       const card = await slid({
         start_date: 'start_of_week',

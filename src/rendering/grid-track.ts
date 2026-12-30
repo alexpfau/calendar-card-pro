@@ -106,6 +106,8 @@ export class GridTrack {
    * from the page rather than lifted, what that one did is no swipe (`_swept`).
    */
   private readonly _contacts = new Set<number>();
+  /** Whether the fingers on the days are a press's, which holds an event, until the last one lifts. */
+  private _isPressed = false;
 
   private readonly _landing = new Landing({
     box: () => this._area,
@@ -120,6 +122,8 @@ export class GridTrack {
     land: (rest, ms, speed) => this._handOff(Math.round(rest() / this._step), ms, speed),
     release: (speed, way) => {
       if (!this._area || this._step === 0) return null;
+      // A finger that held an event leaves the days where its steps took them, or are taking them.
+      if (this._isPressed) return null;
       const { at } = this;
       if (!this._isDecided()) {
         const day = this._host.swiped(this._from, this._down, at, speed, way);
@@ -373,6 +377,7 @@ export class GridTrack {
     if (!touch) return;
     const isAlone = this._contacts.size === 0 && touches.length === 1 && !(ev.touches?.length > 1);
     const { signal } = this._listens;
+    if (this._contacts.size === 0) this._isPressed = false;
     for (const { identifier, target } of touches) {
       this._contacts.add(identifier);
       for (const end of ['touchend', 'touchcancel'] as const) {
@@ -435,7 +440,7 @@ export class GridTrack {
    * or down, another joined it, or the browser took it away.
    */
   private _isDecided(): boolean {
-    return this._stroke.isVoid || this._isUpright();
+    return this._isPressed || this._stroke.isVoid || this._isUpright();
   }
 
   /**
@@ -457,11 +462,25 @@ export class GridTrack {
     this._strokes = [];
     const [first] = strokes;
     const last = strokes[strokes.length - 1];
-    if (!last || this._stroke.isVoid || !(this._stroke.far >= SLOP) || this._isUpright()) {
+    if (
+      !last ||
+      this._isPressed ||
+      this._stroke.isVoid ||
+      !(this._stroke.far >= SLOP) ||
+      this._isUpright()
+    ) {
       return null;
     }
     if (performance.now() - last.time >= LANDING.look || last.time <= first.time) return 0;
     return (-this._sign * (last.x - first.x)) / (last.time - first.time);
+  }
+
+  /**
+   * A press took the fingers on the days, to draw or move an event: lifting them is no swipe, and leaves
+   * the days where its steps had them go.
+   */
+  pressed(): void {
+    this._isPressed = true;
   }
 
   /**
@@ -481,7 +500,7 @@ export class GridTrack {
     this._oneWay?.free();
     this._area = this._oneWay = null;
     this._contacts.clear();
-    this._touched = this._scrolls = false;
+    this._touched = this._scrolls = this._isPressed = false;
     this._step = 0;
   }
 

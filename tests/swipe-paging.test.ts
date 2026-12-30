@@ -492,7 +492,7 @@ describe('a swipe across the days', () => {
     expect(range(card)).toBe(NEXT);
   });
 
-  it('walks a work week as the arrows do: Monday to Monday, or by the days a narrow grid draws (#1473)', async () => {
+  it('walks a work week as the arrows do: Monday to Monday, or on a narrow grid by pages that end with the week (#1473)', async () => {
     const card = await mount({ view: 'list', days_to_show: 5 });
     expect(range(card)).toBe(`Jun 15${TO}19`);
     swipe(content(card), ...LEFT);
@@ -509,15 +509,16 @@ describe('a swipe across the days', () => {
     // Two of the five days drawn: home holds today, Wednesday.
     await measure(grid, 340);
     expect(range(grid)).toBe(`Jun 17${TO}18`);
+    // The last page is as long as the others, so it ends on Friday by showing Thursday again.
     swipe(content(grid), ...LEFT);
     await settle(grid);
-    expect(range(grid)).toBe('Fri, Jun 19');
+    expect(range(grid)).toBe(`Jun 18${TO}19`);
     swipe(content(grid), ...LEFT);
     await settle(grid);
     expect(range(grid)).toBe(`Jun 22${TO}23`);
     swipe(content(grid), ...RIGHT);
     await settle(grid);
-    expect(range(grid)).toBe('Fri, Jun 19');
+    expect(range(grid)).toBe(`Jun 18${TO}19`);
   }, 30_000);
 
   it('adds quick swipes up, from the page asked for rather than the one still drawn', async () => {

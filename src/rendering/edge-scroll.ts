@@ -1,7 +1,8 @@
 /**
  * Scrolls Grid's hours while an event is held at their edge (backlog item 1051), so that one drawn or
  * moved reaches an hour out of view. Where the pointer is past an edge it goes at full speed, just
- * inside it slowly, and it stops at midnight.
+ * inside it slowly, and it stops at midnight. Held at the side edge of days that slide, it moves them
+ * on a day at a time (backlog item 1061), so that it reaches a day out of view.
  */
 
 import { drawnScale } from './edge-fade';
@@ -109,5 +110,87 @@ export class EdgeScroll {
     if (this._frame !== null) cancelAnimationFrame(this._frame);
     this._frame = null;
     this._goes = false;
+  }
+}
+
+/** How far inside the days' side edge they move on, in pixels, and what share of them that is at most. */
+const SIDE_ZONE = 32;
+const SIDE_SHARE = 1 / 6;
+
+/**
+ * How long an event is held at the side edge before the days move on by a day, and how long after one
+ * day the next comes, in milliseconds: long enough that one carried across the edge on its way, or to
+ * the last day in view, stays where it is.
+ */
+export const SIDE_FIRST = 500;
+export const SIDE_NEXT = 700;
+
+/** How soon to ask again where the days could not move on yet, as while the day they came to loads. */
+const SIDE_AGAIN = 100;
+
+/**
+ * Which side edge of the days a pointer is at, in the card's reading order.
+ *
+ * @param x - Where it is across
+ * @param area - The events area, whose hour axis the days begin after
+ * @param isRtl - Whether the card reads from the right
+ * @returns `1` at or past the edge the days go on toward, `-1` at or past the one they came from, else 0
+ */
+export function sideOf(x: number, area: Element, isRtl: boolean): -1 | 0 | 1 {
+  const box = area.getBoundingClientRect();
+  let [left, right] = [box.left, box.right];
+  const axis = area.querySelector('.grid-axis')?.getBoundingClientRect();
+  const middle = (left + right) / 2;
+  if (axis && axis.width > 0) {
+    if (axis.right <= middle) left = Math.max(left, axis.right);
+    else if (axis.left >= middle) right = Math.min(right, axis.left);
+  }
+  const zone = Math.min(SIDE_ZONE, (right - left) * SIDE_SHARE);
+  if (!(zone > 0)) return 0;
+  const way = x < left + zone ? -1 : x > right - zone ? 1 : 0;
+  return way === 0 ? 0 : isRtl ? (-way as -1 | 1) : way;
+}
+
+/** Moves one card's days on, a day at a time, while an event is held at their side edge. */
+export class SideStep {
+  private _timer: ReturnType<typeof setTimeout> | null = null;
+  private _way: -1 | 0 | 1 = 0;
+
+  /**
+   * @param _side - Says which side edge the pointer is at now (`sideOf`), 0 for none
+   * @param _step - Moves the days on by a day that way, and says whether they do
+   */
+  constructor(
+    private readonly _side: () => -1 | 0 | 1,
+    private readonly _step: (way: -1 | 1) => boolean,
+  ) {}
+
+  /** Follows the pointer: begins to wait where it comes to a side edge, and stops where it leaves it. */
+  follow(): void {
+    const way = this._side();
+    if (way === this._way) return;
+    this.stop();
+    this._way = way;
+    if (way !== 0) this._wait(SIDE_FIRST);
+  }
+
+  private _wait(ms: number): void {
+    this._timer = setTimeout(() => {
+      this._timer = null;
+      const way = this._side();
+      if (way !== this._way || way === 0) {
+        this._way = 0;
+        this.follow();
+        return;
+      }
+      this._wait(this._step(way) ? SIDE_NEXT : SIDE_AGAIN);
+    }, ms);
+  }
+
+  /** Stops, as the press ends. */
+  stop(): void {
+    if (this._timer !== null) clearTimeout(this._timer);
+    this._timer = null;
+    this._way = 0;
   }
 }

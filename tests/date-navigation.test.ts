@@ -25,6 +25,7 @@ import { DatePicker } from '../src/rendering/date-picker';
 import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/search-panel';
 import { getLocalDateKey } from '../src/utils/dates';
 import * as EventUtils from '../src/utils/events';
+import type { PageRange } from '../src/utils/paging';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -76,6 +77,7 @@ interface CardUnderTest extends HTMLElement {
   readonly visibleEventCount: number;
   readonly effectiveView: Types.EffectiveView;
   _columnCount: number;
+  readonly _gridRun: { readonly may: boolean; readonly daysInView: PageRange | null };
   _failureCountHint: number;
   _newEventDate(): Date;
   requestUpdate(): void;
@@ -1354,7 +1356,12 @@ describe('the date navigation', () => {
 
 describe('a layout that pages through weeks (#1473)', () => {
   /** A Monday-to-Friday grid, the issue's own shape: the grid shows five of the card's days. */
-  const WORK_WEEK_GRID: Partial<Types.Config> = { view: 'grid', time_grid: { days_to_show: 5 } };
+  // Pages, as days that don't slide turn them: under `scroll: off`, which keeps the hours above alone.
+  // Where they slide, a narrow window's last page ends with the window (`grid-slide-cards.test.ts`).
+  const WORK_WEEK_GRID: Partial<Types.Config> = {
+    view: 'grid',
+    time_grid: { days_to_show: 5, scroll: 'off' },
+  };
 
   /** Card widths at which the default grid draws this many of its days. */
   const GRID_WIDTH = { 1: 240, 2: 340, 3: 440, 5: 900 } as const;
@@ -1420,6 +1427,63 @@ describe('a layout that pages through weeks (#1473)', () => {
     expect(drawnDays(card)).toEqual([19]);
     expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2026-06-19');
   });
+
+  it.each([
+    [2, [`Jun 18${TO}19`, `Jun 22${TO}23`, `Jun 24${TO}25`, `Jun 25${TO}26`, `Jun 29${TO}30`]],
+    [3, [`Jun 17${TO}19`, `Jun 22${TO}24`, `Jun 24${TO}26`, `Jun 29${TO}Jul 1`, `Jul 1${TO}3`]],
+  ])(
+    'ends a window it slides over, %i days at a time, on a page as long that ends with it',
+    async (columns, forward) => {
+      // Days that slide, so the window's last page is as long as the others and the weekend never one.
+      const card = await mount({ view: 'grid', time_grid: { days_to_show: 5 } });
+      await measure(card, GRID_WIDTH[columns as 2 | 3]);
+      expect(card._gridRun.may).toBe(true);
+      const reached: string[] = [];
+      while (reached.length < forward.length) {
+        await press(card, 'next');
+        reached.push(range(card));
+      }
+      expect(reached).toEqual(forward);
+      const back: string[] = [];
+      for (let at = forward.length - 2; at >= 0; at -= 1) {
+        await press(card, 'previous');
+        back.push(range(card));
+      }
+      expect(back).toEqual(forward.slice(0, -1).reverse());
+    },
+    30_000,
+  );
+
+  it('opens a Friday where the days slide on the last page, Thursday and Friday', async () => {
+    vi.setSystemTime(new Date(2026, 5, 19, 10));
+    const card = await mount({ view: 'grid', time_grid: { days_to_show: 5 } });
+    await measure(card, GRID_WIDTH[2]);
+    expect(range(card)).toBe(`Jun 18${TO}19`);
+    await pick(card, '2026-07-10');
+    expect(range(card)).toBe(`Jul 9${TO}10`);
+    await pick(card, '2026-07-11');
+    expect(range(card)).toBe(`Jul 9${TO}10`);
+  }, 30_000);
+
+  it('ends that last page with the week again where the days slide and the card grows', async () => {
+    const card = await mount({ view: 'grid', time_grid: { days_to_show: 5 } });
+    await measure(card, GRID_WIDTH[2]);
+    expect(card._gridRun.may).toBe(true);
+    await press(card, 'next');
+    expect(range(card)).toBe(`Jun 18${TO}19`);
+    // happy-dom lays out no strip, so the days in view are said as a browser's slid days say them.
+    const inView = vi
+      .spyOn(card._gridRun, 'daysInView', 'get')
+      .mockReturnValue({ start: new Date(2026, 5, 18), days: 2 });
+    await measure(card, GRID_WIDTH[3]);
+    inView.mockRestore();
+    expect(range(card)).toBe(`Jun 17${TO}19`);
+    // A page that still fits the week stays where it starts.
+    await measure(card, GRID_WIDTH[2]);
+    expect(range(card)).toBe(`Jun 17${TO}18`);
+    await press(card, 'next');
+    expect(range(card)).toBe(`Jun 18${TO}19`);
+  }, 30_000);
 
   it('walks the window two days at a time where two are drawn, and leaps the weekend', async () => {
     const card = await mount(WORK_WEEK_GRID);

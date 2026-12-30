@@ -8,7 +8,7 @@ import { render as litRender } from 'lit';
 
 import * as Activation from './activation';
 import { holdEdges } from './edge-fade';
-import { EdgeScroll, edgeSpeed, hoursSeen } from './edge-scroll';
+import { EdgeScroll, SideStep, edgeSpeed, hoursSeen, sideOf } from './edge-scroll';
 import * as GridRender from './grid';
 import type { GridController } from './grid-controller';
 import type { Box, Notice } from './notice';
@@ -144,6 +144,9 @@ interface HoursAt {
 /** How long after a banner came or went the browser's own scroll for it may arrive. */
 const ANCHOR_WINDOW = 500;
 
+/** Marks where what a press's own steps move on begins in `draftContext`. */
+const PAGE_PART = '\u0001';
+
 /** Where a press's pointer was, and where the calendar stood under it (`_standsNow`). */
 interface PressRead {
   readonly at: PointerEvent;
@@ -187,6 +190,16 @@ export interface GridEditsHost {
   keepDays(): void;
   /** Whether those days stand, so that the one a press begins on is where it stays. */
   daysStand(): boolean;
+  /**
+   * Moves those days on by one, as an event held at their side edge has them.
+   *
+   * @param direction - `-1` for back, `1` for forward
+   * @returns Whether they move
+   */
+  stepDays(direction: -1 | 1): boolean;
+  /** Takes the finger on those days for the press, so that lifting it leaves them where they are. */
+  holdDays(): void;
+  cardRightToLeft(): boolean;
   isBeingEdited(): boolean;
   isExpanded(): boolean;
   laneCalendars(lane: string | undefined): ReadonlyArray<string>;
@@ -468,36 +481,55 @@ export class GridEditsController {
     if (!was) return false;
     const now = this._groundNow();
     if (now.days !== was.days || now.boxes.length !== was.boxes.length) return true;
-    const strays = (axis: 'left' | 'top') => {
-      const side = axis === 'left' ? 0 : 1;
-      const [within, around] = [
-        { by: 0, near: 0.1 },
-        { by: 0, near: 0.1 },
-      ];
-      for (const [element, before] of was.scrolls) {
-        const after = now.scrolls.get(element) ?? before;
-        const by = (before[axis] - after[axis]) * before.scale;
-        if (by === 0) continue;
-        const most = after.most[axis];
-        if (most < before.most[axis] && Math.abs(after[axis]) >= most - 1) return true;
-        const part = this._host.renderRoot().contains(element) ? within : around;
-        part.by += by;
-        // The scale is read off a rounded size, and WebKit rounds how far a zoomed page scrolled.
-        if (before.scale !== 1) part.near += 1 + Math.abs(by) / 500;
-      }
-      const card = now.card[side] - was.card[side];
-      return (
-        card < Math.min(0, around.by) - around.near ||
-        card > Math.max(0, around.by) + around.near ||
-        now.boxes.some((box, day) => {
-          const [start, size] = [2 * side, 2 * side + 1].map(
-            (edge) => box[edge] - was.boxes[day][edge],
-          );
-          return Math.abs(start - within.by) > within.near || Math.abs(size) > 0.1;
-        })
-      );
-    };
-    return strays('left') || (now.boxes[0]?.length > 2 && strays('top'));
+    return (
+      this._strays(was, now, 'left') || (now.boxes[0]?.length > 2 && this._strays(was, now, 'top'))
+    );
+  }
+
+  /**
+   * Whether the days moved one way since a press found them, beyond what scrolled them (`_groundMoved`).
+   *
+   * @param was - Where they stood
+   * @param now - Where they stand
+   * @param axis - Which way
+   * @param sameDays - Whether each day is the one the press found at its place; where not, as after a
+   *   step at the side edge (`_rebaseOnStep`), every day is held to the first it found, which all share
+   *   their top and height
+   * @returns True where they moved
+   */
+  private _strays(
+    was: GridGround,
+    now: GridGround,
+    axis: 'left' | 'top',
+    sameDays = true,
+  ): boolean {
+    const side = axis === 'left' ? 0 : 1;
+    const [within, around] = [
+      { by: 0, near: 0.1 },
+      { by: 0, near: 0.1 },
+    ];
+    for (const [element, before] of was.scrolls) {
+      const after = now.scrolls.get(element) ?? before;
+      const by = (before[axis] - after[axis]) * before.scale;
+      if (by === 0) continue;
+      const most = after.most[axis];
+      if (most < before.most[axis] && Math.abs(after[axis]) >= most - 1) return true;
+      const part = this._host.renderRoot().contains(element) ? within : around;
+      part.by += by;
+      // The scale is read off a rounded size, and WebKit rounds how far a zoomed page scrolled.
+      if (before.scale !== 1) part.near += 1 + Math.abs(by) / 500;
+    }
+    const card = now.card[side] - was.card[side];
+    return (
+      card < Math.min(0, around.by) - around.near ||
+      card > Math.max(0, around.by) + around.near ||
+      now.boxes.some((box, day) => {
+        const found = was.boxes[sameDays ? day : 0];
+        if (!found) return true;
+        const [start, size] = [2 * side, 2 * side + 1].map((edge) => box[edge] - found[edge]);
+        return Math.abs(start - within.by) > within.near || Math.abs(size) > 0.1;
+      })
+    );
   }
 
   /** The new event the active press is drawing, if any; see `startDraft`. */
@@ -590,7 +622,10 @@ export class GridEditsController {
     // Off the grid while the form shows its to-do half, whose to-do may open a lane meanwhile: it
     // is held to the days and lanes shown again once it is back.
     if (!shown || shown.aside) return;
-    if ((this.heldDraft && !this.drawsNewEvents) || this.draftContext() !== shown.context) {
+    if (
+      (this.heldDraft && !this.drawsNewEvents) ||
+      (this.draftContext() !== shown.context && !(this.drawingPress && this._rebaseOnStep()))
+    ) {
       if (this.drawingPress) this.draftStillShown();
       else this.dropNew();
       return;
@@ -664,15 +699,68 @@ export class GridEditsController {
       .lanesDrawn()
       .map((lane) => lane.key)
       .join('\u0000');
-    return [
+    const kept = [
       this._host.effectiveView(),
-      this._host.pageShown(),
       this._host.isBeingEdited(),
       this._host.hoursAdd(),
       lanes,
-      ...this._daysShown(),
-    ].join('|');
+    ];
+    // Apart from what the press's own steps at the side edge move on (`_rebaseOnStep`).
+    return [...kept, PAGE_PART, this._host.pageShown(), ...this._daysShown()].join('|');
   }
+
+  /**
+   * Takes the days a press's own steps at their side edge moved on to (`SideStep`) as where it stands:
+   * a draft or a move goes on over them, to the day the pointer is over there. Anything else that
+   * changed throws it away, as before.
+   *
+   * @returns Whether it did, where the press has stepped and nothing else changed
+   */
+  private _rebaseOnStep(): boolean {
+    const shown = this.newShown;
+    if (!this._hasStepped || !shown) return false;
+    const now = this.draftContext();
+    const kept = (context: string) => context.slice(0, context.indexOf(`|${PAGE_PART}|`));
+    if (kept(now) !== kept(shown.context)) return false;
+    // A step moves the days across and nothing else: the hours, and the card, stand where they did.
+    const was = this._ground;
+    const ground = this._groundNow();
+    if (was) {
+      if (Math.abs(ground.card[0] - was.card[0]) > 0.1) return false;
+      if (ground.boxes.length === 0 || was.boxes.length === 0) return false;
+      if (ground.boxes[0].length > 2 && this._strays(was, ground, 'top', false)) return false;
+      if (ground.boxes.some((box) => Math.abs(box[1] - was.boxes[0][1]) > 0.1)) return false;
+    }
+    shown.context = now;
+    if (was) this._ground = ground;
+    if (this._read) this._read = { at: this._read.at, stands: this._standsNow() };
+    return true;
+  }
+
+  /** Whether the press has moved the days on at their side edge (`_side`), since it began. */
+  private _hasStepped = false;
+
+  /** Moves the days on while a drag is held at their side edge. */
+  private readonly _side = new SideStep(
+    () => {
+      const area = this.daysArea();
+      const at = this._read?.at;
+      if (!area || !at || !this.drawingPress || !this._dragged) return 0;
+      if (this._host.slidDays() === null) return 0;
+      // Off the card beside the days still moves them on, though letting go there changes nothing.
+      if (this.isOff) {
+        const box = area.getBoundingClientRect();
+        const beside = at.clientX < box.left || at.clientX > box.right;
+        if (!beside || at.clientY < box.top || at.clientY > box.bottom) return 0;
+      }
+      return sideOf(at.clientX, area, this._host.cardRightToLeft());
+    },
+    (way) => {
+      if (!this._host.stepDays(way)) return false;
+      this._hasStepped = true;
+      return true;
+    },
+  );
 
   /**
    * Whether the draft, or the event a press moves, still stands on the days the grid shows, where
@@ -684,8 +772,8 @@ export class GridEditsController {
     if (!this.drawingPress || !this.newShown) return false;
     if (
       (!this.heldDraft || this.drawsNewEvents) &&
-      this.draftContext() === this.newShown.context &&
-      !this._groundMoved
+      ((this.draftContext() === this.newShown.context && !this._groundMoved) ||
+        this._rebaseOnStep())
     )
       return true;
     Logger.debug('The days an event was drawn on are gone or moved; throwing the press away');
@@ -704,6 +792,7 @@ export class GridEditsController {
 
   /** Hears what may end the drawing press, and what scrolls the days under a pointer that rests. */
   private _hearWhileDrawing(): void {
+    this._host.holdDays();
     window.addEventListener('keydown', this._draftKeyDown, true);
     window.addEventListener('pointerdown', this._draftSecondContact, true);
     // Each by itself: a scroll inside a shadow root is heard nowhere above it.
@@ -717,6 +806,8 @@ export class GridEditsController {
     for (const each of this._scrollers) each.removeEventListener('scroll', this._scrolled);
     this._scrollers = [];
     this._edge.stop();
+    this._side.stop();
+    this._hasStepped = false;
   }
 
   /** Moves the hours on while a drag is held at their edge. */
@@ -778,6 +869,7 @@ export class GridEditsController {
     else this._followMove(at, mayDrag);
     this._dragged ||= Boolean(this.heldDraft ? this.heldDraft.moved : this.heldMove?.left);
     this._edge.follow(this.daysArea());
+    this._side.follow();
   }
 
   /**

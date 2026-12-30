@@ -898,9 +898,10 @@ state on the card and nowhere else.
   event that began earlier in sight, both on scroll alone, without a render. To-dos due outside the set hours stay
   counted in the band.
 - **The days slide sideways**, one or several of them, wherever the card can turn them and they fit it side by side
-  (`GridRun.may` in `rendering/grid-run.ts`). An opened day, days or lanes wider than the card (`daysScroll`), a working
-  week cut short by the card's width (`PagesController.cutsWeeks`), `scroll: 'off'` and `show_empty_days: false` keep
-  pages. The answer comes from the configuration and the width alone, as pages may start on any day where it is yes. The
+  (`GridRun.may` in `rendering/grid-run.ts`). An opened day, days or lanes wider than the card (`daysScroll`), `scroll: 'off'` and
+  `show_empty_days: false` keep pages. A working week cut short by the card's width slides too, and its pages are all as
+  long as the card has days (`PagesController._evenWeeks`, `even` in `utils/paging.ts`), so the last ends with the week by
+  showing a day again, and is cut again where the card grows past it (`PagesController.openAgain`). The answer comes from the configuration and the width alone, as pages may start on any day where it is yes. The
   days stand on a track of ten years (`GridTrack`), a day's place its number on it, which the events area scrolls natively
   both ways: the hour axis and the pinned rows are sticky in that same box, and would go along with a transform. From
   right to left the browser counts the same places below zero (`GridTrack._sign`). The grid has columns for five screens
