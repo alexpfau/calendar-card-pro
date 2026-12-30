@@ -24,6 +24,8 @@ export interface HourEvent {
   readonly summary: string;
   readonly start: Date;
   readonly end: Date;
+  /** The one calendar that holds it, where not every one does. */
+  readonly calendar?: string;
 }
 
 /** How a pointer goes, each place in the window. */
@@ -187,8 +189,10 @@ export async function wholeDayCard(
       const asked = new URLSearchParams(path.split('?')[1]);
       return events
         .filter(
-          ({ start, end }) =>
-            +start < +new Date(asked.get('end')!) && +end > +new Date(asked.get('start')!),
+          ({ start, end, calendar }) =>
+            (!calendar || path.includes(calendar)) &&
+            +start < +new Date(asked.get('end')!) &&
+            +end > +new Date(asked.get('start')!),
         )
         .map(({ summary, start, end }) => ({
           summary,

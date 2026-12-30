@@ -329,6 +329,13 @@ describe('a day opened over them', () => {
 });
 
 describe('the days slide as well', () => {
+  /** What the elements beside the days in view say, after them. */
+  const seenAfter = (root: ShadowRoot, selector: string): string[] => {
+    const all = [...root.querySelectorAll(selector)];
+    const last = all.map((each) => each.closest('[aria-hidden]') === null).lastIndexOf(true);
+    return all.slice(last + 1).map((each) => each.textContent!.trim());
+  };
+
   /** Slides on by a day, turns a page and goes home, wherever the days start. */
   const goesAround = async (card: Mounted, first = 0, count = 3) => {
     expect(card.card._gridRun.slides).toBe(true);
@@ -344,20 +351,35 @@ describe('the days slide as well', () => {
   };
 
   it('with lanes, whose events each day keeps in theirs', async () => {
+    const widths = () =>
+      new Set(
+        [...card.card.shadowRoot.querySelectorAll('.grid-event')].map(
+          (each: HTMLElement) => /width: ?calc\((\d+)%/.exec(each.getAttribute('style')!)?.[1],
+        ),
+      );
     const lanes = {
       mode: 'days',
       lanes: true,
       days: { min_days_to_show: 3, min_day_width: '20px' },
     };
-    const card = await slid({
-      time_grid: lanes,
-      profiles: [
-        { id: 'anna', name: 'Anna', calendars: ['calendar.anna'] },
-        { id: 'ben', name: 'Ben', calendars: ['calendar.ben'] },
-      ],
-    });
+    const card = await slid(
+      {
+        toolbar: { show: true, legend: 'chips' },
+        time_grid: lanes,
+        profiles: [
+          { id: 'anna', name: 'Anna', calendars: ['calendar.anna'] },
+          { id: 'ben', name: 'Ben', calendars: ['calendar.ben'] },
+        ],
+      },
+      EACH_DAY.map((event) => ({ ...event, calendar: 'calendar.ben' })),
+    );
     expect(card.card._lanes.lanesDrawn).toHaveLength(2);
     await goesAround(card);
+    expect(widths()).toEqual(new Set(['50']));
+    // Every day drawn has as many as there are now, those too that held nothing of the one that left.
+    card.card.shadowRoot.querySelector('.legend-chip').click();
+    await card.settle(DONE);
+    expect(widths()).toEqual(new Set(['100']));
   });
 
   it('from right to left, where the next days come in at the left', async () => {
@@ -455,7 +477,11 @@ describe('the days slide as well', () => {
     card.card._pages.turnPage(1);
     await card.settle(DONE);
     expect(stands(3)).toBe('25');
-    await drag(card, 900);
+    // The day beside it says its own week by then.
+    await drag(card, 300);
+    const [next] = seenAfter(root, '.grid-day-undated .week-number');
+    expect([stands(4), next]).toEqual(['25', '26']);
+    await drag(card, 600);
     expect(stands(6)).toBe('26');
     expect(plays.mock.calls.map(([parts]) => parts)).toEqual([[root.querySelector('.week-row')]]);
   });

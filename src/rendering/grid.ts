@@ -2562,7 +2562,7 @@ export function renderGridGroupedEvents(
   const cuts = strip && new Set([strip.first, strip.first + strip.inView].filter((at) => at > 0));
   const most = strip ? strip.rows.now : maxRows;
   // Each day of those that slide has its own band where it is in lanes; the one in view comes last, as
-  // its to-dos are the ones measured.
+  // to-dos tell by the last band of a draw whether its rows have moved the hours.
   const apart = strip !== undefined && across !== undefined;
   const bands: Array<ReturnType<typeof layBand>> = [];
   if (apart) {

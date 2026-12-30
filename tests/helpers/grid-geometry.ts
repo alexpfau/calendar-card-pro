@@ -163,9 +163,11 @@ export function layOutGrid(): () => void {
     if (element.parentElement?.matches('.todo-grid-mark')) return rect(0, 0, markPartWidth, 24);
     if (element.matches('.todo-grid-day')) {
       const container = element.closest('.grid-container');
-      const body = [...(container?.children ?? [])].filter((child) =>
-        child.matches('.grid-day-body'),
-      )[Number((element as HTMLElement).dataset.column)];
+      const column = String(Number(element.dataset.column) + 2);
+      const body = [...(container?.children ?? [])].find(
+        (child) =>
+          child.matches('.grid-day-body') && (child as HTMLElement).style.gridColumn === column,
+      );
       return body ? layoutOf(body as HTMLElement) : real.call(element);
     }
     // A marker, and its probe's box, fill the place their wrapper is given; one drawn at its

@@ -2094,6 +2094,46 @@ describe('Grid’s lanes', () => {
     ]);
   });
 
+  it('beside days that slide say what is each day’s own, before it is in view', async () => {
+    unlayOut = layOutGrid();
+    // The room those days are measured in: 1000 px, 50 of them the hour axis.
+    const widthOf = (at: HTMLElement) => (at.matches('.grid-axis') ? 50 : 1000);
+    const laid = vi.mocked(HTMLElement.prototype.getBoundingClientRect);
+    const boxOf = laid.getMockImplementation()!;
+    laid.mockImplementation(function (this: HTMLElement) {
+      return this.matches('.content-container, .grid-axis')
+        ? new DOMRect(0, 0, widthOf(this), 900)
+        : boxOf.call(this);
+    });
+    for (const name of ['clientWidth', 'offsetWidth'] as const) {
+      vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: HTMLElement) {
+        return widthOf(this);
+      });
+    }
+    lists[SHOPPING] = [pushed('s1', 'Buy stamps', { due: '2026-06-15' })];
+    const card = await oneDay({
+      scroll: 'auto',
+      toolbar: { show: true },
+      todo_lists: [{ entity: CHORES, lane: ANNA }, SHOPPING],
+    });
+    // The page's day stands third in the grid, with the last and the next one beside it.
+    expect($$(card, '.grid-band-lanes').map((band) => styleOf(band, 'grid-column'))).toEqual([
+      '3',
+      '4',
+      '5',
+    ]);
+    expect(markers(card).map((marker) => marker.replace(/ [\d.]+%$/, ''))).toEqual([
+      '2 Feed the cat · +1 more',
+      '2 Take out the recycling',
+      '3 Pick up the parcel',
+    ]);
+    expect(
+      $$(card, '.grid-band-lanes').map((band) => text(band.querySelector('.todo-grid-pill'))),
+    ).toEqual(['', 'Call the dentist', 'Pack the swim bag']);
+    // What is overdue in a list without a lane is said once, by today's date.
+    expect($$(card, '.todo-grid-mark').map((mark) => styleOf(mark, 'grid-column'))).toEqual(['4']);
+  });
+
   it.each(['time_grid', 'agenda'])(
     'keeps those hidden with Others off the days once the filter leaves no lane (%s)',
     async (view) => {
