@@ -144,10 +144,10 @@ function resistedSwipeOffset(deltaX: number): number {
   return Math.sign(deltaX) * max * (1 - Math.exp(-Math.abs(deltaX) / (2 * max)));
 }
 
-/** Draws an element that far to the side, or where it belongs. */
-function shift(element: HTMLElement, offset: number): void {
+/** Draws an element that far to the side, or up or down, or where it belongs. */
+function shift(element: HTMLElement, offset: number, axis: 'X' | 'Y' = 'X'): void {
   if (offset === 0) clearInlineTransform(element);
-  else element.style.transform = `translateX(${offset.toFixed(1)}px)`;
+  else element.style.transform = `translate${axis}(${offset.toFixed(1)}px)`;
 }
 
 /**
@@ -206,6 +206,10 @@ export interface SwipeHost {
   weekShown(): boolean;
   /** Turns to the next page or the one before; whether it turned. */
   turnPage(direction: -1 | 1): boolean;
+  /** Whether a month turns by sliding up or down, whatever turns it (`MonthController.turnsDown`). */
+  monthTurnsDown(): boolean;
+  /** Whether a finger up or down on its weeks turns it too (`MonthController.swipesDown`). */
+  monthSwipesDown(): boolean;
   /** The week over a single day, which turns with it. */
   weekSlide(): WeekSlide;
 }
@@ -222,6 +226,20 @@ export class SwipeController {
    * the screen's edges, on a card that swipes (`swipeAvailable`). Decided at pointer-down.
    */
   pointerSwipeable = false;
+  /**
+   * Whether that press began on a month's weeks that a finger up or down turns as well. Decided at
+   * pointer-down, and lost for the rest of the stroke once the card stops turning that way.
+   */
+  get pointerSwipesDown(): boolean {
+    return this._swipesDown;
+  }
+  set pointerSwipesDown(down: boolean) {
+    this._swipesDown = down;
+    this._strokeAxis = null;
+  }
+  private _swipesDown = false;
+  /** The axis a stroke on such weeks took once it went far enough to tell, which it keeps to its end. */
+  private _strokeAxis: 'X' | 'Y' | null = null;
   edgeSwipe: {
     edges: ReturnType<typeof ScrollEdge.scrollEdges>;
     direction: -1 | 0 | 1;
@@ -235,6 +253,8 @@ export class SwipeController {
   private _swipeNudge: {
     readonly element: HTMLElement;
     offset: number;
+    /** Which way it is moved: sideways, or up and down on a month a finger turns that way too. */
+    axis: 'X' | 'Y';
     week: HTMLElement | null;
   } | null = null;
 
@@ -472,6 +492,13 @@ export class SwipeController {
    * @returns `1` forward, `-1` back, `0` for a gesture that does not page
    */
   private _swipeDirection(deltaX: number, deltaY: number): -1 | 0 | 1 {
+    this._lockAxis(deltaX, deltaY);
+    const axis = this._strokeAxis;
+    // Up turns to the next month, as it comes from below, and down to the one before.
+    if (axis !== 'X' && this._isUpright(deltaX, deltaY)) {
+      return Math.abs(deltaY) < Constants.UI.SWIPE_MIN_DISTANCE ? 0 : deltaY < 0 ? 1 : -1;
+    }
+    if (axis === 'Y') return 0;
     const across = Math.abs(deltaX);
     if (across < Constants.UI.SWIPE_MIN_DISTANCE) return 0;
     if (across < Constants.UI.SWIPE_MIN_SLOPE_RATIO * Math.abs(deltaY)) return 0;
@@ -489,6 +516,8 @@ export class SwipeController {
    * @param edge - Whether the swipe took over at a horizontal scroll edge
    */
   swipeEnded(deltaX: number, deltaY: number, edge: boolean): void {
+    // Read before the turn, which may draw another mode.
+    const down = this._host.monthTurnsDown();
     const direction = this._swipeDirection(deltaX, deltaY);
     // Asked again rather than trusted from pointer-down: the configuration or the layout may
     // have taken swiping away while the finger was down.
@@ -496,11 +525,51 @@ export class SwipeController {
 
     Logger.debug(`Swipe pages ${direction > 0 ? 'forward' : 'back'}`);
     if (!this._host.turnPage(direction) || prefersReducedMotion()) return;
+    // A month comes in from below or above, whichever way the finger went.
     this.swipeArrival = {
       page: this._host.pageRequested(),
-      from: deltaX < 0 ? 1 : -1,
+      from: down ? direction : deltaX < 0 ? 1 : -1,
       ...(edge && { edge: true }),
+      ...(down && { down: true }),
     };
+  }
+
+  /**
+   * Whether a stroke goes up or down, on weeks a finger turns that way as well: as far beyond sideways
+   * as a swipe has to be beyond upright, so a slanted one is neither.
+   */
+  private _isUpright(deltaX: number, deltaY: number): boolean {
+    // Asked again on every move and at the lift: the mode or the card's height may have changed under
+    // the finger, and a card that no longer turns up or down doesn't for the rest of the stroke.
+    if (this._swipesDown && !this._host.monthSwipesDown()) this._swipesDown = false;
+    return (
+      this._swipesDown && Math.abs(deltaY) >= Constants.UI.SWIPE_MIN_SLOPE_RATIO * Math.abs(deltaX)
+    );
+  }
+
+  /**
+   * Fixes the axis of a stroke on weeks that turn both ways, once it has gone `SWIPE_AXIS_LOCK` and
+   * clearly one way: a stroke that bends afterwards keeps to it, in its nudge and at the lift.
+   */
+  private _lockAxis(deltaX: number, deltaY: number): void {
+    if (this._strokeAxis || !this._swipesDown) return;
+    if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) < Constants.UI.SWIPE_AXIS_LOCK) return;
+    const ratio = Constants.UI.SWIPE_MIN_SLOPE_RATIO;
+    if (Math.abs(deltaX) >= ratio * Math.abs(deltaY)) this._strokeAxis = 'X';
+    else if (this._isUpright(deltaX, deltaY)) this._strokeAxis = 'Y';
+  }
+
+  /**
+   * Whether a press may turn a month up or down: one on its weeks, where a finger that way turns them.
+   *
+   * @param path - The elements the press fell on, innermost first
+   * @returns True where it may
+   */
+  swipesDownFrom(path: ReadonlyArray<EventTarget>): boolean {
+    return (
+      this._host.monthSwipesDown() &&
+      path.some((each) => each instanceof Element && each.matches('.month-container'))
+    );
   }
 
   /**
@@ -517,22 +586,37 @@ export class SwipeController {
    * @param deltaY - Vertical travel, positive downward
    */
   nudgeSwipe(deltaX: number, deltaY: number): void {
-    const sideways = Math.abs(deltaX) >= Constants.UI.SWIPE_MIN_SLOPE_RATIO * Math.abs(deltaY);
+    this._lockAxis(deltaX, deltaY);
+    const locked = this._strokeAxis;
+    const sideways =
+      locked !== 'Y' && Math.abs(deltaX) >= Constants.UI.SWIPE_MIN_SLOPE_RATIO * Math.abs(deltaY);
+    const upright = !sideways && locked !== 'X' && this._isUpright(deltaX, deltaY);
     let nudge = this._swipeNudge;
     if (!nudge) {
-      if (!sideways || prefersReducedMotion()) return;
+      if ((!sideways && !upright) || prefersReducedMotion()) return;
       const element = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
       if (!element) return;
       this.bodyArrival = undefined;
       this.swipeMotion?.cancel();
       this.swipeMotion = null;
-      nudge = this._swipeNudge = { element, offset: 0, week: null };
+      nudge = this._swipeNudge = { element, offset: 0, axis: 'X', week: null };
     }
 
-    const offset = sideways ? resistedSwipeOffset(deltaX) : 0;
-    if (offset === nudge.offset) return;
+    const axis = upright ? 'Y' : 'X';
+    const offset = sideways
+      ? resistedSwipeOffset(deltaX)
+      : upright
+        ? resistedSwipeOffset(deltaY)
+        : 0;
+    if (offset === nudge.offset && (offset === 0 || axis === nudge.axis)) return;
     nudge.offset = offset;
-    shift(nudge.element, offset);
+    if (offset !== 0) nudge.axis = axis;
+    shift(nudge.element, offset, nudge.axis);
+    if (nudge.axis === 'Y') {
+      if (nudge.week) shift(nudge.week, 0);
+      nudge.week = null;
+      return;
+    }
     const forward = offset < 0 !== this._host.cardRightToLeft();
     const week = offset === 0 ? null : this._host.weekSlide().turnsToo(forward ? 1 : -1);
     if (nudge.week && nudge.week !== week) shift(nudge.week, 0);
@@ -545,7 +629,7 @@ export class SwipeController {
     const nudge = this._swipeNudge;
     if (!nudge) return;
     this._swipeNudge = null;
-    const { element, offset, week } = nudge;
+    const { element, offset, axis, week } = nudge;
     const moved = week ? [element, week] : [element];
     for (const part of moved) shift(part, 0);
     if (offset === 0) return;
@@ -555,7 +639,10 @@ export class SwipeController {
     if (typeof element.animate !== 'function' || prefersReducedMotion()) return;
     const motions = moved.map((part) =>
       part.animate(
-        [{ transform: `translateX(${offset.toFixed(1)}px)` }, { transform: 'translateX(0)' }],
+        [
+          { transform: `translate${axis}(${offset.toFixed(1)}px)` },
+          { transform: `translate${axis}(0)` },
+        ],
         { duration: Constants.TIMING.SWIPE_SPRING_BACK, easing: 'ease-out' },
       ),
     );

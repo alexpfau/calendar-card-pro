@@ -2642,6 +2642,8 @@ class CalendarCardPro extends LitElement {
       yearOptions: () => this._modes.yearOptions,
       columnsDay: () => this._endless?.scrolledDay() ?? null,
       gridSlides: () => this._gridRun.slides,
+      monthTurnsDown: () => this.effectiveView === 'month' && this._month.turnsDown,
+      monthSwipesDown: () => this._monthSwipesDown,
       gridCame: () => this._gridRun.takeCame(),
       gridDaysConfig: () => this._gridDaysConfig(),
       daysScroll: () => this._scroll.daysScroll,
@@ -2663,7 +2665,8 @@ class CalendarCardPro extends LitElement {
       stepRead: () => this._reading.stepped(),
       arrival: () => this._swipe.swipeArrival,
       scrollsDown: () => {
-        if (this.effectiveView === 'month') return this._month.scrollsDown;
+        // A month turns up or down as a whole in Full Month, whatever turns it (backlog item 1066).
+        if (this.effectiveView === 'month') return this._month.scrollsDown || this._month.turnsDown;
         if (this._daysRun?.runs) return true;
         const isAcross = this._listColumns?.beside || this._lanes.lanesDrawn.length > 0;
         return !isAcross && this._steps.scrolls;
@@ -3145,6 +3148,11 @@ class CalendarCardPro extends LitElement {
   };
   /** Month's measuring, selection and focus. */
   private readonly _month = new MonthController(this._viewHost);
+
+  /** Whether a finger up or down on the month's weeks turns it, as one sideways does. */
+  private get _monthSwipesDown(): boolean {
+    return this.effectiveView === 'month' && this._month.swipesDown;
+  }
   /** Grid's fitting passes and its now line. */
   private readonly _grid = new GridController(this._viewHost);
 
@@ -8777,6 +8785,7 @@ class CalendarCardPro extends LitElement {
     if (calendarShown) {
       this._month.noteMonthForm();
       this._month.syncMonthRoom();
+      this._month.syncWeeksOverflow();
       if (!this._listColumns?.unsettled) this._reading.give();
       if (this._listColumns?.beside || daysRunOn) this._steps.forget();
       else this._steps.sync();
@@ -10065,7 +10074,8 @@ class CalendarCardPro extends LitElement {
       Boolean(onLink || tapTarget || dayHit || monthPick || amongRows),
     );
     const canSwipe = this._swipe.swipeStartsAt(ev);
-    const swipeable = canSwipe && this._swipe.swipesFrom(path ?? this._pathOf(ev) ?? []);
+    const swipePath = path ?? this._pathOf(ev) ?? [];
+    const swipeable = canSwipe && this._swipe.swipesFrom(swipePath);
     const edges =
       canSwipe && ev.pointerType === 'touch' && this._swipe.edgeSwipeAvailable
         ? ScrollEdge.scrollEdges(ev)
@@ -10115,6 +10125,7 @@ class CalendarCardPro extends LitElement {
     this._pointerDayAdd = onLink ? null : (this._dayAddAt(ev, path)?.element ?? null);
     this._pointerHandedTo = press?.handedTo ?? null;
     this._swipe.pointerSwipeable = swipeable;
+    this._swipe.pointerSwipesDown = swipeable && this._swipe.swipesDownFrom(swipePath);
     if (edgeSwipe) {
       this._swipe.edgeSwipe = { edges, direction: 0 };
       window.addEventListener('pointerdown', this._swipe.edgeSecondContact, true);
@@ -10799,7 +10810,7 @@ class CalendarCardPro extends LitElement {
     this._pointerActionDay = null;
     this._pointerDayAdd = null;
     this._pointerHandedTo = null;
-    this._swipe.pointerSwipeable = false;
+    this._swipe.pointerSwipeable = this._swipe.pointerSwipesDown = false;
     this._swipe.clearEdgeSwipe();
     this._pointerOnLink = false;
     this._edits.pointerDraftFrom = null;
@@ -13538,7 +13549,11 @@ class CalendarCardPro extends LitElement {
       ),
       this._pages.pageLoads && !this.isInitialLoad && !this._yearDrawn && !this._day.dayLoads,
       this._refreshPhase,
-      this._swipe.headSwipeAvailable ? 'head' : this._swipe.swipeAvailable,
+      this._swipe.headSwipeAvailable
+        ? 'head'
+        : this._swipe.swipeAvailable && this._monthSwipesDown
+          ? 'down'
+          : this._swipe.swipeAvailable,
       this._tapControl(),
       this._weatherStale(Date.now()),
       this._lanes.listLanesScroll,

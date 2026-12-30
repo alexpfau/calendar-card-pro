@@ -377,6 +377,12 @@ export const UI = {
   SWIPE_MIN_SLOPE_RATIO: 1.5,
 
   /**
+   * Travel, in CSS pixels, after which a stroke on weeks that turn both ways keeps to the axis it
+   * took: past a finger's first jitter, short of the nudge a reader notices.
+   */
+  SWIPE_AXIS_LOCK: 12,
+
+  /**
    * Distance from the viewport's left and right edges, in CSS pixels, inside which a press
    * starts no swipe. Those edges belong to the host: the back and forward swipes of Safari and
    * of Android, and the edge gestures the Home Assistant app for iOS adds.
