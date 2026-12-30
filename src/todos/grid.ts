@@ -636,9 +636,18 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     const { session } = first;
     const state = stateOf(session);
     const timed = days.map((day) => (day ? timedOf(session, day, input) : undefined));
+    // Days in lanes that slide are asked for one by one, each with a band of its own, and measured together.
+    const { days: before, timed: timedBefore } = input.bandInLanes
+      ? state
+      : { days: [], timed: [] };
+    const joined = <T>(own: readonly T[], others: readonly T[]) =>
+      Array.from(
+        { length: Math.max(own.length, others.length) },
+        (_day, index) => own[index] ?? others[index],
+      );
     state.input = input;
-    state.days = days;
-    state.timed = timed;
+    state.days = joined(days, before);
+    state.timed = joined(timed, timedBefore);
     // Each day's markers, measured for these to-dos, these hours and these lanes, or none yet.
     const measured = days.map((day, column) => {
       const placed = day && state.placed.get(day.key);
