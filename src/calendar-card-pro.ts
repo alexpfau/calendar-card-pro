@@ -6242,14 +6242,34 @@ class CalendarCardPro extends LitElement {
    * measurements that undo each other, each asking for the next draw. Lit runs one draw after
    * another without a pause, so the page would hang.
    *
+   * Only draws count (`_countDraw`), never an update `shouldUpdate` skips: after a long frame Home
+   * Assistant hands every card its queued `hass` changes at once, a few dozen in one frame, and
+   * those draw nothing.
+   *
    * @returns Whether the next draw has to wait
    */
   private _drawsWithoutEnd(): boolean {
+    const drawn = this._drawsInFrame();
+    return drawn !== undefined && drawn.times >= Constants.UI.DRAWS_PER_FRAME;
+  }
+
+  /**
+   * The draws counted in the current frame, started afresh in a new one.
+   *
+   * @returns The count, or undefined where the browser reports no frame
+   */
+  private _drawsInFrame(): { frame: unknown; times: number } | undefined {
     // The time of the current frame, the same however often it is read before the next one.
     const frame = document.timeline?.currentTime;
-    if (typeof frame !== 'number') return false;
+    if (typeof frame !== 'number') return undefined;
     if (this._drawnIn.frame !== frame) this._drawnIn = { frame, times: 0 };
-    return ++this._drawnIn.times > Constants.UI.DRAWS_PER_FRAME;
+    return this._drawnIn;
+  }
+
+  /** Counts a draw toward `DRAWS_PER_FRAME`, from `willUpdate`, which no skipped update reaches. */
+  private _countDraw(): void {
+    const drawn = this.hasUpdated ? this._drawsInFrame() : undefined;
+    if (drawn) drawn.times += 1;
   }
 
   /**
@@ -8213,6 +8233,7 @@ class CalendarCardPro extends LitElement {
   }
 
   protected willUpdate(changedProps: PropertyValues): void {
+    this._countDraw();
     if (this._futureConfig) {
       this._adoptLanguage();
       return;
