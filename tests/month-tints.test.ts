@@ -409,14 +409,32 @@ describe('the stylesheet', () => {
         ['inset-inline', 'auto 0'],
       ]);
       const slot = () =>
-        sheet.find(
-          (d) => !d.at.length && d.property === 'width' && d.selectors.some((s) => day.matches(s)),
-        )?.value;
-      expect(slot()).toBeUndefined();
+        sheet
+          .filter(
+            (d) =>
+              !d.at.length && d.property === 'min-width' && d.selectors.some((s) => day.matches(s)),
+          )
+          .pop()?.value;
+      expect(slot()).toBe(monthFirst ? '0' : undefined);
       row.firstElementChild!.setAttribute('aria-selected', 'true');
       expect(slot()).toBe(
         monthFirst ? 'max(1.5em, calc(1.45 * var(--calendar-card-text-em, 1em)))' : undefined,
       );
+      const delay = () =>
+        sheet.find((d) => d.property === 'transition' && d.selectors.some((s) => day.matches(s)));
+      expect(delay()).toBeUndefined();
+      row.firstElementChild!.removeAttribute('aria-selected');
+      if (monthFirst) {
+        const motion = '@media (prefers-reduced-motion: no-preference)';
+        const fill = sheet.find(
+          (d) => d.property === 'transition' && d.selectors.includes('.month-date > .day::after'),
+        );
+        const duration = fill?.value.match(/^transform (\d+ms) /)?.[1];
+        expect(duration).toBeDefined();
+        expect(delay()).toMatchObject({ at: [motion], value: `min-width 0s ${duration}` });
+      } else {
+        expect(delay()).toBeUndefined();
+      }
     }
   });
 

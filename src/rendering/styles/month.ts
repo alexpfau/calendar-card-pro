@@ -23,6 +23,8 @@ import {
   todayTileWhite,
 } from '../month-marks';
 
+const selectionDuration = 140;
+
 /** The foot of a narrow month at full size, whose day list runs to the screen's edge. */
 export const monthOverlayStyles: CSSResult = css`
   :host([in-overlay]) ha-card:has(.month-day-list-rows.scrolls) {
@@ -1225,17 +1227,17 @@ export const monthStyles: CSSResult = css`
     }
   }
 
-  /* Keep an unselected Wide Month number at its natural width. When the month comes first,
-     the selected number takes the original tile's slot against the cell's padded end. Clip
-     the outgoing fill to the number once that slot is released so it cannot cover the label. */
+  /* Keep the selected slot against the cell's padded end until the fill has shrunk away.
+     Then the number returns to its natural width without painting over the month label. */
   .month-day + .month-date .month-date-month + .day:not(.today-tile) {
     clip-path: inset(-1em 0);
+    flex: none;
+    min-width: 0;
+    text-align: center;
   }
 
   .month-day[aria-selected='true'] + .month-date .month-date-month + .day:not(.today-tile) {
-    flex: none;
-    width: max(1.5em, calc(1.45 * var(--calendar-card-text-em, 1em)));
-    text-align: center;
+    min-width: max(1.5em, calc(1.45 * var(--calendar-card-text-em, 1em)));
   }
 
   .month-day + .month-date .day:not(.today-tile)::after {
@@ -1270,7 +1272,11 @@ export const monthStyles: CSSResult = css`
   @media (prefers-reduced-motion: no-preference) {
     .month-date > .day::after,
     .week-day > .day::after {
-      transition: transform 140ms cubic-bezier(0.2, 0.7, 0.3, 1);
+      transition: transform ${selectionDuration}ms cubic-bezier(0.2, 0.7, 0.3, 1);
+    }
+
+    .month-day:not([aria-selected='true']) + .month-date .month-date-month + .day:not(.today-tile) {
+      transition: min-width 0s ${selectionDuration}ms;
     }
   }
 
