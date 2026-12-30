@@ -32,8 +32,10 @@ export const gridSlideStyles: CSSResult = css`
     }
   }
 
+  /* On a phone the page scrolls, and the axis would go over the bar at its top. */
   .grid-container.slides {
     position: relative;
+    isolation: isolate;
   }
 
   .grid-reach {

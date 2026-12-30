@@ -4,6 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
+import { declarations } from './helpers/css-declarations';
 import {
   DONE,
   EACH_DAY,
@@ -21,6 +22,7 @@ import {
 } from './helpers/slid-card';
 import { wholeDayCard } from './helpers/whole-day-card';
 import { dayAddOn, findDayHit } from '../src/rendering/activation';
+import { cardStyles } from '../src/rendering/styles';
 import { seenIn } from '../src/rendering/veil';
 import { getLocalDateKey as localKey } from '../src/utils/dates';
 import { blockSpanPct } from '../src/utils/grid';
@@ -332,6 +334,14 @@ describe('a day opened over them', () => {
     expect(card.card._gridRun.slides).toBe(true);
     expect(seen(card)).toEqual(days(0));
   });
+});
+
+it('keeps the hour axis under the bar a page scrolls beneath, however high it stands in the grid', () => {
+  const layers = declarations(cardStyles.cssText).filter(
+    ({ property, selectors }) =>
+      property === 'isolation' && selectors.includes('.grid-container.slides'),
+  );
+  expect(layers.map(({ value }) => value)).toEqual(['isolate']);
 });
 
 describe('the days slide as well', () => {
