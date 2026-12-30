@@ -29,15 +29,24 @@ function scrollClip(on: HTMLElement): PaintBox {
   return { left, top, right: left + on.clientWidth, bottom: top + on.clientHeight };
 }
 
-/** Enumerates the native Month ink in paint order. The supplied Day List walk must use cached offsets. */
+/** Whether an element's own ink shows: the default for every caller that captures a live view. */
+export const paintsVisibly = (element: HTMLElement): boolean =>
+  getComputedStyle(element).visibility === 'visible';
+
+/**
+ * Enumerates the native Month ink in paint order. The supplied Day List walk must use cached offsets.
+ * `shows` decides whether an element's own ink counts; a caller capturing a view it holds hidden
+ * passes its own, and every other caller keeps the default.
+ */
 export function* monthPaintPieces(
   area: HTMLElement,
   port: PaintBox,
   daysIn: (box: HTMLElement, top: number, bottom: number) => Iterable<HTMLElement>,
+  shows: (element: HTMLElement) => boolean = paintsVisibly,
 ): Iterable<MonthPaintPiece> {
   function* part(element: HTMLElement, port: PaintBox, box = element.getBoundingClientRect()) {
     const clip = intersectPaint(port, box);
-    if (clip && getComputedStyle(element).visibility === 'visible') yield { element, box, clip };
+    if (clip && shows(element)) yield { element, box, clip };
   }
 
   function* list(element: HTMLElement, port: PaintBox): Iterable<MonthPaintPiece> {
