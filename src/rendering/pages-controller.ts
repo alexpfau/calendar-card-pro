@@ -1294,14 +1294,11 @@ export class PagesController {
    */
   openAgain(): void {
     const page = this.pageRequested;
-    const { carriedDay } = this;
-    if (page === null || !this.turnsByWeek || !this._host.gridMaySlide()) {
-      const day = carriedDay ?? page;
-      if (day !== null) this.openOnDate(Paging.pageStart(day));
-      return;
-    }
-    this.goToPage(Paging.pageStart(page));
-    this.carriedDay = carriedDay;
+    const stays = page !== null && this.turnsByWeek && this._host.gridMaySlide();
+    const day = stays ? page : (this.carriedDay ?? page);
+    if (day === null) return;
+    if (stays) this.goToPage(Paging.pageStart(day));
+    else this.openOnDate(Paging.pageStart(day));
   }
 
   keepHeadingDay(day: Date): void {
