@@ -239,6 +239,8 @@ export interface ShownFrom {
   readonly starts?: ReadonlyArray<Raw>;
   /** Whether the card is too narrow for titles in Month's days: it draws the mode it opens in, small. */
   readonly narrowMonth?: boolean;
+  /** Year opens Full Month without changing the configured or remembered mode. */
+  readonly monthVisited?: boolean;
   /** Every lane the layout has for this viewer, of which two always stay; none where nobody asks. */
   readonly lanes?: ReadonlyArray<string>;
   /**
@@ -263,6 +265,7 @@ export function shownConfig({
   picks,
   starts = [],
   narrowMonth = false,
+  monthVisited = false,
   lanes = [],
   several: drawnAs,
   oneColumn = false,
@@ -272,12 +275,23 @@ export function shownConfig({
   // A card nobody can pick anything on is drawn as it is written.
   const { show } = resolveToolbar(card);
   const whoShown = lanesShown(card, show ? picks : NO_PICKS, lanes);
-  if (!show && starts.length === 0 && !opensOnADay && drawnAs === undefined && !oneColumn) {
+  if (
+    !show &&
+    starts.length === 0 &&
+    !opensOnADay &&
+    drawnAs === undefined &&
+    !oneColumn &&
+    !monthVisited
+  ) {
     return whoShown ? { ...card, _shown: whoShown } : card;
   }
   const grid = modeIn(config, 'time_grid', picks);
   // A pick waits there for a wider card. A card set to Weeks keeps its weeks, over the day's list.
-  const month = narrowMonth ? openingMode(config, 'month') : modeIn(config, 'month', picks);
+  const month = monthVisited
+    ? 'full_month'
+    : narrowMonth
+      ? openingMode(config, 'month')
+      : modeIn(config, 'month', picks);
   const agenda = modeIn(config, 'agenda', picks);
 
   const { lanes: laned = {} } = picks;
@@ -300,7 +314,9 @@ export function shownConfig({
   }
   // Two columns have no room, so it is a List, as List is set.
   if (oneColumn) drawn = withLayout(drawn, 'agenda', { mode: 'list', modes: undefined });
-  if (month !== undefined && month !== openingMode(config, 'month')) {
+  if (monthVisited) {
+    drawn = withLayout(drawn, 'month', { mode: month, modes: undefined });
+  } else if (month !== undefined && month !== openingMode(config, 'month')) {
     drawn = withLayout(drawn, 'month', { mode: month });
   }
   if (month === 'weeks' && picks.counts?.weeks !== undefined) {

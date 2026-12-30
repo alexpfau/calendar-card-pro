@@ -61,6 +61,7 @@ import { canonicalJson } from '../utils/view-choice';
 /** What the modes ask of the card. */
 export interface ModesHost {
   dayIsOpen(): boolean;
+  monthVisited(): boolean;
   /** Whether the opened day draws lanes, or undefined where fewer than two have room. */
   dayLanes(): boolean | undefined;
   /** Whether only the open to-do lists leave the opened day no room for lanes. */
@@ -172,6 +173,7 @@ export class ModesController {
     readonly card: Types.Config;
     readonly picks: Picks;
     readonly narrowMonth: boolean;
+    readonly monthVisited: boolean;
     readonly narrowed: boolean;
     /** Every lane there was, by key, where somebody may be left out. */
     readonly lanes: ReadonlyArray<string>;
@@ -419,6 +421,7 @@ export class ModesController {
     const picks = this._activePicks;
     const narrowed = this._narrowHere === true;
     const narrowMonth = this._monthNarrowAlone;
+    const monthVisited = this._host.monthVisited();
     // Left to the author, the one day there is room for is drawn as it always was: only its name in
     // the menu is Day's.
     const several =
@@ -436,6 +439,7 @@ export class ModesController {
       last.picks.lanes === picks.lanes &&
       last.picks.who === picks.who &&
       last.narrowMonth === narrowMonth &&
+      last.monthVisited === monthVisited &&
       last.several === several &&
       last.oneColumn === oneColumn &&
       last.place === place &&
@@ -449,6 +453,7 @@ export class ModesController {
         card,
         picks,
         narrowMonth,
+        monthVisited,
         narrowed,
         lanes,
         several,
@@ -461,6 +466,7 @@ export class ModesController {
             picks,
             starts: others,
             narrowMonth,
+            monthVisited,
             lanes,
             several,
             oneColumn,
@@ -673,6 +679,7 @@ export class ModesController {
 
   /** The mode a view's layout is in here, whether this device picked it or the author did. */
   modeOf(view: Types.EffectiveView): PickableMode | undefined {
+    if (view === 'month' && this._host.monthVisited()) return 'full_month';
     return modeIn(this._authored, LAYOUT_OF[view].layout, this._activePicks);
   }
 
@@ -1531,6 +1538,7 @@ export class ModesController {
     const drawn = this._drawnMode;
     if (drawn === undefined) return undefined;
     const { layout } = modeRow(drawn);
+    if (layout === 'month' && this._host.monthVisited()) return undefined;
     const offered = PICKABLE.filter(
       (mode) =>
         offeredModes(this._authored, layout).includes(mode) ||
