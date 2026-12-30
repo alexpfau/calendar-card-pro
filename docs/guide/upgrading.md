@@ -86,10 +86,11 @@ The toolbar names the layouts anew, and has one button more. A card without a to
 They stay as tall as they were. The upgrade gives a card without a height the line `card_height: auto`, as tall as what it
 shows, which the visual editor writes with the first change you save.
 
-A card you add in v8 has a height by itself: [what its tallest layout needs](/features/layout-appearance#without-a-height)
-on a tablet, a wall or a computer, and on a phone as tall as its days. For one of your cards to have that as
-well, choose **Automatic** as its **Card Height** under **Layout Defaults** and save. If you edit YAML by hand,
-remove `card_height: auto` after converting the card to v8. The upgrade adds it back to an unconverted v7 card.
+When a card shares one height across layouts, [Automatic](/features/layout-appearance#without-a-height) gives it
+what its tallest layout needs. Not every card shares a height: a card that stops at its set days, one that only shows
+Day Cards, or one that only shows Grid with a set hour height can still size to its content. To use the new defaults
+on an existing card, choose **Automatic** under **Layout Defaults → Card Height** and save. In YAML, remove
+`card_height: auto` after converting the card to v8; the upgrade adds it back to an unconverted v7 card.
 
 ### Pressing a Day
 
@@ -152,9 +153,9 @@ Grid, the hour-by-hour layout, now lets you scroll to appointments outside the h
   Grid opens at your usual start hour, and you can scroll up to the start of the day or down to midnight. The start and end hours
   still determine how tall the hours are when Grid fits them to a set card height. If you set an hour height, you may see fewer
   hours at once. Paging keeps the hours where you left them; **Today** and the automatic return to the start bring back the start hour.
-- **Look for “1 earlier” or “2 later”** above or below the hours. On a wide card, press the count to scroll to the events.
-  An event that began earlier keeps its title in view as you scroll into it. On a phone, the hours don't scroll inside the card:
-  pressing a count opens the Day Panel, a list over the card.
+- **Look for “1 earlier” or “2 later”** above or below the hours. If Grid draws the whole day, press the count to scroll
+  to the events. An event that began earlier keeps its title in view as you scroll into it. If Grid draws only the set hours,
+  as on a phone or with `scroll: 'off'`, pressing a count opens the Day Panel, a list over the card.
 - **Swipe sideways to browse days.** In Grid's Several Days mode, a short swipe can move a day or two, while a longer or faster one
   can turn a whole page. From Day mode, a swipe that changes the date moves one day at a time. The toolbar arrows still turn a page.
   On a card that starts with the week, they show any other pages in that week before moving to the next or previous week.
@@ -218,8 +219,9 @@ Every month looks much as before, with a few more events named on a low card.
 - **In a height you gave it,** or the rows of a Sections dashboard, the list under a narrow month goes on as well, but for a
   phone. The same line keeps it to one day.
 - **A month too low for its days** in a Sections dashboard, a panel view or full size is drawn small, with
-  [the list of its days](/features/month-view#day-list) beside or under it. On a dashboard, when Full Month puts the list under
-  its weeks for lack of room, the list ends with those weeks so you can keep scrolling the dashboard.
+  [the list of its days](/features/month-view#day-list) beside or under it. On a dashboard, the list under Full Month's weeks
+  ends with those weeks so you can keep scrolling the dashboard. It can still scroll on at full size, in a panel view the card
+  fills, or if the open to-do sidebar alone moved the list under the weeks.
 - **[Week numbers](/features/month-view#week-numbers)** no longer make the month narrow sooner. At the default settings, Month
   opens wide from 594 pixels if it has enough height. Once it has shown its narrow form, it widens again at 622 pixels.
   `month → min_day_width` moves both widths.
@@ -250,7 +252,7 @@ These hold for every layout.
 - **An all-day event past its `allday_expires_at`** is dimmed where past events are shown, including in Grid, Month and Year.
   Grid can [fold expired single-day events into "+2 more"](/features/grid-view#all-day-events), grouping them per lane where
   the all-day rows are split by lane. Multi-day events don't fold this way. Without that option, the calendar's events last
-  until midnight on their last day.
+  until midnight after their last day.
 - **What scrolls fades at its edge** where more waits, in place of a "+N more" floating over the narrow month's list.
   No setting changes it.
 - **Lists that scroll vertically no longer snap to a date after a fling.** They can stop partway through a day or week.
