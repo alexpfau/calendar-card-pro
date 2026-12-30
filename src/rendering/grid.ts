@@ -2675,7 +2675,8 @@ export function renderGridGroupedEvents(
   // track holds nothing, and scrolls away with the days.
   const scrolls = scrollDayPx > 0;
   const dayFloor = scrolls ? `${scrollDayPx}px` : '0';
-  const acrossLanes = scrolls && gridDays.length === 1 && lanes.length > 1;
+  const shown = strip?.inView ?? gridDays.length;
+  const acrossLanes = scrolls && shown === 1 && lanes.length > 1;
   // Day over lanes draws its date alone: the date's weather and week number would read as the first
   // lane's. The card answers for both paths at once (`_dayOverLanes`).
   const laneDay = dayOverLanes;
@@ -2892,18 +2893,20 @@ export function renderGridGroupedEvents(
               const end = low ? mores.findIndex(({ column }) => column === index) : -1;
               const note =
                 end < 0
-                  ? dayNote?.note
+                  ? dayNote?.note(day)
                   : repeat(
                       [counts[end]],
                       () => countKeys[end],
                       (count) => count,
                     );
+              const add = dayNote?.add?.(day);
               const header = dayNote?.headed
                 ? renderUndated(
                     day,
-                    dayNote.add ? [dayNote.add, note ?? nothing] : (note ?? nothing),
+                    add ? [add, note ?? nothing] : (note ?? nothing),
                     dayLabelIds[index],
                     language,
+                    index + slot,
                   )
                 : renderDayHeader(
                     day,
@@ -2921,8 +2924,8 @@ export function renderGridGroupedEvents(
                     // One day alone says which lanes it leaves free, unless it says it is empty itself.
                     named.head(
                       at,
-                      gridDays.length === 1 &&
-                        (dayNote?.note ?? nothing) === nothing &&
+                      shown === 1 &&
+                        (dayNote?.note(day) ?? nothing) === nothing &&
                         !laneHolds(day, lane, lanes, config),
                       todos?.laneMarks?.[at],
                     ),
@@ -3065,6 +3068,7 @@ function renderWeekNumbers(
  * @param note - What stands there
  * @param dayLabelId - The day's id, given only while its events are tap targets
  * @param language - The card's language
+ * @param columnIndex - Its column among the days, from 0
  * @returns The cell
  */
 function renderUndated(
@@ -3072,10 +3076,11 @@ function renderUndated(
   note: unknown,
   dayLabelId: string | undefined,
   language: string,
+  columnIndex: number,
 ) {
   return html`<div
     class="grid-day-header grid-day-undated"
-    style=${styleMap({ gridColumn: '2', gridRow: '2' })}
+    style=${styleMap({ gridColumn: String(columnIndex + FIRST_DAY), gridRow: '2' })}
     .calendarCardDaySlot=${Activation.daySlot(day.timestamp)}
   >
     ${
@@ -3253,10 +3258,10 @@ export interface NamedLanes {
 export interface DayNote {
   /** Whether the card's heading names the day, so its own date is left out. */
   readonly headed: boolean;
-  /** What a day that holds nothing says there. */
-  readonly note: TemplateResult | typeof nothing;
-  /** The button that adds on the day for the keyboard, where no other control does. */
-  readonly add?: TemplateResult;
+  /** What a day says there: what its own date would have, or that it holds nothing. */
+  note(day: Types.EventsByDay): TemplateResult | typeof nothing;
+  /** The button that adds on a day for the keyboard, where no other control does. */
+  add?(day: Types.EventsByDay): TemplateResult | undefined;
 }
 
 /** One day's timed blocks as the column draws them, and the `+N` strips for what does not fit. */

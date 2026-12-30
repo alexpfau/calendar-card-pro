@@ -50,6 +50,8 @@ export interface GridRunHost extends GridDaysHost {
   cardRightToLeft(): boolean;
   config(): Types.Config;
   dayIsOpen(): boolean;
+  /** Whether one day is in view, divided among lanes. */
+  dayOverLanes(): boolean;
   /** Whether the days are wider together than the card, which scrolls through a page of them. */
   daysScroll(): boolean;
   /** The days with the to-dos of theirs. */
@@ -123,6 +125,9 @@ export class GridRun {
   /** The day in the grid's first column. */
   private _from = 0;
   private _onward: -1 | 1 = 1;
+  /** Which way they came to a page that is still to be drawn, and to the one just drawn. */
+  private _comes: -1 | 0 | 1 = 0;
+  private _came: -1 | 0 | 1 = 0;
   /** Where the days were last heard of. */
   private _heard = 0;
   /** The day to go to once those on the way are on the screen. */
@@ -156,6 +161,13 @@ export class GridRun {
     this._days = new GridDays(_host);
   }
 
+  /** Which way the days came to the page just drawn, told once, or 0 where they did not slide there. */
+  takeCame(): -1 | 0 | 1 {
+    const came = this._came;
+    this._came = 0;
+    return came;
+  }
+
   /** Whether the days slide now. */
   get slides(): boolean {
     return this._strip !== null;
@@ -168,7 +180,7 @@ export class GridRun {
   get may(): boolean {
     const host = this._host;
     if (host.effectiveView() !== 'grid' || !host.canSwipeDates() || host.dayIsOpen()) return false;
-    if (host.daysScroll() || host.cutsWeeks()) return false;
+    if (host.daysScroll() || host.cutsWeeks() || host.dayOverLanes()) return false;
     const config = host.gridDaysConfig();
     return (
       ViewConfig.scrolling(config.scroll) !== 'off' &&
@@ -195,6 +207,8 @@ export class GridRun {
   beforeDraw(): void {
     this._strip = null;
     this._isAsked = this.onlyAdds = this._isTurned = false;
+    this._came = this._comes;
+    this._comes = 0;
   }
 
   /**
@@ -212,7 +226,7 @@ export class GridRun {
     ring: (days: Types.EventsByDay[]) => Types.EventsByDay[],
   ): GridRunDraw | null {
     this._isAsked = true;
-    if (page.length < 2 || this._host.isInitialLoad() || !this.may) {
+    if (page.length === 0 || this._host.isInitialLoad() || !this.may) {
       this._isOut = false;
       this._page = '';
       return null;
@@ -457,7 +471,10 @@ export class GridRun {
     if (this._days.hold(this._dayOf(first), 6 * count, day, isAway ? day : null)) {
       this._host.requestUpdate();
     }
-    if (isAway && this._host.adoptPage(day)) this._page = Paging.pageKey(day);
+    if (isAway && this._host.adoptPage(day)) {
+      this._page = Paging.pageKey(day);
+      this._comes = this._onward;
+    }
   }
 
   /** Keeps Tab and a screen reader to the days in view, and the focus with them. */

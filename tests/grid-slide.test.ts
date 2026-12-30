@@ -684,7 +684,7 @@ it('finds the days a to-do is drawn on by their column', () => {
 
 describe('the days stay a page', () => {
   it.each([
-    ['of a single day', { time_grid: { mode: 'day' } }],
+    ['of a day over lanes', { time_grid: { mode: 'day', lanes: true } }],
     ['where the hours don’t scroll', { scroll: 'off' }],
     ['without a way to turn it', { toolbar: { show: false }, swipe_navigation: false }],
   ])('%s', async (_name, config) => {
@@ -797,6 +797,39 @@ describe('the days slide as well', () => {
     // Over the days the browser scrolls them, and the card turns nothing beside that.
     await swipe(card.area().querySelector('.grid-day-header')!, -120);
     expect(seen(card)).toEqual(days(0));
+  });
+
+  it('a single one at a time, with its date, its week and what is said of it', async () => {
+    const card = await slid({
+      time_grid: { mode: 'day', days: { min_days_to_show: 1 } },
+      show_week_numbers: 'iso',
+    });
+    const root = card.card.shadowRoot;
+    const stands = (day: number) => {
+      expect(card.card._gridRun.slides).toBe(true);
+      expect(localKey(card.card._weekDrawn)).toBe(localKey(on(day)));
+      expect(card.block(name(day))?.closest('[aria-hidden]')).toBeNull();
+      const marked = root.querySelector('.week-row [aria-pressed="true"] .day');
+      expect(marked?.textContent?.trim()).toBe(String(on(day).getDate()));
+      const [note, ...others] = root.querySelectorAll(
+        '.grid-day-undated:not([aria-hidden]) .week-number',
+      );
+      expect(others).toEqual([]);
+      return note.textContent;
+    };
+    expect(stands(0)).toBe('25');
+    const plays = vi.spyOn(card.card._swipe, '_play');
+    await drag(card, 300);
+    expect(stands(1)).toBe('25');
+    expect(plays).not.toHaveBeenCalled();
+    // Thursday to Monday, and the week over it with it.
+    card.card._pages.turnPage(1);
+    card.card._pages.turnPage(1);
+    await card.settle(DONE);
+    expect(stands(3)).toBe('25');
+    await drag(card, 900);
+    expect(stands(6)).toBe('26');
+    expect(plays.mock.calls.map(([parts]) => parts)).toEqual([[root.querySelector('.week-row')]]);
   });
 
   describe('on a card with a working week', () => {

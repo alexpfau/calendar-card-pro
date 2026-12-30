@@ -95,6 +95,12 @@ export const gridSlideStyles: CSSResult = css`
     margin-block-end: -100px;
   }
 
+  /* Nor by what is over it: its date may say more. */
+  .slides > .grid-head > [aria-hidden='true'] {
+    align-self: start;
+    margin-block-end: -100px;
+  }
+
   .slides > .grid-now-pill-track {
     position: sticky;
     inset-inline-start: calc(-1 * var(--calendar-card-grid-pill-reach));

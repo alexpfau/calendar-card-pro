@@ -2615,8 +2615,10 @@ class CalendarCardPro extends LitElement {
       yearOptions: () => this._modes.yearOptions,
       columnsDay: () => this._endless?.scrolledDay() ?? null,
       gridSlides: () => this._gridRun.slides,
+      gridCame: () => this._gridRun.takeCame(),
       gridDaysConfig: () => this._gridDaysConfig(),
       daysScroll: () => this._scroll.daysScroll,
+      dayOverLanes: () => this._drawnGridDays === 1 && this._lanes.lanesDrawn.length > 0,
       cutsWeeks: () => this._pages.cutsWeeks,
       weekTurn: (from, direction) => this._pages.weekTurn(from, direction),
       pressHeld: () => this._edits.pressHeld,
@@ -13743,11 +13745,12 @@ class CalendarCardPro extends LitElement {
     overLanes: boolean,
   ): GridRender.DayNote | undefined {
     if (!this._weekDrawn || days.length !== 1) return undefined;
-    const day = new Date(days[0].timestamp);
+    const says = ({ timestamp }: Types.EventsByDay) =>
+      this._day.dayFacts(new Date(timestamp), this.effectiveConfig, undefined, !overLanes);
     return {
       headed: true,
-      note: this._day.dayFacts(day, this.effectiveConfig, undefined, !overLanes) ?? nothing,
-      add: this._dayKeyAdd(days, toolbar),
+      note: (day) => says(day) ?? nothing,
+      add: (day) => this._dayKeyAdd([day], toolbar),
     };
   }
 
