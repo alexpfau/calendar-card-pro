@@ -809,23 +809,25 @@ describe('how the avatars are marked (backlog item 1039)', () => {
         .filter((each) => !each.at.length)
         .map((each) => [each.property, each.value]),
     );
-  const LINE = ".todo-sb-choice[aria-pressed='true'] .todo-sb-choice-face::after";
+  const FACE = ".todo-sb-choice[aria-pressed='true'] .todo-sb-choice-face";
+  const LINE = `${FACE}::after`;
 
   it('draws the one shown one line that starts on its avatar, with no gap', () => {
     const line = plain(LINE);
     const width = Number(/^(\d+)px solid /.exec(line.border)![1]);
     const out = Number(/^-(\d+)px$/.exec(line.inset)![1]);
     expect(width).toBeGreaterThan(out);
-    // Each browser mixes the text color in, or draws that alone: never the list's color bare.
-    expect(line.border).toContain('var(--primary-text-color)');
-    const mixes = of(LINE).filter(
-      (each) => each.property === 'border-color' && !each.at.join().includes('forced-colors'),
-    );
-    expect(mixes.map((each) => each.at.join())).toEqual([
+    // In the accent every ring of a list's color takes (backlog item 1056): each browser mixes the
+    // text color in, or draws that alone, never the list's color bare.
+    expect(line.border).toBe(`${width}px solid var(--todo-sb-mark)`);
+    const marks = of(FACE).filter((each) => each.property === '--todo-sb-mark');
+    expect(marks.map((each) => each.at.join())).toEqual([
+      '',
       expect.stringContaining('color-mix(in oklab'),
       expect.stringContaining('oklch(from red'),
     ]);
-    for (const each of mixes) expect(each.value).toContain('var(--primary-text-color)');
+    expect(marks[0].value).toBe('var(--primary-text-color)');
+    for (const each of marks) expect(each.value).toContain('var(--primary-text-color)');
   });
 
   it('paints nothing behind or around a number, but where a browser cannot cut the avatar', () => {

@@ -145,7 +145,7 @@ describe('the week over Grid’s own day', () => {
     expect(card.element._pages.pageRequested).toBeNull();
   });
 
-  it('leaves the date’s week number out over lanes, and only there', async () => {
+  it('leaves the date’s week number out, with lanes or without (backlog item 1057)', async () => {
     const weeks = { show_week_numbers: 'iso', show_current_week_number: true };
     const lanes = {
       entities: [
@@ -157,7 +157,8 @@ describe('the week over Grid’s own day', () => {
     const facts = (card: Card) =>
       card.root.querySelectorAll('.grid-day-undated .day-facts .week-number').length;
     const plain = await cardWithDays({ ...DAY, ...weeks });
-    expect(facts(plain)).toBe(1);
+    expect(plain.root.querySelector('.grid-day-undated')).not.toBeNull();
+    expect(facts(plain)).toBe(0);
     const laned = await cardWithDays({ ...DAY, ...weeks, ...lanes });
     expect(laned.root.querySelector('.grid-lane-heads')).not.toBeNull();
     expect(laned.root.querySelector('.grid-day-undated')).not.toBeNull();

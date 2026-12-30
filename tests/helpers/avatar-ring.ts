@@ -4,7 +4,7 @@
  * not what some stylesheet's text says.
  */
 
-const RING = /inset 0 0 0 1px var\(--ccp-ring-color\)/;
+const RING = /inset 0 0 0 var\(--ccp-ring-width\) var\(--ccp-ring-color\)/;
 
 function sheetsOf(root: ShadowRoot | Document): CSSStyleSheet[] {
   const styles = [...root.querySelectorAll('style')].map((each) => each.sheet);

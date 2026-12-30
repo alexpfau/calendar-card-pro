@@ -11,7 +11,7 @@
 
 import type { CSSResult } from 'lit';
 
-import { avatarRingStyles, avatarStyles } from './avatar';
+import { accentLineStyles, avatarRingStyles, avatarStyles } from './avatar';
 import type { TodoKit } from './kit';
 
 /**
@@ -33,6 +33,10 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
   const surfaces = css`.todo-surface :not(.todo-sb-choice-face) >`;
   // prettier-ignore
   const details = css`.todo-panel :not(.todo-sb-choice-face) >`;
+  // The List Switcher's mark, built here rather than in the sheet: a template nested in an
+  // interpolation would end the comment stripper's scan of the sheet at its first backtick.
+  // prettier-ignore
+  const switcherMark = accentLineStyles(css, css`.todo-sb-choice[aria-pressed='true'] .todo-sb-choice-face`, css`--todo-sb-mark`, css`var(--calendar-card-todo-ring, var(--todo-chosen-ink))`, css`var(--primary-text-color)`);
   return css`
     ${choiceSheet}
 
@@ -4175,50 +4179,22 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       fill: currentColor;
     }
 
-    /* The one shown is marked by one line on its avatar's edge, nothing between them, in its color
-       mixed halfway to the text color, so a yellow on a light card and a black on a dark one still
-       show it (backlog item 1039). On an avatar as dark as the text on a light card, or as light on a
-       dark one, it cannot be told from the disc: there the others' gray and the bold name say which
-       one is shown. A color with almost
-       no hue weighs less in the mix, as in a list's name (--todo-heading-ink). Where the browser
-       cannot mix, the text color. */
+    /* The one shown is marked by one line on its avatar's edge, nothing between them, in its
+       accent (todos/avatar.ts › accentLineStyles), the line every ring of a profile's or a list's
+       color is drawn in, so a yellow on a light card and a black on a dark one still show it
+       (backlog items 1039 and 1056). On an avatar as dark as the text on a light card, or as light
+       on a dark one, it cannot be told from the disc: there the others' gray and the bold name say
+       which one is shown. Where the browser cannot mix, the text color. */
     .todo-sb-choice[aria-pressed='true'] .todo-sb-choice-face::after {
       content: '';
       position: absolute;
       inset: -1px;
-      border: 2px solid var(--primary-text-color);
+      border: 2px solid var(--todo-sb-mark);
       border-radius: 50%;
       pointer-events: none;
     }
 
-    @supports (color: color-mix(in oklab, red, blue)) {
-      .todo-sb-choice[aria-pressed='true'] .todo-sb-choice-face::after {
-        border-color: color-mix(
-          in oklab,
-          var(--calendar-card-todo-ring, var(--todo-chosen-ink)) 50%,
-          var(--primary-text-color)
-        );
-      }
-    }
-
-    @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
-      (width: round(1px, 1px)) {
-      .todo-sb-choice[aria-pressed='true'] .todo-sb-choice-face::after {
-        border-color: oklab(
-          from
-            color-mix(
-              in oklab,
-              oklch(
-                  from var(--calendar-card-todo-ring, var(--todo-chosen-ink)) l c h /
-                    calc(alpha * clamp(0.45, c * 20, 1))
-                )
-                50%,
-              var(--primary-text-color)
-            )
-            l calc(a * 1.2) calc(b * 1.2) / 1
-        );
-      }
-    }
+    ${switcherMark}
 
     /* Another is shown alone: grayed out, on a disc that still stands off a dark card. */
     .todo-sb-choice-off .todo-sb-choice-face {

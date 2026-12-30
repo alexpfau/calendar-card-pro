@@ -627,7 +627,7 @@ describe('the days slide as well', () => {
     expect(seen(card)).toEqual(days(0));
   });
 
-  it('a single one at a time, with its date, its week and what is said of it', async () => {
+  it('a single one at a time, with its date, and no week or weather under it (backlog item 1057)', async () => {
     const card = await slid({
       time_grid: { mode: 'day', days: { min_days_to_show: 1 } },
       show_week_numbers: 'iso',
@@ -639,13 +639,11 @@ describe('the days slide as well', () => {
       expect(card.block(name(day))?.closest('[aria-hidden]')).toBeNull();
       const marked = root.querySelector('.week-row [aria-pressed="true"] .day');
       expect(marked?.textContent?.trim()).toBe(String(on(day).getDate()));
-      const [note, ...others] = root.querySelectorAll(
-        '.grid-day-undated:not([aria-hidden]) .week-number',
-      );
-      expect(others).toEqual([]);
-      return note.textContent;
+      // The week row above says the date, so no day under it draws a row of its own.
+      return root.querySelectorAll('.grid-day-undated .week-number, .grid-day-undated .weather')
+        .length;
     };
-    expect(stands(0)).toBe('25');
+    expect(stands(0)).toBe(0);
     const plays = vi.spyOn(card.card._swipe, '_play');
     // The day after next is there too, so a finger goes on to the next without a draw.
     const draws = vi.spyOn(card.card._gridRun, 'draw');
@@ -653,19 +651,19 @@ describe('the days slide as well', () => {
     expect(draws).not.toHaveBeenCalled();
     touch(card.area(), 'touchend');
     await card.settle(DONE);
-    expect(stands(1)).toBe('25');
+    expect(stands(1)).toBe(0);
     expect(plays).not.toHaveBeenCalled();
     // Thursday to Monday, and the week over it with it.
     card.card._pages.turnPage(1);
     card.card._pages.turnPage(1);
     await card.settle(DONE);
-    expect(stands(3)).toBe('25');
-    // The day beside it says its own week by then.
+    expect(stands(3)).toBe(0);
+    // Nor does the day beside it, drawn ahead for a finger.
     await drag(card, 300);
-    const [next] = seenAfter(root, '.grid-day-undated .week-number');
-    expect([stands(4), next]).toEqual(['25', '26']);
+    expect(seenAfter(root, '.grid-day-undated .week-number')).toEqual([]);
+    expect(stands(4)).toBe(0);
     await drag(card, 600);
-    expect(stands(6)).toBe('26');
+    expect(stands(6)).toBe(0);
     expect(plays.mock.calls.map(([parts]) => parts)).toEqual([[root.querySelector('.week-row')]]);
   });
 

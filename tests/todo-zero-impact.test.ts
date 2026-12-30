@@ -471,6 +471,11 @@
  * stylesheet's fingerprint, and in `grid`, `detached-and-reattached` and `overlay-open` each draw reads the
  * first weekday once more, as Grid asks whether its days may slide. None of them does here: happy-dom gives
  * the days no width.
+ *
+ * Every ring of a profile's or a list's color in the List Switcher's tint, as wide as a checkbox's on a
+ * large face and thinner on a small one (backlog item 1056), changes two fingerprints and nothing
+ * drawn: the profiles' sheet's in every record that adopts it, `reconfigured-from-a-list` by hand,
+ * and the editor's ring sheet's in every editor record.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

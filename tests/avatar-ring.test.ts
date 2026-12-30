@@ -2,10 +2,10 @@
  * The ring a profile's color draws on its avatar where profiles are listed (DESIGN A42, backlog
  * item 868): the editor's Profiles block, All Calendars & Lists and a profile's page, the filter's
  * menu, a lane's head (`laneRingStyles`, drawn in `mode-menu.test.ts`) and the to-do surfaces
- * (drawn in `todo-list-switcher.test.ts` and `todo-assignee-surfaces.test.ts`). It is one 1px line
- * in the color on every kind (DESIGN A46), moved toward the text color only where relative colors
- * work, and the card's own sheet stays as it was, since only a card with profiles adopts the
- * identity sheet.
+ * (drawn in `todo-list-switcher.test.ts` and `todo-assignee-surfaces.test.ts`). It is one line on
+ * every kind (DESIGN A46) in the List Switcher's tint (backlog item 1056): the color mixed halfway to
+ * the text color, as wide as a checkbox's on a large face and thinner on a small one. The card's own
+ * sheet stays as it was, since only a card with profiles adopts the identity sheet.
  */
 
 import { css, html, render, unsafeCSS } from 'lit';
@@ -20,12 +20,13 @@ import { avatarRingStyles } from '../src/todos/avatar';
 
 const flat = (text: string) => text.replace(/\s+/g, ' ');
 
-const RING = 'box-shadow: inset 0 0 0 1px var(--ccp-ring-color);';
+const WIDTH = '--ccp-ring-width: clamp(1px, calc(var(--ccp-avatar-diameter) * 0.07), 2px);';
+const RING = `${WIDTH} box-shadow: inset 0 0 0 var(--ccp-ring-width) var(--ccp-ring-color);`;
 
 describe('the ring rule', () => {
   const sheet = flat(avatarRingStyles(css, unsafeCSS('.here')).cssText);
 
-  it('draws one 1px line in the color on every kind, and nothing else', () => {
+  it('draws one line on every kind, 2px from a 28px face and never under 1px, and nothing else', () => {
     // One rule for a picture, letters, an icon and an emoji: no second shadow, no gap, no edge.
     expect(sheet).toContain(`.here .ccp-avatar::after { ${RING} }`);
     expect(sheet.match(/box-shadow:/g)).toHaveLength(2);
@@ -35,22 +36,25 @@ describe('the ring rule', () => {
     expect(sheet).toContain('.here .ccp-avatar { --ccp-ring-color: var(--ccp-avatar-color); }');
   });
 
-  it('moves a color too close to the surface toward the text color, only where relative colors work', () => {
+  it("mixes the color halfway to the text color, in the List Switcher's tint where relative colors work", () => {
+    expect(sheet).toContain(
+      '@supports (color: color-mix(in oklab, red, blue)) { .here .ccp-avatar { --ccp-ring-color: color-mix(in oklab, var(--ccp-avatar-color) 50%, var(--primary-text-color)); } }',
+    );
     const gate =
       '@supports (color: oklch(from red l c h)) and (content-visibility: auto) and (width: round(1px, 1px))';
     const [plain, gated] = sheet.split(gate);
     expect(gated).toBeDefined();
     expect(plain).not.toContain('oklch(');
-    // Capped at 0.72 on a light surface, raised to 0.5 on a dark one; hue and chroma kept.
+    // A color with almost no hue weighs less in the mix, and the hue is lifted back once mixed.
     expect(gated).toContain(
-      '--ccp-ring-color: oklch( from var(--ccp-avatar-color) clamp( calc(0.5 * var(--calendar-card-avatar-dark, 0)), l, calc(0.72 + 0.28 * var(--calendar-card-avatar-dark, 0)) ) c h );',
+      'oklch(from var(--ccp-avatar-color) l c h / calc(alpha * clamp(0.45, c * 20, 1))) 50%, var(--primary-text-color) ) l calc(a * 1.2) calc(b * 1.2) / 1 );',
     );
   });
 
   it('gives way to forced colors, after the ring and no lighter', () => {
     const forced = sheet.slice(sheet.indexOf('@media (forced-colors: active)'));
     expect(forced).toContain(
-      '.here .ccp-avatar::after { box-shadow: inset 0 0 0 1px CanvasText; }',
+      '.here .ccp-avatar::after { box-shadow: inset 0 0 0 var(--ccp-ring-width) CanvasText; }',
     );
     expect(sheet.indexOf('@media (forced-colors: active)')).toBeGreaterThan(sheet.indexOf(RING));
   });
@@ -60,7 +64,7 @@ describe('where the ring is drawn', () => {
   it("rings the filter menu's faces in the identity sheet, and leaves the card's own sheet alone", () => {
     const identity = flat(identityStyles.cssText);
     expect(identity).toContain(`.legend-menu-face .ccp-avatar::after { ${RING} }`);
-    // One diameter, and no width or inset of its own: the ring is the same 1px line everywhere.
+    // One diameter, and no width or inset of its own: the ring is the same line everywhere.
     expect(identity).toMatch(
       /\.legend-chip-face\.legend-menu-face \{ --ccp-avatar-size: 26px; inline-size: 26px;/,
     );
@@ -72,7 +76,7 @@ describe('where the ring is drawn', () => {
     // A lane's head and the to-dos ring theirs from sheets only a card drawing them adopts.
     const scopes = [
       ...flat(identityStyles.cssText).matchAll(
-        /([^{}]+?) \.ccp-avatar::after \{ box-shadow: inset 0 0 0 1px var/g,
+        /([^{}]+?) \.ccp-avatar::after \{ --ccp-ring-width:/g,
       ),
     ].map(([, scope]) => scope.trim());
     expect(scopes).toEqual(['.legend-menu-face']);
