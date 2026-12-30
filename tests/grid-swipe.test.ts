@@ -61,6 +61,27 @@ async function swipe(card: Mounted, by: number, frames: number): Promise<number>
   return rests;
 }
 
+/**
+ * A finger goes so far across the days, quickly, and lifts before the area has scrolled at all, as in an
+ * iPhone, which scrolls it after the finger has gone.
+ */
+async function sweep(card: Mounted, by: number, frames: number): Promise<void> {
+  const area = card.area();
+  const at = (type: string, clientX: number) =>
+    area.dispatchEvent(
+      Object.assign(new Event(type, { bubbles: true }), {
+        touches: type === 'touchend' ? [] : [{ identifier: 1 }],
+        changedTouches: [{ identifier: 1, target: area, clientX }],
+      }),
+    );
+  at('touchstart', 300);
+  for (let frame = 1; frame <= frames; frame += 1) {
+    await card.settle(FRAME);
+    at('touchmove', 300 - (by * frame) / frames);
+  }
+  at('touchend', 300 - by);
+}
+
 /** At most this long after the lift, with a frame to set off in and a frame to hear it ended. */
 const SOON = LANDING.most + 3 * FRAME;
 
@@ -86,6 +107,18 @@ describe('several days', () => {
     expect(await swipe(card, 160, 20)).toBeLessThanOrEqual(SOON);
     expect(seen(card)).toEqual(days(6));
     expect(await swipe(card, -250, 4)).toBeLessThanOrEqual(SOON);
+    expect(seen(card)).toEqual(days(3));
+  });
+
+  it('go on by what the finger did, where they had not moved yet as it lifted', async () => {
+    const card = await slid();
+    await sweep(card, 80, 3);
+    expect(card.area().style.overflow).toBe('hidden');
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(3));
+    // A tap is none.
+    await sweep(card, 4, 1);
+    await card.settle(DONE);
     expect(seen(card)).toEqual(days(3));
   });
 
@@ -153,6 +186,16 @@ describe('a single day', () => {
     expect(seen(card)).toEqual([name(2)]);
     expect(await swipe(card, -200, 4)).toBeLessThanOrEqual(SOON);
     expect(seen(card)).toEqual([name(1)]);
+  });
+
+  it('goes on by one day for a flick it had not moved for yet, either way', async () => {
+    const card = await slid(day);
+    await sweep(card, 90, 3);
+    await card.settle(DONE);
+    expect(seen(card)).toEqual([name(1)]);
+    await sweep(card, -90, 3);
+    await card.settle(DONE);
+    expect(seen(card)).toEqual([name(0)]);
   });
 
   it('stays for a finger that barely moved it and stood, and goes on for one that moved it more', async () => {

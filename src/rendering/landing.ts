@@ -110,6 +110,12 @@ export interface LandingHost {
    * @returns Where it rests and how long it takes to get there, or null where it stays as it is
    */
   release?(speed: number, way: Way): { readonly rest: Rest; readonly ms: number } | null;
+  /**
+   * How fast the finger itself went as it lifted, along the box, in pixels a millisecond: a box may not
+   * have moved yet as a quick one lifts, as an iPhone scrolls after the finger has gone. Null where it
+   * barely moved, as for a tap.
+   */
+  swept?(): number | null;
   /** Hears that it came to rest where it is, not brought anywhere. */
   stays?(): void;
 }
@@ -215,9 +221,10 @@ export class Landing {
       const last = this._seen[this._seen.length - 1];
       if (last && Math.abs(this._host.at() - last.at) >= 1) this._look(performance.now());
     }
-    if (!isDown && this._host.release && (this._heard || this._owes)) {
+    const swept = isDown ? null : (this._host.swept?.() ?? null);
+    if (!isDown && this._host.release && (this._heard || this._owes || swept !== null)) {
       this._isTouched = false;
-      this._released();
+      this._released(swept ?? 0);
       return;
     }
     this._isTouched = isDown;
@@ -242,15 +249,20 @@ export class Landing {
     } else if (this._owes) this._wait(LANDING.lift);
   }
 
-  /** The last finger lifted from a box that decides where it rests then. */
-  private _released(): void {
+  /**
+   * The last finger lifted from a box that decides where it rests then.
+   *
+   * @param swept - How fast the finger went, which counts where the box went slower
+   */
+  private _released(swept: number): void {
     const last = this._seen[this._seen.length - 1];
-    const moves =
-      last !== undefined &&
-      performance.now() - last.time < LANDING.look &&
-      Math.abs(this._speed) > this._momentum.least;
-    const speed = moves ? this._speed : 0;
-    const landing = this._host.release!(speed, (Math.sign(this._went) as Way) || this._came);
+    const went =
+      last !== undefined && performance.now() - last.time < LANDING.look ? this._speed : 0;
+    const fastest = Math.abs(swept) > Math.abs(went) ? swept : went;
+    const moves = Math.abs(fastest) > this._momentum.least;
+    const speed = moves ? fastest : 0;
+    const way = (Math.sign(this._went) as Way) || (Math.sign(speed) as Way) || this._came;
+    const landing = this._host.release!(speed, way);
     if (!landing) {
       this.stop();
       return;

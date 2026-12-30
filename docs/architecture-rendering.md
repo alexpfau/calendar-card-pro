@@ -903,7 +903,8 @@ state on the card and nowhere else.
   one that comes or goes moves no other (`GridStrip`). What they are filled from is the page and loads on either side
   (`GridDays`), and a day is drawn again only where what it says changed (`saysOf`).
 - **A swipe is decided as the finger lifts** (`rendering/swipe.ts` › `swipeTo`), and the browser's own movement is braked
-  there: what the hand did, not how far an iPad would carry it, says where the days rest. A hand that stood rests on the
+  there: what the hand did, not how far an iPad would carry it, says where the days rest. Its speed is the finger's own
+  where that was faster than the days (`GridTrack._swept`), as an iPhone may scroll them only after a quick one lifts. A hand that stood rests on the
   nearest day, a quarter of the way on enough to go on. One that moves goes on a day past where it lifted, two when quicker
   (`SWIPE.further`), and a whole page when quicker still (`SWIPE.page`) or once it has dragged half the days; a single day
   goes one on or back, whatever the length, and where the hand stood once it was dragged by `SWIPE.dayShare` of it, counted

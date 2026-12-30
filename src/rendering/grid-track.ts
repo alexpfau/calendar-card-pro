@@ -23,6 +23,8 @@ const JUMP = 200;
 
 /** How long a frame takes, in milliseconds. */
 const FRAME = 16;
+/** How far a finger goes, in pixels, before it moved the days rather than touched them. */
+const SLOP = 10;
 
 /**
  * How far along the track a day is: in whole pixels, as browsers hold a scroll to theirs in different ways.
@@ -91,6 +93,9 @@ export class GridTrack {
   private _waits = false;
   /** When the card's own way there ends. */
   private _endsAt = 0;
+  /** Where the finger was across the days lately, and how far it went from where it came down. */
+  private _strokes: Array<{ readonly time: number; readonly x: number }> = [];
+  private _stroke = { id: -1, from: 0, far: 0 };
 
   private readonly _landing = new Landing({
     box: () => this._area,
@@ -109,6 +114,7 @@ export class GridTrack {
       const day = this._host.swiped(this._from, this._down, at, speed, way);
       return { rest: () => placeOn(day, this._step), ms: swipeMs(day - at) };
     },
+    swept: () => this._swept(),
   });
 
   constructor(private readonly _host: GridTrackHost) {}
@@ -302,6 +308,11 @@ export class GridTrack {
       ({ pointerType }) => (this._scrolls = pointerType === 'touch'),
       { capture: true, passive: true, signal },
     );
+    area.addEventListener('touchstart', this._strokeStarts, {
+      capture: true,
+      passive: true,
+      signal,
+    });
     watchFingers(area, signal, (down) => {
       if (down) {
         this._scrolls = true;
@@ -314,6 +325,42 @@ export class GridTrack {
       this._landing.finger(down);
       this._host.held(down);
     });
+  }
+
+  /** A finger came down: what it does from here is followed, on what it touched, which may leave the area. */
+  private readonly _strokeStarts = (ev: TouchEvent): void => {
+    const [touch] = Array.from(ev.changedTouches);
+    if (!touch || ev.touches?.length > 1) return;
+    this._stroke = { id: touch.identifier, from: touch.clientX, far: 0 };
+    this._strokes = [{ time: performance.now(), x: touch.clientX }];
+    touch.target.addEventListener('touchmove', this._stroked as EventListener, {
+      passive: true,
+      signal: this._listens.signal,
+    });
+  };
+
+  private readonly _stroked = (ev: TouchEvent): void => {
+    const touch = Array.from(ev.changedTouches).find(
+      ({ identifier }) => identifier === this._stroke.id,
+    );
+    if (!touch) return;
+    const time = performance.now();
+    this._stroke.far = Math.max(this._stroke.far, Math.abs(touch.clientX - this._stroke.from));
+    this._strokes.push({ time, x: touch.clientX });
+    while (this._strokes.length > 2 && time - this._strokes[1].time > LANDING.look) {
+      this._strokes.shift();
+    }
+  };
+
+  /** How fast the finger took the days on as it lifted, by where it was; null for one that barely moved. */
+  private _swept(): number | null {
+    const strokes = this._strokes;
+    this._strokes = [];
+    const [first] = strokes;
+    const last = strokes[strokes.length - 1];
+    if (!last || !(this._stroke.far >= SLOP)) return null;
+    if (performance.now() - last.time >= LANDING.look || last.time <= first.time) return 0;
+    return (-this._sign * (last.x - first.x)) / (last.time - first.time);
   }
 
   /** Lets go of the area, as the card draws other days in it or leaves the page. */
