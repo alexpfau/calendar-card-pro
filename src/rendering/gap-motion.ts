@@ -402,8 +402,14 @@ export class GapMotion {
   /** What has begun to go, and does once what comes next is there. */
   private _going: HTMLElement[] = [];
 
-  /** What leaves on the way in: it goes on until it is out of sight, however soon the rest is there. */
+  /** What leaves on the way into a month: it goes on until it is out of sight, however soon the rest is there. */
   private _leaving: Animation[] = [];
+
+  /**
+   * Which way in or back is under way. What one leaves to be done once its motions settle is done only
+   * while it is still the one: the way back from a month takes up the layer the way in kept.
+   */
+  private _run = 0;
 
   /** Copies made while others are on the page: each put there by itself would have it laid out again. */
   private _made: DocumentFragment | null = null;
@@ -477,6 +483,7 @@ export class GapMotion {
   }
 
   private _makeLayer(): void {
+    this._run += 1;
     this._layer = document.createElement('div');
     this._layer.className = 'gap-copies';
     this._layer.inert = true;
@@ -520,6 +527,7 @@ export class GapMotion {
     const card = this._find('ha-card');
     const layer = this._layer;
     if (!layer || !area || !card) return false;
+    const run = this._run;
     clearTimeout(this._lost);
     if (this._closing) return this._goOnKept(card, area, this._closing);
     const at = this._at!;
@@ -551,7 +559,7 @@ export class GapMotion {
     comes.forEach(fromFirstFrame);
     const done = [...comes, ...this._leaving].map((each) => each.finished);
     void Promise.allSettled(done).then(() => {
-      if (this._layer === layer) this.end();
+      if (this._run === run) this.end();
     });
     return true;
   }
@@ -597,6 +605,7 @@ export class GapMotion {
 
   /** Takes it all away, wherever it is. */
   end(): void {
+    this._run += 1;
     clearTimeout(this._lost);
     this._layer?.remove();
     for (const each of this._motions) each.cancel();
@@ -625,10 +634,12 @@ export class GapMotion {
     this._ebb(this._copy(card, beside, side ?? undefined));
     const first = this._copy(card, before, port);
     const rest = this._copy(card, [...after, ...under], low);
-    this._leaving = [
+    const leaving = [
       this._slide(first, 0, kind === 'week' ? up - AHEAD : up, sideways),
       this._slide(rest, 0, down, sideways),
-    ].filter((each) => each !== null);
+    ];
+    // Only a month out of the year waits for them; a day's gap keeps its own timing.
+    if (kind === 'month') this._leaving = leaving.filter((each) => each !== null);
     const block = this._copy(card, [own], area.getBoundingClientRect())!;
     // It has no place to go to in what opens: only its dates have, in the week over a day.
     this._ebb(block);
@@ -675,6 +686,7 @@ export class GapMotion {
   /** Has the year close as it was kept, over the month going. */
   private _closeKept(card: HTMLElement, area: HTMLElement, kept: Kept): void {
     const { layer, ways, month: own, names, ends } = kept;
+    this._run += 1;
     this._layer = layer;
     this._closing = kept;
     this._root = layer.shadowRoot;
@@ -695,13 +707,13 @@ export class GapMotion {
     if (!now || Math.abs(now.left - place.left) > 1 || Math.abs(now.top - place.top) > 1) {
       return false;
     }
-    const layer = this._layer;
+    const run = this._run;
     const moving = this._motions.map((each) => each.finished);
     // The area may be another one than the month's.
     this._show();
     this._hide(area);
     void Promise.allSettled(moving).then(() => {
-      if (this._layer === layer) this.end();
+      if (this._run === run) this.end();
     });
     return true;
   }

@@ -42,6 +42,8 @@ let above = 0;
 let moved: Element | null = null;
 /** How long what slides takes, where that is longer than all else. */
 let slides = TIMING.GAP;
+/** Whether each motion takes as long as it is asked to, and fails as a browser's does once canceled. */
+let honest = false;
 
 /** March's weeks, 100 px each under 20 px of names, in an events area that starts at 100. */
 const AREA = 100;
@@ -129,6 +131,7 @@ beforeEach(() => {
   above = 0;
   moved = null;
   slides = TIMING.GAP;
+  honest = false;
   const styles = window.getComputedStyle.bind(window);
   vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
     const own = styles(element);
@@ -167,16 +170,28 @@ beforeEach(() => {
     options: KeyframeAnimationOptions = {},
   ) {
     let end = () => {};
+    let fail = () => {};
     const motion = {
       playState: 'running',
       currentTime: 0,
-      finished: new Promise<void>((resolve) => (end = resolve)),
-      cancel: () => void (motion.playState = 'idle'),
+      finished: new Promise<void>((resolve, reject) => {
+        end = resolve;
+        fail = () => reject(new DOMException('The animation was canceled', 'AbortError'));
+      }),
+      cancel: () => {
+        motion.playState = 'idle';
+        clearTimeout(ends);
+        if (honest) fail();
+      },
     };
-    setTimeout(
-      () => end(),
-      /translate[XY]\(0px\)/.test(String(from.transform)) ? slides : TIMING.GAP,
-    );
+    // Whoever waits for it hears of the failure; nobody else does.
+    motion.finished.catch(() => {});
+    const takes = honest
+      ? Number(options.duration ?? 0) + (options.delay ?? 0)
+      : /translate[XY]\(0px\)/.test(String(from.transform))
+        ? slides
+        : TIMING.GAP;
+    const ends = setTimeout(() => end(), takes);
     played.push({ on: this, from, to, motion, options });
     return motion;
   };
@@ -385,6 +400,17 @@ describe('a day opened out of a month', () => {
     expect(going.map(({ options }) => options.easing)).toEqual(
       going.map(() => week.options.easing),
     );
+  });
+
+  it('keeps its timing where the card is too low for a week to land in', async () => {
+    honest = true;
+    const card = await low();
+    card.element._day.openDay(new Date(2026, 2, 17), true);
+    await card.settle();
+    expect(card.root.querySelector('.week-row')).toBeNull();
+    // What slides away is not waited for: it is gone once the dates and the day have come.
+    await vi.advanceTimersByTimeAsync(230);
+    expect(copies(card)).toBeNull();
   });
 
   it('puts what closes on the page at once, so it is laid out no more than that', async () => {
@@ -964,6 +990,25 @@ describe('a month opened out of the year', () => {
     expect(copies(card)).not.toBeNull();
     await vi.advanceTimersByTimeAsync(slides);
     expect(copies(card)).toBeNull();
+  });
+
+  it('closes the year kept over the month, when Back is pressed as the month comes', async () => {
+    honest = true;
+    const card = await year('planner');
+    await open(card);
+    await card.settle();
+    await vi.advanceTimersByTimeAsync(230);
+    expect(copies(card)).not.toBeNull();
+    card.element._visit.leaveMonth(true);
+    const back = copies(card);
+    expect(back).not.toBeNull();
+    // The way in, canceled, settles: what it left to do is not done to the way back.
+    await vi.advanceTimersByTimeAsync(0);
+    expect(copies(card)).toBe(back);
+    await card.settle();
+    await over();
+    expect(copies(card)).toBeNull();
+    expect(card.root.querySelector('.year')).not.toBeNull();
   });
 
   it('has the month come as the one pressed goes, in one fade', async () => {
