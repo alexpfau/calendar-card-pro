@@ -74,9 +74,9 @@ go there.
 
 - **The hours stay where you put them** as you turn to other days. **Today** brings `start_time` back, and so does
   [returning to the start](/features/header-toolbar#returning-to-the-start-by-itself).
-- **Several days slide sideways** under a finger or a trackpad, as far as you like, and come to rest on a day. ‹ and ›
-  still turn a whole page, on a card that [starts with the week](/features/start-date-offset) to where the next or the last
-  one starts. A phone, lanes and [full size](/features/header-toolbar#opening-the-card-full-size) turn a page at a time.
+- **The days slide sideways** under a finger or a trackpad, as far as you like, and come to rest on a day: several of them,
+  or a single one with its week. ‹ and › still turn a whole page, on a card that
+  [starts with the week](/features/start-date-offset) to where the next or the last one starts.
 - **On a phone** the card shows these hours alone and your finger scrolls the page. The counts are there too, and a press
   opens the day.
 - **An event that began earlier** keeps its title at the top while you see the rest of it.
@@ -91,6 +91,12 @@ time_grid:
 
 An event partly outside them is then cut there, with a dashed edge. In the visual editor this is **Outside These Hours**,
 on Grid's **How It Opens**.
+
+::: details When Days Don't Slide
+A swipe turns a page instead with `scroll: 'off'` or `show_empty_days: false`, and on a card too narrow for all days of a
+working week. Where a day's lanes or the days themselves are wider than the card, it scrolls through those. A working week that
+fits slides on through its weekend, which the arrows leave out.
+:::
 
 ::: warning A Bad Time Resets Both
 Quote the times. Where the card can't read one, or the end isn't after the start, both go back to their defaults.
