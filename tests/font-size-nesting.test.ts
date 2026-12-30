@@ -911,7 +911,9 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
           heads,
           undefined,
           0,
-          opened ? { headed: true, note: () => html`<div class="day-empty">No events</div>` } : undefined,
+          opened
+            ? { headed: true, note: () => html`<div class="day-empty">No events</div>` }
+            : undefined,
           false,
           heads.length > 0
             ? {

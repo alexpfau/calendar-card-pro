@@ -239,6 +239,43 @@ describe('another layout, picked over days that slide', () => {
     expect(card.card._pages.pageRequested).toBe(localKey(on(3)));
   });
 
+  it.each([
+    [40, 1],
+    [-40, -1],
+    [15, 0],
+    [-160, -2],
+  ])('goes by where a finger that took them %s px would leave them', async (by, day) => {
+    const page = day === 0 ? null : localKey(on(day));
+    const lifted = await slides();
+    await drag(lifted, by);
+    expect(lifted.card._pages.pageRequested).toBe(page);
+    lifted.card.remove();
+    const picked = await slides();
+    await drag(picked, by, false);
+    await LAYOUTS.Day(picked);
+    expect(picked.card._pages.pageRequested).toBe(page);
+  });
+
+  it('goes by where they rest, though something else scrolled them just now', async () => {
+    const card = await slides();
+    card.area().scrollLeft += 200;
+    expect(card.card._gridRun.dayAhead).toBeNull();
+    await LAYOUTS.Day(card);
+    expect(card.card._pages.pageRequested).toBeNull();
+  });
+
+  it.each([
+    ['goes on past what a search found as the days move on', true, 3],
+    ['goes to what a search found while they stand', false, 1],
+  ])('%s', async (_name, moves, day) => {
+    const card = await slides();
+    vi.spyOn(card.card._reading._host, 'ringedDay').mockReturnValue(localKey(on(1)));
+    if (moves) card.card._pages.turnPage(1);
+    await card.settle(100);
+    await LAYOUTS.Day(card);
+    expect(card.card._pages.pageRequested).toBe(localKey(on(day)));
+  });
+
   it('comes back to several days where they were going', async () => {
     const card = await slides();
     card.card._pages.turnPage(1);

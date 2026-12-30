@@ -326,7 +326,9 @@ export class ReadingPlace {
       });
     }
     const hours = this._host.hours();
-    const row = opened ? this._row : (ringed ?? event ?? (day ? { day, page } : this._row));
+    const known = ringed ?? event ?? (day ? { day, page } : this._row);
+    // Where the days go on to goes before what was found or has focus on those they leave.
+    const row = opened || isAhead ? this._row : known;
     const stood = this._row ?? this._top(area);
     const item = stood && (this._find(stood) ?? this._dayOf(stood.day));
     const menu = active?.closest(MENU);
