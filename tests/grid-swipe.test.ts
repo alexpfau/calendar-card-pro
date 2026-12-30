@@ -100,17 +100,14 @@ interface Stroke {
   readonly drift: number;
   /** Where it lifts, down and across, where that is not where it last went. */
   readonly lifts?: readonly [number, number];
-  /** Whether the days go along only once it lifted, as the browser's own movement of them may. */
-  readonly isLate?: boolean;
 }
 
 /**
  * A finger goes so far down and across, while the area, which scrolls both ways as an iPad's does, takes
- * the days along by so many pixels a frame; it lifts while they still move, and the browser carries that on
- * for as long as it may move them across.
+ * the days along by so many pixels a frame; it lifts while they still move, and the browser carries that on.
  */
 async function stroke(card: Mounted, how: Stroke): Promise<void> {
-  const { down, across, drift, lifts = [down, across], isLate = false } = how;
+  const { down, across, drift, lifts = [down, across] } = how;
   const area = card.area();
   const frames = 6;
   const at = (type: string, y: number, x: number) =>
@@ -122,14 +119,14 @@ async function stroke(card: Mounted, how: Stroke): Promise<void> {
     );
   at('touchstart', 0, 0);
   for (let frame = 1; frame <= frames; frame += 1) {
-    if (!isLate) area.scrollLeft += drift;
+    area.scrollLeft += drift;
     await card.settle(FRAME);
     at('touchmove', (down * frame) / frames, (across * frame) / frames);
   }
   at('touchend', ...lifts);
   let speed = drift / FRAME;
   for (let after = FRAME; after <= 2000; after += FRAME) {
-    if (area.style.overflow === 'hidden' || area.style.overflowX === 'hidden') speed = 0;
+    if (area.style.overflow === 'hidden') speed = 0;
     area.scrollLeft += speed * FRAME;
     speed *= 0.998 ** FRAME;
     await card.settle(FRAME);
@@ -231,14 +228,6 @@ describe('a finger that went up or down', () => {
     await stroke(card, { down: 10, across: -40, drift: 12, lifts: [200, -40] });
     expect(seen(card)).toEqual(days(0));
   });
-
-  it('leaves the days where they were, though they go along only once it lifted', async () => {
-    const card = await slid();
-    await stroke(card, { down: 180, across: -30, drift: 12, isLate: true });
-    expect(seen(card)).toEqual(days(0));
-    // What went up or down was never kept from it.
-    expect(card.area().style.overflow).toBe('');
-  });
 });
 
 describe('a finger another joined, or that was taken away', () => {
@@ -259,6 +248,69 @@ describe('a finger another joined, or that was taken away', () => {
       }
       await card.settle(DONE);
       expect(seen(card)).toEqual(days(0));
+      document.body.replaceChildren();
+    }
+  });
+});
+
+describe('a finger taken away before the days moved', () => {
+  it('leaves them on their day, though the browser takes them on after it', async () => {
+    const card = await slid();
+    const area = card.area();
+    contact(area, 'touchstart', 1, 300, 1);
+    for (const x of [270, 240, 210]) {
+      await card.settle(FRAME);
+      contact(area, 'touchmove', 1, x, 1);
+    }
+    contact(area, 'touchcancel', 1, 210, 0);
+    let speed = 1.5;
+    for (let after = 0; after < 1000; after += FRAME) {
+      if (area.style.overflow === 'hidden') speed = 0;
+      area.scrollLeft += speed * FRAME;
+      speed *= 0.998 ** FRAME;
+      await card.settle(FRAME);
+    }
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(0));
+  });
+});
+
+describe('a finger that comes down as the days are kept from moving on', () => {
+  it('takes them on from where they are, as a browser puts them back at the start', async () => {
+    for (const isRtl of [false, true]) {
+      const card = await wholeDayCard(EACH_DAY, {}, false);
+      if (isRtl) card.card.style.direction = 'rtl';
+      await card.settle(DONE);
+      const inOrder = () => (isRtl ? seen(card, 10).reverse() : seen(card));
+      const on = isRtl ? -1 : 1;
+      const area = card.area();
+      // As an iPhone does, the days go back to the first of the track as they may be scrolled across again;
+      // and as a browser does, though not this one, overflow is overflow-x and overflow-y together.
+      const { style } = area;
+      const remove = style.removeProperty.bind(style);
+      const isHeld = () => style.overflow === 'hidden' || style.overflowX === 'hidden';
+      style.removeProperty = (name: string) => {
+        const wasHeld = isHeld();
+        let was: string;
+        if (name === 'overflow-x' && style.overflow === 'hidden') {
+          was = remove('overflow');
+          style.overflowY = 'hidden';
+        } else was = remove(name);
+        if (wasHeld && !isHeld()) area.scrollLeft = 0;
+        return was;
+      };
+      await sweep(card, 80 * on, 3);
+      expect(style.overflow).toBe('hidden');
+      // A finger that lifts again before anything said where they went.
+      const far = Math.abs(area.scrollLeft);
+      touch(area, 'touchstart');
+      await card.settle(FRAME);
+      touch(area, 'touchend');
+      // They never went back to the first of the track, which is years before.
+      expect(Math.abs(area.scrollLeft)).toBeGreaterThan(far - 1000);
+      await card.settle(DONE);
+      // Where the finger caught them, between where they set off and where they were going.
+      expect([days(0), days(1), days(2), days(3)]).toContainEqual(inOrder());
       document.body.replaceChildren();
     }
   });

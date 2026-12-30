@@ -119,18 +119,17 @@ export class GridTrack {
     release: (speed, way) => {
       if (!this._area || this._step === 0) return null;
       const { at } = this;
-      const isUpright = this._isUpright();
       // A finger that went up or down scrolled the page, whatever the days did under it: they go back.
       // One that was joined by another, or taken away, turns no page whatever they did.
-      const day = isUpright
+      const day = this._isUpright()
         ? this._from
         : this._stroke.isVoid
           ? Math.round(at)
           : this._host.swiped(this._from, this._down, at, speed, way);
-      return { rest: () => placeOn(day, this._step), ms: swipeMs(day - at), across: isUpright };
+      return { rest: () => placeOn(day, this._step), ms: swipeMs(day - at) };
     },
     swept: () => this._swept(),
-    holds: () => this._isUpright(),
+    voided: () => this._isVoid(),
   });
 
   constructor(private readonly _host: GridTrackHost) {}
@@ -334,6 +333,8 @@ export class GridTrack {
     watchFingers(area, signal, (down) => {
       if (down) {
         this._scrolls = true;
+        // What kept the days from moving lets go first, so that they are read where it left them.
+        this._landing.unbrake();
         this._catch();
         this._from = this._goal;
         this._down = this.at;
@@ -409,6 +410,15 @@ export class GridTrack {
       }
     }
   };
+
+  /**
+   * Whether the finger that lifted went across the days, or moved them, and is no swipe all the same:
+   * another joined it, or the browser took it away.
+   */
+  private _isVoid(): boolean {
+    const { isVoid, far } = this._stroke;
+    return isVoid && (far >= SLOP || Math.abs(this.at - this._down) * this._step >= 1);
+  }
 
   /**
    * Whether the finger, on its own, went more up or down than across: that scrolls the page and is never

@@ -30,12 +30,6 @@ export const LANDING = {
   look: 64,
   /** How long a box is kept from moving on by itself, which takes a browser some frames to hear. */
   brake: 90,
-  /**
-   * How long a box kept from moving across goes without moving at all before it may again, and how long
-   * it is kept at most, as up or down it moves on.
-   */
-  still: 150,
-  held: 3000,
   /** How much later than asked for a timer comes on a page too busy to have said what was scrolled. */
   late: 32,
   /** How much of the way to the next one has to be behind it for a scroll that stands to go on there. */
@@ -118,21 +112,19 @@ export interface LandingHost {
    * @param way - Which way it went last
    * @returns Where it rests and how long it takes to get there, or null where it stays as it is
    */
-  release?(
-    speed: number,
-    way: Way,
-  ): { readonly rest: Rest; readonly ms: number; readonly across?: boolean } | null;
+  release?(speed: number, way: Way): { readonly rest: Rest; readonly ms: number } | null;
+  /**
+   * Whether what the finger did is no swipe at all, though it may have moved the box: another joined it, or
+   * the browser took it away. It rests then as the finger lifts, however fast it went or goes on to, and
+   * what moves it by itself after is ended.
+   */
+  voided?(): boolean;
   /**
    * How fast the finger itself went as it lifted, along the box, in pixels a millisecond: a box may not
    * have moved yet as a quick one lifts, as an iPhone scrolls after the finger has gone. Null where it
    * barely moved, as for a tap.
    */
   swept?(): number | null;
-  /**
-   * Whether the lift decides where it rests though the box has not moved yet: a finger that went another
-   * way than it, which the browser's own movement may still take it along with.
-   */
-  holds?(): boolean;
   /** Hears that it came to rest where it is, not brought anywhere. */
   stays?(): void;
 }
@@ -238,11 +230,11 @@ export class Landing {
     }
     const swept = isDown ? null : (this._host.swept?.() ?? null);
     // A move the box made is one whether its scroll was told of before the lift or is still to be.
-    const isMoved =
-      this._heard || this._owes || moved || (!isDown && this._host.holds?.() === true);
-    if (!isDown && this._host.release && (isMoved || swept !== null)) {
+    const isMoved = this._heard || this._owes || moved;
+    const isVoid = !isDown && this._host.voided?.() === true;
+    if (!isDown && this._host.release && (isMoved || swept !== null || isVoid)) {
       this._isTouched = false;
-      this._released(swept ?? 0);
+      this._released(swept ?? 0, isVoid);
       return;
     }
     this._isTouched = isDown;
@@ -271,12 +263,13 @@ export class Landing {
    * The last finger lifted from a box that decides where it rests then.
    *
    * @param swept - How fast the finger went, which counts where the box went slower
+   * @param isVoid - Whether what it did counts for nothing (`voided`)
    */
-  private _released(swept: number): void {
+  private _released(swept: number, isVoid = false): void {
     const last = this._seen[this._seen.length - 1];
     const went =
       last !== undefined && performance.now() - last.time < LANDING.look ? this._speed : 0;
-    const fastest = Math.abs(swept) > Math.abs(went) ? swept : went;
+    const fastest = isVoid ? 0 : Math.abs(swept) > Math.abs(went) ? swept : went;
     const moves = Math.abs(fastest) > this._momentum.least;
     const speed = moves ? fastest : 0;
     const way = (Math.sign(this._went) as Way) || (Math.sign(speed) as Way) || this._came;
@@ -286,8 +279,7 @@ export class Landing {
       return;
     }
     this.stop();
-    if (landing.across) this._brake(true);
-    else if (moves) this._brake();
+    if (moves || isVoid) this._brake();
     this._host.land(landing.rest, landing.ms, speed);
     this._stood = landing.rest();
   }
@@ -423,37 +415,30 @@ export class Landing {
   /**
    * Ends what still moves the box by itself, which a browser would go on adding to wherever it is put:
    * each lets go of a box that can't be scrolled.
-   *
-   * @param across - Only across, for as long as anything still moves it: what goes up or down goes on
    */
-  private _brake(across = false): void {
+  private _brake(): void {
     const box = this._host.box();
-    if (!box || box.style.overflow || box.style.overflowX) return;
+    if (!box || box.style.overflow) return;
     // An iPhone and an iPad may put a box that can't be scrolled back at its start: it stays where it was.
     const { scrollLeft: left, scrollTop: top } = box;
-    const axes = across ? 'overflowX' : 'overflow';
-    box.style[axes] = 'hidden';
+    box.style.overflow = 'hidden';
     if (box.scrollLeft !== left) box.scrollLeft = left;
     if (box.scrollTop !== top) box.scrollTop = top;
-    // A browser goes on with what it had across once it may again, so that waits until nothing moves.
-    let until = setTimeout(() => this._release?.(), LANDING.brake);
-    const most = across ? setTimeout(() => this._release?.(), LANDING.held) : undefined;
-    const moving = (): void => {
-      clearTimeout(until);
-      until = setTimeout(() => this._release?.(), LANDING.still);
-    };
-    if (across) box.addEventListener('scroll', moving, { passive: true });
+    const until = setTimeout(() => this._release?.(), LANDING.brake);
     this._release = () => {
       this._release = null;
       clearTimeout(until);
-      clearTimeout(most);
-      box.removeEventListener('scroll', moving);
       const [left, top] = [box.scrollLeft, box.scrollTop];
-      box.style.removeProperty(across ? 'overflow-x' : 'overflow');
+      box.style.removeProperty('overflow');
       // Nor does it put the box back anywhere as it may be scrolled again.
       if (box.scrollLeft !== left) box.scrollLeft = left;
       if (box.scrollTop !== top) box.scrollTop = top;
     };
+  }
+
+  /** Lets the box be scrolled again where it was kept from that, where it is. */
+  unbrake(): void {
+    this._release?.();
   }
 
   /**

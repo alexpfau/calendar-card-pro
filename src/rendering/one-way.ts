@@ -21,6 +21,8 @@ export class OneWay {
   private _from: readonly [left: number, top: number] | null = null;
   private _down = false;
   private _timer: ReturnType<typeof setTimeout> | undefined;
+  /** The way it was kept from, which is all it lets go of: whatever else keeps the box is not its own. */
+  private _held: 'overflow-x' | 'overflow-y' | null = null;
 
   constructor(private readonly _box: HTMLElement) {}
 
@@ -44,7 +46,8 @@ export class OneWay {
       Math.abs(scrollTop - this._from[1]),
     ];
     if (Math.max(across, down) < TOLD) return;
-    style.setProperty(across > down ? 'overflow-y' : 'overflow-x', 'hidden');
+    this._held = across > down ? 'overflow-y' : 'overflow-x';
+    style.setProperty(this._held, 'hidden');
     this._from = null;
   }
 
@@ -57,7 +60,7 @@ export class OneWay {
   free(): void {
     clearTimeout(this._timer);
     this._from = null;
-    this._box.style.removeProperty('overflow-x');
-    this._box.style.removeProperty('overflow-y');
+    if (this._held) this._box.style.removeProperty(this._held);
+    this._held = null;
   }
 }
