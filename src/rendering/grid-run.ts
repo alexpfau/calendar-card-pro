@@ -558,7 +558,7 @@ export class GridRun {
 
   /** The first day in view once the days are where they go. */
   private get _goal(): number {
-    return this._due ?? (this._track.glides ? this._track.goal : Math.round(this._track.at));
+    return this._due ?? this._track.lands;
   }
 
   /** Has the days go to one, at once where those on the way are drawn, and else once they are. */

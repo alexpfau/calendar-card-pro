@@ -88,6 +88,15 @@ export class GridTrack {
     return this._goal;
   }
 
+  /**
+   * The day they rest on, or will from where they are: where a hand has them, the one it would leave them
+   * on. What scrolls them besides counts for nothing, as they are put back (`keep`).
+   */
+  get lands(): number {
+    const rest = this._hand && !this._ends && this._step > 0 ? this._landing.restFromHere() : null;
+    return rest ? Math.round(rest() / this._step) : this._goal;
+  }
+
   /** Where they are, by the number of the first in view. */
   get at(): number {
     return this._step > 0 ? this._at / this._step : this._goal;
