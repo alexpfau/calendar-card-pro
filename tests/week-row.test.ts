@@ -95,9 +95,12 @@ describe('the week over an opened day', () => {
   it('is the week of the day turned to', async () => {
     const card = await cardWithDays({ view: 'month' });
     await card.pressDate(22);
+    const departing = on(card, '2026-03-22');
     await turn(card);
     expect(keys(card)[0]).toBe('2026-03-23');
     expect(open(card)).toEqual(['2026-03-23']);
+    expect(departing.isConnected).toBe(false);
+    expect(on(card, '2026-03-29')).not.toBe(departing);
   });
 
   it('starts with the card’s first weekday', async () => {

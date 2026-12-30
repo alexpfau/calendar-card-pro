@@ -2579,18 +2579,13 @@ describe('today’s tile in the wide month', () => {
       weight: '600',
     });
     // The narrow form draws the same fill behind the number, where it can scale on its own.
-    expect(rule(`${NARROW_DAY}::after`).background).toBe(wide.background);
+    expect(rule('.month-date > .day::after').background).toBe(wide.background);
     expect(rule('.month-date > .day.today-tile')['--calendar-card-selection-fill']).toBe(
       'var(--calendar-card-today-indicator-color)',
     );
     expect(selected['--calendar-card-today-indicator-ink']).toBe(
       wide['--calendar-card-today-indicator-ink'],
     );
-    expect(
-      rule('.month-narrow .month-day.month-selected .month-date > .day:not(.month-first)'),
-    ).toMatchObject({
-      'font-weight': wide['font-weight'],
-    });
   });
 
   it('rounds its corners as the narrow tile does, short of a pill, and leaves the list’s', () => {

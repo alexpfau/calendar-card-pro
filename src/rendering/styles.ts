@@ -3226,7 +3226,6 @@ const contentStyles = css`
      size. Proportional figures halve that. Measuring each number's ink on a canvas would
      close the last pixel, and was weighed against its cost and declined. The vertical half
      is the text-box rule below. */
-  .day.month-picked,
   .day.today-tile {
     display: flex;
     align-items: center;
@@ -3249,7 +3248,6 @@ const contentStyles = css`
   }
 
   @supports (corner-shape: squircle) {
-    .day.month-picked,
     .day.today-tile {
       border-radius: calc(0.456 * var(--calendar-card-text-em, 1em));
       corner-shape: squircle;
@@ -3264,7 +3262,6 @@ const contentStyles = css`
      anonymous, so here the tile is a block that centers its one line with align-content. A
      browser without text-box keeps the flex centering above. */
   @supports (text-box: trim-both cap alphabetic) {
-    .day.month-picked,
     .day.today-tile {
       display: block;
       text-align: center;

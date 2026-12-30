@@ -6,6 +6,7 @@
 
 import { type TemplateResult, html, nothing } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { renderDayMarks } from './day-marks';
@@ -185,7 +186,7 @@ export class WeekRowController {
       @keydown=${(ev: KeyboardEvent) => this._onKey(ev, start)}
       @focusout=${this._onFocusOut}
     >
-      ${days.map((date, at) => {
+      ${repeat(days, Paging.pageKey, (date, at) => {
         const key = Paging.pageKey(date);
         const { isToday, isPast } = Leaves.classifyDay(date.getTime());
         const weekend = FormatUtils.isWeekendDate(date, hass);

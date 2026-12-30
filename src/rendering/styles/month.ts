@@ -511,8 +511,7 @@ export const monthStyles: CSSResult = css`
      middle of the line, so it sits at the end like any date. Month marks today with the tile or
      not at all: under any other today_indicator, today's number is drawn as any other day's in
      both forms, as the other layouts draw it beside a dot. */
-  .month-date > .day.today-tile,
-  .month-date > .day.month-picked {
+  .month-date > .day.today-tile {
     margin: 0;
   }
 
@@ -543,8 +542,7 @@ export const monthStyles: CSSResult = css`
     --calendar-card-today-indicator-ink: ${todayTileInk};
   }
 
-  .month-container:not(.month-narrow) .month-date > .day.today-tile,
-  .month-date > .day.month-picked {
+  .month-container:not(.month-narrow) .month-date > .day.today-tile {
     flex: none;
     width: max(1.5em, calc(1.45 * var(--calendar-card-text-em, 1em)));
     height: max(1.5em, calc(1.2 * var(--calendar-card-text-em, 1em)));
@@ -553,8 +551,7 @@ export const monthStyles: CSSResult = css`
   }
 
   @supports (corner-shape: squircle) {
-    .month-container:not(.month-narrow) .month-date > .day.today-tile,
-    .month-date > .day.month-picked {
+    .month-container:not(.month-narrow) .month-date > .day.today-tile {
       border-radius: 0.6em;
     }
   }
@@ -1200,26 +1197,16 @@ export const monthStyles: CSSResult = css`
     color: ${selectedDayInk};
   }
 
-  .month-narrow .month-day.month-selected .month-date > .day:not(.month-first),
-  .month-day[aria-selected='true'] + .month-date > .day:not(.today-tile),
-  .week-day[aria-pressed='true'] > .day {
-    font-weight: 600;
-  }
-
-  .month-day[aria-selected='true'] + .month-date > .day:not(.today-tile) {
-    background: ${selectedDayFill};
-  }
-
   /* Keep the fill on both cells so a fast reversal resumes from its current size. The
      digits and today's resting wash stay on the date itself, outside the transform. */
-  .month-narrow .month-date > .day,
+  .month-date > .day,
   .week-day > .day {
     position: relative;
     isolation: isolate;
     --calendar-card-selection-fill: ${selectedDayFill};
   }
 
-  .month-narrow .month-date > .day::after,
+  .month-date > .day::after,
   .week-day > .day::after {
     content: '';
     position: absolute;
@@ -1232,25 +1219,68 @@ export const monthStyles: CSSResult = css`
   }
 
   @supports (corner-shape: squircle) {
-    .month-narrow .month-date > .day::after,
+    .month-date > .day::after,
     .week-day > .day::after {
       corner-shape: inherit;
     }
   }
 
+  .month-day + .month-date > .day:not(.today-tile)::after {
+    inset-inline: auto -0.3em;
+    width: max(100% + 0.6em, 1.5em, calc(1.45 * var(--calendar-card-text-em, 1em)));
+    height: max(1.5em, calc(1.2 * var(--calendar-card-text-em, 1em)));
+    margin-block: auto;
+    border-radius: 0.51em;
+  }
+
+  @supports (corner-shape: squircle) {
+    .month-day + .month-date > .day:not(.today-tile)::after {
+      border-radius: 0.6em;
+      corner-shape: squircle;
+    }
+  }
+
   .month-narrow .month-day.month-selected .month-date > .day::after,
+  .month-day[aria-selected='true'] + .month-date > .day:not(.today-tile)::after,
   .week-day[aria-pressed='true'] > .day::after {
     transform: scale(1);
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .month-narrow .month-date > .day::after,
+    .month-date > .day::after,
     .week-day > .day::after {
       transition: transform 140ms cubic-bezier(0.2, 0.7, 0.3, 1);
     }
   }
 
+  /* The outline follows the ink, not the fill. It disappears into the matching surface
+     at rest and keeps the digits legible over the other surface at any size or direction. */
+  @media (prefers-reduced-motion: no-preference) {
+    .month-narrow .month-date > .day,
+    .month-day + .month-date > .day:not(.today-tile),
+    .week-day > .day {
+      --calendar-card-selection-outline: ${selectedDayInk};
+      text-shadow:
+        1px 0 var(--calendar-card-selection-outline),
+        -1px 0 var(--calendar-card-selection-outline),
+        0 1px var(--calendar-card-selection-outline),
+        0 -1px var(--calendar-card-selection-outline);
+    }
+
+    .month-narrow .month-day.month-selected .month-date > .day,
+    .month-day[aria-selected='true'] + .month-date > .day:not(.today-tile),
+    .week-day[aria-pressed='true'] > .day {
+      --calendar-card-selection-outline: var(--calendar-card-selection-fill);
+    }
+  }
+
   @media (forced-colors: active) {
+    .month-narrow .month-date > .day,
+    .month-day + .month-date > .day:not(.today-tile),
+    .week-day > .day {
+      text-shadow: none;
+    }
+
     .month-day[aria-selected='true'] + .month-date > .day:not(.today-tile) {
       forced-color-adjust: none;
       background: Highlight;
@@ -1394,7 +1424,7 @@ export const monthStyles: CSSResult = css`
   /* Forced colors take every fill away, and the small weeks are little else: a capsule keeps its
      calendars' colors, the day selected takes the system's own pair and today a frame. */
   @media (forced-colors: active) {
-    .month-narrow .month-date > .day::after,
+    .month-date > .day::after,
     .week-day > .day::after {
       display: none;
     }

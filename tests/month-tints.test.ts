@@ -342,12 +342,11 @@ describe('the stylesheet', () => {
           (s) =>
             s.includes('.month-selected') ||
             s.includes(".month-day[aria-selected='true']") ||
-            (s.includes('.month-narrow') && s.endsWith('.day::after')),
+            s === '.month-date > .day::after',
         ),
     );
     expect(marks.flatMap((d) => d.selectors)).toEqual([
-      ".month-day[aria-selected='true'] + .month-date > .day:not(.today-tile)",
-      '.month-narrow .month-date > .day::after',
+      '.month-date > .day::after',
       '.week-day > .day::after',
     ]);
     const forced = all.filter(
@@ -365,24 +364,15 @@ describe('the stylesheet', () => {
     expect(rule('.month-day:focus-visible')).toMatchObject({ 'outline-offset': '-2px' });
   });
 
-  it('uses the same box and corners for the picked day and Today in Wide Month', () => {
+  it('rounds the out-of-flow Wide Month selection like Today', () => {
     const all = declarations(cardStyles.cssText);
     const shape = (selector: string) =>
       all
-        .filter(
-          (d) =>
-            d.selectors.includes(selector) &&
-            ['width', 'height', 'border-radius', 'corner-shape', 'text-box'].includes(d.property),
-        )
+        .filter((d) => d.selectors.includes(selector) && d.property === 'border-radius')
         .map(({ at, property, value }) => [at, property, value]);
-    const today = [
-      ...shape('.day.today-tile'),
-      ...shape('.month-container:not(.month-narrow) .month-date > .day.today-tile'),
-    ];
-    expect(today.map(([, property]) => property)).toContain('corner-shape');
-    expect([...shape('.day.month-picked'), ...shape('.month-date > .day.month-picked')]).toEqual(
-      today,
-    );
+    const today = shape('.month-container:not(.month-narrow) .month-date > .day.today-tile');
+    expect(today).toHaveLength(2);
+    expect(shape('.month-day + .month-date > .day:not(.today-tile)::after')).toEqual(today);
   });
 
   it('washes a pressed day over its tint, as a layer of its own', () => {
