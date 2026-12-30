@@ -93,43 +93,58 @@ async function sweep(card: Mounted, by: number, frames: number): Promise<void> {
   at('touchend', 300 - by);
 }
 
+/** What a finger does in `stroke`: how far it goes down and across, and how far the days go along a frame. */
+interface Stroke {
+  readonly down: number;
+  readonly across: number;
+  readonly drift: number;
+  /** Where it lifts, down and across, where that is not where it last went. */
+  readonly lifts?: readonly [number, number];
+  /** Whether the days go along only once it lifted, as the browser's own movement of them may. */
+  readonly isLate?: boolean;
+}
+
 /**
  * A finger goes so far down and across, while the area, which scrolls both ways as an iPad's does, takes
- * the days along by so many pixels a frame; it lifts while they still move, and the browser carries that on.
+ * the days along by so many pixels a frame; it lifts while they still move, and the browser carries that on
+ * for as long as it may move them across.
  */
-async function stroke(card: Mounted, down: number, across: number, drift: number): Promise<void> {
+async function stroke(card: Mounted, how: Stroke): Promise<void> {
+  const { down, across, drift, lifts = [down, across], isLate = false } = how;
   const area = card.area();
   const frames = 6;
-  const at = (type: string, part: number) =>
+  const at = (type: string, y: number, x: number) =>
     area.dispatchEvent(
       Object.assign(new Event(type, { bubbles: true }), {
         touches: type === 'touchend' ? [] : [{ identifier: 1 }],
-        changedTouches: [
-          {
-            identifier: 1,
-            target: area,
-            clientX: 200 + across * part,
-            clientY: 100 + down * part,
-          },
-        ],
+        changedTouches: [{ identifier: 1, target: area, clientX: 200 + x, clientY: 100 + y }],
       }),
     );
-  at('touchstart', 0);
+  at('touchstart', 0, 0);
   for (let frame = 1; frame <= frames; frame += 1) {
-    area.scrollLeft += drift;
+    if (!isLate) area.scrollLeft += drift;
     await card.settle(FRAME);
-    at('touchmove', frame / frames);
+    at('touchmove', (down * frame) / frames, (across * frame) / frames);
   }
-  at('touchend', 1);
+  at('touchend', ...lifts);
   let speed = drift / FRAME;
   for (let after = FRAME; after <= 2000; after += FRAME) {
-    if (area.style.overflow === 'hidden') speed = 0;
+    if (area.style.overflow === 'hidden' || area.style.overflowX === 'hidden') speed = 0;
     area.scrollLeft += speed * FRAME;
     speed *= 0.998 ** FRAME;
     await card.settle(FRAME);
   }
   await card.settle(DONE);
 }
+
+/** A finger comes down, moves or lifts where it is, with so many on the page after it. */
+const contact = (area: HTMLElement, type: string, id: number, x: number, touches: number) =>
+  area.dispatchEvent(
+    Object.assign(new Event(type, { bubbles: true }), {
+      touches: Array.from({ length: touches }, (_, at) => ({ identifier: at + 1 })),
+      changedTouches: [{ identifier: id, target: area, clientX: x, clientY: 300 }],
+    }),
+  );
 
 /** At most this long after the lift, with a frame to set off in and a frame to hear it ended. */
 const SOON = LANDING.most + 3 * FRAME;
@@ -200,12 +215,67 @@ describe('a finger that went up or down', () => {
       const on = isRtl ? -1 : 1;
       expect(inOrder()).toEqual(days(0));
       // More down than across, as a slanted scroll of the hours is.
-      await stroke(card, 180, -60 * on, 12 * on);
+      await stroke(card, { down: 180, across: -60 * on, drift: 12 * on });
       expect(inOrder()).toEqual(days(0));
       // The same with more across than down is a swipe.
-      await stroke(card, 60, -180 * on, 12 * on);
+      await stroke(card, { down: 60, across: -180 * on, drift: 12 * on });
       expect(inOrder()).not.toEqual(days(0));
       expect(inOrder()[0]).not.toBe(name(-1));
+      document.body.replaceChildren();
+    }
+  });
+
+  it('is told by where it lifted, though no move said it went there', async () => {
+    const card = await slid();
+    // Across as far as any move said, then down much farther as it lifted.
+    await stroke(card, { down: 10, across: -40, drift: 12, lifts: [200, -40] });
+    expect(seen(card)).toEqual(days(0));
+  });
+
+  it('leaves the days where they were, though they go along only once it lifted', async () => {
+    const card = await slid();
+    await stroke(card, { down: 180, across: -30, drift: 12, isLate: true });
+    expect(seen(card)).toEqual(days(0));
+    // What went up or down was never kept from it.
+    expect(card.area().style.overflow).toBe('');
+  });
+});
+
+describe('a finger another joined, or that was taken away', () => {
+  it('turns no page, though it moved the days quickly', async () => {
+    for (const isTaken of [false, true]) {
+      const card = await slid();
+      const area = card.area();
+      contact(area, 'touchstart', 1, 300, 1);
+      if (!isTaken) contact(area, 'touchstart', 2, 100, 2);
+      for (const by of [20, 20]) {
+        area.scrollLeft += by;
+        await card.settle(FRAME);
+      }
+      if (isTaken) contact(area, 'touchcancel', 1, 300, 0);
+      else {
+        contact(area, 'touchend', 1, 300, 1);
+        contact(area, 'touchend', 2, 100, 0);
+      }
+      await card.settle(DONE);
+      expect(seen(card)).toEqual(days(0));
+      document.body.replaceChildren();
+    }
+  });
+});
+
+describe('a finger that stood before it went on', () => {
+  it('turns a page for a quick flick, whether the days are heard to move before it lifts or after', async () => {
+    for (const isHeardLate of [false, true]) {
+      const card = await slid();
+      const area = card.area();
+      touch(area, 'touchstart');
+      await card.settle(200);
+      area.scrollLeft += 40;
+      if (!isHeardLate) await card.settle(FRAME);
+      touch(area, 'touchend');
+      await card.settle(DONE);
+      expect(seen(card)).toEqual(days(3));
       document.body.replaceChildren();
     }
   });

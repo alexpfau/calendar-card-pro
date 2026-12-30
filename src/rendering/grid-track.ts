@@ -119,13 +119,18 @@ export class GridTrack {
     release: (speed, way) => {
       if (!this._area || this._step === 0) return null;
       const { at } = this;
+      const isUpright = this._isUpright();
       // A finger that went up or down scrolled the page, whatever the days did under it: they go back.
-      const day = this._isUpright()
+      // One that was joined by another, or taken away, turns no page whatever they did.
+      const day = isUpright
         ? this._from
-        : this._host.swiped(this._from, this._down, at, speed, way);
-      return { rest: () => placeOn(day, this._step), ms: swipeMs(day - at) };
+        : this._stroke.isVoid
+          ? Math.round(at)
+          : this._host.swiped(this._from, this._down, at, speed, way);
+      return { rest: () => placeOn(day, this._step), ms: swipeMs(day - at), across: isUpright };
     },
     swept: () => this._swept(),
+    holds: () => this._isUpright(),
   });
 
   constructor(private readonly _host: GridTrackHost) {}
@@ -372,9 +377,12 @@ export class GridTrack {
     const touch = Array.from(ev.changedTouches).find(
       ({ identifier }) => identifier === this._stroke.id,
     );
-    if (!touch || this._stroke.isVoid) return;
+    if (touch && !this._stroke.isVoid) this._follow(touch);
+  };
+
+  /** Where the finger is now, which a lift says as a move does. */
+  private _follow({ clientX: x, clientY: y }: Touch): void {
     const time = performance.now();
-    const { clientX: x, clientY: y } = touch;
     this._stroke.far = Math.max(this._stroke.far, Math.abs(x - this._stroke.x));
     [this._stroke.lastX, this._stroke.lastY] = [x, y];
     // A finger that stood a while set off no sooner than a frame before it is heard to move again.
@@ -386,13 +394,19 @@ export class GridTrack {
     while (this._strokes.length > 2 && time - this._strokes[1].time > LANDING.look) {
       this._strokes.shift();
     }
-  };
+  }
 
   /** A finger lifted, or was taken from the page, which a lift is not. */
   private readonly _strokeEnds = (ev: TouchEvent): void => {
-    for (const { identifier } of Array.from(ev.changedTouches)) {
-      this._contacts.delete(identifier);
-      if (identifier === this._stroke.id && ev.type === 'touchcancel') this._stroke.isVoid = true;
+    for (const touch of Array.from(ev.changedTouches)) {
+      this._contacts.delete(touch.identifier);
+      if (touch.identifier !== this._stroke.id) continue;
+      if (ev.type === 'touchcancel') this._stroke.isVoid = true;
+      else if (this._stroke.isVoid) continue;
+      // Where it lifted is where it last went, unless it went on since, which no move said.
+      else if (touch.clientX !== this._stroke.lastX || touch.clientY !== this._stroke.lastY) {
+        this._follow(touch);
+      }
     }
   };
 
