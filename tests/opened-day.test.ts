@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { type DayEvents, cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
+import * as EventUtils from '../src/utils/events';
 import * as GridModel from '../src/utils/grid';
 
 vi.mock('../src/utils/logger', () => ({
@@ -25,6 +26,8 @@ beforeEach(startDays);
 afterEach(stopDays);
 
 const OPENS = { day_tap_action: { action: 'open-day' } };
+const ANNA = 'calendar.anna';
+const BEN = 'calendar.ben';
 
 describe('a press on a day', () => {
   it.each([
@@ -756,6 +759,71 @@ describe('paging an opened day', () => {
     for (const go of waiting) go();
     await card.settle();
     expect(drawn()).toEqual(['2026-09-14', 'Monday, September 14', null, 2, false]);
+  });
+
+  it('keeps a far day opened from Year waiting until every calendar has answered', async () => {
+    const card = await cardWithDays({ view: 'year', ...OPENS, entities: [ANNA, BEN] });
+    const held: Array<[string, () => void]> = [];
+    const at = (hour: number) => new Date(2026, 8, 14, hour).toISOString();
+    card.element.hass.callApi = async (_method: string, path: string) => {
+      const id = path.includes(BEN) ? BEN : ANNA;
+      await new Promise<void>((resolve) => held.push([id, resolve]));
+      // Anna's call first; then Ben's trips, which add a row over the hours.
+      return id === ANNA
+        ? [{ uid: 'a', summary: 'Call', start: { dateTime: at(10) }, end: { dateTime: at(11) } }]
+        : [1, 2, 3].map((n) => ({
+            uid: `b${n}`,
+            summary: `Trip ${n}`,
+            start: { date: '2026-09-14' },
+            end: { date: '2026-09-15' },
+          }));
+    };
+    const answer = async (id: string) => {
+      for (const [, go] of held.filter(([each]) => each === id)) go();
+      await card.settle();
+    };
+    const waits = () => [
+      card.root.querySelector('.day-loads') !== null,
+      card.root.querySelectorAll('.grid-day-body').length,
+    ];
+    card.element._day.openDay(new Date(2026, 8, 14));
+    await card.settle();
+    expect(waits()).toEqual([true, 0]);
+    await answer(ANNA);
+    expect(card.element._pagePartial).toBe(true);
+    expect(waits()).toEqual([true, 0]);
+    await answer(BEN);
+    expect(waits()).toEqual([false, 1]);
+  });
+
+  it('gives up waiting on a far day whose load failed', async () => {
+    const card = await cardWithDays({ view: 'year', ...OPENS });
+    const fails = vi.spyOn(EventUtils, 'fetchEventData').mockRejectedValue(new Error('down'));
+    onTestFinished(() => fails.mockRestore());
+    card.element._day.openDay(new Date(2026, 8, 14));
+    await card.settle();
+    expect(card.element.isLoading).toBe(false);
+    expect(card.element._day.dayLoads).toBe(false);
+    expect(card.root.querySelector('.day-loads')).toBeNull();
+  });
+
+  it('holds the least a day needs while a far one loads, on a card that grows', async () => {
+    const card = await cardWithDays({ view: 'year', ...OPENS });
+    const own = (name: 'offsetHeight' | 'clientHeight', of: (element: Element) => number) =>
+      vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: Element) {
+        return of(this);
+      });
+    own('offsetHeight', (element) => (element.localName === 'ha-card' ? 200 : 0));
+    own('clientHeight', (element) => (element.classList.contains('content-container') ? 150 : 0));
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    card.element.hass.callApi = () => new Promise(() => {});
+    card.element._day.openDay(new Date(2026, 8, 14));
+    await card.settle();
+    expect(card.root.querySelector('.day-loads')).not.toBeNull();
+    // The card around the days, and four hours of 48 px.
+    expect(card.element._day._held).toBe(200 - 150 + 4 * 48);
   });
 
   it('goes home by the home button and stays open', async () => {

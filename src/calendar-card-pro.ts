@@ -695,6 +695,9 @@ class CalendarCardPro extends LitElement {
   /** Whether the page shown lacks a calendar still to answer. */
   private _pagePartial = false;
 
+  /** The page whose last load failed, until one of its loads draws: undefined for none. */
+  private _pageFailed: string | null | undefined = undefined;
+
   /** Whether the page shown is drawn with what another view holds of it, its own events still on their way (`_drawAhead`). */
   private _pageAhead = false;
 
@@ -2824,6 +2827,7 @@ class CalendarCardPro extends LitElement {
       fillsPanel: () => this.layout === 'panel' && fillsPanel(this.config, this.effectiveView),
       hasMonthsHeight: () => this._ownHeight.isMonths,
       pagePartial: () => this._pagePartial,
+      pageFailed: () => this._pageFailed === this._pages.pageRequested,
       adoptPage: (day, asked?: boolean) => {
         const adopted = this._pages.adoptPage(day, asked);
         if (adopted && this.effectiveView === 'list') this._reading.follow();
@@ -12505,6 +12509,7 @@ class CalendarCardPro extends LitElement {
       Logger.error('Failed to update events:', error);
       this._failureCountHint += 1;
       this._setFailures(EventUtils.calendarEntityIds(config.entities));
+      this._pageFailed = page;
       this._pagePartial = false;
       this._pageAhead = false;
       this.isLoading = false;
@@ -12541,6 +12546,7 @@ class CalendarCardPro extends LitElement {
 
     this.events = [...(result.events ?? [])];
     this._pagePartial = false;
+    this._pageFailed = undefined;
     this._pageAhead = false;
     this._eventsInstanceId = instanceId;
     this._pages.pageShown = page;
@@ -12729,6 +12735,7 @@ class CalendarCardPro extends LitElement {
     if (page !== this._pages.pageShown) this._pageAhead = false;
     this.events = [...partial.events];
     this._pagePartial = true;
+    this._pageFailed = undefined;
     this._drawnRaw = partial.raw ?? [];
     this._drawnLoadedAt = partial.lastSuccess ?? {};
     this._eventsInstanceId = instanceId;

@@ -104,6 +104,10 @@ export interface OpenedDayHost extends OwedStepHost {
   hass(): Types.Hass | undefined;
   haString(key: string): string | undefined;
   holdsSectionsSlot(): boolean;
+  /** Whether the events drawn are those of the calendars that have answered so far. */
+  pagePartial(): boolean;
+  /** Whether the last load of the page asked for failed. */
+  pageFailed(): boolean;
   isBeingEdited(): boolean;
   isConnected(): boolean;
   isInitialLoad(): boolean;
@@ -301,13 +305,20 @@ export class OpenedDayController {
    */
   get dayLoads(): boolean {
     const day = this.dayDrawn;
-    if (!day || !this._pages.pageLoads) return false;
+    if (!day || this._host.pageFailed()) return false;
+    // Once waiting, until every calendar has answered: one that answers late can add a row over the
+    // hours or change the hours drawn.
+    if (this._waits === +day && (this._pages.pageLoads || this._host.pagePartial())) return true;
+    if (!this._pages.pageLoads) return false;
     const held = this._pages.loadedDays();
     return !held || !Paging.rangeContains(held, day);
   }
 
-  /** Whether the last draw held the day's loading words in place of its hours (`dayLoads`). */
-  private _loadsDrawn = false;
+  /** The day the last draw held loading words for (`dayLoads`), or null. */
+  private _waits: number | null = null;
+
+  /** How far the rows over the hours reached, as the day was last drawn (`_growToLeast`). */
+  private _overHours = 0;
 
   /** Whether the card's height is set from outside: by a dashboard's slot or a `card_height`. */
   get heightIsSet(): boolean {
@@ -1161,8 +1172,10 @@ export class OpenedDayController {
     // The hours come once, at their reading place, and fade in there: nothing about them moves.
     const loads = this.dayLoads;
     const hours = this._area?.firstElementChild;
-    if (this._loadsDrawn && !loads && this.dayIsOpen && hours instanceof HTMLElement) arrive(hours);
-    this._loadsDrawn = loads;
+    if (this._waits !== null && !loads && this.dayIsOpen && hours instanceof HTMLElement) {
+      arrive(hours);
+    }
+    this._waits = loads ? +this.dayDrawn! : null;
     this._settleFocus();
     this._step.stepDrawn();
   }
@@ -1208,11 +1221,18 @@ export class OpenedDayController {
     const area = this._area;
     const body = area?.querySelector<HTMLElement>('.grid-day-body');
     const grid = body?.parentElement;
-    if (this._held === null || !card || !area || !body || !grid || area.clientHeight <= 0) return;
+    if (this._held === null || !card || !area || area.clientHeight <= 0) return;
+    // While its events load there are no hours yet, and the least is held for them all the same, with
+    // the rows over them as the day last had them.
+    if (grid && body) {
+      this._overHours = Math.max(
+        0,
+        body.getBoundingClientRect().top - grid.getBoundingClientRect().top,
+      );
+    } else if (!this.dayLoads) return;
     const hour = ViewConfig.hourHeightPx(this.dayConfig ?? this._host.config());
-    const head = body.getBoundingClientRect().top - grid.getBoundingClientRect().top;
     const least = Math.ceil(
-      card.offsetHeight - area.clientHeight + Math.max(0, head) + LEAST_HOURS * hour,
+      card.offsetHeight - area.clientHeight + this._overHours + LEAST_HOURS * hour,
     );
     if (least <= this._held) return;
     this._held = least;
