@@ -432,6 +432,20 @@ export function profilesOf(config: Raw): ReadonlyArray<Types.Profile> {
 }
 
 /**
+ * Whether two working forms hold the same profiles, their calendars and lists included, as the
+ * YAML writes them.
+ *
+ * @param a - A working form
+ * @param b - Another
+ * @returns True where the profiles are written alike
+ */
+export function sameProfiles(a: Raw, b: Raw): boolean {
+  return (
+    JSON.stringify(toNested(a).profiles ?? null) === JSON.stringify(toNested(b).profiles ?? null)
+  );
+}
+
+/**
  * One profile, by id.
  *
  * @param config - The working form
@@ -587,11 +601,18 @@ export function nameOf(
     const own = entity && hass?.states?.[entity]?.attributes?.friendly_name;
     return typeof own === 'string' && own.trim() !== '' ? own.trim() : undefined;
   };
+  // Its own entries first, as the card reads them (`config/profiles.ts` › `profileNameOn`): two
+  // profiles holding one calendar may each name it.
   const written = (entity: string) => {
     for (const key of ['entities', 'todo_lists'] as const) {
-      const items = Array.isArray(config[key]) ? (config[key] as unknown[]) : [];
-      for (const item of items) {
-        if (isBlock(item) && entityOf(item) === entity && text(item.name)) return text(item.name);
+      const items = (Array.isArray(config[key]) ? (config[key] as unknown[]) : []).filter(
+        (item): item is Block => isBlock(item) && entityOf(item) === entity,
+      );
+      for (const item of [
+        ...items.filter((each) => ownerOf(each) === profile.id),
+        ...items.filter((each) => ownerOf(each) !== profile.id),
+      ]) {
+        if (text(item.name)) return text(item.name);
       }
     }
     return undefined;
@@ -810,12 +831,40 @@ export function removeProfile(tree: Tree, id: string): Tree {
   return {
     config: {
       ...tree.config,
-      profiles: heads(tree.config).filter((head) => head.id !== id),
+      profiles: lanesWithout(heads(tree.config), id),
       entities: kept.map((at) => entities[at]),
       todo_lists: listsOf(tree.config).filter((item) => ownerOf(item) !== id),
     },
     keys: kept.map((at) => tree.keys[at]),
   };
+}
+
+/**
+ * The profiles left once one goes, every `lane` that named it retargeted, so none is left naming
+ * an id no profile has, which the card would read as a lane named by that text. Where the profile
+ * shared another's lane, or one named by text, those sharing its lane share that one; where it had
+ * a lane of its own, the first of them takes the lane over and the others share theirs.
+ *
+ * @param all - The profiles' heads
+ * @param id - The profile that goes
+ * @returns The heads left
+ */
+function lanesWithout(all: ReadonlyArray<Block>, id: string): Block[] {
+  const gone = all.find((head) => head.id === id);
+  const left = all.filter((head) => head !== gone);
+  const sharers = left.filter((head) => head.lane === id);
+  if (gone === undefined || sharers.length === 0) return left;
+  const onward = typeof gone.lane === 'string' && gone.lane !== 'others' ? gone.lane : undefined;
+  const heir = onward === undefined ? sharers[0] : undefined;
+  return left.map((head) => {
+    if (head.lane !== id) return head;
+    if (head === heir) {
+      const own = { ...head };
+      delete own.lane;
+      return own;
+    }
+    return { ...head, lane: onward ?? heir!.id };
+  });
 }
 
 /**

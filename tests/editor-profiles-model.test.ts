@@ -317,3 +317,46 @@ describe('the swatch a new profile’s Automatic picks', () => {
     );
   });
 });
+
+describe('naming and removing profiles (backlog item 1068)', () => {
+  const lanes = (profiles: unknown[]) => {
+    const working = Profiles.toWorking({ config_version: 7, profiles });
+    const tree = Profiles.removeProfile({ config: working, keys: [] }, 'demo_leo');
+    return (tree.config.profiles as Array<Record<string, unknown>>).map(
+      ({ id, lane }) => `${String(id)}:${lane === undefined ? '-' : String(lane)}`,
+    );
+  };
+
+  it('hands a removed profile’s own lane to the first profile sharing it, and the rest to that one', () => {
+    expect(
+      lanes([
+        { id: 'demo_leo', calendars: ['calendar.leo'] },
+        { id: 'ben', name: 'Ben', lane: 'demo_leo' },
+        { id: 'cara', name: 'Cara', lane: 'demo_leo' },
+        { id: 'dan', name: 'Dan', lane: 'ben' },
+      ]),
+    ).toEqual(['ben:-', 'cara:ben', 'dan:ben']);
+  });
+
+  it('points those sharing a removed profile’s lane at the lane it shared', () => {
+    expect(
+      lanes([
+        { id: 'anna', name: 'Anna' },
+        { id: 'demo_leo', calendars: ['calendar.leo'], lane: 'anna' },
+        { id: 'ben', name: 'Ben', lane: 'demo_leo' },
+      ]),
+    ).toEqual(['anna:-', 'ben:anna']);
+  });
+
+  it('names a profile from its own entry of a calendar before another profile’s', () => {
+    const working = Profiles.toWorking({
+      config_version: 7,
+      profiles: [
+        { id: 'one', calendars: [{ entity: 'calendar.shared', name: 'First' }] },
+        { id: 'two', calendars: [{ entity: 'calendar.shared', name: 'Second' }] },
+      ],
+    });
+    const names = Profiles.profilesOf(working).map((profile) => Profiles.nameOf(profile, working));
+    expect(names).toEqual(['First', 'Second']);
+  });
+});

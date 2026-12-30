@@ -1632,7 +1632,7 @@ function profileSettingRows(profile: Types.Profile, index: number, ctx: SearchCt
       yamlPath: `profiles[${index}].${setting.key}`,
       crumbs: [name],
       // Its value where it is words, as a field's row names it; whether it is set, always.
-      value: typeof head[setting.key] === 'string' ? (head[setting.key] as string) : undefined,
+      value: wordsOfSetting(setting.key, head[setting.key], config, ctx),
       words: head[setting.key] === undefined ? ctx.t('search.not_set') : ctx.t('state.set'),
       status: held?.status ?? { kind: 'live' as const },
       ...(held === undefined ? {} : { tag: held.tag, needs: held.needs }),
@@ -1653,6 +1653,27 @@ function profileSettingRows(profile: Types.Profile, index: number, ctx: SearchCt
       ]),
     };
   });
+}
+
+/**
+ * A profile's setting in words, where it is words: a `lane` naming another profile is that
+ * profile's name, never its id (backlog item 1068).
+ *
+ * @param key - The setting
+ * @param value - Its value as written
+ * @param config - The working form
+ * @param ctx - The index's context
+ * @returns The words, or undefined for a value that is not words
+ */
+function wordsOfSetting(
+  key: string,
+  value: unknown,
+  config: Readonly<Record<string, unknown>>,
+  ctx: SearchCtx,
+): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const shared = key === 'lane' ? Profiles.profileOf(config, value) : undefined;
+  return shared === undefined ? value : Profiles.nameOf(shared, config, ctx.hass);
 }
 
 /**

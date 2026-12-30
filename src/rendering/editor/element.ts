@@ -2304,6 +2304,17 @@ export class CalendarCardProEditor extends LitElement {
       this._ruleKeys = new Map([...this._ruleKeys].filter(([entry]) => entries.has(entry)));
       const rows = [...this._openRules].filter((id) => entries.has(Number(id.split(':')[0])));
       if (rows.length !== this._openRules.size) this._openRules = new Set(rows);
+
+      // A Move's notices and the names it took belong to the profiles it moved from, and a change
+      // from outside says nothing of which profile is which, as it says nothing of an entry: where
+      // it changed the profiles at all, they go, so another card's `demo_leo` is never "Leo".
+      if (
+        this._config === undefined ||
+        !Profiles.sameProfiles(this._config as unknown as Record<string, unknown>, rawConfig)
+      ) {
+        this._lostNames.clear();
+        if (this._moveEmptied.length > 0) this._moveEmptied = [];
+      }
     }
 
     // A to-do list names itself, as a calendar entry need not: each list keeps its key wherever
