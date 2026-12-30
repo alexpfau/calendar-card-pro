@@ -2849,11 +2849,16 @@ describe('a to-do’s row in the sidebar and the To-dos view', () => {
       ['.todo-view-surface', view],
     ] as const) {
       expect(rows.length).toBeGreaterThan(0);
-      const gapTarget = rulesIn().find(
-        (rule) =>
-          rule.selector === `${surface} .todo-row > .todo-body:not(.todo-body-whole)::after`,
+      const gapSelector =
+        surface === '.todo-sb'
+          ? `${surface} .todo-row > .todo-body:not(.todo-body-whole)::after`
+          : `${surface} .todo-row > label.todo-check + .todo-body .todo-title`;
+      const gapTarget = rulesIn().find((rule) => rule.selector === gapSelector);
+      expect(gapTarget?.body).toContain(
+        surface === '.todo-sb'
+          ? 'inline-size: var(--todo-ring-clearance)'
+          : 'margin-inline-start: var(--todo-ring-clearance)',
       );
-      expect(gapTarget?.body).toContain('inline-size: var(--todo-ring-clearance)');
       for (const row of rows) {
         const check = row.querySelector('.todo-check')!;
         if (row.matches('.todo-add-row')) {
@@ -2861,7 +2866,9 @@ describe('a to-do’s row in the sidebar and the To-dos view', () => {
         } else {
           expect(row.querySelector('.todo-body')).not.toBeNull();
           expect(winning(check, 'padding-inline-end')).toBeUndefined();
-          expect(winning(check, 'margin-inline-end')).toBe('var(--todo-ring-clearance)');
+          expect(winning(check, 'margin-inline-end')).toBe(
+            surface === '.todo-sb' ? 'var(--todo-ring-clearance)' : undefined,
+          );
         }
       }
     }

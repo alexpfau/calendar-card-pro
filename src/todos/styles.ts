@@ -1588,18 +1588,16 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     /* Keep the check box and the row's baseline intact. The margin is outside the check target,
        and the details button's hit area extends back over it from the original split. */
     .todo-cell .todo-row .todo-check,
-    .todo-view-surface .todo-row .todo-check,
+    .todo-view-surface .todo-body-whole > .todo-check,
     .todo-sb .todo-row .todo-check {
       margin-inline-end: var(--todo-ring-clearance);
     }
 
-    .todo-view-surface .todo-add-row > span.todo-check,
     .todo-sb .todo-add-row > span.todo-check {
       margin-inline-end: 0;
     }
 
     .todo-cell .todo-row > .todo-body:not(.todo-body-whole)::after,
-    .todo-view-surface .todo-row > .todo-body:not(.todo-body-whole)::after,
     .todo-sb .todo-row > .todo-body:not(.todo-body-whole)::after {
       content: '';
       position: absolute;
@@ -1607,6 +1605,18 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       inset-inline-start: calc(var(--todo-check-slot) + var(--todo-check-inset, 0px));
       font-size: var(--todo-check-font, var(--calendar-card-font-size-event, inherit));
       inline-size: var(--todo-ring-clearance);
+    }
+
+    /* Chromium does not hit-test the masked details button outside its box. Give the title
+       the clearance inside the button, in the title's font and on the row's check side. */
+    .todo-view-surface .todo-row > label.todo-check + .todo-body .todo-title {
+      margin-inline-start: var(--todo-ring-clearance);
+    }
+
+    .todo-view-surface .todo-row:dir(ltr) > label.todo-check + .todo-body .todo-title:dir(rtl),
+    .todo-view-surface .todo-row:dir(rtl) > label.todo-check + .todo-body .todo-title:dir(ltr) {
+      margin-inline-start: 0;
+      margin-inline-end: var(--todo-ring-clearance);
     }
 
     /* Only the label's fixed-width hit area checks the item, even if the ring overflows it. */
