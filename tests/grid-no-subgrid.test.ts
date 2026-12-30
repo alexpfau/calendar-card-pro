@@ -111,9 +111,14 @@ class RecordingResizeObserver {
     this.observed.push(target);
   }
 
-  unobserve(): void {}
+  unobserve(target: Element): void {
+    const index = this.observed.indexOf(target);
+    if (index !== -1) this.observed.splice(index, 1);
+  }
 
-  disconnect(): void {}
+  disconnect(): void {
+    this.observed.length = 0;
+  }
 
   fire(): void {
     this.callback([], this as unknown as ResizeObserver);
@@ -358,9 +363,50 @@ describe('the gutter, without subgrids (#1826)', () => {
     expect(grid.style.getPropertyValue('--calendar-card-grid-gap')).toBe(
       'var(--calendar-card-grid-gap-px, 5%)',
     );
-    // Nothing is left behind in the events area.
-    const area = grid.closest('.content-container')!;
-    expect([...area.children].filter((child) => child.classList.length === 0)).toEqual([]);
+  });
+
+  it('updates from the probe alone when a theme changes the gutter, and releases it on removal', async () => {
+    subgrid.supported = false;
+    layout.gutter = () => '12px';
+    const { card, grid } = await mount({ time_grid: { day_spacing: 'var(--theme-gap)' } });
+    const observer = observerOf(grid);
+    expect(grid.style.getPropertyValue(GAP_PX)).toBe('12px');
+
+    layout.gutter = () => '24px';
+    // Only the second track changes width; the previously observed boxes stay the same.
+    const probe = observer.observed.find(
+      (target) => target instanceof HTMLElement && isProbeChild(target),
+    ) as HTMLElement | undefined;
+    expect(probe).toBeDefined();
+    observer.fire();
+    expect(grid.style.getPropertyValue(GAP_PX)).toBe('24px');
+    expect(probe!.parentElement!.parentElement).toBe(grid.closest('.content-container'));
+
+    card.remove();
+    expect(probe!.isConnected).toBe(false);
+    expect(observer.observed).not.toContain(probe);
+  });
+
+  it('releases the probe when a pixel gutter replaces a non-literal gutter', async () => {
+    subgrid.supported = false;
+    const { card, grid } = await mount({ time_grid: { day_spacing: '5%' } });
+    const observer = observerOf(grid);
+    const probe = observer.observed.find(
+      (target) => target instanceof HTMLElement && isProbeChild(target),
+    ) as HTMLElement | undefined;
+    expect(probe).toBeDefined();
+    expect(probe!.isConnected).toBe(true);
+
+    card.setConfig({
+      entities: [ANNA],
+      days_to_show: 3,
+      view: 'grid',
+      time_grid: { day_spacing: '12px' },
+    });
+    await card.updateComplete;
+    expect(grid.style.getPropertyValue(GAP_PX)).toBe('12px');
+    expect(probe!.isConnected).toBe(false);
+    expect(observer.observed).not.toContain(probe);
   });
 
   it('follows a new width of the events area, and is at least 0', async () => {
