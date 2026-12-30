@@ -129,11 +129,11 @@ export class GridTrack {
       // on where the finger left off; then, and only then, that is ended as well (`Landing.drifted`).
       const moved = Math.abs(at - this._down) * this._step >= 1;
       const day = this._stroke.isVoid && moved ? Math.round(at) : this._from;
-      const isThere = Math.abs(day - at) * this._step < 1;
+      // Where only the card had them on their way, it takes them on to the day by itself, unbraked.
       return {
         rest: () => placeOn(day, this._step),
         ms: swipeMs(day - at),
-        holds: moved || !isThere ? 'now' : 'drift',
+        holds: moved ? 'now' : 'drift',
       };
     },
     swept: () => this._swept(),
@@ -297,6 +297,7 @@ export class GridTrack {
       this._ends = null;
       this._scrolls = this._touched;
       this._last = day;
+      this._landing.followed();
       this._host.moved(day, true);
     };
     if (Math.abs(this._at - placeOn(day, this._step)) < 1) {
@@ -453,6 +454,14 @@ export class GridTrack {
     return (-this._sign * (last.x - first.x)) / (last.time - first.time);
   }
 
+  /**
+   * The card takes the days to another, as ‹ or › does: whatever a finger that lifted left them to do is
+   * over, and the browser moving them meanwhile takes nothing back.
+   */
+  navigates(): void {
+    this._landing.unkeep();
+  }
+
   /** Lets go of the area, as the card draws other days in it or leaves the page. */
   leave(): void {
     this._stop();
@@ -470,11 +479,12 @@ export class GridTrack {
     const area = this._area;
     if (!area || ev.target !== area || this._step === 0) return;
     this._oneWay?.scrolled();
-    if (this._landing.drifted()) return;
     if (this._ends || this._waits) {
+      this._landing.followed();
       this._host.moved(this.at, false);
       return;
     }
+    if (this._landing.drifted()) return;
     if (!this._hand && Math.abs(this._at - placeOn(this._goal, this._step)) <= NEAR) return;
     if (this.keep()) return;
     if (this._isLost) {
@@ -494,6 +504,8 @@ export class GridTrack {
   private readonly _wheel = (ev: WheelEvent): void => {
     const area = this._area;
     if (!area || ev.ctrlKey) return;
+    // A wheel is no finger: what one that lifted left the days to do is over, whichever way this goes.
+    this._landing.unkeep();
     const by = notchOf(area, ev, 'scrollLeft');
     if (by === 0 || Math.abs(by) < Math.abs(ev.shiftKey ? 0 : ev.deltaY)) return;
     const had = area.scrollLeft;

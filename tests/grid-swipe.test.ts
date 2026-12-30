@@ -140,6 +140,34 @@ async function stroke(card: Mounted, how: Stroke): Promise<boolean> {
   return isHeld;
 }
 
+/** A finger goes straight down the page and lifts, the days not moving under it; nothing comes after. */
+async function upright(card: Mounted): Promise<void> {
+  const area = card.area();
+  const at = (type: string, y: number) =>
+    area.dispatchEvent(
+      Object.assign(new Event(type, { bubbles: true }), {
+        touches: type === 'touchend' ? [] : [{ identifier: 1 }],
+        changedTouches: [{ identifier: 1, target: area, clientX: 200, clientY: 100 + y }],
+      }),
+    );
+  at('touchstart', 0);
+  for (let frame = 1; frame <= 6; frame += 1) {
+    await card.settle(FRAME);
+    at('touchmove', 40 * frame);
+  }
+  at('touchend', 240);
+}
+
+/** Lets so much time go by, a frame at a time, and says whether the days were kept from moving meanwhile. */
+async function heldIn(card: Mounted, ms: number): Promise<boolean> {
+  let isHeld = false;
+  for (let after = 0; after < ms; after += 4) {
+    isHeld ||= card.area().style.overflow === 'hidden';
+    await card.settle(4);
+  }
+  return isHeld || card.area().style.overflow === 'hidden';
+}
+
 /** A finger comes down, moves or lifts where it is, with so many on the page after it. */
 const contact = (area: HTMLElement, type: string, id: number, x: number, touches: number) =>
   area.dispatchEvent(
@@ -272,6 +300,60 @@ describe('a finger another joined, or that was taken away', () => {
       expect(seen(card)).toEqual(days(0));
       document.body.replaceChildren();
     }
+  });
+});
+
+describe('after a finger that went straight up or down', () => {
+  it('lets a pixel the browser puts the days on go', async () => {
+    const card = await slid();
+    await upright(card);
+    card.area().scrollLeft += 1;
+    expect(await heldIn(card, DONE)).toBe(false);
+    expect(seen(card)).toEqual(days(0));
+  });
+
+  it('takes the days on as › asked, though they move a little while the next ones are drawn', async () => {
+    const card = await slid({
+      start_date: 'start_of_week',
+      first_day_of_week: 'monday',
+      days_to_show: 5,
+      time_grid: { mode: 'days', days: { min_days_to_show: 5, min_days_fallback: 'cramp' } },
+    });
+    expect(seen(card)).toEqual(days(-1, 5));
+    const run = card.card._gridRun;
+    await upright(card);
+    await card.settle(FRAME);
+    expect(run.turn(1)).toBe(true);
+    expect(run._due).not.toBeNull();
+    // Heard of before the next ones are on the screen.
+    card.area().scrollLeft += 3;
+    card.area().dispatchEvent(new Event('scroll'));
+    expect(run._due).not.toBeNull();
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(6, 5));
+  });
+
+  it('lets the days the card had on their way go on unbraked', async () => {
+    const card = await slid();
+    const run = card.card._gridRun;
+    expect(run.turn(1)).toBe(true);
+    await card.settle(80);
+    expect(run._track.glides).toBe(true);
+    await upright(card);
+    expect(await heldIn(card, DONE)).toBe(false);
+    expect(seen(card)).toEqual(days(3));
+  });
+
+  it('takes nothing back for a wheel that went on to scroll the days', async () => {
+    const card = await slid();
+    const area = card.area();
+    await upright(card);
+    // Two fingers on a trackpad, more down than across: the browser scrolls the days by what went across.
+    area.dispatchEvent(
+      new WheelEvent('wheel', { deltaX: 24, deltaY: 36, bubbles: true, cancelable: true }),
+    );
+    area.scrollLeft += 24;
+    expect(await heldIn(card, DONE)).toBe(false);
   });
 });
 
@@ -490,6 +572,44 @@ function onTrack(isRtl = false) {
     );
   return { area, track, speeds, finger };
 }
+
+describe('a track that gets another width after a finger went up or down', () => {
+  it('reads what moves the days from where they are at it', async () => {
+    const area = document.createElement('div');
+    document.body.append(area);
+    let left = 0;
+    Object.defineProperty(area, 'scrollLeft', {
+      get: () => left,
+      set: (to: number) => (left = to),
+    });
+    const track: GridTrack = new GridTrack({
+      moved: () => {},
+      held: () => {},
+      swiped: (from) => from,
+      slide: (day, ms, speed) => track.goTo(day, ms, speed),
+    });
+    track.lay(area, 100);
+    track.put(10);
+    const finger = (type: string, y: number) =>
+      area.dispatchEvent(
+        Object.assign(new Event(type, { bubbles: true }), {
+          touches: type === 'touchend' ? [] : [{ identifier: 1 }],
+          changedTouches: [{ identifier: 1, target: area, clientX: 300, clientY: y }],
+        }),
+      );
+    finger('touchstart', 300);
+    for (let frame = 1; frame <= 6; frame += 1) {
+      await vi.advanceTimersByTimeAsync(FRAME);
+      finger('touchmove', 300 - 30 * frame);
+    }
+    finger('touchend', 120);
+    track.lay(area, 50);
+    area.scrollLeft += 1;
+    area.dispatchEvent(new Event('scroll'));
+    expect([area.style.overflow, track.goal]).toEqual(['', 10]);
+    track.leave();
+  });
+});
 
 describe('a finger on the days', () => {
   it('swipes them only where it went across them, not up or down the page', async () => {

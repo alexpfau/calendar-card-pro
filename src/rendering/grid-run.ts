@@ -636,6 +636,7 @@ export class GridRun {
    */
   private _goTo(day: number, slide?: Slide): void {
     this._isByHand = slide !== undefined;
+    if (!this._isByHand) this._track.navigates();
     this._onward = day < this._track.at ? -1 : 1;
     this._waits?.();
     this._waits = null;
