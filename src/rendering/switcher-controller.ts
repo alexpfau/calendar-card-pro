@@ -30,6 +30,8 @@ export interface SwitcherHost {
    * open over the view goes before what is read behind it.
    */
   holdPlace(opened?: Date): ReadingRow | null;
+  /** The day Grid's days are on their way to (`GridRun.dayAhead`). */
+  gridDayAhead(): Date | null;
   aimPlace(): void;
   /** Has the layout asked for stand where it stood last (`ReadingPlace.standAgain`). */
   goBackToPlace(): boolean;
@@ -415,9 +417,12 @@ export class SwitcherController {
     }
     // Read before the view changes: each view names the date in view its own way.
     const now = new Date();
-    const headingDay = this._pages.canCarryHeadingDay()
-      ? this._month.headingDayOnPage(this._pages.pageRequested, now)
-      : null;
+    // Grid's days still on their way go on in whatever is drawn, another of its own modes too.
+    const isAhead = !motion.day && this._host.gridDayAhead() !== null;
+    const headingDay =
+      !isAhead && this._pages.canCarryHeadingDay()
+        ? this._month.headingDayOnPage(this._pages.pageRequested, now)
+        : null;
     const carried = motion.day ?? headingDay ?? this._pages.dateInView(now);
     const held = this._host.holdPlace(motion.day);
     const read = motion.day ? null : held;
@@ -445,7 +450,7 @@ export class SwitcherController {
       after.view !== before.view ||
       (after.view === 'month' && byWeeks !== this._month.monthStartsAtWeek);
     const back = !motion.day && this._host.goBackToPlace();
-    if (other && !back) {
+    if ((other || isAhead) && !back) {
       const picked = this._month.headingSelection;
       this._month.headingSelection = null;
       if (read) {
