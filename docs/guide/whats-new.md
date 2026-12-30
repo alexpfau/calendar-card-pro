@@ -18,6 +18,7 @@ public release in January 2025 to today.
 - ⚠️ **Changes to Existing Cards**: Grid's [line for the current time](/features/grid-view#the-now-line) is thinner and runs over events, and an event's details say "Tomorrow, 13:00 – 14:00" in place of the full date. The [release notes](/RELEASE_NOTES#calendar-card-pro-v730) have the rest
 - 🐛 **Previews in a Stack**: [Quick Setup](/features/editor#quick-setup) and Split This Calendar no longer change a card inside a stack before you apply them
 - 🐛 **The Faint Line in Grid**: on other days, the line for the current time no longer disappears behind events that overlap
+- 🐛 **Grid on Older iPads**: on iPadOS 15, [Grid](/features/grid-view) no longer draws its all-day events on top of the dates
 - 🐛 **Long To-do Titles Scroll Too**: with [Scroll Long Titles](/features/event-content#scrolling-long-titles) on, a long to-do title on a calendar day stays on one line and scrolls, like an event's
 - 🐛 **Ready for Home Assistant 2027.1**: the card's own actions keep their names in the editor's dropdowns, and [who sees a profile](/features/people#who-sees-a-profile) keeps its visual editor
 

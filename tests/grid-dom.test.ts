@@ -98,6 +98,7 @@ function renderGrid(
   overflowStripPct?: number,
   fillsCard = false,
   scrollDays = false,
+  grid: typeof Grid = Grid,
 ): HTMLElement {
   // Both of these mirror what the card host does, and skipping either renders something
   // the card never would. `groupEventsByDay` resolves per-view overrides, so grouping
@@ -110,7 +111,7 @@ function renderGrid(
   const days = EventUtils.groupEventsByDay(events, config, false, 'en', 'grid');
   const container = document.createElement('div');
   litRender(
-    Grid.renderGridGroupedEvents(
+    grid.renderGridGroupedEvents(
       days,
       effective,
       language,
@@ -354,6 +355,39 @@ describe('the grid shares one column template', () => {
     ).toBe('subgrid');
     expect(banners.map((banner) => banner.style.gridColumn)).toEqual(['2 / span 3', '2 / span 1']);
     expect(banners[1].style.gridColumn.split(' / ')[0]).toBe(bodyColumns[0]);
+  });
+
+  it('gives the band the grid’s day tracks after an empty axis track where subgrids are unknown', async () => {
+    // Safari before 16 drops `subgrid`, and the stylesheet then starts the band one gutter before
+    // the first day. An axis track the width of a fixed axis_width would shift every banner right
+    // by it, so the band's is empty; its days are the grid's, written once.
+    vi.resetModules();
+    vi.stubGlobal('CSS', { supports: () => false });
+    try {
+      const Fresh = await import('../src/rendering/grid');
+      const config = buildConfig({
+        view: 'grid',
+        days_to_show: 3,
+        time_grid: { axis_width: '48px' },
+      });
+      const container = renderGrid(
+        [allDay('2026-06-17', '2026-06-19', 'Trip')],
+        config,
+        null,
+        undefined,
+        undefined,
+        false,
+        false,
+        Fresh,
+      );
+      const grid = requireElement<HTMLElement>(container, '.grid-container');
+      const band = requireElement<HTMLElement>(container, '.grid-allday-band');
+      expect(grid.style.gridTemplateColumns).toBe('48px repeat(3, minmax(0, 1fr))');
+      expect(band.style.gridTemplateColumns).toBe('0px repeat(3, minmax(0, 1fr))');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
   });
 
   it('carries shared day-state classes onto the grid header', () => {

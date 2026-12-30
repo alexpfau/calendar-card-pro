@@ -109,6 +109,7 @@ If neither is you, skip this part.
 - **A Dragged Event Could Land at the Wrong Time** - If something new, such as an all-day event, arrived in Grid while you were dragging an event, the hours moved under your finger, and letting go could save a time or day you hadn't chosen. A new event you were drawing could start or end at the wrong time the same way. Now the event goes back to where it was, a new one disappears, and nothing is saved. Just drag again.
 - **The Current Time Was Hard to Follow** - On other days, the faint line for the time now disappeared behind events that overlap. On today, it could jump a little up or down at the edge of an event. It is now one unbroken line.
 - **Add Looked Ready Before It Was** - If a new to-do still needed a list or a date, **Add** looked ready, but pressing it did nothing. It is now faded until it works.
+- **All-Day Events Over the Dates on Older iPads** - On iPadOS 15, in Safari or Chrome, Grid drew its all-day events on top of the dates, and the days could slide out of line with their columns. The all-day events now appear below the dates, in line with their days. On those iPads the dates and all-day events scroll with the hours instead of staying at the top.
 
 ### Lists & Low Cards
 
@@ -135,6 +136,7 @@ If neither is you, skip this part.
 - [#1463](https://github.com/alexpfau/calendar-card-pro/issues/1463) - A touch-friendly date picker for wall-mounted dashboards by @gorden-hacks, answered by the card's own calendar
 - [#1532](https://github.com/alexpfau/calendar-card-pro/issues/1532) - A to-do from a press in Grid, links in a to-do's notes, and protection from changing all future events by mistake, by @Altmann-ta, answered. The card asks you to choose and then save, where the request suggested holding the button for 3 seconds
 - [#1766](https://github.com/alexpfau/calendar-card-pro/issues/1766) - Scroll Long Titles for to-do titles by @adam-kosik, answered for to-dos on calendar days, without a setting of their own
+- [#1826](https://github.com/alexpfau/calendar-card-pro/issues/1826) - All-day events over the dates in Grid on iPadOS 15 by @Hirschi181, fixed
 
 **Full Changelog**: https://github.com/alexpfau/calendar-card-pro/compare/v7.2.0...v7.3.0
 

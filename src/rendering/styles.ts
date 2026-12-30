@@ -9365,6 +9365,40 @@ export const cardStyles = css`
     pointer-events: auto;
   }
 
+  /* Without subgrids (Safari before 16, Chrome before 117) every subgrid declaration above is
+     dropped, and each box becomes a grid of its own with no tracks: the band's box stacks the band
+     in its first row, over the dates, and the days lose their columns. There both boxes hand their
+     children back to the grid, each to the track it names, which is how the card was drawn before
+     the boxes existed. The band, which needs the day columns for its banners, starts one gutter
+     before the first day, and the card writes it the grid's day tracks after an empty axis track
+     (renderGridGroupedEvents in rendering/grid.ts), so its days fall on the grid's however wide
+     the axis is.
+
+     Nothing pins there. A box that hands its children back has no size, which headPin reads as
+     nothing to pin, so the dates and the band scroll with the hours. */
+  @supports not (grid-template-columns: subgrid) {
+    .grid-head,
+    .grid-allday-row {
+      display: contents;
+    }
+
+    /* The grid's gutter as laid out, in pixels and at least 0, which the card measures and
+       writes there (_readBandGap), so the gap and the offset agree: a percentage would resolve
+       against the band's own width, not the grid's. As written until it is measured. */
+    .grid-allday-row > .grid-allday-band {
+      grid-column: 2 / -1 !important;
+      margin-inline-start: calc(
+        -1 * var(--calendar-card-grid-gap-px, var(--calendar-card-grid-gap, 0px))
+      );
+      column-gap: var(--calendar-card-grid-gap-px, var(--calendar-card-grid-gap, 0px));
+    }
+
+    /* The corner over the axis spans the head's two rows, which are the grid's first two here. */
+    ha-card.days-scroll .grid-container.axis-pinned > .grid-head::before {
+      grid-row: 1 / span 2;
+    }
+  }
+
   /* Pinned only while they leave the hours room, which the card measures and marks with
      data-pinned (headPin in utils/head-pin.ts): the head and the band while together they take at
      most two thirds of the area; the head alone, marked data-pinned="alone", while only it does,

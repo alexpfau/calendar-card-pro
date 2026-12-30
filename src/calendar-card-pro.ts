@@ -399,6 +399,9 @@ function clearInlineTransform(element: HTMLElement): void {
  */
 const GRID_FIT_TOLERANCE_PX = 1;
 
+/** A grid's gutter in pixels, written only where the browser has no subgrids (`_readBandGap`). */
+const BAND_GAP_PROPERTY = '--calendar-card-grid-gap-px';
+
 /** The widest a lane fade is, in pixels (A26). */
 const LANE_FADE = 48;
 
@@ -7534,6 +7537,8 @@ class CalendarCardPro extends LitElement {
       watched.area === parts.area
     ) {
       this._watchEntryHeaders(parts);
+      // A new gutter can leave every size the observer watches as it was.
+      this._writeBandGap(parts, this._readBandGap(parts));
       return;
     }
 
@@ -7541,12 +7546,17 @@ class CalendarCardPro extends LitElement {
     this._headPinWatched = parts;
     this._headPinObserver = new ResizeObserver(() => {
       const current = this._headPinWatched;
-      if (current) this._applyHeadPin(current);
+      if (!current) return;
+      // Read before anything is written, so neither write lays the card out again for a read.
+      const gap = this._readBandGap(current);
+      this._applyHeadPin(current);
+      this._writeBandGap(current, gap);
     });
     for (const target of new Set([parts.head, parts.band, parts.grid, parts.area])) {
       if (target) this._headPinObserver.observe(target);
     }
     this._watchEntryHeaders(parts);
+    this._writeBandGap(parts, this._readBandGap(parts));
   }
 
   /**
@@ -7630,6 +7640,52 @@ class CalendarCardPro extends LitElement {
     } else {
       area.style.setProperty(HeadPin.PINNED_WEEK_ROW_HEIGHT_PROPERTY, `${weekRowPx}px`);
     }
+  }
+
+  /**
+   * The gutter a grid's all-day band lays its days out with, in pixels, where the browser has no
+   * subgrids. There the band is a grid of its own, laid out with the grid's gutter and started one
+   * gutter before the first day (the `@supports not (grid-template-columns: subgrid)` block in
+   * rendering/styles.ts). The gutter as written cannot be trusted there: a percentage, also one
+   * reached through a variable, resolves against the band's own width rather than the grid's, and
+   * a negative `calc()` clamps the gap to 0 while turning the offset into a positive margin. So it
+   * is always read from the layout, between the first two days' headers, at least 0, and the band
+   * takes that one value for both. A single day needs no gutter at all: the band's empty first
+   * track and its offset cancel whatever it is. The headers are read in viewport pixels, which a
+   * scaled ancestor shrinks, so the reading is divided by the grid's scale.
+   *
+   * @param parts - The rows and the area
+   * @returns The gutter, or `null` where nothing can be read: with subgrids, without a band, or
+   *   with the grid collapsed to no width, where the band takes the gutter as written
+   */
+  private _readBandGap(parts: HeadPinParts): string | null {
+    if (parts.kind !== 'grid' || Lanes.supportsSubgrid()) return null;
+    const { grid } = parts;
+    if (!grid.querySelector(':scope > .grid-allday-row > .grid-allday-band')) return null;
+    const headers = grid.querySelectorAll(':scope > .grid-head > .grid-day-header');
+    if (headers.length < 2) return '0px';
+    const drawn = grid.getBoundingClientRect().width;
+    const laid = grid.offsetWidth;
+    // Collapsed, as under scaleX(0) or display: none, the headers' distance says nothing, and a
+    // reveal by a transform alone sends no resize: the next update or resize measures again.
+    if (!(drawn > 0 && laid > 0)) return null;
+    const a = headers[0].getBoundingClientRect();
+    const b = headers[1].getBoundingClientRect();
+    return `${Math.max(0, b.left - a.right, a.left - b.right) / (drawn / laid)}px`;
+  }
+
+  /**
+   * Writes the band's gutter (`_readBandGap`) as `--calendar-card-grid-gap-px` on the grid, or
+   * takes it away, only where it changed.
+   *
+   * @param parts - The rows and the area
+   * @param gap - The gutter, or `null` for none
+   */
+  private _writeBandGap(parts: HeadPinParts, gap: string | null): void {
+    const { style } = parts.grid;
+    if (style.getPropertyValue(BAND_GAP_PROPERTY) === (gap ?? '')) return;
+    if (gap === null) style.removeProperty(BAND_GAP_PROPERTY);
+    else style.setProperty(BAND_GAP_PROPERTY, gap);
   }
 
   private _stopHeadPinObserver(): void {

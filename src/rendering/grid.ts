@@ -2145,13 +2145,14 @@ export function renderGridGroupedEvents(
   // day span came out proportionally too wide. Subgrid removes the second opinion instead of
   // correcting it — there is no template here left to drift.
   //
-  // This is the card's only use of subgrid, so it is worth naming the floor it sets: Chrome
-  // 117, Safari 16, Firefox 71. Grid view already required container queries (Chrome 105,
-  // Safari 16, Firefox 110) for the event disclosure ladder, so the binding constraint was
-  // already this generation, and the view is opt-in. But the failure is not graceful: an
-  // engine that does not know `subgrid` drops the declaration, leaving a grid with no column
-  // template at all, and each banner's `grid-column` then invents an implicit track. Keep
-  // one source for the columns in anything that replaces it.
+  // An engine without subgrids (Safari before 16, Chrome before 117, every browser on iPadOS
+  // 15) drops that declaration and leaves the band a grid with no tracks, each banner's
+  // `grid-column` then inventing one. There the stylesheet starts the band one gutter before
+  // the first day and the band repeats the day tracks after an empty axis track, so the two
+  // agree again: `dayTracks` is written once, for the grid and for this band. The empty track
+  // is 0px rather than `axisWidth`, which would hold a fixed width there and shift every banner
+  // right by it. Such an engine also predates container queries (Safari 16, Chrome 105), so the
+  // event and banner rules behind Grid's `@container` blocks apply nowhere there.
   const bannerRows = banners.reduce((max, banner) => Math.max(max, banner.row), 0);
   // The card draws a new all-day event it is adding into the band after this render, in the
   // same update and so before anything is laid out (`renderNewBanner`). On days with no all-day
@@ -2253,6 +2254,7 @@ export function renderGridGroupedEvents(
   // track holds nothing, and scrolls away with the days.
   const scrolls = scrollDayPx > 0;
   const dayFloor = scrolls ? `${scrollDayPx}px` : '0';
+  const dayTracks = `repeat(${gridDays.length}, minmax(${dayFloor}, 1fr))`;
 
   // The now indicator, drawn only while the days shown hold today and the time is inside the
   // band: a pill on the axis, a faint line across every day, and today's own line and dot.
@@ -2272,7 +2274,7 @@ export function renderGridGroupedEvents(
     <div
       class=${scrolls && showAxisLabels ? 'grid-container axis-pinned' : 'grid-container'}
       style=${styleMap({
-        gridTemplateColumns: `${axisWidth} repeat(${gridDays.length}, minmax(${dayFloor}, 1fr))`,
+        gridTemplateColumns: `${axisWidth} ${dayTracks}`,
         columnGap: gutter,
         '--calendar-card-grid-gap': gutter,
         ...(showNowLine
@@ -2356,7 +2358,7 @@ export function renderGridGroupedEvents(
                   style=${styleMap({
                     gridColumn: `1 / span ${gridDays.length + 1}`,
                     gridRow: '3',
-                    gridTemplateColumns: 'subgrid',
+                    gridTemplateColumns: Lanes.supportsSubgrid() ? 'subgrid' : `0px ${dayTracks}`,
                     gridTemplateRows: `repeat(${bandRows}, auto)`,
                   })}
                   .calendarCardDaySlot=${Activation.COLUMNS_IN_HEAD}
