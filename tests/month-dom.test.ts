@@ -278,47 +278,32 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const pickedOf = (card: CardUnderTest) =>
+  month(card).querySelector(".month-day[aria-selected='true'] + .month-date > .day");
+
 describe('the month grid', () => {
-  it('releases a named date’s outgoing slot when its fill ends', async () => {
+  it('leaves a named date’s number as drawn when its day is picked', async () => {
     const card = await mount({ show_month: true, toolbar: { show: true, navigation: true } });
     const grid = month(card);
-    pickHeadingDay(card, '2026-11-01');
-    await vi.waitFor(() => {
-      const day = grid.querySelector('.month-date-month + .day.month-picked');
-      expect(text(day)).toBe('1');
-    });
+    const digit = () => grid.querySelector('.month-date-month + .day')!;
+    const drawn = () => {
+      const day = digit();
+      return [day.className, day.getAttribute('style'), day.querySelector('.day-n')?.outerHTML];
+    };
     pickHeadingDay(card, '2026-11-02');
-    await vi.waitFor(() => expect(text(grid.querySelector('.day.month-picked'))).toBe('2'));
-    const digit = grid.querySelector('.month-date-month + .day')!;
-    expect(text(digit)).toBe('1');
-
-    const release = vi.fn();
-    const other = vi.fn();
-    Object.defineProperty(digit, 'getAnimations', {
-      value: () => [
-        { transitionProperty: 'min-width', finish: release },
-        { transitionProperty: 'opacity', finish: other },
-      ],
-    });
-    const send = (type: string, pseudoElement: string) =>
-      digit.dispatchEvent(
-        Object.assign(new Event(type, { bubbles: true }), {
-          pseudoElement,
-          propertyName: 'transform',
-        }),
-      );
-    send('transitionend', '');
-    send('transitionrun', '::after');
-    expect(digit.hasAttribute('data-selection-moving')).toBe(true);
-    expect(release).not.toHaveBeenCalled();
-    send('transitionend', '::after');
-    expect(release).toHaveBeenCalledOnce();
-    expect(other).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(text(pickedOf(card))).toBe('2'));
+    const rest = drawn();
+    pickHeadingDay(card, '2026-11-01');
+    await vi.waitFor(() => expect(text(pickedOf(card))).toBe('1'));
+    expect(pickedOf(card)).toBe(digit());
+    // The tile over it is the selection, keyed as every surface keys the day.
+    expect(digit().querySelector('.day-tile')?.getAttribute('data-day')).toBe('2026-11-01');
+    expect(drawn()).toEqual(rest);
   });
 
   it('does not recycle the picked date’s node for a different date on a replacement page', async () => {
     const card = await mount({ toolbar: { show: true, navigation: true } });
-    const picked = () => month(card).querySelector('.month-day + .month-date > .day.month-picked');
+    const picked = () => pickedOf(card);
     pickHeadingDay(card, '2026-12-10');
     await vi.waitFor(() => expect(text(picked())).toBe('10'));
     const departing = picked()!;
@@ -1175,7 +1160,7 @@ describe('a representative month', () => {
       markup
         .replace(/ (?:role="button"|tabindex="-1"|aria-describedby="[^"]*")/g, '')
         .replace(/ id="calendar-card-day-[^"]*"/g, '')
-        .replace(/ (?:data-opens=""|aria-haspopup="dialog")/g, '')
+        .replace(/ (?:data-opens="[^"]*"|aria-haspopup="dialog")/g, '')
         .replace(/ event-interactive /g, ' ')
         .replace(/ style="([^"]*)"/g, (_all, css: string) => {
           const declarations = css

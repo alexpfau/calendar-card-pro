@@ -4,7 +4,7 @@
  * cascade.
  */
 
-import { type CSSResult, css } from 'lit';
+import { type CSSResult, css, unsafeCSS } from 'lit';
 
 import { PINNED_GROUND } from './pinned';
 import {
@@ -15,6 +15,7 @@ import {
   WASH_GROUND,
 } from './wash';
 import { TRACK_WEEKS } from '../../utils/month-follow';
+import { TILE_GROW, TILE_SHRINK } from '../day-tile';
 import {
   selectedDayFill,
   selectedDayInk,
@@ -22,8 +23,6 @@ import {
   todayTileInk,
   todayTileWhite,
 } from '../month-marks';
-
-const selectionDuration = 140;
 
 /** The foot of a narrow month at full size, whose day list runs to the screen's edge. */
 export const monthOverlayStyles: CSSResult = css`
@@ -564,14 +563,25 @@ export const monthStyles: CSSResult = css`
      A color or a past fade the card sets for the date
      still applies, under this one. */
   .month-day.other-month + .month-date {
-    opacity: 0.6;
+    --calendar-card-date-dim: 0.6;
+  }
+
+  /* The fade falls on the date's text alone, never on a selected day's tile over it, which keeps its
+     contrast on any day (backlog item 1077): the dim of another month's day, and the card's past fade
+     (Leaves.dateEmphasis), which the date part names. */
+  .month-date .day-n,
+  .month-date .month-date-month,
+  .month-date .month-first-over,
+  .month-date .secondary-date,
+  .week-day > .day > .day-n {
+    opacity: calc(var(--calendar-card-date-dim, 1) * var(--calendar-card-date-fade, 1));
   }
 
   /* Today is not faded among another month's days. Its tile is a fill with its own ink, measured
      whole (Month's two filled tiles, below), and at 60% its digits read 2.5:1 on the light card;
      without the tile, today's number is still the day the card is about. */
   .month-day.other-month.today + .month-date {
-    opacity: 1;
+    --calendar-card-date-dim: 1;
   }
 
   /* The week number, dimmed in the first cell's corner, across the date line from the date. It
@@ -914,20 +924,21 @@ export const monthStyles: CSSResult = css`
 
   /* A wide month's day while a press on it does something (backlog item 772): the whole of it, its
      number and its empty space alike. An image, as the press's below, which comes after it at the
-     same weight and so shows over it. */
+     same weight and so shows over it. Not where the press opens the day (data-opens="day"): there
+     the selected day's tile is all it shows (backlog item 1077). */
   .month-container[data-opens] .month-day {
     cursor: pointer;
   }
 
   @media (hover: hover) {
-    :where(.month-container[data-opens]) .month-day:hover {
+    :where(.month-container[data-opens]:not([data-opens='day'])) .month-day:hover {
       background-image: linear-gradient(${EVENT_WASH_HOVER}, ${EVENT_WASH_HOVER});
     }
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {
     @media (hover: hover) {
-      :where(.month-container[data-opens]) .month-day:hover {
+      :where(.month-container[data-opens]:not([data-opens='day'])) .month-day:hover {
         background-image: linear-gradient(
           ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX},
           ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX}
@@ -1185,135 +1196,98 @@ export const monthStyles: CSSResult = css`
     font-size: 0.875em;
   }
 
-  /* The day selected, where today's tile is not on it: a neutral mark, the theme's text color
-     with the card's background as its ink, as distinct from today's tile as a phone's. Today
-     takes the same mark where today_indicator draws no tile, since Month then draws no mark of
-     today's own. */
-  .month-narrow .month-day.month-selected .month-date > .day:not(.today-tile),
-  .month-day[aria-selected='true'] + .month-date .day:not(.today-tile),
-  .week-day[aria-pressed='true'] > .day:not(.today-tile) {
-    color: ${selectedDayInk};
-  }
-
-  /* Keep the fill on both cells so a fast reversal resumes from its current size. The
-     digits and today's resting wash stay on the date itself, outside the transform. */
-  .month-date > .day,
+  /* The selected day's tile (day-tile.ts): a rounded square laid over the number, holding its own
+     copy of it, in the theme's text color with the card's background as its ink, as distinct from
+     today's tile as a phone's. The number under it is drawn as on every other day, so nothing
+     beside it moves or changes when the selection does (backlog item 1077). It grows from a dot in
+     120 ms, fast at once, and shrinks in 65 ms, slow at first; a reversal goes on from the scale it
+     has. Today's is today's fill and ink, below. */
+  .month-date .day,
+  .month-first-day,
   .week-day > .day {
     position: relative;
-    isolation: isolate;
-    --calendar-card-selection-fill: ${selectedDayFill};
   }
 
-  .month-date > .day::after,
-  .week-day > .day::after {
-    content: '';
+  .day-tile {
     position: absolute;
-    inset: 0;
-    z-index: -1;
+    left: 50%;
+    top: 50%;
+    z-index: 1;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    border-radius: 0.6em;
+    background: ${selectedDayFill};
+    color: ${selectedDayInk};
+    line-height: 1;
+    white-space: pre;
     pointer-events: none;
-    border-radius: inherit;
-    background: var(--calendar-card-selection-fill);
-    transform: scale(0);
+    transform: translate(-50%, -50%) scale(0);
+  }
+
+  .day-tile::before {
+    content: attr(data-n);
+  }
+
+  /* Another paints it meanwhile: the flight between Month and Day (gap-motion.ts). */
+  .day-tile[data-held] {
+    visibility: hidden;
+    transition: none !important;
   }
 
   @supports (corner-shape: squircle) {
-    .month-date > .day::after,
-    .week-day > .day::after {
-      corner-shape: inherit;
-    }
-  }
-
-  /* Keep the selected slot against the cell's padded end until the fill has shrunk away.
-     Then the number returns to its natural width without painting over the month label. */
-  .month-day + .month-date .month-date-month + .day:not(.today-tile) {
-    clip-path: inset(-1em 0);
-    flex: none;
-    min-width: 0;
-    text-align: center;
-  }
-
-  .month-day[aria-selected='true'] + .month-date .month-date-month + .day:not(.today-tile) {
-    min-width: max(1.5em, calc(1.45 * var(--calendar-card-text-em, 1em)));
-  }
-
-  .month-day + .month-date .day:not(.today-tile)::after {
-    border-radius: 0.51em;
-    height: max(1.5em, calc(1.2 * var(--calendar-card-text-em, 1em)));
-    margin-block: auto;
-  }
-
-  .month-day + .month-date:not(:has(> .month-date-month)) > .day:not(.today-tile)::after {
-    inset-inline: min(0px, calc((100% - 1.5em) / 2));
-  }
-
-  .month-day + .month-date .month-date-month + .day:not(.today-tile)::after {
-    width: max(1.5em, 100%);
-    inset-inline: auto 0;
-  }
-
-  .month-day + .month-date .day:not(.today-tile):has(+ .month-date-month)::after {
-    width: max(1.5em, 100%);
-    inset-inline: auto 0;
-  }
-
-  @supports (corner-shape: squircle) {
-    .month-day + .month-date .day:not(.today-tile)::after {
-      border-radius: 0.6em;
+    .day-tile {
       corner-shape: squircle;
     }
   }
 
-  .month-narrow .month-day.month-selected .month-date > .day::after,
-  .month-day[aria-selected='true'] + .month-date .day:not(.today-tile)::after,
-  .week-day[aria-pressed='true'] > .day::after {
-    transform: scale(1);
+  /* A narrow 1st's tile is a day's, over the number alone. */
+  .month-first-day > .day-tile {
+    width: max(1.75em, calc(1.3 * var(--calendar-card-text-em, 1em)));
+    height: max(1.75em, calc(0.9 * var(--calendar-card-text-em, 1em)));
+  }
+
+  /* On the wide form the number is as wide as its digits: the tile is the list's, a square of 1.5em
+     or the number's width, as tall as today's. */
+  .month-container:not(.month-narrow) .month-date .day:not(.today-tile) > .day-tile {
+    width: max(1.5em, 100%);
+    height: max(1.5em, calc(1.2 * var(--calendar-card-text-em, 1em)));
+    border-radius: 0.51em;
+  }
+
+  @supports (corner-shape: squircle) {
+    .month-container:not(.month-narrow) .month-date .day:not(.today-tile) > .day-tile {
+      border-radius: 0.6em;
+    }
+  }
+
+  .month-narrow .month-day.month-selected .day-tile,
+  .month-day[aria-selected='true'] + .month-date .day-tile,
+  .week-day[aria-pressed='true'] .day-tile {
+    transform: translate(-50%, -50%) scale(1);
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .month-date > .day::after,
-    .week-day > .day::after {
-      transition: transform ${selectionDuration}ms cubic-bezier(0.2, 0.7, 0.3, 1);
+    .day-tile {
+      transition: transform ${TILE_SHRINK.duration}ms ${unsafeCSS(TILE_SHRINK.easing)};
     }
 
-    .month-day:not([aria-selected='true']) + .month-date .month-date-month + .day:not(.today-tile) {
-      transition: min-width 0s ${selectionDuration}ms;
-    }
-  }
-
-  /* The outline uses the surface opposite the ink while the fill crosses the digits. The
-     transition events set the marker only while the fill is moving. */
-  @media (prefers-reduced-motion: no-preference) {
-    .month-date > .day[data-selection-moving],
-    .week-day > .day[data-selection-moving] {
-      --calendar-card-selection-outline: ${selectedDayInk};
-      text-shadow:
-        1px 0 var(--calendar-card-selection-outline),
-        -1px 0 var(--calendar-card-selection-outline),
-        0 1px var(--calendar-card-selection-outline),
-        0 -1px var(--calendar-card-selection-outline);
-    }
-
-    .month-narrow .month-day.month-selected .month-date > .day,
-    .month-day[aria-selected='true'] + .month-date .day:not(.today-tile),
-    .week-day[aria-pressed='true'] > .day {
-      --calendar-card-selection-outline: var(--calendar-card-selection-fill);
+    .month-narrow .month-day.month-selected .day-tile,
+    .month-day[aria-selected='true'] + .month-date .day-tile,
+    .week-day[aria-pressed='true'] .day-tile {
+      transition: transform ${TILE_GROW.duration}ms ${unsafeCSS(TILE_GROW.easing)};
     }
   }
 
   @media (forced-colors: active) {
-    .month-date > .day[data-selection-moving],
-    .week-day > .day[data-selection-moving] {
-      text-shadow: none;
-    }
-
-    .month-day[aria-selected='true'] + .month-date .day:not(.today-tile) {
+    .day-tile,
+    .day.today-tile .day-tile {
       forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
-    }
-
-    .month-day[aria-selected='true'] + .month-date > .day.today-tile {
-      outline: 2px solid Highlight;
     }
   }
 
@@ -1372,13 +1346,12 @@ export const monthStyles: CSSResult = css`
     }
   }
 
-  /* Today's tile selected: filled, in the indicator's color, with Home Assistant's text on it.
-     The ink is redefined rather than the color set, as on the wide month's tile, since the
-     digits take it inline (Leaves.ownDateColors), so a today_day_color or weekend_day_color
-     still wins as on every tile. The week over a single day marks its open day the same. */
-  .month-narrow .month-day.month-selected .month-date > .day.today-tile,
-  .week-day[aria-pressed='true'] > .day.today-tile {
-    --calendar-card-today-indicator-ink: ${todayTileInk};
+  /* Today's tile selected: today's fill, with Home Assistant's text on it, darkened below where the
+     browser can. */
+  .day.today-tile .day-tile {
+    background: var(--calendar-card-selection-fill);
+    color: ${todayTileInk};
+    font-weight: 600;
   }
 
   .month-date > .day.today-tile,
@@ -1404,27 +1377,28 @@ export const monthStyles: CSSResult = css`
       --calendar-card-selection-fill: ${todayTileFill};
     }
 
-    .month-container:not(.month-narrow) .month-date > .day.today-tile,
-    .month-narrow .month-day.month-selected .month-date > .day.today-tile,
-    .week-day[aria-pressed='true'] > .day.today-tile {
+    .month-container:not(.month-narrow) .month-date > .day.today-tile {
       --calendar-card-today-indicator-ink: ${todayTileWhite};
+    }
+
+    .day.today-tile .day-tile {
+      color: ${todayTileWhite};
     }
   }
 
   /* Another month's day steps back as on the wide form: its date to 60%, once, and its marks,
      which are no text, to 45%. A weekend's date does not also step back to the secondary text
      there (renderNarrowDay), which took it to 2.0:1. */
-  .month-narrow .month-day.other-month > * {
+  .month-narrow .month-day.other-month > .month-narrow-marks {
     opacity: 0.45;
   }
 
   .month-narrow .month-day.other-month > .month-date {
-    opacity: 0.6;
+    --calendar-card-date-dim: 0.6;
   }
 
-  .month-narrow .month-day.other-month.today > .month-date,
-  .month-narrow.month-tall .month-day.other-month.month-selected > .month-date {
-    opacity: 1;
+  .month-narrow .month-day.other-month.today > .month-date {
+    --calendar-card-date-dim: 1;
   }
 
   /* A narrow day's capsule: a 6px segment per event, so one event is a dot, growing to 36px at
@@ -1449,24 +1423,12 @@ export const monthStyles: CSSResult = css`
   /* Forced colors take every fill away, and the small weeks are little else: a capsule keeps its
      calendars' colors, the day selected takes the system's own pair and today a frame. */
   @media (forced-colors: active) {
-    .month-date > .day::after,
-    .week-day > .day::after {
-      display: none;
-    }
-
     .month-narrow-marks {
       forced-color-adjust: none;
     }
 
     .month-narrow .month-date > .day.today-tile {
       outline: 1px solid CanvasText;
-    }
-
-    .month-narrow .month-day.month-selected .month-date > .day {
-      forced-color-adjust: none;
-      background: Highlight !important;
-      color: HighlightText !important;
-      outline: none;
     }
   }
 
@@ -2112,16 +2074,6 @@ export const monthStyles: CSSResult = css`
     inset-block-start: 100%;
     inset-inline-start: 0;
     margin: 4px 8px;
-  }
-
-  /* The day read as the list scrolls is marked on its cell before the card draws itself again
-     (MonthController._readDay), over a color the card names for the date. */
-  .month-narrow .month-day.month-selected .month-date > .day:not(.today-tile) {
-    color: ${selectedDayInk} !important;
-  }
-
-  .month-narrow .month-day.month-selected .month-date > .day > * {
-    color: inherit !important;
   }
 
   @media (hover: hover) {

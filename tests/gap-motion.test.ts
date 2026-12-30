@@ -320,8 +320,11 @@ describe('a day opened out of a month', () => {
       const card = await month({ month: { mode: 'day_list' }, language });
       const travel = () =>
         played
-          .filter(({ from, to }) =>
-            /^translate\(/.test(`${from.transform}${to.transform}`.replace('none', '')),
+          .filter(
+            ({ on, from, to }) =>
+              // The selected day's tile flies on its own (tile-flight.ts).
+              !on.closest('.tile-flight') &&
+              /^translate\(/.test(`${from.transform}${to.transform}`.replace('none', '')),
           )
           .map(({ on }) => on.textContent!.replace(/\s+/g, ''));
       const first = language === 'ja' ? '4月1日' : 'Apr1';
@@ -345,11 +348,18 @@ describe('a day opened out of a month', () => {
     played = [];
     card.element._day.openDay(new Date(2026, 2, 10), true);
     await card.settle();
-    const comes = [...card.root.querySelectorAll('.week-day > .day')].map((date) =>
-      Number(played.find(({ on }) => on === date)!.to.opacity),
+    const dates = [...card.root.querySelectorAll<HTMLElement>('.week-day > .day')];
+    const pale = dates.map((date) =>
+      Number(date.style.getPropertyValue('--calendar-card-date-fade') || 1),
     );
-    // All of that week is over, and the open one never pales.
-    expect(comes).toEqual([0.2, 1, 0.2, 0.2, 0.2, 0.2, 0.2]);
+    // All of that week is over. The open one's number pales too, as selection leaves it drawn as
+    // it is; its tile over it, which no fade reaches, is what shows it (backlog item 1077).
+    expect(pale).toEqual([0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2]);
+    expect(card.root.querySelector(".week-day[aria-pressed='true'] .day-tile")).not.toBeNull();
+    // The paleness is the number's own (rule 7, backlog item 1077), so each comes in to full
+    // around it, or it would pale twice over.
+    const comes = dates.map((date) => Number(played.find(({ on }) => on === date)!.to.opacity));
+    expect(comes).toEqual([1, 1, 1, 1, 1, 1, 1]);
   });
 
   /** How each date that goes by itself goes: how long it takes, and how it sets out. */

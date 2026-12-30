@@ -228,7 +228,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .month-more:hover | wash',
       'card | .month-more:active | wash',
       // A wide month's day while a press on it does something (backlog item 772).
-      'card | :where(.month-container[data-opens]) .month-day:hover | wash as an image',
+      "card | :where(.month-container[data-opens]:not([data-opens='day'])) .month-day:hover | wash as an image",
       // A narrow month's day that is not the selected one: a gray tile in its number's box, the
       // shape of today's tile and the selected mark, not the accent (backlog item 752).
       'card | .month-narrow .month-day:not(.month-selected):hover .month-date > .day | linear-gradient( var(--calendar-card-day-mark-hover), var(--calendar-card-day-mark-hover) )',
@@ -253,8 +253,10 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .month-day-list-header .day-opens-apart:hover :is(.month-day-list-form, .secondary-date) | wash as an image',
       'card | .month-day-list-header .day-opens-apart:active :is(.month-day-list-form, .secondary-date) | wash as an image',
       // A number on a fill of its own.
-      'card | .month-date > .day.day-opens-apart:is(.today-tile, .month-picked):hover | linear-gradient( var(--calendar-card-filled-day-hover), var(--calendar-card-filled-day-hover) )',
-      'card | .month-date > .day.day-opens-apart:is(.today-tile, .month-picked):active | linear-gradient( var(--calendar-card-filled-day-pressed), var(--calendar-card-filled-day-pressed) )',
+      'card | .month-date > .day.day-opens-apart.today-tile:hover | linear-gradient( var(--calendar-card-filled-day-hover), var(--calendar-card-filled-day-hover) )',
+      'card | .month-date > .day.day-opens-apart:hover > .day-tile | linear-gradient( var(--calendar-card-filled-day-hover), var(--calendar-card-filled-day-hover) )',
+      'card | .month-date > .day.day-opens-apart.today-tile:active | linear-gradient( var(--calendar-card-filled-day-pressed), var(--calendar-card-filled-day-pressed) )',
+      'card | .month-date > .day.day-opens-apart:active > .day-tile | linear-gradient( var(--calendar-card-filled-day-pressed), var(--calendar-card-filled-day-pressed) )',
       // The open sidebar button steps over its own fill.
       'seams | .todos-button.pressed:hover | step',
       'seams | .todos-button.pressed:active | step',
@@ -955,7 +957,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       '.lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):STATE::after',
       '.grid-day-header:has(> .column-day-header.day-add-button:STATE)',
       ".grid-day-named:has(> .grid-day-header > .day-add-button):has(> :STATE):where( :not(:has(.grid-lane-heads :is(button, [role='button']):hover)) )",
-      ':where(.month-container[data-opens]) .month-day:STATE',
+      ":where(.month-container[data-opens]:not([data-opens='day'])) .month-day:STATE",
       '.cell:STATE',
     ];
     expect(hovered.filter((s) => !pressed.has(s) && !elsewhere.includes(s))).toEqual([]);

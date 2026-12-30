@@ -174,12 +174,6 @@ export const weekRowStyles: CSSResult = css`
       outline: 1px solid CanvasText;
     }
 
-    .week-day[aria-pressed='true'] > .day {
-      forced-color-adjust: none;
-      background: Highlight !important;
-      color: HighlightText !important;
-    }
-
     @media (hover: hover) {
       .week-day:not([aria-pressed='true'], [aria-disabled]):hover:not(:focus-visible) {
         outline: 1px dashed Highlight;
