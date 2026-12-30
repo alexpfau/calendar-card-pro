@@ -93,6 +93,8 @@ export class GridTrack {
   private _waits = false;
   /** When the card's own way there ends. */
   private _endsAt = 0;
+  /** Where the card last put the days itself, along them, so that a scroll it did not make is told apart. */
+  private _wrote: number | undefined;
   /**
    * Where the finger was lately, where it came down and where it was last, and how far across the days it
    * went from there.
@@ -127,7 +129,7 @@ export class GridTrack {
       // One that was joined by another, or taken away, turns no page whatever they did: what it moved
       // them by ends on the nearest day. Days that have not moved yet may still, as the browser carries
       // on where the finger left off; then, and only then, that is ended as well (`Landing.drifted`).
-      const moved = Math.abs(at - this._down) * this._step >= 1;
+      const moved = Math.abs(at - this._down) * this._step >= LANDING.drift;
       const day = this._stroke.isVoid && moved ? Math.round(at) : this._from;
       // Where only the card had them on their way, it takes them on to the day by itself, unbraked.
       return {
@@ -148,7 +150,9 @@ export class GridTrack {
 
   /** Has the area scrolled to a place along the days. */
   private _scrollTo(place: number): void {
-    if (this._area) this._area.scrollLeft = this._sign * place;
+    if (!this._area) return;
+    this._area.scrollLeft = this._sign * place;
+    this._wrote = this._at;
   }
 
   /** Whether something put the area at its start, years from where the days were last seen. */
@@ -221,6 +225,7 @@ export class GridTrack {
       const left = this._endsAt - performance.now();
       this._ends?.();
       this._scrollTo(placeOn(day === null ? this._goal : at, step));
+      this._landing.rebase();
       // On their way, they go on from where they are at this width, as the way there is another.
       if (this._ends) this._go(this._goal, Math.max(FRAME, left));
       return;
@@ -271,7 +276,9 @@ export class GridTrack {
    * @param speed - How fast they move as it begins, for a hand's movement it carries on
    */
   goTo(day: number, ms: number = LANDING.slide, speed?: number): void {
-    this._landing.stop();
+    // The slide a hand left them for, once the days on its way are drawn, is still that hand's: what the
+    // browser goes on to move them by meanwhile is watched for as before.
+    this._landing.stop(this._waits && day === this._goal);
     this._go(day, ms, speed);
   }
 
@@ -282,6 +289,7 @@ export class GridTrack {
     this._goal = day;
     this._hand = false;
     this._waits = true;
+    this._wrote = this._at;
     this._host.slide(day, ms, speed);
   }
 
@@ -308,7 +316,9 @@ export class GridTrack {
     const pace =
       speed === undefined ? undefined : paceOf(speed, placeOn(day, this._step) - this._at, ms);
     const to = (): number => this._sign * placeOn(day, this._step);
-    const ends = glide(area, to, ms, there, 'scrollLeft', pace);
+    const ends = glide(area, to, ms, there, 'scrollLeft', pace, (left) => {
+      this._wrote = this._sign * left;
+    });
     this._endsAt = performance.now() + ms;
     this._ends = () => this._sign * ends();
   }
@@ -480,7 +490,13 @@ export class GridTrack {
     if (!area || ev.target !== area || this._step === 0) return;
     this._oneWay?.scrolled();
     if (this._ends || this._waits) {
-      this._landing.followed();
+      // What the card wrote moves where a finger left them; anything else is the browser's, and is ended.
+      const ours = this._wrote ?? this._at;
+      if (Math.abs(this._at - ours) < LANDING.drift) this._landing.followed();
+      else {
+        this._landing.followed(ours);
+        if (this._landing.drifted()) return;
+      }
       this._host.moved(this.at, false);
       return;
     }

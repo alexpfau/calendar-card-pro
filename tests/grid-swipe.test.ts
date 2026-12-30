@@ -611,6 +611,111 @@ describe('a track that gets another width after a finger went up or down', () =>
   });
 });
 
+/**
+ * A track whose host sets a hand's slide off only once it is asked to, as the card does once the days on
+ * its way are drawn; a finger that goes straight up the page, the days moving by so much under it as it does.
+ */
+function waitingTrack(width = 100, isAtOnce = false) {
+  const area = document.createElement('div');
+  document.body.append(area);
+  let left = 0;
+  Object.defineProperty(area, 'scrollLeft', {
+    get: () => left,
+    set: (to: number) => (left = to),
+  });
+  let due: (() => void) | null = null;
+  const track: GridTrack = new GridTrack({
+    moved: () => {},
+    held: () => {},
+    swiped: (from) => from,
+    slide: (day, ms, speed) => {
+      due = () => track.goTo(day, ms, speed);
+      if (isAtOnce) setOff();
+    },
+  });
+  track.lay(area, width);
+  track.put(10);
+  const finger = (type: string, y: number) =>
+    area.dispatchEvent(
+      Object.assign(new Event(type, { bubbles: true }), {
+        touches: type === 'touchend' ? [] : [{ identifier: 1 }],
+        changedTouches: [{ identifier: 1, target: area, clientX: 300, clientY: y }],
+      }),
+    );
+  const upright = async (by = 0): Promise<void> => {
+    finger('touchstart', 300);
+    for (let frame = 1; frame <= 6; frame += 1) {
+      await vi.advanceTimersByTimeAsync(FRAME);
+      if (frame === 6) left += by;
+      finger('touchmove', 300 - 30 * frame);
+    }
+    finger('touchend', 120);
+  };
+  const setOff = (): boolean => {
+    const go = due;
+    due = null;
+    go?.();
+    return go !== null;
+  };
+  /** The browser moves the days by so much, and says so. */
+  const step = (by: number): void => {
+    left += by;
+    area.dispatchEvent(new Event('scroll'));
+  };
+  return { area, track, upright, setOff, step, left: () => left };
+}
+
+describe('a finger that went up or down as the card had the days on their way', () => {
+  it('has the browser moving them ended, while their slide waits to be drawn and once it sets off', async () => {
+    for (const isDrawn of [false, true]) {
+      const { area, track, upright, setOff, step, left } = waitingTrack();
+      track.goTo(11, 400);
+      await vi.advanceTimersByTimeAsync(2 * FRAME);
+      await upright();
+      expect(track.goal).toBe(11);
+      if (isDrawn) {
+        expect(setOff()).toBe(true);
+        await vi.advanceTimersByTimeAsync(FRAME);
+        expect(track.glides).toBe(true);
+      }
+      step(50);
+      expect(area.style.overflow).toBe('hidden');
+      for (let after = 0; after < 1000; after += FRAME) {
+        setOff();
+        await vi.advanceTimersByTimeAsync(FRAME);
+      }
+      expect([track.goal, left()]).toEqual([11, 1100]);
+      track.leave();
+    }
+  });
+});
+
+describe('a finger that went up or down while the browser put the days on a whole pixel', () => {
+  it('keeps nothing from moving on', async () => {
+    // A width a pixel is a whole part of, so that one is read as exactly that.
+    const { area, track, upright, setOff } = waitingTrack(128);
+    let isHeld = false;
+    await upright(1);
+    for (let after = 0; after < 500; after += FRAME) {
+      isHeld ||= area.style.overflow === 'hidden';
+      setOff();
+      await vi.advanceTimersByTimeAsync(FRAME);
+    }
+    expect([isHeld, track.goal]).toEqual([false, 10]);
+    track.leave();
+  });
+
+  it('reads the browser from where the days are at another width, not where they were at the last', async () => {
+    const { area, track, upright, step } = waitingTrack(100, true);
+    await upright();
+    // At this width the day stands at 333.45 px, which the area puts at 333.
+    track.lay(area, 33.345);
+    step(-1.6);
+    expect([area.style.overflow, track.goal]).toEqual(['', 10]);
+    track.leave();
+  });
+});
+
 describe('a finger on the days', () => {
   it('swipes them only where it went across them, not up or down the page', async () => {
     for (const isRtl of [false, true]) {

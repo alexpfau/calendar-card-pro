@@ -55,6 +55,7 @@ type Axis = 'scrollTop' | 'scrollLeft';
  * @param done - Hears that it is there
  * @param axis - Which way it scrolls
  * @param pace - How fast it sets off, by its average speed (`carried`); none for the steep curve
+ * @param wrote - Hears where it put the box, each time it does
  * @returns Ends it where it is, unheard, and says where it put the box last
  */
 export function glide(
@@ -64,10 +65,12 @@ export function glide(
   done: () => void,
   axis: Axis = 'scrollTop',
   pace?: number,
+  wrote?: (at: number) => void,
 ): () => number {
   const from = box[axis] - to();
   if (prefersReducedMotion() || typeof requestAnimationFrame !== 'function') {
     box[axis] = to();
+    wrote?.(box[axis]);
     let isEnded = false;
     // Not before whoever asked holds what ends it.
     queueMicrotask(() => {
@@ -85,6 +88,7 @@ export function glide(
     const part = Math.min(1, (performance.now() - start) / ms);
     box[axis] = to() + from * (1 - (pace === undefined ? eased(part) : carried(part, pace)));
     last = box[axis];
+    wrote?.(last);
     if (part < 1) frame = requestAnimationFrame(step);
     else done();
   };

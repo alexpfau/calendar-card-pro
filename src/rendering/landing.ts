@@ -330,10 +330,15 @@ export class Landing {
    * The card moved it, not the browser: where it was left as a finger lifted that was no swipe is where the
    * card has it now, and anything the browser goes on to move it by is read from there.
    */
-  followed(): void {
+  followed(at = this._host.at()): void {
     if (!this._kept) return;
-    this._kept.at = this._host.at();
+    this._kept.at = at;
     this._keepFor();
+  }
+
+  /** Where it is now, at another width, is where it was left: what it moves by is read from there. */
+  rebase(): void {
+    if (this._kept) this._kept.at = this._host.at();
   }
 
   /** Keeps it where it was left for as long as anything still scrolls it. */
@@ -371,7 +376,6 @@ export class Landing {
     this._stood *= by;
     if (this._liftedAt !== undefined) this._liftedAt *= by;
     this._leads = undefined;
-    if (this._kept) this._kept.at *= by;
   }
 
   /** Where it would be brought from here, if a hand did nothing more; null where it stays as it is. */
@@ -397,8 +401,8 @@ export class Landing {
   }
 
   /** Whatever was heard so far counts no more: it stands, or was put somewhere. */
-  stop(): void {
-    this.unkeep();
+  stop(keepsWatch = false): void {
+    if (!keepsWatch) this.unkeep();
     this._owes = false;
     this._came = 0;
     this._forget();

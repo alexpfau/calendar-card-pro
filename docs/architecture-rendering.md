@@ -915,8 +915,9 @@ state on the card and nowhere else.
   (`GridTrack._isDecided`). Neither waits on what the days did before the lift. Where they had not moved by then, nothing
   is braked, so a flick straight up or down keeps all its way; the first sideways step the browser takes after it, of
   more than the pixel a browser puts them on, brakes them and takes them back (`Landing.drifted`). Only the browser's
-  steps count: not the card's slide to where the finger found them going, nor anything after ‹, ›, a wheel or another
-  width, which the watch follows or ends. The brake is the card's alone: a finger coming down while it holds lets it go first, putting
+  steps count: a scroll to where the card last put the days itself is its own (`GridTrack._wrote`), including the slide
+  to where the finger found them going, which the watch follows while it waits to be drawn and as it goes, and anything
+  after ‹, ›, a wheel or another width ends the watch or is read from where the days are then. The brake is the card's alone: a finger coming down while it holds lets it go first, putting
   the days back where they were, as an iPhone moves a box that may be scrolled again to its start, and only then reads
   where they are; `OneWay` lets go only of the way it held itself. A hand that stood rests on the
   nearest day, a quarter of the way on enough to go on. One that moves goes on a day past where it lifted, two when quicker
