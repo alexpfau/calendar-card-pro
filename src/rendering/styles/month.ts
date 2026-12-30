@@ -530,7 +530,7 @@ export const monthStyles: CSSResult = css`
      on every tile. Set on the tile alone, so what reads the wash and the ink from ha-card, the
      week-number pill and the week separators, keeps the list's tile.
 
-     It, and the mark of a day picked in the heading, is a square of 1.5em, 24px at the month's
+     It is a square of 1.5em, 24px at the month's
      16px dates: taller than the date line's 1.2em strut, and hanging over it by as much above as
      below, so the date line, the lines under it and the probe that stands for them stay where they
      are. Between a day's rule and its first line there are 28px, which leave 2px on either side. Its
@@ -542,7 +542,7 @@ export const monthStyles: CSSResult = css`
     --calendar-card-today-indicator-ink: ${todayTileInk};
   }
 
-  .month-container:not(.month-narrow) .month-date > .day {
+  .month-container:not(.month-narrow) .month-date > .day.today-tile {
     flex: none;
     width: max(1.5em, calc(1.45 * var(--calendar-card-text-em, 1em)));
     height: max(1.5em, calc(1.2 * var(--calendar-card-text-em, 1em)));
@@ -550,15 +550,9 @@ export const monthStyles: CSSResult = css`
     border-radius: 0.51em;
   }
 
-  .month-container:not(.month-narrow) .month-date > .day:not(.today-tile) {
-    display: grid;
-    place-items: center;
-  }
-
   @supports (corner-shape: squircle) {
-    .month-container:not(.month-narrow) .month-date > .day {
+    .month-container:not(.month-narrow) .month-date > .day.today-tile {
       border-radius: 0.6em;
-      corner-shape: squircle;
     }
   }
 
@@ -1231,6 +1225,33 @@ export const monthStyles: CSSResult = css`
     }
   }
 
+  /* Keep a Wide Month number at its natural width. A fill can overhang it where there is no
+     label, but on a named date it grows into the space on the side away from the label. */
+  .month-day + .month-date > .day:not(.today-tile)::after {
+    border-radius: 0.51em;
+  }
+
+  .month-day + .month-date:not(:has(> .month-date-month)) > .day:not(.today-tile)::after {
+    inset-inline: min(0px, calc((100% - 1.5em) / 2));
+    height: max(1.5em, calc(1.2 * var(--calendar-card-text-em, 1em)));
+    margin-block: auto;
+  }
+
+  .month-day + .month-date > .month-date-month + .day:not(.today-tile):last-child::after {
+    inset-inline-end: -0.25em;
+  }
+
+  .month-day + .month-date > .day:not(.today-tile):first-child:has(+ .month-date-month)::after {
+    inset-inline-start: -0.25em;
+  }
+
+  @supports (corner-shape: squircle) {
+    .month-day + .month-date > .day:not(.today-tile)::after {
+      border-radius: 0.6em;
+      corner-shape: squircle;
+    }
+  }
+
   .month-narrow .month-day.month-selected .month-date > .day::after,
   .month-day[aria-selected='true'] + .month-date > .day:not(.today-tile)::after,
   .week-day[aria-pressed='true'] > .day::after {
@@ -1244,50 +1265,30 @@ export const monthStyles: CSSResult = css`
     }
   }
 
-  /* Each selection state starts an outline pulse. Its ink stays readable over either
-     surface while the fill moves, and the outline is gone once the tile settles. */
+  /* The outline uses the surface opposite the ink while the fill crosses the digits. The
+     transition events set the marker only while the fill is moving. */
   @media (prefers-reduced-motion: no-preference) {
-    .month-narrow .month-date > .day,
-    .month-day + .month-date > .day:not(.today-tile),
-    .week-day > .day {
+    .month-date > .day[data-selection-moving],
+    .week-day > .day[data-selection-moving] {
       --calendar-card-selection-outline: ${selectedDayInk};
-      --calendar-card-selection-shadow:
-        1px 0 var(--calendar-card-selection-outline), -1px 0 var(--calendar-card-selection-outline),
-        0 1px var(--calendar-card-selection-outline), 0 -1px var(--calendar-card-selection-outline);
-      animation: calendar-card-selection-out 140ms step-end;
+      text-shadow:
+        1px 0 var(--calendar-card-selection-outline),
+        -1px 0 var(--calendar-card-selection-outline),
+        0 1px var(--calendar-card-selection-outline),
+        0 -1px var(--calendar-card-selection-outline);
     }
 
     .month-narrow .month-day.month-selected .month-date > .day,
     .month-day[aria-selected='true'] + .month-date > .day:not(.today-tile),
     .week-day[aria-pressed='true'] > .day {
       --calendar-card-selection-outline: var(--calendar-card-selection-fill);
-      animation-name: calendar-card-selection-in;
-    }
-  }
-
-  @keyframes calendar-card-selection-in {
-    from {
-      text-shadow: var(--calendar-card-selection-shadow);
-    }
-    to {
-      text-shadow: none;
-    }
-  }
-
-  @keyframes calendar-card-selection-out {
-    from {
-      text-shadow: var(--calendar-card-selection-shadow);
-    }
-    to {
-      text-shadow: none;
     }
   }
 
   @media (forced-colors: active) {
-    .month-narrow .month-date > .day,
-    .month-day + .month-date > .day:not(.today-tile),
-    .week-day > .day {
-      animation: none;
+    .month-date > .day[data-selection-moving],
+    .week-day > .day[data-selection-moving] {
+      text-shadow: none;
     }
 
     .month-day[aria-selected='true'] + .month-date > .day:not(.today-tile) {

@@ -11,7 +11,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import { renderDayMarks } from './day-marks';
 import * as Leaves from './leaves';
-import { type EmptyDays, cellWords } from './month';
+import { type EmptyDays, cellWords, selectionTileMotion } from './month';
 import type { PageLoad } from './month-controller';
 import { LEAST_ROOM } from './opened-day';
 import { todoLeaves } from './todo-seam';
@@ -185,6 +185,9 @@ export class WeekRowController {
       ?inert=${inert}
       @keydown=${(ev: KeyboardEvent) => this._onKey(ev, start)}
       @focusout=${this._onFocusOut}
+      @transitionrun=${selectionTileMotion}
+      @transitionend=${selectionTileMotion}
+      @transitioncancel=${selectionTileMotion}
     >
       ${repeat(days, Paging.pageKey, (date, at) => {
         const key = Paging.pageKey(date);

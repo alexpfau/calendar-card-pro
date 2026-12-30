@@ -229,29 +229,25 @@ describe('the moving day selection', () => {
 
   it.each([
     [
-      '.month-narrow .month-date > .day',
+      '.month-date > .day[data-selection-moving]',
       '.month-narrow .month-day.month-selected .month-date > .day',
     ],
     [
-      '.month-day + .month-date > .day:not(.today-tile)',
+      '.month-date > .day[data-selection-moving]',
       ".month-day[aria-selected='true'] + .month-date > .day:not(.today-tile)",
     ],
-    ['.week-day > .day', ".week-day[aria-pressed='true'] > .day"],
-  ])('outlines the ink over both surfaces while the fill moves: %s', (rest, selected) => {
+    ['.week-day > .day[data-selection-moving]', ".week-day[aria-pressed='true'] > .day"],
+  ])('outlines the ink over both surfaces while the fill moves: %s', (moving, selected) => {
     const value = (selector: string, property: string, media: string) =>
       sheet.find(
         (d) => d.selectors.includes(selector) && d.property === property && d.at.includes(media),
       )?.value;
     const motion = '@media (prefers-reduced-motion: no-preference)';
     const outline = '--calendar-card-selection-outline';
-    expect(value(rest, outline, motion)).toContain('var(--card-background-color)');
+    expect(value(moving, outline, motion)).toContain('var(--card-background-color)');
     expect(value(selected, outline, motion)).toBe('var(--calendar-card-selection-fill)');
-    expect(value(rest, '--calendar-card-selection-shadow', motion)).toContain(`var(${outline})`);
-    expect(value(rest, 'animation', motion)).toMatch(
-      /^calendar-card-selection-out \d+ms step-end$/,
-    );
-    expect(value(selected, 'animation-name', motion)).toBe('calendar-card-selection-in');
-    expect(value(rest, 'animation', '@media (forced-colors: active)')).toBe('none');
+    expect(value(moving, 'text-shadow', motion)).toContain(`var(${outline})`);
+    expect(value(moving, 'text-shadow', '@media (forced-colors: active)')).toBe('none');
   });
 });
 

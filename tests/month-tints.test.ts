@@ -364,27 +364,23 @@ describe('the stylesheet', () => {
     expect(rule('.month-day:focus-visible')).toMatchObject({ 'outline-offset': '-2px' });
   });
 
-  it('reserves space for Wide Month’s selection even when no date is selected', () => {
+  it('leaves Wide Month digits at their intrinsic size and sizes only the moving fill', () => {
     const all = declarations(cardStyles.cssText);
-    const shape = (selector: string) =>
-      all
-        .filter((d) => d.selectors.includes(selector) && d.property === 'border-radius')
-        .map(({ at, property, value }) => [at, property, value]);
-    const day = '.month-container:not(.month-narrow) .month-date > .day';
-    expect(shape(day)).toHaveLength(2);
-    expect(all.find((d) => d.selectors.includes(day) && d.property === 'width')?.value).toMatch(
-      /^max\(1\.5em,/,
-    );
+    const wide = '.month-container:not(.month-narrow) .month-date > .day';
+    const size = /^(?:width|height|inline-size|block-size|flex|display|place-items|margin)/;
     expect(
-      all
-        .filter((d) => !d.at.length && d.selectors.includes('.month-date > .day::after'))
-        .map(({ property, value }) => [property, value]),
-    ).toEqual(
-      expect.arrayContaining([
-        ['inset', '0'],
-        ['border-radius', 'inherit'],
-      ]),
-    );
+      all.filter(
+        (d) =>
+          size.test(d.property) &&
+          d.selectors.some((s) => s === wide || s === `${wide}:not(.today-tile)`),
+      ),
+    ).toEqual([]);
+    const fill = '.month-day + .month-date > .day:not(.today-tile)::after';
+    const unnamedFill =
+      '.month-day + .month-date:not(:has(> .month-date-month)) > .day:not(.today-tile)::after';
+    expect(rule(fill)['border-radius']).toBe('0.51em');
+    expect(rule(fill).height).toBeUndefined();
+    expect(rule(unnamedFill).height).toMatch(/^max\(1\.5em,/);
   });
 
   it('washes a pressed day over its tint, as a layer of its own', () => {
