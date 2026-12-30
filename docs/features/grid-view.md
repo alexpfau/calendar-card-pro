@@ -34,6 +34,8 @@ Grid has two ways to be drawn, and viewers can switch between them.
 
 In the visual editor these are under **Modes**, on Grid's **How It Opens**. A
 [pressed day](/features/actions#opening-a-day) opens by the hour even where `modes` leaves `day` out.
+Day opens from that date's visible column. Back closes it into the column for the day you last viewed, when that
+column is fully in view.
 
 A single day is named in the heading, "Tuesday, December 29", with its year where that is another one and there is room. Over it
 stand the seven dates of its week, each with a mark for every event and to-do on it. A press shows that day, and a swipe across

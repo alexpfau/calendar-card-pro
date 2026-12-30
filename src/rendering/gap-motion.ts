@@ -17,7 +17,7 @@
  * side. It takes several times as long to draw as a month, so its copies are kept for the way back,
  * where they close at once, and the year drawn meanwhile takes their place.
  *
- * Between several days of Grid and one, nothing parts: the days fade, and the dates over them go to the
+ * Between several days of Grid and one, the day opens from its column, and the dates over them go to the
  * week over the one day, or back.
  */
 
@@ -106,7 +106,7 @@ export interface GapHost {
 }
 
 /** What opens or closes: a day's week in a month, a month in the year, or a day out of several beside it. */
-export type GapAt = GapAround | { readonly kind: 'columns' };
+export type GapAt = GapAround | { readonly kind: 'columns'; readonly date?: Date };
 
 interface GapAround {
   readonly kind: 'week' | 'month';
@@ -259,6 +259,62 @@ function headsIn(area: HTMLElement): Map<string, HTMLElement> {
   );
 }
 
+interface GridFrame {
+  readonly area: HTMLElement;
+  readonly port: Box;
+  readonly field: Box;
+  readonly gutterOnLeft: boolean | null;
+  readonly days: ReadonlyArray<{ readonly key: string; readonly box: Box }>;
+}
+
+/** The visible columns, including an undated Day and its lanes, by the key on each full-width cell. */
+function gridFrame(area: HTMLElement, card: HTMLElement, only?: string): GridFrame {
+  const axis = area.querySelector('.grid-axis');
+  const origin = boxOf(card);
+  const relative = (element: Element): Box => {
+    const { left, right, top, bottom } = boxOf(element);
+    return {
+      left: left - origin.left,
+      right: right - origin.left,
+      top: top - origin.top,
+      bottom: bottom - origin.top,
+    };
+  };
+  const port = relative(area);
+  const gutter = axis && relative(axis);
+  const gutterOnLeft = gutter && gutter.left + gutter.right < port.left + port.right;
+  const visible = {
+    ...port,
+    left: gutter && gutterOnLeft ? Math.max(port.left, gutter.right) : port.left,
+    right: gutter && !gutterOnLeft ? Math.min(port.right, gutter.left) : port.right,
+  };
+  const days = [...area.querySelectorAll('.grid-day-header')].flatMap((head) => {
+    const slot = Activation.daySlotOn(head);
+    if (slot?.kind !== 'day') return [];
+    const key = pageKey(new Date(slot.timestamp));
+    if (only && key !== only) return [];
+    const box = relative(head.closest('.grid-day-named') ?? head);
+    return box.right > visible.left + 1 && box.left < visible.right - 1 ? [{ key, box }] : [];
+  });
+  return { area, port, field: visible, gutterOnLeft, days };
+}
+
+function sameWidthAt(a: Box, b: Box): boolean {
+  return Math.abs(a.left - b.left) <= 1 && Math.abs(a.right - b.right) <= 1;
+}
+
+/** The aperture and the stationary hour gutter, joined along the top edge of the clip. */
+function gridClip(frame: GridFrame, left: number, right: number, gutter: boolean): string {
+  const x = (n: number) => `${n - frame.port.left}px`;
+  if (!gutter || frame.gutterOnLeft === null) {
+    return `inset(0px ${frame.port.right - right}px 0px ${x(left)})`;
+  }
+  const [a, b, c, d] = frame.gutterOnLeft
+    ? [frame.port.left, frame.field.left, left, right]
+    : [left, right, frame.field.right, frame.port.right];
+  return `polygon(${x(a)} 0%, ${x(d)} 0%, ${x(d)} 100%, ${x(c)} 100%, ${x(c)} 0%, ${x(b)} 0%, ${x(b)} 100%, ${x(a)} 100%)`;
+}
+
 /** Leaves something out of a copy that goes by itself. */
 function hide(parts: Iterable<HTMLElement>): void {
   for (const part of parts) part.style.visibility = 'hidden';
@@ -377,6 +433,16 @@ export class GapMotion {
   /** What it opens or closes around, and which way. */
   private _at: GapAt | null = null;
   private _into = false;
+  private _gridFrom: GridFrame | null = null;
+  private _gridOpening: Animation | null = null;
+  private _skipClose = false;
+  private _gridLanding: {
+    readonly card: HTMLElement;
+    readonly frame: GridFrame;
+    readonly key: string;
+    readonly box: Box;
+  } | null = null;
+  private _closingGrid: { readonly copy: HTMLElement; readonly held: HTMLElement } | null = null;
 
   /** Keep the view itself, or the parts of it that copies stand for, out of sight. */
   private _veils: Animation[] = [];
@@ -463,6 +529,7 @@ export class GapMotion {
 
     this._at = at;
     this._into = into;
+    if (at.kind === 'columns') this._gridFrom = gridFrame(area, card);
     if (kept) this._closeKept(card, area, kept);
     else {
       this._makeLayer();
@@ -479,6 +546,15 @@ export class GapMotion {
     this._finish();
     this._lost = setTimeout(() => this.end(), TIMING.GAP_LOST);
     this._handOver();
+    return true;
+  }
+
+  /** Takes Back straight to Several Days rather than copying a still-clipped Day at full width. */
+  skipInterruptedGridClose(): boolean {
+    const state = this._gridOpening?.playState;
+    if (state !== 'running' && state !== 'paused' && !this._gridOpening?.pending) return false;
+    this.end();
+    this._skipClose = true;
     return true;
   }
 
@@ -523,6 +599,10 @@ export class GapMotion {
    * @returns Whether there was one to go on with
    */
   goOn(): boolean {
+    if (this._skipClose) {
+      this._skipClose = false;
+      return true;
+    }
     const area = this._find('.content-container');
     const card = this._find('ha-card');
     const layer = this._layer;
@@ -540,14 +620,23 @@ export class GapMotion {
     const going = crosses
       ? { duration: TIMING.GAP, easing: 'ease-in-out' }
       : { duration: 0.6 * TIMING.GAP_FADE };
-    for (const each of this._going) this._play(each, [{ opacity: 1 }, { opacity: 0 }], going);
+    if (!this._into && at.kind === 'columns') this._host.pinHead();
+    const aperture = at.kind === 'columns' && this._gridAperture(area, card, at.date);
+    for (const each of this._going) {
+      if (aperture && each === this._closingGrid?.held) continue;
+      this._play(each, [{ opacity: 1 }, { opacity: 0 }], going);
+    }
     if (blocks) this._close(card, area, blocks);
     else {
       this._show();
-      this._play(area, [{ opacity: 0 }, { opacity: 1 }], {
-        ...(crosses ? going : { duration: TIMING.GAP_FADE, easing: 'ease-out' }),
-        fill: 'backwards',
-      });
+      if (!aperture || this._into) {
+        this._play(area, [{ opacity: aperture ? 0.55 : 0 }, { opacity: 1 }], {
+          ...(crosses
+            ? going
+            : { duration: (aperture ? 0.6 : 1) * TIMING.GAP_FADE, easing: 'ease-out' }),
+          fill: 'backwards',
+        });
+      }
       if (this._into) this._land();
       else if (at.kind === 'columns') this._returnToColumns(card, area);
     }
@@ -564,6 +653,49 @@ export class GapMotion {
     return true;
   }
 
+  /** Reveal the laid-out Day, or close its existing copy over the restored Several Days. */
+  private _gridAperture(area: HTMLElement, card: HTMLElement, date?: Date): boolean {
+    const was = this._gridFrom;
+    if (!was) return false;
+    const now = gridFrame(area, card);
+    const [day, several] = this._into ? [now, was] : [was, now];
+    if (day.days.length !== 1) return false;
+    const key = day.days[0].key;
+    if (date && pageKey(date) !== key) return false;
+    const column = several.days.find((each) => each.key === key)?.box;
+    if (!column || column.left < several.field.left - 1 || column.right > several.field.right + 1) {
+      return false;
+    }
+    const { left, right } = column;
+    if (left < day.field.left || right > day.field.right) return false;
+    if (right - left <= 1 || right - left >= day.field.right - day.field.left - 1) return false;
+    const closing = this._closingGrid;
+    if (!this._into && !closing) return false;
+    const open = gridClip(day, day.field.left, day.field.right, this._into);
+    const narrow = gridClip(day, left, right, this._into);
+    this._gridLanding = { card, frame: now, key, box: this._into ? day.days[0].box : column };
+    card.addEventListener('touchmove', this._endGridAperture, { passive: true, capture: true });
+    card.addEventListener('wheel', this._endGridAperture, { passive: true, capture: true });
+    if (this._into) {
+      this._gridOpening = this._play(area, [{ clipPath: narrow }, { clipPath: open }], {
+        duration: TIMING.GAP,
+        easing: TRAVELS,
+      });
+    } else if (closing) {
+      closing.copy.style.backgroundColor = backing(card);
+      this._play(closing.copy, [{ clipPath: open }, { clipPath: narrow }], {
+        duration: TIMING.GAP,
+        easing: TRAVELS,
+      });
+      this._fade(closing.held, 1, 0, 0.25 * TIMING.GAP, 0.75 * TIMING.GAP);
+    }
+    return true;
+  }
+
+  private readonly _endGridAperture = (event: Event): void => {
+    if (!(event instanceof WheelEvent) || event.deltaX !== 0 || event.shiftKey) this.end();
+  };
+
   /** Notes the dates that copies go to, before anything there moves. */
   private _landOn(dates: Iterable<HTMLElement>): void {
     const card = this._find('ha-card');
@@ -572,8 +704,25 @@ export class GapMotion {
 
   /** Ends it where one of those has moved since: by another width, a later draw or a later scroll. */
   check(): void {
-    const card = this._landing.length > 0 && this._find('ha-card');
+    const landing = this._gridLanding;
+    const card = (this._landing.length > 0 || landing) && this._find('ha-card');
     if (!card) return;
+    if (landing) {
+      const { frame, key, box } = landing;
+      const area = this._find('.content-container');
+      const now = area === frame.area && gridFrame(area, card, key);
+      if (
+        !now ||
+        !sameWidthAt(frame.port, now.port) ||
+        Math.abs(frame.port.top - now.port.top) > 1 ||
+        !sameWidthAt(frame.field, now.field) ||
+        now.days.length !== 1 ||
+        !sameWidthAt(box, now.days[0].box)
+      ) {
+        this.end();
+        return;
+      }
+    }
     const hasMoved = this._landing.some(({ on, at }) => {
       const { x, y, size } = standOn(card, on);
       return (
@@ -618,6 +767,11 @@ export class GapMotion {
     this._layer = this._root = this._made = this._dates = this._numbers = null;
     this._chips = null;
     this._landing = [];
+    this._gridLanding?.card.removeEventListener('touchmove', this._endGridAperture, true);
+    this._gridLanding?.card.removeEventListener('wheel', this._endGridAperture, true);
+    this._gridFrom = this._gridLanding = this._closingGrid = null;
+    this._gridOpening = null;
+    this._skipClose = false;
     this._stand.clear();
     this._at = this._apart = this._closing = null;
   }
@@ -753,7 +907,6 @@ export class GapMotion {
 
   /** Has the dates of the week over the one day go to the several they stand over, while those come in. */
   private _returnToColumns(card: HTMLElement, area: HTMLElement): void {
-    this._host.pinHead();
     const stood = new Map(this._stand);
     const heads = new Map([...headsIn(area)].filter(([day]) => stood.has(day)));
     if (!heads.size) return;
@@ -830,7 +983,12 @@ export class GapMotion {
   /** Has the day begin to go while the card works out the month. */
   private _fadeDay(card: HTMLElement, area: HTMLElement): void {
     const row = this._find('.week-row');
-    this._ebb(this._copy(card, [area]));
+    const body: HTMLElement[] = [];
+    const blockCopy = this._copy(card, [area], undefined, body);
+    this._ebb(blockCopy);
+    if (blockCopy && this._at?.kind === 'columns') {
+      this._closingGrid = { copy: body[0], held: blockCopy.firstElementChild as HTMLElement };
+    }
     if (!row) return;
     this._numbers = numbersAt(row);
     const block = this._copy(card, [row])!;
