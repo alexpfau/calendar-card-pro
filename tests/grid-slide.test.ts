@@ -179,7 +179,8 @@ describe('where the days rest', () => {
     card.area().scrollLeft += 100;
     await card.settle(40);
     card.area().scrollLeft = 0;
-    await card.settle(40);
+    // Where the finger stood, and moved them no faster than a day on.
+    await card.settle(200);
     touch(card.area(), 'touchend');
     await card.settle(DONE);
     expect(seen(card)).toEqual(days(1));
@@ -193,7 +194,7 @@ describe('where the days rest', () => {
       async (card: Mounted) => {
         touch(card.area(), 'touchstart');
         card.area().scrollLeft += 80;
-        await card.settle(40);
+        await card.settle(200);
         touch(card.area(), 'touchend');
       },
     ],

@@ -8,7 +8,7 @@
  * List's columns are a track of the same kind that runs sideways (`list-run.ts`), all one width.
  */
 
-import { keepNotch, notchOf } from './glide';
+import { carriedCurve, keepNotch, notchOf, paceOf } from './glide';
 import { LANDING, LANDING_CURVE, Landing, type Way, landsOn } from './landing';
 import * as ViewConfig from '../config/view';
 import * as Dates from '../utils/dates';
@@ -144,6 +144,11 @@ export class MonthTrack {
   private _week = 0;
   /** The first week in view, or null before one was. */
   private _top: number | null = null;
+  /**
+   * How many weeks down a hand left them where they scroll freely, part of one on top, until they are
+   * moved: what is read stays in view as a week's height changes, though `_top` is the week counted on.
+   */
+  private _read: number | null = null;
   private _slide: Animation | null = null;
   /** How tall the box was as it was asked to show another number of weeks, until it does. */
   private _was: number | null = null;
@@ -156,27 +161,39 @@ export class MonthTrack {
   private _at = 0;
   private _touched = false;
   /** Has the weeks come to rest on whole ones. */
-  private readonly _landing = new Landing({
-    box: () => this._box,
-    at: () => (this._box ? this._line.at(this._box) : 0),
-    rests: (end, way, isStill) => {
-      if (!this._box || this._week === 0) return null;
-      const at = this._weeksDown(this._box);
-      const to = at + (end - this._line.at(this._box)) / this._week;
-      const from = Math.floor(to);
-      const week = from + landsOn(to - from, at - from, way, isStill);
-      this._lands = this._rests(week);
-      return () => this._place(this._lands);
+  private readonly _landing = new Landing(
+    {
+      box: () => this._box,
+      at: () => (this._box ? this._line.at(this._box) : 0),
+      rests: (end, way, isStill) => {
+        if (!this._box || this._week === 0) return null;
+        const at = this._weeksDown(this._box);
+        const to = at + (end - this._line.at(this._box)) / this._week;
+        const from = Math.floor(to);
+        const week = from + landsOn(to - from, at - from, way, isStill);
+        this._lands = this._rests(week);
+        return () => this._place(this._lands);
+      },
+      land: (_rest, ms, speed) => {
+        const week = this._lands;
+        const away = this._box ? this._place(week) - this._line.at(this._box) : 0;
+        this.moveTo(week, ms, paceOf(speed, away, ms));
+        // By then nothing of the hand's own movement is left, and what scrolls is somebody again.
+        clearTimeout(this._over);
+        this._over = setTimeout(() => (this._taken = false), ms);
+        this._browsed(week, true);
+      },
+      stays: () => {
+        // Where it scrolls freely, the weeks rest where the hand left them, part of one on top.
+        if (!this._hand || !this._box || this._week === 0) return;
+        this._hand = false;
+        this._top = Math.round(this._at);
+        this._read = this._at;
+        this._browsed(this._at, true);
+      },
     },
-    land: (_rest, ms) => {
-      const week = this._lands;
-      this.moveTo(week, ms);
-      // By then nothing of the hand's own movement is left, and what scrolls is somebody again.
-      clearTimeout(this._over);
-      this._over = setTimeout(() => (this._taken = false), ms);
-      this._browsed(week, true);
-    },
-  });
+    this._free,
+  );
   /** The week they are to rest on. */
   private _lands = 0;
   /** What is heard of that box, and goes with it. */
@@ -195,6 +212,8 @@ export class MonthTrack {
    * @param _rests - Where the weeks come to rest from a week a hand left on top, which may be past the
    *   last one there is
    * @param _lifted - Hears that the last finger went and left the weeks where they rest
+   * @param _free - Whether they scroll freely, as weeks up and down do, resting wherever a hand leaves
+   *   them unless that is close to a week's start
    */
   constructor(
     private readonly _find: () => HTMLElement | null,
@@ -205,6 +224,7 @@ export class MonthTrack {
     private readonly _line: TrackLine = DOWN,
     private readonly _rests: (top: number) => number = (top) => top,
     private readonly _lifted: () => void = () => undefined,
+    private readonly _free = false,
   ) {}
 
   /**
@@ -247,6 +267,8 @@ export class MonthTrack {
       return;
     }
     if (this._hand) return;
+    // Where a hand left them, they stay at another height, as `_measure` put them.
+    if (measured && this._read !== null && top === this._top) return;
     if (measured || this._top === null) this._put(top);
     else this.moveTo(top);
   }
@@ -328,7 +350,7 @@ export class MonthTrack {
   private readonly _scrolled = (): void => {
     const box = this._box;
     if (!box || this._week === 0) return;
-    const put = this._place(this._top ?? 0);
+    const put = this._read === null ? this._place(this._top ?? 0) : this._readAt(this._read);
     if (!this._hand && Math.abs(this._line.at(box) - put) <= 1.5) return;
     if (this._taken) {
       this._line.put(box, put);
@@ -353,7 +375,8 @@ export class MonthTrack {
     this._week = week;
     if (week === 0) return false;
     this._line.size(box, week);
-    if (this._hand) this._line.put(box, this._at * week - this._before(Math.round(this._at)));
+    if (this._hand) this._line.put(box, this._readAt(this._at));
+    else if (this._read !== null) this._line.put(box, this._readAt(this._read));
     else if (this._top !== null) this._put(this._top);
     return true;
   }
@@ -364,8 +387,9 @@ export class MonthTrack {
    *
    * @param top - The week to put first in view
    * @param ms - How long that takes
+   * @param pace - How fast it sets off, for a hand's movement it carries on (`carried`)
    */
-  moveTo(top: number, ms: number = LANDING.slide): void {
+  moveTo(top: number, ms: number = LANDING.slide, pace?: number): void {
     if ((top === this._top && !this._hand) || !this._box) return;
     clearTimeout(this._later);
     if (this._hand) {
@@ -376,14 +400,14 @@ export class MonthTrack {
     const still = prefersReducedMotion();
     const wait = still ? FOLLOW.still - (performance.now() - this._movedAt) : 0;
     if (wait > 0) {
-      this._later = setTimeout(() => this.moveTo(top, ms), wait);
+      this._later = setTimeout(() => this.moveTo(top, ms, pace), wait);
       return;
     }
     const from = this._line.at(this._box) - this._offset();
     this._put(top);
     this._movedAt = performance.now();
     if (still) return;
-    this._glide(this._line.at(this._box) - from, this._line.far, ms);
+    this._glide(this._line.at(this._box) - from, this._line.far, ms, pace);
   }
 
   /**
@@ -393,8 +417,14 @@ export class MonthTrack {
    * @param away - How far away that is, in pixels
    * @param far - From how many weeks on it is too far
    * @param ms - How long it takes
+   * @param pace - How fast it sets off, where it carries a hand's movement on
    */
-  private _glide(away: number, far = this._line.far, ms: number = LANDING.slide): void {
+  private _glide(
+    away: number,
+    far = this._line.far,
+    ms: number = LANDING.slide,
+    pace?: number,
+  ): void {
     // What is seen of the week before one on top is no week more.
     const most = far * this._week + WEEKS_DRAWN.before;
     const by = Math.abs(away) > most ? Math.sign(away) * this._week : away;
@@ -402,6 +432,7 @@ export class MonthTrack {
     if (Math.abs(by) < 1 || typeof weeks?.animate !== 'function') return;
     this._slide = weeks.animate([{ transform: this._line.shift(by) }, { transform: 'none' }], {
       ...GLIDE,
+      ...(pace === undefined ? {} : { easing: carriedCurve(pace) }),
       duration: ms,
     });
     this._slide.finished?.catch(() => undefined);
@@ -411,6 +442,7 @@ export class MonthTrack {
     this._slide?.cancel();
     this._slide = null;
     this._top = top;
+    this._read = null;
     if (this._box && this._week > 0) this._line.put(this._box, this._place(top));
     this._landing.stop();
   }
@@ -418,6 +450,11 @@ export class MonthTrack {
   /** How far the box is scrolled with a week on top. */
   private _place(top: number): number {
     return top * this._week - this._before(top);
+  }
+
+  /** How far the box is scrolled with the weeks so many down, part of one on top. */
+  private _readAt(at: number): number {
+    return at * this._week - this._before(Math.round(at));
   }
 
   /** How many weeks down the box is. */
@@ -465,6 +502,6 @@ export class MonthTrack {
     this._watch?.disconnect();
     this._box = null;
     this._week = 0;
-    this._top = null;
+    this._top = this._read = null;
   }
 }

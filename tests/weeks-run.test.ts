@@ -107,7 +107,8 @@ describe('weeks that scroll', () => {
 
   it('rest on whole weeks, whose first is the card’s page then and names the month all along', async () => {
     const card = await wide();
-    await scroll(card, 110, 0);
+    // Stopping just short of a week, as a scroll that went on would never be taken back.
+    await scroll(card, 90, 0);
     expect(said(card)).toEqual(['November 2026', 'Nov 16 – Dec 13']);
     expect(card._pages.pageShown).toBeNull();
     await settle(card, REST);
@@ -119,9 +120,77 @@ describe('weeks that scroll', () => {
     // November 30's week ends in December.
     expect(said(card)[0]).toBe('December 2026');
     await settle(card, REST);
-    await scroll(card, -200);
+    await scroll(card, -190);
     expect(shown(card)).toEqual(['2026-11-16', '2026-12-13', 0]);
     expect(card._pages.pageShown).toBeNull();
+  });
+
+  it('rest where a finger’s movement ends, with the week mostly in view as the card’s page', async () => {
+    const card = await wide();
+    const box = track(card);
+    const finger = (type: string) =>
+      box.dispatchEvent(
+        Object.assign(new Event(type), { changedTouches: [{ identifier: 1, target: box }] }),
+      );
+    const moves = async (...frames: number[]) => {
+      for (const by of frames) {
+        box.scrollTop += by;
+        box.dispatchEvent(new Event('scroll'));
+        await settle(card, 16);
+      }
+    };
+    const from = box.scrollTop;
+    finger('touchstart');
+    await moves(30, 30, 30);
+    finger('touchend');
+    // The browser's own movement, dying down half a week past a week's start.
+    await moves(25, 15, 10, 6, 4);
+    await settle(card, REST);
+    expect(box.scrollTop - from).toBe(150);
+    expect(box.style.overflow).toBe('');
+    // A week and a half down: the second is more in view than the first.
+    expect(card._pages.pageShown).toBe('2026-11-30');
+    expect(said(card)).toEqual(['December 2026', 'Nov 30 – Dec 27']);
+  });
+
+  it('stay where a finger’s movement left them, within a week, as the card gets another height', async () => {
+    const card = await wide();
+    const box = track(card);
+    const finger = (type: string) =>
+      box.dispatchEvent(
+        Object.assign(new Event(type), { changedTouches: [{ identifier: 1, target: box }] }),
+      );
+    const moves = async (...frames: number[]) => {
+      for (const by of frames) {
+        box.scrollTop += by;
+        box.dispatchEvent(new Event('scroll'));
+        await settle(card, 16);
+      }
+    };
+    finger('touchstart');
+    await moves(30, 30, 30);
+    finger('touchend');
+    await moves(25, 15, 10, 6, 4);
+    await settle(card, REST);
+    // How many weeks down the box is, as the track reads it from the height a week has.
+    const { _track: weeks } = (
+      card._month as unknown as {
+        _weeks: { _track: { _weeksDown(box: HTMLElement): number } };
+      }
+    )._weeks;
+    const reads = () => weeks._weeksDown(box);
+    const at = reads();
+    // Within a week, which nothing pulls to its start.
+    expect(Math.min(at % 1, 1 - (at % 1))).toBeGreaterThan(0.25);
+    lab.trackPx = 600;
+    for (const heard of lab.widths) heard(900);
+    await settle(card, REST);
+    expect(reads()).toBeCloseTo(at, 1);
+    lab.trackPx = 432;
+    for (const heard of lab.widths) heard(900);
+    await settle(card, REST);
+    expect(reads()).toBeCloseTo(at, 1);
+    expect(card._pages.pageShown).toBe('2026-11-30');
   });
 
   it('ask for each week once, as part of the few loads they are counted into', async () => {
@@ -567,7 +636,7 @@ describe('weeks that scroll', () => {
     const card = await wide();
     let open = () => {};
     lab.gate = new Promise((resolve) => (open = resolve));
-    await scroll(card, 1200);
+    await scroll(card, 1190);
     expect(shown(card)[0]).toBe('2027-02-08');
     const name = () => cellOf(card, '2027-02-10').getAttribute('aria-label');
     expect(name()).toBe('Wednesday, February 10, 2027');
@@ -584,7 +653,7 @@ describe('weeks that scroll', () => {
 
   it('turn by a page from the one on top, and home from anywhere', async () => {
     const card = await wide();
-    await scroll(card, 100);
+    await scroll(card, 90);
     await turn(card, 'next');
     expect(shown(card)).toEqual(['2026-12-21', '2027-01-17', 8]);
     // Where the page has not gone along, back to the very one it still is.

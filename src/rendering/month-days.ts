@@ -10,7 +10,7 @@
  */
 
 import { FADE } from './edge-fade';
-import { glide, keepNotch, notchOf } from './glide';
+import { glide, keepNotch, notchOf, paceOf } from './glide';
 import { Landing, type Rest, type Way, restNear } from './landing';
 import { rowKey } from './reading-place';
 import { spansIn } from './step-scroll';
@@ -203,26 +203,30 @@ export class MonthDays {
   private _slid = false;
   private _aim: number | null = null;
   /** Has a hand's scroll rest on a day's start, and ends the way there. */
-  private readonly _landing = new Landing({
-    box: () => this.box,
-    at: () => this.box?.scrollTop ?? 0,
-    rests: (end, way, isStill) => {
-      const { box } = this;
-      if (!box || !this._laid || this._slides !== null) return null;
-      const { days, tops } = this._laid;
-      const [room, most] = [box.clientHeight, box.scrollHeight - box.clientHeight];
-      const starts = { tops, room, most, bySteps: this._host.parts?.bySteps === true };
-      const day = days[restNear(starts, box.scrollTop, end, way, isStill)] as string | undefined;
-      if (day === undefined) return null;
-      // By its date: what comes in above moves it.
-      return () => this._laid?.tops[this._laid.days.indexOf(day)] ?? box.scrollTop;
+  private readonly _landing = new Landing(
+    {
+      box: () => this.box,
+      at: () => this.box?.scrollTop ?? 0,
+      rests: (end, way, isStill) => {
+        const { box } = this;
+        if (!box || !this._laid || this._slides !== null) return null;
+        const { days, tops } = this._laid;
+        const [room, most] = [box.clientHeight, box.scrollHeight - box.clientHeight];
+        const starts = { tops, room, most, bySteps: this._host.parts?.bySteps === true };
+        const day = days[restNear(starts, box.scrollTop, end, way, isStill)] as string | undefined;
+        if (day === undefined) return null;
+        // By its date: what comes in above moves it.
+        return () => this._laid?.tops[this._laid.days.indexOf(day)] ?? box.scrollTop;
+      },
+      land: (rest, ms, speed) => {
+        this._lands?.();
+        this._landsAt = rest;
+        const pace = paceOf(speed, rest() - this.box!.scrollTop, ms);
+        this._lands = glide(this.box!, rest, ms, () => (this._lands = null), 'scrollTop', pace);
+      },
     },
-    land: (rest, ms) => {
-      this._lands?.();
-      this._landsAt = rest;
-      this._lands = glide(this.box!, rest, ms, () => (this._lands = null));
-    },
-  });
+    true,
+  );
   /** Ends the way to where a scroll rests, and where that is. */
   private _lands: (() => number) | null = null;
   private _landsAt: Rest = () => 0;

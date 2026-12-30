@@ -238,8 +238,9 @@ describe('another layout, picked over days that slide', () => {
     ['› takes them on', 3, (card: Mounted) => card.card._pages.turnPage(1)],
     ['‹ takes them back', -3, (card: Mounted) => card.card._pages.turnPage(-1)],
     [
+      // A fast one, which turns a page (backlog item 1061).
       'a finger has flung them',
-      1,
+      3,
       async (card: Mounted) => {
         touch(card.area(), 'touchstart');
         card.area().scrollLeft += 80;
@@ -662,8 +663,9 @@ describe('the days slide as well', () => {
     await drag(card, 300);
     expect(seenAfter(root, '.grid-day-undated .week-number')).toEqual([]);
     expect(stands(4)).toBe(0);
+    // However far a finger takes a single day, it goes on by one (backlog item 1061).
     await drag(card, 600);
-    expect(stands(6)).toBe(0);
+    expect(stands(5)).toBe(0);
     expect(plays.mock.calls.map(([parts]) => parts)).toEqual([[root.querySelector('.week-row')]]);
   });
 

@@ -648,16 +648,30 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
 List, a year's Dates, Weeks, the weeks beside a Day List, Column List and Grid's days. The Planner and Month Columns, whose months the
 browser snaps itself, need none of it. Grid's hours, lanes sideways, the to-do lists and panels stay where they are left.
 
-- **Where** is the view's to say (`restNear`, `landsOn`). What moves by lines, weeks or columns always rests on one, so the
-  first in view is never cut. A day of a List may be longer than the card: it is rested on where a scroll ends no more
+- **What scrolls up and down scrolls freely** (`Landing`'s `free`): Summary, List, a year's Dates, the Day List and Weeks. A
+  finger's movement ends where the browser ends it, a day or a week cut or not; only a scroll that stood, as a finger lifted
+  from standing, a wheel or keys, is taken on to a start it ended within `LANDING.near` of, the way it went, in
+  `LANDING.nudge`, and only where that start lies the way it went last, the next one that way where the view offers one behind; only a finger lifted from standing
+  may also go back to one it stopped just past (`Landing._near`). A finger moving as it lifted, read at the lift whether the
+  browser told of the scroll before it or after, and whatever moves the box after that, was left to it by the finger
+  (`_liftedAt`), and is nudged nowhere. Weeks resting so have the one mostly in view as the card's page (`MonthTrack`'s `stays`), and keep
+  their place within a week as the card gets another height (`MonthTrack._read`). What
+  moves sideways, Grid's days and Column List, and the weeks beside a Day List, are brought to a start every time.
+- **Where** is the view's to say (`restNear`, `landsOn`). What moves sideways by days, weeks or columns always rests on one,
+  so the first in view is never cut. A day of a List may be longer than the card: it is rested on where a scroll ends no more
   than `LANDING.near` before its start, the way it goes. One that ends past a start stays, however close. A list's own
   top and its end are rests as well.
-- **A finger's movement is carried on.** `Landing` reads its speed as it dies down, and takes over as soon as its own slide
+- **A finger's movement is carried on** where it is brought to a start. `Landing` reads its speed as it dies down, and takes over as soon as its own slide
   goes on at that speed, so nothing stops first and none is cut short: it rests on what is nearest to where it would have
   ended. An iPhone's and an iPad's goes twice as far as others' (`MOMENTUM`), and only a real finger shows that, neither
   of the test browsers. A box can't be scrolled for some frames then (`_brake`): that is what ends a browser's own movement,
-  which it would add to wherever the box is put. The speed read is that of the last frames, so what it lost meanwhile is
+  which it would add to wherever the box is put; an iPhone or an iPad may put such a box back at its start, so `_brake`
+  puts it back where it was. The speed read is that of the last frames, counted from where the finger came down and
+  read again as it lifts, so a page that tells of a scroll only once, before the lift or after it, still has a speed.
+  After a finger stood a while, it is counted from a frame before the box moved again, not from where it stood. What it lost meanwhile is
   taken off, and close to the middle between two rests it waits for a clearer reading. A list that springs back from its end is left alone.
+- **No slide takes longer than `LANDING.most`**, however slowly a hand let go or however far it carries: a slide that runs on
+  for seconds reads as the card's own doing. It sets off at the hand's speed and eases in (`glide.ts` › `carried`).
 - **Anything else is waited for:** a wheel, a trackpad, keys and a finger that stood, whose last way still counts. A
   quarter of the way to the next one is enough to go on to it (`LANDING.lean`).
 - **What is drawn may change on the way.** A rest is asked for again at every frame (`Rest`, `glide`), so days that come in
@@ -893,6 +907,30 @@ state on the card and nowhere else.
   of days and a week, as an arrow leads one day of a working week over its weekend, and about three screens are drawn, so
   one that comes or goes moves no other (`GridStrip`). What they are filled from is the page and loads on either side
   (`GridDays`), and a day is drawn again only where what it says changed (`saysOf`).
+- **A swipe is decided as the finger lifts** (`rendering/swipe.ts` › `swipeTo`), and the browser's own movement is braked
+  there: what the hand did, not how far an iPad would carry it, says where the days rest. Its speed is the finger's own
+  where that was faster than the days (`GridTrack._swept`), as an iPhone may scroll them only after a quick one lifts. It
+  counts only for a finger that went more across than up or down. One that went more up or down is no swipe at all,
+  whatever the days did under it (`GridTrack._isUpright`): an iPad's area scrolls both ways and takes them a little
+  way along, and they go back to the day they set off from, braked, in a short slide. The stroke is read up to where
+  the finger lifted, which a lift may be the first to say. A mouse or a trackpad has no finger, and goes on as before.
+  A finger another one joined, or one the browser took away (`touchcancel`), which is no lift, turns no page whatever the
+  days did: they rest on the nearest day, braked, or on the day they set off from where nothing moved them yet
+  (`GridTrack._isDecided`). Neither waits on what the days did before the lift. Where they had not moved by then, nothing
+  is braked, so a flick straight up or down keeps all its way; the first sideways step the browser takes after it, of
+  more than the pixel a browser puts them on, brakes them and takes them back (`Landing.drifted`). Only the browser's
+  steps count: a scroll to where the card last put the days itself is its own (`GridTrack._wrote`), including the slide
+  to where the finger found them going, which the watch follows while it waits to be drawn and as it goes, and anything
+  after ‹, ›, a wheel or another width ends the watch or is read from where the days are then. The brake is the card's alone: a finger coming down while it holds lets it go first, putting
+  the days back where they were, as an iPhone moves a box that may be scrolled again to its start, and only then reads
+  where they are; `OneWay` lets go only of the way it held itself. A hand that stood rests on the
+  nearest day, a quarter of the way on enough to go on. One that moves goes on a day past where it lifted, two when quicker
+  (`SWIPE.further`), and a whole page when quicker still (`SWIPE.page`) or once it has dragged half the days; a single day
+  goes one on or back, whatever the length, and where the hand stood once it was dragged by `SWIPE.dayShare` of it, counted
+  from where the finger came down, so one that only stops a slide goes on with it. The slide takes about a quarter of a
+  second (`swipeMs`), and sets off as ‹ does, once the days on its way are drawn (`GridTrack._handOff`) and no finger is on
+  them: one that comes down first decides anew. A card that gets another width meanwhile has it go on from where the days are at the new one, and
+  what a finger did before then is read at the new width (`Landing.rescale`).
 - **The first picture is a page's.** The strip takes its place once that is painted, and grows by a day after each paint, never
   while a hand, a move or a press is on it. ‹ and › set off once the days on their way are drawn, so nothing is while they move.
 - **At rest the first day in view becomes the card's page** (`adoptPage`), once its events are at hand. Until then the page is the

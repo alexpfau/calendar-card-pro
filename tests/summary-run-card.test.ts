@@ -343,6 +343,38 @@ describe('a Summary in a height it is given', () => {
     expect(inView(card)['2026-06-17']).toBe(0);
   });
 
+  it('stays where a finger’s movement ends, part of a day cut, and nudges one that stood close by', async () => {
+    const card = await mount();
+    const box = area(card);
+    const from = box.scrollTop;
+    const moves = async (...frames: number[]) => {
+      for (const by of frames) {
+        box.scrollTop += by;
+        box.dispatchEvent(new Event('scroll'));
+        await settle(card, 16);
+      }
+    };
+    finger(card, 'touchstart');
+    await moves(30, 30);
+    // Lifted as it moves, with no wait between, which a busy machine could make look like standing.
+    box.scrollTop += 30;
+    box.dispatchEvent(new Event('scroll'));
+    finger(card, 'touchend');
+    await moves(20, 12, 6, 2);
+    await rest(card, SETTLED);
+    await settle(card, LANDED);
+    // Three days and a half down, which no scroll of the card's own follows.
+    expect(box.scrollTop - from).toBe(130);
+    expect(card._pages.pageRequested).toBe('2026-06-20');
+    // A finger that stood ten pixels past a day's start takes it back there.
+    finger(card, 'touchstart');
+    await moves(-20);
+    await settle(card, 200);
+    finger(card, 'touchend');
+    await rest(card, LANDED);
+    expect(box.scrollTop - from).toBe(120);
+  });
+
   it('leaves a date picker open that somebody opened before the scroll came to rest', async () => {
     const card = await mount();
     await scroll(card, 14, false);
@@ -553,6 +585,7 @@ describe('where the card goes, and who may say so', () => {
   type Ask = keyof typeof ASKS;
 
   // June 1 to 4 are there, and in view June 1 to 3. The rest comes once all was asked for.
+  // A hand's ten pixels down from June 1 stood close to June 2, which it goes on to.
   it.each<readonly [first: Ask, then: Ask, day: string, days?: number]>([
     ['End', 'nothing else', '2026-06-29'],
     ['End', 'nothing else', '2026-06-29', 1],
@@ -560,7 +593,7 @@ describe('where the card goes, and who may say so', () => {
     ['End', '›', '2026-06-04'],
     ['End', 'Home', '2026-05-01'],
     ['End', 'a day picked', '2026-09-09'],
-    ['End', 'a hand', '2026-06-01'],
+    ['End', 'a hand', '2026-06-02'],
     ['End', 'List and back', '2026-06-01'],
     ['Home', 'nothing else', '2026-05-01'],
     ['Home', 'nothing else', '2026-05-01', 1],
@@ -571,7 +604,7 @@ describe('where the card goes, and who may say so', () => {
     ['›', 'Today', '2026-06-01', 1],
     ['›', '‹', '2026-06-01', 1],
     ['›', '›', '2026-06-07', 1],
-    ['›', 'a hand', '2026-06-01'],
+    ['›', 'a hand', '2026-06-02'],
     ['‹', 'nothing else', '2026-05-29'],
     ['‹', 'End', '2026-06-29'],
     ['‹', 'Today', '2026-06-01'],
@@ -582,7 +615,7 @@ describe('where the card goes, and who may say so', () => {
     ['a day picked', 'End', '2026-09-30'],
     ['a day picked', 'Home', '2026-09-01'],
     ['a day picked', 'Today', '2026-06-01'],
-    ['a day picked', 'a hand', '2026-06-01'],
+    ['a day picked', 'a hand', '2026-06-02'],
   ])('goes by the last thing asked for: %s, then %s', async (one, other, day, days = 4) => {
     size.area = 3 * size.day;
     const { shut, open } = gate();

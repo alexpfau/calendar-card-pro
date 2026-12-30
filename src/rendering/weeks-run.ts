@@ -66,6 +66,9 @@ export class WeeksRun {
     (top) => this._before(top),
     // As many as are drawn on either side of those in view.
     { ...DOWN, far: WEEKS_DRAWN.beyond },
+    undefined,
+    undefined,
+    true,
   );
   private readonly _held: MonthsHeld;
   private readonly _count = new WeekCount(

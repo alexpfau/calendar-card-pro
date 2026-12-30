@@ -6,7 +6,7 @@
  */
 
 import { FADE, drawnScale, offRest } from './edge-fade';
-import { glide, keepNotch, notchOf } from './glide';
+import { glide, keepNotch, notchOf, paceOf } from './glide';
 import { LANDING, Landing, type Way, restNear } from './landing';
 import { TIMING } from '../config/constants';
 import { type DaySpan, SLACK, type Span, stepBack, stepOn } from '../utils/day-steps';
@@ -95,25 +95,29 @@ export class StepScroll {
   /** The days as last read, for as long as a scroll goes on in what is drawn. */
   private _read: StepDays | null = null;
   private _listens = new AbortController();
-  private readonly _landing = new Landing({
-    box: () => this._area,
-    at: () => this._area?.scrollTop ?? 0,
-    rests: (end, way, isStill) => {
-      const area = this._area;
-      if (!area || this._aim !== null) return null;
-      const read = (this._read ??= this._measure(area));
-      const { days, top, bySteps = false } = read;
-      const starts = read.rests ?? days.map(({ from }) => from);
-      const tops = [...starts, days[days.length - 1]?.to ?? 0].map((from) => from - top);
-      const [room, most] = [area.clientHeight - top, area.scrollHeight - area.clientHeight];
-      const day = restNear({ tops, room, most, bySteps }, area.scrollTop, end, way, isStill);
-      return day < 0 ? null : () => tops[day];
+  private readonly _landing = new Landing(
+    {
+      box: () => this._area,
+      at: () => this._area?.scrollTop ?? 0,
+      rests: (end, way, isStill) => {
+        const area = this._area;
+        if (!area || this._aim !== null) return null;
+        const read = (this._read ??= this._measure(area));
+        const { days, top, bySteps = false } = read;
+        const starts = read.rests ?? days.map(({ from }) => from);
+        const tops = [...starts, days[days.length - 1]?.to ?? 0].map((from) => from - top);
+        const [room, most] = [area.clientHeight - top, area.scrollHeight - area.clientHeight];
+        const day = restNear({ tops, room, most, bySteps }, area.scrollTop, end, way, isStill);
+        return day < 0 ? null : () => tops[day];
+      },
+      land: (rest, ms, speed) => {
+        const there = (): void => this._left();
+        const pace = paceOf(speed, rest() - this._area!.scrollTop, ms);
+        this._go(this._area!, this._read!, rest(), ms, { there, pace });
+      },
     },
-    land: (rest, ms) => {
-      const there = (): void => this._left();
-      this._go(this._area!, this._read!, rest(), ms, { there });
-    },
-  });
+    true,
+  );
 
   /**
    * @param _measure - Reads the days of an area as they are laid out
@@ -380,7 +384,11 @@ export class StepScroll {
     read: StepDays,
     at: number,
     ms: number,
-    { atEnd = false, there = () => this._settle() }: { atEnd?: boolean; there?: () => void } = {},
+    {
+      atEnd = false,
+      there = () => this._settle(),
+      pace,
+    }: { atEnd?: boolean; there?: () => void; pace?: number } = {},
   ): void {
     this.watch(area);
     this.letGo();
@@ -402,6 +410,8 @@ export class StepScroll {
           if (Math.abs(this._put - this._aimed) >= 1) area.dispatchEvent(new Event('scroll'));
           there();
         },
+        'scrollTop',
+        pace,
       );
     } else this._set(area, at);
     this._settle();
