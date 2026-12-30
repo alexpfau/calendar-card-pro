@@ -2116,11 +2116,13 @@ describe('Grid’s lanes', () => {
       toolbar: { show: true },
       todo_lists: [{ entity: CHORES, lane: ANNA }, SHOPPING],
     });
-    // The page's day stands third in the grid, with the last and the next one beside it.
+    // The page's day stands third in the grid, with the two before and the two after it.
     expect($$(card, '.grid-band-lanes').map((band) => styleOf(band, 'grid-column'))).toEqual([
+      '2',
       '3',
       '4',
       '5',
+      '6',
     ]);
     expect(markers(card).map((marker) => marker.replace(/ [\d.]+%$/, ''))).toEqual([
       '2 Feed the cat · +1 more',
@@ -2129,7 +2131,7 @@ describe('Grid’s lanes', () => {
     ]);
     expect(
       $$(card, '.grid-band-lanes').map((band) => text(band.querySelector('.todo-grid-pill'))),
-    ).toEqual(['', 'Call the dentist', 'Pack the swim bag']);
+    ).toEqual(['Buy stamps', '', 'Call the dentist', 'Pack the swim bag', '']);
     // What is overdue in a list without a lane is said once, by today's date.
     expect($$(card, '.todo-grid-mark').map((mark) => styleOf(mark, 'grid-column'))).toEqual(['4']);
   });

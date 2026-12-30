@@ -475,7 +475,12 @@ describe('the days slide as well', () => {
     };
     expect(stands(0)).toBe('25');
     const plays = vi.spyOn(card.card._swipe, '_play');
-    await drag(card, 300);
+    // The day after next is there too, so a finger goes on to the next without a draw.
+    const draws = vi.spyOn(card.card._gridRun, 'draw');
+    await drag(card, 290, false);
+    expect(draws).not.toHaveBeenCalled();
+    touch(card.area(), 'touchend');
+    await card.settle(DONE);
     expect(stands(1)).toBe('25');
     expect(plays).not.toHaveBeenCalled();
     // Thursday to Monday, and the week over it with it.
@@ -538,7 +543,7 @@ describe('the days slide as well', () => {
         )
         .map((each: Element) => each.textContent?.trim().replace(/\s+/g, ' '));
     expect(card.card._gridRun.slides).toBe(true);
-    expect(card.card.shadowRoot.querySelectorAll('.grid-band-lanes')).toHaveLength(3);
+    expect(card.card.shadowRoot.querySelectorAll('.grid-band-lanes')).toHaveLength(5);
     // Both calendars hold the same.
     const stands = (day: number) => {
       expect(inView('.grid-event .event-title')).toEqual([name(day), name(day)]);

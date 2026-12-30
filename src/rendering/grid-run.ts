@@ -331,7 +331,8 @@ export class GridRun {
     if (this._isResting) return [this._rests, this._rests + count];
     const { at, held } = this._track;
     if (!held) return this._wayTo(this._due ?? this._track.goal);
-    const [before, after] = this._onward < 0 ? [MORE, 0] : [0, MORE];
+    const more = Math.min(MORE, this._count + 1);
+    const [before, after] = this._onward < 0 ? [more, 0] : [0, more];
     return [Math.floor(at) - before, Math.ceil(at) + count + after];
   }
 
@@ -537,7 +538,9 @@ export class GridRun {
   private _next(): Span | null {
     const [from, until] = this._drawn!;
     const { _rests: rests, _count: count } = this;
-    const [before, after] = [from - (rests - count), rests + 2 * count - until];
+    // As many as are in view, and for a hand that sets off no fewer than it can without another draw.
+    const beside = Math.max(count, SPARE + 1);
+    const [before, after] = [from - (rests - beside), rests + count + beside - until];
     if (before <= 0 && after <= 0) return null;
     const isAfter =
       after > 0 && (before <= 0 || (this._onward > 0 ? after >= before : after > before));
