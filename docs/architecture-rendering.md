@@ -958,7 +958,8 @@ state on the card and nowhere else.
   a press on a date, has no weeks to part. Day reveals from the visible bounds of its date's column and closes into
   that column on the way back (`_gridAperture`). The hour gutter stays put, and lanes reveal together without scaling
   their contents. Each layout measures its own usable field, with or without hour labels. An offscreen or partly hidden
-  column leaves the original fade. Back during the reveal skips the outgoing copy rather than showing an unclipped Day.
+  column leaves the original fade, as does a column that would overlap Day's hour gutter. Back during the reveal skips
+  the outgoing copy rather than showing an unclipped Day.
   The date over each column still goes
   to the week over the one day, and back (`_leaveColumns`, `_returnToColumns`), larger or smaller on its way since the two rows write them in
   different sizes. Only dates on the screen go, as days that slide are drawn beside those too, and a date of another

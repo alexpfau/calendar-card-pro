@@ -666,8 +666,8 @@ export class GapMotion {
     if (!column || column.left < several.field.left - 1 || column.right > several.field.right + 1) {
       return false;
     }
-    const left = Math.max(day.field.left, column.left);
-    const right = Math.min(day.field.right, column.right);
+    const { left, right } = column;
+    if (left < day.field.left || right > day.field.right) return false;
     if (right - left <= 1 || right - left >= day.field.right - day.field.left - 1) return false;
     const closing = this._closingGrid;
     if (!this._into && !closing) return false;

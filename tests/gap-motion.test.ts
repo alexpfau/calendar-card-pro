@@ -42,6 +42,7 @@ let above = 0;
 let moved: Element | null = null;
 let rightToLeft = false;
 let gutterWidth = 50;
+let dayGutterWidth: number | undefined;
 let gridHeightChange = 0;
 let narrowGrid = false;
 /** How long what slides takes, where that is longer than all else. */
@@ -88,8 +89,12 @@ const leftOf = (element: Element): number => {
   const head = element.closest('.grid-day-header');
   if (head) {
     const at = [...head.parentElement!.querySelectorAll('.grid-day-header')].indexOf(head);
-    const gutter = head.closest('.grid-container')?.querySelector('.grid-axis') ? 50 : 0;
-    const left = narrowInset + gutter + 120 * at - head.closest('.content-container')!.scrollLeft;
+    const gutter = head.closest('.grid-container')?.querySelector('.grid-axis');
+    const left =
+      narrowInset +
+      (gutter ? (head.matches('.days-scroll *') ? 50 : (dayGutterWidth ?? 50)) : 0) +
+      120 * at -
+      head.closest('.content-container')!.scrollLeft;
     return rightToLeft ? 900 - left - widthOf(element) : left;
   }
   if (element.matches('.grid-axis')) return rightToLeft ? 900 - gutterWidth : narrowInset;
@@ -110,11 +115,13 @@ const leftOf = (element: Element): number => {
 };
 const widthOf = (element: Element): number => {
   if (element.closest('.columns-month')) return 200;
-  if (element.matches('.grid-axis')) return gutterWidth;
+  if (element.matches('.grid-axis')) {
+    return element.matches('.days-scroll *') ? gutterWidth : (dayGutterWidth ?? gutterWidth);
+  }
   if (element.matches('.grid-day-header')) {
     if (element.parentElement!.querySelectorAll('.grid-day-header').length !== 1) return 120;
     const axis = element.closest('.grid-container')?.querySelector('.grid-axis');
-    return (narrowGrid ? 364 : 900) - (axis ? 50 : 0);
+    return (narrowGrid ? 364 : 900) - (axis ? (dayGutterWidth ?? 50) : 0);
   }
   if (narrowGrid && element.matches('ha-card, .content-container')) {
     return element.matches('.days-scroll .content-container') ? 364 : 380;
@@ -153,6 +160,7 @@ beforeEach(() => {
   moved = null;
   rightToLeft = false;
   gutterWidth = 50;
+  dayGutterWidth = undefined;
   gridHeightChange = 0;
   narrowGrid = false;
   slides = TIMING.GAP;
@@ -689,8 +697,17 @@ describe('one day out of several, and back', () => {
     expect(opening.motion.playState).toBe('idle');
   });
 
-  it('reveals from a fully visible date when only Several Days overflows', async () => {
+  it.each([
+    ['reveals from a fully visible date', 50],
+    ['fades if Day’s wider gutter overlaps the date', 190],
+  ])('%s when only Several Days overflows', async (_, width) => {
     narrowGrid = true;
+    dayGutterWidth = width;
+    const fades = () =>
+      played.filter(
+        ({ on, from, to }) =>
+          on.matches('.content-container') && from.opacity === 0 && to.opacity === 1,
+      );
     const card = await several(
       {
         time_grid: {
@@ -705,15 +722,23 @@ describe('one day out of several, and back', () => {
     card.element._day.openDay(new Date(2026, 2, 17), true);
     await card.settle();
     expect(card.root.querySelector('ha-card.days-scroll')).toBeNull();
-    expect(apertures().map(({ from }) => from.clipPath)).toEqual([
-      'polygon(0px 0%, 306px 0%, 306px 100%, 186px 100%, 186px 0%, 66px 0%, 66px 100%, 0px 100%)',
-    ]);
+    expect(apertures().map(({ from }) => from.clipPath)).toEqual(
+      width === 50
+        ? [
+            'polygon(0px 0%, 306px 0%, 306px 100%, 186px 100%, 186px 0%, 66px 0%, 66px 100%, 0px 100%)',
+          ]
+        : [],
+    );
+    if (width !== 50) expect(fades()).toHaveLength(1);
     await over();
     played = [];
     card.element._day.leaveDay(true);
     await card.settle();
     expect(card.root.querySelector('ha-card.days-scroll')).not.toBeNull();
-    expect(apertures().map(({ to }) => to.clipPath)).toEqual(['inset(0px 74px 0px 186px)']);
+    expect(apertures().map(({ to }) => to.clipPath)).toEqual(
+      width === 50 ? ['inset(0px 74px 0px 186px)'] : [],
+    );
+    if (width !== 50) expect(fades()).toHaveLength(1);
   });
 
   it('reveals and closes with the hour labels hidden', async () => {
