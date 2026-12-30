@@ -7646,26 +7646,28 @@ class CalendarCardPro extends LitElement {
    * The gutter a grid's all-day band lays its days out with, in pixels, where the browser has no
    * subgrids. There the band is a grid of its own, laid out with the grid's gutter and started one
    * gutter before the first day (the `@supports not (grid-template-columns: subgrid)` block in
-   * rendering/styles.ts). A gutter written as a percentage, or a `calc()` holding one, resolves
-   * against the width of the box it is set on, so the band's would differ from the grid's and its
-   * banners would slip off the days. The browser reports such a gap as written, not resolved, so
-   * it is read from the layout instead, between the first two days' headers. A single day needs
-   * no gutter at all: the band's empty first track and its offset cancel whatever it is.
+   * rendering/styles.ts). The gutter as written cannot be trusted there: a percentage, also one
+   * reached through a variable, resolves against the band's own width rather than the grid's, and
+   * a negative `calc()` clamps the gap to 0 while turning the offset into a positive margin. So it
+   * is always read from the layout, between the first two days' headers, at least 0, and the band
+   * takes that one value for both. A single day needs no gutter at all: the band's empty first
+   * track and its offset cancel whatever it is. The headers are read in viewport pixels, which a
+   * scaled ancestor shrinks, so the reading is divided by the grid's scale.
    *
    * @param parts - The rows and the area
-   * @returns The gutter, or `null` where the band takes the grid's as written: with subgrids,
-   *   without a band, or with a gutter that does not depend on a width
+   * @returns The gutter, or `null` with subgrids or without a band, where nothing is read
    */
   private _readBandGap(parts: HeadPinParts): string | null {
     if (parts.kind !== 'grid' || Lanes.supportsSubgrid()) return null;
     const { grid } = parts;
     if (!grid.querySelector(':scope > .grid-allday-row > .grid-allday-band')) return null;
-    if (!grid.style.getPropertyValue('--calendar-card-grid-gap').includes('%')) return null;
     const headers = grid.querySelectorAll(':scope > .grid-head > .grid-day-header');
     if (headers.length < 2) return '0px';
     const a = headers[0].getBoundingClientRect();
     const b = headers[1].getBoundingClientRect();
-    return `${Math.max(0, b.left - a.right, a.left - b.right)}px`;
+    const drawn = grid.getBoundingClientRect().width;
+    const scale = drawn > 0 && grid.offsetWidth > 0 ? drawn / grid.offsetWidth : 1;
+    return `${Math.max(0, b.left - a.right, a.left - b.right) / scale}px`;
   }
 
   /**

@@ -172,12 +172,15 @@ async function mount(
  * Lays the day headers out 288px wide with this gutter between them, as a browser would report
  * them, left to right or right to left. happy-dom computes no layout.
  */
-const layout = { gap: 48, rtl: false };
+const layout = { gap: 48, rtl: false, gridWidth: 0 };
 function layOut(): void {
   const real = HTMLElement.prototype.getBoundingClientRect;
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
   ) {
+    if (layout.gridWidth && this.classList.contains('grid-container')) {
+      return { width: layout.gridWidth, height: 0 } as DOMRect;
+    }
     if (!this.classList.contains('grid-day-header')) return real.call(this);
     const index = Array.from(this.parentElement!.children)
       .filter((child) => child.classList.contains('grid-day-header'))
@@ -200,6 +203,7 @@ describe('the gutter the band lays its days out with, without subgrids (#1826)',
   beforeEach(() => {
     layout.gap = 48;
     layout.rtl = false;
+    layout.gridWidth = 0;
     layOut();
   });
 
@@ -253,19 +257,38 @@ describe('the gutter the band lays its days out with, without subgrids (#1826)',
     expect(gapOf(grid)).toBe('0px');
   });
 
-  it('is not measured for a gutter that does not depend on a width, or without a band', async () => {
+  it('is measured whatever the gutter is written as, and never below 0', async () => {
     subgrid.supported = false;
-    const fixed = await mount(3, { day_spacing: '12px' });
-    fire(fixed.grid);
-    expect(gapOf(fixed.grid)).toBe('');
+    // A percentage through a variable, which the gutter as written does not show.
+    const variable = await mount(3, { day_spacing: 'var(--gap)' });
+    expect(gapOf(variable.grid)).toBe('48px');
     document.body.replaceChildren();
     // The first card's events are cached by configuration.
     localStorage.clear();
 
-    const bare = await mount(3, { day_spacing: '5%' }, [EVENTS[0]]);
-    expect(bare.grid.querySelector('.grid-allday-band')).toBeNull();
-    fire(bare.grid);
-    expect(gapOf(bare.grid)).toBe('');
+    // A negative gutter the browser lays out as none, which the offset must then be too.
+    layout.gap = 0;
+    const negative = await mount(3, { day_spacing: 'calc(2px - 14px)' });
+    expect(gapOf(negative.grid)).toBe('0px');
+  });
+
+  it("is read in the grid's own pixels under a scaled ancestor", async () => {
+    subgrid.supported = false;
+    const { grid } = await mount(3);
+    // Drawn at 0.8 of its 1,000px: a 40px gap on screen is 50px in the grid.
+    layout.gap = 40;
+    Object.defineProperty(grid, 'offsetWidth', { configurable: true, value: 1000 });
+    layout.gridWidth = 800;
+    fire(grid);
+    expect(gapOf(grid)).toBe('50px');
+  });
+
+  it('is not measured without a band', async () => {
+    subgrid.supported = false;
+    const { grid } = await mount(3, { day_spacing: '5%' }, [EVENTS[0]]);
+    expect(grid.querySelector('.grid-allday-band')).toBeNull();
+    fire(grid);
+    expect(gapOf(grid)).toBe('');
   });
 
   it('is never written where the browser has subgrids', async () => {

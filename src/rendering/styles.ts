@@ -9382,9 +9382,9 @@ export const cardStyles = css`
       display: contents;
     }
 
-    /* A gutter written as a percentage, in pixels, which the card measures and writes there
-       (_readBandGap): the percentage would resolve against the band's own width, not the grid's.
-       Any other gutter, and a percentage until it is measured, as written. */
+    /* The grid's gutter as laid out, in pixels and at least 0, which the card measures and
+       writes there (_readBandGap), so the gap and the offset agree: a percentage would resolve
+       against the band's own width, not the grid's. As written until it is measured. */
     .grid-allday-row > .grid-allday-band {
       grid-column: 2 / -1 !important;
       margin-inline-start: calc(
