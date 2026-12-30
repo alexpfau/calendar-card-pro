@@ -40,6 +40,9 @@ let shift = 0;
 let above = 0;
 /** A date that stands 40 px lower than the others by now. */
 let moved: Element | null = null;
+let rightToLeft = false;
+let gutterWidth = 50;
+let gridHeightChange = 0;
 /** How long what slides takes, where that is longer than all else. */
 let slides = TIMING.GAP;
 /** Whether each motion takes as long as it is asked to, and fails as a browser's does once canceled. */
@@ -83,8 +86,10 @@ const leftOf = (element: Element): number => {
   const head = element.closest('.grid-day-header');
   if (head) {
     const at = [...head.parentElement!.querySelectorAll('.grid-day-header')].indexOf(head);
-    return 50 + 120 * at - head.closest('.content-container')!.scrollLeft;
+    const left = 50 + 120 * at - head.closest('.content-container')!.scrollLeft;
+    return rightToLeft ? 900 - left - widthOf(element) : left;
   }
+  if (rightToLeft && element.matches('.grid-axis')) return 900 - gutterWidth;
   // The filters stand beside a heading that is longer over one day.
   if (element.matches('.legend-chips')) {
     return (element.getRootNode() as ShadowRoot).querySelector('.week-row') ? 330 : 300;
@@ -101,12 +106,15 @@ const leftOf = (element: Element): number => {
 };
 const widthOf = (element: Element): number => {
   if (element.closest('.columns-month')) return 200;
-  if (element.matches('.grid-axis')) return 50;
+  if (element.matches('.grid-axis')) return gutterWidth;
+  if (element.matches('.grid-day-header')) {
+    return element.parentElement!.querySelectorAll('.grid-day-header').length === 1 ? 850 : 120;
+  }
   return element.matches('.day') ? 30 : 900;
 };
 const heightOf = (element: Element): number => {
   if (element.localName === 'ha-card') return 800;
-  if (element.matches('.content-container')) return NAMES + 6 * WEEK;
+  if (element.matches('.content-container')) return NAMES + 6 * WEEK + gridHeightChange;
   if (element.matches('.month-weekdays, .year-dates')) return NAMES;
   if (element.matches('.year-track, .columns-track, .columns-down')) return NAMES + 6 * WEEK;
   return element.matches('.month-week, .year-month, .columns-month') ? WEEK : 20;
@@ -130,6 +138,9 @@ beforeEach(() => {
   shift = 0;
   above = 0;
   moved = null;
+  rightToLeft = false;
+  gutterWidth = 50;
+  gridHeightChange = 0;
   slides = TIMING.GAP;
   honest = false;
   const styles = window.getComputedStyle.bind(window);
@@ -598,6 +609,98 @@ describe('one day out of several, and back', () => {
       return by ? [[Number(each.on.textContent), Number(by[1]), Number(by[2]), Number(by[3])]] : [];
     });
   const WEEK_DAYS = [16, 17, 18, 19, 20, 21, 22];
+  const apertures = () => played.filter(({ from }) => from.clipPath);
+
+  it.each([
+    [
+      false,
+      'polygon(0px 0%, 410px 0%, 410px 100%, 290px 100%, 290px 0%, 50px 0%, 50px 100%, 0px 100%)',
+    ],
+    [
+      true,
+      'polygon(490px 0%, 900px 0%, 900px 100%, 850px 100%, 850px 0%, 610px 0%, 610px 100%, 490px 100%)',
+    ],
+  ])('reveals from the pressed column, with a fixed gutter (RTL=%s)', async (rtl, from) => {
+    rightToLeft = rtl;
+    const card = await several();
+    played = [];
+    card.element._day.openDay(new Date(2026, 2, 18), true);
+    await card.settle();
+    expect(apertures()).toHaveLength(1);
+    const [opening] = apertures();
+    expect(opening.on).toBe(card.root.querySelector('.content-container'));
+    expect(opening.from.clipPath).toBe(from);
+    expect(opening.options).toMatchObject({ duration: 340, easing: 'ease-in-out' });
+    expect(travels('to')).toHaveLength(7);
+    await over();
+
+    played = [];
+    card.element._day.leaveDay(true);
+    await card.settle();
+    expect(apertures()).toHaveLength(1);
+    const [closing] = apertures();
+    expect(closing.on.getRootNode()).toBe(copies(card)?.shadowRoot);
+    expect(closing.to.clipPath).toBe(
+      rtl ? 'inset(0px 290px 0px 490px)' : 'inset(0px 490px 0px 290px)',
+    );
+    expect(closing.options).toMatchObject({ duration: 340, easing: 'ease-in-out' });
+    expect(travels('from')).toHaveLength(7);
+  });
+
+  it('uses the fade for a clipped column and ends a valid reveal on a swipe', async () => {
+    const card = await several();
+    card.root.querySelector('.content-container')!.scrollLeft = 260;
+    played = [];
+    card.element._day.openDay(new Date(2026, 2, 18), true);
+    await card.settle();
+    expect(apertures()).toEqual([]);
+    expect(
+      played.some(
+        ({ on, from, to }) =>
+          on.matches('.content-container') && from.opacity === 0 && to.opacity === 1,
+      ),
+    ).toBe(true);
+
+    const another = await several();
+    played = [];
+    pick(another, 'day');
+    await another.settle();
+    expect(apertures()).toHaveLength(1);
+    const [opening] = apertures();
+    another.root.querySelector('ha-card')!.dispatchEvent(new Event('touchmove'));
+    expect(copies(another)).toBeNull();
+    expect(opening.motion.playState).toBe('idle');
+  });
+
+  it('keeps the reveal through a height change but ends it when the gutter moves', async () => {
+    const card = await several();
+    played = [];
+    pick(card, 'day');
+    await card.settle();
+    const [opening] = apertures();
+    expect(opening).toBeDefined();
+    gridHeightChange = -12;
+    card.resized(card.element);
+    expect(copies(card)).not.toBeNull();
+    gutterWidth += 8;
+    card.resized(card.element);
+    expect(copies(card)).toBeNull();
+    expect(opening.motion.playState).toBe('idle');
+  });
+
+  it('closes into the last day viewed, not the column that originally opened', async () => {
+    const card = await several();
+    card.element._day.openDay(new Date(2026, 2, 18), true);
+    await card.settle();
+    await over();
+    card.element._day.showDay(new Date(2026, 2, 19));
+    await card.settle();
+    await over();
+    played = [];
+    card.element._day.leaveDay(true);
+    await card.settle();
+    expect(apertures().map(({ to }) => to.clipPath)).toEqual(['inset(0px 370px 0px 410px)']);
+  });
 
   it.each([
     ['the mode picked in the menu', (card: Card) => pick(card, 'day')],
