@@ -84,6 +84,8 @@ import { relative, sep } from 'node:path';
  * `list-columns-card` and the `list-columns-walk-<n>` split from it share the 328 s it took there by what
  * each takes locally.
  *
+ * `grid-slide` and `grid-slide.dst`: run 52646139120, as it came.
+ *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
  * table, read the files from the summary of CI's `lint-build` job, which lists every one that took
@@ -107,6 +109,7 @@ export const WEIGHTS = {
   'tests/month-run-weeks.test.ts': 112,
   'tests/mode-menu.test.ts': 108,
   'tests/editor-reachability-1.test.ts': 105,
+  'tests/grid-slide.test.ts': 90,
   'tests/list-days-run.test.ts': 86,
   'tests/todo-dock-fit.test.ts': 84,
   'tests/summary-run-card.test.ts': 77,
@@ -181,6 +184,7 @@ export const WEIGHTS = {
   'tests/editor-audit.test.ts': 27,
   'tests/todo-overlay.test.ts': 26,
   'tests/todo-sidebar-drag.test.ts': 26,
+  'tests/grid-slide.dst.test.ts': 26,
   'tests/compact-payloads-emitted.test.ts': 25,
   'tests/editor-serialization-state.test.ts': 25,
   'tests/todo-projection-goldens.test.ts': 25,
