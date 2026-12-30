@@ -719,6 +719,9 @@ export class MonthController {
    */
   monthFocusPending = false;
 
+  /** The gridcell held before a keyboard redraw that may replace it. */
+  private _monthFocusBeforeDraw: Element | null = null;
+
   /**
    * Whether the month's form changed while a part of it held focus, so the render drawing the new
    * form gives focus to the cell of the day that part belonged to (`keepMonthFormFocus`).
@@ -1815,7 +1818,10 @@ export class MonthController {
    */
   beforeDraw(): void {
     const drawn = this.drawsNarrowMonth && this._runs;
-    const held = drawn ? this._host.focusedInCard() : null;
+    const held = drawn || this.monthFocusPending ? this._host.focusedInCard() : null;
+    this._monthFocusBeforeDraw =
+      this.monthFocusPending && held?.matches('.month-day') ? held : null;
+    if (!drawn) return;
     if (!held?.closest('.month-track, .month-days')) return;
     this._days.beforeDraw();
     this._focused = held;
@@ -2614,11 +2620,13 @@ export class MonthController {
 
   /**
    * Puts focus on a month's tab stop once a key has moved it there and the page holding it is
-   * drawn. Only while focus is still in the month: a key that paged leaves focus on a cell of the
-   * page it left until the new one arrives, and focus taken elsewhere meanwhile stays there.
+   * drawn. The old cell may have been replaced by that draw; focus moved elsewhere meanwhile
+   * stays there.
    * Called after every update.
    */
   syncMonthFocus(): void {
+    const before = this._monthFocusBeforeDraw;
+    this._monthFocusBeforeDraw = null;
     if (!this.monthFocusPending) return;
     if (this._host.effectiveView() !== 'month' || this.monthFocusDay === null) {
       this.monthFocusPending = false;
@@ -2629,7 +2637,8 @@ export class MonthController {
     if (!cell) return;
     this.monthFocusPending = false;
     const active = this._host.focusedInCard();
-    if (active !== cell && !(active instanceof Element && active.closest('.month-container'))) {
+    const replaced = active === null && before !== null && !before.isConnected;
+    if (!replaced && active !== cell && !active?.closest('.month-container')) {
       return;
     }
     this._focusCell(cell);

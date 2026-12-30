@@ -1250,7 +1250,11 @@ export const monthStyles: CSSResult = css`
     inset-inline: min(0px, calc((100% - 1.5em) / 2));
   }
 
-  .month-day + .month-date .month-date-month + .day:not(.today-tile)::after,
+  .month-day + .month-date .month-date-month + .day:not(.today-tile)::after {
+    width: max(1.5em, 100%);
+    inset-inline: auto 0;
+  }
+
   .month-day + .month-date .day:not(.today-tile):has(+ .month-date-month)::after {
     width: max(1.5em, 100%);
     inset-inline: auto 0;
