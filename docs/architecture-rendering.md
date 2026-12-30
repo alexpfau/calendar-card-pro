@@ -911,8 +911,10 @@ state on the card and nowhere else.
   way along, and they go back to the day they set off from, braked, in a short slide. The stroke is read up to where
   the finger lifted, which a lift may be the first to say. A mouse or a trackpad has no finger, and goes on as before.
   A finger another one joined, or one the browser took away (`touchcancel`), which is no lift, turns no page whatever the
-  days did: they rest on the nearest day, braked, even where the browser only starts moving them once it lifted
-  (`GridTrack._isVoid`). The brake is the card's alone: a finger coming down while it holds lets it go first, putting
+  days did: they rest on the nearest day, braked, or on the day they set off from where nothing moved them yet
+  (`GridTrack._isDecided`). Neither waits on what the days did before the lift. Where they had not moved by then, nothing
+  is braked, so a flick straight up or down keeps all its way; the first sideways step the browser takes after it brakes
+  them and takes them back (`Landing.drifted`). The brake is the card's alone: a finger coming down while it holds lets it go first, putting
   the days back where they were, as an iPhone moves a box that may be scrolled again to its start, and only then reads
   where they are; `OneWay` lets go only of the way it held itself. A hand that stood rests on the
   nearest day, a quarter of the way on enough to go on. One that moves goes on a day past where it lifted, two when quicker

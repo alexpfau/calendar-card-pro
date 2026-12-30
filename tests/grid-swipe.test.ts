@@ -100,14 +100,17 @@ interface Stroke {
   readonly drift: number;
   /** Where it lifts, down and across, where that is not where it last went. */
   readonly lifts?: readonly [number, number];
+  /** Whether the days go along only once it has lifted, as the browser carries the scroll on. */
+  readonly late?: boolean;
 }
 
 /**
  * A finger goes so far down and across, while the area, which scrolls both ways as an iPad's does, takes
  * the days along by so many pixels a frame; it lifts while they still move, and the browser carries that on.
  */
-async function stroke(card: Mounted, how: Stroke): Promise<void> {
-  const { down, across, drift, lifts = [down, across] } = how;
+async function stroke(card: Mounted, how: Stroke): Promise<boolean> {
+  const { down, across, drift, lifts = [down, across], late = false } = how;
+  let isHeld = false;
   const area = card.area();
   const frames = 6;
   const at = (type: string, y: number, x: number) =>
@@ -119,7 +122,7 @@ async function stroke(card: Mounted, how: Stroke): Promise<void> {
     );
   at('touchstart', 0, 0);
   for (let frame = 1; frame <= frames; frame += 1) {
-    area.scrollLeft += drift;
+    if (!late) area.scrollLeft += drift;
     await card.settle(FRAME);
     at('touchmove', (down * frame) / frames, (across * frame) / frames);
   }
@@ -127,11 +130,14 @@ async function stroke(card: Mounted, how: Stroke): Promise<void> {
   let speed = drift / FRAME;
   for (let after = FRAME; after <= 2000; after += FRAME) {
     if (area.style.overflow === 'hidden') speed = 0;
+    isHeld ||= area.style.overflow === 'hidden';
     area.scrollLeft += speed * FRAME;
     speed *= 0.998 ** FRAME;
     await card.settle(FRAME);
+    isHeld ||= area.style.overflow === 'hidden';
   }
   await card.settle(DONE);
+  return isHeld;
 }
 
 /** A finger comes down, moves or lifts where it is, with so many on the page after it. */
@@ -222,6 +228,22 @@ describe('a finger that went up or down', () => {
     }
   });
 
+  it('leaves them where they were though they go along only once it lifted, and holds nothing back where none do', async () => {
+    for (const isRtl of [false, true]) {
+      const card = await wholeDayCard(EACH_DAY, {}, false);
+      if (isRtl) card.card.style.direction = 'rtl';
+      await card.settle(DONE);
+      const inOrder = () => (isRtl ? seen(card, 10).reverse() : seen(card));
+      const on = isRtl ? -1 : 1;
+      await stroke(card, { down: 180, across: -60 * on, drift: 12 * on, late: true });
+      expect(inOrder()).toEqual(days(0));
+      // Straight up or down, nothing is held back from going on as it went.
+      expect(await stroke(card, { down: 240, across: 0, drift: 0 })).toBe(false);
+      expect(inOrder()).toEqual(days(0));
+      document.body.replaceChildren();
+    }
+  });
+
   it('is told by where it lifted, though no move said it went there', async () => {
     const card = await slid();
     // Across as far as any move said, then down much farther as it lifted.
@@ -245,6 +267,35 @@ describe('a finger another joined, or that was taken away', () => {
       else {
         contact(area, 'touchend', 1, 300, 1);
         contact(area, 'touchend', 2, 100, 0);
+      }
+      await card.settle(DONE);
+      expect(seen(card)).toEqual(days(0));
+      document.body.replaceChildren();
+    }
+  });
+});
+
+describe('a finger another joined, or that was taken away, before anything moved', () => {
+  it('turns no page, though the days go on after it as quickly as a flick would take them', async () => {
+    for (const how of ['joined', 'taken'] as const) {
+      const card = await slid();
+      const area = card.area();
+      contact(area, 'touchstart', 1, 300, 1);
+      if (how === 'joined') {
+        contact(area, 'touchstart', 2, 100, 2);
+        contact(area, 'touchend', 2, 100, 1);
+        contact(area, 'touchend', 1, 300, 0);
+      } else {
+        // The first anything says of where it went is as it is taken away.
+        await card.settle(FRAME);
+        contact(area, 'touchcancel', 1, 120, 0);
+      }
+      let speed = 3;
+      for (let after = 0; after < 1000; after += FRAME) {
+        if (area.style.overflow === 'hidden') speed = 0;
+        area.scrollLeft += speed * FRAME;
+        speed *= 0.998 ** FRAME;
+        await card.settle(FRAME);
       }
       await card.settle(DONE);
       expect(seen(card)).toEqual(days(0));

@@ -119,17 +119,25 @@ export class GridTrack {
     release: (speed, way) => {
       if (!this._area || this._step === 0) return null;
       const { at } = this;
+      if (!this._isDecided()) {
+        const day = this._host.swiped(this._from, this._down, at, speed, way);
+        return { rest: () => placeOn(day, this._step), ms: swipeMs(day - at) };
+      }
       // A finger that went up or down scrolled the page, whatever the days did under it: they go back.
-      // One that was joined by another, or taken away, turns no page whatever they did.
-      const day = this._isUpright()
-        ? this._from
-        : this._stroke.isVoid
-          ? Math.round(at)
-          : this._host.swiped(this._from, this._down, at, speed, way);
-      return { rest: () => placeOn(day, this._step), ms: swipeMs(day - at) };
+      // One that was joined by another, or taken away, turns no page whatever they did: what it moved
+      // them by ends on the nearest day. Days that have not moved yet may still, as the browser carries
+      // on where the finger left off; then, and only then, that is ended as well (`Landing.drifted`).
+      const moved = Math.abs(at - this._down) * this._step >= 1;
+      const day = this._stroke.isVoid && moved ? Math.round(at) : this._from;
+      const isThere = Math.abs(day - at) * this._step < 1;
+      return {
+        rest: () => placeOn(day, this._step),
+        ms: swipeMs(day - at),
+        holds: moved || !isThere ? 'now' : 'drift',
+      };
     },
     swept: () => this._swept(),
-    voided: () => this._isVoid(),
+    decides: () => this._isDecided(),
   });
 
   constructor(private readonly _host: GridTrackHost) {}
@@ -412,12 +420,11 @@ export class GridTrack {
   };
 
   /**
-   * Whether the finger that lifted went across the days, or moved them, and is no swipe all the same:
-   * another joined it, or the browser took it away.
+   * Whether the finger that lifted is no swipe, whatever the days did under it or go on to do: it went up
+   * or down, another joined it, or the browser took it away.
    */
-  private _isVoid(): boolean {
-    const { isVoid, far } = this._stroke;
-    return isVoid && (far >= SLOP || Math.abs(this.at - this._down) * this._step >= 1);
+  private _isDecided(): boolean {
+    return this._stroke.isVoid || this._isUpright();
   }
 
   /**
@@ -463,6 +470,7 @@ export class GridTrack {
     const area = this._area;
     if (!area || ev.target !== area || this._step === 0) return;
     this._oneWay?.scrolled();
+    if (this._landing.drifted()) return;
     if (this._ends || this._waits) {
       this._host.moved(this.at, false);
       return;
