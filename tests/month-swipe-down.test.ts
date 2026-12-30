@@ -35,10 +35,13 @@ interface CardUnderTest extends HTMLElement {
 
 class RecordingResizeObserver {
   static instances: RecordingResizeObserver[] = [];
+  readonly targets: Element[] = [];
   constructor(readonly callback: (entries: Array<{ contentRect: { width: number } }>) => void) {
     RecordingResizeObserver.instances.push(this);
   }
-  observe(): void {}
+  observe(target: Element): void {
+    this.targets.push(target);
+  }
   unobserve(): void {}
   disconnect(): void {}
 }
@@ -264,6 +267,76 @@ describe('what keeps a stroke from turning the month up or down', () => {
     expect(card._pages.pageRequested).toBeNull();
     await swipe(card, weeks(card), LEFT);
     expect(card._pages.pageRequested).toBe('2026-12-01');
+  });
+
+  describe('floors a font or a theme raises on a low card', () => {
+    /**
+     * A card whose events area is `room` high, with the month's probes `probe` high: the weeks run
+     * past the area once the floors written on the month (`--calendar-card-month-min`) do.
+     */
+    const lowCard = async (room: number) => {
+      let probe = 5;
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        const height = this.classList.contains('month-probe') ? probe : 0;
+        const width = this.classList.contains('month-container') ? 800 : 0;
+        return {
+          x: 0,
+          y: 0,
+          top: 0,
+          left: 0,
+          right: width,
+          bottom: height,
+          width,
+          height,
+        } as DOMRect;
+      });
+      const isArea = (element: Element) => element.classList.contains('content-container');
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        const month = this.querySelector<HTMLElement>('.month-container');
+        return isArea(this) && month
+          ? Number.parseFloat(month.style.getPropertyValue('--calendar-card-month-min')) || 0
+          : 0;
+      });
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return isArea(this) ? room : 0;
+      });
+      const card = await mount({ card_height: '150px' });
+      const raise = async (to: number) => {
+        probe = to;
+        // Only the probes' own watch hears it, as when a font loads: the card's box stays as it was.
+        for (const observer of RecordingResizeObserver.instances) {
+          if (observer.targets.some((target) => target.classList.contains('month-probe'))) {
+            observer.callback([]);
+          }
+        }
+        await settle(card);
+      };
+      return { card, raise };
+    };
+
+    it('leaves a finger up or down to the weeks they push past the card', async () => {
+      const { card, raise } = await lowCard(90);
+      expect(haCard(card).classList).toContain('swipe-down');
+      await raise(20);
+      expect(haCard(card).classList).not.toContain('swipe-down');
+      await swipe(card, weeks(card), UP);
+      expect(card._pages.pageRequested).toBeNull();
+    });
+
+    it('still turns up or down where the raised weeks fit', async () => {
+      const { card, raise } = await lowCard(500);
+      expect(haCard(card).classList).toContain('swipe-down');
+      await raise(20);
+      expect(haCard(card).classList).toContain('swipe-down');
+      await swipe(card, weeks(card), UP);
+      expect(card._pages.pageRequested).toBe('2026-12-01');
+    });
   });
 
   it('turns nothing for a stroke that began on Full Month and ends on the Day List', async () => {
