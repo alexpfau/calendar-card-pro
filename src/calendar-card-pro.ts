@@ -13129,7 +13129,7 @@ class CalendarCardPro extends LitElement {
         );
         const drawn = slid?.days ?? days;
         const inTurn = slid ? this._gridRun.first(drawn) : drawn;
-        const dayOverLanes = this._dayOverLanes(lanes);
+        const dayDateAlone = this._dayDateAlone();
         return Render.renderGridGroupedEvents(
           drawn,
           slid?.config ?? this.effectiveConfig,
@@ -13150,11 +13150,11 @@ class CalendarCardPro extends LitElement {
             days,
             Toolbar.drawsToolbar(toolbarNow()),
             this._dayKeyAdd(days, toolbarNow()),
-          ) ?? this._datedByHeading(days, toolbarNow(), dayOverLanes),
+          ) ?? this._datedByHeading(days, toolbarNow(), dayDateAlone),
           this._dayPresses.hours !== 'card',
           this._lanes.namedLanes(lanes),
           this._grid.decideBand(() => this._shownEvents),
-          dayOverLanes,
+          dayDateAlone,
           this._gridRoom.drawsFirst(
             inTurn.map(({ timestamp }) => timestamp).join(),
             inTurn.flatMap(GridRender.timedOn),
@@ -13779,31 +13779,29 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether Grid draws its Day mode over lanes, where the date leaves out its weather and week number:
-   * the one answer for the date under the week row and the date's own header. Asked of the mode, never
-   * of how many days are drawn, as Several Days showing one day keeps them; and of the heads drawn, so
-   * one lane left in view counts and lanes with nobody to draw do not.
-   *
-   * @param lanes - The lanes' heads Grid draws
+   * Whether Grid draws its Day mode, where the date leaves out its weather and week number (backlog
+   * items 1054 and 1057): the one answer for the date under the week row and the date's own header.
+   * Over lanes they would read as the first lane's; without them, where the week row names the date,
+   * they take a row of their own above the all-day events for two small badges. Asked of the mode,
+   * never of how many days are drawn, as Several Days showing one day keeps them.
    */
-  private _dayOverLanes(lanes: ReadonlyArray<unknown>): boolean {
-    return this._layoutView === 'grid' && this._modes.modeDrawn === 'day' && lanes.length > 0;
+  private _dayDateAlone(): boolean {
+    return this._layoutView === 'grid' && this._modes.modeDrawn === 'day';
   }
 
   /**
    * What Grid draws of its own one day's date where the heading names it (`_gridDay`): what the date's
-   * header says besides. Undefined where the day has its own date. With lanes it leaves out the
-   * date's weather and week number: there they would be a third row above the lanes' heads, read
-   * as the first lane's, and the week row above already says the date.
+   * header says besides. Undefined where the day has its own date. In Day it leaves out the date's
+   * weather and week number (`_dayDateAlone`): the week row above already says the date.
    */
   private _datedByHeading(
     days: ReadonlyArray<Types.EventsByDay>,
     toolbar: Toolbar.HeaderToolbar,
-    overLanes: boolean,
+    dateAlone: boolean,
   ): GridRender.DayNote | undefined {
     if (!this._weekDrawn || days.length !== 1) return undefined;
     const says = ({ timestamp }: Types.EventsByDay) =>
-      this._day.dayFacts(new Date(timestamp), this.effectiveConfig, undefined, !overLanes);
+      this._day.dayFacts(new Date(timestamp), this.effectiveConfig, undefined, !dateAlone);
     return {
       headed: true,
       note: (day) => says(day) ?? nothing,

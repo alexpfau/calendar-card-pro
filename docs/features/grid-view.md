@@ -434,7 +434,8 @@ To draw a new event, see [Drawing an Event](/features/actions#drawing-an-event-i
 
 ## 🔢 Week Numbers
 
-`show_week_numbers: iso` puts a number over the first day shown and over each day that starts a week. See
+`show_week_numbers: iso` puts a number over the first day shown and over each day that starts a week. Day draws none,
+so its date takes no row of its own. See
 [Week Numbers & Visual Separators](/features/layout-appearance#week-numbers-visual-separators).
 
 ## 🎨 Options That Start From a Different Default

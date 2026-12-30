@@ -1,8 +1,9 @@
 /**
- * Grid's one day over lanes draws its date without the date's weather and week number (backlog item
- * 1054): over lanes they would read as the first lane's. Both the date's own header, where the card
- * turns no days, and the week row's undated place, where it does, leave them out; the same day
- * without lanes keeps them, and so does an event's own weather.
+ * Grid's Day draws its date without the date's weather and week number (backlog items 1054 and 1057):
+ * over lanes they would read as the first lane's, and without lanes, under the week row, they took a
+ * row of their own for two small badges. Both the date's own header, where the card turns no days,
+ * and the week row's undated place, where it does, leave them out, with lanes and without; Several
+ * Days keeps them, and so does an event's own weather.
  *
  * The forecasts arrive through the fake `weather/subscribe_forecast` stream, so a badge left out
  * here is one the card had the data for.
@@ -61,15 +62,24 @@ const badges = (card: Card) => {
   };
 };
 
-describe('the date over one day of lanes', () => {
+describe("the date of Grid's Day", () => {
   it.each([
     ['where the card turns its days', true],
     ['where it turns none', false],
-  ])('draws no weather or week number over lanes, %s', async (_name, turns) => {
-    const plain = badges((await mount(day(false, turns), 900)).card);
+  ])('draws no weather or week number, with lanes or without, %s', async (_name, turns) => {
+    // The control: Several Days, the same calendars and forecast, draws both over its dates.
+    const several = badges(
+      (await mount({ ...day(false, turns), time_grid: { mode: 'days', lanes: false } }, 900)).card,
+    );
+    expect(several.weather).toBeGreaterThan(0);
+    expect(several.week).toBeGreaterThan(0);
+
+    const plainCard = (await mount(day(false, turns), 900)).card;
+    const plain = badges(plainCard);
     expect(plain.lanes).toBe(0);
-    expect(plain.weather).toBeGreaterThan(0);
-    expect(plain.week).toBe(1);
+    expect(plainCard.shadowRoot!.querySelectorAll('.week-row').length).toBe(turns ? 1 : 0);
+    expect(plainCard.shadowRoot!.querySelectorAll('.grid-day-undated').length).toBe(turns ? 1 : 0);
+    expect([plain.weather, plain.week]).toEqual([0, 0]);
     expect(plain.event).toBeGreaterThan(0);
 
     const card = (await mount(day(true, turns), 900)).card;

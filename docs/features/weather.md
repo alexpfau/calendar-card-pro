@@ -42,8 +42,9 @@ agenda:
 | Month           | -                    | In its lists: the day's list and the [Day Panel](/features/month-view#the-day-panel)   |
 | Summary, Year   | -                    | -                                                                                      |
 
-Day Cards and Grid turn into a List on a card too narrow for them, so give the List a `weather` too. Grid's Day with
-[lanes](/features/lanes) draws no `date` weather, as the week above it already names the day.
+Day Cards and Grid turn into a List on a card too narrow for them, so give the List a `weather` too. Grid's Day draws
+no `date` weather, with or without [lanes](/features/lanes), so the day's date takes no row of its own; its events keep
+their `event` weather.
 
 There is no line for the whole card: a `weather` at the top level is
 [the old way to write it](/reference/configuration#older-lines).
