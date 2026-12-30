@@ -585,6 +585,7 @@ describe('where the card goes, and who may say so', () => {
   type Ask = keyof typeof ASKS;
 
   // June 1 to 4 are there, and in view June 1 to 3. The rest comes once all was asked for.
+  // A hand's ten pixels down from June 1 stood close to June 2, which it goes on to.
   it.each<readonly [first: Ask, then: Ask, day: string, days?: number]>([
     ['End', 'nothing else', '2026-06-29'],
     ['End', 'nothing else', '2026-06-29', 1],
@@ -592,7 +593,7 @@ describe('where the card goes, and who may say so', () => {
     ['End', '›', '2026-06-04'],
     ['End', 'Home', '2026-05-01'],
     ['End', 'a day picked', '2026-09-09'],
-    ['End', 'a hand', '2026-06-01'],
+    ['End', 'a hand', '2026-06-02'],
     ['End', 'List and back', '2026-06-01'],
     ['Home', 'nothing else', '2026-05-01'],
     ['Home', 'nothing else', '2026-05-01', 1],
@@ -603,7 +604,7 @@ describe('where the card goes, and who may say so', () => {
     ['›', 'Today', '2026-06-01', 1],
     ['›', '‹', '2026-06-01', 1],
     ['›', '›', '2026-06-07', 1],
-    ['›', 'a hand', '2026-06-01'],
+    ['›', 'a hand', '2026-06-02'],
     ['‹', 'nothing else', '2026-05-29'],
     ['‹', 'End', '2026-06-29'],
     ['‹', 'Today', '2026-06-01'],
@@ -614,7 +615,7 @@ describe('where the card goes, and who may say so', () => {
     ['a day picked', 'End', '2026-09-30'],
     ['a day picked', 'Home', '2026-09-01'],
     ['a day picked', 'Today', '2026-06-01'],
-    ['a day picked', 'a hand', '2026-06-01'],
+    ['a day picked', 'a hand', '2026-06-02'],
   ])('goes by the last thing asked for: %s, then %s', async (one, other, day, days = 4) => {
     size.area = 3 * size.day;
     const { shut, open } = gate();

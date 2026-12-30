@@ -818,4 +818,47 @@ describe('what scrolls freely', () => {
       expect([landed, at]).toEqual([[], 120]);
     }
   });
+
+  it('goes the way a scroll went last, where it turned back before it stood', async () => {
+    at = 1000;
+    landing.byHand();
+    await move(40, 70, -20);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([landed, at]).toEqual([[], 1090]);
+  });
+
+  it('goes on to the next start the way it went, where the one a view gives first is behind', async () => {
+    // Days of forty pixels, as a short list has, where a step just past one is still read as in it.
+    const short = new Landing(
+      {
+        box: () => box,
+        at: () => at,
+        rests: (end, way, isStill) => {
+          const day = Math.floor(end / 40);
+          const to = 40 * (day + landsOn(end / 40 - day, at / 40 - day, way, isStill));
+          return () => to;
+        },
+        land: (rest: Rest, ms) => landed.push({ to: rest(), ms }),
+      },
+      true,
+    );
+    short.stop();
+    at = 80;
+    short.byHand();
+    await vi.advanceTimersByTimeAsync(16);
+    at = 88;
+    short.scrolled();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(landed).toEqual([{ to: 120, ms: LANDING.nudge }]);
+    short.stop();
+  });
+
+  it('reads a finger that turned back just before it lifted as moving, the way it went last', async () => {
+    at = 1008;
+    landing.finger(true);
+    await move(-30, -30, 29, 33);
+    landing.finger(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([landed, at]).toEqual([[], 1010]);
+  });
 });

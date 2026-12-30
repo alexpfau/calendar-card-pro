@@ -434,6 +434,16 @@ export class Landing {
    * @param at - Where, if not where it is now
    */
   private _look(time: number, at = this._host.at()): void {
+    const [before, last] = this._seen.slice(-2);
+    // Turned back: how fast it goes now counts from where it turned, not against what it did before.
+    if (
+      before &&
+      last &&
+      Math.abs(at - last.at) >= 1 &&
+      (at - last.at) * (last.at - before.at) < 0
+    ) {
+      this._seen = [last];
+    }
     this._seen.push({ time, at });
     // Two at least: a page that is busy hears of a scroll late, and seldom.
     while (this._seen.length > 2 && time - this._seen[1].time > LANDING.look) this._seen.shift();
@@ -474,13 +484,19 @@ export class Landing {
   private _near(): Rest | null {
     const at = this._host.at();
     const isClose = (rest: Rest | null) => rest !== null && Math.abs(rest() - at) <= LANDING.near;
-    const way = (Math.sign(this._went) as Way) || this._came;
-    const onward = this._rest(0);
-    // What the host gives for the way it went may still be one behind, for a day it is nearer the start of.
-    if (isClose(onward) && way * (onward!() - at) >= 0) return onward;
-    if (!this._isLifted) return null;
-    const nearest = this._rest(0, 0);
-    return isClose(nearest) ? nearest : null;
+    // The way it went last, where it turned back before it stood.
+    const way = this._came || (Math.sign(this._went) as Way);
+    const isAhead = (rest: Rest | null) => isClose(rest) && way * (rest!() - at) >= 0;
+    const onward = this._rest(0, way);
+    if (isAhead(onward)) return onward;
+    if (this._isLifted) {
+      const nearest = this._rest(0, 0);
+      return isClose(nearest) ? nearest : null;
+    }
+    // What the host gives for the way it went may be one behind, for a day it is nearer the start of: the
+    // next one that way is the one it goes on to.
+    const next = way === 0 ? null : this._host.rests(at, way, false);
+    return isAhead(next) ? next : null;
   }
 
   private _rest(speed: number, toward?: Way): Rest | null {
