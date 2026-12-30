@@ -207,7 +207,7 @@ describe('the moving day selection', () => {
     ],
     [
       '.month-date > .day::after',
-      ".month-day[aria-selected='true'] + .month-date > .day:not(.today-tile)::after",
+      ".month-day[aria-selected='true'] + .month-date .day:not(.today-tile)::after",
     ],
     ['.week-day > .day::after', ".week-day[aria-pressed='true'] > .day::after"],
   ])('transitions the same out-of-flow fill into and out of selection: %s', (rest, selected) => {
@@ -234,7 +234,7 @@ describe('the moving day selection', () => {
     ],
     [
       '.month-date > .day[data-selection-moving]',
-      ".month-day[aria-selected='true'] + .month-date > .day:not(.today-tile)",
+      ".month-day[aria-selected='true'] + .month-date .day:not(.today-tile)",
     ],
     ['.week-day > .day[data-selection-moving]', ".week-day[aria-pressed='true'] > .day"],
   ])('outlines the ink over both surfaces while the fill moves: %s', (moving, selected) => {

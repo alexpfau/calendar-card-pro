@@ -375,12 +375,39 @@ describe('the stylesheet', () => {
           d.selectors.some((s) => s === wide || s === `${wide}:not(.today-tile)`),
       ),
     ).toEqual([]);
-    const fill = '.month-day + .month-date > .day:not(.today-tile)::after';
+    const fill = '.month-day + .month-date .day:not(.today-tile)::after';
     const unnamedFill =
       '.month-day + .month-date:not(:has(> .month-date-month)) > .day:not(.today-tile)::after';
     expect(rule(fill)['border-radius']).toBe('0.51em');
-    expect(rule(fill).height).toBeUndefined();
-    expect(rule(unnamedFill).height).toMatch(/^max\(1\.5em,/);
+    expect(rule(fill).height).toMatch(/^max\(1\.5em,/);
+    expect(rule(unnamedFill)['inset-inline']).toContain('100% - 1.5em');
+  });
+
+  it.each([false, true])('sizes named fills with hidden labels and a date wrapper: %s', (wrap) => {
+    const row = document.createElement('div');
+    const digits = '<span class="day">1</span>';
+    const name = '<span class="month-date-month">Dec</span>';
+    for (const monthFirst of [false, true]) {
+      const named = monthFirst ? name + digits : digits + name;
+      row.innerHTML = `<div class="month-day"></div><div class="month-date">
+        <span class="secondary-date">13</span>
+        ${wrap ? `<span class="month-date day-opens-apart">${named}</span>` : named}
+        <span class="label-name">December 1</span>
+      </div>`;
+      const day = row.querySelector('.day')!;
+      const sizing = declarations(cardStyles.cssText).filter(
+        (d) =>
+          !d.at.length &&
+          (d.property === 'width' || d.property === 'inset-inline') &&
+          d.selectors.some(
+            (s) => s.endsWith('::after') && day.matches(s.slice(0, -'::after'.length)),
+          ),
+      );
+      expect(sizing.map(({ property, value }) => [property, value])).toEqual([
+        ['width', 'max(1.5em, 100%)'],
+        ['inset-inline', monthFirst ? '0 auto' : 'auto 0'],
+      ]);
+    }
   });
 
   it('washes a pressed day over its tint, as a layer of its own', () => {
