@@ -24,6 +24,7 @@ interface Played {
   readonly from: Keyframe;
   readonly to: Keyframe;
   readonly motion: { readonly playState: string };
+  readonly options: KeyframeAnimationOptions;
 }
 
 let played: Played[] = [];
@@ -152,7 +153,11 @@ beforeEach(() => {
           heightOf(this) * scale,
         );
   });
-  const animate = function (this: HTMLElement, [from, to]: Keyframe[]) {
+  const animate = function (
+    this: HTMLElement,
+    [from, to]: Keyframe[],
+    options: KeyframeAnimationOptions = {},
+  ) {
     let end = () => {};
     const motion = {
       playState: 'running',
@@ -161,7 +166,7 @@ beforeEach(() => {
       cancel: () => void (motion.playState = 'idle'),
     };
     setTimeout(() => end(), TIMING.GAP);
-    played.push({ on: this, from, to, motion });
+    played.push({ on: this, from, to, motion, options });
     return motion;
   };
   Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate });
@@ -286,6 +291,40 @@ describe('a day opened out of a month', () => {
     );
     // All of that week is over, and the open one never pales.
     expect(comes).toEqual([0.2, 1, 0.2, 0.2, 0.2, 0.2, 0.2]);
+  });
+
+  /** How each date that goes by itself goes: how long it takes, and how it sets out. */
+  const travels = (end: 'from' | 'to') =>
+    played
+      .filter((each) => /^translate\(/.test(String(each[end].transform)))
+      .map(({ options }) => [options.duration, options.easing]);
+
+  it('has each date go the whole way to its place from rest, however long the day took to draw', async () => {
+    const card = await month();
+    const began = performance.now();
+    press(card);
+    await Promise.resolve();
+    // The day is drawn long after the month has parted.
+    vi.spyOn(performance, 'now').mockReturnValue(began + 2 * TIMING.GAP);
+    played = [];
+    await frame();
+    await card.element.updateComplete;
+    const going = travels('to');
+    expect(going.length).toBeGreaterThan(0);
+    expect(going).toEqual(going.map(() => [0.8 * TIMING.GAP, 'ease-in-out']));
+  });
+
+  it('has each date set out back from rest, once the month is drawn', async () => {
+    const card = await month();
+    press(card);
+    await card.settle();
+    await over();
+    played = [];
+    card.element._day.leaveDay(true);
+    await card.settle();
+    const going = travels('from');
+    expect(going.length).toBeGreaterThan(0);
+    expect(going).toEqual(going.map(() => [TIMING.GAP, 'ease-in-out']));
   });
 
   it('puts what closes on the page at once, so it is laid out no more than that', async () => {
