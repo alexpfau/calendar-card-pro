@@ -66,6 +66,8 @@ export interface ReadingPlaceHost {
   columnsRun(): boolean;
   /** Whether Grid's days slide. */
   gridSlides(): boolean;
+  /** Hears that the area may have been scrolled once more, with no draw after it. */
+  placedLate(): void;
   /** The day those days are on their way to, which nothing in view may say. */
   gridDayAhead(): Date | null;
   /**
@@ -498,7 +500,7 @@ export class ReadingPlace {
       if (area) this._holdStill(area);
       this._mark(area, this._row);
       if (area) this._given = { place, covered: covered(area), at: performance.now(), exact };
-      if (place.back) requestAnimationFrame(() => this.settle());
+      if (place.back) requestAnimationFrame(() => this.settleLate());
     }
     this._giveFocus(place, !scrolled);
   }
@@ -530,6 +532,12 @@ export class ReadingPlace {
     const exact = this._restore(area, given.place, this._host.form());
     this._mark(area, this._row);
     this._given = { ...given, covered: covered(area), exact };
+  }
+
+  /** The same between two draws, which nothing else tells of. */
+  settleLate(): void {
+    this.settle();
+    this._host.placedLate();
   }
 
   /**

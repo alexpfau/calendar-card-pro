@@ -938,6 +938,17 @@ state on the card and nowhere else.
   `SwipeController` owns the gap as it owns every motion of the days, one at a time: whatever begins next, a
   page, a view, another step, another configuration or the card leaving, ends it at once with every copy. Where the card
   never draws what it leads to, it ends by itself (`GAP_LOST`).
+- **One day out of Grid's several**, by the mode menu (`SwitcherController.redraw`, `SwipeController.startColumns`) or by
+  a press on a date, has no weeks to part. The days fade while the date over each goes to the week over the one day, and
+  back (`_leaveColumns`, `_returnToColumns`), drawn larger or smaller on its way since the two rows write them in
+  different sizes. Only dates on the screen go, as days that slide are drawn beside those too, and a date of another
+  week than the one day's fades where it stands. On the way back a month's short name comes after its date, which would
+  pass over it, and the filters in the toolbar go to their new place beside a heading of another length.
+  Where the dates land is read once the whole draw is done (`SwipeController.syncGap`, from `performUpdate`): what puts the
+  days back where they were scrolled runs in `updated`, and which rows stay at the top is read then too
+  (`ScrollController.pinNow`), or a row drawn on from one day would be taken for scrolled away.
+- **Where a place moves meanwhile**, by another width, a later draw or a place of reading given back late
+  (`ReadingPlace.settleLate`), a gap ends at once: every date a copy goes to is looked at (`GapMotion.check`). A date under the hour axis takes no part, as its copy would not go under it.
 - **A month out of the year** opens by the same gap: the months before the one pressed leave one way and those after it
   the other, rows up and down in Planner and Dates, side by side in Month Columns, and the pressed one fades where it
   stands. The year takes several times as long to draw as a month, so its copies are kept while the month is open and

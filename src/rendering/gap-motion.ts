@@ -16,10 +16,14 @@
  * The year comes apart the same way around the month pressed, whose months stand in rows or side by
  * side. It takes several times as long to draw as a month, so its copies are kept for the way back,
  * where they close at once, and the year drawn meanwhile takes their place.
+ *
+ * Between several days of Grid and one, nothing parts: the days fade, and the dates over them go to the
+ * week over the one day, or back.
  */
 
 import * as Activation from './activation';
 import { TIMING } from '../config/constants';
+import { computedPx } from '../utils/content-box';
 import * as Dates from '../utils/dates';
 import { pageKey } from '../utils/paging';
 import { fromFirstFrame, staysStill } from '../utils/switch-motion';
@@ -92,10 +96,14 @@ export interface GapHost {
   renderRoot(): HTMLElement | DocumentFragment | undefined;
   /** The name of a month in the year drawn. */
   yearNameOf(first: Date): HTMLElement | undefined;
+  /** Has the dates over Grid's days stay at its top now, if they do (`ScrollController.pinNow`). */
+  pinHead(): void;
 }
 
-/** What opens or closes: a day's week in a month, or a month in the year. */
-export interface GapAt {
+/** What opens or closes: a day's week in a month, a month in the year, or a day out of several beside it. */
+export type GapAt = GapAround | { readonly kind: 'columns' };
+
+interface GapAround {
   readonly kind: 'week' | 'month';
   readonly date: Date;
   /** For a month: what the year is drawn from, or undefined where that may not be known any more. */
@@ -173,14 +181,35 @@ function palenessOf(element: HTMLElement, within: HTMLElement): number {
   return shows;
 }
 
-/** The middle of something on the screen. */
-function middleOf(element: HTMLElement): { x: number; y: number } {
-  const { left, right, top, bottom } = boxOf(element);
-  return { x: (left + right) / 2, y: (top + bottom) / 2 };
+/** Where a date stands on the screen, by its middle, and how large it is written. */
+interface Stand {
+  readonly x: number;
+  readonly y: number;
+  readonly size: number;
+}
+
+function standOf(date: HTMLElement): Stand {
+  const { left, right, top, bottom } = boxOf(date);
+  const size = computedPx(getComputedStyle(date).fontSize) || 1;
+  return { x: (left + right) / 2, y: (top + bottom) / 2, size };
+}
+
+/** The same on its card, wherever that is on the screen. */
+function standOn(card: HTMLElement, date: HTMLElement): Stand {
+  const [{ left, top }, { x, y, size }] = [boxOf(card), standOf(date)];
+  return { x: x - left, y: y - top, size };
+}
+
+/** What takes a date from where it stands to another place, in the size of that. */
+function wayTo(to: Stand, from: Stand): string {
+  const by = `translate(${to.x - from.x}px, ${to.y - from.y}px)`;
+  const scale = to.size / from.size;
+  return Math.abs(scale - 1) < 0.01 ? by : `${by} scale(${scale})`;
 }
 
 /** The days of a week, in a month or in the week over a day, and their numbers and marks, each after its day. */
-const DATES = '.month-day, .week-day, .month-date .day, .week-day > .day, .month-narrow-marks';
+const DAYS = '.month-day, .week-day, .grid-day-header';
+const DATES = `${DAYS}, .month-date .day, .week-day > .day, .grid-day-header .day, .month-narrow-marks`;
 
 /**
  * The numbers of a week and the marks under them, in a month or in the week over a day.
@@ -194,8 +223,8 @@ function datesIn(week: HTMLElement, copy?: HTMLElement): Map<string, HTMLElement
   const copies = copy?.querySelectorAll<HTMLElement>(DATES);
   let day: string | undefined;
   week.querySelectorAll<HTMLElement>(DATES).forEach((each, at) => {
-    if (each.matches('.month-day, .week-day')) {
-      const cell = Activation.monthCellOn(each);
+    if (each.matches(DAYS)) {
+      const cell = Activation.monthCellOn(each) ?? Activation.dayNamedBy(each);
       day = each.dataset.day ?? (cell === undefined ? undefined : pageKey(new Date(cell)));
       return;
     }
@@ -204,6 +233,30 @@ function datesIn(week: HTMLElement, copy?: HTMLElement): Map<string, HTMLElement
     dates.set(isNumber ? day : `${day} marks`, copies?.[at] ?? each);
   });
   return dates;
+}
+
+/**
+ * The dates over several days beside one another, of those wholly on the screen: days that scroll sideways
+ * go under the hour axis, which their copies would not.
+ */
+function headsIn(area: HTMLElement): Map<string, HTMLElement> {
+  const port = boxOf(area);
+  const axis = area.querySelector<HTMLElement>('.grid-axis');
+  const hours = axis && boxOf(axis);
+  const isLeft = hours && hours.left + hours.right < port.left + port.right;
+  const from = (hours && isLeft ? hours.right : port.left) - 0.5;
+  const to = (hours && !isLeft ? hours.left : port.right) + 0.5;
+  return new Map(
+    [...datesIn(area)].filter(([, date]) => {
+      const box = boxOf(date);
+      return showsIn(port, box) && box.left >= from && box.right <= to;
+    }),
+  );
+}
+
+/** Leaves something out of a copy that goes by itself. */
+function hide(parts: Iterable<HTMLElement>): void {
+  for (const part of parts) part.style.visibility = 'hidden';
 }
 
 /** The picture a Home Assistant icon has drawn, however deep in it. */
@@ -326,7 +379,13 @@ export class GapMotion {
 
   /** The week's dates, each on its own way: their copies as one, and where each stands without that way. */
   private _dates: HTMLElement | null = null;
-  private _stand = new Map<string, { readonly what: HTMLElement; x: number; y: number }>();
+  private _stand = new Map<string, { readonly what: HTMLElement; at: Stand }>();
+
+  /** The dates that copies go to, and where on the card each stood as they set out for it. */
+  private _landing: ReadonlyArray<{ readonly on: HTMLElement; readonly at: Stand }> = [];
+
+  /** Where the filters stood in the toolbar, where they may have another place now. */
+  private _chips: Box | null = null;
 
   /** Where that week's numbers stand once it has moved, or stood in the week over the day. */
   private _numbers: number | null = null;
@@ -383,10 +442,11 @@ export class GapMotion {
     // and what lies behind shows through one without a ground of its own.
     if (isScaled(card) || !backing(card)) return false;
     const isYear = at.kind === 'month';
-    const kept = !into && isYear ? this._keptFor(card, at) : null;
+    const kept = !into && at.kind === 'month' ? this._keptFor(card, at) : null;
     if (isYear) this._kept = null;
-    const blocks = into ? this._blocksAround(area, at) : null;
-    if ((into && !blocks) || (!into && isYear && !kept)) return false;
+    const blocks = into && at.kind !== 'columns' ? this._blocksAround(area, at) : null;
+    const heads = into && at.kind === 'columns' ? headsIn(area) : null;
+    if ((into && !blocks && !heads?.size) || (!into && isYear && !kept)) return false;
 
     this._at = at;
     this._into = into;
@@ -394,8 +454,11 @@ export class GapMotion {
     else {
       this._makeLayer();
       if (blocks) this._part(card, area, blocks);
+      else if (heads) this._leaveColumns(card, area, heads);
       else this._fadeDay(card, area);
     }
+    const chips = at.kind === 'columns' ? this._find('.legend-chips') : null;
+    this._chips = chips && boxOf(chips);
     this._hide(area);
     card.append(this._layer!);
     // Only now: WebKit measures without sheets given to a root that is not on the page yet.
@@ -453,7 +516,8 @@ export class GapMotion {
     if (!layer || !area || !card) return false;
     clearTimeout(this._lost);
     if (this._closing) return this._goOnKept(card, area, this._closing);
-    const blocks = this._into ? null : this._blocksAround(area, this._at!);
+    const at = this._at!;
+    const blocks = this._into || at.kind === 'columns' ? null : this._blocksAround(area, at);
     const from = this._motions.length;
     this._made = document.createDocumentFragment();
     for (const each of this._going) {
@@ -468,7 +532,9 @@ export class GapMotion {
         fill: 'backwards',
       });
       if (this._into) this._land();
+      else if (at.kind === 'columns') this._returnToColumns(card, area);
     }
+    this._moveChips();
     this._root!.append(this._made);
     this._made = null;
     this._finish();
@@ -478,6 +544,34 @@ export class GapMotion {
       if (this._layer === layer) this.end();
     });
     return true;
+  }
+
+  /** Notes the dates that copies go to, before anything there moves. */
+  private _landOn(dates: Iterable<HTMLElement>): void {
+    const card = this._find('ha-card');
+    if (card) this._landing = [...dates].map((on) => ({ on, at: standOn(card, on) }));
+  }
+
+  /** Ends it where one of those has moved since: by another width, a later draw or a later scroll. */
+  check(): void {
+    const card = this._landing.length > 0 && this._find('ha-card');
+    if (!card) return;
+    const hasMoved = this._landing.some(({ on, at }) => {
+      const { x, y, size } = standOn(card, on);
+      return (
+        Math.abs(x - at.x) > 1 || Math.abs(y - at.y) > 1 || Math.abs(size / at.size - 1) > 0.01
+      );
+    });
+    if (hasMoved) this.end();
+  }
+
+  /** The filters in the toolbar have another place beside a longer heading, and go there. */
+  private _moveChips(): void {
+    const [was, chips] = [this._chips, this._find('.legend-chips')];
+    if (!was || !chips) return;
+    const now = boxOf(chips);
+    const [x, y] = [was.left - now.left, was.top - now.top];
+    if (x || y) this._go(chips, `translate(${x}px, ${y}px)`, 'none', TIMING.GAP);
   }
 
   /** Where a copy goes as it is made. */
@@ -502,6 +596,8 @@ export class GapMotion {
     this._owed = [];
     this._going = [];
     this._layer = this._root = this._made = this._dates = this._numbers = null;
+    this._chips = null;
+    this._landing = [];
     this._stand.clear();
     this._at = this._apart = this._closing = null;
   }
@@ -514,7 +610,7 @@ export class GapMotion {
   private _part(card: HTMLElement, area: HTMLElement, blocks: Blocks): void {
     const { names, before, own, after, under, beside, port, low, side, up, down, sideways } =
       blocks;
-    const { kind, date, from } = this._at!;
+    const { kind, date, from } = this._at as GapAround;
     this._ebb(this._copy(card, beside, side ?? undefined));
     const first = this._copy(card, before, port);
     const rest = this._copy(card, [...after, ...under], low);
@@ -525,9 +621,10 @@ export class GapMotion {
     this._ebb(block);
     if (kind === 'week') {
       this._slide(block, 0, up);
-      this._takeDates(card, own, block);
+      this._takeDates(card, datesIn(own), own);
+      hide(datesIn(own, block).values());
       this._slide(this._dates, 0, up);
-      for (const each of this._stand.values()) each.y += up;
+      for (const each of this._stand.values()) each.at = { ...each.at, y: each.at.y + up };
       this._numbers = numbersAt(own) + up;
     }
     const over = names && this._copy(card, [names]);
@@ -556,7 +653,7 @@ export class GapMotion {
    * The year kept, where it is the one to go back to: the card has the size it was drawn for, and it would
    * be drawn from the same. Asked before a frame shows it close, as nobody could take that back.
    */
-  private _keptFor(card: HTMLElement, { date, from }: GapAt): Kept | null {
+  private _keptFor(card: HTMLElement, { date, from }: GapAround): Kept | null {
     const kept = this._kept;
     if (kept?.date.getTime() !== date.getTime() || kept.size !== sizeOf(card)) return null;
     return from?.every((each, at) => each === kept.from[at]) ? kept : null;
@@ -596,13 +693,13 @@ export class GapMotion {
     return true;
   }
 
-  /** Copies a week's dates once more, each by itself, and leaves them out of the week's own copy. */
-  private _takeDates(card: HTMLElement, week: HTMLElement, block: HTMLElement): void {
-    const dates = [...datesIn(week)];
+  /** Copies dates once more, each by itself, out of what they stand in. */
+  private _takeDates(card: HTMLElement, from: Map<string, HTMLElement>, within: HTMLElement): void {
+    const dates = [...from];
     const parts = dates.map(([, date]) => date);
     // All read first. What pales a day of another month stands around it, and is left out of its copy.
-    const stood = parts.map(middleOf);
-    const paleness = parts.map((date) => palenessOf(date, week));
+    const stood = parts.map(standOf);
+    const paleness = parts.map((date) => palenessOf(date, within));
     const copies: HTMLElement[] = [];
     this._dates = this._copy(card, parts, undefined, copies);
     this._stand.clear();
@@ -611,9 +708,42 @@ export class GapMotion {
       copy.style.opacity = `${paleness[at]}`;
       // A number takes its marks along in what both stand in: half as many ways for the browser to draw.
       const what = copy.closest<HTMLElement>('.month-day') ?? copy;
-      if (date.matches('.day')) this._stand.set(day, { what, ...stood[at] });
+      if (date.matches('.day')) this._stand.set(day, { what, at: stood[at] });
     });
-    for (const date of datesIn(week, block).values()) date.style.visibility = 'hidden';
+  }
+
+  /** Has several days fade, but for their dates, which go to the week over the one day. */
+  private _leaveColumns(
+    card: HTMLElement,
+    area: HTMLElement,
+    heads: Map<string, HTMLElement>,
+  ): void {
+    const block = this._copy(card, [area])!;
+    this._ebb(block);
+    this._takeDates(card, heads, area);
+    const copies = datesIn(area, block);
+    hide([...heads.keys()].map((day) => copies.get(day)!));
+    this._numbers = [...this._stand.values()][0].at.y;
+  }
+
+  /** Has the dates of the week over the one day go to the several they stand over, while those come in. */
+  private _returnToColumns(card: HTMLElement, area: HTMLElement): void {
+    this._host.pinHead();
+    const stood = new Map(this._stand);
+    const heads = new Map([...headsIn(area)].filter(([day]) => stood.has(day)));
+    if (!heads.size) return;
+    this._landOn(heads.values());
+    this._takeDates(card, heads, area);
+    this._hide(...heads.values());
+    for (const [day, { what, at }] of this._stand) {
+      const from = stood.get(day)!;
+      from.what.style.visibility = 'hidden';
+      this._go(what, wayTo(from.at, at), 'none', TIMING.GAP);
+      // Its month stands where others pass on their way, and comes behind them.
+      const month = heads.get(day)!.parentElement?.querySelector<HTMLElement>('.month');
+      const shows = month ? Number(getComputedStyle(month).opacity || 1) : 1;
+      this._fade(month ?? null, 0, shows, 0.4 * TIMING.GAP, 0.5 * TIMING.GAP);
+    }
   }
 
   /** Has each of the week's dates go to its place in the week over the day, or all go where none is drawn. */
@@ -623,13 +753,21 @@ export class GapMotion {
     const left = Math.max(1, TIMING.GAP - (performance.now() - this._began));
     const last = { duration: 0.2 * left, delay: 0.8 * left };
     this._play(dates ?? null, [{ opacity: 1 }, { opacity: 0 }], last);
+    // Several days reach into another week than the one over the day, and a low card has none.
+    const landing = row ? datesIn(row) : new Map<string, HTMLElement>();
+    this._landOn([...landing].flatMap(([day, place]) => (this._stand.has(day) ? [place] : [])));
+    if (this._at!.kind === 'columns') {
+      for (const [day, { what }] of this._stand) {
+        if (!landing.has(day)) this._fade(what, Number(what.style.opacity), 0, 0.4 * left);
+      }
+    }
     if (!row) return;
     // All read before anything moves.
     const down = numbersAt(row) - this._numbers!;
-    const places = [...datesIn(row)].map(([day, place]) => ({
+    const places = [...landing].map(([day, place]) => ({
       place,
       each: this._stand.get(day),
-      to: middleOf(place),
+      to: standOf(place),
       shows: getComputedStyle(place).opacity || 1,
     }));
     this._play(row, [{ opacity: 0 }, { opacity: 1 }], {
@@ -646,8 +784,8 @@ export class GapMotion {
       // The row's own come once the others are there, or each would be seen twice.
       this._play(place, [{ opacity: 0 }, { opacity: shows }], { ...last, fill: 'backwards' });
       if (!each) continue;
-      const by = `translate(${to.x - each.x}px, ${to.y - down - each.y}px)`;
-      this._go(each.what, 'none', by, 0.8 * left);
+      const way = wayTo({ ...to, y: to.y - down }, each.at);
+      this._go(each.what, 'none', way, 0.8 * left);
     }
   }
 
@@ -666,7 +804,7 @@ export class GapMotion {
     // Where the month's dates set out from, and what gives way to them.
     const copies = datesIn(row, block);
     for (const [day, date] of datesIn(row)) {
-      this._stand.set(day, { what: copies.get(day)!, ...middleOf(date) });
+      this._stand.set(day, { what: copies.get(day)!, at: standOf(date) });
     }
   }
 
@@ -715,18 +853,20 @@ export class GapMotion {
     this._slide(this._copy(card, [...after, ...under], low), down, 0);
     const week = this._copy(card, [own], area.getBoundingClientRect())!;
     const from = this._numbers === null ? up : this._numbers - numbersAt(own);
+    const dates = datesIn(own);
+    this._landOn([...dates.values()].filter((date) => date.matches('.day')));
     this._slide(week, from, 0);
     this._fade(week, 0, 1, TIMING.GAP_FADE, 0.4 * TIMING.GAP_FADE);
     const stood = new Map(this._stand);
-    this._takeDates(card, own, week);
+    this._takeDates(card, datesIn(own), own);
+    hide(datesIn(own, week).values());
     for (const day of datesIn(own).keys()) {
       const left = stood.get(day);
       if (left) left.what.style.visibility = 'hidden';
     }
-    for (const [day, { what, x, y }] of this._stand) {
-      const at = stood.get(day);
-      const by = at ? `translate(${at.x - x}px, ${at.y - y}px)` : `translateY(${from}px)`;
-      this._go(what, by, 'none', TIMING.GAP);
+    for (const [day, { what, at }] of this._stand) {
+      const was = stood.get(day);
+      this._go(what, was ? wayTo(was.at, at) : `translateY(${from}px)`, 'none', TIMING.GAP);
     }
     if (!stood.size) this._fade(this._dates, 0, 1);
     for (const each of this._pale(card, own)) this._fade(each, 0, 1);
@@ -785,7 +925,7 @@ export class GapMotion {
   // WHAT MOVES
   //---------------------------------------------------------------------------
 
-  private _blocksAround(area: HTMLElement, { kind, date }: GapAt): Blocks | null {
+  private _blocksAround(area: HTMLElement, { kind, date }: GapAround): Blocks | null {
     return kind === 'week' ? this._weeksAround(area, date) : this._monthsAround(area, date);
   }
 

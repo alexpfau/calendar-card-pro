@@ -2451,6 +2451,7 @@ class CalendarCardPro extends LitElement {
       forgetMonth: () => this._visit.forgetMonth(),
       closeOpenedDay: () => this._day.closeDay(),
       yearNameOf: (first) => this._year.yearNameOf(first),
+      pinHead: () => this._scroll.pinNow(),
       yearDrawnFrom: () =>
         this._year.yearLoads
           ? undefined
@@ -2513,7 +2514,7 @@ class CalendarCardPro extends LitElement {
       daysStand: () => this._gridRun.stands,
       fitting: (blocks) => this._gridPast.whole(blocks),
       fitted: () => this._gridPast.again(),
-      headPinned: () => this._reading.settle(),
+      headPinned: () => this._reading.settleLate(),
       gridWidthPx: () => {
         const width = this._cardWidthPx;
         return width !== null && this._effectiveView === 'grid' ? this._layoutWidth(width) : width;
@@ -2735,6 +2736,7 @@ class CalendarCardPro extends LitElement {
       }),
       pageMoved: (on) => this._pageMoved(on),
       openStand: (on, day) => this._openStand(on, day),
+      placedLate: () => this._swipe.checkGap(),
       goBackToPlace: () => this._reading.standAgain(),
       aimPlace: () => this._reading.aim(),
       holdPlace: (opened) => this._reading.hold(opened),
@@ -2826,6 +2828,7 @@ class CalendarCardPro extends LitElement {
       previewCanSwitch: () => this._previewCanSwitch,
       previewLayout: () => this._previewLayout,
       queueBodyArrival: (side) => this._swipe.queueBodyArrival(side),
+      startColumns: (into) => this._swipe.startColumns(into),
       reconcileDock: (switchingView) => this._reconcileDock(switchingView),
       refitPage: () => this._refitPage(),
       writtenConfig: () => this._rawConfig,
@@ -6270,6 +6273,7 @@ class CalendarCardPro extends LitElement {
    */
   protected override performUpdate(): void {
     this._swipe.atRest(() => super.performUpdate());
+    this._swipe.syncGap();
     this._day.playStep();
     this._visit.playStep();
     this._swipe.syncPieces();
@@ -6591,6 +6595,7 @@ class CalendarCardPro extends LitElement {
     }
 
     this._resizeObserver = new ResizeObserver((entries) => {
+      this._swipe.checkGap();
       const width = entries[0]?.contentRect?.width;
 
       if (typeof width === 'number' && width > 0) {

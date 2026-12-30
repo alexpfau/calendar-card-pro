@@ -144,6 +144,8 @@ export interface OpenedDayHost extends OwedStepHost {
   shownEvents(): Types.CalendarEventData[];
   /** Whether a Summary that scrolls on is behind the day, and whether it had a day wholly in view. */
   daysRunOn(): boolean;
+  /** Whether Grid's days slide sideways. */
+  gridSlides(): boolean;
   daysStoodOver(day: Date): boolean;
   weatherForecasts(): Types.WeatherForecasts;
 }
@@ -366,7 +368,8 @@ export class OpenedDayController {
       page: this._pages.pageRequested,
       day: key,
       top: this._area?.scrollTop ?? 0,
-      left: this._area?.scrollLeft ?? 0,
+      // Days that slide put themselves there, on a track no other view has.
+      left: this._host.gridSlides() ? 0 : (this._area?.scrollLeft ?? 0),
       at: card?.getBoundingClientRect().top ?? 0,
       pressed: from !== undefined,
       part: (from && this._host.columnsPart(from)) ?? null,
@@ -461,9 +464,11 @@ export class OpenedDayController {
     this._close();
   }
 
-  /** Out of a month a day opens like a gap (`GapMotion`). */
+  /** Out of a month a day opens like a gap, and out of several days their dates go along (`GapMotion`). */
   private _gapAt(date: Date): GapAt | undefined {
-    return this._host.layoutView() === 'month' ? { kind: 'week', date } : undefined;
+    const view = this._host.layoutView();
+    if (view === 'grid') return { kind: 'columns' };
+    return view === 'month' ? { kind: 'week', date } : undefined;
   }
 
   /** Lets go of the day drawn. */
