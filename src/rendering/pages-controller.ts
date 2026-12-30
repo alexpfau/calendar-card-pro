@@ -72,6 +72,10 @@ export interface PagesHost {
   /** Whether List's columns scroll on without an end, and the days in view then. */
   columnsRun(): boolean;
   columnsInView(): Paging.PageRange | null;
+  /** Whether Grid's days slide, or will once they are drawn, so that a page may start on any of them. */
+  gridMaySlide(): boolean;
+  /** The days of it in view as they last rested, or null where they don't slide now. */
+  slidDays(): Paging.PageRange | null;
   /** The day Grid's days are on their way to, or rest on before the card's page is there. */
   gridDayAhead(): Date | null;
   /** Has Grid's days back on the card's page, where they were on their way to another. */
@@ -598,14 +602,15 @@ export class PagesController {
     const start = Paging.pageStart(page);
     return {
       start,
-      days: this.turnsByWeek
-        ? Paging.weekPageDays(
-            start,
-            this.weekWindow(now),
-            this._weekColumns,
-            this._host.cardFirstWeekday(),
-          )
-        : Paging.pageSpan(this.viewDays, this._host.shedColumns()),
+      days:
+        this.turnsByWeek && !this._host.gridMaySlide()
+          ? Paging.weekPageDays(
+              start,
+              this.weekWindow(now),
+              this._weekColumns,
+              this._host.cardFirstWeekday(),
+            )
+          : Paging.pageSpan(this.viewDays, this._host.shedColumns()),
     };
   }
 
@@ -805,6 +810,25 @@ export class PagesController {
     if (!this._host.turnColumns(direction, slides)) this.turnWholePage(direction);
   }
 
+  /** Whether a week's window ends within a page of the days drawn, which is cut short there. */
+  get cutsWeeks(): boolean {
+    return this.turnsByWeek && this.weekWindow().days % this._weekColumns !== 0;
+  }
+
+  /**
+   * Where a page turn from a day leads on a layout that pages through weeks (`turnsByWeek`): to the start
+   * of a week's window or of a part of it, from within one as from its start.
+   *
+   * @param from - The day
+   * @param direction - `-1` for back, `1` for forward
+   * @returns The first day there, or null on any other layout
+   */
+  weekTurn(from: Date, direction: -1 | 1): Date | null {
+    if (!this.turnsByWeek) return null;
+    const first = this._host.cardFirstWeekday();
+    return Paging.weekPageStep(from, this.weekWindow(), this._weekColumns, first, direction);
+  }
+
   /**
    * Moves by the page's own days, as `turnPage` does in every view but List's columns.
    *
@@ -818,16 +842,9 @@ export class PagesController {
       this.goToPage(Zone.at(Zone.year(month), Zone.month(month) + direction, 1));
       return;
     }
-    if (this.turnsByWeek) {
-      this.goToPage(
-        Paging.weekPageStep(
-          from.start,
-          this.weekWindow(),
-          this._weekColumns,
-          this._host.cardFirstWeekday(),
-          direction,
-        ),
-      );
+    const week = this.weekTurn(from.start, direction);
+    if (week) {
+      this.goToPage(week);
       return;
     }
     const start = this._month.weekOnTop ?? from.start;
@@ -864,14 +881,7 @@ export class PagesController {
     if (Paging.rangeContains(home, date)) {
       this.goToPage(null);
     } else if (weekly) {
-      this.goToPage(
-        Paging.weekPageStart(
-          date,
-          this.weekWindow(),
-          this._weekColumns,
-          this._host.cardFirstWeekday(),
-        ),
-      );
+      this.goToPage(this._weekPageFor(date));
     } else {
       this.goToPage(Paging.pageContaining(date, home, home.days));
     }
@@ -891,14 +901,9 @@ export class PagesController {
   goToDay(day: Date): void {
     let on = day;
     if (this.turnsByWeek) {
-      const pageOf = (date: Date) =>
-        Paging.weekPageStart(
-          date,
-          this.weekWindow(),
-          this._weekColumns,
-          this._host.cardFirstWeekday(),
-        );
-      while (FormatUtils.getCalendarDayDiff(pageOf(on), day) < 0) on = Dates.addDays(on, -1);
+      while (FormatUtils.getCalendarDayDiff(this._weekPageFor(on), day) < 0) {
+        on = Dates.addDays(on, -1);
+      }
     }
     this.goToPickedDate(Paging.pageKey(on));
   }
@@ -969,9 +974,10 @@ export class PagesController {
    * still out for the page before.
    *
    * @param start - First day of the page
+   * @param asked - Whether somebody turned the card there, as by an arrow, so that its dates are said
    * @returns Whether it is the card's page now; not while another is on its way
    */
-  adoptPage(start: Date): boolean {
+  adoptPage(start: Date, asked = false): boolean {
     const page = this.pageOf(start);
     if (page === this.pageRequested) return !this.pageLoads;
     const hass = this._host.hass();
@@ -987,7 +993,10 @@ export class PagesController {
     // Home from before a write or a refresh is due (`EventUtils.readStoredEntry`), and so asked again.
     if (page === null) this._host.setHomeStale(false);
     this._host.updateEvents('page');
-    this.leaveUnsaid();
+    if (asked) {
+      this.sayDates();
+      this._host.requestUpdate();
+    } else this.leaveUnsaid();
     return this.pageShown === page;
   }
 
@@ -1259,16 +1268,7 @@ export class PagesController {
       this.goToPickedDate(Paging.pageKey(day));
       return;
     }
-    this.goToPage(
-      day !== null && this.turnsByWeek
-        ? Paging.weekPageStart(
-            day,
-            this.weekWindow(),
-            this._weekColumns,
-            this._host.cardFirstWeekday(),
-          )
-        : day,
-    );
+    this.goToPage(day !== null && this.turnsByWeek ? this._weekPageFor(day) : day);
     if (day === null) return;
     const key = Paging.pageKey(day);
     if (this._host.effectiveView() === 'month') {
@@ -1278,6 +1278,31 @@ export class PagesController {
     } else if (this.pageRequested !== key) {
       this.carriedDay = key;
     }
+  }
+
+  /** The first day of the page of its week's window that a day is on, or is nearest to. */
+  private _weekPageFor(day: Date): Date {
+    return Paging.weekPageStart(
+      day,
+      this.weekWindow(),
+      this._weekColumns,
+      this._host.cardFirstWeekday(),
+    );
+  }
+
+  /**
+   * Opens the page asked for again after a change of its width, its zone or the first weekday: around the
+   * day it was opened for on a layout that pages through weeks, whose windows may have moved. Days that
+   * slide rest on any day, and stay on theirs, but for those that only begin to at a new width.
+   */
+  openAgain(): void {
+    const page = this.pageRequested;
+    const slides = this._host.slidDays() !== null && this._host.gridMaySlide();
+    const stays = page !== null && this.turnsByWeek && slides;
+    const day = stays ? page : (this.carriedDay ?? page);
+    if (day === null) return;
+    if (stays) this.goToPage(Paging.pageStart(day));
+    else this.openOnDate(Paging.pageStart(day));
   }
 
   keepHeadingDay(day: Date): void {

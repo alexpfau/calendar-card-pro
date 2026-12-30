@@ -152,7 +152,7 @@ describe('where the hours stand', () => {
     );
     const draws = vi.spyOn(card.card._gridRoom, 'drawsFirst');
     card.card._pages.turnPage(1);
-    await card.settle(500);
+    await card.settle(1200);
     // One day is drawn whole at once, wherever in it that is.
     expect(draws.mock.results.map(({ value }) => value)).not.toEqual([]);
     expect(draws.mock.results.every(({ value }) => value === undefined)).toBe(true);

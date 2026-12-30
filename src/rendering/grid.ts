@@ -93,6 +93,8 @@ export const columnOf = (element: Element | undefined): number => {
  * others, and its axis is a column wide enough to stand where the first of those columns is on the track.
  */
 export interface GridStrip {
+  /** Whether they go from right to left. */
+  readonly isRtl: boolean;
   /** The column the first day drawn stands in, from 0, and how many there are. */
   readonly from: number;
   readonly columns: number;
@@ -2461,20 +2463,31 @@ export function renderGridGroupedEvents(
   // the day rules, so nothing of a day without them changes. A day whose to-dos need its band's
   // last row for "+N more", which a banner holds, has the band laid out again keeping it; a kept
   // row only ever adds to the next, so this ends within one round per day.
-  const across = low ? undefined : bandLanes(gridDays, config, lanes);
+  const seen = strip
+    ? gridDays.slice(Math.max(0, strip.first), strip.first + strip.inView)
+    : gridDays;
+  const across = low ? undefined : bandLanes(seen, config, lanes);
   const leaves = todoLeavesOf(gridDays);
   const folds = foldsAt(config, bandAt);
   const slot = strip?.from ?? 0;
   const firstDay = FIRST_DAY + slot;
-  const layBand = (days: Types.EventsByDay[], most: number, cuts?: ReadonlySet<number>) => {
-    // To-dos are told of the grid's columns, of which those before the first day drawn hold none.
-    const none = <T>(value: T): T[] => Array.from({ length: slot }, () => value);
+  const layBand = (
+    days: Types.EventsByDay[],
+    most: number,
+    cuts?: ReadonlySet<number>,
+    column = slot,
+  ) => {
+    // To-dos are told of the grid's columns, of which those before the first day hold none. What a band
+    // in lanes has by column it has by lane.
+    const none = <T>(value: T, count = across ? 0 : column): T[] =>
+      Array.from({ length: count }, () => value);
+    const lead = across ? 0 : column;
     const todoInput = (layout: BandLayout): TodoGridInput => ({
-      days: [...none(undefined), ...days.map((day) => day.todos)],
+      days: [...none(undefined, column), ...days.map((day) => day.todos)],
       showLabels: config.show_labels !== false,
       scrolls: Boolean(config.scroll_long_titles),
       banners: layout.banners.map(({ placement, row }) => ({
-        column: placement.columnIndex + slot,
+        column: placement.columnIndex + lead,
         span: placement.span,
         row,
       })),
@@ -2488,8 +2501,8 @@ export function renderGridGroupedEvents(
       ...(named?.of && { laneHeads: named.of }),
       ...(across && { bandInLanes: true, laneNames: across.map(({ name }) => name) }),
       scaled: TextScale.scalerFor(config),
-      place: (column, minute, lane) => {
-        const day = days[column - slot];
+      place: (at, minute, lane) => {
+        const day = days[at - column];
         const key = lane >= 0 ? lanes[lane]?.key : undefined;
         const touched =
           day !== undefined &&
@@ -2507,9 +2520,9 @@ export function renderGridGroupedEvents(
     let layout = layoutBand(days, config, most, across, keep, folds, cuts);
     let todos = leaves?.grid(todoInput(layout));
     for (let round = 0; leaves && todos && round < layout.hidden.length; round++) {
-      const asks = todos.reserve.filter((column) => !layout.reserved[column - slot]);
+      const asks = todos.reserve.filter((at) => !layout.reserved[at - lead]);
       if (asks.length === 0) break;
-      for (const column of asks) keep.add(column - slot);
+      for (const at of asks) keep.add(at - lead);
       layout = layoutBand(days, config, most, across, keep, folds, cuts);
       todos = leaves.grid(todoInput(layout));
     }
@@ -2518,7 +2531,7 @@ export function renderGridGroupedEvents(
     const last = Math.max(1, Math.floor(most));
     const mores = layout.hidden.flatMap((hidden, column) => {
       const day = across ? days[0] : days[column];
-      const own = todos?.more[column + slot];
+      const own = todos?.more[column + lead];
       const count = hidden + (own?.todos ?? 0);
       const row = layout.reserved[column]
         ? last
@@ -2543,14 +2556,22 @@ export function renderGridGroupedEvents(
   };
   // The band is as high as the days in view need it, whatever comes in beside them: those that slide in
   // keep to its rows until they rest there, or every hour would move with each of them.
-  const seen = strip && gridDays.slice(Math.max(0, strip.first), strip.first + strip.inView);
-  if (seen?.length === strip?.inView && seen) strip!.rows.now = layBand(seen, maxRows).rows;
+  if (strip && seen.length === strip.inView) {
+    strip.rows.now = layBand(seen, maxRows, undefined, slot + strip.first).rows;
+  }
   const cuts = strip && new Set([strip.first, strip.first + strip.inView].filter((at) => at > 0));
-  const laid = layBand(gridDays, strip ? strip.rows.now : maxRows, cuts);
-  const { todos } = laid;
-  const bandRows = strip ? strip.rows.now : laid.rows;
-  // A band that isn't there has no row for what the days beside those in view would have in it.
-  const [banners, mores] = bandRows > 0 || low ? [laid.banners, laid.mores] : [[], []];
+  const most = strip ? strip.rows.now : maxRows;
+  // Each day of those that slide has its own band where it is in lanes; the one in view comes last, as
+  // to-dos tell by the last band of a draw whether its rows have moved the hours.
+  const apart = strip !== undefined && across !== undefined;
+  const bands: Array<ReturnType<typeof layBand>> = [];
+  if (apart) {
+    const turns = gridDays.map((_day, index) => index).filter((index) => index !== strip.first);
+    for (const index of [...turns, strip.first]) {
+      bands[index] = layBand([gridDays[index]], most, undefined, slot + index);
+    }
+  } else bands.push(layBand(gridDays, most, cuts));
+  const bandRows = strip ? strip.rows.now : bands[0].rows;
   // The all-day band below takes `grid-template-columns: subgrid` rather than repeating the
   // parent's own template. The two have to agree on where every day column starts, and
   // neither can be the authority: repeating `${axisWidth} repeat(N, 1fr)` inside the band
@@ -2673,7 +2694,8 @@ export function renderGridGroupedEvents(
   // track holds nothing, and scrolls away with the days.
   const scrolls = scrollDayPx > 0;
   const dayFloor = scrolls ? `${scrollDayPx}px` : '0';
-  const acrossLanes = scrolls && gridDays.length === 1 && lanes.length > 1;
+  const shown = strip?.inView ?? gridDays.length;
+  const acrossLanes = scrolls && shown === 1 && lanes.length > 1;
   // Day over lanes draws its date alone: the date's weather and week number would read as the first
   // lane's. The card answers for both paths at once (`_dayOverLanes`).
   const laneDay = dayOverLanes;
@@ -2684,8 +2706,7 @@ export function renderGridGroupedEvents(
   // minute does (`renderDayBody`).
   const nowMinute = new Date(now);
   Zone.setSeconds(nowMinute, 0, 0);
-  const inSight = strip ? (seen ?? []) : gridDays;
-  const holdsToday = inSight.some((day) => Leaves.classifyDay(day.timestamp).isToday);
+  const holdsToday = seen.some((day) => Leaves.classifyDay(day.timestamp).isToday);
   const nowPct = showNowLine && holdsToday ? Grid.computeNowLinePct(nowMinute, band) : null;
   const nowLine: NowLine | null = nowPct === null ? null : { at: nowMinute, pct: nowPct };
   const axis = showAxisLabels
@@ -2698,7 +2719,7 @@ export function renderGridGroupedEvents(
   // What the band holds, its counts keyed by their column, so a "+N more" that goes to another day
   // or lane is a new button, and a Day Panel it opened goes with the old one.
   const firstColumn = across ? 1 : firstDay;
-  const drawBanner = ({ event, placement }: Grid.BannerRun, row: number) => {
+  const drawBanner = ({ event, placement }: Grid.BannerRun, row: number, day: number) => {
     const { columnIndex, span } = placement;
     // A bar of one lane leaves out what the lane's name shows; one of several says whose it is.
     const header =
@@ -2713,7 +2734,7 @@ export function renderGridGroupedEvents(
       language,
       hass,
       eventsTappable,
-      dayLabelIds[across ? 0 : columnIndex],
+      dayLabelIds[across ? day : columnIndex],
       across
         ? {
             firstColumn,
@@ -2723,46 +2744,81 @@ export function renderGridGroupedEvents(
         : strip && { firstColumn },
     );
   };
-  // Under its day's banners on a row of its own, so none is cut short for it, or beside its date
-  // where there is no band.
-  const counts = mores.map(({ day, column, row, count, todos: own }) =>
-    renderBandMore(
-      column + firstColumn,
-      row,
-      new Date(day.timestamp),
-      count,
-      own ? (leaves?.more(day.todos, count - own, own) ?? '') : '',
-      language,
-      hass,
-      openDay,
-      across?.[column],
-      low,
-    ),
-  );
-  const bandParts = withTodoPart(
-    low ? [] : [...banners.map((banner) => drawBanner(banner, banner.row)), ...counts],
-    todos?.band,
-  );
-  // One that stays keeps its element, however many banners come before it, and the panel it opened.
-  const countKeys = mores.map(
-    ({ day, column }) =>
-      `more ${across ? across[column].key : FormatUtils.getLocalDateKey(new Date(day.timestamp))}`,
-  );
   // Among days that slide a banner is told by its event, as others come before it with every day.
   const told = new Map<string, number>();
   const bannerKey = ({ event, placement }: Grid.BannerRun, index: number): string => {
     if (!strip) return String(index);
-    const day = FormatUtils.getLocalDateKey(new Date(gridDays[placement.columnIndex].timestamp));
+    const day = across
+      ? ''
+      : FormatUtils.getLocalDateKey(new Date(gridDays[placement.columnIndex].timestamp));
     const key = `${day} ${event._entityId} ${event._source?.uid ?? event.uid ?? event.summary}`;
     told.set(key, (told.get(key) ?? 0) + 1);
     return `${key} ${told.get(key)}`;
   };
-  const bandKeys = low ? [] : [...banners.map(bannerKey), ...countKeys];
-  const bandItems = repeat(
-    bandParts,
-    (_part, index) => bandKeys[index] ?? 'todos',
-    (part) => part,
-  );
+  /** What one band holds: that of all days, or of the one it is told. */
+  const drawBand = (laid: ReturnType<typeof layBand>, at: number) => {
+    // A band that isn't there has no row for what the days beside those in view would have in it.
+    const [banners, mores] = bandRows > 0 || low ? [laid.banners, laid.mores] : [[], []];
+    // Under its day's banners on a row of its own, so none is cut short for it, or beside its date
+    // where there is no band.
+    const counts = mores.map(({ day, column, row, count, todos: own }) =>
+      renderBandMore(
+        column + firstColumn,
+        row,
+        new Date(day.timestamp),
+        count,
+        own ? (leaves?.more(day.todos, count - own, own) ?? '') : '',
+        language,
+        hass,
+        openDay,
+        across?.[column],
+        low,
+      ),
+    );
+    const parts = withTodoPart(
+      low ? [] : [...banners.map((banner) => drawBanner(banner, banner.row, at)), ...counts],
+      laid.todos?.band,
+    );
+    // One that stays keeps its element, however many banners come before it, and the panel it opened.
+    const countKeys = mores.map(
+      ({ day, column }) =>
+        `more ${across ? across[column].key : FormatUtils.getLocalDateKey(new Date(day.timestamp))}`,
+    );
+    told.clear();
+    const keys = low ? [] : [...banners.map(bannerKey), ...countKeys];
+    const items = repeat(
+      parts,
+      (_part, index) => keys[index] ?? 'todos',
+      (part) => part,
+    );
+    return { items, mores, counts, countKeys };
+  };
+  const drawnBands = bands.map(drawBand);
+  const [{ mores, counts, countKeys }] = drawnBands;
+  // A day that slides keeps its elements, and the focus in them, whatever comes before it.
+  const dayKeyOf = (_day: unknown, index: number): string =>
+    index < gridDays.length ? (strip?.keys[index] ?? String(index)) : 'todos';
+  /** The same for what lies over the hours, of which there is a rule for each day that comes or goes. */
+  const planeKeyOf = (_part: unknown, index: number): string => {
+    if (index < ruled.length) return `rule ${index}`;
+    return index === ruled.length ? 'reach' : 'todos';
+  };
+  /** Every part the to-dos have of one kind, each day's where each has a band. */
+  const todoParts = (kind: 'head' | 'plane'): unknown =>
+    apart
+      ? repeat(bands, dayKeyOf, ({ todos }) => todos?.[kind] ?? nothing)
+      : bands[0].todos?.[kind];
+  const laneBand = (items: unknown, index?: number) =>
+    html`<div
+      class="grid-band-lanes"
+      style=${styleMap({
+        ...(index !== undefined && { gridColumn: String(index + firstDay) }),
+        gridTemplateColumns: `repeat(${across!.length}, minmax(0, 1fr))`,
+        gridTemplateRows: `repeat(${bandRows}, auto)`,
+      })}
+    >
+      ${items}
+    </div>`;
 
   const drawBody = (day: Types.EventsByDay, index: number) =>
     renderDayBody(
@@ -2786,6 +2842,7 @@ export function renderGridGroupedEvents(
       openDay,
       named?.of,
       first,
+      index === (strip?.first ?? 0),
     );
   // What a day's hours are drawn from. Days come and go beside it at every rest, and drawing each anew
   // for that would take a slow tablet longer than it has between two swipes.
@@ -2805,17 +2862,18 @@ export function renderGridGroupedEvents(
     dayLabelIds[index],
     index === strip!.first && pillShown,
     first?.join(),
+    JSON.stringify(lanes.map(({ key, failed }) => [key, failed !== undefined])),
+    // What a failed lane says there changes as it is tried again.
+    index === strip!.first && lanes.some(({ failed }) => failed && !failed.quiet) ? {} : null,
+    named?.of !== undefined,
   ];
 
   const dayBody = (day: Types.EventsByDay, index: number) =>
     strip ? guard(bodySays(day, index), () => drawBody(day, index)) : drawBody(day, index);
-  // A day that slides keeps its elements, and the focus in them, whatever comes before it.
-  const dayKeyOf = (_day: unknown, index: number): string =>
-    index < gridDays.length ? (strip?.keys[index] ?? String(index)) : 'todos';
 
   return html`
     <div
-      class=${`grid-container${(scrolls || strip) && showAxisLabels ? ' axis-pinned' : ''}${acrossLanes ? ' lanes-across' : ''}${takesHours ? ' takes-hours' : ''}${low ? ' grid-low' : ''}${scrollsDay ? ' whole-day' : ''}${strip ? ' slides' : ''}`}
+      class=${`grid-container${(scrolls || strip) && showAxisLabels ? ' axis-pinned' : ''}${acrossLanes ? ' lanes-across' : ''}${takesHours ? ' takes-hours' : ''}${low ? ' grid-low' : ''}${scrollsDay ? ' whole-day' : ''}${strip ? ' slides' : ''}${strip?.isRtl ? ' from-right' : ''}`}
       style=${styleMap({
         gridTemplateColumns: strip
           ? `${strip.axisPx}px repeat(${strip.columns}, ${strip.dayPx}px)`
@@ -2888,18 +2946,20 @@ export function renderGridGroupedEvents(
               const end = low ? mores.findIndex(({ column }) => column === index) : -1;
               const note =
                 end < 0
-                  ? dayNote?.note
+                  ? dayNote?.note(day)
                   : repeat(
                       [counts[end]],
                       () => countKeys[end],
                       (count) => count,
                     );
+              const add = dayNote?.add?.(day);
               const header = dayNote?.headed
                 ? renderUndated(
                     day,
-                    dayNote.add ? [dayNote.add, note ?? nothing] : (note ?? nothing),
+                    add ? [add, note ?? nothing] : (note ?? nothing),
                     dayLabelIds[index],
                     language,
+                    index + slot,
                   )
                 : renderDayHeader(
                     day,
@@ -2917,15 +2977,15 @@ export function renderGridGroupedEvents(
                     // One day alone says which lanes it leaves free, unless it says it is empty itself.
                     named.head(
                       at,
-                      gridDays.length === 1 &&
-                        (dayNote?.note ?? nothing) === nothing &&
+                      shown === 1 &&
+                        (dayNote?.note(day) ?? nothing) === nothing &&
                         !laneHolds(day, lane, lanes, config),
-                      todos?.laneMarks?.[at],
+                      (apart ? bands[index] : bands[0]).todos?.laneMarks?.[at],
                     ),
                   )
                 : header;
             }),
-            low ? undefined : todos?.head,
+            low ? undefined : todoParts('head'),
           ),
           dayKeyOf,
           (part) => part,
@@ -2952,16 +3012,10 @@ export function renderGridGroupedEvents(
                 >
                   ${
                     across
-                      ? html`<div
-                          class="grid-band-lanes"
-                          style=${styleMap({
-                            gridTemplateColumns: `repeat(${across.length}, minmax(0, 1fr))`,
-                            gridTemplateRows: `repeat(${bandRows}, auto)`,
-                          })}
-                        >
-                          ${bandItems}
-                        </div>`
-                      : bandItems
+                      ? apart
+                        ? repeat(drawnBands, dayKeyOf, ({ items }, index) => laneBand(items, index))
+                        : laneBand(drawnBands[0].items)
+                      : drawnBands[0].items
                   }
                 </div>
               `
@@ -2981,10 +3035,15 @@ export function renderGridGroupedEvents(
           : nothing
       }
       ${repeat(gridDays, dayKeyOf, dayBody)}
-      ${withTodoPart(
-        strip ? [...separators(bodyRows), renderReach(strip)] : separators(bodyRows),
-        todos?.plane,
-      )}
+      ${
+        strip
+          ? repeat(
+              withTodoPart([...separators(bodyRows), renderReach(strip)], todoParts('plane')),
+              planeKeyOf,
+              (part) => part,
+            )
+          : withTodoPart(separators(bodyRows), todoParts('plane'))
+      }
     </div>
   `;
 }
@@ -3061,6 +3120,7 @@ function renderWeekNumbers(
  * @param note - What stands there
  * @param dayLabelId - The day's id, given only while its events are tap targets
  * @param language - The card's language
+ * @param columnIndex - Its column among the days, from 0
  * @returns The cell
  */
 function renderUndated(
@@ -3068,10 +3128,11 @@ function renderUndated(
   note: unknown,
   dayLabelId: string | undefined,
   language: string,
+  columnIndex: number,
 ) {
   return html`<div
     class="grid-day-header grid-day-undated"
-    style=${styleMap({ gridColumn: '2', gridRow: '2' })}
+    style=${styleMap({ gridColumn: String(columnIndex + FIRST_DAY), gridRow: '2' })}
     .calendarCardDaySlot=${Activation.daySlot(day.timestamp)}
   >
     ${
@@ -3249,10 +3310,10 @@ export interface NamedLanes {
 export interface DayNote {
   /** Whether the card's heading names the day, so its own date is left out. */
   readonly headed: boolean;
-  /** What a day that holds nothing says there. */
-  readonly note: TemplateResult | typeof nothing;
-  /** The button that adds on the day for the keyboard, where no other control does. */
-  readonly add?: TemplateResult;
+  /** What a day says there: what its own date would have, or that it holds nothing. */
+  note(day: Types.EventsByDay): TemplateResult | typeof nothing;
+  /** The button that adds on a day for the keyboard, where no other control does. */
+  add?(day: Types.EventsByDay): TemplateResult | undefined;
 }
 
 /** One day's timed blocks as the column draws them, and the `+N` strips for what does not fit. */
@@ -3473,6 +3534,7 @@ function layoutDayBlocks(
  * @param openDay - Opens the day's panel from the "+N" of an overlap
  * @param ofLane - Whose lane each is, for its events' names
  * @param first - As `renderGridGroupedEvents` takes it
+ * @param isFirst - Whether it is the first in view, where a lane that failed says so
  * @returns Rendered column
  */
 function renderDayBody(
@@ -3496,6 +3558,7 @@ function renderDayBody(
   openDay?: (date: Date, button: HTMLElement) => void,
   ofLane?: ReadonlyArray<LaneRender.LaneOfEvent>,
   first?: readonly [number, number],
+  isFirst = true,
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isPast } = Leaves.classifyDay(day.timestamp);
@@ -3546,7 +3609,7 @@ function renderDayBody(
       : [],
   );
   const says = lanes.flatMap(({ failed, name }, index) =>
-    failed && !failed.quiet && columnIndex === 0
+    failed && !failed.quiet && isFirst
       ? [
           html`<div class="grid-lane-says" data-lane=${index} style=${laneBox(index)}>
             <div>

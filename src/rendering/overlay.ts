@@ -67,7 +67,13 @@ export interface OverlayCard extends HTMLElement {
   overlayFrame?: OverlayFrame;
   setConfig(config: Partial<Types.Config>): void;
   /** Opens the card on a day, as a layout switch carries one; null for its own home. */
-  openOn(day: Date | null, headingDay?: Date, opened?: boolean, read?: ReadingRow): void;
+  openOn(
+    day: Date | null,
+    headingDay?: Date,
+    opened?: boolean,
+    read?: ReadingRow,
+    first?: Date,
+  ): void;
   /** Goes back from a day opened in the card, and says whether one was open. */
   leaveOpenedDay?(): boolean;
   /** Fits the card to its width at once, rather than once its width has settled. */
@@ -91,6 +97,8 @@ export interface OverlayParams {
   headingDay?: Date;
   /** What somebody scrolled to on the card, which the overlay's card shows first. */
   read?: ReadingRow;
+  /** The first day in view where the card's days slide, which the overlay's start with too. */
+  first?: Date;
   /**
    * The card full size's own layout, modes and numbers are remembered with, and whether it opens in
    * them: not where a pressed day opened it, which it always does as it is set up.
@@ -234,7 +242,7 @@ export class CardOverlay extends Shell.PopoverShell {
     };
     card.hass = this.hass;
     card.setConfig(params.config as Partial<Types.Config>);
-    card.openOn(params.day, params.headingDay, params.opened, params.read);
+    card.openOn(params.day, params.headingDay, params.opened, params.read, params.first);
     this._params = params;
     this._card = card;
     this._onClosed = params.closed;
