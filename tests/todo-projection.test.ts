@@ -12,6 +12,7 @@ import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { declarations as cssDeclarations } from './helpers/css-declarations';
+import { cssPixels } from './helpers/css-length';
 import { pickHeadingDay } from './helpers/heading-date-picker';
 import { layOutMonthList } from './helpers/month-geometry';
 import { ON_RING, ON_TITLE, layOutLine, pressLine } from './helpers/ring-press';
@@ -5193,17 +5194,53 @@ describe('what the to-do stylesheet keeps', () => {
     expect(of('.todo-cell')).toEqual(
       expect.arrayContaining(['--todo-check-slot: 26px', '--todo-row-ring-size: 1.15em']),
     );
-    expect(of('.todo-cell .todo-row .todo-check')).toContain(
-      'margin-inline-end: var(--todo-ring-clearance)',
+    // No layout here, so the row is worked out from the rules that place it. The ring is an
+    // inline box centered in its slot, from the slot's start once it is wider. From the row's start:
+    // the check target ends where its ::before does, details start where the strip after it does
+    // and end at the title, and the title starts past the slot and the check cell's margin.
+    const value = (selector: string, property: string) => {
+      const found = of(selector)
+        .filter((declaration) => declaration.startsWith(`${property}: `))
+        .pop();
+      expect(found, `${selector} { ${property} }`).toBeDefined();
+      return found!.slice(property.length + 2);
+    };
+    const vars = Object.fromEntries(
+      of('.todo-cell')
+        .filter((declaration) => declaration.startsWith('--'))
+        .map((declaration) => {
+          const colon = declaration.indexOf(':');
+          return [declaration.slice(0, colon), declaration.slice(colon + 1).trim()];
+        }),
     );
-    expect(of('.todo-cell .todo-row > .todo-body:not(.todo-body-whole)::after')).toEqual(
-      expect.arrayContaining([
-        'position: absolute',
-        'inset-inline-start: calc(var(--todo-check-slot) + var(--todo-check-inset, 0px))',
-        'inline-size: var(--todo-ring-clearance)',
-      ]),
-    );
-    expect(of('.todo-cell .todo-row > label.todo-check > input')).toContain('pointer-events: none');
+    const strip = '.todo-cell .todo-row > .todo-body:not(.todo-body-whole)::after';
+    expect(of(strip)).toContain('position: absolute');
+    for (const font of [...Array.from({ length: 77 }, (_, at) => 10 + at / 2), 14 * 2.15]) {
+      const px = (written: string) => cssPixels(written, vars, font);
+      const slot = px('var(--todo-check-slot)');
+      const inset = px('var(--todo-check-inset, 0px)');
+      const ring = px('var(--todo-row-ring-size)');
+      const ringEnd = inset + (ring <= slot ? (slot + ring) / 2 : ring);
+      const checkEnd = px(value('.todo-cell .todo-row > label.todo-check::before', 'inline-size'));
+      const titleStart =
+        inset + slot + px(value('.todo-cell .todo-row .todo-check', 'margin-inline-end'));
+      const detailsStart = px(value(strip, 'inset-inline-start'));
+      const detailsEnd = detailsStart + px(value(strip, 'inline-size'));
+      const at = `at ${font}px, a ${ring}px ring in a ${slot}px slot`;
+      expect(titleStart - ringEnd, at).toBeGreaterThanOrEqual(4 - 1e-9);
+      expect(Math.max(checkEnd, inset + slot), at).toBeGreaterThanOrEqual(ringEnd - 1e-9);
+      expect(detailsStart, at).toBeCloseTo(Math.max(ringEnd, inset + slot), 9);
+      expect(detailsStart, at).toBeLessThanOrEqual(Math.max(checkEnd, inset + slot) + 1e-9);
+      expect(detailsEnd, at).toBeCloseTo(titleStart, 9);
+    }
+    // The ring answers presses itself, so all of it checks the item even where it leaves its cell.
+    expect(
+      rules().filter(
+        (rule) =>
+          /label\.todo-check > input/.test(rule.selector) &&
+          rule.declarations.includes('pointer-events: none'),
+      ),
+    ).toEqual([]);
     const viewport = '.todo-cell.todo-scrolls .todo-title';
     expect(of(`${viewport} > .todo-title-text.title-overflowing`)).toEqual([
       'padding-inline-start: 0',
