@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AREA, HEAD, type HourEvent, LINE, wholeDayCard } from './helpers/whole-day-card';
-import { EdgeScroll, edgeSpeed } from '../src/rendering/edge-scroll';
+import { EdgeScroll, edgeSpeed, sideOf } from '../src/rendering/edge-scroll';
 import { getTranslations } from '../src/translations/localize';
 import { clearPageStore } from '../src/utils/events';
 
@@ -307,6 +307,27 @@ describe('the hours moving under an event held at their edge', () => {
     // A short area keeps most of itself still.
     expect(edgeSpeed(130, { top: 100, bottom: 160 })).toBe(0);
     expect(edgeSpeed(100, { top: 100, bottom: 100 })).toBe(0);
+  });
+
+  it('and the days move on at their side edge, past the hour axis, in the order they are read', () => {
+    const area = document.createElement('div');
+    const axis = area.appendChild(document.createElement('div'));
+    axis.className = 'grid-axis';
+    let axisAt = new DOMRect(40, 0, 50, 500);
+    area.getBoundingClientRect = () => new DOMRect(40, 0, 400, 500);
+    axis.getBoundingClientRect = () => axisAt;
+    // Days from 90 to 440: what is within 32 pixels of either end, or past it.
+    expect([60, 100, 121, 122, 300, 408, 409, 500].map((x) => sideOf(x, area, false))).toEqual([
+      -1, -1, -1, 0, 0, 0, 1, 1,
+    ]);
+    // From the right, the axis is at the right and the days go on toward the left.
+    axisAt = new DOMRect(390, 0, 50, 500);
+    expect([30, 71, 72, 358, 359, 420].map((x) => sideOf(x, area, true))).toEqual([
+      1, 1, 0, 0, -1, -1,
+    ]);
+    // A narrow one keeps most of its days still: a sixth of them at each side.
+    area.getBoundingClientRect = () => new DOMRect(40, 0, 110, 500);
+    expect([50, 100, 140].map((x) => sideOf(x, area, true))).toEqual([1, 0, -1]);
   });
 
   it('wait first, are followed once, and stop with the press', () => {

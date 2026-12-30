@@ -621,6 +621,19 @@ export class GridRun {
   }
 
   /**
+   * Moves the days on by one, as an event held at their side edge has them (`GridEditsController`), with
+   * the glide a page turn has.
+   *
+   * @param direction - `-1` for back, `1` for forward
+   * @returns Whether they move, which they don't before they slide or while another page loads
+   */
+  step(direction: -1 | 1): boolean {
+    if (!this._strip || this._host.pageRequested() !== this._host.pageShown()) return false;
+    this._goTo(this._goal + direction);
+    return true;
+  }
+
+  /**
    * Where a page turned from a day starts: as many days on as are in view, or on a card that starts with
    * the week, from within one, where the next one starts.
    *

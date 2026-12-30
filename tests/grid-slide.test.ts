@@ -407,6 +407,58 @@ describe('a press', () => {
     expect((await press.release()).start.toDateString()).toBe(on(6).toDateString());
   });
 
+  it('moves the days on a day at a time while held at their side edge, and writes where it is let go', async () => {
+    const card = await slid();
+    const y = 130 + 9 * 60 - card.top();
+    const press = await card.press(card.block(name(0))!, [column(0), y]);
+    await press.move(column(2), y);
+    await press.move(340, y);
+    // On its way across, or to the last day in view, nothing moves yet.
+    await press.hold(400);
+    expect(seen(card)).toEqual(days(0));
+    await press.hold(400);
+    expect(seen(card)).toEqual(days(1));
+    expect(press.shown()?.start.toDateString()).toBe(on(3).toDateString());
+    await press.hold(700);
+    expect(seen(card)).toEqual(days(2));
+    expect(press.shown()?.start.toDateString()).toBe(on(4).toDateString());
+    // Back among the days, they stand.
+    await press.move(column(1), y);
+    await press.hold(2000);
+    expect(seen(card)).toEqual(days(2));
+    expect(press.shown()?.start.toDateString()).toBe(on(3).toDateString());
+    expect((await press.release()).start.toDateString()).toBe(on(3).toDateString());
+  });
+
+  it('from right to left, moves them on where held at their left edge', async () => {
+    const card = await wholeDayCard(EACH_DAY, {}, false);
+    card.card.style.direction = 'rtl';
+    await card.settle(DONE);
+    const inOrder = () => seen(card, 10).reverse();
+    expect(inOrder()).toEqual(days(0));
+    const y = 130 + 9 * 60 - card.top();
+    const from = card.block(name(0))!.getBoundingClientRect();
+    const press = await card.press(card.block(name(0))!, [from.left + from.width / 2, y]);
+    await press.move(from.left - 100, y);
+    await press.move(60, y);
+    await press.hold(900);
+    expect(inOrder()).toEqual(days(1));
+    expect(press.shown()?.start.toDateString()).toBe(on(3).toDateString());
+    expect((await press.release()).start.toDateString()).toBe(on(3).toDateString());
+  });
+
+  it('moves them back where held over the hour axis, to the first day in view', async () => {
+    const card = await slid();
+    const y = 130 + 9 * 60 - card.top();
+    const press = await card.press(card.block(name(1))!, [column(1), y]);
+    await press.move(column(0), y);
+    await press.move(45, y);
+    await press.hold(1600);
+    expect(seen(card)).toEqual(days(-2));
+    expect(press.shown()?.start.toDateString()).toBe(on(-2).toDateString());
+    expect((await press.release()).start.toDateString()).toBe(on(-2).toDateString());
+  });
+
   it.each([true, false])('takes hold of an event only while the days stand: %s', async (stand) => {
     const card = await slid();
     card.card._pages.turnPage(1);

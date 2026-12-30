@@ -8,7 +8,7 @@ import { render as litRender } from 'lit';
 
 import * as Activation from './activation';
 import { holdEdges } from './edge-fade';
-import { EdgeScroll, edgeSpeed, hoursSeen } from './edge-scroll';
+import { EdgeScroll, SideStep, edgeSpeed, hoursSeen, sideOf } from './edge-scroll';
 import * as GridRender from './grid';
 import type { GridController } from './grid-controller';
 import type { Box, Notice } from './notice';
@@ -144,6 +144,9 @@ interface HoursAt {
 /** How long after a banner came or went the browser's own scroll for it may arrive. */
 const ANCHOR_WINDOW = 500;
 
+/** Marks where what a press's own steps move on begins in `draftContext`. */
+const PAGE_PART = '\u0001';
+
 /** Where a press's pointer was, and where the calendar stood under it (`_standsNow`). */
 interface PressRead {
   readonly at: PointerEvent;
@@ -187,6 +190,14 @@ export interface GridEditsHost {
   keepDays(): void;
   /** Whether those days stand, so that the one a press begins on is where it stays. */
   daysStand(): boolean;
+  /**
+   * Moves those days on by one, as an event held at their side edge has them.
+   *
+   * @param direction - `-1` for back, `1` for forward
+   * @returns Whether they move
+   */
+  stepDays(direction: -1 | 1): boolean;
+  cardRightToLeft(): boolean;
   isBeingEdited(): boolean;
   isExpanded(): boolean;
   laneCalendars(lane: string | undefined): ReadonlyArray<string>;
@@ -590,7 +601,10 @@ export class GridEditsController {
     // Off the grid while the form shows its to-do half, whose to-do may open a lane meanwhile: it
     // is held to the days and lanes shown again once it is back.
     if (!shown || shown.aside) return;
-    if ((this.heldDraft && !this.drawsNewEvents) || this.draftContext() !== shown.context) {
+    if (
+      (this.heldDraft && !this.drawsNewEvents) ||
+      (this.draftContext() !== shown.context && !(this.drawingPress && this._rebaseOnStep()))
+    ) {
       if (this.drawingPress) this.draftStillShown();
       else this.dropNew();
       return;
@@ -664,15 +678,53 @@ export class GridEditsController {
       .lanesDrawn()
       .map((lane) => lane.key)
       .join('\u0000');
-    return [
+    const kept = [
       this._host.effectiveView(),
-      this._host.pageShown(),
       this._host.isBeingEdited(),
       this._host.hoursAdd(),
       lanes,
-      ...this._daysShown(),
-    ].join('|');
+    ];
+    // Apart from what the press's own steps at the side edge move on (`_rebaseOnStep`).
+    return [...kept, PAGE_PART, this._host.pageShown(), ...this._daysShown()].join('|');
   }
+
+  /**
+   * Takes the days a press's own steps at their side edge moved on to (`SideStep`) as where it stands:
+   * a draft or a move goes on over them, to the day the pointer is over there. Anything else that
+   * changed throws it away, as before.
+   *
+   * @returns Whether it did, where the press has stepped and nothing else changed
+   */
+  private _rebaseOnStep(): boolean {
+    const shown = this.newShown;
+    if (!this._hasStepped || !shown) return false;
+    const now = this.draftContext();
+    const kept = (context: string) => context.slice(0, context.indexOf(`|${PAGE_PART}|`));
+    if (kept(now) !== kept(shown.context)) return false;
+    shown.context = now;
+    if (this._ground) this._ground = this._groundNow();
+    if (this._read) this._read = { at: this._read.at, stands: this._standsNow() };
+    return true;
+  }
+
+  /** Whether the press has moved the days on at their side edge (`_side`), since it began. */
+  private _hasStepped = false;
+
+  /** Moves the days on while a drag is held at their side edge. */
+  private readonly _side = new SideStep(
+    () => {
+      const area = this.daysArea();
+      const at = this._read?.at;
+      if (!area || !at || !this.drawingPress || !this._dragged || this.isOff) return 0;
+      if (this._host.slidDays() === null) return 0;
+      return sideOf(at.clientX, area, this._host.cardRightToLeft());
+    },
+    (way) => {
+      if (!this._host.stepDays(way)) return false;
+      this._hasStepped = true;
+      return true;
+    },
+  );
 
   /**
    * Whether the draft, or the event a press moves, still stands on the days the grid shows, where
@@ -684,8 +736,8 @@ export class GridEditsController {
     if (!this.drawingPress || !this.newShown) return false;
     if (
       (!this.heldDraft || this.drawsNewEvents) &&
-      this.draftContext() === this.newShown.context &&
-      !this._groundMoved
+      ((this.draftContext() === this.newShown.context && !this._groundMoved) ||
+        this._rebaseOnStep())
     )
       return true;
     Logger.debug('The days an event was drawn on are gone or moved; throwing the press away');
@@ -717,6 +769,8 @@ export class GridEditsController {
     for (const each of this._scrollers) each.removeEventListener('scroll', this._scrolled);
     this._scrollers = [];
     this._edge.stop();
+    this._side.stop();
+    this._hasStepped = false;
   }
 
   /** Moves the hours on while a drag is held at their edge. */
@@ -778,6 +832,7 @@ export class GridEditsController {
     else this._followMove(at, mayDrag);
     this._dragged ||= Boolean(this.heldDraft ? this.heldDraft.moved : this.heldMove?.left);
     this._edge.follow(this.daysArea());
+    this._side.follow();
   }
 
   /**

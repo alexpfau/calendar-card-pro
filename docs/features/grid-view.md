@@ -95,9 +95,10 @@ An event partly outside them is then cut there, with a dashed edge. In the visua
 on Grid's **How It Opens**.
 
 ::: details When Days Don't Slide
-A swipe turns a page instead with `scroll: 'off'` or `show_empty_days: false`, and on a card too narrow for all days of a
-working week. Where a day's lanes or the days themselves are wider than the card, it scrolls through those. A working week that
-fits slides on through its weekend, which the arrows leave out.
+A swipe turns a page instead with `scroll: 'off'` or `show_empty_days: false`. Where a day's lanes or the days themselves
+are wider than the card, it scrolls through those. A working week slides on through its weekend, which the arrows leave
+out. On a card too narrow for all its days, the arrows' last page ends with the week, showing a day again: Thursday and
+Friday where two fit.
 :::
 
 ::: warning A Bad Time Resets Both
@@ -427,6 +428,8 @@ Take a timed event and move it to another time or day:
   block is back in its place as you leave the days. Escape, a second finger, or letting go where it started changes nothing
   either. Just past the edge still counts.
 - **To reach an hour out of view,** hold the event at the top or the foot of the hours. They move on until midnight.
+- **To reach another day,** hold the event at the side edge of the days, or past it. Where the days slide, they move on a
+  day at a time, and back the same way at the hours.
 - **If the hours move under your finger,** as when a new all-day event needs a row, the drag ends and nothing is saved. Drag the event again.
 - **An event changed elsewhere meanwhile** keeps what was changed there; only its time is moved. If its time was changed there too, or it is gone, it goes back and a message says so. So it does where its calendar doesn't answer within five seconds: nothing is saved, and you can try again.
 
