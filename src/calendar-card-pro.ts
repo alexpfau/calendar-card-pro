@@ -13784,7 +13784,7 @@ class CalendarCardPro extends LitElement {
    * Over lanes they would read as the first lane's; without them, where the week row names the date,
    * they take a row of their own above the all-day events for two small badges. Asked of the mode,
    * never of how many days are drawn, as Several Days showing one day keeps them. A day opened over
-   * Day keeps them too: it is the opened day's own date, which has no week row above it.
+   * Day keeps them too: there the week row does not stand in for the opened day's own date header.
    */
   private _dayDateAlone(): boolean {
     return this._layoutView === 'grid' && this._modes.modeDrawn === 'day' && !this._day.dayIsOpen;
