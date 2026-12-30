@@ -643,11 +643,16 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
 List, a year's Dates, Weeks, the weeks beside a Day List, Column List and Grid's days. The Planner and Month Columns, whose months the
 browser snaps itself, need none of it. Grid's hours, lanes sideways, the to-do lists and panels stay where they are left.
 
-- **Where** is the view's to say (`restNear`, `landsOn`). What moves by lines, weeks or columns always rests on one, so the
-  first in view is never cut. A day of a List may be longer than the card: it is rested on where a scroll ends no more
+- **What scrolls up and down scrolls freely** (`Landing`'s `free`): Summary, List, a year's Dates, the Day List and Weeks. A
+  finger's movement ends where the browser ends it, a day or a week cut or not; only a scroll that stood, as a finger lifted
+  from standing, a wheel or keys, is taken on to a start it ended within `LANDING.near` of, the way it went where that one is
+  close, in `LANDING.nudge`. Weeks resting so have the one mostly in view as the card's page (`MonthTrack`'s `stays`). What
+  moves sideways, Grid's days and Column List, and the weeks beside a Day List, are brought to a start every time.
+- **Where** is the view's to say (`restNear`, `landsOn`). What moves sideways by days, weeks or columns always rests on one,
+  so the first in view is never cut. A day of a List may be longer than the card: it is rested on where a scroll ends no more
   than `LANDING.near` before its start, the way it goes. One that ends past a start stays, however close. A list's own
   top and its end are rests as well.
-- **A finger's movement is carried on.** `Landing` reads its speed as it dies down, and takes over as soon as its own slide
+- **A finger's movement is carried on** where it is brought to a start. `Landing` reads its speed as it dies down, and takes over as soon as its own slide
   goes on at that speed, so nothing stops first and none is cut short: it rests on what is nearest to where it would have
   ended. An iPhone's and an iPad's goes twice as far as others' (`MOMENTUM`), and only a real finger shows that, neither
   of the test browsers. A box can't be scrolled for some frames then (`_brake`): that is what ends a browser's own movement,

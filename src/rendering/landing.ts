@@ -1,6 +1,6 @@
 /**
  * How a scroll comes to rest, in every view that lists days, weeks or columns: on the start of one of
- * them, with one slide and one curve. A finger's own movement is carried on into it, so nothing stops
+ * them, with one slide and one curve, or, for what scrolls up and down, where it ends (`Landing`). A finger's own movement is carried on into it, so nothing stops
  * first and is pulled then; a wheel, a trackpad and keys are waited for. Where a view rests is its own to
  * say (`restNear` for what is listed); a year's months, which the browser itself snaps (`scroll-snap`),
  * need none of this.
@@ -24,6 +24,8 @@ export const LANDING = {
    * seconds reads as the card's own doing, not the hand's.
    */
   most: 380,
+  /** How long a scroll that ends close to a start takes to it, where a list scrolls freely. */
+  nudge: 200,
   /** How long a movement is looked back on for its speed. */
   look: 64,
   /** How long a box is kept from moving on by itself, which takes a browser some frames to hear. */
@@ -108,11 +110,26 @@ export interface LandingHost {
    * @returns Where it rests and how long it takes to get there, or null where it stays as it is
    */
   release?(speed: number, way: Way): { readonly rest: Rest; readonly ms: number } | null;
+  /** Hears that it came to rest where it is, not brought anywhere. */
+  stays?(): void;
 }
 
-/** Hears one box's scrolls and has each come to rest. */
+/**
+ * Hears one box's scrolls and has each come to rest.
+ *
+ * What scrolls up and down scrolls freely (`free`): a finger's movement ends where the browser ends it,
+ * and only a scroll that stood, as a finger lifted from standing, a wheel or keys, is taken on to a start
+ * it ended close to (`LANDING.near`). What a hand moves sideways is brought to one every time.
+ */
 export class Landing {
-  constructor(private readonly _host: LandingHost) {}
+  /**
+   * @param _host - What is brought to rest
+   * @param _free - Whether it scrolls freely
+   */
+  constructor(
+    private readonly _host: LandingHost,
+    private readonly _free = false,
+  ) {}
 
   private readonly _momentum = momentum();
   private _seen: Array<{ readonly time: number; readonly at: number }> = [];
@@ -130,6 +147,11 @@ export class Landing {
   private _isFlung = false;
   /** Whether it moved as the finger left it, so that a browser may move it on. */
   private _isLoose = false;
+  /**
+   * Whether what scrolls it now may be nudged to a start where it scrolls freely: not what a finger flung,
+   * however late its movement is heard of, until a hand is back.
+   */
+  private _nudges = true;
   /** Lets the box be scrolled again (`_brake`). */
   private _release: (() => void) | null = null;
 
@@ -143,7 +165,7 @@ export class Landing {
     // Two at least: a page that is busy hears of a scroll late, and seldom.
     while (this._seen.length > 2 && now - this._seen[1].time > LANDING.look) this._seen.shift();
     this._wait(this._isFlung ? this._momentum.quiet : LANDING.quiet);
-    if (!this._isFlung || this._seen.length < 2) return;
+    if (this._free || !this._isFlung || this._seen.length < 2) return;
     const { carry, least, longest, short } = this._momentum;
     // What it had on the way here is more than it has by now, as it dies down.
     const speed = this._speed * (1 - (now - this._seen[0].time) / 2 / carry);
@@ -177,6 +199,7 @@ export class Landing {
     }
     this._isTouched = isDown;
     this._isFlung = !isDown && this._seen.length > 0;
+    this._nudges = true;
     if (isDown) {
       this._release?.();
       this._forget();
@@ -186,6 +209,7 @@ export class Landing {
         performance.now() - last.time < LANDING.look &&
         Math.abs(this._speed) > this._momentum.least;
       this._isLoose = moves;
+      this._nudges = !moves;
       // Lifted from standing still, nothing more comes.
       this._wait(moves ? this._momentum.quiet : LANDING.lift);
       // One that only stopped it leaves it where it was stopped.
@@ -230,6 +254,7 @@ export class Landing {
   /** A wheel or a key scrolls it, which is waited for. A browser may have done so before it says so. */
   byHand(): void {
     this._isFlung = false;
+    this._nudges = true;
     this._release?.();
     if (this._owes) this._wait();
   }
@@ -274,14 +299,31 @@ export class Landing {
         this._wait(ms, isLate);
         return;
       }
-      const rest = this._rest(0);
-      if (rest) this._land(rest, LANDING.slide, this._isFlung && this._isLoose);
-      else this.stop();
+      const isFlung = this._isFlung && this._isLoose;
+      const rest = !this._free ? this._rest(0) : isFlung || !this._nudges ? null : this._near();
+      if (rest) this._land(rest, this._free ? LANDING.nudge : LANDING.slide, isFlung);
+      else {
+        this.stop();
+        this._host.stays?.();
+      }
     }, ms);
   }
 
-  private _rest(speed: number): Rest | null {
-    const way = (Math.sign(speed || this._went) as Way) || this._came;
+  /**
+   * The start a scroll that stood ended close to: the way it went where that is close, as a wheel's notch
+   * goes on, else the nearest; null where neither is.
+   */
+  private _near(): Rest | null {
+    const isClose = (rest: Rest | null) =>
+      rest !== null && Math.abs(rest() - this._host.at()) <= LANDING.near;
+    const onward = this._rest(0);
+    if (isClose(onward)) return onward;
+    const nearest = this._rest(0, 0);
+    return isClose(nearest) ? nearest : null;
+  }
+
+  private _rest(speed: number, toward?: Way): Rest | null {
+    const way = toward ?? ((Math.sign(speed || this._went) as Way) || this._came);
     const isStill = Math.abs(speed) < this._momentum.least;
     return this._host.rests(this._host.at() + speed * this._momentum.carry, way, isStill);
   }
@@ -289,7 +331,8 @@ export class Landing {
   private _land(rest: Rest, ms: number, goesOn: boolean, speed = 0): void {
     this.stop();
     if (goesOn) this._brake();
-    this._host.land(rest, Math.min(LANDING.most, Math.max(LANDING.slide, ms)), speed);
+    const least = this._free ? LANDING.nudge : LANDING.slide;
+    this._host.land(rest, Math.min(LANDING.most, Math.max(least, ms)), speed);
     this._stood = rest();
   }
 

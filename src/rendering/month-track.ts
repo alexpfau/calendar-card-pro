@@ -156,28 +156,38 @@ export class MonthTrack {
   private _at = 0;
   private _touched = false;
   /** Has the weeks come to rest on whole ones. */
-  private readonly _landing = new Landing({
-    box: () => this._box,
-    at: () => (this._box ? this._line.at(this._box) : 0),
-    rests: (end, way, isStill) => {
-      if (!this._box || this._week === 0) return null;
-      const at = this._weeksDown(this._box);
-      const to = at + (end - this._line.at(this._box)) / this._week;
-      const from = Math.floor(to);
-      const week = from + landsOn(to - from, at - from, way, isStill);
-      this._lands = this._rests(week);
-      return () => this._place(this._lands);
+  private readonly _landing = new Landing(
+    {
+      box: () => this._box,
+      at: () => (this._box ? this._line.at(this._box) : 0),
+      rests: (end, way, isStill) => {
+        if (!this._box || this._week === 0) return null;
+        const at = this._weeksDown(this._box);
+        const to = at + (end - this._line.at(this._box)) / this._week;
+        const from = Math.floor(to);
+        const week = from + landsOn(to - from, at - from, way, isStill);
+        this._lands = this._rests(week);
+        return () => this._place(this._lands);
+      },
+      land: (_rest, ms, speed) => {
+        const week = this._lands;
+        const away = this._box ? this._place(week) - this._line.at(this._box) : 0;
+        this.moveTo(week, ms, paceOf(speed, away, ms));
+        // By then nothing of the hand's own movement is left, and what scrolls is somebody again.
+        clearTimeout(this._over);
+        this._over = setTimeout(() => (this._taken = false), ms);
+        this._browsed(week, true);
+      },
+      stays: () => {
+        // Where it scrolls freely, the weeks rest where the hand left them, part of one on top.
+        if (!this._hand || !this._box || this._week === 0) return;
+        this._hand = false;
+        this._top = Math.round(this._at);
+        this._browsed(this._at, true);
+      },
     },
-    land: (_rest, ms, speed) => {
-      const week = this._lands;
-      const away = this._box ? this._place(week) - this._line.at(this._box) : 0;
-      this.moveTo(week, ms, paceOf(speed, away, ms));
-      // By then nothing of the hand's own movement is left, and what scrolls is somebody again.
-      clearTimeout(this._over);
-      this._over = setTimeout(() => (this._taken = false), ms);
-      this._browsed(week, true);
-    },
-  });
+    this._free,
+  );
   /** The week they are to rest on. */
   private _lands = 0;
   /** What is heard of that box, and goes with it. */
@@ -196,6 +206,8 @@ export class MonthTrack {
    * @param _rests - Where the weeks come to rest from a week a hand left on top, which may be past the
    *   last one there is
    * @param _lifted - Hears that the last finger went and left the weeks where they rest
+   * @param _free - Whether they scroll freely, as weeks up and down do, resting wherever a hand leaves
+   *   them unless that is close to a week's start
    */
   constructor(
     private readonly _find: () => HTMLElement | null,
@@ -206,6 +218,7 @@ export class MonthTrack {
     private readonly _line: TrackLine = DOWN,
     private readonly _rests: (top: number) => number = (top) => top,
     private readonly _lifted: () => void = () => undefined,
+    private readonly _free = false,
   ) {}
 
   /**

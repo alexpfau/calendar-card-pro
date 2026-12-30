@@ -343,6 +343,38 @@ describe('a Summary in a height it is given', () => {
     expect(inView(card)['2026-06-17']).toBe(0);
   });
 
+  it('stays where a finger’s movement ends, part of a day cut, and nudges one that stood close by', async () => {
+    const card = await mount();
+    const box = area(card);
+    const from = box.scrollTop;
+    const moves = async (...frames: number[]) => {
+      for (const by of frames) {
+        box.scrollTop += by;
+        box.dispatchEvent(new Event('scroll'));
+        await settle(card, 16);
+      }
+    };
+    finger(card, 'touchstart');
+    await moves(30, 30);
+    // Lifted as it moves, with no wait between, which a busy machine could make look like standing.
+    box.scrollTop += 30;
+    box.dispatchEvent(new Event('scroll'));
+    finger(card, 'touchend');
+    await moves(20, 12, 6, 2);
+    await rest(card, SETTLED);
+    await settle(card, LANDED);
+    // Three days and a half down, which no scroll of the card's own follows.
+    expect(box.scrollTop - from).toBe(130);
+    expect(card._pages.pageRequested).toBe('2026-06-20');
+    // A finger that stood ten pixels past a day's start takes it back there.
+    finger(card, 'touchstart');
+    await moves(-20);
+    await settle(card, 200);
+    finger(card, 'touchend');
+    await rest(card, LANDED);
+    expect(box.scrollTop - from).toBe(120);
+  });
+
   it('leaves a date picker open that somebody opened before the scroll came to rest', async () => {
     const card = await mount();
     await scroll(card, 14, false);

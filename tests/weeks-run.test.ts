@@ -124,6 +124,34 @@ describe('weeks that scroll', () => {
     expect(card._pages.pageShown).toBeNull();
   });
 
+  it('rest where a finger’s movement ends, with the week mostly in view as the card’s page', async () => {
+    const card = await wide();
+    const box = track(card);
+    const finger = (type: string) =>
+      box.dispatchEvent(
+        Object.assign(new Event(type), { changedTouches: [{ identifier: 1, target: box }] }),
+      );
+    const moves = async (...frames: number[]) => {
+      for (const by of frames) {
+        box.scrollTop += by;
+        box.dispatchEvent(new Event('scroll'));
+        await settle(card, 16);
+      }
+    };
+    const from = box.scrollTop;
+    finger('touchstart');
+    await moves(30, 30, 30);
+    finger('touchend');
+    // The browser's own movement, dying down half a week past a week's start.
+    await moves(25, 15, 10, 6, 4);
+    await settle(card, REST);
+    expect(box.scrollTop - from).toBe(150);
+    expect(box.style.overflow).toBe('');
+    // A week and a half down: the second is more in view than the first.
+    expect(card._pages.pageShown).toBe('2026-11-30');
+    expect(said(card)).toEqual(['December 2026', 'Nov 30 – Dec 27']);
+  });
+
   it('ask for each week once, as part of the few loads they are counted into', async () => {
     const card = await wide();
     await scroll(card, 800);
