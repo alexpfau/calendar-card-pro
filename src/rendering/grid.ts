@@ -93,6 +93,8 @@ export const columnOf = (element: Element | undefined): number => {
  * others, and its axis is a column wide enough to stand where the first of those columns is on the track.
  */
 export interface GridStrip {
+  /** Whether they go from right to left. */
+  readonly isRtl: boolean;
   /** The column the first day drawn stands in, from 0, and how many there are. */
   readonly from: number;
   readonly columns: number;
@@ -2805,6 +2807,8 @@ export function renderGridGroupedEvents(
     dayLabelIds[index],
     index === strip!.first && pillShown,
     first?.join(),
+    lanes.map(({ key }) => key).join('\u0000'),
+    named?.of !== undefined,
   ];
 
   const dayBody = (day: Types.EventsByDay, index: number) =>
@@ -2815,7 +2819,7 @@ export function renderGridGroupedEvents(
 
   return html`
     <div
-      class=${`grid-container${(scrolls || strip) && showAxisLabels ? ' axis-pinned' : ''}${acrossLanes ? ' lanes-across' : ''}${takesHours ? ' takes-hours' : ''}${low ? ' grid-low' : ''}${scrollsDay ? ' whole-day' : ''}${strip ? ' slides' : ''}`}
+      class=${`grid-container${(scrolls || strip) && showAxisLabels ? ' axis-pinned' : ''}${acrossLanes ? ' lanes-across' : ''}${takesHours ? ' takes-hours' : ''}${low ? ' grid-low' : ''}${scrollsDay ? ' whole-day' : ''}${strip ? ' slides' : ''}${strip?.isRtl ? ' from-right' : ''}`}
       style=${styleMap({
         gridTemplateColumns: strip
           ? `${strip.axisPx}px repeat(${strip.columns}, ${strip.dayPx}px)`

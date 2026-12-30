@@ -51,6 +51,9 @@ const LINE = 24;
 /** The days in view, which others may be drawn beside. */
 const DAYS = '.grid-day-body:not([aria-hidden])';
 
+/** The counts beside their dates. */
+const MORE = '.grid-head > :not([aria-hidden]) .grid-more';
+
 /** What someone scrolls the hours with. */
 const HANDS = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
 
@@ -468,7 +471,7 @@ export class GridRoom {
     const whole = this._whole!;
     // One line gives nothing back where the dates take none, as under a day the heading names.
     if (whole.head <= ONE_LINE) return false;
-    const held = drawnLow ? head.querySelector('.grid-more') !== null : band !== null;
+    const held = drawnLow ? head.querySelector(MORE) !== null : band !== null;
     const over = whole.head + (held ? whole.row || ONE_LINE : 0);
     return area.clientHeight < over + HOURS_KEPT + (drawnLow ? BACK_AT : 0);
   }

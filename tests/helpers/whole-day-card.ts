@@ -74,6 +74,8 @@ export async function wholeDayCard(
   const root = (): ShadowRoot => card.shadowRoot;
   const area = () => root().querySelector<HTMLElement>('.content-container')!;
   const isArea = (at: Element) => at.classList.contains('content-container');
+  /** Whether the card reads from the right, its hour axis at that side. */
+  const isRtl = () => card.style.direction === 'rtl';
   const isHead = (at: Element) => at.matches('.grid-head, .grid-allday-row');
   const bodies = () => [...root().querySelectorAll('.grid-day-body')];
   /** Which line of its event's words an element is, each a line high. */
@@ -92,7 +94,8 @@ export async function wholeDayCard(
     const [axis, day] = numbersIn(/columns: ([\d.]+)px repeat\(\d+, ([\d.]+)px\)/, style);
     const [gap] = numbersIn(/column-gap: ([\d.]+)px/, style);
     const [on] = numbersIn(/(\d+)/, at.style.gridColumn);
-    return 40 + start + axis + gap + (on - 2) * (day + gap) - area().scrollLeft;
+    const from = start + axis + gap + (on - 2) * (day + gap);
+    return isRtl() ? 350 - from - day - area().scrollLeft : 40 + from - area().scrollLeft;
   };
   const own = (
     name:
@@ -139,7 +142,7 @@ export async function wholeDayCard(
     to: number,
   ) {
     const was = lefts.get(this) ?? 0;
-    lefts.set(this, Math.max(0, to));
+    lefts.set(this, isRtl() ? Math.min(0, to) : Math.max(0, to));
     if (lefts.get(this) !== was) {
       requestAnimationFrame(() => this.dispatchEvent(new Event('scroll')));
     }

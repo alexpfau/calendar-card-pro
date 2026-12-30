@@ -59,6 +59,15 @@ export const gridSlideStyles: CSSResult = css`
       var(--calendar-card-grid-pill-end) 0 var(--calendar-card-pinned-ground, transparent);
   }
 
+  .slides.from-right > .grid-axis,
+  .slides.from-right > .grid-head::before,
+  .slides.from-right > .grid-allday-row::before {
+    box-shadow:
+      var(--calendar-card-grid-inset) 0 var(--calendar-card-pinned-ground, transparent),
+      calc(-1 * var(--calendar-card-grid-pill-end)) 0
+        var(--calendar-card-pinned-ground, transparent);
+  }
+
   .slides > .grid-axis {
     justify-self: start;
   }

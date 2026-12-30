@@ -72,6 +72,8 @@ export interface PagesHost {
   /** Whether List's columns scroll on without an end, and the days in view then. */
   columnsRun(): boolean;
   columnsInView(): Paging.PageRange | null;
+  /** Whether Grid's days slide, or will once they are drawn, so that no page of theirs is cut short. */
+  gridMaySlide(): boolean;
   /** Has Grid's days back on the card's page, where they were on their way to another. */
   gridToPage(): void;
   /** Has a page those columns are to start with loaded without the days they hold (`gatherPage`). */
@@ -523,7 +525,10 @@ export class PagesController {
       return { start: this._month.monthRowsStart(null, now), days: this._month.monthPageDays };
     }
     const at = this._host.momentForDays(now);
-    if (this.turnsByWeek) return Paging.homeWeekPage(this.weekWindow(now), this._weekColumns, at);
+    if (this.turnsByWeek) {
+      const home = Paging.homeWeekPage(this.weekWindow(now), this._weekColumns, at);
+      return this._host.gridMaySlide() ? { ...home, days: this._weekColumns } : home;
+    }
     return Paging.homeRange(this.homeWindowStart(now), this.viewDays, this._host.shedColumns(), at);
   }
 
@@ -596,14 +601,15 @@ export class PagesController {
     const start = Paging.pageStart(page);
     return {
       start,
-      days: this.turnsByWeek
-        ? Paging.weekPageDays(
-            start,
-            this.weekWindow(now),
-            this._weekColumns,
-            this._host.cardFirstWeekday(),
-          )
-        : Paging.pageSpan(this.viewDays, this._host.shedColumns()),
+      days:
+        this.turnsByWeek && !this._host.gridMaySlide()
+          ? Paging.weekPageDays(
+              start,
+              this.weekWindow(now),
+              this._weekColumns,
+              this._host.cardFirstWeekday(),
+            )
+          : Paging.pageSpan(this.viewDays, this._host.shedColumns()),
     };
   }
 
@@ -804,6 +810,20 @@ export class PagesController {
   }
 
   /**
+   * Where a page turn from a day leads on a layout that pages through weeks (`turnsByWeek`): to the start
+   * of a week's window or of a part of it, from within one as from its start.
+   *
+   * @param from - The day
+   * @param direction - `-1` for back, `1` for forward
+   * @returns The first day there, or null on any other layout
+   */
+  weekTurn(from: Date, direction: -1 | 1): Date | null {
+    if (!this.turnsByWeek) return null;
+    const first = this._host.cardFirstWeekday();
+    return Paging.weekPageStep(from, this.weekWindow(), this._weekColumns, first, direction);
+  }
+
+  /**
    * Moves by the page's own days, as `turnPage` does in every view but List's columns.
    *
    * @param direction - `-1` for back, `1` for forward
@@ -816,16 +836,9 @@ export class PagesController {
       this.goToPage(Zone.at(Zone.year(month), Zone.month(month) + direction, 1));
       return;
     }
-    if (this.turnsByWeek) {
-      this.goToPage(
-        Paging.weekPageStep(
-          from.start,
-          this.weekWindow(),
-          this._weekColumns,
-          this._host.cardFirstWeekday(),
-          direction,
-        ),
-      );
+    const week = this.weekTurn(from.start, direction);
+    if (week) {
+      this.goToPage(week);
       return;
     }
     const start = this._month.weekOnTop ?? from.start;

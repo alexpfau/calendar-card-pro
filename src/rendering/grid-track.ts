@@ -47,6 +47,8 @@ export class GridTrack {
   private _oneWay: OneWay | null = null;
   /** How wide a day is, with the room before it. */
   private _step = 0;
+  /** Which way the area's own scroll position goes as the days go on: down from 0 from right to left. */
+  private _sign: 1 | -1 = 1;
   /** Where the days were last seen. */
   private _last = 0;
   /** The day the track was put on, or is on its way to. */
@@ -75,7 +77,12 @@ export class GridTrack {
   constructor(private readonly _host: GridTrackHost) {}
 
   private get _at(): number {
-    return this._area?.scrollLeft ?? 0;
+    return this._sign * (this._area?.scrollLeft ?? 0);
+  }
+
+  /** Has the area scrolled to a place along the days. */
+  private _scrollTo(place: number): void {
+    if (this._area) this._area.scrollLeft = this._sign * place;
   }
 
   /** Whether a hand has the days, or is on them. */
@@ -108,11 +115,13 @@ export class GridTrack {
    *
    * @param area - The events area
    * @param step - How wide a day is, with the room before it
+   * @param isRtl - Whether the days go from right to left
    */
-  lay(area: HTMLElement, step: number): void {
+  lay(area: HTMLElement, step: number, isRtl = false): void {
     const { at } = this;
     const isNew = area !== this._area;
-    if (!isNew && step === this._step) {
+    const sign = isRtl ? -1 : 1;
+    if (!isNew && step === this._step && sign === this._sign) {
       this.keep();
       return;
     }
@@ -120,8 +129,9 @@ export class GridTrack {
     const day = this._ends ? this._goal : this._hand ? Math.round(this._last) : null;
     if (isNew) this._bind(area);
     this._step = step;
+    this._sign = sign;
     if (!isNew) {
-      area.scrollLeft = placeOn(day === null ? this._goal : at, step);
+      this._scrollTo(placeOn(day === null ? this._goal : at, step));
       return;
     }
     this.put(day ?? this._goal);
@@ -138,7 +148,7 @@ export class GridTrack {
   keep(): boolean {
     if (!this._area || this._step === 0 || this._hand || this._scrolls || this._ends) return false;
     const place = placeOn(this._goal, this._step);
-    if (Math.abs(this._at - place) > NEAR) this._area.scrollLeft = place;
+    if (Math.abs(this._at - place) > NEAR) this._scrollTo(place);
     return true;
   }
 
@@ -150,7 +160,7 @@ export class GridTrack {
   put(day: number): void {
     this._stop();
     this._goal = this._last = day;
-    if (this._area && this._step > 0) this._area.scrollLeft = placeOn(day, this._step);
+    if (this._step > 0) this._scrollTo(placeOn(day, this._step));
   }
 
   /**
@@ -177,11 +187,12 @@ export class GridTrack {
       this._host.moved(day, true);
     };
     if (Math.abs(this._at - placeOn(day, this._step)) < 1) {
-      area.scrollLeft = placeOn(day, this._step);
+      this._scrollTo(placeOn(day, this._step));
       there();
       return;
     }
-    this._ends = glide(area, () => placeOn(day, this._step), ms, there, 'scrollLeft');
+    const ends = glide(area, () => this._sign * placeOn(day, this._step), ms, there, 'scrollLeft');
+    this._ends = () => this._sign * ends();
   }
 
   private _stop(): void {
@@ -240,7 +251,7 @@ export class GridTrack {
     if (this.keep()) return;
     // Something put the area at its start, years away.
     if (Math.abs(this.at - this._last) > JUMP) {
-      area.scrollLeft = placeOn(this._last, this._step);
+      this._scrollTo(placeOn(this._last, this._step));
       return;
     }
     this._last = this.at;
@@ -258,9 +269,9 @@ export class GridTrack {
     if (!area || ev.ctrlKey) return;
     const by = notchOf(area, ev, 'scrollLeft');
     if (by === 0 || Math.abs(by) < Math.abs(ev.shiftKey ? 0 : ev.deltaY)) return;
-    const had = this._at;
+    const had = area.scrollLeft;
     this._scrolls = true;
-    this._catch(Math.sign(by) as Way);
+    this._catch((this._sign * Math.sign(by)) as Way);
     this._landing.byHand();
     if (getComputedStyle(area).overflowX !== 'hidden') {
       keepNotch(area, ev, had, 'scrollLeft', this._listens.signal);

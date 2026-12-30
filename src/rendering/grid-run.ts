@@ -26,6 +26,9 @@ const TRACK_DAYS = 3660;
 /** How many screens of days the grid has columns for, of which three are drawn. */
 const COLUMNS = 5;
 
+/** As far as a page may turn, where one of a few days leads on to the next week. */
+const WEEK = 7;
+
 /** What part of a pixel a browser rounds a width to. */
 const LAID = 64;
 
@@ -45,29 +48,30 @@ export interface GridRunHost extends GridDaysHost {
   cardRightToLeft(): boolean;
   config(): Types.Config;
   dayIsOpen(): boolean;
+  /** Whether the days are wider together than the card, which scrolls through a page of them. */
+  daysScroll(): boolean;
   /** The days with the to-dos of theirs. */
   daysWithTodos(
     days: Types.EventsByDay[],
     first: Date,
     count: number,
   ): ReadonlyArray<Types.EventsByDay>;
-  drawnFullSize(): boolean;
   effectiveView(): Types.EffectiveView;
   focusedInCard(): Element | null;
   /** The configuration Grid draws its days with, the same object while nothing changes it. */
   gridDaysConfig(): Types.Config;
-  /** Whether a day of Grid is wider than the card gives it, or its dates and its band share a line. */
-  gridIsTight(): boolean;
   isConnected(): boolean;
   isInitialLoad(): boolean;
-  lanesDrawn(): ReadonlyArray<unknown>;
   pageRequested(): string | null;
   pageShown(): string | null;
   /** Whether a press is on an hour or an event it may draw or move. */
   pressHeld(): boolean;
   renderRoot(): HTMLElement | DocumentFragment;
-  /** Whether the layout pages through a part of each week. */
-  turnsByWeek(): boolean;
+  /**
+   * Where a page turn from a day leads on a layout that pages through a part of each week, or null on any
+   * other (`PagesController.weekTurn`).
+   */
+  weekTurn(from: Date, direction: -1 | 1): Date | null;
 }
 
 /** What Grid draws of the days. */
@@ -155,16 +159,17 @@ export class GridRun {
     return this._strip !== null;
   }
 
-  /** Whether the days drawn may: Several Days without lanes, all of them side by side at a wide card. */
-  private _may(page: ReadonlyArray<Types.EventsByDay>): boolean {
+  /**
+   * Whether the days of the card as it is slide once they are drawn, and so go on after those of a week a
+   * card starts with: several days, all of them side by side.
+   */
+  get may(): boolean {
     const host = this._host;
-    if (host.effectiveView() !== 'grid' || page.length < 2 || !host.canSwipeDates()) return false;
-    if (host.isInitialLoad() || host.dayIsOpen() || host.lanesDrawn().length > 0) return false;
-    if (host.cardRightToLeft() || host.drawnFullSize() || host.gridIsTight()) return false;
-    if (host.turnsByWeek()) return false;
+    if (host.effectiveView() !== 'grid' || !host.canSwipeDates() || host.dayIsOpen()) return false;
+    if (host.daysScroll()) return false;
     const config = host.gridDaysConfig();
     return (
-      config._gridWholeDay === true &&
+      ViewConfig.scrolling(config.scroll) !== 'off' &&
       config.show_empty_days &&
       ViewConfig.resolveTimeGridOption(config, 'show_axis_labels') &&
       !String(ViewConfig.resolveTimeGridOption(config, 'axis_width')).includes('%')
@@ -205,7 +210,7 @@ export class GridRun {
     ring: (days: Types.EventsByDay[]) => Types.EventsByDay[],
   ): GridRunDraw | null {
     this._isAsked = true;
-    if (!this._may(page)) {
+    if (page.length < 2 || this._host.isInitialLoad() || !this.may) {
       this._isOut = false;
       this._page = '';
       return null;
@@ -243,6 +248,7 @@ export class GridRun {
     const { axis, gap } = this._room;
     const step = this._step;
     this._strip = {
+      isRtl: this._host.cardRightToLeft(),
       from: from - this._from,
       columns: COLUMNS * this._count,
       first: this._rests - from,
@@ -397,7 +403,7 @@ export class GridRun {
       this._host.requestUpdate();
       return;
     }
-    this._track.lay(area, this._step);
+    this._track.lay(area, this._step, this._host.cardRightToLeft());
     this._setOff();
     this._veil(area);
     this._hold();
@@ -547,7 +553,9 @@ export class GridRun {
     const from = this._goal;
     const { start_date: start } = this._host.config();
     let to = from + direction * this._count;
-    if (typeof start === 'string' && StartDate.isWeekRelative(start)) {
+    const week = this._host.weekTurn(this._dayOf(from), direction);
+    if (week) to = this._numberOf(week);
+    else if (typeof start === 'string' && StartDate.isWeekRelative(start)) {
       const home = this._numberOf(this._host.homeWindowStart(new Date()));
       const into = (((from - home) % 7) + 7) % 7;
       if (into > 0) to = from - into + (direction > 0 ? 7 : 0);
@@ -567,7 +575,7 @@ export class GridRun {
     this._waits?.();
     this._waits = null;
     // From farther away than is drawn beside them, what comes arrives over the last page alone.
-    if (Math.abs(day - this._track.at) > 2 * this._count) {
+    if (Math.abs(day - this._track.at) > Math.max(2 * this._count, WEEK)) {
       this._track.put(day - this._onward * this._count);
     }
     if (this._hasDrawn(this._wayTo(day))) {

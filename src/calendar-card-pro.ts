@@ -2616,9 +2616,9 @@ class CalendarCardPro extends LitElement {
       columnsDay: () => this._endless?.scrolledDay() ?? null,
       gridSlides: () => this._gridRun.slides,
       gridDaysConfig: () => this._gridDaysConfig(),
-      gridIsTight: () => this._scroll.daysScroll || this._gridRoom.low,
+      daysScroll: () => this._scroll.daysScroll,
+      weekTurn: (from, direction) => this._pages.weekTurn(from, direction),
       pressHeld: () => this._edits.pressHeld,
-      turnsByWeek: () => this._pages.turnsByWeek,
       columnsReadWindows: () => this._listColumns?.readsWholeWindows === true,
       columnsToDay: (day) => this._endless?.toDay(day),
       columnsPart: (pressed) => this._listColumns?.partGoingOn(pressed) ?? null,
@@ -2652,6 +2652,7 @@ class CalendarCardPro extends LitElement {
       columnsInView: () => this._endless?.daysInView ?? null,
       slidDays: () => this._gridRun.daysInView,
       gridToPage: () => this._gridRun.toPage(),
+      gridMaySlide: () => this._gridRun.may,
       columnsGather: (page) => this._endless?.gathersPage(page) === true,
       turnHome: () => this._pages.turnHome(),
       loadedPage: () => this._loadedPage(),
@@ -12762,20 +12763,18 @@ class CalendarCardPro extends LitElement {
   private _daysOnScreen(days: Types.EventsByDay[], page: string | null): Types.EventsByDay[] {
     if (this._day.dayIsOpen) return days;
     // A layout that pages through weeks draws its page's days, which can be fewer than those
-    // loaded for it, and never a day between two windows. A page a change of first weekday left
+    // loaded for it, and never a day between two windows, but for a Grid that slides through them. A page a change of first weekday left
     // between windows, or across two, draws nothing of the old windows while its replacement
     // loads: none of its days, where it starts between two.
     if (this._pages.turnsByWeek) {
       const window = this._pages.weekWindow();
       const range = this._pages.pageRange(page);
-      if (!Paging.inWeekWindow(range.start, window)) return [];
+      const offers = (date: Date) => this._gridRun.may || Paging.inWeekWindow(date, window);
+      if (!offers(range.start)) return [];
       const from = range.start.getTime();
       const until = Dates.addDays(range.start, range.days).getTime();
       return days.filter(
-        (day) =>
-          day.timestamp >= from &&
-          day.timestamp < until &&
-          Paging.inWeekWindow(new Date(day.timestamp), window),
+        (day) => day.timestamp >= from && day.timestamp < until && offers(new Date(day.timestamp)),
       );
     }
     if (this.effectiveView === 'list') return days;

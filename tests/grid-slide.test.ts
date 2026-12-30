@@ -43,14 +43,14 @@ const DONE = 1200;
 
 type Mounted = Awaited<ReturnType<typeof wholeDayCard>>;
 
-/** The days in view by what is drawn in each, in their order across the card. */
-const seen = ({ card }: Mounted): string[] =>
+/** The days in view by what is drawn in each, in their order across the card, and how wide the hour axis is after them. */
+const seen = ({ card }: Mounted, end = 0): string[] =>
   [...card.shadowRoot.querySelectorAll('.grid-day-body')]
     .map((body: Element) => ({
       left: body.getBoundingClientRect().left,
       says: body.querySelector('.grid-event .event-title')?.textContent?.trim() ?? 'nothing',
     }))
-    .filter(({ left }) => left >= 50 && left < 350)
+    .filter(({ left }) => left >= 50 - end && left < 350 - end)
     .sort((one, other) => one.left - other.left)
     .map(({ says }) => says);
 const days = (first: number, count = 3) =>
@@ -685,7 +685,6 @@ it('finds the days a to-do is drawn on by their column', () => {
 describe('the days stay a page', () => {
   it.each([
     ['of a single day', { time_grid: { mode: 'day' } }],
-    ['with lanes', { time_grid: { mode: 'days', lanes: true, days: { min_days_to_show: 3 } } }],
     ['where the hours don’t scroll', { scroll: 'off' }],
     ['without a way to turn it', { toolbar: { show: false }, swipe_navigation: false }],
   ])('%s', async (_name, config) => {
@@ -699,11 +698,103 @@ describe('the days stay a page', () => {
     expect(card.card._pages.pageShown).toBe(localKey(on(count)));
     expect(drawn(card)).toBe(count);
   });
+});
 
-  it('on a card that reads from the right', async () => {
-    const card = await wholeDayCard(EACH_DAY, {}, false);
-    card.card.shadowRoot.querySelector('ha-card').style.direction = 'rtl';
+describe('the days slide as well', () => {
+  /** Slides on by a day, turns a page and goes home, wherever the days start. */
+  const goesAround = async (card: Mounted, first = 0, count = 3) => {
+    expect(card.card._gridRun.slides).toBe(true);
+    expect(seen(card)).toEqual(days(first, count));
+    await drag(card, 300 / count);
+    expect(seen(card)).toEqual(days(first + 1, count));
+    card.card._pages.turnPage(1);
     await card.settle(DONE);
-    expect(card.card.shadowRoot.querySelector('.grid-container.slides')).toBeNull();
+    expect(seen(card)).toEqual(days(first + 1 + count, count));
+    card.card._pages.turnHome();
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(first, count));
+  };
+
+  it('with lanes, whose events each day keeps in theirs', async () => {
+    const lanes = {
+      mode: 'days',
+      lanes: true,
+      days: { min_days_to_show: 3, min_day_width: '20px' },
+    };
+    const card = await slid({
+      time_grid: lanes,
+      profiles: [
+        { id: 'anna', name: 'Anna', calendars: ['calendar.anna'] },
+        { id: 'ben', name: 'Ben', calendars: ['calendar.ben'] },
+      ],
+    });
+    expect(card.card._lanes.lanesDrawn).toHaveLength(2);
+    await goesAround(card);
+  });
+
+  it('from right to left, where the next days come in at the left', async () => {
+    const card = await wholeDayCard(EACH_DAY, {}, false);
+    card.card.style.direction = 'rtl';
+    await card.settle(DONE);
+    expect(card.area().scrollLeft).toBeLessThan(0);
+    const { _gridRun: run } = card.card;
+    // In the order they are read, from the right.
+    const inOrder = () => seen(card, 10).reverse();
+    expect(inOrder()).toEqual(days(0));
+    await drag(card, -100);
+    expect(inOrder()).toEqual(days(1));
+    card.card._pages.turnPage(1);
+    await card.settle(DONE);
+    expect(inOrder()).toEqual(days(4));
+    // Another direction is the same day at the other end of the area.
+    card.card.style.direction = '';
+    card.card.requestUpdate();
+    await card.settle(DONE);
+    expect(run.slides).toBe(true);
+    expect(card.area().scrollLeft).toBeGreaterThan(0);
+    expect(seen(card)).toEqual(days(4));
+  });
+
+  it('in full size', async () => {
+    const card = await wholeDayCard(EACH_DAY, {}, false);
+    card.card.overlayFrame = { close: () => undefined };
+    await card.settle(DONE);
+    await goesAround(card);
+  });
+
+  it('on a phone, where the page scrolls the hours', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    const card = await slid();
+    expect(card.card.effectiveConfig._gridWholeDay).toBeUndefined();
+    await goesAround(card);
+    vi.unstubAllGlobals();
+  });
+
+  it('on through the weekend of a working week, which ‹ and › leave out', async () => {
+    const card = await slid({
+      start_date: 'start_of_week',
+      first_day_of_week: 'monday',
+      days_to_show: 5,
+      time_grid: { mode: 'days', days: { min_days_to_show: 5, min_days_fallback: 'cramp' } },
+    });
+    const { _pages: pages } = card.card;
+    expect(seen(card)).toEqual(days(-1, 5));
+    const turned = async (direction: -1 | 1) => {
+      pages.turnPage(direction);
+      await card.settle(DONE);
+      return seen(card);
+    };
+    // Wednesday to Sunday.
+    await drag(card, 120);
+    expect(seen(card)).toEqual(days(1, 5));
+    expect(pages.pageRange(pages.pageShown).days).toBe(5);
+    expect(await turned(1)).toEqual(days(6, 5));
+    expect(await turned(1)).toEqual(days(13, 5));
+    // From a Saturday, back to that week's Monday, and on to the next one's.
+    await drag(card, 300);
+    expect(seen(card)).toEqual(days(18, 5));
+    expect(await turned(-1)).toEqual(days(13, 5));
+    await drag(card, 300);
+    expect(await turned(1)).toEqual(days(20, 5));
   });
 });
