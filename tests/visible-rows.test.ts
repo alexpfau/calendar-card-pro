@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { ApertureCopy, capturePaint } from '../src/rendering/aperture-copy';
+import { monthPaintPieces } from '../src/rendering/month-paint';
 import { visibleRows } from '../src/rendering/visible-rows';
 
 describe('bounded capture inside a busy Day List day', () => {
@@ -38,5 +40,79 @@ describe('bounded capture inside a busy Day List day', () => {
       return { top: points[at], bottom: points[at + 1] };
     };
     expect([...visibleRows(rows, 10, 30, measure)]).toEqual([rows[1], rows[3]]);
+  });
+});
+
+describe('capturing a dense single Day List day scrolled deep into its rows', () => {
+  const ROW = 20;
+  const PORT = 400;
+
+  // happy-dom computes visibility as an empty string unless it is written, where a browser says visible.
+  /** Builds one Day List day of `count` rows, scrolled to its last screenful, and captures it. */
+  function capture(count: number) {
+    const card = document.createElement('ha-card');
+    card.innerHTML = `<div class="content-container"><div class="month-beside">
+      <div class="month-container"></div>
+      <div class="month-side"><div class="month-days"><section class="month-day">
+        <div class="month-day-list"><div class="month-day-list-heading" style="visibility: visible">Day</div>
+          <div class="month-day-list-rows" style="overflow-y: visible"><table><tbody></tbody></table></div>
+        </div></section></div></div></div></div>`;
+    document.body.append(card);
+    const area = card.querySelector<HTMLElement>('.content-container')!;
+    const days = card.querySelector<HTMLElement>('.month-days')!;
+    const body = card.querySelector('tbody')!;
+    body.innerHTML = Array.from(
+      { length: count },
+      (_, index) =>
+        `<tr data-index="${index}" style="visibility: visible"><td>Event ${index}</td></tr>`,
+    ).join('');
+    for (const [key, value] of Object.entries({
+      clientTop: 0,
+      clientLeft: 0,
+      clientWidth: 400,
+      clientHeight: PORT,
+    })) {
+      Object.defineProperty(days, key, { configurable: true, value });
+    }
+    const scroll = (count - 30) * ROW;
+    let measured = 0;
+    const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      measured += 1;
+      const index = (this as HTMLElement).dataset?.index;
+      if (index !== undefined) return new DOMRect(0, Number(index) * ROW - scroll, 400, ROW);
+      if (this.matches('.month-day-list-rows, table, tbody, section, .month-day-list'))
+        return new DOMRect(0, -scroll, 400, count * ROW);
+      if (this.matches('.month-day-list-heading')) return new DOMRect(0, 0, 400, 24);
+      if (this.localName === 'td') return new DOMRect(0, 0, 400, ROW);
+      return new DOMRect(0, 0, 400, PORT);
+    });
+    const sections = [card.querySelector<HTMLElement>('.month-day')!];
+    const port = area.getBoundingClientRect();
+    measured = 0;
+    const held = capturePaint(
+      card,
+      port,
+      monthPaintPieces(area, port, () => sections),
+      new ApertureCopy(Infinity),
+    );
+    spy.mockRestore();
+    card.remove();
+    const rows = [...(held?.copies.keys() ?? [])].filter(
+      (element) => element instanceof HTMLTableRowElement,
+    );
+    return { measured, copied: held?.copies.size ?? 0, rows: rows.length };
+  }
+
+  it('measures and copies about the same whether the day holds 64 rows or 4,096', () => {
+    const counts = [64, 512, 4096].map(capture);
+    // Only the rows on screen are painted: the last 20 of each day.
+    for (const { rows } of counts) expect(rows).toBe(PORT / ROW);
+    expect(new Set(counts.map(({ copied }) => copied)).size).toBe(1);
+    const [few, , most] = counts;
+    // A binary search adds a measurement per doubling: 6 doublings from 64 to 4,096.
+    expect(most.measured - few.measured).toBeLessThanOrEqual(6);
+    expect(most.measured).toBeLessThan(120);
   });
 });

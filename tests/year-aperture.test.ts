@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { newGapLayer } from '../src/rendering/gap-motion';
-import { YearAperture, isExactYearMonth } from '../src/rendering/year-aperture';
+import { YearAperture, changesInk, isExactYearMonth } from '../src/rendering/year-aperture';
 
 const first = new Date(2026, 3, 1);
 
@@ -190,5 +190,70 @@ describe('Year aperture preparation', () => {
     open();
     expect(aperture.runs).toBe(false);
     expect(card.querySelector('.gap-copies')).toBeNull();
+  });
+});
+
+describe('what a change to the hidden endpoint does to its capture', () => {
+  const port = { left: 0, right: 400, top: 0, bottom: 300 };
+  let track: HTMLElement;
+  let shown: HTMLElement;
+  let boxes: Map<Element, DOMRect>;
+
+  beforeEach(() => {
+    track = document.createElement('div');
+    shown = document.createElement('div');
+    shown.innerHTML = '<span>May</span>';
+    track.append(shown);
+    document.body.append(track);
+    boxes = new Map([[shown, new DOMRect(0, 100, 400, 100)]]);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      return boxes.get(this) ?? new DOMRect(0, 900, 400, 100);
+    });
+  });
+
+  afterEach(() => {
+    track.remove();
+    vi.restoreAllMocks();
+  });
+
+  const record = (
+    target: Node,
+    added: Node[] = [],
+    removed: Node[] = [],
+    type: MutationRecordType = 'childList',
+  ) => ({ type, target, addedNodes: added, removedNodes: removed }) as unknown as MutationRecord;
+  const inked = () => ({ port, sources: [{ element: shown, box: new DOMRect(0, 100, 400, 100) }] });
+
+  it('lets a windowed track fill in months out of sight, and its markers', () => {
+    const far = document.createElement('div');
+    const gone = document.createElement('div');
+    track.append(far);
+    expect(
+      changesInk(
+        [record(track, [far], [gone]), record(track, [document.createComment('')])],
+        inked(),
+      ),
+    ).toBe(false);
+  });
+
+  it('holds new ink in the port, a change within the capture, and one taken away', () => {
+    const near = document.createElement('div');
+    boxes.set(near, new DOMRect(0, 250, 400, 100));
+    expect(changesInk([record(track, [near])], inked())).toBe(true);
+    expect(changesInk([record(shown.firstChild!, [document.createTextNode('x')])], inked())).toBe(
+      true,
+    );
+    expect(changesInk([record(track, [], [shown])], inked())).toBe(true);
+    expect(changesInk([record(track, [document.createTextNode('June')])], inked())).toBe(true);
+    expect(changesInk([record(shown, [], [], 'characterData')], inked())).toBe(true);
+  });
+
+  it('holds a month out of sight that moved what was captured', () => {
+    const above = document.createElement('div');
+    track.prepend(above);
+    boxes.set(shown, new DOMRect(0, 160, 400, 100));
+    expect(changesInk([record(track, [above])], inked())).toBe(true);
   });
 });

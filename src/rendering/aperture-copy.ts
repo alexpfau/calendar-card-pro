@@ -130,12 +130,15 @@ export function capturePaint(
   | {
       ink: HTMLElement;
       copies: ReadonlyMap<HTMLElement, HTMLElement>;
+      /** Each captured element, with the box it was measured at. */
+      sources: ReadonlyArray<{ readonly element: HTMLElement; readonly box: PaintBox }>;
       scrollMoved: (element: HTMLElement) => boolean;
     }
   | undefined {
   const ink = document.createElement('div');
   ink.style.cssText = 'position:absolute;inset:0;pointer-events:none';
   const copies = new Map<HTMLElement, HTMLElement>();
+  const sources: Array<{ element: HTMLElement; box: PaintBox }> = [];
   const shells = new Map<
     HTMLElement,
     { copy: HTMLElement; box: PaintBox; top: number; left: number }
@@ -216,11 +219,13 @@ export function capturePaint(
     }
     parent.copy.append(positioned);
     copies.set(element, copy);
+    sources.push({ element, box });
   }
   return budget.allowed
     ? {
         ink,
         copies,
+        sources,
         scrollMoved: (element) => {
           const before = shells.get(element);
           return (

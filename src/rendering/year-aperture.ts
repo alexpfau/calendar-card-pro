@@ -24,6 +24,8 @@ interface Endpoint {
   readonly area: HTMLElement;
   readonly port: PaintBox;
   scrollMoved(element: HTMLElement): boolean;
+  /** What was captured, as measured then: what a later change to the native endpoint is held to. */
+  readonly sources: ReadonlyArray<{ readonly element: HTMLElement; readonly box: PaintBox }>;
   readonly body?: HTMLElement;
   readonly parts: ReadonlyArray<MotionPart>;
   readonly edge: number;
@@ -36,6 +38,9 @@ interface Endpoint {
   };
   readonly upper?: { readonly copy: HTMLElement; readonly ink: HTMLElement };
 }
+
+/** What `changesInk` holds a change against. */
+export type Inked = Pick<Endpoint, 'sources' | 'port'>;
 
 interface MotionPart {
   readonly element: HTMLElement;
@@ -121,13 +126,42 @@ function* yearInk(month: HTMLElement, port: PaintBox): Iterable<MonthPaintPiece>
   }
 }
 
-function changesInk(records: MutationRecord[]): boolean {
-  return records.some(
-    (record) =>
-      record.type !== 'childList' ||
-      [...record.addedNodes, ...record.removedNodes].some(
-        (node) => !(node instanceof Element && node.hasAttribute('data-probe')),
-      ),
+/**
+ * Whether a change to the hidden native endpoint changes what its capture shows: a change inside a
+ * captured element, one taken away, text, new ink inside the port, or a captured element that moved.
+ * A windowed track filling in months out of sight changes none of it.
+ */
+export function changesInk(records: ReadonlyArray<MutationRecord>, endpoint: Inked): boolean {
+  const { sources, port } = endpoint;
+  const holds = (node: Node) =>
+    sources.some(({ element }) => node === element || node.contains(element));
+  const probe = (node: Node) => node instanceof Element && node.hasAttribute('data-probe');
+  let moved = false;
+  for (const record of records) {
+    if (record.type !== 'childList') return true;
+    const nodes = [...record.addedNodes, ...record.removedNodes];
+    if (nodes.length && nodes.every(probe)) continue;
+    const { target } = record;
+    if (sources.some(({ element }) => element.contains(target))) return true;
+    for (const node of record.removedNodes) {
+      if (probe(node)) continue;
+      if (node instanceof Text && node.data.trim()) return true;
+      if (holds(node)) return true;
+      if (node instanceof Element) moved = true;
+    }
+    for (const node of record.addedNodes) {
+      if (probe(node)) continue;
+      if (node instanceof Text && node.data.trim()) return true;
+      if (!(node instanceof Element)) continue;
+      if (intersectPaint(port, node.getBoundingClientRect())) return true;
+      moved = true;
+    }
+  }
+  return (
+    moved &&
+    sources.some(
+      ({ element, box }) => !element.isConnected || !sameBox(box, element.getBoundingClientRect()),
+    )
   );
 }
 
@@ -315,7 +349,7 @@ export class YearAperture {
       if (this._shot === shot) this.end();
     };
     const watch = new MutationObserver((records) => {
-      if (changesInk(records)) invalidated();
+      if (changesInk(records, endpoint)) invalidated();
     });
     watch.observe(area, { childList: true, characterData: true, subtree: true });
     const scrolled = ({ target }: Event) => {
@@ -407,7 +441,15 @@ export class YearAperture {
     if (!held || !budget.allowed || !Number.isFinite(edge)) return undefined;
     const body = pane(shot.origin, port);
     body.append(held.ink);
-    return { area, port, body, parts: [], edge, scrollMoved: held.scrollMoved };
+    return {
+      area,
+      port,
+      body,
+      parts: [],
+      edge,
+      sources: held.sources,
+      scrollMoved: held.scrollMoved,
+    };
   }
 
   private _year(shot: Shot, area: HTMLElement, ground: string): Endpoint | undefined {
@@ -509,6 +551,7 @@ export class YearAperture {
         upperX: rtl ? port.right - above.visible.left : port.left - above.visible.right,
       }),
       upper: { copy: above.copy, ink: above.held.ink },
+      sources: [...above.held.sources, ...(below?.held.sources ?? [])],
       scrollMoved: (element) =>
         above.held.scrollMoved(element) || below?.held.scrollMoved(element) === true,
       lower: below && {
