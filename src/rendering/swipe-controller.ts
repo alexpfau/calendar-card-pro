@@ -273,6 +273,24 @@ export class SwipeController {
     return this._columnsGo;
   }
 
+  /**
+   * After every draw, once the days stand and are scrolled where they will be: has several days and one
+   * change places, or ends a gap whose place has moved since.
+   */
+  syncGap(): void {
+    if (!this._columnsGo) {
+      this._gap.check();
+      return;
+    }
+    this._columnsGo = false;
+    this._gap.goOn();
+  }
+
+  /** Ends a gap whose place has moved, as the card may have another width. */
+  checkGap(): void {
+    this._gap.check();
+  }
+
   endGap(): void {
     this._gap.end();
   }
@@ -726,10 +744,7 @@ export class SwipeController {
 
   /** Plays before the paint of the new layout, without replaying on its later data updates. */
   syncBodyArrival(): boolean {
-    if (this._columnsGo) {
-      this._columnsGo = false;
-      if (this._gap.goOn()) return true;
-    }
+    if (this._columnsGo) return true;
     const arrival = this.bodyArrival;
     if (!arrival) return false;
     this.bodyArrival = undefined;

@@ -6270,6 +6270,7 @@ class CalendarCardPro extends LitElement {
    */
   protected override performUpdate(): void {
     this._swipe.atRest(() => super.performUpdate());
+    this._swipe.syncGap();
     this._day.playStep();
     this._visit.playStep();
     this._swipe.syncPieces();
@@ -6591,6 +6592,7 @@ class CalendarCardPro extends LitElement {
     }
 
     this._resizeObserver = new ResizeObserver((entries) => {
+      this._swipe.checkGap();
       const width = entries[0]?.contentRect?.width;
 
       if (typeof width === 'number' && width > 0) {
