@@ -2557,6 +2557,7 @@ class CalendarCardPro extends LitElement {
       lanesToChoose: (view) => this._lanes.lanesToChoose(view),
       laneKeysToChoose: () => this._lanes.laneKeysToChoose,
       focusedInCard: () => this._focusedInCard(),
+      focusLost: () => this._focusLost,
       goneIds: () => this._goneIds,
       goToPage: (start) => this._pages.goToPage(start),
       goToPickedDate: (day) => this._pages.goToPickedDate(day),

@@ -130,6 +130,30 @@ describe('a small month', () => {
     expect(card.root.activeElement!.getAttribute('aria-label')).toMatch(/^Thursday, April 16/);
     expect(text(card, '.month-days-status')).toBe('');
   });
+
+  it('does not take focus back after a replaced cell gives it to an outside control', async () => {
+    const card = await small();
+    const before = card.root.querySelector<HTMLElement>('.month-day[tabindex="0"]')!;
+    const outside = document.body.appendChild(document.createElement('button'));
+    const updated = card.element.updated;
+    let moved = false;
+    card.element.updated = function (...args: unknown[]) {
+      // A browser can run a blur handler on removal; model that before focus is restored.
+      if (!before.isConnected && !moved) {
+        moved = true;
+        outside.focus();
+      }
+      updated.apply(this, args);
+    };
+    try {
+      before.focus();
+      await card.key('PageDown');
+      expect(moved).toBe(true);
+      expect(document.activeElement).toBe(outside);
+    } finally {
+      outside.remove();
+    }
+  });
 });
 
 describe('a card nobody touches', () => {

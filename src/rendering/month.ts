@@ -2267,7 +2267,7 @@ export function renderMonthGroupedEvents(
   `;
 }
 
-/** Outline the digits only while the fill's own transition is running, never on first paint. */
+/** Outline moving digits and release a named date's slot when its fill has gone. */
 export function selectionTileMotion(event: TransitionEvent): void {
   const { target, pseudoElement, propertyName, type } = event;
   if (
@@ -2277,6 +2277,20 @@ export function selectionTileMotion(event: TransitionEvent): void {
     target.classList.contains('day')
   ) {
     target.toggleAttribute('data-selection-moving', type === 'transitionrun');
+    if (
+      type === 'transitionrun' ||
+      !target.previousElementSibling?.classList.contains('month-date-month')
+    )
+      return;
+    if (type === 'transitioncancel') {
+      // A reversal cancels the old transition while the replacement still paints the fill.
+      const transform = getComputedStyle(target, '::after').transform;
+      if (transform !== 'none' && new DOMMatrixReadOnly(transform).a !== 0) return;
+    }
+    // The hold's CSS delay still bounds it if the fill never dispatches an event.
+    for (const motion of target.getAnimations?.() ?? []) {
+      if ((motion as Partial<CSSTransition>).transitionProperty === 'min-width') motion.finish();
+    }
   }
 }
 
