@@ -2590,10 +2590,10 @@ export function renderGridGroupedEvents(
   // head, the band's box and the band each repeat the grid's columns (`boxTracks`), the day
   // tracks written once for all four, and the axis track as the card measures it on the grid
   // (`_readAxisTrack` in scroll-controller.ts), since a `max-content` track sizes to the axis
-  // labels, which only the grid holds. All four span the grid's whole width, so a gutter
-  // resolves the same in each, a percentage included. Such an engine also predates container
-  // queries (Safari 16, Chrome 105), so the event and banner rules behind Grid's `@container`
-  // blocks apply nowhere there.
+  // labels, which only the grid holds. A gutter as written would resolve against each box's own
+  // width, so all four take it as the card resolves it once, in pixels (`_readGutter`). Such an
+  // engine also predates container queries (Safari 16, Chrome 105), so the event and banner rules
+  // behind Grid's `@container` blocks apply nowhere there.
   const banded = bandRows > 0;
   // What runs the length of a day column, the tints and the day rules, is drawn in two pieces
   // while there is a band: the band's in the band's box and the body's below it. With no band
@@ -2703,9 +2703,15 @@ export function renderGridGroupedEvents(
   const dayTracks = strip
     ? `repeat(${strip.columns}, ${strip.dayPx}px)`
     : `repeat(${gridDays.length}, minmax(${dayFloor}, 1fr))`;
-  const boxTracks = Lanes.supportsSubgrid()
-    ? undefined
-    : `${strip ? `${strip.axisPx}px` : `var(--calendar-card-grid-axis-px, ${axisWidth})`} ${dayTracks}`;
+  const withoutSubgrid = !Lanes.supportsSubgrid();
+  // Only an axis sized to its labels is measured on the grid (`_readAxisTrack`).
+  const boxAxis =
+    strip || ViewConfig.isAxisWidthPx(axisWidth)
+      ? `${strip ? `${strip.axisPx}px` : axisWidth}`
+      : `var(--calendar-card-grid-axis-px, ${axisWidth})`;
+  const boxTracks = withoutSubgrid ? `${boxAxis} ${dayTracks}` : undefined;
+  // The gutter as the card resolves it once, in pixels, for the grid and every box (`_readGutter`).
+  const gap = withoutSubgrid ? `var(--calendar-card-grid-gap-px, ${gutter})` : gutter;
   const boxStyle = boxTracks ? styleMap({ gridTemplateColumns: boxTracks }) : nothing;
   const shown = strip?.inView ?? gridDays.length;
   const acrossLanes = scrolls && shown === 1 && lanes.length > 1;
@@ -2890,8 +2896,9 @@ export function renderGridGroupedEvents(
           width: 'max-content',
           'margin-inline-start': `calc(${strip.startPx}px - var(--calendar-card-grid-inset))`,
         }),
-        columnGap: gutter,
-        '--calendar-card-grid-gap': gutter,
+        columnGap: gap,
+        '--calendar-card-grid-gap': gap,
+        ...(withoutSubgrid && { '--calendar-card-grid-gutter': gutter }),
         ...(showNowLine
           ? {
               '--calendar-card-grid-now-color': config.now_color,

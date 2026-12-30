@@ -50,6 +50,13 @@ describe('the stylesheet without subgrids (#1826)', () => {
         property: 'column-gap',
         value: 'var(--calendar-card-grid-gap, 0px)',
       },
+      // Named, so the corner over a crammed grid's axis, spanning 1 / -1, covers both.
+      {
+        at: [FALLBACK],
+        selectors: ['.grid-head'],
+        property: 'grid-template-rows',
+        value: 'auto auto',
+      },
       {
         at: [FALLBACK],
         selectors: ['.grid-allday-row'],
@@ -126,21 +133,52 @@ const AXIS = '--calendar-card-grid-axis-px';
 const BAND_TOP = '--calendar-card-grid-band-top';
 const originalResizeObserver = globalThis.ResizeObserver;
 
-/** The grid's columns as the browser resolves them; happy-dom resolves none. */
-const layout = { columns: '41.5px 300px 300px 300px' };
+/**
+ * The grid's columns as the browser resolves them, and the width a box of no height in the events
+ * area takes for a gutter (`_readGutter`); happy-dom resolves neither.
+ */
+const layout = {
+  columns: '41.5px 300px 300px 300px',
+  columnReads: 0,
+  gutter: (written: string): string => (written === '5%' ? '48.6px' : written),
+};
+
+/** The box the card lays a gutter out in: no class, in a hidden box of no height. */
+const isGutterProbe = (element: Element): boolean =>
+  element instanceof HTMLElement &&
+  element.classList.length === 0 &&
+  element.parentElement?.style.visibility === 'hidden';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(FROZEN_NOW);
   globalThis.ResizeObserver = RecordingResizeObserver as unknown as typeof ResizeObserver;
   layout.columns = '41.5px 300px 300px 300px';
+  layout.columnReads = 0;
+  layout.gutter = (written) => (written === '5%' ? '48.6px' : written);
+  // The events area as laid out; happy-dom lays out nothing, and a gutter is resolved only where it is.
+  const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')!;
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.classList.contains('content-container') ? 972 : width.get!.call(this);
+  });
   const real = window.getComputedStyle.bind(window);
   vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
     const style = real(element, pseudo);
+    if (isGutterProbe(element)) {
+      const width = layout.gutter((element as HTMLElement).style.width);
+      return new Proxy(style, {
+        get: (target, property) => (property === 'width' ? width : Reflect.get(target, property)),
+      });
+    }
     if (!(element as Element).classList?.contains('grid-container')) return style;
     return new Proxy(style, {
       get(target, property) {
-        if (property === 'gridTemplateColumns') return layout.columns;
+        if (property === 'gridTemplateColumns') {
+          layout.columnReads += 1;
+          return layout.columns;
+        }
         const value = Reflect.get(target, property, target);
         return typeof value === 'function' ? value.bind(target) : value;
       },
@@ -238,6 +276,72 @@ describe('the axis track the boxes repeat, without subgrids (#1826)', () => {
     const { grid } = await mount();
     observerOf(grid).fire();
     expect(axisOf(grid)).toBe('');
+  });
+
+  it("is watched on the axis itself, which a late font widens and nothing else that's watched", async () => {
+    subgrid.supported = false;
+    const { grid } = await mount();
+    const axis = grid.querySelector(':scope > .grid-axis');
+    expect(axis).not.toBeNull();
+    expect(observerOf(grid).observed).toContain(axis);
+  });
+
+  it('is not measured for an axis width in pixels, which the boxes take as written', async () => {
+    subgrid.supported = false;
+    const { card, grid } = await mount({ time_grid: { axis_width: '48px' } });
+    observerOf(grid).fire();
+    card.requestUpdate();
+    await card.updateComplete;
+    expect(layout.columnReads).toBe(0);
+    expect(axisOf(grid)).toBe('');
+    const head = grid.querySelector<HTMLElement>(':scope > .grid-head')!;
+    expect(head.style.gridTemplateColumns).toMatch(/^48px /);
+    expect(observerOf(grid).observed).not.toContain(grid.querySelector(':scope > .grid-axis'));
+  });
+
+  it("reads nothing of the grid's style where the browser has subgrids", async () => {
+    const { card, grid } = await mount({ time_grid: { day_spacing: '5%' } });
+    const read = vi.spyOn(grid.style, 'getPropertyValue');
+    observerOf(grid).fire();
+    card.requestUpdate();
+    await card.updateComplete;
+    expect(read).not.toHaveBeenCalled();
+    expect(layout.columnReads).toBe(0);
+  });
+});
+
+describe('the gutter, without subgrids (#1826)', () => {
+  const GAP_PX = '--calendar-card-grid-gap-px';
+
+  it('is resolved once, in pixels, and the grid and every box take that', async () => {
+    subgrid.supported = false;
+    const { grid } = await mount({ time_grid: { day_spacing: '5%' } });
+    expect(grid.style.getPropertyValue(GAP_PX)).toBe('48.6px');
+    expect(grid.style.columnGap).toBe('var(--calendar-card-grid-gap-px, 5%)');
+    expect(grid.style.getPropertyValue('--calendar-card-grid-gap')).toBe(
+      'var(--calendar-card-grid-gap-px, 5%)',
+    );
+    // Nothing is left behind in the events area.
+    const area = grid.closest('.content-container')!;
+    expect([...area.children].filter((child) => child.classList.length === 0)).toEqual([]);
+  });
+
+  it('follows a new width of the events area, and is at least 0', async () => {
+    subgrid.supported = false;
+    const { grid } = await mount({ time_grid: { day_spacing: '5%' } });
+    layout.gutter = () => '30px';
+    observerOf(grid).fire();
+    expect(grid.style.getPropertyValue(GAP_PX)).toBe('30px');
+    layout.gutter = () => '-4px';
+    observerOf(grid).fire();
+    expect(grid.style.getPropertyValue(GAP_PX)).toBe('0px');
+  });
+
+  it('is left as written where the browser has subgrids', async () => {
+    const { grid } = await mount({ time_grid: { day_spacing: '5%' } });
+    expect(grid.style.columnGap).toBe('5%');
+    expect(grid.style.getPropertyValue(GAP_PX)).toBe('');
+    expect(grid.style.getPropertyValue('--calendar-card-grid-gutter')).toBe('');
   });
 });
 

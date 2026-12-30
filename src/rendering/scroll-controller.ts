@@ -51,10 +51,27 @@ interface HeadPinParts {
   readonly band?: HTMLElement;
   readonly grid: HTMLElement;
   readonly area: HTMLElement;
+  /**
+   * A grid's hour axis, where the browser has no subgrids and the boxes take its track as the card
+   * measures it (`_readAxisTrack`): a late font widens it without resizing anything else watched.
+   */
+  readonly axis?: HTMLElement;
+}
+
+/** What a grid without subgrids is given of its own layout (`_readFallback`). */
+interface FallbackReading {
+  readonly axis: string | null;
+  readonly gap: string | null;
 }
 
 /** A grid's axis track in pixels, written only where the browser has no subgrids (`_readAxisTrack`). */
 const AXIS_TRACK_PROPERTY = '--calendar-card-grid-axis-px';
+
+/** A grid's gutter as written, set only where the browser has no subgrids (`_readGutter`). */
+const GUTTER_PROPERTY = '--calendar-card-grid-gutter';
+
+/** A grid's gutter in pixels, written only where the browser has no subgrids (`_readGutter`). */
+const GUTTER_PX_PROPERTY = '--calendar-card-grid-gap-px';
 
 /**
  * How far down a grid's band stays pinned under its head, written only where the browser has no
@@ -251,7 +268,13 @@ export class ScrollController {
         const head = root.querySelector<HTMLElement>('.grid-head');
         const band = head?.parentElement?.querySelector<HTMLElement>(':scope > .grid-allday-row');
         if (head && band) {
-          parts = { kind: 'grid', head, band, grid: head.parentElement! };
+          const grid = head.parentElement!;
+          // Read only without subgrids, and only where the boxes take the track as measured.
+          const axis =
+            Lanes.supportsSubgrid() || !head.style.gridTemplateColumns.includes(AXIS_TRACK_PROPERTY)
+              ? undefined
+              : (grid.querySelector<HTMLElement>(':scope > .grid-axis') ?? undefined);
+          parts = { kind: 'grid', head, band, grid, axis };
         }
         break;
       }
@@ -317,11 +340,12 @@ export class ScrollController {
       watched.head === parts.head &&
       watched.band === parts.band &&
       watched.grid === parts.grid &&
-      watched.area === parts.area
+      watched.area === parts.area &&
+      watched.axis === parts.axis
     ) {
       this._watchEntryHeaders(parts);
-      // New axis labels can leave every size the observer watches as it was.
-      this._writeAxisTrack(parts, this._readAxisTrack(parts));
+      // New axis labels, or a new gutter, can leave every size the observer watches as it was.
+      this._writeFallback(parts, this._readFallback(parts));
       return;
     }
 
@@ -332,20 +356,20 @@ export class ScrollController {
       if (!current) return;
       this._host.atRest(() => {
         // Read before anything is written, so neither write lays the card out again for a read.
-        const axis = this._readAxisTrack(current);
+        const fallback = this._readFallback(current);
         this._applyHeadPin(current);
-        this._writeAxisTrack(current, axis);
+        this._writeFallback(current, fallback);
       });
     });
-    for (const target of new Set([parts.head, parts.band, parts.grid, parts.area])) {
+    for (const target of new Set([parts.head, parts.band, parts.grid, parts.area, parts.axis])) {
       if (target) this._headPinObserver.observe(target);
     }
     this._watchEntryHeaders(parts);
-    const axis = this._readAxisTrack(parts);
+    const fallback = this._readFallback(parts);
     // A grid's at once: every event on it goes by this height, and told of it by the observer, between
     // the layout and the first paint, the browser would style them all once more.
     if (parts.kind === 'grid') this._writeHeadPin(parts, true, unlaid);
-    this._writeAxisTrack(parts, axis);
+    this._writeFallback(parts, fallback);
   }
 
   /**
@@ -405,34 +429,86 @@ export class ScrollController {
   }
 
   /**
+   * What a grid takes of its own layout where the browser has no subgrids (`_readAxisTrack`,
+   * `_readGutter`). With subgrids nothing is read, not even the grid's own style.
+   *
+   * @param parts - The rows and the area
+   * @returns The readings, or `null` with subgrids or for anything but a grid
+   */
+  private _readFallback(parts: HeadPinParts): FallbackReading | null {
+    if (parts.kind !== 'grid' || Lanes.supportsSubgrid()) return null;
+    return { axis: this._readAxisTrack(parts), gap: this._readGutter(parts) };
+  }
+
+  /**
+   * Writes the readings (`_readFallback`) on the grid, each only where it changed. A new gutter
+   * changes the step of days that slide, which the strip reads from the grid's gap as it is drawn
+   * (`GridRun`), so it asks for another update.
+   *
+   * @param parts - The rows and the area
+   * @param reading - The readings, or `null` for nothing to write
+   */
+  private _writeFallback(parts: HeadPinParts, reading: FallbackReading | null): void {
+    if (!reading) return;
+    const { style } = parts.grid;
+    const write = (property: string, value: string | null): boolean => {
+      if (style.getPropertyValue(property) === (value ?? '')) return false;
+      if (value === null) style.removeProperty(property);
+      else style.setProperty(property, value);
+      return true;
+    };
+    write(AXIS_TRACK_PROPERTY, reading.axis);
+    if (write(GUTTER_PX_PROPERTY, reading.gap) && parts.grid.classList.contains('slides')) {
+      this._host.requestUpdate();
+    }
+  }
+
+  /**
    * The width of a grid's axis track, in pixels, where the browser has no subgrids. There the head,
    * the band's box and the band repeat the grid's columns (`renderGridGroupedEvents` in
    * rendering/grid.ts), and an axis track sized to its content, as `max-content` is, would size to
    * nothing in them: only the grid holds the axis labels. So the grid's track is read as the browser
-   * resolved it, in layout pixels whatever scales the card, and they take that.
+   * resolved it, in layout pixels whatever scales the card, and they take that. Only where the boxes
+   * ask for it (`HeadPinParts.axis`): a width in pixels, and a strip's, which the card knows, are
+   * written on them as they are.
    *
    * @param parts - The rows and the area
-   * @returns The width, or `null` where there is nothing to read: with subgrids, or with the grid not
-   *   laid out, where the boxes take the axis width as written
+   * @returns The width, or `null` where there is nothing to read, where the boxes take the axis width
+   *   as written
    */
   private _readAxisTrack(parts: HeadPinParts): string | null {
-    if (parts.kind !== 'grid' || Lanes.supportsSubgrid()) return null;
+    if (!parts.axis) return null;
     const [axis] = getComputedStyle(parts.grid).gridTemplateColumns.split(' ');
     return /^\d+(\.\d+)?px$/.test(axis) ? axis : null;
   }
 
   /**
-   * Writes the axis track (`_readAxisTrack`) as `--calendar-card-grid-axis-px` on the grid, or takes
-   * it away, only where it changed.
+   * A grid's gutter in pixels, where the browser has no subgrids. There the head, the band's box and
+   * the band are grids of their own, and a gutter as written, a percentage above all and one reached
+   * through a variable or a `calc()` too, resolves against each one's own width: the head and the
+   * boxes span every track, which in a crammed grid runs past the grid's width, and days that slide
+   * lay the grid out as wide as all of them. So it is resolved once, against the width the days are
+   * shown in, the events area's content box, by a box of no height laid out there, in layout pixels
+   * whatever scales the card, and at least 0, as `column-gap` clamps it; the grid, the boxes and the
+   * strip's step all take that one value (`renderGridGroupedEvents` in rendering/grid.ts).
    *
    * @param parts - The rows and the area
-   * @param axis - The width, or `null` for none
+   * @returns The gutter, or `null` where it cannot be resolved: with the area collapsed, or a gutter
+   *   no width accepts, where everything takes it as written
    */
-  private _writeAxisTrack(parts: HeadPinParts, axis: string | null): void {
-    const { style } = parts.grid;
-    if (style.getPropertyValue(AXIS_TRACK_PROPERTY) === (axis ?? '')) return;
-    if (axis === null) style.removeProperty(AXIS_TRACK_PROPERTY);
-    else style.setProperty(AXIS_TRACK_PROPERTY, axis);
+  private _readGutter(parts: HeadPinParts): string | null {
+    const gutter = parts.grid.style.getPropertyValue(GUTTER_PROPERTY).trim();
+    if (!gutter || parts.area.clientWidth === 0) return null;
+    const document = parts.area.ownerDocument;
+    const room = document.createElement('div');
+    room.style.cssText = 'height: 0; overflow: hidden; visibility: hidden; margin: 0; padding: 0;';
+    const probe = room.appendChild(document.createElement('div'));
+    probe.style.width = gutter;
+    if (!probe.style.width) return null;
+    parts.area.append(room);
+    const width = getComputedStyle(probe).width;
+    room.remove();
+    return width.endsWith('px') ? `${Math.max(0, computedPx(width))}px` : null;
   }
 
   /**

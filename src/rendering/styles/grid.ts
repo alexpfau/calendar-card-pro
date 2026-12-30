@@ -514,12 +514,19 @@ export const gridStyles: CSSResult = css`
      (rendering/grid.ts), and its gutter, and the band's box stands in its own row, under the head
      rather than across the head's rows, which it can no longer leave as tall as the head's. Pinned
      with the head it therefore stays the head's height down, which the card measures and writes on
-     the grid (_writeHeadPin in rendering/scroll-controller.ts). */
+     the grid (_writeHeadPin in rendering/scroll-controller.ts).
+
+     The head's two rows are named as well: rows it only finds by what it holds are implicit, and
+     the corner over a crammed grid's axis, spanning 1 / -1, would then cover the first alone. */
   @supports not (grid-template-columns: subgrid) {
     .grid-head,
     .grid-allday-row,
     .grid-allday-row > .grid-allday-band {
       column-gap: var(--calendar-card-grid-gap, 0px);
+    }
+
+    .grid-head {
+      grid-template-rows: auto auto;
     }
 
     .grid-allday-row {
