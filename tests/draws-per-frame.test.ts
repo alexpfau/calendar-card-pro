@@ -138,6 +138,42 @@ describe('a card that asks for a draw in every update', () => {
     asked.mockRestore();
   });
 
+  it('lets a write of the value a property already holds pass, as Lit drops it', async () => {
+    const card = await asking(LIMIT);
+    const asked = vi.spyOn(window, 'requestAnimationFrame');
+    card.element.preview = card.element.preview;
+    await hassBurst(card.element, 1);
+    expect(asked).not.toHaveBeenCalled();
+    expect(card.drawn()).toBe(LIMIT);
+    expect(warnings()).toEqual([]);
+  });
+
+  it('puts off a real change of a property, sent with hass that draws nothing', async () => {
+    const card = await asking(LIMIT);
+    const asked = vi.spyOn(window, 'requestAnimationFrame');
+    card.element.preview = !card.element.preview;
+    await hassBurst(card.element, 1);
+    expect(asked).toHaveBeenCalled();
+    expect(card.drawn()).toBe(LIMIT);
+    await nextFrame();
+    expect(card.drawn()).toBe(LIMIT + 1);
+  });
+
+  it('says nothing of a draw it put off that then draws nothing', async () => {
+    const card = await asking(LIMIT);
+    const { hass } = card.element;
+    card.element.hass = {
+      ...hass,
+      states: { ...hass.states, 'calendar.anna': { ...hass.states['calendar.anna'], state: 'on' } },
+    };
+    await run();
+    card.element.hass = hass;
+    await run();
+    await nextFrame();
+    expect(card.drawn()).toBe(LIMIT);
+    expect(warnings()).toEqual([]);
+  });
+
   it('spends no frame on a draw it put off that then draws nothing', async () => {
     const card = await asking(LIMIT);
     const { hass } = card.element;

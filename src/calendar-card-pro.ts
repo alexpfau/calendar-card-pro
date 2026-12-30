@@ -26,6 +26,7 @@ import {
   PropertyValues,
   TemplateResult,
   html,
+  notEqual,
   nothing,
   render as renderInto,
 } from 'lit';
@@ -6286,6 +6287,11 @@ class CalendarCardPro extends LitElement {
   private _countDraw(): void {
     const deferred = this._drawDeferred;
     this._drawDeferred = false;
+    // Said once a put-off update draws, never for one that ends up drawing nothing.
+    if (deferred && !this._saidEndless && !document.hidden) {
+      this._saidEndless = true;
+      Logger.warn('The card keeps asking to be drawn again; drawing once per frame from here on');
+    }
     const drawn = this.hasUpdated ? this._drawsInFrame() : undefined;
     if (!drawn) return;
     drawn.times = deferred ? Math.max(drawn.times, Constants.UI.DRAWS_PER_FRAME) : drawn.times + 1;
@@ -6303,6 +6309,24 @@ class CalendarCardPro extends LitElement {
     if (this._futureConfig || this._bareUpdatePending || !names) return true;
     if (names.size !== 1 || !names.has('hass')) return true;
     return this._hassChangeDraws(this._pendingHassBefore);
+  }
+
+  /**
+   * Whether Lit records a property request as a change, by Lit's own test: a write of the value a
+   * property already holds is dropped, and must not make `_pendingDraws` think the batch draws.
+   * A property that reflects its default counts as changed either way, as Lit may record it.
+   *
+   * @param args - The arguments of `requestUpdate`
+   * @returns Whether the request changes the property
+   */
+  private _changesProperty(args: Parameters<LitElement['requestUpdate']>): boolean {
+    const [name, oldValue, given, useNewValue, newValue] = args;
+    if (name === undefined) return false;
+    const options = given ?? (this.constructor as typeof LitElement).getPropertyOptions(name);
+    if (options.useDefault && options.reflect) return true;
+    // As Lit does: a decorated property is compared by the value it was handed, not as it reads.
+    const value = useNewValue ? newValue : (this as unknown as Record<PropertyKey, unknown>)[name];
+    return (options.hasChanged ?? notEqual)(value, oldValue);
   }
 
   /**
@@ -6332,10 +6356,6 @@ class CalendarCardPro extends LitElement {
    * @returns Resolves once drawn
    */
   private async _drawInNextFrame(): Promise<void> {
-    if (!this._saidEndless && !document.hidden) {
-      this._saidEndless = true;
-      Logger.warn('The card keeps asking to be drawn again; drawing once per frame from here on');
-    }
     await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, Constants.TIMING.FRAME_WAIT);
       requestAnimationFrame(() => {
@@ -7350,7 +7370,7 @@ class CalendarCardPro extends LitElement {
         this._bareUpdateRequests = (this._bareUpdateRequests ?? 0) + 1;
       }
     }
-    if (args[0] !== undefined) {
+    if (args[0] !== undefined && this._changesProperty(args)) {
       const names = (this._pendingNames ??= new Set());
       if (args[0] === 'hass' && !names.has('hass')) {
         this._pendingHassBefore = args[1] as Types.Hass | undefined;
