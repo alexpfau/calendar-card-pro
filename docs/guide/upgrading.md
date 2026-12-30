@@ -12,16 +12,14 @@ way back where there is one.
 
 ### Copy Your YAML First
 
-You can go back to v7 as long as you haven't saved a card in v8's visual editor. Installing v8, or
-opening a card in the editor without saving, changes nothing.
-
-**A card you saved in v8's editor can't be shown by v7.** It says "This card was saved with a newer
-version of Calendar Card Pro" in its place, and only your own copy of the YAML brings the card back. So
-keep one:
+Installing v8, or opening the editor without saving, leaves your YAML as it is. **Back it up before
+converting a card,** whether you save it in the visual editor or rewrite it by hand. v7.2 refuses
+`config_version: 8` and says "This card was saved with a newer version of Calendar Card Pro."
+An older v7 release may not show that warning, but it doesn't understand the new options.
 
 1. Open the dashboard, then **Edit dashboard → ⋮ → Raw configuration editor**.
 2. Copy everything into a file.
-3. To go back, install v7 again and paste the old YAML in the same editor.
+3. To go back after either kind of conversion, install v7 again and restore the original YAML in the same editor.
 
 ### The Old Way Back, in One Block
 
@@ -90,7 +88,8 @@ shows, which the visual editor writes with the first change you save.
 
 A card you add in v8 has a height by itself: [what its tallest layout needs](/features/layout-appearance#without-a-height)
 on a tablet, a wall or a computer, and on a phone as tall as its days. For one of your cards to have that as
-well, choose **Automatic** as its **Card Height** under **Layout Defaults**, or take the line out.
+well, choose **Automatic** as its **Card Height** under **Layout Defaults** and save. If you edit YAML by hand,
+remove `card_height: auto` after converting the card to v8. The upgrade adds it back to an unconverted v7 card.
 
 ### Pressing a Day
 
@@ -105,7 +104,8 @@ Days open with a press now, which did nothing on most cards before.
   again on **Taps & Refresh**.
 - **With `add-event`,** the date opens the day and the space around it still adds.
 - **Every "+N"** opens the [Day Panel](/features/month-view#the-day-panel), Grid's among the hours too, which did
-  nothing before. The panel lists the whole day and ends in **Open Day**. Year's lists only what found no room.
+  nothing before. The panel lists the whole day and offers **Open Day** when there's room to expand it and it isn't open
+  already. Year's panel lists only what found no room and doesn't offer that button.
 - **A new event starts at 9:00** on any day but today, where it started at midnight or at the hour it was.
 
 ### List & Day Cards
@@ -154,12 +154,13 @@ Grid, the hour-by-hour layout, now lets you scroll to appointments outside the h
   hours at once. Paging keeps the hours where you left them; **Today** and the automatic return to the start bring back the start hour.
 - **Look for “1 earlier” or “2 later”** above or below the hours. On a wide card, press the count to scroll to the events.
   An event that began earlier keeps its title in view as you scroll into it. On a phone, the hours don't scroll inside the card:
-  the counts are still there, and pressing one opens the day.
+  pressing a count opens the Day Panel, a list over the card.
 - **Swipe sideways to browse days.** In Grid's Several Days mode, a short swipe can move a day or two, while a longer or faster one
-  can turn a whole page. From Day mode, a swipe that changes the date moves one day at a time. The toolbar arrows still turn a page;
-  on a card that starts with the week, they go to the previous or next week's start.
+  can turn a whole page. From Day mode, a swipe that changes the date moves one day at a time. The toolbar arrows still turn a page.
+  On a card that starts with the week, they show any other pages in that week before moving to the next or previous week.
 - **To show only your usual hours again,** open **Grid → How It Opens → Outside These Hours** in the visual editor and choose
-  **Stop there**, or use the YAML below. Sideways swipes turn pages instead of sliding through days.
+  **Stop there**, or use the YAML below. Sideways swipes turn pages instead of sliding through days. In Day mode, swiping over
+  lanes that don't all fit still scrolls through those lanes; swipe the heading to change the date.
 
 ```yaml
 time_grid:
@@ -217,15 +218,17 @@ Every month looks much as before, with a few more events named on a low card.
 - **In a height you gave it,** or the rows of a Sections dashboard, the list under a narrow month goes on as well, but for a
   phone. The same line keeps it to one day.
 - **A month too low for its days** in a Sections dashboard, a panel view or full size is drawn small, with
-  [the list of its days](/features/month-view#day-list) beside or under it. Where that list ends, continued scrolling can move the dashboard again.
-- **[Week numbers](/features/month-view#week-numbers)** no longer make the month narrow sooner: it is wide from
-  594 pixels, with or without them. `month → min_day_width: 84` keeps it narrow up to 622.
+  [the list of its days](/features/month-view#day-list) beside or under it. On a dashboard, when Full Month puts the list under
+  its weeks for lack of room, the list ends with those weeks so you can keep scrolling the dashboard.
+- **[Week numbers](/features/month-view#week-numbers)** no longer make the month narrow sooner. At the default settings, Month
+  opens wide from 594 pixels if it has enough height. Once it has shown its narrow form, it widens again at 622 pixels.
+  `month → min_day_width` moves both widths.
 
 ### Opening a Month From Year
 
 When the layout switcher offers Month, press a month's name in [Year](/features/year-view#looking-closer) to open the whole month.
-If there isn't room for it, you get the Day List instead. **← 2027** (or the year you were viewing) returns you to where you were.
-This doesn't change the mode that opens when you pick Month from the switcher.
+If there isn't room for it, you get the Day List instead. The back button, such as **← 2027**, returns to Year where you left it.
+If you paged to a different month, it shows that month in Year instead. This doesn't change how Month opens from the switcher.
 
 ### Full Size
 
@@ -244,8 +247,10 @@ These hold for every layout.
 
 - **A `scroll` line counts now,** at the root of your card or under `month`. No version before v8 read one, so an old card
   that holds it did nothing with it.
-- **An all-day event past its `allday_expires_at`** is dimmed where past events are shown, as Grid, Month and Year show them, and
-  two or more on a day in Grid [fold into "+2 more"](/features/grid-view#all-day-events). The time did nothing there before. Without that line on the calendar, its events last until midnight again, in every layout.
+- **An all-day event past its `allday_expires_at`** is dimmed where past events are shown, including in Grid, Month and Year.
+  Grid can [fold expired single-day events into "+2 more"](/features/grid-view#all-day-events), grouping them per lane where
+  the all-day rows are split by lane. Multi-day events don't fold this way. Without that option, the calendar's events last
+  until midnight on their last day.
 - **What scrolls fades at its edge** where more waits, in place of a "+N more" floating over the narrow month's list.
   No setting changes it.
 - **Lists that scroll vertically no longer snap to a date after a fling.** They can stop partway through a day or week.
@@ -298,7 +303,8 @@ time you save. This is for YAML you keep by hand. The same goes for lines under 
 | `weather` with an `entity`                                           | `weather_entity`, and `weather` in each layout's block                                                        |
 
 Then write `config_version: 8`, and `card_height: auto` on a card without a height, which keeps it
-[as tall as it was](#how-tall-your-cards-are). **One thing changes with the version:** a value for the whole card now reaches every
+[as tall as it was](#how-tall-your-cards-are). Keep the original YAML if you need to go back to v7.
+**One thing changes with the version:** a value for the whole card now reaches every
 layout that has none of its own. Before, Day Cards, Grid and Month kept some defaults over it, such as Grid's 12px
 titles. To keep one, write it in that layout's block, as the editor does for you:
 
@@ -321,10 +327,14 @@ Few cards have one of these lines. If yours does, look at it after the update.
 
 ### One More File for Manual Installs
 
-A manual install needs three files, all from the same release: `calendar-card-pro.js`, `dialogs.js` and
-`editor.js`. `dialogs.js` is new and holds what a press opens; without it a press shows "Couldn't load: dialogs.js".
-A card that shows Year needs `year.js` too. The Marketplace and HACS download them all; see
-[Installation](/guide/installation#manual-installation).
+If you installed by hand, replace all the release files together. Keep `calendar-card-pro.js`, `dialogs.js` and
+`editor.js` in the same folder, from the same release. `dialogs.js` is new and holds what a press opens; without it a
+press shows "Couldn't load: dialogs.js".
+
+The other files can stay out if you don't use what they provide: `year.js` for Year, `todos.js` for to-do lists,
+`zone.js` for a time zone different from the browser's, and the matching language files for the card and visual editor
+where their language isn't built in. Update any of these you use from the same release. Marketplace and HACS download
+all the files for you; see [Manual Installation](/guide/installation#manual-installation).
 
 ## 🪪 Upgrading to Profiles in v7.2
 
