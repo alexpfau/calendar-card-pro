@@ -538,7 +538,7 @@ export const monthStyles: CSSResult = css`
      corners are the narrow tile's, 0.6em with a squircle and 34% of its side without one. The list's
      tile keeps 0.27em and 0.456em. */
   .month-container:not(.month-narrow) .month-date > .day.today-tile {
-    background: var(--calendar-card-today-indicator-color);
+    background: var(--calendar-card-selection-fill);
     font-weight: 600;
     --calendar-card-today-indicator-ink: ${todayTileInk};
   }
@@ -1195,10 +1195,59 @@ export const monthStyles: CSSResult = css`
      takes the same mark where today_indicator draws no tile, since Month then draws no mark of
      today's own. */
   .month-narrow .month-day.month-selected .month-date > .day:not(.today-tile),
+  .month-day[aria-selected='true'] + .month-date > .day:not(.today-tile),
+  .week-day[aria-pressed='true'] > .day:not(.today-tile) {
+    color: ${selectedDayInk};
+  }
+
+  .month-narrow .month-day.month-selected .month-date > .day:not(.month-first),
+  .month-day[aria-selected='true'] + .month-date > .day:not(.today-tile),
+  .week-day[aria-pressed='true'] > .day {
+    font-weight: 600;
+  }
+
   .month-day[aria-selected='true'] + .month-date > .day:not(.today-tile) {
     background: ${selectedDayFill};
-    color: ${selectedDayInk};
-    font-weight: 600;
+  }
+
+  /* Keep the fill on both cells so a fast reversal resumes from its current size. The
+     digits and today's resting wash stay on the date itself, outside the transform. */
+  .month-narrow .month-date > .day,
+  .week-day > .day {
+    position: relative;
+    isolation: isolate;
+    --calendar-card-selection-fill: ${selectedDayFill};
+  }
+
+  .month-narrow .month-date > .day::after,
+  .week-day > .day::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: inherit;
+    background: var(--calendar-card-selection-fill);
+    transform: scale(0);
+  }
+
+  @supports (corner-shape: squircle) {
+    .month-narrow .month-date > .day::after,
+    .week-day > .day::after {
+      corner-shape: inherit;
+    }
+  }
+
+  .month-narrow .month-day.month-selected .month-date > .day::after,
+  .week-day[aria-pressed='true'] > .day::after {
+    transform: scale(1);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .month-narrow .month-date > .day::after,
+    .week-day > .day::after {
+      transition: transform 140ms cubic-bezier(0.2, 0.7, 0.3, 1);
+    }
   }
 
   @media (forced-colors: active) {
@@ -1274,9 +1323,12 @@ export const monthStyles: CSSResult = css`
      still wins as on every tile. The week over a single day marks its open day the same. */
   .month-narrow .month-day.month-selected .month-date > .day.today-tile,
   .week-day[aria-pressed='true'] > .day.today-tile {
-    background: var(--calendar-card-today-indicator-color);
-    font-weight: 600;
     --calendar-card-today-indicator-ink: ${todayTileInk};
+  }
+
+  .month-date > .day.today-tile,
+  .week-day > .day.today-tile {
+    --calendar-card-selection-fill: var(--calendar-card-today-indicator-color);
   }
 
   /* Month's two filled tiles, darkened until white digits pass WCAG's 4.5 to 1. The digits are
@@ -1292,10 +1344,14 @@ export const monthStyles: CSSResult = css`
      a darkened fill. A browser without relative colors keeps the plain fill above. */
   @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
     (width: round(1px, 1px)) {
+    .month-date > .day.today-tile,
+    .week-day > .day.today-tile {
+      --calendar-card-selection-fill: ${todayTileFill};
+    }
+
     .month-container:not(.month-narrow) .month-date > .day.today-tile,
     .month-narrow .month-day.month-selected .month-date > .day.today-tile,
     .week-day[aria-pressed='true'] > .day.today-tile {
-      background: ${todayTileFill};
       --calendar-card-today-indicator-ink: ${todayTileWhite};
     }
   }
@@ -1338,6 +1394,11 @@ export const monthStyles: CSSResult = css`
   /* Forced colors take every fill away, and the small weeks are little else: a capsule keeps its
      calendars' colors, the day selected takes the system's own pair and today a frame. */
   @media (forced-colors: active) {
+    .month-narrow .month-date > .day::after,
+    .week-day > .day::after {
+      display: none;
+    }
+
     .month-narrow-marks {
       forced-color-adjust: none;
     }

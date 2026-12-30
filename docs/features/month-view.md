@@ -118,6 +118,8 @@ month:
 
 - **A press on a day** chooses it. Press it again, or its name in the list, to
   [open the whole day](/features/actions#opening-a-day).
+- **When the selected day changes**, the old tile shrinks and the new one grows without moving the dates.
+  If your device is set to reduce motion, the tiles switch instantly.
 - **The list** shows an event's title, time, place and forecast. The rest is in its
   [details](/features/actions#event-details).
 

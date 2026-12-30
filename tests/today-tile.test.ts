@@ -12,6 +12,7 @@ import { render as litRender } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EVENTS, FROZEN_NOW, buildConfig } from './fixtures';
+import { declarations } from './helpers/css-declarations';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
@@ -196,6 +197,33 @@ describe('the editor', () => {
  * conversions use OKLab's published matrices; Chrome 157 computed the same contrast for six
  * theme primaries, pure green's 4.70 the lowest.
  */
+describe('the moving day selection', () => {
+  const sheet = declarations(cardStyles.cssText);
+
+  it.each([
+    [
+      '.month-narrow .month-date > .day::after',
+      '.month-narrow .month-day.month-selected .month-date > .day::after',
+    ],
+    ['.week-day > .day::after', ".week-day[aria-pressed='true'] > .day::after"],
+  ])('transitions the same out-of-flow fill into and out of selection: %s', (rest, selected) => {
+    const rules = (selector: string, property: string) =>
+      sheet.filter((d) => d.selectors.includes(selector) && d.property === property);
+    expect(rules(rest, 'position')).toMatchObject([{ at: [], value: 'absolute' }]);
+    expect(rules(rest, 'inset')).toMatchObject([{ at: [], value: '0' }]);
+    expect(rules(rest, 'transform')).toMatchObject([{ at: [], value: 'scale(0)' }]);
+    expect(rules(selected, 'transform')).toMatchObject([{ at: [], value: 'scale(1)' }]);
+    const transition = rules(rest, 'transition');
+    expect(transition).toMatchObject([{ at: ['@media (prefers-reduced-motion: no-preference)'] }]);
+    const duration = Number(/^transform (\d+)ms /.exec(transition[0].value)?.[1]);
+    expect(duration).toBeGreaterThan(0);
+    expect(duration).toBeLessThanOrEqual(150);
+    expect(rules(rest, 'display')).toMatchObject([
+      { at: ['@media (forced-colors: active)'], value: 'none' },
+    ]);
+  });
+});
+
 describe("Month's filled tile", () => {
   const css = cardStyles.cssText.replace(/\s+/g, ' ');
   const WIDE = '.month-container:not(.month-narrow) .month-date > .day.today-tile';
@@ -227,23 +255,25 @@ describe("Month's filled tile", () => {
 
   it('darkens the fill of both forms, lightness and chroma by one factor, with white digits', () => {
     const block = css.match(
-      /@supports \(color: oklch\(from red l c h\)\)[^{]*\{([^@]*?background: oklab\( from var\(--calendar-card-today-indicator-color\)[^;]*;[^@]*)\}/,
+      /@supports \(color: oklch\(from red l c h\)\)[^{]*\{([^@]*?--calendar-card-selection-fill: oklab\( from var\(--calendar-card-today-indicator-color\)[^;]*;[^@]*)\}/,
     );
     expect(block, 'the gated block darkening the fill').not.toBeNull();
     const body = block![1];
-    expect(body).toContain(`${WIDE}, ${NARROW}, ${WEEK} {`);
+    expect(css).toContain(`${WIDE} { background: var(--calendar-card-selection-fill);`);
+    expect(body).toContain(
+      '.month-date > .day.today-tile, .week-day > .day.today-tile { --calendar-card-selection-fill: oklab(',
+    );
     const factors = [...body.matchAll(/calc\(([lab]) \* ([\d.]+) \/ max\(l, ([\d.]+)\)\)/g)];
     expect(factors.map((f) => f[1])).toEqual(['l', 'a', 'b']);
     expect(new Set(factors.flatMap((f) => [f[2], f[3]])).size).toBe(1);
-    // Both fills redefine the ink their digits read inline, in the same rule as the fill, and
-    // set no color of their own, which would outrank a color named for the digits.
+    // All three fills redefine the ink their digits read inline, without outranking a named color.
     const shared = body.slice(body.indexOf(`${WIDE}, ${NARROW}, ${WEEK} {`)).split('}')[0];
     // White, and only with a color to be on: without one all of it is invalid, and the digits are the text's.
     expect(shared).toContain(
       '--calendar-card-today-indicator-ink: color-mix(in srgb, #fff 100%, var(--calendar-card-today-indicator-color));',
     );
     // The card would show through a see-through color, as white as the digits.
-    expect(shared).toMatch(/max\(l, [\d.]+\)\) \/ 1 \);/);
+    expect(body).toMatch(/max\(l, [\d.]+\)\) \/ 1 \);/);
     expect(shared).not.toMatch(/[;{] color:/);
   });
 

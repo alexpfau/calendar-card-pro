@@ -5,8 +5,6 @@
 
 import { type CSSResult, css } from 'lit';
 
-import { selectedDayFill, selectedDayInk } from '../month-marks';
-
 /** The row, its days and their marks. */
 export const weekRowStyles: CSSResult = css`
   /* ===== THE WEEK OVER ONE DAY =====
@@ -87,12 +85,6 @@ export const weekRowStyles: CSSResult = css`
 
   .week-day[aria-pressed='true'] > .weekday {
     color: var(--primary-text-color);
-    font-weight: 600;
-  }
-
-  .week-day[aria-pressed='true'] > .day:not(.today-tile) {
-    background: ${selectedDayFill};
-    color: ${selectedDayInk};
     font-weight: 600;
   }
 
