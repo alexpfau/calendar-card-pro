@@ -46,7 +46,10 @@ interface Momentum {
   readonly least: number;
   /** How long nothing is heard of it before it is over, though it was only held up. */
   readonly quiet: number;
-  /** How long the slide that carries it on may take, where it goes on farther than by itself. */
+  /**
+   * How long the slide that carries it on would take, where it goes on farther than by itself, past which
+   * it is taken over at once rather than later: the slide itself never takes longer than `LANDING.most`.
+   */
   readonly longest: number;
   /** The same where it ends short of that, which is when it is taken over. */
   readonly short: number;

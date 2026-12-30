@@ -653,6 +653,8 @@ browser snaps itself, need none of it. Grid's hours, lanes sideways, the to-do l
   of the test browsers. A box can't be scrolled for some frames then (`_brake`): that is what ends a browser's own movement,
   which it would add to wherever the box is put. The speed read is that of the last frames, so what it lost meanwhile is
   taken off, and close to the middle between two rests it waits for a clearer reading. A list that springs back from its end is left alone.
+- **No slide takes longer than `LANDING.most`**, however slowly a hand let go or however far it carries: a slide that runs on
+  for seconds reads as the card's own doing. It sets off at the hand's speed and eases in (`glide.ts` › `carried`).
 - **Anything else is waited for:** a wheel, a trackpad, keys and a finger that stood, whose last way still counts. A
   quarter of the way to the next one is enough to go on to it (`LANDING.lean`).
 - **What is drawn may change on the way.** A rest is asked for again at every frame (`Rest`, `glide`), so days that come in
@@ -888,6 +890,11 @@ state on the card and nowhere else.
   of days and a week, as an arrow leads one day of a working week over its weekend, and about three screens are drawn, so
   one that comes or goes moves no other (`GridStrip`). What they are filled from is the page and loads on either side
   (`GridDays`), and a day is drawn again only where what it says changed (`saysOf`).
+- **A swipe is decided as the finger lifts** (`rendering/swipe.ts` › `swipeTo`), and the browser's own movement is braked
+  there: what the hand did, not how far an iPad would carry it, says where the days rest. A hand that stood rests on the
+  nearest day, a quarter of the way on enough to go on. One that moves goes on a day past where it lifted, two when quicker
+  (`SWIPE.further`), and a whole page when quicker still (`SWIPE.page`) or once it has dragged half the days; a single day
+  goes one on or back, whatever the length, and where the hand stood once it was dragged by `SWIPE.dayShare` of it. The slide takes about a quarter of a second (`swipeMs`).
 - **The first picture is a page's.** The strip takes its place once that is painted, and grows by a day after each paint, never
   while a hand, a move or a press is on it. ‹ and › set off once the days on their way are drawn, so nothing is while they move.
 - **At rest the first day in view becomes the card's page** (`adoptPage`), once its events are at hand. Until then the page is the
