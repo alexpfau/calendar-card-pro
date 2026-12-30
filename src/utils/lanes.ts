@@ -255,7 +255,7 @@ let subgrid: boolean | undefined;
  *
  * @returns True where `grid-template-columns: subgrid` is supported
  */
-function supportsSubgrid(): boolean {
+export function supportsSubgrid(): boolean {
   subgrid ??=
     typeof CSS === 'undefined' ||
     typeof CSS.supports !== 'function' ||

@@ -476,6 +476,11 @@
  * large face and thinner on a small one (backlog item 1056), changes two fingerprints and nothing
  * drawn: the profiles' sheet's in every record that adopts it, `reconfigured-from-a-list` by hand,
  * and the editor's ring sheet's in every editor record.
+ *
+ * Grid's layout for browsers without subgrids (#1826) is a block of rules under
+ * `@supports not (grid-template-columns: subgrid)`, which happy-dom and every browser with subgrids
+ * leave unread. It changes only the card's stylesheet fingerprint, in every record; nothing drawn
+ * or done moved.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

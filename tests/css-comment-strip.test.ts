@@ -279,7 +279,8 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(380_000);
+    expect(saved).toBeLessThan(381_000);
+    // Grid's columns for a browser without subgrids (#1826) move it to 381,000.
     // Grid's counts, its titles that stay in view and its first layout (backlog item 1051) move it to 380,000.
     // Those notes beside the ones on scrollbars and on to-dos in Grid (items 1043 and 1041) move it to 378,000.
     // The notes on a week's dates and the box behind a weekend's (backlog item 1036) move it to 377,000.

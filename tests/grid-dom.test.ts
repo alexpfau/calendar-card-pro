@@ -98,6 +98,7 @@ function renderGrid(
   overflowStripPct?: number,
   fillsCard = false,
   scrollDays = false,
+  grid: typeof Grid = Grid,
 ): HTMLElement {
   // Both of these mirror what the card host does, and skipping either renders something
   // the card never would. `groupEventsByDay` resolves per-view overrides, so grouping
@@ -110,7 +111,7 @@ function renderGrid(
   const days = EventUtils.groupEventsByDay(events, config, false, 'en', 'grid');
   const container = document.createElement('div');
   litRender(
-    Grid.renderGridGroupedEvents(
+    grid.renderGridGroupedEvents(
       days,
       effective,
       language,
@@ -354,6 +355,53 @@ describe('the grid shares one column template', () => {
     ).toBe('subgrid');
     expect(banners.map((banner) => banner.style.gridColumn)).toEqual(['2 / span 3', '2 / span 1']);
     expect(banners[1].style.gridColumn.split(' / ')[0]).toBe(bodyColumns[0]);
+  });
+
+  it('gives the head, the band and its box the grid’s columns only where subgrids are unknown', async () => {
+    // Safari before 16 drops `subgrid` (#1826), and each box would then lay its own columns out.
+    // They take the grid's instead: an axis in pixels as written, one sized to its labels as the
+    // card measures it on the grid, falling back to the width as written, and the same day tracks.
+    // The grid's own is unchanged.
+    const events = [
+      timed(17, '09:00', '10:00', 'Standup'),
+      allDay('2026-06-17', '2026-06-19', 'Trip'),
+    ];
+    const config = (axis_width: string) =>
+      buildConfig({ view: 'grid', days_to_show: 3, time_grid: { axis_width } });
+    const native = renderGrid(events, config('48px'));
+    expect(requireElement(native, '.grid-head').hasAttribute('style')).toBe(false);
+    expect(requireElement(native, '.grid-allday-row').hasAttribute('style')).toBe(false);
+
+    vi.resetModules();
+    vi.stubGlobal('CSS', { supports: () => false });
+    try {
+      const Fresh = await import('../src/rendering/grid');
+      for (const [axis, boxAxis] of [
+        ['48px', '48px'],
+        ['max-content', 'var(--calendar-card-grid-axis-px, max-content)'],
+      ]) {
+        const container = renderGrid(
+          events,
+          config(axis),
+          null,
+          undefined,
+          undefined,
+          false,
+          false,
+          Fresh,
+        );
+        const columns = (selector: string) =>
+          requireElement<HTMLElement>(container, selector).style.gridTemplateColumns;
+        expect(columns('.grid-container')).toBe(`${axis} repeat(3, minmax(0, 1fr))`);
+        const boxes = `${boxAxis} repeat(3, minmax(0, 1fr))`;
+        expect(columns('.grid-head')).toBe(boxes);
+        expect(columns('.grid-allday-row')).toBe(boxes);
+        expect(columns('.grid-allday-band')).toBe(boxes);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
   });
 
   it('carries shared day-state classes onto the grid header', () => {
