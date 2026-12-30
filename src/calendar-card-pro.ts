@@ -698,6 +698,26 @@ class CalendarCardPro extends LitElement {
   /** The request whose load failed, by its generation: a new attempt waits again on its own. */
   private _failedAttempt = -1;
 
+  /**
+   * The days a load every calendar answered has covered, as `zone|YYYY-MM-DD` (`OpenedDay.dayLoads`):
+   * a day of another zone is another day. Emptied with a new configuration, whose calendars they
+   * were not loaded for.
+   */
+  private _completeDays = new Set<string>();
+
+  /** Notes the days of the window just loaded whole as complete. */
+  private _noteComplete(): void {
+    const range = this._pages.loadedDays();
+    if (!range) return;
+    // A bound on what is kept: a day dropped is only loaded again when it is opened.
+    if (this._completeDays.size > 4000) this._completeDays.clear();
+    const { start } = range;
+    for (let offset = 0; offset < range.days; offset += 1) {
+      const day = Zone.at(Zone.year(start), Zone.month(start), Zone.date(start) + offset);
+      this._completeDays.add(`${Zone.key()}|${Paging.pageKey(day)}`);
+    }
+  }
+
   /** Whether the page shown is drawn with what another view holds of it, its own events still on their way (`_drawAhead`). */
   private _pageAhead = false;
 
@@ -2828,6 +2848,8 @@ class CalendarCardPro extends LitElement {
       hasMonthsHeight: () => this._ownHeight.isMonths,
       pagePartial: () => this._pagePartial,
       pageFailed: () => this._failedAttempt === this._eventRequestGeneration,
+      dayComplete: (key: string) => this._completeDays.has(`${Zone.key()}|${key}`),
+      eventsLoad: () => this.isLoading,
       adoptPage: (day, asked?: boolean) => {
         const adopted = this._pages.adoptPage(day, asked);
         if (adopted && this.effectiveView === 'list') this._reading.follow();
@@ -11485,6 +11507,7 @@ class CalendarCardPro extends LitElement {
       if (this.isConnected) this._startCard();
     } else if (configChanged) {
       Logger.debug('Configuration changed, refreshing data');
+      this._completeDays.clear();
       // A card configured after it was attached has not had its appear load yet, so it
       // still gets to draw from the cache first.
       this.updateEvents(this._appearLoadPending ? 'navigate' : 'network');
@@ -11497,6 +11520,7 @@ class CalendarCardPro extends LitElement {
       // appear to do nothing or, against a calendar that is failing, cost a fetch per
       // keystroke.
       Logger.debug('Per-calendar configuration changed, reprocessing cached data');
+      this._completeDays.clear();
       this.updateEvents('reprocess');
     } else if (leftPage) {
       this._pages.loadPage();
@@ -12550,6 +12574,7 @@ class CalendarCardPro extends LitElement {
     this._eventsInstanceId = instanceId;
     this._pages.pageShown = page;
     this._recordLoadedWindow(loaded, result.window);
+    this._noteComplete();
     this._eventsFetchedAt = result.loadedAt ?? result.fetchedAt ?? Date.now();
     this._drawnRaw = result.raw ?? [];
     this._drawnLoadedAt = result.lastSuccess ?? {};

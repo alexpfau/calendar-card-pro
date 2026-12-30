@@ -108,6 +108,10 @@ export interface OpenedDayHost extends OwedStepHost {
   pagePartial(): boolean;
   /** Whether the request for events last made failed. */
   pageFailed(): boolean;
+  /** Whether a load that every calendar answered has covered the day, in the card's zone. */
+  dayComplete(key: string): boolean;
+  /** Whether events are being loaded. */
+  eventsLoad(): boolean;
   isBeingEdited(): boolean;
   isConnected(): boolean;
   isInitialLoad(): boolean;
@@ -299,32 +303,29 @@ export class OpenedDayController {
   }
 
   /**
-   * Whether the day drawn waits for its events: opened outside the events held, as a far day from
-   * Year is, while they load (backlog item 1058). Its hours wait with them, so no empty day is drawn
-   * and no hour moves as the events land.
+   * Whether the day drawn waits for its events, while no load every calendar answered has covered
+   * it (backlog item 1058), as a far day opened from Year. Its hours wait with them, so no empty day
+   * is drawn and no hour moves as they land: a calendar that answers late can add a row over the
+   * hours or change the hours drawn. One question, whichever request answers it: a refresh, a
+   * reconnect or a change of time zone does not end the wait, and a new attempt after a failure
+   * waits again.
    */
   get dayLoads(): boolean {
-    const day = this.dayDrawn;
-    if (!day || this._host.pageFailed()) return false;
-    // Once waiting, until every calendar has answered for the days it waits on, on whichever of them
-    // is drawn: one that answers late can add a row over the hours or change the hours drawn. A
-    // request that replaces the one out, as a refresh, a reconnect or a new configuration makes,
-    // serves the same days, so the wait carries over to it.
-    const waits = this._waits;
-    if (
-      waits !== null &&
-      Paging.rangeContains(waits, day) &&
-      (this._pages.pageLoads || this._host.pagePartial())
-    ) {
-      return true;
+    const key = this._drawn;
+    if (key === null || this._host.pageFailed()) return false;
+    if (this._host.dayComplete(key)) {
+      // Complete once, it stays drawn: a change of zone loads again without hiding its hours.
+      if (this._cold === key) this._cold = null;
+      return false;
     }
-    if (!this._pages.pageLoads) return false;
-    const held = this._pages.loadedDays();
-    return !held || !Paging.rangeContains(held, day);
+    return this._cold === key && (this._host.eventsLoad() || this._pages.pageLoads);
   }
 
-  /** The days the last draw held loading words for (`dayLoads`), or null. */
-  private _waits: Paging.PageRange | null = null;
+  /** The day drawn, where no complete load had covered it when it was first drawn, or null. */
+  private _cold: string | null = null;
+
+  /** Whether the last draw held loading words for the hours (`dayLoads`). */
+  private _waited = false;
 
   /** How far the rows over the hours reached, as the day was last drawn (`_growToLeast`). */
   private _overHours = 0;
@@ -419,6 +420,7 @@ export class OpenedDayController {
     this._onScreen = false;
     this._broughtTo = null;
     this._asked = this._drawn = key;
+    this._cold = this._host.dayComplete(key) ? null : key;
     this._at = location.pathname;
     this._returned = null;
     this._room.placeAgain();
@@ -513,6 +515,8 @@ export class OpenedDayController {
     if (!day) return null;
     this._last = day;
     this._asked = this._drawn = this._held = this._focus = this._config = this._backOwed = null;
+    this._cold = null;
+    this._waited = false;
     this._overHours = 0;
     this._step.dropStep();
     ignoreEscape(this._opened);
@@ -668,6 +672,7 @@ export class OpenedDayController {
   settleDay(): void {
     if (this._asked !== null && !this._pages.pageLoads) {
       this._drawn = this._asked;
+      this._cold = this._drawn === null || this._host.dayComplete(this._drawn) ? null : this._drawn;
     }
   }
 
@@ -1182,16 +1187,8 @@ export class OpenedDayController {
     // The hours come once, at their reading place, and fade in there: nothing about them moves.
     const loads = this.dayLoads;
     const hours = this._area?.firstElementChild;
-    if (this._waits !== null && !loads && this.dayIsOpen && hours instanceof HTMLElement) {
-      arrive(hours);
-    }
-    const day = this.dayDrawn;
-    const waits = this._waits;
-    this._waits = !loads
-      ? null
-      : waits !== null && day !== null && Paging.rangeContains(waits, day)
-        ? waits
-        : this._pages.loadWindow();
+    if (this._waited && !loads && this.dayIsOpen && hours instanceof HTMLElement) arrive(hours);
+    this._waited = loads;
     this._settleFocus();
     this._step.stepDrawn();
   }
