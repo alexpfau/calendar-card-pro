@@ -146,10 +146,37 @@ Both keep their look but for the names of months, long events, low cards, lanes 
 
 ### Grid
 
-Most of what is new concerns lanes, and cards that are narrow or low.
+Grid, the hour-by-hour layout, now lets you scroll to appointments outside the hours you start with and swipe sideways through days.
 
+- **The whole day is a scroll away on wide cards.** This includes cards you already have, even without a height of their own.
+  Grid opens at your usual start hour, and you can scroll up to the start of the day or down to midnight. The start and end hours
+  still determine how tall the hours are when Grid fits them to a set card height. If you set an hour height, you may see fewer
+  hours at once. Paging keeps the hours where you left them; **Today** and the automatic return to the start bring back the start hour.
+- **Look for “1 earlier” or “2 later”** above or below the hours. On a wide card, press the count to scroll to the events.
+  An event that began earlier keeps its title in view as you scroll into it. On a phone, the hours don't scroll inside the card:
+  the counts are still there, and pressing one opens the day.
+- **Swipe sideways to browse days.** In Grid's Several Days mode, a short swipe can move a day or two, while a longer or faster one
+  can turn a whole page. From Day mode, a swipe that changes the date moves one day at a time. The toolbar arrows still turn a page;
+  on a card that starts with the week, they go to the previous or next week's start.
+- **To show only your usual hours again,** open **Grid → How It Opens → Outside These Hours** in the visual editor and choose
+  **Stop there**, or use the YAML below. Sideways swipes turn pages instead of sliding through days.
+
+```yaml
+time_grid:
+  scroll: 'off'
+```
+
+See [Choosing the Hours the Card Shows](/features/grid-view#choosing-the-hours-the-card-shows) for when Grid turns pages instead of sliding.
+
+- **An opened day grows from its column** when you press a visible date in Several Days. The dates move into the row above the open
+  day; press a date there to move to that day, or swipe the row to turn a week. Back closes into the last day's column when it is
+  fully visible.
+- **Grid's Day mode leaves out the date's weather and week-number badges,** with or without lanes. Several Days and event forecasts
+  are unchanged. The week row appears where the toolbar has date navigation and there is room for it.
 - **[Lanes](/features/lanes) have names** under each date, and their events no longer carry the avatar.
   `lane_headers: never` brings that back.
+- **Choose who gets a lane before turning lanes on.** If the toolbar's mode menu grays out **Lanes** for lack of room, use
+  **Separate Lanes** there to put some profiles together, then turn **Lanes** on.
 - **One day in lanes** has each lane's own all-day events and to-dos under its name. `lane_headers: never` gives them one
   band across all lanes again.
 - **A phone shows one day** in lanes, and you swipe sideways to those without room. Before, the card drew a list there.
@@ -160,11 +187,6 @@ Most of what is new concerns lanes, and cards that are narrow or low.
   `min_lane_width` makes room.
 - **A new lane is 56 pixels wide** at least over several days, so that a name fits. A card that draws lanes already
   keeps 40. For more days on a new one, write `min_lane_width: 40`.
-- **The whole day is there.** On a tablet or a computer, Grid still opens on the hours from `start_time` to `end_time`, and
-  a card keeps its height, but the hours now scroll on to midnight both ways. So over the hours a finger moves them first, and
-  the page once they end. `time_grid → scroll: 'off'` shows your hours alone again.
-- **A count says what lies outside your hours,** "1 earlier" or "2 later", on a phone too. Before, such an event was
-  nowhere to be seen.
 - **An hour keeps its height** whatever all-day events a day has, on a card with a height. Before, more of them made the
   hours lower.
 - **One day opens at now,** or at its first event on another day, where its hours are much taller than a card with a
@@ -179,6 +201,10 @@ Most of what is new concerns lanes, and cards that are narrow or low.
 Every month looks much as before, with a few more events named on a low card.
 
 - **Today's tile is larger** in a wide month. No setting changes it.
+- **In Day List, the selected date changes without shifting the calendar.** The old date's highlight shrinks and the new one
+  grows. If your device is set to reduce motion, the highlight switches instantly.
+- **Opening a day from the month brings its dates along.** Where the week row is drawn, the dates move into place over the open day
+  and back when you close it.
 - **A low month names more events.** Where a day has room for three lines or fewer, its last one holds an event and
   "+7", not "+8 more" alone.
 - **A narrow month names each 1st,** such as "Dec 1". `month → day_list → show_month: false` leaves the name out.
@@ -191,9 +217,15 @@ Every month looks much as before, with a few more events named on a low card.
 - **In a height you gave it,** or the rows of a Sections dashboard, the list under a narrow month goes on as well, but for a
   phone. The same line keeps it to one day.
 - **A month too low for its days** in a Sections dashboard, a panel view or full size is drawn small, with
-  [the list of its days](/features/month-view#day-list) beside or under it.
+  [the list of its days](/features/month-view#day-list) beside or under it. Where that list ends, continued scrolling can move the dashboard again.
 - **[Week numbers](/features/month-view#week-numbers)** no longer make the month narrow sooner: it is wide from
   594 pixels, with or without them. `month → min_day_width: 84` keeps it narrow up to 622.
+
+### Opening a Month From Year
+
+When the layout switcher offers Month, press a month's name in [Year](/features/year-view#looking-closer) to open the whole month.
+If there isn't room for it, you get the Day List instead. **← 2027** (or the year you were viewing) returns you to where you were.
+This doesn't change the mode that opens when you pick Month from the switcher.
 
 ### Full Size
 
@@ -216,6 +248,12 @@ These hold for every layout.
   two or more on a day in Grid [fold into "+2 more"](/features/grid-view#all-day-events). The time did nothing there before. Without that line on the calendar, its events last until midnight again, in every layout.
 - **What scrolls fades at its edge** where more waits, in place of a "+N more" floating over the narrow month's list.
   No setting changes it.
+- **Lists that scroll vertically no longer snap to a date after a fling.** They can stop partway through a day or week.
+  A slow stop close to a day or week boundary can still settle onto it.
+- **Round profile and list pictures have matching accent rings.** The tint follows the profile or list color in the calendar
+  filter, lane headings, to-do lists and editor. The ring is thinner around smaller pictures.
+- **Profile names stay readable in the editor.** If a move empties a profile, its row and removal notice keep the name you saw
+  before the move. An unnamed profile with no sources shows its ID as words rather than a raw YAML identifier.
 - **A layout picked from the switcher's menu slides in,** as on a phone, from the side its button would be on. It
   faded in place before.
 - **Each device keeps its choices when you edit the card,** but for one about the very setting you change.
