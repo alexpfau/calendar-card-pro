@@ -1140,6 +1140,34 @@ describe('paging an opened day', () => {
     expect(waits()).toEqual([false, 1]);
   });
 
+  it('waits on a held day again once another configuration asks other calendars for it', async () => {
+    const card = await cardWithDays({ ...WAITS_CONFIG, entities: [ANNA] });
+    const waits = () => [
+      card.root.querySelector('.day-loads') !== null,
+      card.root.querySelectorAll('.grid-day-body').length,
+    ];
+    card.element._day.openDay(new Date(2026, 2, 19));
+    await card.settle();
+    expect(waits()).toEqual([false, 1]);
+    const held: Array<() => void> = [];
+    const at = (hour: number) => new Date(2026, 2, 19, hour).toISOString();
+    card.element.hass.callApi = async () => {
+      await new Promise<void>((resolve) => held.push(resolve));
+      return [{ uid: 'b', summary: 'Trip', start: { dateTime: at(9) }, end: { dateTime: at(10) } }];
+    };
+    card.element.setConfig({ ...WAITS_CONFIG, entities: [BEN] });
+    await card.settle();
+    if (card.element._day.dayIsOpen) card.element._day.leaveDay();
+    await card.settle();
+    card.element._day.openDay(new Date(2026, 2, 19));
+    await card.settle();
+    expect(card.day()).toBe('2026-03-19');
+    expect(waits()).toEqual([true, 0]);
+    for (const go of held) go();
+    await card.settle();
+    expect(waits()).toEqual([false, 1]);
+  });
+
   it('waits again on a far day whose window the cache no longer holds, and not on one it does', async () => {
     const { card, held, answer, waits } = await heldCard();
     const open = async (month: number) => {

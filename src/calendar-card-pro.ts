@@ -701,7 +701,8 @@ class CalendarCardPro extends LitElement {
   /**
    * The zone the events held were loaded in, where every calendar answered them (`OpenedDay.dayLoads`),
    * or null while what is held is short of one: drawn as the first calendars answered, or with one
-   * that failed. A day is complete while it lies in the window held and that zone is the card's.
+   * that failed. A day is complete while it lies in the window held, that zone is the card's, and
+   * the events held answer the card's query as it is now (`_eventsInstanceId`).
    */
   private _heldWhole: string | null = null;
 
@@ -2839,6 +2840,8 @@ class CalendarCardPro extends LitElement {
         const held = this._pages.loadedDays();
         return (
           this._heldWhole === Zone.key() &&
+          // Loaded for the query the card asks now: another configuration's calendars are not its.
+          this._eventsInstanceId === this._pages.instanceIdForPage(this._pages.pageShown) &&
           held !== null &&
           Paging.rangeContains(held, Paging.pageStart(key))
         );
