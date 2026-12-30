@@ -1098,7 +1098,8 @@ export class OpenedDayController {
     const empty = days.every((each) =>
       Boolean(!each.todos && each.events.every((event) => event._isEmptyDay)),
     );
-    return { headed, note: empty ? this._emptyNote(day) : nothing, ...(add && { add }) };
+    const note = empty ? this._emptyNote(day) : nothing;
+    return { headed, note: () => note, ...(add && { add: () => add }) };
   }
 
   /**

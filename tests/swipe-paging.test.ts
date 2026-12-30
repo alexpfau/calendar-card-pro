@@ -1237,13 +1237,15 @@ describe('what a card that swipes declares to the browser', () => {
       {
         selectors: [
           'ha-card.swipe-head',
-          'ha-card.swipe-head .grid-head',
-          'ha-card.swipe-head .grid-head *',
+          'ha-card.swipe-head:not(.days-slide) .grid-head',
+          'ha-card.swipe-head:not(.days-slide) .grid-head *',
         ],
         declarations,
       },
       {
-        selectors: ['ha-card.swipe-head .grid-allday-row:not(:has(.grid-band-lanes)) *'],
+        selectors: [
+          'ha-card.swipe-head:not(.days-slide) .grid-allday-row:not(:has(.grid-band-lanes)) *',
+        ],
         declarations,
       },
       { selectors: ['.view-switcher', '.view-switcher-pill'], declarations },

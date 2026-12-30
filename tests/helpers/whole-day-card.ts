@@ -20,10 +20,15 @@ export const LINE = 20;
 const BLOCK_HEIGHT = '--calendar-card-grid-block-height';
 const ANNA = 'calendar.anna';
 
+/** A calendar that never answers. */
+export const DOWN = 'calendar.down';
+
 export interface HourEvent {
   readonly summary: string;
   readonly start: Date;
   readonly end: Date;
+  /** The one calendar that holds it, where not every one does. */
+  readonly calendar?: string;
 }
 
 /** How a pointer goes, each place in the window. */
@@ -74,6 +79,8 @@ export async function wholeDayCard(
   const root = (): ShadowRoot => card.shadowRoot;
   const area = () => root().querySelector<HTMLElement>('.content-container')!;
   const isArea = (at: Element) => at.classList.contains('content-container');
+  /** Whether the card reads from the right, its hour axis at that side. */
+  const isRtl = () => card.style.direction === 'rtl';
   const isHead = (at: Element) => at.matches('.grid-head, .grid-allday-row');
   const bodies = () => [...root().querySelectorAll('.grid-day-body')];
   /** Which line of its event's words an element is, each a line high. */
@@ -92,7 +99,8 @@ export async function wholeDayCard(
     const [axis, day] = numbersIn(/columns: ([\d.]+)px repeat\(\d+, ([\d.]+)px\)/, style);
     const [gap] = numbersIn(/column-gap: ([\d.]+)px/, style);
     const [on] = numbersIn(/(\d+)/, at.style.gridColumn);
-    return 40 + start + axis + gap + (on - 2) * (day + gap) - area().scrollLeft;
+    const from = start + axis + gap + (on - 2) * (day + gap);
+    return isRtl() ? 350 - from - day - area().scrollLeft : 40 + from - area().scrollLeft;
   };
   const own = (
     name:
@@ -139,7 +147,7 @@ export async function wholeDayCard(
     to: number,
   ) {
     const was = lefts.get(this) ?? 0;
-    lefts.set(this, Math.max(0, to));
+    lefts.set(this, isRtl() ? Math.min(0, to) : Math.max(0, to));
     if (lefts.get(this) !== was) {
       requestAnimationFrame(() => this.dispatchEvent(new Event('scroll')));
     }
@@ -178,14 +186,20 @@ export async function wholeDayCard(
     this.scrollTop = (to as ScrollToOptions).top!;
   };
   card.hass = {
-    states: { [ANNA]: { entity_id: ANNA, state: 'off', attributes: { supported_features: 7 } } },
+    states: {
+      [ANNA]: { entity_id: ANNA, state: 'off', attributes: { supported_features: 7 } },
+      [DOWN]: { entity_id: DOWN, state: 'off', attributes: {} },
+    },
     locale: { language: 'en', time_format: '24' },
     callApi: async (_method: string, path: string) => {
+      if (path.includes(DOWN)) throw new Error('unavailable');
       const asked = new URLSearchParams(path.split('?')[1]);
       return events
         .filter(
-          ({ start, end }) =>
-            +start < +new Date(asked.get('end')!) && +end > +new Date(asked.get('start')!),
+          ({ start, end, calendar }) =>
+            (!calendar || path.includes(calendar)) &&
+            +start < +new Date(asked.get('end')!) &&
+            +end > +new Date(asked.get('start')!),
         )
         .map(({ summary, start, end }) => ({
           summary,

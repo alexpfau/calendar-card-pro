@@ -2094,6 +2094,71 @@ describe('Grid’s lanes', () => {
     ]);
   });
 
+  it('beside days that slide say what is each day’s own, before it is in view', async () => {
+    unlayOut = layOutGrid();
+    // The room those days are measured in: 1000 px, 50 of them the hour axis.
+    const widthOf = (at: HTMLElement) => (at.matches('.grid-axis') ? 50 : 1000);
+    const laid = vi.mocked(HTMLElement.prototype.getBoundingClientRect);
+    const boxOf = laid.getMockImplementation()!;
+    laid.mockImplementation(function (this: HTMLElement) {
+      return this.matches('.content-container, .grid-axis')
+        ? new DOMRect(0, 0, widthOf(this), 900)
+        : boxOf.call(this);
+    });
+    for (const name of ['clientWidth', 'offsetWidth'] as const) {
+      vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: HTMLElement) {
+        return widthOf(this);
+      });
+    }
+    lists[SHOPPING] = [pushed('s1', 'Buy stamps', { due: '2026-06-15' })];
+    const card = await oneDay({
+      scroll: 'auto',
+      toolbar: { show: true },
+      todo_lists: [{ entity: CHORES, lane: ANNA }, SHOPPING],
+    });
+    // The page's day stands third in the grid, with the two before and the two after it.
+    expect($$(card, '.grid-band-lanes').map((band) => styleOf(band, 'grid-column'))).toEqual([
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+    ]);
+    expect(markers(card).map((marker) => marker.replace(/ [\d.]+%$/, ''))).toEqual([
+      '2 Feed the cat · +1 more',
+      '2 Take out the recycling',
+      '3 Pick up the parcel',
+    ]);
+    expect(
+      $$(card, '.grid-band-lanes').map((band) => text(band.querySelector('.todo-grid-pill'))),
+    ).toEqual(['Buy stamps', '', 'Call the dentist', 'Pack the swim bag', '']);
+    // What is overdue in a list without a lane is said once, by today's date.
+    expect($$(card, '.todo-grid-mark').map((mark) => styleOf(mark, 'grid-column'))).toEqual(['4']);
+    // Tab comes to those of the day in view alone, and a screen reader too; to the next day's with it.
+    const all = () => $$(card, '.todo-grid-marker');
+    const tabbed = () => all().filter(({ tabIndex }) => tabIndex >= 0);
+    const read = () => all().filter((marker) => !marker.closest('[aria-hidden]'));
+    const today = ['Feed the cat · +1 more', 'Take out the recycling'];
+    expect(tabbed().map(text)).toEqual(today);
+    expect(read().map(text)).toEqual(today);
+    // One that has focus as its day leaves hands it to the day that comes.
+    tabbed()[0].focus();
+    const layers = $$(card, '.todo-grid-day');
+    const columns = $$(card, '.grid-day-body').map((body) => styleOf(body, 'grid-column'));
+    (card as Card & { _pages: { turnPage(by: number): void } })._pages.turnPage(1);
+    await play(card, 600);
+    expect(tabbed().map(text)).toEqual(['Pick up the parcel']);
+    expect(read().map(text)).toEqual(['Pick up the parcel']);
+    // A day has gone from before them, and each keeps its own.
+    expect(styleOf($$(card, '.grid-day-body')[0], 'grid-column')).not.toBe(columns[0]);
+    expect($$(card, '.todo-grid-day')).toEqual(layers);
+    expect(layers.every((layer) => layer.isConnected)).toBe(true);
+    const focused = card.shadowRoot!.activeElement;
+    expect(focused?.closest<HTMLElement>('.grid-day-body, .todo-grid-day')?.style.gridColumn).toBe(
+      read()[0].closest<HTMLElement>('.todo-grid-day')!.style.gridColumn,
+    );
+  });
+
   it.each(['time_grid', 'agenda'])(
     'keeps those hidden with Others off the days once the filter leaves no lane (%s)',
     async (view) => {

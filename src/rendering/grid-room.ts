@@ -7,6 +7,7 @@
 import { daySlotOn } from './activation';
 import { drawnScale } from './edge-fade';
 import { focusDate } from './grid-overlaps';
+import { seenIn } from './veil';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { afterPaint } from '../utils/after-paint';
@@ -117,7 +118,7 @@ export interface GridRoomHost {
 function bandRows(band: HTMLElement): { tracks: number[]; gap: number; around: number } {
   const style = getComputedStyle(band);
   // One day's lanes lay the band's rows out in a grid of their own.
-  const rows = getComputedStyle(band.querySelector('.grid-band-lanes') ?? band);
+  const rows = getComputedStyle(band.querySelector('.grid-band-lanes:not([aria-hidden])') ?? band);
   return {
     tracks: rows.gridTemplateRows
       .split(' ')
@@ -252,7 +253,7 @@ export class GridRoom {
       return;
     }
     const root = this._host.renderRoot();
-    const left = [...(root?.querySelectorAll<HTMLElement>('.grid-more') ?? [])];
+    const left = root ? seenIn(root, '.grid-more') : [];
     const next = left.find((each) => columnOf(each) >= more.column) ?? left[left.length - 1];
     if (next) next.focus({ preventScroll: true });
     else focusDate(this._host);
@@ -394,7 +395,7 @@ export class GridRoom {
     }
     const { tracks, gap, around } = bandRows(band);
     // A single row that holds everything fits whatever the height becomes.
-    const single = tracks.length < 2 && !band.querySelector('.grid-more');
+    const single = tracks.length < 2 && seenIn(band, '.grid-more').length === 0;
     this._watch(single ? null : band, area);
     if (single || area.clientHeight <= 0) return;
     const drawn = Math.max(...tracks);
@@ -425,7 +426,7 @@ export class GridRoom {
     const rows = Math.max(1, Math.min(beside, Math.max(2, fits(area.clientHeight * BAND_SHARE))));
     if (rows === this.rows) return;
     // Every row is drawn, and has room: drawn again it would be the same.
-    const whole = tracks.length <= rows && !band.querySelector('.grid-more');
+    const whole = tracks.length <= rows && seenIn(band, '.grid-more').length === 0;
     this.rows = rows;
     if (!whole) this._host.requestUpdate();
   }
@@ -468,7 +469,7 @@ export class GridRoom {
     const whole = this._whole!;
     // One line gives nothing back where the dates take none, as under a day the heading names.
     if (whole.head <= ONE_LINE) return false;
-    const held = drawnLow ? head.querySelector('.grid-more') !== null : band !== null;
+    const held = drawnLow ? seenIn(head, '.grid-more').length > 0 : band !== null;
     const over = whole.head + (held ? whole.row || ONE_LINE : 0);
     return area.clientHeight < over + HOURS_KEPT + (drawnLow ? BACK_AT : 0);
   }
@@ -517,6 +518,16 @@ export class GridRoom {
     this._follow(false);
     if (this._focusOut()?.out !== 0) this._inView = null;
   };
+
+  /**
+   * Leaves the hours where they stand though another day is in view, as a finger brought it there: a day
+   * so tall that it opens at what is in it would have them jump under what is being looked at.
+   */
+  stay(): void {
+    if (!this._place || this._place.minute !== null || !this._seen) return;
+    this._place.minute = minuteAtTop({ ...this._seen, top: this._seen.area.scrollTop });
+    this._follow(false);
+  }
 
   /** Focus that comes to something out of view, as from a panel that closes, brings it into view. */
   private readonly _focused = (event: Event): void => {
@@ -657,7 +668,7 @@ export class GridRoom {
    */
   placeHours(): void {
     const area = this._area;
-    const bodies = area?.querySelectorAll<HTMLElement>('.grid-day-body') ?? [];
+    const bodies = area?.querySelectorAll<HTMLElement>(DAYS) ?? [];
     const slot = daySlotOn(bodies[0]);
     const whole = this._host.wholeDay();
     if (!area || slot?.kind !== 'time' || (bodies.length !== 1 && !whole)) {
