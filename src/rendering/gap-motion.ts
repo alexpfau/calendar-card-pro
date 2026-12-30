@@ -101,6 +101,8 @@ export interface GapHost {
   yearNameOf(first: Date): HTMLElement | undefined;
   /** Has the dates over Grid's days stay at its top now, if they do (`ScrollController.pinNow`). */
   pinHead(): void;
+  /** Whether the week over the day stays drawn: one a low card gives up goes before a frame paints. */
+  weekShown(): boolean;
 }
 
 /** What opens or closes: a day's week in a month, a month in the year, or a day out of several beside it. */
@@ -749,12 +751,13 @@ export class GapMotion {
 
   /** Has each of the week's dates go to its place in the week over the day, or all go where none is drawn. */
   private _land(): void {
-    const row = this._find('.week-row');
+    const row = this._host.weekShown() ? this._find('.week-row') : null;
     const dates = this._dates?.firstElementChild as HTMLElement | undefined;
     // A whole way from wherever each stands, however long the draw took: squeezed into what it left of the
     // parting, the way was a leap where the draw was slow (backlog item 1058).
     const left = TIMING.GAP;
-    const last = { duration: 0.2 * left, delay: 0.8 * left };
+    // Where no week is drawn over the day there is nowhere to go, and nothing to keep them for.
+    const last = { duration: 0.2 * left, delay: row ? 0.8 * left : 0 };
     this._play(dates ?? null, [{ opacity: 1 }, { opacity: 0 }], last);
     // Several days reach into another week than the one over the day, and a low card has none.
     const landing = row ? datesIn(row) : new Map<string, HTMLElement>();
@@ -880,7 +883,8 @@ export class GapMotion {
         was ? wayTo(was.at, at) : `translateY(${from}px)`,
         'none',
         TIMING.GAP,
-        TRAVELS,
+        // One with no place over the day comes with its week, and as it does.
+        was ? TRAVELS : EASING,
       );
     }
     if (!stood.size) this._fade(this._dates, 0, 1);

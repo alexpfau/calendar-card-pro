@@ -200,6 +200,8 @@ export interface SwipeHost {
   yearNameOf(first: Date): HTMLElement | undefined;
   /** Has the rows over Grid's hours stay at its top now, if they do (`ScrollController.pinNow`). */
   pinHead(): void;
+  /** Whether the week over an opened day stays drawn (`WeekRow.shown`). */
+  weekShown(): boolean;
   /** Turns to the next page or the one before; whether it turned. */
   turnPage(direction: -1 | 1): boolean;
   /** The week over a single day, which turns with it. */
@@ -241,6 +243,7 @@ export class SwipeController {
     renderRoot: () => this._host.renderRoot(),
     yearNameOf: (first) => this._host.yearNameOf(first),
     pinHead: () => this._host.pinHead(),
+    weekShown: () => this._host.weekShown(),
   });
 
   /** What the next draw waits for, a frame at most: a month on its way apart. */

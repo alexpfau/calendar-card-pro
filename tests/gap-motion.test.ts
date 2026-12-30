@@ -31,6 +31,8 @@ let played: Played[] = [];
 let calm = false;
 /** The card's own color, and what something around it draws it at. */
 let ground = '';
+/** The ha-card's max-height, where a test holds it to one. */
+let cap: string | null = null;
 let scale = 1;
 /** How much farther down than it was the year stands. */
 let shift = 0;
@@ -119,6 +121,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(900);
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(800);
   ground = 'rgb(255, 255, 255)';
+  cap = null;
   scale = 1;
   shift = 0;
   above = 0;
@@ -135,11 +138,13 @@ beforeEach(() => {
     if (element.localName !== 'ha-card') return own;
     return new Proxy(own, {
       get: (all, key) =>
-        key === 'backgroundColor'
-          ? ground
-          : key === 'backgroundImage'
-            ? 'none'
-            : Reflect.get(all, key),
+        key === 'maxHeight' && cap
+          ? cap
+          : key === 'backgroundColor'
+            ? ground
+            : key === 'backgroundImage'
+              ? 'none'
+              : Reflect.get(all, key),
     });
   });
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
@@ -325,6 +330,55 @@ describe('a day opened out of a month', () => {
     const going = travels('from');
     expect(going.length).toBeGreaterThan(0);
     expect(going).toEqual(going.map(() => [TIMING.GAP, 'ease-in-out']));
+  });
+
+  /** A card too low for the week over the day: its days 150 px high, the row never drawn. */
+  const low = async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+      this: Element,
+    ) {
+      return this.classList.contains('content-container') ? 150 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: Element,
+    ) {
+      return this.classList.contains('week-row') ? 60 : 800;
+    });
+    cap = '300px';
+    return month({ card_height: '300px' });
+  };
+
+  it('has the dates fade at once where the card is too low for a week to land in', async () => {
+    const card = await low();
+    card.element._day.openDay(new Date(2026, 2, 17), true);
+    await card.settle();
+    expect(card.day()).toBe('2026-03-17');
+    expect(card.root.querySelector('.week-row')).toBeNull();
+    const fades = played.filter(({ from, to }) => from.opacity === 1 && to.opacity === 0);
+    const dates = fades.filter(({ on }) => on.querySelector('.day'));
+    expect(dates.length).toBeGreaterThan(0);
+    expect(dates.map(({ options }) => options.delay ?? 0)).toEqual(dates.map(() => 0));
+  });
+
+  it('has the dates come back with their week where the card is too low for one over the day', async () => {
+    const card = await low();
+    card.element._day.openDay(new Date(2026, 2, 17), true);
+    await card.settle();
+    await over();
+    played = [];
+    card.element._day.leaveDay(true);
+    await card.settle();
+    const week = played.find(
+      ({ on, from }) =>
+        /^translateY\(/.test(String(from.transform)) && on.querySelector('.month-week'),
+    )!;
+    const going = played
+      .filter(({ from }) => /^translateY\(/.test(String(from.transform)))
+      .filter(({ on }) => on.matches('.day'));
+    expect(going.length).toBeGreaterThan(0);
+    expect(going.map(({ options }) => options.easing)).toEqual(
+      going.map(() => week.options.easing),
+    );
   });
 
   it('puts what closes on the page at once, so it is laid out no more than that', async () => {
