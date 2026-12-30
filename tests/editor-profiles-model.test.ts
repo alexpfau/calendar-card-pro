@@ -172,10 +172,13 @@ describe('the operations', () => {
   });
 
   it('reads and writes a lane choice, keeping a lane named in YAML', () => {
-    expect(Profiles.laneChoiceOf(undefined, ['ben'])).toEqual({ mode: 'own' });
-    expect(Profiles.laneChoiceOf(false, ['ben'])).toEqual({ mode: 'none' });
-    expect(Profiles.laneChoiceOf('ben', ['ben'])).toEqual({ mode: 'share', with: 'ben' });
-    expect(Profiles.laneChoiceOf('Kids', ['ben'])).toEqual({ mode: 'named' });
+    expect(Profiles.laneChoiceOf(undefined, ['ben'], 'anna')).toEqual({ mode: 'own' });
+    expect(Profiles.laneChoiceOf(false, ['ben'], 'anna')).toEqual({ mode: 'none' });
+    expect(Profiles.laneChoiceOf('ben', ['ben'], 'anna')).toEqual({ mode: 'share', with: 'ben' });
+    expect(Profiles.laneChoiceOf('Kids', ['ben'], 'anna')).toEqual({
+      mode: 'named',
+      named: 'Kids',
+    });
     expect(Profiles.laneFor('named', 'ben', 'Kids')).toBe('Kids');
     expect(Profiles.laneFor('none', 'ben', 'Kids')).toBe(false);
     expect(Profiles.laneFor('own', 'ben', 'Kids')).toBeUndefined();

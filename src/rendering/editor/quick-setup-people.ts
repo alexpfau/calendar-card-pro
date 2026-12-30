@@ -64,6 +64,7 @@ export function membersOf(config: Raw): Member[] {
     const lane = Profiles.laneChoiceOf(
       Profiles.headOf(config, profile.id).lane,
       ids.filter((id) => id !== profile.id),
+      profile.id,
     );
     return {
       key,

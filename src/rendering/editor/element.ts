@@ -11473,6 +11473,7 @@ export class CalendarCardProEditor extends LitElement {
         Profiles.laneChoiceOf(
           lane,
           ids.filter((each) => each !== id),
+          id,
         ).mode === 'own',
     );
     // Two lanes are few enough, whoever they are for.
@@ -15549,6 +15550,7 @@ export class CalendarCardProEditor extends LitElement {
     const lane = Profiles.laneChoiceOf(
       head.lane,
       others.map((each) => each.id),
+      id,
     );
     // As on a calendar's page once (`gates.ts` › `show_in_legend`, `hidden_by_default`): the
     // switches only while the toolbar shows a calendar filter, and Hidden by Default only while the
@@ -15613,7 +15615,7 @@ export class CalendarCardProEditor extends LitElement {
           field === 'lane_with'
             ? ''
             : lane.mode === 'named'
-              ? this._string(ctx, 'profiles.lane.named', { lane: String(head.lane) })
+              ? this._string(ctx, 'profiles.lane.named', { lane: lane.named ?? '' })
               : lane.mode === 'others'
                 ? this._string(ctx, 'profiles.lane_others_note')
                 : lane.mode === 'none'

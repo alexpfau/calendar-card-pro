@@ -1094,21 +1094,42 @@ export function avatarFor(kind: AvatarKind, value: string | undefined): string |
 export type LaneMode = 'own' | 'share' | 'others' | 'none' | 'named';
 
 /**
- * A profile's lane as its choice reads it: its own, another profile's it shares, the one it starts in
- * with everybody else who has none of their own (`lane: others`), none, or a lane named in YAML, which is shown and kept but never offered.
+ * A profile's lane as its choice reads it, by the card's own resolver (`config/profiles.ts` ›
+ * `laneReference`): its own (no `lane`, or its own id), another profile's it shares, the one it
+ * starts in with everybody else who has none of their own (`lane: others`, where no profile has
+ * that id), none, or a lane named in YAML, which is shown and kept but never offered.
  *
  * @param lane - `lane` as written
  * @param others - The other profiles' ids
- * @returns The choice, and the profile shared with
+ * @param self - The profile's own id
+ * @returns The choice, the profile shared with, and the lane named in YAML as the card reads it
  */
 export function laneChoiceOf(
   lane: unknown,
   others: ReadonlyArray<string>,
-): { readonly mode: LaneMode; readonly with?: string } {
-  if (lane === false) return { mode: 'none' };
-  if (typeof lane !== 'string' || lane.trim() === '') return { mode: 'own' };
-  if (others.includes(lane.trim())) return { mode: 'share', with: lane.trim() };
-  return { mode: lane.trim() === 'others' ? 'others' : 'named' };
+  self: string,
+): { readonly mode: LaneMode; readonly with?: string; readonly named?: string } {
+  const written = lane === false ? false : text(lane);
+  const profile = {
+    id: self,
+    ...(written !== undefined && { lane: written }),
+  } as Types.Profile;
+  const byId = new Map<string, Types.Profile>(
+    [...others, self].map((id) => [id, (id === self ? profile : { id }) as Types.Profile]),
+  );
+  const ref = laneReference(profile, byId);
+  switch (ref.kind) {
+    case 'none':
+      return { mode: 'none' };
+    case 'others':
+      return { mode: 'others' };
+    case 'text':
+      return { mode: 'named', named: ref.text };
+    case 'profile':
+      return ref.id === self ? { mode: 'own' } : { mode: 'share', with: ref.id };
+    default:
+      return { mode: 'own' };
+  }
 }
 
 /**
