@@ -88,14 +88,15 @@ export const nowNextStyles: CSSResult = css`
     content: none;
   }
 
-  /* What stands beside another is set apart by a hairline in the middle of the gap between them. */
+  /* What stands beside another is set apart by a hairline in the middle of the gap between them. Any
+     element after any other is not asked for: a browser would style the whole card anew for it. */
   .now-next[data-one-line] .now-next-line + .now-next-line,
-  .now-next[data-beside] dd > * + * {
+  .now-next[data-beside] dd > :not(:first-child) {
     position: relative;
   }
 
   .now-next[data-one-line] .now-next-line + .now-next-line::before,
-  .now-next[data-beside] dd > * + *::before {
+  .now-next[data-beside] dd > :not(:first-child)::before {
     content: '';
     position: absolute;
     inset-block: calc(50% - 0.55em);

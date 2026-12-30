@@ -307,14 +307,15 @@ describe('right-to-left mirroring', () => {
   });
 
   it("isolates the own-row weather line's separators in right-to-left only", () => {
-    const separator = '.time-location .event-weather .event-weather-text > span + span::before';
+    const separator =
+      '.time-location .event-weather .event-weather-text > span:not(:first-child)::before';
     // Both margins stay on the separator itself, by inline side.
     expect(declared(separator, 'margin-inline-start')).toBe('4px');
     expect(declared(separator, 'margin-inline-end')).toBe('4px');
     // Isolated, its zero-width space cannot carry its end margin off with the next chip.
     expect(
       declared(
-        '.time-location .event-weather:dir(rtl) .event-weather-text > span + span::before',
+        '.time-location .event-weather:dir(rtl) .event-weather-text > span:not(:first-child)::before',
         'unicode-bidi',
       ),
     ).toBe('isolate');

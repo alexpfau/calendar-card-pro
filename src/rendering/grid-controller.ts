@@ -850,6 +850,8 @@ export class GridController {
       : [];
     this._observeGridDisclosureTargets(blocks);
     for (const block of fresh) this.gridDisclosureDirty.add(block);
+    // That they came is known by now, and would have every block fitted again.
+    if (added) this._mutated(this.gridDisclosureMutations?.takeRecords() ?? [], true);
     this.scheduleGridDisclosureSafety(!added);
   }
 
@@ -1001,27 +1003,7 @@ export class GridController {
       };
     }
     if (typeof MutationObserver !== 'undefined') {
-      this.gridDisclosureMutations = new MutationObserver((records) => {
-        let all = false;
-        let structural = false;
-        for (const record of records) {
-          if (record.type === 'attributes') {
-            if (isScrollPauseOnlyMutation(record, this._host.element())) continue;
-            all = true;
-          } else {
-            const element =
-              record.target instanceof Element ? record.target : record.target.parentElement;
-            const block = element?.closest<HTMLElement>('.grid-event:not(.grid-event-overflow)');
-            if (block) this.gridDisclosureDirty.add(block);
-            else if (element?.closest('style')) all = true;
-            else if (changesGridStructure(record)) structural = true;
-          }
-        }
-        if (structural) this.reconcileGridStructure();
-        if (all || this.gridDisclosureDirty.size) this.scheduleGridDisclosureSafety(all);
-        // Another font draws a count wider, and how many events a day has room for.
-        if (all) this._host.scheduleGridScaleSync();
-      });
+      this.gridDisclosureMutations = new MutationObserver((records) => this._mutated(records));
       this.gridDisclosureMutations.observe(this._host.renderRoot(), {
         childList: true,
         characterData: true,
@@ -1029,6 +1011,34 @@ export class GridController {
       });
       observeTypographyAncestors(this.gridDisclosureMutations, this._host.element());
     }
+  }
+
+  /**
+   * Hears what changed in the grid or in what its text is drawn in.
+   *
+   * @param records - What the observer noted
+   * @param added - Whether elements that came or went are known already
+   */
+  private _mutated(records: ReadonlyArray<MutationRecord>, added = false): void {
+    let all = false;
+    let structural = false;
+    for (const record of records) {
+      if (record.type === 'attributes') {
+        if (isScrollPauseOnlyMutation(record, this._host.element())) continue;
+        all = true;
+      } else {
+        const element =
+          record.target instanceof Element ? record.target : record.target.parentElement;
+        const block = element?.closest<HTMLElement>('.grid-event:not(.grid-event-overflow)');
+        if (block) this.gridDisclosureDirty.add(block);
+        else if (element?.closest('style')) all = true;
+        else if (!added && changesGridStructure(record)) structural = true;
+      }
+    }
+    if (structural) this.reconcileGridStructure();
+    if (all || this.gridDisclosureDirty.size) this.scheduleGridDisclosureSafety(all);
+    // Another font draws a count wider, and how many events a day has room for.
+    if (all) this._host.scheduleGridScaleSync();
   }
 
   /**

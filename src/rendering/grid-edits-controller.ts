@@ -28,11 +28,13 @@ import * as GridMove from '../interaction/grid-move';
 import type * as PopoverModel from '../interaction/popover-model';
 import type { TodoHost, TodoRuntime } from '../todos/kit';
 import * as Localize from '../translations/localize';
+import { getCalendarDayDiff } from '../utils/dates';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import * as GridUtils from '../utils/grid';
 import * as Lanes from '../utils/lanes';
 import * as Logger from '../utils/logger';
+import type { PageRange } from '../utils/paging';
 import * as PrivateEvents from '../utils/private-events';
 import * as Zone from '../utils/zone';
 
@@ -177,8 +179,14 @@ export interface GridEditsHost {
   holdIndicator(): HTMLElement | null;
   /** Whether an hour is set to take a new event, whichever calendars could take one now. */
   hoursAdd(): boolean;
+  /** The days in view where more of them are drawn beside those, or null. */
+  slidDays(): PageRange | null;
   /** Notes that a press scrolls the hours, so they stay where it leaves them. */
   hoursHandled(): void;
+  /** Has the days that slide back where they rest, where a browser scrolled them of its own accord. */
+  keepDays(): void;
+  /** Whether those days stand, so that the one a press begins on is where it stays. */
+  daysStand(): boolean;
   isBeingEdited(): boolean;
   isExpanded(): boolean;
   laneCalendars(lane: string | undefined): ReadonlyArray<string>;
@@ -432,12 +440,17 @@ export class GridEditsController {
     return { days: days.join(), card: [card.left, card.top], boxes, scrolls };
   }
 
-  /** The days the grid has drawn, in its order. */
-  private _daysDrawn(): Array<number | string> {
-    return [...this._host.renderRoot().querySelectorAll('.grid-day-body')].map((body) => {
-      const slot = Activation.daySlotOn(body);
-      return slot?.kind === 'time' ? GridDraft.dayOf(slot.timestamp) : '';
-    });
+  /** The days the grid shows, in its order: of those that slide, not the ones beside them. */
+  private _daysShown(): Array<number | string> {
+    const inView = this._host.slidDays();
+    return [...this._host.renderRoot().querySelectorAll('.grid-day-body')].flatMap(
+      (body): Array<number | string> => {
+        const slot = Activation.daySlotOn(body);
+        if (slot?.kind !== 'time') return [''];
+        const at = inView ? getCalendarDayDiff(inView.start, new Date(slot.timestamp)) : 0;
+        return at >= 0 && at < (inView?.days ?? 1) ? [GridDraft.dayOf(slot.timestamp)] : [];
+      },
+    );
   }
 
   /**
@@ -600,10 +613,10 @@ export class GridEditsController {
    * tap that runs another action draws nothing, and a hold there is the card's.
    *
    * @param hit - The day the press landed on, if any
-   * @returns The draft's anchor, or undefined where nothing may be drawn
+   * @returns The draft's anchor, or undefined where nothing may be drawn, as while the days still move
    */
   draftAnchorFor(hit: Activation.DayHit | undefined): GridDraft.DraftAnchor | undefined {
-    if (!hit || !this.drawsNewEvents) return undefined;
+    if (!hit || !this.drawsNewEvents || !this._host.daysStand()) return undefined;
     if (hit.allDay) return { allDay: true, timestamp: hit.timestamp };
     if (hit.minute === undefined) return undefined;
     return { allDay: false, point: { timestamp: hit.timestamp, minute: hit.minute } };
@@ -657,7 +670,7 @@ export class GridEditsController {
       this._host.isBeingEdited(),
       this._host.hoursAdd(),
       lanes,
-      ...this._daysDrawn(),
+      ...this._daysShown(),
     ].join('|');
   }
 
@@ -744,6 +757,7 @@ export class GridEditsController {
    * @param at - The pointer
    */
   follow(at: PointerEvent): void {
+    this._host.keepDays();
     if (!this.draftStillShown()) return;
     const began = this._began;
     const last = this._read;
@@ -866,7 +880,10 @@ export class GridEditsController {
         return slot?.kind === kind ? [{ element, slot, day: GridDraft.dayOf(slot.timestamp) }] : [];
       });
     const wanted = new Map<Element, unknown>();
-    const dayStarts = daysOn('.grid-day-header', 'day').map(({ day }) => day);
+    const headers = daysOn('.grid-day-header', 'day');
+    const dayStarts = headers.map(({ day }) => day);
+    // Days that slide have columns of the grid before them.
+    const before = GridRender.columnOf(headers[0]?.element);
     const byHeaderDay = this._newEventByDay(shown, dayStarts);
     // A timed event a full day or longer is drawn as the banner it will be once saved
     // (`multiday_banners`), so drawing or editing it across that length moves it to the band.
@@ -897,7 +914,7 @@ export class GridEditsController {
             banners.push(
               GridRender.renderNewBanner(
                 event,
-                { ...placement, columnIndex: placement.columnIndex + first },
+                { ...placement, columnIndex: placement.columnIndex + first + before },
                 config,
                 language,
                 hass,
@@ -1323,7 +1340,7 @@ export class GridEditsController {
    * @param hit - The event it landed on, if any
    * @param path - The path the press is read from (`_pressPath`)
    * @param handedTo - The event the browser handed a touch to, where that is not `hit`
-   * @returns The move it arms, not yet started, or undefined
+   * @returns The move it arms, not yet started, or undefined, as while the days still move
    */
   moveFrom(
     ev: PointerEvent,
@@ -1331,7 +1348,7 @@ export class GridEditsController {
     path: ReadonlyArray<EventTarget>,
     handedTo?: EventTarget,
   ): HeldMove | undefined {
-    if (!hit || !this.movesEvents) return undefined;
+    if (!hit || !this.movesEvents || !this._host.daysStand()) return undefined;
     const element = hit.element;
     if (!(element instanceof Element) || !element.classList.contains('grid-event')) {
       return undefined;

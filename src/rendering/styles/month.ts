@@ -267,9 +267,9 @@ export const monthStyles: CSSResult = css`
   }
 
   /* A day that takes focus, or that a search rings, is brought into view below the pinned
-     names; the card writes their height on the area. */
-  .month-weekdays[data-pinned] ~ .month-week,
-  .month-weekdays[data-pinned] ~ .month-week * {
+     names; the card writes their height on the area, and none while they aren't pinned. */
+  .month-week,
+  .month-week * {
     scroll-margin-top: var(--calendar-card-pinned-head-height, 0px);
   }
 

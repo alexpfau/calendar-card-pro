@@ -15,6 +15,7 @@
 
 import { TemplateResult, html, nothing } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
+import { guard } from 'lit/directives/guard.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
@@ -71,6 +72,45 @@ interface DayParts {
  * body's below it; one element spans both only while there is no band, when row 3 is empty.
  */
 type GridRows = '3' | '4' | '3 / span 2';
+
+/** The column of Grid's first day, after the hour axis. */
+const FIRST_DAY = 2;
+
+/**
+ * Which of the grid's columns for days one is in.
+ *
+ * @param element - A day's date or its hours
+ * @returns The column, from 0, and 0 for none
+ */
+export const columnOf = (element: Element | undefined): number => {
+  const [column] = /\d+/.exec((element as HTMLElement)?.style.gridColumn ?? '') ?? [];
+  return column === undefined ? 0 : Number(column) - FIRST_DAY;
+};
+
+/**
+ * Days drawn on either side of those in view, which slide through the events area (`grid-run.ts`). The
+ * grid has columns for more of them than are drawn, so that one that comes or goes moves none of the
+ * others, and its axis is a column wide enough to stand where the first of those columns is on the track.
+ */
+export interface GridStrip {
+  /** The column the first day drawn stands in, from 0, and how many there are. */
+  readonly from: number;
+  readonly columns: number;
+  /** Which of the days drawn is the first in view at rest, and how many are. */
+  readonly first: number;
+  readonly inView: number;
+  /** How wide a day is, and the hour axis, in pixels. */
+  readonly dayPx: number;
+  readonly axisPx: number;
+  /** How far down the track the columns begin, and where it ends. */
+  readonly startPx: number;
+  readonly endPx: number;
+  /** How many rows the days in view give the all-day band, which those that slide in keep to. */
+  readonly rows: { now: number };
+  /** What a day drawn holds, as text (`GridDays.saysOf`), and what its elements are told by. */
+  readonly says: ReadonlyArray<string>;
+  readonly keys: ReadonlyArray<string>;
+}
 
 /**
  * Split a day's events into the band and the body.
@@ -157,7 +197,7 @@ function renderDaySeparator(
     <div
       class="grid-separator grid-separator-${separator.kind}"
       style=${styleMap({
-        gridColumn: String(columnIndex + 2),
+        gridColumn: String(columnIndex + FIRST_DAY),
         gridRow: rows,
         width: separator.width,
         '--calendar-card-grid-rule-paint': ColorMix.floorColor(separator.color),
@@ -343,6 +383,8 @@ function renderGridEndRule(color: string): TemplateResult {
  *   or its language when no country is set
  * @param todayIndex - Today's position in `days` when today carries a tint of its own, or -1
  * @param rows - The rows each stripe spans
+ * @param from - The column of the first of them
+ * @param cuts - The days a run is not to reach across, at the edges of what is in view
  * @returns One stripe per run of adjacent weekend days
  */
 function renderWeekendStripes(
@@ -350,6 +392,8 @@ function renderWeekendStripes(
   hass: Types.Hass | null | undefined,
   todayIndex: number,
   rows: GridRows,
+  from: number,
+  cuts: ReadonlySet<number>,
 ): TemplateResult[] {
   const runs: Array<{ start: number; span: number }> = [];
 
@@ -367,6 +411,7 @@ function renderWeekendStripes(
     const open = runs[runs.length - 1];
     const joins =
       open !== undefined &&
+      !cuts.has(index) &&
       open.start + open.span === index &&
       FormatUtils.getCalendarDayDiff(new Date(days[index - 1].timestamp), date) === 1;
 
@@ -382,7 +427,7 @@ function renderWeekendStripes(
       <div
         class="grid-weekend"
         aria-hidden="true"
-        style=${styleMap({ gridColumn: `${start + 2} / span ${span}`, gridRow: rows })}
+        style=${styleMap({ gridColumn: `${start + from} / span ${span}`, gridRow: rows })}
       ></div>
     `,
   );
@@ -396,16 +441,16 @@ function renderWeekendStripes(
  * rules, the now line and the blocks. One column wide by definition, so it never reaches
  * into a gutter.
  *
- * @param todayIndex - Today's position among the days on screen
+ * @param column - Today's column
  * @param rows - The rows the stripe spans
  * @returns Today's stripe
  */
-function renderTodayStripe(todayIndex: number, rows: GridRows): TemplateResult {
+function renderTodayStripe(column: number, rows: GridRows): TemplateResult {
   return html`
     <div
       class="grid-today"
       aria-hidden="true"
-      style=${styleMap({ gridColumn: `${todayIndex + 2} / span 1`, gridRow: rows })}
+      style=${styleMap({ gridColumn: `${column} / span 1`, gridRow: rows })}
     ></div>
   `;
 }
@@ -427,6 +472,8 @@ function renderTodayStripe(todayIndex: number, rows: GridRows): TemplateResult {
  * @param weekendTint - Resolved `weekend_background_color`
  * @param todayTint - Resolved `today_background_color`
  * @param rows - The rows the stripes span
+ * @param from - The column of the first of them
+ * @param cuts - As `renderWeekendStripes` takes them
  * @returns The stripes, or `nothing` when neither tint paints
  */
 function renderDayTints(
@@ -435,6 +482,8 @@ function renderDayTints(
   weekendTint: string,
   todayTint: string,
   rows: GridRows,
+  from: number,
+  cuts: ReadonlySet<number>,
 ): TemplateResult[] | typeof nothing {
   const weekend = ColorMix.paintsSomething(weekendTint);
   const today = ColorMix.paintsSomething(todayTint);
@@ -448,8 +497,8 @@ function renderDayTints(
     : -1;
 
   return [
-    ...(weekend ? renderWeekendStripes(days, hass, todayIndex, rows) : []),
-    ...(todayIndex === -1 ? [] : [renderTodayStripe(todayIndex, rows)]),
+    ...(weekend ? renderWeekendStripes(days, hass, todayIndex, rows, from, cuts) : []),
+    ...(todayIndex === -1 ? [] : [renderTodayStripe(todayIndex + from, rows)]),
   ];
 }
 
@@ -498,6 +547,7 @@ function renderDayTints(
  * @param nowLine - Where the now pill goes, or `null` where none is drawn
  * @param showNowLine - Whether the now indicator is on, which lays the pill's widest reading into
  *   the axis's sizer even where none is drawn
+ * @param width - How wide it is, where its column has a width measured from it (`GridStrip.axisPx`)
  * @returns Rendered axis labels, and the now pill's track after them
  */
 function renderAxis(
@@ -506,6 +556,7 @@ function renderAxis(
   hass: Types.Hass | null | undefined,
   nowLine: NowLine | null,
   showNowLine: boolean,
+  width?: string,
 ): TemplateResult {
   const bandLength = band.endMin - band.startMin;
   const use24h = FormatUtils.resolveTimeFormat24h(config, hass);
@@ -526,6 +577,7 @@ function renderAxis(
       style=${styleMap({
         gridColumn: '1',
         gridRow: '4',
+        ...(width !== undefined && { width }),
         ...(nowLine ? { '--calendar-card-grid-now-top': `${nowLine.pct}%` } : {}),
       })}
     >
@@ -687,14 +739,15 @@ function formatAxisLabel(minutes: number, use24h: boolean, withMinutes: boolean)
  * rather than here, because a stacked block repaints the same pattern inside itself.
  *
  * @param columnCount - Day columns to span
+ * @param from - The first of them
  * @returns The ruled backdrop
  */
-function renderRules(columnCount: number): TemplateResult {
+function renderRules(columnCount: number, from: number): TemplateResult {
   return html`
     <div
       class="grid-rules"
       aria-hidden="true"
-      style=${styleMap({ gridColumn: `2 / span ${columnCount}`, gridRow: '4' })}
+      style=${styleMap({ gridColumn: `${from} / span ${columnCount}`, gridRow: '4' })}
     ></div>
   `;
 }
@@ -1963,6 +2016,8 @@ function foldsAt(
  * @param lanes - The lanes its columns are, or undefined for one column a day
  * @param keep - Columns that keep their last row whatever their banners, for to-dos it counts
  * @param folds - Which events may fold, where any can (`foldsAt`)
+ * @param cuts - The days no banner reaches across, in order: the edges of what is in view, where one is
+ *   cut as at a page's, so that it says there what it is and that it goes on
  * @returns The layout
  */
 function layoutBand(
@@ -1972,11 +2027,20 @@ function layoutBand(
   lanes?: ReadonlyArray<LaneRender.LaneHead>,
   keep: ReadonlySet<number> = new Set(),
   folds?: ReturnType<typeof foldsAt>,
+  cuts: ReadonlySet<number> = new Set(),
 ): BandLayout {
-  const runs = Grid.resolveBannerRuns(
-    days.map((day) => sortDayEvents(day).allDay),
-    days.map((day) => Dates.startOfDay(new Date(day.timestamp))),
-  );
+  const runs = [0, ...cuts].flatMap((from, at, starts) => {
+    const part = days.slice(from, starts[at + 1]);
+    const own = Grid.resolveBannerRuns(
+      part.map((day) => sortDayEvents(day).allDay),
+      part.map((day) => Dates.startOfDay(new Date(day.timestamp))),
+    );
+    if (from === 0) return own;
+    return own.map(({ event, placement }) => ({
+      event,
+      placement: { ...placement, columnIndex: placement.columnIndex + from },
+    }));
+  });
   const all = lanes ? runs.flatMap((run) => overLanes(run, lanes, config)) : runs;
   const columns: readonly unknown[] = lanes ?? days;
 
@@ -2070,7 +2134,7 @@ function layoutBand(
  * and the to-dos the day does not draw, counted together, opening the day's panel, as a month's
  * day's "+N more" does.
  *
- * @param column - The day's column, from 0
+ * @param column - The day's column in the band
  * @param row - Its band row, from 1
  * @param date - The day
  * @param count - What it counts
@@ -2113,7 +2177,7 @@ function renderBandMore(
     class="grid-more"
     ?data-ends=${ends}
     type="button"
-    style=${styleMap({ gridColumn: String(column + (lane ? 1 : 2)), gridRow: String(row), ...against })}
+    style=${styleMap({ gridColumn: String(column), gridRow: String(row), ...against })}
     aria-label=${`${ends && !text.includes(drawn) ? `${drawn} ` : ''}${text}${parts}, ${lane ? `${lane.name}, ` : ''}${Leaves.dayName(date, language)}`}
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {
@@ -2260,6 +2324,7 @@ export function gridDrawsRing(
  * @param column - The event's day, from 0
  * @param config - Card configuration, resolved for grid view
  * @param lanes - The lanes each day is divided among, or none
+ * @param strip - Where those days stand, among others they slide through
  * @returns The column, as the button's style writes it
  */
 export function ringedMoreColumn(
@@ -2267,11 +2332,14 @@ export function ringedMoreColumn(
   column: number,
   config: Types.Config,
   lanes: ReadonlyArray<LaneRender.LaneHead>,
+  strip?: GridStrip,
 ): string {
   // On one line with the dates a day has one count, whatever its lanes.
   const across = config._gridLow ? null : bandLanes(gridDays, config, lanes);
   const ringed = gridDays[column].events.find((event) => event._searchRing === true);
-  if (!across || !ringed) return String(column + 2);
+  if (!across || !ringed) {
+    return String(column + FIRST_DAY + (strip ? strip.from + strip.first : 0));
+  }
   const [first] = overLanes({ event: ringed, placement: OWN_DAY }, across, config);
   return String(first.placement.columnIndex + 1);
 }
@@ -2330,6 +2398,7 @@ export function ringedMoreColumn(
  *   (`GridController.bandAt`), or undefined where nothing does
  * @param first - The minutes of the day whose events are drawn now, the others right after, or
  *   undefined for all of them (`GridRoom.drawsFirst`)
+ * @param strip - Where the days stand on their track, on a grid they slide through, or undefined
  * @returns Rendered grid
  */
 export function renderGridGroupedEvents(
@@ -2355,6 +2424,7 @@ export function renderGridGroupedEvents(
   bandAt?: number,
   dayOverLanes = false,
   first?: readonly [number, number],
+  strip?: GridStrip,
 ): TemplateResult {
   if (gridDays.length === 0) {
     return html`<div class="grid-container"></div>`;
@@ -2392,68 +2462,95 @@ export function renderGridGroupedEvents(
   // last row for "+N more", which a banner holds, has the band laid out again keeping it; a kept
   // row only ever adds to the next, so this ends within one round per day.
   const across = low ? undefined : bandLanes(gridDays, config, lanes);
-  const todoInput = (layout: BandLayout): TodoGridInput => ({
-    days: gridDays.map((day) => day.todos),
-    showLabels: config.show_labels !== false,
-    scrolls: Boolean(config.scroll_long_titles),
-    banners: layout.banners.map(({ placement, row }) => ({
-      column: placement.columnIndex,
-      span: placement.span,
-      row,
-    })),
-    maxRows,
-    reserved: layout.reserved,
-    ...(layout.folded && { folded: layout.folded.map(Boolean) }),
-    // One due outside the set hours is counted in the band, wherever the hours are scrolled to.
-    startMin: setHours.startMin,
-    endMin: setHours.endMin,
-    lanes: lanes.map((lane) => lane.key),
-    ...(named?.of && { laneHeads: named.of }),
-    ...(across && { bandInLanes: true, laneNames: across.map(({ name }) => name) }),
-    scaled: TextScale.scalerFor(config),
-    place: (column, minute, lane) => {
-      const day = gridDays[column];
-      const key = lane >= 0 ? lanes[lane]?.key : undefined;
-      const touched =
-        day !== undefined &&
-        sortDayEvents(day).timed.some(
-          (event) =>
-            event.endMin === minute &&
-            event.endMin > event.startMin &&
-            Grid.intersectsBand(event.startMin, event.endMin, band) &&
-            (key === undefined || Lanes.eventLaneKey(event, config) === key),
-        );
-      return placeAtMinute(minute, band, slotMinutes, lane, lanes.length, touched);
-    },
-  });
   const leaves = todoLeavesOf(gridDays);
-  const keep = new Set<number>(low ? gridDays.keys() : []);
   const folds = foldsAt(config, bandAt);
-  let layout = layoutBand(gridDays, config, maxRows, across, keep, folds);
-  let todos = leaves?.grid(todoInput(layout));
-  for (let round = 0; leaves && todos && round < layout.hidden.length; round++) {
-    const asks = todos.reserve.filter((column) => !layout.reserved[column]);
-    if (asks.length === 0) break;
-    for (const column of asks) keep.add(column);
-    layout = layoutBand(gridDays, config, maxRows, across, keep, folds);
-    todos = leaves.grid(todoInput(layout));
-  }
-  const banners = layout.banners;
-  // Each column's "+N more", a day's or a lane's: the banners it has no row for and the to-dos it does not draw, on its
-  // last row where it keeps one, else on the row its to-dos found for it, or its folded events left.
-  const last = Math.max(1, Math.floor(maxRows));
-  const mores = layout.hidden.flatMap((hidden, column) => {
-    const day = across ? gridDays[0] : gridDays[column];
-    const own = todos?.more[column];
-    const count = hidden + (own?.todos ?? 0);
-    const row = layout.reserved[column]
-      ? last
-      : (own?.row ?? (layout.folded?.[column] || undefined));
-    return count > 0 && row !== undefined
-      ? [{ day, column, row, count, todos: own?.todos ?? 0 }]
-      : [];
-  });
-  const moreRows = mores.reduce((max, more) => Math.max(max, more.row), 0);
+  const slot = strip?.from ?? 0;
+  const firstDay = FIRST_DAY + slot;
+  const layBand = (days: Types.EventsByDay[], most: number, cuts?: ReadonlySet<number>) => {
+    // To-dos are told of the grid's columns, of which those before the first day drawn hold none.
+    const none = <T>(value: T): T[] => Array.from({ length: slot }, () => value);
+    const todoInput = (layout: BandLayout): TodoGridInput => ({
+      days: [...none(undefined), ...days.map((day) => day.todos)],
+      showLabels: config.show_labels !== false,
+      scrolls: Boolean(config.scroll_long_titles),
+      banners: layout.banners.map(({ placement, row }) => ({
+        column: placement.columnIndex + slot,
+        span: placement.span,
+        row,
+      })),
+      maxRows: most,
+      reserved: [...none(false), ...layout.reserved],
+      ...(layout.folded && { folded: [...none(false), ...layout.folded.map(Boolean)] }),
+      // One due outside the set hours is counted in the band, wherever the hours are scrolled to.
+      startMin: setHours.startMin,
+      endMin: setHours.endMin,
+      lanes: lanes.map((lane) => lane.key),
+      ...(named?.of && { laneHeads: named.of }),
+      ...(across && { bandInLanes: true, laneNames: across.map(({ name }) => name) }),
+      scaled: TextScale.scalerFor(config),
+      place: (column, minute, lane) => {
+        const day = days[column - slot];
+        const key = lane >= 0 ? lanes[lane]?.key : undefined;
+        const touched =
+          day !== undefined &&
+          sortDayEvents(day).timed.some(
+            (event) =>
+              event.endMin === minute &&
+              event.endMin > event.startMin &&
+              Grid.intersectsBand(event.startMin, event.endMin, band) &&
+              (key === undefined || Lanes.eventLaneKey(event, config) === key),
+          );
+        return placeAtMinute(minute, band, slotMinutes, lane, lanes.length, touched);
+      },
+    });
+    const keep = new Set<number>(low ? days.keys() : []);
+    let layout = layoutBand(days, config, most, across, keep, folds, cuts);
+    let todos = leaves?.grid(todoInput(layout));
+    for (let round = 0; leaves && todos && round < layout.hidden.length; round++) {
+      const asks = todos.reserve.filter((column) => !layout.reserved[column - slot]);
+      if (asks.length === 0) break;
+      for (const column of asks) keep.add(column - slot);
+      layout = layoutBand(days, config, most, across, keep, folds, cuts);
+      todos = leaves.grid(todoInput(layout));
+    }
+    // Each column's "+N more", a day's or a lane's: the banners it has no row for and the to-dos it does not draw, on its
+    // last row where it keeps one, else on the row its to-dos found for it, or its folded events left.
+    const last = Math.max(1, Math.floor(most));
+    const mores = layout.hidden.flatMap((hidden, column) => {
+      const day = across ? days[0] : days[column];
+      const own = todos?.more[column + slot];
+      const count = hidden + (own?.todos ?? 0);
+      const row = layout.reserved[column]
+        ? last
+        : (own?.row ?? (layout.folded?.[column] || undefined));
+      return count > 0 && row !== undefined
+        ? [{ day, column, row, count, todos: own?.todos ?? 0 }]
+        : [];
+    });
+    const { banners } = layout;
+    // The card draws a new all-day event it is adding into the band after this render, in the
+    // same update and so before anything is laid out (`renderNewBanner`). On days with no all-day
+    // event of their own the band opens one row for it, sized by that banner as every row here is
+    // by its banners. A height written for the row instead would restate the banner's padding and
+    // line height, a second copy of both for the band to drift from.
+    const rows = Math.max(
+      ...banners.map(({ row }) => row),
+      low ? 0 : (todos?.bandRows ?? 0),
+      low ? 0 : Math.max(0, ...mores.map(({ row }) => row)),
+      bandOpenForNew ? 1 : 0,
+    );
+    return { banners, todos, mores, rows };
+  };
+  // The band is as high as the days in view need it, whatever comes in beside them: those that slide in
+  // keep to its rows until they rest there, or every hour would move with each of them.
+  const seen = strip && gridDays.slice(Math.max(0, strip.first), strip.first + strip.inView);
+  if (seen?.length === strip?.inView && seen) strip!.rows.now = layBand(seen, maxRows).rows;
+  const cuts = strip && new Set([strip.first, strip.first + strip.inView].filter((at) => at > 0));
+  const laid = layBand(gridDays, strip ? strip.rows.now : maxRows, cuts);
+  const { todos } = laid;
+  const bandRows = strip ? strip.rows.now : laid.rows;
+  // A band that isn't there has no row for what the days beside those in view would have in it.
+  const [banners, mores] = bandRows > 0 || low ? [laid.banners, laid.mores] : [[], []];
   // The all-day band below takes `grid-template-columns: subgrid` rather than repeating the
   // parent's own template. The two have to agree on where every day column starts, and
   // neither can be the authority: repeating `${axisWidth} repeat(N, 1fr)` inside the band
@@ -2470,18 +2567,6 @@ export function renderGridGroupedEvents(
   // engine that does not know `subgrid` drops the declaration, leaving a grid with no column
   // template at all, and each banner's `grid-column` then invents an implicit track. Keep
   // one source for the columns in anything that replaces it.
-  const bannerRows = banners.reduce((max, banner) => Math.max(max, banner.row), 0);
-  // The card draws a new all-day event it is adding into the band after this render, in the
-  // same update and so before anything is laid out (`renderNewBanner`). On days with no all-day
-  // event of their own the band opens one row for it, sized by that banner as every row here is
-  // by its banners. A height written for the row instead would restate the banner's padding and
-  // line height, a second copy of both for the band to drift from.
-  const bandRows = Math.max(
-    bannerRows,
-    low ? 0 : (todos?.bandRows ?? 0),
-    low ? 0 : moreRows,
-    bandOpenForNew ? 1 : 0,
-  );
   const banded = bandRows > 0;
   // What runs the length of a day column, the tints and the day rules, is drawn in two pieces
   // while there is a band: the band's in the band's box and the body's below it. With no band
@@ -2491,10 +2576,10 @@ export function renderGridGroupedEvents(
     .map((boundary, index) => ({ separator: resolveSeparator(boundary, config), index }))
     .filter(
       (entry): entry is { separator: DaySeparator; index: number } =>
-        entry.separator !== null && entry.index > 0,
+        entry.separator !== null && entry.index > 0 && entry.index !== strip?.first,
     );
   const separators = (rows: GridRows) =>
-    ruled.map(({ separator, index }) => renderDaySeparator(separator, index, gutter, rows));
+    ruled.map(({ separator, index }) => renderDaySeparator(separator, index + slot, gutter, rows));
 
   // The two horizontal rules framing the all-day band, each on its own option now.
   //
@@ -2599,17 +2684,20 @@ export function renderGridGroupedEvents(
   // minute does (`renderDayBody`).
   const nowMinute = new Date(now);
   Zone.setSeconds(nowMinute, 0, 0);
-  const holdsToday = gridDays.some((day) => Leaves.classifyDay(day.timestamp).isToday);
+  const inSight = strip ? (seen ?? []) : gridDays;
+  const holdsToday = inSight.some((day) => Leaves.classifyDay(day.timestamp).isToday);
   const nowPct = showNowLine && holdsToday ? Grid.computeNowLinePct(nowMinute, band) : null;
   const nowLine: NowLine | null = nowPct === null ? null : { at: nowMinute, pct: nowPct };
-  const axis = showAxisLabels ? renderAxis(band, config, hass, nowLine, showNowLine) : nothing;
+  const axis = showAxisLabels
+    ? renderAxis(band, config, hass, nowLine, showNowLine, strip && axisWidth)
+    : nothing;
   // The pill ends at the first day's leading rule, where today's line then starts, so a first
   // day that is today needs no dot to say where its line begins.
   const pillShown = showAxisLabels && nowLine !== null && ViewConfig.axisHoldsNowPill(config);
 
   // What the band holds, its counts keyed by their column, so a "+N more" that goes to another day
   // or lane is a new button, and a Day Panel it opened goes with the old one.
-  const firstColumn = across ? 1 : 2;
+  const firstColumn = across ? 1 : firstDay;
   const drawBanner = ({ event, placement }: Grid.BannerRun, row: number) => {
     const { columnIndex, span } = placement;
     // A bar of one lane leaves out what the lane's name shows; one of several says whose it is.
@@ -2626,18 +2714,20 @@ export function renderGridGroupedEvents(
       hass,
       eventsTappable,
       dayLabelIds[across ? 0 : columnIndex],
-      across && {
-        firstColumn,
-        ...(span === across.length && { className: 'grid-band-whole' }),
-        header,
-      },
+      across
+        ? {
+            firstColumn,
+            ...(span === across.length && { className: 'grid-band-whole' }),
+            header,
+          }
+        : strip && { firstColumn },
     );
   };
   // Under its day's banners on a row of its own, so none is cut short for it, or beside its date
   // where there is no band.
   const counts = mores.map(({ day, column, row, count, todos: own }) =>
     renderBandMore(
-      column,
+      column + firstColumn,
       row,
       new Date(day.timestamp),
       count,
@@ -2658,18 +2748,82 @@ export function renderGridGroupedEvents(
     ({ day, column }) =>
       `more ${across ? across[column].key : FormatUtils.getLocalDateKey(new Date(day.timestamp))}`,
   );
-  const bandKeys = low ? [] : [...banners.map((_banner, index) => String(index)), ...countKeys];
+  // Among days that slide a banner is told by its event, as others come before it with every day.
+  const told = new Map<string, number>();
+  const bannerKey = ({ event, placement }: Grid.BannerRun, index: number): string => {
+    if (!strip) return String(index);
+    const day = FormatUtils.getLocalDateKey(new Date(gridDays[placement.columnIndex].timestamp));
+    const key = `${day} ${event._entityId} ${event._source?.uid ?? event.uid ?? event.summary}`;
+    told.set(key, (told.get(key) ?? 0) + 1);
+    return `${key} ${told.get(key)}`;
+  };
+  const bandKeys = low ? [] : [...banners.map(bannerKey), ...countKeys];
   const bandItems = repeat(
     bandParts,
     (_part, index) => bandKeys[index] ?? 'todos',
     (part) => part,
   );
 
+  const drawBody = (day: Types.EventsByDay, index: number) =>
+    renderDayBody(
+      day,
+      band,
+      config,
+      language,
+      index + slot,
+      maxLanes,
+      cascadeThresholdMin,
+      overflowStripPct,
+      showNowLine,
+      now,
+      weatherForecasts,
+      hass,
+      eventsTappable,
+      dayLabelIds[index],
+      lanes,
+      !strip && index === gridDays.length - 1,
+      index === (strip?.first ?? 0) && pillShown,
+      openDay,
+      named?.of,
+      first,
+    );
+  // What a day's hours are drawn from. Days come and go beside it at every rest, and drawing each anew
+  // for that would take a slow tablet longer than it has between two swipes.
+  const { scale } = typeof overflowStripPct === 'number' ? { scale: null } : overflowStripPct;
+  const bodySays = (day: Types.EventsByDay, index: number): unknown[] => [
+    strip!.says[index],
+    index + slot,
+    config,
+    language,
+    typeof cascadeThresholdMin === 'number' ? cascadeThresholdMin : [...cascadeThresholdMin].join(),
+    scale && JSON.stringify(scale),
+    nowMinute.getTime(),
+    Leaves.classifyDay(day.timestamp).isToday,
+    weatherForecasts,
+    hass,
+    eventsTappable,
+    dayLabelIds[index],
+    index === strip!.first && pillShown,
+    first?.join(),
+  ];
+
+  const dayBody = (day: Types.EventsByDay, index: number) =>
+    strip ? guard(bodySays(day, index), () => drawBody(day, index)) : drawBody(day, index);
+  // A day that slides keeps its elements, and the focus in them, whatever comes before it.
+  const dayKeyOf = (_day: unknown, index: number): string =>
+    index < gridDays.length ? (strip?.keys[index] ?? String(index)) : 'todos';
+
   return html`
     <div
-      class=${`grid-container${scrolls && showAxisLabels ? ' axis-pinned' : ''}${acrossLanes ? ' lanes-across' : ''}${takesHours ? ' takes-hours' : ''}${low ? ' grid-low' : ''}${scrollsDay ? ' whole-day' : ''}`}
+      class=${`grid-container${(scrolls || strip) && showAxisLabels ? ' axis-pinned' : ''}${acrossLanes ? ' lanes-across' : ''}${takesHours ? ' takes-hours' : ''}${low ? ' grid-low' : ''}${scrollsDay ? ' whole-day' : ''}${strip ? ' slides' : ''}`}
       style=${styleMap({
-        gridTemplateColumns: `${axisWidth} repeat(${gridDays.length}, minmax(${dayFloor}, 1fr))`,
+        gridTemplateColumns: strip
+          ? `${strip.axisPx}px repeat(${strip.columns}, ${strip.dayPx}px)`
+          : `${axisWidth} repeat(${gridDays.length}, minmax(${dayFloor}, 1fr))`,
+        ...(strip && {
+          width: 'max-content',
+          'margin-inline-start': `calc(${strip.startPx}px - var(--calendar-card-grid-inset))`,
+        }),
         columnGap: gutter,
         '--calendar-card-grid-gap': gutter,
         ...(showNowLine
@@ -2725,63 +2879,67 @@ export function renderGridGroupedEvents(
           : {}),
       })}
     >
-      ${renderDayTints(gridDays, hass, weekendTint, todayTint, bodyRows)}
+      ${renderDayTints(gridDays, hass, weekendTint, todayTint, bodyRows, firstDay, cuts ?? new Set())}
       <div class="grid-head">
-        ${dayNote?.headed || low || laneDay ? nothing : renderWeekNumbers(gridDays, config)}
-        ${withTodoPart(
-          gridDays.map((day, index) => {
-            const end = low ? mores.findIndex(({ column }) => column === index) : -1;
-            const note =
-              end < 0
-                ? dayNote?.note
-                : repeat(
-                    [counts[end]],
-                    () => countKeys[end],
-                    (count) => count,
+        ${dayNote?.headed || low || laneDay ? nothing : renderWeekNumbers(gridDays, config, strip)}
+        ${repeat(
+          withTodoPart(
+            gridDays.map((day, index) => {
+              const end = low ? mores.findIndex(({ column }) => column === index) : -1;
+              const note =
+                end < 0
+                  ? dayNote?.note
+                  : repeat(
+                      [counts[end]],
+                      () => countKeys[end],
+                      (count) => count,
+                    );
+              const header = dayNote?.headed
+                ? renderUndated(
+                    day,
+                    dayNote.add ? [dayNote.add, note ?? nothing] : (note ?? nothing),
+                    dayLabelIds[index],
+                    language,
+                  )
+                : renderDayHeader(
+                    day,
+                    config,
+                    language,
+                    index + slot,
+                    low || laneDay ? undefined : weatherForecasts,
+                    hass,
+                    dayLabelIds[index],
+                    dayAdd,
+                    note,
                   );
-            const header = dayNote?.headed
-              ? renderUndated(
-                  day,
-                  dayNote.add ? [dayNote.add, note ?? nothing] : (note ?? nothing),
-                  dayLabelIds[index],
-                  language,
-                )
-              : renderDayHeader(
-                  day,
-                  config,
-                  language,
-                  index,
-                  low || laneDay ? undefined : weatherForecasts,
-                  hass,
-                  dayLabelIds[index],
-                  dayAdd,
-                  note,
-                );
-            return named
-              ? renderNamedDay(header, day, index, lanes, (lane, at) =>
-                  // One day alone says which lanes it leaves free, unless it says it is empty itself.
-                  named.head(
-                    at,
-                    gridDays.length === 1 &&
-                      (dayNote?.note ?? nothing) === nothing &&
-                      !laneHolds(day, lane, lanes, config),
-                    todos?.laneMarks?.[at],
-                  ),
-                )
-              : header;
-          }),
-          low ? undefined : todos?.head,
+              return named
+                ? renderNamedDay(header, day, index + slot, lanes, (lane, at) =>
+                    // One day alone says which lanes it leaves free, unless it says it is empty itself.
+                    named.head(
+                      at,
+                      gridDays.length === 1 &&
+                        (dayNote?.note ?? nothing) === nothing &&
+                        !laneHolds(day, lane, lanes, config),
+                      todos?.laneMarks?.[at],
+                    ),
+                  )
+                : header;
+            }),
+            low ? undefined : todos?.head,
+          ),
+          dayKeyOf,
+          (part) => part,
         )}
       </div>
       <div class="grid-allday-row">
-        ${banded ? renderDayTints(gridDays, hass, weekendTint, todayTint, '3') : nothing}
+        ${banded ? renderDayTints(gridDays, hass, weekendTint, todayTint, '3', firstDay, cuts ?? new Set()) : nothing}
         ${
           banded
             ? html`
                 <div
                   class="grid-allday-band"
                   style=${styleMap({
-                    gridColumn: `1 / span ${gridDays.length + 1}`,
+                    gridColumn: strip ? '1 / -1' : `1 / span ${gridDays.length + 1}`,
                     gridRow: '3',
                     gridTemplateColumns: 'subgrid',
                     gridTemplateRows: across ? 'auto' : `repeat(${bandRows}, auto)`,
@@ -2811,7 +2969,7 @@ export function renderGridGroupedEvents(
         }
         ${banded ? separators('3') : nothing} ${bandBoundaries}
       </div>
-      ${axis} ${renderRules(gridDays.length)}
+      ${axis} ${renderRules(gridDays.length, firstDay)}
       ${Grid.bandEndHasRule(band, slotMinutes) ? renderGridEndRule(hourLineColor) : nothing}
       ${
         nowLine
@@ -2822,33 +2980,26 @@ export function renderGridGroupedEvents(
             ></div>`
           : nothing
       }
-      ${gridDays.map((day, index) =>
-        renderDayBody(
-          day,
-          band,
-          config,
-          language,
-          index,
-          maxLanes,
-          cascadeThresholdMin,
-          overflowStripPct,
-          showNowLine,
-          now,
-          weatherForecasts,
-          hass,
-          eventsTappable,
-          dayLabelIds[index],
-          lanes,
-          index === gridDays.length - 1,
-          index === 0 && pillShown,
-          openDay,
-          named?.of,
-          first,
-        ),
+      ${repeat(gridDays, dayKeyOf, dayBody)}
+      ${withTodoPart(
+        strip ? [...separators(bodyRows), renderReach(strip)] : separators(bodyRows),
+        todos?.plane,
       )}
-      ${withTodoPart(separators(bodyRows), todos?.plane)}
     </div>
   `;
+}
+
+/**
+ * Says how far the days' track goes, by the one element that stands at its end.
+ *
+ * @param strip - The days on it
+ * @returns The element
+ */
+function renderReach({ startPx, endPx }: GridStrip): TemplateResult {
+  return html`<div
+    class="grid-reach"
+    style=${styleMap({ 'inset-inline-start': `${endPx - startPx}px` })}
+  ></div>`;
 }
 
 /**
@@ -2872,17 +3023,20 @@ function withTodoPart(parts: unknown[], todo: unknown): unknown[] {
  *
  * @param days - Days on screen
  * @param config - Card configuration
+ * @param strip - As `renderGridGroupedEvents` takes it: the first day in view has its week's number
  * @returns One cell per day, or one `nothing` per day when no row is warranted
  */
 function renderWeekNumbers(
   days: Types.EventsByDay[],
   config: Types.Config,
+  strip?: GridStrip,
 ): Array<TemplateResult | typeof nothing> {
+  const first = strip?.first ?? 0;
   const visible = days.map((day, index) => {
     const prevDay = index > 0 ? days[index - 1] : undefined;
-    const isNewWeek = !prevDay || day.weekNumber !== prevDay.weekNumber;
+    const isNewWeek = index === first || !prevDay || day.weekNumber !== prevDay.weekNumber;
 
-    return isNewWeek && !(index === 0 && !config.show_current_week_number);
+    return isNewWeek && !(index === first && !config.show_current_week_number);
   });
 
   if (config.show_week_numbers === null || !visible.some(Boolean)) {
@@ -2890,7 +3044,11 @@ function renderWeekNumbers(
   }
 
   return days.map((day, index) =>
-    Leaves.renderDayWeekNumber(day.weekNumber, visible[index], index + 2),
+    Leaves.renderDayWeekNumber(
+      day.weekNumber,
+      visible[index],
+      index + FIRST_DAY + (strip?.from ?? 0),
+    ),
   );
 }
 
@@ -2977,7 +3135,7 @@ function renderDayHeader(
         'past-day': isPast,
         weekend: FormatUtils.isWeekendDate(dayDate, hass),
       })}
-      style=${styleMap({ gridColumn: String(columnIndex + 2), gridRow: '2' })}
+      style=${styleMap({ gridColumn: String(columnIndex + FIRST_DAY), gridRow: '2' })}
       .calendarCardDaySlot=${Activation.daySlot(day.timestamp)}
     >
       ${Leaves.renderSharedDayHeader(
@@ -3016,7 +3174,7 @@ function renderNamedDay(
 ): TemplateResult {
   return html`<div
     class="grid-day-named"
-    style=${styleMap({ gridColumn: String(columnIndex + 2), gridRow: '2' })}
+    style=${styleMap({ gridColumn: String(columnIndex + FIRST_DAY), gridRow: '2' })}
   >
     ${header}
     <div
@@ -3457,7 +3615,7 @@ function renderDayBody(
         'past-day': isPast,
         weekend: FormatUtils.isWeekendDate(dayDate, hass),
       })}
-      style=${styleMap({ gridColumn: String(columnIndex + 2), gridRow: '4' })}
+      style=${styleMap({ gridColumn: String(columnIndex + FIRST_DAY), gridRow: '4' })}
       .calendarCardDaySlot=${Activation.timeSlot(
         day.timestamp,
         band.startMin,

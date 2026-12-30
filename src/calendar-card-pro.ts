@@ -91,6 +91,7 @@ import {
 import { OverlapFocus, focusDate } from './rendering/grid-overlaps';
 import { GridPast } from './rendering/grid-past';
 import { GridRoom } from './rendering/grid-room';
+import { GridRun, type GridRunDraw, type GridRunHost } from './rendering/grid-run';
 import {
   hasIdentityStyles,
   mayDrawAvatar,
@@ -106,7 +107,7 @@ import { isCssWideKeyword } from './rendering/leaves';
 import * as Legend from './rendering/legend';
 import { renderListColumns } from './rendering/list-columns';
 import { ListColumnsController, type ListColumnsHost } from './rendering/list-columns-controller';
-import type { LoadedDays } from './rendering/list-days';
+import type { LoadedDays } from './rendering/loaded-days';
 import * as Menu from './rendering/menu';
 import { type LeftToLists, ModesController, type ModesHost } from './rendering/modes-controller';
 import * as MonthRender from './rendering/month';
@@ -2410,7 +2411,8 @@ class CalendarCardPro extends LitElement {
     ReadingPlaceHost &
     DaysRunHost &
     PageStepsHost &
-    YearControllerHost {
+    YearControllerHost &
+    GridRunHost {
     return {
       activeHiddenCalendars: () => this._calendarFilter.activeHiddenCalendars,
       activePointerId: () => this._activePointerId,
@@ -2507,6 +2509,8 @@ class CalendarCardPro extends LitElement {
         this._lanes.settleNotes();
       },
       hoursHandled: () => this._gridRoom.handled(),
+      keepDays: () => this._gridRun.keep(),
+      daysStand: () => this._gridRun.stands,
       fitting: (blocks) => this._gridPast.whole(blocks),
       fitted: () => this._gridPast.again(),
       headPinned: () => this._reading.settle(),
@@ -2610,6 +2614,11 @@ class CalendarCardPro extends LitElement {
         this.layout === 'panel',
       yearOptions: () => this._modes.yearOptions,
       columnsDay: () => this._endless?.scrolledDay() ?? null,
+      gridSlides: () => this._gridRun.slides,
+      gridDaysConfig: () => this._gridDaysConfig(),
+      gridIsTight: () => this._scroll.daysScroll || this._gridRoom.low,
+      pressHeld: () => this._edits.pressHeld,
+      turnsByWeek: () => this._pages.turnsByWeek,
       columnsReadWindows: () => this._listColumns?.readsWholeWindows === true,
       columnsToDay: (day) => this._endless?.toDay(day),
       columnsPart: (pressed) => this._listColumns?.partGoingOn(pressed) ?? null,
@@ -2618,6 +2627,7 @@ class CalendarCardPro extends LitElement {
       columnsToStart: () => {
         this._steps.forget();
         this._endless?.toStart();
+        this._gridRun.toStart();
       },
       slidePage: (turn) => this._pages.slidePage(turn),
       slideIn: (way) => this._pages.slideIn(way),
@@ -2640,6 +2650,8 @@ class CalendarCardPro extends LitElement {
         this._movingDays = false;
       },
       columnsInView: () => this._endless?.daysInView ?? null,
+      slidDays: () => this._gridRun.daysInView,
+      gridToPage: () => this._gridRun.toPage(),
       columnsGather: (page) => this._endless?.gathersPage(page) === true,
       turnHome: () => this._pages.turnHome(),
       loadedPage: () => this._loadedPage(),
@@ -2748,6 +2760,7 @@ class CalendarCardPro extends LitElement {
       listColumnsScroll: () => this._listColumns?.scrolls === true,
       turnColumns: (direction, slides) =>
         this._endless?.turnColumns(direction, slides) === true ||
+        this._gridRun.turn(direction) ||
         this._steps.turn(direction, slides),
       turnWholePage: (direction) => this._pages.turnWholePage(direction),
       laneCalendars: (lane) => this._lanes.laneCalendars(lane),
@@ -3185,6 +3198,8 @@ class CalendarCardPro extends LitElement {
     passesOn: (part) => this._reading.passesOn(part),
     renderRoot: () => this.renderRoot,
   });
+  /** Grid's days as they slide. */
+  private readonly _gridRun = new GridRun(this._viewHost);
   /** A day opened over the view on screen. */
   private readonly _day = new OpenedDayController(
     this._viewHost,
@@ -6470,6 +6485,7 @@ class CalendarCardPro extends LitElement {
     this._scroll.stopHeadPinObserver();
     this._listColumns?.release();
     this._daysRun?.release();
+    this._gridRun.rest();
     this._steps.forget();
     this._dayCards.release();
     this._gridRoom.release();
@@ -7555,7 +7571,10 @@ class CalendarCardPro extends LitElement {
     eligibility = this._panelEligibility(this._panelConfig),
   ): Types.CalendarEventData[] {
     return MonthDay.monthDayEvents(
-      this._month.eventsOn(day) ?? this._endless?.eventsOn(day) ?? this._drawnEvents,
+      this._month.eventsOn(day) ??
+        this._endless?.eventsOn(day) ??
+        this._gridRun.eventsOn(day) ??
+        this._drawnEvents,
       eligibility,
       day,
       this.effectiveLanguage,
@@ -8551,6 +8570,7 @@ class CalendarCardPro extends LitElement {
     this._syncNowBoundaryTimer();
     this._syncClockTimer();
     this._syncVisibilityWatch();
+    this._gridRun.sync();
     this._scroll.syncDaysScrollStart();
     this._syncTextZoom();
     // A draw asked for before the card left the page is still finished after, and holds nothing anew.
@@ -8567,12 +8587,14 @@ class CalendarCardPro extends LitElement {
     // the cascade through the width observer.
     // What Grid draws of the to-dos moved: asked every update, so a move is told once.
     const todosMoved = this._todoDays && this._todos?.gridMoved?.(this._todoHost) === true;
-    const gridChanged = this._grid.gridDisclosureChanged(changedProps) || todosMoved;
+    const onlyAdds =
+      this._gridRun.onlyAdds && !changedProps.has('hass') && !changedProps.has('config');
+    const gridChanged = !onlyAdds && (this._grid.gridDisclosureChanged(changedProps) || todosMoved);
     // Read before the passes below run: each can request another update from in here, and
     // that request belongs to the next update, not to this one.
     this._bareUpdateRequestsSeen = this._bareUpdateRequests;
     if (calendarShown && this.effectiveView === 'grid') this._sizeHours();
-    if (this._gridRoom.addsRest) this._grid.syncGridDisclosureSafety(true, true);
+    if (this._gridRoom.addsRest || onlyAdds) this._grid.syncGridDisclosureSafety(true, true);
     else this._grid.syncGridDisclosureSafety(gridChanged);
     this._scroll.syncHeadPin();
     if (this._yearDrawn) this._year.yearDrawn();
@@ -8590,6 +8612,7 @@ class CalendarCardPro extends LitElement {
     if (calendarShown && this.effectiveView === 'grid') {
       this._gridPast.measure();
       this._gridRoom.drawRest();
+      if (!this._gridRoom.isBegun) this._gridRun.fill();
       this._lanes.settleNotes();
     } else this._gridPast.release();
     // What the list's lanes were drawn as, which the next fit holds against. Not before the card
@@ -9624,6 +9647,7 @@ class CalendarCardPro extends LitElement {
     this._month.monthsChanged('live');
     this._listColumns?.columnsChanged('live');
     this._daysRun?.columnsChanged('live');
+    this._gridRun.daysChanged('live');
     if (entityId !== '*' && !this._liveCalendars.has(entityId)) return;
     if (this._liveSyncTimer !== null) return;
     this._liveSyncTimer = window.setTimeout(() => {
@@ -10805,7 +10829,7 @@ class CalendarCardPro extends LitElement {
     if (this.effectiveView !== 'grid' || Activation.dayAddOn(ev.target) === undefined) return false;
     const dates = [
       ...this.renderRoot.querySelectorAll<HTMLElement>('.grid-head [role="button"]'),
-    ].filter((each) => Activation.dayAddOn(each) !== undefined);
+    ].filter((each) => Activation.dayAddOn(each) !== undefined && !each.closest('[aria-hidden]'));
     if (dates.length < 2) return false;
     ev.preventDefault();
     ev.stopPropagation();
@@ -12151,6 +12175,7 @@ class CalendarCardPro extends LitElement {
     this._month.monthsChanged('reload', afterWrite);
     this._listColumns?.columnsChanged('reload', afterWrite);
     this._daysRun?.columnsChanged('reload', afterWrite);
+    this._gridRun.daysChanged('reload', afterWrite);
     return this.updateEvents('reload', afterWrite);
   }
 
@@ -12973,6 +12998,7 @@ class CalendarCardPro extends LitElement {
    * Render method with consistent, stable DOM structure for card-mod
    */
   render() {
+    this._gridRun.beforeDraw();
     // A card that starts elsewhere where it is narrow shows no layout before its width has settled.
     const waits = this._futureConfig ? 'futureConfig' : this._modes.startOpen && 'loading';
     if (waits) {
@@ -13034,6 +13060,7 @@ class CalendarCardPro extends LitElement {
     this._daysHidden = false;
     const toolbarNow = () => (headerToolbar ??= this._headerToolbar());
 
+    let slid: GridRunDraw | null = null;
     const renderDays = (days: Types.EventsByDay[]): TemplateResult => {
       if (this.effectiveView === 'grid') {
         if (days.length === 1) this._weekDrawn = this._weekDay();
@@ -13041,10 +13068,12 @@ class CalendarCardPro extends LitElement {
           this._lanes.laneHeadings(this._lanes.lanesDrawn),
           true,
         );
+        const drawn = slid?.days ?? days;
+        const inTurn = slid ? this._gridRun.first(drawn) : drawn;
         const dayOverLanes = this._dayOverLanes(lanes);
         return Render.renderGridGroupedEvents(
-          days,
-          this.effectiveConfig,
+          drawn,
+          slid?.config ?? this.effectiveConfig,
           this.effectiveLanguage,
           this.weatherForecasts,
           this.safeHass,
@@ -13068,9 +13097,10 @@ class CalendarCardPro extends LitElement {
           this._grid.decideBand(() => this._shownEvents),
           dayOverLanes,
           this._gridRoom.drawsFirst(
-            days.map(({ timestamp }) => timestamp).join(),
-            days.flatMap(GridRender.timedOn),
+            inTurn.map(({ timestamp }) => timestamp).join(),
+            inTurn.flatMap(GridRender.timedOn),
           ),
+          slid?.strip,
         );
       }
 
@@ -13181,6 +13211,11 @@ class CalendarCardPro extends LitElement {
       this._searchRingBehindMore = null;
       this._searchRingPending = false;
       const days = ringed.days;
+      slid = this._gridRun.draw(
+        composed,
+        (config) => this._gridRoom.limited(config),
+        (drawn) => Search.ringIn(drawn, ringTarget).days,
+      );
       // The band's events, as `sortDayEvents` takes them: all-day ones and timed ones drawn as a banner.
       const gridColumn =
         ringed.found && this.effectiveView === 'grid'
@@ -13199,6 +13234,7 @@ class CalendarCardPro extends LitElement {
                 gridColumn,
                 this.effectiveConfig,
                 this._lanes.laneHeadings(this._lanes.lanesDrawn),
+                slid?.strip,
               ),
               day: new Date(days[gridColumn].timestamp),
             };
@@ -13314,13 +13350,15 @@ class CalendarCardPro extends LitElement {
         ? undefined
         : daysRun
           ? 'summary'
-          : this._listColumns?.runs
-            ? 'run'
-            : this._listColumns?.scrolls
-              ? 'scroll'
-              : this._listColumns?.beside
-                ? 'beside'
-                : undefined,
+          : this._gridRun.slides
+            ? 'slide'
+            : this._listColumns?.runs
+              ? 'run'
+              : this._listColumns?.scrolls
+                ? 'scroll'
+                : this._listColumns?.beside
+                  ? 'beside'
+                  : undefined,
       nowNext &&
         renderNowNext(nowNext, {
           config: this.config,
@@ -13486,6 +13524,25 @@ class CalendarCardPro extends LitElement {
     this._listConfigOnce = { of: this.config, written: this._rawConfig, config };
     return config;
   }
+
+  /** The same for Grid, whose page never changes how its days are drawn. */
+  private _gridDaysConfig(): Types.Config {
+    const was = this._gridConfigOnce;
+    const phone = isPhone();
+    if (was?.of === this.config && was.written === this._rawConfig && was.phone === phone) {
+      return was.config;
+    }
+    const config = ViewConfig.wholeDay(this._pages.drawnConfig(null, 'grid'), phone);
+    this._gridConfigOnce = { of: this.config, written: this._rawConfig, phone, config };
+    return config;
+  }
+
+  private _gridConfigOnce: {
+    readonly of: Types.Config;
+    readonly written: unknown;
+    readonly phone: boolean;
+    readonly config: Types.Config;
+  } | null = null;
 
   private _listConfigOnce: {
     readonly of: Types.Config;
@@ -16809,6 +16866,8 @@ class CalendarCardPro extends LitElement {
     )) {
       if (placed?.contains(element)) continue;
       if (element.scrollTop !== 0) element.scrollTop = 0;
+      // Days that slide go back to their first by themselves.
+      if (this._gridRun.slides && element.matches('.content-container')) continue;
       if (element.scrollLeft !== 0) element.scrollLeft = 0;
     }
     this._viewHost.gridPinned();

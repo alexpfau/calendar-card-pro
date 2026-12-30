@@ -256,7 +256,7 @@ export class MonthDays {
     this._lands = null;
     const way = notchOf(box, ev) || this._landsAt() - box.scrollTop;
     this._landing.takenOver(Math.sign(way) as Way);
-    keepNotch(box, ev, last);
+    keepNotch(box, ev, last, 'scrollTop', this._listens.signal);
   }
 
   /** Whether the list was hidden as it was last drawn, so that nothing of it could be measured. */
@@ -615,7 +615,9 @@ export class MonthDays {
     const { ev, at: was } = this._wheel ?? {};
     this._wheel = null;
     const isJustNow = ev && performance.now() - ev.timeStamp < TIMING.READING_SETTLED;
-    if (isJustNow && Math.abs(at - was!) < 1) keepNotch(box, ev, box.scrollTop);
+    if (isJustNow && Math.abs(at - was!) < 1) {
+      keepNotch(box, ev, box.scrollTop, 'scrollTop', this._listens.signal);
+    }
   }
 
   /**

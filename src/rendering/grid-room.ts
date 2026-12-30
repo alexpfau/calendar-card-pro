@@ -48,6 +48,9 @@ const LEAD_SHARE = 1 / 3;
 /** What of the hour the hours open for has to be in view, a line of text. */
 const LINE = 24;
 
+/** The days in view, which others may be drawn beside. */
+const DAYS = '.grid-day-body:not([aria-hidden])';
+
 /** What someone scrolls the hours with. */
 const HANDS = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
 
@@ -397,7 +400,7 @@ export class GridRoom {
     const drawn = Math.max(...tracks);
     if (!Number.isFinite(drawn)) return;
     const config = this._host.config();
-    const days = [...area.querySelectorAll('.grid-day-body')].map((day) => {
+    const days = [...area.querySelectorAll(DAYS)].map((day) => {
       const slot = daySlotOn(day);
       return slot?.kind === 'time' ? new Date(slot.timestamp) : null;
     });
@@ -451,7 +454,7 @@ export class GridRoom {
     if (!area || !head || area.clientHeight <= 0 || !this._host.heightGiven()) return false;
     const config = this._host.config();
     const drawnLow = head.closest('.grid-low') !== null;
-    const days = area.querySelectorAll('.grid-day-body').length;
+    const days = area.querySelectorAll(DAYS).length;
     const key = `${days} ${area.clientWidth} ${head.querySelector('.grid-day-undated') !== null}`;
     const was = this._whole?.key === key && this._whole.config === config ? this._whole : undefined;
     const band = area.querySelector<HTMLElement>('.grid-allday-band');
@@ -576,6 +579,11 @@ export class GridRoom {
       return undefined;
     this._begun = days;
     return first;
+  }
+
+  /** Whether some of what is drawn waits for the first picture. */
+  get isBegun(): boolean {
+    return this._begun !== null && this._begun !== this._drawn;
   }
 
   /** Has what was left out stay so, while it waits. */

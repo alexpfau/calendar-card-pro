@@ -91,6 +91,8 @@ export interface ScrollHost {
   listColumnsPins(): FadePins | undefined;
   /** Whether they scroll on without an end. */
   columnsRun(): boolean;
+  /** Whether Grid's days slide through the area on a track of their own (`grid-run.ts`). */
+  gridSlides(): boolean;
   measuredWidthPx(): number | null;
   pageShown(): string | null;
   renderRoot(): HTMLElement | DocumentFragment;
@@ -159,7 +161,12 @@ export class ScrollController {
   headScrollsAway = false;
 
   get scrollsSideways(): boolean {
-    return this._host.listLanesScroll() || this._host.listColumnsScroll() || this.daysScroll;
+    return (
+      this._host.listLanesScroll() ||
+      this._host.listColumnsScroll() ||
+      this._host.gridSlides() ||
+      this.daysScroll
+    );
   }
 
   /**
@@ -497,7 +504,7 @@ export class ScrollController {
   syncDaysScrollStart(): void {
     // Once everything fits, the area no longer scrolls that way, yet keeps the few pixels its
     // content reaches past it, which would cut off the hours.
-    const sideways = this.scrollsSideways;
+    const sideways = this.scrollsSideways && !this._host.gridSlides();
     if (this._scrolledSideways && !sideways) this._toStart();
     this._scrolledSideways = sideways;
     if (this._host.isInitialLoad()) return;
@@ -507,7 +514,7 @@ export class ScrollController {
     if (last?.view === view && last.page === page) return;
     this._daysScrollDrawn = { view, page };
     // Columns that scroll on have the page follow them, and are put where another one starts.
-    if (this._host.columnsRun()) return;
+    if (this._host.columnsRun() || this._host.gridSlides()) return;
     if (!this.scrollsSideways || (last?.view === view && this.dayLanesScroll)) return;
     this._toStart();
     const focused = this._host.focusedInCard();
@@ -525,7 +532,7 @@ export class ScrollController {
    */
   bringAcross(element: HTMLElement): void {
     const area = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
-    if (!area || element === area || !area.contains(element)) return;
+    if (!area || element === area || !area.contains(element) || this._host.gridSlides()) return;
     const scale = drawnScale(area);
     const item = element.getBoundingClientRect();
     const { direction, scrollPaddingLeft, scrollPaddingRight } = getComputedStyle(area);
@@ -683,11 +690,13 @@ export class ScrollController {
     // The room before the dates and the band draws nothing once the lanes have scrolled, so a
     // day's rule under the dates never shows before the band's rounded start.
     if (dates !== null) return { top, clearTop: 0, start: dates, cut: LANE_START };
-    const strip = this.daysScroll
-      ? area.querySelector<HTMLElement>(
-          '.grid-container.axis-pinned > .grid-axis, .column-grid.with-lanes:not(.names-over) > .lane-header',
-        )
-      : null;
+    const slides = this._host.gridSlides();
+    const strip =
+      this.daysScroll || slides
+        ? area.querySelector<HTMLElement>(
+            '.grid-container.axis-pinned > .grid-axis, .column-grid.with-lanes:not(.names-over) > .lane-header',
+          )
+        : null;
     // The card's room at its sides, which the area takes in for what is drawn past its first and last
     // day. No day shows in it as it is scrolled along.
     const { paddingInlineStart, paddingInlineEnd } = getComputedStyle(area);
@@ -704,6 +713,8 @@ export class ScrollController {
       start,
       cut,
       cutEnd,
+      // Days that rest whole have no fade at either side of them, and pass under the axis unfaded.
+      ...(slides && { start: computedPx(paddingInlineStart) + start, lead: 0, trail: 0 }),
       ...(whole && { under: UNDER_DATES, over: OVER_FOOT }),
     };
     if (!this.dayLanesScroll) return pins;

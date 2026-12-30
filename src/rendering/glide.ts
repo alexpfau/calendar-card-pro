@@ -14,6 +14,8 @@ const LINE_PX = 16;
 /** The curve by the part of the time that is over, close to `LANDING_CURVE`. */
 const eased = (part: number): number => 1 - (1 - part) ** STEEP;
 
+type Axis = 'scrollTop' | 'scrollLeft';
+
 /**
  * Scrolls a box, or puts it there at once for who wants less motion.
  *
@@ -21,6 +23,7 @@ const eased = (part: number): number => 1 - (1 - part) ** STEEP;
  * @param to - Where, asked again with every frame
  * @param ms - How long it takes
  * @param done - Hears that it is there
+ * @param axis - Which way it scrolls
  * @returns Ends it where it is, unheard, and says where it put the box last
  */
 export function glide(
@@ -28,21 +31,28 @@ export function glide(
   to: () => number,
   ms: number,
   done: () => void,
+  axis: Axis = 'scrollTop',
 ): () => number {
-  const from = box.scrollTop - to();
+  const from = box[axis] - to();
   if (prefersReducedMotion() || typeof requestAnimationFrame !== 'function') {
-    box.scrollTop = to();
+    box[axis] = to();
+    let isEnded = false;
     // Not before whoever asked holds what ends it.
-    queueMicrotask(done);
-    return () => box.scrollTop;
+    queueMicrotask(() => {
+      if (!isEnded) done();
+    });
+    return () => {
+      isEnded = true;
+      return box[axis];
+    };
   }
   const start = performance.now();
   let frame = 0;
-  let last = box.scrollTop;
+  let last = box[axis];
   const step = (): void => {
     const part = Math.min(1, (performance.now() - start) / ms);
-    box.scrollTop = to() + from * (1 - eased(part));
-    last = box.scrollTop;
+    box[axis] = to() + from * (1 - eased(part));
+    last = box[axis];
     if (part < 1) frame = requestAnimationFrame(step);
     else done();
   };
@@ -56,7 +66,29 @@ export function glide(
 /** For how many frames a wheel's own scroll is waited for. */
 const NOTCH = 4;
 
-type Axis = 'scrollTop' | 'scrollLeft';
+/** A notch that may have been dropped. */
+interface Notch {
+  readonly ev: Event;
+  /** Where the box was as it came, and by how much what came since should have scrolled it. */
+  readonly at: number;
+  said: number;
+  /** What may be dropped, together: the notch, or it and those that came in its frame. */
+  readonly may: number[];
+  readonly frame: number;
+}
+
+/** What is waited for now, one wait a box and way. */
+interface Wait {
+  notches: Notch[];
+  /** How many frames it goes on for, and how many it has. */
+  left: number;
+  frame: number;
+}
+
+const waits: Record<Axis, WeakMap<HTMLElement, Wait>> = {
+  scrollTop: new WeakMap(),
+  scrollLeft: new WeakMap(),
+};
 
 /**
  * How far a wheel says to scroll a box.
@@ -75,47 +107,73 @@ export function notchOf(box: HTMLElement, ev: Event | undefined, axis: Axis = 's
 
 /**
  * Scrolls a box by what a wheel said, where the browser doesn't: WebKit drops a notch in whose frame the
- * card scrolled the box itself. What more is said meanwhile it does scroll, so that is counted apart. A
- * press or a finger ends the wait, as what they lead to has the box somewhere of its own.
+ * card scrolled the box itself. What is said in the frames after it does scroll, so that is counted
+ * apart. A press or a finger ends the wait, as what they lead to has the box somewhere of its own.
  *
  * @param box - The box
  * @param ev - What a hand did
  * @param last - Where the card put it last, before that: moved by now, it has had the notch
  * @param axis - Which way it scrolls
+ * @param until - Ends the wait, as the box is let go of
  */
 export function keepNotch(
   box: HTMLElement,
   ev: Event | undefined,
   last: number,
   axis: Axis = 'scrollTop',
+  until?: AbortSignal,
 ): void {
   const by = notchOf(box, ev, axis);
   const at = box[axis];
   if (by === 0 || typeof requestAnimationFrame !== 'function' || Math.abs(at - last) >= 1) return;
-  let [left, more, seen] = [NOTCH, 0, at];
+  const known = waits[axis].get(box);
+  const wait: Wait = known ?? { notches: [], left: NOTCH, frame: 0 };
+  // Heard of before, it is waited for from where the card has put the box since.
+  const others = wait.notches.filter((each) => each.ev !== ev);
+  wait.notches = [...others, { ev: ev!, at, said: by, may: [by], frame: wait.frame }];
+  wait.left = NOTCH;
+  if (known) return;
+
+  waits[axis].set(box, wait);
+  let seen = at;
+  let next = 0;
   const ends = new AbortController();
   const { signal } = ends;
+  signal.addEventListener('abort', () => {
+    waits[axis].delete(box);
+    cancelAnimationFrame(next);
+  });
+  until?.addEventListener('abort', () => ends.abort(), { signal });
   const listens = { capture: true, passive: true, signal } as const;
   for (const type of ['pointerdown', 'touchstart', 'keydown']) {
     window.addEventListener(type, () => ends.abort(), listens);
   }
-  const heard = (next: Event): void => {
-    if (next === ev) return;
-    more += notchOf(box, next, axis);
-    left = NOTCH;
+  const heard = (more: Event): void => {
+    const on = notchOf(box, more, axis);
+    for (const notch of wait.notches) {
+      if (notch.ev === more) continue;
+      notch.said += on;
+      if (notch.frame === wait.frame) notch.may.push(notch.said);
+    }
+    wait.left = NOTCH;
   };
   box.addEventListener('wheel', heard, listens);
   const look = (): void => {
-    if (signal.aborted) return;
+    wait.frame += 1;
     // One that scrolls smoothly is waited for until it stands.
-    left = Math.abs(box[axis] - seen) < 1 ? left - 1 : NOTCH - 1;
+    wait.left = Math.abs(box[axis] - seen) < 1 ? wait.left - 1 : NOTCH - 1;
     seen = box[axis];
-    if (left > 0) {
-      requestAnimationFrame(look);
+    if (wait.left > 0) {
+      next = requestAnimationFrame(look);
       return;
     }
     ends.abort();
-    if (Math.abs(seen - at - more) < 1.5) box[axis] = seen + by;
+    for (const { at: from, said, may } of wait.notches) {
+      const lost = may.find((each) => Math.abs(said - (seen - from) - each) < 1.5);
+      if (lost === undefined) continue;
+      box[axis] = seen + lost;
+      return;
+    }
   };
-  requestAnimationFrame(look);
+  next = requestAnimationFrame(look);
 }

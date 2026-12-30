@@ -100,6 +100,21 @@ interface LaneHead {
   readonly label?: LaneLabel;
 }
 
+/**
+ * The days drawn by the grid's column each is in, from 0, as to-dos are placed: the grid may have some
+ * before the first day drawn.
+ *
+ * @param days - Their dates or their hours, in order
+ * @returns Each by its column
+ */
+export const byColumn = (days: Element[]): Map<number, Element> =>
+  new Map(
+    days.map((day, at) => {
+      const column = Number.parseInt((day as HTMLElement).style.gridColumn, 10);
+      return [Number.isNaN(column) ? at : column - 2, day] as const;
+    }),
+  );
+
 /** The day headers' marks, as last measured. */
 interface Head {
   /** Each column's place for its mark. */
@@ -909,8 +924,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       stop(state);
       return;
     }
-    const bodies = [...container.children].filter((element) =>
-      element.classList.contains('grid-day-body'),
+    const bodies = byColumn(
+      [...container.children].filter((element) => element.classList.contains('grid-day-body')),
     );
     // Every box below in layout pixels, whatever transform draws the card scaled.
     const scale = layoutScale(container as HTMLElement);
@@ -918,12 +933,12 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       scale === 1
         ? box
         : new DOMRect(box.x / scale, box.y / scale, box.width / scale, box.height / scale);
-    const headers = [...container.querySelectorAll('.grid-head .grid-day-header')];
+    const headers = byColumn([...container.querySelectorAll('.grid-head .grid-day-header')]);
     const watched: Element[] = [];
     let changed = false;
     state.days.forEach((day, column) => {
       const times = state.timed[column];
-      const body = bodies[column];
+      const body = bodies.get(column);
       if (!day || !times || times.slotted.length === 0 || !body) return;
       watched.push(body);
       const frame = laid(body.getBoundingClientRect());
@@ -993,7 +1008,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       let under = 0;
       for (const element of marks) {
         const column = Number(element.dataset.column);
-        const header = headers[column];
+        const header = headers.get(column);
         const date = header?.querySelector<HTMLElement>('.column-date-content');
         if (!header || !date) continue;
         watched.push(header);

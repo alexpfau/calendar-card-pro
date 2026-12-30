@@ -32,6 +32,10 @@ export type Spot = readonly [x: number, y: number];
 /** The middle of a day's column. */
 export const column = (day: number): number => 100 + day * 100;
 
+/** The numbers a pattern takes out of a style. */
+const numbersIn = (pattern: RegExp, style: string): number[] =>
+  (pattern.exec(style) ?? []).slice(1).map(Number);
+
 /**
  * Mounts it.
  *
@@ -47,6 +51,9 @@ export async function wholeDayCard(
   isDone = true,
   areaPx = AREA,
 ) {
+  // happy-dom notes each style it works out in the document, and forgets them only as something in the
+  // document itself changes: some thirty megabytes a card.
+  document.appendChild(document.createComment('')).remove();
   const card: Card = document.createElement('calendar-card-pro-dev');
   card.setConfig({
     config_version: 8,
@@ -63,6 +70,7 @@ export async function wholeDayCard(
   /** What the dates and the all-day rows take over the hours, and how much of the area is seen. */
   const size = { head: HEAD, area: areaPx };
   const tops = new WeakMap<Element, number>();
+  const lefts = new WeakMap<Element, number>();
   const root = (): ShadowRoot => card.shadowRoot;
   const area = () => root().querySelector<HTMLElement>('.content-container')!;
   const isArea = (at: Element) => at.classList.contains('content-container');
@@ -76,8 +84,24 @@ export async function wholeDayCard(
   /** The minutes of the hours drawn, a pixel each. */
   const drawn = () => (card.effectiveConfig._gridWholeDay ? 1440 : 900);
   const most = () => size.head + drawn() - size.area;
+  /** Where a day of a grid whose days slide is on screen, by its column and how far they are scrolled. */
+  const slidTo = (at: HTMLElement): number | null => {
+    const style = at.closest('.grid-container.slides')?.getAttribute('style');
+    if (!style) return null;
+    const [start] = numbersIn(/margin-inline-start: calc\(([\d.]+)px/, style);
+    const [axis, day] = numbersIn(/columns: ([\d.]+)px repeat\(\d+, ([\d.]+)px\)/, style);
+    const [gap] = numbersIn(/column-gap: ([\d.]+)px/, style);
+    const [on] = numbersIn(/(\d+)/, at.style.gridColumn);
+    return 40 + start + axis + gap + (on - 2) * (day + gap) - area().scrollLeft;
+  };
   const own = (
-    name: 'clientWidth' | 'offsetTop' | 'clientHeight' | 'scrollHeight' | 'offsetHeight',
+    name:
+      | 'offsetWidth'
+      | 'clientWidth'
+      | 'offsetTop'
+      | 'clientHeight'
+      | 'scrollHeight'
+      | 'offsetHeight',
     of: (at: Element) => number,
   ) =>
     vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: HTMLElement) {
@@ -103,7 +127,23 @@ export async function wholeDayCard(
               : 0,
   );
   own('offsetTop', (at) => Math.max(0, lineOf(at)) * LINE);
-  own('clientWidth', (at) => (isArea(at) ? 320 : 100));
+  own('clientWidth', (at) => (isArea(at) ? 10 + 300 : 100));
+  own('offsetWidth', (at) => (isArea(at) ? 10 + 300 : at.matches('.grid-axis') ? 10 : 100));
+  vi.spyOn(HTMLElement.prototype, 'scrollLeft', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return lefts.get(this) ?? 0;
+  });
+  vi.spyOn(HTMLElement.prototype, 'scrollLeft', 'set').mockImplementation(function (
+    this: HTMLElement,
+    to: number,
+  ) {
+    const was = lefts.get(this) ?? 0;
+    lefts.set(this, Math.max(0, to));
+    if (lefts.get(this) !== was) {
+      requestAnimationFrame(() => this.dispatchEvent(new Event('scroll')));
+    }
+  });
   vi.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockImplementation(function (
     this: HTMLElement,
   ) {
@@ -122,13 +162,17 @@ export async function wholeDayCard(
   });
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     if (this === card || this.localName === 'ha-card') return new DOMRect(40, 0, 320, 700);
-    if (isArea(this)) return new DOMRect(40, 0, 320, size.area);
+    if (isArea(this)) return new DOMRect(40, 0, 310, size.area);
+    if (this.matches('.grid-axis'))
+      return new DOMRect(40, size.head - area().scrollTop, 10, drawn());
     if (isHead(this)) return new DOMRect(50, 0, 300, size.head);
     const day = bodies().indexOf(this);
     const header = [...root().querySelectorAll('.grid-day-header')].indexOf(this);
-    if (header >= 0) return new DOMRect(50 + header * 100, 0, 100, size.head);
-    if (day < 0) return new DOMRect();
-    return new DOMRect(50 + day * 100, size.head - area().scrollTop, 100, drawn());
+    if (header < 0 && day < 0) return new DOMRect();
+    const left = slidTo(this as HTMLElement) ?? 50 + Math.max(header, day) * 100;
+    return header >= 0
+      ? new DOMRect(left, 0, 100, size.head)
+      : new DOMRect(left, size.head - area().scrollTop, 100, drawn());
   });
   Element.prototype.scrollTo = function (this: Element, to?: ScrollToOptions | number) {
     this.scrollTop = (to as ScrollToOptions).top!;
@@ -165,6 +209,8 @@ export async function wholeDayCard(
   await settle();
   // What the card's resize observer writes, which happy-dom never calls.
   area().style.setProperty(PINNED_HEAD_HEIGHT_PROPERTY, `${HEAD}px`);
+  // In pixels, where happy-dom reads its 100% as 100 of them.
+  area().style.width = '310px';
   card.requestUpdate();
   if (isDone) await settle(100);
   else await card.updateComplete;
@@ -207,7 +253,7 @@ export async function wholeDayCard(
     /** The counts shown. */
     counts: () => [...root().querySelectorAll<HTMLElement>('.grid-past-mark:not([hidden])')],
     /** Presses and holds with a mouse, and says how to go on. */
-    press: async (on: Element, [clientX, clientY]: Spot) => {
+    press: async (on: Element, [clientX, clientY]: Spot, holds = true) => {
       const send = (type: string, x: number, y: number) =>
         on.dispatchEvent(
           Object.assign(new Event(type, { bubbles: true, composed: true, cancelable: true }), {
@@ -220,7 +266,7 @@ export async function wholeDayCard(
           }),
         );
       send('pointerdown', clientX, clientY);
-      await settle(Constants.TIMING.HOLD_THRESHOLD + 1);
+      if (holds) await settle(Constants.TIMING.HOLD_THRESHOLD + 1);
       let at: Spot = [clientX, clientY];
       return {
         move: async (...to: Spot) => {

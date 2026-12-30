@@ -72,6 +72,8 @@ export interface PagesHost {
   /** Whether List's columns scroll on without an end, and the days in view then. */
   columnsRun(): boolean;
   columnsInView(): Paging.PageRange | null;
+  /** Has Grid's days back on the card's page, where they were on their way to another. */
+  gridToPage(): void;
   /** Has a page those columns are to start with loaded without the days they hold (`gatherPage`). */
   columnsGather(page: string): boolean;
   /** Brings List's columns back to the page's first. */
@@ -922,6 +924,7 @@ export class PagesController {
     const page = this.pageOf(start);
     if (page === this.pageRequested) {
       this._month.weeksToPage();
+      this._host.gridToPage();
       return;
     }
 

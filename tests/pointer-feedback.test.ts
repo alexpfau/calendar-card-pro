@@ -209,6 +209,8 @@ describe('the rewrite', () => {
       'aria-checked',
       'aria-disabled',
       'aria-expanded',
+      // An all-day event on a day of Grid that is drawn beside those in view (styles/grid-slide.ts).
+      'aria-hidden',
       // A toggle's state, pressed on or off, not a press in progress.
       'aria-pressed',
       'aria-selected',
