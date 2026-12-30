@@ -13070,6 +13070,8 @@ class CalendarCardPro extends LitElement {
     const renderDays = (days: Types.EventsByDay[]): TemplateResult => {
       if (this.effectiveView === 'grid') {
         if (days.length === 1) this._weekDrawn = this._weekDay();
+        if (this._day.dayLoads)
+          return Render.renderDayLoading(this.effectiveLanguage, this.safeHass);
         const lanes = this._lanes.tellFailures(
           this._lanes.laneHeadings(this._lanes.lanesDrawn),
           true,
@@ -13340,7 +13342,7 @@ class CalendarCardPro extends LitElement {
           (!!nowNext &&
             nowNextTakesPresses(nowNext, this._eventsActivatable, this._lines.namesOne)),
       ),
-      this._pages.pageLoads && !this.isInitialLoad && !this._yearDrawn,
+      this._pages.pageLoads && !this.isInitialLoad && !this._yearDrawn && !this._day.dayLoads,
       this._refreshPhase,
       this._swipe.headSwipeAvailable ? 'head' : this._swipe.swipeAvailable,
       this._tapControl(),

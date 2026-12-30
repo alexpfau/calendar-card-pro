@@ -727,6 +727,37 @@ describe('paging an opened day', () => {
     expect([card.day(), area.hasAttribute('inert')]).toEqual(['2026-06-19', false]);
   });
 
+  it('draws a day opened outside the events held without hours until its own are in', async () => {
+    const card = await cardWithDays({ view: 'month', ...OPENS });
+    const waiting: Array<() => void> = [];
+    const load = card.element.hass.callApi;
+    card.element.hass.callApi = async (...args: unknown[]) => {
+      await new Promise<void>((resolve) => waiting.push(resolve));
+      return load(...args);
+    };
+    card.element._day.openDay(new Date(2026, 8, 14));
+    await card.settle();
+    const drawn = () => [
+      card.day(),
+      card.heading(),
+      card.root.querySelector('.day-loads')?.textContent?.trim() ?? null,
+      card.root.querySelectorAll('.grid-day-body, .day-empty').length,
+      card.root.querySelector('.page-pending') !== null,
+    ];
+    // Neither an empty day nor its hours, which would move as the events land, and nothing dimmed.
+    expect(drawn()).toEqual([
+      '2026-09-14',
+      'Monday, September 14',
+      'Loading calendar events...',
+      0,
+      false,
+    ]);
+
+    for (const go of waiting) go();
+    await card.settle();
+    expect(drawn()).toEqual(['2026-09-14', 'Monday, September 14', null, 2, false]);
+  });
+
   it('goes home by the home button and stays open', async () => {
     const card = await cardWithDays({ view: 'month', ...OPENS });
     await card.pressDate(19);

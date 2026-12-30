@@ -55,6 +55,7 @@ import * as MonthDay from '../utils/month-day';
 import { scrollBehind, verticalScrollerOf } from '../utils/page-scroll';
 import * as Paging from '../utils/paging';
 import { focusOn, guardPress } from '../utils/press-focus';
+import { arrive } from '../utils/switch-motion';
 import * as TextDirection from '../utils/text-direction';
 import * as Zone from '../utils/zone';
 
@@ -292,6 +293,21 @@ export class OpenedDayController {
   get dayPending(): boolean {
     return this._asked !== this._drawn;
   }
+
+  /**
+   * Whether the day drawn waits for its events: opened outside the events held, as a far day from
+   * Year is, while they load (backlog item 1058). Its hours wait with them, so no empty day is drawn
+   * and no hour moves as the events land.
+   */
+  get dayLoads(): boolean {
+    const day = this.dayDrawn;
+    if (!day || !this._pages.pageLoads) return false;
+    const held = this._pages.loadedDays();
+    return !held || !Paging.rangeContains(held, day);
+  }
+
+  /** Whether the last draw held the day's loading words in place of its hours (`dayLoads`). */
+  private _loadsDrawn = false;
 
   /** Whether the card's height is set from outside: by a dashboard's slot or a `card_height`. */
   get heightIsSet(): boolean {
@@ -1141,6 +1157,11 @@ export class OpenedDayController {
       this._growToLeast();
       this._room.placeHours();
     }
+    // The hours come once, at their reading place, and fade in there: nothing about them moves.
+    const loads = this.dayLoads;
+    const hours = this._area?.firstElementChild;
+    if (this._loadsDrawn && !loads && this.dayIsOpen && hours instanceof HTMLElement) arrive(hours);
+    this._loadsDrawn = loads;
     this._settleFocus();
     this._step.stepDrawn();
   }
