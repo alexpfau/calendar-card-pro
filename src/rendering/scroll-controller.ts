@@ -11,6 +11,7 @@ import { computedPx, ownSize } from '../utils/content-box';
 import { deepActiveElement } from '../utils/focus';
 import * as HeadPin from '../utils/head-pin';
 import * as Helpers from '../utils/helpers';
+import * as Lanes from '../utils/lanes';
 
 /**
  * What Tab reaches in the events area (`holdsFocusable`): an element with a tabindex of its own, as
@@ -51,6 +52,15 @@ interface HeadPinParts {
   readonly grid: HTMLElement;
   readonly area: HTMLElement;
 }
+
+/** A grid's axis track in pixels, written only where the browser has no subgrids (`_readAxisTrack`). */
+const AXIS_TRACK_PROPERTY = '--calendar-card-grid-axis-px';
+
+/**
+ * How far down a grid's band stays pinned under its head, written only where the browser has no
+ * subgrids (`_writeHeadPin`).
+ */
+const BAND_TOP_PROPERTY = '--calendar-card-grid-band-top';
 
 /** How long the fade is under the dates of hours that scroll through the whole day. */
 const UNDER_DATES = 4;
@@ -310,6 +320,8 @@ export class ScrollController {
       watched.area === parts.area
     ) {
       this._watchEntryHeaders(parts);
+      // New axis labels can leave every size the observer watches as it was.
+      this._writeAxisTrack(parts, this._readAxisTrack(parts));
       return;
     }
 
@@ -317,15 +329,23 @@ export class ScrollController {
     this._headPinWatched = parts;
     this._headPinObserver = new ResizeObserver(() => {
       const current = this._headPinWatched;
-      if (current) this._host.atRest(() => this._applyHeadPin(current));
+      if (!current) return;
+      this._host.atRest(() => {
+        // Read before anything is written, so neither write lays the card out again for a read.
+        const axis = this._readAxisTrack(current);
+        this._applyHeadPin(current);
+        this._writeAxisTrack(current, axis);
+      });
     });
     for (const target of new Set([parts.head, parts.band, parts.grid, parts.area])) {
       if (target) this._headPinObserver.observe(target);
     }
     this._watchEntryHeaders(parts);
+    const axis = this._readAxisTrack(parts);
     // A grid's at once: every event on it goes by this height, and told of it by the observer, between
     // the layout and the first paint, the browser would style them all once more.
     if (parts.kind === 'grid') this._writeHeadPin(parts, true, unlaid);
+    this._writeAxisTrack(parts, axis);
   }
 
   /**
@@ -385,6 +405,37 @@ export class ScrollController {
   }
 
   /**
+   * The width of a grid's axis track, in pixels, where the browser has no subgrids. There the head,
+   * the band's box and the band repeat the grid's columns (`renderGridGroupedEvents` in
+   * rendering/grid.ts), and an axis track sized to its content, as `max-content` is, would size to
+   * nothing in them: only the grid holds the axis labels. So the grid's track is read as the browser
+   * resolved it, in layout pixels whatever scales the card, and they take that.
+   *
+   * @param parts - The rows and the area
+   * @returns The width, or `null` where there is nothing to read: with subgrids, or with the grid not
+   *   laid out, where the boxes take the axis width as written
+   */
+  private _readAxisTrack(parts: HeadPinParts): string | null {
+    if (parts.kind !== 'grid' || Lanes.supportsSubgrid()) return null;
+    const [axis] = getComputedStyle(parts.grid).gridTemplateColumns.split(' ');
+    return /^\d+(\.\d+)?px$/.test(axis) ? axis : null;
+  }
+
+  /**
+   * Writes the axis track (`_readAxisTrack`) as `--calendar-card-grid-axis-px` on the grid, or takes
+   * it away, only where it changed.
+   *
+   * @param parts - The rows and the area
+   * @param axis - The width, or `null` for none
+   */
+  private _writeAxisTrack(parts: HeadPinParts, axis: string | null): void {
+    const { style } = parts.grid;
+    if (style.getPropertyValue(AXIS_TRACK_PROPERTY) === (axis ?? '')) return;
+    if (axis === null) style.removeProperty(AXIS_TRACK_PROPERTY);
+    else style.setProperty(AXIS_TRACK_PROPERTY, axis);
+  }
+
+  /**
    * Reads the pinned rows and the area once and marks what stays (`syncHeadPin`).
    *
    * @param parts - The rows and the area
@@ -417,9 +468,11 @@ export class ScrollController {
     if (parts.kind === 'grid') {
       headPx = height(parts.head);
       // The band's box spans the head's rows too. Without banners it holds only the rule under
-      // the headers, which stays with them.
+      // the headers, which stays with them. Without subgrids it stands under the head instead
+      // (`@supports not (grid-template-columns: subgrid)` in rendering/styles/grid.ts).
       const boxPx = height(parts.band!);
-      if (parts.band!.querySelector(':scope > .grid-allday-band')) bandPx = boxPx - headPx;
+      if (!Lanes.supportsSubgrid()) bandPx = boxPx;
+      else if (parts.band!.querySelector(':scope > .grid-allday-band')) bandPx = boxPx - headPx;
       else headPx = boxPx;
     } else if (parts.kind === 'column') {
       // With lanes the whole band stays, the week numbers' row and the corner included, as List's
@@ -451,9 +504,15 @@ export class ScrollController {
       this._host.requestUpdate();
     }
     if (parts.kind === 'grid') {
+      // Without subgrids the band's box no longer spans the head's rows, so it grounds only its own,
+      // and the head lays its own ground as it does alone, with the band pinned the head's height down.
+      const apart = !Lanes.supportsSubgrid();
       if (pin === 'none') parts.head.removeAttribute('data-pinned');
-      else parts.head.setAttribute('data-pinned', pin === 'head' ? 'alone' : '');
+      else parts.head.setAttribute('data-pinned', pin === 'head' || apart ? 'alone' : '');
       parts.band!.toggleAttribute('data-pinned', pin === 'all');
+      if (apart && pin === 'all') {
+        parts.grid.style.setProperty(BAND_TOP_PROPERTY, `${Number(headPx.toFixed(2))}px`);
+      } else if (apart) parts.grid.style.removeProperty(BAND_TOP_PROPERTY);
     } else {
       parts.head.toggleAttribute('data-pinned', pin !== 'none');
     }

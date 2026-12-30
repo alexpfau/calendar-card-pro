@@ -1,0 +1,305 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { FROZEN_NOW } from './fixtures';
+import { declarations } from './helpers/css-declarations';
+import type * as Types from '../src/config/types';
+import { cardStyles } from '../src/rendering/styles';
+import { PINNED_HEAD_HEIGHT_PROPERTY } from '../src/utils/head-pin';
+import '../src/calendar-card-pro';
+
+vi.mock('../src/utils/logger', () => ({
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  setLogLevel: vi.fn(),
+  initializeLogger: vi.fn(),
+  printVersionInfo: vi.fn(),
+}));
+
+const subgrid = vi.hoisted(() => ({ supported: true }));
+vi.mock('../src/utils/lanes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/utils/lanes')>()),
+  supportsSubgrid: () => subgrid.supported,
+}));
+
+/**
+ * Grid where the browser has no subgrids: Safari before 16, as on iPadOS 15 (#1826), and Chrome
+ * before 117. There the head, the all-day band's box and the band each repeat the grid's columns,
+ * the axis track as the card measures it on the grid, and the band's box stands under the head, so
+ * pinned with it the band stays the head's height down.
+ *
+ * Nothing here lays anything out: happy-dom computes no layout and runs no `@supports`. How it
+ * draws was measured in WebKit with subgrid made unknown to it, and is recorded in the change that
+ * added it. What this file holds is that the fallback is in the card's stylesheet as written, and
+ * that the card writes the axis track and the band's offset there and nowhere else.
+ */
+
+const FALLBACK = '@supports not (grid-template-columns: subgrid)';
+
+describe('the stylesheet without subgrids (#1826)', () => {
+  it('gives the boxes the gutter and puts the band under the head, under the feature they need', () => {
+    const all = declarations(cardStyles.cssText);
+    const fallback = all
+      .filter((d) => d.at.includes(FALLBACK))
+      .map(({ at, selectors, property, value }) => ({ at, selectors, property, value }));
+    expect(fallback).toEqual([
+      {
+        at: [FALLBACK],
+        selectors: ['.grid-head', '.grid-allday-row', '.grid-allday-row > .grid-allday-band'],
+        property: 'column-gap',
+        value: 'var(--calendar-card-grid-gap, 0px)',
+      },
+      {
+        at: [FALLBACK],
+        selectors: ['.grid-allday-row'],
+        property: 'grid-row',
+        value: '3',
+      },
+      {
+        at: [FALLBACK],
+        selectors: ['.grid-allday-row[data-pinned]'],
+        property: 'top',
+        value: 'var(--calendar-card-grid-band-top, 0px)',
+      },
+    ]);
+
+    // The query names the very declarations it stands in for, so a browser without them takes it.
+    const boxes = all.filter(
+      (d) =>
+        d.at.length === 0 &&
+        d.selectors.join() === '.grid-head,.grid-allday-row' &&
+        d.property.startsWith('grid-template-'),
+    );
+    expect(boxes.map((d) => `${d.property}: ${d.value}`)).toEqual([
+      'grid-template-columns: subgrid',
+      'grid-template-rows: subgrid',
+    ]);
+
+    // The offset wins over the pinned rows' own top, which it follows in the sheet.
+    const tops = all.filter(
+      (d) => d.property === 'top' && d.selectors.includes('.grid-allday-row[data-pinned]'),
+    );
+    expect(tops.map((d) => d.at.includes(FALLBACK))).toEqual([false, true]);
+  });
+});
+
+interface Card extends HTMLElement {
+  setConfig(config: Record<string, unknown>): void;
+  hass: Types.Hass;
+  readonly updateComplete: Promise<boolean>;
+  requestUpdate(): void;
+}
+
+class RecordingResizeObserver {
+  static instances: RecordingResizeObserver[] = [];
+
+  readonly observed: Element[] = [];
+
+  constructor(readonly callback: ResizeObserverCallback) {
+    RecordingResizeObserver.instances.push(this);
+  }
+
+  observe(target: Element): void {
+    this.observed.push(target);
+  }
+
+  unobserve(): void {}
+
+  disconnect(): void {}
+
+  fire(): void {
+    this.callback([], this as unknown as ResizeObserver);
+  }
+}
+
+const ANNA = 'calendar.anna';
+const EVENTS = [
+  {
+    summary: 'Bakery run',
+    start: { dateTime: '2026-06-17T09:00:00Z' },
+    end: { dateTime: '2026-06-17T10:00:00Z' },
+  },
+  { summary: 'Sports day', start: { date: '2026-06-17' }, end: { date: '2026-06-18' } },
+];
+const AXIS = '--calendar-card-grid-axis-px';
+const BAND_TOP = '--calendar-card-grid-band-top';
+const originalResizeObserver = globalThis.ResizeObserver;
+
+/** The grid's columns as the browser resolves them; happy-dom resolves none. */
+const layout = { columns: '41.5px 300px 300px 300px' };
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(FROZEN_NOW);
+  globalThis.ResizeObserver = RecordingResizeObserver as unknown as typeof ResizeObserver;
+  layout.columns = '41.5px 300px 300px 300px';
+  const real = window.getComputedStyle.bind(window);
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const style = real(element, pseudo);
+    if (!(element as Element).classList?.contains('grid-container')) return style;
+    return new Proxy(style, {
+      get(target, property) {
+        if (property === 'gridTemplateColumns') return layout.columns;
+        const value = Reflect.get(target, property, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+  });
+});
+
+afterEach(() => {
+  subgrid.supported = true;
+  globalThis.ResizeObserver = originalResizeObserver;
+  RecordingResizeObserver.instances = [];
+  document.body.replaceChildren();
+  localStorage.clear();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+async function mount(
+  config: Record<string, unknown> = {},
+  events = EVENTS,
+): Promise<{ card: Card; grid: HTMLElement }> {
+  const card = document.createElement('calendar-card-pro-dev') as unknown as Card;
+  card.setConfig({ entities: [ANNA], days_to_show: 3, view: 'grid', ...config });
+  card.hass = {
+    states: {
+      [ANNA]: { entity_id: ANNA, state: 'off', attributes: {} },
+    } as unknown as Types.Hass['states'],
+    locale: { language: 'en', time_format: '24' },
+    callApi: vi.fn(async () => events),
+    callService: vi.fn(),
+    callWS: vi.fn(async () => undefined),
+    localize: () => '',
+  } as unknown as Types.Hass;
+  document.body.appendChild(card);
+  await vi.waitFor(() => expect(card.shadowRoot?.querySelector('.grid-event')).not.toBeNull());
+  await card.updateComplete;
+  return { card, grid: card.shadowRoot!.querySelector<HTMLElement>('.grid-container')! };
+}
+
+/** The observer watching the grid for the pinned rows. */
+function observerOf(grid: HTMLElement): RecordingResizeObserver {
+  const found = RecordingResizeObserver.instances.filter((o) => o.observed.includes(grid));
+  expect(found.length, 'nothing observes the grid').toBeGreaterThan(0);
+  return found[found.length - 1];
+}
+
+const axisOf = (grid: HTMLElement) => grid.style.getPropertyValue(AXIS);
+
+describe('the axis track the boxes repeat, without subgrids (#1826)', () => {
+  it("is the grid's own, as the browser resolved it, and follows it", async () => {
+    subgrid.supported = false;
+    const { grid } = await mount();
+    expect(axisOf(grid)).toBe('41.5px');
+
+    layout.columns = '52px 296px 296px 296px';
+    observerOf(grid).fire();
+    expect(axisOf(grid)).toBe('52px');
+  });
+
+  it('follows new axis labels on the next update, with no resize to tell it', async () => {
+    subgrid.supported = false;
+    const { card, grid } = await mount();
+    layout.columns = '60px 290px 290px 290px';
+    card.requestUpdate();
+    await card.updateComplete;
+    expect(axisOf(grid)).toBe('60px');
+  });
+
+  it('writes nothing again while the track stays the same', async () => {
+    subgrid.supported = false;
+    const { grid } = await mount();
+    const set = vi.spyOn(grid.style, 'setProperty');
+    observerOf(grid).fire();
+    observerOf(grid).fire();
+    expect(set.mock.calls.filter(([name]) => name === AXIS)).toEqual([]);
+  });
+
+  it('is taken away while the grid is not laid out, and comes back once it is', async () => {
+    subgrid.supported = false;
+    const { card, grid } = await mount();
+    expect(axisOf(grid)).toBe('41.5px');
+
+    // Not laid out, the browser gives the template back as written.
+    layout.columns = 'max-content repeat(3, minmax(0px, 1fr))';
+    observerOf(grid).fire();
+    expect(axisOf(grid)).toBe('');
+
+    layout.columns = '41.5px 300px 300px 300px';
+    card.requestUpdate();
+    await card.updateComplete;
+    expect(axisOf(grid)).toBe('41.5px');
+  });
+
+  it('is never written where the browser has subgrids', async () => {
+    const { grid } = await mount();
+    observerOf(grid).fire();
+    expect(axisOf(grid)).toBe('');
+  });
+});
+
+/** Lays elements out at these heights, as a browser would report them. */
+function heights(entries: Array<[Element, number]>): void {
+  for (const [element, height] of entries) {
+    vi.spyOn(element, 'getBoundingClientRect').mockReturnValue({ height } as DOMRect);
+  }
+}
+
+describe('the band pinned under the head, without subgrids (#1826)', () => {
+  async function pinnedCard(): Promise<{
+    grid: HTMLElement;
+    head: HTMLElement;
+    band: HTMLElement;
+    area: HTMLElement;
+  }> {
+    const { grid } = await mount({ card_max_height: '260px' });
+    const head = grid.querySelector<HTMLElement>(':scope > .grid-head')!;
+    const band = grid.querySelector<HTMLElement>(':scope > .grid-allday-row')!;
+    const area = grid.closest<HTMLElement>('.content-container')!;
+    Object.defineProperty(area, 'clientHeight', { configurable: true, value: 162 });
+    Object.defineProperty(area, 'scrollHeight', { configurable: true, value: 460 });
+    return { grid, head, band, area };
+  }
+
+  it('stands the head tall under it, the head on a ground of its own', async () => {
+    subgrid.supported = false;
+    const { grid, head, band, area } = await pinnedCard();
+    // The band's box holds only its own row there: 24 under a 75 head.
+    heights([
+      [head, 75],
+      [band, 24],
+    ]);
+    observerOf(grid).fire();
+    expect(head.getAttribute('data-pinned')).toBe('alone');
+    expect(band.getAttribute('data-pinned')).toBe('');
+    expect(grid.style.getPropertyValue(BAND_TOP)).toBe('75px');
+    expect(area.style.getPropertyValue(PINNED_HEAD_HEIGHT_PROPERTY)).toBe('99px');
+
+    // A taller band scrolls under the head alone, and its offset goes.
+    heights([
+      [head, 75],
+      [band, 75],
+    ]);
+    observerOf(grid).fire();
+    expect(head.getAttribute('data-pinned')).toBe('alone');
+    expect(band.getAttribute('data-pinned')).toBeNull();
+    expect(grid.style.getPropertyValue(BAND_TOP)).toBe('');
+  });
+
+  it('is pinned as before where the browser has subgrids', async () => {
+    const { grid, head, band, area } = await pinnedCard();
+    // The band's box spans the head's rows there: 99 tall over a 75 head.
+    heights([
+      [head, 75],
+      [band, 99],
+    ]);
+    observerOf(grid).fire();
+    expect(head.getAttribute('data-pinned')).toBe('');
+    expect(band.getAttribute('data-pinned')).toBe('');
+    expect(grid.style.getPropertyValue(BAND_TOP)).toBe('');
+    expect(area.style.getPropertyValue(PINNED_HEAD_HEIGHT_PROPERTY)).toBe('99px');
+  });
+});

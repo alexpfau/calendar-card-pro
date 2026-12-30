@@ -2584,13 +2584,16 @@ export function renderGridGroupedEvents(
   // day span came out proportionally too wide. Subgrid removes the second opinion instead of
   // correcting it — there is no template here left to drift.
   //
-  // This is the card's only use of subgrid, so it is worth naming the floor it sets: Chrome
-  // 117, Safari 16, Firefox 71. Grid view already required container queries (Chrome 105,
-  // Safari 16, Firefox 110) for the event disclosure ladder, so the binding constraint was
-  // already this generation, and the view is opt-in. But the failure is not graceful: an
-  // engine that does not know `subgrid` drops the declaration, leaving a grid with no column
-  // template at all, and each banner's `grid-column` then invents an implicit track. Keep
-  // one source for the columns in anything that replaces it.
+  // An engine without subgrids (Safari before 16, Chrome before 117, every browser on iPadOS
+  // 15) drops that declaration, and the subgrids of the head and the band's box with it, leaving
+  // each a grid with no tracks: the band's box then stacks the band over the dates. There the
+  // head, the band's box and the band each repeat the grid's columns (`boxTracks`), the day
+  // tracks written once for all four, and the axis track as the card measures it on the grid
+  // (`_readAxisTrack` in scroll-controller.ts), since a `max-content` track sizes to the axis
+  // labels, which only the grid holds. All four span the grid's whole width, so a gutter
+  // resolves the same in each, a percentage included. Such an engine also predates container
+  // queries (Safari 16, Chrome 105), so the event and banner rules behind Grid's `@container`
+  // blocks apply nowhere there.
   const banded = bandRows > 0;
   // What runs the length of a day column, the tints and the day rules, is drawn in two pieces
   // while there is a band: the band's in the band's box and the body's below it. With no band
@@ -2697,6 +2700,13 @@ export function renderGridGroupedEvents(
   // track holds nothing, and scrolls away with the days.
   const scrolls = scrollDayPx > 0;
   const dayFloor = scrolls ? `${scrollDayPx}px` : '0';
+  const dayTracks = strip
+    ? `repeat(${strip.columns}, ${strip.dayPx}px)`
+    : `repeat(${gridDays.length}, minmax(${dayFloor}, 1fr))`;
+  const boxTracks = Lanes.supportsSubgrid()
+    ? undefined
+    : `${strip ? `${strip.axisPx}px` : `var(--calendar-card-grid-axis-px, ${axisWidth})`} ${dayTracks}`;
+  const boxStyle = boxTracks ? styleMap({ gridTemplateColumns: boxTracks }) : nothing;
   const shown = strip?.inView ?? gridDays.length;
   const acrossLanes = scrolls && shown === 1 && lanes.length > 1;
 
@@ -2875,9 +2885,7 @@ export function renderGridGroupedEvents(
     <div
       class=${`grid-container${(scrolls || strip) && showAxisLabels ? ' axis-pinned' : ''}${acrossLanes ? ' lanes-across' : ''}${takesHours ? ' takes-hours' : ''}${low ? ' grid-low' : ''}${scrollsDay ? ' whole-day' : ''}${strip ? ' slides' : ''}${strip?.isRtl ? ' from-right' : ''}`}
       style=${styleMap({
-        gridTemplateColumns: strip
-          ? `${strip.axisPx}px repeat(${strip.columns}, ${strip.dayPx}px)`
-          : `${axisWidth} repeat(${gridDays.length}, minmax(${dayFloor}, 1fr))`,
+        gridTemplateColumns: `${strip ? `${strip.axisPx}px` : axisWidth} ${dayTracks}`,
         ...(strip && {
           width: 'max-content',
           'margin-inline-start': `calc(${strip.startPx}px - var(--calendar-card-grid-inset))`,
@@ -2938,7 +2946,7 @@ export function renderGridGroupedEvents(
       })}
     >
       ${renderDayTints(gridDays, hass, weekendTint, todayTint, bodyRows, firstDay, cuts ?? new Set())}
-      <div class="grid-head">
+      <div class="grid-head" style=${boxStyle}>
         ${dayNote?.headed || low || dayDateAlone ? nothing : renderWeekNumbers(gridDays, config, strip)}
         ${repeat(
           withTodoPart(
@@ -2991,7 +2999,7 @@ export function renderGridGroupedEvents(
           (part) => part,
         )}
       </div>
-      <div class="grid-allday-row">
+      <div class="grid-allday-row" style=${boxStyle}>
         ${banded ? renderDayTints(gridDays, hass, weekendTint, todayTint, '3', firstDay, cuts ?? new Set()) : nothing}
         ${
           banded
@@ -3001,7 +3009,7 @@ export function renderGridGroupedEvents(
                   style=${styleMap({
                     gridColumn: strip ? '1 / -1' : `1 / span ${gridDays.length + 1}`,
                     gridRow: '3',
-                    gridTemplateColumns: 'subgrid',
+                    gridTemplateColumns: boxTracks ?? 'subgrid',
                     gridTemplateRows: across ? 'auto' : `repeat(${bandRows}, auto)`,
                   })}
                   .calendarCardDaySlot=${
