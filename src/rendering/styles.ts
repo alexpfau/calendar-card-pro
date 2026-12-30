@@ -9365,6 +9365,41 @@ export const cardStyles = css`
     pointer-events: auto;
   }
 
+  /* Without subgrids (Safari before 16, Chrome before 117) every subgrid declaration above is
+     dropped, and each box becomes a grid of its own with no tracks: the band's box stacks the band
+     in its first row, over the dates, and the days lose their columns. There both boxes hand their
+     children back to the grid, each to the track it names, which is how the card was drawn before
+     the boxes existed. The band, which needs the day columns for its banners, inherits the grid's
+     own template and starts one gutter before the first day, so the axis track it holds nothing in
+     collapses to nothing there. That holds for an axis sized by its labels, the default, and not
+     for a fixed axis_width, which the band would repeat at its start.
+
+     Nothing pins there. A box that hands its children back has no size, which headPin reads as
+     nothing to pin, so the dates and the band scroll with the hours. */
+  @supports not (grid-template-columns: subgrid) {
+    .grid-head,
+    .grid-allday-row {
+      display: contents;
+    }
+
+    .grid-allday-row {
+      grid-template-columns: inherit;
+      column-gap: inherit;
+    }
+
+    .grid-allday-row > .grid-allday-band {
+      grid-column: 2 / -1 !important;
+      margin-inline-start: calc(-1 * var(--calendar-card-grid-gap, 0px));
+      grid-template-columns: inherit;
+      column-gap: inherit;
+    }
+
+    /* The corner over the axis spans the head's two rows, which are the grid's first two here. */
+    ha-card.days-scroll .grid-container.axis-pinned > .grid-head::before {
+      grid-row: 1 / span 2;
+    }
+  }
+
   /* Pinned only while they leave the hours room, which the card measures and marks with
      data-pinned (headPin in utils/head-pin.ts): the head and the band while together they take at
      most two thirds of the area; the head alone, marked data-pinned="alone", while only it does,
