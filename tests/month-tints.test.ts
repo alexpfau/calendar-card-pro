@@ -332,26 +332,22 @@ describe('the stylesheet', () => {
   });
 
   it('keeps the today tile, the selection mark and the focus ring above a tinted cell', () => {
-    // The tile and the mark are the date's number, drawn inside the cell, never the cell.
+    // The selection paints on the number or its moving fill, never on the cell.
     const all = declarations(cardStyles.cssText);
     const marks = all.filter(
       (d) =>
         d.property === 'background' &&
         !d.at.includes('@media (forced-colors: active)') &&
         d.selectors.some(
-          (s) => s.includes('.month-selected') || s.includes(".month-day[aria-selected='true']"),
+          (s) =>
+            s.includes('.month-selected') ||
+            s.includes(".month-day[aria-selected='true']") ||
+            s === '.month-date > .day::after',
         ),
     );
     expect(marks.flatMap((d) => d.selectors)).toEqual([
-      '.month-narrow .month-day.month-selected .month-date > .day:not(.today-tile)',
-      ".month-day[aria-selected='true'] + .month-date > .day:not(.today-tile)",
-      '.month-narrow .month-day.month-selected .month-date > .day.today-tile',
-      // The open day of the week over a single day, whose tile is the same.
-      ".week-day[aria-pressed='true'] > .day.today-tile",
-      // The darkened fill where the browser has relative colors, shared with the wide tile.
-      '.month-container:not(.month-narrow) .month-date > .day.today-tile',
-      '.month-narrow .month-day.month-selected .month-date > .day.today-tile',
-      ".week-day[aria-pressed='true'] > .day.today-tile",
+      '.month-date > .day::after',
+      '.week-day > .day::after',
     ]);
     const forced = all.filter(
       (d) =>
@@ -368,24 +364,78 @@ describe('the stylesheet', () => {
     expect(rule('.month-day:focus-visible')).toMatchObject({ 'outline-offset': '-2px' });
   });
 
-  it('uses the same box and corners for the picked day and Today in Wide Month', () => {
+  it('leaves Wide Month digits at their intrinsic size and sizes only the moving fill', () => {
     const all = declarations(cardStyles.cssText);
-    const shape = (selector: string) =>
-      all
-        .filter(
-          (d) =>
-            d.selectors.includes(selector) &&
-            ['width', 'height', 'border-radius', 'corner-shape', 'text-box'].includes(d.property),
-        )
-        .map(({ at, property, value }) => [at, property, value]);
-    const today = [
-      ...shape('.day.today-tile'),
-      ...shape('.month-container:not(.month-narrow) .month-date > .day.today-tile'),
-    ];
-    expect(today.map(([, property]) => property)).toContain('corner-shape');
-    expect([...shape('.day.month-picked'), ...shape('.month-date > .day.month-picked')]).toEqual(
-      today,
-    );
+    const wide = '.month-container:not(.month-narrow) .month-date > .day';
+    const size = /^(?:width|height|inline-size|block-size|flex|display|place-items|margin)/;
+    expect(
+      all.filter(
+        (d) =>
+          size.test(d.property) &&
+          d.selectors.some((s) => s === wide || s === `${wide}:not(.today-tile)`),
+      ),
+    ).toEqual([]);
+    const fill = '.month-day + .month-date .day:not(.today-tile)::after';
+    const unnamedFill =
+      '.month-day + .month-date:not(:has(> .month-date-month)) > .day:not(.today-tile)::after';
+    expect(rule(fill)['border-radius']).toBe('0.51em');
+    expect(rule(fill).height).toMatch(/^max\(1\.5em,/);
+    expect(rule(unnamedFill)['inset-inline']).toContain('100% - 1.5em');
+  });
+
+  it.each([false, true])('keeps named fills inside the date with hidden labels: %s', (wrap) => {
+    const row = document.createElement('div');
+    const digits = '<span class="day">1</span>';
+    const name = '<span class="month-date-month">Dec</span>';
+    const sheet = declarations(cardStyles.cssText);
+    for (const monthFirst of [false, true]) {
+      const named = monthFirst ? name + digits : digits + name;
+      row.innerHTML = `<div class="month-day"></div><div class="month-date">
+        <span class="secondary-date">13</span>
+        ${wrap ? `<span class="month-date day-opens-apart">${named}</span>` : named}
+        <span class="label-name">December 1</span>
+      </div>`;
+      const day = row.querySelector('.day')!;
+      const sizing = sheet.filter(
+        (d) =>
+          !d.at.length &&
+          (d.property === 'width' || d.property === 'inset-inline') &&
+          d.selectors.some(
+            (s) => s.endsWith('::after') && day.matches(s.slice(0, -'::after'.length)),
+          ),
+      );
+      expect(sizing.map(({ property, value }) => [property, value])).toEqual([
+        ['width', 'max(1.5em, 100%)'],
+        ['inset-inline', 'auto 0'],
+      ]);
+      const slot = () =>
+        sheet
+          .filter(
+            (d) =>
+              !d.at.length && d.property === 'min-width' && d.selectors.some((s) => day.matches(s)),
+          )
+          .pop()?.value;
+      expect(slot()).toBe(monthFirst ? '0' : undefined);
+      row.firstElementChild!.setAttribute('aria-selected', 'true');
+      expect(slot()).toBe(
+        monthFirst ? 'max(1.5em, calc(1.45 * var(--calendar-card-text-em, 1em)))' : undefined,
+      );
+      const delay = () =>
+        sheet.find((d) => d.property === 'transition' && d.selectors.some((s) => day.matches(s)));
+      expect(delay()).toBeUndefined();
+      row.firstElementChild!.removeAttribute('aria-selected');
+      if (monthFirst) {
+        const motion = '@media (prefers-reduced-motion: no-preference)';
+        const fill = sheet.find(
+          (d) => d.property === 'transition' && d.selectors.includes('.month-date > .day::after'),
+        );
+        const duration = fill?.value.match(/^transform (\d+ms) /)?.[1];
+        expect(duration).toBeDefined();
+        expect(delay()).toMatchObject({ at: [motion], value: `min-width 0s ${duration}` });
+      } else {
+        expect(delay()).toBeUndefined();
+      }
+    }
   });
 
   it('washes a pressed day over its tint, as a layer of its own', () => {

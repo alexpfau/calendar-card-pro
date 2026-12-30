@@ -34,6 +34,7 @@ import { TemplateResult, html, nothing, render } from 'lit';
 import { Directive, type ElementPart, directive } from 'lit/directive.js';
 import { classMap } from 'lit/directives/class-map.js';
 import { guard } from 'lit/directives/guard.js';
+import { keyed } from 'lit/directives/keyed.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
@@ -1009,6 +1010,7 @@ function renderDay(
     words: CellWords;
     focused: boolean;
     selected: boolean;
+    paged: boolean;
     foot?: TintFoot;
     owns: readonly string[];
     /** Whether it is the page's first day, which names its second calendar's month. */
@@ -1074,6 +1076,10 @@ function renderDay(
         ]
       : named;
   const secondary = cellSecondary(date, config, language, cell.first === true);
+  // Key the date's paint without replacing the grid cell that holds focus during paging.
+  const dateParts = withCellSecondary(parts, secondary, opacity, dayLabelId, () =>
+    dayLabelText(date, showsMonth, language, translations, config),
+  );
 
   return html`
     <div
@@ -1104,7 +1110,7 @@ function renderDay(
       style=${styleMap(dateDir ? { gridColumn, justifyContent: 'flex-start' } : { gridColumn })}
       aria-hidden="true"
     >
-      ${withCellSecondary(parts, secondary, opacity, dayLabelId, () => dayLabelText(date, showsMonth, language, translations, config))}
+      ${cell.paged ? keyed(date.getTime(), dateParts) : dateParts}
     </div>
   `;
 }
@@ -1598,6 +1604,7 @@ function tintFoot(
  *
  * @param week - The row
  * @param index - Its place among the rows, from 0
+ * @param paged - Whether a replacement page can reuse a cell slot
  * @param headerMonth - The 1st of the month the header names, or null under `month → start: week`
  * @param config - Card configuration, resolved for month, in the cells' sizes ({@link cellConfig})
  * @param language - Card language
@@ -1616,6 +1623,7 @@ function tintFoot(
 function renderWeek(
   week: MonthWeek,
   index: number,
+  paged: boolean,
   headerMonth: Date | null,
   config: Types.Config,
   language: string,
@@ -1807,7 +1815,8 @@ function renderWeek(
         const own = week.days[column];
         const events = (own?.events ?? []).filter((event) => !event._isEmptyDay);
         const todo = todoLeaves(own?.todos)?.narrow(own?.todos, events);
-        const day = renderDay(
+        const key = FormatUtils.getLocalDateKey(start);
+        return renderDay(
           start,
           column,
           headerMonth,
@@ -1815,8 +1824,9 @@ function renderWeek(
           language,
           {
             words: cellWords(start, events, emptyDays, todo, config, language, hass),
-            focused: FormatUtils.getLocalDateKey(start) === focusKey,
-            selected: FormatUtils.getLocalDateKey(start) === selectedKey,
+            focused: key === focusKey,
+            selected: key === selectedKey,
+            paged,
             owns: owns[column],
             first: index === 0 && column === 0,
             press,
@@ -1826,7 +1836,6 @@ function renderWeek(
           hass,
           dayLabelIds[column],
         );
-        return day;
       })}
       ${
         weekNumber === null
@@ -2176,6 +2185,7 @@ export function renderMonthGroupedEvents(
       week,
       // The first is where the card opens, whichever scroll before it.
       run ? Number(week.starts[0].getTime() !== run.opens.getTime()) : index,
+      !run,
       page.dimAgainst,
       cells,
       language,
@@ -2204,6 +2214,9 @@ export function renderMonthGroupedEvents(
       lang=${language}
       aria-label=${run ? Paging.rangeLabel(run.shown, language, new Date()) : page.name}
       style=${styleMap({ ...monthTintProperties(config), ...cellStyle(config), ...page.style })}
+      @transitionrun=${selectionTileMotion}
+      @transitionend=${selectionTileMotion}
+      @transitioncancel=${selectionTileMotion}
     >
       ${renderWeekdays(weeks[0].starts, config, language, hass)}
       ${
@@ -2252,6 +2265,19 @@ export function renderMonthGroupedEvents(
         })}
     </div>
   `;
+}
+
+/** Outline the digits only while the fill's own transition is running, never on first paint. */
+export function selectionTileMotion(event: TransitionEvent): void {
+  const { target, pseudoElement, propertyName, type } = event;
+  if (
+    pseudoElement === '::after' &&
+    propertyName === 'transform' &&
+    target instanceof HTMLElement &&
+    target.classList.contains('day')
+  ) {
+    target.toggleAttribute('data-selection-moving', type === 'transitionrun');
+  }
 }
 
 //-----------------------------------------------------------------------------
@@ -2504,11 +2530,12 @@ function renderNarrowMonth(
         ...starts.map((start, column) => {
           const own = run?.weeks[row][column];
           const todos = own ? todosOf(start) : narrow.dayTodos?.[row * 7 + column];
-          return renderNarrowDay(
+          const key = FormatUtils.getLocalDateKey(start);
+          const cell = renderNarrowDay(
             start,
             run ? run.dims : page.dimAgainst,
-            FormatUtils.getLocalDateKey(start) === selectedKey,
-            FormatUtils.getLocalDateKey(start) === focusKey,
+            key === selectedKey,
+            key === focusKey,
             lists[column],
             config,
             language,
@@ -2517,6 +2544,8 @@ function renderNarrowMonth(
             own?.emptyDays ?? emptyDays,
             tints.length > 0 ? tintFoot(tints, colors, column) : undefined,
           );
+          // A replacement page must not inherit the animation of a date in the same slot.
+          return run ? cell : keyed(key, cell);
         }),
         // After the days, so a day's cell keeps its place, and focus, as the ranges change.
         ...tints.flatMap((tint, at) => renderTint(tint, colors[at], weekNumbers ? 2 : 1)),
@@ -2571,6 +2600,9 @@ function renderNarrowMonth(
         ...page.style,
         ...(under && run ? { [MONTH_SHOWN_PROPERTY]: String(run.shown) } : {}),
       })}
+      @transitionrun=${selectionTileMotion}
+      @transitionend=${selectionTileMotion}
+      @transitioncancel=${selectionTileMotion}
     >
       ${renderWeekdays(weeks[0], config, language, hass, weekNumbers, narrow.weekdays)}
       ${

@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import { declarations } from './helpers/css-declarations';
+import { pickHeadingDay } from './helpers/heading-date-picker';
 import { atUsualSize } from './helpers/text-em';
 import { memoryStorage } from './memory-storage';
 import '../src/calendar-card-pro';
@@ -278,6 +279,22 @@ afterEach(() => {
 });
 
 describe('the month grid', () => {
+  it('does not recycle the picked date’s node for a different date on a replacement page', async () => {
+    const card = await mount({ toolbar: { show: true, navigation: true } });
+    const picked = () => month(card).querySelector('.month-day + .month-date > .day.month-picked');
+    pickHeadingDay(card, '2026-12-10');
+    await vi.waitFor(() => expect(text(picked())).toBe('10'));
+    const departing = picked()!;
+    const numbers = () => [...month(card).querySelectorAll('.month-day + .month-date > .day')];
+    const slot = numbers().indexOf(departing);
+
+    pickHeadingDay(card, '2027-01-11');
+    await vi.waitFor(() => expect(text(picked())).toBe('11'));
+    expect(text(numbers()[slot])).toBe('7');
+    expect(text(departing)).toBe('10');
+    expect(numbers()[slot]).not.toBe(departing);
+  });
+
   it('draws six week rows of seven days under the weekday names, Mondays first', async () => {
     const card = await mount();
     const container = month(card);
