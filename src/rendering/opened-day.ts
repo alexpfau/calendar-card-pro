@@ -505,7 +505,7 @@ export class OpenedDayController {
   /** Out of a month a day opens like a gap, and out of several days their dates go along (`GapMotion`). */
   private _gapAt(date: Date): GapAt | undefined {
     const view = this._host.layoutView();
-    if (view === 'grid') return { kind: 'columns' };
+    if (view === 'grid') return { kind: 'columns', date };
     return view === 'month' ? { kind: 'week', date } : undefined;
   }
 

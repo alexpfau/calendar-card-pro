@@ -974,13 +974,18 @@ state on the card and nowhere else.
   drawn at a scale, has the step above as well. The draw waits for the one frame that hands them over
   (`CalendarCardPro.scheduleUpdate`), or `FRAME_WAIT` where the browser gives none. They stand in a shadow root of their
   own inside the card, with its stylesheets, so no selector of the card's finds them and no press, focus or screen reader
-  gets to them. Only `transform` and `opacity` may change there; anything else is drawn by the page and stutters.
+  gets to them. The month and year gaps move only by `transform` and `opacity`; anything else is drawn by the page and stutters.
   `SwipeController` owns the gap as it owns every motion of the days, one at a time: whatever begins next, a
   page, a view, another step, another configuration or the card leaving, ends it at once with every copy. Where the card
   never draws what it leads to, it ends by itself (`GAP_LOST`).
 - **One day out of Grid's several**, by the mode menu (`SwitcherController.redraw`, `SwipeController.startColumns`) or by
-  a press on a date, has no weeks to part. The days fade while the date over each goes to the week over the one day, and
-  back (`_leaveColumns`, `_returnToColumns`), drawn larger or smaller on its way since the two rows write them in
+  a press on a date, has no weeks to part. Day reveals from the visible bounds of its date's column and closes into
+  that column on the way back (`_gridAperture`). The hour gutter stays put, and lanes reveal together without scaling
+  their contents. Each layout measures its own usable field, with or without hour labels. An offscreen or partly hidden
+  column leaves the original fade, as does a column that would overlap Day's hour gutter. Back during the reveal skips
+  the outgoing copy rather than showing an unclipped Day.
+  The date over each column still goes
+  to the week over the one day, and back (`_leaveColumns`, `_returnToColumns`), larger or smaller on its way since the two rows write them in
   different sizes. Only dates on the screen go, as days that slide are drawn beside those too, and a date of another
   week than the one day's fades where it stands. On the way back a month's short name comes after its date, which would
   pass over it, and the filters in the toolbar go to their new place beside a heading of another length.
@@ -988,7 +993,8 @@ state on the card and nowhere else.
   days back where they were scrolled runs in `updated`, and which rows stay at the top is read then too
   (`ScrollController.pinNow`), or a row drawn on from one day would be taken for scrolled away.
 - **Where a place moves meanwhile**, by another width, a later draw or a place of reading given back late
-  (`ReadingPlace.settleLate`), a gap ends at once: every date a copy goes to is looked at (`GapMotion.check`). A date under the hour axis takes no part, as its copy would not go under it.
+  (`ReadingPlace.settleLate`), a gap ends at once: every date a copy goes to is looked at (`GapMotion.check`), as are the
+  grid bounds used for the reveal. A date under the hour axis takes no part, as its copy would not go under it.
 - **A month out of the year** opens by the same gap: the months before the one pressed leave one way and those after it
   the other, rows up and down in Planner and Dates, side by side in Month Columns, and the pressed one fades where it
   stands. The month drawn comes in one fade with the pressed one going, as long as the months around it take to leave,
