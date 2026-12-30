@@ -319,7 +319,8 @@ export function releaseCardItself(card: HTMLElement | null): void {
  * refresh button does
  * @param swipePaging Whether a swipe pages the card, which hands the browser only vertical
  * panning on the card, its toolbar's rows and its body (`swipe-paging`), or from the heading and
- * the day's date alone, over lanes that scroll (`swipe-head`)
+ * the day's date alone, over lanes that scroll (`swipe-head`); a month a finger turns up or down
+ * as well takes no panning at all on its weeks (`swipe-down`)
  * @param tapControl The control standing in for the card's tap while it hosts controls
  * @param weatherStale Whether the forecast drawn is out of date (`weather-stale`), which dims it
  * @param lanesScroll Whether a list's lanes scroll sideways (`lanes-scroll`), which the events
@@ -384,7 +385,7 @@ export function renderMainCardStructure(
   hostsControls: boolean = false,
   contentPending: boolean = false,
   refreshPhase: Toolbar.RefreshPhase = 'idle',
-  swipePaging: boolean | 'head' = false,
+  swipePaging: boolean | 'head' | 'down' = false,
   tapControl?: TapControl,
   weatherStale: boolean = false,
   lanesScroll: boolean = false,
@@ -482,7 +483,13 @@ export function renderMainCardStructure(
     'calendar-card-pro',
     ViewConfig.viewCssClass(effectiveView),
     isPointerInteractive ? 'card-interactive' : '',
-    swipePaging === 'head' ? 'swipe-head' : swipePaging ? 'swipe-paging' : '',
+    swipePaging === 'head'
+      ? 'swipe-head'
+      : swipePaging === 'down'
+        ? 'swipe-paging swipe-down'
+        : swipePaging
+          ? 'swipe-paging'
+          : '',
     weatherStale ? 'weather-stale' : '',
     lanesScroll ? 'lanes-scroll' : '',
     daysScroll ? 'days-scroll' : '',

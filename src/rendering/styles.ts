@@ -715,6 +715,15 @@ const frameStyles = css`
     touch-action: pan-y pinch-zoom;
   }
 
+  /* Full Month on a card that scrolls on its own turns up and down as well (backlog item 1066): its
+     weeks hand the browser no panning at all, so a finger up or down reaches the card there too. The
+     heading and the toolbar keep vertical panning. */
+  ha-card.swipe-down .month-container,
+  ha-card.swipe-down .month-container * {
+    touch-action: none;
+    touch-action: pinch-zoom;
+  }
+
   /* A grid whose lanes scroll sideways under one day (backlog item 773) turns the day from its
      date, a band its lanes share and the card's heading, and leaves the lanes to the browser: the
      events area hands its own axis back over what the card restricts, the head's rows take it

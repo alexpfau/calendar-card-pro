@@ -25,6 +25,7 @@ import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
 import * as Dates from '../utils/dates';
+import { gridOptions } from '../utils/default-height';
 import * as EventUtils from '../utils/events';
 import * as EventsRoom from '../utils/events-room';
 import * as FormatUtils from '../utils/format';
@@ -629,6 +630,50 @@ export class MonthController {
   /** Whether what the arrows lead to lies above and below what is shown: weeks or days that scroll on. */
   get scrollsDown(): boolean {
     return this.weeksScroll || this._runsOn;
+  }
+
+  /**
+   * Whether the month turns as a whole month sliding up or down, whatever turns it: Full Month, whose
+   * weeks stand still on their page (backlog item 1066). The next month comes from below.
+   */
+  get turnsDown(): boolean {
+    return this.drawnMode === 'full_month' && !this.scrollsDown;
+  }
+
+  /**
+   * Whether a finger up or down on those weeks turns the month as well: on a card that scrolls on its own,
+   * given a height, at full size or in a panel view, and on a phone only with a height its author gave it.
+   * One that grows with the page leaves that to the page, and weeks that run past their area to their scroll.
+   */
+  get swipesDown(): boolean {
+    if (!this.turnsDown || this._weeksOverflow) return false;
+    const host = this._host;
+    if (host.drawnFullSize() || host.inPanelView()) return true;
+    if (!isPhone()) return this._hasHeight('wide');
+    // On a phone, a height the card has by itself is the page's to scroll past: only its author's
+    // own, a card_height or a Sections slot's rows, makes the card's scroll its own.
+    const config = host.config();
+    return host.holdsSectionsSlot()
+      ? typeof gridOptions(config).rows === 'number'
+      : !host.hasMonthsHeight() &&
+          ViewConfig.resolveCardSize(config, 'month', 'wide').height !== 'auto';
+  }
+
+  /** Whether Full Month's weeks run past their area, which then scrolls them (`syncWeeksOverflow`). */
+  private _weeksOverflow = false;
+
+  /**
+   * Reads whether Full Month's weeks run past the events area, as they do on a card lower than their
+   * least height. A finger up or down has to scroll them into view then, so the weeks turn only
+   * sideways (`swipesDown`). Called after every update that draws the calendar and as the card resizes.
+   */
+  syncWeeksOverflow(): void {
+    const area = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
+    const over =
+      this.drawnMode === 'full_month' && area !== null && area.scrollHeight > area.clientHeight + 1;
+    if (over === this._weeksOverflow) return;
+    this._weeksOverflow = over;
+    this._host.requestUpdate();
   }
 
   /** Whether other weeks can come into view than those the page starts with. */
@@ -2033,7 +2078,7 @@ export class MonthController {
       const passed = was?.page === page && chosen === null && was.chosen === null;
       this._run.putMonth(day, passed);
       const arrival = this._host.arrival();
-      if (arrival && !arrival.down) this._run.jumpRun();
+      if (arrival && !(arrival.down && this.scrollsDown)) this._run.jumpRun();
       this._say(this._run.weeksInView!);
     } else {
       was.chosen = chosen;
@@ -2175,6 +2220,7 @@ export class MonthController {
    */
   syncMonthHeights(): void {
     this.syncMonthRoom();
+    this.syncWeeksOverflow();
     this._syncShortSlot();
   }
 

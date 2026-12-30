@@ -57,7 +57,10 @@ Six weeks, starting with the one that holds the 1st. With `start_date`, it is th
 ### Paging Through Months
 
 With the toolbar, the arrows and a sideways swipe turn a month, and the calendar button picks any other. **Today**
-leads back. Another layout opens on the day you had chosen in Month, and Month on the day you were at there.
+leads back. The next month slides in from below and the one before from above. On a card that scrolls on its own, at
+full size, in a panel view or with a set `card_height`, a swipe up or down on the weeks turns the month as well, unless
+the card is too low for its weeks, which a swipe then scrolls. A card that grows with the page leaves up and down to
+the page, so it still scrolls past the card, and so does one on a phone unless you gave it a height. Another layout opens on the day you had chosen in Month, and Month on the day you were at there.
 [Search](/features/header-toolbar#searching-the-card) turns to the month of the event you pick.
 
 ## ⏩ Weeks

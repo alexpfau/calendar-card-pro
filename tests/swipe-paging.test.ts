@@ -1233,6 +1233,12 @@ describe('what a card that swipes declares to the browser', () => {
         ],
         declarations,
       },
+      // Full Month on a card that scrolls on its own turns up and down on its weeks as well
+      // (backlog item 1066), so they hand the browser no panning at all.
+      {
+        selectors: ['ha-card.swipe-down .month-container', 'ha-card.swipe-down .month-container *'],
+        declarations: ['touch-action: none', 'touch-action: pinch-zoom'],
+      },
       // A grid whose lanes scroll under one day keeps its hours to the browser, and turns the day
       // from what stays over them.
       {
