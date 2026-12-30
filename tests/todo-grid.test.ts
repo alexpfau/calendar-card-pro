@@ -2143,10 +2143,16 @@ describe('Grid’s lanes', () => {
     expect(read().map(text)).toEqual(today);
     // One that has focus as its day leaves hands it to the day that comes.
     tabbed()[0].focus();
+    const layers = $$(card, '.todo-grid-day');
+    const columns = $$(card, '.grid-day-body').map((body) => styleOf(body, 'grid-column'));
     (card as Card & { _pages: { turnPage(by: number): void } })._pages.turnPage(1);
     await play(card, 2000);
     expect(tabbed().map(text)).toEqual(['Pick up the parcel']);
     expect(read().map(text)).toEqual(['Pick up the parcel']);
+    // A day has gone from before them, and each keeps its own.
+    expect(styleOf($$(card, '.grid-day-body')[0], 'grid-column')).not.toBe(columns[0]);
+    expect($$(card, '.todo-grid-day')).toEqual(layers);
+    expect(layers.every((layer) => layer.isConnected)).toBe(true);
     const focused = card.shadowRoot!.activeElement;
     expect(focused?.closest<HTMLElement>('.grid-day-body, .todo-grid-day')?.style.gridColumn).toBe(
       read()[0].closest<HTMLElement>('.todo-grid-day')!.style.gridColumn,

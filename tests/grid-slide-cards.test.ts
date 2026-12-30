@@ -101,12 +101,19 @@ describe('Left and Right on the dates', () => {
     expect(first.isConnected).toBe(false);
     // Once that date is gone the days have the focus, on which Enter opens none of them.
     expect([...held]).toEqual([first, card.area()]);
+    const runs = vi.spyOn(card.card, '_activate').mockImplementation(() => {});
+    press('Enter');
+    expect(runs).not.toHaveBeenCalled();
+    expect(card.card._day.dayIsOpen).toBe(false);
     await card.settle(DONE);
     expect(focused()).toBe(on(22).getDate());
     expect(seen(card)).toEqual(days(20));
     press('ArrowRight');
     await card.settle(DONE);
     expect(focused()).toBe(on(23).getDate());
+    // On a date it does what a press there would.
+    press('Enter');
+    expect(runs).toHaveBeenCalledTimes(1);
   });
 });
 
