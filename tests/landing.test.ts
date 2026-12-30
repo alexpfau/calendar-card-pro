@@ -900,6 +900,45 @@ describe('what scrolls freely', () => {
     weeks.stop();
   });
 
+  it('keeps no way of the last finger for a new one that moved the box, though by less than a pixel', async () => {
+    // Days of forty pixels, as a short list has.
+    const short = new Landing(
+      {
+        box: () => box,
+        at: () => at,
+        rests: (end, way, isStill) => {
+          const day = Math.floor(end / 40);
+          const to = 40 * (day + landsOn(end / 40 - day, at / 40 - day, way, isStill));
+          return () => to;
+        },
+        land: (rest: Rest, ms) => landed.push({ to: rest(), ms }),
+      },
+      true,
+    );
+    short.stop();
+    at = 40;
+    short.finger(true);
+    for (const by of [12, 12, 12]) {
+      await vi.advanceTimersByTimeAsync(16);
+      at += by;
+      short.scrolled();
+    }
+    short.finger(false);
+    await vi.advanceTimersByTimeAsync(16);
+    at = 99;
+    short.scrolled();
+    // Still going down as a new finger comes down, which takes it half a pixel up and stands.
+    short.finger(true);
+    await vi.advanceTimersByTimeAsync(16);
+    at = 98.5;
+    short.scrolled();
+    await vi.advanceTimersByTimeAsync(300);
+    short.finger(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(landed).toEqual([{ to: 80, ms: LANDING.nudge }]);
+    short.stop();
+  });
+
   it('reads the way it went at the size the box has, as it gets another', async () => {
     at = 1000;
     landing.byHand();

@@ -181,6 +181,11 @@ export class Landing {
   private _came: Way = 0;
   /** Where `_came` was last read from: what moves less than a pixel at a time counts once it adds up to one. */
   private _cameAt: number | undefined;
+  /**
+   * The way the box was still going as a finger came down on it, which that finger only stopped: what it
+   * rests by where the finger lifts without having moved it, and nothing once it does.
+   */
+  private _caught: Way = 0;
   private _isFlung = false;
   /** Whether it moved as the finger left it, so that a browser may move it on. */
   private _isLoose = false;
@@ -205,6 +210,8 @@ export class Landing {
     const now = performance.now();
     this._cameAt ??= this._seen[this._seen.length - 1]?.at ?? this._stood;
     const by = this._host.at() - this._cameAt;
+    // The finger that came down on it moved it: what it went by is its own from now.
+    if (this._isTouched && by !== 0) this._caught = 0;
     if (Math.abs(by) >= 1) [this._came, this._cameAt] = [Math.sign(by) as Way, this._host.at()];
     this._owes = true;
     this._heard = true;
@@ -270,8 +277,9 @@ export class Landing {
     if (isDown) {
       this._release?.();
       this._forget();
-      // A new hand's way is read from where it finds the box, not from where the last one was heard of.
-      this._cameAt = this._host.at();
+      // A new hand goes its own way, read from where it finds the box. What it stopped there, it holds.
+      this._caught = this._owes ? this._came : 0;
+      [this._came, this._cameAt] = [0, this._host.at()];
       this._look(performance.now());
     } else if (this._isFlung) {
       const last = this._seen[this._seen.length - 1];
@@ -299,7 +307,8 @@ export class Landing {
     const fastest = isDecided ? 0 : Math.abs(swept) > Math.abs(went) ? swept : went;
     const moves = Math.abs(fastest) > this._momentum.least;
     const speed = moves ? fastest : 0;
-    const way = (Math.sign(this._went) as Way) || (Math.sign(speed) as Way) || this._came;
+    const way =
+      (Math.sign(this._went) as Way) || (Math.sign(speed) as Way) || this._came || this._caught;
     const landing = this._host.release!(speed, way);
     if (!landing) {
       this.stop();
@@ -421,6 +430,7 @@ export class Landing {
     this._owes = false;
     this._came = 0;
     this._cameAt = undefined;
+    this._caught = 0;
     this._forget();
   }
 
@@ -494,7 +504,7 @@ export class Landing {
     const at = this._host.at();
     const isClose = (rest: Rest | null) => rest !== null && Math.abs(rest() - at) <= LANDING.near;
     // The way it went last, where it turned back before it stood.
-    const way = this._came || (Math.sign(this._went) as Way);
+    const way = this._came || (Math.sign(this._went) as Way) || this._caught;
     const isAhead = (rest: Rest | null) => isClose(rest) && way * (rest!() - at) >= 0;
     const onward = this._rest(0, way);
     if (isAhead(onward)) return onward;
@@ -509,7 +519,7 @@ export class Landing {
   }
 
   private _rest(speed: number, toward?: Way): Rest | null {
-    const way = toward ?? ((Math.sign(speed || this._went) as Way) || this._came);
+    const way = toward ?? ((Math.sign(speed || this._went) as Way) || this._came || this._caught);
     const isStill = Math.abs(speed) < this._momentum.least;
     return this._host.rests(this._host.at() + speed * this._momentum.carry, way, isStill);
   }
