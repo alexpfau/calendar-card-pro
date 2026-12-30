@@ -197,6 +197,120 @@ describe('Move & Copy’s review', () => {
     );
   });
 
+  it('never names an emptied profile by its id, in its row or in the notice its removal leaves', async () => {
+    // Backlog item 1068: the profile's id, `demo_leo`, showed where its name belongs.
+    const [anna, ben] = CARD.profiles;
+    const editor = await mountEditor({
+      ...CARD,
+      profiles: [
+        {
+          ...anna,
+          id: 'demo_leo',
+          calendars: [{ entity: 'calendar.anna', name: 'Leo' }],
+          todo_lists: [],
+        },
+        ben,
+      ],
+    });
+    await openMoveCopy(editor);
+    await click(editor, '[data-focus="move-action:move"]');
+    await click(editor, '[data-focus="move-next"]');
+    await click(editor, '[data-group="demo_leo"] [data-source^="entry:"] input');
+    await click(editor, '[data-focus="move-next"]');
+    await click(editor, '[data-focus="move-target:ben"]');
+    await click(editor, '[data-focus="move-next"]');
+    await click(editor, '[data-focus="check:acknowledge"]');
+    await click(editor, '[data-focus="move-next"]');
+    await click(editor, '[data-focus="back-top"]');
+
+    const row = $(editor, '[data-focus="profile-row:demo_leo"]');
+    expect(row).not.toBeNull();
+    expect(row!.textContent).toContain('Leo');
+    expect(row!.textContent).not.toContain('demo_leo');
+    expect(row!.getAttribute('aria-label') ?? '').not.toContain('demo_leo');
+
+    await click(editor, '[data-focus="move-emptied-remove:demo_leo"]');
+    expect($(editor, '.status-text')?.textContent).toBe('Removed Leo from this card.');
+  });
+
+  it('keeps a moved name through its own write’s echo, and forgets it for another card', async () => {
+    const [anna, ben] = CARD.profiles;
+    const editor = await mountEditor({
+      ...CARD,
+      profiles: [
+        {
+          ...anna,
+          id: 'demo_leo',
+          calendars: [{ entity: 'calendar.anna', name: 'Leo' }],
+          todo_lists: [],
+        },
+        ben,
+      ],
+    });
+    await openMoveCopy(editor);
+    await click(editor, '[data-focus="move-action:move"]');
+    await click(editor, '[data-focus="move-next"]');
+    await click(editor, '[data-group="demo_leo"] [data-source^="entry:"] input');
+    await click(editor, '[data-focus="move-next"]');
+    await click(editor, '[data-focus="move-target:ben"]');
+    await click(editor, '[data-focus="move-next"]');
+    await click(editor, '[data-focus="check:acknowledge"]');
+    await click(editor, '[data-focus="move-next"]');
+    await click(editor, '[data-focus="back-top"]');
+
+    // Home Assistant answers the write with what it holds.
+    editor.setConfig(lastConfig(editor)!);
+    await settle(editor);
+    expect($(editor, '[data-focus="profile-row:demo_leo"]')?.textContent).toContain('Leo');
+    expect($(editor, '[data-move-emptied="demo_leo"]')).not.toBeNull();
+
+    // Another card, with an unnamed `demo_leo` of its own.
+    editor.setConfig({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: [{ id: 'demo_leo' }, { id: 'ben', calendars: ['calendar.ben'] }],
+    });
+    await settle(editor);
+    const row = $(editor, '[data-focus="profile-row:demo_leo"]');
+    expect(row?.textContent).toContain('Demo Leo');
+    expect(row?.textContent?.replace('Demo Leo', '')).not.toContain('Leo');
+    expect($(editor, '[data-move-emptied="demo_leo"]')).toBeNull();
+  });
+
+  it('forgets a moved name for another card holding the very same profiles', async () => {
+    const [anna, ben] = CARD.profiles;
+    const editor = await mountEditor({
+      ...CARD,
+      profiles: [
+        {
+          ...anna,
+          id: 'demo_leo',
+          calendars: [{ entity: 'calendar.anna', name: 'Leo' }],
+          todo_lists: [],
+        },
+        ben,
+      ],
+    });
+    await openMoveCopy(editor);
+    await click(editor, '[data-focus="move-action:move"]');
+    await click(editor, '[data-focus="move-next"]');
+    await click(editor, '[data-group="demo_leo"] [data-source^="entry:"] input');
+    await click(editor, '[data-focus="move-next"]');
+    await click(editor, '[data-focus="move-target:ben"]');
+    await click(editor, '[data-focus="move-next"]');
+    await click(editor, '[data-focus="check:acknowledge"]');
+    await click(editor, '[data-focus="move-next"]');
+    await click(editor, '[data-focus="back-top"]');
+    expect($(editor, '[data-move-emptied="demo_leo"]')).not.toBeNull();
+
+    // Another card: the same profiles, only its title differs.
+    editor.setConfig({ ...lastConfig(editor)!, title: 'Another Card' });
+    await settle(editor);
+    const row = $(editor, '[data-focus="profile-row:demo_leo"]');
+    expect(row?.textContent).toContain('Demo Leo');
+    expect(row?.textContent?.replace('Demo Leo', '')).not.toContain('Leo');
+    expect($(editor, '[data-move-emptied="demo_leo"]')).toBeNull();
+  });
+
   it('uses the current profile name in the notice and Remove button after a rename', async () => {
     const [anna, ben] = CARD.profiles;
     const editor = await mountEditor({

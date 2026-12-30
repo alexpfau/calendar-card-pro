@@ -131,7 +131,7 @@ describe('reading profiles', () => {
     expect(ben.profile.lists).toEqual(['todo.ben']);
   });
 
-  it('names a profile as written, else its person, else its first calendar, list or id', () => {
+  it('names a profile as written, else its person, else its first calendar or list, else its id as words', () => {
     const hass = {
       states: {
         'person.anna': { attributes: { friendly_name: 'Anna Person' } },
@@ -144,8 +144,17 @@ describe('reading profiles', () => {
       { id: 'c', calendars: ['calendar.ben'] },
       { id: 'd', calendars: ['calendar.nobody'] },
       { id: 'e' },
+      { id: 'demo_leo' },
     ]).map(({ profile }) => Profiles.profileName(profile, hass));
-    expect(profiles).toEqual(['Written', 'Anna Person', 'Ben HA', 'calendar.nobody', 'e']);
+    // Never the id itself (backlog item 1068): an id is the YAML's handle, not a name.
+    expect(profiles).toEqual([
+      'Written',
+      'Anna Person',
+      'Ben HA',
+      'calendar.nobody',
+      'E',
+      'Demo Leo',
+    ]);
   });
 });
 

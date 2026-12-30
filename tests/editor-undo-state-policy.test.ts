@@ -68,6 +68,9 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // The profiles the last Move emptied, offered Remove and Keep; each is read against the YAML as
     // it is drawn, so an Undo that fills one again takes its line away.
     '_moveEmptied',
+    // The names a Move took from the profiles it emptied, kept for this card until a configuration
+    // from outside; a name is read only where the YAML gives the profile none.
+    '_lostNames',
     // All Calendars & Lists' search, type chips and selection.
     '_sources',
     // The create dialog, while open: nothing on the card changes until its entity joins Add.

@@ -1013,6 +1013,72 @@ describe('avatar pictures', () => {
   });
 });
 
+describe('The Lane control reads a lane as the card does', () => {
+  /**
+   * The Lane control's choice and its line under it, on a profile's page.
+   *
+   * @param profiles - The card's profiles
+   * @param id - The profile whose page is open
+   * @returns The choice and the line
+   */
+  async function laneOn(
+    profiles: ReadonlyArray<Record<string, unknown>>,
+    id: string,
+  ): Promise<{ mode: unknown; helper: string }> {
+    const editor = await mount({
+      type: 'custom:calendar-card-pro',
+      config_version: 8,
+      profiles,
+      time_grid: { lanes: true },
+      view: 'time_grid',
+    });
+    root(editor).querySelector<HTMLElement>(`[data-focus="profile-row:${id}"]`)!.click();
+    await editor.updateComplete;
+    const form = root(editor).querySelector('[data-focus="profile-lane"] ha-form') as unknown as {
+      data: Record<string, unknown>;
+      schema: ReadonlyArray<{ name: string }>;
+      computeHelper(schema: { name: string }): string;
+    };
+    return {
+      mode: form.data.lane_mode,
+      helper: form.computeHelper(form.schema.find(({ name }) => name === 'lane_mode')!),
+    };
+  }
+
+  it('reads a lane naming its own profile as its own lane, never a lane named in YAML', async () => {
+    const { mode, helper } = await laneOn(
+      [
+        { id: 'demo_leo', name: 'Leo', lane: 'demo_leo', calendars: ['calendar.anna'] },
+        { id: 'ben', calendars: ['calendar.ben'] },
+      ],
+      'demo_leo',
+    );
+    expect(mode).toBe('own');
+    expect(helper).not.toContain('demo_leo');
+  });
+
+  it('reads `others` on a profile whose id is `others` as its own lane, not In Others', async () => {
+    const { mode, helper } = await laneOn(
+      [
+        { id: 'others', name: 'Others', lane: 'others', calendars: ['calendar.anna'] },
+        { id: 'ben', calendars: ['calendar.ben'] },
+      ],
+      'others',
+    );
+    expect(mode).toBe('own');
+    expect(helper).not.toMatch(/^Shares one lane, Others/);
+  });
+
+  it('names a lane named in YAML as the card reads it, without its spaces', async () => {
+    const { mode, helper } = await laneOn(
+      [{ id: 'anna', lane: '  Kids  ', calendars: ['calendar.anna'] }],
+      'anna',
+    );
+    expect(mode).toBe('named');
+    expect(helper).toContain('the lane Kids, named');
+  });
+});
+
 describe('No Lane, and In Others', () => {
   it('say what the card does with them, and write their line', async () => {
     const config = {
@@ -1041,8 +1107,11 @@ describe('No Lane, and In Others', () => {
     };
     const helper = () => form.computeHelper(form.schema.find(({ name }) => name === 'lane_mode')!);
     expect(helper()).toMatch(/^It takes no lane: its events and to-dos run across all of them\./);
-    expect(Profiles.laneChoiceOf('others', ['anna'])).toEqual({ mode: 'others' });
-    expect(Profiles.laneChoiceOf('others', ['others'])).toEqual({ mode: 'share', with: 'others' });
+    expect(Profiles.laneChoiceOf('others', ['anna'], 'leo')).toEqual({ mode: 'others' });
+    expect(Profiles.laneChoiceOf('others', ['others'], 'leo')).toEqual({
+      mode: 'share',
+      with: 'others',
+    });
     expect(Profiles.laneFor('others', undefined, false)).toBe('others');
   });
 });

@@ -32,12 +32,15 @@ import { type HiddenDetails, hiddenDetails, toldBefore } from './hidden-details'
 import { toLayouts, toViews } from './layout-lines';
 import { PICKER_CALENDAR_KEY } from '../../config/config';
 import {
+  type LaneReference,
   PROFILE_ID,
+  laneReference,
   objectIdOf,
   profileColors,
   profileIds,
   readProfiles,
   slugId,
+  unnamedProfileName,
 } from '../../config/profiles';
 import type * as Types from '../../config/types';
 import { migrate } from '../../config/v8/migrate';
@@ -46,6 +49,8 @@ import { graphemes } from '../../todos/avatar';
 
 /** The key a working entry or list names its profile by. Never written to the YAML. */
 export const OWNER = '_ownerId';
+
+export { unnamedProfileName };
 
 /** Where a working entry keeps an `accent_color` its calendar child writes, which nothing reads. */
 export const UNREAD_ACCENT = '_accent_color';
@@ -440,6 +445,20 @@ export function profileOf(config: Raw, id: string): Types.Profile | undefined {
 }
 
 /**
+ * What a profile's `lane` says, read by the card's own resolver (`config/profiles.ts` ›
+ * `laneReference`): trimmed, and `others` a profile's id where one has it.
+ *
+ * @param config - The working form
+ * @param id - The profile's id
+ * @returns The reference, or undefined where the profile is gone
+ */
+export function laneReferenceOf(config: Raw, id: string): LaneReference | undefined {
+  const profiles = profilesOf(config);
+  const profile = profiles.find((each) => each.id === id);
+  return profile && laneReference(profile, new Map(profiles.map((each) => [each.id, each])));
+}
+
+/**
  * A profile's color as the card reads it: as written, else its Automatic one (DESIGN A22).
  *
  * @param config - The working form
@@ -564,7 +583,8 @@ export function ownerOfList(config: Raw, entity: string): Types.Profile | undefi
 
 /**
  * The name the card shows for a profile: as written, else its person's, else its first calendar's
- * (as written on an entry of it, else Home Assistant's), else its first list's, else its id.
+ * (as written on an entry of it, else Home Assistant's), else its first list's, else its id read as
+ * words (`config/profiles.ts` › `unnamedProfileName`), never the id itself.
  *
  * @param profile - The profile
  * @param config - The working form, for the names its entries and lists write
@@ -576,18 +596,25 @@ export function nameOf(
   profile: Types.Profile,
   config: Raw,
   hass?: Pick<Types.Hass, 'states'> | null,
-  fallback = profile.id,
+  fallback = unnamedProfileName(profile.id),
 ): string {
   if (profile.name !== undefined) return profile.name;
   const friendly = (entity: string | undefined) => {
     const own = entity && hass?.states?.[entity]?.attributes?.friendly_name;
     return typeof own === 'string' && own.trim() !== '' ? own.trim() : undefined;
   };
+  // Its own entries first, as the card reads them (`config/profiles.ts` › `profileNameOn`): two
+  // profiles holding one calendar may each name it.
   const written = (entity: string) => {
     for (const key of ['entities', 'todo_lists'] as const) {
-      const items = Array.isArray(config[key]) ? (config[key] as unknown[]) : [];
-      for (const item of items) {
-        if (isBlock(item) && entityOf(item) === entity && text(item.name)) return text(item.name);
+      const items = (Array.isArray(config[key]) ? (config[key] as unknown[]) : []).filter(
+        (item): item is Block => isBlock(item) && entityOf(item) === entity,
+      );
+      for (const item of [
+        ...items.filter((each) => ownerOf(each) === profile.id),
+        ...items.filter((each) => ownerOf(each) !== profile.id),
+      ]) {
+        if (text(item.name)) return text(item.name);
       }
     }
     return undefined;
@@ -806,12 +833,52 @@ export function removeProfile(tree: Tree, id: string): Tree {
   return {
     config: {
       ...tree.config,
-      profiles: heads(tree.config).filter((head) => head.id !== id),
+      profiles: lanesWithout(tree.config, id),
       entities: kept.map((at) => entities[at]),
       todo_lists: listsOf(tree.config).filter((item) => ownerOf(item) !== id),
     },
     keys: kept.map((at) => tree.keys[at]),
   };
+}
+
+/**
+ * The profiles left once one goes, every `lane` that named it retargeted in the same write, so none
+ * is left naming an id no profile has, which the card would read as a lane named by that text. Each
+ * `lane` is read by the card's own resolver ({@link laneReferenceOf}). Where the profile shared
+ * another profile's lane or one named by text, those sharing its lane share that one. Where its
+ * lane was its own (no `lane`, `false`, or its own id) or Others, the first of them takes its place:
+ * a lane of its own, or Others where it was in Others, and the rest share that one's.
+ *
+ * @param config - The working form
+ * @param id - The profile that goes
+ * @returns The heads left
+ */
+function lanesWithout(config: Raw, id: string): Block[] {
+  const all = heads(config);
+  const left = all.filter((head) => head.id !== id);
+  const gone = laneReferenceOf(config, id);
+  const shares = (head: Block) => {
+    const ref = laneReferenceOf(config, String(head.id));
+    return ref?.kind === 'profile' && ref.id === id;
+  };
+  const sharers = left.filter(shares);
+  if (gone === undefined || sharers.length === 0) return left;
+  const onward =
+    gone.kind === 'profile' && gone.id !== id
+      ? gone.id
+      : gone.kind === 'text'
+        ? gone.text
+        : undefined;
+  const heir = onward === undefined ? sharers[0] : undefined;
+  return left.map((head) => {
+    if (!shares(head)) return head;
+    if (head === heir) {
+      const own: Block = { ...head };
+      delete own.lane;
+      return gone.kind === 'others' ? { ...own, lane: 'others' } : own;
+    }
+    return { ...head, lane: onward ?? heir!.id };
+  });
 }
 
 /**
@@ -1027,21 +1094,42 @@ export function avatarFor(kind: AvatarKind, value: string | undefined): string |
 export type LaneMode = 'own' | 'share' | 'others' | 'none' | 'named';
 
 /**
- * A profile's lane as its choice reads it: its own, another profile's it shares, the one it starts in
- * with everybody else who has none of their own (`lane: others`), none, or a lane named in YAML, which is shown and kept but never offered.
+ * A profile's lane as its choice reads it, by the card's own resolver (`config/profiles.ts` ›
+ * `laneReference`): its own (no `lane`, or its own id), another profile's it shares, the one it
+ * starts in with everybody else who has none of their own (`lane: others`, where no profile has
+ * that id), none, or a lane named in YAML, which is shown and kept but never offered.
  *
  * @param lane - `lane` as written
  * @param others - The other profiles' ids
- * @returns The choice, and the profile shared with
+ * @param self - The profile's own id
+ * @returns The choice, the profile shared with, and the lane named in YAML as the card reads it
  */
 export function laneChoiceOf(
   lane: unknown,
   others: ReadonlyArray<string>,
-): { readonly mode: LaneMode; readonly with?: string } {
-  if (lane === false) return { mode: 'none' };
-  if (typeof lane !== 'string' || lane.trim() === '') return { mode: 'own' };
-  if (others.includes(lane.trim())) return { mode: 'share', with: lane.trim() };
-  return { mode: lane.trim() === 'others' ? 'others' : 'named' };
+  self: string,
+): { readonly mode: LaneMode; readonly with?: string; readonly named?: string } {
+  const written = lane === false ? false : text(lane);
+  const profile = {
+    id: self,
+    ...(written !== undefined && { lane: written }),
+  } as Types.Profile;
+  const byId = new Map<string, Types.Profile>(
+    [...others, self].map((id) => [id, (id === self ? profile : { id }) as Types.Profile]),
+  );
+  const ref = laneReference(profile, byId);
+  switch (ref.kind) {
+    case 'none':
+      return { mode: 'none' };
+    case 'others':
+      return { mode: 'others' };
+    case 'text':
+      return { mode: 'named', named: ref.text };
+    case 'profile':
+      return ref.id === self ? { mode: 'own' } : { mode: 'share', with: ref.id };
+    default:
+      return { mode: 'own' };
+  }
 }
 
 /**
