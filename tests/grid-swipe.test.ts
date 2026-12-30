@@ -8,7 +8,18 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-import { DONE, type Mounted, days, name, seen, slid, slidCards, touch } from './helpers/slid-card';
+import {
+  DONE,
+  EACH_DAY,
+  type Mounted,
+  days,
+  name,
+  seen,
+  slid,
+  slidCards,
+  touch,
+} from './helpers/slid-card';
+import { wholeDayCard } from './helpers/whole-day-card';
 import { GridTrack } from '../src/rendering/grid-track';
 import { LANDING } from '../src/rendering/landing';
 import { SWIPE, swipeMs, swipeTo } from '../src/rendering/swipe';
@@ -82,6 +93,44 @@ async function sweep(card: Mounted, by: number, frames: number): Promise<void> {
   at('touchend', 300 - by);
 }
 
+/**
+ * A finger goes so far down and across, while the area, which scrolls both ways as an iPad's does, takes
+ * the days along by so many pixels a frame; it lifts while they still move, and the browser carries that on.
+ */
+async function stroke(card: Mounted, down: number, across: number, drift: number): Promise<void> {
+  const area = card.area();
+  const frames = 6;
+  const at = (type: string, part: number) =>
+    area.dispatchEvent(
+      Object.assign(new Event(type, { bubbles: true }), {
+        touches: type === 'touchend' ? [] : [{ identifier: 1 }],
+        changedTouches: [
+          {
+            identifier: 1,
+            target: area,
+            clientX: 200 + across * part,
+            clientY: 100 + down * part,
+          },
+        ],
+      }),
+    );
+  at('touchstart', 0);
+  for (let frame = 1; frame <= frames; frame += 1) {
+    area.scrollLeft += drift;
+    await card.settle(FRAME);
+    at('touchmove', frame / frames);
+  }
+  at('touchend', 1);
+  let speed = drift / FRAME;
+  for (let after = FRAME; after <= 2000; after += FRAME) {
+    if (area.style.overflow === 'hidden') speed = 0;
+    area.scrollLeft += speed * FRAME;
+    speed *= 0.998 ** FRAME;
+    await card.settle(FRAME);
+  }
+  await card.settle(DONE);
+}
+
 /** At most this long after the lift, with a frame to set off in and a frame to hear it ended. */
 const SOON = LANDING.most + 3 * FRAME;
 
@@ -138,6 +187,27 @@ describe('several days', () => {
     expect(first()).toBe('2026-06-17');
     expect(await swipe(card, 80, 4)).toBeLessThanOrEqual(SOON);
     expect(first()).toBe('2026-06-22');
+  });
+});
+
+describe('a finger that went up or down', () => {
+  it('leaves the days where they were, though they went a little way along with it', async () => {
+    for (const isRtl of [false, true]) {
+      const card = await wholeDayCard(EACH_DAY, {}, false);
+      if (isRtl) card.card.style.direction = 'rtl';
+      await card.settle(DONE);
+      const inOrder = () => (isRtl ? seen(card, 10).reverse() : seen(card));
+      const on = isRtl ? -1 : 1;
+      expect(inOrder()).toEqual(days(0));
+      // More down than across, as a slanted scroll of the hours is.
+      await stroke(card, 180, -60 * on, 12 * on);
+      expect(inOrder()).toEqual(days(0));
+      // The same with more across than down is a swipe.
+      await stroke(card, 60, -180 * on, 12 * on);
+      expect(inOrder()).not.toEqual(days(0));
+      expect(inOrder()[0]).not.toBe(name(-1));
+      document.body.replaceChildren();
+    }
   });
 });
 
@@ -249,7 +319,7 @@ function onTrack(isRtl = false) {
 }
 
 describe('a finger on the days', () => {
-  it('swipes them only where it went across them, or moved them, not up or down the page', async () => {
+  it('swipes them only where it went across them, not up or down the page', async () => {
     for (const isRtl of [false, true]) {
       const { track, speeds, finger, area } = onTrack(isRtl);
       // The browser scrolls the page for a finger that goes more down than across.

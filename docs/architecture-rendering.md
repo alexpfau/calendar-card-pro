@@ -906,7 +906,10 @@ state on the card and nowhere else.
 - **A swipe is decided as the finger lifts** (`rendering/swipe.ts` › `swipeTo`), and the browser's own movement is braked
   there: what the hand did, not how far an iPad would carry it, says where the days rest. Its speed is the finger's own
   where that was faster than the days (`GridTrack._swept`), as an iPhone may scroll them only after a quick one lifts. It
-  counts only for a finger that went more across than up or down, or that moved the days, since the browser scrolls the page for one that didn't. It
+  counts only for a finger that went more across than up or down. One that went more up or down is no swipe at all,
+  whatever the days did under it (`GridTrack._isUpright`): an iPad's area scrolls both ways and takes them a little
+  way along, and they go back to the day they set off from, braked, in a short slide. A mouse or a trackpad has no
+  finger, and goes on as before. It
   doesn't count for a finger another one joined, or one the browser took away (`touchcancel`), which is no lift. A hand that stood rests on the
   nearest day, a quarter of the way on enough to go on. One that moves goes on a day past where it lifted, two when quicker
   (`SWIPE.further`), and a whole page when quicker still (`SWIPE.page`) or once it has dragged half the days; a single day

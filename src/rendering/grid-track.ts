@@ -93,9 +93,12 @@ export class GridTrack {
   private _waits = false;
   /** When the card's own way there ends. */
   private _endsAt = 0;
-  /** Where the finger was lately, and how far across the days it went from where it came down. */
+  /**
+   * Where the finger was lately, where it came down and where it was last, and how far across the days it
+   * went from there.
+   */
   private _strokes: Array<{ readonly time: number; readonly x: number; readonly y: number }> = [];
-  private _stroke = { id: -1, x: 0, y: 0, far: 0, isVoid: false };
+  private _stroke = { id: -1, x: 0, y: 0, lastX: 0, lastY: 0, far: 0, isVoid: false };
   /**
    * The fingers on what the area holds. Where another came down beside the first, or the first was taken
    * from the page rather than lifted, what that one did is no swipe (`_swept`).
@@ -116,7 +119,10 @@ export class GridTrack {
     release: (speed, way) => {
       if (!this._area || this._step === 0) return null;
       const { at } = this;
-      const day = this._host.swiped(this._from, this._down, at, speed, way);
+      // A finger that went up or down scrolled the page, whatever the days did under it: they go back.
+      const day = this._isUpright()
+        ? this._from
+        : this._host.swiped(this._from, this._down, at, speed, way);
       return { rest: () => placeOn(day, this._step), ms: swipeMs(day - at) };
     },
     swept: () => this._swept(),
@@ -354,7 +360,7 @@ export class GridTrack {
       return;
     }
     const { clientX: x, clientY: y } = touch;
-    this._stroke = { id: touch.identifier, x, y, far: 0, isVoid: false };
+    this._stroke = { id: touch.identifier, x, y, lastX: x, lastY: y, far: 0, isVoid: false };
     this._strokes = [{ time: performance.now(), x, y }];
     touch.target.addEventListener('touchmove', this._stroked as EventListener, {
       passive: true,
@@ -370,6 +376,7 @@ export class GridTrack {
     const time = performance.now();
     const { clientX: x, clientY: y } = touch;
     this._stroke.far = Math.max(this._stroke.far, Math.abs(x - this._stroke.x));
+    [this._stroke.lastX, this._stroke.lastY] = [x, y];
     // A finger that stood a while set off no sooner than a frame before it is heard to move again.
     const last = this._strokes[this._strokes.length - 1];
     if (last && time - last.time > LANDING.look) {
@@ -390,18 +397,27 @@ export class GridTrack {
   };
 
   /**
+   * Whether the finger, on its own, went more up or down than across: that scrolls the page and is never
+   * a swipe, though a box that scrolls both ways, as an iPad's does, may take the days a little way with it.
+   */
+  private _isUpright(): boolean {
+    const { x, y, lastX, lastY, isVoid } = this._stroke;
+    const [across, upright] = [Math.abs(lastX - x), Math.abs(lastY - y)];
+    return !isVoid && upright >= SLOP && upright >= across;
+  }
+
+  /**
    * How fast the finger took the days on as it lifted, by where it was; null for one that barely moved,
-   * that another finger joined, or that went up or down rather than across, as the browser then scrolls
-   * the page and not the days, unless they moved with it.
+   * that another finger joined, or that went up or down rather than across.
    */
   private _swept(): number | null {
     const strokes = this._strokes;
     this._strokes = [];
     const [first] = strokes;
     const last = strokes[strokes.length - 1];
-    if (!last || this._stroke.isVoid || !(this._stroke.far >= SLOP)) return null;
-    const isAcross = Math.abs(last.x - this._stroke.x) > Math.abs(last.y - this._stroke.y);
-    if (!isAcross && Math.abs(this.at - this._down) * this._step < 1) return null;
+    if (!last || this._stroke.isVoid || !(this._stroke.far >= SLOP) || this._isUpright()) {
+      return null;
+    }
     if (performance.now() - last.time >= LANDING.look || last.time <= first.time) return 0;
     return (-this._sign * (last.x - first.x)) / (last.time - first.time);
   }
