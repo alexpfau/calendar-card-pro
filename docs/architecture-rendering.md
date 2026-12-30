@@ -924,8 +924,10 @@ state on the card and nowhere else.
   where it ends (`SwipeController.atRest`), and the card draws once more when it is over. Without motion
   the day and the view are simply there, and a full-size card that opens on a day grows by itself.
 - **The gap** (`gap-motion.ts`). Out of a month, and back into it, a day opens like a gap instead: the weeks before
-  its own leave upward, those after it downward with the list under them, and its own week goes onto the numbers of the
-  week over the day, which takes its place. The step is asked for as any other (`OwedStep.askStep`) and falls back to the
+  its own leave upward, those after it downward with the list under them. Its own week fades, but for its dates, which go
+  one by one to their places in the week over the day (`_takeDates`, `_land`): that week is as wide as the card, or a tray
+  over lanes, and the month may have half the card beside its Day List. Until the day is drawn nobody knows those places,
+  so the dates go up with their week and turn to them then. The row's own numbers show once the others are there. The step is asked for as any other (`OwedStep.askStep`) and falls back to the
   one above where no week of the month shows. What moves is copies, one group for each way, so the browser
   can go on moving them however long the card takes to draw: on the way in they are under way before the day is worked
   out, on the way back the day begins to fade and stays in sight until the weeks are there. A card one sees through, or one

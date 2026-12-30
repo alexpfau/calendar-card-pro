@@ -58,8 +58,13 @@ const topOf = (element: Element): number | undefined => {
 const isMarch = (month: Element) =>
   month.querySelector('.year-month-name')?.getAttribute('aria-label')?.startsWith('March 2026') ??
   false;
-/** Columns of months are 200 px wide. */
+/** Columns of months are 200 px wide, a day of a month 100 and one of the week over a day 50. */
 const leftOf = (element: Element): number => {
+  const days = element.closest('.month-week, .week-row');
+  if (days && element.matches('.day')) {
+    const at = [...days.querySelectorAll('.month-date .day, .week-day > .day')].indexOf(element);
+    return at * (days.matches('.week-row') ? 50 : 100);
+  }
   const month = element.closest('.columns-month');
   if (!month) return 0;
   const all = [...month.parentElement!.querySelectorAll('.columns-month')];
@@ -153,6 +158,15 @@ const moves = () =>
       `${from.transform} > ${to.transform}`,
     ]);
 
+/** Seven dates each stand in a week of their own, as far as a copy of theirs goes. */
+const DATES = [16];
+/** The dates that go by themselves, and how far. */
+const ways = (end: 'from' | 'to') =>
+  played.flatMap((each) => {
+    const by = /^translate\((\S+)px, (\S+)px\)$/.exec(String(each[end].transform));
+    return by ? [[Number(each.on.textContent), Number(by[1]), Number(by[2])]] : [];
+  });
+
 describe('a day opened out of a month', () => {
   it('has the weeks before its own leave upward, those after it downward, and its own take their place', async () => {
     const card = await month();
@@ -160,14 +174,20 @@ describe('a day opened out of a month', () => {
     press(card);
     // March 16 is the first of the fourth week: three stand over it, two under it.
     expect(moves()).toEqual([
-      [[23, 2, 9], 'translateY(0px) > translateY(-300px)'],
+      [[23, 2, 9], 'translateY(0px) > translateY(-332px)'],
       [[23, 30], 'translateY(0px) > translateY(200px)'],
+      // The week by itself, and its dates.
       [[16], 'translateY(0px) > translateY(-300px)'],
+      [DATES, 'translateY(0px) > translateY(-300px)'],
     ]);
     await card.settle();
     expect(card.day()).toBe('2026-03-17');
     // Onto the numbers of the week over the day, which stand 4 px higher.
     expect(played.map(({ to }) => to.transform)).toContain('translateY(-4px)');
+    // Each on its own way there: Friday from 400 px in to 200.
+    expect(ways('to')).toEqual(
+      [16, 17, 18, 19, 20, 21, 22].map((day, at) => [day, 0 - 50 * at, 0]),
+    );
     await over();
     expect(copies(card)).toBeNull();
   });
@@ -183,12 +203,54 @@ describe('a day opened out of a month', () => {
     await card.key('Escape');
     expect(card.day()).toBeNull();
     expect(moves()).toEqual([
-      [[23, 2, 9], 'translateY(-300px) > translateY(0px)'],
+      [[23, 2, 9], 'translateY(-332px) > translateY(0px)'],
       [[23, 30], 'translateY(200px) > translateY(0px)'],
       [[16], 'translateY(-304px) > translateY(0px)'],
     ]);
+    // And its dates from where they stood in the week over the day.
+    expect(ways('from')).toEqual(
+      [16, 17, 18, 19, 20, 21, 22].map((day, at) => [day, 0 - 50 * at, -304]),
+    );
     await over();
     expect(copies(card)).toBeNull();
+  });
+
+  it.each(['ja', 'en'])(
+    'tells a 1st that names its month from the 4th, there and back (%s)',
+    async (language) => {
+      const card = await month({ month: { mode: 'day_list' }, language });
+      const travel = () =>
+        played
+          .filter(({ from, to }) =>
+            /^translate\(/.test(`${from.transform}${to.transform}`.replace('none', '')),
+          )
+          .map(({ on }) => on.textContent!.replace(/\s+/g, ''));
+      const first = language === 'ja' ? '4月1日' : 'Apr1';
+      const week = ['30', '31', first, '2', '3', '4', '5'];
+      card.element._day.openDay(new Date(2026, 3, 4), true);
+      await card.settle();
+      expect(card.day()).toBe('2026-04-04');
+      expect(travel()).toEqual(week);
+      // Each goes to a place of its own: that of its date in the week over the day.
+      expect(new Set(ways('to').map(([, x]) => x)).size).toBe(7);
+      await over();
+      played = [];
+      await card.key('Escape');
+      expect(travel()).toEqual(week);
+      expect(new Set(ways('from').map(([, x]) => x)).size).toBe(7);
+    },
+  );
+
+  it('has the dates of the week over the day come in as pale as they stay', async () => {
+    const card = await month({ past_date_opacity: 20 });
+    played = [];
+    card.element._day.openDay(new Date(2026, 2, 10), true);
+    await card.settle();
+    const comes = [...card.root.querySelectorAll('.week-day > .day')].map((date) =>
+      Number(played.find(({ on }) => on === date)!.to.opacity),
+    );
+    // All of that week is over, and the open one never pales.
+    expect(comes).toEqual([0.2, 1, 0.2, 0.2, 0.2, 0.2, 0.2]);
   });
 
   it('is on its way before the card works out the day, which waits for one frame', async () => {
@@ -308,8 +370,8 @@ describe('a day opened out of a month', () => {
     press(card);
     const root = copies(card)!.shadowRoot!;
     expect(root.querySelectorAll('[id]')).toHaveLength(0);
-    const [, named] = /^\.(\S+) \.month-week \{ --ha-card-border-radius: 3px \}$/.exec(
-      root.querySelector('style')!.textContent!,
+    const [, named] = /^\.(\S+) \.month-week \{ --ha-card-border-radius: 3px \}$/m.exec(
+      [...root.querySelectorAll('style')].map(({ textContent }) => textContent).join('\n'),
     )!;
     expect(root.querySelector(`.${named} .month-week`)).not.toBeNull();
   });
@@ -338,7 +400,8 @@ describe('a day opened out of a month', () => {
     const layer = copies(card)!;
     expect([layer.inert, layer.getAttribute('aria-hidden')]).toEqual([true, 'true']);
     expect(card.root.querySelectorAll('.month-week')).toHaveLength(weeks);
-    expect(layer.shadowRoot!.querySelectorAll('.month-week:not(:empty)')).toHaveLength(weeks);
+    // The week of the day twice, for its dates.
+    expect(layer.shadowRoot!.querySelectorAll('.month-week:not(:empty)')).toHaveLength(weeks + 1);
   });
 });
 
@@ -353,7 +416,14 @@ describe('a month opened out of the year', () => {
       view: 'year',
       views: ['agenda', 'month', 'year'],
       year: { mode },
-      entities: ['calendar.anna', 'calendar.ben'],
+      entities: [
+        'calendar.anna',
+        'calendar.ben',
+        {
+          entity: 'calendar.mia',
+          visibility: [{ condition: 'state', entity: 'input_boolean.mia', state: 'on' }],
+        },
+      ],
       toolbar: { show: true, legend: 'menu' },
     });
   const APRIL = new Date(2026, 3, 1);
@@ -429,6 +499,38 @@ describe('a month opened out of the year', () => {
       (card: Card) => card.click('.legend-menu-only'),
     ],
     [
+      'does not close without a calendar that its conditions show since',
+      false,
+      async (card: Card) => {
+        const { hass } = card.element;
+        const on = { entity_id: 'input_boolean.mia', state: 'on', attributes: {} };
+        card.element.hass = { ...hass, states: { ...hass.states, 'input_boolean.mia': on } };
+        await card.settle();
+      },
+    ],
+    [
+      'does not close in the format of another locale',
+      false,
+      async (card: Card) => {
+        const { hass } = card.element;
+        card.element.hass = { ...hass, locale: { ...hass.locale, first_weekday: 'sunday' } };
+        await card.settle();
+      },
+    ],
+    [
+      'does not close in English once the language is in',
+      false,
+      async (card: Card) => void (card.element._language = 'de'),
+    ],
+    [
+      'does not close light in the dark',
+      false,
+      async (card: Card) => {
+        card.element.hass = { ...card.element.hass, themes: { darkMode: true } };
+        await card.settle();
+      },
+    ],
+    [
       'does not close on another day than it was drawn on',
       false,
       async () => void vi.setSystemTime(Date.now() + 86_400_000),
@@ -450,7 +552,37 @@ describe('a month opened out of the year', () => {
     expect(copies(card) !== null).toBe(closes);
     await card.settle();
     await over();
-    expect([copies(card), card.marked()]).toEqual([null, 'Year']);
+    expect(copies(card)).toBeNull();
+    expect(card.root.querySelector('.year')).not.toBeNull();
+  });
+
+  it('does not close where a calendar had still to answer as it opened', async () => {
+    const card = await year('planner');
+    const loads = vi.spyOn(card.element._year, 'yearLoads', 'get').mockReturnValue(true);
+    await open(card);
+    loads.mockRestore();
+    await card.settle();
+    await over();
+    // Nothing of it stays in memory either.
+    expect(card.element._swipe._gap._kept).toBeNull();
+    await card.settle();
+    await over();
+    card.element._visit.leaveMonth(true);
+    expect(copies(card)).toBeNull();
+  });
+
+  it.each([
+    ['another view picked', (card: Card) => card.element._visit.forgetMonth()],
+    ['a reset', (card: Card) => card.element._visit.dropMonth()],
+  ])('lets go of the year with %s, which nobody goes back to', async (_name, end) => {
+    const card = await year('planner');
+    const { _gap: gap } = card.element._swipe;
+    await open(card);
+    await card.settle();
+    await over();
+    expect(gap._kept).not.toBeNull();
+    end(card);
+    expect(gap._kept).toBeNull();
   });
 
   it('gives way to the other step where the year turns out to stand elsewhere', async () => {
