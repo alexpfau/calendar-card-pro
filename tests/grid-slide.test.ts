@@ -11,6 +11,7 @@ import { type HourEvent, column, wholeDayCard } from './helpers/whole-day-card';
 import { byColumn } from '../src/todos/grid';
 import { getLocalDateKey as localKey } from '../src/utils/dates';
 import { clearPageStore } from '../src/utils/events';
+import { blockSpanPct } from '../src/utils/grid';
 import * as Zone from '../src/utils/zone';
 import { setZoneImporter } from '../src/utils/zone-loader';
 import * as ZoneModule from '../src/zone/index';
@@ -157,8 +158,8 @@ describe('what is drawn', () => {
   it('goes on sliding while the days it comes to are still loading', async () => {
     const card = await slid();
     const waits = heldBack(card);
-    for (let slides = 0; slides < 8; slides += 1) {
-      await drag(card, 500);
+    for (let slides = 0; slides < 4; slides += 1) {
+      await drag(card, 1000);
       expect(card.card._gridRun.slides).toBe(true);
       expect(seen(card)).toHaveLength(3);
     }
@@ -581,6 +582,185 @@ describe('as something else is drawn for a while', () => {
     card.card.requestUpdate();
     await card.settle(50);
     expect(card.area().scrollLeft).toBe(scrollLeft);
+  });
+});
+
+describe('another layout, picked over days that slide', () => {
+  // An event of a later day stands over all others in view.
+  const early = { summary: 'Early', start: on(2, 7, 30), end: on(2, 8) };
+  const late = { summary: 'Late', start: on(4, 7, 15), end: on(4, 8) };
+  const click = (card: Mounted, selector: string) =>
+    card.card.shadowRoot.querySelector(selector).click();
+  const press = async (card: Mounted, selector: string) => {
+    click(card, selector);
+    await card.settle(DONE);
+  };
+  const LAYOUTS = {
+    Day: (card: Mounted) => {
+      click(card, '.mode-button[aria-haspopup]');
+      return press(card, '[data-mode="day"]');
+    },
+    Agenda: (card: Mounted) => press(card, '.layout-menu-row[data-view="agenda"]'),
+    Month: (card: Mounted) => press(card, '.layout-menu-row[data-view="month"]'),
+  };
+  type Layout = keyof typeof LAYOUTS;
+  const slides = async () => {
+    const card = await slid({ toolbar: { show: true, view_switcher: true } }, [
+      ...EACH_DAY,
+      early,
+      late,
+    ]);
+    expect(card.card._gridRun.slides).toBe(true);
+    // Each event where it is drawn, which is what is read.
+    const boxes = vi.mocked(Element.prototype.getBoundingClientRect);
+    const boxOf = boxes.getMockImplementation()!;
+    boxes.mockImplementation(function (this: Element) {
+      const day = this.matches('.grid-event') && this.closest('.grid-day-body');
+      if (!day) return boxOf.call(this);
+      const { left, top, width, height } = boxOf.call(day);
+      const span = blockSpanPct(this as HTMLElement);
+      return new DOMRect(
+        left,
+        top + (span.top / 100) * height,
+        width,
+        (span.height / 100) * height,
+      );
+    });
+    return card;
+  };
+
+  it.each(Object.keys(LAYOUTS) as Layout[])(
+    'opens %s where the card does, while nobody has touched them',
+    async (layout) => {
+      const card = await slides();
+      await LAYOUTS[layout](card);
+      const { _pages: pages, _month: month, effectiveView } = card.card;
+      expect(effectiveView).toBe({ Day: 'grid', Agenda: 'list', Month: 'month' }[layout]);
+      expect(pages.pageRequested).toBeNull();
+      expect(month.headingSelection).toBeNull();
+      expect(month.monthSelection).toBeNull();
+    },
+  );
+
+  it.each([
+    ['Day', 0],
+    ['Day', 300],
+    ['Agenda', 0],
+    ['Agenda', 300],
+  ] as const)('starts %s at its own start, slid by %s, and leads back', async (layout, by) => {
+    const card = await slides();
+    if (by > 0) await drag(card, by);
+    await LAYOUTS[layout](card);
+    expect(card.area().scrollLeft).toBe(0);
+    click(card, layout === 'Day' ? '.mode-button[aria-haspopup]' : '.view-switcher-pill');
+    await press(card, layout === 'Day' ? '[data-mode="days"]' : '[data-view="time_grid"][role]');
+    expect(card.card._gridRun.slides).toBe(true);
+    expect(card.area().scrollLeft).toBeGreaterThan(0);
+    expect(seen(card)).toEqual(by > 0 ? [name(3), 'Late', name(5)] : [name(0), name(1), 'Early']);
+  });
+
+  it.each(Object.keys(LAYOUTS) as Layout[])('opens %s on the day they rest on', async (layout) => {
+    const card = await slides();
+    // The later day's event is in view, and not on the first day.
+    await drag(card, 300);
+    expect(seen(card)[0]).toBe(name(3));
+    await LAYOUTS[layout](card);
+    const { _pages: pages, _month: month } = card.card;
+    expect(pages.pageRequested).toBe(layout === 'Month' ? null : localKey(on(3)));
+    expect(month.headingSelection).toBeNull();
+    expect(month.monthSelection?.day).toBe(layout === 'Month' ? localKey(on(3)) : undefined);
+  });
+
+  describe.each([
+    ['› takes them on', 3, (card: Mounted) => card.card._pages.turnPage(1)],
+    ['‹ takes them back', -3, (card: Mounted) => card.card._pages.turnPage(-1)],
+    [
+      'a finger has flung them',
+      1,
+      async (card: Mounted) => {
+        touch(card.area(), 'touchstart');
+        card.area().scrollLeft += 80;
+        await card.settle(40);
+        touch(card.area(), 'touchend');
+        await card.settle(60);
+      },
+    ],
+    [
+      'the events of the day they rest on are awaited',
+      40,
+      async (card: Mounted) => {
+        heldBack(card);
+        for (let slides = 0; slides < 4; slides += 1) await drag(card, 1000);
+      },
+    ],
+  ])('while %s', (_name, day, go) => {
+    it.each(Object.keys(LAYOUTS) as Layout[])('opens %s on the day they go to', async (layout) => {
+      const card = await slides();
+      await go(card);
+      await card.settle(100);
+      const { _pages: pages, _month: month } = card.card;
+      expect(pages.pageRequested).not.toBe(localKey(on(day)));
+      await LAYOUTS[layout](card);
+      if (layout === 'Month') expect(month.monthSelection?.day).toBe(localKey(on(day)));
+      else expect(pages.pageRequested).toBe(localKey(on(day)));
+    });
+  });
+
+  it.each([
+    [40, 1],
+    [-40, -1],
+    [15, 0],
+    [-160, -2],
+  ])('goes by where a finger that took them %s px would leave them', async (by, day) => {
+    const page = day === 0 ? null : localKey(on(day));
+    const lifted = await slides();
+    await drag(lifted, by);
+    expect(lifted.card._pages.pageRequested).toBe(page);
+    lifted.card.remove();
+    const picked = await slides();
+    await drag(picked, by, false);
+    await LAYOUTS.Day(picked);
+    expect(picked.card._pages.pageRequested).toBe(page);
+  });
+
+  it('goes by where a finger has them, though the browser put the area at its start since', async () => {
+    const card = await slides();
+    await drag(card, 100, false);
+    // Nothing has told the card of it yet.
+    card.area().scrollLeft = 0;
+    await LAYOUTS.Day(card);
+    expect(card.card._pages.pageRequested).toBe(localKey(on(1)));
+  });
+
+  it('goes by where they rest, though something else scrolled them just now', async () => {
+    const card = await slides();
+    card.area().scrollLeft += 200;
+    expect(card.card._gridRun.dayAhead).toBeNull();
+    await LAYOUTS.Day(card);
+    expect(card.card._pages.pageRequested).toBeNull();
+  });
+
+  it.each([
+    ['goes on past what a search found as the days move on', true, 3],
+    ['goes to what a search found while they stand', false, 1],
+  ])('%s', async (_name, moves, day) => {
+    const card = await slides();
+    vi.spyOn(card.card._reading._host, 'ringedDay').mockReturnValue(localKey(on(1)));
+    if (moves) card.card._pages.turnPage(1);
+    await card.settle(100);
+    await LAYOUTS.Day(card);
+    expect(card.card._pages.pageRequested).toBe(localKey(on(day)));
+  });
+
+  it('comes back to several days where they were going', async () => {
+    const card = await slides();
+    card.card._pages.turnPage(1);
+    await card.settle(100);
+    await LAYOUTS.Agenda(card);
+    await press(card, '.view-switcher-pill');
+    await press(card, '[data-view="time_grid"][role]');
+    expect(card.card._pages.pageRequested).toBe(localKey(on(3)));
+    expect(card.card._gridRun.slides).toBe(true);
   });
 });
 

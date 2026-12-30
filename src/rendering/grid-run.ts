@@ -558,7 +558,7 @@ export class GridRun {
 
   /** The first day in view once the days are where they go. */
   private get _goal(): number {
-    return this._due ?? (this._track.glides ? this._track.goal : Math.round(this._track.at));
+    return this._due ?? this._track.lands;
   }
 
   /** Has the days go to one, at once where those on the way are drawn, and else once they are. */
@@ -630,6 +630,16 @@ export class GridRun {
    */
   get daysInView(): Paging.PageRange | null {
     return this._strip && { start: this._dayOf(this._rests), days: this._count };
+  }
+
+  /**
+   * The day that starts what is in view, or will once the days are where they go, while the card's page is
+   * still another: on their way by an arrow or a finger, or at rest before that day's events are loaded.
+   */
+  get dayAhead(): Date | null {
+    if (!this._strip || this._host.pageRequested() !== this._host.pageShown()) return null;
+    const day = this._dayOf(this._goal);
+    return Paging.pageKey(day) === this._page ? null : day;
   }
 
   /** The events a day drawn was loaded with, where that is not on the card's page. */
