@@ -259,7 +259,8 @@ export class Landing {
       return;
     }
     this._isTouched = isDown;
-    this._isFlung = !isDown && this._heard;
+    // A movement read as it lifts counts as one heard of before, whichever the browser tells of first.
+    this._isFlung = !isDown && (this._heard || moved);
     this._nudges = true;
     this._isLifted = !isDown;
     // Told of or not yet, whatever moves a free box after the lift was left to it by the finger.
@@ -471,10 +472,12 @@ export class Landing {
    * or the browser bringing something into view never take it back to a start it passed.
    */
   private _near(): Rest | null {
-    const isClose = (rest: Rest | null) =>
-      rest !== null && Math.abs(rest() - this._host.at()) <= LANDING.near;
+    const at = this._host.at();
+    const isClose = (rest: Rest | null) => rest !== null && Math.abs(rest() - at) <= LANDING.near;
+    const way = (Math.sign(this._went) as Way) || this._came;
     const onward = this._rest(0);
-    if (isClose(onward)) return onward;
+    // What the host gives for the way it went may still be one behind, for a day it is nearer the start of.
+    if (isClose(onward) && way * (onward!() - at) >= 0) return onward;
     if (!this._isLifted) return null;
     const nearest = this._rest(0, 0);
     return isClose(nearest) ? nearest : null;

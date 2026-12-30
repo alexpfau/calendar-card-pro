@@ -790,4 +790,32 @@ describe('what scrolls freely', () => {
     await vi.advanceTimersByTimeAsync(LANDING.quiet);
     expect(landed).toEqual([{ to: 100, ms: LANDING.nudge }]);
   });
+
+  it('takes no wheel, key or scroll of the browser back to a start it went past', async () => {
+    for (const isWheel of [true, false]) {
+      [at, landed, stayed] = [100, [], 0];
+      landing.stop();
+      if (isWheel) landing.byHand();
+      await move(8);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect([landed, at]).toEqual([[], 108]);
+    }
+  });
+
+  it('leaves a finger’s movement where it ends, whether the browser tells of it before the lift or after', async () => {
+    for (const isLate of [false, true]) {
+      [at, landed, stayed] = [80, [], 0];
+      landing.stop();
+      landing.finger(true);
+      for (let frame = 0; frame < 4; frame += 1) {
+        await vi.advanceTimersByTimeAsync(16);
+        at += 10;
+        if (!isLate) landing.scrolled();
+      }
+      landing.finger(false);
+      if (isLate) landing.scrolled();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect([landed, at]).toEqual([[], 120]);
+    }
+  });
 });
