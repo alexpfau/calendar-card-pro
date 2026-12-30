@@ -12964,16 +12964,37 @@ export class CalendarCardProEditor extends LitElement {
    *
    * @param profile - The profile
    * @param config - The configuration it is read in: the editor's, or one Move & Copy would write
-   * @param fallback - The name to use instead of the id when no other name applies
+   * @param fallback - The name to use when no person or source names it: by default the one a
+   *   Move took from it this session, else its id read as words, never the id itself
    * @returns The name
    */
   private _profileName(
     profile: Types.Profile,
     config: Record<string, unknown> = this._config as unknown as Record<string, unknown>,
-    fallback?: string,
+    fallback: string | undefined = this._lostNames.get(profile.id),
   ): string {
     return Profiles.nameOf(profile, config, this.hass ?? undefined, fallback);
   }
+
+  /**
+   * A profile's name by its id, where the configuration may no longer hold it: the name it last
+   * went by this session, else its id read as words, never the id itself.
+   *
+   * @param id - The profile's id
+   * @param config - The configuration it is read in, else the working form
+   * @returns The name
+   */
+  private _profileNameOf(id: string, config?: Record<string, unknown>): string {
+    const profile = Profiles.profileOf(config ?? this._rawConfig, id);
+    if (profile !== undefined) return this._profileName(profile, config);
+    return this._lostNames.get(id) ?? Profiles.unnamedProfileName(id);
+  }
+
+  /**
+   * The name each profile went by before a Move took the calendar or list that named it, by id:
+   * the profile keeps it for the rest of the session rather than falling back to its id's words.
+   */
+  private readonly _lostNames = new Map<string, string>();
 
   /**
    * A profile's avatar, drawn as the card draws it.
@@ -13445,7 +13466,9 @@ export class CalendarCardProEditor extends LitElement {
       const empty = Profiles.profileOf(after, id);
       const lostName =
         profile !== undefined && empty !== undefined && this._profileName(empty, after, '') === '';
-      return { id, fallbackName: lostName ? this._profileName(profile, before) : undefined };
+      const fallbackName = lostName ? this._profileName(profile, before) : undefined;
+      if (fallbackName !== undefined) this._lostNames.set(id, fallbackName);
+      return { id, fallbackName };
     });
   }
 
@@ -14045,7 +14068,7 @@ export class CalendarCardProEditor extends LitElement {
       return {
         label,
         avatar: profile ? this._profileAvatar(profile, at) : html``,
-        name: profile ? this._profileName(profile, at) : id,
+        name: this._profileNameOf(id, at),
       };
     };
     const hass = this.hass ?? undefined;
@@ -14117,10 +14140,7 @@ export class CalendarCardProEditor extends LitElement {
       const count = Array.isArray(conditions) ? conditions.length : 0;
       return count === 0 ? t('profiles.flow.review.everyone') : this._conditionCount(ctx, count);
     };
-    const nameIn = (id: string, at: Record<string, unknown>) => {
-      const profile = Profiles.profileOf(at, id);
-      return profile ? this._profileName(profile, at) : id;
-    };
+    const nameIn = (id: string, at: Record<string, unknown>) => this._profileNameOf(id, at);
     const chipOf = (id: string, at: Record<string, unknown>) => {
       const head = Profiles.headOf(at, id);
       if (head.show_in_legend === false) return t('profiles.flow.review.chip_off');
@@ -14486,8 +14506,7 @@ export class CalendarCardProEditor extends LitElement {
    * @returns The words
    */
   private _slotWords(slot: SourceMove.Slot): string {
-    const profile = Profiles.profileOf(this._rawConfig, slot.profile);
-    const name = profile ? this._profileName(profile) : slot.profile;
+    const name = this._profileNameOf(slot.profile);
     return slot.join
       ? this._string(this._ctx, 'profiles.sources.place_join', { profile: name })
       : this._string(this._ctx, 'profiles.sources.place', {
@@ -14532,7 +14551,6 @@ export class CalendarCardProEditor extends LitElement {
     const ctx = this._ctx;
     const effect = SourceMove.effectOf(this._moveTree(), source, slot, this.hass ?? undefined);
     if (effect === undefined || effect.changes.length === 0) return undefined;
-    const profile = Profiles.profileOf(this._rawConfig, slot.profile);
     const labels: Record<MoveCopy.Look, string> = {
       visibility: this._string(ctx, 'profiles.flow.look.visibility'),
       color: this._string(ctx, 'profiles.color'),
@@ -14541,7 +14559,7 @@ export class CalendarCardProEditor extends LitElement {
       lane: this._string(ctx, 'profiles.lane'),
     };
     return this._string(ctx, 'profiles.sources.takes', {
-      profile: profile ? this._profileName(profile) : slot.profile,
+      profile: this._profileNameOf(slot.profile),
       looks: EditorLocalize.formatList(
         ctx.language,
         effect.changes.map((look) => labels[look]),
@@ -14677,10 +14695,7 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _questionText(source: MoveCopy.Source, slot: SourceMove.Slot): string {
     const item = MoveCopy.itemOf(MoveCopy.itemsOf(this._moveTree()), source);
-    const name = (id: string | undefined) => {
-      const profile = id === undefined ? undefined : Profiles.profileOf(this._rawConfig, id);
-      return profile ? this._profileName(profile) : (id ?? '');
-    };
+    const name = (id: string | undefined) => (id === undefined ? '' : this._profileNameOf(id));
     const words = {
       items: this._sourceName(source),
       from: name(item?.owner),
@@ -22317,7 +22332,7 @@ export class CalendarCardProEditor extends LitElement {
       if (group.kind === 'profile') {
         const id = group.profile!;
         const profile = this._profileList().find((each) => each.id === id);
-        const name = profile === undefined ? id : this._profileName(profile);
+        const name = profile === undefined ? this._profileNameOf(id) : this._profileName(profile);
         return AuditView.auditGroup({
           key,
           title: name,

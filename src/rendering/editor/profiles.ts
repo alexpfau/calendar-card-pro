@@ -38,6 +38,7 @@ import {
   profileIds,
   readProfiles,
   slugId,
+  unnamedProfileName,
 } from '../../config/profiles';
 import type * as Types from '../../config/types';
 import { migrate } from '../../config/v8/migrate';
@@ -46,6 +47,8 @@ import { graphemes } from '../../todos/avatar';
 
 /** The key a working entry or list names its profile by. Never written to the YAML. */
 export const OWNER = '_ownerId';
+
+export { unnamedProfileName };
 
 /** Where a working entry keeps an `accent_color` its calendar child writes, which nothing reads. */
 export const UNREAD_ACCENT = '_accent_color';
@@ -564,7 +567,8 @@ export function ownerOfList(config: Raw, entity: string): Types.Profile | undefi
 
 /**
  * The name the card shows for a profile: as written, else its person's, else its first calendar's
- * (as written on an entry of it, else Home Assistant's), else its first list's, else its id.
+ * (as written on an entry of it, else Home Assistant's), else its first list's, else its id read as
+ * words (`config/profiles.ts` › `unnamedProfileName`), never the id itself.
  *
  * @param profile - The profile
  * @param config - The working form, for the names its entries and lists write
@@ -576,7 +580,7 @@ export function nameOf(
   profile: Types.Profile,
   config: Raw,
   hass?: Pick<Types.Hass, 'states'> | null,
-  fallback = profile.id,
+  fallback = unnamedProfileName(profile.id),
 ): string {
   if (profile.name !== undefined) return profile.name;
   const friendly = (entity: string | undefined) => {

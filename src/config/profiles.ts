@@ -520,9 +520,26 @@ export function listsAsSeen(
 }
 
 /**
+ * What a profile with nothing to name it goes by: its id read as words, as Home Assistant reads an
+ * entity's object id with no name, so `demo_leo` is "Demo Leo". An id is a slug of a name or of
+ * a calendar's object id (`slugId`), so the words are the ones it was made from. Never the id
+ * itself, which is the YAML's handle and not a name.
+ *
+ * @param id - The profile's id
+ * @returns The words
+ */
+export function unnamedProfileName(id: string): string {
+  const words = id
+    .split(/[_\s]+/)
+    .filter((word) => word !== '')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1));
+  return words.length === 0 ? id : words.join(' ');
+}
+
+/**
  * The name a profile goes by: as written, else its Home Assistant person's, else its first
  * calendar's (as the card names it: written on it, else Home Assistant's, else its entity id),
- * else its first list's, else its id.
+ * else its first list's, else its id read as words ({@link unnamedProfileName}).
  *
  * @param profile - The profile
  * @param hass - Home Assistant, for a person's, a calendar's or a list's name
@@ -542,7 +559,9 @@ export function profileName(
   const first = profile.calendars[0] ?? profile.lists[0];
   return (
     friendly(profile.person) ??
-    (first === undefined ? profile.id : (childName?.(first) ?? friendly(first) ?? first))
+    (first === undefined
+      ? unnamedProfileName(profile.id)
+      : (childName?.(first) ?? friendly(first) ?? first))
   );
 }
 
