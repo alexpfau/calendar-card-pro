@@ -51,6 +51,9 @@ export async function wholeDayCard(
   isDone = true,
   areaPx = AREA,
 ) {
+  // happy-dom notes each style it works out in the document, and forgets them only as something in the
+  // document itself changes: some thirty megabytes a card.
+  document.appendChild(document.createComment('')).remove();
   const card: Card = document.createElement('calendar-card-pro-dev');
   card.setConfig({
     config_version: 8,
