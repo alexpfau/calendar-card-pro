@@ -376,13 +376,14 @@ describe('the gutter, without subgrids (#1826)', () => {
     // Only the second track changes width; the previously observed boxes stay the same.
     const probe = observer.observed.find(
       (target) => target instanceof HTMLElement && isProbeChild(target),
-    );
-    if (probe) observer.fire();
+    ) as HTMLElement | undefined;
+    expect(probe).toBeDefined();
+    observer.fire();
     expect(grid.style.getPropertyValue(GAP_PX)).toBe('24px');
-    expect(probe?.parentElement?.parentElement).toBe(grid.closest('.content-container'));
+    expect(probe!.parentElement!.parentElement).toBe(grid.closest('.content-container'));
 
     card.remove();
-    expect(probe?.isConnected).toBe(false);
+    expect(probe!.isConnected).toBe(false);
     expect(observer.observed).not.toContain(probe);
   });
 
@@ -392,8 +393,9 @@ describe('the gutter, without subgrids (#1826)', () => {
     const observer = observerOf(grid);
     const probe = observer.observed.find(
       (target) => target instanceof HTMLElement && isProbeChild(target),
-    );
-    expect(probe?.isConnected).toBe(true);
+    ) as HTMLElement | undefined;
+    expect(probe).toBeDefined();
+    expect(probe!.isConnected).toBe(true);
 
     card.setConfig({
       entities: [ANNA],
@@ -403,7 +405,7 @@ describe('the gutter, without subgrids (#1826)', () => {
     });
     await card.updateComplete;
     expect(grid.style.getPropertyValue(GAP_PX)).toBe('12px');
-    expect(probe?.isConnected).toBe(false);
+    expect(probe!.isConnected).toBe(false);
     expect(observer.observed).not.toContain(probe);
   });
 
