@@ -32,7 +32,9 @@ import { type HiddenDetails, hiddenDetails, toldBefore } from './hidden-details'
 import { toLayouts, toViews } from './layout-lines';
 import { PICKER_CALENDAR_KEY } from '../../config/config';
 import {
+  type LaneReference,
   PROFILE_ID,
+  laneReference,
   objectIdOf,
   profileColors,
   profileIds,
@@ -432,20 +434,6 @@ export function profilesOf(config: Raw): ReadonlyArray<Types.Profile> {
 }
 
 /**
- * Whether two working forms hold the same profiles, their calendars and lists included, as the
- * YAML writes them.
- *
- * @param a - A working form
- * @param b - Another
- * @returns True where the profiles are written alike
- */
-export function sameProfiles(a: Raw, b: Raw): boolean {
-  return (
-    JSON.stringify(toNested(a).profiles ?? null) === JSON.stringify(toNested(b).profiles ?? null)
-  );
-}
-
-/**
  * One profile, by id.
  *
  * @param config - The working form
@@ -454,6 +442,20 @@ export function sameProfiles(a: Raw, b: Raw): boolean {
  */
 export function profileOf(config: Raw, id: string): Types.Profile | undefined {
   return profilesOf(config).find((profile) => profile.id === id);
+}
+
+/**
+ * What a profile's `lane` says, read by the card's own resolver (`config/profiles.ts` ›
+ * `laneReference`): trimmed, and `others` a profile's id where one has it.
+ *
+ * @param config - The working form
+ * @param id - The profile's id
+ * @returns The reference, or undefined where the profile is gone
+ */
+export function laneReferenceOf(config: Raw, id: string): LaneReference | undefined {
+  const profiles = profilesOf(config);
+  const profile = profiles.find((each) => each.id === id);
+  return profile && laneReference(profile, new Map(profiles.map((each) => [each.id, each])));
 }
 
 /**
@@ -831,7 +833,7 @@ export function removeProfile(tree: Tree, id: string): Tree {
   return {
     config: {
       ...tree.config,
-      profiles: lanesWithout(heads(tree.config), id),
+      profiles: lanesWithout(tree.config, id),
       entities: kept.map((at) => entities[at]),
       todo_lists: listsOf(tree.config).filter((item) => ownerOf(item) !== id),
     },
@@ -840,28 +842,40 @@ export function removeProfile(tree: Tree, id: string): Tree {
 }
 
 /**
- * The profiles left once one goes, every `lane` that named it retargeted, so none is left naming
- * an id no profile has, which the card would read as a lane named by that text. Where the profile
- * shared another's lane, or one named by text, those sharing its lane share that one; where it had
- * a lane of its own, the first of them takes the lane over and the others share theirs.
+ * The profiles left once one goes, every `lane` that named it retargeted in the same write, so none
+ * is left naming an id no profile has, which the card would read as a lane named by that text. Each
+ * `lane` is read by the card's own resolver ({@link laneReferenceOf}). Where the profile shared
+ * another profile's lane or one named by text, those sharing its lane share that one. Where its
+ * lane was its own (no `lane`, `false`, or its own id) or Others, the first of them takes its place:
+ * a lane of its own, or Others where it was in Others, and the rest share that one's.
  *
- * @param all - The profiles' heads
+ * @param config - The working form
  * @param id - The profile that goes
  * @returns The heads left
  */
-function lanesWithout(all: ReadonlyArray<Block>, id: string): Block[] {
-  const gone = all.find((head) => head.id === id);
-  const left = all.filter((head) => head !== gone);
-  const sharers = left.filter((head) => head.lane === id);
+function lanesWithout(config: Raw, id: string): Block[] {
+  const all = heads(config);
+  const left = all.filter((head) => head.id !== id);
+  const gone = laneReferenceOf(config, id);
+  const shares = (head: Block) => {
+    const ref = laneReferenceOf(config, String(head.id));
+    return ref?.kind === 'profile' && ref.id === id;
+  };
+  const sharers = left.filter(shares);
   if (gone === undefined || sharers.length === 0) return left;
-  const onward = typeof gone.lane === 'string' && gone.lane !== 'others' ? gone.lane : undefined;
+  const onward =
+    gone.kind === 'profile' && gone.id !== id
+      ? gone.id
+      : gone.kind === 'text'
+        ? gone.text
+        : undefined;
   const heir = onward === undefined ? sharers[0] : undefined;
   return left.map((head) => {
-    if (head.lane !== id) return head;
+    if (!shares(head)) return head;
     if (head === heir) {
-      const own = { ...head };
+      const own: Block = { ...head };
       delete own.lane;
-      return own;
+      return gone.kind === 'others' ? { ...own, lane: 'others' } : own;
     }
     return { ...head, lane: onward ?? heir!.id };
   });

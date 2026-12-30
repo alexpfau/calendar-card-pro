@@ -1632,7 +1632,7 @@ function profileSettingRows(profile: Types.Profile, index: number, ctx: SearchCt
       yamlPath: `profiles[${index}].${setting.key}`,
       crumbs: [name],
       // Its value where it is words, as a field's row names it; whether it is set, always.
-      value: wordsOfSetting(setting.key, head[setting.key], config, ctx),
+      value: wordsOfSetting(profile.id, setting.key, head[setting.key], config, ctx),
       words: head[setting.key] === undefined ? ctx.t('search.not_set') : ctx.t('state.set'),
       status: held?.status ?? { kind: 'live' as const },
       ...(held === undefined ? {} : { tag: held.tag, needs: held.needs }),
@@ -1656,9 +1656,11 @@ function profileSettingRows(profile: Types.Profile, index: number, ctx: SearchCt
 }
 
 /**
- * A profile's setting in words, where it is words: a `lane` naming another profile is that
- * profile's name, never its id (backlog item 1068).
+ * A profile's setting in words, where it is words: a `lane` naming a profile is that profile's
+ * name, never its id (backlog item 1068), read as the card reads it (`config/profiles.ts` ›
+ * `laneReference`).
  *
+ * @param id - The profile's id
  * @param key - The setting
  * @param value - Its value as written
  * @param config - The working form
@@ -1666,14 +1668,18 @@ function profileSettingRows(profile: Types.Profile, index: number, ctx: SearchCt
  * @returns The words, or undefined for a value that is not words
  */
 function wordsOfSetting(
+  id: string,
   key: string,
   value: unknown,
   config: Readonly<Record<string, unknown>>,
   ctx: SearchCtx,
 ): string | undefined {
   if (typeof value !== 'string') return undefined;
-  const shared = key === 'lane' ? Profiles.profileOf(config, value) : undefined;
-  return shared === undefined ? value : Profiles.nameOf(shared, config, ctx.hass);
+  if (key !== 'lane') return value;
+  const ref = Profiles.laneReferenceOf(config, id);
+  const shared = ref?.kind === 'profile' ? Profiles.profileOf(config, ref.id) : undefined;
+  if (shared !== undefined) return Profiles.nameOf(shared, config, ctx.hass);
+  return ref?.kind === 'text' ? ref.text : value.trim();
 }
 
 /**

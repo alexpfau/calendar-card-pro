@@ -348,6 +348,46 @@ describe('naming and removing profiles (backlog item 1068)', () => {
     ).toEqual(['anna:-', 'ben:anna']);
   });
 
+  it('puts the first profile sharing a removed profile’s lane in Others when it was in Others', () => {
+    expect(
+      lanes([
+        { id: 'anna', name: 'Anna', lane: 'others' },
+        { id: 'demo_leo', calendars: ['calendar.leo'], lane: 'others' },
+        { id: 'ben', name: 'Ben', lane: 'demo_leo' },
+        { id: 'cara', name: 'Cara', lane: 'demo_leo' },
+      ]),
+    ).toEqual(['anna:others', 'ben:others', 'cara:ben']);
+  });
+
+  it('points them at a profile whose id is `others`, which is not the Others lane', () => {
+    expect(
+      lanes([
+        { id: 'others', name: 'Others' },
+        { id: 'demo_leo', calendars: ['calendar.leo'], lane: 'others' },
+        { id: 'ben', name: 'Ben', lane: 'demo_leo' },
+      ]),
+    ).toEqual(['others:-', 'ben:others']);
+  });
+
+  it('reads a lane naming the removed profile as the card does, spaces and all', () => {
+    expect(
+      lanes([
+        { id: 'demo_leo', calendars: ['calendar.leo'] },
+        { id: 'ben', name: 'Ben', lane: ' demo_leo ' },
+      ]),
+    ).toEqual(['ben:-']);
+  });
+
+  it('reads a removed profile whose lane names itself as owning its lane', () => {
+    expect(
+      lanes([
+        { id: 'demo_leo', calendars: ['calendar.leo'], lane: 'demo_leo' },
+        { id: 'ben', name: 'Ben', lane: 'demo_leo' },
+        { id: 'cara', name: 'Cara', lane: 'demo_leo' },
+      ]),
+    ).toEqual(['ben:-', 'cara:ben']);
+  });
+
   it('names a profile from its own entry of a calendar before another profile’s', () => {
     const working = Profiles.toWorking({
       config_version: 7,

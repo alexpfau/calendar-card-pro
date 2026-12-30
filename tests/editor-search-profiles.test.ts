@@ -281,6 +281,24 @@ describe('filter switches while the calendar filter is off', () => {
     });
   });
 
+  it('reads a lane as the card does before naming its profile, spaces and all', () => {
+    const shared = Profiles.open({
+      config_version: 7,
+      profiles: [
+        { id: 'demo_leo', calendars: [{ entity: 'calendar.work', name: 'Leo' }] },
+        { id: 'ben', name: 'Ben', lane: ' demo_leo ' },
+      ],
+    }).working;
+    const card = { ...Config.DEFAULT_CONFIG, ...shared } as unknown as Types.Config;
+    const lane = search(searchIndex(card, { workspace: 'list', hass, raw: shared }), 'lane').find(
+      ({ entry }) =>
+        entry.target.kind === 'profile' &&
+        entry.target.id === 'ben' &&
+        entry.target.setting === 'lane',
+    );
+    expect(lane?.entry.value).toBe('Leo');
+  });
+
   it('names the profile a lane is shared with, never its id (backlog item 1068)', () => {
     const shared = Profiles.open({
       config_version: 7,
