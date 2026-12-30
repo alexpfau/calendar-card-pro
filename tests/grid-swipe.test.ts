@@ -741,6 +741,24 @@ describe('a finger on the days', () => {
     }
   });
 
+  it('swipes the way a finger went over all, though it turned back a little as it lifted', async () => {
+    for (const isRtl of [false, true]) {
+      const { track, speeds, finger, area } = onTrack(isRtl);
+      const on = isRtl ? -1 : 1;
+      // A finger the days are heard to move under, though where it went comes too late to count.
+      finger('touchstart', 1, 300, 300);
+      for (const by of [18, 18, 18, 18, -4]) {
+        await vi.advanceTimersByTimeAsync(FRAME);
+        area.scrollLeft += on * by;
+        area.dispatchEvent(new Event('scroll'));
+      }
+      finger('touchend', 1, 300, 300, 0);
+      expect(speeds).toHaveLength(1);
+      expect(speeds[0]).toBeCloseTo(68 / (5 * FRAME));
+      track.leave();
+    }
+  });
+
   it('swipes nothing for one another finger joined, or that was taken from the page', async () => {
     const { track, speeds, finger } = onTrack();
     finger('touchstart', 1, 300, 300);

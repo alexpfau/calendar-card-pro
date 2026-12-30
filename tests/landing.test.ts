@@ -853,6 +853,15 @@ describe('what scrolls freely', () => {
     short.stop();
   });
 
+  it('goes the way a trackpad went last, though by less than a pixel at a time', async () => {
+    at = 1000;
+    landing.byHand();
+    await move(49, 49);
+    for (let step = 0; step < 16; step += 1) await move(-0.5);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([landed, at]).toEqual([[], 1090]);
+  });
+
   it('reads a finger that turned back just before it lifted as moving, the way it went last', async () => {
     at = 1008;
     landing.finger(true);

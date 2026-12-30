@@ -179,6 +179,8 @@ export class Landing {
   private _leads: number | undefined;
   /** Which way it moved last. */
   private _came: Way = 0;
+  /** Where `_came` was last read from: what moves less than a pixel at a time counts once it adds up to one. */
+  private _cameAt: number | undefined;
   private _isFlung = false;
   /** Whether it moved as the finger left it, so that a browser may move it on. */
   private _isLoose = false;
@@ -201,9 +203,9 @@ export class Landing {
   /** The box was scrolled, by a hand or by what one left it with. */
   scrolled(): void {
     const now = performance.now();
-    const last = this._seen[this._seen.length - 1];
-    const by = this._host.at() - (last?.at ?? this._stood);
-    if (Math.abs(by) >= 1) this._came = Math.sign(by) as Way;
+    this._cameAt ??= this._seen[this._seen.length - 1]?.at ?? this._stood;
+    const by = this._host.at() - this._cameAt;
+    if (Math.abs(by) >= 1) [this._came, this._cameAt] = [Math.sign(by) as Way, this._host.at()];
     this._owes = true;
     this._heard = true;
     this._sample(now);
@@ -370,6 +372,7 @@ export class Landing {
     this.stop();
     this._owes = true;
     this._came = way;
+    this._cameAt = this._host.at();
   }
 
   /**
@@ -414,6 +417,7 @@ export class Landing {
     this._isLifted = false;
     this._owes = false;
     this._came = 0;
+    this._cameAt = undefined;
     this._forget();
   }
 
@@ -435,8 +439,10 @@ export class Landing {
    */
   private _look(time: number, at = this._host.at()): void {
     const [before, last] = this._seen.slice(-2);
-    // Turned back: how fast it goes now counts from where it turned, not against what it did before.
+    // Turned back, where it scrolls freely: how fast it goes now counts from where it turned, not against
+    // what it did before. A swipe of days goes by what it did over all.
     if (
+      this._free &&
       before &&
       last &&
       Math.abs(at - last.at) >= 1 &&
