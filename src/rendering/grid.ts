@@ -2795,9 +2795,19 @@ export function renderGridGroupedEvents(
   };
   const drawnBands = bands.map(drawBand);
   const [{ mores, counts, countKeys }] = drawnBands;
+  // A day that slides keeps its elements, and the focus in them, whatever comes before it.
+  const dayKeyOf = (_day: unknown, index: number): string =>
+    index < gridDays.length ? (strip?.keys[index] ?? String(index)) : 'todos';
+  /** The same for what lies over the hours, of which there is a rule for each day that comes or goes. */
+  const planeKeyOf = (_part: unknown, index: number): string => {
+    if (index < ruled.length) return `rule ${index}`;
+    return index === ruled.length ? 'reach' : 'todos';
+  };
   /** Every part the to-dos have of one kind, each day's where each has a band. */
   const todoParts = (kind: 'head' | 'plane'): unknown =>
-    apart ? bands.map(({ todos }) => todos?.[kind] ?? nothing) : bands[0].todos?.[kind];
+    apart
+      ? repeat(bands, dayKeyOf, ({ todos }) => todos?.[kind] ?? nothing)
+      : bands[0].todos?.[kind];
   const laneBand = (items: unknown, index?: number) =>
     html`<div
       class="grid-band-lanes"
@@ -2860,9 +2870,6 @@ export function renderGridGroupedEvents(
 
   const dayBody = (day: Types.EventsByDay, index: number) =>
     strip ? guard(bodySays(day, index), () => drawBody(day, index)) : drawBody(day, index);
-  // A day that slides keeps its elements, and the focus in them, whatever comes before it.
-  const dayKeyOf = (_day: unknown, index: number): string =>
-    index < gridDays.length ? (strip?.keys[index] ?? String(index)) : 'todos';
 
   return html`
     <div
@@ -3028,10 +3035,15 @@ export function renderGridGroupedEvents(
           : nothing
       }
       ${repeat(gridDays, dayKeyOf, dayBody)}
-      ${withTodoPart(
-        strip ? [...separators(bodyRows), renderReach(strip)] : separators(bodyRows),
-        todoParts('plane'),
-      )}
+      ${
+        strip
+          ? repeat(
+              withTodoPart([...separators(bodyRows), renderReach(strip)], todoParts('plane')),
+              planeKeyOf,
+              (part) => part,
+            )
+          : withTodoPart(separators(bodyRows), todoParts('plane'))
+      }
     </div>
   `;
 }

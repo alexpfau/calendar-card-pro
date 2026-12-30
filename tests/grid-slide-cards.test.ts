@@ -2,7 +2,7 @@
  * The cards whose days slide sideways and those that keep their pages (backlog item 1051), what the keyboard
  * and a screen reader have of it, and the layouts picked over them (`grid-slide.test.ts` has the rest).
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
 import {
@@ -91,11 +91,16 @@ describe('Left and Right on the dates', () => {
   it('goes on past every date drawn while held down, and from there with the next press', async () => {
     const { card, root, press, focused } = await keyboard();
     const first = root.activeElement;
+    const held = new Set<Element>();
     for (let presses = 0; presses < 20; presses += 1) {
       press('ArrowRight');
       await card.settle(33);
+      held.add(root.activeElement);
+      expect(root.activeElement.closest('[aria-hidden]')).toBeNull();
     }
     expect(first.isConnected).toBe(false);
+    // Once that date is gone the days have the focus, on which Enter opens none of them.
+    expect([...held]).toEqual([first, card.area()]);
     await card.settle(DONE);
     expect(focused()).toBe(on(22).getDate());
     expect(seen(card)).toEqual(days(20));
@@ -323,6 +328,88 @@ describe('another layout, picked over days that slide', () => {
     await press(card, '[data-view="time_grid"][role]');
     expect(card.card._pages.pageRequested).toBe(localKey(on(3)));
     expect(card.card._gridRun.slides).toBe(true);
+  });
+});
+
+describe('the way between several days that slid and one', () => {
+  /** What moves, and from where to where. */
+  interface Way {
+    readonly on: HTMLElement;
+    readonly from: Keyframe;
+    readonly to: Keyframe;
+  }
+  let played: Way[] = [];
+
+  beforeEach(() => {
+    played = [];
+    const animate = function (this: HTMLElement, [from, to]: Keyframe[]) {
+      played.push({ on: this, from, to });
+      return { finished: Promise.resolve(), cancel: () => {}, playState: 'running' };
+    };
+    Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate });
+  });
+
+  afterEach(() => void Reflect.deleteProperty(Element.prototype, 'animate'));
+
+  /** The dates that go by themselves, by their numbers, and how far across, to ten pixels. */
+  const went = (end: 'from' | 'to') =>
+    played.flatMap(({ on: copy, ...ends }) => {
+      const [, by] = /^translate\((\S+)px, /.exec(String(ends[end].transform)) ?? [];
+      return by ? [[Number(copy.textContent), 10 * Math.round(Number(by) / 10)]] : [];
+    });
+
+  it('takes the dates in view along, there and back, after a slide in each', async () => {
+    const card = await slid({ toolbar: { show: true } });
+    const root = card.card.shadowRoot;
+    root.querySelector('ha-card').style.backgroundColor = 'rgb(255, 255, 255)';
+    const boxes = vi.mocked(Element.prototype.getBoundingClientRect);
+    const boxOf = boxes.getMockImplementation()!;
+    boxes.mockImplementation(function (this: Element) {
+      if (this.matches('.grid-day-header .day')) {
+        return new DOMRect(
+          this.closest('.grid-day-header')!.getBoundingClientRect().left,
+          20,
+          20,
+          20,
+        );
+      }
+      const at = this.matches('.week-day > .day')
+        ? [...root.querySelectorAll('.week-day > .day')].indexOf(this)
+        : -1;
+      return at >= 0 ? new DOMRect(50 + 40 * at, 5, 20, 20) : boxOf.call(this);
+    });
+    for (const [side, px] of [
+      ['offsetWidth', 320],
+      ['offsetHeight', 700],
+    ] as const) {
+      const sizes = vi.mocked(Object.getOwnPropertyDescriptor(HTMLElement.prototype, side)!.get!);
+      const sizeOf = sizes.getMockImplementation()!;
+      sizes.mockImplementation(function (this: HTMLElement) {
+        return this.localName === 'ha-card' ? px : sizeOf.call(this);
+      });
+    }
+    const pick = async (mode: string) => {
+      played = [];
+      root.querySelector(`.layout-menu-row[data-mode="${mode}"]`).click();
+      await card.settle(DONE);
+    };
+    // Thursday to Saturday, the last three of the week over a day.
+    await drag(card, 200);
+    expect(seen(card)).toEqual(days(2));
+    await pick('day');
+    expect(went('to')).toEqual([
+      [18, 160],
+      [19, 100],
+      [20, 40],
+    ]);
+    // To Friday and back to three days, of which Friday and Saturday were in that week.
+    await drag(card, 300);
+    await pick('days');
+    expect(seen(card)).toEqual(days(3));
+    expect(went('from')).toEqual([
+      [19, 200],
+      [20, 140],
+    ]);
   });
 });
 

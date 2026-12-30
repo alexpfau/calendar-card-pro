@@ -882,7 +882,7 @@ class CalendarCardPro extends LitElement {
   /** The day whose date the keyboard is on its way to, while days that slide bring it into view. */
   private _gridDateDue: Date | null = null;
 
-  /** The date that has focus on the way there. */
+  /** What has focus on the way there: the date it was on, or the days as a whole once that is gone. */
   private _gridDateFrom: Element | null = null;
 
   /**
@@ -10826,36 +10826,32 @@ class CalendarCardPro extends LitElement {
   private _followGridDate(): void {
     const held = this.effectiveView === 'grid' ? this._focusedInCard() : null;
     const due = this._gridDateDue;
-    // A key held down goes on past every day drawn, and its date goes with them from under the focus.
-    const isGone =
-      !held &&
-      this._gridDateFrom?.isConnected === false &&
-      (document.activeElement ?? document.body) === document.body;
-    if (due && (!this._gridRun.slides || !(held?.closest('.grid-container') || isGone))) {
-      this._gridDateDue = this._gridDateFrom = null;
-    } else if (due && (this._gridRun.stands || isGone)) {
-      const { stands } = this._gridRun;
-      const dates = '.grid-head [role="button"]';
-      const drawn = stands
-        ? seenIn(this.renderRoot, dates)
-        : [...this.renderRoot.querySelectorAll<HTMLElement>(dates)];
-      // On the way there the closest one drawn takes the next key; there, its own.
-      const offDue = (each: HTMLElement) => {
-        const day = Activation.dayAddOn(each);
-        return day === undefined
-          ? NaN
-          : Math.abs(FormatUtils.getCalendarDayDiff(due, new Date(day)));
-      };
-      const [date] = drawn
-        .filter((each) => !Number.isNaN(offDue(each)))
-        .sort((one, other) => offDue(one) - offDue(other));
-      date?.focus({ preventScroll: true });
-      this._gridDateFrom = date ?? null;
-      if (stands) this._gridDateDue = this._gridDateFrom = null;
-      if (stands && date) this.requestUpdate();
-      return;
-    } else if (due) {
-      this._gridDateFrom = held;
+    if (due) {
+      // A key held down goes on past every day drawn, and its date goes with them from under the focus.
+      const from = this._gridDateFrom;
+      const isGone =
+        !held &&
+        from?.isConnected === false &&
+        (document.activeElement ?? document.body) === document.body;
+      const isOn = isGone || held === from || held?.closest('.grid-container');
+      if (!this._gridRun.slides || !isOn) {
+        this._gridDateDue = this._gridDateFrom = null;
+      } else if (this._gridRun.stands) {
+        this._gridDateDue = this._gridDateFrom = null;
+        const isDue = (each: HTMLElement) => {
+          const day = Activation.dayAddOn(each);
+          return day !== undefined && Zone.sameDay(new Date(day), due);
+        };
+        const date = seenIn(this.renderRoot, '.grid-head [role="button"]').find(isDue);
+        date?.focus({ preventScroll: true });
+        if (date) this.requestUpdate();
+      } else if (isGone) {
+        // No date may be in view until they rest: the days take the keys as a whole, and nothing else.
+        const area = this.renderRoot.querySelector<HTMLElement>('.content-container');
+        if (area && !area.hasAttribute('tabindex')) area.tabIndex = -1;
+        area?.focus({ preventScroll: true });
+        this._gridDateFrom = area;
+      } else this._gridDateFrom = held;
       return;
     }
     if (held?.getAttribute('tabindex') === '-1' && Activation.dayAddOn(held) !== undefined) {
@@ -10875,7 +10871,9 @@ class CalendarCardPro extends LitElement {
   private _handleGridDateKey(ev: KeyboardEvent): boolean {
     if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return false;
     if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.isComposing) return false;
-    if (this.effectiveView !== 'grid' || Activation.dayAddOn(ev.target) === undefined) return false;
+    const isOnWay = this._gridDateDue !== null && ev.target === this._gridDateFrom;
+    if (this.effectiveView !== 'grid') return false;
+    if (Activation.dayAddOn(ev.target) === undefined && !isOnWay) return false;
     const dates = [
       ...this.renderRoot.querySelectorAll<HTMLElement>('.grid-head [role="button"]'),
     ].filter((each) => Activation.dayAddOn(each) !== undefined && !each.closest('[aria-hidden]'));

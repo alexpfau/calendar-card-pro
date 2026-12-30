@@ -2134,15 +2134,23 @@ describe('Grid’s lanes', () => {
     ).toEqual(['Buy stamps', '', 'Call the dentist', 'Pack the swim bag', '']);
     // What is overdue in a list without a lane is said once, by today's date.
     expect($$(card, '.todo-grid-mark').map((mark) => styleOf(mark, 'grid-column'))).toEqual(['4']);
-    // Tab and a screen reader come to those of the day in view alone, and to the next day's with it.
-    const inReach = () =>
-      $$(card, '.todo-grid-marker')
-        .filter((marker) => marker.tabIndex >= 0 && !marker.closest('[aria-hidden]'))
-        .map(text);
-    expect(inReach()).toEqual(['Feed the cat · +1 more', 'Take out the recycling']);
+    // Tab comes to those of the day in view alone, and a screen reader too; to the next day's with it.
+    const all = () => $$(card, '.todo-grid-marker');
+    const tabbed = () => all().filter(({ tabIndex }) => tabIndex >= 0);
+    const read = () => all().filter((marker) => !marker.closest('[aria-hidden]'));
+    const today = ['Feed the cat · +1 more', 'Take out the recycling'];
+    expect(tabbed().map(text)).toEqual(today);
+    expect(read().map(text)).toEqual(today);
+    // One that has focus as its day leaves hands it to the day that comes.
+    tabbed()[0].focus();
     (card as Card & { _pages: { turnPage(by: number): void } })._pages.turnPage(1);
     await play(card, 2000);
-    expect(inReach()).toEqual(['Pick up the parcel']);
+    expect(tabbed().map(text)).toEqual(['Pick up the parcel']);
+    expect(read().map(text)).toEqual(['Pick up the parcel']);
+    const focused = card.shadowRoot!.activeElement;
+    expect(focused?.closest<HTMLElement>('.grid-day-body, .todo-grid-day')?.style.gridColumn).toBe(
+      read()[0].closest<HTMLElement>('.todo-grid-day')!.style.gridColumn,
+    );
   });
 
   it.each(['time_grid', 'agenda'])(
