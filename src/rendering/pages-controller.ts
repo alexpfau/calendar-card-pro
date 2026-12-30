@@ -529,7 +529,9 @@ export class PagesController {
       return { start: this._month.monthRowsStart(null, now), days: this._month.monthPageDays };
     }
     const at = this._host.momentForDays(now);
-    if (this.turnsByWeek) return Paging.homeWeekPage(this.weekWindow(now), this._weekColumns, at);
+    if (this.turnsByWeek) {
+      return Paging.homeWeekPage(this.weekWindow(now), this._weekColumns, at, this._evenWeeks);
+    }
     return Paging.homeRange(this.homeWindowStart(now), this.viewDays, this._host.shedColumns(), at);
   }
 
@@ -568,6 +570,16 @@ export class PagesController {
   /** Days a page of the weekly windows draws: every day, or the columns drawn while some drop. */
   private get _weekColumns(): number {
     return Paging.pageSpan(this.viewDays, this._host.shedColumns());
+  }
+
+  /**
+   * Whether the weekly windows are walked in pages all as long (`Paging.windowPage`): where Grid's days
+   * slide, which go on by the same days from any of them. A window cut short by the card's width then
+   * ends on a page that shares days with the one before it, Thursday and Friday of a working week two
+   * days at a time, rather than on Friday alone, and the weekend is still never a page.
+   */
+  private get _evenWeeks(): boolean {
+    return this._host.gridMaySlide();
   }
 
   /**
@@ -810,11 +822,6 @@ export class PagesController {
     if (!this._host.turnColumns(direction, slides)) this.turnWholePage(direction);
   }
 
-  /** Whether a week's window ends within a page of the days drawn, which is cut short there. */
-  get cutsWeeks(): boolean {
-    return this.turnsByWeek && this.weekWindow().days % this._weekColumns !== 0;
-  }
-
   /**
    * Where a page turn from a day leads on a layout that pages through weeks (`turnsByWeek`): to the start
    * of a week's window or of a part of it, from within one as from its start.
@@ -826,7 +833,8 @@ export class PagesController {
   weekTurn(from: Date, direction: -1 | 1): Date | null {
     if (!this.turnsByWeek) return null;
     const first = this._host.cardFirstWeekday();
-    return Paging.weekPageStep(from, this.weekWindow(), this._weekColumns, first, direction);
+    const even = this._evenWeeks;
+    return Paging.weekPageStep(from, this.weekWindow(), this._weekColumns, first, direction, even);
   }
 
   /**
@@ -1287,6 +1295,7 @@ export class PagesController {
       this.weekWindow(),
       this._weekColumns,
       this._host.cardFirstWeekday(),
+      this._evenWeeks,
     );
   }
 

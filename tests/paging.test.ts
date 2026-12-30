@@ -194,6 +194,44 @@ describe('a layout that pages through weeks (#1473)', () => {
     expect(walk(WORK_WEEK.start, WORK_WEEK, 2, -1, 1)).toEqual(['2026-06-12']);
   });
 
+  it('ends the window on a page as long as the others where pages are even', () => {
+    const even = (from: Date, columns: number, direction: -1 | 1, presses: number): string[] => {
+      const reached: string[] = [];
+      let page = from;
+      for (let press = 0; press < presses; press += 1) {
+        page = Paging.weekPageStep(page, WORK_WEEK, columns, MONDAY, direction, true);
+        reached.push(key(page));
+      }
+      return reached;
+    };
+    // Monday, Wednesday, then Thursday and Friday: never Friday alone, never the weekend.
+    expect(even(WORK_WEEK.start, 2, 1, 4)).toEqual([
+      '2026-06-17',
+      '2026-06-18',
+      '2026-06-22',
+      '2026-06-24',
+    ]);
+    expect(even(Paging.pageStart('2026-06-22'), 2, -1, 4)).toEqual([
+      '2026-06-18',
+      '2026-06-17',
+      '2026-06-15',
+      '2026-06-11',
+    ]);
+    // Three at a time, Monday to Wednesday, then Wednesday to Friday; four, Tuesday to Friday.
+    expect(even(WORK_WEEK.start, 3, 1, 2)).toEqual(['2026-06-17', '2026-06-22']);
+    expect(even(WORK_WEEK.start, 3, -1, 1)).toEqual(['2026-06-10']);
+    expect(even(WORK_WEEK.start, 4, 1, 2)).toEqual(['2026-06-16', '2026-06-22']);
+    // A day that rests off the walk, as a finger leaves one, moves on toward the last page.
+    expect(even(Paging.pageStart('2026-06-16'), 2, 1, 2)).toEqual(['2026-06-18', '2026-06-22']);
+    // Every day of the window drawn: one page a week, as without.
+    expect(even(WORK_WEEK.start, 5, 1, 1)).toEqual(['2026-06-22']);
+    const home = Paging.homeWeekPage(WORK_WEEK, 2, new Date(2026, 5, 20, 10), true);
+    expect(`${key(home.start)}+${home.days}`).toBe('2026-06-18+2');
+    expect(key(Paging.weekPageStart(day(2026, 6, 19), WORK_WEEK, 2, MONDAY, true))).toBe(
+      '2026-06-18',
+    );
+  });
+
   it('walks the window a day at a time where one day is drawn', () => {
     expect(walk(WORK_WEEK.start, WORK_WEEK, 1, 1, 6)).toEqual([
       '2026-06-16',

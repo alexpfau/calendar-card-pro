@@ -43,8 +43,6 @@ const MORE = 3;
 
 /** What the run asks of the card. */
 export interface GridRunHost extends GridDaysHost {
-  /** Whether a page of the card's ends short with its week (`PagesController.cutsWeeks`). */
-  cutsWeeks(): boolean;
   /** Makes a day the start of the card's page without another load (`PagesController.adoptPage`). */
   adoptPage(day: Date, asked: boolean): boolean;
   /** Whether the card has the arrows and turns by a swipe, and shows days it can turn. */
@@ -200,7 +198,7 @@ export class GridRun {
   get may(): boolean {
     const host = this._host;
     if (host.effectiveView() !== 'grid' || !host.canSwipeDates() || host.dayIsOpen()) return false;
-    if (host.daysScroll() || host.cutsWeeks()) return false;
+    if (host.daysScroll()) return false;
     const config = host.gridDaysConfig();
     return (
       ViewConfig.scrolling(config.scroll) !== 'off' &&

@@ -239,11 +239,13 @@ function weekPlace(
 /**
  * The page of a window walked by `span` days from its first day that holds a day `offset` days
  * past that first day: the first page for a day before the window, the last for one after it.
+ * With `even` pages the last one ends with the window, `days - span`, so it is as long as the others
+ * and shares days with the one before it where the window is no whole number of pages.
  */
-function windowPage(offset: number, days: number, span: number): number {
+function windowPage(offset: number, days: number, span: number, even = false): number {
   if (offset < 0) return 0;
-  const page = Math.min(offset, days - 1);
-  return Math.floor(page / span) * span;
+  const page = Math.floor(Math.min(offset, days - 1) / span) * span;
+  return even ? Math.min(page, days - span) : page;
 }
 
 /** Days per page of a weekly window: the days drawn, never more than the window holds. */
@@ -259,14 +261,20 @@ function weekSpan(window: PageRange, columns: number): number {
  * @param window - The configured window: its first day and the days the layout shows
  * @param columns - Days drawn on a page, the window's days when every one is drawn
  * @param now - The current moment
+ * @param even - Whether pages are all as long, the last ending with the window (`windowPage`)
  * @returns Home
  */
-export function homeWeekPage(window: PageRange, columns: number, now: Date): PageRange {
+export function homeWeekPage(
+  window: PageRange,
+  columns: number,
+  now: Date,
+  even = false,
+): PageRange {
   const span = weekSpan(window, columns);
   const first = startOfDay(window.start);
   const start = addDays(
     first,
-    windowPage(getCalendarDayDiff(first, startOfDay(now)), window.days, span),
+    windowPage(getCalendarDayDiff(first, startOfDay(now)), window.days, span, even),
   );
   return { start, days: Math.min(span, window.days - getCalendarDayDiff(first, start)) };
 }
@@ -281,6 +289,7 @@ export function homeWeekPage(window: PageRange, columns: number, now: Date): Pag
  * @param window - Any one of the weekly windows: its first day and the days the layout shows
  * @param columns - Days drawn on a page
  * @param firstDayOfWeek - The week's first day, 0 for Sunday
+ * @param even - Whether pages are all as long, the last ending with the window (`windowPage`)
  * @returns First day of the page holding `date`
  */
 export function weekPageStart(
@@ -288,9 +297,10 @@ export function weekPageStart(
   window: PageRange,
   columns: number,
   firstDayOfWeek: number,
+  even = false,
 ): Date {
   const { first, offset } = weekPlace(date, window, firstDayOfWeek);
-  return addDays(first, windowPage(offset, window.days, weekSpan(window, columns)));
+  return addDays(first, windowPage(offset, window.days, weekSpan(window, columns), even));
 }
 
 /**
@@ -331,6 +341,7 @@ export function weekPageDays(
  * @param columns - Days drawn on a page
  * @param firstDayOfWeek - The week's first day, 0 for Sunday
  * @param direction - `-1` for the previous page, `1` for the next
+ * @param even - Whether pages are all as long, the last ending with the window (`windowPage`)
  * @returns First day of the page reached
  */
 export function weekPageStep(
@@ -339,17 +350,22 @@ export function weekPageStep(
   columns: number,
   firstDayOfWeek: number,
   direction: -1 | 1,
+  even = false,
 ): Date {
   const span = weekSpan(window, columns);
-  const last = windowPage(window.days - 1, window.days, span);
+  const last = windowPage(window.days - 1, window.days, span, even);
   const { first, offset } = weekPlace(start, window, firstDayOfWeek);
   if (direction > 0) {
     if (offset < 0) return first;
+    if (even)
+      return offset < last ? addDays(first, Math.min(offset + span, last)) : addDays(first, 7);
     const next = offset + span;
     return next < window.days ? addDays(first, next) : addDays(first, 7);
   }
   if (offset <= 0) return addDays(first, last - 7);
   if (offset >= window.days) return addDays(first, last);
+  // The last of even pages comes after the page the walk reaches before it, not a whole page back.
+  if (even && offset === last) return addDays(first, Math.floor((last - 1) / span) * span);
   return addDays(first, Math.max(offset - span, 0));
 }
 
