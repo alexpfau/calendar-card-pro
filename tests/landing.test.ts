@@ -495,3 +495,26 @@ it('waits no longer for a wheel once the box is let go of', () => {
   expect(box.scrollTop).toBe(50);
   vi.useRealTimers();
 });
+
+it('hears all of a wheel’s turns with one wait, and makes up for those dropped', () => {
+  vi.useFakeTimers();
+  const box = document.createElement('div');
+  const frames = vi.spyOn(globalThis, 'requestAnimationFrame');
+  const turn = () => {
+    const wheel = new WheelEvent('wheel', { deltaY: 50 });
+    box.dispatchEvent(wheel);
+    keepNotch(box, wheel, box.scrollTop);
+  };
+  // Two in the frame the browser drops, and a hundred it scrolls by.
+  turn();
+  turn();
+  vi.advanceTimersByTime(17);
+  for (let at = 0; at < 100; at += 1) {
+    box.scrollTop += 50;
+    turn();
+  }
+  expect(frames.mock.calls.length).toBeLessThan(4);
+  vi.advanceTimersByTime(500);
+  expect(box.scrollTop).toBe(102 * 50);
+  vi.useRealTimers();
+});

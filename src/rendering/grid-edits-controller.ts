@@ -185,6 +185,8 @@ export interface GridEditsHost {
   hoursHandled(): void;
   /** Has the days that slide back where they rest, where a browser scrolled them of its own accord. */
   keepDays(): void;
+  /** Whether those days stand, so that the one a press begins on is where it stays. */
+  daysStand(): boolean;
   isBeingEdited(): boolean;
   isExpanded(): boolean;
   laneCalendars(lane: string | undefined): ReadonlyArray<string>;
@@ -611,10 +613,10 @@ export class GridEditsController {
    * tap that runs another action draws nothing, and a hold there is the card's.
    *
    * @param hit - The day the press landed on, if any
-   * @returns The draft's anchor, or undefined where nothing may be drawn
+   * @returns The draft's anchor, or undefined where nothing may be drawn, as while the days still move
    */
   draftAnchorFor(hit: Activation.DayHit | undefined): GridDraft.DraftAnchor | undefined {
-    if (!hit || !this.drawsNewEvents) return undefined;
+    if (!hit || !this.drawsNewEvents || !this._host.daysStand()) return undefined;
     if (hit.allDay) return { allDay: true, timestamp: hit.timestamp };
     if (hit.minute === undefined) return undefined;
     return { allDay: false, point: { timestamp: hit.timestamp, minute: hit.minute } };
@@ -1338,7 +1340,7 @@ export class GridEditsController {
    * @param hit - The event it landed on, if any
    * @param path - The path the press is read from (`_pressPath`)
    * @param handedTo - The event the browser handed a touch to, where that is not `hit`
-   * @returns The move it arms, not yet started, or undefined
+   * @returns The move it arms, not yet started, or undefined, as while the days still move
    */
   moveFrom(
     ev: PointerEvent,
@@ -1346,7 +1348,7 @@ export class GridEditsController {
     path: ReadonlyArray<EventTarget>,
     handedTo?: EventTarget,
   ): HeldMove | undefined {
-    if (!hit || !this.movesEvents) return undefined;
+    if (!hit || !this.movesEvents || !this._host.daysStand()) return undefined;
     const element = hit.element;
     if (!(element instanceof Element) || !element.classList.contains('grid-event')) {
       return undefined;

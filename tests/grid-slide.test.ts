@@ -287,6 +287,18 @@ describe('where the days rest', () => {
     expect(card.card._pages.pageShown).toBeNull();
   });
 
+  it('is the page after a date picked, by a › pressed before that is loaded', async () => {
+    const card = await slid();
+    const waits = heldBack(card);
+    card.card._pages.goToPickedDate(localKey(on(60)));
+    await card.settle(100);
+    card.card._pages.turnPage(1);
+    await card.settle(DONE);
+    await waits.end();
+    expect(card.card._pages.pageShown).toBe(localKey(on(63)));
+    expect(seen(card)).toEqual(days(63));
+  });
+
   it('is where ‹ and › were taking them, though a finger came before they set off', async () => {
     const card = await slid();
     for (let press = 0; press < 3; press += 1) card.card._pages.turnPage(1);
@@ -320,7 +332,7 @@ describe('where the days rest', () => {
     const card = await slid();
     const { _pages: pages } = card.card;
     const waits = heldBack(card);
-    for (let slides = 0; slides < 8; slides += 1) await drag(card, 500);
+    for (let slides = 0; slides < 4; slides += 1) await drag(card, 1000);
     const page = pages.pageShown;
     expect(page).not.toBe('2026-07-26');
     // What is drawn by the page goes by it, not by where the days are.
@@ -425,6 +437,24 @@ describe('a press', () => {
     expect((await press.release()).start.toDateString()).toBe(on(6).toDateString());
   });
 
+  it.each([true, false])('takes hold of an event only while the days stand: %s', async (stand) => {
+    const card = await slid();
+    card.card._pages.turnPage(1);
+    await card.settle(stand ? DONE : 100);
+    expect(card.card._gridRun.stands).toBe(stand);
+    const block = card.block(name(4))!;
+    const y = 130 + 9 * 60 - card.top();
+    const press = await card.press(block, [column(1), y], false);
+    await press.move(column(2), y);
+    expect(press.shown() !== undefined).toBe(stand);
+    await card.settle(DONE);
+    expect(press.shown()?.start.toDateString()).toBe(stand ? on(5).toDateString() : undefined);
+    expect((await press.release())?.start.toDateString()).toBe(
+      stand ? on(5).toDateString() : undefined,
+    );
+    expect(seen(card)).toEqual(days(3));
+  });
+
   it('stays on the day shown where the browser scrolls the days by itself', async () => {
     const card = await slid();
     const at = card.area().scrollLeft;
@@ -486,25 +516,28 @@ describe('a press', () => {
     setZoneImporter(() => Promise.resolve(ZoneModule));
     const card = await slid();
     const { hass } = card.card;
-    // Noon here is the first minute of the next day there, and 9:00 is 21:00.
-    card.card.hass = {
-      ...hass,
-      locale: { ...hass.locale, time_zone: 'server' },
-      config: { ...hass.config, time_zone: 'Pacific/Auckland' },
-    };
-    await card.settle(DONE);
-    expect(seen(card)).toEqual(days(1));
-    await drag(card, 200);
-    expect(seen(card)).toEqual(days(3));
-    expect(card.card._pages.pageShown).toBe('2026-06-19');
-    await card.scroll(900);
-    const y = 60 + 21 * 60 + 10 - card.top();
-    const press = await card.press(card.block(name(3))!, [column(0), y]);
-    await press.move(column(2), y);
-    expect((await press.release()).start).toEqual(on(5, 9));
-    card.card.hass = hass;
-    await card.settle(DONE);
-    setZoneImporter(undefined);
+    try {
+      // Noon here is the first minute of the next day there, and 9:00 is 21:00.
+      card.card.hass = {
+        ...hass,
+        locale: { ...hass.locale, time_zone: 'server' },
+        config: { ...hass.config, time_zone: 'Pacific/Auckland' },
+      };
+      await card.settle(DONE);
+      expect(seen(card)).toEqual(days(1));
+      await drag(card, 200);
+      expect(seen(card)).toEqual(days(3));
+      expect(card.card._pages.pageShown).toBe('2026-06-19');
+      await card.scroll(900);
+      const y = 60 + 21 * 60 + 10 - card.top();
+      const press = await card.press(card.block(name(3))!, [column(0), y]);
+      await press.move(column(2), y);
+      expect((await press.release()).start).toEqual(on(5, 9));
+    } finally {
+      card.card.hass = hass;
+      await card.settle(DONE);
+      setZoneImporter(undefined);
+    }
   });
 
   it('has no day drawn beside it while it is held', async () => {

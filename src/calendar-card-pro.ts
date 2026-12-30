@@ -2510,6 +2510,7 @@ class CalendarCardPro extends LitElement {
       },
       hoursHandled: () => this._gridRoom.handled(),
       keepDays: () => this._gridRun.keep(),
+      daysStand: () => this._gridRun.stands,
       fitting: (blocks) => this._gridPast.whole(blocks),
       fitted: () => this._gridPast.again(),
       headPinned: () => this._reading.settle(),

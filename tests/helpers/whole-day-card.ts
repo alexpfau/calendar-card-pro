@@ -253,7 +253,7 @@ export async function wholeDayCard(
     /** The counts shown. */
     counts: () => [...root().querySelectorAll<HTMLElement>('.grid-past-mark:not([hidden])')],
     /** Presses and holds with a mouse, and says how to go on. */
-    press: async (on: Element, [clientX, clientY]: Spot) => {
+    press: async (on: Element, [clientX, clientY]: Spot, holds = true) => {
       const send = (type: string, x: number, y: number) =>
         on.dispatchEvent(
           Object.assign(new Event(type, { bubbles: true, composed: true, cancelable: true }), {
@@ -266,7 +266,7 @@ export async function wholeDayCard(
           }),
         );
       send('pointerdown', clientX, clientY);
-      await settle(Constants.TIMING.HOLD_THRESHOLD + 1);
+      if (holds) await settle(Constants.TIMING.HOLD_THRESHOLD + 1);
       let at: Spot = [clientX, clientY];
       return {
         move: async (...to: Spot) => {

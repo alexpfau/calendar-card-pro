@@ -286,6 +286,11 @@ export class GridRun {
     return this._room ? Math.floor((this._room.days / this._count) * LAID) / LAID : 0;
   }
 
+  /** Whether no hand and nothing of the card's moves the days, so that a press may take hold of one. */
+  get stands(): boolean {
+    return !this._strip || this._isResting;
+  }
+
   private get _isResting(): boolean {
     return !this._track.held && !this._track.glides && this._due === null;
   }
@@ -537,7 +542,8 @@ export class GridRun {
    * @returns Whether it did
    */
   turn(direction: -1 | 1): boolean {
-    if (!this._strip) return false;
+    // Another page is on its way, picked while these are drawn: the turn is from that one.
+    if (!this._strip || this._host.pageRequested() !== this._host.pageShown()) return false;
     const from = this._goal;
     const { start_date: start } = this._host.config();
     let to = from + direction * this._count;
@@ -588,7 +594,7 @@ export class GridRun {
 
   /** Back to the card's page, as somebody asks for it while the days are on their way to another. */
   toPage(): void {
-    if (!this._strip) return;
+    if (!this._strip || this._host.pageRequested() !== this._host.pageShown()) return;
     const page = this._numberOf(Paging.pageStart(this._page));
     if (page !== this._goal || this._track.held) this._goTo(page);
   }
