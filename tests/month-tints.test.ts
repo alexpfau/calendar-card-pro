@@ -364,15 +364,27 @@ describe('the stylesheet', () => {
     expect(rule('.month-day:focus-visible')).toMatchObject({ 'outline-offset': '-2px' });
   });
 
-  it('rounds the out-of-flow Wide Month selection like Today', () => {
+  it('reserves space for Wide Month’s selection even when no date is selected', () => {
     const all = declarations(cardStyles.cssText);
     const shape = (selector: string) =>
       all
         .filter((d) => d.selectors.includes(selector) && d.property === 'border-radius')
         .map(({ at, property, value }) => [at, property, value]);
-    const today = shape('.month-container:not(.month-narrow) .month-date > .day.today-tile');
-    expect(today).toHaveLength(2);
-    expect(shape('.month-day + .month-date > .day:not(.today-tile)::after')).toEqual(today);
+    const day = '.month-container:not(.month-narrow) .month-date > .day';
+    expect(shape(day)).toHaveLength(2);
+    expect(all.find((d) => d.selectors.includes(day) && d.property === 'width')?.value).toMatch(
+      /^max\(1\.5em,/,
+    );
+    expect(
+      all
+        .filter((d) => !d.at.length && d.selectors.includes('.month-date > .day::after'))
+        .map(({ property, value }) => [property, value]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['inset', '0'],
+        ['border-radius', 'inherit'],
+      ]),
+    );
   });
 
   it('washes a pressed day over its tint, as a layer of its own', () => {

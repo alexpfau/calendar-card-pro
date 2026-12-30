@@ -542,7 +542,7 @@ export const monthStyles: CSSResult = css`
     --calendar-card-today-indicator-ink: ${todayTileInk};
   }
 
-  .month-container:not(.month-narrow) .month-date > .day.today-tile {
+  .month-container:not(.month-narrow) .month-date > .day {
     flex: none;
     width: max(1.5em, calc(1.45 * var(--calendar-card-text-em, 1em)));
     height: max(1.5em, calc(1.2 * var(--calendar-card-text-em, 1em)));
@@ -550,9 +550,15 @@ export const monthStyles: CSSResult = css`
     border-radius: 0.51em;
   }
 
+  .month-container:not(.month-narrow) .month-date > .day:not(.today-tile) {
+    display: grid;
+    place-items: center;
+  }
+
   @supports (corner-shape: squircle) {
-    .month-container:not(.month-narrow) .month-date > .day.today-tile {
+    .month-container:not(.month-narrow) .month-date > .day {
       border-radius: 0.6em;
+      corner-shape: squircle;
     }
   }
 
@@ -1225,21 +1231,6 @@ export const monthStyles: CSSResult = css`
     }
   }
 
-  .month-day + .month-date > .day:not(.today-tile)::after {
-    inset-inline: auto -0.3em;
-    width: max(100% + 0.6em, 1.5em, calc(1.45 * var(--calendar-card-text-em, 1em)));
-    height: max(1.5em, calc(1.2 * var(--calendar-card-text-em, 1em)));
-    margin-block: auto;
-    border-radius: 0.51em;
-  }
-
-  @supports (corner-shape: squircle) {
-    .month-day + .month-date > .day:not(.today-tile)::after {
-      border-radius: 0.6em;
-      corner-shape: squircle;
-    }
-  }
-
   .month-narrow .month-day.month-selected .month-date > .day::after,
   .month-day[aria-selected='true'] + .month-date > .day:not(.today-tile)::after,
   .week-day[aria-pressed='true'] > .day::after {
@@ -1253,24 +1244,42 @@ export const monthStyles: CSSResult = css`
     }
   }
 
-  /* The outline follows the ink, not the fill. It disappears into the matching surface
-     at rest and keeps the digits legible over the other surface at any size or direction. */
+  /* Each selection state starts an outline pulse. Its ink stays readable over either
+     surface while the fill moves, and the outline is gone once the tile settles. */
   @media (prefers-reduced-motion: no-preference) {
     .month-narrow .month-date > .day,
     .month-day + .month-date > .day:not(.today-tile),
     .week-day > .day {
       --calendar-card-selection-outline: ${selectedDayInk};
-      text-shadow:
-        1px 0 var(--calendar-card-selection-outline),
-        -1px 0 var(--calendar-card-selection-outline),
-        0 1px var(--calendar-card-selection-outline),
-        0 -1px var(--calendar-card-selection-outline);
+      --calendar-card-selection-shadow:
+        1px 0 var(--calendar-card-selection-outline), -1px 0 var(--calendar-card-selection-outline),
+        0 1px var(--calendar-card-selection-outline), 0 -1px var(--calendar-card-selection-outline);
+      animation: calendar-card-selection-out 140ms step-end;
     }
 
     .month-narrow .month-day.month-selected .month-date > .day,
     .month-day[aria-selected='true'] + .month-date > .day:not(.today-tile),
     .week-day[aria-pressed='true'] > .day {
       --calendar-card-selection-outline: var(--calendar-card-selection-fill);
+      animation-name: calendar-card-selection-in;
+    }
+  }
+
+  @keyframes calendar-card-selection-in {
+    from {
+      text-shadow: var(--calendar-card-selection-shadow);
+    }
+    to {
+      text-shadow: none;
+    }
+  }
+
+  @keyframes calendar-card-selection-out {
+    from {
+      text-shadow: var(--calendar-card-selection-shadow);
+    }
+    to {
+      text-shadow: none;
     }
   }
 
@@ -1278,7 +1287,7 @@ export const monthStyles: CSSResult = css`
     .month-narrow .month-date > .day,
     .month-day + .month-date > .day:not(.today-tile),
     .week-day > .day {
-      text-shadow: none;
+      animation: none;
     }
 
     .month-day[aria-selected='true'] + .month-date > .day:not(.today-tile) {

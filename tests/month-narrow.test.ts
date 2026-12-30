@@ -887,8 +887,12 @@ describe('the selected day', () => {
       '.date-navigation-segment',
     );
     await tap(card, day(card, 12));
+    const departing = day(card, 12).querySelector('.day');
+    const formerSlot = days(card).indexOf(day(card, 12));
     next.click();
     await vi.waitFor(() => expect(dayList(card).name).toBe('Tuesday, December 1, 2026'));
+    expect(departing?.textContent?.trim()).toBe('12');
+    expect(days(card)[formerSlot].querySelector('.day')).not.toBe(departing);
     previous.click();
     await vi.waitFor(() => expect(selected(card)).toEqual(['18']));
 
@@ -2603,8 +2607,9 @@ describe('today’s tile in the wide month', () => {
     // its 0.6em would round a 1.2em tile's ends into a pill.
     const narrow = rule(NARROW_DAY)['border-radius'];
     expect(narrow).toBe('0.6em');
-    expect(radius(WIDE_TILE, [SQUIRCLE])).toEqual([narrow]);
-    expect(radius(WIDE_TILE, [])).toEqual(['0.51em']);
+    const wideDay = '.month-container:not(.month-narrow) .month-date > .day';
+    expect(radius(wideDay, [SQUIRCLE])).toEqual([narrow]);
+    expect(radius(wideDay, [])).toEqual(['0.51em']);
     // The control: the list's and the columns' tile keeps its corners.
     expect(radius('.day.today-tile', [])).toEqual(['0.27em']);
     expect(radius('.day.today-tile', [SQUIRCLE])).toEqual(['0.456em']);

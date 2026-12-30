@@ -246,8 +246,12 @@ describe('the moving day selection', () => {
     const outline = '--calendar-card-selection-outline';
     expect(value(rest, outline, motion)).toContain('var(--card-background-color)');
     expect(value(selected, outline, motion)).toBe('var(--calendar-card-selection-fill)');
-    expect(value(rest, 'text-shadow', motion)).toContain(`var(${outline})`);
-    expect(value(rest, 'text-shadow', '@media (forced-colors: active)')).toBe('none');
+    expect(value(rest, '--calendar-card-selection-shadow', motion)).toContain(`var(${outline})`);
+    expect(value(rest, 'animation', motion)).toMatch(
+      /^calendar-card-selection-out \d+ms step-end$/,
+    );
+    expect(value(selected, 'animation-name', motion)).toBe('calendar-card-selection-in');
+    expect(value(rest, 'animation', '@media (forced-colors: active)')).toBe('none');
   });
 });
 

@@ -4720,8 +4720,8 @@ describe('the today tile', () => {
     expect(declared('.column-date-content .day.today-tile', 'margin')).toBe('0');
 
     // And no other rule, at any depth, may set the display of an element the tile could be:
-    // any selector whose subject is a `.day` and does not leave the tile out. A rule written
-    // later at the tile's own specificity would win the cascade just as the old one did.
+    // any selector whose subject is a `.day`, not its pseudo-element, and does not leave the
+    // tile out. A later rule at the tile's own specificity would win just as the old one did.
     const innermost = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, prelude, body]) => ({
       selectors: prelude.split(',').map((s) => s.replace(/\s+/g, ' ').trim()),
       body,
@@ -4731,6 +4731,7 @@ describe('the today tile', () => {
       const subject = selector.split(/[\s>+~]+/).pop() ?? '';
       return (
         /\.day(?![\w-])/.test(subject) &&
+        !subject.includes('::') &&
         !subject.includes(':not(.today-tile)') &&
         !subject.includes('.month-picked')
       );

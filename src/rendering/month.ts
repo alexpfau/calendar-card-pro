@@ -34,6 +34,7 @@ import { TemplateResult, html, nothing, render } from 'lit';
 import { Directive, type ElementPart, directive } from 'lit/directive.js';
 import { classMap } from 'lit/directives/class-map.js';
 import { guard } from 'lit/directives/guard.js';
+import { keyed } from 'lit/directives/keyed.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
@@ -2504,11 +2505,12 @@ function renderNarrowMonth(
         ...starts.map((start, column) => {
           const own = run?.weeks[row][column];
           const todos = own ? todosOf(start) : narrow.dayTodos?.[row * 7 + column];
-          return renderNarrowDay(
+          const key = FormatUtils.getLocalDateKey(start);
+          const cell = renderNarrowDay(
             start,
             run ? run.dims : page.dimAgainst,
-            FormatUtils.getLocalDateKey(start) === selectedKey,
-            FormatUtils.getLocalDateKey(start) === focusKey,
+            key === selectedKey,
+            key === focusKey,
             lists[column],
             config,
             language,
@@ -2517,6 +2519,8 @@ function renderNarrowMonth(
             own?.emptyDays ?? emptyDays,
             tints.length > 0 ? tintFoot(tints, colors, column) : undefined,
           );
+          // A replacement page must not inherit the animation of a date in the same slot.
+          return run ? cell : keyed(key, cell);
         }),
         // After the days, so a day's cell keeps its place, and focus, as the ranges change.
         ...tints.flatMap((tint, at) => renderTint(tint, colors[at], weekNumbers ? 2 : 1)),
