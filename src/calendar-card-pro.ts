@@ -26,6 +26,7 @@ import {
   PropertyValues,
   TemplateResult,
   html,
+  notEqual,
   nothing,
   render as renderInto,
 } from 'lit';
@@ -4041,6 +4042,15 @@ class CalendarCardPro extends LitElement {
   private _bareUpdatePending = false;
 
   /**
+   * The properties named in the update requests of the current batch, and the `hass` before its
+   * first, so `scheduleUpdate` can tell, before Lit runs `shouldUpdate`, whether the batch will
+   * draw (`_pendingDraws`). Kept from `requestUpdate`, which Lit calls before the field
+   * initializers run, so read with `?.`.
+   */
+  private _pendingNames?: Set<PropertyKey>;
+  private _pendingHassBefore?: Types.Hass;
+
+  /**
    * One-shot timer for the next time the card draws something different with nothing else
    * changing, and the instant it is set for; see `_nextClockRepaint`.
    *
@@ -6266,6 +6276,12 @@ class CalendarCardPro extends LitElement {
 
   /** The browser's frame the card last drew in, and how often it has drawn in it. */
   private _drawnIn: { frame: unknown; times: number } = { frame: undefined, times: 0 };
+  /**
+   * Whether the update running is one `_drawInNextFrame` put off. Such an update that draws uses
+   * up the frame's budget, so a card still asking draws once a frame; one that `shouldUpdate`
+   * skips uses none of it.
+   */
+  private _drawDeferred = false;
   private _saidEndless = false;
 
   /**
@@ -6273,14 +6289,95 @@ class CalendarCardPro extends LitElement {
    * measurements that undo each other, each asking for the next draw. Lit runs one draw after
    * another without a pause, so the page would hang.
    *
+   * Only draws count (`_countDraw`), and only an update that will draw waits
+   * (`_pendingDraws`), never one `shouldUpdate` skips: after a long frame Home Assistant hands
+   * every card its queued `hass` changes at once, a few dozen in one frame, and those draw
+   * nothing.
+   *
    * @returns Whether the next draw has to wait
    */
   private _drawsWithoutEnd(): boolean {
+    const drawn = this._drawsInFrame();
+    return drawn !== undefined && drawn.times >= Constants.UI.DRAWS_PER_FRAME;
+  }
+
+  /**
+   * The draws counted in the current frame, started afresh in a new one.
+   *
+   * @returns The count, or undefined where the browser reports no frame
+   */
+  private _drawsInFrame(): { frame: unknown; times: number } | undefined {
     // The time of the current frame, the same however often it is read before the next one.
     const frame = document.timeline?.currentTime;
-    if (typeof frame !== 'number') return false;
+    if (typeof frame !== 'number') return undefined;
     if (this._drawnIn.frame !== frame) this._drawnIn = { frame, times: 0 };
-    return ++this._drawnIn.times > Constants.UI.DRAWS_PER_FRAME;
+    return this._drawnIn;
+  }
+
+  /** Counts a draw toward `DRAWS_PER_FRAME`, from `willUpdate`, which no skipped update reaches. */
+  private _countDraw(): void {
+    const deferred = this._drawDeferred;
+    this._drawDeferred = false;
+    // Said once a put-off update draws, never for one that ends up drawing nothing.
+    if (deferred && !this._saidEndless && !document.hidden) {
+      this._saidEndless = true;
+      Logger.warn('The card keeps asking to be drawn again; drawing once per frame from here on');
+    }
+    const drawn = this.hasUpdated ? this._drawsInFrame() : undefined;
+    if (!drawn) return;
+    drawn.times = deferred ? Math.max(drawn.times, Constants.UI.DRAWS_PER_FRAME) : drawn.times + 1;
+  }
+
+  /**
+   * Whether the batch waiting will draw, as `shouldUpdate` will judge it once the card is drawn:
+   * anything but a `hass` alone, or a `hass` that changes something drawn. A name requested
+   * without a change Lit records counts as a change, so this errs toward drawing.
+   *
+   * @returns Whether the update scheduled now draws
+   */
+  private _pendingDraws(): boolean {
+    const names = this._pendingNames;
+    if (this._futureConfig || this._bareUpdatePending || !names) return true;
+    if (names.size !== 1 || !names.has('hass')) return true;
+    return this._hassChangeDraws(this._pendingHassBefore);
+  }
+
+  /**
+   * Whether Lit records a property request as a change, by Lit's own test: a write of the value a
+   * property already holds is dropped, and must not make `_pendingDraws` think the batch draws.
+   * A property that reflects its default counts as changed either way, as Lit may record it.
+   *
+   * @param args - The arguments of `requestUpdate`
+   * @returns Whether the request changes the property
+   */
+  private _changesProperty(args: Parameters<LitElement['requestUpdate']>): boolean {
+    const [name, oldValue, given, useNewValue, newValue] = args;
+    if (name === undefined) return false;
+    const options = given ?? (this.constructor as typeof LitElement).getPropertyOptions(name);
+    if (options.useDefault && options.reflect) return true;
+    // As Lit does: a decorated property is compared by the value it was handed, not as it reads.
+    const value = useNewValue ? newValue : (this as unknown as Record<PropertyKey, unknown>)[name];
+    return (options.hasChanged ?? notEqual)(value, oldValue);
+  }
+
+  /**
+   * Whether a batch whose only change is `hass` changes anything the card draws.
+   *
+   * @param before - The `hass` before the batch
+   * @returns Whether it draws
+   */
+  private _hassChangeDraws(before: Types.Hass | undefined): boolean {
+    const watched = HassRelevance.watchedEntityIds(this.config, this.hass);
+    // An overlay's lists are its opener's, as the opener read them: a linked list's label can name
+    // a person or a calendar the overlay's own `entities` do not (backlog item 481).
+    const lists = this.overlayFrame?.todos?.lists;
+    return HassRelevance.hassChangeIsVisible(
+      before,
+      this.hass,
+      lists === undefined
+        ? watched
+        : new Set([...watched, ...HassRelevance.configEntityIds(lists)]),
+    );
   }
 
   /**
@@ -6290,10 +6387,6 @@ class CalendarCardPro extends LitElement {
    * @returns Resolves once drawn
    */
   private async _drawInNextFrame(): Promise<void> {
-    if (!this._saidEndless && !document.hidden) {
-      this._saidEndless = true;
-      Logger.warn('The card keeps asking to be drawn again; drawing once per frame from here on');
-    }
     await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, Constants.TIMING.FRAME_WAIT);
       requestAnimationFrame(() => {
@@ -6301,10 +6394,7 @@ class CalendarCardPro extends LitElement {
         resolve();
       });
     });
-    this._drawnIn = {
-      frame: document.timeline.currentTime,
-      times: Constants.UI.DRAWS_PER_FRAME,
-    };
+    this._drawDeferred = true;
     super.scheduleUpdate();
   }
 
@@ -6336,7 +6426,9 @@ class CalendarCardPro extends LitElement {
   protected override scheduleUpdate(): void | Promise<unknown> {
     const parting = this._swipe.gapHeld;
     if (parting) return parting.then(() => this.scheduleUpdate());
-    if (this.hasUpdated && this._drawsWithoutEnd()) return this._drawInNextFrame();
+    if (this.hasUpdated && this._drawsWithoutEnd() && this._pendingDraws()) {
+      return this._drawInNextFrame();
+    }
     if (this.hasUpdated || !this.isConnected) return super.scheduleUpdate();
     this._askLanguage();
     this._askZone();
@@ -7309,6 +7401,13 @@ class CalendarCardPro extends LitElement {
         this._bareUpdateRequests = (this._bareUpdateRequests ?? 0) + 1;
       }
     }
+    if (args[0] !== undefined && this._changesProperty(args)) {
+      const names = (this._pendingNames ??= new Set());
+      if (args[0] === 'hass' && !names.has('hass')) {
+        this._pendingHassBefore = args[1] as Types.Hass | undefined;
+      }
+      names.add(args[0]);
+    }
     super.requestUpdate(...args);
     if (args[0] === 'hass' && !this.hasUpdated) this._askLanguage();
     if (args[0] === 'hass') this._askZone();
@@ -7323,8 +7422,22 @@ class CalendarCardPro extends LitElement {
    * @returns False to skip the update
    */
   protected override shouldUpdate(changedProps: PropertyValues): boolean {
+    const draws = this._judgeUpdate(changedProps);
+    if (!draws) this._drawDeferred = false;
+    return draws;
+  }
+
+  /**
+   * `shouldUpdate`'s answer, ending the batch it judges.
+   *
+   * @param changedProps - Properties changed since the last update
+   * @returns False to skip the update
+   */
+  private _judgeUpdate(changedProps: PropertyValues): boolean {
     const bare = this._bareUpdatePending;
     this._bareUpdatePending = false;
+    this._pendingNames = undefined;
+    this._pendingHassBefore = undefined;
     if (!this._futureConfig && changedProps.has('hass') && this.hass) {
       LiveCalendars.observeStates(this.hass);
     }
@@ -7340,17 +7453,7 @@ class CalendarCardPro extends LitElement {
       return true;
     }
 
-    const watched = HassRelevance.watchedEntityIds(this.config, this.hass);
-    // An overlay's lists are its opener's, as the opener read them: a linked list's label can name
-    // a person or a calendar the overlay's own `entities` do not (backlog item 481).
-    const lists = this.overlayFrame?.todos?.lists;
-    return HassRelevance.hassChangeIsVisible(
-      changedProps.get('hass') as Types.Hass | undefined,
-      this.hass,
-      lists === undefined
-        ? watched
-        : new Set([...watched, ...HassRelevance.configEntityIds(lists)]),
-    );
+    return this._hassChangeDraws(changedProps.get('hass') as Types.Hass | undefined);
   }
 
   private _stopWidthObserver(): void {
@@ -8244,6 +8347,7 @@ class CalendarCardPro extends LitElement {
   }
 
   protected willUpdate(changedProps: PropertyValues): void {
+    this._countDraw();
     if (this._futureConfig) {
       this._adoptLanguage();
       return;
