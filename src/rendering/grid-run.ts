@@ -11,6 +11,7 @@
 import type { GridStrip } from './grid';
 import { GridDays, type GridDaysHost } from './grid-days';
 import { GridTrack, placeOn } from './grid-track';
+import { swipeTo } from './swipe';
 import { FOCUSABLE, veil } from './veil';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -112,6 +113,10 @@ export class GridRun {
       } else if (this._due !== null) this._goTo(this._due);
       else this.fill();
     },
+    swiped: (from, at, speed, way) =>
+      swipeTo({ from, at, speed, way, step: this._step, count: this._count }, (day, direction) =>
+        this._turnedFrom(day, direction),
+      ),
   });
 
   /** The track's first day. */
@@ -583,18 +588,28 @@ export class GridRun {
   turn(direction: -1 | 1): boolean {
     // Another page is on its way, picked while these are drawn: the turn is from that one.
     if (!this._strip || this._host.pageRequested() !== this._host.pageShown()) return false;
-    const from = this._goal;
+    this._goTo(this._turnedFrom(this._goal, direction));
+    return true;
+  }
+
+  /**
+   * Where a page turned from a day starts: as many days on as are in view, or on a card that starts with
+   * the week, from within one, where the next one starts.
+   *
+   * @param from - The day first in view
+   * @param direction - `-1` for back, `1` for forward
+   * @returns Its number
+   */
+  private _turnedFrom(from: number, direction: -1 | 1): number {
     const { start_date: start } = this._host.config();
-    let to = from + direction * this._count;
     const week = this._host.weekTurn(this._dayOf(from), direction);
-    if (week) to = this._numberOf(week);
-    else if (typeof start === 'string' && StartDate.isWeekRelative(start)) {
+    if (week) return this._numberOf(week);
+    if (typeof start === 'string' && StartDate.isWeekRelative(start)) {
       const home = this._numberOf(this._host.homeWindowStart(new Date()));
       const into = (((from - home) % 7) + 7) % 7;
-      if (into > 0) to = from - into + (direction > 0 ? 7 : 0);
+      if (into > 0) return from - into + (direction > 0 ? 7 : 0);
     }
-    this._goTo(to);
-    return true;
+    return from + direction * this._count;
   }
 
   /** The first day in view once the days are where they go. */

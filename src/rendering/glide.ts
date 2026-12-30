@@ -14,6 +14,36 @@ const LINE_PX = 16;
 /** The curve by the part of the time that is over, close to `LANDING_CURVE`. */
 const eased = (part: number): number => 1 - (1 - part) ** STEEP;
 
+/**
+ * A curve that sets off as fast as what it carries on, and comes to rest: by the part of the time that is
+ * over, how much of the way is behind it. From a standstill it speeds up and slows down evenly; at three
+ * times its average speed it slows down only, the steepest it may set off without going past its end.
+ *
+ * @param part - The part of the time that is over
+ * @param pace - How fast it sets off, by its average speed, from 0 to 3
+ */
+export const carried = (part: number, pace: number): number => {
+  const k = Math.max(0, Math.min(3, pace));
+  return part * part * (3 - 2 * part) + k * part * (1 - part) ** 2;
+};
+
+/**
+ * How fast a slide sets off that carries a movement on, by its average speed (`carried`).
+ *
+ * @param speed - How fast it moved, in pixels a millisecond, up or back below 0
+ * @param away - How far it has to go, the same way round
+ * @param ms - How long it takes
+ * @returns 0 for one that went the other way or stood, at most 3
+ */
+export const paceOf = (speed: number, away: number, ms: number): number =>
+  Math.abs(away) < 1
+    ? 0
+    : Math.max(0, Math.min(3, (speed * Math.sign(away) * ms) / Math.abs(away)));
+
+/** `carried` for what slides by a transform. */
+export const carriedCurve = (pace: number): string =>
+  `cubic-bezier(0.3333, ${(Math.max(0, Math.min(3, pace)) / 3).toFixed(4)}, 0.6667, 1)`;
+
 type Axis = 'scrollTop' | 'scrollLeft';
 
 /**
@@ -24,6 +54,7 @@ type Axis = 'scrollTop' | 'scrollLeft';
  * @param ms - How long it takes
  * @param done - Hears that it is there
  * @param axis - Which way it scrolls
+ * @param pace - How fast it sets off, by its average speed (`carried`); none for the steep curve
  * @returns Ends it where it is, unheard, and says where it put the box last
  */
 export function glide(
@@ -32,6 +63,7 @@ export function glide(
   ms: number,
   done: () => void,
   axis: Axis = 'scrollTop',
+  pace?: number,
 ): () => number {
   const from = box[axis] - to();
   if (prefersReducedMotion() || typeof requestAnimationFrame !== 'function') {
@@ -51,7 +83,7 @@ export function glide(
   let last = box[axis];
   const step = (): void => {
     const part = Math.min(1, (performance.now() - start) / ms);
-    box[axis] = to() + from * (1 - eased(part));
+    box[axis] = to() + from * (1 - (pace === undefined ? eased(part) : carried(part, pace)));
     last = box[axis];
     if (part < 1) frame = requestAnimationFrame(step);
     else done();

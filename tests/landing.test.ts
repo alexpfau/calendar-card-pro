@@ -1,7 +1,7 @@
 /** How a scroll comes to rest (`rendering/landing.ts`): where, when, and with what of its own movement. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { glide, keepNotch } from '../src/rendering/glide';
+import { glide, keepNotch, paceOf } from '../src/rendering/glide';
 import { LANDING, Landing, MOMENTUM, type Rest, landsOn, restNear } from '../src/rendering/landing';
 import { MonthDays } from '../src/rendering/month-days';
 
@@ -182,7 +182,7 @@ it.each([
     vi.useFakeTimers();
     vi.stubGlobal('CSS', { supports: () => true });
     let at = 3 * step;
-    const landed: Array<{ to: number; ms: number; at: number; speed: number }> = [];
+    const landed: Array<{ to: number; ms: number; at: number; speed: number; handed: number }> = [];
     let speed = fast;
     const landing = new Landing({
       box: () => document.createElement('div'),
@@ -191,7 +191,7 @@ it.each([
         const day = Math.floor(end / step);
         return () => step * (day + landsOn(end / step - day, at / step - day, way, isStill));
       },
-      land: (rest, ms) => landed.push({ to: rest(), ms, at, speed }),
+      land: (rest, ms, handed) => landed.push({ to: rest(), ms, at, speed, handed }),
     });
     landing.stop();
     landing.finger(true);
@@ -207,9 +207,10 @@ it.each([
       speed *= 0.998 ** (1000 / 60);
       frame();
     }
-    const [{ to, ms, at: from, speed: had }] = landed;
+    const [{ to, ms, at: from, speed: had, handed }] = landed;
     expect(Math.abs(to - end)).toBeLessThanOrEqual(step / 2 + 6);
-    const begins = (3.5 * (to - from)) / ms;
+    // The slide sets off as `carried` has it, at the speed it was handed.
+    const begins = (paceOf(handed, to - from, ms) * (to - from)) / ms;
     expect(begins / had).toBeGreaterThan(0.85);
     expect(begins / had).toBeLessThan(1.35);
     vi.unstubAllGlobals();
@@ -235,7 +236,8 @@ it.each([
       const day = Math.floor(end / step);
       return () => step * (day + landsOn(end / step - day, at / step - day, way, isStill));
     },
-    land: (rest, ms) => starts.push((3.5 * Math.abs(rest() - at)) / ms / speed),
+    land: (rest, ms, from) =>
+      starts.push((paceOf(from, rest() - at, ms) * Math.abs(rest() - at)) / ms / speed),
   });
   landing.stop();
   landing.finger(true);

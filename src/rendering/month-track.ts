@@ -8,7 +8,7 @@
  * List's columns are a track of the same kind that runs sideways (`list-run.ts`), all one width.
  */
 
-import { keepNotch, notchOf } from './glide';
+import { carriedCurve, keepNotch, notchOf, paceOf } from './glide';
 import { LANDING, LANDING_CURVE, Landing, type Way, landsOn } from './landing';
 import * as ViewConfig from '../config/view';
 import * as Dates from '../utils/dates';
@@ -168,9 +168,10 @@ export class MonthTrack {
       this._lands = this._rests(week);
       return () => this._place(this._lands);
     },
-    land: (_rest, ms) => {
+    land: (_rest, ms, speed) => {
       const week = this._lands;
-      this.moveTo(week, ms);
+      const away = this._box ? this._place(week) - this._line.at(this._box) : 0;
+      this.moveTo(week, ms, paceOf(speed, away, ms));
       // By then nothing of the hand's own movement is left, and what scrolls is somebody again.
       clearTimeout(this._over);
       this._over = setTimeout(() => (this._taken = false), ms);
@@ -364,8 +365,9 @@ export class MonthTrack {
    *
    * @param top - The week to put first in view
    * @param ms - How long that takes
+   * @param pace - How fast it sets off, for a hand's movement it carries on (`carried`)
    */
-  moveTo(top: number, ms: number = LANDING.slide): void {
+  moveTo(top: number, ms: number = LANDING.slide, pace?: number): void {
     if ((top === this._top && !this._hand) || !this._box) return;
     clearTimeout(this._later);
     if (this._hand) {
@@ -376,14 +378,14 @@ export class MonthTrack {
     const still = prefersReducedMotion();
     const wait = still ? FOLLOW.still - (performance.now() - this._movedAt) : 0;
     if (wait > 0) {
-      this._later = setTimeout(() => this.moveTo(top, ms), wait);
+      this._later = setTimeout(() => this.moveTo(top, ms, pace), wait);
       return;
     }
     const from = this._line.at(this._box) - this._offset();
     this._put(top);
     this._movedAt = performance.now();
     if (still) return;
-    this._glide(this._line.at(this._box) - from, this._line.far, ms);
+    this._glide(this._line.at(this._box) - from, this._line.far, ms, pace);
   }
 
   /**
@@ -393,8 +395,14 @@ export class MonthTrack {
    * @param away - How far away that is, in pixels
    * @param far - From how many weeks on it is too far
    * @param ms - How long it takes
+   * @param pace - How fast it sets off, where it carries a hand's movement on
    */
-  private _glide(away: number, far = this._line.far, ms: number = LANDING.slide): void {
+  private _glide(
+    away: number,
+    far = this._line.far,
+    ms: number = LANDING.slide,
+    pace?: number,
+  ): void {
     // What is seen of the week before one on top is no week more.
     const most = far * this._week + WEEKS_DRAWN.before;
     const by = Math.abs(away) > most ? Math.sign(away) * this._week : away;
@@ -402,6 +410,7 @@ export class MonthTrack {
     if (Math.abs(by) < 1 || typeof weeks?.animate !== 'function') return;
     this._slide = weeks.animate([{ transform: this._line.shift(by) }, { transform: 'none' }], {
       ...GLIDE,
+      ...(pace === undefined ? {} : { easing: carriedCurve(pace) }),
       duration: ms,
     });
     this._slide.finished?.catch(() => undefined);

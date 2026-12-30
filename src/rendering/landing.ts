@@ -19,6 +19,11 @@ export const LANDING = {
   lift: 40,
   /** How long the slide takes at least, in milliseconds. */
   slide: 240,
+  /**
+   * How long it takes at most, in milliseconds, however slowly a hand let go: a slide that runs on for
+   * seconds reads as the card's own doing, not the hand's.
+   */
+  most: 380,
   /** How long a movement is looked back on for its speed. */
   look: 64,
   /** How long a box is kept from moving on by itself, which takes a browser some frames to hear. */
@@ -88,8 +93,18 @@ export interface LandingHost {
    *
    * @param rest - What `rests` gave
    * @param ms - How long that takes
+   * @param speed - How fast it moved as that began, in pixels a millisecond, which it sets off with
    */
-  land(rest: Rest, ms: number): void;
+  land(rest: Rest, ms: number, speed: number): void;
+  /**
+   * Where a finger's movement ends as the finger lifts, for a box that decides that then rather than
+   * after where the browser would carry it: what the browser would add is ended.
+   *
+   * @param speed - How fast it moved as the finger lifted, in pixels a millisecond; 0 for not at all
+   * @param way - Which way it went last
+   * @returns Where it rests and how long it takes to get there, or null where it stays as it is
+   */
+  release?(speed: number, way: Way): { readonly rest: Rest; readonly ms: number } | null;
 }
 
 /** Hears one box's scrolls and has each come to rest. */
@@ -143,7 +158,7 @@ export class Landing {
     const ms = (STEEP * left) / Math.max(Math.abs(speed), 0.001);
     const isShort = left <= Math.abs(speed) * carry;
     const isTime = isShort ? ms <= short : ms >= longest;
-    if (isTime || Math.abs(speed) < least) this._land(rest, ms, true);
+    if (isTime || Math.abs(speed) < least) this._land(rest, ms, true, speed);
   }
 
   /**
@@ -152,6 +167,11 @@ export class Landing {
    * @param isDown - Whether one is on it now
    */
   finger(isDown: boolean): void {
+    if (!isDown && this._host.release && (this._seen.length > 0 || this._owes)) {
+      this._isTouched = false;
+      this._released();
+      return;
+    }
     this._isTouched = isDown;
     this._isFlung = !isDown && this._seen.length > 0;
     if (isDown) {
@@ -167,6 +187,25 @@ export class Landing {
       this._wait(moves ? this._momentum.quiet : LANDING.lift);
       // One that only stopped it leaves it where it was stopped.
     } else if (this._owes) this._wait(LANDING.lift);
+  }
+
+  /** The last finger lifted from a box that decides where it rests then. */
+  private _released(): void {
+    const last = this._seen[this._seen.length - 1];
+    const moves =
+      last !== undefined &&
+      performance.now() - last.time < LANDING.look &&
+      Math.abs(this._speed) > this._momentum.least;
+    const speed = moves ? this._speed : 0;
+    const landing = this._host.release!(speed, (Math.sign(this._went) as Way) || this._came);
+    if (!landing) {
+      this.stop();
+      return;
+    }
+    this.stop();
+    if (moves) this._brake();
+    this._host.land(landing.rest, landing.ms, speed);
+    this._stood = landing.rest();
   }
 
   /**
@@ -244,10 +283,10 @@ export class Landing {
     return this._host.rests(this._host.at() + speed * this._momentum.carry, way, isStill);
   }
 
-  private _land(rest: Rest, ms: number, goesOn: boolean): void {
+  private _land(rest: Rest, ms: number, goesOn: boolean, speed = 0): void {
     this.stop();
     if (goesOn) this._brake();
-    this._host.land(rest, Math.min(this._momentum.longest, Math.max(LANDING.slide, ms)));
+    this._host.land(rest, Math.min(LANDING.most, Math.max(LANDING.slide, ms)), speed);
     this._stood = rest();
   }
 
