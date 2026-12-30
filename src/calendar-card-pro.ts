@@ -2617,6 +2617,7 @@ class CalendarCardPro extends LitElement {
       gridSlides: () => this._gridRun.slides,
       gridDaysConfig: () => this._gridDaysConfig(),
       daysScroll: () => this._scroll.daysScroll,
+      cutsWeeks: () => this._pages.cutsWeeks,
       weekTurn: (from, direction) => this._pages.weekTurn(from, direction),
       pressHeld: () => this._edits.pressHeld,
       columnsReadWindows: () => this._listColumns?.readsWholeWindows === true,

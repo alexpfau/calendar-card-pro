@@ -72,7 +72,7 @@ export interface PagesHost {
   /** Whether List's columns scroll on without an end, and the days in view then. */
   columnsRun(): boolean;
   columnsInView(): Paging.PageRange | null;
-  /** Whether Grid's days slide, or will once they are drawn, so that no page of theirs is cut short. */
+  /** Whether Grid's days slide, or will once they are drawn, so that a page may start on any of them. */
   gridMaySlide(): boolean;
   /** Has Grid's days back on the card's page, where they were on their way to another. */
   gridToPage(): void;
@@ -525,10 +525,7 @@ export class PagesController {
       return { start: this._month.monthRowsStart(null, now), days: this._month.monthPageDays };
     }
     const at = this._host.momentForDays(now);
-    if (this.turnsByWeek) {
-      const home = Paging.homeWeekPage(this.weekWindow(now), this._weekColumns, at);
-      return this._host.gridMaySlide() ? { ...home, days: this._weekColumns } : home;
-    }
+    if (this.turnsByWeek) return Paging.homeWeekPage(this.weekWindow(now), this._weekColumns, at);
     return Paging.homeRange(this.homeWindowStart(now), this.viewDays, this._host.shedColumns(), at);
   }
 
@@ -807,6 +804,11 @@ export class PagesController {
    */
   turnPage(direction: -1 | 1, slides = true): void {
     if (!this._host.turnColumns(direction, slides)) this.turnWholePage(direction);
+  }
+
+  /** Whether a week's window ends within a page of the days drawn, which is cut short there. */
+  get cutsWeeks(): boolean {
+    return this.turnsByWeek && this.weekWindow().days % this._weekColumns !== 0;
   }
 
   /**

@@ -41,6 +41,8 @@ const MORE = 3;
 
 /** What the run asks of the card. */
 export interface GridRunHost extends GridDaysHost {
+  /** Whether a page of the card's ends short with its week (`PagesController.cutsWeeks`). */
+  cutsWeeks(): boolean;
   /** Makes a day the start of the card's page without turning to it (`PagesController.adoptPage`). */
   adoptPage(day: Date): boolean;
   /** Whether the card has the arrows and turns by a swipe, and shows days it can turn. */
@@ -166,7 +168,7 @@ export class GridRun {
   get may(): boolean {
     const host = this._host;
     if (host.effectiveView() !== 'grid' || !host.canSwipeDates() || host.dayIsOpen()) return false;
-    if (host.daysScroll()) return false;
+    if (host.daysScroll() || host.cutsWeeks()) return false;
     const config = host.gridDaysConfig();
     return (
       ViewConfig.scrolling(config.scroll) !== 'off' &&
@@ -223,8 +225,8 @@ export class GridRun {
     if (!this._isOut || !this._room) return null;
 
     const [from, until] = (this._drawn = this._toDraw());
-    if (from < this._from || until > this._from + COLUMNS * this._count) {
-      this._from = from - Math.floor((COLUMNS * this._count - (until - from)) / 2);
+    if (from < this._from || until > this._from + this._columns) {
+      this._from = from - Math.floor((this._columns - (until - from)) / 2);
     }
     const config = this._limited(limited);
     const first = this._dayOf(from);
@@ -250,7 +252,7 @@ export class GridRun {
     this._strip = {
       isRtl: this._host.cardRightToLeft(),
       from: from - this._from,
-      columns: COLUMNS * this._count,
+      columns: this._columns,
       first: this._rests - from,
       inView: this._count,
       dayPx: step - gap,
@@ -285,6 +287,11 @@ export class GridRun {
     const key = this._keys.get(number) ?? `day ${number}`;
     this._keys.set(number, key);
     return key;
+  }
+
+  /** How many days the grid has columns for: a turn may lead on by a week, whatever is in view. */
+  private get _columns(): number {
+    return COLUMNS * this._count + WEEK;
   }
 
   /** How wide a day is with the room before it, in what browsers lay out by, so that many days add up. */

@@ -770,31 +770,68 @@ describe('the days slide as well', () => {
     vi.unstubAllGlobals();
   });
 
-  it('on through the weekend of a working week, which ‹ and › leave out', async () => {
-    const card = await slid({
-      start_date: 'start_of_week',
-      first_day_of_week: 'monday',
-      days_to_show: 5,
-      time_grid: { mode: 'days', days: { min_days_to_show: 5, min_days_fallback: 'cramp' } },
-    });
-    const { _pages: pages } = card.card;
-    expect(seen(card)).toEqual(days(-1, 5));
-    const turned = async (direction: -1 | 1) => {
-      pages.turnPage(direction);
+  it('by a page for a swipe over the heading, which lies outside them', async () => {
+    const card = await slid();
+    const swipe = async (from: Element, by: number) => {
+      const finger = (type: string, clientX: number) =>
+        from.dispatchEvent(
+          Object.assign(new Event(type, { bubbles: true, composed: true, cancelable: true }), {
+            pointerId: 7,
+            button: 0,
+            isPrimary: true,
+            pointerType: 'touch',
+            clientX,
+            clientY: 20,
+          }),
+        );
+      finger('pointerdown', 200);
+      for (let step = 1; step <= 5; step += 1) finger('pointermove', 200 + (by * step) / 5);
+      finger('pointerup', 200 + by);
+      await card.settle(DONE);
+    };
+    const heading = card.card.shadowRoot.querySelector('.header-container')!;
+    await swipe(heading, -120);
+    expect(seen(card)).toEqual(days(3));
+    await swipe(heading, 120);
+    expect(seen(card)).toEqual(days(0));
+    // Over the days the browser scrolls them, and the card turns nothing beside that.
+    await swipe(card.area().querySelector('.grid-day-header')!, -120);
+    expect(seen(card)).toEqual(days(0));
+  });
+
+  describe('on a card with a working week', () => {
+    const week = async () =>
+      slid({
+        start_date: 'start_of_week',
+        first_day_of_week: 'monday',
+        days_to_show: 5,
+        time_grid: { mode: 'days', days: { min_days_to_show: 5, min_days_fallback: 'cramp' } },
+      });
+    const turned = async (card: Mounted, direction: -1 | 1) => {
+      card.card._pages.turnPage(direction);
       await card.settle(DONE);
       return seen(card);
     };
-    // Wednesday to Sunday.
-    await drag(card, 120);
-    expect(seen(card)).toEqual(days(1, 5));
-    expect(pages.pageRange(pages.pageShown).days).toBe(5);
-    expect(await turned(1)).toEqual(days(6, 5));
-    expect(await turned(1)).toEqual(days(13, 5));
-    // From a Saturday, back to that week's Monday, and on to the next one's.
-    await drag(card, 300);
-    expect(seen(card)).toEqual(days(18, 5));
-    expect(await turned(-1)).toEqual(days(13, 5));
-    await drag(card, 300);
-    expect(await turned(1)).toEqual(days(20, 5));
+
+    it('on through the weekend, which › leaves out', async () => {
+      const card = await week();
+      const { _pages: pages } = card.card;
+      expect(seen(card)).toEqual(days(-1, 5));
+      // Wednesday to Sunday.
+      await drag(card, 120);
+      expect(seen(card)).toEqual(days(1, 5));
+      expect(pages.pageRange(pages.pageShown).days).toBe(5);
+      expect(await turned(card, 1)).toEqual(days(6, 5));
+      expect(await turned(card, 1)).toEqual(days(13, 5));
+    });
+
+    it('and from a Saturday to the Monday before it or after', async () => {
+      const card = await week();
+      await drag(card, 300);
+      expect(seen(card)).toEqual(days(4, 5));
+      expect(await turned(card, -1)).toEqual(days(-1, 5));
+      await drag(card, 300);
+      expect(await turned(card, 1)).toEqual(days(6, 5));
+    });
   });
 });

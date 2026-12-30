@@ -315,9 +315,12 @@ export class SwipeController {
     );
   }
 
-  /** Whether a swipe turns the day from its date or the card's heading, over lanes that scroll. */
+  /**
+   * Whether a swipe turns the page only from around the days: from the card's heading over days that slide
+   * under a finger themselves, and from a day's date too over lanes that scroll.
+   */
   get headSwipeAvailable(): boolean {
-    return this._host.canSwipeDates() && this._host.dayLanesScroll();
+    return this._host.canSwipeDates() && (this._host.dayLanesScroll() || this._host.gridSlides());
   }
 
   /**
@@ -333,7 +336,7 @@ export class SwipeController {
 
   /**
    * Whether a swipe that starts on a path of elements may turn the page: anywhere on a card that
-   * swipes, and over scrolling lanes anywhere but on them.
+   * swipes, and over scrolling lanes or days that slide anywhere but on them.
    *
    * @param path - The elements the press fell on, innermost first
    * @returns True where it may
@@ -341,6 +344,8 @@ export class SwipeController {
   swipesFrom(path: ReadonlyArray<EventTarget>): boolean {
     if (this.swipeAvailable) return true;
     if (!this.headSwipeAvailable) return false;
+    const onDays = (each: EventTarget) => each instanceof Element && each.matches(DAYS);
+    if (this._host.gridSlides()) return !path.some(onDays);
     const over = path.find(
       (each) =>
         each instanceof Element &&
