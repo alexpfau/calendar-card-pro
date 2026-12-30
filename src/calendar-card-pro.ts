@@ -2652,6 +2652,7 @@ class CalendarCardPro extends LitElement {
       columnsInView: () => this._endless?.daysInView ?? null,
       slidDays: () => this._gridRun.daysInView,
       gridToPage: () => this._gridRun.toPage(),
+      gridDayAhead: () => this._gridRun.dayAhead,
       columnsGather: (page) => this._endless?.gathersPage(page) === true,
       turnHome: () => this._pages.turnHome(),
       loadedPage: () => this._loadedPage(),

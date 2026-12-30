@@ -72,6 +72,8 @@ export interface PagesHost {
   /** Whether List's columns scroll on without an end, and the days in view then. */
   columnsRun(): boolean;
   columnsInView(): Paging.PageRange | null;
+  /** The day Grid's days are on their way to, or rest on before the card's page is there. */
+  gridDayAhead(): Date | null;
   /** Has Grid's days back on the card's page, where they were on their way to another. */
   gridToPage(): void;
   /** Has a page those columns are to start with loaded without the days they hold (`gatherPage`). */
@@ -1221,6 +1223,8 @@ export class PagesController {
       if (selected !== null) return selected;
       return page === null && !this._month.weeksAway ? null : this._month.monthOwnDay(page, now);
     }
+    const ahead = this._host.gridDayAhead();
+    if (ahead) return ahead;
     if (
       this.carriedDay !== null &&
       (page !== null ||

@@ -180,6 +180,11 @@ export class Landing {
     this._came = way;
   }
 
+  /** Where it would be brought from here, if a hand did nothing more; null where it stays as it is. */
+  restFromHere(): Rest | null {
+    return this._rest(0);
+  }
+
   /** A wheel or a key scrolls it, which is waited for. A browser may have done so before it says so. */
   byHand(): void {
     this._isFlung = false;
