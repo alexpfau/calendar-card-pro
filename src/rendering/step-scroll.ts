@@ -6,8 +6,8 @@
  */
 
 import { FADE, drawnScale, offRest } from './edge-fade';
-import { glide, keepNotch, notchOf, paceOf } from './glide';
-import { LANDING, Landing, type Way, restNear } from './landing';
+import { glide, keepNotch, notchOf } from './glide';
+import { LANDING, Landing, type Way } from './landing';
 import { TIMING } from '../config/constants';
 import { type DaySpan, SLACK, type Span, stepBack, stepOn } from '../utils/day-steps';
 import { watchFingers } from '../utils/fingers';
@@ -92,29 +92,16 @@ export class StepScroll {
   private _sizes: ResizeObserver | null = null;
   private _sized = new WeakSet<Element>();
   private _settling?: ReturnType<typeof setTimeout>;
-  /** The days as last read, for as long as a scroll goes on in what is drawn. */
-  private _read: StepDays | null = null;
   private _listens = new AbortController();
+  /**
+   * Hears a hand's scrolls, which end where the browser ends them: nothing brings the list anywhere. Where
+   * one comes to rest, the list keeps that place as what is drawn changes, as it keeps a step's.
+   */
   private readonly _landing = new Landing(
     {
       box: () => this._area,
       at: () => this._area?.scrollTop ?? 0,
-      rests: (end, way, isStill) => {
-        const area = this._area;
-        if (!area || this._aim !== null) return null;
-        const read = (this._read ??= this._measure(area));
-        const { days, top, bySteps = false } = read;
-        const starts = read.rests ?? days.map(({ from }) => from);
-        const tops = [...starts, days[days.length - 1]?.to ?? 0].map((from) => from - top);
-        const [room, most] = [area.clientHeight - top, area.scrollHeight - area.clientHeight];
-        const day = restNear({ tops, room, most, bySteps }, area.scrollTop, end, way, isStill);
-        return day < 0 ? null : () => tops[day];
-      },
-      land: (rest, ms, speed) => {
-        const there = (): void => this._left();
-        const pace = paceOf(speed, rest() - this._area!.scrollTop, ms);
-        this._go(this._area!, this._read!, rest(), ms, { there, pace });
-      },
+      stays: () => this._keepHere(),
     },
     true,
   );
@@ -193,7 +180,6 @@ export class StepScroll {
    * @param area - What scrolls
    */
   watch(area: HTMLElement): void {
-    this._read = null;
     if (area === this._area) return;
     this.leave();
     this._area = area;
@@ -268,7 +254,6 @@ export class StepScroll {
     this.letGo();
     this._stop();
     this._landing.leave();
-    this._read = null;
     this._rests = false;
     if (!this._area) return;
     this._listens.abort();
@@ -305,6 +290,26 @@ export class StepScroll {
     this._rests = isStart(area, read, at);
     this._watchSizes(area);
     this._again(this._stepped(area, read, at));
+  }
+
+  /**
+   * Keeps the list where a hand left it, by the day there and how far into it, so that what is drawn anew
+   * or another size moves nothing in view: it is never put on a day's start.
+   */
+  private _keepHere(): void {
+    const area = this._area;
+    if (!area || this._glides || area.clientHeight <= 0) return;
+    const at = area.scrollTop;
+    if (Math.abs(at - this._put) > 1) {
+      clearTimeout(this._settling);
+      this._settling = undefined;
+      this._left();
+    }
+    const read = this._measure(area);
+    this._goal = this._goalAt(read, at);
+    this._put = this._aimed = at;
+    this._rests = isStart(area, read, at);
+    this._watchSizes(area);
   }
 
   private _watchSizes(area: HTMLElement): void {
@@ -455,7 +460,6 @@ export class StepScroll {
       this._settling = undefined;
       if (this._glides) return;
       const area = this._area;
-      this._read = null;
       if (area && Math.abs(area.scrollTop - this._put) > 1) this._left();
     }, TIMING.READING_SETTLED);
   }

@@ -129,6 +129,11 @@ export class MonthRun {
       if (this._fitRows()) setTimeout(() => this._from !== null && this._browsed(true));
       this.veilWeeks();
     },
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    true,
   );
   private readonly _held: MonthsHeld;
 
@@ -246,6 +251,7 @@ export class MonthRun {
     if (weeks === this._weeks) return;
     this._weeks = this._rows = weeks;
     this._browse.day = this._shows.day = null;
+    this._track.forget();
     if (slides) {
       this._track.growTrack();
       // Weeks around the one that stays, for a box that is still as tall as it was.
@@ -374,6 +380,7 @@ export class MonthRun {
   putMonth(day: Date, stays = false): void {
     this._top.day = this._topFor(day);
     if (stays && this._browse.day && this._browse.day.getTime() !== this._top.day.getTime()) return;
+    this._track.forget();
     this._browse.day = null;
     this._reads = false;
     // A hand that still has the weeks lets go of them, or they would come to rest where it left them.

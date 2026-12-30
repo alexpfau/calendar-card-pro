@@ -81,7 +81,8 @@ describe('the weeks browsed by hand', () => {
     expect(words($(card, '.toolbar-month-text'))).toBe('November 2026');
     expect(words(chip(card))).toBe('↑ Back to calendar Wed, Nov 18');
     await settle(card, REST);
-    expect(track(card).scrollTop % 100).toBe(0);
+    // Nothing takes them on to a week's start (backlog item 1077).
+    expect(track(card).scrollTop % 100).toBe(20);
     expect(shown(card)[2]).toBe('2026-11-02');
     await browse(card, 4, 0);
     expect(shown(card).slice(0, 2)).toEqual(['December 2026', '2026-11-18']);
@@ -363,7 +364,7 @@ describe('the weeks browsed by hand', () => {
     });
   });
 
-  it('come to rest only once the finger is up, though its week has left the box', async () => {
+  it('rest where the finger leaves them, though its week has left the box', async () => {
     const card = await mount();
     const under = cellOf(card, '2026-10-28');
     finger(under, 'touchstart', 1);
@@ -371,7 +372,7 @@ describe('the weeks browsed by hand', () => {
     expect([under.isConnected, Math.round(track(card).scrollTop % 100)]).toEqual([false, 30]);
     finger(under, 'touchend', 1);
     await settle(card, REST);
-    expect(track(card).scrollTop % 100).toBe(0);
+    expect(Math.round(track(card).scrollTop % 100)).toBe(30);
   });
 
   /** The first of the weeks a screen reader finds, and how many there are. */
@@ -503,7 +504,8 @@ describe('the weeks browsed by hand', () => {
     expect(words($(card, '.toolbar-month-text'))).toBe('December 2026');
     finger(track(card), 'touchend', 1);
     await settle(card, REST);
-    expect(found(card)).toEqual(['2026-12-07', 6]);
+    // And stay there as the finger goes.
+    expect(found(card)).toEqual(['2026-11-30', 7]);
   });
 
   it('stay where a hand has them as the card gets another height, and at midnight', async () => {
@@ -529,7 +531,7 @@ describe('the weeks browsed by hand', () => {
     expect(words(chip(card))).toBe('↑ Back to calendar Thu, Nov 19');
     finger(track(card), 'touchend', 1);
     await settle(card, REST);
-    expect(track(card).scrollTop / 100).toBe(Math.round(at));
+    expect(track(card).scrollTop / 100).toBeCloseTo(at);
   });
 
   it('are the month the date picker opens on, with no day picked in it', async () => {

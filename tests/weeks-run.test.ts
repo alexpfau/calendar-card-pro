@@ -105,22 +105,24 @@ describe('weeks that scroll', () => {
     );
   });
 
-  it('rest on whole weeks, whose first is the card’s page then and names the month all along', async () => {
+  it('rest where a hand leaves them, part of a week and all, the one mostly in view the card’s page', async () => {
     const card = await wide();
-    // Stopping just short of a week, as a scroll that went on would never be taken back.
+    const from = track(card).scrollTop;
+    // Stopping just short of a week: nothing takes them on to it (backlog item 1077).
     await scroll(card, 90, 0);
     expect(said(card)).toEqual(['November 2026', 'Nov 16 – Dec 13']);
     expect(card._pages.pageShown).toBeNull();
     await settle(card, REST);
-    // Eight pixels of the week before stay in sight.
-    expect(shown(card)).toEqual(['2026-11-23', '2026-12-20', 8]);
+    expect(shown(card)).toEqual(['2026-11-16', '2026-12-20', -90]);
+    expect(track(card).scrollTop).toBe(from + 90);
     expect(said(card)).toEqual(['November 2026', 'Nov 23 – Dec 20']);
     expect(card._pages.pageShown).toBe('2026-11-23');
     await scroll(card, 60, 0);
     // November 30's week ends in December.
     expect(said(card)[0]).toBe('December 2026');
     await settle(card, REST);
-    await scroll(card, -190);
+    expect(track(card).scrollTop).toBe(from + 150);
+    await scroll(card, -150);
     expect(shown(card)).toEqual(['2026-11-16', '2026-12-13', 0]);
     expect(card._pages.pageShown).toBeNull();
   });
@@ -442,7 +444,7 @@ describe('weeks that scroll', () => {
   };
 
   /** A card scrolled to weeks whose events are on their way, and what lets them come. */
-  const onTheWay = async (first = '2027-02-08', px = 1200, start_date?: string) => {
+  const onTheWay = async (first = '2027-02-08', px = 1192, start_date?: string) => {
     const card = await wide({}, { first_day_of_week: 'system', ...(start_date && { start_date }) });
     let open = () => {};
     lab.gate = new Promise((resolve) => (open = resolve));
@@ -560,7 +562,7 @@ describe('weeks that scroll', () => {
   it('don’t wait for it either where those days begin alike and only end at another moment', async () => {
     setZoneImporter(() => Promise.resolve(ZoneModule));
     // The Azores are at UTC until October 25 and an hour behind it from then on.
-    const { card } = await onTheWay('2026-10-19', -900, '2026-12-21');
+    const { card } = await onTheWay('2026-10-19', -908, '2026-12-21');
     lab.gate = null;
     located(card, { time_zone: 'server' }, { time_zone: 'Atlantic/Azores' });
     await settle(card, REST);
@@ -636,7 +638,7 @@ describe('weeks that scroll', () => {
     const card = await wide();
     let open = () => {};
     lab.gate = new Promise((resolve) => (open = resolve));
-    await scroll(card, 1190);
+    await scroll(card, 1192);
     expect(shown(card)[0]).toBe('2027-02-08');
     const name = () => cellOf(card, '2027-02-10').getAttribute('aria-label');
     expect(name()).toBe('Wednesday, February 10, 2027');

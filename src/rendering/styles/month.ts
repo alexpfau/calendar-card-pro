@@ -1032,13 +1032,9 @@ export const monthStyles: CSSResult = css`
     overflow: hidden auto;
     /* A bar beside the days would push them out of line with their names. */
     scrollbar-width: none;
-    /* What the week before keeps (MONTH_WEEK_BEFORE), before the fade writes the whole room. */
+    /* What the week before keeps (MONTH_WEEK_BEFORE), before the fade writes the whole room. A scroll
+       rests wherever it ends: nothing snaps it to a week (backlog item 1077). */
     scroll-padding-block-start: 16px;
-    scroll-snap-type: y proximity;
-  }
-
-  .month-weeks > .month-week {
-    scroll-snap-align: start;
   }
 
   .month-weeks > .month-week:first-child {
@@ -1767,12 +1763,11 @@ export const monthStyles: CSSResult = css`
     grid-auto-rows: minmax(min-content, 1fr);
     container-type: size;
     overflow: hidden;
-    scroll-snap-type: none;
   }
 
   /* Weeks that follow a list which runs on (month-track.ts): a box over years of weeks of one height,
-     a sixth of it, which the card writes in whole pixels. Those drawn stand at their number. The box is
-     scrolled by the card alone, and rests on whole weeks. */
+     a sixth of it, which the card writes in whole pixels. Those drawn stand at their number. The card
+     scrolls the box to a week it asks for; a hand's scroll rests wherever it ends. */
   .month-tall > .month-track {
     position: relative;
     display: block;

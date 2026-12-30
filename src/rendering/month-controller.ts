@@ -1192,12 +1192,25 @@ export class MonthController {
     this._fold(true);
   };
 
-  /** The day whose week a low card last brought into view, and how, so a reader's scroll stays. */
-  private _weekShown: { key: string; height: number; top: number; box: HTMLElement } | null = null;
+  /**
+   * The day whose week a low card last brought into view, and how, so a reader's scroll stays: where a
+   * reader left the weeks, by the week at the top and how far into it (`anchor`), and where the box was
+   * scrolled as that was read.
+   */
+  private _weekShown: {
+    key: string;
+    height: number;
+    top: number;
+    box: HTMLElement;
+    anchor: WeekAnchor | null;
+  } | null = null;
 
   /**
-   * Brings the selected day's week into view on a low card: once per day selected, and again where
-   * the weeks’ box is another one or has another height since.
+   * Brings the selected day's week into view on a low card, once per day selected or page shown, or
+   * where the weeks' box is another one (backlog item 1077: `reveal`). Where the box is only another
+   * height since, a reader who scrolled the weeks keeps their place, part of a week and all, and is never
+   * taken back to the selected week (`adjust`); one who didn't still has the selected week kept in view.
+   * A reader's own scroll is never written over (`browse`).
    *
    * @param box - What scrolls them
    * @param weeks - Its weeks
@@ -1208,21 +1221,43 @@ export class MonthController {
     const height = box.clientHeight;
     const shown =
       this._weekShown?.key === key && this._weekShown.box === box ? this._weekShown : null;
-    if (shown?.height === height) return;
+    if (shown) {
+      // Scrolled since it was last read: where it is now is the place, which the card never moves.
+      const browsed = Math.abs(box.scrollTop - shown.top) > 1;
+      if (browsed || shown.anchor) {
+        const anchor = browsed ? weekAnchor(box, weeks) : shown.anchor!;
+        if (!browsed && shown.height !== height) {
+          const row = weeks[anchor.row];
+          if (row) {
+            const pitch = row.offsetHeight;
+            const scale = anchor.pitch > 0 && pitch !== anchor.pitch ? pitch / anchor.pitch : 1;
+            const target = row.offsetTop - weeks[0].offsetTop + anchor.offset * scale;
+            if (Math.abs(target - box.scrollTop) >= 1) box.scrollTop = target;
+          }
+        }
+        this._weekShown = {
+          key,
+          height,
+          top: box.scrollTop,
+          box,
+          anchor: browsed || shown.height !== height ? weekAnchor(box, weeks) : anchor,
+        };
+        return;
+      }
+      if (shown.height === height) return;
+    }
     const start = this.monthRowsStart(this._host.pageShown());
     const row = weeks[Math.floor(FormatUtils.getCalendarDayDiff(start, selected) / 7)];
     if (!row) return;
     const top = row.offsetTop - weeks[0].offsetTop;
     // From where the box is on a press on the same page; else from the top, as WebKit can leave a box
-    // that has just begun to scroll at its end. Once its height changed, from the top where nobody
-    // has scrolled it, since snapping moves it then.
-    const kept = shown ? Math.abs(box.scrollTop - shown.top) > 1 : this._weekShown?.box === box;
-    const from = kept ? box.scrollTop : 0;
+    // that has just begun to scroll at its end.
+    const from = !shown && this._weekShown?.box === box ? box.scrollTop : 0;
     const inView = top >= from && top + row.offsetHeight <= from + height;
-    // Else under what the week before keeps, as the weeks come to rest.
+    // Else under what the week before keeps.
     const target = inView ? from : Math.max(0, top - MonthRender.MONTH_WEEK_BEFORE);
     if (target !== box.scrollTop) box.scrollTop = target;
-    this._weekShown = { key, height, top: box.scrollTop, box };
+    this._weekShown = { key, height, top: box.scrollTop, box, anchor: null };
   }
 
   /**
@@ -2952,4 +2987,32 @@ function takeKey(ev: KeyboardEvent): true {
   ev.preventDefault();
   ev.stopPropagation();
   return true;
+}
+
+/** Where a reader left a low card's weeks: the week at the top, how far into it, and how tall it was. */
+interface WeekAnchor {
+  readonly row: number;
+  readonly offset: number;
+  readonly pitch: number;
+}
+
+/**
+ * Reads where a low card's weeks are scrolled: the last week whose top is at or above the box's top, and
+ * how far below that the box's top is, in pixels.
+ *
+ * @param box - What scrolls them
+ * @param weeks - Its weeks
+ * @returns The place
+ */
+function weekAnchor(box: HTMLElement, weeks: ReadonlyArray<HTMLElement>): WeekAnchor {
+  const at = box.scrollTop;
+  const first = weeks[0]?.offsetTop ?? 0;
+  let row = 0;
+  for (let index = 1; index < weeks.length; index++) {
+    if (weeks[index].offsetTop - first > at) break;
+    row = index;
+  }
+  const week = weeks[row];
+  const offset = week ? at - (week.offsetTop - first) : 0;
+  return { row, offset, pitch: week?.offsetHeight ?? 0 };
 }

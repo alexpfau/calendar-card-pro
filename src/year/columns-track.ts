@@ -129,6 +129,15 @@ export class Track {
   );
   /** The month that was first before, while the track scrolls from it. */
   private _from: number | undefined;
+  /**
+   * Where somebody left months that run down, by the month at the top and how far into it, so that months
+   * laid out in another size stand where they were rather than on a month's start (backlog item 1077).
+   */
+  private _anchor: {
+    readonly month: number;
+    readonly offset: number;
+    readonly pitch: number;
+  } | null = null;
 
   /**
    * Takes what the months are drawn with.
@@ -352,6 +361,7 @@ export class Track {
   }
 
   private _go(stop: Stop | undefined, before = this.first): void {
+    this._anchor = null;
     this._stop = stop && this._standing(stop);
     const { first } = this;
     if (first === before) return;
@@ -392,7 +402,16 @@ export class Track {
       this._still.wait();
     } else if (!stays) {
       this._end();
-      this._along = left;
+      const anchor = this._host.down && this.first === this._at ? this._anchor : null;
+      if (anchor) {
+        const [start] = this.ends;
+        const pitch = this._laid.between(anchor.month, anchor.month + 1);
+        const offset = anchor.pitch > 0 ? (anchor.offset * pitch) / anchor.pitch : anchor.offset;
+        this._along = this._laid.between(start, anchor.month) + offset;
+      } else {
+        this._anchor = null;
+        this._along = left;
+      }
     }
     this._placed = laid;
     this._at = this.first;
@@ -467,6 +486,7 @@ export class Track {
     const { byYear, start } = this._laid;
     // What a browser moves while the months take another size says nothing of a reader.
     if (!element || this._placed !== this._laidOn(element)) return;
+    if (this._host.down) this._anchorHere();
     const at = this._nearest(Math.abs(this._along));
     const near = byYear ? start + Math.round((at - start) / YEAR) * YEAR : at;
     const first = this._aligned(near);
@@ -476,6 +496,16 @@ export class Track {
     this._isRead = true;
     this._host.scrolled?.();
     this._host.moved();
+  }
+
+  /** Reads where somebody has months that run down: the last month whose start is at or above the top. */
+  private _anchorHere(): void {
+    const along = this._along;
+    const [begins, ends] = this.ends;
+    let month = begins;
+    while (month < ends && this._laid.between(begins, month + 1) <= along) month++;
+    const top = this._laid.between(begins, month);
+    this._anchor = { month, offset: along - top, pitch: this._laid.between(month, month + 1) };
   }
 
   /**

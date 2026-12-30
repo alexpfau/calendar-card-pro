@@ -221,9 +221,9 @@ describe('a page higher than its card', () => {
     area(card).dispatchEvent(new Event('wheel'));
     area(card).scrollTop = 60;
     area(card).dispatchEvent(new Event('scroll'));
-    // Once it has come to rest, on the next day's start.
+    // Once it has come to rest, where the hand left it (backlog item 1077).
     await settle(card, 400);
-    expect([area(card).scrollTop, said(card)]).toEqual([DAY, 'Jun 22 – 26']);
+    expect([area(card).scrollTop, said(card)]).toEqual([60, 'Jun 22 – 26']);
   });
 
   it('is not pulled back by a wheel that a browser says only once it has scrolled', async () => {

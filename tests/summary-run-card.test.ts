@@ -206,7 +206,8 @@ const first = (card: Card) => Object.keys(inView(card))[0];
 async function rest(card: Card, after: typeof SETTLED | typeof LANDED): Promise<void> {
   await settle(card, after);
   const { _list: list } = card._daysRun;
-  await until(card, () => !list.scrolls && (after === SETTLED || Math.abs(list.offRest) < 1));
+  // Nothing takes the days on to a day's start any more (backlog item 1077): rest is where they stop.
+  await until(card, () => !list.scrolls);
 }
 
 /** Puts a finger on the days, under which nothing comes to rest, or lifts it. */
@@ -343,7 +344,7 @@ describe('a Summary in a height it is given', () => {
     expect(inView(card)['2026-06-17']).toBe(0);
   });
 
-  it('stays where a finger’s movement ends, part of a day cut, and nudges one that stood close by', async () => {
+  it('stays where a finger’s movement ends, part of a day cut, though it stood close to a day’s start', async () => {
     const card = await mount();
     const box = area(card);
     const from = box.scrollTop;
@@ -366,18 +367,19 @@ describe('a Summary in a height it is given', () => {
     // Three days and a half down, which no scroll of the card's own follows.
     expect(box.scrollTop - from).toBe(130);
     expect(card._pages.pageRequested).toBe('2026-06-20');
-    // A finger that stood ten pixels past a day's start takes it back there.
+    // A finger that stood ten pixels past a day's start leaves it there (backlog item 1077).
     finger(card, 'touchstart');
     await moves(-20);
     await settle(card, 200);
     finger(card, 'touchend');
     await rest(card, LANDED);
-    expect(box.scrollTop - from).toBe(120);
+    expect(box.scrollTop - from).toBe(110);
   });
 
   it('leaves a date picker open that somebody opened before the scroll came to rest', async () => {
     const card = await mount();
-    await scroll(card, 14, false);
+    // A day and a part of the next, where it then rests.
+    await scroll(card, size.day + 14, false);
     expect(card._pages.pageRequested).toBeNull();
     const close = vi.fn();
     headingDatePicker(card).attach!(close);
@@ -585,7 +587,8 @@ describe('where the card goes, and who may say so', () => {
   type Ask = keyof typeof ASKS;
 
   // June 1 to 4 are there, and in view June 1 to 3. The rest comes once all was asked for.
-  // A hand's ten pixels down from June 1 stood close to June 2, which it goes on to.
+  // A hand's ten pixels down from June 1 stay there, close to June 2 though they stand (backlog item
+  // 1077).
   it.each<readonly [first: Ask, then: Ask, day: string, days?: number]>([
     ['End', 'nothing else', '2026-06-29'],
     ['End', 'nothing else', '2026-06-29', 1],
@@ -593,7 +596,7 @@ describe('where the card goes, and who may say so', () => {
     ['End', '›', '2026-06-04'],
     ['End', 'Home', '2026-05-01'],
     ['End', 'a day picked', '2026-09-09'],
-    ['End', 'a hand', '2026-06-02'],
+    ['End', 'a hand', '2026-06-01'],
     ['End', 'List and back', '2026-06-01'],
     ['Home', 'nothing else', '2026-05-01'],
     ['Home', 'nothing else', '2026-05-01', 1],
@@ -604,7 +607,7 @@ describe('where the card goes, and who may say so', () => {
     ['›', 'Today', '2026-06-01', 1],
     ['›', '‹', '2026-06-01', 1],
     ['›', '›', '2026-06-07', 1],
-    ['›', 'a hand', '2026-06-02'],
+    ['›', 'a hand', '2026-06-01'],
     ['‹', 'nothing else', '2026-05-29'],
     ['‹', 'End', '2026-06-29'],
     ['‹', 'Today', '2026-06-01'],
@@ -615,7 +618,7 @@ describe('where the card goes, and who may say so', () => {
     ['a day picked', 'End', '2026-09-30'],
     ['a day picked', 'Home', '2026-09-01'],
     ['a day picked', 'Today', '2026-06-01'],
-    ['a day picked', 'a hand', '2026-06-02'],
+    ['a day picked', 'a hand', '2026-06-01'],
   ])('goes by the last thing asked for: %s, then %s', async (one, other, day, days = 4) => {
     size.area = 3 * size.day;
     const { shut, open } = gate();
@@ -720,12 +723,12 @@ describe('where the card goes, and who may say so', () => {
     area(card).scrollTop += 13;
     await settle(card, SETTLED);
     expect(inView(card)['2026-06-30']).toBe(0);
-    // A hand does stop it.
+    // A hand does stop it, where it then stands.
     segment(card, 2);
     area(card).dispatchEvent(new Event('wheel'));
     await stop();
     await settle(card, LANDED);
-    expect(inView(card)['2026-07-01']).toBe(0);
+    expect(inView(card)['2026-07-01']).toBe(-20);
   });
 
   it('goes on under a finger that reached the first day before those above it came in', async () => {
@@ -745,11 +748,11 @@ describe('where the card goes, and who may say so', () => {
     expect(box.scrollTop).toBeGreaterThan(5 * size.day);
     await scroll(card, -5 * size.day, false);
     expect(inView(card)['2026-06-17']).toBe(under);
-    // It comes to rest on the day it had nearly reached.
+    // It comes to rest where the finger leaves it, short of the day it had nearly reached.
     finger(card, 'touchend');
     await rest(card, LANDED);
     expect(under % size.day).not.toBe(0);
-    expect(inView(card)['2026-06-17']! % size.day).toBe(0);
+    expect(inView(card)['2026-06-17']).toBe(under);
   });
 });
 

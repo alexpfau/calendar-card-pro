@@ -2,8 +2,9 @@
  * The weeks of a small month as a track: a box over many years of weeks, all one height, of which a
  * few are drawn. It is as tall as the weeks it shows, six or, folded over a list, one. A week's place is its number times that height, so nothing drawn is ever measured;
  * a move sets the box's scroll position once, on a whole week, and slides the weeks there. A hand may
- * scroll it too, as the browser does it, and the weeks come to rest on whole ones after. They snap by no
- * CSS: the browser follows what it snapped to, and the weeks drawn are exchanged under it.
+ * scroll it too, as the browser does it. Weeks up and down then rest wherever the browser ends that, part
+ * of one on top (`native`, backlog item 1077); weeks sideways come to rest on whole ones after. Neither
+ * snaps by CSS: the browser follows what it snapped to, and the weeks drawn are exchanged under it.
  *
  * List's columns are a track of the same kind that runs sideways (`list-run.ts`), all one width.
  */
@@ -60,6 +61,15 @@ export const DOWN: TrackLine = {
   far: FOLLOW.far,
   size: (box, px) => box.style.setProperty(WEEK, `${px}px`),
 };
+
+/**
+ * Where a hand left weeks that scroll natively: how far past the week nearest the top, in weeks. The run
+ * keeps that week by its first day, through a zone or a first weekday moved, so this is a place by date.
+ */
+interface Anchor {
+  /** Between -0.5 and 0.5 of a week, which holds at any height a week has. */
+  readonly part: number;
+}
 
 /** The weeks of a track by their numbers, counted from a day years before. */
 export class WeekCount {
@@ -175,6 +185,7 @@ export class MonthTrack {
         return () => this._place(this._lands);
       },
       land: (_rest, ms, speed) => {
+        // Never for weeks that scroll natively, which are only watched.
         const week = this._lands;
         const away = this._box ? this._place(week) - this._line.at(this._box) : 0;
         this.moveTo(week, ms, paceOf(speed, away, ms));
@@ -184,7 +195,8 @@ export class MonthTrack {
         this._browsed(week, true);
       },
       stays: () => {
-        // Where it scrolls freely, the weeks rest where the hand left them, part of one on top.
+        // Where it scrolls natively, the weeks rest where the hand left them, part of one on top.
+        this._wrote = false;
         if (!this._hand || !this._box || this._week === 0) return;
         this._hand = false;
         this._top = Math.round(this._at);
@@ -192,14 +204,23 @@ export class MonthTrack {
         this._browsed(this._at, true);
       },
     },
-    this._free,
+    this._native,
   );
   /** The week they are to rest on. */
   private _lands = 0;
   /** What is heard of that box, and goes with it. */
   private _listens = new AbortController();
-  /** Set once the card took the weeks from a hand, whose momentum may run on, until another scrolls. */
+  /**
+   * Set once the card took the weeks from a hand, whose momentum may run on, until another scrolls. Weeks
+   * that scroll natively are held against it only while the card's slide runs (`_driving`).
+   */
   private _taken = false;
+  /** Whether the card slides weeks that scroll natively somewhere itself, until that slide ends. */
+  private _driving: 'reveal' | null = null;
+  /** Where a hand left weeks that scroll natively, kept by date, until the card puts them anywhere. */
+  private _anchor: Anchor | null = null;
+  /** Whether the card wrote a place for them since a hand last took them, which it does once at most. */
+  private _wrote = false;
   private _over?: ReturnType<typeof setTimeout>;
 
   /**
@@ -212,8 +233,8 @@ export class MonthTrack {
    * @param _rests - Where the weeks come to rest from a week a hand left on top, which may be past the
    *   last one there is
    * @param _lifted - Hears that the last finger went and left the weeks where they rest
-   * @param _free - Whether they scroll freely, as weeks up and down do, resting wherever a hand leaves
-   *   them unless that is close to a week's start
+   * @param _native - Whether they scroll natively, as weeks up and down do, resting wherever a hand leaves
+   *   them: the card only watches, and writes a place only to keep them where they were (`syncTrack`)
    */
   constructor(
     private readonly _find: () => HTMLElement | null,
@@ -224,7 +245,7 @@ export class MonthTrack {
     private readonly _line: TrackLine = DOWN,
     private readonly _rests: (top: number) => number = (top) => top,
     private readonly _lifted: () => void = () => undefined,
-    private readonly _free = false,
+    private readonly _native = false,
   ) {}
 
   /**
@@ -251,7 +272,10 @@ export class MonthTrack {
           box.addEventListener(type, this._byHand, { passive: true, signal });
         }
         watchFingers(box, signal, (down) => {
-          if (down) this._catch();
+          if (down) {
+            this._catch();
+            this._wrote = false;
+          }
           this._touched = down;
           this._landing.finger(down);
           if (!down && !this._hand) this._lifted();
@@ -269,8 +293,39 @@ export class MonthTrack {
     if (this._hand) return;
     // Where a hand left them, they stay at another height, as `_measure` put them.
     if (measured && this._read !== null && top === this._top) return;
+    // Laid anew or drawn again where a hand left them: they stay there, by date, never on a week's start.
+    if (this._top === null && this._keepAnchor(top)) return;
     if (measured || this._top === null) this._put(top);
     else this.moveTo(top);
+  }
+
+  /**
+   * Puts weeks that scroll natively back where a hand left them: as far past the week the run has on top
+   * as they were, a share of a week, so at another height too.
+   *
+   * @param top - The week the run has on top, which it keeps by date
+   * @returns Whether they were
+   */
+  private _keepAnchor(top: number): boolean {
+    const [box, anchor] = [this._box, this._anchor];
+    if (!box || !anchor || this._week === 0) return false;
+    this._slide?.cancel();
+    this._slide = null;
+    this._driving = null;
+    this._line.put(box, this._readAt(top + anchor.part));
+    this._wrote = true;
+    this._read = this._weeksDown(box);
+    this._top = Math.round(this._read);
+    this._anchorHere(box);
+    this._browsed(this._read, true);
+    return true;
+  }
+
+  /** Reads where a hand has weeks that scroll natively. */
+  private _anchorHere(box: HTMLElement): void {
+    if (!this._native || this._week === 0) return;
+    const at = this._weeksDown(box);
+    this._anchor = { part: at - Math.round(at) };
   }
 
   /**
@@ -319,7 +374,10 @@ export class MonthTrack {
   /** What scrolls the weeks from here on is no momentum of a finger's, unless one is on them. */
   private readonly _byHand = (ev: Event): void => {
     this._catch(ev);
-    if (!this._touched) this._landing.byHand();
+    if (!this._touched) {
+      this._wrote = false;
+      this._landing.byHand();
+    }
   };
 
   /**
@@ -335,11 +393,14 @@ export class MonthTrack {
     const [goal, had] = [this._place(this._top ?? 0), this._line.at(box)];
     this._slide?.cancel();
     this._slide = null;
+    this._driving = null;
     clearTimeout(this._later);
     clearTimeout(this._over);
+    // The one place a hand has the card write: where the weeks are painted, which it scrolls on from.
     this._line.put(box, had - left);
     this._hand = true;
     this._at = this._weeksDown(box);
+    this._anchorHere(box);
     // From right to left a browser counts the other way.
     const by = notchOf(box, ev, axis) * (box[axis] < 0 ? -1 : 1);
     this._landing.takenOver(Math.sign(by || left) as Way);
@@ -352,12 +413,16 @@ export class MonthTrack {
     if (!box || this._week === 0) return;
     const put = this._read === null ? this._place(this._top ?? 0) : this._readAt(this._read);
     if (!this._hand && Math.abs(this._line.at(box) - put) <= 1.5) return;
-    if (this._taken) {
+    // Momentum of a hand the card took the weeks from moves them nowhere: weeks that scroll natively
+    // only while the card's own slide runs, after which they are a hand's again. A hand that comes takes
+    // them over from where they are painted (`_byHand`, `_catch`).
+    if (this._taken && (!this._native || this._driving)) {
       this._line.put(box, put);
       return;
     }
     this._hand = true;
     this._at = this._weeksDown(box);
+    this._anchorHere(box);
     this._browsed(this._at, false);
     this._landing.scrolled();
   };
@@ -375,9 +440,16 @@ export class MonthTrack {
     this._week = week;
     if (week === 0) return false;
     this._line.size(box, week);
-    if (this._hand) this._line.put(box, this._readAt(this._at));
-    else if (this._read !== null) this._line.put(box, this._readAt(this._read));
+    // Kept where they were, part of a week and all: under a finger each time, and once at most while
+    // momentum carries weeks that scroll natively on.
+    if (this._hand) {
+      if (!this._native || this._touched || !this._wrote)
+        this._line.put(box, this._readAt(this._at));
+      this._wrote = !this._touched;
+    } else if (this._read !== null) this._line.put(box, this._readAt(this._read));
     else if (this._top !== null) this._put(this._top);
+    else return true;
+    this._anchorHere(box);
     return true;
   }
 
@@ -390,6 +462,7 @@ export class MonthTrack {
    * @param pace - How fast it sets off, for a hand's movement it carries on (`carried`)
    */
   moveTo(top: number, ms: number = LANDING.slide, pace?: number): void {
+    if (top !== this._top) this._anchor = null;
     if ((top === this._top && !this._hand) || !this._box) return;
     clearTimeout(this._later);
     if (this._hand) {
@@ -430,17 +503,24 @@ export class MonthTrack {
     const by = Math.abs(away) > most ? Math.sign(away) * this._week : away;
     const weeks = this._box?.querySelector<HTMLElement>(this._line.drawn);
     if (Math.abs(by) < 1 || typeof weeks?.animate !== 'function') return;
-    this._slide = weeks.animate([{ transform: this._line.shift(by) }, { transform: 'none' }], {
+    const slide = weeks.animate([{ transform: this._line.shift(by) }, { transform: 'none' }], {
       ...GLIDE,
       ...(pace === undefined ? {} : { easing: carriedCurve(pace) }),
       duration: ms,
     });
-    this._slide.finished?.catch(() => undefined);
+    this._slide = slide;
+    if (this._native) this._driving = 'reveal';
+    const ended = (): void => {
+      if (this._slide === slide) this._driving = null;
+    };
+    slide.finished?.then(ended, ended);
   }
 
   private _put(top: number): void {
     this._slide?.cancel();
     this._slide = null;
+    this._driving = null;
+    this._anchor = null;
     this._top = top;
     this._read = null;
     if (this._box && this._week > 0) this._line.put(this._box, this._place(top));
@@ -471,11 +551,17 @@ export class MonthTrack {
    */
   jump(slides = false): void {
     this._landing.stop();
+    this._anchor = null;
     if (!slides || prefersReducedMotion()) this._top = null;
     // Where a hand has them no week is on top, and the way goes on from there.
     else if (this._hand) this._top = NaN;
     this._taken = this._hand;
     this._hand = false;
+  }
+
+  /** Forgets where a hand left the weeks, as the card puts them somewhere of its own. */
+  forget(): void {
+    this._anchor = null;
   }
 
   /** How far the weeks still are from where they come to rest. */
@@ -486,7 +572,10 @@ export class MonthTrack {
     return at === 'none' ? 0 : this._line.shifted(new DOMMatrixReadOnly(at));
   }
 
-  /** Lets go of the box, as the card draws none or leaves the page. */
+  /**
+   * Lets go of the box, as the card draws none or leaves the page, or the track is laid anew. Where a hand
+   * left weeks that scroll natively stays kept, by date, for the box drawn next.
+   */
   leaveTrack(): void {
     clearTimeout(this._later);
     this._landing.stop();
@@ -497,6 +586,7 @@ export class MonthTrack {
     this._listens = new AbortController();
     this._slide?.cancel();
     this._slide = null;
+    this._driving = null;
     this._growth?.cancel();
     this._growth = this._was = null;
     this._watch?.disconnect();
