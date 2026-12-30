@@ -649,7 +649,9 @@ browser snaps itself, need none of it. Grid's hours, lanes sideways, the to-do l
 - **What scrolls up and down scrolls freely** (`Landing`'s `free`): Summary, List, a year's Dates, the Day List and Weeks. A
   finger's movement ends where the browser ends it, a day or a week cut or not; only a scroll that stood, as a finger lifted
   from standing, a wheel or keys, is taken on to a start it ended within `LANDING.near` of, the way it went where that one is
-  close, in `LANDING.nudge`. Weeks resting so have the one mostly in view as the card's page (`MonthTrack`'s `stays`). What
+  close, in `LANDING.nudge`. Whatever moves the box after a finger lifted was left to it by the finger, heard of before
+  the lift or not (`_liftedAt`), and is nudged nowhere. Weeks resting so have the one mostly in view as the card's page (`MonthTrack`'s `stays`), and keep
+  their place within a week as the card gets another height (`MonthTrack._read`). What
   moves sideways, Grid's days and Column List, and the weeks beside a Day List, are brought to a start every time.
 - **Where** is the view's to say (`restNear`, `landsOn`). What moves sideways by days, weeks or columns always rests on one,
   so the first in view is never cut. A day of a List may be longer than the card: it is rested on where a scroll ends no more
@@ -659,7 +661,9 @@ browser snaps itself, need none of it. Grid's hours, lanes sideways, the to-do l
   goes on at that speed, so nothing stops first and none is cut short: it rests on what is nearest to where it would have
   ended. An iPhone's and an iPad's goes twice as far as others' (`MOMENTUM`), and only a real finger shows that, neither
   of the test browsers. A box can't be scrolled for some frames then (`_brake`): that is what ends a browser's own movement,
-  which it would add to wherever the box is put. The speed read is that of the last frames, so what it lost meanwhile is
+  which it would add to wherever the box is put; an iPhone or an iPad may put such a box back at its start, so `_brake`
+  puts it back where it was. The speed read is that of the last frames, counted from where the finger came down and
+  read again as it lifts, so a page that tells of a scroll only once still has a speed; what it lost meanwhile is
   taken off, and close to the middle between two rests it waits for a clearer reading. A list that springs back from its end is left alone.
 - **No slide takes longer than `LANDING.most`**, however slowly a hand let go or however far it carries: a slide that runs on
   for seconds reads as the card's own doing. It sets off at the hand's speed and eases in (`glide.ts` › `carried`).
@@ -902,7 +906,10 @@ state on the card and nowhere else.
   there: what the hand did, not how far an iPad would carry it, says where the days rest. A hand that stood rests on the
   nearest day, a quarter of the way on enough to go on. One that moves goes on a day past where it lifted, two when quicker
   (`SWIPE.further`), and a whole page when quicker still (`SWIPE.page`) or once it has dragged half the days; a single day
-  goes one on or back, whatever the length, and where the hand stood once it was dragged by `SWIPE.dayShare` of it. The slide takes about a quarter of a second (`swipeMs`).
+  goes one on or back, whatever the length, and where the hand stood once it was dragged by `SWIPE.dayShare` of it, counted
+  from where the finger came down, so one that only stops a slide goes on with it. The slide takes about a quarter of a
+  second (`swipeMs`), and sets off as ‹ does, once the days on its way are drawn (`GridTrack._handOff`). A card that gets
+  another width meanwhile has it go on from where the days are at the new one.
 - **The first picture is a page's.** The strip takes its place once that is painted, and grows by a day after each paint, never
   while a hand, a move or a press is on it. ‹ and › set off once the days on their way are drawn, so nothing is while they move.
 - **At rest the first day in view becomes the card's page** (`adoptPage`), once its events are at hand. Until then the page is the

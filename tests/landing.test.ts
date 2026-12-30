@@ -305,6 +305,86 @@ it.each([-1, 0, 1])(
   },
 );
 
+describe('a finger a busy page hears of once', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  /** A box that decides where it rests as the finger lifts, and puts it back at its start as it is braked. */
+  const released = () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('CSS', { supports: () => false });
+    let overflow = '';
+    const box = {
+      scrollLeft: 1000,
+      scrollTop: 0,
+      style: {
+        get overflow() {
+          return overflow;
+        },
+        set overflow(value: string) {
+          overflow = value;
+          if (value === 'hidden') box.scrollLeft = 0;
+        },
+        removeProperty: () => (overflow = ''),
+      },
+    };
+    const heard = { speeds: [] as number[], from: [] as number[] };
+    const landing = new Landing({
+      box: () => box as unknown as HTMLElement,
+      at: () => box.scrollLeft,
+      rests: () => () => 1100,
+      release: (speed) => {
+        heard.speeds.push(speed);
+        return { rest: () => 1100, ms: 200 };
+      },
+      land: () => heard.from.push(box.scrollLeft),
+    });
+    landing.stop();
+    return { box, heard, landing };
+  };
+
+  it('takes the speed from where the finger came down, and the box from where the brake found it', async () => {
+    const { box, heard, landing } = released();
+    landing.finger(true);
+    await vi.advanceTimersByTimeAsync(32);
+    box.scrollLeft += 40;
+    landing.scrolled();
+    landing.finger(false);
+    expect(heard.speeds).toEqual([40 / 32]);
+    expect(box.style.overflow).toBe('hidden');
+    // An iPhone put it back at its start as it was braked: it slides on from where the finger left it.
+    expect(heard.from).toEqual([1040]);
+    expect(box.scrollLeft).toBe(1040);
+  });
+
+  it('slides on from where the brake found the box, though that put it back at its start', async () => {
+    const { box, heard, landing } = released();
+    landing.finger(true);
+    for (const by of [20, 20]) {
+      await vi.advanceTimersByTimeAsync(16);
+      box.scrollLeft += by;
+      landing.scrolled();
+    }
+    landing.finger(false);
+    expect(box.style.overflow).toBe('hidden');
+    expect([heard.from, box.scrollLeft]).toEqual([[1040], 1040]);
+  });
+
+  it('takes none from a finger that stood before it lifted', async () => {
+    const { box, heard, landing } = released();
+    landing.finger(true);
+    await vi.advanceTimersByTimeAsync(32);
+    box.scrollLeft += 40;
+    landing.scrolled();
+    await vi.advanceTimersByTimeAsync(400);
+    landing.finger(false);
+    expect(heard.speeds).toEqual([0]);
+    expect(box.style.overflow).toBe('');
+  });
+});
+
 describe('a wheel in the frame the card scrolled in', () => {
   const box = document.createElement('div');
   const back = new WheelEvent('wheel', { deltaY: -69 });
@@ -636,6 +716,24 @@ describe('what scrolls freely', () => {
     await vi.advanceTimersByTimeAsync(LANDING.quiet);
     expect(landed).toEqual([{ to: Math.ceil(at / 100) * 100, ms: LANDING.nudge }]);
   });
+
+  it.each([1, 0])(
+    'nudges no fling that goes on after the lift, of which %i scroll was heard before it',
+    async (heard) => {
+      landing.finger(true);
+      await vi.advanceTimersByTimeAsync(32);
+      at += 40 * heard;
+      if (heard) landing.scrolled();
+      landing.finger(false);
+      at = Math.max(at, 40);
+      // What the finger left it with carries it on, slowly by its end, to close to a start.
+      for (const by of [30, 20, 12, 6, 2]) await move(by);
+      expect(at).toBe(110);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(landed).toEqual([]);
+      expect(stayed).toBe(1);
+    },
+  );
 
   /** A finger moves it so far, stands, and lifts. */
   const stand = async (...frames: number[]) => {

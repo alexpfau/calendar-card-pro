@@ -144,6 +144,11 @@ export class MonthTrack {
   private _week = 0;
   /** The first week in view, or null before one was. */
   private _top: number | null = null;
+  /**
+   * How many weeks down a hand left them where they scroll freely, part of one on top, until they are
+   * moved: what is read stays in view as a week's height changes, though `_top` is the week counted on.
+   */
+  private _read: number | null = null;
   private _slide: Animation | null = null;
   /** How tall the box was as it was asked to show another number of weeks, until it does. */
   private _was: number | null = null;
@@ -183,6 +188,7 @@ export class MonthTrack {
         if (!this._hand || !this._box || this._week === 0) return;
         this._hand = false;
         this._top = Math.round(this._at);
+        this._read = this._at;
         this._browsed(this._at, true);
       },
     },
@@ -261,6 +267,8 @@ export class MonthTrack {
       return;
     }
     if (this._hand) return;
+    // Where a hand left them, they stay at another height, as `_measure` put them.
+    if (measured && this._read !== null && top === this._top) return;
     if (measured || this._top === null) this._put(top);
     else this.moveTo(top);
   }
@@ -342,7 +350,7 @@ export class MonthTrack {
   private readonly _scrolled = (): void => {
     const box = this._box;
     if (!box || this._week === 0) return;
-    const put = this._place(this._top ?? 0);
+    const put = this._read === null ? this._place(this._top ?? 0) : this._readAt(this._read);
     if (!this._hand && Math.abs(this._line.at(box) - put) <= 1.5) return;
     if (this._taken) {
       this._line.put(box, put);
@@ -367,7 +375,8 @@ export class MonthTrack {
     this._week = week;
     if (week === 0) return false;
     this._line.size(box, week);
-    if (this._hand) this._line.put(box, this._at * week - this._before(Math.round(this._at)));
+    if (this._hand) this._line.put(box, this._readAt(this._at));
+    else if (this._read !== null) this._line.put(box, this._readAt(this._read));
     else if (this._top !== null) this._put(this._top);
     return true;
   }
@@ -433,6 +442,7 @@ export class MonthTrack {
     this._slide?.cancel();
     this._slide = null;
     this._top = top;
+    this._read = null;
     if (this._box && this._week > 0) this._line.put(this._box, this._place(top));
     this._landing.stop();
   }
@@ -440,6 +450,11 @@ export class MonthTrack {
   /** How far the box is scrolled with a week on top. */
   private _place(top: number): number {
     return top * this._week - this._before(top);
+  }
+
+  /** How far the box is scrolled with the weeks so many down, part of one on top. */
+  private _readAt(at: number): number {
+    return at * this._week - this._before(Math.round(at));
   }
 
   /** How many weeks down the box is. */
@@ -487,6 +502,6 @@ export class MonthTrack {
     this._watch?.disconnect();
     this._box = null;
     this._week = 0;
-    this._top = null;
+    this._top = this._read = null;
   }
 }

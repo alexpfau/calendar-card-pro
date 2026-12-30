@@ -97,6 +97,12 @@ interface Room {
 /** Days by their number: from the first up to the one after the last. */
 type Span = readonly [from: number, until: number];
 
+/** How the days go where a hand left them for: so long, setting off so fast, in pixels a millisecond. */
+interface Slide {
+  readonly ms: number;
+  readonly speed: number;
+}
+
 const joined = (one: Span, other: Span): Span => [
   Math.min(one[0], other[0]),
   Math.max(one[1], other[1]),
@@ -110,13 +116,15 @@ export class GridRun {
       if (isHeld) {
         this._waits?.();
         this._waits = null;
-      } else if (this._due !== null) this._goTo(this._due);
+      } else if (this._due !== null) this._goTo(this._due, this._dueSlide);
       else this.fill();
     },
-    swiped: (from, at, speed, way) =>
-      swipeTo({ from, at, speed, way, step: this._step, count: this._count }, (day, direction) =>
-        this._turnedFrom(day, direction),
+    swiped: (from, down, at, speed, way) =>
+      swipeTo(
+        { from, down, at, speed, way, step: this._step, count: this._count },
+        (day, direction) => this._turnedFrom(day, direction),
       ),
+    slide: (day, ms, speed) => this._goTo(day, { ms, speed }),
   });
 
   /** The track's first day. */
@@ -135,8 +143,9 @@ export class GridRun {
   private _came: -1 | 0 | 1 = 0;
   /** Where the days were last heard of. */
   private _heard = 0;
-  /** The day to go to once those on the way are on the screen. */
+  /** The day to go to once those on the way are on the screen, and how, where a hand sent them. */
   private _due: number | null = null;
+  private _dueSlide: Slide | undefined;
   private _room: Room | null = null;
   /** Whether what is in view is on the screen, so that the days may slide. */
   private _isOut = false;
@@ -617,9 +626,14 @@ export class GridRun {
     return this._due ?? this._track.lands;
   }
 
-  /** Has the days go to one, at once where those on the way are drawn, and else once they are. */
-  private _goTo(day: number): void {
-    this._isByHand = false;
+  /**
+   * Has the days go to one, at once where those on the way are drawn, and else once they are.
+   *
+   * @param day - Its number
+   * @param slide - How, where a hand left them for it
+   */
+  private _goTo(day: number, slide?: Slide): void {
+    this._isByHand = slide !== undefined;
     this._onward = day < this._track.at ? -1 : 1;
     this._waits?.();
     this._waits = null;
@@ -629,23 +643,24 @@ export class GridRun {
     }
     if (this._hasDrawn(this._wayTo(day))) {
       this._due = null;
-      this._track.goTo(day);
+      this._track.goTo(day, slide?.ms, slide?.speed);
       return;
     }
     this._due = day;
+    this._dueSlide = slide;
     this._host.requestUpdate();
   }
 
   /** Sets off to the day that is due, once those on the way are on the screen. */
   private _setOff(): void {
-    const { _due: day } = this;
+    const { _due: day, _dueSlide: slide } = this;
     if (day === null) return;
     this._waits?.();
     this._waits = afterPaint(() => {
       this._waits = null;
       if (this._due !== day) return;
       this._due = null;
-      if (this._strip) this._track.goTo(day);
+      if (this._strip) this._track.goTo(day, slide?.ms, slide?.speed);
     });
   }
 

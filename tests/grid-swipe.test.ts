@@ -9,6 +9,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { DONE, type Mounted, days, name, seen, slid, slidCards, touch } from './helpers/slid-card';
+import { GridTrack } from '../src/rendering/grid-track';
 import { LANDING } from '../src/rendering/landing';
 import { SWIPE, swipeMs, swipeTo } from '../src/rendering/swipe';
 
@@ -107,6 +108,39 @@ describe('several days', () => {
   });
 });
 
+describe('a working week', () => {
+  it('slides only over days that are drawn, for a fast swipe as for ›', async () => {
+    const card = await slid({
+      start_date: 'start_of_week',
+      first_day_of_week: 'monday',
+      days_to_show: 5,
+      time_grid: { mode: 'days', days: { min_days_to_show: 5, min_days_fallback: 'cramp' } },
+    });
+    expect(seen(card)).toEqual(days(-1, 5));
+    const run = card.card._gridRun;
+    const blank: number[] = [];
+    const area = card.area();
+    const look = () => {
+      const { at } = run._track;
+      const [from, until] = run._drawn ?? [0, 0];
+      if (Math.floor(at) < from || Math.ceil(at) + run._count > until) blank.push(at);
+    };
+    touch(area, 'touchstart');
+    for (let frame = 0; frame < 3; frame += 1) {
+      area.scrollLeft += 20;
+      await card.settle(FRAME);
+      look();
+    }
+    touch(area, 'touchend');
+    for (let after = 0; after < DONE; after += 4) {
+      await card.settle(4);
+      look();
+    }
+    expect(blank).toEqual([]);
+    expect(seen(card)).toEqual(days(6, 5));
+  });
+});
+
 describe('a single day', () => {
   const day = { time_grid: { mode: 'day', days: { min_days_to_show: 1 } } };
 
@@ -136,11 +170,65 @@ describe('a single day', () => {
       expect(seen(card)).toEqual([name(to)]);
     }
   });
+
+  it('goes on as it went for a finger that only taps it late in its slide', async () => {
+    const card = await slid(day);
+    const area = card.area();
+    const { _track: track } = card.card._gridRun;
+    const start = track.at;
+    touch(area, 'touchstart');
+    for (let frame = 0; frame < 6; frame += 1) {
+      area.scrollLeft += 80 / 6;
+      await card.settle(FRAME);
+    }
+    touch(area, 'touchend');
+    // Late in it, though not as late as a finger that moved it back from there a little would leave it.
+    while (track.at - start < 0.7) await card.settle(1);
+    expect(track.at - start).toBeLessThan(1 - SWIPE.dayShare);
+    touch(area, 'touchstart');
+    touch(area, 'touchend');
+    await card.settle(DONE);
+    expect(seen(card)).toEqual([name(1)]);
+  });
+});
+
+describe('the days on their way', () => {
+  it('go on from where they are as they get another width, and get there', async () => {
+    const area = document.createElement('div');
+    let left = 0;
+    Object.defineProperty(area, 'scrollLeft', {
+      get: () => left,
+      set: (to: number) => (left = to),
+    });
+    const track = new GridTrack({
+      moved: () => {},
+      held: () => {},
+      swiped: () => 0,
+      slide: () => {},
+    });
+    track.lay(area, 100);
+    track.put(10);
+    track.goTo(20);
+    await vi.advanceTimersByTimeAsync(3 * FRAME);
+    const at = track.at;
+    expect(at).toBeGreaterThan(10.5);
+    expect(at).toBeLessThan(19.5);
+    track.lay(area, 50);
+    expect(track.at).toBeCloseTo(at, 0);
+    let least = track.at;
+    for (let after = 0; after < LANDING.slide + 10 * FRAME; after += FRAME) {
+      await vi.advanceTimersByTimeAsync(FRAME);
+      least = Math.min(least, track.at);
+    }
+    expect(least).toBeGreaterThan(at - 0.5);
+    expect([track.at, left]).toEqual([20, 1000]);
+    track.leave();
+  });
 });
 
 describe('the decision', () => {
   const page = (from: number, direction: -1 | 1) => from + 5 * direction;
-  const swipe = { from: 10, step: 100, count: 5, way: 1 } as const;
+  const swipe = { from: 10, down: 10, step: 100, count: 5, way: 1 } as const;
 
   it('leans the way a finger went where it stood as it lifted', () => {
     expect(swipeTo({ ...swipe, at: 10.3, speed: 0 }, page)).toBe(11);
@@ -163,6 +251,13 @@ describe('the decision', () => {
     expect(swipeTo({ ...one, at: 10.2, speed: 0 }, page)).toBe(11);
     expect(swipeTo({ ...one, at: 10.5, speed: -SWIPE.still }, page)).toBe(10);
     expect(swipeTo({ ...one, at: 10, speed: -SWIPE.still }, page)).toBe(9);
+  });
+
+  it('counts what a finger moved them from where it came down, not from where they were going', () => {
+    // Caught late on the way to 11, and let go of where it caught them.
+    const caught = { ...swipe, count: 1, step: 300, from: 11, down: 10.83, at: 10.83 };
+    expect(swipeTo({ ...caught, speed: 0 }, page)).toBe(11);
+    expect(swipeTo({ ...caught, at: 10.6, speed: 0 }, page)).toBe(10);
   });
 
   it('slides for a moment, a little longer the farther', () => {

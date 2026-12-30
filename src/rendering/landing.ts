@@ -132,7 +132,15 @@ export class Landing {
   ) {}
 
   private readonly _momentum = momentum();
+  /**
+   * Where it was, and when: as each scroll is heard of, and as a finger comes down and lifts, read then
+   * whatever was heard, as a busy page hears of a scroll late and seldom.
+   */
   private _seen: Array<{ readonly time: number; readonly at: number }> = [];
+  /** Whether it was scrolled since it last stood. */
+  private _heard = false;
+  /** Where a finger lifted from what scrolls freely, until a hand is back. */
+  private _liftedAt: number | undefined;
   /** Where it last stood, which a scroll of one jump alone is told the way by. */
   private _stood = 0;
   private _quiet?: ReturnType<typeof setTimeout>;
@@ -158,12 +166,20 @@ export class Landing {
   /** The box was scrolled, by a hand or by what one left it with. */
   scrolled(): void {
     const now = performance.now();
-    const by = this._host.at() - (this._seen[this._seen.length - 1]?.at ?? this._stood);
+    const last = this._seen[this._seen.length - 1];
+    const by = this._host.at() - (last?.at ?? this._stood);
     if (Math.abs(by) >= 1) this._came = Math.sign(by) as Way;
     this._owes = true;
-    this._seen.push({ time: now, at: this._host.at() });
-    // Two at least: a page that is busy hears of a scroll late, and seldom.
-    while (this._seen.length > 2 && now - this._seen[1].time > LANDING.look) this._seen.shift();
+    this._heard = true;
+    // A finger that stood a while moved it no sooner than it is looked back on for.
+    if (this._isTouched && last && now - last.time > LANDING.look) {
+      this._look(now - LANDING.look, last.at);
+    }
+    this._look(now);
+    // Whatever moves it after a finger lifted is what the finger left it with, however slowly it went.
+    if (this._liftedAt !== undefined && Math.abs(this._host.at() - this._liftedAt) >= 1) {
+      this._nudges = false;
+    }
     this._wait(this._isFlung ? this._momentum.quiet : LANDING.quiet);
     if (this._free || !this._isFlung || this._seen.length < 2) return;
     const { carry, least, longest, short } = this._momentum;
@@ -192,17 +208,27 @@ export class Landing {
    * @param isDown - Whether one is on it now
    */
   finger(isDown: boolean): void {
-    if (!isDown && this._host.release && (this._seen.length > 0 || this._owes)) {
+    // Where it is as the finger comes down or lifts is read then, as nothing may have been heard of yet.
+    if (isDown) this._liftedAt = undefined;
+    else {
+      // What moved it since it was last heard of; where nothing did, a scroll a moment ago says no less.
+      const last = this._seen[this._seen.length - 1];
+      if (last && Math.abs(this._host.at() - last.at) >= 1) this._look(performance.now());
+    }
+    if (!isDown && this._host.release && (this._heard || this._owes)) {
       this._isTouched = false;
       this._released();
       return;
     }
     this._isTouched = isDown;
-    this._isFlung = !isDown && this._seen.length > 0;
+    this._isFlung = !isDown && this._heard;
     this._nudges = true;
+    // Told of or not yet, whatever moves a free box after the lift was left to it by the finger.
+    if (!isDown && this._free) this._liftedAt = this._host.at();
     if (isDown) {
       this._release?.();
       this._forget();
+      this._look(performance.now());
     } else if (this._isFlung) {
       const last = this._seen[this._seen.length - 1];
       const moves =
@@ -255,6 +281,7 @@ export class Landing {
   byHand(): void {
     this._isFlung = false;
     this._nudges = true;
+    this._liftedAt = undefined;
     this._release?.();
     if (this._owes) this._wait();
   }
@@ -278,8 +305,21 @@ export class Landing {
     clearTimeout(this._quiet);
     this._quiet = undefined;
     this._seen = [];
+    this._heard = false;
     this._leads = undefined;
     this._isFlung = false;
+  }
+
+  /**
+   * Reads where it is, at a time.
+   *
+   * @param time - When; earlier than now for where it stood before what was heard
+   * @param at - Where, if not where it is now
+   */
+  private _look(time: number, at = this._host.at()): void {
+    this._seen.push({ time, at });
+    // Two at least: a page that is busy hears of a scroll late, and seldom.
+    while (this._seen.length > 2 && time - this._seen[1].time > LANDING.look) this._seen.shift();
   }
 
   /**
@@ -343,7 +383,11 @@ export class Landing {
   private _brake(): void {
     const box = this._host.box();
     if (!box || box.style.overflow) return;
+    // An iPhone and an iPad may put a box that can't be scrolled back at its start: it stays where it was.
+    const { scrollLeft: left, scrollTop: top } = box;
     box.style.overflow = 'hidden';
+    if (box.scrollLeft !== left) box.scrollLeft = left;
+    if (box.scrollTop !== top) box.scrollTop = top;
     const until = setTimeout(() => this._release?.(), LANDING.brake);
     this._release = () => {
       this._release = null;

@@ -238,8 +238,9 @@ describe('another layout, picked over days that slide', () => {
     ['› takes them on', 3, (card: Mounted) => card.card._pages.turnPage(1)],
     ['‹ takes them back', -3, (card: Mounted) => card.card._pages.turnPage(-1)],
     [
+      // A fast one, which turns a page (backlog item 1061).
       'a finger has flung them',
-      1,
+      3,
       async (card: Mounted) => {
         touch(card.area(), 'touchstart');
         card.area().scrollLeft += 80;

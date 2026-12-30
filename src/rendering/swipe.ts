@@ -33,6 +33,11 @@ export const SWIPE = {
 export interface Swipe {
   /** The day first in view as it set off, or that they were on their way to then. */
   readonly from: number;
+  /**
+   * Where they were as the finger came down, by the number of the first in view: what it moved them is
+   * counted from there, not from a day they were still on their way to.
+   */
+  readonly down: number;
   /** Where they are now, by the number of the day first in view and the part of it out of view. */
   readonly at: number;
   /** How fast it moved, in pixels a millisecond, onward above 0; 0 where it stood. */
@@ -53,10 +58,10 @@ export interface Swipe {
  * @returns Its number
  */
 export function swipeTo(
-  { from, at, speed, way, step, count }: Swipe,
+  { from, down, at, speed, way, step, count }: Swipe,
   page: (from: number, direction: -1 | 1) => number,
 ): number {
-  const drag = (at - from) * step;
+  const drag = (at - down) * step;
   const moves = Math.abs(speed) >= SWIPE.still;
   if (count <= 1) {
     const onward = (moves ? Math.sign(speed) : Math.sign(drag)) as -1 | 0 | 1;

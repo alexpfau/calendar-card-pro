@@ -21,6 +21,9 @@ const NEAR = 1.5;
 /** How many days on at once is no hand's doing, on a card too busy to hear all of a fling either. */
 const JUMP = 200;
 
+/** How long a frame takes, in milliseconds. */
+const FRAME = 16;
+
 /**
  * How far along the track a day is: in whole pixels, as browsers hold a scroll to theirs in different ways.
  *
@@ -44,12 +47,22 @@ export interface GridTrackHost {
    * Where a finger lifting leaves them (`swipe.ts` › `swipeTo`).
    *
    * @param from - The day first in view as it came down, or the one they were on their way to then
+   * @param down - Where they were as it came down, by the number of the first in view
    * @param at - Where they are, by the number of the first in view
    * @param speed - How fast they moved, in pixels a millisecond, onward above 0
    * @param way - Which way they went last
    * @returns The day to rest on first in view
    */
-  swiped(from: number, at: number, speed: number, way: Way): number;
+  swiped(from: number, down: number, at: number, speed: number, way: Way): number;
+  /**
+   * Has them go to a day a hand left them for, once the days on the way there are drawn: then with
+   * `goTo`, taking so long and setting off so fast.
+   *
+   * @param day - Its number
+   * @param ms - How long the slide takes
+   * @param speed - How fast they moved as it began, in pixels a millisecond
+   */
+  slide(day: number, ms: number, speed: number): void;
 }
 
 export class GridTrack {
@@ -71,8 +84,13 @@ export class GridTrack {
   private _touched = false;
   /** Whether what was on the days last scrolls: a finger or a wheel, and no mouse, which only presses. */
   private _scrolls = false;
-  /** The day a finger set off from. */
+  /** The day a finger set off from, and where the days were as it came down. */
   private _from = 0;
+  private _down = 0;
+  /** Whether they are to go to `_goal` once the days on the way are drawn, which the host says. */
+  private _waits = false;
+  /** When the card's own way there ends. */
+  private _endsAt = 0;
 
   private readonly _landing = new Landing({
     box: () => this._area,
@@ -84,11 +102,11 @@ export class GridTrack {
       const day = from + landsOn(to - from, at - from, way, isStill);
       return () => placeOn(day, this._step);
     },
-    land: (rest, ms, speed) => this._go(Math.round(rest() / this._step), ms, speed),
+    land: (rest, ms, speed) => this._handOff(Math.round(rest() / this._step), ms, speed),
     release: (speed, way) => {
       if (!this._area || this._step === 0) return null;
       const { at } = this;
-      const day = this._host.swiped(this._from, at, speed, way);
+      const day = this._host.swiped(this._from, this._down, at, speed, way);
       return { rest: () => placeOn(day, this._step), ms: swipeMs(day - at) };
     },
   });
@@ -143,9 +161,9 @@ export class GridTrack {
     return this._area !== null;
   }
 
-  /** Whether the card moves them now. */
+  /** Whether the card moves them now, or is about to once what comes is drawn. */
   get glides(): boolean {
-    return this._ends !== null;
+    return this._ends !== null || this._waits;
   }
 
   /**
@@ -164,12 +182,16 @@ export class GridTrack {
       return;
     }
     // On their way as another area takes this one's place, they are there at once.
-    const day = this._ends ? this._goal : this._hand ? Math.round(this._last) : null;
+    const day = this._ends || this._waits ? this._goal : this._hand ? Math.round(this._last) : null;
     if (isNew) this._bind(area);
     this._step = step;
     this._sign = sign;
     if (!isNew) {
+      const left = this._endsAt - performance.now();
+      this._ends?.();
       this._scrollTo(placeOn(day === null ? this._goal : at, step));
+      // On their way, they go on from where they are at this width, as the way there is another.
+      if (this._ends) this._go(this._goal, Math.max(FRAME, left));
       return;
     }
     this.put(day ?? this._goal);
@@ -184,7 +206,16 @@ export class GridTrack {
    * @returns Whether no hand moves them
    */
   keep(): boolean {
-    if (!this._area || this._step === 0 || this._hand || this._scrolls || this._ends) return false;
+    if (
+      !this._area ||
+      this._step === 0 ||
+      this._hand ||
+      this._scrolls ||
+      this._ends ||
+      this._waits
+    ) {
+      return false;
+    }
     const place = placeOn(this._goal, this._step);
     if (Math.abs(this._at - place) > NEAR) this._scrollTo(place);
     return true;
@@ -205,16 +236,29 @@ export class GridTrack {
    * Has a day come first, sliding there from where the days are.
    *
    * @param day - Its number
+   * @param ms - How long that takes
+   * @param speed - How fast they move as it begins, for a hand's movement it carries on
    */
-  goTo(day: number): void {
+  goTo(day: number, ms: number = LANDING.slide, speed?: number): void {
     this._landing.stop();
-    this._go(day, LANDING.slide);
+    this._go(day, ms, speed);
+  }
+
+  /** Where a hand left the days for a day, the host has them go there once the way is drawn. */
+  private _handOff(day: number, ms: number, speed: number): void {
+    this._ends?.();
+    this._ends = null;
+    this._goal = day;
+    this._hand = false;
+    this._waits = true;
+    this._host.slide(day, ms, speed);
   }
 
   private _go(day: number, ms: number, speed?: number): void {
     const area = this._area;
     this._ends?.();
     this._ends = null;
+    this._waits = false;
     this._goal = day;
     if (!area || this._step === 0) return;
     this._hand = false;
@@ -233,12 +277,14 @@ export class GridTrack {
       speed === undefined ? undefined : paceOf(speed, placeOn(day, this._step) - this._at, ms);
     const to = (): number => this._sign * placeOn(day, this._step);
     const ends = glide(area, to, ms, there, 'scrollLeft', pace);
+    this._endsAt = performance.now() + ms;
     this._ends = () => this._sign * ends();
   }
 
   private _stop(): void {
     this._ends?.();
     this._ends = null;
+    this._waits = false;
     this._hand = false;
     this._landing.stop();
   }
@@ -261,6 +307,7 @@ export class GridTrack {
         this._scrolls = true;
         this._catch();
         this._from = this._goal;
+        this._down = this.at;
       }
       oneWay.finger(down);
       this._touched = down;
@@ -285,7 +332,7 @@ export class GridTrack {
     const area = this._area;
     if (!area || ev.target !== area || this._step === 0) return;
     this._oneWay?.scrolled();
-    if (this._ends) {
+    if (this._ends || this._waits) {
       this._host.moved(this.at, false);
       return;
     }
@@ -324,10 +371,11 @@ export class GridTrack {
 
   /** A hand takes the days on their way, where it sees them, and they come to rest from there. */
   private _catch(way: Way = 0): void {
-    if (!this._ends) return;
-    const at = this._ends();
+    if (!this._ends && !this._waits) return;
+    const at = this._ends?.() ?? this._at;
     const ahead = placeOn(this._goal, this._step) - at;
     this._ends = null;
+    this._waits = false;
     this._last = at / this._step;
     this._hand = true;
     this._landing.takenOver(way || (Math.sign(ahead) as Way));

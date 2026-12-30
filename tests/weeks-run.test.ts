@@ -152,6 +152,46 @@ describe('weeks that scroll', () => {
     expect(said(card)).toEqual(['December 2026', 'Nov 30 – Dec 27']);
   });
 
+  it('stay where a finger’s movement left them, within a week, as the card gets another height', async () => {
+    const card = await wide();
+    const box = track(card);
+    const finger = (type: string) =>
+      box.dispatchEvent(
+        Object.assign(new Event(type), { changedTouches: [{ identifier: 1, target: box }] }),
+      );
+    const moves = async (...frames: number[]) => {
+      for (const by of frames) {
+        box.scrollTop += by;
+        box.dispatchEvent(new Event('scroll'));
+        await settle(card, 16);
+      }
+    };
+    finger('touchstart');
+    await moves(30, 30, 30);
+    finger('touchend');
+    await moves(25, 15, 10, 6, 4);
+    await settle(card, REST);
+    // How many weeks down the box is, as the track reads it from the height a week has.
+    const { _track: weeks } = (
+      card._month as unknown as {
+        _weeks: { _track: { _weeksDown(box: HTMLElement): number } };
+      }
+    )._weeks;
+    const reads = () => weeks._weeksDown(box);
+    const at = reads();
+    // Within a week, which nothing pulls to its start.
+    expect(Math.min(at % 1, 1 - (at % 1))).toBeGreaterThan(0.25);
+    lab.trackPx = 600;
+    for (const heard of lab.widths) heard(900);
+    await settle(card, REST);
+    expect(reads()).toBeCloseTo(at, 1);
+    lab.trackPx = 432;
+    for (const heard of lab.widths) heard(900);
+    await settle(card, REST);
+    expect(reads()).toBeCloseTo(at, 1);
+    expect(card._pages.pageShown).toBe('2026-11-30');
+  });
+
   it('ask for each week once, as part of the few loads they are counted into', async () => {
     const card = await wide();
     await scroll(card, 800);
