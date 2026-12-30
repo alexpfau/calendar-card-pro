@@ -63,10 +63,10 @@ export class GridTrack {
 
   private readonly _landing = new Landing({
     box: () => this._area,
-    at: () => this._at,
+    at: () => this._place,
     rests: (end, way, isStill) => {
       if (!this._area || this._step === 0) return null;
-      const [to, at] = [end / this._step, this._at / this._step];
+      const [to, at] = [end / this._step, this._place / this._step];
       const from = Math.floor(to);
       const day = from + landsOn(to - from, at - from, way, isStill);
       return () => placeOn(day, this._step);
@@ -83,6 +83,16 @@ export class GridTrack {
   /** Has the area scrolled to a place along the days. */
   private _scrollTo(place: number): void {
     if (this._area) this._area.scrollLeft = this._sign * place;
+  }
+
+  /** Whether something put the area at its start, years from where the days were last seen. */
+  private get _isLost(): boolean {
+    return Math.abs(this.at - this._last) > JUMP;
+  }
+
+  /** Where a hand has them, also before an area put elsewhere tells of that and is put back. */
+  private get _place(): number {
+    return this._isLost ? placeOn(this._last, this._step) : this._at;
   }
 
   /** Whether a hand has the days, or is on them. */
@@ -258,8 +268,7 @@ export class GridTrack {
     }
     if (!this._hand && Math.abs(this._at - placeOn(this._goal, this._step)) <= NEAR) return;
     if (this.keep()) return;
-    // Something put the area at its start, years away.
-    if (Math.abs(this.at - this._last) > JUMP) {
+    if (this._isLost) {
       this._scrollTo(placeOn(this._last, this._step));
       return;
     }
@@ -293,8 +302,10 @@ export class GridTrack {
   /** A hand takes the days on their way, where it sees them, and they come to rest from there. */
   private _catch(way: Way = 0): void {
     if (!this._ends) return;
-    const ahead = placeOn(this._goal, this._step) - this._ends();
+    const at = this._ends();
+    const ahead = placeOn(this._goal, this._step) - at;
     this._ends = null;
+    this._last = at / this._step;
     this._hand = true;
     this._landing.takenOver(way || (Math.sign(ahead) as Way));
   }
