@@ -17,6 +17,7 @@ import * as ViewConfig from '../config/view';
 import { afterPaint } from '../utils/after-paint';
 import { computedPx, ownSize } from '../utils/content-box';
 import { addDays, getCalendarDayDiff } from '../utils/dates';
+import * as Lanes from '../utils/lanes';
 import * as Paging from '../utils/paging';
 import * as StartDate from '../utils/start-date';
 
@@ -423,9 +424,10 @@ export class GridRun {
       return;
     }
     const step = this._step;
+    const gap = this._room?.gap;
     this._measure(area);
     if (!this._strip) return;
-    if (Math.abs(this._step - step) > 0.01) {
+    if (Math.abs(this._step - step) > 0.01 || this._gapMoved(gap)) {
       this._host.requestUpdate();
       return;
     }
@@ -433,6 +435,20 @@ export class GridRun {
     this._setOff();
     this._veil(area);
     this._hold();
+  }
+
+  /**
+   * Whether the gap moved from what it was before the last measure, where the browser has no
+   * subgrids. There the card resolves the gutter itself (`_readGutter` in scroll-controller.ts) and
+   * writes it after the strip is drawn, and a new gap leaves the step as it was while moving each
+   * day's width, so the strip is drawn again. With subgrids the gap is the one written in the
+   * markup, and nothing changes there.
+   *
+   * @param was - The gap before the measure
+   * @returns True where the strip has to be drawn again for it
+   */
+  private _gapMoved(was: number | undefined): boolean {
+    return this._room?.gap !== was && !Lanes.supportsSubgrid();
   }
 
   /** Reads what room the days have. */
@@ -458,8 +474,11 @@ export class GridRun {
     this._watch ??= new ResizeObserver(() => {
       const area = this._watched[0] as HTMLElement;
       const step = this._step;
+      const gap = this._room?.gap;
       this._measure(area);
-      if (this._strip && Math.abs(this._step - step) > 0.01) this._host.requestUpdate();
+      if (this._strip && (Math.abs(this._step - step) > 0.01 || this._gapMoved(gap))) {
+        this._host.requestUpdate();
+      }
     });
     this._watch.disconnect();
     this._watched = elements;

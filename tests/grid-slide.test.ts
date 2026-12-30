@@ -5,7 +5,7 @@
  * Every day has an event named after it, so what is read here is the day as drawn. Where it is drawn comes
  * from its column and how far the days are scrolled, as a browser lays them out (`whole-day-card.ts`).
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   DONE,
@@ -31,6 +31,12 @@ import * as ZoneModule from '../src/zone/index';
 vi.hoisted(() => {
   vi.stubGlobal('CSS', { ...globalThis.CSS, supports: () => true });
 });
+
+const subgrid = vi.hoisted(() => ({ supported: true }));
+vi.mock('../src/utils/lanes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/utils/lanes')>()),
+  supportsSubgrid: () => subgrid.supported,
+}));
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -110,6 +116,39 @@ describe('what is drawn', () => {
     const had = of(2);
     await drag(card, 200);
     expect(of(2)).toBe(had);
+  });
+});
+
+describe('the gutter between the days', () => {
+  /** A day's width as drawn, after the gap alone moves by 20 px. */
+  async function afterGapMoves(): Promise<{ before: number; after: number }> {
+    const card = await slid();
+    const grid = () => card.card.shadowRoot.querySelector('.grid-container.slides') as HTMLElement;
+    const dayOf = () =>
+      Number(/repeat\(\d+, ([\d.]+)px\)/.exec(grid().style.gridTemplateColumns)![1]);
+    const before = dayOf();
+    const gap = Number.parseFloat(getComputedStyle(grid()).columnGap) || 0;
+    grid().style.columnGap = `${gap + 20}px`;
+    card.card._gridRun.sync();
+    await card.card.updateComplete;
+    return { before, after: dayOf() };
+  }
+
+  afterEach(() => {
+    subgrid.supported = true;
+  });
+
+  it('lays the days out anew when it alone moves, where the browser has no subgrids', async () => {
+    // There the card resolves a gutter itself (#1826): a theme or the events area's width changes
+    // the gap, which leaves the step as it was, and no update would otherwise follow.
+    subgrid.supported = false;
+    const { before, after } = await afterGapMoves();
+    expect(after).toBeCloseTo(before - 20, 3);
+  });
+
+  it('is left to the markup where the browser has subgrids', async () => {
+    const { before, after } = await afterGapMoves();
+    expect(after).toBe(before);
   });
 });
 

@@ -1336,6 +1336,17 @@ type TimeGridOptionValue<K extends keyof typeof TIME_GRID_DEFAULTS> =
 const AXIS_WIDTH_PX = /^(\d+(?:\.\d+)?)px$/i;
 
 /**
+ * Whether an axis width is a plain pixel length ({@link AXIS_WIDTH_PX}), which every box laid out
+ * with the grid's columns resolves alike, unlike a width sized to the axis labels.
+ *
+ * @param value - The axis width as resolved
+ * @returns True for a plain pixel length
+ */
+export function isAxisWidthPx(value: string): boolean {
+  return AXIS_WIDTH_PX.test(value.trim());
+}
+
+/**
  * Normalizes `axis_width` to a value the browser and the width fitter read the same way.
  *
  * `axis_width` is written straight into `grid-template-columns`, so the browser honors any

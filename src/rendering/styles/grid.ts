@@ -507,6 +507,37 @@ export const gridStyles: CSSResult = css`
     z-index: 5;
   }
 
+  /* Without subgrids (Safari before 16, Chrome before 117) every subgrid declaration above is
+     dropped, and each box becomes a grid with no tracks of its own: the band's box stacks the band
+     in its first row, over the dates, and the days lose their columns. There the head, the band's
+     box and the band each take the grid's columns, written on them by renderGridGroupedEvents
+     (rendering/grid.ts), and its gutter, and the band's box stands in its own row, under the head
+     rather than across the head's rows, which it can no longer leave as tall as the head's. Pinned
+     with the head it therefore stays the head's height down, which the card measures and writes on
+     the grid (_writeHeadPin in rendering/scroll-controller.ts).
+
+     The head's two rows are named as well: rows it only finds by what it holds are implicit, and
+     the corner over a crammed grid's axis, spanning 1 / -1, would then cover the first alone. */
+  @supports not (grid-template-columns: subgrid) {
+    .grid-head,
+    .grid-allday-row,
+    .grid-allday-row > .grid-allday-band {
+      column-gap: var(--calendar-card-grid-gap, 0px);
+    }
+
+    .grid-head {
+      grid-template-rows: auto auto;
+    }
+
+    .grid-allday-row {
+      grid-row: 3;
+    }
+
+    .grid-allday-row[data-pinned] {
+      top: var(--calendar-card-grid-band-top, 0px);
+    }
+  }
+
   /* What scrolls under the pinned rows is brought into view below them, by focus or by a search
      ring, rather than at the area's top edge under them: the hours, and the band while it
      scrolls under the head alone. A margin on what scrolls rather than a padding on the area,
