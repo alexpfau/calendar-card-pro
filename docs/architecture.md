@@ -662,7 +662,9 @@ mark lists its day, and a day says that it is loading and what the year draws of
 empty.
 
 The months of the Planner and of Month Columns stand on a track of four years (`columns-track.ts`),
-which the browser scrolls and brings to rest on whole months (`scroll-snap-type`). The track counts
+which the browser scrolls. Month Columns rest on whole months (`scroll-snap-type`); the Planner's rest wherever a
+scroll ends, and keep that place, the month at the top and how far into it, when months are laid out at another size
+(`year/columns-track.ts` › `Track._anchor`, backlog item 1077). The track counts
 months and is told how far one is from another, so the Planner's may each have a height of their own.
 What both do with it is `track-form.ts`: `YearColumns` and `YearRows` are what each draws on it. While
 somebody scrolls, nothing in the track is drawn anew, since WebKit snaps at once where anything in a

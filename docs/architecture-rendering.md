@@ -644,23 +644,22 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
 
 ### How a Scroll Comes to Rest
 
-`rendering/landing.ts` has every list of days, weeks and columns come to rest in one way: Summary, the Day List, a page of
-List, a year's Dates, Weeks, the weeks beside a Day List, Column List and Grid's days. The Planner and Month Columns, whose months the
-browser snaps itself, need none of it. Grid's hours, lanes sideways, the to-do lists and panels stay where they are left.
+`rendering/landing.ts` hears every list of days, weeks and columns scroll: Summary, the Day List and the weeks beside it, a
+page of List, a year's Dates, Weeks, Column List and Grid's days. What scrolls sideways comes to rest on the start of a day, a
+week or a column; what scrolls up and down rests wherever the browser ends it (backlog item 1077). Month Columns, whose
+months the browser snaps itself, need none of it, and the Planner's months rest where a scroll ends too. Grid's hours, lanes
+sideways, the to-do lists and panels stay where they are left.
 
-- **What scrolls up and down scrolls freely** (`Landing`'s `free`): Summary, List, a year's Dates, the Day List and Weeks. A
-  finger's movement ends where the browser ends it, a day or a week cut or not; only a scroll that stood, as a finger lifted
-  from standing, a wheel or keys, is taken on to a start it ended within `LANDING.near` of, the way it went, in
-  `LANDING.nudge`, and only where that start lies the way it went last, the next one that way where the view offers one behind; only a finger lifted from standing
-  may also go back to one it stopped just past (`Landing._near`). A finger moving as it lifted, read at the lift whether the
-  browser told of the scroll before it or after, and whatever moves the box after that, was left to it by the finger
-  (`_liftedAt`), and is nudged nowhere. Weeks resting so have the one mostly in view as the card's page (`MonthTrack`'s `stays`), and keep
-  their place within a week as the card gets another height (`MonthTrack._read`). What
-  moves sideways, Grid's days and Column List, and the weeks beside a Day List, are brought to a start every time.
-- **Where** is the view's to say (`restNear`, `landsOn`). What moves sideways by days, weeks or columns always rests on one,
-  so the first in view is never cut. A day of a List may be longer than the card: it is rested on where a scroll ends no more
-  than `LANDING.near` before its start, the way it goes. One that ends past a start stays, however close. A list's own
-  top and its end are rests as well.
+- **What scrolls up and down is only watched** (`Landing`'s `observes`): Summary, List, a year's Dates, the Day List, the
+  weeks beside it and Weeks. A finger's, a wheel's, a trackpad's or the keys' scroll ends where the browser ends it, a day or
+  a week cut or not, and the card writes nothing for it. Weeks at rest have the one mostly in view as the card's page
+  (`MonthTrack`'s `stays`). The card moves such a box for two things alone. A **reveal**, a day selected, Today, ‹ and ›, a
+  search or a first draw, goes to its row. An **adjust**, another height or width, new events or a page drawn anew, keeps
+  where somebody left it: the week and how far into it (`MonthTrack._anchor`), or the Planner's month and how far into it,
+  scaled where a month is laid out at another size (`year/columns-track.ts` › `Track._anchor`). During a finger's movement it writes at most
+  once, and only where something above that place moved.
+- **Where** is the view's to say for what moves sideways (`rests`). It moves by days, weeks or columns and always rests on
+  one, so the first in view is never cut.
 - **A finger's movement is carried on** where it is brought to a start. `Landing` reads its speed as it dies down, and takes over as soon as its own slide
   goes on at that speed, so nothing stops first and none is cut short: it rests on what is nearest to where it would have
   ended. An iPhone's and an iPad's goes twice as far as others' (`MOMENTUM`), and only a real finger shows that, neither
