@@ -29,6 +29,8 @@ beforeEach(() => {
   vi.mocked(Logger.warn).mockClear();
 });
 afterEach(() => {
+  // A spy a failed test left in place would reach the next test.
+  vi.restoreAllMocks();
   Object.defineProperty(document.timeline, 'currentTime', timeline);
   stopDays();
 });
@@ -120,6 +122,43 @@ describe('a burst of hass changes that draw nothing', () => {
 });
 
 describe('a card that asks for a draw in every update', () => {
+  it('lets hass changes that draw nothing pass once the frame is used up, and the next frame starts afresh', async () => {
+    const card = await asking(LIMIT);
+    expect(card.drawn()).toBe(LIMIT);
+    const asked = vi.spyOn(window, 'requestAnimationFrame');
+    await hassBurst(card.element, 3);
+    expect(asked).not.toHaveBeenCalled();
+    frame += 16;
+    await hassBurst(card.element, 3);
+    card.element.requestUpdate();
+    await run();
+    expect(card.drawn()).toBe(LIMIT + 1);
+    expect(asked).not.toHaveBeenCalled();
+    expect(warnings()).toEqual([]);
+    asked.mockRestore();
+  });
+
+  it('spends no frame on a draw it put off that then draws nothing', async () => {
+    const card = await asking(LIMIT);
+    const { hass } = card.element;
+    // A state the card shows changes, and changes back before the frame it waits for.
+    card.element.hass = {
+      ...hass,
+      states: { ...hass.states, 'calendar.anna': { ...hass.states['calendar.anna'], state: 'on' } },
+    };
+    await run();
+    card.element.hass = hass;
+    await run();
+    expect(card.drawn()).toBe(LIMIT);
+    await nextFrame();
+    expect(card.drawn()).toBe(LIMIT);
+    const asked = vi.spyOn(window, 'requestAnimationFrame');
+    card.element.requestUpdate();
+    await run();
+    expect(card.drawn()).toBe(LIMIT + 1);
+    expect(asked).not.toHaveBeenCalled();
+    asked.mockRestore();
+  });
   it('leaves the page its frames, one draw in each once past the limit, and says so once', async () => {
     const card = await asking(500);
     expect(card.drawn()).toBe(LIMIT);
