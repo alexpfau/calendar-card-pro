@@ -198,12 +198,10 @@ export class GridTrack {
     const { signal } = this._listens;
     area.addEventListener('scroll', this._scrolled, { passive: true, signal });
     area.addEventListener('wheel', this._wheel, { passive: false, signal });
+    // A mouse scrolls nothing, so days on their way go on under it: nothing would tell where they rest.
     area.addEventListener(
       'pointerdown',
-      ({ pointerType }) => {
-        this._scrolls = pointerType === 'touch';
-        this._catch();
-      },
+      ({ pointerType }) => (this._scrolls = pointerType === 'touch'),
       { capture: true, passive: true, signal },
     );
     watchFingers(area, signal, (down) => {
@@ -265,7 +263,7 @@ export class GridTrack {
     this._catch(Math.sign(by) as Way);
     this._landing.byHand();
     if (getComputedStyle(area).overflowX !== 'hidden') {
-      keepNotch(area, ev, had, 'scrollLeft');
+      keepNotch(area, ev, had, 'scrollLeft', this._listens.signal);
       return;
     }
     ev.preventDefault();

@@ -586,6 +586,13 @@ export class GridRun {
     });
   }
 
+  /** Back to the card's page, as somebody asks for it while the days are on their way to another. */
+  toPage(): void {
+    if (!this._strip) return;
+    const page = this._numberOf(Paging.pageStart(this._page));
+    if (page !== this._goal || this._track.held) this._goTo(page);
+  }
+
   /** Back to where the card opens, where its page is that already. */
   toStart(): void {
     if (!this._strip || this._host.pageRequested() !== null) return;

@@ -461,3 +461,37 @@ it('goes to where a day stands by then, though others came in above it on the wa
   expect(done).toHaveBeenCalledOnce();
   vi.useRealTimers();
 });
+
+describe('for who wants less motion', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is there at once, and says so unless something else took the box first', async () => {
+    const box = document.createElement('div');
+    const done = vi.fn();
+    glide(box, () => 40, 240, done);
+    expect(box.scrollTop).toBe(40);
+    await Promise.resolve();
+    expect(done).toHaveBeenCalledOnce();
+    expect(glide(box, () => 80, 240, done)()).toBe(80);
+    await Promise.resolve();
+    expect(done).toHaveBeenCalledOnce();
+  });
+});
+
+it('waits no longer for a wheel once the box is let go of', () => {
+  vi.useFakeTimers();
+  const box = document.createElement('div');
+  const until = new AbortController();
+  const wheel = new WheelEvent('wheel', { deltaY: 50 });
+  keepNotch(box, wheel, 0, 'scrollTop', until.signal);
+  until.abort();
+  vi.advanceTimersByTime(500);
+  expect(box.scrollTop).toBe(0);
+  keepNotch(box, wheel, 0, 'scrollTop', new AbortController().signal);
+  vi.advanceTimersByTime(500);
+  expect(box.scrollTop).toBe(50);
+  vi.useRealTimers();
+});

@@ -11,6 +11,8 @@ import { type HourEvent, column, wholeDayCard } from './helpers/whole-day-card';
 import { byColumn } from '../src/todos/grid';
 import { getLocalDateKey as localKey } from '../src/utils/dates';
 import { clearPageStore } from '../src/utils/events';
+import { setZoneImporter } from '../src/utils/zone-loader';
+import * as ZoneModule from '../src/zone/index';
 
 vi.hoisted(() => {
   vi.stubGlobal('CSS', { ...globalThis.CSS, supports: () => true });
@@ -74,6 +76,25 @@ const drag = async (card: Mounted, by: number, lifts = true): Promise<void> => {
   await card.settle(DONE);
 };
 
+/** Holds back what the card asks for from here on, until told to let it all in. */
+const heldBack = (card: Mounted) => {
+  const { hass } = card.card;
+  const load = hass.callApi;
+  const waits: Array<() => void> = [];
+  hass.callApi = async (...args: unknown[]) => {
+    await new Promise<void>((then) => waits.push(then));
+    return load(...args);
+  };
+  return {
+    end: async () => {
+      while (waits.length > 0) {
+        for (const then of waits.splice(0)) then();
+        await card.settle(DONE);
+      }
+    },
+  };
+};
+
 const slid = async (config: object = {}, events: ReadonlyArray<HourEvent> = EACH_DAY) => {
   const card = await wholeDayCard(events, config);
   await card.settle(DONE);
@@ -114,6 +135,32 @@ describe('what is drawn', () => {
     }
     const all = [...card.card.shadowRoot.querySelectorAll('.grid-day-body')];
     expect(all.filter((body) => !body.querySelector('.grid-event'))).toEqual([]);
+  });
+
+  it('slides where a day holds nothing, in view or beside it', async () => {
+    const some = EACH_DAY.filter((_each, at) => at % 3 !== 0);
+    const card = await slid({}, some);
+    const named = (first: number) =>
+      days(first).map((each) => (some.some(({ summary }) => summary === each) ? each : 'nothing'));
+    expect(drawn(card)).toBe(9);
+    for (let first = 1; first < 6; first += 1) {
+      await drag(card, 100);
+      expect(seen(card)).toEqual(named(first));
+      expect(card.card._gridRun.slides).toBe(true);
+    }
+  });
+
+  it('goes on sliding while the days it comes to are still loading', async () => {
+    const card = await slid();
+    const waits = heldBack(card);
+    for (let slides = 0; slides < 8; slides += 1) {
+      await drag(card, 500);
+      expect(card.card._gridRun.slides).toBe(true);
+      expect(seen(card)).toHaveLength(3);
+    }
+    expect(seen(card)).toEqual(['nothing', 'nothing', 'nothing']);
+    await waits.end();
+    expect(seen(card)).toEqual(days(40));
   });
 
   it('is drawn before ‹ and › move it, and not again until it rests', async () => {
@@ -196,6 +243,50 @@ describe('where the days rest', () => {
     expect(card.card._pages.pageShown).toBe(localKey(on(first)));
   });
 
+  it('is where › takes them, and no later for a mouse pressed on the way', async () => {
+    const card = await slid();
+    card.card._pages.turnPage(1);
+    await card.settle(100);
+    const down = Object.assign(new Event('pointerdown', { bubbles: true }), {
+      pointerType: 'mouse',
+      pointerId: 1,
+      button: 0,
+    });
+    card.area().dispatchEvent(down);
+    await card.settle(200);
+    expect(card.card._gridRun._track.glides).toBe(false);
+    expect(seen(card)).toEqual(days(3));
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(3));
+    expect(card.card._pages.pageShown).toBe(localKey(on(3)));
+    expect(drawn(card)).toBeGreaterThanOrEqual(9);
+  });
+
+  it.each([true, false])(
+    'is a day on for a wheel, unless the card leaves first: %s',
+    async (stays) => {
+      const card = await slid();
+      const area = card.area();
+      // As where a finger can scroll it too, so the wheel is left to the browser at first.
+      area.style.overflowX = 'auto';
+      const at = area.scrollLeft;
+      area.dispatchEvent(new WheelEvent('wheel', { deltaX: 100, bubbles: true, cancelable: true }));
+      if (!stays) card.card.remove();
+      await card.settle(DONE);
+      expect(area.scrollLeft - at).toBe(stays ? 100 : 0);
+    },
+  );
+
+  it('is the page of a date picked while they were on their way to another', async () => {
+    const card = await slid();
+    card.card._pages.turnPage(1);
+    await card.settle(100);
+    card.card._pages.goToPickedDate(localKey(on(1)));
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(0));
+    expect(card.card._pages.pageShown).toBeNull();
+  });
+
   it('is where ‹ and › were taking them, though a finger came before they set off', async () => {
     const card = await slid();
     for (let press = 0; press < 3; press += 1) card.card._pages.turnPage(1);
@@ -227,22 +318,14 @@ describe('where the days rest', () => {
 
   it('is no page of the card’s until its events are at hand', async () => {
     const card = await slid();
-    const { hass, _pages: pages } = card.card;
-    const load = hass.callApi;
-    const waits: Array<() => void> = [];
-    hass.callApi = async (...args: unknown[]) => {
-      await new Promise<void>((then) => waits.push(then));
-      return load(...args);
-    };
+    const { _pages: pages } = card.card;
+    const waits = heldBack(card);
     for (let slides = 0; slides < 8; slides += 1) await drag(card, 500);
     const page = pages.pageShown;
     expect(page).not.toBe('2026-07-26');
     // What is drawn by the page goes by it, not by where the days are.
     expect(localKey(pages.pageRange(page).start)).toBe(page ?? '2026-06-16');
-    for (let round = 0; round < 6; round += 1) {
-      for (const then of waits.splice(0)) then();
-      await card.settle(DONE);
-    }
+    await waits.end();
     expect(pages.pageShown).toBe('2026-07-26');
     expect(seen(card)).toEqual(days(40));
   });
@@ -388,6 +471,42 @@ describe('a press', () => {
     ]);
   });
 
+  it('writes nothing where it is let go off the card', async () => {
+    const card = await slid();
+    await drag(card, 100);
+    const y = 130 + 9 * 60 - card.top();
+    const press = await card.press(card.block(name(1))!, [column(0), y]);
+    await press.move(column(2), y);
+    await press.move(900, y);
+    expect(await press.release()).toBeUndefined();
+    expect(seen(card)).toEqual(days(1));
+  });
+
+  it('writes the hour and the day of the card’s own time zone', async () => {
+    setZoneImporter(() => Promise.resolve(ZoneModule));
+    const card = await slid();
+    const { hass } = card.card;
+    // Noon here is the first minute of the next day there, and 9:00 is 21:00.
+    card.card.hass = {
+      ...hass,
+      locale: { ...hass.locale, time_zone: 'server' },
+      config: { ...hass.config, time_zone: 'Pacific/Auckland' },
+    };
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(1));
+    await drag(card, 200);
+    expect(seen(card)).toEqual(days(3));
+    expect(card.card._pages.pageShown).toBe('2026-06-19');
+    await card.scroll(900);
+    const y = 60 + 21 * 60 + 10 - card.top();
+    const press = await card.press(card.block(name(3))!, [column(0), y]);
+    await press.move(column(2), y);
+    expect((await press.release()).start).toEqual(on(5, 9));
+    card.card.hass = hass;
+    await card.settle(DONE);
+    setZoneImporter(undefined);
+  });
+
   it('has no day drawn beside it while it is held', async () => {
     const card = await wholeDayCard(EACH_DAY);
     const y = 130 + 9 * 60 - card.top();
@@ -491,6 +610,32 @@ describe('the keyboard', () => {
     await drag(card, 100);
     expect([0, 1, 3, 4].map(stops)).toEqual(['-1', '0', '0', '-1']);
   });
+
+  it('goes to no all-day event out of view, nor to a count of them', async () => {
+    const trips = [-2, 1, 4].flatMap((day) =>
+      [1, 2, 3, 4, 5].map((at) => ({
+        summary: `Trip ${at} from ${day}`,
+        start: on(day),
+        end: on(day + 2),
+      })),
+    );
+    const card = await slid({}, [...EACH_DAY, ...trips]);
+    const stops = () =>
+      [
+        ...card.card.shadowRoot.querySelectorAll(
+          '.grid-allday-band :is([tabindex], button), .grid-allday-band > [tabindex]',
+        ),
+      ]
+        .filter((each: HTMLElement) => each.tabIndex >= 0)
+        .map((each: HTMLElement) => each.closest('[aria-hidden]'));
+    expect(stops().length).toBeGreaterThan(0);
+    expect(stops().filter((hidden) => hidden !== null)).toEqual([]);
+    const all = card.card.shadowRoot.querySelectorAll('.grid-allday-band > [aria-hidden]');
+    expect(all.length).toBeGreaterThan(0);
+    await drag(card, 300);
+    expect(stops().length).toBeGreaterThan(0);
+    expect(stops().filter((hidden) => hidden !== null)).toEqual([]);
+  });
 });
 
 it('finds the days a to-do is drawn on by their column', () => {
@@ -516,6 +661,12 @@ describe('the days stay a page', () => {
     const card = await slid(config);
     expect(card.card.shadowRoot.querySelector('.grid-container')).not.toBeNull();
     expect(card.card.shadowRoot.querySelector('.grid-container.slides')).toBeNull();
+    // ‹ and › turn a page of them all the same.
+    const count = drawn(card);
+    card.card._pages.turnPage(1);
+    await card.settle(DONE);
+    expect(card.card._pages.pageShown).toBe(localKey(on(count)));
+    expect(drawn(card)).toBe(count);
   });
 
   it('on a card that reads from the right', async () => {

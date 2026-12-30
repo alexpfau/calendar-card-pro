@@ -36,9 +36,15 @@ export function glide(
   const from = box[axis] - to();
   if (prefersReducedMotion() || typeof requestAnimationFrame !== 'function') {
     box[axis] = to();
+    let isEnded = false;
     // Not before whoever asked holds what ends it.
-    queueMicrotask(done);
-    return () => box[axis];
+    queueMicrotask(() => {
+      if (!isEnded) done();
+    });
+    return () => {
+      isEnded = true;
+      return box[axis];
+    };
   }
   const start = performance.now();
   let frame = 0;
@@ -84,12 +90,14 @@ export function notchOf(box: HTMLElement, ev: Event | undefined, axis: Axis = 's
  * @param ev - What a hand did
  * @param last - Where the card put it last, before that: moved by now, it has had the notch
  * @param axis - Which way it scrolls
+ * @param until - Ends the wait, as the box is let go of
  */
 export function keepNotch(
   box: HTMLElement,
   ev: Event | undefined,
   last: number,
   axis: Axis = 'scrollTop',
+  until?: AbortSignal,
 ): void {
   const by = notchOf(box, ev, axis);
   const at = box[axis];
@@ -97,6 +105,7 @@ export function keepNotch(
   let [left, more, seen] = [NOTCH, 0, at];
   const ends = new AbortController();
   const { signal } = ends;
+  until?.addEventListener('abort', () => ends.abort(), { signal });
   const listens = { capture: true, passive: true, signal } as const;
   for (const type of ['pointerdown', 'touchstart', 'keydown']) {
     window.addEventListener(type, () => ends.abort(), listens);
