@@ -729,6 +729,22 @@ describe('a list that runs on under the weeks', () => {
     await settle(card);
   };
 
+  it('ends a short dashboard Full Month list at the page boundary and pages by month', async () => {
+    lab.areaPx = 240;
+    const card = await mount({ mode: 'full_month' }, 480, { card_height: '300px' });
+    expect(list(card).closest('.month-under')).not.toBeNull();
+    scroll(card, '2026-12-06');
+    await settle(card, REST);
+    expect(lab.asked).toEqual(['2026-10-26']);
+    const days = list(card).querySelectorAll<HTMLElement>('.month-days-day');
+    expect(days[days.length - 1]?.dataset.day).toBe('2026-12-06');
+    expect(card._pages.pageShown).toBeNull();
+
+    await turn(card, 'next');
+    expect(card._pages.pageShown).toBe('2026-12-01');
+    expect(lab.asked).toEqual(['2026-10-26', '2026-11-30']);
+  });
+
   it.each([{}, { day_list: { scroll: 'off', narrow_card_height: '760px' } }])(
     'takes a height the card was given on a dashboard, where one day is listed otherwise and the page scrolls: %j',
     async (month) => {

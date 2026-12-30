@@ -203,6 +203,11 @@ Rows chosen in a Sections dashboard's **Layout** tab are a height as well. On a 
 any height, so that a finger scrolls the page, but for full size and a panel view the card fills. `scroll: 'off'` under `day_list:` keeps it to one day
 everywhere.
 
+On a dashboard in **Full Month** mode, a scrolling Day List below the weeks ends with the
+current page. Keep scrolling to move down the dashboard, or use the date arrows to turn to
+another month. The list still scrolls across months at full size or when the to-do sidebar
+alone moved it below the weeks.
+
 ::: details When a Card Counts as Wide
 
 - From 594 pixels of its own width, whatever the to-do sidebar takes of it. Once narrow, it is wide again from 622.

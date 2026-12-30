@@ -609,11 +609,20 @@ export class MonthController {
   }
 
   /**
-   * Whether that list goes on past its page, the weeks following it. Not on a card that turns no pages:
-   * it stays on its dates, and would have no way home.
+   * Whether that list goes on past its page, the weeks following it. A Full Month dashboard
+   * list under the weeks ends at its page so scrolling can pass back to the dashboard, unless
+   * the to-do sidebar alone moved the list there.
    */
   private get _runsOn(): boolean {
-    return this._runs && this._host.wantsNavigation();
+    return (
+      this._runs &&
+      this._host.wantsNavigation() &&
+      (this.listsBeside ||
+        ViewConfig.monthMode(this._host.config()) !== 'full_month' ||
+        (this._narrowForLists && !this._fullMonthLowAlone) ||
+        this._host.drawnFullSize() ||
+        this._host.fillsPanel())
+    );
   }
 
   /** Whether what the arrows lead to lies above and below what is shown: weeks or days that scroll on. */
