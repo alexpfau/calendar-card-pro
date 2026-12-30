@@ -163,6 +163,32 @@ describe('a month opened out of Year', () => {
     expect(card.element._month.drawnMode).toBe('weeks');
   });
 
+  it('loads the whole month it opens, though Month was left showing fewer weeks', async () => {
+    const card = await cardWithDays({
+      ...YEAR,
+      card_id: 'hall',
+      month: { mode: 'weeks', modes: ['weeks'], weeks: { count: 3 } },
+    });
+    await pick(card, 'Month');
+    await card.click('button.mode-button');
+    await card.click('.mode-step[aria-label="Fewer weeks"]');
+    await card.root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await card.settle();
+    expect(card.element._modes.modeOf('month')).toBe('weeks');
+    await pick(card, 'Year');
+    const api = card.element.hass.callApi as unknown as { mock: { calls: unknown[][] } };
+    const before = api.mock.calls.length;
+    await open(card, 'June 2026');
+    await vi.advanceTimersByTimeAsync(1000);
+    await card.settle();
+    expect(card.element._month.drawnMode).toBe('full_month');
+    const ends = api.mock.calls
+      .slice(before)
+      .map(([, path]) => new URL(`http://x/${path as string}`).searchParams.get('end')!)
+      .map((end) => new Date(end).getTime());
+    expect(Math.max(...ends)).toBeGreaterThanOrEqual(new Date(2026, 5, 30).getTime());
+  });
+
   it('keeps the Day List picked for standalone Month after a full-month visit', async () => {
     const card = await cardWithDays({ ...YEAR, card_id: 'hall', toolbar: { show: true } });
     await pick(card, 'Month');

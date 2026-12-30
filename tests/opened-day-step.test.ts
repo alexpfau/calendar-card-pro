@@ -505,18 +505,17 @@ describe('a month opened out of Year', () => {
     },
   );
 
-  it('keeps focus on the 1st as its weeks, once measured, are drawn anew to scroll', async () => {
+  it('opens on the 1st of the full month though the card is set to Weeks, and keeps focus there', async () => {
     const card = await cardWithDays({ ...YEAR, month: { mode: 'weeks' } });
     const month = card.element._month;
-    const measured = vi.spyOn(month, 'syncMonthRoom').mockImplementation(() => {
-      if (month._weeksFit || !card.root.querySelector('.month-container')) return;
-      month._weeksFit = true;
-      card.element.requestUpdate();
-    });
+    const measured = vi.spyOn(month, 'syncMonthRoom');
     await card.clickOn(name(card));
     await card.settle();
     expect(measured).toHaveBeenCalled();
-    expect(card.root.activeElement?.closest('.month-track')).toBeTruthy();
+    expect(card.element._modes.modeOf('month')).toBe('full_month');
+    expect(card.root.querySelector('.month-container')).toBeTruthy();
+    expect(card.root.querySelector('.month-track')).toBeNull();
+    expect(card.root.activeElement?.closest('.month-container')).toBeTruthy();
     expect(card.focusedDay()).toBe('Monday, June 1, 2026');
   });
 

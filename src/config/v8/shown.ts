@@ -349,6 +349,8 @@ export function shownConfig({
 
   // What is loaded, for the author's start, the others the card may take and every pick.
   const modes = new Set([config, ...starts].flatMap((each) => reachableModes(card, each)));
+  // A month opened from Year draws Full Month whatever Month offers, so it loads the whole month.
+  if (monthVisited) modes.add('full_month');
   // Weeks run past the month they start in, so a card that opens on the month loads them once picked.
   if (
     month !== 'weeks' &&
