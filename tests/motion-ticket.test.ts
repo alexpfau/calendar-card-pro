@@ -1,0 +1,224 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { type Endpoint, MotionOwner, type MotionResources } from '../src/rendering/motion-ticket';
+
+const year: Endpoint = { route: 'year', key: '2027', layout: 'wide' };
+const month: Endpoint = { route: 'month', key: '2027-02', layout: 'wide' };
+const day: Endpoint = { route: 'day', key: '2027-02-02', layout: 'wide' };
+const fresh = () => 'fresh' as const;
+const reverse = () => 'reverse' as const;
+
+function effect() {
+  let settle!: (animation: Animation) => void;
+  let fail!: (reason: Error) => void;
+  const finished = new Promise<Animation>((resolve, reject) => {
+    settle = resolve;
+    fail = reject;
+  });
+  const animation = {
+    finished,
+    cancel: vi.fn(),
+    reverse: vi.fn(),
+  };
+  return {
+    animation,
+    finish: async () => {
+      settle({} as Animation);
+      await Promise.resolve();
+      await Promise.resolve();
+    },
+    fail: () => fail(new Error('effect canceled')),
+  };
+}
+
+describe('one motion owner', () => {
+  let owner: MotionOwner;
+  const update = vi.fn();
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    update.mockClear();
+    owner = new MotionOwner(update);
+  });
+
+  afterEach(() => {
+    if (owner.current) owner.cancel(owner.current, 'disconnect');
+    owner.dropDetached();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('does not let a Year callback end a newer Month–Day picture or swipe', async () => {
+    const releaseYear = vi.fn();
+    const releaseDay = vi.fn();
+    const releaseSwipe = vi.fn();
+    const a = owner.admit('year-month', 1, year, month, fresh, { release: releaseYear }).ticket;
+    const old = effect();
+    owner.play(a, [old]);
+    const b = owner.admit('month-day', 2, month, day, fresh, { release: releaseDay }).ticket;
+    await old.finish();
+    owner.land(a, 'deadline');
+    owner.land(a, 'layout');
+    owner.cancel(a, 'edit');
+    expect(releaseYear).toHaveBeenCalledExactlyOnceWith(a);
+    expect(releaseDay).not.toHaveBeenCalled();
+    expect(owner.current).toBe(b);
+
+    const swipe = owner.wrap((ticket) => ticket, releaseSwipe);
+    owner.land(b, 'user');
+    owner.land(b, 'layout');
+    owner.complete(b);
+    owner.end(a);
+    owner.end(b);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(releaseDay).toHaveBeenCalledExactlyOnceWith(b);
+    expect(releaseSwipe).not.toHaveBeenCalled();
+    expect(owner.current).toBe(swipe);
+  });
+
+  it('keeps a native admission owned through the deferred draw', async () => {
+    const release = vi.fn();
+    const request = vi.fn();
+    const { ticket } = owner.admit('month-day', 1, month, day, () => 'land', {
+      release,
+      requestLanding: request,
+    });
+    expect(ticket.step).toBe('motion');
+    expect(ticket.state).toBe('landing');
+    expect(request).toHaveBeenCalledExactlyOnceWith(ticket);
+    await vi.advanceTimersByTimeAsync(16);
+    expect(release).not.toHaveBeenCalled();
+    expect(owner.current).toBe(ticket);
+    owner.landingDrawn(ticket);
+    expect(release).toHaveBeenCalledExactlyOnceWith(ticket);
+  });
+
+  it.each(['commit', 'guard', 'disconnect'] as const)(
+    'keeps the stopped picture until %s and restores the reused or detached node',
+    async (exit) => {
+      const node = document.createElement('div');
+      document.body.append(node);
+      node.style.setProperty('opacity', '0.9', 'important');
+      const readStyle = getComputedStyle(node);
+      vi.spyOn(readStyle, 'getPropertyValue').mockImplementation((name) =>
+        name === 'transform' ? 'translateY(45px)' : '0.4',
+      );
+      vi.spyOn(window, 'getComputedStyle').mockReturnValue(readStyle);
+      const release = vi.fn();
+      const landing = vi.fn();
+      const moving = effect();
+      const { ticket } = owner.admit('month-day', 1, month, day, fresh, {
+        release,
+        requestLanding: landing,
+      });
+      owner.play(ticket, [{ ...moving, target: node, live: true }]);
+      await vi.advanceTimersByTimeAsync(119);
+      expect(moving.animation.cancel).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(ticket.landReason).toBe('deadline');
+      expect(moving.animation.cancel).toHaveBeenCalledOnce();
+      expect(node.style.transform).toBe('translateY(45px)');
+      expect(node.style.opacity).toBe('0.4');
+      expect(landing).toHaveBeenCalledExactlyOnceWith(ticket);
+      expect(release).not.toHaveBeenCalled();
+      if (exit === 'commit') owner.landingDrawn(ticket);
+      if (exit === 'disconnect') {
+        node.remove();
+        owner.cancel(ticket, 'disconnect');
+        document.body.append(node);
+      }
+      if (exit === 'guard') {
+        await vi.advanceTimersByTimeAsync(999);
+        expect(owner.current).toBe(ticket);
+        await vi.advanceTimersByTimeAsync(1);
+      }
+      expect(release).toHaveBeenCalledExactlyOnceWith(ticket);
+      expect(owner.current).toBeNull();
+      expect(node.style.transform).toBe('');
+      expect(node.style.opacity).toBe('0.9');
+      expect(node.style.getPropertyPriority('opacity')).toBe('important');
+      expect(update).toHaveBeenCalledTimes(exit === 'guard' ? 1 : 0);
+      node.remove();
+    },
+  );
+
+  it.each(['effects', 'endpoint', 'neither'] as const)(
+    'keeps and reverses the live cohort when %s reaches its gate first',
+    async (first) => {
+      const complete = vi.fn();
+      const transfer = vi.fn();
+      const resources = { complete, transfer };
+      const moving = effect();
+      const old = owner.admit('year-month', 1, year, month, fresh, resources).ticket;
+      owner.play(old, [moving]);
+      await vi.advanceTimersByTimeAsync(80);
+      const next = owner.admit('year-month', 1, month, year, reverse, resources).ticket;
+      expect(old.state).toBe('done');
+      expect(moving.animation.reverse).toHaveBeenCalledOnce();
+      expect(transfer).toHaveBeenCalledExactlyOnceWith(old, next, 'keep');
+      expect(moving.animation.cancel).not.toHaveBeenCalled();
+      if (first === 'neither') {
+        await vi.advanceTimersByTimeAsync(119);
+        expect(next.state).toBe('playing');
+        await vi.advanceTimersByTimeAsync(1);
+        expect(next.landReason).toBe('deadline');
+        return;
+      }
+      if (first === 'effects') {
+        await moving.finish();
+        expect(complete).not.toHaveBeenCalled();
+        owner.ready(next);
+      } else {
+        owner.ready(next);
+        await vi.advanceTimersByTimeAsync(121);
+        expect(next.state).toBe('playing');
+        expect(complete).not.toHaveBeenCalled();
+        await moving.finish();
+      }
+      expect(complete).toHaveBeenCalledExactlyOnceWith(next);
+      expect(owner.current).toBeNull();
+    },
+  );
+
+  it('freezes before canceling and restores the original ledger after the new effects finish', async () => {
+    const node = document.createElement('div');
+    node.style.transform = 'translateY(5px)';
+    const oldEffect = effect();
+    const newEffect = effect();
+    const complete = vi.fn();
+    const old = owner.admit('month-day', 1, month, day, fresh, {}).ticket;
+    owner.play(old, [{ ...oldEffect, target: node, live: true }]);
+    node.style.transform = 'translateY(25px)';
+    oldEffect.animation.cancel.mockImplementation(() => {
+      expect(node.style.transform).toBe('translateY(25px)');
+      oldEffect.fail();
+    });
+    // The test changes the painted style through the sampler, not the original inline ledger.
+    const style = getComputedStyle(node);
+    vi.spyOn(style, 'getPropertyValue').mockImplementation(() => 'translateY(25px)');
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue(style);
+    node.style.transform = 'translateY(5px)';
+    const next = owner.admit('month-day', 1, day, month, reverse, { complete }).ticket;
+    expect(next.state).toBe('frozen');
+    await Promise.resolve();
+    owner.ready(next);
+    expect(complete).not.toHaveBeenCalled();
+    owner.play(next, [newEffect]);
+    await newEffect.finish();
+    expect(complete).toHaveBeenCalledExactlyOnceWith(next);
+    expect(node.style.transform).toBe('translateY(5px)');
+  });
+
+  it.each(['admit', 'disconnect'] as const)('drops a detached holder on %s', async (exit) => {
+    const drop = vi.fn();
+    const resources: MotionResources = { land: () => drop };
+    const { ticket } = owner.admit('month-day', 1, month, day, fresh, resources);
+    await vi.advanceTimersByTimeAsync(120);
+    owner.landingDrawn(ticket);
+    expect(owner.current).toBeNull();
+    expect(drop).not.toHaveBeenCalled();
+    if (exit === 'admit') owner.admit('year-month', 2, year, month, fresh, {});
+    else owner.dropDetached();
+    expect(drop).toHaveBeenCalledOnce();
+  });
+});

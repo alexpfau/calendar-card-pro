@@ -4,14 +4,16 @@
  */
 
 import type { GapAt } from './gap-motion';
+import type { MotionTicket } from './motion-ticket';
 import type { StepPlace, Stood } from './swipe-controller';
 
 /** What a step owed asks of the card. */
 export interface OwedStepHost {
-  playStep(into: boolean, at: StepPlace | null, stood: Stood, opens?: boolean): void;
+  playStep(into: boolean, at: StepPlace | null, stood: Stood, ticket?: MotionTicket): void;
   /** Has the view open around something, or close, before the card draws that (`GapMotion`). */
   startGap(into: boolean, at: GapAt): boolean;
-  endGap(): void;
+  currentMotion(): MotionTicket | null;
+  endGap(ticket: MotionTicket): void;
   /** What the step may leave standing, as it stands now (`SwipeController.standsNow`). */
   standsNow(): Stood;
   /** Where something in the events area is, for a step out of it or around it. */
@@ -27,7 +29,7 @@ export class OwedStep {
     at: StepPlace | null;
     readonly stood: Stood;
     /** Whether it opens or closes a gap in a month (`GapMotion`). */
-    readonly opens: boolean;
+    readonly ticket?: MotionTicket;
   } | null = null;
 
   /** Whether what it leads to is drawn and in its place. */
@@ -43,7 +45,8 @@ export class OwedStep {
   askStep(into: boolean, at: StepPlace | null, gap?: GapAt): void {
     const stood = this._host.standsNow();
     const opens = gap !== undefined && this._host.startGap(into, gap);
-    this._step = { into, at, stood, opens };
+    const ticket = opens ? (this._host.currentMotion() ?? undefined) : undefined;
+    this._step = { into, at, stood, ticket };
     this._isDrawn = false;
   }
 
@@ -61,7 +64,7 @@ export class OwedStep {
 
   /** Takes it back. */
   dropStep(): void {
-    if (this._step?.opens) this._host.endGap();
+    if (this._step?.ticket) this._host.endGap(this._step.ticket);
     this._step = null;
   }
 
@@ -73,6 +76,6 @@ export class OwedStep {
     const step = this._step;
     if (!step || !this._isDrawn) return;
     this._step = null;
-    this._host.playStep(step.into, step.at, step.stood, step.opens);
+    this._host.playStep(step.into, step.at, step.stood, step.ticket);
   }
 }
