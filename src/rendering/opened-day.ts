@@ -106,8 +106,6 @@ export interface OpenedDayHost extends OwedStepHost {
   holdsSectionsSlot(): boolean;
   /** Whether the events drawn are those of the calendars that have answered so far. */
   pagePartial(): boolean;
-  /** The request for events last made, by its generation. */
-  loadAttempt(): number;
   /** Whether the request for events last made failed. */
   pageFailed(): boolean;
   isBeingEdited(): boolean;
@@ -308,10 +306,14 @@ export class OpenedDayController {
   get dayLoads(): boolean {
     const day = this.dayDrawn;
     if (!day || this._host.pageFailed()) return false;
-    // Once waiting, until every calendar the request asked has answered, on whichever of the days it
-    // loads is drawn: one that answers late can add a row over the hours or change the hours drawn.
+    // Once waiting, until every calendar has answered for the days it waits on, on whichever of them
+    // is drawn: one that answers late can add a row over the hours or change the hours drawn. A
+    // request that replaces the one out, as a refresh, a reconnect or a new configuration makes,
+    // serves the same days, so the wait carries over to it.
+    const waits = this._waits;
     if (
-      this._waits === this._host.loadAttempt() &&
+      waits !== null &&
+      Paging.rangeContains(waits, day) &&
       (this._pages.pageLoads || this._host.pagePartial())
     ) {
       return true;
@@ -321,8 +323,8 @@ export class OpenedDayController {
     return !held || !Paging.rangeContains(held, day);
   }
 
-  /** The request the last draw held loading words for (`dayLoads`), by its generation, or null. */
-  private _waits: number | null = null;
+  /** The days the last draw held loading words for (`dayLoads`), or null. */
+  private _waits: Paging.PageRange | null = null;
 
   /** How far the rows over the hours reached, as the day was last drawn (`_growToLeast`). */
   private _overHours = 0;
@@ -1183,7 +1185,13 @@ export class OpenedDayController {
     if (this._waits !== null && !loads && this.dayIsOpen && hours instanceof HTMLElement) {
       arrive(hours);
     }
-    this._waits = loads ? this._host.loadAttempt() : null;
+    const day = this.dayDrawn;
+    const waits = this._waits;
+    this._waits = !loads
+      ? null
+      : waits !== null && day !== null && Paging.rangeContains(waits, day)
+        ? waits
+        : this._pages.loadWindow();
     this._settleFocus();
     this._step.stepDrawn();
   }

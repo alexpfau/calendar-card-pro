@@ -2827,7 +2827,6 @@ class CalendarCardPro extends LitElement {
       fillsPanel: () => this.layout === 'panel' && fillsPanel(this.config, this.effectiveView),
       hasMonthsHeight: () => this._ownHeight.isMonths,
       pagePartial: () => this._pagePartial,
-      loadAttempt: () => this._eventRequestGeneration,
       pageFailed: () => this._failedAttempt === this._eventRequestGeneration,
       adoptPage: (day, asked?: boolean) => {
         const adopted = this._pages.adoptPage(day, asked);
