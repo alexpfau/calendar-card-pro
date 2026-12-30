@@ -3,7 +3,7 @@
  * over lanes they would read as the first lane's, and without lanes, under the week row, they took a
  * row of their own for two small badges. Both the date's own header, where the card turns no days,
  * and the week row's undated place, where it does, leave them out, with lanes and without; Several
- * Days keeps them, and so does an event's own weather.
+ * Days keeps them, and so do a day opened over Day and an event's own weather.
  *
  * The forecasts arrive through the fake `weather/subscribe_forecast` stream, so a badge left out
  * here is one the card had the data for.
@@ -113,6 +113,28 @@ describe("the date of Grid's Day", () => {
     // Turning, the date stands under the week row; not, in its own header.
     expect(card.shadowRoot!.querySelectorAll('.week-row').length).toBe(turns ? 1 : 0);
     expect([laned.weather, laned.week]).toEqual([0, 0]);
+  });
+
+  it.each([
+    ['without lanes', false],
+    ['over lanes', true],
+  ])("keeps them on a day opened over Day, %s, which is the opened day's", async (_name, lanes) => {
+    const { card } = await mount(
+      { ...day(lanes, false), day_tap_action: { action: 'open-day' } },
+      900,
+    );
+    const opener = card as unknown as {
+      _day: { openDay(day: Date): void; dayIsOpen: boolean };
+      updateComplete: Promise<unknown>;
+    };
+    opener._day.openDay(new Date(2026, 5, 18));
+    await opener.updateComplete;
+    await flush();
+    await opener.updateComplete;
+
+    expect(opener._day.dayIsOpen).toBe(true);
+    const opened = badges(card);
+    expect([opened.weather > 0, opened.week]).toEqual([true, 1]);
   });
 
   it('keeps them in Several Days over lanes that shows one day, which is not Day', async () => {
