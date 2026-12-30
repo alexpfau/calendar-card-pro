@@ -623,6 +623,11 @@ export class GridRun {
     return true;
   }
 
+  /** A press holds an event: the finger on the days is its own, which turns no page as it lifts. */
+  pressed(): void {
+    this._track.pressed();
+  }
+
   /**
    * Moves the days on by one, as an event held at their side edge has them (`GridEditsController`), with
    * the glide a page turn has.

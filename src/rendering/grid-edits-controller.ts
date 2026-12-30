@@ -197,6 +197,8 @@ export interface GridEditsHost {
    * @returns Whether they move
    */
   stepDays(direction: -1 | 1): boolean;
+  /** Takes the finger on those days for the press, so that lifting it leaves them where they are. */
+  holdDays(): void;
   cardRightToLeft(): boolean;
   isBeingEdited(): boolean;
   isExpanded(): boolean;
@@ -790,6 +792,7 @@ export class GridEditsController {
 
   /** Hears what may end the drawing press, and what scrolls the days under a pointer that rests. */
   private _hearWhileDrawing(): void {
+    this._host.holdDays();
     window.addEventListener('keydown', this._draftKeyDown, true);
     window.addEventListener('pointerdown', this._draftSecondContact, true);
     // Each by itself: a scroll inside a shadow root is heard nowhere above it.

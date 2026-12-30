@@ -466,6 +466,42 @@ describe('a press', () => {
     touch(card.area(), 'touchend');
   });
 
+  it.each([
+    ['back inward', 0],
+    ['back inward and down to a later hour', 2],
+  ])(
+    'leaves them where its steps took them, as the finger holding the event lifts %s',
+    async (_, hours) => {
+      const card = await slid();
+      const area = card.area();
+      const y = 130 + 9 * 60 - card.top();
+      const finger = (type: string, x: number, at: number) => {
+        const each = { identifier: 1, target: area, clientX: x, clientY: at };
+        const touches = type === 'touchend' ? [] : [each];
+        area.dispatchEvent(
+          Object.assign(new Event(type, { bubbles: true }), { changedTouches: [each], touches }),
+        );
+      };
+      const press = await card.press(card.block(name(0))!, [column(0), y], false);
+      finger('touchstart', column(0), y);
+      await press.hold(Constants.TIMING.HOLD_THRESHOLD + 1);
+      for (const x of [column(1), column(2), 340]) {
+        finger('touchmove', x, y);
+        await press.move(x, y);
+      }
+      await press.hold(1600);
+      expect(seen(card)).toEqual(days(2));
+      const to = y + hours * 60;
+      finger('touchmove', column(1), to);
+      await press.move(column(1), to);
+      const written = await press.release();
+      finger('touchend', column(1), to);
+      await card.settle(DONE);
+      expect(written.start.toDateString()).toBe(on(3).toDateString());
+      expect(seen(card)).toEqual(days(2));
+    },
+  );
+
   it('still ends where the hours move under it after it moved the days on', async () => {
     const card = await slid();
     const y = 130 + 9 * 60 - card.top();

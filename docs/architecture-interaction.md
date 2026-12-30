@@ -106,7 +106,8 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
 - **Held at the side, a drag moves the days on** a day at a time where they slide (`edge-scroll.ts` › `sideOf`,
   `SideStep`; `GridRun.step`): past the last day in view, or over the hour axis back, and off the card beside the days,
   where letting go still writes nothing. A finger's step goes ahead once the next day is drawn, without waiting for a lift
-  the held event never gives. A step changes the page and the days under the press, which would end it
+  the held event never gives, and that finger stays the press's through its lift (`GridTrack.pressed`): lifting it is
+  no swipe, so the days stay on the day its steps reached. A step changes the page and the days under the press, which would end it
   (`draftStillShown`), so a press that stepped takes them as its own (`GridEditsController._rebaseOnStep`): only where its
   days moved sideways by whole columns, and the hours, the card and each day's width stayed where they were.
 - **The block** is drawn by the grid's own renderers from the event run through `processEvents`
