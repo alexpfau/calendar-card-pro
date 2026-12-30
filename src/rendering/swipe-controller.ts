@@ -198,6 +198,8 @@ export interface SwipeHost {
   gridCame(): -1 | 0 | 1;
   /** The name of a month in the year drawn. */
   yearNameOf(first: Date): HTMLElement | undefined;
+  /** Has the rows over Grid's hours stay at its top now, if they do (`ScrollController.pinNow`). */
+  pinHead(): void;
   /** Turns to the next page or the one before; whether it turned. */
   turnPage(direction: -1 | 1): boolean;
   /** The week over a single day, which turns with it. */
@@ -238,6 +240,7 @@ export class SwipeController {
   private readonly _gap = new GapMotion({
     renderRoot: () => this._host.renderRoot(),
     yearNameOf: (first) => this._host.yearNameOf(first),
+    pinHead: () => this._host.pinHead(),
   });
 
   /** What the next draw waits for, a frame at most: a month on its way apart. */
@@ -264,6 +267,35 @@ export class SwipeController {
     return true;
   }
 
+  /**
+   * Has several days of Grid give way to one, or come back, with the next draw, as a mode picked does.
+   *
+   * @param into - Whether one day comes
+   * @returns Whether it began
+   */
+  startColumns(into: boolean): boolean {
+    this._columnsGo = this.startGap(into, { kind: 'columns' });
+    return this._columnsGo;
+  }
+
+  /**
+   * After every draw, once the days stand and are scrolled where they will be: has several days and one
+   * change places, or ends a gap whose place has moved since.
+   */
+  syncGap(): void {
+    if (!this._columnsGo) {
+      this._gap.check();
+      return;
+    }
+    this._columnsGo = false;
+    this._gap.goOn();
+  }
+
+  /** Ends a gap whose place has moved, as the card may have another width. */
+  checkGap(): void {
+    this._gap.check();
+  }
+
   endGap(): void {
     this._gap.end();
   }
@@ -272,6 +304,9 @@ export class SwipeController {
   forgetGap(): void {
     this._gap.forget();
   }
+
+  /** Whether the next draw is the one a change between several days and one waits for. */
+  private _columnsGo = false;
 
   /** The step into what was opened or out of it while it plays (`playStep`). */
   private _step: Motion | null = null;
@@ -721,12 +756,14 @@ export class SwipeController {
    */
   queueBodyArrival(side?: SwitchSide, whole = false): void {
     this.swipeArrival = null;
+    this._columnsGo = false;
     const { stood } = this.bodyArrival ?? { stood: this.stands };
     this.bodyArrival = { side, stood, whole };
   }
 
   /** Plays before the paint of the new layout, without replaying on its later data updates. */
   syncBodyArrival(): boolean {
+    if (this._columnsGo) return true;
     const arrival = this.bodyArrival;
     if (!arrival) return false;
     this.bodyArrival = undefined;

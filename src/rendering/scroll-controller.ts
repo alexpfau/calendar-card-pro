@@ -329,6 +329,15 @@ export class ScrollController {
   }
 
   /**
+   * Reads now what of Grid's rows stays at the top, rather than as the observer tells, for what measures
+   * where they stand in the draw: rows drawn on from one day may stay there over several, or no more.
+   */
+  pinNow(): void {
+    const parts = this._headPinWatched;
+    if (parts?.kind === 'grid') this._writeHeadPin(parts);
+  }
+
+  /**
    * Says how much of the events area is left beside the hour axis while a day's lanes scroll, and
    * where it starts, which keeps the day's date and its all-day events in view over them
    * (`.lanes-across` in the stylesheet). Neither moves as the area scrolls.

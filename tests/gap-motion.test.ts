@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import { TIMING } from '../src/config/constants';
+import { FilterController } from '../src/rendering/filter-controller';
 import { getCacheDuration } from '../src/utils/events';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year';
@@ -22,6 +23,7 @@ interface Played {
   readonly on: HTMLElement;
   readonly from: Keyframe;
   readonly to: Keyframe;
+  readonly motion: { readonly playState: string };
 }
 
 let played: Played[] = [];
@@ -31,6 +33,10 @@ let ground = '';
 let scale = 1;
 /** How much farther down than it was the year stands. */
 let shift = 0;
+/** How far over their place the dates over several days are, scrolled along with the hours. */
+let above = 0;
+/** A date that stands 40 px lower than the others by now. */
+let moved: Element | null = null;
 
 /** March's weeks, 100 px each under 20 px of names, in an events area that starts at 100. */
 const AREA = 100;
@@ -46,6 +52,13 @@ const topOf = (element: Element): number | undefined => {
   }
   if (element.matches('.year-dates, .year-track, .columns-track, .columns-down, .columns-month'))
     return AREA;
+  // The heads over several days stand 6 px under the numbers of the week over one.
+  if (element.closest('.grid-day-header')) {
+    const stays = element.closest('.grid-head')?.hasAttribute('data-pinned');
+    return AREA + NAMES + 2 - (stays ? 0 : above);
+  }
+  if (element.matches('.legend-chips')) return 50;
+  if (element.matches('.grid-axis, .grid-head, .grid-allday-row')) return AREA;
   const week = element.closest('.month-week');
   if (week) {
     const weeks = [...week.parentElement!.querySelectorAll('.month-week')];
@@ -58,8 +71,17 @@ const topOf = (element: Element): number | undefined => {
 const isMarch = (month: Element) =>
   month.querySelector('.year-month-name')?.getAttribute('aria-label')?.startsWith('March 2026') ??
   false;
-/** Columns of months are 200 px wide, a day of a month 100 and one of the week over a day 50. */
+/** Columns of months are 200 px wide, a day of a month 100, one of Grid 120 beside 50 of hours and one of the week over a day 50. */
 const leftOf = (element: Element): number => {
+  const head = element.closest('.grid-day-header');
+  if (head) {
+    const at = [...head.parentElement!.querySelectorAll('.grid-day-header')].indexOf(head);
+    return 50 + 120 * at - head.closest('.content-container')!.scrollLeft;
+  }
+  // The filters stand beside a heading that is longer over one day.
+  if (element.matches('.legend-chips')) {
+    return (element.getRootNode() as ShadowRoot).querySelector('.week-row') ? 330 : 300;
+  }
   const days = element.closest('.month-week, .week-row');
   if (days && element.matches('.day')) {
     const at = [...days.querySelectorAll('.month-date .day, .week-day > .day')].indexOf(element);
@@ -69,6 +91,11 @@ const leftOf = (element: Element): number => {
   if (!month) return 0;
   const all = [...month.parentElement!.querySelectorAll('.columns-month')];
   return 200 * (all.indexOf(month) - all.findIndex(isMarch));
+};
+const widthOf = (element: Element): number => {
+  if (element.closest('.columns-month')) return 200;
+  if (element.matches('.grid-axis')) return 50;
+  return element.matches('.day') ? 30 : 900;
 };
 const heightOf = (element: Element): number => {
   if (element.localName === 'ha-card') return 800;
@@ -93,9 +120,17 @@ beforeEach(() => {
   ground = 'rgb(255, 255, 255)';
   scale = 1;
   shift = 0;
+  above = 0;
+  moved = null;
   const styles = window.getComputedStyle.bind(window);
   vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
     const own = styles(element);
+    if (element.matches('.day')) {
+      const fontSize = element.closest('.grid-day-header') ? '32px' : '16px';
+      return new Proxy(own, {
+        get: (all, key) => (key === 'fontSize' ? fontSize : Reflect.get(all, key)),
+      });
+    }
     if (element.localName !== 'ha-card') return own;
     return new Proxy(own, {
       get: (all, key) =>
@@ -112,13 +147,12 @@ beforeEach(() => {
       ? new DOMRect()
       : new DOMRect(
           leftOf(this),
-          top,
-          (this.closest('.columns-month') ? 200 : 900) * scale,
+          top + (this === moved ? 40 : 0),
+          widthOf(this) * scale,
           heightOf(this) * scale,
         );
   });
   const animate = function (this: HTMLElement, [from, to]: Keyframe[]) {
-    played.push({ on: this, from, to });
     let end = () => {};
     const motion = {
       playState: 'running',
@@ -127,6 +161,7 @@ beforeEach(() => {
       cancel: () => void (motion.playState = 'idle'),
     };
     setTimeout(() => end(), TIMING.GAP);
+    played.push({ on: this, from, to, motion });
     return motion;
   };
   Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate });
@@ -416,6 +451,227 @@ describe('a day opened out of a month', () => {
     expect(card.root.querySelectorAll('.month-week')).toHaveLength(weeks);
     // The week of the day twice, for its dates.
     expect(layer.shadowRoot!.querySelectorAll('.month-week:not(:empty)')).toHaveLength(weeks + 1);
+  });
+});
+
+describe('one day out of several, and back', () => {
+  const several = (rest: object = {}) =>
+    cardWithDays({
+      config_version: 8,
+      days_to_show: undefined,
+      view: 'time_grid',
+      time_grid: { mode: 'several_days', days_to_show: 7 },
+      toolbar: { show: true, navigation: true, legend: 'chips' },
+      ...rest,
+    });
+  const pick = (card: Card, mode: string) =>
+    card.root.querySelector<HTMLElement>(`.layout-menu-row[data-mode="${mode}"]`)!.click();
+  /** The dates that go by themselves, how far, and how large they are drawn at the other end. */
+  const travels = (end: 'from' | 'to') =>
+    played.flatMap((each) => {
+      const by = /^translate\((\S+)px, (\S+)px\) scale\((\S+)\)$/.exec(String(each[end].transform));
+      return by ? [[Number(each.on.textContent), Number(by[1]), Number(by[2]), Number(by[3])]] : [];
+    });
+  const WEEK_DAYS = [16, 17, 18, 19, 20, 21, 22];
+
+  it.each([
+    ['the mode picked in the menu', (card: Card) => pick(card, 'day')],
+    ['a day pressed', (card: Card) => card.element._day.openDay(new Date(2026, 2, 18), true)],
+  ])('has the dates go to the week over the day by %s', async (_, go) => {
+    const card = await several();
+    played = [];
+    go(card);
+    expect(copies(card)).not.toBeNull();
+    await card.settle();
+    // From 120 px apart, beside the hours, to 50, 6 px up, at half the size.
+    expect(travels('to')).toEqual(WEEK_DAYS.map((day, at) => [day, -50 - 70 * at, 0, 0.5]));
+    expect(played.map(({ to }) => to.transform)).toContain('translateY(-6px)');
+    await over();
+    expect(copies(card)).toBeNull();
+  });
+
+  it.each([
+    [
+      'the mode picked in the menu',
+      (card: Card) => pick(card, 'day'),
+      (card: Card) => pick(card, 'days'),
+    ],
+    [
+      'the way back',
+      (card: Card) => card.element._day.openDay(new Date(2026, 2, 18), true),
+      (card: Card) => card.element._day.leaveDay(true),
+    ],
+  ])('has them go back over the days by %s, and their months after them', async (_, go, back) => {
+    const card = await several();
+    go(card);
+    await card.settle();
+    await over();
+    played = [];
+    back(card);
+    await card.settle();
+    expect(travels('from')).toEqual(WEEK_DAYS.map((day, at) => [day, -50 - 70 * at, -6, 0.5]));
+    const months = [...card.root.querySelectorAll('.grid-day-header .month')];
+    expect(months).toHaveLength(7);
+    for (const month of months) {
+      expect(played.find(({ on }) => on === month)).toMatchObject({
+        from: { opacity: 0 },
+        to: { opacity: 1 },
+      });
+    }
+    await over();
+    expect(copies(card)).toBeNull();
+  });
+
+  it('has the filters go to their place beside the other heading', async () => {
+    // Every box here is as wide as the card, so they would fold and unfold without an end.
+    vi.spyOn(FilterController.prototype, 'syncLegendFit').mockImplementation(() => {});
+    const card = await several({
+      entities: ['calendar.anna', 'calendar.ben'],
+      toolbar: { show: true, legend: 'chips' },
+    });
+    expect(card.root.querySelector('.legend-chips')).not.toBeNull();
+    const chips = () => played.filter(({ on }) => on.matches('.legend-chips'));
+    played = [];
+    pick(card, 'day');
+    await card.settle();
+    expect(chips().map(({ from }) => from.transform)).toEqual(['translate(-30px, 0px)']);
+  });
+
+  it('has the dates of another week fade where they stand', async () => {
+    const card = await several();
+    card.element._pages.goToPage(new Date(2026, 2, 20));
+    await card.settle();
+    played = [];
+    // Friday to Thursday, and the week of Monday, March 23 over the day.
+    card.element._day.openDay(new Date(2026, 2, 23), true);
+    await card.settle();
+    expect(travels('to').map(([day]) => day)).toEqual([23, 24, 25, 26]);
+    const gone = played.filter(
+      ({ on, from, to }) => on.matches('.day') && from.opacity === 1 && to.opacity === 0,
+    );
+    expect(gone.map(({ on }) => Number(on.textContent))).toEqual([20, 21, 22]);
+  });
+
+  it('has their months come no stronger than they stay', async () => {
+    const styles = vi.mocked(window.getComputedStyle).getMockImplementation()!;
+    vi.mocked(window.getComputedStyle).mockImplementation((element) => {
+      const own = styles(element);
+      if (!element.matches('.month')) return own;
+      const isOver = element.closest('.grid-day-header')?.querySelector('.day')?.textContent;
+      const opacity = isOver?.trim() === '16' ? '0.3' : '1';
+      return new Proxy(own, {
+        get: (all, key) => (key === 'opacity' ? opacity : Reflect.get(all, key)),
+      });
+    });
+    const card = await several();
+    pick(card, 'day');
+    await card.settle();
+    await over();
+    played = [];
+    pick(card, 'days');
+    await card.settle();
+    const comes = [...card.root.querySelectorAll('.grid-day-header .month')].map(
+      (month) => played.find(({ on }) => on === month)?.to.opacity,
+    );
+    expect(comes).toEqual([0.3, 1, 1, 1, 1, 1, 1]);
+  });
+
+  it('has them go where they stand once the days are scrolled back to their place', async () => {
+    const card = await several();
+    pick(card, 'day');
+    await card.settle();
+    await over();
+    const give = vi.spyOn(card.element._reading, 'give').mockImplementation(() => {
+      const area = card.root.querySelector('.content-container')!;
+      if (card.root.querySelector('.grid-day-header')) area.scrollLeft = 240;
+    });
+    played = [];
+    pick(card, 'days');
+    await card.settle();
+    expect(give).toHaveBeenCalled();
+    // Two days are off the card by now, and Wednesday, the third of the week, comes to its start.
+    expect(travels('from')).toEqual(
+      [18, 19, 20, 21, 22].map((day, at) => [day, 50 - 70 * at, -6, 0.5]),
+    );
+  });
+
+  it('has them go to the top of the days, where the dates stay from this draw on', async () => {
+    const card = await several();
+    pick(card, 'day');
+    await card.settle();
+    await over();
+    // The hours are scrolled by 300, and nothing stays over them until the rows are measured.
+    above = 300;
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(1000);
+    card.root.querySelector('.grid-head')?.removeAttribute('data-pinned');
+    played = [];
+    pick(card, 'days');
+    await card.settle();
+    expect(travels('from').map(([day, , down]) => [day, down])).toEqual(
+      WEEK_DAYS.map((day) => [day, -6]),
+    );
+  });
+
+  it('leaves a date under the hour axis where it is', async () => {
+    const card = await several();
+    // Tuesday stands 20 px from the card's edge by now, and the hours end at 50.
+    card.root.querySelector('.content-container')!.scrollLeft = 150;
+    played = [];
+    card.element._day.openDay(new Date(2026, 2, 18), true);
+    await card.settle();
+    expect(travels('to').map(([day]) => day)).toEqual([18, 19, 20, 21, 22]);
+  });
+
+  it.each([
+    ['another draw', 'day', (card: Card) => card.element.requestUpdate()],
+    ['another width', 'day', (card: Card) => card.resized(card.element)],
+    ['a later scroll', 'days', (card: Card) => card.element._reading.settleLate()],
+  ])('ends where one of its places has moved by %s', async (_, mode, again) => {
+    const card = await several();
+    if (mode === 'days') {
+      pick(card, 'day');
+      await card.settle();
+      await over();
+    }
+    played = [];
+    pick(card, mode);
+    await card.settle();
+    const tell = async () => {
+      again(card);
+      await Promise.resolve();
+      await card.element.updateComplete;
+    };
+    await tell();
+    expect(copies(card)).not.toBeNull();
+    // The second of them alone.
+    moved = card.root.querySelectorAll('.grid-day-header .day, .week-day > .day')[1];
+    await tell();
+    expect(copies(card)).toBeNull();
+    // And what it kept out of sight or let come in is there again.
+    const own = played.filter(({ on }) => on.getRootNode() === card.root);
+    expect(own.length).toBeGreaterThan(0);
+    expect(own.filter(({ motion }) => motion.playState !== 'idle')).toEqual([]);
+  });
+
+  it('leaves the change to the fade for less motion, and between days without dates over them', async () => {
+    calm = true;
+    const card = await several();
+    pick(card, 'day');
+    expect([copies(card), card.element._swipe.gapHeld]).toEqual([null, null]);
+    calm = false;
+    const day = await several({ time_grid: { mode: 'day' } });
+    day.element._day.openDay(new Date(2026, 2, 18), true);
+    expect(copies(day)).toBeNull();
+  });
+
+  it('does not write the place of days that slide into a Grid drawn anew', async () => {
+    const card = await several();
+    const area = () => card.root.querySelector('.content-container')!;
+    vi.spyOn(card.element._gridRun, 'slides', 'get').mockReturnValue(true);
+    area().scrollLeft = 5000;
+    card.element._day.openDay(new Date(2026, 2, 18), true);
+    expect(card.element._day._behind.left).toBe(0);
   });
 });
 
