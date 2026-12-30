@@ -304,6 +304,26 @@ export function weekPageStart(
 }
 
 /**
+ * Whether a page of days that slide, starting on a day of its week's window, runs on past the window's end:
+ * as the last page of a working week does once the card draws more days than it did.
+ *
+ * @param date - The page's first day
+ * @param window - Where the window shows the first week
+ * @param columns - The days the grid draws side by side
+ * @param firstDayOfWeek - The weekday a week starts on (0 = Sunday)
+ * @returns True where it starts in the window and ends after it
+ */
+export function weekPageOverruns(
+  date: Date,
+  window: PageRange,
+  columns: number,
+  firstDayOfWeek: number,
+): boolean {
+  const { offset } = weekPlace(date, window, firstDayOfWeek);
+  return offset >= 0 && offset < window.days && offset + weekSpan(window, columns) > window.days;
+}
+
+/**
  * How many days a page of the weekly windows covers: the days drawn, or fewer on the page the
  * window's end cuts short, so a day past the window never appears. A page that does not start
  * inside a window, which a change of first weekday can leave behind, covers the days drawn.

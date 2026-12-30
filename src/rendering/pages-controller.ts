@@ -1310,8 +1310,18 @@ export class PagesController {
     const stays = page !== null && this.turnsByWeek && slides;
     const day = stays ? page : (this.carriedDay ?? page);
     if (day === null) return;
-    if (stays) this.goToPage(Paging.pageStart(day));
-    else this.openOnDate(Paging.pageStart(day));
+    const start = Paging.pageStart(day);
+    // A working week's last page, once more days fit, would show the weekend: it ends with the week again.
+    // Days that already ran on past it, at rest where a finger left them, stay where they are.
+    const window = this.weekWindow();
+    const first = this._host.cardFirstWeekday();
+    const before = this._host.slidDays()?.days ?? this._weekColumns;
+    const overruns =
+      stays &&
+      Paging.weekPageOverruns(start, window, this._weekColumns, first) &&
+      !Paging.weekPageOverruns(start, window, before, first);
+    if (stays) this.goToPage(overruns ? this._weekPageFor(start) : start);
+    else this.openOnDate(start);
   }
 
   keepHeadingDay(day: Date): void {

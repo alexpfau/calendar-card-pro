@@ -104,9 +104,11 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   kept as a hand's (`GridRoom.handled`). The pointer counts only on the hours in view (`GridEditsController._onHours`): over the
   dates it stands for the first of them, so nothing lands on an hour out of sight.
 - **Held at the side, a drag moves the days on** a day at a time where they slide (`edge-scroll.ts` › `sideOf`,
-  `SideStep`; `GridRun.step`): past the last day in view, or over the hour axis back. A step changes the page and the days
-  under the press, which would end it (`draftStillShown`), so a press that stepped takes them as its own
-  (`GridEditsController._rebaseOnStep`), as long as nothing else about the grid moved.
+  `SideStep`; `GridRun.step`): past the last day in view, or over the hour axis back, and off the card beside the days,
+  where letting go still writes nothing. A finger's step goes ahead once the next day is drawn, without waiting for a lift
+  the held event never gives. A step changes the page and the days under the press, which would end it
+  (`draftStillShown`), so a press that stepped takes them as its own (`GridEditsController._rebaseOnStep`): only where its
+  days moved sideways by whole columns, and the hours, the card and each day's width stayed where they were.
 - **The block** is drawn by the grid's own renderers from the event run through `processEvents`
   and `groupEventsByDay` (`GridEditsController._newEventByDay`), so it looks like the real event, inside an element the
   structure observer skips (`NEW_EVENT_HOST_CLASS`). After a save it stays until the save's own

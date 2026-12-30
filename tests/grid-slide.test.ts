@@ -22,7 +22,8 @@ import {
   slidCards,
   touch,
 } from './helpers/slid-card';
-import { column, wholeDayCard } from './helpers/whole-day-card';
+import { HEAD, column, wholeDayCard } from './helpers/whole-day-card';
+import * as Constants from '../src/config/constants';
 import { byColumn } from '../src/todos/grid';
 import { getLocalDateKey as localKey } from '../src/utils/dates';
 import { setZoneImporter } from '../src/utils/zone-loader';
@@ -428,6 +429,57 @@ describe('a press', () => {
     expect(seen(card)).toEqual(days(2));
     expect(press.shown()?.start.toDateString()).toBe(on(3).toDateString());
     expect((await press.release()).start.toDateString()).toBe(on(3).toDateString());
+  });
+
+  it('moves them on held past the card beside the days, where letting go writes nothing', async () => {
+    const card = await slid();
+    const y = 130 + 9 * 60 - card.top();
+    const press = await card.press(card.block(name(0))!, [column(0), y]);
+    await press.move(column(2), y);
+    // Thirty pixels past the card's side, beyond where a drop would still land.
+    await press.move(390, y);
+    await press.hold(900);
+    expect(seen(card)).toEqual(days(1));
+    await press.release();
+    expect(card.came).toEqual([]);
+  });
+
+  it('moves them on under the finger holding the event, once the next day is drawn', async () => {
+    const card = await slid();
+    const y = 130 + 9 * 60 - card.top();
+    // A finger: its pointerdown comes first, then its touch, which the days hear as held.
+    const press = await card.press(card.block(name(0))!, [column(0), y], false);
+    touch(card.area(), 'touchstart');
+    await press.hold(Constants.TIMING.HOLD_THRESHOLD + 1);
+    expect(card.card._gridRun._track.held).toBe(true);
+    await press.move(column(2), y);
+    await press.move(340, y);
+    // The day it steps to is not drawn as it asks, so it waits for a draw rather than a lift.
+    vi.spyOn(
+      card.card._gridRun as unknown as { _hasDrawn: () => boolean },
+      '_hasDrawn',
+    ).mockReturnValueOnce(false);
+    await press.hold(900);
+    expect(seen(card)).toEqual(days(1));
+    expect(press.shown()?.start.toDateString()).toBe(on(3).toDateString());
+    expect((await press.release()).start.toDateString()).toBe(on(3).toDateString());
+    touch(card.area(), 'touchend');
+  });
+
+  it('still ends where the hours move under it after it moved the days on', async () => {
+    const card = await slid();
+    const y = 130 + 9 * 60 - card.top();
+    const press = await card.press(card.block(name(0))!, [column(0), y]);
+    await press.move(column(2), y);
+    await press.move(340, y);
+    await press.hold(900);
+    expect(seen(card)).toEqual(days(1));
+    await press.move(column(1), y);
+    const written = card.came.length;
+    // Something over the hours takes 60 px more, as a new all-day event would.
+    await card.over(HEAD + 60);
+    expect(await press.release()).toBe(card.came[written - 1]);
+    expect(card.came).toHaveLength(written);
   });
 
   it('from right to left, moves them on where held at their left edge', async () => {

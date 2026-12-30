@@ -25,6 +25,7 @@ import { DatePicker } from '../src/rendering/date-picker';
 import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/search-panel';
 import { getLocalDateKey } from '../src/utils/dates';
 import * as EventUtils from '../src/utils/events';
+import type { PageRange } from '../src/utils/paging';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -76,7 +77,7 @@ interface CardUnderTest extends HTMLElement {
   readonly visibleEventCount: number;
   readonly effectiveView: Types.EffectiveView;
   _columnCount: number;
-  readonly _gridRun: { readonly may: boolean };
+  readonly _gridRun: { readonly may: boolean; readonly daysInView: PageRange | null };
   _failureCountHint: number;
   _newEventDate(): Date;
   requestUpdate(): void;
@@ -1462,6 +1463,26 @@ describe('a layout that pages through weeks (#1473)', () => {
     expect(range(card)).toBe(`Jul 9${TO}10`);
     await pick(card, '2026-07-11');
     expect(range(card)).toBe(`Jul 9${TO}10`);
+  }, 30_000);
+
+  it('ends that last page with the week again where the days slide and the card grows', async () => {
+    const card = await mount({ view: 'grid', time_grid: { days_to_show: 5 } });
+    await measure(card, GRID_WIDTH[2]);
+    expect(card._gridRun.may).toBe(true);
+    await press(card, 'next');
+    expect(range(card)).toBe(`Jun 18${TO}19`);
+    // happy-dom lays out no strip, so the days in view are said as a browser's slid days say them.
+    const inView = vi
+      .spyOn(card._gridRun, 'daysInView', 'get')
+      .mockReturnValue({ start: new Date(2026, 5, 18), days: 2 });
+    await measure(card, GRID_WIDTH[3]);
+    inView.mockRestore();
+    expect(range(card)).toBe(`Jun 17${TO}19`);
+    // A page that still fits the week stays where it starts.
+    await measure(card, GRID_WIDTH[2]);
+    expect(range(card)).toBe(`Jun 17${TO}18`);
+    await press(card, 'next');
+    expect(range(card)).toBe(`Jun 18${TO}19`);
   }, 30_000);
 
   it('walks the window two days at a time where two are drawn, and leaps the weekend', async () => {

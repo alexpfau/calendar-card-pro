@@ -479,36 +479,55 @@ export class GridEditsController {
     if (!was) return false;
     const now = this._groundNow();
     if (now.days !== was.days || now.boxes.length !== was.boxes.length) return true;
-    const strays = (axis: 'left' | 'top') => {
-      const side = axis === 'left' ? 0 : 1;
-      const [within, around] = [
-        { by: 0, near: 0.1 },
-        { by: 0, near: 0.1 },
-      ];
-      for (const [element, before] of was.scrolls) {
-        const after = now.scrolls.get(element) ?? before;
-        const by = (before[axis] - after[axis]) * before.scale;
-        if (by === 0) continue;
-        const most = after.most[axis];
-        if (most < before.most[axis] && Math.abs(after[axis]) >= most - 1) return true;
-        const part = this._host.renderRoot().contains(element) ? within : around;
-        part.by += by;
-        // The scale is read off a rounded size, and WebKit rounds how far a zoomed page scrolled.
-        if (before.scale !== 1) part.near += 1 + Math.abs(by) / 500;
-      }
-      const card = now.card[side] - was.card[side];
-      return (
-        card < Math.min(0, around.by) - around.near ||
-        card > Math.max(0, around.by) + around.near ||
-        now.boxes.some((box, day) => {
-          const [start, size] = [2 * side, 2 * side + 1].map(
-            (edge) => box[edge] - was.boxes[day][edge],
-          );
-          return Math.abs(start - within.by) > within.near || Math.abs(size) > 0.1;
-        })
-      );
-    };
-    return strays('left') || (now.boxes[0]?.length > 2 && strays('top'));
+    return (
+      this._strays(was, now, 'left') || (now.boxes[0]?.length > 2 && this._strays(was, now, 'top'))
+    );
+  }
+
+  /**
+   * Whether the days moved one way since a press found them, beyond what scrolled them (`_groundMoved`).
+   *
+   * @param was - Where they stood
+   * @param now - Where they stand
+   * @param axis - Which way
+   * @param sameDays - Whether each day is the one the press found at its place; where not, as after a
+   *   step at the side edge (`_rebaseOnStep`), every day is held to the first it found, which all share
+   *   their top and height
+   * @returns True where they moved
+   */
+  private _strays(
+    was: GridGround,
+    now: GridGround,
+    axis: 'left' | 'top',
+    sameDays = true,
+  ): boolean {
+    const side = axis === 'left' ? 0 : 1;
+    const [within, around] = [
+      { by: 0, near: 0.1 },
+      { by: 0, near: 0.1 },
+    ];
+    for (const [element, before] of was.scrolls) {
+      const after = now.scrolls.get(element) ?? before;
+      const by = (before[axis] - after[axis]) * before.scale;
+      if (by === 0) continue;
+      const most = after.most[axis];
+      if (most < before.most[axis] && Math.abs(after[axis]) >= most - 1) return true;
+      const part = this._host.renderRoot().contains(element) ? within : around;
+      part.by += by;
+      // The scale is read off a rounded size, and WebKit rounds how far a zoomed page scrolled.
+      if (before.scale !== 1) part.near += 1 + Math.abs(by) / 500;
+    }
+    const card = now.card[side] - was.card[side];
+    return (
+      card < Math.min(0, around.by) - around.near ||
+      card > Math.max(0, around.by) + around.near ||
+      now.boxes.some((box, day) => {
+        const found = was.boxes[sameDays ? day : 0];
+        if (!found) return true;
+        const [start, size] = [2 * side, 2 * side + 1].map((edge) => box[edge] - found[edge]);
+        return Math.abs(start - within.by) > within.near || Math.abs(size) > 0.1;
+      })
+    );
   }
 
   /** The new event the active press is drawing, if any; see `startDraft`. */
@@ -701,8 +720,17 @@ export class GridEditsController {
     const now = this.draftContext();
     const kept = (context: string) => context.slice(0, context.indexOf(`|${PAGE_PART}|`));
     if (kept(now) !== kept(shown.context)) return false;
+    // A step moves the days across and nothing else: the hours, and the card, stand where they did.
+    const was = this._ground;
+    const ground = this._groundNow();
+    if (was) {
+      if (Math.abs(ground.card[0] - was.card[0]) > 0.1) return false;
+      if (ground.boxes.length === 0 || was.boxes.length === 0) return false;
+      if (ground.boxes[0].length > 2 && this._strays(was, ground, 'top', false)) return false;
+      if (ground.boxes.some((box) => Math.abs(box[1] - was.boxes[0][1]) > 0.1)) return false;
+    }
     shown.context = now;
-    if (this._ground) this._ground = this._groundNow();
+    if (was) this._ground = ground;
     if (this._read) this._read = { at: this._read.at, stands: this._standsNow() };
     return true;
   }
@@ -715,8 +743,14 @@ export class GridEditsController {
     () => {
       const area = this.daysArea();
       const at = this._read?.at;
-      if (!area || !at || !this.drawingPress || !this._dragged || this.isOff) return 0;
+      if (!area || !at || !this.drawingPress || !this._dragged) return 0;
       if (this._host.slidDays() === null) return 0;
+      // Off the card beside the days still moves them on, though letting go there changes nothing.
+      if (this.isOff) {
+        const box = area.getBoundingClientRect();
+        const beside = at.clientX < box.left || at.clientX > box.right;
+        if (!beside || at.clientY < box.top || at.clientY > box.bottom) return 0;
+      }
       return sideOf(at.clientX, area, this._host.cardRightToLeft());
     },
     (way) => {

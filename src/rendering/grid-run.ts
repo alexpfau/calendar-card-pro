@@ -167,6 +167,9 @@ export class GridRun {
   /** Whether a hand moved the days last. */
   private _isByHand = false;
 
+  /** Whether the day that is due is a step a drag held at the days' side asked for (`step`). */
+  private _isDragStep = false;
+
   /** Whether the update under way draws Grid's days at all. */
   private _isAsked = false;
   /** Whether it draws other days in the elements of those before. */
@@ -630,6 +633,7 @@ export class GridRun {
   step(direction: -1 | 1): boolean {
     if (!this._strip || this._host.pageRequested() !== this._host.pageShown()) return false;
     this._goTo(this._goal + direction);
+    this._isDragStep = this._due !== null;
     return true;
   }
 
@@ -666,6 +670,7 @@ export class GridRun {
    */
   private _goTo(day: number, slide?: Slide): void {
     this._isByHand = slide !== undefined;
+    this._isDragStep = false;
     if (!this._isByHand) this._track.navigates();
     this._onward = day < this._track.at ? -1 : 1;
     this._waits?.();
@@ -692,13 +697,15 @@ export class GridRun {
     this._waits = afterPaint(() => {
       this._waits = null;
       if (this._due !== day) return;
-      // Under a finger they go nowhere: they set off once it lifts, over days drawn by then.
-      if (this._track.held) return;
+      // Under a finger they go nowhere: they set off once it lifts, over days drawn by then. A step a drag
+      // asked for is that finger's own, so it goes as soon as they are drawn.
+      if (this._track.held && !this._isDragStep) return;
       if (!this._hasDrawn(this._wayTo(day))) {
         this._host.requestUpdate();
         return;
       }
       this._due = null;
+      this._isDragStep = false;
       if (this._strip) this._track.goTo(day, slide?.ms, slide?.speed);
     });
   }
