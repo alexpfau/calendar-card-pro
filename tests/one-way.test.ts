@@ -15,6 +15,8 @@ const held = () => [box.style.overflowX, box.style.overflowY];
 
 beforeEach(() => {
   vi.useFakeTimers();
+  // happy-dom says it can do anything, an iPhone's own too.
+  vi.stubGlobal('CSS', { supports: () => false });
   box = document.createElement('div');
   box.scrollLeft = box.scrollTop = 500;
   oneWay = new OneWay(box);
