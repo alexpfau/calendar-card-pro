@@ -31,6 +31,9 @@ import { fromFirstFrame, staysStill } from '../utils/switch-motion';
 /** Fast at once, slow to arrive. */
 const EASING = 'cubic-bezier(0.25, 0.1, 0.1, 1)';
 
+/** How a date travels: from rest, since it sets out once what it goes to is drawn (backlog item 1058). */
+const TRAVELS = 'ease-in-out';
+
 /** How much farther than out of sight the weeks before a day's go, in pixels: its dates come close behind. */
 const AHEAD = 32;
 
@@ -98,6 +101,8 @@ export interface GapHost {
   yearNameOf(first: Date): HTMLElement | undefined;
   /** Has the dates over Grid's days stay at its top now, if they do (`ScrollController.pinNow`). */
   pinHead(): void;
+  /** Whether the week over the day stays drawn: one a low card gives up goes before a frame paints. */
+  weekShown(): boolean;
 }
 
 /** What opens or closes: a day's week in a month, a month in the year, or a day out of several beside it. */
@@ -369,10 +374,9 @@ export class GapMotion {
   private _root: ShadowRoot | null = null;
   private _motions: Animation[] = [];
 
-  /** What it opens or closes around, which way, and when it began. */
+  /** What it opens or closes around, and which way. */
   private _at: GapAt | null = null;
   private _into = false;
-  private _began = 0;
 
   /** Keep the view itself, or the parts of it that copies stand for, out of sight. */
   private _veils: Animation[] = [];
@@ -467,7 +471,6 @@ export class GapMotion {
     // Only now: WebKit measures without sheets given to a root that is not on the page yet.
     this._root!.adoptedStyleSheets = [...sheets];
     this._finish();
-    this._began = performance.now();
     this._lost = setTimeout(() => this.end(), TIMING.GAP_LOST);
     this._handOver();
     return true;
@@ -748,7 +751,7 @@ export class GapMotion {
     for (const [day, { what, at }] of this._stand) {
       const from = stood.get(day)!;
       from.what.style.visibility = 'hidden';
-      this._go(what, wayTo(from.at, at), 'none', TIMING.GAP);
+      this._go(what, wayTo(from.at, at), 'none', TIMING.GAP, TRAVELS);
       // Its month stands where others pass on their way, and comes behind them.
       const month = heads.get(day)!.parentElement?.querySelector<HTMLElement>('.month');
       const shows = month ? Number(getComputedStyle(month).opacity || 1) : 1;
@@ -758,10 +761,13 @@ export class GapMotion {
 
   /** Has each of the week's dates go to its place in the week over the day, or all go where none is drawn. */
   private _land(): void {
-    const row = this._find('.week-row');
+    const row = this._host.weekShown() ? this._find('.week-row') : null;
     const dates = this._dates?.firstElementChild as HTMLElement | undefined;
-    const left = Math.max(1, TIMING.GAP - (performance.now() - this._began));
-    const last = { duration: 0.2 * left, delay: 0.8 * left };
+    // A whole way from wherever each stands, however long the draw took: squeezed into what it left of the
+    // parting, the way was a leap where the draw was slow (backlog item 1058).
+    const left = TIMING.GAP;
+    // Where no week is drawn over the day there is nowhere to go, and nothing to keep them for.
+    const last = { duration: 0.2 * left, delay: row ? 0.8 * left : 0 };
     this._play(dates ?? null, [{ opacity: 1 }, { opacity: 0 }], last);
     // Several days reach into another week than the one over the day, and a low card has none.
     const landing = row ? datesIn(row) : new Map<string, HTMLElement>();
@@ -795,12 +801,18 @@ export class GapMotion {
       this._play(place, [{ opacity: 0 }, { opacity: shows }], { ...last, fill: 'backwards' });
       if (!each) continue;
       const way = wayTo({ ...to, y: to.y - down }, each.at);
-      this._go(each.what, 'none', way, 0.8 * left);
+      this._go(each.what, 'none', way, 0.8 * left, TRAVELS);
     }
   }
 
-  private _go(what: HTMLElement, from: string, to: string, duration: number): void {
-    this._play(what, [{ transform: from }, { transform: to }], { duration, easing: EASING });
+  private _go(
+    what: HTMLElement,
+    from: string,
+    to: string,
+    duration: number,
+    easing: string = EASING,
+  ): void {
+    this._play(what, [{ transform: from }, { transform: to }], { duration, easing });
   }
 
   /** Has the day begin to go while the card works out the month. */
@@ -876,7 +888,14 @@ export class GapMotion {
     }
     for (const [day, { what, at }] of this._stand) {
       const was = stood.get(day);
-      this._go(what, was ? wayTo(was.at, at) : `translateY(${from}px)`, 'none', TIMING.GAP);
+      this._go(
+        what,
+        was ? wayTo(was.at, at) : `translateY(${from}px)`,
+        'none',
+        TIMING.GAP,
+        // One with no place over the day comes with its week, and as it does.
+        was ? TRAVELS : EASING,
+      );
     }
     if (!stood.size) this._fade(this._dates, 0, 1);
     for (const each of this._pale(card, own)) this._fade(each, 0, 1);
