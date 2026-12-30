@@ -399,7 +399,7 @@ function clearInlineTransform(element: HTMLElement): void {
  */
 const GRID_FIT_TOLERANCE_PX = 1;
 
-/** A grid's gutter in pixels, written only where the browser has no subgrids (`_syncBandGap`). */
+/** A grid's gutter in pixels, written only where the browser has no subgrids (`_readBandGap`). */
 const BAND_GAP_PROPERTY = '--calendar-card-grid-gap-px';
 
 /** The widest a lane fade is, in pixels (A26). */
@@ -7538,7 +7538,7 @@ class CalendarCardPro extends LitElement {
     ) {
       this._watchEntryHeaders(parts);
       // A new gutter can leave every size the observer watches as it was.
-      this._syncBandGap(parts);
+      this._writeBandGap(parts, this._readBandGap(parts));
       return;
     }
 
@@ -7547,13 +7547,16 @@ class CalendarCardPro extends LitElement {
     this._headPinObserver = new ResizeObserver(() => {
       const current = this._headPinWatched;
       if (!current) return;
-      this._syncBandGap(current);
+      // Read before anything is written, so neither write lays the card out again for a read.
+      const gap = this._readBandGap(current);
       this._applyHeadPin(current);
+      this._writeBandGap(current, gap);
     });
     for (const target of new Set([parts.head, parts.band, parts.grid, parts.area])) {
       if (target) this._headPinObserver.observe(target);
     }
     this._watchEntryHeaders(parts);
+    this._writeBandGap(parts, this._readBandGap(parts));
   }
 
   /**
@@ -7640,28 +7643,43 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Writes a grid's gutter in pixels as `--calendar-card-grid-gap-px`, only where the browser has
-   * no subgrids. There the all-day band is a grid of its own, laid out with the grid's gutter and
-   * started one gutter before the first day (the `@supports not (grid-template-columns: subgrid)`
-   * block in rendering/styles.ts). A gutter written as a percentage, or a `calc()` holding one,
-   * resolves against the width of the box it is set on, so the band's would differ from the
-   * grid's and its banners would slip off the days; the browser reports such a gap as written,
-   * not resolved, so it is read from the layout instead: between the first two days' headers, or
-   * with one day between the axis and its header. With subgrids nothing is written.
+   * The gutter a grid's all-day band lays its days out with, in pixels, where the browser has no
+   * subgrids. There the band is a grid of its own, laid out with the grid's gutter and started one
+   * gutter before the first day (the `@supports not (grid-template-columns: subgrid)` block in
+   * rendering/styles.ts). A gutter written as a percentage, or a `calc()` holding one, resolves
+   * against the width of the box it is set on, so the band's would differ from the grid's and its
+   * banners would slip off the days. The browser reports such a gap as written, not resolved, so
+   * it is read from the layout instead, between the first two days' headers. A single day needs
+   * no gutter at all: the band's empty first track and its offset cancel whatever it is.
    *
    * @param parts - The rows and the area
+   * @returns The gutter, or `null` where the band takes the grid's as written: with subgrids,
+   *   without a band, or with a gutter that does not depend on a width
    */
-  private _syncBandGap(parts: HeadPinParts): void {
-    if (parts.kind !== 'grid' || Lanes.supportsSubgrid()) return;
+  private _readBandGap(parts: HeadPinParts): string | null {
+    if (parts.kind !== 'grid' || Lanes.supportsSubgrid()) return null;
     const { grid } = parts;
+    if (!grid.querySelector(':scope > .grid-allday-row > .grid-allday-band')) return null;
+    if (!grid.style.getPropertyValue('--calendar-card-grid-gap').includes('%')) return null;
     const headers = grid.querySelectorAll(':scope > .grid-head > .grid-day-header');
-    const first = headers[0];
-    const second = headers[1] ?? grid.querySelector(':scope > .grid-axis');
-    if (!first || !second) return;
-    const a = first.getBoundingClientRect();
-    const b = second.getBoundingClientRect();
-    const gap = Math.max(0, b.left - a.right, a.left - b.right);
-    grid.style.setProperty(BAND_GAP_PROPERTY, `${gap}px`);
+    if (headers.length < 2) return '0px';
+    const a = headers[0].getBoundingClientRect();
+    const b = headers[1].getBoundingClientRect();
+    return `${Math.max(0, b.left - a.right, a.left - b.right)}px`;
+  }
+
+  /**
+   * Writes the band's gutter (`_readBandGap`) as `--calendar-card-grid-gap-px` on the grid, or
+   * takes it away, only where it changed.
+   *
+   * @param parts - The rows and the area
+   * @param gap - The gutter, or `null` for none
+   */
+  private _writeBandGap(parts: HeadPinParts, gap: string | null): void {
+    const { style } = parts.grid;
+    if (style.getPropertyValue(BAND_GAP_PROPERTY) === (gap ?? '')) return;
+    if (gap === null) style.removeProperty(BAND_GAP_PROPERTY);
+    else style.setProperty(BAND_GAP_PROPERTY, gap);
   }
 
   private _stopHeadPinObserver(): void {

@@ -145,34 +145,47 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function mount(days: number): Promise<{ card: Card; grid: HTMLElement }> {
+async function mount(
+  days: number,
+  timeGrid: Record<string, unknown> = { day_spacing: '5%' },
+  events = EVENTS,
+): Promise<{ card: Card; grid: HTMLElement }> {
   const card = document.createElement('calendar-card-pro-dev') as unknown as Card;
-  card.setConfig({ entities: [ANNA], days_to_show: days, view: 'grid' });
+  card.setConfig({ entities: [ANNA], days_to_show: days, view: 'grid', time_grid: timeGrid });
   card.hass = {
     states: {
       [ANNA]: { entity_id: ANNA, state: 'off', attributes: {} },
     } as unknown as Types.Hass['states'],
     locale: { language: 'en', time_format: '24' },
-    callApi: vi.fn(async () => EVENTS),
+    callApi: vi.fn(async () => events),
     callService: vi.fn(),
     callWS: vi.fn(async () => undefined),
     localize: () => '',
   } as unknown as Types.Hass;
   document.body.appendChild(card);
-  await vi.waitFor(() => expect(card.shadowRoot?.querySelector('.grid-banner')).not.toBeNull());
+  await vi.waitFor(() => expect(card.shadowRoot?.querySelector('.grid-event')).not.toBeNull());
   await card.updateComplete;
   return { card, grid: card.shadowRoot!.querySelector<HTMLElement>('.grid-container')! };
 }
 
-/** Lays elements out across these spans, as a browser would report them. */
-function spans(entries: Array<[Element, number, number]>): void {
-  for (const [element, left, right] of entries) {
-    vi.spyOn(element, 'getBoundingClientRect').mockReturnValue({
-      left,
-      right,
-      height: 0,
-    } as DOMRect);
-  }
+/**
+ * Lays the day headers out 288px wide with this gutter between them, as a browser would report
+ * them, left to right or right to left. happy-dom computes no layout.
+ */
+const layout = { gap: 48, rtl: false };
+function layOut(): void {
+  const real = HTMLElement.prototype.getBoundingClientRect;
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    if (!this.classList.contains('grid-day-header')) return real.call(this);
+    const index = Array.from(this.parentElement!.children)
+      .filter((child) => child.classList.contains('grid-day-header'))
+      .indexOf(this);
+    const step = 288 + layout.gap;
+    const left = layout.rtl ? 2000 - 288 - index * step : 96 + index * step;
+    return { left, right: left + 288, top: 0, bottom: 0, width: 288, height: 0 } as DOMRect;
+  });
 }
 
 function fire(grid: HTMLElement): void {
@@ -181,51 +194,83 @@ function fire(grid: HTMLElement): void {
   observer!.fire();
 }
 
-const headers = (grid: HTMLElement) =>
-  Array.from(grid.querySelectorAll(':scope > .grid-head > .grid-day-header'));
+const gapOf = (grid: HTMLElement) => grid.style.getPropertyValue(GAP);
 
 describe('the gutter the band lays its days out with, without subgrids (#1826)', () => {
-  it('is measured between the first two days, either way round', async () => {
-    subgrid.supported = false;
-    const { grid } = await mount(3);
-    const [first, second] = headers(grid);
-    // A 5% gutter on a 960px grid, which the band would resolve against its own narrower width.
-    spans([
-      [first, 96, 384],
-      [second, 432, 720],
-    ]);
-    fire(grid);
-    expect(grid.style.getPropertyValue(GAP)).toBe('48px');
-
-    // Right to left: the second day sits left of the first.
-    spans([
-      [first, 576, 864],
-      [second, 240, 528],
-    ]);
-    fire(grid);
-    expect(grid.style.getPropertyValue(GAP)).toBe('48px');
+  beforeEach(() => {
+    layout.gap = 48;
+    layout.rtl = false;
+    layOut();
   });
 
-  it('is measured from the axis with one day', async () => {
+  it('is a percentage gutter measured between the first two days, either way round', async () => {
     subgrid.supported = false;
-    const { grid } = await mount(1);
-    expect(headers(grid)).toHaveLength(1);
-    spans([
-      [headers(grid)[0], 96, 960],
-      [grid.querySelector(':scope > .grid-axis')!, 0, 48],
-    ]);
+    const { grid } = await mount(3);
+    expect(gapOf(grid)).toBe('48px');
+
+    layout.rtl = true;
+    layout.gap = 40;
     fire(grid);
-    expect(grid.style.getPropertyValue(GAP)).toBe('48px');
+    expect(gapOf(grid)).toBe('40px');
+  });
+
+  it('follows a new gutter on the next update, with no resize to tell it', async () => {
+    subgrid.supported = false;
+    const { card, grid } = await mount(3);
+    expect(gapOf(grid)).toBe('48px');
+
+    // A wider gutter that leaves every size the observer watches as it was.
+    layout.gap = 64;
+    card.setConfig({
+      entities: [ANNA],
+      days_to_show: 3,
+      view: 'grid',
+      time_grid: { day_spacing: '7%' },
+    });
+    await card.updateComplete;
+    const now = card.shadowRoot!.querySelector<HTMLElement>('.grid-container')!;
+    expect(now.style.getPropertyValue('--calendar-card-grid-gap')).toBe('7%');
+    expect(gapOf(now)).toBe('64px');
+  });
+
+  it('writes nothing again while the gutter stays the same', async () => {
+    subgrid.supported = false;
+    const { grid } = await mount(3);
+    const set = vi.spyOn(grid.style, 'setProperty');
+    fire(grid);
+    fire(grid);
+    expect(set.mock.calls.filter(([name]) => name === GAP)).toEqual([]);
+    expect(gapOf(grid)).toBe('48px');
+  });
+
+  it('is no gutter with one day, which the band then needs none of', async () => {
+    subgrid.supported = false;
+    const { grid } = await mount(1, {
+      day_spacing: '5%',
+      axis_width: '48px',
+      show_axis_labels: false,
+    });
+    expect(gapOf(grid)).toBe('0px');
+  });
+
+  it('is not measured for a gutter that does not depend on a width, or without a band', async () => {
+    subgrid.supported = false;
+    const fixed = await mount(3, { day_spacing: '12px' });
+    fire(fixed.grid);
+    expect(gapOf(fixed.grid)).toBe('');
+    document.body.replaceChildren();
+    // The first card's events are cached by configuration.
+    localStorage.clear();
+
+    const bare = await mount(3, { day_spacing: '5%' }, [EVENTS[0]]);
+    expect(bare.grid.querySelector('.grid-allday-band')).toBeNull();
+    fire(bare.grid);
+    expect(gapOf(bare.grid)).toBe('');
   });
 
   it('is never written where the browser has subgrids', async () => {
     const { grid } = await mount(3);
-    const [first, second] = headers(grid);
-    spans([
-      [first, 96, 384],
-      [second, 432, 720],
-    ]);
     fire(grid);
-    expect(grid.style.getPropertyValue(GAP)).toBe('');
+    expect(gapOf(grid)).toBe('');
   });
 });
