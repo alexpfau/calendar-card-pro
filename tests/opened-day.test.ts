@@ -807,6 +807,94 @@ describe('paging an opened day', () => {
     expect(card.root.querySelector('.day-loads')).toBeNull();
   });
 
+  it('keeps waiting on another day the same request loads, chosen while it is out', async () => {
+    const card = await cardWithDays({ view: 'year', ...OPENS, entities: [ANNA, BEN] });
+    const held: Array<[string, () => void]> = [];
+    card.element.hass.callApi = async (_method: string, path: string) => {
+      const id = path.includes(BEN) ? BEN : ANNA;
+      await new Promise<void>((resolve) => held.push([id, resolve]));
+      const at = (hour: number) => new Date(2026, 8, 15, hour).toISOString();
+      return id === ANNA
+        ? [{ uid: 'a', summary: 'Call', start: { dateTime: at(10) }, end: { dateTime: at(11) } }]
+        : [
+            {
+              uid: 'b',
+              summary: 'Trip',
+              start: { date: '2026-09-15' },
+              end: { date: '2026-09-16' },
+            },
+          ];
+    };
+    const answer = async (id: string) => {
+      for (const [, go] of held.filter(([each]) => each === id)) go();
+      await card.settle();
+    };
+    card.element._day.openDay(new Date(2026, 8, 14));
+    await card.settle();
+    await answer(ANNA);
+    card.element._day.openDay(new Date(2026, 8, 15));
+    await card.settle();
+    expect(card.day()).toBe('2026-09-15');
+    expect(card.element._pagePartial).toBe(true);
+    expect(card.root.querySelector('.day-loads')).not.toBeNull();
+    expect(card.root.querySelectorAll('.grid-day-body')).toHaveLength(0);
+    await answer(ANNA);
+    await answer(BEN);
+    expect(card.root.querySelector('.day-loads')).toBeNull();
+    expect(card.root.querySelectorAll('.grid-day-body')).toHaveLength(1);
+  });
+
+  it('waits again on a far day as its load is retried', async () => {
+    const card = await cardWithDays({ view: 'year', ...OPENS });
+    const fails = vi.spyOn(EventUtils, 'fetchEventData').mockRejectedValue(new Error('down'));
+    onTestFinished(() => fails.mockRestore());
+    card.element._day.openDay(new Date(2026, 8, 14));
+    await card.settle();
+    expect(card.root.querySelector('.day-loads')).toBeNull();
+    expect(card.element._day.dayLoads).toBe(false);
+    expect(card.root.querySelector('.fetch-error')).not.toBeNull();
+    fails.mockRestore();
+    card.element.hass.callApi = () => new Promise(() => {});
+    // As Retry on the failure's notice does.
+    void card.element.refreshEvents();
+    await card.settle();
+    expect(card.element.isLoading).toBe(true);
+    // The new attempt waits on its own, so a first calendar's answer cannot draw Grid.
+    expect(card.element._day.dayLoads).toBe(true);
+  });
+
+  it('forgets the rows over the hours of a day it closed, before a far one loads', async () => {
+    const card = await cardWithDays({ view: 'year', ...OPENS });
+    const rect = Element.prototype.getBoundingClientRect;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      return this.classList.contains('grid-day-body')
+        ? new DOMRect(0, 60, 900, 400)
+        : rect.call(this);
+    });
+    const own = (name: 'offsetHeight' | 'clientHeight', of: (element: Element) => number) =>
+      vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: Element) {
+        return of(this);
+      });
+    own('offsetHeight', (element) => (element.localName === 'ha-card' ? 200 : 0));
+    own('clientHeight', (element) => (element.classList.contains('content-container') ? 150 : 0));
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    card.element._day.openDay(new Date(2026, 2, 19));
+    await card.settle();
+    // A day with a row 60 px high over its hours.
+    expect(card.element._day._held).toBe(200 - 150 + 60 + 4 * 48);
+    card.element._day.leaveDay();
+    await card.settle();
+    card.element.hass.callApi = () => new Promise(() => {});
+    card.element._day.openDay(new Date(2026, 8, 14));
+    await card.settle();
+    expect(card.root.querySelector('.day-loads')).not.toBeNull();
+    expect(card.element._day._held).toBe(200 - 150 + 4 * 48);
+  });
+
   it('holds the least a day needs while a far one loads, on a card that grows', async () => {
     const card = await cardWithDays({ view: 'year', ...OPENS });
     const own = (name: 'offsetHeight' | 'clientHeight', of: (element: Element) => number) =>

@@ -106,7 +106,9 @@ export interface OpenedDayHost extends OwedStepHost {
   holdsSectionsSlot(): boolean;
   /** Whether the events drawn are those of the calendars that have answered so far. */
   pagePartial(): boolean;
-  /** Whether the last load of the page asked for failed. */
+  /** The request for events last made, by its generation. */
+  loadAttempt(): number;
+  /** Whether the request for events last made failed. */
   pageFailed(): boolean;
   isBeingEdited(): boolean;
   isConnected(): boolean;
@@ -306,15 +308,20 @@ export class OpenedDayController {
   get dayLoads(): boolean {
     const day = this.dayDrawn;
     if (!day || this._host.pageFailed()) return false;
-    // Once waiting, until every calendar has answered: one that answers late can add a row over the
-    // hours or change the hours drawn.
-    if (this._waits === +day && (this._pages.pageLoads || this._host.pagePartial())) return true;
+    // Once waiting, until every calendar the request asked has answered, on whichever of the days it
+    // loads is drawn: one that answers late can add a row over the hours or change the hours drawn.
+    if (
+      this._waits === this._host.loadAttempt() &&
+      (this._pages.pageLoads || this._host.pagePartial())
+    ) {
+      return true;
+    }
     if (!this._pages.pageLoads) return false;
     const held = this._pages.loadedDays();
     return !held || !Paging.rangeContains(held, day);
   }
 
-  /** The day the last draw held loading words for (`dayLoads`), or null. */
+  /** The request the last draw held loading words for (`dayLoads`), by its generation, or null. */
   private _waits: number | null = null;
 
   /** How far the rows over the hours reached, as the day was last drawn (`_growToLeast`). */
@@ -504,6 +511,7 @@ export class OpenedDayController {
     if (!day) return null;
     this._last = day;
     this._asked = this._drawn = this._held = this._focus = this._config = this._backOwed = null;
+    this._overHours = 0;
     this._step.dropStep();
     ignoreEscape(this._opened);
     this._unguard?.();
@@ -1175,7 +1183,7 @@ export class OpenedDayController {
     if (this._waits !== null && !loads && this.dayIsOpen && hours instanceof HTMLElement) {
       arrive(hours);
     }
-    this._waits = loads ? +this.dayDrawn! : null;
+    this._waits = loads ? this._host.loadAttempt() : null;
     this._settleFocus();
     this._step.stepDrawn();
   }
