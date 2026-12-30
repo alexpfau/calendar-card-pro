@@ -41,6 +41,8 @@ month:
 In the visual editor these are under **Modes**, on Month's **How It Opens**.
 
 Full Month and Weeks need room for titles. On a narrow card, every mode draws the [small month](#the-narrow-month).
+Picking a date from the month heading on a wide card moves the selection tile without moving the dates.
+The tile switches instantly if your device is set to reduce motion.
 
 ## 📅 Full Month
 
@@ -118,6 +120,8 @@ month:
 
 - **A press on a day** chooses it. Press it again, or its name in the list, to
   [open the whole day](/features/actions#opening-a-day).
+- **When the selected day changes**, the old tile shrinks and the new one grows without moving the dates.
+  If your device is set to reduce motion, the tiles switch instantly.
 - **The list** shows an event's title, time, place and forecast. The rest is in its
   [details](/features/actions#event-details).
 

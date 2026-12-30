@@ -304,6 +304,8 @@ describe('the rewrite', () => {
       'data-scrolled-under',
       // An area something of which has scrolled under what stays at its start (edge-fade.ts).
       'data-scrolled-beside',
+      // A day number whose selection fill is moving, independent of the input that moved it.
+      'data-selection-moving',
       'data-sheet-drag',
       'data-shown',
       'data-stacked',
