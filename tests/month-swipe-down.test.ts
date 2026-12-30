@@ -10,6 +10,7 @@ import { memoryStorage } from './memory-storage';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import '../src/calendar-card-pro';
+import { isPhone } from '../src/utils/media';
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -240,5 +241,90 @@ describe('Full Month on a card that grows with the page', () => {
     await settle(card);
     expect(card._pages.pageRequested).toBe('2026-12-01');
     expect(arrival(card)).toBe(`translateY(${Constants.UI.STEP_ARRIVAL_OFFSET}px)`);
+  });
+});
+
+describe('what keeps a stroke from turning the month up or down', () => {
+  it('leaves a finger up or down to weeks that run past a low card, to scroll them into view', async () => {
+    const area = (element: Element, px: number) =>
+      element.classList.contains('content-container') ? px : 0;
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return area(this, 420);
+    });
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return area(this, 90);
+    });
+    const card = await mount({ card_height: '150px' });
+    expect(haCard(card).classList).not.toContain('swipe-down');
+    await swipe(card, weeks(card), UP);
+    expect(card._pages.pageRequested).toBeNull();
+    await swipe(card, weeks(card), LEFT);
+    expect(card._pages.pageRequested).toBe('2026-12-01');
+  });
+
+  it('turns nothing for a stroke that began on Full Month and ends on the Day List', async () => {
+    const card = await mount();
+    const at = weeks(card);
+    pointer(at, 'pointerdown', 400, 300);
+    pointer(at, 'pointermove', 402, 240);
+    for (const observer of RecordingResizeObserver.instances) {
+      observer.callback([{ contentRect: { width: 320 } }]);
+    }
+    await settle(card);
+    expect(card._month.drawnMode).toBe('day_list');
+    pointer(haCard(card), 'pointermove', 403, 200);
+    pointer(haCard(card), 'pointerup', 404, 180);
+    await settle(card);
+    expect(card._pages.pageRequested).toBeNull();
+  });
+
+  it('keeps a bent stroke to the axis it took first', async () => {
+    const card = await mount();
+    const at = weeks(card);
+    pointer(at, 'pointerdown', 400, 300);
+    for (const [x, y] of [
+      [385, 300],
+      [345, 302],
+      [345, 240],
+      [345, 180],
+    ]) {
+      pointer(at, 'pointermove', x, y);
+      expect(content(card).style.transform).not.toMatch(/translateY/);
+    }
+    pointer(at, 'pointerup', 345, 180);
+    await settle(card);
+    expect(card._pages.pageRequested).toBeNull();
+  });
+});
+
+describe('Full Month on a phone on its side', () => {
+  const landscape = () => {
+    vi.stubGlobal('innerWidth', 844);
+    vi.stubGlobal('innerHeight', 390);
+    vi.stubGlobal('outerWidth', 844);
+    vi.stubGlobal('outerHeight', 390);
+    vi.stubGlobal('screen', { width: 844, height: 390 });
+    expect(isPhone()).toBe(true);
+  };
+
+  it('turns up or down with a height of its own', async () => {
+    landscape();
+    const card = await mount({ card_height: '600px' });
+    expect(haCard(card).classList).toContain('swipe-down');
+    await swipe(card, weeks(card), UP);
+    expect(card._pages.pageRequested).toBe('2026-12-01');
+  });
+
+  it('turns up or down in a Sections slot with rows of its own, and leaves it to the page without', async () => {
+    landscape();
+    const rows = await mount({ card_height: undefined, grid_options: { rows: 8 } }, 'grid');
+    expect(haCard(rows).classList).toContain('swipe-down');
+    document.body.replaceChildren();
+    const own = await mount({ card_height: undefined }, 'grid');
+    expect(haCard(own).classList).not.toContain('swipe-down');
   });
 });

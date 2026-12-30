@@ -77,12 +77,16 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
 - **Full Month turns up and down.** Every turn of Full Month slides the whole month in on the Y axis,
   from below for the next month and from above for the one before, whether a swipe, an arrow or a
   step turned it (`MonthController.turnsDown`, read by the host's `scrollsDown`). Where the card
-  scrolls on its own (`MonthController.swipesDown`: a height of its own, full size or a panel view),
+  scrolls on its own (`MonthController.swipesDown`: a height of its own, full size or a panel view;
+  on a phone only a height its author gave it, a `card_height` or a Sections slot's `rows`), and its
+  weeks fit their area (`MonthController.syncWeeksOverflow`, else a finger scrolls them into view),
   a vertical swipe on the weeks turns it too, so `swipe-down` declares `touch-action: pinch-zoom` on
   `.month-container` and the browser pans nothing there; the heading and toolbar keep `pan-y`.
   A stroke is one axis: it pages only once it is half again as long on its axis as across it
   (`UI.SWIPE_MIN_SLOPE_RATIO`), so a slanted one does nothing, and its nudge follows the finger on
-  that axis. A card that grows with the page keeps vertical pans for the page.
+  that axis. Once it has gone `UI.SWIPE_AXIS_LOCK`, it keeps the axis it took to the lift, and a card
+  that stops turning up or down under the finger, as a narrowed one drawing the Day List, doesn't for
+  the rest of the stroke. A card that grows with the page keeps vertical pans for the page.
 - **Drawing.** With `day_tap_action: add-event` and a calendar that takes new events
   (`GridEditsController.drawsNewEvents`), a hold on an empty grid slot, or a mouse dragged
   there, draws a new event (`GridEditsController.startDraft`), and the popover opens on it at release; Escape, a second

@@ -8790,6 +8790,7 @@ class CalendarCardPro extends LitElement {
     if (calendarShown) {
       this._month.noteMonthForm();
       this._month.syncMonthRoom();
+      this._month.syncWeeksOverflow();
       if (!this._listColumns?.unsettled) this._reading.give();
       if (this._listColumns?.beside || daysRunOn) this._steps.forget();
       else this._steps.sync();
