@@ -364,6 +364,7 @@ describe('a failed calendar’s lane in Grid', () => {
     const layer = all('.grid-container')[0].appendChild(document.createElement('div'));
     layer.className = 'todo-grid-day';
     layer.dataset.column = '0';
+    layer.style.gridColumn = '2';
     const mark = layer.appendChild(document.createElement('button'));
     mark.className = 'todo-grid-marker';
     mark.dataset.x = '210';

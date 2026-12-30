@@ -13,6 +13,7 @@ import type { NamedLanes } from './grid';
 import * as LaneRender from './lanes';
 import type * as Overlay from './overlay';
 import * as Render from './render';
+import { seenIn } from './veil';
 import * as Profiles from '../config/profiles';
 import * as TodoConfig from '../config/todo-config';
 import * as Types from '../config/types';
@@ -487,7 +488,8 @@ export class LanesController {
     }
     const root = this._host.renderRoot();
     const area = root.querySelector<HTMLElement>('.content-container');
-    const day = root.querySelector<HTMLElement>('.grid-day-body');
+    // Days that slide have others drawn before the one in view.
+    const [day] = seenIn(root, '.grid-day-body');
     if (!area || !day || area.clientHeight <= 0) return;
     const shades = [...day.querySelectorAll<HTMLElement>('.grid-lane-untold')];
     const key = [area.clientWidth, shades.length, getComputedStyle(day).fontSize].join();
@@ -502,9 +504,10 @@ export class LanesController {
     const over =
       (day.getBoundingClientRect().top - area.getBoundingClientRect().top) / scale + area.scrollTop;
     const room = Math.min(area.clientHeight - over, day.offsetHeight) - NOTE_FROM;
-    const marks = [
-      ...root.querySelectorAll('.todo-grid-day[data-column="0"] .todo-grid-marker'),
-    ].map((mark) => mark.getBoundingClientRect());
+    const marks = [...root.querySelectorAll<HTMLElement>('.todo-grid-day')]
+      .filter(({ style }) => style.gridColumn === day.style.gridColumn)
+      .flatMap((layer) => [...layer.querySelectorAll('.todo-grid-marker')])
+      .map((mark) => mark.getBoundingClientRect());
     const quiet = new Set(
       shades.flatMap((shade) => {
         const lane = Number(shade.dataset.lane);

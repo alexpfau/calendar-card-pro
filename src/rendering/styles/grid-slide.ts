@@ -32,8 +32,10 @@ export const gridSlideStyles: CSSResult = css`
     }
   }
 
+  /* On a phone the page scrolls, and the axis would go over the bar at its top. */
   .grid-container.slides {
     position: relative;
+    isolation: isolate;
   }
 
   .grid-reach {
@@ -59,6 +61,15 @@ export const gridSlideStyles: CSSResult = css`
       var(--calendar-card-grid-pill-end) 0 var(--calendar-card-pinned-ground, transparent);
   }
 
+  .slides.from-right > .grid-axis,
+  .slides.from-right > .grid-head::before,
+  .slides.from-right > .grid-allday-row::before {
+    box-shadow:
+      var(--calendar-card-grid-inset) 0 var(--calendar-card-pinned-ground, transparent),
+      calc(-1 * var(--calendar-card-grid-pill-end)) 0
+        var(--calendar-card-pinned-ground, transparent);
+  }
+
   .slides > .grid-axis {
     justify-self: start;
   }
@@ -82,6 +93,12 @@ export const gridSlideStyles: CSSResult = css`
   /* The rows are as high as what is in view needs: a taller one on a day beside it would move the hours
      as that day comes in. */
   .slides .grid-allday-band > [aria-hidden='true'] {
+    align-self: start;
+    margin-block-end: -100px;
+  }
+
+  /* Nor by what is over it: its date may say more. */
+  .slides > .grid-head > [aria-hidden='true'] {
     align-self: start;
     margin-block-end: -100px;
   }
