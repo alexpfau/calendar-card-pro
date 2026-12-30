@@ -1351,6 +1351,7 @@ export class MonthController {
     if (!cell || room <= 0) return;
     const forms = this._weekdayForms();
     const probe = document.createElement('span');
+    probe.dataset.probe = '';
     probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
     for (const name of forms.flat()) {
       const word = document.createElement('span');
@@ -1931,6 +1932,11 @@ export class MonthController {
    */
   get keepsReading(): boolean {
     return (this._runsOn || this.weeksScroll) && this._namedDrawn.day !== null;
+  }
+
+  /** Day List sections in the fitted port, without rebuilding its scroll geometry. */
+  monthDaysIn(box: HTMLElement, top: number, bottom: number): Iterable<HTMLElement> {
+    return this._days.monthDaysIn(box, top, bottom);
   }
 
   /** The six weeks in view beside a list that runs on, as of when the month was last at rest. */

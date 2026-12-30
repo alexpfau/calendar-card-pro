@@ -1,7 +1,5 @@
 /**
- * The motion of an opened day (backlog item 974) and of a month opened out of Year (backlog item 1024):
- * it grows out of what was pressed, and the view behind settles back around the same date or name,
- * whichever way leads there. Played once the card has measured what it drew, over what is there by then.
+ * The motion of an opened day (backlog item 974) and the native fallback for Year visits.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -326,10 +324,6 @@ describe('an opened day', () => {
 
 describe('a month opened out of Year', () => {
   const YEAR = { view: 'year', views: ['agenda', 'month', 'year'] };
-  const INTO: Played = { ...IN, over: 'month' };
-  const BACK: Played = { ...OUT, over: 'year' };
-  /** Out of June's name, and around it; and around July's. */
-  const [JUNE, JULY] = ['100px 40px', '100px 50px'];
 
   beforeEach(() => {
     visiting = true;
@@ -351,16 +345,16 @@ describe('a month opened out of Year', () => {
   };
 
   it.each(['planner', 'month_columns'])(
-    'grows out of its name as a day does out of its date, and the year settles around it: %s',
+    'lands without a generic zoom when its aperture cannot be drawn: %s',
     async (mode) => {
       const card = await year(mode);
       await open(card);
       expect(card.marked()).toBe('Month');
-      expect(taken()).toEqual([{ ...INTO, at: JUNE }]);
+      expect(taken()).toEqual([]);
       await card.click('.day-way-back');
       await passed();
       expect(card.marked()).toBe('Year');
-      expect(taken()).toEqual([{ ...BACK, at: JUNE }]);
+      expect(taken()).toEqual([]);
     },
   );
 
@@ -371,53 +365,58 @@ describe('a month opened out of Year', () => {
       'Year in the switcher',
       (card: Card) => card.click('.view-switcher-segment[data-view="year"]'),
     ],
-    ['the browser', async (card: Card) => card.element._visit._inHistory.hide()],
-  ])('is left by one step, by a key too: %s', async (_name, leave) => {
+    ['the browser', async (card: Card) => card.element._visit.inHistory.hide('back')],
+  ])('returns to Year without the generic step, by a key too: %s', async (_name, leave) => {
     const card = await year();
     // A key's click, which has no detail.
     name(card).click();
     await passed();
-    expect(taken()).toEqual([{ ...INTO, at: JUNE }]);
+    expect(taken()).toEqual([]);
     await leave(card);
     await passed();
-    expect(taken()).toEqual([{ ...BACK, at: JUNE }]);
+    expect([card.marked(), taken()]).toEqual(['Year', []]);
   });
 
   it('has the browser’s Forward open it from where the year settled', async () => {
     const card = await year();
     await open(card);
-    const { _inHistory: entry } = card.element._visit;
-    entry.hide();
+    const { inHistory: entry } = card.element._visit;
+    entry.hide('back');
     await passed();
     taken();
     entry.showAgain();
     await passed();
     expect(card.marked()).toBe('Month');
-    expect(taken()).toEqual([{ ...INTO, at: JUNE }]);
+    expect(taken()).toEqual([]);
   });
 
   it('has the year settle around the month turned to since', async () => {
     const card = await year();
+    const route = vi.spyOn(card.element._swipe, 'requestYearRoute');
     await open(card);
     await card.click('.date-navigation-segment[aria-label^="Next"]');
     await passed();
     taken();
     await card.key('Escape');
     await passed();
-    expect(taken()).toEqual([{ ...BACK, at: JULY }]);
+    expect(route).toHaveBeenLastCalledWith(
+      expect.objectContaining({ into: false, date: new Date(2026, 6, 1) }),
+      true,
+    );
+    expect(taken()).toEqual([]);
   });
 
-  it('has it settle around its middle where it names no month any more', async () => {
+  it('returns without a generic effect where Year no longer names the month', async () => {
     const card = await year();
     await open(card);
     taken();
     card.element._year.yearNameOf = () => undefined;
     await card.key('Escape');
     await passed();
-    expect(taken()).toEqual([{ ...BACK, at: 'center' }]);
+    expect(taken()).toEqual([]);
   });
 
-  it('has a day opened in it go back to it first, each by its own step', async () => {
+  it('keeps the day step separate from the Year route', async () => {
     const card = await year();
     await open(card);
     card.element._day.openDay(new Date(2026, 5, 17));
@@ -427,21 +426,13 @@ describe('a month opened out of Year', () => {
     await card.key('Escape');
     await passed();
     expect(taken().map(({ over, scale }) => [over, scale])).toEqual([
-      ['month', UI.STEP_INTO_SCALE],
       ['day', UI.STEP_INTO_SCALE],
       ['month', UI.STEP_OUT_SCALE],
-      ['year', UI.STEP_OUT_SCALE],
     ]);
   });
 
-  it('gives way to the way back where that comes first, and stays still for less motion', async () => {
+  it('returns to Year without a generic effect for reduced motion', async () => {
     const card = await year();
-    await open(card);
-    const first = step!;
-    await card.key('Escape');
-    await passed();
-    expect([first.playState, step?.playState]).toEqual(['idle', 'running']);
-    taken();
     calm = true;
     await open(card);
     await card.key('Escape');
@@ -476,7 +467,7 @@ describe('a month opened out of Year', () => {
       const asked = answerAfter(card, wait);
       const april = ['April 2026', 'Wednesday, April 8, 2026, 1 event, Standup', false];
       await card.clickOn(name(card, 'April 2026'));
-      expect([drawn(card, 'April 8'), taken().length]).toEqual([april, 1]);
+      expect([drawn(card, 'April 8'), taken().length]).toEqual([april, 0]);
       for (const more of [100, 200, 400, 1000]) {
         await vi.advanceTimersByTimeAsync(more);
         await card.settle();

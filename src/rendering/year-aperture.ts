@@ -1,0 +1,602 @@
+import { ApertureCopy, capturePaint, placePaint } from './aperture-copy';
+import {
+  type MonthPaintPiece,
+  type PaintBox,
+  intersectPaint,
+  monthPaintPieces,
+} from './month-paint';
+import { visibleRows } from './visible-rows';
+import * as Zone from '../utils/zone';
+
+const DURATION = 450;
+const EASE = 'cubic-bezier(.40, 0, .18, 1)';
+const MONTHS = '.year-month, .columns-month, .year-dates-month';
+
+export interface YearRoute {
+  readonly into: boolean;
+  readonly date: Date;
+  readonly visit: object;
+  readonly deadline: number;
+  readonly name?: HTMLElement;
+}
+
+interface Endpoint {
+  readonly area: HTMLElement;
+  readonly port: PaintBox;
+  scrollMoved(element: HTMLElement): boolean;
+  readonly body?: HTMLElement;
+  readonly parts: ReadonlyArray<MotionPart>;
+  readonly edge: number;
+  readonly anchor?: PaintBox;
+  readonly upperX?: number;
+  readonly lower?: {
+    readonly copy: HTMLElement;
+    readonly by: number;
+    readonly horizontal: boolean;
+  };
+  readonly upper?: { readonly copy: HTMLElement; readonly ink: HTMLElement };
+}
+
+interface MotionPart {
+  readonly element: HTMLElement;
+  readonly frames: ReadonlyArray<Keyframe>;
+}
+
+export type NativeYearRoute = Pick<YearRoute, 'into' | 'date' | 'visit'> & {
+  readonly ready: boolean;
+};
+
+interface Shot {
+  route: YearRoute;
+  readonly card: HTMLElement;
+  readonly outer: PaintBox;
+  readonly origin: PaintBox;
+  readonly layer: HTMLElement;
+  readonly root: ShadowRoot;
+  year?: Endpoint;
+  month?: Endpoint;
+  native?: Endpoint;
+  effects?: Animation[];
+  reverse: boolean;
+  complete: boolean;
+}
+
+interface Host {
+  root(): ShadowRoot | undefined;
+  name(first: Date): HTMLElement | undefined;
+  days(box: HTMLElement, top: number, bottom: number): Iterable<HTMLElement>;
+  layer(source: ShadowRoot): { layer: HTMLElement; root: ShadowRoot };
+  stable(card: HTMLElement): string;
+}
+
+const sameBox = (a: PaintBox, b: PaintBox): boolean =>
+  Math.abs(a.left - b.left) <= 1 &&
+  Math.abs(a.top - b.top) <= 1 &&
+  Math.abs(a.right - b.right) <= 1 &&
+  Math.abs(a.bottom - b.bottom) <= 1;
+
+const sameMonth = (a: Date, b: Date): boolean =>
+  Zone.year(a) === Zone.year(b) && Zone.month(a) === Zone.month(b);
+
+function monthKey(element: Element): number | string | undefined {
+  return (element as Element & { calendarCardYearMonth?: number | string }).calendarCardYearMonth;
+}
+
+/** Checks the activation mark, not the Year focus helper's nearest-month fallback. */
+export function isExactYearMonth(month: Element, name: Element, date: Date): boolean {
+  const year = Zone.year(date);
+  const index = Zone.month(date);
+  return month.matches('.year-dates-month')
+    ? monthKey(month) === `${year}-${index + 1}`
+    : monthKey(name) === Zone.at(year, index, 1).getTime();
+}
+
+const translate = (x: number, y: number): string => `translate(${x}px,${y}px)`;
+
+function pane(origin: PaintBox, clip: PaintBox): HTMLElement {
+  const element = document.createElement('div');
+  placePaint(element, clip, origin);
+  element.style.overflow = 'hidden';
+  return element;
+}
+
+function piece(element: HTMLElement, port: PaintBox): MonthPaintPiece[] {
+  const box = element.getBoundingClientRect();
+  const clip = intersectPaint(port, box);
+  return clip ? [{ element, box, clip }] : [];
+}
+
+function* yearInk(month: HTMLElement, port: PaintBox): Iterable<MonthPaintPiece> {
+  if (!month.matches('.year-dates-month')) {
+    yield* piece(month, port);
+    return;
+  }
+  for (const child of month.children) {
+    if (!(child instanceof HTMLElement)) continue;
+    if (child.matches('.year-rows')) {
+      for (const row of visibleRows(child.children, port.top, port.bottom)) {
+        if (row instanceof HTMLElement) yield* piece(row, port);
+      }
+    } else yield* piece(child, port);
+  }
+}
+
+function changesInk(records: MutationRecord[]): boolean {
+  return records.some(
+    (record) =>
+      record.type !== 'childList' ||
+      [...record.addedNodes, ...record.removedNodes].some(
+        (node) => !(node instanceof Element && node.hasAttribute('data-probe')),
+      ),
+  );
+}
+
+/** The Year/Full Month leg owns a single reversible cohort until the matching native draw can show. */
+export class YearAperture {
+  private _shot?: Shot;
+  private _timer?: ReturnType<typeof setTimeout>;
+  private _frame?: number;
+  private _veil: Array<() => void> = [];
+  private _unwatch?: () => void;
+  private _drawn?: NativeYearRoute;
+  private _presented?: NativeYearRoute;
+  private _paint?: number;
+  private _afterPaint?: ReturnType<typeof setTimeout>;
+
+  constructor(private readonly _host: Host) {}
+
+  get runs(): boolean {
+    return this._shot !== undefined;
+  }
+
+  /** Admits a route before any navigation state or other gap owner is changed. */
+  request(route: YearRoute, available: boolean): void {
+    const active = this._shot;
+    if (active) {
+      if (
+        !document.hidden &&
+        performance.now() < route.deadline &&
+        active.route.visit === route.visit &&
+        sameMonth(active.route.date, route.date) &&
+        active.route.into !== route.into &&
+        sameBox(active.outer, active.card.getBoundingClientRect())
+      ) {
+        if (!active.effects) {
+          this.end();
+          return;
+        }
+        active.route = route;
+        active.native = undefined;
+        active.reverse = !active.reverse;
+        active.complete = false;
+        for (const effect of active.effects) effect.updatePlaybackRate(active.reverse ? -1 : 1);
+        this._unwatch?.();
+        this._unwatch = undefined;
+        this._deadline(active);
+        this._completion(active);
+        return;
+      }
+      this.end();
+    }
+    const presented = this._presented;
+    this._presented = undefined;
+    this._drawn = undefined;
+    if (
+      !available ||
+      !presented ||
+      presented.into === route.into ||
+      (!route.into &&
+        (presented.visit !== route.visit || !sameMonth(presented.date, route.date))) ||
+      document.hidden ||
+      performance.now() >= route.deadline
+    )
+      return;
+    const root = this._host.root();
+    if (!root) return;
+    const card = root.querySelector<HTMLElement>('ha-card');
+    const area = root.querySelector<HTMLElement>('.content-container');
+    if (
+      !card?.isConnected ||
+      !area ||
+      !root.adoptedStyleSheets?.length ||
+      document.timeline?.currentTime == null ||
+      typeof globalThis.Animation?.prototype.updatePlaybackRate !== 'function'
+    )
+      return;
+    const ground = this._host.stable(card);
+    if (!ground) return;
+    const outer = card.getBoundingClientRect();
+    const { layer, root: layerRoot } = this._host.layer(root);
+    const origin = {
+      left: outer.left + card.clientLeft,
+      top: outer.top + card.clientTop,
+      right: outer.right,
+      bottom: outer.bottom,
+    };
+    const shot: Shot = {
+      route,
+      card,
+      outer,
+      origin,
+      layer,
+      root: layerRoot,
+      reverse: false,
+      complete: false,
+    };
+    const source = route.into ? this._year(shot, area, ground) : this._month(shot, area);
+    if (!source || performance.now() >= route.deadline) return;
+    if (route.into) shot.year = source;
+    else shot.month = source;
+    if (source.body) shot.root.append(source.body);
+    shot.root.append(...source.parts.map(({ element }) => element));
+    this._shot = shot;
+    this._deadline(shot);
+    card.append(layer);
+    shot.root.adoptedStyleSheets = [...root.adoptedStyleSheets];
+    this._hide(source);
+  }
+
+  /** Records commit separately from a chance to paint the same view without any overlay. */
+  drawn(draw: NativeYearRoute): void {
+    this._presented = undefined;
+    this._drawn = draw;
+    this._notePaint();
+    const shot = this._shot;
+    if (!shot) return;
+    if (shot.native && !this._matches(draw, shot)) {
+      this.end();
+      return;
+    }
+    if (this._matches(draw, shot) && draw.ready) this._settle(shot);
+  }
+
+  /** Clears presentation eligibility when the view is not one of this route's endpoints. */
+  left(): void {
+    if (!this._drawn && !this._presented && !this._shot) return;
+    this._drawn = this._presented = undefined;
+    if (this._shot) this.end();
+    else this._notePaint();
+  }
+
+  private _notePaint(): void {
+    if (this._paint !== undefined) cancelAnimationFrame(this._paint);
+    clearTimeout(this._afterPaint);
+    const drawn = this._drawn;
+    if (!drawn?.ready || this._shot || document.hidden) return;
+    this._paint = requestAnimationFrame(() => {
+      this._paint = undefined;
+      this._afterPaint = setTimeout(() => {
+        if (this._drawn === drawn && !this._shot && !document.hidden) this._presented = drawn;
+      });
+    });
+  }
+
+  private _matches(draw: NativeYearRoute, shot: Shot): boolean {
+    const { route } = shot;
+    return (
+      draw.visit === route.visit && draw.into === route.into && sameMonth(draw.date, route.date)
+    );
+  }
+
+  /** Once the committed endpoint has settled its native fit, prepares it for the same layer. */
+  private _settle(shot: Shot): void {
+    if (shot.native) return;
+    const { into } = shot.route;
+    const area = this._host.root()?.querySelector<HTMLElement>('.content-container');
+    if (
+      !area ||
+      document.hidden ||
+      performance.now() >= shot.route.deadline ||
+      !sameBox(shot.outer, shot.card.getBoundingClientRect())
+    ) {
+      this.end();
+      return;
+    }
+    const ground = this._host.stable(shot.card);
+    if (!ground) {
+      this.end();
+      return;
+    }
+    const endpoint = into ? this._month(shot, area) : this._year(shot, area, ground);
+    if (!endpoint) return;
+    const held = into ? shot.month : shot.year;
+    if (
+      shot.effects &&
+      (!held ||
+        !sameBox(held.port, endpoint.port) ||
+        (held.anchor && (!endpoint.anchor || !sameBox(held.anchor, endpoint.anchor))))
+    ) {
+      this.end();
+      return;
+    }
+    shot.native = endpoint;
+    this._hide(endpoint);
+    const invalidated = () => {
+      if (this._shot === shot) this.end();
+    };
+    const watch = new MutationObserver((records) => {
+      if (changesInk(records)) invalidated();
+    });
+    watch.observe(area, { childList: true, characterData: true, subtree: true });
+    const scrolled = ({ target }: Event) => {
+      if (target instanceof HTMLElement && endpoint.scrollMoved(target)) invalidated();
+    };
+    area.addEventListener('scroll', scrolled, { capture: true });
+    this._unwatch = () => {
+      watch.disconnect();
+      area.removeEventListener('scroll', scrolled, true);
+    };
+    if (shot.effects) {
+      if (shot.complete) this.end();
+      else clearTimeout(this._timer);
+      return;
+    }
+    if (into) shot.month = endpoint;
+    else shot.year = endpoint;
+    this._frame = requestAnimationFrame(() => {
+      this._frame = undefined;
+      if (
+        this._shot !== shot ||
+        performance.now() >= shot.route.deadline ||
+        document.hidden ||
+        !sameBox(shot.outer, shot.card.getBoundingClientRect())
+      ) {
+        if (this._shot === shot) this.end();
+        return;
+      }
+      this._play(shot);
+    });
+  }
+
+  /** Retires this shot when an outer reflow invalidates its coordinates. */
+  check(): void {
+    const shot = this._shot;
+    if (shot && (!shot.card.isConnected || !sameBox(shot.outer, shot.card.getBoundingClientRect())))
+      this.end();
+  }
+
+  end(): void {
+    const shot = this._shot;
+    if (!shot) return;
+    this._shot = undefined;
+    this._unwatch?.();
+    this._unwatch = undefined;
+    clearTimeout(this._timer);
+    if (this._frame !== undefined) cancelAnimationFrame(this._frame);
+    this._frame = undefined;
+    shot.layer.remove();
+    for (const effect of shot.effects ?? []) effect.cancel();
+    this._veil
+      .splice(0)
+      .reverse()
+      .forEach((release) => release());
+    this._notePaint();
+  }
+
+  private _deadline(shot: Shot): void {
+    clearTimeout(this._timer);
+    this._timer = setTimeout(
+      () => {
+        if (this._shot === shot) this.end();
+      },
+      Math.max(0, shot.route.deadline - performance.now()),
+    );
+  }
+
+  private _hide(endpoint: Endpoint): void {
+    const { area } = endpoint;
+    const before = area.style.opacity;
+    area.style.opacity = '0';
+    this._veil.push(() => {
+      if (area.style.opacity === '0') area.style.opacity = before;
+    });
+  }
+
+  private _month(shot: Shot, area: HTMLElement): Endpoint | undefined {
+    const port = area.getBoundingClientRect();
+    const budget = new ApertureCopy(shot.route.deadline);
+    const pieces = monthPaintPieces(area, port, this._host.days);
+    let edge = Infinity;
+    function* measured() {
+      for (const part of pieces) {
+        edge = Math.min(edge, part.clip.top);
+        yield part;
+      }
+    }
+    const held = capturePaint(shot.card, port, measured(), budget);
+    if (!held || !budget.allowed || !Number.isFinite(edge)) return undefined;
+    const body = pane(shot.origin, port);
+    body.append(held.ink);
+    return { area, port, body, parts: [], edge, scrollMoved: held.scrollMoved };
+  }
+
+  private _year(shot: Shot, area: HTMLElement, ground: string): Endpoint | undefined {
+    const name =
+      shot.route.into && shot.route.name?.isConnected
+        ? shot.route.name
+        : this._host.name(shot.route.date);
+    const own = name?.closest<HTMLElement>(MONTHS);
+    if (!name || !own || !area.contains(own) || !isExactYearMonth(own, name, shot.route.date))
+      return undefined;
+    const track = own.parentElement!;
+    const ruler = track.querySelector<HTMLElement>(':scope > .year-dates');
+    const areaBox = area.getBoundingClientRect();
+    const within = track.getBoundingClientRect();
+    const horizontal = own.matches('.columns-month');
+    const port = intersectPaint(areaBox, {
+      left: horizontal ? within.left : areaBox.left,
+      right: horizontal ? within.right : areaBox.right,
+      top: Math.max(within.top, ruler?.getBoundingClientRect().bottom ?? within.top),
+      bottom: within.bottom,
+    });
+    if (!port) return undefined;
+    const anchor = intersectPaint(port, own.getBoundingClientRect());
+    if (!anchor) return undefined;
+    const rtl = horizontal && getComputedStyle(track).direction === 'rtl';
+    const budget = new ApertureCopy(shot.route.deadline);
+    const months = (before: boolean) => {
+      const next = (node: Element) =>
+        before ? node.previousElementSibling : node.nextElementSibling;
+      const found: Array<{ element: HTMLElement; box: PaintBox }> = [];
+      for (let node = next(own); node; node = next(node)) {
+        if (!budget.allowed) return undefined;
+        if (!(node instanceof HTMLElement) || !node.matches(MONTHS)) continue;
+        const box = node.getBoundingClientRect();
+        const past = horizontal
+          ? before !== rtl
+            ? box.right <= port.left
+            : box.left >= port.right
+          : before
+            ? box.bottom <= port.top
+            : box.top >= port.bottom;
+        if (past) break;
+        if (intersectPaint(port, box)) found.push({ element: node, box });
+      }
+      return found;
+    };
+    const upper = months(true);
+    const lower = months(false);
+    if (!upper || !lower) return undefined;
+    upper.reverse().push({ element: own, box: anchor });
+    const body = pane(shot.origin, port);
+    const group = (months: typeof upper, first: boolean) => {
+      const copy = document.createElement('div');
+      copy.style.cssText = 'position:absolute;inset:0';
+      const plate = document.createElement('div');
+      plate.style.background = ground;
+      const { box: a } = months[0];
+      const { box: b } = months[months.length - 1];
+      const box = horizontal
+        ? { ...port, left: Math.min(a.left, b.left), right: Math.max(a.right, b.right) }
+        : { ...port, top: a.top, bottom: first ? anchor.bottom : b.bottom };
+      const visible = intersectPaint(port, box);
+      if (!visible) return undefined;
+      placePaint(plate, visible, port);
+      const held = capturePaint(
+        shot.card,
+        port,
+        (function* () {
+          for (const { element } of months) yield* yearInk(element, port);
+        })(),
+        budget,
+      );
+      if (!held) return undefined;
+      copy.append(plate, held.ink);
+      body.append(copy);
+      return { copy, held, visible };
+    };
+    const above = group(upper, true);
+    const below = lower.length ? group(lower, false) : undefined;
+    if (!above || (lower.length && !below)) return undefined;
+    const parts: MotionPart[] = [];
+    if (ruler) {
+      const copy = capturePaint(shot.card, shot.origin, piece(ruler, areaBox), budget);
+      if (!copy) return undefined;
+      parts.push({
+        element: copy.ink,
+        frames: [{ opacity: 1 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }],
+      });
+    }
+    if (!budget.allowed) return undefined;
+    return {
+      area,
+      port,
+      edge: anchor.bottom,
+      anchor,
+      body,
+      parts,
+      ...(horizontal && {
+        upperX: rtl ? port.right - above.visible.left : port.left - above.visible.right,
+      }),
+      upper: { copy: above.copy, ink: above.held.ink },
+      scrollMoved: (element) =>
+        above.held.scrollMoved(element) || below?.held.scrollMoved(element) === true,
+      lower: below && {
+        copy: below.copy,
+        horizontal,
+        by: horizontal
+          ? rtl
+            ? port.left - below.visible.right
+            : port.right - below.visible.left
+          : port.bottom - below.visible.top,
+      },
+    };
+  }
+
+  private _play(shot: Shot): void {
+    const { year, month } = shot;
+    if (!year?.body || !year.upper || !month?.body) {
+      this.end();
+      return;
+    }
+    const { port, edge, upperX, lower } = year;
+    const { upper } = year;
+    const into = shot.route.into;
+    const mover = month.body.firstElementChild as HTMLElement;
+    const nominal = Math.min(360, 0.48 * (month.port.bottom - month.port.top));
+    const d = upperX === undefined ? Math.max(nominal, edge - month.edge) : nominal;
+    const up = upperX === undefined ? Math.min(port.top, month.edge) - edge : 0;
+    const parts: MotionPart[] = [
+      {
+        element: upper.copy,
+        frames: [{ transform: translate(0, 0) }, { transform: translate(upperX ?? 0, up) }],
+      },
+      {
+        element: upper.ink,
+        frames: [
+          { opacity: 1 },
+          { opacity: 1, offset: 0.2 },
+          { opacity: 0, offset: 0.85 },
+          { opacity: 0 },
+        ],
+      },
+      {
+        element: mover,
+        frames: [
+          { transform: translate(0, d), opacity: 0 },
+          { transform: translate(0, 0.98 * d), opacity: 0, offset: 0.02 },
+          { transform: translate(0, 0.8 * d), opacity: 0.45, offset: 0.2 },
+          { transform: translate(0, 0.22 * d), opacity: 1, offset: 0.78 },
+          { transform: translate(0, 0), opacity: 1 },
+        ],
+      },
+      ...year.parts,
+    ];
+    if (lower)
+      parts.push({
+        element: lower.copy,
+        frames: [
+          { transform: translate(0, 0) },
+          {
+            transform: translate(lower.horizontal ? lower.by : 0, lower.horizontal ? 0 : lower.by),
+          },
+        ],
+      });
+    shot.root.append(month.body, year.body, ...year.parts.map(({ element }) => element));
+    const startTime = document.timeline.currentTime;
+    shot.effects = parts.map(({ element, frames }) => {
+      const motion = element.animate(
+        into
+          ? [...frames]
+          : [...frames].reverse().map((frame) => ({
+              ...frame,
+              offset: frame.offset == null ? undefined : 1 - frame.offset,
+            })),
+        { duration: DURATION, easing: EASE, fill: 'both' },
+      );
+      if (startTime !== null) motion.startTime = startTime;
+      return motion;
+    });
+    clearTimeout(this._timer);
+    this._completion(shot);
+  }
+
+  private _completion(shot: Shot): void {
+    const { route } = shot;
+    void Promise.allSettled(shot.effects!.map((effect) => effect.finished)).then(() => {
+      if (this._shot !== shot || route !== shot.route) return;
+      shot.complete = true;
+      if (shot.native) this.end();
+    });
+  }
+}

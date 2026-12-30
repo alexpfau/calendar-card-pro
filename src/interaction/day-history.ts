@@ -95,17 +95,25 @@ interface Mark extends Partial<Place> {
  */
 export type Asked = 'back' | 'inside' | 'route' | 'left';
 
+/** One browser reconciliation, shared by all its visit callbacks. */
+export interface HistoryVisit {
+  readonly began: number;
+  readonly before: ReadonlyArray<HistoryDay>;
+  /** Null while a partial close or a modal still makes the final route uncertain. */
+  readonly after: ReadonlyArray<HistoryDay> | null;
+}
+
 /** A level of the page, to the history: one card's opened day, or one opening of a dialog. */
 export interface HistoryDay {
   isConnected(): boolean;
   /** Opens the day again as it was last shown: the browser came back to its entry. */
-  showAgain(): void;
+  showAgain(visit?: HistoryVisit): void;
   /**
    * Closes it, or what is open inside it.
    *
    * @returns False where it stays, which only a dialog may
    */
-  hide(asked: Asked): boolean | void;
+  hide(asked: Asked, visit?: HistoryVisit): boolean | void;
   /** Whether it is a dialog, a modal over the page. */
   readonly modal?: boolean;
 }
@@ -476,8 +484,8 @@ export class DayHistory {
   }
 
   /** The days the entry the page is on stands for, the first opened first. */
-  private _chain(): Place[] {
-    const { id, at, under } = markHere() ?? { under: [] };
+  private _chain(mark: Mark | null = markHere() ?? null): Place[] {
+    const { id, at, under } = mark ?? { under: [] };
     return id === undefined ? [] : [...under, { id, at }];
   }
 
@@ -563,6 +571,7 @@ export class DayHistory {
     this._over = undefined;
     this._step?.end();
     const before = this._index;
+    const beforeDays = this._chain(this._mark ?? null);
     // The same page as before is drawn; one come to is on its way in after this event.
     const stays = this._page?.path === location.pathname;
     this._arrived();
@@ -582,7 +591,7 @@ export class DayHistory {
     // A dialog of Home Assistant's own, which it is on its way back from itself, or a level of one.
     if (state.dialog || state.dialogData) return;
     if (stays && !document.hidden) this._prune();
-    if (!this._closeAbove(again)) return;
+    if (!this._closeAbove(again, beforeDays)) return;
     const mark = markHere();
     if (!isOurs(mark?.id)) return;
     const day = this._entries.get(mark!.id!)?.day.deref();
@@ -623,9 +632,11 @@ export class DayHistory {
    * opened first. Where one stays, the page goes back to its entry.
    *
    * @param one - Whether to close one alone, whatever the browser went back past
+   * @param before - The levels named by the previous browser entry
    * @returns Whether none stayed
    */
-  private _closeAbove(one: boolean): boolean {
+  private _closeAbove(one: boolean, before: ReadonlyArray<Place>): boolean {
+    const began = performance.now();
     const shown = this._chain().map(({ id }) => id);
     const levels = this._openLevels().filter(([{ waiting }]) => !waiting);
     const above = levels.filter(([{ id }]) => !shown.includes(id));
@@ -635,6 +646,21 @@ export class DayHistory {
       this._go(above.length, above[0][0].id);
       return false;
     }
+    const days = new Map(levels.map(([{ id }, day]) => [id, day]));
+    const visits = (ids: ReadonlyArray<string>) =>
+      ids.flatMap((id) => {
+        const day = days.get(id);
+        return day ? [day] : [];
+      });
+    const target = visits(shown);
+    let resolved = !(one && above.length > 1) && !above.some(([, day]) => day.modal);
+    const visit: HistoryVisit = {
+      began,
+      before: visits(before.map(({ id }) => id)),
+      get after() {
+        return resolved ? target : null;
+      },
+    };
     for (const [at, [{ id }, day]] of above.entries()) {
       if (one && at > 0) {
         this._go(above.length - at, id);
@@ -646,10 +672,14 @@ export class DayHistory {
           return false;
         }
         this._forget(day);
-      } else if (day.isConnected()) day.hide('back');
+      } else if (day.isConnected()) {
+        resolved = !(one && above.length > 1) && !above.slice(at + 1).some(([, day]) => day.modal);
+        day.hide('back', visit);
+      }
     }
+    resolved = true;
     for (const [{ id }, day] of levels.reverse())
-      if (shown.includes(id) && day.isConnected()) day.showAgain();
+      if (shown.includes(id) && day.isConnected()) day.showAgain(visit);
     return true;
   }
 

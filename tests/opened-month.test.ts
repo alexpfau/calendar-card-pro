@@ -334,11 +334,15 @@ describe('a month opened out of Year and the browser’s Back', () => {
   let history: FakeHistory;
   const step = async (card: Card, steps: number) => {
     history.go(steps);
-    await vi.advanceTimersByTimeAsync(20);
+    await vi.advanceTimersByTimeAsync(25);
     await card.settle();
   };
   beforeEach(() => {
     history = fakeHistory();
+    vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) =>
+      window.setTimeout(() => frame(performance.now()), 16),
+    );
+    vi.stubGlobal('cancelAnimationFrame', (frame: number) => window.clearTimeout(frame));
   });
   afterEach(() => expect(history.trapped).toBe(0));
 
@@ -370,8 +374,26 @@ describe('a month opened out of Year and the browser’s Back', () => {
     expect(shows(card)).toEqual(['Month', 'March 2026', '2026']);
     await step(card, 1);
     expect([card.day(), back(card)]).toEqual(['2026-03-19', 'March']);
+    const gap = vi.spyOn(card.element._swipe, 'startGap');
+    const visit = vi.spyOn(card.element._swipe, 'requestYearRoute');
+    const focus = vi.spyOn(card.element._month, 'takeFocusOn');
     await step(card, -2);
     expect([card.day(), card.marked(), back(card)]).toEqual([null, 'Year', undefined]);
+    await step(card, 2);
+    expect([card.day(), back(card)]).toEqual(['2026-03-19', 'March']);
+    expect(gap).not.toHaveBeenCalled();
+    expect(focus).not.toHaveBeenCalled();
+    expect(visit.mock.calls.map(([, eligible]) => eligible)).toEqual([false, false]);
+
+    visit.mockClear();
+    history.go(-1);
+    history.go(-1);
+    await vi.advanceTimersByTimeAsync(25);
+    await card.settle();
+    expect([card.day(), card.marked(), back(card)]).toEqual([null, 'Year', undefined]);
+    expect(visit.mock.calls.map(([, eligible]) => eligible)).toEqual([false]);
+    expect(gap).not.toHaveBeenCalled();
+    expect(focus).not.toHaveBeenCalled();
   });
 
   it('comes back on Forward at the month last shown', async () => {

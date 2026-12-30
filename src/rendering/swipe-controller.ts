@@ -4,8 +4,9 @@
  * single day goes along where it turns (`week-slide.ts`).
  */
 
-import { type GapAt, GapMotion } from './gap-motion';
+import { type GapAt, GapMotion, gapGround, newGapLayer } from './gap-motion';
 import type { WeekSlide } from './week-slide';
+import { type NativeYearRoute, YearAperture, type YearRoute } from './year-aperture';
 import * as Constants from '../config/constants';
 import * as ScrollEdge from '../interaction/scroll-edge';
 import * as Logger from '../utils/logger';
@@ -198,6 +199,7 @@ export interface SwipeHost {
   gridCame(): -1 | 0 | 1;
   /** The name of a month in the year drawn. */
   yearNameOf(first: Date): HTMLElement | undefined;
+  monthDaysIn(box: HTMLElement, top: number, bottom: number): Iterable<HTMLElement>;
   /** Has the rows over Grid's hours stay at its top now, if they do (`ScrollController.pinNow`). */
   pinHead(): void;
   /** Whether the week over an opened day stays drawn (`WeekRow.shown`). */
@@ -246,6 +248,35 @@ export class SwipeController {
     weekShown: () => this._host.weekShown(),
   });
 
+  private readonly _aperture = new YearAperture({
+    root: () => {
+      const root = this._host.renderRoot();
+      return root instanceof ShadowRoot ? root : undefined;
+    },
+    name: (first) => this._host.yearNameOf(first),
+    days: (box, top, bottom) => this._host.monthDaysIn(box, top, bottom),
+    layer: newGapLayer,
+    stable: gapGround,
+  });
+
+  /** Decides the Year leg before a route change can cancel its existing owner. */
+  requestYearRoute(route: YearRoute, eligible: boolean): void {
+    this._begun = null;
+    this.bodyArrival = undefined;
+    if (!eligible || this._host.isBeingEdited()) {
+      this._aperture.left();
+      return;
+    }
+    this._aperture.request(route, !this.moves && !this._gap.runs);
+  }
+
+  /** Supplies the fitted native layout, or clears its eligibility if the card is elsewhere. */
+  yearRouteDrawn(endpoint: NativeYearRoute | undefined): void {
+    if (endpoint && !this._host.isBeingEdited()) {
+      this._aperture.drawn(endpoint);
+    } else this._aperture.left();
+  }
+
   /** What the next draw waits for, a frame at most: a month on its way apart. */
   get gapHeld(): Promise<void> | null {
     return this._gap.handedOver;
@@ -254,6 +285,7 @@ export class SwipeController {
   /** Has a month open around a day, or close, before the card draws that. */
   startGap(into: boolean, at: GapAt): boolean {
     if (this._host.isBeingEdited()) return false;
+    this._aperture.left();
     this.swipeArrival = null;
     this.bodyArrival = undefined;
     if (!into && at.kind === 'columns' && this._gap.skipInterruptedGridClose()) return true;
@@ -298,6 +330,7 @@ export class SwipeController {
   /** Ends a gap whose place has moved, as the card may have another width. */
   checkGap(): void {
     this._gap.check();
+    this._aperture.check();
   }
 
   endGap(): void {
@@ -307,6 +340,7 @@ export class SwipeController {
   /** Lets go of the year kept for the way back out of a month. */
   forgetGap(): void {
     this._gap.forget();
+    this._aperture.left();
   }
 
   /** Whether the next draw is the one a change between several days and one waits for. */
