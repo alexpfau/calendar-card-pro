@@ -84,7 +84,8 @@ import { relative, sep } from 'node:path';
  * `list-columns-card` and the `list-columns-walk-<n>` split from it share the 328 s it took there by what
  * each takes locally.
  *
- * `grid-slide` and `grid-slide.dst`: run 52646139120, as it came.
+ * `grid-slide` and `grid-slide.dst`: run 52646139120, as it came. `grid-slide-cards` as `grid-slide`, which it
+ * takes as long as locally.
  *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
@@ -110,6 +111,7 @@ export const WEIGHTS = {
   'tests/mode-menu.test.ts': 108,
   'tests/editor-reachability-1.test.ts': 105,
   'tests/grid-slide.test.ts': 90,
+  'tests/grid-slide-cards.test.ts': 90,
   'tests/list-days-run.test.ts': 86,
   'tests/todo-dock-fit.test.ts': 84,
   'tests/summary-run-card.test.ts': 77,

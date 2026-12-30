@@ -194,6 +194,8 @@ export interface SwipeHost {
   scrollsSideways(): boolean;
   /** Whether Grid's days slide under the finger themselves, and so have no edge to turn at. */
   gridSlides(): boolean;
+  /** Which way those days came to the page just drawn, as they slid there: 0 where they did not. */
+  gridCame(): -1 | 0 | 1;
   /** The name of a month in the year drawn. */
   yearNameOf(first: Date): HTMLElement | undefined;
   /** Has the rows over Grid's hours stay at its top now, if they do (`ScrollController.pinNow`). */
@@ -350,9 +352,12 @@ export class SwipeController {
     );
   }
 
-  /** Whether a swipe turns the day from its date or the card's heading, over lanes that scroll. */
+  /**
+   * Whether a swipe turns the page only from around the days: from the card's heading over days that slide
+   * under a finger themselves, and from a day's date too over lanes that scroll.
+   */
   get headSwipeAvailable(): boolean {
-    return this._host.canSwipeDates() && this._host.dayLanesScroll();
+    return this._host.canSwipeDates() && (this._host.dayLanesScroll() || this._host.gridSlides());
   }
 
   /**
@@ -368,7 +373,7 @@ export class SwipeController {
 
   /**
    * Whether a swipe that starts on a path of elements may turn the page: anywhere on a card that
-   * swipes, and over scrolling lanes anywhere but on them.
+   * swipes, and over scrolling lanes or days that slide anywhere but on them.
    *
    * @param path - The elements the press fell on, innermost first
    * @returns True where it may
@@ -376,6 +381,8 @@ export class SwipeController {
   swipesFrom(path: ReadonlyArray<EventTarget>): boolean {
     if (this.swipeAvailable) return true;
     if (!this.headSwipeAvailable) return false;
+    const onDays = (each: EventTarget) => each instanceof Element && each.matches(DAYS);
+    if (this._host.gridSlides()) return !path.some(onDays);
     const over = path.find(
       (each) =>
         each instanceof Element &&
@@ -532,12 +539,21 @@ export class SwipeController {
    * a page rather than a jump: the days that followed the finger are gone by then, and the new
    * ones come in from the other side.
    *
+   * Days that slide are there by themselves, and only the week over one of them comes in after it.
+   *
    * Through the Web Animations API, so nothing is added to the card's DOM or attributes: the
    * observers that refit the grid when its structure changes see nothing.
    */
   syncSwipeArrival(): void {
     const arrival = this.swipeArrival;
-    if (!arrival) return;
+    const came = this._host.gridCame();
+    if (!arrival) {
+      const week = came === 0 ? [] : this._host.weekSlide().arrivesToo;
+      const from =
+        (this._host.cardRightToLeft() ? -came : came) * Constants.UI.SWIPE_ARRIVAL_OFFSET;
+      if (week.length > 0) this._play(week, (part) => arrive(part, from, 'X'));
+      return;
+    }
     // A page the arrows asked for slides in wherever they do, a crammed grid's included.
     if (arrival.step ? this._host.isBeingEdited() : !this._mayTurn(arrival.edge)) {
       this.swipeArrival = null;

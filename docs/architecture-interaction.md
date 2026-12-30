@@ -71,7 +71,8 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   container whose days fit counts as resting at both edges. A contact that starts away from an
   edge, or while it is bouncing past one, cannot page. Over one day whose lanes scroll nothing pages
   from the lanes at all (`SwipeController.swipesFrom`): the day's date, a band its lanes share and the
-  card's heading do, under `swipe-head`. The swipe's motion runs through the Web
+  card's heading do, under `swipe-head`. Days of Grid that slide are the browser's to scroll, so there the pager has
+  the heading alone (`SwipeController.headSwipeAvailable`), and a swipe over it leads where an arrow does. The swipe's motion runs through the Web
   Animations API, so the grid's structure observers see nothing.
 - **Drawing.** With `day_tap_action: add-event` and a calendar that takes new events
   (`GridEditsController.drawsNewEvents`), a hold on an empty grid slot, or a mouse dragged
