@@ -176,6 +176,7 @@ export class ScrollController {
   /** Watches the rows pinned over a scrolling events area, and the area (`syncHeadPin`). */
   private _headPinObserver: ResizeObserver | null = null;
   private _headPinWatched: HeadPinParts | null = null;
+  private _gutterProbe: { room: HTMLElement; rest: HTMLElement; gutter: string } | null = null;
 
   /** The day headers a column view's pin also watches, while a day draws an overdue entry. */
   private _headPinHeaders = new Set<Element>();
@@ -355,6 +356,7 @@ export class ScrollController {
       const current = this._headPinWatched;
       if (!current) return;
       this._host.atRest(() => {
+        if (this._headPinWatched !== current) return;
         // Read before anything is written, so neither write lays the card out again for a read.
         const fallback = this._readFallback(current);
         this._applyHeadPin(current);
@@ -436,7 +438,10 @@ export class ScrollController {
    * @returns The readings, or `null` with subgrids or for anything but a grid
    */
   private _readFallback(parts: HeadPinParts): FallbackReading | null {
-    if (parts.kind !== 'grid' || Lanes.supportsSubgrid()) return null;
+    if (parts.kind !== 'grid' || Lanes.supportsSubgrid()) {
+      this._dropGutterProbe();
+      return null;
+    }
     return { axis: this._readAxisTrack(parts), gap: this._readGutter(parts) };
   }
 
@@ -495,7 +500,8 @@ export class ScrollController {
    * of a grid of no height in the area, two columns of which the first is empty, and read off the
    * second, which is the area's width less the gutter, in layout pixels whatever scales the card. So
    * it resolves as a gutter does: one the browser cannot compute, as a variable nothing defines,
-   * falls back to `normal`, which is no gutter, and a negative one is clamped to 0.
+   * falls back to `normal`, which is no gutter, and a negative one is clamped to 0. Keep watching
+   * the second track: a theme can resize it without resizing any of the visible boxes.
    *
    * @param parts - The rows and the area
    * @returns The gutter, or `null` where it cannot be resolved: with the area collapsed, or a gutter
@@ -503,26 +509,40 @@ export class ScrollController {
    */
   private _readGutter(parts: HeadPinParts): string | null {
     const gutter = parts.grid.style.getPropertyValue(GUTTER_PROPERTY).trim();
-    if (!gutter) return null;
-    if (/^\d+(\.\d+)?px$/.test(gutter)) return gutter;
+    if (!gutter || /^\d+(\.\d+)?px$/.test(gutter)) {
+      this._dropGutterProbe();
+      return gutter || null;
+    }
+    if (this._gutterProbe?.gutter !== gutter) {
+      this._dropGutterProbe();
+      const document = parts.area.ownerDocument;
+      const room = document.createElement('div');
+      room.style.cssText =
+        'display: grid; grid-template-columns: 0px 1fr; height: 0; overflow: hidden; ' +
+        'visibility: hidden; margin: 0; padding: 0; border: 0;';
+      room.style.columnGap = gutter;
+      if (!room.style.columnGap) return null;
+      const rest = room.appendChild(document.createElement('div'));
+      rest.style.cssText = 'grid-column: 2; min-width: 0;';
+      parts.area.append(room);
+      this._gutterProbe = { room, rest, gutter };
+      this._headPinObserver?.observe(rest);
+    }
     if (parts.area.clientWidth === 0) return null;
-    const document = parts.area.ownerDocument;
-    const room = document.createElement('div');
-    room.style.cssText =
-      'display: grid; grid-template-columns: 0px 1fr; height: 0; overflow: hidden; ' +
-      'visibility: hidden; margin: 0; padding: 0; border: 0;';
-    room.style.columnGap = gutter;
-    if (!room.style.columnGap) return null;
-    const rest = room.appendChild(document.createElement('div'));
-    rest.style.cssText = 'grid-column: 2; min-width: 0;';
-    parts.area.append(room);
+    const { room, rest } = this._gutterProbe;
     const whole = getComputedStyle(room).width;
     const left = getComputedStyle(rest).width;
-    room.remove();
     if (!whole.endsWith('px') || !left.endsWith('px')) return null;
     // To a thousandth of a pixel, below anything drawn: the difference of two widths is not exact.
     const gap = Math.round(Math.max(0, computedPx(whole) - computedPx(left)) * 1000) / 1000;
     return `${gap}px`;
+  }
+
+  private _dropGutterProbe(): void {
+    if (!this._gutterProbe) return;
+    this._headPinObserver?.unobserve(this._gutterProbe.rest);
+    this._gutterProbe.room.remove();
+    this._gutterProbe = null;
   }
 
   /**
@@ -634,6 +654,7 @@ export class ScrollController {
   stopHeadPinObserver(): void {
     this._headPinObserver?.disconnect();
     this._headPinObserver = null;
+    this._dropGutterProbe();
     this._headPinHeaders.clear();
     this._headPinWatched?.area.style.removeProperty(HeadPin.PINNED_HEAD_HEIGHT_PROPERTY);
     this._headPinWatched?.area.style.removeProperty(HeadPin.PINNED_WEEK_ROW_HEIGHT_PROPERTY);

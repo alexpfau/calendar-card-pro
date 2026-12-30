@@ -184,6 +184,8 @@ the warning names a fault to fix.
   element. The first works out which lanes a day draws, whether List draws them beside or under one
   another at this width, and their names; the second runs the events area as it scrolls: days that
   scroll sideways, the rows pinned over a scrolling body and whether the area is a tab stop.
+  Without subgrid, Grid keeps and observes a hidden measurement track for non-literal gutters so
+  theme changes reach the fallback even when the visible boxes keep their size.
 - **`leaves.ts`** holds the axis-agnostic pieces: the date block, the event body, weather badges,
   the today indicator and the accent bar.
 - **`presentation.ts`** computes everything about an event that does not depend on layout: ended,
