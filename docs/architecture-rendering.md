@@ -944,6 +944,11 @@ state on the card and nowhere else.
   different sizes. Only dates on the screen go, as days that slide are drawn beside those too, and a date of another
   week than the one day's fades where it stands. On the way back a month's short name comes after its date, which would
   pass over it, and the filters in the toolbar go to their new place beside a heading of another length.
+  Where the dates land is read once the whole draw is done (`SwipeController.syncGap`, from `performUpdate`): what puts the
+  days back where they were scrolled runs in `updated`, and which rows stay at the top is read then too
+  (`ScrollController.pinNow`), or a row drawn on from one day would be taken for scrolled away.
+- **Where the place moves meanwhile**, by another width or a later draw, a gap ends at once (`GapMotion.check`). A
+  date under the hour axis takes no part, as its copy would not go under it.
 - **A month out of the year** opens by the same gap: the months before the one pressed leave one way and those after it
   the other, rows up and down in Planner and Dates, side by side in Month Columns, and the pressed one fades where it
   stands. The year takes several times as long to draw as a month, so its copies are kept while the month is open and
