@@ -326,8 +326,10 @@ todos:
   `time_max_lines` and `event_icon_vertical_alignment` as an event's does, and `show_time: false`
   leaves it out as it leaves out an event's. A title too long for its row follows
   `title_max_lines`, or keeps to one line and scrolls with
-  [`scroll_long_titles`](/features/event-content#scrolling-long-titles), as an event's does. Its circle stands where an event's colored bar stands. With its time under its title, its text sits in its row as an event's sits
-  in its box, so between two events it keeps about as much room above its title as below its
+  [`scroll_long_titles`](/features/event-content#scrolling-long-titles), as an event's does. Its
+  circle stands where an event's colored bar stands, with room between the circle and the title
+  even at larger text sizes. With its time under its title, its text sits in its row as an event's
+  sits in its box, so between two events it keeps about as much room above its title as below its
   time. The day's panel and a narrow month's list under its weeks draw their to-dos the same way,
   each to-do's time at the end of its title's line, where those events put theirs.
 - In List and Columns, with lanes or without, where events are untinted, the highlight under a

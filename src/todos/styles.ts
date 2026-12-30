@@ -5098,9 +5098,10 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     /* A List or Columns day's to-do row keeps an event row's rhythm (backlog item 493): as tall as
        its content, with the event's padding above and below, its title in the event title's
        weight, line height and color, its time drawn as the event's time line. Its ring stands
-       where an event's accent bar stands, in a check target 26px wide and as tall as the row, at
-       least 24px (WCAG 2.5.8), which takes 8px of the gutter before the bar, so its title starts
-       4px past an event's. The Day Panel's and the Day List's rows are List's rows
+       where an event's accent bar stands, in a check cell 26px wide before any extra room for
+       the ring, and as tall as the row, at least 24px (WCAG 2.5.8). It takes 8px of the gutter
+       before the bar, so at the default size its title starts 4px past an event's.
+       The Day Panel's and the Day List's rows are List's rows
        (.month-day-table), and take the same (backlog item 519). The wash uses this overhang
        without moving the check target or the title. */
     .day-table td.todo-cell > .todo-row,
@@ -5424,6 +5425,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .column-events > .todo-cell .todo-check {
       --todo-ring-size: 1.15em;
       inline-size: 26px;
+      /* Keep 4px past the ring, whether it centers in the 26px slot or overflows it from
+         inline start. End padding moves the text without moving the ring. */
+      padding-inline-end: max(0px, var(--todo-ring-size) / 2 - 9px, var(--todo-ring-size) - 22px);
     }
 
     .day-table td.todo-cell .todo-body,

@@ -5174,6 +5174,25 @@ describe('what the to-do stylesheet keeps', () => {
     ]);
   });
 
+  it('reserves room after a scaled day ring in both wrapping and scrolling rows', () => {
+    const checkCells = [
+      '.day-table td.todo-cell .todo-check',
+      '.month-day-table td.todo-cell .todo-check',
+      '.column-events > .todo-cell .todo-check',
+    ];
+    for (const selector of checkCells) {
+      expect(
+        rules()
+          .filter((rule) => rule.selector === selector && rule.at === '')
+          .flatMap((rule) => rule.declarations),
+      ).toEqual([
+        '--todo-ring-size: 1.15em',
+        'inline-size: 26px',
+        'padding-inline-end: max(0px, var(--todo-ring-size) / 2 - 9px, var(--todo-ring-size) - 22px)',
+      ]);
+    }
+  });
+
   it('draws a List or Columns to-do row in an event row’s rhythm, its target at least 24px', () => {
     const of = (selector: string) =>
       rules()
@@ -5196,9 +5215,6 @@ describe('what the to-do stylesheet keeps', () => {
         'border-radius: var(--calendar-card-event-border-radius, 5px)',
         'isolation: isolate',
       ]);
-      // Its ring set on its title's first line by the shared rule, its target 24px tall from it
-      // (backlog item 512, tests/todo-sidebar.test.ts).
-      expect(of(`${cell} .todo-check`)).toEqual(['--todo-ring-size: 1.15em', 'inline-size: 26px']);
       expect(of(`${cell} .todo-body`)).toEqual([
         'align-items: flex-start',
         'min-block-size: 0',
@@ -5427,10 +5443,7 @@ describe('what the to-do stylesheet keeps', () => {
     expect(
       of('.day-line .month-day-table td.todo-cell-todo:not(.todo-item-last)::after'),
     ).toContain('font-size: var(--calendar-card-font-size-event, inherit)');
-    expect(of('.month-day-table td.todo-cell .todo-check')).toEqual([
-      '--todo-ring-size: 1.15em',
-      'inline-size: 26px',
-    ]);
+    expect(of('.month-day-table td.todo-cell .todo-check')).toContain('inline-size: 26px');
     expect(of('.todo-check')).toContain('font-size: var(--calendar-card-font-size-event, inherit)');
     // Nothing draws on the axis but under day-axis, which a card adds only where it has lists:
     // the Day Panel's element is every card's, and keeps the to-do stylesheet once one with lists
