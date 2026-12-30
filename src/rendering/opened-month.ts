@@ -109,8 +109,12 @@ export interface OpenedMonthHost extends OwedStepHost {
   yearDrawsDates(): boolean;
   /** Whether a month's name may still come into the year, a list of dates that waits for a calendar. */
   yearLoadsDates(): boolean;
-  /** What the year is drawn from beside its events, for a year drawn before to be told from it. */
-  yearDrawnFrom(): ReadonlyArray<unknown>;
+  /**
+   * What the year is drawn from, for a year drawn before to be told from it; undefined while a calendar
+   * has still to answer. Its events are not among it: nobody asks for any while a month is open, so the
+   * year comes back with those it had, and what changed since comes in after that, as it always did.
+   */
+  yearDrawnFrom(): ReadonlyArray<unknown> | undefined;
   /** The name of a month in the year drawn, which opens it. */
   yearNameOf(first: Date): HTMLElement | undefined;
   /** Has the year shown with a month in view, or as it stood where none is given. */

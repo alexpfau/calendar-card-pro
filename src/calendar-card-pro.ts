@@ -2449,15 +2449,19 @@ class CalendarCardPro extends LitElement {
       forgetMonth: () => this._visit.forgetMonth(),
       closeOpenedDay: () => this._day.closeDay(),
       yearNameOf: (first) => this._year.yearNameOf(first),
-      yearDrawnFrom: () => [
-        this.config,
-        this._visibility,
-        [...this._calendarFilter.activeHiddenCalendars].sort().join(),
-        this.effectiveLanguage,
-        this.hass?.locale,
-        this.hass?.themes?.darkMode,
-        this._dayKey(new Date()),
-      ],
+      yearDrawnFrom: () =>
+        this._year.yearLoads
+          ? undefined
+          : [
+              this.config,
+              this._visibility,
+              [...this._calendarFilter.activeHiddenCalendars].sort().join(),
+              // Beside the locale: a language comes in late with its file.
+              this.effectiveLanguage,
+              this.hass?.locale,
+              this._panelsDark(),
+              this._dayKey(new Date()),
+            ],
       yearDrawsAgain: () => this._year.yearDrawsAgain,
       yearSize: () => this._year.yearSize,
       yearLoadsDates: () => this._year.yearLoadsDates,
