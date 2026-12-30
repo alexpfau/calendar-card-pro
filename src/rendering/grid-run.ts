@@ -116,6 +116,8 @@ export class GridRun {
       if (isHeld) {
         this._waits?.();
         this._waits = null;
+        // Where a hand left them for a day still to be drawn, the finger now on them decides anew.
+        if (this._dueSlide !== undefined) this._due = null;
       } else if (this._due !== null) this._goTo(this._due, this._dueSlide);
       else this.fill();
     },
@@ -659,6 +661,12 @@ export class GridRun {
     this._waits = afterPaint(() => {
       this._waits = null;
       if (this._due !== day) return;
+      // Under a finger they go nowhere: they set off once it lifts, over days drawn by then.
+      if (this._track.held) return;
+      if (!this._hasDrawn(this._wayTo(day))) {
+        this._host.requestUpdate();
+        return;
+      }
       this._due = null;
       if (this._strip) this._track.goTo(day, slide?.ms, slide?.speed);
     });

@@ -69,6 +69,9 @@ const momentum = (): Momentum =>
     ? MOMENTUM.apple
     : MOMENTUM.most;
 
+/** How long a frame takes, in milliseconds. */
+const FRAME = 16;
+
 /** The curve, for what slides by a transform. */
 export const LANDING_CURVE = 'cubic-bezier(0.2, 0.7, 0.3, 1)';
 
@@ -177,9 +180,10 @@ export class Landing {
     if (Math.abs(by) >= 1) this._came = Math.sign(by) as Way;
     this._owes = true;
     this._heard = true;
-    // A finger that stood a while moved it no sooner than it is looked back on for.
+    // A finger that stood a while set off no sooner than a frame before it is heard of: what it did
+    // before counts for nothing of how fast it goes now.
     if (this._isTouched && last && now - last.time > LANDING.look) {
-      this._look(now - LANDING.look, last.at);
+      this._seen = [{ time: now - FRAME, at: last.at }];
     }
     this._look(now);
     // Whatever moves it after a finger lifted is what the finger left it with, however slowly it went.
@@ -215,14 +219,18 @@ export class Landing {
    */
   finger(isDown: boolean): void {
     // Where it is as the finger comes down or lifts is read then, as nothing may have been heard of yet.
+    let moved = false;
     if (isDown) this._liftedAt = undefined;
     else {
       // What moved it since it was last heard of; where nothing did, a scroll a moment ago says no less.
       const last = this._seen[this._seen.length - 1];
-      if (last && Math.abs(this._host.at() - last.at) >= 1) this._look(performance.now());
+      moved = last !== undefined && Math.abs(this._host.at() - last.at) >= 1;
+      if (moved) this._look(performance.now());
     }
     const swept = isDown ? null : (this._host.swept?.() ?? null);
-    if (!isDown && this._host.release && (this._heard || this._owes || swept !== null)) {
+    // A move the box made is one whether its scroll was told of before the lift or is still to be.
+    const isMoved = this._heard || this._owes || moved;
+    if (!isDown && this._host.release && (isMoved || swept !== null)) {
       this._isTouched = false;
       this._released(swept ?? 0);
       return;
@@ -282,6 +290,19 @@ export class Landing {
     this.stop();
     this._owes = true;
     this._came = way;
+  }
+
+  /**
+   * The box was laid out anew, so much larger, with what it shows where it was: what was seen of it is
+   * where that would have been.
+   *
+   * @param by - How much larger, as a ratio
+   */
+  rescale(by: number): void {
+    this._seen = this._seen.map(({ time, at }) => ({ time, at: at * by }));
+    this._stood *= by;
+    if (this._liftedAt !== undefined) this._liftedAt *= by;
+    this._leads = undefined;
   }
 
   /** Where it would be brought from here, if a hand did nothing more; null where it stays as it is. */

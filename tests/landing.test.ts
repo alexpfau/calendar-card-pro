@@ -372,6 +372,30 @@ describe('a finger a busy page hears of once', () => {
     expect([heard.from, box.scrollLeft]).toEqual([[1040], 1040]);
   });
 
+  it('takes the speed from what the box did, whether its scroll is told of before the lift or after', async () => {
+    const { box, heard, landing } = released();
+    landing.finger(true);
+    await vi.advanceTimersByTimeAsync(32);
+    box.scrollLeft += 40;
+    landing.finger(false);
+    landing.scrolled();
+    expect(heard.speeds).toEqual([40 / 32]);
+  });
+
+  it('takes the speed of a flick from where it set off, though the finger stood a while before', async () => {
+    const { box, heard, landing } = released();
+    landing.finger(true);
+    await vi.advanceTimersByTimeAsync(200);
+    for (let frame = 0; frame < 3; frame += 1) {
+      await vi.advanceTimersByTimeAsync(16);
+      box.scrollLeft += 24;
+      landing.scrolled();
+    }
+    landing.finger(false);
+    expect(heard.speeds).toHaveLength(1);
+    expect(heard.speeds[0]).toBeCloseTo(1.5);
+  });
+
   it('takes none from a finger that stood before it lifted', async () => {
     const { box, heard, landing } = released();
     landing.finger(true);

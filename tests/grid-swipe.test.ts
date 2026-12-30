@@ -71,7 +71,7 @@ async function sweep(card: Mounted, by: number, frames: number): Promise<void> {
     area.dispatchEvent(
       Object.assign(new Event(type, { bubbles: true }), {
         touches: type === 'touchend' ? [] : [{ identifier: 1 }],
-        changedTouches: [{ identifier: 1, target: area, clientX }],
+        changedTouches: [{ identifier: 1, target: area, clientX, clientY: 300 }],
       }),
     );
   at('touchstart', 300);
@@ -171,6 +171,157 @@ describe('a working week', () => {
     }
     expect(blank).toEqual([]);
     expect(seen(card)).toEqual(days(6, 5));
+  });
+});
+
+describe('a working week', () => {
+  it('takes no slide still to be drawn under a finger that came down meanwhile', async () => {
+    const card = await slid({
+      start_date: 'start_of_week',
+      first_day_of_week: 'monday',
+      days_to_show: 5,
+      time_grid: { mode: 'days', days: { min_days_to_show: 5, min_days_fallback: 'cramp' } },
+    });
+    const run = card.card._gridRun;
+    const area = card.area();
+    const blank: number[] = [];
+    const look = () => {
+      const { at } = run._track;
+      const [from, until] = run._drawn ?? [0, 0];
+      if (Math.floor(at) < from || Math.ceil(at) + run._count > until) blank.push(at);
+    };
+    touch(area, 'touchstart');
+    for (let frame = 0; frame < 3; frame += 1) {
+      area.scrollLeft += 20;
+      await card.settle(FRAME);
+    }
+    touch(area, 'touchend');
+    // The days it waits for are drawn, and the finger comes down before they are on the screen.
+    await card.settle(8);
+    expect(run._due).not.toBeNull();
+    touch(area, 'touchstart');
+    // Whatever draws the card again meanwhile.
+    card.card.requestUpdate();
+    const held = run._track.at;
+    for (let after = 0; after < 300; after += 4) {
+      await card.settle(4);
+      look();
+    }
+    expect([run._track.glides, run._track.at]).toEqual([false, held]);
+    touch(area, 'touchend');
+    for (let after = 0; after < DONE; after += 4) {
+      await card.settle(4);
+      look();
+    }
+    expect(blank).toEqual([]);
+  });
+});
+
+/** A track on an area of its own, what it decides as a finger lifts, and fingers that touch it. */
+function onTrack(isRtl = false) {
+  const area = document.createElement('div');
+  document.body.append(area);
+  let left = 0;
+  Object.defineProperty(area, 'scrollLeft', {
+    get: () => left,
+    set: (to: number) => (left = to),
+  });
+  const speeds: number[] = [];
+  const track = new GridTrack({
+    moved: () => {},
+    held: () => {},
+    swiped: (from, _down, _at, speed) => {
+      speeds.push(speed);
+      return from;
+    },
+    slide: () => {},
+  });
+  track.lay(area, 100, isRtl);
+  track.put(10);
+  const finger = (type: string, id: number, x: number, y: number, touches = 1) =>
+    area.dispatchEvent(
+      Object.assign(new Event(type, { bubbles: true }), {
+        touches: Array.from({ length: touches }, (_, at) => ({ identifier: at + 1 })),
+        changedTouches: [{ identifier: id, target: area, clientX: x, clientY: y }],
+      }),
+    );
+  return { area, track, speeds, finger };
+}
+
+describe('a finger on the days', () => {
+  it('swipes them only where it went across them, or moved them, not up or down the page', async () => {
+    for (const isRtl of [false, true]) {
+      const { track, speeds, finger, area } = onTrack(isRtl);
+      // The browser scrolls the page for a finger that goes more down than across.
+      finger('touchstart', 1, 300, 300);
+      for (let frame = 1; frame <= 6; frame += 1) {
+        await vi.advanceTimersByTimeAsync(FRAME);
+        finger('touchmove', 1, 300 + 10 * frame, 300 - 30 * frame);
+      }
+      finger('touchend', 1, 360, 120, 0);
+      expect([speeds, area.style.overflow]).toEqual([[], '']);
+      // One that goes more across than down is a swipe, though the days had not moved yet.
+      finger('touchstart', 1, 300, 300);
+      for (let frame = 1; frame <= 6; frame += 1) {
+        await vi.advanceTimersByTimeAsync(FRAME);
+        finger('touchmove', 1, 300 - 30 * frame, 300 + 10 * frame);
+      }
+      finger('touchend', 1, 120, 360, 0);
+      expect(speeds).toHaveLength(1);
+      expect(speeds[0] * (isRtl ? -1 : 1)).toBeCloseTo(30 / FRAME);
+      track.leave();
+    }
+  });
+
+  it('swipes nothing for one another finger joined, or that was taken from the page', async () => {
+    const { track, speeds, finger } = onTrack();
+    finger('touchstart', 1, 300, 300);
+    for (let frame = 1; frame <= 3; frame += 1) {
+      await vi.advanceTimersByTimeAsync(FRAME);
+      finger('touchmove', 1, 300 - 30 * frame, 300);
+    }
+    finger('touchstart', 2, 100, 300, 2);
+    finger('touchend', 1, 210, 300, 1);
+    await vi.advanceTimersByTimeAsync(FRAME);
+    finger('touchend', 2, 100, 300, 0);
+    expect(speeds).toEqual([]);
+    finger('touchstart', 1, 300, 300);
+    for (let frame = 1; frame <= 3; frame += 1) {
+      await vi.advanceTimersByTimeAsync(FRAME);
+      finger('touchmove', 1, 300 - 30 * frame, 300);
+    }
+    finger('touchcancel', 1, 210, 300, 0);
+    expect(speeds).toEqual([]);
+    track.leave();
+  });
+
+  it('takes the speed of a flick from where it set off, though the finger stood a while before', async () => {
+    const { track, speeds, finger } = onTrack();
+    finger('touchstart', 1, 300, 300);
+    await vi.advanceTimersByTimeAsync(200);
+    for (let frame = 1; frame <= 3; frame += 1) {
+      await vi.advanceTimersByTimeAsync(FRAME);
+      finger('touchmove', 1, 300 - 24 * frame, 300);
+    }
+    finger('touchend', 1, 228, 300, 0);
+    expect(speeds).toHaveLength(1);
+    expect(speeds[0]).toBeCloseTo(1.5);
+    track.leave();
+  });
+
+  it('reads what it did at the width the days have, as they get another under it', async () => {
+    const { area, track, speeds, finger } = onTrack();
+    finger('touchstart', 1, 300, 300);
+    for (let frame = 1; frame <= 2; frame += 1) {
+      await vi.advanceTimersByTimeAsync(FRAME);
+      area.scrollLeft += 10;
+      area.dispatchEvent(new Event('scroll'));
+    }
+    track.lay(area, 50);
+    finger('touchend', 1, 300, 300, 0);
+    expect(speeds).toHaveLength(1);
+    expect(speeds[0]).toBeGreaterThanOrEqual(0);
+    track.leave();
   });
 });
 

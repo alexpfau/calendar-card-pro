@@ -93,9 +93,14 @@ export class GridTrack {
   private _waits = false;
   /** When the card's own way there ends. */
   private _endsAt = 0;
-  /** Where the finger was across the days lately, and how far it went from where it came down. */
-  private _strokes: Array<{ readonly time: number; readonly x: number }> = [];
-  private _stroke = { id: -1, from: 0, far: 0 };
+  /** Where the finger was lately, and how far across the days it went from where it came down. */
+  private _strokes: Array<{ readonly time: number; readonly x: number; readonly y: number }> = [];
+  private _stroke = { id: -1, x: 0, y: 0, far: 0, isVoid: false };
+  /**
+   * The fingers on what the area holds. Where another came down beside the first, or the first was taken
+   * from the page rather than lifted, what that one did is no swipe (`_swept`).
+   */
+  private readonly _contacts = new Set<number>();
 
   private readonly _landing = new Landing({
     box: () => this._area,
@@ -187,6 +192,8 @@ export class GridTrack {
       this.keep();
       return;
     }
+    // What a hand did so far was seen at the old width: it is read at this one, as the days stay.
+    if (!isNew && this._step > 0) this._landing.rescale(step / this._step);
     // On their way as another area takes this one's place, they are there at once.
     const day = this._ends || this._waits ? this._goal : this._hand ? Math.round(this._last) : null;
     if (isNew) this._bind(area);
@@ -323,19 +330,35 @@ export class GridTrack {
       oneWay.finger(down);
       this._touched = down;
       this._landing.finger(down);
+      if (!down) this._contacts.clear();
       this._host.held(down);
     });
   }
 
   /** A finger came down: what it does from here is followed, on what it touched, which may leave the area. */
   private readonly _strokeStarts = (ev: TouchEvent): void => {
-    const [touch] = Array.from(ev.changedTouches);
-    if (!touch || ev.touches?.length > 1) return;
-    this._stroke = { id: touch.identifier, from: touch.clientX, far: 0 };
-    this._strokes = [{ time: performance.now(), x: touch.clientX }];
+    const touches = Array.from(ev.changedTouches);
+    const [touch] = touches;
+    if (!touch) return;
+    const isAlone = this._contacts.size === 0 && touches.length === 1 && !(ev.touches?.length > 1);
+    const { signal } = this._listens;
+    for (const { identifier, target } of touches) {
+      this._contacts.add(identifier);
+      for (const end of ['touchend', 'touchcancel'] as const) {
+        target.addEventListener(end, this._strokeEnds as EventListener, { passive: true, signal });
+      }
+    }
+    if (!isAlone) {
+      this._stroke.isVoid = true;
+      this._strokes = [];
+      return;
+    }
+    const { clientX: x, clientY: y } = touch;
+    this._stroke = { id: touch.identifier, x, y, far: 0, isVoid: false };
+    this._strokes = [{ time: performance.now(), x, y }];
     touch.target.addEventListener('touchmove', this._stroked as EventListener, {
       passive: true,
-      signal: this._listens.signal,
+      signal,
     });
   };
 
@@ -343,22 +366,42 @@ export class GridTrack {
     const touch = Array.from(ev.changedTouches).find(
       ({ identifier }) => identifier === this._stroke.id,
     );
-    if (!touch) return;
+    if (!touch || this._stroke.isVoid) return;
     const time = performance.now();
-    this._stroke.far = Math.max(this._stroke.far, Math.abs(touch.clientX - this._stroke.from));
-    this._strokes.push({ time, x: touch.clientX });
+    const { clientX: x, clientY: y } = touch;
+    this._stroke.far = Math.max(this._stroke.far, Math.abs(x - this._stroke.x));
+    // A finger that stood a while set off no sooner than a frame before it is heard to move again.
+    const last = this._strokes[this._strokes.length - 1];
+    if (last && time - last.time > LANDING.look) {
+      this._strokes = [{ time: time - FRAME, x: last.x, y: last.y }];
+    }
+    this._strokes.push({ time, x, y });
     while (this._strokes.length > 2 && time - this._strokes[1].time > LANDING.look) {
       this._strokes.shift();
     }
   };
 
-  /** How fast the finger took the days on as it lifted, by where it was; null for one that barely moved. */
+  /** A finger lifted, or was taken from the page, which a lift is not. */
+  private readonly _strokeEnds = (ev: TouchEvent): void => {
+    for (const { identifier } of Array.from(ev.changedTouches)) {
+      this._contacts.delete(identifier);
+      if (identifier === this._stroke.id && ev.type === 'touchcancel') this._stroke.isVoid = true;
+    }
+  };
+
+  /**
+   * How fast the finger took the days on as it lifted, by where it was; null for one that barely moved,
+   * that another finger joined, or that went up or down rather than across, as the browser then scrolls
+   * the page and not the days, unless they moved with it.
+   */
   private _swept(): number | null {
     const strokes = this._strokes;
     this._strokes = [];
     const [first] = strokes;
     const last = strokes[strokes.length - 1];
-    if (!last || !(this._stroke.far >= SLOP)) return null;
+    if (!last || this._stroke.isVoid || !(this._stroke.far >= SLOP)) return null;
+    const isAcross = Math.abs(last.x - this._stroke.x) > Math.abs(last.y - this._stroke.y);
+    if (!isAcross && Math.abs(this.at - this._down) * this._step < 1) return null;
     if (performance.now() - last.time >= LANDING.look || last.time <= first.time) return 0;
     return (-this._sign * (last.x - first.x)) / (last.time - first.time);
   }
@@ -371,6 +414,7 @@ export class GridTrack {
     this._listens = new AbortController();
     this._oneWay?.free();
     this._area = this._oneWay = null;
+    this._contacts.clear();
     this._touched = this._scrolls = false;
     this._step = 0;
   }
