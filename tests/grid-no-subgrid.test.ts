@@ -133,21 +133,57 @@ const AXIS = '--calendar-card-grid-axis-px';
 const BAND_TOP = '--calendar-card-grid-band-top';
 const originalResizeObserver = globalThis.ResizeObserver;
 
+/** How wide the events area is laid out. */
+const AREA_PX = 972;
+
 /**
- * The grid's columns as the browser resolves them, and the width a box of no height in the events
- * area takes for a gutter (`_readGutter`); happy-dom resolves neither.
+ * A gutter as the browser resolves it in the events area: as a column gap, where a value that
+ * resolves to nothing is the initial \`normal\`, 0, and as a width, where it is \`auto\`, the whole area.
+ */
+function resolveGutter(written: string, as: 'gap' | 'width'): string {
+  if (written === '5%') return '48.6px';
+  if (written.startsWith('var(--missing')) return as === 'gap' ? '0px' : `${AREA_PX}px`;
+  return written;
+}
+
+/**
+ * The grid's columns as the browser resolves them, and a gutter in the events area
+ * (`_readGutter`); happy-dom resolves neither.
  */
 const layout = {
   columns: '41.5px 300px 300px 300px',
   columnReads: 0,
-  gutter: (written: string): string => (written === '5%' ? '48.6px' : written),
+  gutter: resolveGutter,
+  probes: 0,
 };
 
-/** The box the card lays a gutter out in: no class, in a hidden box of no height. */
+/** A box the card lays something out in, unseen: no class, hidden or in a hidden box. */
+const isHiddenBox = (element: Element | null | undefined): element is HTMLElement =>
+  element instanceof HTMLElement &&
+  element.classList.length === 0 &&
+  element.style.visibility === 'hidden';
+
+/** A column of the hidden grid, or a box given a width in a hidden box. */
+function isProbeChild(element: HTMLElement): boolean {
+  const parent = element.parentElement;
+  return isHiddenBox(parent) && (parent.style.display === 'grid' || element.style.width !== '');
+}
+
+/** The box the card lays a gutter out in: a hidden grid and its second column, or a width in a hidden box. */
 const isGutterProbe = (element: Element): boolean =>
   element instanceof HTMLElement &&
   element.classList.length === 0 &&
-  element.parentElement?.style.visibility === 'hidden';
+  ((isHiddenBox(element) && element.style.display === 'grid') ||
+    isProbeChild(element as HTMLElement));
+
+/** What width a gutter probe lays out at. */
+function probeWidth(element: HTMLElement): string {
+  layout.probes += 1;
+  const room = element.style.display === 'grid' ? element : element.parentElement!;
+  if (room.style.display !== 'grid') return layout.gutter(element.style.width, 'width');
+  const gap = Number.parseFloat(layout.gutter(room.style.columnGap, 'gap'));
+  return element === room ? `${AREA_PX}px` : `${AREA_PX - Math.max(0, gap)}px`;
+}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -155,19 +191,20 @@ beforeEach(() => {
   globalThis.ResizeObserver = RecordingResizeObserver as unknown as typeof ResizeObserver;
   layout.columns = '41.5px 300px 300px 300px';
   layout.columnReads = 0;
-  layout.gutter = (written) => (written === '5%' ? '48.6px' : written);
+  layout.gutter = resolveGutter;
+  layout.probes = 0;
   // The events area as laid out; happy-dom lays out nothing, and a gutter is resolved only where it is.
   const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')!;
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
     this: HTMLElement,
   ) {
-    return this.classList.contains('content-container') ? 972 : width.get!.call(this);
+    return this.classList.contains('content-container') ? AREA_PX : width.get!.call(this);
   });
   const real = window.getComputedStyle.bind(window);
   vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
     const style = real(element, pseudo);
     if (isGutterProbe(element)) {
-      const width = layout.gutter((element as HTMLElement).style.width);
+      const width = probeWidth(element as HTMLElement);
       return new Proxy(style, {
         get: (target, property) => (property === 'width' ? width : Reflect.get(target, property)),
       });
@@ -335,6 +372,40 @@ describe('the gutter, without subgrids (#1826)', () => {
     layout.gutter = () => '-4px';
     observerOf(grid).fire();
     expect(grid.style.getPropertyValue(GAP_PX)).toBe('0px');
+  });
+
+  it('is 0 where it resolves to nothing, as a column gap is, never the width of the area', async () => {
+    subgrid.supported = false;
+    const { grid } = await mount({ time_grid: { day_spacing: 'var(--missing)' } });
+    expect(grid.style.getPropertyValue(GAP_PX)).toBe('0px');
+  });
+
+  it('is taken as written in pixels, laying nothing out, however often the card updates', async () => {
+    subgrid.supported = false;
+    const { card, grid } = await mount({ time_grid: { day_spacing: '12px' } });
+    for (let at = 0; at < 5; at += 1) {
+      card.requestUpdate();
+      await card.updateComplete;
+    }
+    expect(grid.style.getPropertyValue(GAP_PX)).toBe('12px');
+    expect(layout.probes).toBe(0);
+  });
+
+  it('places the day rules, which would otherwise resolve a percentage against their day', async () => {
+    const rules = {
+      time_grid: { day_spacing: '5%' },
+      week_separator_width: '3px',
+      days_to_show: 7,
+    };
+    const margin = (grid: HTMLElement) =>
+      grid.querySelector<HTMLElement>('.grid-separator')!.style.marginInlineStart;
+    subgrid.supported = false;
+    expect(margin((await mount(rules)).grid)).toMatch(
+      /^calc\(-0\.5 \* \(var\(--calendar-card-grid-gap-px, 5%\) \+ \d+px\)\)$/,
+    );
+    document.body.replaceChildren();
+    subgrid.supported = true;
+    expect(margin((await mount(rules)).grid)).toMatch(/^calc\(-0\.5 \* \(5% \+ \d+px\)\)$/);
   });
 
   it('is left as written where the browser has subgrids', async () => {

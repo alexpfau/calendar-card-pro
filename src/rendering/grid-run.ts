@@ -423,9 +423,11 @@ export class GridRun {
       return;
     }
     const step = this._step;
+    const gap = this._room?.gap;
     this._measure(area);
     if (!this._strip) return;
-    if (Math.abs(this._step - step) > 0.01) {
+    // A new gap leaves the step as it was and moves each day's width, which the strip draws.
+    if (Math.abs(this._step - step) > 0.01 || this._room?.gap !== gap) {
       this._host.requestUpdate();
       return;
     }
@@ -458,8 +460,11 @@ export class GridRun {
     this._watch ??= new ResizeObserver(() => {
       const area = this._watched[0] as HTMLElement;
       const step = this._step;
+      const gap = this._room?.gap;
       this._measure(area);
-      if (this._strip && Math.abs(this._step - step) > 0.01) this._host.requestUpdate();
+      if (this._strip && (Math.abs(this._step - step) > 0.01 || this._room?.gap !== gap)) {
+        this._host.requestUpdate();
+      }
     });
     this._watch.disconnect();
     this._watched = elements;

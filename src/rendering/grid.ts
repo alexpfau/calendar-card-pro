@@ -2605,8 +2605,13 @@ export function renderGridGroupedEvents(
       (entry): entry is { separator: DaySeparator; index: number } =>
         entry.separator !== null && entry.index > 0 && entry.index !== strip?.first,
     );
+  const withoutSubgrid = !Lanes.supportsSubgrid();
+  // The gutter as the card resolves it once, in pixels, for the grid, every box and the day rules
+  // (`_readGutter` in scroll-controller.ts): a percentage in a rule's margin would resolve against
+  // its day.
+  const gap = withoutSubgrid ? `var(--calendar-card-grid-gap-px, ${gutter})` : gutter;
   const separators = (rows: GridRows) =>
-    ruled.map(({ separator, index }) => renderDaySeparator(separator, index + slot, gutter, rows));
+    ruled.map(({ separator, index }) => renderDaySeparator(separator, index + slot, gap, rows));
 
   // The two horizontal rules framing the all-day band, each on its own option now.
   //
@@ -2703,15 +2708,12 @@ export function renderGridGroupedEvents(
   const dayTracks = strip
     ? `repeat(${strip.columns}, ${strip.dayPx}px)`
     : `repeat(${gridDays.length}, minmax(${dayFloor}, 1fr))`;
-  const withoutSubgrid = !Lanes.supportsSubgrid();
   // Only an axis sized to its labels is measured on the grid (`_readAxisTrack`).
   const boxAxis =
     strip || ViewConfig.isAxisWidthPx(axisWidth)
       ? `${strip ? `${strip.axisPx}px` : axisWidth}`
       : `var(--calendar-card-grid-axis-px, ${axisWidth})`;
   const boxTracks = withoutSubgrid ? `${boxAxis} ${dayTracks}` : undefined;
-  // The gutter as the card resolves it once, in pixels, for the grid and every box (`_readGutter`).
-  const gap = withoutSubgrid ? `var(--calendar-card-grid-gap-px, ${gutter})` : gutter;
   const boxStyle = boxTracks ? styleMap({ gridTemplateColumns: boxTracks }) : nothing;
   const shown = strip?.inView ?? gridDays.length;
   const acrossLanes = scrolls && shown === 1 && lanes.length > 1;

@@ -113,6 +113,22 @@ describe('what is drawn', () => {
   });
 });
 
+describe('the gutter between the days', () => {
+  it('lays the days out anew when it alone moves, which leaves their step as it was', async () => {
+    // As where the card resolves a gutter itself, without subgrids (#1826): a theme or the events
+    // area's width changes the gap, and no update would otherwise follow the one that measured it.
+    const card = await slid();
+    const grid = () => card.card.shadowRoot.querySelector('.grid-container.slides') as HTMLElement;
+    const dayOf = () => /repeat\(\d+, ([\d.]+)px\)/.exec(grid().style.gridTemplateColumns)![1];
+    const before = Number(dayOf());
+    const gap = Number.parseFloat(getComputedStyle(grid()).columnGap) || 0;
+    grid().style.columnGap = `${gap + 20}px`;
+    card.card._gridRun.sync();
+    await card.card.updateComplete;
+    expect(Number(dayOf())).toBeCloseTo(before - 20, 3);
+  });
+});
+
 describe('where the days rest', () => {
   it('is any day a finger leaves them near, which the card’s page then starts with', async () => {
     const card = await slid();

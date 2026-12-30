@@ -488,27 +488,41 @@ export class ScrollController {
    * through a variable or a `calc()` too, resolves against each one's own width: the head and the
    * boxes span every track, which in a crammed grid runs past the grid's width, and days that slide
    * lay the grid out as wide as all of them. So it is resolved once, against the width the days are
-   * shown in, the events area's content box, by a box of no height laid out there, in layout pixels
-   * whatever scales the card, and at least 0, as `column-gap` clamps it; the grid, the boxes and the
-   * strip's step all take that one value (`renderGridGroupedEvents` in rendering/grid.ts).
+   * shown in, the events area's content box, and the grid, the boxes, the day rules and the strip's
+   * step all take that one value (`renderGridGroupedEvents` in rendering/grid.ts).
+   *
+   * A gutter in pixels as written is that value already. Any other is laid out as the `column-gap`
+   * of a grid of no height in the area, two columns of which the first is empty, and read off the
+   * second, which is the area's width less the gutter, in layout pixels whatever scales the card. So
+   * it resolves as a gutter does: one the browser cannot compute, as a variable nothing defines,
+   * falls back to `normal`, which is no gutter, and a negative one is clamped to 0.
    *
    * @param parts - The rows and the area
    * @returns The gutter, or `null` where it cannot be resolved: with the area collapsed, or a gutter
-   *   no width accepts, where everything takes it as written
+   *   no `column-gap` accepts, where everything takes it as written
    */
   private _readGutter(parts: HeadPinParts): string | null {
     const gutter = parts.grid.style.getPropertyValue(GUTTER_PROPERTY).trim();
-    if (!gutter || parts.area.clientWidth === 0) return null;
+    if (!gutter) return null;
+    if (/^\d+(\.\d+)?px$/.test(gutter)) return gutter;
+    if (parts.area.clientWidth === 0) return null;
     const document = parts.area.ownerDocument;
     const room = document.createElement('div');
-    room.style.cssText = 'height: 0; overflow: hidden; visibility: hidden; margin: 0; padding: 0;';
-    const probe = room.appendChild(document.createElement('div'));
-    probe.style.width = gutter;
-    if (!probe.style.width) return null;
+    room.style.cssText =
+      'display: grid; grid-template-columns: 0px 1fr; height: 0; overflow: hidden; ' +
+      'visibility: hidden; margin: 0; padding: 0; border: 0;';
+    room.style.columnGap = gutter;
+    if (!room.style.columnGap) return null;
+    const rest = room.appendChild(document.createElement('div'));
+    rest.style.cssText = 'grid-column: 2; min-width: 0;';
     parts.area.append(room);
-    const width = getComputedStyle(probe).width;
+    const whole = getComputedStyle(room).width;
+    const left = getComputedStyle(rest).width;
     room.remove();
-    return width.endsWith('px') ? `${Math.max(0, computedPx(width))}px` : null;
+    if (!whole.endsWith('px') || !left.endsWith('px')) return null;
+    // To a thousandth of a pixel, below anything drawn: the difference of two widths is not exact.
+    const gap = Math.round(Math.max(0, computedPx(whole) - computedPx(left)) * 1000) / 1000;
+    return `${gap}px`;
   }
 
   /**
