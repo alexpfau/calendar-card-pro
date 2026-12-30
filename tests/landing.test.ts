@@ -862,6 +862,57 @@ describe('what scrolls freely', () => {
     expect([landed, at]).toEqual([[], 1090]);
   });
 
+  it('takes the way a new finger goes from where it finds the box, not the way the last one went', async () => {
+    // Weeks of 52 pixels, as a short card has.
+    const weeks = new Landing(
+      {
+        box: () => box,
+        at: () => at,
+        rests: (end, way, isStill) => {
+          const week = Math.floor(end / 52);
+          const to = 52 * (week + landsOn(end / 52 - week, at / 52 - week, way, isStill));
+          return () => to;
+        },
+        land: (rest: Rest, ms) => landed.push({ to: rest(), ms }),
+      },
+      true,
+    );
+    weeks.stop();
+    at = 500;
+    weeks.finger(true);
+    for (const by of [10, 10, 10]) {
+      await vi.advanceTimersByTimeAsync(16);
+      at += by;
+      weeks.scrolled();
+    }
+    weeks.finger(false);
+    // Its movement goes on to 556 before the browser says so, as a new finger comes down.
+    await vi.advanceTimersByTimeAsync(16);
+    at = 556;
+    weeks.finger(true);
+    await vi.advanceTimersByTimeAsync(16);
+    at = 544;
+    weeks.scrolled();
+    await vi.advanceTimersByTimeAsync(200);
+    weeks.finger(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(landed).toEqual([{ to: 520, ms: LANDING.nudge }]);
+    weeks.stop();
+  });
+
+  it('reads the way it went at the size the box has, as it gets another', async () => {
+    at = 1000;
+    landing.byHand();
+    await move(10);
+    // Laid out at four fifths, with what it shows where it was.
+    landing.rescale(0.8);
+    at = 808;
+    // A trackpad's half a pixel on is no way back.
+    await move(0.5);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([landed, at]).toEqual([[], 808.5]);
+  });
+
   it('reads a finger that turned back just before it lifted as moving, the way it went last', async () => {
     at = 1008;
     landing.finger(true);

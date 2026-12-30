@@ -270,6 +270,8 @@ export class Landing {
     if (isDown) {
       this._release?.();
       this._forget();
+      // A new hand's way is read from where it finds the box, not from where the last one was heard of.
+      this._cameAt = this._host.at();
       this._look(performance.now());
     } else if (this._isFlung) {
       const last = this._seen[this._seen.length - 1];
@@ -385,6 +387,7 @@ export class Landing {
     this._seen = this._seen.map(({ time, at }) => ({ time, at: at * by }));
     this._stood *= by;
     if (this._liftedAt !== undefined) this._liftedAt *= by;
+    if (this._cameAt !== undefined) this._cameAt *= by;
     this._leads = undefined;
   }
 
