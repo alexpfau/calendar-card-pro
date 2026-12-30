@@ -253,6 +253,20 @@ describe('a day opened out of a month', () => {
     expect(comes).toEqual([0.2, 1, 0.2, 0.2, 0.2, 0.2, 0.2]);
   });
 
+  it('puts what closes on the page at once, so it is laid out no more than that', async () => {
+    const card = await month();
+    press(card);
+    await card.settle();
+    await over();
+    card.element._day.leaveDay(true);
+    const root = copies(card)!.shadowRoot!;
+    const [before, put] = [root.childElementCount, vi.spyOn(root, 'append')];
+    await card.settle();
+    // The weeks before the day's, those after it, its own and its dates.
+    expect(root.childElementCount).toBe(before + 4);
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
   it('is on its way before the card works out the day, which waits for one frame', async () => {
     const card = await month();
     press(card);

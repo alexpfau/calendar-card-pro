@@ -339,6 +339,9 @@ export class GapMotion {
   /** What has begun to go, and does once what comes next is there. */
   private _going: HTMLElement[] = [];
 
+  /** Copies made while others are on the page: each put there by itself would have it laid out again. */
+  private _made: DocumentFragment | null = null;
+
   /** What is left to do on the copies once they are on the page. */
   private _owed: Owed[] = [];
 
@@ -452,6 +455,7 @@ export class GapMotion {
     if (this._closing) return this._goOnKept(card, area, this._closing);
     const blocks = this._into ? null : this._blocksAround(area, this._at!);
     const from = this._motions.length;
+    this._made = document.createDocumentFragment();
     for (const each of this._going) {
       this._play(each, [{ opacity: 1 }, { opacity: 0 }], { duration: 0.6 * TIMING.GAP_FADE });
     }
@@ -465,6 +469,8 @@ export class GapMotion {
       });
       if (this._into) this._land();
     }
+    this._root!.append(this._made);
+    this._made = null;
     this._finish();
     const comes = this._motions.slice(from);
     comes.forEach(fromFirstFrame);
@@ -472,6 +478,11 @@ export class GapMotion {
       if (this._layer === layer) this.end();
     });
     return true;
+  }
+
+  /** Where a copy goes as it is made. */
+  private get _holder(): DocumentFragment {
+    return this._made ?? this._root!;
   }
 
   private _finish(): void {
@@ -490,7 +501,7 @@ export class GapMotion {
     this._motions = [];
     this._owed = [];
     this._going = [];
-    this._layer = this._root = this._dates = this._numbers = null;
+    this._layer = this._root = this._made = this._dates = this._numbers = null;
     this._stand.clear();
     this._at = this._apart = this._closing = null;
   }
@@ -679,7 +690,7 @@ export class GapMotion {
       });
       covers.push(cover);
     }
-    this._root!.append(...covers);
+    this._holder.append(...covers);
     return covers;
   }
 
@@ -922,8 +933,8 @@ export class GapMotion {
       pane.style.overflow = 'hidden';
       put(pane, port, origin);
       pane.append(mover);
-      this._root!.append(pane);
-    } else this._root!.append(mover);
+      this._holder.append(pane);
+    } else this._holder.append(mover);
 
     const shells = new Map<Element, HTMLElement>();
     const shellOf = (element: HTMLElement): HTMLElement => {
