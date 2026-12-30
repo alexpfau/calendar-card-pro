@@ -9369,10 +9369,10 @@ export const cardStyles = css`
      dropped, and each box becomes a grid of its own with no tracks: the band's box stacks the band
      in its first row, over the dates, and the days lose their columns. There both boxes hand their
      children back to the grid, each to the track it names, which is how the card was drawn before
-     the boxes existed. The band, which needs the day columns for its banners, inherits the grid's
-     own template and starts one gutter before the first day, so the axis track it holds nothing in
-     collapses to nothing there. That holds for an axis sized by its labels, the default, and not
-     for a fixed axis_width, which the band would repeat at its start.
+     the boxes existed. The band, which needs the day columns for its banners, starts one gutter
+     before the first day, and the card writes it the grid's day tracks after an empty axis track
+     (renderGridGroupedEvents in rendering/grid.ts), so its days fall on the grid's however wide
+     the axis is.
 
      Nothing pins there. A box that hands its children back has no size, which headPin reads as
      nothing to pin, so the dates and the band scroll with the hours. */
@@ -9382,15 +9382,14 @@ export const cardStyles = css`
       display: contents;
     }
 
+    /* Handed on to the band, which lays its days out with the grid's gutter. */
     .grid-allday-row {
-      grid-template-columns: inherit;
       column-gap: inherit;
     }
 
     .grid-allday-row > .grid-allday-band {
       grid-column: 2 / -1 !important;
       margin-inline-start: calc(-1 * var(--calendar-card-grid-gap, 0px));
-      grid-template-columns: inherit;
       column-gap: inherit;
     }
 
