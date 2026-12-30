@@ -879,14 +879,7 @@ export class PagesController {
     if (Paging.rangeContains(home, date)) {
       this.goToPage(null);
     } else if (weekly) {
-      this.goToPage(
-        Paging.weekPageStart(
-          date,
-          this.weekWindow(),
-          this._weekColumns,
-          this._host.cardFirstWeekday(),
-        ),
-      );
+      this.goToPage(this._weekPageFor(date));
     } else {
       this.goToPage(Paging.pageContaining(date, home, home.days));
     }
@@ -906,14 +899,9 @@ export class PagesController {
   goToDay(day: Date): void {
     let on = day;
     if (this.turnsByWeek) {
-      const pageOf = (date: Date) =>
-        Paging.weekPageStart(
-          date,
-          this.weekWindow(),
-          this._weekColumns,
-          this._host.cardFirstWeekday(),
-        );
-      while (FormatUtils.getCalendarDayDiff(pageOf(on), day) < 0) on = Dates.addDays(on, -1);
+      while (FormatUtils.getCalendarDayDiff(this._weekPageFor(on), day) < 0) {
+        on = Dates.addDays(on, -1);
+      }
     }
     this.goToPickedDate(Paging.pageKey(on));
   }
@@ -1260,7 +1248,8 @@ export class PagesController {
    * for none. A month opens on the weeks of the month holding the day, with the day selected,
    * listed where the month is narrow and kept where it is wide, and its cell the tab stop either
    * way. Any other view opens on the page starting that day, or on a layout that pages through
-   * weeks on the page of its week's window that holds it. A page that draws what home does is
+   * weeks on the page of its week's window that holds it; a Grid whose days slide starts with a day
+   * those windows leave out. A page that draws what home does is
    * home (`goToPage`), which keeps the day for the next switch (`carriedDay`). List's columns open
    * on the window the arrows would reach the day in where its limits count from the first day, so
    * that none counts again from the day.
@@ -1278,16 +1267,7 @@ export class PagesController {
       this.goToPickedDate(Paging.pageKey(day));
       return;
     }
-    this.goToPage(
-      day !== null && this.turnsByWeek
-        ? Paging.weekPageStart(
-            day,
-            this.weekWindow(),
-            this._weekColumns,
-            this._host.cardFirstWeekday(),
-          )
-        : day,
-    );
+    this.goToPage(day !== null && this.turnsByWeek ? this._weekPageFor(day) : day);
     if (day === null) return;
     const key = Paging.pageKey(day);
     if (this._host.effectiveView() === 'month') {
@@ -1297,6 +1277,31 @@ export class PagesController {
     } else if (this.pageRequested !== key) {
       this.carriedDay = key;
     }
+  }
+
+  /** The first day of the page of its week's window that shows a day, or the day where none does. */
+  private _weekPageFor(day: Date): Date {
+    const first = this._host.cardFirstWeekday();
+    const start = Paging.weekPageStart(day, this.weekWindow(), this._weekColumns, first);
+    const holds = Paging.rangeContains({ start, days: this._weekColumns }, day);
+    return holds || !this._host.gridMaySlide() ? start : day;
+  }
+
+  /**
+   * Opens the page asked for again after a change of its width, its zone or the first weekday: around the
+   * day it was opened for on a layout that pages through weeks, whose windows may have moved. Days that
+   * slide rest on any day, and stay on theirs.
+   */
+  openAgain(): void {
+    const page = this.pageRequested;
+    const { carriedDay } = this;
+    if (page === null || !this.turnsByWeek || !this._host.gridMaySlide()) {
+      const day = carriedDay ?? page;
+      if (day !== null) this.openOnDate(Paging.pageStart(day));
+      return;
+    }
+    this.goToPage(Paging.pageStart(page));
+    this.carriedDay = carriedDay;
   }
 
   keepHeadingDay(day: Date): void {

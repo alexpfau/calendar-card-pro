@@ -2134,6 +2134,15 @@ describe('Grid’s lanes', () => {
     ).toEqual(['Buy stamps', '', 'Call the dentist', 'Pack the swim bag', '']);
     // What is overdue in a list without a lane is said once, by today's date.
     expect($$(card, '.todo-grid-mark').map((mark) => styleOf(mark, 'grid-column'))).toEqual(['4']);
+    // Tab and a screen reader come to those of the day in view alone, and to the next day's with it.
+    const inReach = () =>
+      $$(card, '.todo-grid-marker')
+        .filter((marker) => marker.tabIndex >= 0 && !marker.closest('[aria-hidden]'))
+        .map(text);
+    expect(inReach()).toEqual(['Feed the cat · +1 more', 'Take out the recycling']);
+    (card as Card & { _pages: { turnPage(by: number): void } })._pages.turnPage(1);
+    await play(card, 2000);
+    expect(inReach()).toEqual(['Pick up the parcel']);
   });
 
   it.each(['time_grid', 'agenda'])(

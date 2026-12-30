@@ -882,6 +882,9 @@ class CalendarCardPro extends LitElement {
   /** The day whose date the keyboard is on its way to, while days that slide bring it into view. */
   private _gridDateDue: Date | null = null;
 
+  /** The date that has focus on the way there. */
+  private _gridDateFrom: Element | null = null;
+
   /**
    * The day a press on a day landed on, read at pointer-down while a tap on a day runs
    * something (`_dayTapsActive`); null otherwise. Never set for a press on an event, which
@@ -6216,9 +6219,7 @@ class CalendarCardPro extends LitElement {
       const chosen =
         this.effectiveView === 'month' && monthSelection?.page === this._pages.pageRequested;
       if (!weeksAway && !chosen) {
-        this._pages.openOnDate(
-          Paging.pageStart(this._pages.carriedDay ?? this._pages.pageRequested),
-        );
+        this._pages.openAgain();
       }
       // Loaded again whether or not the page's key moved: a request for the old zone's window
       // still in flight must not be drawn, and every load supersedes the one before.
@@ -8150,8 +8151,8 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Keeps a switch's carried day, or recognizes a page that now matches the resized home. A page
-   * of the weekly windows is cut again around the day it holds (`_pages.turnsByWeek`), so its pages
-   * stay those the arrows walk at the new width.
+   * of the weekly windows is cut again around the day it holds (`PagesController.openAgain`), so its
+   * pages stay those the arrows walk at the new width.
    */
   private _refitPage(): void {
     const heading = this._month.headingSelection;
@@ -8159,7 +8160,7 @@ class CalendarCardPro extends LitElement {
       if (this._pages.carriedDay !== null)
         this._pages.openOnDate(Paging.pageStart(this._pages.carriedDay));
     } else if (this._pages.turnsByWeek) {
-      this._pages.openOnDate(Paging.pageStart(this._pages.carriedDay ?? this._pages.pageRequested));
+      this._pages.openAgain();
     } else if (
       this._layoutView !== 'month' &&
       this._pages.pageRequested === Paging.pageKey(this._pages.homePageRange().start)
@@ -8690,7 +8691,7 @@ class CalendarCardPro extends LitElement {
       this._firstWeekdayMoved(changedProps)
     ) {
       // The weekly windows moved with the first weekday: the page is cut again around its day.
-      this._pages.openOnDate(Paging.pageStart(this._pages.carriedDay ?? this._pages.pageRequested));
+      this._pages.openAgain();
     }
 
     // The entity and the forecasts every view the card can show needs, together: a layout
@@ -10820,17 +10821,36 @@ class CalendarCardPro extends LitElement {
   private _followGridDate(): void {
     const held = this.effectiveView === 'grid' ? this._focusedInCard() : null;
     const due = this._gridDateDue;
-    if (due && (!this._gridRun.slides || !held?.closest('.grid-container'))) {
-      this._gridDateDue = null;
-    } else if (due && this._gridRun.stands) {
-      this._gridDateDue = null;
-      const isDue = (each: HTMLElement) => {
+    // A key held down goes on past every day drawn, and its date goes with them from under the focus.
+    const isGone =
+      !held &&
+      this._gridDateFrom?.isConnected === false &&
+      (document.activeElement ?? document.body) === document.body;
+    if (due && (!this._gridRun.slides || !(held?.closest('.grid-container') || isGone))) {
+      this._gridDateDue = this._gridDateFrom = null;
+    } else if (due && (this._gridRun.stands || isGone)) {
+      const { stands } = this._gridRun;
+      const dates = '.grid-head [role="button"]';
+      const drawn = stands
+        ? seenIn(this.renderRoot, dates)
+        : [...this.renderRoot.querySelectorAll<HTMLElement>(dates)];
+      // On the way there the closest one drawn takes the next key; there, its own.
+      const offDue = (each: HTMLElement) => {
         const day = Activation.dayAddOn(each);
-        return day !== undefined && Zone.sameDay(new Date(day), due);
+        return day === undefined
+          ? NaN
+          : Math.abs(FormatUtils.getCalendarDayDiff(due, new Date(day)));
       };
-      const date = seenIn(this.renderRoot, '.grid-head [role="button"]').find(isDue);
+      const [date] = drawn
+        .filter((each) => !Number.isNaN(offDue(each)))
+        .sort((one, other) => offDue(one) - offDue(other));
       date?.focus({ preventScroll: true });
-      if (date) this.requestUpdate();
+      this._gridDateFrom = date ?? null;
+      if (stands) this._gridDateDue = this._gridDateFrom = null;
+      if (stands && date) this.requestUpdate();
+      return;
+    } else if (due) {
+      this._gridDateFrom = held;
       return;
     }
     if (held?.getAttribute('tabindex') === '-1' && Activation.dayAddOn(held) !== undefined) {
@@ -10855,7 +10875,8 @@ class CalendarCardPro extends LitElement {
       ...this.renderRoot.querySelectorAll<HTMLElement>('.grid-head [role="button"]'),
     ].filter((each) => Activation.dayAddOn(each) !== undefined && !each.closest('[aria-hidden]'));
     const { slides } = this._gridRun;
-    if (dates.length < (slides ? 1 : 2)) return false;
+    // On the way to another date none drawn may be in view.
+    if (!this._gridDateDue && dates.length < (slides ? 1 : 2)) return false;
     ev.preventDefault();
     ev.stopPropagation();
     const step = (ev.key === 'ArrowRight') === this._cardRightToLeft ? -1 : 1;
@@ -10863,6 +10884,7 @@ class CalendarCardPro extends LitElement {
     if (slides && (!next || this._gridDateDue)) {
       const from = this._gridDateDue ?? new Date(Activation.dayAddOn(ev.target)!);
       this._gridDateDue = Dates.addDays(from, step);
+      this._gridDateFrom = ev.target as Element;
       this._gridRun.showDay(this._gridDateDue);
     } else if (next) {
       next.focus();
@@ -12003,20 +12025,25 @@ class CalendarCardPro extends LitElement {
    * @param opened - Whether that day was open on the card this one opens from, so it is here too,
    *   its way back leading to this card's own view
    * @param read - What is read on that card, which goes before the day
+   * @param first - The first day in view there, where its days slide: this card's start with it as well
    */
   public openOn(
     day: Date | null,
     headingDay?: Date,
     opened = false,
     read?: ReadingRow | null,
+    first?: Date,
   ): void {
+    const slidTo = first && this._gridRun.may ? first : null;
     if (read) {
       this._reading.arrive(read);
-      this._openOnRead(read);
+      if (slidTo) this._pages.goToPage(slidTo);
+      else this._openOnRead(read);
       this._reading.aim();
       return;
     }
-    this._pages.openOnDate(day);
+    if (slidTo) this._pages.goToPage(slidTo);
+    else this._pages.openOnDate(day);
     if (day && this._layoutView === 'year') this._year.yearToDay(day);
     if (headingDay !== undefined) this._pages.keepHeadingDay(headingDay);
     // A Grid of one day shows it already.
@@ -12127,6 +12154,7 @@ class CalendarCardPro extends LitElement {
     const todos = this._todoSetup.kind === 'none' ? undefined : this._overlayTodos(config);
     // What somebody scrolled to goes along, unless a day was pressed or is open.
     const read = dayTimestamp === undefined ? this._reading.row : null;
+    const first = dayTimestamp === undefined ? this._gridRun.daysInView?.start : undefined;
     const params: Overlay.OverlayParams = {
       cardTag: this.localName,
       language: this.effectiveLanguage,
@@ -12134,6 +12162,7 @@ class CalendarCardPro extends LitElement {
       day: dayTimestamp === undefined ? openerDay() : Dates.startOfDay(new Date(dayTimestamp)),
       ...(headingDay && { headingDay }),
       ...(read && { read }),
+      ...(first && { first }),
       ...(card && { choices: { card, read: !pressedDay } }),
       ...(opened && { opened: true }),
       hidden: [...this._calendarFilter.activeChipChoices],

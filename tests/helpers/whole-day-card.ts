@@ -20,6 +20,9 @@ export const LINE = 20;
 const BLOCK_HEIGHT = '--calendar-card-grid-block-height';
 const ANNA = 'calendar.anna';
 
+/** A calendar that never answers. */
+export const DOWN = 'calendar.down';
+
 export interface HourEvent {
   readonly summary: string;
   readonly start: Date;
@@ -183,9 +186,13 @@ export async function wholeDayCard(
     this.scrollTop = (to as ScrollToOptions).top!;
   };
   card.hass = {
-    states: { [ANNA]: { entity_id: ANNA, state: 'off', attributes: { supported_features: 7 } } },
+    states: {
+      [ANNA]: { entity_id: ANNA, state: 'off', attributes: { supported_features: 7 } },
+      [DOWN]: { entity_id: DOWN, state: 'off', attributes: {} },
+    },
     locale: { language: 'en', time_format: '24' },
     callApi: async (_method: string, path: string) => {
+      if (path.includes(DOWN)) throw new Error('unavailable');
       const asked = new URLSearchParams(path.split('?')[1]);
       return events
         .filter(

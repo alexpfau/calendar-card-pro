@@ -20,7 +20,7 @@ import {
   slidCards,
   touch,
 } from './helpers/slid-card';
-import { wholeDayCard } from './helpers/whole-day-card';
+import { DOWN, wholeDayCard } from './helpers/whole-day-card';
 import { dayAddOn, findDayHit } from '../src/rendering/activation';
 import { cardStyles } from '../src/rendering/styles';
 import { seenIn } from '../src/rendering/veil';
@@ -81,6 +81,20 @@ describe('Left and Right on the dates', () => {
     await card.settle(DONE);
     expect(seen(card)).toEqual(days(8));
     expect(focused()).toBe(on(9).getDate());
+    // Held down, it goes on past every date there was, and the next press goes on from there.
+    const first = root.activeElement;
+    for (let presses = 0; presses < 40; presses += 1) {
+      press('ArrowRight');
+      await card.settle(33);
+    }
+    expect(first.isConnected).toBe(false);
+    press('ArrowRight');
+    await card.settle(DONE);
+    expect(focused()).toBe(on(50).getDate());
+    expect(seen(card)).toEqual(days(48));
+    press('ArrowRight');
+    await card.settle(DONE);
+    expect(focused()).toBe(on(51).getDate());
   });
 });
 
@@ -398,6 +412,29 @@ describe('the days slide as well', () => {
     expect(widths()).toEqual(new Set(['100']));
   });
 
+  it('with a lane whose calendar failed, which the first day in view says and no other', async () => {
+    const card = await slid({
+      time_grid: {
+        mode: 'days',
+        lanes: true,
+        days: { min_days_to_show: 3, min_day_width: '20px' },
+      },
+      profiles: [
+        { id: 'anna', name: 'Anna', calendars: ['calendar.anna'] },
+        { id: 'ben', name: 'Ben', calendars: [DOWN] },
+      ],
+    });
+    const said = () =>
+      [...card.card.shadowRoot.querySelectorAll('.grid-lane-says')].map((each: Element) =>
+        each.closest('.grid-day-body')!.querySelector('.event-title')?.textContent?.trim(),
+      );
+    expect(card.card._gridRun.slides).toBe(true);
+    expect(card.card.shadowRoot.querySelectorAll('.grid-lane-untold')).toHaveLength(drawn(card));
+    expect(said()).toEqual([name(0)]);
+    await drag(card, 100);
+    expect(said()).toEqual([name(1)]);
+  });
+
   it('from right to left, where the next days come in at the left', async () => {
     const card = await wholeDayCard(EACH_DAY, {}, false);
     card.card.style.direction = 'rtl';
@@ -419,6 +456,30 @@ describe('the days slide as well', () => {
     expect(run.slides).toBe(true);
     expect(card.area().scrollLeft).toBeGreaterThan(0);
     expect(seen(card)).toEqual(days(4));
+  });
+
+  it('in full size, which starts with the day they rest on', async () => {
+    const card = await slid();
+    await drag(card, 100);
+    const shows = vi.spyOn(card.card, '_showDialog').mockImplementation(() => {});
+    card.card._openOverlay();
+    const [[, params]] = shows.mock.calls as [[string, { first?: Date }]];
+    expect(localKey(params.first!)).toBe(localKey(on(1)));
+    const other = document.createElement('calendar-card-pro-dev') as Mounted['card'];
+    other.hass = card.card.hass;
+    other.setConfig({
+      config_version: 8,
+      view: 'time_grid',
+      toolbar: { show: true },
+      start_date: 'start_of_week',
+      first_day_of_week: 'monday',
+      days_to_show: 5,
+      profiles: [{ id: 'anna', name: 'Anna', calendars: ['calendar.anna'] }],
+      time_grid: { mode: 'days' },
+    });
+    // A Wednesday in the middle of a working week.
+    other.openOn(on(1), undefined, false, null, on(1));
+    expect(other._pages.pageRequested).toBe(localKey(on(1)));
   });
 
   it('in full size', async () => {
@@ -669,6 +730,37 @@ describe('the days slide as well', () => {
         expect(strip.from).toBeGreaterThanOrEqual(0);
         expect(strip.from + each.length).toBeLessThanOrEqual(strip.columns);
       }
+    });
+
+    it('and stays on the Saturday it is on as the zone, the week or the width changes', async () => {
+      const card = await week();
+      await drag(card, 300);
+      expect(seen(card)).toEqual(days(4, 5));
+      card.card._pages.openAgain();
+      card.card._refitPage();
+      await card.settle(DONE);
+      expect(seen(card)).toEqual(days(4, 5));
+      expect(card.card._gridRun.slides).toBe(true);
+      // And on the week of a day picked in it, whose Monday it starts with.
+      card.card._pages.goToPickedDate(localKey(on(8)));
+      await card.settle(DONE);
+      expect(seen(card)).toEqual(days(6, 5));
+      card.card._refitPage();
+      await card.settle(DONE);
+      expect(seen(card)).toEqual(days(6, 5));
+    });
+
+    it('and starts with a Saturday picked, which no week of it shows', async () => {
+      const card = await week();
+      card.card._pages.goToPickedDate(localKey(on(11)));
+      await card.settle(DONE);
+      expect(seen(card)[0]).toBe(name(11));
+      card.card._pages.openOnDate(on(18));
+      await card.settle(DONE);
+      expect(seen(card)[0]).toBe(name(18));
+      card.card._pages.openOnDate(on(22));
+      await card.settle(DONE);
+      expect(seen(card)[0]).toBe(name(20));
     });
 
     it('and from a Saturday to the Monday before it or after', async () => {

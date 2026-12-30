@@ -2832,6 +2832,7 @@ export function renderGridGroupedEvents(
       openDay,
       named?.of,
       first,
+      index === (strip?.first ?? 0),
     );
   // What a day's hours are drawn from. Days come and go beside it at every rest, and drawing each anew
   // for that would take a slow tablet longer than it has between two swipes.
@@ -2851,7 +2852,9 @@ export function renderGridGroupedEvents(
     dayLabelIds[index],
     index === strip!.first && pillShown,
     first?.join(),
-    lanes.map(({ key }) => key).join('\u0000'),
+    JSON.stringify(lanes.map(({ key, failed }) => [key, failed !== undefined])),
+    // What a failed lane says there changes as it is tried again.
+    index === strip!.first && lanes.some(({ failed }) => failed && !failed.quiet) ? {} : null,
     named?.of !== undefined,
   ];
 
@@ -3519,6 +3522,7 @@ function layoutDayBlocks(
  * @param openDay - Opens the day's panel from the "+N" of an overlap
  * @param ofLane - Whose lane each is, for its events' names
  * @param first - As `renderGridGroupedEvents` takes it
+ * @param isFirst - Whether it is the first in view, where a lane that failed says so
  * @returns Rendered column
  */
 function renderDayBody(
@@ -3542,6 +3546,7 @@ function renderDayBody(
   openDay?: (date: Date, button: HTMLElement) => void,
   ofLane?: ReadonlyArray<LaneRender.LaneOfEvent>,
   first?: readonly [number, number],
+  isFirst = true,
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isPast } = Leaves.classifyDay(day.timestamp);
@@ -3592,7 +3597,7 @@ function renderDayBody(
       : [],
   );
   const says = lanes.flatMap(({ failed, name }, index) =>
-    failed && !failed.quiet && columnIndex === 0
+    failed && !failed.quiet && isFirst
       ? [
           html`<div class="grid-lane-says" data-lane=${index} style=${laneBox(index)}>
             <div>

@@ -488,7 +488,7 @@ export class GridRun {
     const { from, first, inView } = this._strip!;
     const start = 2 + from + first;
     const items = area.querySelectorAll<HTMLElement>(
-      '.grid-head > *, .grid-allday-band > *, .slides > .grid-day-body',
+      '.grid-head > *, .grid-allday-band > *, .slides > .grid-day-body, .slides > .todo-grid-day',
     );
     const focused = this._host.focusedInCard();
     let isLost = false;
@@ -499,7 +499,7 @@ export class GridRun {
       const isIn = column < start + inView && column + span > start;
       veil(item, isIn);
       if (!isIn && item.contains(focused)) isLost = true;
-      else if (isIn && item.matches('.grid-day-body')) {
+      else if (isIn && item.matches('.grid-day-body, .todo-grid-day')) {
         next ??= item.querySelector<HTMLElement>(FOCUSABLE) ?? undefined;
       }
     }
