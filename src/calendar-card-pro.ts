@@ -399,6 +399,9 @@ function clearInlineTransform(element: HTMLElement): void {
  */
 const GRID_FIT_TOLERANCE_PX = 1;
 
+/** A grid's gutter in pixels, written only where the browser has no subgrids (`_syncBandGap`). */
+const BAND_GAP_PROPERTY = '--calendar-card-grid-gap-px';
+
 /** The widest a lane fade is, in pixels (A26). */
 const LANE_FADE = 48;
 
@@ -7534,6 +7537,8 @@ class CalendarCardPro extends LitElement {
       watched.area === parts.area
     ) {
       this._watchEntryHeaders(parts);
+      // A new gutter can leave every size the observer watches as it was.
+      this._syncBandGap(parts);
       return;
     }
 
@@ -7541,7 +7546,9 @@ class CalendarCardPro extends LitElement {
     this._headPinWatched = parts;
     this._headPinObserver = new ResizeObserver(() => {
       const current = this._headPinWatched;
-      if (current) this._applyHeadPin(current);
+      if (!current) return;
+      this._syncBandGap(current);
+      this._applyHeadPin(current);
     });
     for (const target of new Set([parts.head, parts.band, parts.grid, parts.area])) {
       if (target) this._headPinObserver.observe(target);
@@ -7630,6 +7637,31 @@ class CalendarCardPro extends LitElement {
     } else {
       area.style.setProperty(HeadPin.PINNED_WEEK_ROW_HEIGHT_PROPERTY, `${weekRowPx}px`);
     }
+  }
+
+  /**
+   * Writes a grid's gutter in pixels as `--calendar-card-grid-gap-px`, only where the browser has
+   * no subgrids. There the all-day band is a grid of its own, laid out with the grid's gutter and
+   * started one gutter before the first day (the `@supports not (grid-template-columns: subgrid)`
+   * block in rendering/styles.ts). A gutter written as a percentage, or a `calc()` holding one,
+   * resolves against the width of the box it is set on, so the band's would differ from the
+   * grid's and its banners would slip off the days; the browser reports such a gap as written,
+   * not resolved, so it is read from the layout instead: between the first two days' headers, or
+   * with one day between the axis and its header. With subgrids nothing is written.
+   *
+   * @param parts - The rows and the area
+   */
+  private _syncBandGap(parts: HeadPinParts): void {
+    if (parts.kind !== 'grid' || Lanes.supportsSubgrid()) return;
+    const { grid } = parts;
+    const headers = grid.querySelectorAll(':scope > .grid-head > .grid-day-header');
+    const first = headers[0];
+    const second = headers[1] ?? grid.querySelector(':scope > .grid-axis');
+    if (!first || !second) return;
+    const a = first.getBoundingClientRect();
+    const b = second.getBoundingClientRect();
+    const gap = Math.max(0, b.left - a.right, a.left - b.right);
+    grid.style.setProperty(BAND_GAP_PROPERTY, `${gap}px`);
   }
 
   private _stopHeadPinObserver(): void {

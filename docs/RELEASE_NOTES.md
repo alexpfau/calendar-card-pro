@@ -109,7 +109,7 @@ If neither is you, skip this part.
 - **A Dragged Event Could Land at the Wrong Time** - If something new, such as an all-day event, arrived in Grid while you were dragging an event, the hours moved under your finger, and letting go could save a time or day you hadn't chosen. A new event you were drawing could start or end at the wrong time the same way. Now the event goes back to where it was, a new one disappears, and nothing is saved. Just drag again.
 - **The Current Time Was Hard to Follow** - On other days, the faint line for the time now disappeared behind events that overlap. On today, it could jump a little up or down at the edge of an event. It is now one unbroken line.
 - **Add Looked Ready Before It Was** - If a new to-do still needed a list or a date, **Add** looked ready, but pressing it did nothing. It is now faded until it works.
-- **All-Day Events Over the Dates on Older iPads** - On iPadOS 15, in Safari or Chrome, Grid drew its all-day events on top of the dates, and the days could slide out of line with their columns. Grid now draws them as on newer devices. On those iPads the dates and all-day events scroll with the hours instead of staying at the top.
+- **All-Day Events Over the Dates on Older iPads** - On iPadOS 15, in Safari or Chrome, Grid drew its all-day events on top of the dates, and the days could slide out of line with their columns. The all-day events now appear below the dates, in line with their days. On those iPads the dates and all-day events scroll with the hours instead of staying at the top.
 
 ### Lists & Low Cards
 

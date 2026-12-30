@@ -9382,15 +9382,15 @@ export const cardStyles = css`
       display: contents;
     }
 
-    /* Handed on to the band, which lays its days out with the grid's gutter. */
-    .grid-allday-row {
-      column-gap: inherit;
-    }
-
+    /* The grid's gutter in pixels, which the card measures and writes there (_syncBandGap):
+       a percentage would resolve against the band's own width, not the grid's. As written until
+       the first measurement. */
     .grid-allday-row > .grid-allday-band {
       grid-column: 2 / -1 !important;
-      margin-inline-start: calc(-1 * var(--calendar-card-grid-gap, 0px));
-      column-gap: inherit;
+      margin-inline-start: calc(
+        -1 * var(--calendar-card-grid-gap-px, var(--calendar-card-grid-gap, 0px))
+      );
+      column-gap: var(--calendar-card-grid-gap-px, var(--calendar-card-grid-gap, 0px));
     }
 
     /* The corner over the axis spans the head's two rows, which are the grid's first two here. */
