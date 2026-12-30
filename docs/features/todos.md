@@ -326,8 +326,10 @@ todos:
   `time_max_lines` and `event_icon_vertical_alignment` as an event's does, and `show_time: false`
   leaves it out as it leaves out an event's. A title too long for its row follows
   `title_max_lines`, or keeps to one line and scrolls with
-  [`scroll_long_titles`](/features/event-content#scrolling-long-titles), as an event's does. Its circle stands where an event's colored bar stands. With its time under its title, its text sits in its row as an event's sits
-  in its box, so between two events it keeps about as much room above its title as below its
+  [`scroll_long_titles`](/features/event-content#scrolling-long-titles), as an event's does. Its
+  circle stands where an event's colored bar stands, with room between the circle and the title
+  even at larger text sizes. With its time under its title, its text sits in its row as an event's
+  sits in its box, so between two events it keeps about as much room above its title as below its
   time. The day's panel and a narrow month's list under its weeks draw their to-dos the same way,
   each to-do's time at the end of its title's line, where those events put theirs.
 - In List and Columns, with lanes or without, where events are untinted, the highlight under a
@@ -587,6 +589,9 @@ drop below three days beside it, such as a week of columns under about 760 px; a
 Open or Closed instead. A
 toolbar adds the sidebar button, so each viewer can change it, and their device remembers. The
 [To-dos view](#the-to-dos-view)'s rail opens and closes with it, as one.
+
+The sidebar and the To-dos view leave room between the check circle and the title at larger text
+sizes.
 
 - **Today** shows what is **Overdue** from earlier days, what is due **Today**, and what is
   **Coming Up** in the week ahead, or **Tomorrow** when that is all it holds. A to-do timed earlier

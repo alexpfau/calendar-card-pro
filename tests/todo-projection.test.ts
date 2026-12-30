@@ -12,6 +12,7 @@ import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { declarations as cssDeclarations } from './helpers/css-declarations';
+import { cssPixels } from './helpers/css-length';
 import { pickHeadingDay } from './helpers/heading-date-picker';
 import { layOutMonthList } from './helpers/month-geometry';
 import { ON_RING, ON_TITLE, layOutLine, pressLine } from './helpers/ring-press';
@@ -5174,6 +5175,90 @@ describe('what the to-do stylesheet keeps', () => {
     ]);
   });
 
+  it('reserves room after a scaled day ring in both wrapping and scrolling rows', () => {
+    const of = (selector: string, at = '') =>
+      rules()
+        .filter((rule) => rule.selector === selector && rule.at === at)
+        .flatMap((rule) => rule.declarations);
+    const checkCells = [
+      '.day-table td.todo-cell .todo-check',
+      '.month-day-table td.todo-cell .todo-check',
+      '.column-events > .todo-cell .todo-check',
+    ];
+    for (const selector of checkCells) {
+      expect(of(selector)).toEqual([
+        '--todo-ring-size: var(--todo-row-ring-size)',
+        'inline-size: 26px',
+      ]);
+    }
+    expect(of('.todo-cell')).toEqual(
+      expect.arrayContaining(['--todo-check-slot: 26px', '--todo-row-ring-size: 1.15em']),
+    );
+    // No layout here, so the row is worked out from the rules that place it. The ring is an
+    // inline box centered in its slot, from the slot's start once it is wider. From the row's start:
+    // the check target ends where its ::before does, details start where the strip after it does
+    // and end at the title, and the title starts past the slot and the check cell's margin.
+    const value = (selector: string, property: string) => {
+      const found = of(selector)
+        .filter((declaration) => declaration.startsWith(`${property}: `))
+        .pop();
+      expect(found, `${selector} { ${property} }`).toBeDefined();
+      return found!.slice(property.length + 2);
+    };
+    const vars = Object.fromEntries(
+      of('.todo-cell')
+        .filter((declaration) => declaration.startsWith('--'))
+        .map((declaration) => {
+          const colon = declaration.indexOf(':');
+          return [declaration.slice(0, colon), declaration.slice(colon + 1).trim()];
+        }),
+    );
+    const strip = '.todo-cell .todo-row > .todo-body:not(.todo-body-whole)::after';
+    expect(of(strip)).toContain('position: absolute');
+    for (const font of [...Array.from({ length: 77 }, (_, at) => 10 + at / 2), 14 * 2.15]) {
+      const px = (written: string) => cssPixels(written, vars, font);
+      const slot = px('var(--todo-check-slot)');
+      const inset = px('var(--todo-check-inset, 0px)');
+      const ring = px('var(--todo-row-ring-size)');
+      const ringEnd = inset + (ring <= slot ? (slot + ring) / 2 : ring);
+      const checkEnd = px(value('.todo-cell .todo-row > label.todo-check::before', 'inline-size'));
+      const titleStart =
+        inset + slot + px(value('.todo-cell .todo-row .todo-check', 'margin-inline-end'));
+      const detailsStart = px(value(strip, 'inset-inline-start'));
+      const detailsEnd = detailsStart + px(value(strip, 'inline-size'));
+      const at = `at ${font}px, a ${ring}px ring in a ${slot}px slot`;
+      expect(titleStart - ringEnd, at).toBeGreaterThanOrEqual(4 - 1e-9);
+      expect(Math.max(checkEnd, inset + slot), at).toBeGreaterThanOrEqual(ringEnd - 1e-9);
+      expect(detailsStart, at).toBeCloseTo(Math.max(ringEnd, inset + slot), 9);
+      expect(detailsStart, at).toBeLessThanOrEqual(Math.max(checkEnd, inset + slot) + 1e-9);
+      expect(detailsEnd, at).toBeCloseTo(titleStart, 9);
+    }
+    // The ring answers presses itself, so all of it checks the item even where it leaves its cell.
+    expect(
+      rules().filter(
+        (rule) =>
+          /label\.todo-check > input/.test(rule.selector) &&
+          rule.declarations.includes('pointer-events: none'),
+      ),
+    ).toEqual([]);
+    const viewport = '.todo-cell.todo-scrolls .todo-title';
+    expect(of(`${viewport} > .todo-title-text.title-overflowing`)).toEqual([
+      'padding-inline-start: 0',
+      'margin-inline-start: 0',
+    ]);
+    for (const [row, title] of [
+      ['rtl', 'ltr'],
+      ['ltr', 'rtl'],
+    ]) {
+      expect(
+        of(`${viewport}:dir(${row}) > .todo-title-text.title-overflowing[dir='${title}']`),
+      ).toEqual([
+        'padding-inline: var(--calendar-card-title-inline-room) 0',
+        'margin-inline: calc(-1 * var(--calendar-card-title-inline-room)) 0',
+      ]);
+    }
+  });
+
   it('draws a List or Columns to-do row in an event row’s rhythm, its target at least 24px', () => {
     const of = (selector: string) =>
       rules()
@@ -5196,9 +5281,6 @@ describe('what the to-do stylesheet keeps', () => {
         'border-radius: var(--calendar-card-event-border-radius, 5px)',
         'isolation: isolate',
       ]);
-      // Its ring set on its title's first line by the shared rule, its target 24px tall from it
-      // (backlog item 512, tests/todo-sidebar.test.ts).
-      expect(of(`${cell} .todo-check`)).toEqual(['--todo-ring-size: 1.15em', 'inline-size: 26px']);
       expect(of(`${cell} .todo-body`)).toEqual([
         'align-items: flex-start',
         'min-block-size: 0',
@@ -5309,7 +5391,7 @@ describe('what the to-do stylesheet keeps', () => {
       // ...and its ring, 1.15em on a 1.2em line, stands 0.05em short of the line's foot, so the
       // row ends 0.15em of the title's size under its last line, whatever that line is: the wash
       // then holds as much above the ring as below the row's content.
-      const [ring] = ems(of(`${cell} .todo-check`), '--todo-ring-size');
+      const [ring] = ems(of('.todo-cell'), '--todo-row-ring-size');
       const lineHeight = Number(title.find((d) => d.startsWith('line-height:'))!.split(':')[1]);
       expect(of(`${cell} .todo-text::after`)).toEqual([
         "content: ''",
@@ -5427,10 +5509,7 @@ describe('what the to-do stylesheet keeps', () => {
     expect(
       of('.day-line .month-day-table td.todo-cell-todo:not(.todo-item-last)::after'),
     ).toContain('font-size: var(--calendar-card-font-size-event, inherit)');
-    expect(of('.month-day-table td.todo-cell .todo-check')).toEqual([
-      '--todo-ring-size: 1.15em',
-      'inline-size: 26px',
-    ]);
+    expect(of('.month-day-table td.todo-cell .todo-check')).toContain('inline-size: 26px');
     expect(of('.todo-check')).toContain('font-size: var(--calendar-card-font-size-event, inherit)');
     // Nothing draws on the axis but under day-axis, which a card adds only where it has lists:
     // the Day Panel's element is every card's, and keeps the to-do stylesheet once one with lists
@@ -5566,7 +5645,7 @@ describe('what the to-do stylesheet keeps', () => {
       ems(title.find((d) => d.startsWith('margin-block-start:'))!)[0];
     const lineHeight = Number(title.find((d) => d.startsWith('line-height:'))!.split(':')[1]);
     const foot = ems(of(`${cell} .todo-text::after`).find((d) => d.startsWith('block-size:'))!)[0];
-    const ring = ems(of(`${cell} .todo-check`).find((d) => d.startsWith('--todo-ring-size:'))!)[0];
+    const ring = ems(of('.todo-cell').find((d) => d.startsWith('--todo-row-ring-size:'))!)[0];
     const stem = of('.day-line.day-stems .day-table td.todo-cell-todo::after');
     const [withAnchors] = ems(stem.find((d) => d.startsWith('inset-block-end:'))!);
     const [withoutAnchors] = ems(stem.find((d) => d.startsWith('inset-block:'))!).slice(-1);
