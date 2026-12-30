@@ -110,7 +110,8 @@ one-off events.
 ### Event Cache
 
 - **Key.** `getBaseCacheKey` covers only what shapes the request: the calendars, the loaded span,
-  the raw `start_date`, the card version and, for a week-relative start, the first day of the week.
+  the `start_date`, the card version and, for a week-relative start, the first day of the week.
+  An ISO timestamp is keyed by the calendar day it resolves to in the card's time zone.
   Where Month is reachable, home's key names the span as configured rather than the six weeks'
   dates, with that Month is reachable, alone or beside other views, and the first day of the week
   (`ViewConfig.loadIdentity`), so one entry serves as the months pass. Render-side options are

@@ -61,7 +61,11 @@ function dayText(day: Types.EventsByDay): string {
 describe.each(SERVER_ZONES)('server zone %s', (server) => {
   it('groups, splits and windows days as a browser in that zone does', async () => {
     const { expected, actual } = await differential(server, async () => {
+      const { getLocalDateKey } = await import('../src/utils/dates');
       const Events = await import('../src/utils/events');
+      // The suite's memoization mock holds its original zone module across both runs.
+      const { startDateKeyPart } =
+        await vi.importActual<typeof import('../src/utils/helpers')>('../src/utils/helpers');
       const StartDate = await import('../src/utils/start-date');
       const out: string[] = [];
       vi.useFakeTimers();
@@ -102,6 +106,10 @@ describe.each(SERVER_ZONES)('server zone %s', (server) => {
       } finally {
         vi.useRealTimers();
       }
+      const timestamp = '2026-03-16T00:30:00+02:00';
+      expect(startDateKeyPart(timestamp)).toBe(
+        getLocalDateKey(StartDate.getTimeWindow(7, timestamp, 1).start),
+      );
       return out;
     });
     expect(actual).toEqual(expected);
