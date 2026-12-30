@@ -2800,16 +2800,22 @@ describe('a to-do’s row in the sidebar and the To-dos view', () => {
     // ring stays where the 44px cell centered it and the title starts 4px sooner.
     for (const row of view) {
       const check = row.querySelector('.todo-check')!;
-      expect([winning(check, 'inline-size'), winning(check, 'padding-inline-start')]).toEqual([
-        '36px',
-        '4px',
-      ]);
+      expect([
+        winning(check, 'inline-size'),
+        winning(check.closest('.todo-view-surface')!, '--todo-check-slot'),
+        winning(check, 'padding-inline-start'),
+      ]).toEqual(['var(--todo-check-slot)', '36px', 'var(--todo-check-inset)']);
     }
     // The sidebar's cell spans its density's title column, the ring centered on the rings' axis
     // after its inset (backlog item 605): 2px and 32px of 34 in Default, its axis at 18.
     for (const row of sidebar) {
       const check = row.querySelector('.todo-check')!;
-      expect([winning(check, 'inline-size'), winning(check, 'padding-inline-start')]).toEqual([
+      expect([
+        winning(check, 'inline-size'),
+        winning(check.closest('.todo-sb')!, '--todo-check-slot'),
+        winning(check, 'padding-inline-start'),
+      ]).toEqual([
+        'var(--todo-check-slot)',
         'calc(var(--todo-lead) - var(--todo-sb-check-inset))',
         'var(--todo-sb-check-inset)',
       ]);
@@ -2832,6 +2838,33 @@ describe('a to-do’s row in the sidebar and the To-dos view', () => {
       '.todo-sb .todo-check',
       '.todo-view-surface .todo-check',
     ]);
+  });
+
+  it('reserves room after a scaled ring in sidebar and To-dos rows', async () => {
+    const card = await mount({ ...CARD, event_font_size: '40px' }, home());
+    const { sidebar, view } = await rowsIn(card);
+    expect(view.some((row) => row.matches('.todo-add-row'))).toBe(true);
+    for (const [surface, rows] of [
+      ['.todo-sb', sidebar],
+      ['.todo-view-surface', view],
+    ] as const) {
+      expect(rows.length).toBeGreaterThan(0);
+      const gapTarget = rulesIn().find(
+        (rule) =>
+          rule.selector === `${surface} .todo-row > .todo-body:not(.todo-body-whole)::after`,
+      );
+      expect(gapTarget?.body).toContain('inline-size: var(--todo-ring-clearance)');
+      for (const row of rows) {
+        const check = row.querySelector('.todo-check')!;
+        if (row.matches('.todo-add-row')) {
+          expect(winning(check, 'padding-inline-end')).toBe('var(--todo-ring-clearance)');
+        } else {
+          expect(row.querySelector('.todo-body')).not.toBeNull();
+          expect(winning(check, 'padding-inline-end')).toBeUndefined();
+          expect(winning(check, 'margin-inline-end')).toBe('var(--todo-ring-clearance)');
+        }
+      }
+    }
   });
 
   it('washes and rings as a List view event does, the ring’s cell left alone', async () => {

@@ -590,6 +590,9 @@ Open or Closed instead. A
 toolbar adds the sidebar button, so each viewer can change it, and their device remembers. The
 [To-dos view](#the-to-dos-view)'s rail opens and closes with it, as one.
 
+The sidebar and the To-dos view leave room between the check circle and the title at larger text
+sizes.
+
 - **Today** shows what is **Overdue** from earlier days, what is due **Today**, and what is
   **Coming Up** in the week ahead, or **Tomorrow** when that is all it holds. A to-do timed earlier
   today stays under Today with **9:00 has passed**, as in the To-dos view. Today mode is offered

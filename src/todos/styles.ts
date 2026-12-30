@@ -1559,9 +1559,61 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        keeps the ring where it was with as much at its start. Still a 40px target. The sidebar sets
        its cell by its density, and the List and Columns days size their own, to an event row's
        rhythm. */
+    .todo-view-surface {
+      --todo-check-slot: 36px;
+      --todo-check-inset: 4px;
+      --todo-row-ring-size: 1.25em;
+    }
+
     .todo-view-surface .todo-check {
-      inline-size: 36px;
-      padding-inline-start: 4px;
+      inline-size: var(--todo-check-slot);
+      padding-inline-start: var(--todo-check-inset);
+    }
+
+    .todo-cell,
+    .todo-view-surface,
+    .todo-sb {
+      --todo-ring-clearance: max(
+        0px,
+        (var(--todo-row-ring-size) - var(--todo-check-slot)) / 2 + 4px,
+        var(--todo-row-ring-size) - var(--todo-check-slot) + 4px
+      );
+    }
+
+    .todo-view-surface .todo-add-row > span.todo-check,
+    .todo-sb .todo-add-row > span.todo-check {
+      padding-inline-end: var(--todo-ring-clearance);
+    }
+
+    /* Keep the check box and the row's baseline intact. The margin is outside the check target,
+       and the details button's hit area extends back over it from the original split. */
+    .todo-cell .todo-row .todo-check,
+    .todo-view-surface .todo-row .todo-check,
+    .todo-sb .todo-row .todo-check {
+      margin-inline-end: var(--todo-ring-clearance);
+    }
+
+    .todo-view-surface .todo-add-row > span.todo-check,
+    .todo-sb .todo-add-row > span.todo-check {
+      margin-inline-end: 0;
+    }
+
+    .todo-cell .todo-row > .todo-body:not(.todo-body-whole)::after,
+    .todo-view-surface .todo-row > .todo-body:not(.todo-body-whole)::after,
+    .todo-sb .todo-row > .todo-body:not(.todo-body-whole)::after {
+      content: '';
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: calc(var(--todo-check-slot) + var(--todo-check-inset, 0px));
+      font-size: var(--todo-check-font, var(--calendar-card-font-size-event, inherit));
+      inline-size: var(--todo-ring-clearance);
+    }
+
+    /* Only the label's fixed-width hit area checks the item, even if the ring overflows it. */
+    .todo-cell .todo-row > label.todo-check > input,
+    .todo-view-surface .todo-row > label.todo-check > input,
+    .todo-sb .todo-row > label.todo-check > input {
+      pointer-events: none;
     }
 
     .todo-ring {
@@ -4964,9 +5016,16 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     /* The sidebar's text, at its density's sizes or the author's, in the author's colors where set:
        an open title's, and the secondary text's, never the overdue ink's or a done title's. */
+    .todo-sb {
+      --todo-check-slot: calc(var(--todo-lead) - var(--todo-sb-check-inset));
+      --todo-check-inset: var(--todo-sb-check-inset);
+      --todo-row-ring-size: 1.2em;
+      --todo-check-font: var(--todo-sb-title-size);
+    }
+
     .todo-sb .todo-check {
-      --todo-ring-size: 1.2em;
-      inline-size: calc(var(--todo-lead) - var(--todo-sb-check-inset));
+      --todo-ring-size: var(--todo-row-ring-size);
+      inline-size: var(--todo-check-slot);
       padding-inline-start: var(--todo-sb-check-inset);
       font-size: var(--todo-sb-title-size);
     }
@@ -5420,14 +5479,16 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       padding-inline-start: 8px;
     }
 
+    .todo-cell {
+      --todo-check-slot: 26px;
+      --todo-row-ring-size: 1.15em;
+    }
+
     .day-table td.todo-cell .todo-check,
     .month-day-table td.todo-cell .todo-check,
     .column-events > .todo-cell .todo-check {
-      --todo-ring-size: 1.15em;
+      --todo-ring-size: var(--todo-row-ring-size);
       inline-size: 26px;
-      /* Keep 4px past the ring, whether it centers in the 26px slot or overflows it from
-         inline start. End padding moves the text without moving the ring. */
-      padding-inline-end: max(0px, var(--todo-ring-size) / 2 - 9px, var(--todo-ring-size) - 22px);
     }
 
     .day-table td.todo-cell .todo-body,
@@ -5751,6 +5812,19 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       margin-inline-start: 0;
     }
 
+    /* The moving words are clipped by this inner box, which otherwise borrows room on both
+       sides. Its edge beside the ring must stay at the title's start. */
+    .todo-cell.todo-scrolls .todo-title > .todo-title-text.title-overflowing {
+      padding-inline-start: 0;
+      margin-inline-start: 0;
+    }
+
+    .todo-cell.todo-scrolls .todo-title:dir(rtl) > .todo-title-text.title-overflowing[dir='ltr'],
+    .todo-cell.todo-scrolls .todo-title:dir(ltr) > .todo-title-text.title-overflowing[dir='rtl'] {
+      padding-inline: var(--calendar-card-title-inline-room) 0;
+      margin-inline: calc(-1 * var(--calendar-card-title-inline-room)) 0;
+    }
+
     /* The circle and a time beside the title stand on the line's baseline, which a flex line takes
        from its first item: a line of the title's own, centered as the title is, so neither follows
        an avatar's or a wrapped label's. */
@@ -5895,6 +5969,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     @container todo-cell (width < 140px) {
+      .todo-cell .todo-row > .todo-body:not(.todo-body-whole)::after {
+        content: none;
+      }
       .todo-cell .todo-check {
         display: none;
       }

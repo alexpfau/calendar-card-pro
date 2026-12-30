@@ -5175,20 +5175,49 @@ describe('what the to-do stylesheet keeps', () => {
   });
 
   it('reserves room after a scaled day ring in both wrapping and scrolling rows', () => {
+    const of = (selector: string, at = '') =>
+      rules()
+        .filter((rule) => rule.selector === selector && rule.at === at)
+        .flatMap((rule) => rule.declarations);
     const checkCells = [
       '.day-table td.todo-cell .todo-check',
       '.month-day-table td.todo-cell .todo-check',
       '.column-events > .todo-cell .todo-check',
     ];
     for (const selector of checkCells) {
-      expect(
-        rules()
-          .filter((rule) => rule.selector === selector && rule.at === '')
-          .flatMap((rule) => rule.declarations),
-      ).toEqual([
-        '--todo-ring-size: 1.15em',
+      expect(of(selector)).toEqual([
+        '--todo-ring-size: var(--todo-row-ring-size)',
         'inline-size: 26px',
-        'padding-inline-end: max(0px, var(--todo-ring-size) / 2 - 9px, var(--todo-ring-size) - 22px)',
+      ]);
+    }
+    expect(of('.todo-cell')).toEqual(
+      expect.arrayContaining(['--todo-check-slot: 26px', '--todo-row-ring-size: 1.15em']),
+    );
+    expect(of('.todo-cell .todo-row .todo-check')).toContain(
+      'margin-inline-end: var(--todo-ring-clearance)',
+    );
+    expect(of('.todo-cell .todo-row > .todo-body:not(.todo-body-whole)::after')).toEqual(
+      expect.arrayContaining([
+        'position: absolute',
+        'inset-inline-start: calc(var(--todo-check-slot) + var(--todo-check-inset, 0px))',
+        'inline-size: var(--todo-ring-clearance)',
+      ]),
+    );
+    expect(of('.todo-cell .todo-row > label.todo-check > input')).toContain('pointer-events: none');
+    const viewport = '.todo-cell.todo-scrolls .todo-title';
+    expect(of(`${viewport} > .todo-title-text.title-overflowing`)).toEqual([
+      'padding-inline-start: 0',
+      'margin-inline-start: 0',
+    ]);
+    for (const [row, title] of [
+      ['rtl', 'ltr'],
+      ['ltr', 'rtl'],
+    ]) {
+      expect(
+        of(`${viewport}:dir(${row}) > .todo-title-text.title-overflowing[dir='${title}']`),
+      ).toEqual([
+        'padding-inline: var(--calendar-card-title-inline-room) 0',
+        'margin-inline: calc(-1 * var(--calendar-card-title-inline-room)) 0',
       ]);
     }
   });
@@ -5325,7 +5354,7 @@ describe('what the to-do stylesheet keeps', () => {
       // ...and its ring, 1.15em on a 1.2em line, stands 0.05em short of the line's foot, so the
       // row ends 0.15em of the title's size under its last line, whatever that line is: the wash
       // then holds as much above the ring as below the row's content.
-      const [ring] = ems(of(`${cell} .todo-check`), '--todo-ring-size');
+      const [ring] = ems(of('.todo-cell'), '--todo-row-ring-size');
       const lineHeight = Number(title.find((d) => d.startsWith('line-height:'))!.split(':')[1]);
       expect(of(`${cell} .todo-text::after`)).toEqual([
         "content: ''",
@@ -5579,7 +5608,7 @@ describe('what the to-do stylesheet keeps', () => {
       ems(title.find((d) => d.startsWith('margin-block-start:'))!)[0];
     const lineHeight = Number(title.find((d) => d.startsWith('line-height:'))!.split(':')[1]);
     const foot = ems(of(`${cell} .todo-text::after`).find((d) => d.startsWith('block-size:'))!)[0];
-    const ring = ems(of(`${cell} .todo-check`).find((d) => d.startsWith('--todo-ring-size:'))!)[0];
+    const ring = ems(of('.todo-cell').find((d) => d.startsWith('--todo-row-ring-size:'))!)[0];
     const stem = of('.day-line.day-stems .day-table td.todo-cell-todo::after');
     const [withAnchors] = ems(stem.find((d) => d.startsWith('inset-block-end:'))!);
     const [withoutAnchors] = ems(stem.find((d) => d.startsWith('inset-block:'))!).slice(-1);
