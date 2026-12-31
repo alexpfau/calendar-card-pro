@@ -3192,7 +3192,7 @@ describe('a press in the Planner', () => {
       const columns = year.card._year._view._columns;
       const filled = () => columns._track.isFilled;
       const arriving = { playState: 'running', cancel: () => {} };
-      year.card._swipe.swipeMotion = arriving;
+      year.card._swipe._swipeMotion = arriving;
       columns.leave();
       year.card.requestUpdate();
       await vi.advanceTimersByTimeAsync(900);

@@ -201,6 +201,8 @@ export const TIMING = {
   GAP_FADE: 200,
   /** How long they wait for the card to draw what comes next before they give up. */
   GAP_LOST: 1500,
+  MOTION_ENDPOINT: 120,
+  LAND_GUARD: 1000,
 
   /** A frame of the browser's at 60 a second: how far in a motion is as its second frame shows. */
   FRAME: 16,
