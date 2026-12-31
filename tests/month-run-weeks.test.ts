@@ -34,7 +34,9 @@ import {
   words,
 } from './helpers/month-run-lab';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
+import { setYearImporter } from '../src/utils/year-loader';
 import { setZoneImporter } from '../src/utils/zone-loader';
+import * as YearFile from '../src/year/index';
 import * as ZoneModule from '../src/zone/index';
 
 vi.mock('../src/utils/logger', () => ({
@@ -876,19 +878,30 @@ describe('a list that runs on under the weeks', () => {
       /** Whether the layout before drew Now & Next. */
       nowNext: boolean;
     };
+    type Opening = {
+      /** Month's own options. */
+      month?: Record<string, unknown>;
+      /** The card's `layout`, as a dashboard sets it. */
+      layout?: string;
+      /** The layout Month is opened from. */
+      from?: 'agenda' | 'year';
+    };
     /**
-     * Opens Month from Agenda at a width that draws the small month with the list under it, and
-     * reads what stands over the list in Month's first draw and once it settles, and how many
+     * Opens Month from Agenda or Year at a width that draws the small month with the list under it,
+     * and reads what stands over the list in Month's first draw and once it settles, and how many
      * updates it took. The weeks here are 100 px each once drawn; before the first draw the card
      * reckons 48 from Month's 16 px fonts, and both say a 300 px area folds while 900 px stays whole.
      */
     const opening = async (
       areaPx: number | (() => number),
       root: Record<string, unknown>,
-      month: Record<string, unknown> = {},
-      layout?: string,
+      { month = {}, layout, from = 'agenda' }: Opening = {},
     ): Promise<Opened> => {
       localStorage.clear();
+      setYearImporter((async () => ({
+        STAMP: 'YEAR_STAMP',
+        install: () => YearFile,
+      })) as unknown as Parameters<typeof setYearImporter>[0]);
       const room = typeof areaPx === 'number' ? () => areaPx : areaPx;
       Object.defineProperty(lab, 'areaPx', { configurable: true, get: room, set: () => {} });
       const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest & {
@@ -900,8 +913,8 @@ describe('a list that runs on under the weeks', () => {
         card.setConfig({
           ...CONFIG,
           ...root,
-          view: 'agenda',
-          views: ['agenda', 'month'],
+          view: from,
+          views: [from, 'month'],
           toolbar: { show: true, view_switcher: true },
           month: { mode: 'day_list', ...ON, ...month },
         });
@@ -911,7 +924,7 @@ describe('a list that runs on under the weeks', () => {
         await settle(card);
         for (const heard of lab.widths) heard(390);
         await settle(card);
-        expect(card.effectiveView).toBe('list');
+        expect(card.effectiveView).toBe(from === 'year' ? 'year' : 'list');
         const nowNext = card.shadowRoot!.querySelector('.now-next') !== null;
         const drawn: ReturnType<typeof standing>[] = [];
         const updated = card.updated.bind(card);
@@ -938,21 +951,31 @@ describe('a list that runs on under the weeks', () => {
     const [DRAWN_WHOLE, DRAWN_FOLDED] = [WHOLE, FOLDED].map((stands) => stands.slice(0, 2));
     const FIXED = { card_height: '760px' };
 
-    it('draws a low card folded from its first draw, in no more updates than a tall one', async () => {
-      const tall = await opening(900, FIXED);
+    const YEAR = { from: 'year' } as const;
+
+    it('draws a low card opened from Year folded from its first draw, in no more updates than a tall one', async () => {
+      const tall = await opening(900, FIXED, YEAR);
       expect([tall.first, tall.last]).toEqual([DRAWN_WHOLE, WHOLE]);
-      const low = await opening(300, FIXED);
+      const low = await opening(300, FIXED, YEAR);
       expect([low.first, low.last]).toEqual([DRAWN_FOLDED, FOLDED]);
       expect(low.updates).toBe(tall.updates);
     });
 
     it('draws it whole first where its fonts give no height before the draw', async () => {
-      const tall = await opening(900, FIXED);
+      const tall = await opening(900, FIXED, YEAR);
       // The control: a font size in other units than pixels tells nothing before the draw, so the same
       // low card draws whole first and folds in an update more, as every cold month did before.
-      const unknown = await opening(300, FIXED, { day_font_size: '1em' });
+      const unknown = await opening(300, FIXED, { ...YEAR, month: { day_font_size: '1em' } });
       expect([unknown.first, unknown.last]).toEqual([DRAWN_WHOLE, FOLDED]);
       expect(unknown.updates).toBe(tall.updates + 1);
+    });
+
+    it("judges nothing from Agenda, even at the month's card height", async () => {
+      const tall = await opening(900, FIXED);
+      // The same low card as from Year, but only Year's events area is known to be the month's.
+      const low = await opening(300, FIXED);
+      expect([low.first, low.last]).toEqual([DRAWN_WHOLE, FOLDED]);
+      expect(low.updates).toBe(tall.updates + 1);
     });
 
     /** An events area of 300 px until Month is drawn, and of 900 px from then on. */
@@ -986,8 +1009,8 @@ describe('a list that runs on under the weeks', () => {
     });
 
     it('judges nothing in a panel from a layout of another height', async () => {
-      const tall = await opening(900, FIXED, {}, 'panel');
-      const opened = await opening(roomier, { card_height: '300px' }, {}, 'panel');
+      const tall = await opening(900, FIXED, { layout: 'panel' });
+      const opened = await opening(roomier, { card_height: '300px' }, { layout: 'panel' });
       expect([opened.first, opened.last]).toEqual([DRAWN_WHOLE, WHOLE]);
       expect(opened.updates).toBe(tall.updates);
     });

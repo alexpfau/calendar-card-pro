@@ -1192,11 +1192,12 @@ export class MonthController {
    * Folds a cold month over a list that runs on under it before the weeks are first drawn, where it
    * is plainly too low for a row of that list: from the room the layout drawn before leaves, and the
    * height Month's fonts give a week. So such a month draws folded at once, not whole and then folded
-   * in a second update. That room is Month's only where the card keeps the very height it had
-   * (`_roomCarries`), and a month is folded here only where it is short by more than half a row of
-   * the list, which leaves room for what the estimate misses. Anything else, and a font
-   * size not in plain pixels, is left to the weeks' own measure once drawn (`_syncUnder`), which also
-   * sets right what this misjudged, at the cost of the second update it always took.
+   * in a second update. That room is Month's only where Year was drawn before it and the card keeps
+   * the very height it had (`_roomCarries`), and a month is folded here only where it is short by
+   * more than half a row of the list, which leaves room for what the estimate misses. Anything else,
+   * and a font size not in plain pixels, is left to the weeks' own measure once drawn
+   * (`_syncUnder`), which also sets right what this misjudged, at the cost of the second update it
+   * always took.
    *
    * @param before - What the card drew last, or null before its first draw
    */
@@ -1219,14 +1220,16 @@ export class MonthController {
 
   /**
    * Whether the events area on screen is as tall as the month's will be: the layout drawn before is
-   * another, the card wrote for its height there exactly what it writes for Month now, a height
-   * among it, and nothing of that layout's own stands over its events (`_chromeCarries`). Never where a dashboard's slot, full size or the month's own height for its weeks gives
-   * the card its height, then or now, which may differ from one layout to the next.
+   * Year, the card wrote for its height there exactly what it writes for Month now, a height among
+   * it, and nothing of Year's own stands over its events (`_chromeCarries`). Never from another
+   * layout, whose own parts over its events no list of them can be sure to name, and never where a
+   * dashboard's slot, full size or the month's own height for its weeks gives the card its height,
+   * then or now, which may differ from one layout to the next.
    *
    * @param before - What the card drew last
    */
   private _roomCarries(before: typeof this._drawnBefore): boolean {
-    if (!before || before.view === 'month' || before.given || this._heightGiven) return false;
+    if (before?.view !== 'year' || before.given || this._heightGiven) return false;
     const card = this._host.renderRoot().querySelector<HTMLElement>('ha-card');
     const size = this._host.monthCardSize();
     if (!card || !size.height || !this._chromeCarries(card)) return false;
