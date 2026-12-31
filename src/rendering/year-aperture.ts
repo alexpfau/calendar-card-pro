@@ -26,6 +26,12 @@ const FOLD = '.year-earlier';
  * between pieces of the copy, never inside one, so a capture can run a few milliseconds past it.
  */
 const CAPTURE_BUDGET = 24;
+/**
+ * A card remembered as late tries a copy again on the fifth tap it would have skipped, or the first
+ * one this long after it was remembered, so a miss that was the moment's and not the card's ends.
+ */
+const RETRY_TAPS = 5;
+const RETRY_AFTER = 30_000;
 
 export interface YearRoute {
   readonly into: boolean;
@@ -430,7 +436,7 @@ export class YearAperture {
   private _afterPaint?: ReturnType<typeof setTimeout>;
   /**
    * A card whose copy came too late is taken straight to the view it opens from then on, until
-   * its width, its configuration or how densely Year is drawn changes.
+   * its width, its configuration or how densely Year is drawn changes, or a retry plays.
    */
   private _late?: Outcome;
   /**
@@ -439,6 +445,9 @@ export class YearAperture {
    * second miss in a row, since the first tap on a card can wait on work no later tap does.
    */
   private _missed?: Outcome;
+  /** Taps skipped since the card was remembered as late, and when it was (`RETRY_TAPS`). */
+  private _skips = 0;
+  private _lateAt = 0;
 
   constructor(
     private readonly _host: Host,
@@ -452,16 +461,19 @@ export class YearAperture {
   /** Forgets a copy that came too late, for a card that was given another configuration. */
   forgetOutcome(): void {
     this._late = this._missed = undefined;
+    this._skips = 0;
   }
 
   /**
-   * Remembers that this shot's copy ran past its budget, or that the native view it waited for
-   * came after the route's deadline for the second time in a row.
+   * Remembers that this shot's copy ran past its budget, that the native view it waited for came
+   * after the route's deadline for the second time in a row.
    */
   private _cameLate(shot: Shot, why: 'budget' | 'deadline'): void {
     const missed = this._missed;
     if (why === 'budget' || (missed && sameOutcome(missed, shot.drawn))) {
       this._late = shot.drawn;
+      this._lateAt = performance.now();
+      this._skips = 0;
       this._missed = undefined;
     } else this._missed = shot.drawn;
   }
@@ -527,8 +539,16 @@ export class YearAperture {
     const outer = card.getBoundingClientRect();
     const drawn = { width: outer.width, density: this._host.density() };
     const late = this._late;
-    if (late && sameOutcome(late, drawn)) return;
-    this._late = undefined;
+    if (late && sameOutcome(late, drawn)) {
+      if (++this._skips < RETRY_TAPS && performance.now() - this._lateAt < RETRY_AFTER) return;
+      // A retry: the skip stays armed through it and counts again from here, so only a shot that
+      // plays forgets it, and one that misses for any reason is skipped again at once.
+      this._skips = 0;
+      this._lateAt = performance.now();
+    } else {
+      this._late = undefined;
+      this._skips = 0;
+    }
     const ground = this._host.stable(card);
     if (!ground) return;
     const { layer, root: layerRoot } = this._host.layer(root);
@@ -549,12 +569,15 @@ export class YearAperture {
       reverse: false,
       drawn,
     };
-    const limit = Math.min(route.deadline, performance.now() + CAPTURE_BUDGET);
+    const start = performance.now();
+    const limit = Math.min(route.deadline, start + CAPTURE_BUDGET);
     const source = route.into
       ? this._year(shot, area, ground, limit)
       : this._month(shot, area, limit);
-    if (performance.now() >= limit) {
-      this._cameLate(shot, 'budget');
+    // A copy cut short by the route's deadline before its own budget ran out is a missed deadline.
+    const now = performance.now();
+    if (now >= limit) {
+      this._cameLate(shot, now - start >= CAPTURE_BUDGET ? 'budget' : 'deadline');
       return;
     }
     if (!source) return;
@@ -736,8 +759,10 @@ export class YearAperture {
           this.end();
           return;
         }
-        // A shot that plays came in time, so a missed deadline before it was not the card's.
-        this._missed = undefined;
+        // A shot that plays came in time, so a missed deadline before it was not the card's, and
+        // a retry that plays shows the card no longer late.
+        this._missed = this._late = undefined;
+        this._skips = 0;
         this._play(shot);
       });
     });

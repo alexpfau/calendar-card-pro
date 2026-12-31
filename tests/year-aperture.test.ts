@@ -1264,6 +1264,99 @@ describe('Year aperture preparation', () => {
       expect(aperture.runs).toBe(true);
     });
 
+    it('counts a copy the route deadline cut short, well within its budget, as a missed deadline', async () => {
+      const { aperture, open, clock, visit } = await planner(true, 31, {
+        offset: 120,
+        noOpen: true,
+      });
+      // Three milliseconds are left of the route's 120 and the copy takes about ten.
+      clock.step = 1;
+      now = 117;
+      open();
+      expect(aperture.runs).toBe(false);
+      expect(now - 117).toBeLessThan(24);
+      clock.step = 0;
+      now = 0;
+      await present(aperture, visit);
+      open();
+      // One missed deadline is not the card's, so the next tap copies again.
+      expect(aperture.runs).toBe(true);
+    });
+
+    /** A card whose copy gave up, so that its taps are taken straight through from then on. */
+    async function late() {
+      const made = await planner(true, 31, { offset: 120, noOpen: true });
+      made.clock.step = 1;
+      made.open();
+      expect(made.aperture.runs).toBe(false);
+      made.clock.step = 0;
+      return made;
+    }
+
+    /**
+     * Taps a month's name after Year has drawn again, with `left` milliseconds to the route's
+     * deadline, and says whether the tap copied.
+     */
+    async function tap(made: Awaited<ReturnType<typeof late>>, left = 120, plays = false) {
+      const { aperture, clock, visit, drawMonth } = made;
+      await present(aperture, visit);
+      const before = clock.clones;
+      aperture.request({ into: true, date: first, visit, name, deadline: now + left }, true);
+      const shoots = aperture.runs;
+      if (shoots && plays) {
+        // Month draws and the copy plays, then Year is put back for the next tap.
+        const year = Array.from(area.childNodes);
+        drawMonth();
+        play();
+        expect(animate).toHaveBeenCalled();
+        aperture.end();
+        area.replaceChildren(...year);
+      } else if (shoots) aperture.end();
+      return [shoots, clock.clones > before];
+    }
+
+    it('tries a copy again on the fifth tap a late card would skip', async () => {
+      const made = await late();
+      const taps: boolean[][] = [];
+      for (let i = 0; i < 5; i++) taps.push(await tap(made));
+      expect(taps).toEqual([...Array(4).fill([false, false]), [true, true]]);
+    });
+
+    it('forgets a late card once a retry plays, and skips again where the retry did not play', async () => {
+      const made = await late();
+      for (let i = 0; i < 4; i++) await tap(made);
+      // The fifth tap retries, and the copy is ended before it plays.
+      expect(await tap(made)).toEqual([true, true]);
+      expect(await tap(made)).toEqual([false, false]);
+      for (let i = 0; i < 3; i++) await tap(made);
+      // This retry plays, so the card is no longer late and every tap after it copies.
+      expect(await tap(made, 120, true)).toEqual([true, true]);
+      expect(await tap(made)).toEqual([true, true]);
+      expect(await tap(made)).toEqual([true, true]);
+    });
+
+    it('tries a copy again on the first tap 30 seconds after a card was remembered as late', async () => {
+      const made = await late();
+      const at = now;
+      now = at + 29_999;
+      expect(await tap(made)).toEqual([false, false]);
+      now = at + 30_000;
+      expect(await tap(made)).toEqual([true, true]);
+    });
+
+    it('skips again at once after a retry that misses, and counts its taps from there', async () => {
+      const made = await late();
+      for (let i = 0; i < 4; i++) expect(await tap(made)).toEqual([false, false]);
+      // The fifth tap retries and misses the route's deadline, which alone would not make a card
+      // late: three milliseconds are left and the copy takes about ten.
+      made.clock.step = 1;
+      expect(await tap(made, 3)).toEqual([false, true]);
+      made.clock.step = 0;
+      const taps: boolean[][] = [];
+      for (let i = 0; i < 5; i++) taps.push(await tap(made));
+      expect(taps).toEqual([...Array(4).fill([false, false]), [true, true]]);
+    });
+
     it('takes no shot where the row a head takes holds another month', async () => {
       const control = await planner(true);
       expect(control.aperture.runs).toBe(true);

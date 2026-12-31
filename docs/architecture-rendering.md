@@ -1021,12 +1021,16 @@ state on the card and nowhere else.
   surface is not ready, or capture exceeds its budget, the card lands natively without a zoom.
   The budget (`CAPTURE_BUDGET`, 24 ms, or the route's deadline if that comes first) is checked
   between the pieces of a copy, so a capture can run a few ms past it before it gives up. A card
-  whose capture gave up remembers it at once (`_late`), and one whose shot fell back on the
-  deadline on a second tap in a row at the same width and density (`_missed`), since a card's first
-  tap can wait on work no later tap does; a shot that plays forgets a single miss. From then on its
-  taps go straight to Month and back, with nothing copied, until its width, its configuration
-  (`forgetOutcome` from `setConfig`) or the Planner's density (`Host.density`: the form drawn,
-  whether its days scroll sideways, its rows and each month's height) changes.
+  whose capture took the whole 24 ms remembers it at once (`_late`); a capture the route's deadline
+  cut short sooner counts as a missed deadline, as does a shot that fell back on the deadline, and
+  is remembered on a second tap in a row at the same width and density (`_missed`), since a card's
+  first tap can wait on work no later tap does; a shot that plays forgets a single miss. From then
+  on its taps go straight to Month and back, with nothing copied, until its width, its
+  configuration (`forgetOutcome` from `setConfig`) or the Planner's density (`Host.density`: the
+  form drawn, whether its days scroll sideways, its rows and each month's height) changes. It tries
+  once more on the fifth tap it would skip, or the first after 30 s (`RETRY_TAPS`, `RETRY_AFTER`):
+  a retry that plays forgets the card was late, and one that does not leaves it skipped, counting
+  again from that tap.
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on
