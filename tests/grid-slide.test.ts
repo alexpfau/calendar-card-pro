@@ -71,7 +71,7 @@ describe('what is drawn', () => {
     const { updated } = element;
     element.updated = function (...args: unknown[]) {
       updated.apply(this, args);
-      if (counts.at(-1) !== drawn(card)) counts.push(drawn(card));
+      if (counts[counts.length - 1] !== drawn(card)) counts.push(drawn(card));
     };
     await card.settle(DONE);
     expect(counts).toEqual([9]);

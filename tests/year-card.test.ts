@@ -3186,7 +3186,7 @@ describe('a press in the Planner', () => {
       await vi.advanceTimersByTimeAsync(300);
       await year.settle();
       expect(watched.draws()).toBeGreaterThan(0);
-      expect(watched.heard()).toEqual(['December 2027 – May 2028: polite']);
+      expect(watched.heard()).toEqual(['December 2027 – May 2028: said']);
       expect(heading(year)).toBe('Dec 2027 – May 2028');
     });
 

@@ -160,7 +160,7 @@ export class YearView {
       look: () => this._measured ?? this._guess(null),
       requestUpdate: () => _host.requestUpdate(),
       renamed: () => {
-        const { shown, ahead } = this._tracked!.years;
+        const { shown, ahead } = this._tracked?.years ?? HERE;
         const months = (turned: number) => this._months(turned);
         this._ask(shown.map(months), ahead.map(months));
         _host.renamed();
