@@ -1,0 +1,922 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { newGapLayer } from '../src/rendering/gap-motion';
+import { MotionOwner } from '../src/rendering/motion-ticket';
+import { YearAperture, changesInk, isExactYearMonth } from '../src/rendering/year-aperture';
+
+const first = new Date(2026, 3, 1);
+
+describe('Year aperture preparation', () => {
+  let card: HTMLElement;
+  let root: ShadowRoot;
+  let area: HTMLElement;
+  let name: HTMLButtonElement & { calendarCardYearMonth?: number };
+  let frames: FrameRequestCallback[];
+  let now: number;
+  let outerHeight: number;
+  let animate: ReturnType<typeof vi.fn>;
+  let finish: Array<() => void>;
+  let owner: MotionOwner;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    now = 0;
+    outerHeight = 650;
+    frames = [];
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame));
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => delete frames[id - 1]);
+    vi.stubGlobal(
+      'Animation',
+      class {
+        reverse(): void {}
+      },
+    );
+    Object.defineProperty(document, 'timeline', { configurable: true, value: { currentTime: 0 } });
+    finish = [];
+    owner = new MotionOwner(() => {});
+    animate = vi.fn(() => ({
+      cancel: vi.fn(),
+      pause: vi.fn(),
+      play: vi.fn(),
+      currentTime: null,
+      startTime: null,
+      reverse: vi.fn(),
+      finished: new Promise<void>((resolve) => finish.push(resolve)),
+    }));
+    Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, value: animate });
+    const host = document.createElement('div');
+    root = host.attachShadow({ mode: 'open' });
+    root.adoptedStyleSheets = [new CSSStyleSheet()];
+    card = document.createElement('ha-card');
+    area = document.createElement('div');
+    area.className = 'content-container';
+    card.append(area);
+    year();
+    root.append(card);
+    document.body.append(host);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      if (this === card) return new DOMRect(0, 0, 900, outerHeight);
+      if (this.matches('.later')) return new DOMRect(0, 200, 900, 100);
+      if (this.matches('.year-month')) return new DOMRect(0, 100, 900, 100);
+      if (this.matches('button')) return new DOMRect(0, 100, 80, 22);
+      if (this.matches('.month-weekdays') && this.closest('.narrow'))
+        return new DOMRect(0, 50, 900, 580);
+      return new DOMRect(0, 50, 900, 600);
+    });
+  });
+
+  afterEach(() => {
+    root.host.remove();
+    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    Reflect.deleteProperty(document, 'timeline');
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  function year() {
+    area.innerHTML = `<div class="year-track"><div class="year-month">
+      <button type="button">April</button></div><div class="year-month later">May</div></div>`;
+    name = area.querySelector('button')!;
+    name.calendarCardYearMonth = first.getTime();
+  }
+
+  /** Runs the frame the held first keyframe paints in, and the one the clock starts in. */
+  function play() {
+    frames.shift()!(now);
+    frames.shift()!(now);
+  }
+
+  async function setup() {
+    // Each shot starts from Year, so a test opening Month more than once draws Year again first.
+    if (!area.querySelector('.year-track')) year();
+    const visit = {};
+    const aperture = new YearAperture(
+      {
+        root: () => root,
+        name: () => name,
+        days: () => [],
+        layer: newGapLayer,
+        stable: () => 'white',
+      },
+      owner,
+    );
+    aperture.drawn({ into: false, date: first, visit, ready: true });
+    frames.shift()!(now);
+    await vi.advanceTimersByTimeAsync(0);
+    const open = () =>
+      aperture.request({ into: true, date: first, visit, name, deadline: 120 }, true);
+    const month = (
+      scrollTop = 0,
+      form = 'month-container',
+      style = 'visibility:visible',
+      text = 'Mon Tue Wed Thu Fri Sat Sun',
+    ) => {
+      area.innerHTML = `<div class="${form}"><div class="month-weekdays"
+        style="${style}">${text}</div></div>`;
+      area.scrollTop = scrollTop;
+      aperture.drawn({ into: true, date: first, visit, ready: true });
+    };
+    return { aperture, open, month, visit };
+  }
+
+  it('puts the Month body behind the Year groups and releases both on a visible update', async () => {
+    const { aperture, open, month } = await setup();
+    open();
+    expect(area.style.opacity).toBe('0');
+    month();
+    const layer = card.querySelector<HTMLElement>('.gap-copies')!;
+    expect(layer.getAttribute('aria-hidden')).toBe('true');
+    play();
+    expect(animate).toHaveBeenCalledTimes(4);
+    const copies = Array.from(layer.shadowRoot!.children).filter(
+      (node) => node.localName === 'div',
+    );
+    expect(copies.map((node) => node.textContent?.trim())).toEqual([
+      'Mon Tue Wed Thu Fri Sat Sun',
+      'AprilMay',
+    ]);
+    const weekdays = area.querySelector('.month-weekdays')!;
+    const probe = document.createElement('span');
+    probe.dataset.probe = '';
+    weekdays.append(probe);
+    probe.remove();
+    area.dispatchEvent(new Event('scroll'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(aperture.runs).toBe(true);
+    weekdays.textContent = 'Mo Tu We Th Fr Sa Su';
+    await vi.advanceTimersByTimeAsync(0);
+    expect(aperture.runs).toBe(false);
+    expect(layer.isConnected).toBe(false);
+    expect(area.style.opacity).toBe('');
+  });
+
+  it('releases a copy once the native scroll position actually moves', async () => {
+    const { aperture, open, month } = await setup();
+    open();
+    month();
+    play();
+    area.scrollTop = 40;
+    area.dispatchEvent(new Event('scroll'));
+    expect(aperture.runs).toBe(false);
+    expect(area.style.opacity).toBe('');
+  });
+
+  it('reverses the same effects and releases the restored Year only after the last one', async () => {
+    const { aperture, open, month, visit } = await setup();
+    const track = area.firstElementChild!;
+    open();
+    month();
+    play();
+    const layer = card.querySelector('.gap-copies');
+    const played = animate.mock.results.map(({ value }) => value);
+    now = 110;
+    aperture.request({ into: false, date: first, visit, deadline: 230 }, true);
+    area.replaceChildren(track);
+    aperture.drawn({ into: false, date: first, visit, ready: true });
+    expect(card.querySelector('.gap-copies')).toBe(layer);
+    expect(animate).toHaveBeenCalledTimes(4);
+    for (const effect of played) expect(effect.reverse).toHaveBeenCalledTimes(1);
+    for (const done of finish.slice(0, -1)) done();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(aperture.runs).toBe(true);
+    finish[finish.length - 1]();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(aperture.runs).toBe(false);
+    expect(area.style.opacity).toBe('');
+  });
+
+  /** Opens a Month scrolled to 40, goes Back to Year, and Forward again to the Month given. */
+  async function backAndForward(
+    scrollTop: number,
+    form?: string,
+    style?: string,
+    text?: string,
+    turn?: () => void,
+  ) {
+    const { aperture, open, month, visit } = await setup();
+    const track = area.firstElementChild!;
+    open();
+    month(40);
+    play();
+    now = 50;
+    aperture.request({ into: false, date: first, visit, deadline: 170 }, true);
+    area.replaceChildren(track);
+    area.scrollTop = 0;
+    aperture.drawn({ into: false, date: first, visit, ready: true });
+    expect(aperture.runs).toBe(true);
+    now = 80;
+    aperture.request({ into: true, date: first, visit, name, deadline: 200 }, true);
+    turn?.();
+    month(scrollTop, form, style, text);
+    return aperture;
+  }
+
+  it('hands a reversed shot back to a Month that looks as it was captured', async () => {
+    const aperture = await backAndForward(40);
+    expect(aperture.runs).toBe(true);
+    expect(area.style.opacity).toBe('0');
+  });
+
+  it('falls back to the live Month when it comes back painted differently at the same size', async () => {
+    const aperture = await backAndForward(40, undefined, 'visibility:visible;color:red');
+    expect(aperture.runs).toBe(false);
+    expect(area.style.opacity).toBe('');
+  });
+
+  // After a reversal the copy on screen is the Month captured on the way in; the one captured as
+  // the shot is handed back is never attached. The native view settles its clips as it draws (the
+  // edge fade comes back a few frames late), so each clip it takes, at the turn and after, is laid
+  // on the attached copy, and one the copy can't follow ends the shot.
+  const attachedShell = () =>
+    card
+      .querySelector<HTMLElement>('.gap-copies')!
+      .shadowRoot!.querySelector<HTMLElement>('.content-container[data-bare]')!;
+
+  it('lays the clip a reversed Month comes back with on the copy on screen', async () => {
+    const { aperture, open, month, visit } = await setup();
+    const track = area.firstElementChild!;
+    open();
+    month(40);
+    play();
+    const attached = attachedShell();
+    now = 50;
+    aperture.request({ into: false, date: first, visit, deadline: 170 }, true);
+    area.replaceChildren(track);
+    area.scrollTop = 0;
+    aperture.drawn({ into: false, date: first, visit, ready: true });
+    now = 80;
+    aperture.request({ into: true, date: first, visit, name, deadline: 200 }, true);
+    area.style.setProperty('clip-path', 'inset(4px)');
+    month(40);
+    expect(aperture.runs).toBe(true);
+    expect(attachedShell()).toBe(attached);
+    expect(attached.style.clipPath).toMatch(/inset/);
+    area.removeAttribute('style');
+  });
+
+  it('lays a clip change after a reversal on the copy on screen, and ends on one it cannot follow', async () => {
+    const aperture = await backAndForward(40);
+    expect(aperture.runs).toBe(true);
+    const attached = attachedShell();
+    expect(attached.style.clipPath).not.toMatch(/inset/);
+    area.style.setProperty('clip-path', 'inset(4px)');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(aperture.runs).toBe(true);
+    expect(attached.style.clipPath).toMatch(/inset/);
+    area.style.borderTop = '3px solid red';
+    await vi.advanceTimersByTimeAsync(0);
+    expect(aperture.runs).toBe(false);
+    expect(attached.isConnected).toBe(false);
+    expect(area.style.opacity).toBe('');
+    area.removeAttribute('style');
+  });
+
+  it('falls back to the live Month when it comes back saying something else in the same boxes', async () => {
+    const aperture = await backAndForward(40, undefined, undefined, 'Mon Tue Wed Thu Fri Sat Sun.');
+    expect(aperture.runs).toBe(false);
+    expect(card.querySelector('.gap-copies')).toBeNull();
+    expect(area.style.opacity).toBe('');
+  });
+
+  it.each(['borderRight', 'borderBottom'] as const)(
+    'ends a reversed shot on a %s its copy cannot follow',
+    async (side) => {
+      const aperture = await backAndForward(40);
+      expect(aperture.runs).toBe(true);
+      area.style[side] = '3px solid red';
+      await vi.advanceTimersByTimeAsync(0);
+      expect(aperture.runs).toBe(false);
+      expect(area.style.opacity).toBe('');
+      area.removeAttribute('style');
+    },
+  );
+
+  // A Year or Month drawn again lays its edge fade a few frames after the rest, so the mask the copy
+  // on screen carries stays through the turn and is laid again once the native view has one.
+  it('keeps the mask on the copy on screen through a turn the native view has none at', async () => {
+    area.style.setProperty('mask-image', 'linear-gradient(#000 0 0)');
+    const aperture = await backAndForward(40, undefined, undefined, undefined, () =>
+      area.style.removeProperty('mask-image'),
+    );
+    expect(aperture.runs).toBe(true);
+    const attached = attachedShell();
+    expect(attached.style.getPropertyValue('mask-image')).toMatch(/#000/);
+    area.style.setProperty('mask-image', 'linear-gradient(#111 0 0)');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(aperture.runs).toBe(true);
+    expect(attached.style.getPropertyValue('mask-image')).toMatch(/#111/);
+    area.removeAttribute('style');
+  });
+
+  it('falls back when laying the clip on the copy on screen runs past the deadline', async () => {
+    const { aperture, open, month, visit } = await setup();
+    const track = area.firstElementChild!;
+    open();
+    month(40);
+    play();
+    const attached = attachedShell();
+    now = 50;
+    aperture.request({ into: false, date: first, visit, deadline: 170 }, true);
+    area.replaceChildren(track);
+    area.scrollTop = 0;
+    aperture.drawn({ into: false, date: first, visit, ready: true });
+    now = 80;
+    aperture.request({ into: true, date: first, visit, name, deadline: 200 }, true);
+    // Only the relay writes the copy on screen: it is where the time runs out.
+    const removeProperty = attached.style.removeProperty.bind(attached.style);
+    vi.spyOn(attached.style, 'removeProperty').mockImplementation((property) => {
+      now = 200;
+      return removeProperty(property);
+    });
+    area.style.setProperty('clip-path', 'inset(4px)');
+    const before = animate.mock.calls.length;
+    month(40);
+    expect(now).toBe(200);
+    expect(aperture.runs).toBe(false);
+    expect(animate).toHaveBeenCalledTimes(before);
+    expect(card.querySelector('.gap-copies')).toBeNull();
+    expect(area.style.opacity).toBe('');
+    area.removeAttribute('style');
+  });
+
+  it('draws the focus ring of the Year label keyboard Back focuses over the veiled area', async () => {
+    const { aperture, open, month, visit } = await setup();
+    const track = area.firstElementChild!;
+    // happy-dom computes no style from a sheet's :focus rule, so the ring the label draws is set on it.
+    Object.assign(name.style, {
+      outlineStyle: 'solid',
+      outlineWidth: '2px',
+      outlineColor: 'rgb(255, 0, 0)',
+    });
+    open();
+    month();
+    play();
+    for (const done of finish) done();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(aperture.runs).toBe(false);
+    // The Month the shot settled into paints on its own, which lets Back take a shot of it.
+    aperture.drawn({ into: true, date: first, visit, ready: true });
+    frames.filter(Boolean).forEach((frame) => frame(now));
+    frames.length = 0;
+    await vi.advanceTimersByTimeAsync(0);
+    // happy-dom doesn't match :focus-visible, which a keyboard press gives the label in a browser.
+    const matches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+      this: Element,
+      selector: string,
+    ) {
+      return selector === ':focus-visible'
+        ? this === root.activeElement
+        : matches.call(this, selector);
+    });
+    now = 500;
+    aperture.request({ into: false, date: first, visit, deadline: 620 }, true);
+    area.replaceChildren(track);
+    name.focus();
+    aperture.drawn({ into: false, date: first, visit, ready: true });
+    play();
+    expect(aperture.runs).toBe(true);
+    expect(area.style.opacity).toBe('0');
+    const layer = card.querySelector<HTMLElement>('.gap-copies')!;
+    const ring = layer.shadowRoot!.lastElementChild as HTMLElement;
+    expect(ring.style.outlineColor).toBe('rgb(255, 0, 0)');
+    expect(ring.style.outlineWidth).toBe('2px');
+    expect(ring.style.outlineStyle).toBe('solid');
+    // The label loses focus mid-shot: so does its drawn ring.
+    name.blur();
+    expect(ring.isConnected).toBe(false);
+  });
+
+  it('falls back to the live Month when it comes back scrolled elsewhere', async () => {
+    const aperture = await backAndForward(0);
+    expect(aperture.runs).toBe(false);
+    expect(card.querySelector('.gap-copies')).toBeNull();
+    expect(area.style.opacity).toBe('');
+  });
+
+  it('falls back to the live Month when it comes back in another form', async () => {
+    const aperture = await backAndForward(40, 'month-container month-beside');
+    expect(aperture.runs).toBe(false);
+    expect(area.style.opacity).toBe('');
+  });
+
+  it('ends a shot when the hidden endpoint changes its look at the same size', async () => {
+    root.adoptedStyleSheets[0].replaceSync(
+      '.month-beside .month-weekdays { color: red } .narrow .month-weekdays { font-size: 20px }',
+    );
+    for (const change of [
+      (weekdays: HTMLElement) => weekdays.classList.add('month-today'),
+      (weekdays: HTMLElement) => (weekdays.style.color = 'red'),
+      (weekdays: HTMLElement) => weekdays.parentElement!.classList.add('month-beside'),
+      (weekdays: HTMLElement) => (weekdays.parentElement!.hidden = true),
+      // happy-dom keeps the style it computed below the card through a class on the card, so the
+      // narrow form is read here by the box it gives what was captured, as a browser reads it too.
+      () => card.classList.add('narrow'),
+    ]) {
+      const { aperture, open, month } = await setup();
+      open();
+      month();
+      play();
+      expect(aperture.runs).toBe(true);
+      change(area.querySelector<HTMLElement>('.month-weekdays')!);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(aperture.runs, String(change)).toBe(false);
+      expect(area.style.opacity).toBe('');
+      aperture.end();
+      card.className = '';
+      frames.length = 0;
+    }
+  });
+
+  it('keeps a shot through a class above the capture that changes none of its paint', async () => {
+    root.adoptedStyleSheets[0].replaceSync('.narrow .month-weekdays { font-size: 20px }');
+    for (const change of [
+      () => card.classList.add('swipe-paging'),
+      () => area.classList.add('loading'),
+      (weekdays: HTMLElement) => weekdays.parentElement!.classList.add('settled'),
+    ]) {
+      const { aperture, open, month } = await setup();
+      open();
+      month();
+      play();
+      expect(aperture.runs).toBe(true);
+      change(area.querySelector<HTMLElement>('.month-weekdays')!);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(aperture.runs).toBe(true);
+      aperture.end();
+      card.className = '';
+      area.className = 'content-container';
+      frames.length = 0;
+    }
+  });
+
+  it('keeps a shot through changes its capture does not show', async () => {
+    const { aperture, open, month } = await setup();
+    open();
+    month();
+    play();
+    const weekdays = area.querySelector<HTMLElement>('.month-weekdays')!;
+    weekdays.setAttribute('aria-label', 'Weekdays');
+    weekdays.classList.add('month-today');
+    weekdays.classList.remove('month-today');
+    area.style.setProperty('scroll-padding', '0 16px');
+    area.style.opacity = '0';
+    await vi.advanceTimersByTimeAsync(0);
+    expect(aperture.runs).toBe(true);
+  });
+
+  // The edge fade writes its mask and clip-path on the area as the view settles, so a clip the copy
+  // carries changing is laid on the copy again rather than ending the shot; only one the copy can't
+  // follow, borders that move what the area holds, ends it.
+  it('lays a clip its copy carries on the copy again when it changes', async () => {
+    for (const [change, carried] of [
+      [
+        () => area.style.setProperty('mask-image', 'linear-gradient(#000 0 0)'),
+        (shell: HTMLElement) => shell.style.getPropertyValue('mask-image'),
+      ],
+      // A class that lays a prefixed mask on the area. happy-dom drops a prefixed mask from any
+      // stylesheet or style, so the one an engine computes for the class is stood in for here, and
+      // read back off the copy through the same stand-in.
+      [
+        () => {
+          const computed = getComputedStyle;
+          vi.spyOn(globalThis, 'getComputedStyle').mockImplementation((element, pseudo) => {
+            const style = computed(element, pseudo);
+            if (element !== area) return style;
+            return new Proxy(style, {
+              get: (target, key) =>
+                key === 'getPropertyValue'
+                  ? (name: string) =>
+                      name === '-webkit-mask-image'
+                        ? 'linear-gradient(#000 0 0)'
+                        : target.getPropertyValue(name)
+                  : Reflect.get(target, key, target),
+            });
+          });
+          area.classList.add('faded');
+        },
+        () => (area.classList.contains('faded') ? 'linear-gradient(#000 0 0)' : ''),
+      ],
+      [
+        () => area.style.setProperty('clip-path', 'inset(4px)'),
+        (shell: HTMLElement) => shell.style.clipPath,
+      ],
+    ] as const) {
+      const { aperture, open, month } = await setup();
+      open();
+      month();
+      play();
+      expect(aperture.runs).toBe(true);
+      const layer = card.querySelector<HTMLElement>('.gap-copies')!;
+      const shell = layer.shadowRoot!.querySelector<HTMLElement>('.content-container[data-bare]')!;
+      expect(carried(shell)).not.toMatch(/gradient|inset/);
+      change();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(aperture.runs, String(change)).toBe(true);
+      expect(carried(shell), String(change)).toMatch(/gradient|inset/);
+      aperture.end();
+      vi.mocked(getComputedStyle).mockRestore?.();
+      area.removeAttribute('style');
+      area.className = 'content-container';
+      frames.length = 0;
+    }
+    const { aperture, open, month } = await setup();
+    open();
+    month();
+    play();
+    area.style.borderTop = '3px solid red';
+    await vi.advanceTimersByTimeAsync(0);
+    expect(aperture.runs).toBe(false);
+    area.removeAttribute('style');
+  });
+
+  it('does not start playback if the ready endpoint misses its frame deadline', async () => {
+    const { aperture, open, month } = await setup();
+    open();
+    month();
+    expect(aperture.runs).toBe(true);
+    now = 121;
+    frames.shift()!(now);
+    const held = animate.mock.results.map(({ value }) => value);
+    expect(
+      held.every((effect) => effect.startTime === null && effect.cancel.mock.calls.length),
+    ).toBe(true);
+    expect(aperture.runs).toBe(false);
+    expect(area.style.opacity).toBe('');
+  });
+
+  it('holds the destination at its first keyframe through a frame before starting its clock', async () => {
+    const { aperture, open, month } = await setup();
+    open();
+    month();
+    const held = animate.mock.results.map(({ value }) => value);
+    expect(held).toHaveLength(4);
+    expect(held.every((effect) => effect.pause.mock.calls.length && effect.currentTime === 0)).toBe(
+      true,
+    );
+    frames.shift()!(now);
+    expect(held.every((effect) => effect.startTime === null)).toBe(true);
+    expect(frames).toHaveLength(1);
+    frames.shift()!(now);
+    expect(held.every((effect) => effect.startTime === 0)).toBe(true);
+    expect(aperture.runs).toBe(true);
+  });
+
+  it('releases the hold when the deadline passes between the held frame and playback', async () => {
+    const { aperture, open, month } = await setup();
+    open();
+    month();
+    const held = animate.mock.results.map(({ value }) => value);
+    frames.shift()!(now);
+    now = 121;
+    frames.shift()!(now);
+    expect(
+      held.every((effect) => effect.startTime === null && effect.cancel.mock.calls.length),
+    ).toBe(true);
+    expect(aperture.runs).toBe(false);
+    expect(area.style.opacity).toBe('');
+  });
+
+  // Checking the endpoint reads layout and styles, which can take the clock past the deadline.
+  it('does not start playback when checking the endpoint runs past the deadline', async () => {
+    const { aperture, open, month } = await setup();
+    open();
+    month();
+    const held = animate.mock.results.map(({ value }) => value);
+    frames.shift()!(now);
+    const measure = vi.mocked(Element.prototype.getBoundingClientRect).getMockImplementation()!;
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      now += 70;
+      return measure.call(this);
+    });
+    frames.shift()!(now);
+    expect(now).toBeGreaterThanOrEqual(120);
+    expect(
+      held.every((effect) => effect.startTime === null && effect.cancel.mock.calls.length),
+    ).toBe(true);
+    expect(aperture.runs).toBe(false);
+  });
+
+  it('reveals the native Month when capturing it runs past the deadline', async () => {
+    const { aperture, open, month } = await setup();
+    open();
+    const measure = vi.mocked(Element.prototype.getBoundingClientRect).getMockImplementation()!;
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      // The clock passes as the capture reads what it copies.
+      if (this.matches('.month-weekdays')) now = 130;
+      return measure.call(this);
+    });
+    month();
+    expect(animate).not.toHaveBeenCalled();
+    expect(aperture.runs).toBe(false);
+    expect(area.style.opacity).toBe('');
+  });
+
+  it('reveals the native Month without playback when its outer size is incompatible', async () => {
+    const { aperture, open, month } = await setup();
+    open();
+    outerHeight -= 20;
+    month();
+    expect(animate).not.toHaveBeenCalled();
+    expect(aperture.runs).toBe(false);
+    expect(area.style.opacity).toBe('');
+  });
+
+  it('rejects the neighboring month that Dates can return as a focus target', async () => {
+    const dates = name.parentElement!;
+    dates.className = 'year-dates-month';
+    Object.assign(dates, { calendarCardYearMonth: '2026-5' });
+    expect(isExactYearMonth(dates, name, first)).toBe(false);
+    const { aperture, open } = await setup();
+    open();
+    expect(aperture.runs).toBe(false);
+    expect(card.querySelector('.gap-copies')).toBeNull();
+  });
+
+  describe("the shot as the card's motion owner runs it", () => {
+    it('admits a Year route as a year-month ticket that owns the effects it plays', async () => {
+      const { open, month } = await setup();
+      open();
+      const ticket = owner.current!;
+      expect([ticket.leg, ticket.state, ticket.source.route, ticket.destination.route]).toEqual([
+        'year-month',
+        'preparing',
+        'year',
+        'month',
+      ]);
+      month();
+      play();
+      expect([owner.current, ticket.state, ticket.endpointReady]).toEqual([
+        ticket,
+        'playing',
+        true,
+      ]);
+      for (const done of finish) done();
+      await vi.advanceTimersByTimeAsync(0);
+      expect([owner.current, ticket.state]).toEqual([null, 'done']);
+    });
+
+    it('turns Back during playback into the owner reversing the same effects', async () => {
+      const { aperture, open, month, visit } = await setup();
+      const track = area.firstElementChild!;
+      open();
+      month();
+      play();
+      const forward = owner.current!;
+      const played = animate.mock.results.map(({ value }) => value);
+      now = 60;
+      aperture.request({ into: false, date: first, visit, deadline: 180 }, true);
+      const back = owner.current!;
+      expect(back).not.toBe(forward);
+      expect([back.leg, back.visit, back.state, forward.state]).toEqual([
+        'year-month',
+        forward.visit,
+        'playing',
+        'done',
+      ]);
+      expect(animate).toHaveBeenCalledTimes(4);
+      for (const effect of played) {
+        expect(effect.reverse).toHaveBeenCalledTimes(1);
+        expect(effect.cancel).not.toHaveBeenCalled();
+      }
+      area.replaceChildren(track);
+      aperture.drawn({ into: false, date: first, visit, ready: true });
+      expect(back.endpointReady).toBe(true);
+      for (const done of finish) done();
+      await vi.advanceTimersByTimeAsync(0);
+      expect([aperture.runs, owner.current, back.state]).toEqual([false, null, 'done']);
+    });
+
+    it('lets a legacy gap or step started during the shot take the card and tear its copies down', async () => {
+      const { aperture, open, month } = await setup();
+      open();
+      month();
+      play();
+      const ticket = owner.current!;
+      const layer = card.querySelector('.gap-copies')!;
+      const played = animate.mock.results.map(({ value }) => value);
+      owner.wrap(
+        () => true,
+        () => {},
+      );
+      expect([ticket.state, ticket.landReason, owner.current?.leg]).toEqual([
+        'done',
+        undefined,
+        'legacy',
+      ]);
+      expect([aperture.runs, layer.isConnected, area.style.opacity]).toEqual([false, false, '']);
+      for (const effect of played) expect(effect.cancel).toHaveBeenCalled();
+    });
+
+    it.each([
+      ['fails its check', () => (outerHeight -= 20)],
+      ['misses the deadline', () => (now = 121)],
+    ])('creates no effects for a destination that %s', async (_, spoil) => {
+      const { aperture, open, month } = await setup();
+      open();
+      expect(owner.current?.leg).toBe('year-month');
+      spoil();
+      month();
+      expect(animate).not.toHaveBeenCalled();
+      expect([aperture.runs, owner.current, area.style.opacity]).toEqual([false, null, '']);
+    });
+  });
+
+  describe('a Month Column the port shows in part', () => {
+    /**
+     * Draws Year's columns with April's days a row each under its name, from the port's top at 50,
+     * and counts the days and events the shot copies.
+     */
+    async function columns(days: number, row: number, events = 0, text = '', lateText = '') {
+      const { aperture, open, month: drawMonth } = await setup();
+      const rects = new Map<Element, DOMRect>();
+      area.innerHTML = '';
+      const track = document.createElement('div');
+      track.className = 'year-columns';
+      const month = document.createElement('section');
+      month.className = 'columns-month';
+      month.innerHTML = `<div class="columns-name"><button type="button" class="year-month-name"
+        ><b>April</b></button></div><div class="columns-days"></div>`;
+      const body = month.querySelector<HTMLElement>('.columns-days')!;
+      for (let day = 0; day < 31; day += 1) {
+        const cell = document.createElement('div');
+        cell.className = day < days ? 'columns-day' : 'columns-none';
+        cell.textContent = String(day + 1);
+        body.append(cell);
+        rects.set(cell, new DOMRect(0, 80 + day * row, 120, row));
+      }
+      const items = document.createElement('div');
+      items.className = 'columns-items';
+      for (let event = 0; event < events; event += 1) {
+        const bar = document.createElement('span');
+        bar.className = 'columns-bar';
+        bar.textContent = text;
+        items.append(bar);
+        rects.set(bar, new DOMRect(10, 80 + (event % 18) * row, 20, row));
+      }
+      // Laid on the 31st, which the port leaves out when rows are 30 tall.
+      const late = document.createElement('span');
+      late.className = 'columns-bar late';
+      late.textContent = lateText;
+      items.append(late);
+      rects.set(late, new DOMRect(10, 80 + 30 * row, 20, row));
+      body.append(items);
+      track.append(month);
+      area.append(track);
+      name = month.querySelector('button')!;
+      name.calendarCardYearMonth = first.getTime();
+      rects.set(track, new DOMRect(0, 50, 900, 600));
+      rects.set(month, new DOMRect(0, 50, 120, 80 + days * row));
+      rects.set(month.querySelector('.columns-name')!, new DOMRect(0, 50, 120, 30));
+      rects.set(name, new DOMRect(0, 50, 120, 30));
+      rects.set(body, new DOMRect(0, 80, 120, 31 * row));
+      rects.set(items, new DOMRect(0, 80, 0, 0));
+      vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (
+        this: Element,
+      ) {
+        if (this === card) return new DOMRect(0, 0, 900, outerHeight);
+        return rects.get(this) ?? new DOMRect(0, 50, 900, 600);
+      });
+      const copied = { days: 0, events: 0, late: 0 };
+      const clone = Node.prototype.cloneNode;
+      vi.spyOn(Node.prototype, 'cloneNode').mockImplementation(function (this: Node, deep) {
+        if (this instanceof Element && this.matches('.columns-day')) copied.days += 1;
+        if (this instanceof Element && this.matches('.columns-bar')) copied.events += 1;
+        if (this instanceof Element && this.matches('.late')) copied.late += 1;
+        return clone.call(this, deep);
+      });
+      open();
+      return { aperture, copied, drawMonth };
+    }
+
+    it('copies every day of a column the port shows whole', async () => {
+      const { aperture, copied, drawMonth } = await columns(30, 15);
+      expect(aperture.runs).toBe(true);
+      expect(copied.days).toBe(30);
+      expect(copied.late).toBe(1);
+      drawMonth();
+      play();
+      expect(animate).toHaveBeenCalled();
+    });
+
+    it('copies only the days the port shows, however many the month has below it', async () => {
+      const counts: number[] = [];
+      for (const days of [28, 30, 31]) {
+        // The bar off the port holds more text than a copy may, so copying it would refuse the shot.
+        const { aperture, copied } = await columns(days, 30, 4, '', 'x'.repeat(70_000));
+        expect(aperture.runs).toBe(true);
+        expect(copied.events).toBe(4);
+        expect(copied.late).toBe(0);
+        counts.push(copied.days);
+        aperture.end();
+        vi.mocked(Node.prototype.cloneNode).mockRestore();
+      }
+      // Rows from 80 to the port's bottom at 650, 30 apart.
+      expect(counts).toEqual([19, 19, 19]);
+    });
+
+    it('takes no shot when the ink the port shows is more than a copy may hold', async () => {
+      // Four titles of 20,000 characters, past the 64 KB of text a copy may hold.
+      const { aperture, copied } = await columns(31, 30, 4, 'x'.repeat(20_000));
+      expect(copied.days).toBeLessThanOrEqual(19);
+      expect(aperture.runs).toBe(false);
+      expect(area.style.opacity).toBe('');
+      expect(card.querySelector('.gap-copies')).toBeNull();
+    });
+  });
+});
+
+describe('what a change to the hidden endpoint does to its capture', () => {
+  const port = { left: 0, right: 400, top: 0, bottom: 300 };
+  let track: HTMLElement;
+  let shown: HTMLElement;
+  let boxes: Map<Element, DOMRect>;
+
+  beforeEach(() => {
+    track = document.createElement('div');
+    shown = document.createElement('div');
+    shown.innerHTML = '<span>May</span>';
+    track.append(shown);
+    document.body.append(track);
+    boxes = new Map([[shown, new DOMRect(0, 100, 400, 100)]]);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      return boxes.get(this) ?? new DOMRect(0, 900, 400, 100);
+    });
+  });
+
+  afterEach(() => {
+    track.remove();
+    vi.restoreAllMocks();
+  });
+
+  const record = (
+    target: Node,
+    added: Node[] = [],
+    removed: Node[] = [],
+    type: MutationRecordType = 'childList',
+  ) => ({ type, target, addedNodes: added, removedNodes: removed }) as unknown as MutationRecord;
+  const attribute = (target: Element, attributeName: string, oldValue: string | null) =>
+    ({ type: 'attributes', target, attributeName, oldValue }) as unknown as MutationRecord;
+  const inked = () => ({ port, sources: [{ element: shown, box: new DOMRect(0, 100, 400, 100) }] });
+
+  it('lets a windowed track fill in months out of sight, and its markers', () => {
+    const far = document.createElement('div');
+    const gone = document.createElement('div');
+    track.append(far);
+    expect(
+      changesInk(
+        [record(track, [far], [gone]), record(track, [document.createComment('')])],
+        inked(),
+      ),
+    ).toBe(false);
+  });
+
+  it('holds new ink in the port, a change within the capture, and one taken away', () => {
+    const near = document.createElement('div');
+    boxes.set(near, new DOMRect(0, 250, 400, 100));
+    expect(changesInk([record(track, [near])], inked())).toBe(true);
+    expect(changesInk([record(shown.firstChild!, [document.createTextNode('x')])], inked())).toBe(
+      true,
+    );
+    expect(changesInk([record(track, [], [shown])], inked())).toBe(true);
+    expect(changesInk([record(track, [document.createTextNode('June')])], inked())).toBe(true);
+    expect(changesInk([record(shown, [], [], 'characterData')], inked())).toBe(true);
+  });
+
+  it('holds a new class or style on what was captured, and one above it only once it repaints or moves the capture', () => {
+    shown.className = 'today';
+    expect(changesInk([attribute(shown, 'class', '')], inked())).toBe(true);
+    expect(changesInk([attribute(shown.firstElementChild!, 'style', null)], inked())).toBe(false);
+    shown.firstElementChild!.setAttribute('style', 'color: red');
+    expect(changesInk([attribute(shown.firstElementChild!, 'style', null)], inked())).toBe(true);
+    track.className = 'beside';
+    expect(changesInk([attribute(track, 'class', '')], inked())).toBe(false);
+    expect(changesInk([attribute(track, 'class', '')], { ...inked(), repainted: () => true })).toBe(
+      true,
+    );
+    boxes.set(shown, new DOMRect(0, 120, 400, 100));
+    expect(changesInk([attribute(track, 'class', '')], inked())).toBe(true);
+    boxes.set(shown, new DOMRect(0, 100, 400, 100));
+    shown.setAttribute('aria-label', 'May');
+    expect(changesInk([attribute(shown, 'aria-label', null)], inked())).toBe(false);
+    track.style.opacity = '0';
+    expect(changesInk([attribute(track, 'style', '')], inked())).toBe(false);
+    const far = document.createElement('div');
+    far.className = 'later';
+    track.append(far);
+    expect(changesInk([attribute(far, 'class', '')], inked())).toBe(false);
+  });
+
+  it('holds a month out of sight that moved what was captured', () => {
+    const above = document.createElement('div');
+    track.prepend(above);
+    boxes.set(shown, new DOMRect(0, 160, 400, 100));
+    expect(changesInk([record(track, [above])], inked())).toBe(true);
+  });
+});

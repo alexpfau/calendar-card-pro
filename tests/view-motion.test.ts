@@ -219,25 +219,21 @@ describe('where the lists come or go with it', () => {
     ]);
   });
 
-  it('the year settles around a month’s name, the lists it came with in the same block', async () => {
+  it('restores Year and its list dock without a generic step when the geometry is unavailable', async () => {
     const card = await mounted('open', 1000);
     await pickEntry(card, 'year');
+    taken();
     const today = new Date();
     inside(card)._visit.openMonth(new Date(today.getFullYear(), today.getMonth(), 1), false);
     inside(card)._sidebarShown = false;
     await rest(card);
-    taken();
+    expect(taken()).toEqual([]);
+    expect($(card, '.month-container')).not.toBeNull();
     inside(card)._visit.leaveMonth();
     inside(card)._sidebarShown = true;
     await rest(card);
-    expect(taken()).toMatchObject([
-      {
-        part: 'todo-dock',
-        from: `scale(${UI.STEP_OUT_SCALE}) at 0.25`,
-        ms: TIMING.STEP,
-        held: true,
-      },
-    ]);
+    expect(taken()).toEqual([]);
+    expect($(card, '.todo-dock .year')).not.toBeNull();
   });
 });
 

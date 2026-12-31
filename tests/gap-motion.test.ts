@@ -6,7 +6,6 @@ import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import { TIMING } from '../src/config/constants';
 import { FilterController } from '../src/rendering/filter-controller';
 import type { SwipeController } from '../src/rendering/swipe-controller';
-import { getCacheDuration } from '../src/utils/events';
 import * as StartDate from '../src/utils/start-date';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year';
@@ -37,7 +36,6 @@ let ground = '';
 let cap: string | null = null;
 let scale = 1;
 /** How much farther down than it was the year stands. */
-let shift = 0;
 /** How far over their place the dates over several days are, scrolled along with the hours. */
 let above = 0;
 /** A date that stands 40 px lower than the others by now. */
@@ -62,7 +60,7 @@ const topOf = (element: Element): number | undefined => {
   const months = element.closest('.year-month');
   if (months) {
     const all = [...months.parentElement!.querySelectorAll('.year-month')];
-    return AREA + NAMES + shift + WEEK * (all.indexOf(months) - all.findIndex(isMarch));
+    return AREA + NAMES + WEEK * (all.indexOf(months) - all.findIndex(isMarch));
   }
   if (element.matches('.year-dates, .year-track, .columns-track, .columns-down, .columns-month'))
     return AREA;
@@ -157,7 +155,6 @@ beforeEach(() => {
   ground = 'rgb(255, 255, 255)';
   cap = null;
   scale = 1;
-  shift = 0;
   above = 0;
   moved = null;
   rightToLeft = false;
@@ -499,6 +496,25 @@ describe('a day opened out of a month', () => {
     await vi.advanceTimersByTimeAsync(TIMING.FRAME_WAIT);
     await card.element.updateComplete;
     expect(card.day()).toBe('2026-03-17');
+  });
+
+  it('lets a draw already waiting for the copies go as soon as they are taken away', async () => {
+    const card = await month();
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
+    press(card);
+    const held = card.element._swipe.gapHeld;
+    expect(held).not.toBeNull();
+    let released = false;
+    void held!.then(() => (released = true));
+    await Promise.resolve();
+    expect(released).toBe(false);
+    const owner = card.element._swipe.motionOwner;
+    expect(owner.current?.leg).toBe('legacy');
+    owner.end(owner.current!);
+    // No frame and no time pass: only taking the copies away lets the draw go.
+    for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+    expect([released, card.element._swipe.gapHeld]).toEqual([true, null]);
+    await card.settle();
   });
 
   it('gives up where the card never draws the day, and shows what is there', async () => {
@@ -1428,243 +1444,31 @@ describe('a month opened out of the year', () => {
     setYearImporter((async () => file) as unknown as Parameters<typeof setYearImporter>[0]),
   );
 
-  const year = (mode: string, month?: { mode: string; modes: string[] }) =>
-    cardWithDays({
+  it('requests the Year route in both directions without dispatching the old gap or zoom', async () => {
+    const card = await cardWithDays({
       view: 'year',
       views: ['agenda', 'month', 'year'],
-      year: { mode },
-      ...(month && { month }),
-      entities: [
-        'calendar.anna',
-        'calendar.ben',
-        {
-          entity: 'calendar.mia',
-          visibility: [{ condition: 'state', entity: 'input_boolean.mia', state: 'on' }],
-        },
-      ],
-      toolbar: { show: true, legend: 'menu' },
+      year: { mode: 'planner' },
+      month: { mode: 'day_list', modes: ['day_list'] },
     });
-  const APRIL = new Date(2026, 3, 1);
-  const open = async (card: Card) => {
+    const april = new Date(2026, 3, 1);
+    const swipe: SwipeController = card.element._swipe;
+    const requested = vi.spyOn(swipe, 'requestYearRoute');
+    const legacy = vi.spyOn(swipe, 'startGap');
     played = [];
-    card.element._visit.openMonth(APRIL, true);
-  };
-  /** How many months go each way, and how far. */
-  const ways = () =>
-    played
-      .filter(({ from }) => /translate/.test(String(from.transform)))
-      .map(({ on, from, to }) => [
-        on.querySelectorAll('.year-month:not(:empty), .columns-month:not(:empty)').length,
-        `${from.transform} > ${to.transform}`,
-      ]);
-
-  it.each([
-    ['planner', 'translateY', [1, -100], [4, 400]],
-    ['month_columns', 'translateX', [1, -200], [3, 500]],
-  ] as const)(
-    '%s: has the months before it leave one way and those after it the other, and close again',
-    async (mode, way, [before, up], [after, down]) => {
-      const card = await year(mode);
-      await open(card);
-      expect(ways()).toEqual([
-        [before, `${way}(0px) > ${way}(${up}px)`],
-        [after, `${way}(0px) > ${way}(${down}px)`],
-      ]);
-      const layer = copies(card);
-      await card.settle();
-      await over();
-      expect(copies(card)).toBeNull();
-      played = [];
-      card.element._visit.leaveMonth(true);
-      // The very copies it came apart in, before the year is drawn.
-      expect(copies(card)).toBe(layer);
-      expect(card.root.querySelector('.year')).toBeNull();
-      expect(ways()).toEqual([
-        [before, `${way}(${up}px) > ${way}(0px)`],
-        [after, `${way}(${down}px) > ${way}(0px)`],
-      ]);
-      await card.settle();
-      await over();
-      expect([copies(card), card.marked()]).toEqual([null, 'Year']);
-    },
-  );
-
-  it.each([
-    [
-      'closes after a day in the month as well',
-      true,
-      async (card: Card) => {
-        card.element._day.openDay(new Date(2026, 3, 15), true);
-        await card.settle();
-        card.element._day.leaveDay(true);
-        await card.settle();
-        await over();
-      },
-    ],
-    [
-      'does not close around another month turned to',
-      false,
-      (card: Card) => card.click('.date-navigation-segment[aria-label^="Next"]'),
-    ],
-    [
-      'does not close at another size',
-      false,
-      async () => void vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500),
-    ],
-    [
-      'does not close with a calendar in it that was filtered since',
-      false,
-      (card: Card) => card.click('.legend-menu-only'),
-    ],
-    [
-      'does not close without a calendar that its conditions show since',
-      false,
-      async (card: Card) => {
-        const { hass } = card.element;
-        const on = { entity_id: 'input_boolean.mia', state: 'on', attributes: {} };
-        card.element.hass = { ...hass, states: { ...hass.states, 'input_boolean.mia': on } };
-        await card.settle();
-      },
-    ],
-    [
-      'does not close in the format of another locale',
-      false,
-      async (card: Card) => {
-        const { hass } = card.element;
-        card.element.hass = { ...hass, locale: { ...hass.locale, first_weekday: 'sunday' } };
-        await card.settle();
-      },
-    ],
-    [
-      'does not close in English once the language is in',
-      false,
-      async (card: Card) => void (card.element._language = 'de'),
-    ],
-    [
-      'does not close light in the dark',
-      false,
-      async (card: Card) => {
-        card.element.hass = { ...card.element.hass, themes: { darkMode: true } };
-        await card.settle();
-      },
-    ],
-    [
-      'does not close on another day than it was drawn on',
-      false,
-      async () => void vi.setSystemTime(Date.now() + 86_400_000),
-    ],
-    [
-      'does not close once the year has let go of its events',
-      false,
-      async (card: Card) => {
-        vi.setSystemTime(Date.now() + getCacheDuration(card.element.config));
-      },
-    ],
-  ])('%s', async (_name, closes, between) => {
-    const card = await year('planner');
-    await open(card);
+    card.element._visit.openMonth(april, true);
     await card.settle();
-    await over();
-    await between(card);
+    expect(card.root.querySelector('.month-container:not(.month-narrow)')).not.toBeNull();
     card.element._visit.leaveMonth(true);
-    expect(copies(card) !== null).toBe(closes);
     await card.settle();
-    await over();
+    expect(requested.mock.calls.map(([route]) => [route.into, route.date.getTime()])).toEqual([
+      [true, april.getTime()],
+      [false, april.getTime()],
+    ]);
+    expect(requested.mock.calls[0][0].visit).toBe(requested.mock.calls[1][0].visit);
+    expect(legacy).not.toHaveBeenCalled();
+    expect(played).toEqual([]);
     expect(copies(card)).toBeNull();
     expect(card.root.querySelector('.year')).not.toBeNull();
-  });
-
-  it('does not close where a calendar had still to answer as it opened', async () => {
-    const card = await year('planner');
-    const loads = vi.spyOn(card.element._year, 'yearLoads', 'get').mockReturnValue(true);
-    await open(card);
-    loads.mockRestore();
-    await card.settle();
-    await over();
-    // Nothing of it stays in memory either.
-    expect(card.element._swipe._gap._kept).toBeNull();
-    await card.settle();
-    await over();
-    card.element._visit.leaveMonth(true);
-    expect(copies(card)).toBeNull();
-  });
-
-  it.each([
-    ['another view picked', (card: Card) => card.element._visit.forgetMonth()],
-    ['a reset', (card: Card) => card.element._visit.dropMonth()],
-  ])('lets go of the year with %s, which nobody goes back to', async (_name, end) => {
-    const card = await year('planner');
-    const { _gap: gap } = card.element._swipe;
-    await open(card);
-    await card.settle();
-    await over();
-    expect(gap._kept).not.toBeNull();
-    end(card);
-    expect(gap._kept).toBeNull();
-  });
-
-  it('keeps the months that leave until they are out of sight, however soon the month is drawn', async () => {
-    slides = 4 * TIMING.GAP;
-    const card = await year('planner');
-    await open(card);
-    await card.settle();
-    await over();
-    // The month is in and has come, but those before and after it are still on their way out.
-    expect(copies(card)).not.toBeNull();
-    await vi.advanceTimersByTimeAsync(slides);
-    expect(copies(card)).toBeNull();
-  });
-
-  it('closes the year kept over the month, when Back is pressed as the month comes', async () => {
-    honest = true;
-    const card = await year('planner');
-    await open(card);
-    await card.settle();
-    await vi.advanceTimersByTimeAsync(230);
-    expect(copies(card)).not.toBeNull();
-    card.element._visit.leaveMonth(true);
-    const back = copies(card);
-    expect(back).not.toBeNull();
-    // The way in, canceled, settles: what it left to do is not done to the way back.
-    await vi.advanceTimersByTimeAsync(0);
-    expect(copies(card)).toBe(back);
-    await card.settle();
-    await over();
-    expect(copies(card)).toBeNull();
-    expect(card.root.querySelector('.year')).not.toBeNull();
-  });
-
-  it('has the month come as the one pressed goes, in one fade', async () => {
-    const card = await year('planner', { mode: 'day_list', modes: ['day_list'] });
-    await open(card);
-    played = [];
-    await card.settle();
-    const area = card.root.querySelector<HTMLElement>('.content-container')!;
-    expect(area.querySelector('.month-container:not(.month-narrow)')).not.toBeNull();
-    const fades = played.filter(({ from }) => 'opacity' in from);
-    const comes = fades.find(({ on }) => on === area)!;
-    const goes = fades.filter(({ on }) => on !== area);
-    expect(goes.length).toBeGreaterThan(0);
-    for (const { options } of [comes, ...goes]) {
-      expect([options.duration, options.easing]).toEqual([TIMING.GAP, 'ease-in-out']);
-    }
-    await over();
-  });
-
-  it('gives way to the other step where the year turns out to stand elsewhere', async () => {
-    const card = await year('planner');
-    await open(card);
-    await card.settle();
-    await over();
-    card.element._visit.leaveMonth(true);
-    expect(copies(card)).not.toBeNull();
-    shift = 30;
-    played = [];
-    await card.settle();
-    expect(copies(card)).toBeNull();
-    const area = card.root.querySelector<HTMLElement>('.content-container')!;
-    expect(played.some(({ on }) => on === area || area.contains(on))).toBe(true);
-    await over();
-    expect(card.marked()).toBe('Year');
   });
 });

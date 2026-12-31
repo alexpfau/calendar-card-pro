@@ -1,0 +1,980 @@
+import { ApertureCopy, capturePaint, placePaint } from './aperture-copy';
+import {
+  type MonthPaintPiece,
+  type PaintBox,
+  intersectPaint,
+  monthPaintPieces,
+} from './month-paint';
+import {
+  type LandReason,
+  type Endpoint as MotionEndpoint,
+  type MotionOwner,
+  type MotionResources,
+  type MotionTicket,
+} from './motion-ticket';
+import { visibleRows } from './visible-rows';
+import * as Zone from '../utils/zone';
+
+const DURATION = 450;
+const EASE = 'cubic-bezier(.40, 0, .18, 1)';
+const MONTHS = '.year-month, .columns-month, .year-dates-month';
+/** The Day List's fold of earlier months, drawn in the track above its months. */
+const FOLD = '.year-earlier';
+
+export interface YearRoute {
+  readonly into: boolean;
+  readonly date: Date;
+  readonly visit: object;
+  readonly deadline: number;
+  readonly name?: HTMLElement;
+}
+
+interface Endpoint {
+  readonly area: HTMLElement;
+  readonly port: PaintBox;
+  scrollMoved(element: HTMLElement): boolean;
+  /** What was captured, as measured then: what a later change to the native endpoint is held to. */
+  readonly sources: ReadonlyArray<{ readonly element: HTMLElement; readonly box: PaintBox }>;
+  /** The classes of every captured element and its ancestors, which carry Month's form. */
+  readonly form: string;
+  /** The scroll offsets of the card and every element between it and a captured one. */
+  readonly scrolls: ReadonlyArray<{ readonly top: number; readonly left: number }>;
+  /** Whether what was captured paints or is clipped differently from its capture. */
+  repainted(): boolean;
+  /** What was captured painted with when captured. */
+  readonly paint: string;
+  /** What the copies say and how their elements are marked, so a renamed event is told apart. */
+  readonly content: string;
+  /** Whether what was captured paints differently from its capture. */
+  painted(): boolean;
+  /** The elements whose clips each capture's shells carry. */
+  readonly shells: ReadonlyArray<ReadonlyArray<Element>>;
+  /** Lays the clips of another capture's elements on this one's shells where they differ. */
+  relay(from: ReadonlyArray<ReadonlyArray<Element>>): boolean;
+  readonly body?: HTMLElement;
+  readonly parts: ReadonlyArray<MotionPart>;
+  readonly edge: number;
+  readonly anchor?: PaintBox;
+  readonly upperX?: number;
+  readonly lower?: {
+    readonly copy: HTMLElement;
+    readonly by: number;
+    readonly horizontal: boolean;
+  };
+  readonly upper?: { readonly copy: HTMLElement; readonly ink: HTMLElement };
+}
+
+/** What `changesInk` holds a change against. */
+export type Inked = Pick<Endpoint, 'sources' | 'port'> & Partial<Pick<Endpoint, 'repainted'>>;
+
+interface MotionPart {
+  readonly element: HTMLElement;
+  readonly frames: ReadonlyArray<Keyframe>;
+}
+
+export type NativeYearRoute = Pick<YearRoute, 'into' | 'date' | 'visit'> & {
+  readonly ready: boolean;
+};
+
+interface Shot {
+  route: YearRoute;
+  readonly card: HTMLElement;
+  readonly outer: PaintBox;
+  readonly origin: PaintBox;
+  readonly layer: HTMLElement;
+  readonly root: ShadowRoot;
+  /** The focus ring of the veiled native view, drawn above every copy while the shot runs. */
+  readonly ring: HTMLElement;
+  year?: Endpoint;
+  month?: Endpoint;
+  native?: Endpoint;
+  /** The destination's effects, attached at their first keyframe with the clock not yet started. */
+  held?: Animation[];
+  /** The effects once their clock has started. */
+  effects?: Animation[];
+  reverse: boolean;
+  /** The card's motion owner's ticket for this shot, carried across a reversal. */
+  ticket?: MotionTicket;
+}
+
+interface Host {
+  root(): ShadowRoot | undefined;
+  name(first: Date): HTMLElement | undefined;
+  days(box: HTMLElement, top: number, bottom: number): Iterable<HTMLElement>;
+  layer(source: ShadowRoot): { layer: HTMLElement; root: ShadowRoot };
+  stable(card: HTMLElement): string;
+}
+
+/** The owner counts visits by number; a route's visit is the object the card keeps for it. */
+const visits = new WeakMap<object, number>();
+let nextVisit = 0;
+const visitOf = (visit: object): number => {
+  let id = visits.get(visit);
+  if (id === undefined) visits.set(visit, (id = ++nextVisit));
+  return id;
+};
+
+/** A Year or Month endpoint of the owner's year-month leg, keyed by the month the route opens. */
+const endpointOf = (route: YearRoute, year: boolean): MotionEndpoint => {
+  const key = `${Zone.year(route.date)}-${Zone.month(route.date)}`;
+  return { route: year ? 'year' : 'month', key, layout: year ? 'year' : 'month' };
+};
+
+const sameBox = (a: PaintBox, b: PaintBox): boolean =>
+  Math.abs(a.left - b.left) <= 1 &&
+  Math.abs(a.top - b.top) <= 1 &&
+  Math.abs(a.right - b.right) <= 1 &&
+  Math.abs(a.bottom - b.bottom) <= 1;
+
+/** Whether every captured piece of an endpoint is still where, and as, it was captured. */
+const unchanged = (endpoint: Endpoint): boolean =>
+  endpoint.sources.every(
+    ({ element, box }) => element.isConnected && sameBox(box, element.getBoundingClientRect()),
+  ) && !endpoint.repainted();
+
+/**
+ * Whether an endpoint drawn again looks as its capture did: form, scroll offsets, pieces, what
+ * they paint with and what they say. The clips over them are the native view's to settle, and are laid on the copy as
+ * they do (`relay`).
+ */
+const sameLook = (held: Endpoint, drawn: Endpoint): boolean =>
+  held.paint === drawn.paint &&
+  held.content === drawn.content &&
+  sameBox(held.port, drawn.port) &&
+  (!held.anchor || (!!drawn.anchor && sameBox(held.anchor, drawn.anchor))) &&
+  held.form === drawn.form &&
+  held.scrolls.length === drawn.scrolls.length &&
+  held.scrolls.every(
+    ({ top, left }, index) =>
+      Math.abs(top - drawn.scrolls[index].top) <= 1 &&
+      Math.abs(left - drawn.scrolls[index].left) <= 1,
+  ) &&
+  held.sources.length === drawn.sources.length &&
+  held.sources.every(({ box }, index) => sameBox(box, drawn.sources[index].box));
+
+/** Whether an element paints anything inside the port: rendered, visible and within it. */
+function paintsIn(element: Element, port: PaintBox): boolean {
+  if (!intersectPaint(port, element.getBoundingClientRect())) return false;
+  const style = getComputedStyle(element);
+  return style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
+}
+
+/** Attributes that change no pixel of what was captured. */
+const INKLESS = /^(?:data-probe|aria-.*|role|tabindex|title)$/;
+
+/**
+ * Style text without what a capture never carries from an element holding captured ones: its
+ * copy is drawn opaque and keeps no scroll padding, so the veil `_hide` lays on the area changes
+ * nothing it shows. Its clip, clip-path and masks are carried (`carryClip`), so the edge fade
+ * changing them does.
+ */
+function uncarried(style: string | null): string {
+  const scratch = document.createElement('div');
+  scratch.style.cssText = style ?? '';
+  const names = Array.from({ length: scratch.style.length }, (_, index) => scratch.style[index]);
+  for (const name of names) {
+    if (/^(?:opacity|scroll-padding.*)$/.test(name)) scratch.style.removeProperty(name);
+  }
+  return scratch.style.cssText;
+}
+
+const sameMonth = (a: Date, b: Date): boolean =>
+  Zone.year(a) === Zone.year(b) && Zone.month(a) === Zone.month(b);
+
+function monthKey(element: Element): number | string | undefined {
+  return (element as Element & { calendarCardYearMonth?: number | string }).calendarCardYearMonth;
+}
+
+/** Checks the activation mark, not the Year focus helper's nearest-month fallback. */
+export function isExactYearMonth(month: Element, name: Element, date: Date): boolean {
+  const year = Zone.year(date);
+  const index = Zone.month(date);
+  return month.matches('.year-dates-month')
+    ? monthKey(month) === `${year}-${index + 1}`
+    : monthKey(name) === Zone.at(year, index, 1).getTime();
+}
+
+const translate = (x: number, y: number): string => `translate(${x}px,${y}px)`;
+
+function pane(origin: PaintBox, clip: PaintBox): HTMLElement {
+  const element = document.createElement('div');
+  placePaint(element, clip, origin);
+  element.style.overflow = 'hidden';
+  return element;
+}
+
+function piece(element: HTMLElement, port: PaintBox): MonthPaintPiece[] {
+  const box = element.getBoundingClientRect();
+  const clip = intersectPaint(port, box);
+  return clip ? [{ element, box, clip }] : [];
+}
+
+/**
+ * What of a month the port shows. A planner's or a row's month is one row of at most 31 cells and is
+ * copied whole. A column runs a day a row down the track, so only the days the port reaches are
+ * copied, sought rather than walked, with the name over them and the events laid on them; a date the
+ * month doesn't have paints nothing. The events' holder draws no box of its own, so each event is
+ * its own piece.
+ */
+function* yearInk(month: HTMLElement, port: PaintBox): Iterable<MonthPaintPiece> {
+  if (month.matches('.columns-month')) {
+    for (const child of month.children) {
+      if (!(child instanceof HTMLElement)) continue;
+      if (!child.matches('.columns-days')) {
+        yield* piece(child, port);
+        continue;
+      }
+      const days = child.querySelectorAll<HTMLElement>(':scope > .columns-day');
+      for (const day of visibleRows(days, port.top, port.bottom)) yield* piece(day, port);
+      for (const items of child.querySelectorAll(':scope > .columns-items')) {
+        for (const item of items.children) {
+          if (item instanceof HTMLElement) yield* piece(item, port);
+        }
+      }
+    }
+    return;
+  }
+  if (!month.matches('.year-dates-month')) {
+    yield* piece(month, port);
+    return;
+  }
+  for (const child of month.children) {
+    if (!(child instanceof HTMLElement)) continue;
+    if (child.matches('.year-rows')) {
+      for (const row of visibleRows(child.children, port.top, port.bottom)) {
+        if (row instanceof HTMLElement) yield* piece(row, port);
+      }
+    } else yield* piece(child, port);
+  }
+}
+
+/**
+ * Whether a change to the hidden native endpoint changes what its capture shows: a change inside a
+ * captured element, one taken away, text, new ink inside the port, or a captured element that moved.
+ * A class or style on an element holding a capture, the card included, or on one out of the port is
+ * judged by what it did: it changes the capture only where a captured element now stands elsewhere,
+ * paints differently, or is clipped in a way its copy can't follow (`repainted`). The card and the
+ * area take state classes as the view settles that change no captured pixel, and the area's edge
+ * fade moves its mask, which the copy takes on again. A windowed track filling in months out
+ * of sight changes none of it, and neither does the aperture's own veil on the area.
+ */
+export function changesInk(records: ReadonlyArray<MutationRecord>, endpoint: Inked): boolean {
+  const { sources, port } = endpoint;
+  const holds = (node: Node) =>
+    sources.some(({ element }) => node === element || node.contains(element));
+  const probe = (node: Node) => node instanceof Element && node.hasAttribute('data-probe');
+  let moved = false;
+  let restyled = false;
+  const written = new WeakMap<Element, Set<string>>();
+  for (const record of records) {
+    if (record.type === 'attributes') {
+      const { target, attributeName: name, oldValue } = record;
+      if (!(target instanceof Element) || !name || INKLESS.test(name)) continue;
+      if (target.closest('[data-probe]')) continue;
+      // The first record of an attribute holds its value before the batch: one written back to it,
+      // or written again unchanged, shows nothing new.
+      const names = written.get(target) ?? new Set<string>();
+      written.set(target, names);
+      if (names.has(name)) continue;
+      names.add(name);
+      const now = target.getAttribute(name);
+      if (oldValue === now) continue;
+      const copied = sources.some(({ element }) => element.contains(target));
+      if (name === 'style' && !copied && uncarried(oldValue) === uncarried(now)) continue;
+      if (copied) return true;
+      // Read once for the whole batch below, rather than once per record.
+      restyled = true;
+      if (holds(target)) continue;
+      // An element outside every capture shown inside the port is ink the copy lacks. One that was
+      // already showing there held no ink of its own, or it would have been captured.
+      if (name === 'hidden' && oldValue !== null && now === null && paintsIn(target, port))
+        return true;
+      continue;
+    }
+    if (record.type !== 'childList') return true;
+    const nodes = [...record.addedNodes, ...record.removedNodes];
+    if (nodes.length && nodes.every(probe)) continue;
+    const { target } = record;
+    if (sources.some(({ element }) => element.contains(target))) return true;
+    for (const node of record.removedNodes) {
+      if (probe(node)) continue;
+      if (node instanceof Text && node.data.trim()) return true;
+      if (holds(node)) return true;
+      if (node instanceof Element) moved = true;
+    }
+    for (const node of record.addedNodes) {
+      if (probe(node)) continue;
+      if (node instanceof Text && node.data.trim()) return true;
+      if (!(node instanceof Element)) continue;
+      if (intersectPaint(port, node.getBoundingClientRect())) return true;
+      moved = true;
+    }
+  }
+  if (!moved && !restyled) return false;
+  if (
+    sources.some(
+      ({ element, box }) => !element.isConnected || !sameBox(box, element.getBoundingClientRect()),
+    )
+  )
+    return true;
+  return restyled && endpoint.repainted?.() === true;
+}
+
+/** The Year/Full Month leg owns a single reversible cohort until the matching native draw can show. */
+export class YearAperture {
+  private _shot?: Shot;
+  private _timer?: ReturnType<typeof setTimeout>;
+  private _frame?: number;
+  private _veil: Array<() => void> = [];
+  private _unwatch?: () => void;
+  private _unfocus?: () => void;
+  private _drawn?: NativeYearRoute;
+  private _presented?: NativeYearRoute;
+  private _paint?: number;
+  private _afterPaint?: ReturnType<typeof setTimeout>;
+
+  constructor(
+    private readonly _host: Host,
+    private readonly _owner: MotionOwner,
+  ) {}
+
+  get runs(): boolean {
+    return this._shot !== undefined;
+  }
+
+  /** Admits a route before any navigation state or other gap owner is changed. */
+  request(route: YearRoute, available: boolean): void {
+    const active = this._shot;
+    if (active) {
+      if (
+        !document.hidden &&
+        performance.now() < route.deadline &&
+        active.route.visit === route.visit &&
+        sameMonth(active.route.date, route.date) &&
+        active.route.into !== route.into &&
+        sameBox(active.outer, active.card.getBoundingClientRect())
+      ) {
+        if (!active.effects || this._owner.current !== active.ticket) {
+          this.end();
+          return;
+        }
+        // The owner reverses the same effects and carries them to the new ticket, whose
+        // `transfer` hands it to this shot; the clock goes on and the copy on screen stays.
+        const { decision } = this._admit(route, () => 'reverse', this._resources(active));
+        if (decision !== 'reverse' || this._shot !== active) {
+          this.end();
+          return;
+        }
+        active.route = route;
+        active.native = undefined;
+        active.reverse = !active.reverse;
+        this._unwatch?.();
+        this._unwatch = undefined;
+        this._deadline(active);
+        return;
+      }
+      this.end();
+    }
+    const presented = this._presented;
+    this._presented = undefined;
+    this._drawn = undefined;
+    if (
+      !available ||
+      !presented ||
+      presented.into === route.into ||
+      (!route.into &&
+        (presented.visit !== route.visit || !sameMonth(presented.date, route.date))) ||
+      document.hidden ||
+      performance.now() >= route.deadline
+    )
+      return;
+    const root = this._host.root();
+    if (!root) return;
+    const card = root.querySelector<HTMLElement>('ha-card');
+    const area = root.querySelector<HTMLElement>('.content-container');
+    if (
+      !card?.isConnected ||
+      !area ||
+      !root.adoptedStyleSheets?.length ||
+      document.timeline?.currentTime == null ||
+      typeof globalThis.Animation?.prototype.reverse !== 'function'
+    )
+      return;
+    const ground = this._host.stable(card);
+    if (!ground) return;
+    const outer = card.getBoundingClientRect();
+    const { layer, root: layerRoot } = this._host.layer(root);
+    const origin = {
+      left: outer.left + card.clientLeft,
+      top: outer.top + card.clientTop,
+      right: outer.right,
+      bottom: outer.bottom,
+    };
+    const shot: Shot = {
+      route,
+      card,
+      outer,
+      origin,
+      layer,
+      root: layerRoot,
+      ring: document.createElement('div'),
+      reverse: false,
+    };
+    const source = route.into ? this._year(shot, area, ground) : this._month(shot, area);
+    if (!source || performance.now() >= route.deadline) return;
+    const { ticket, decision } = this._admit(route, () => 'fresh', this._resources(shot));
+    if (decision !== 'fresh' || this._owner.current !== ticket) return;
+    shot.ticket = ticket;
+    if (route.into) shot.year = source;
+    else shot.month = source;
+    if (source.body) shot.root.append(source.body);
+    shot.root.append(...source.parts.map(({ element }) => element));
+    this._shot = shot;
+    this._deadline(shot);
+    card.append(layer);
+    shot.root.adoptedStyleSheets = [...root.adoptedStyleSheets];
+    this._hide(source);
+    const refocus = () => {
+      if (this._shot === shot) this._ring(shot);
+    };
+    root.addEventListener('focusin', refocus);
+    root.addEventListener('focusout', refocus);
+    this._unfocus = () => {
+      root.removeEventListener('focusin', refocus);
+      root.removeEventListener('focusout', refocus);
+    };
+    this._ring(shot);
+  }
+
+  /** Records commit separately from a chance to paint the same view without any overlay. */
+  drawn(draw: NativeYearRoute): void {
+    this._presented = undefined;
+    this._drawn = draw;
+    this._notePaint();
+    const shot = this._shot;
+    if (!shot) return;
+    if (shot.native && !this._matches(draw, shot)) {
+      this.end();
+      return;
+    }
+    if (this._matches(draw, shot) && draw.ready) this._settle(shot);
+  }
+
+  /** Clears presentation eligibility when the view is not one of this route's endpoints. */
+  left(): void {
+    if (!this._drawn && !this._presented && !this._shot) return;
+    this._drawn = this._presented = undefined;
+    if (this._shot) this.end();
+    else this._notePaint();
+  }
+
+  private _notePaint(): void {
+    if (this._paint !== undefined) cancelAnimationFrame(this._paint);
+    clearTimeout(this._afterPaint);
+    const drawn = this._drawn;
+    if (!drawn?.ready || this._shot || document.hidden) return;
+    this._paint = requestAnimationFrame(() => {
+      this._paint = undefined;
+      this._afterPaint = setTimeout(() => {
+        if (this._drawn === drawn && !this._shot && !document.hidden) this._presented = drawn;
+      });
+    });
+  }
+
+  private _matches(draw: NativeYearRoute, shot: Shot): boolean {
+    const { route } = shot;
+    return (
+      draw.visit === route.visit && draw.into === route.into && sameMonth(draw.date, route.date)
+    );
+  }
+
+  /** Once the committed endpoint has settled its native fit, prepares it for the same layer. */
+  private _settle(shot: Shot): void {
+    if (shot.native) return;
+    const { into } = shot.route;
+    const area = this._host.root()?.querySelector<HTMLElement>('.content-container');
+    if (
+      !area ||
+      document.hidden ||
+      performance.now() >= shot.route.deadline ||
+      !sameBox(shot.outer, shot.card.getBoundingClientRect())
+    ) {
+      this.end();
+      return;
+    }
+    const ground = this._host.stable(shot.card);
+    if (!ground) {
+      this.end();
+      return;
+    }
+    const endpoint = into ? this._month(shot, area) : this._year(shot, area, ground);
+    // Capturing and comparing read layout and styles, which can run past the deadline themselves.
+    if (performance.now() >= shot.route.deadline) {
+      this.end();
+      return;
+    }
+    if (!endpoint) return;
+    const held = into ? shot.month : shot.year;
+    // After a reversal the copy on screen is the one held from before, not this capture, so the
+    // clips the native view settles with are laid on that copy, now and as they change.
+    if (shot.effects && (!held || !sameLook(held, endpoint) || !held.relay(endpoint.shells))) {
+      this.end();
+      return;
+    }
+    // Relaying reads and writes styles too, so the clock is read again before anything is shown.
+    if (performance.now() >= shot.route.deadline) {
+      this.end();
+      return;
+    }
+    shot.native = endpoint;
+    this._hide(endpoint);
+    this._ring(shot);
+    const invalidated = () => {
+      if (this._shot === shot) this.end();
+    };
+    const inked: Inked =
+      shot.effects && held
+        ? {
+            ...endpoint,
+            repainted: () => endpoint.painted() || !held.relay(endpoint.shells),
+          }
+        : endpoint;
+    const watch = new MutationObserver((records) => {
+      if (changesInk(records, inked)) invalidated();
+    });
+    watch.observe(area, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+      attributes: true,
+      attributeOldValue: true,
+    });
+    // The card's own classes carry the form too, and its copy is drawn from them.
+    watch.observe(shot.card, { attributes: true, attributeOldValue: true });
+    const scrolled = ({ target }: Event) => {
+      if (target instanceof HTMLElement && endpoint.scrollMoved(target)) invalidated();
+    };
+    area.addEventListener('scroll', scrolled, { capture: true });
+    this._unwatch = () => {
+      watch.disconnect();
+      area.removeEventListener('scroll', scrolled, true);
+    };
+    if (shot.effects) clearTimeout(this._timer);
+    this._owner.ready(shot.ticket!);
+    if (shot.effects || this._shot !== shot) return;
+    if (into) shot.month = endpoint;
+    else shot.year = endpoint;
+    if (!this._hold(shot)) return;
+    this._ring(shot);
+    // The destination stays at its first keyframe through one chance to paint, so its first
+    // presented frame is the cohort as attached; the clock starts in the frame after that.
+    // The clock is read last: the layout and style reads before it take time of their own.
+    const current = () =>
+      this._shot === shot &&
+      !document.hidden &&
+      sameBox(shot.outer, shot.card.getBoundingClientRect()) &&
+      shot.native === endpoint &&
+      unchanged(endpoint) &&
+      performance.now() < shot.route.deadline;
+    this._frame = requestAnimationFrame(() => {
+      this._frame = undefined;
+      if (!current()) {
+        this.end();
+        return;
+      }
+      this._frame = requestAnimationFrame(() => {
+        this._frame = undefined;
+        if (!current()) {
+          this.end();
+          return;
+        }
+        this._play(shot);
+      });
+    });
+  }
+
+  /** Retires this shot when an outer reflow invalidates its coordinates. */
+  check(): void {
+    const shot = this._shot;
+    if (shot && (!shot.card.isConnected || !sameBox(shot.outer, shot.card.getBoundingClientRect())))
+      this.end('layout');
+  }
+
+  /**
+   * Ends the shot through its owner: landing it for a reason the owner knows, otherwise canceling
+   * it. Either way the owner's release or land tears it down and reveals the live view.
+   */
+  end(reason?: LandReason): void {
+    const ticket = this._shot?.ticket;
+    if (!ticket || this._owner.current !== ticket) this._teardown();
+    else if (reason) this._owner.land(ticket, reason);
+    else this._owner.cancel(ticket, 'superseded');
+  }
+
+  private _admit(
+    route: YearRoute,
+    decide: () => 'reverse' | 'fresh',
+    resources: MotionResources,
+  ): { ticket: MotionTicket; decision: string } {
+    return this._owner.admit(
+      'year-month',
+      visitOf(route.visit),
+      endpointOf(route, route.into),
+      endpointOf(route, !route.into),
+      decide,
+      resources,
+    );
+  }
+
+  /**
+   * What the owner calls for this shot. Landing, for whatever reason, falls back to the live view:
+   * the copies go and the native view, drawn beneath them all along, is revealed.
+   */
+  private _resources(shot: Shot): MotionResources {
+    const teardown = () => {
+      if (this._shot === shot) this._teardown();
+    };
+    return {
+      transfer: (_old, next) => {
+        shot.ticket = next;
+      },
+      land: teardown,
+      requestLanding: (ticket) => {
+        queueMicrotask(() => this._owner.landingDrawn(ticket));
+      },
+      release: teardown,
+    };
+  }
+
+  private _teardown(): void {
+    const shot = this._shot;
+    if (!shot) return;
+    this._shot = undefined;
+    this._unwatch?.();
+    this._unwatch = undefined;
+    this._unfocus?.();
+    this._unfocus = undefined;
+    clearTimeout(this._timer);
+    if (this._frame !== undefined) cancelAnimationFrame(this._frame);
+    this._frame = undefined;
+    shot.layer.remove();
+    for (const effect of shot.held ?? shot.effects ?? []) effect.cancel();
+    this._veil
+      .splice(0)
+      .reverse()
+      .forEach((release) => release());
+    this._notePaint();
+  }
+
+  private _deadline(shot: Shot): void {
+    clearTimeout(this._timer);
+    this._timer = setTimeout(
+      () => {
+        if (this._shot === shot) this.end('deadline');
+      },
+      Math.max(0, shot.route.deadline - performance.now()),
+    );
+  }
+
+  /**
+   * Draws the ring of a keyboard focus inside the veiled area above the copies, where the native
+   * ring would be. Keyboard Back focuses the Year label while its copy is still fading in, so a
+   * ring drawn only by the native view or the copy would be missing for most of the shot.
+   */
+  private _ring(shot: Shot): void {
+    const { ring } = shot;
+    let focused = this._host.root()?.activeElement;
+    while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+    const area = focused?.closest<HTMLElement>('.content-container');
+    const drawn =
+      focused instanceof HTMLElement &&
+      area?.style.opacity === '0' &&
+      focused.matches(':focus-visible')
+        ? [focused, ...focused.querySelectorAll<HTMLElement>('*')].find((node) => {
+            const { outlineStyle, outlineWidth } = getComputedStyle(node);
+            // A computed outline width is in px, so a ring that draws nothing reads as 0px.
+            return !['', 'none'].includes(outlineStyle) && !['', '0px'].includes(outlineWidth);
+          })
+        : undefined;
+    if (!drawn) {
+      ring.remove();
+      return;
+    }
+    const style = getComputedStyle(drawn);
+    placePaint(ring, drawn.getBoundingClientRect(), shot.origin);
+    for (const name of [
+      'outline-style',
+      'outline-width',
+      'outline-color',
+      'outline-offset',
+      'border-radius',
+    ])
+      ring.style.setProperty(name, style.getPropertyValue(name));
+    ring.style.pointerEvents = 'none';
+    // Kept last, so the copies appended after it never cover it.
+    shot.root.append(ring);
+  }
+
+  private _hide(endpoint: Endpoint): void {
+    const { area } = endpoint;
+    const before = area.style.opacity;
+    area.style.opacity = '0';
+    this._veil.push(() => {
+      if (area.style.opacity === '0') area.style.opacity = before;
+    });
+  }
+
+  private _month(shot: Shot, area: HTMLElement): Endpoint | undefined {
+    const port = area.getBoundingClientRect();
+    const budget = new ApertureCopy(shot.route.deadline);
+    const pieces = monthPaintPieces(area, port, this._host.days);
+    let edge = Infinity;
+    function* measured() {
+      for (const part of pieces) {
+        edge = Math.min(edge, part.clip.top);
+        yield part;
+      }
+    }
+    const held = capturePaint(shot.card, port, measured(), budget);
+    if (!held || !budget.allowed || !Number.isFinite(edge)) return undefined;
+    const body = pane(shot.origin, port);
+    body.append(held.ink);
+    return {
+      area,
+      port,
+      body,
+      parts: [],
+      edge,
+      sources: held.sources,
+      form: held.form,
+      scrolls: held.scrolls,
+      scrollMoved: held.scrollMoved,
+      repainted: held.repainted,
+      paint: held.paint,
+      content: held.content,
+      painted: held.painted,
+      shells: [held.shells],
+      relay: (from) => from.length === 1 && held.relay(from[0]),
+    };
+  }
+
+  private _year(shot: Shot, area: HTMLElement, ground: string): Endpoint | undefined {
+    const name =
+      shot.route.into && shot.route.name?.isConnected
+        ? shot.route.name
+        : this._host.name(shot.route.date);
+    const own = name?.closest<HTMLElement>(MONTHS);
+    if (!name || !own || !area.contains(own) || !isExactYearMonth(own, name, shot.route.date))
+      return undefined;
+    const track = own.parentElement!;
+    const ruler = track.querySelector<HTMLElement>(':scope > .year-dates');
+    const areaBox = area.getBoundingClientRect();
+    const within = track.getBoundingClientRect();
+    const horizontal = own.matches('.columns-month');
+    const port = intersectPaint(areaBox, {
+      left: horizontal ? within.left : areaBox.left,
+      right: horizontal ? within.right : areaBox.right,
+      top: Math.max(within.top, ruler?.getBoundingClientRect().bottom ?? within.top),
+      bottom: within.bottom,
+    });
+    if (!port) return undefined;
+    const anchor = intersectPaint(port, own.getBoundingClientRect());
+    if (!anchor) return undefined;
+    const rtl = horizontal && getComputedStyle(track).direction === 'rtl';
+    const budget = new ApertureCopy(shot.route.deadline);
+    const months = (before: boolean) => {
+      const next = (node: Element) =>
+        before ? node.previousElementSibling : node.nextElementSibling;
+      const found: Array<{ element: HTMLElement; box: PaintBox }> = [];
+      for (let node = next(own); node; node = next(node)) {
+        if (!budget.allowed) return undefined;
+        if (!(node instanceof HTMLElement) || !node.matches(`${MONTHS}, ${FOLD}`)) continue;
+        const box = node.getBoundingClientRect();
+        const past = horizontal
+          ? before !== rtl
+            ? box.right <= port.left
+            : box.left >= port.right
+          : before
+            ? box.bottom <= port.top
+            : box.top >= port.bottom;
+        if (past) break;
+        if (intersectPaint(port, box)) found.push({ element: node, box });
+      }
+      return found;
+    };
+    const upper = months(true);
+    const lower = months(false);
+    if (!upper || !lower) return undefined;
+    upper.reverse().push({ element: own, box: anchor });
+    const body = pane(shot.origin, port);
+    const group = (months: typeof upper, first: boolean) => {
+      const copy = document.createElement('div');
+      copy.style.cssText = 'position:absolute;inset:0';
+      const plate = document.createElement('div');
+      plate.style.background = ground;
+      const { box: a } = months[0];
+      const { box: b } = months[months.length - 1];
+      const box = horizontal
+        ? { ...port, left: Math.min(a.left, b.left), right: Math.max(a.right, b.right) }
+        : { ...port, top: a.top, bottom: first ? anchor.bottom : b.bottom };
+      const visible = intersectPaint(port, box);
+      if (!visible) return undefined;
+      placePaint(plate, visible, port);
+      const held = capturePaint(
+        shot.card,
+        port,
+        (function* () {
+          for (const { element } of months) yield* yearInk(element, port);
+        })(),
+        budget,
+      );
+      if (!held) return undefined;
+      copy.append(plate, held.ink);
+      body.append(copy);
+      return { copy, held, visible };
+    };
+    const above = group(upper, true);
+    const below = lower.length ? group(lower, false) : undefined;
+    if (!above || (lower.length && !below)) return undefined;
+    const parts: MotionPart[] = [];
+    let rulerContent = '';
+    if (ruler) {
+      const copy = capturePaint(shot.card, shot.origin, piece(ruler, areaBox), budget);
+      if (!copy) return undefined;
+      rulerContent = copy.content;
+      parts.push({
+        element: copy.ink,
+        frames: [{ opacity: 1 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }],
+      });
+    }
+    if (!budget.allowed) return undefined;
+    return {
+      area,
+      port,
+      edge: anchor.bottom,
+      anchor,
+      body,
+      parts,
+      ...(horizontal && {
+        upperX: rtl ? port.right - above.visible.left : port.left - above.visible.right,
+      }),
+      upper: { copy: above.copy, ink: above.held.ink },
+      sources: [...above.held.sources, ...(below?.held.sources ?? [])],
+      form: [above.held.form, below?.held.form ?? ''].join('|'),
+      scrolls: [...above.held.scrolls, ...(below?.held.scrolls ?? [])],
+      scrollMoved: (element) =>
+        above.held.scrollMoved(element) || below?.held.scrollMoved(element) === true,
+      repainted: () => above.held.repainted() || below?.held.repainted() === true,
+      paint: `${above.held.paint}/${below?.held.paint ?? ''}`,
+      content: [above.held.content, below?.held.content ?? '', rulerContent].join('\u0002'),
+      painted: () => above.held.painted() || below?.held.painted() === true,
+      shells: [above.held.shells, ...(below ? [below.held.shells] : [])],
+      relay: (from) =>
+        from.length === (below ? 2 : 1) &&
+        above.held.relay(from[0]) &&
+        (!below || below.held.relay(from[1])),
+      lower: below && {
+        copy: below.copy,
+        horizontal,
+        by: horizontal
+          ? rtl
+            ? port.left - below.visible.right
+            : port.right - below.visible.left
+          : port.bottom - below.visible.top,
+      },
+    };
+  }
+
+  /** Attaches the destination cohort at its first keyframe without starting its clock. */
+  private _hold(shot: Shot): boolean {
+    const { year, month } = shot;
+    if (!year?.body || !year.upper || !month?.body) {
+      this.end();
+      return false;
+    }
+    const { port, edge, upperX, lower } = year;
+    const { upper } = year;
+    const into = shot.route.into;
+    const mover = month.body.firstElementChild as HTMLElement;
+    const nominal = Math.min(360, 0.48 * (month.port.bottom - month.port.top));
+    const d = upperX === undefined ? Math.max(nominal, edge - month.edge) : nominal;
+    const up = upperX === undefined ? Math.min(port.top, month.edge) - edge : 0;
+    const parts: MotionPart[] = [
+      {
+        element: upper.copy,
+        frames: [{ transform: translate(0, 0) }, { transform: translate(upperX ?? 0, up) }],
+      },
+      {
+        element: upper.ink,
+        frames: [
+          { opacity: 1 },
+          { opacity: 1, offset: 0.2 },
+          { opacity: 0, offset: 0.85 },
+          { opacity: 0 },
+        ],
+      },
+      {
+        element: mover,
+        frames: [
+          { transform: translate(0, d), opacity: 0 },
+          { transform: translate(0, 0.98 * d), opacity: 0, offset: 0.02 },
+          { transform: translate(0, 0.8 * d), opacity: 0.45, offset: 0.2 },
+          { transform: translate(0, 0.22 * d), opacity: 1, offset: 0.78 },
+          { transform: translate(0, 0), opacity: 1 },
+        ],
+      },
+      ...year.parts,
+    ];
+    if (lower)
+      parts.push({
+        element: lower.copy,
+        frames: [
+          { transform: translate(0, 0) },
+          {
+            transform: translate(lower.horizontal ? lower.by : 0, lower.horizontal ? 0 : lower.by),
+          },
+        ],
+      });
+    shot.root.append(month.body, year.body, ...year.parts.map(({ element }) => element));
+    // The owner creates the effects only now, admitted and with the destination validated and
+    // ready. They start paused at their first keyframe; `_play` starts their clock.
+    this._owner.play(shot.ticket!, () => {
+      shot.held = parts.map(({ element, frames }) => {
+        const motion = element.animate(
+          into
+            ? [...frames]
+            : [...frames].reverse().map((frame) => ({
+                ...frame,
+                offset: frame.offset == null ? undefined : 1 - frame.offset,
+              })),
+          { duration: DURATION, easing: EASE, fill: 'both' },
+        );
+        motion.pause();
+        motion.currentTime = 0;
+        return motion;
+      });
+      return shot.held.map((animation, index) => ({
+        animation,
+        target: parts[index].element,
+        live: false,
+      }));
+    });
+    if (!shot.held || this._shot !== shot || shot.ticket?.state !== 'playing') {
+      this.end();
+      return false;
+    }
+    return true;
+  }
+
+  /** Starts the held cohort's clock, once its first keyframe has had a chance to paint. */
+  private _play(shot: Shot): void {
+    const startTime = document.timeline.currentTime;
+    const effects = shot.held!;
+    shot.held = undefined;
+    for (const motion of effects)
+      if (startTime === null) motion.play();
+      else motion.startTime = startTime;
+    shot.effects = effects;
+    clearTimeout(this._timer);
+  }
+}

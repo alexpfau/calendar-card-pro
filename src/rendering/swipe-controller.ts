@@ -4,10 +4,11 @@
  * single day goes along where it turns (`week-slide.ts`).
  */
 
-import { type GapAt, GapMotion } from './gap-motion';
+import { type GapAt, GapMotion, gapGround, newGapLayer } from './gap-motion';
 import { MotionOwner, type MotionTicket } from './motion-ticket';
 import type { StepClaim } from './owed-step';
 import type { WeekSlide } from './week-slide';
+import { type NativeYearRoute, YearAperture, type YearRoute } from './year-aperture';
 import * as Constants from '../config/constants';
 import * as ScrollEdge from '../interaction/scroll-edge';
 import * as Logger from '../utils/logger';
@@ -200,6 +201,7 @@ export interface SwipeHost {
   gridCame(): -1 | 0 | 1;
   /** The name of a month in the year drawn. */
   yearNameOf(first: Date): HTMLElement | undefined;
+  monthDaysIn(box: HTMLElement, top: number, bottom: number): Iterable<HTMLElement>;
   /** Has the rows over Grid's hours stay at its top now, if they do (`ScrollController.pinNow`). */
   pinHead(): void;
   /** Whether the week over an opened day stays drawn (`WeekRow.shown`). */
@@ -283,6 +285,58 @@ export class SwipeController {
     this.motionOwner,
   );
 
+  private readonly _aperture = new YearAperture(
+    {
+      root: () => {
+        const root = this._host.renderRoot();
+        return root instanceof ShadowRoot ? root : undefined;
+      },
+      name: (first) => this._host.yearNameOf(first),
+      days: (box, top, bottom) => this._host.monthDaysIn(box, top, bottom),
+      layer: newGapLayer,
+      stable: gapGround,
+    },
+    this.motionOwner,
+  );
+
+  /** Decides the Year leg before a route change can cancel its existing owner. */
+  requestYearRoute(route: YearRoute, eligible: boolean): void {
+    const admitted = !this.moves && !this._gap.runs;
+    this._retire();
+    if (!eligible || this._host.isBeingEdited()) {
+      this._aperture.left();
+      return;
+    }
+    this._aperture.request(route, admitted);
+  }
+
+  /**
+   * Ends whatever moved before a Year route, its effects and what it holds, so none of it plays on
+   * over Year: a step back from a day still under way, an arrival, or a month apart around a day.
+   */
+  private _retire(): void {
+    this._begun = null;
+    this.bodyArrival = undefined;
+    this.swipeArrival = null;
+    this._columnsGo = null;
+    this.forgetStep();
+    this._step?.cancel();
+    this._step = null;
+    const owner = this.motionOwner;
+    const ticket = owner.current;
+    if (ticket?.leg === 'legacy') owner.end(ticket);
+    // A Year shot's own admission decides whether it is reversed or superseded.
+    else if (ticket && ticket.leg !== 'year-month') owner.cancel(ticket, 'superseded');
+    owner.dropDetached();
+  }
+
+  /** Supplies the fitted native layout, or clears its eligibility if the card is elsewhere. */
+  yearRouteDrawn(endpoint: NativeYearRoute | undefined): void {
+    if (endpoint && !this._host.isBeingEdited()) {
+      this._aperture.drawn(endpoint);
+    } else this._aperture.left();
+  }
+
   /** What the next draw waits for, a frame at most: a month on its way apart. */
   get gapHeld(): Promise<void> | null {
     return this._gap.handedOver;
@@ -308,6 +362,7 @@ export class SwipeController {
   /** Has a month open around a day, or close, before the card draws that. */
   startGap(into: boolean, at: GapAt): boolean {
     if (this._host.isBeingEdited()) return false;
+    this._aperture.left();
     this.swipeArrival = null;
     this.bodyArrival = undefined;
     return this.motionOwner.wrap(
@@ -376,6 +431,7 @@ export class SwipeController {
   /** Ends a gap whose place has moved, as the card may have another width. */
   checkGap(): void {
     this._gap.check();
+    this._aperture.check();
   }
 
   /** Takes a step back without ending a replacement. */
@@ -390,6 +446,7 @@ export class SwipeController {
   /** Lets go of the year kept for the way back out of a month. */
   forgetGap(): void {
     this._gap.forget();
+    this._aperture.left();
   }
 
   /** Whether the next draw is the one a change between several days and one waits for. */

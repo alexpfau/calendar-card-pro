@@ -27,6 +27,23 @@ export interface MotionTicket {
 
 type InlineNode = HTMLElement | SVGElement;
 const PROPERTIES = ['transform', 'opacity'] as const;
+
+/**
+ * Runs an effect the other way from where it stands. At the edge it would leave from,
+ * `reverse()` rewinds it to the far end first, which shows the destination's pose for a
+ * frame. Setting the rate keeps the time, so a turn at the very start ends at the start.
+ */
+function turnAround(
+  animation: Pick<Animation, 'reverse'> &
+    Partial<Pick<Animation, 'currentTime' | 'playbackRate' | 'effect'>>,
+): void {
+  const time = animation.currentTime == null ? null : Number(animation.currentTime);
+  const rate = animation.playbackRate ?? 0;
+  const end = Number(animation.effect?.getComputedTiming().endTime ?? 0);
+  if ((rate > 0 && (time === null || time <= 0)) || (rate < 0 && time !== null && time >= end))
+    animation.playbackRate = -rate;
+  else animation.reverse();
+}
 type InlineValues = ReadonlyArray<{ value: string; priority: string }>;
 
 /** Targets not supplied here are canceled without committing an inline pose. */
@@ -286,7 +303,7 @@ export class MotionOwner {
       this._freeze(old);
     } else {
       next.effects = old.effects;
-      for (const { animation } of next.effects) animation.reverse();
+      for (const { animation } of next.effects) turnAround(animation);
       if (old.ticket.state === 'playing' || old.ticket.state === 'settling') this._watch(next);
       old.resources.transfer?.(old.ticket, next.ticket, mode);
     }

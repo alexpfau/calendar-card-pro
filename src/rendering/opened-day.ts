@@ -29,6 +29,7 @@ import { OwedStep, type OwedStepHost } from './owed-step';
 import type { PagesController } from './pages-controller';
 import type { Arrival, StepPlace } from './swipe-controller';
 import * as Toolbar from './toolbar';
+import type { VisitIntent } from './visit-fence';
 import {
   type Opened,
   type WayBackForm,
@@ -40,7 +41,7 @@ import {
 import { TIMING } from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
-import { type HistoryDay, dayHistory } from '../interaction/day-history';
+import { type HistoryDay, type HistoryVisit, dayHistory } from '../interaction/day-history';
 import * as Localize from '../translations/localize';
 import { computedPx } from '../utils/content-box';
 import * as Dates from '../utils/dates';
@@ -122,6 +123,8 @@ export interface OpenedDayHost extends OwedStepHost {
   /** The view behind the day, and what the switcher calls it. */
   layoutView(): Types.EffectiveView;
   layoutName(): string;
+  openedMonthHistory(): HistoryDay;
+  stageHistoryVisit(visit: HistoryVisit, run: VisitIntent): void;
   /** A day of the month Month's heading names. */
   monthShown(): Date;
   /** Whether the page Month is on is the day's own month (`month-controller.ts`). */
@@ -248,12 +251,26 @@ export class OpenedDayController {
   /** This card's day, to the browser's history (`day-history.ts`). */
   readonly inHistory: HistoryDay = {
     isConnected: () => this._host.isConnected(),
-    showAgain: () => {
-      if (!this.dayIsOpen && this._last) this._open(this._last, false);
+    showAgain: (visit) => {
+      const month = this._host.openedMonthHistory();
+      if (visit?.after?.includes(month)) {
+        this._host.stageHistoryVisit(visit, (hop) => {
+          if (!this.dayIsOpen && this._last) {
+            this._open(this._last, false, undefined, hop.before.includes(month));
+          }
+        });
+      } else if (!this.dayIsOpen && this._last) this._open(this._last, false);
     },
-    hide: () => {
+    hide: (_asked, visit) => {
       // A card off the page has nothing to go back to: it only lets go of its day.
-      if (this._host.isConnected()) this._leave(false);
+      const month = this._host.openedMonthHistory();
+      if (visit && (visit.before.includes(month) || visit.after?.includes(month))) {
+        this._host.stageHistoryVisit(visit, (hop) => {
+          if (this._host.isConnected() && hop.after?.includes(month)) {
+            this._leave(false);
+          } else this._close();
+        });
+      } else if (this._host.isConnected()) this._leave(false);
       else this._close();
     },
   };
@@ -396,7 +413,7 @@ export class OpenedDayController {
   }
 
   /** Opens a day, on a press or as the browser comes back to its entry. */
-  private _open(day: Date, keyboard: boolean, from?: HTMLElement): void {
+  private _open(day: Date, keyboard: boolean, from?: HTMLElement, moves = true): void {
     const key = FormatUtils.getLocalDateKey(day);
     const card = this._card;
     const set = this._host.holdsSectionsSlot() || 'height' in this._host.cardSize();
@@ -415,7 +432,7 @@ export class OpenedDayController {
     const again = this._cameFrom?.day === key ? this._cameFrom.at : null;
     const at = from ? this._host.stepPlace(from) : again;
     this._cameFrom = { day: key, at };
-    this._step.askStep(true, at, this._gapAt(day));
+    if (moves) this._step.askStep(true, at, this._gapAt(day));
     if (this._host.layoutView() === 'year') this._host.yearOpensDay(from);
     this._onScreen = false;
     this._broughtTo = null;

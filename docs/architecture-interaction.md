@@ -224,6 +224,13 @@ authoritative draw commits, or until the landing guard releases it. A reversal c
 the current effects or freeze their painted pose and start a fresh cohort. Any inline
 styles written to freeze live nodes are restored even if those nodes have since detached.
 
+`YearAperture` runs the Year–Month leg on the owner. It admits a `year-month` ticket once the
+source is captured, marks the endpoint ready once the native destination is validated, and
+plays its copies through the factory only then, held at their first keyframe for two frames.
+Back during playback is the owner's reversal of the same effects (`keep`). Any landing falls
+back to the live view: the copies go and the native view beneath them is revealed. No
+playback starts later than 120 ms after the tap.
+
 ## ↩️ An Opened Day & the Browser's Back
 
 `day-history.ts` holds one `DayHistory` per page. An opened day adds one entry to the browser's
