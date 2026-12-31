@@ -97,7 +97,7 @@ function frozenPose(element: HTMLElement): { transform: string; opacity: number 
  * The frames that take a frozen piece from where it is painted to one end, on the full curve: its
  * transform all the way, its opacity by the offset its first motion took to get there.
  */
-export function towards(
+export function toward(
   element: HTMLElement,
   end: End,
   toDay: boolean,

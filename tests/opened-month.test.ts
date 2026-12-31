@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { type FakeHistory, fakeHistory } from './helpers/fake-history';
 import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
+import type { MonthDayMotion } from '../src/rendering/month-day-motion';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year';
 
@@ -371,7 +372,8 @@ describe('a month opened out of Year and the browser’s Back', () => {
     await card.pressDate(19);
     expect(history.index).toBe(index + 2);
     // One step between Month and its day moves them (spec B §4.5); a step past Month does not.
-    const days = vi.spyOn(card.element._dayMotion, 'request');
+    const motion = card.element._dayMotion as MonthDayMotion;
+    const days = vi.spyOn(motion, 'request');
     const between = () => days.mock.calls.map(([{ destination }]) => destination.route);
     await step(card, -1);
     expect([card.day(), card.marked(), back(card)]).toEqual([null, 'Month', '2026']);

@@ -16,7 +16,7 @@ import {
   endsOf,
   liveDayParts,
   snapshotLive,
-  towards,
+  toward,
   translatedY,
   travelOf,
 } from './month-day-reversal';
@@ -738,7 +738,7 @@ export class MonthDayMotion {
       for (const [element, end] of recorded.pieces) {
         if (!element.isConnected) continue;
         const fade = toDay && end.crossfade ? { opacity: 0, k: CROSSFADE } : undefined;
-        const frames = towards(element, end, toDay, fade);
+        const frames = toward(element, end, toDay, fade);
         if (Object.keys(frames[0]).length) parts.push({ element, frames });
       }
       parts.push(...replacements);
