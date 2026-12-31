@@ -1158,3 +1158,28 @@ describe('a reversal mid-flight', () => {
     expect(holds.locker('grid')).toBe(reversal.id);
   });
 });
+
+describe("the copy's element cap", () => {
+  /** A shot whose capture walks this many elements, and whether its copies were attached. */
+  const attached = (elements: number) => {
+    const { motion, surface, request, card } = fixture();
+    vi.mocked(captureDayShot).mockImplementation((picture) => {
+      for (let each = 0; each < elements; each += 1) picture.budget.visit();
+      return { route: 'month', month: { copies: new Map(), weekMarks: [] } };
+    });
+    vi.mocked(prepareDayShot).mockReturnValue(
+      prep({ unveil: [], attach: vi.fn(), play: () => [] }),
+    );
+    motion.drawn(surface(month));
+    vi.advanceTimersByTime(17);
+    request(true);
+    return card.querySelector('.gap-copies') !== null;
+  };
+
+  it('holds Month ↔ Day to the shared 1,200, not the 2,400 Year ↔ Month may walk', () => {
+    expect(attached(1200)).toBe(true);
+    document.body.replaceChildren();
+    expect(attached(1201)).toBe(false);
+    expect(asked()).toContain('drop');
+  });
+});

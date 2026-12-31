@@ -87,7 +87,7 @@ export interface OpenedMonthHost {
   drawAhead(): void;
   effectiveLanguage(): string;
   fitConfig(): Types.Config;
-  /** Lets go of the year kept for the way back (`GapMotion`). */
+  /** Lets go of the year route the month was opened by (`YearAperture`). */
   forgetGap(): void;
   haString(key: string): string | undefined;
   holdsSectionsSlot(): boolean;
