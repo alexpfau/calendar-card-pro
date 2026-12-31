@@ -97,9 +97,13 @@ export const weekRowStyles: CSSResult = css`
     font-weight: 600;
   }
 
-  /* A day this card's pages leave out, as a working week does its weekend. */
+  /* A day this card's pages leave out, as a working week does its weekend. Open, as a swipe may leave
+     it, it is drawn as any open day (backlog item 1086). */
   .week-day[aria-disabled] {
     cursor: default;
+  }
+
+  .week-day[aria-disabled]:not([aria-pressed='true']) {
     opacity: 0.45;
   }
 

@@ -74,6 +74,8 @@ export interface PagesHost {
   columnsInView(): Paging.PageRange | null;
   /** Whether Grid's days slide, or will once they are drawn, so that a page may start on any of them. */
   gridMaySlide(): boolean;
+  /** Whether they slide as configured, whatever keeps them from it now (`GridRun.isMeantTo`). */
+  gridMeantToSlide(): boolean;
   /** The days of it in view as they last rested, or null where they don't slide now. */
   slidDays(): Paging.PageRange | null;
   /** The day Grid's days are on their way to, or rest on before the card's page is there. */
@@ -574,12 +576,13 @@ export class PagesController {
 
   /**
    * Whether the weekly windows are walked in pages all as long (`Paging.windowPage`): where Grid's days
-   * slide, which go on by the same days from any of them. A window cut short by the card's width then
+   * are meant to slide, which go on by the same days from any of them, and also while they scroll
+   * through a page because fewer fit than `min_days_to_show` holds. A window cut short by the card's width then
    * ends on a page that shares days with the one before it, Thursday and Friday of a working week two
    * days at a time, rather than on Friday alone, and the weekend is still never a page.
    */
   private get _evenWeeks(): boolean {
-    return this._host.gridMaySlide();
+    return this._host.gridMeantToSlide();
   }
 
   /**
@@ -615,7 +618,7 @@ export class PagesController {
     return {
       start,
       days:
-        this.turnsByWeek && !this._host.gridMaySlide()
+        this.turnsByWeek && !this._evenWeeks
           ? Paging.weekPageDays(
               start,
               this.weekWindow(now),

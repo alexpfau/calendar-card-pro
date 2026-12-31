@@ -5,7 +5,9 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { answerNullForFocusElsewhere } from './helpers/active-element';
+import { declarations } from './helpers/css-declarations';
 import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
+import { cardStyles } from '../src/rendering/styles';
 import * as Localize from '../src/translations/localize';
 
 vi.mock('../src/utils/logger', () => ({
@@ -260,6 +262,23 @@ describe('the week over Grid’s own day', () => {
     expect(left.length).toBeGreaterThan(1);
     await card.clickOn(left[left.length - 1]);
     expect(shown(card)).toEqual([18]);
+  });
+
+  it('fades a day a working week leaves out, but not once a swipe has opened it (1086)', async () => {
+    const card = await cardWithDays({
+      config_version: 8,
+      view: 'time_grid',
+      start_date: 'start_of_week',
+      time_grid: { mode: 'day', days: { days_to_show: 5 } },
+    });
+    const fades = declarations(cardStyles.cssText).filter(
+      (each) => each.property === 'opacity' && each.selectors.some((of) => /^\.week-day/.test(of)),
+    );
+    const faded = (day: Element) => fades.some((each) => day.matches(each.selectors.join()));
+    const [left] = dates(card).filter((each) => each.getAttribute('aria-disabled') === 'true');
+    expect(faded(left)).toBe(true);
+    left.setAttribute('aria-pressed', 'true');
+    expect(faded(left)).toBe(false);
   });
 
   it('keeps the date of the one day a narrow card has room for of several, which opens it', async () => {
