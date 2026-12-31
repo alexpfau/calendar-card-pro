@@ -64,6 +64,8 @@ export interface DaysRunHost extends ListDaysHost {
   renderRoot(): HTMLElement | DocumentFragment;
   /** Has the card drawn for other days of the run alone, whose days that stay are as they were. */
   requestMove(): void;
+  /** Has the dates the card comes to said (`PagesController.sayDates`). */
+  sayDates(): void;
   /** Takes back a page asked for that is still to come. */
   stayOnPage(): void;
   /** Whether List's days stand in columns, or will: `list-columns-controller.ts` has them then. */
@@ -474,9 +476,9 @@ export class DaysRun {
     this._drawn = { ...this._drawn!, stands: day };
     this._moved = true;
     if (this._area) this._say(this._area);
-    if (!this._isEnough(this._indexOf(day)) || day.slice(0, 7) !== month) {
-      this._host.requestMove();
-    }
+    // On the way to a day the heading names that one already, whichever months lie between.
+    const isOther = this._going === null && day.slice(0, 7) !== month;
+    if (isOther || !this._isEnough(this._indexOf(day))) this._host.requestMove();
     return true;
   }
 
@@ -506,6 +508,10 @@ export class DaysRun {
       this._byHand = false;
     }
     if (going === null) this._host.leaveDatesUnsaid();
+    // Before the draw asked for here, which then draws the page with it. A turn that waits goes first.
+    if (this._wide && this._wish === null && !this._host.isInitialLoad()) this._follow();
+    // That draw's heading says the days in view now, and needs none after it.
+    this._noteDates();
     this._host.requestUpdate();
   }
 
@@ -855,10 +861,20 @@ export class DaysRun {
     if ((!this._wide && isFull) || host.isInitialLoad()) return;
     this._pay();
     this._ask();
+    this._follow();
+  }
+
+  /** Holds the days around the one read, and at rest makes it the start of the card's page. */
+  private _follow(): void {
+    const host = this._host;
     const page = this._settles() ? Paging.pageStart(this._read) : null;
     if (this._days.hold(this._read, this._onward, page)) host.requestUpdate();
     const due = this._due;
-    if (page && host.adoptPage(page)) this._page = host.pageShown();
+    if (page && host.adoptPage(page)) {
+      this._page = host.pageShown();
+      // Other days lie around that page: what is at hand of them is drawn with it, not after it.
+      if (this._days.hold(this._read, this._onward, null)) host.requestUpdate();
+    }
     // A page that follows the reader is no other place to go.
     if (due) this._goes(this._going, due);
   }
@@ -1346,8 +1362,12 @@ export class DaysRun {
     const day = this._turn(direction);
     const left = wish.turns - direction;
     if (day && !this._slides) this._host.slideIn(direction);
-    if (day) this._goes(this._slides ? day : null, left === 0 ? null : { turns: left });
-    else if (!isMore) this._goes(null);
+    if (day) {
+      this._goes(this._slides ? day : null, left === 0 ? null : { turns: left });
+      // Asked for as the arrow was pressed, before there was anything to say.
+      this._host.sayDates();
+      this._host.requestUpdate();
+    } else if (!isMore) this._goes(null);
   }
 
   /** Back to where the card opens, its page being the card's own already. */

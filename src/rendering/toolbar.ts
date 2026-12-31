@@ -46,6 +46,7 @@ import {
 } from '@mdi/js';
 import { TemplateResult, html, nothing } from 'lit';
 import { Directive, type ElementPart, directive } from 'lit/directive.js';
+import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 
 import { dayHeld } from './day-motion-holds';
@@ -331,7 +332,10 @@ export interface MonthHeading {
   range: string;
   /** What is announced in its place, where a press said more than the dates; the dates otherwise. */
   said?: string;
-  /** Whether they changed as a reader scrolled on, which nobody announces. */
+  /**
+   * Whether they changed as a reader scrolled on, which nobody announces. They are heard again without
+   * a draw (`PagesController._leaveOff`), so the binding reads what the element says (`live`).
+   */
   unsaid?: boolean;
   /**
    * The mark the dates are drawn between, in the tooltip and the hidden live region, where the
@@ -1691,10 +1695,10 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
       (form) => html`<span class="toolbar-month-probe">${renderOverlaid(form)}</span>`,
     )}</span
   >`;
-  const live = html`<span
+  const dates = html`<span
     id="toolbar-range-text"
     class="toolbar-range-text"
-    aria-live=${heading.unsaid ? 'off' : 'polite'}
+    aria-live=${live(heading.unsaid ? 'off' : 'polite')}
     >${TextDirection.inLanguageDirection(heading.said ?? heading.range, heading.languageMark ?? '')}</span
   >`;
   const drawn = renderHeadingText(heading.text);
@@ -1762,7 +1766,7 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
         </span>
         ${picker}
       </span>
-      ${measure}${renderTitleModes(heading.titleModes ?? [])}${live}
+      ${measure}${renderTitleModes(heading.titleModes ?? [])}${dates}
     </div>`;
   }
 
@@ -1776,7 +1780,7 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
           ></span
         >
       </span>
-      ${measure}${live}
+      ${measure}${dates}
     </div>`;
   }
 
@@ -1815,7 +1819,7 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
         ></span>
       </button>
     </span>
-    ${measure}${live}
+    ${measure}${dates}
   </div>`;
 }
 

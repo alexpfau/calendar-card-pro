@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { recordArrivals } from './helpers/arrivals';
 import { layOut, resetSize, rowsIn, size } from './helpers/columns-layout';
+import { watchDraws } from './helpers/draws';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
 import '../src/calendar-card-pro';
@@ -313,6 +314,42 @@ describe('columns that scroll on', () => {
     await mount();
     expect(at.length).toBeGreaterThan(0);
     for (const [to, end] of at) expect(end).toBeGreaterThanOrEqual(to + size.width - 1);
+  });
+
+  it('have a page turned to said, and one scrolled to not, without a draw to have it heard again', async () => {
+    const card = await mount();
+    const { draws, heard, mode } = watchDraws(card);
+    await turn(card, 2);
+    expect(heard().length).toBeGreaterThan(0);
+    for (const says of heard()) expect(says).toMatch(/: polite$/);
+    await settle(card, 1_100);
+    heard().length = 0;
+    await scroll(card, 1);
+    expect(heard().length).toBeGreaterThan(0);
+    for (const says of heard()) expect(says).toMatch(/: off$/);
+    expect(mode()).toBe('off');
+    const before = draws();
+    await settle(card, 1_100);
+    expect([mode(), draws()]).toEqual(['polite', before]);
+  });
+
+  it('have a page said that waited for its days', async () => {
+    const card = await mount();
+    let arrive = () => {};
+    line = new Promise((resolve) => (arrive = resolve));
+    const { heard } = watchDraws(card);
+    // On to the last day known, and once more than that.
+    let before = -1;
+    for (let press = 0; press < 40 && heard().length > before; press += 1) {
+      before = heard().length;
+      await turn(card, 2);
+    }
+    expect(heard().length).toBe(before);
+    line = null;
+    arrive();
+    await settle(card, 50);
+    expect(heard().length).toBeGreaterThan(before);
+    for (const says of heard()) expect(says).toMatch(/: polite$/);
   });
 
   it('show no fewer and no more days for `days_to_show`', async () => {

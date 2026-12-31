@@ -702,6 +702,8 @@ export class MonthController {
    * as a font or a theme moves the month's floors (`syncMonthCapacity`).
    */
   syncWeeksOverflow(): void {
+    // The area of another view scrolls for reasons of its own.
+    if (this._host.effectiveView() !== 'month') return;
     const area = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
     const over =
       this.drawnMode === 'full_month' && area !== null && area.scrollHeight > area.clientHeight + 1;
