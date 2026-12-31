@@ -87,6 +87,50 @@ it('are scrolled by a wheel from there', async () => {
   expect(box.scrollTop).toBe(900);
 });
 
+it('that scroll natively take a wheel that comes as the card slides them into its one write', async () => {
+  const own = document.body.appendChild(document.createElement('div'));
+  const drawn = own.appendChild(document.createElement('div'));
+  drawn.className = 'month-track-weeks';
+  drawn.animate = weeks.animate;
+  const puts: number[] = [];
+  const counted = {
+    ...DOWN,
+    put: (at: HTMLElement, px: number) => {
+      puts.push(px);
+      DOWN.put(at, px);
+    },
+  };
+  const own_ = new MonthTrack(
+    () => own,
+    () => 100,
+    () => undefined,
+    () => undefined,
+    undefined,
+    counted,
+    undefined,
+    undefined,
+    true,
+  );
+  [left, puts.length] = [0, 0];
+  own_.syncTrack(10);
+  own_.moveTo(12);
+  left = 170;
+  puts.length = 0;
+  const wheel = new WheelEvent('wheel', { deltaY: -60, cancelable: true });
+  own.dispatchEvent(wheel);
+  // Painted 30 px on from 1000, and the wheel's 60 px back from there, in one write it can't add to.
+  expect([wheel.defaultPrevented, puts]).toEqual([true, [970]]);
+  left = 0;
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(puts).toEqual([970]);
+  // A wheel once the slide is over goes as it comes: nothing holds it back.
+  const after = new WheelEvent('wheel', { deltaY: -60, cancelable: true });
+  own.dispatchEvent(after);
+  expect(after.defaultPrevented).toBe(false);
+  own_.leaveTrack();
+  own.remove();
+});
+
 it.each([
   ['in one gesture, whose wheels keep coming', 20, 1],
   ['again in the next gesture, after a quiet', LANDING.quiet, 2],
