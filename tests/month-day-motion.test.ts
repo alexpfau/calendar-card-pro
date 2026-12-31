@@ -9,15 +9,14 @@ import {
   playDayParts,
   weekdayBand,
 } from '../src/rendering/month-day-effects';
-import { monthWeeksOf } from '../src/rendering/month-day-ink';
 import { type DayMotionSurface, MonthDayMotion } from '../src/rendering/month-day-motion';
-import { captureDayShot, prepareDayShot } from '../src/rendering/month-day-shot';
+import { captureDayShot, monthAnchors, prepareDayShot } from '../src/rendering/month-day-shot';
 import { MotionOwner } from '../src/rendering/motion-ticket';
 import * as Zone from '../src/utils/zone';
 
-vi.mock('../src/rendering/month-day-ink', () => ({ monthWeeksOf: vi.fn(() => []) }));
 vi.mock('../src/rendering/month-day-shot', () => ({
   captureDayShot: vi.fn(),
+  monthAnchors: vi.fn(() => []),
   prepareDayShot: vi.fn(),
 }));
 
@@ -775,7 +774,7 @@ describe('a reversal mid-flight', () => {
         cancel() {}
       },
     );
-    vi.mocked(monthWeeksOf).mockReturnValue([MONTH_WEEK]);
+    vi.mocked(monthAnchors).mockReturnValue([MONTH_WEEK]);
   });
 
   /** An element on the card at a box, painting at the pose written on it. */
@@ -966,11 +965,45 @@ describe('a reversal mid-flight', () => {
     expect(framesOf(copyOf(card, 'day-way-back'))).toEqual([[{ opacity: 0.6 }, { opacity: 0 }]]);
   });
 
+  it('puts no copy of a leaving control on the card where its fade cannot be installed', () => {
+    const { owner, motion, surface, request, card } = fixture();
+    const row = document.createElement('div');
+    row.className = 'card-toolbar toolbar-heading';
+    const end = row.appendChild(document.createElement('div'));
+    end.className = 'toolbar-heading-end';
+    card.prepend(row);
+    controls(end, [['mode-menu-slot', 'Full Month', new DOMRect(380, 5, 60, 20)]]);
+    vi.mocked(prepareDayShot).mockReturnValue({
+      ...prep({ unveil: [], attach: vi.fn(), play: () => [] }),
+      monthWeek: MONTH_WEEK,
+      dayWeek: DAY_WEEK,
+    });
+    const Effect = KeyframeEffect;
+    vi.stubGlobal(
+      'KeyframeEffect',
+      class extends (Effect as unknown as new (...args: unknown[]) => object) {
+        constructor(target: Element, ...rest: unknown[]) {
+          if (target.querySelector('.mode-menu-slot')) throw new Error('no effect');
+          super(target, ...rest);
+        }
+      },
+    );
+    motion.drawn(surface(month));
+    vi.advanceTimersByTime(17);
+    request(true);
+    end.replaceChildren();
+    controls(end, [['day-way-back', 'February', new DOMRect(370, 5, 70, 20)]]);
+    motion.drawn(surface(day));
+    expect(owner.current!.state).toBe('playing');
+    const root = card.querySelector('.gap-copies')!.shadowRoot!;
+    expect(root.querySelector('.mode-menu-slot')).toBeNull();
+  });
+
   it.each([
     ['a card too low to draw the week over the Day', { dayWeek: undefined }, [MONTH_WEEK]],
     ['a Month that draws no week to anchor on', { monthWeek: undefined }, []],
   ])('turns around on %s, against the week each end drew', (_, weeks, drawn) => {
-    vi.mocked(monthWeeksOf).mockReturnValue(drawn);
+    vi.mocked(monthAnchors).mockReturnValue(drawn);
     const { owner, motion, surface, week } = forward(weeks);
     week.style.transform = 'translateY(-36px)';
     made.length = 0;
@@ -985,11 +1018,11 @@ describe('a reversal mid-flight', () => {
   });
 
   it('lands where Month draws a week now, having drawn none to anchor on', () => {
-    vi.mocked(monthWeeksOf).mockReturnValue([]);
+    vi.mocked(monthAnchors).mockReturnValue([]);
     const { owner, motion, surface } = forward({ monthWeek: undefined });
     back(motion);
     const reversal = owner.current!;
-    vi.mocked(monthWeeksOf).mockReturnValue([MONTH_WEEK]);
+    vi.mocked(monthAnchors).mockReturnValue([MONTH_WEEK]);
     motion.drawn(surface(month));
     expect(reversal.landReason).toBe('invalid');
   });
@@ -1017,7 +1050,7 @@ describe('a reversal mid-flight', () => {
     const { owner, motion, surface } = forward();
     back(motion);
     const reversal = owner.current!;
-    vi.mocked(monthWeeksOf).mockReturnValue([new DOMRect(0, 160, 500, 40)]);
+    vi.mocked(monthAnchors).mockReturnValue([new DOMRect(0, 160, 500, 40)]);
     motion.drawn(surface(month));
     expect(reversal.landReason).toBe('invalid');
     expect(made).toHaveLength(2);
@@ -1085,6 +1118,80 @@ describe('a reversal mid-flight', () => {
     expect(holds.holder('weekRow')).toBe(second.id);
     vi.advanceTimersByTime(16);
     expect(flights[0].calls.slice(-1)[0]?.[2]).toBe(row);
+  });
+
+  it('fades in on a second turn the facts that had not begun to when the first came', () => {
+    const { owner, holds, motion, surface, card, week, facts: drawn } = forward();
+    // Back so early that the facts still paint nothing: there is nothing to copy of them.
+    week.style.transform = 'translateY(-10px)';
+    drawn.style.opacity = '0';
+    back(motion);
+    expect(copiesIn(card)).toEqual([]);
+    expect(holds.holder('facts')).toBe(owner.current!.id);
+    drawn.remove();
+    motion.drawn(surface(month));
+    expect(owner.current!.state).toBe('playing');
+    motion.request({ source: month, destination: day, day: day.key, visit: 1, available: true });
+    const second = owner.current!;
+    expect(second.state).toBe('frozen');
+    at(card, 'week-row', DAY_WEEK);
+    const facts = at(card, 'day-facts', new DOMRect(10, 5, 100, 20));
+    made.length = 0;
+    motion.drawn(surface(day));
+    expect(second.state).toBe('playing');
+    expect(framesOf(facts)).toEqual([
+      [{ opacity: 0 }, { opacity: 1, offset: 0.35 }, { opacity: 1 }],
+    ]);
+    expect(holds.holder('facts')).toBeUndefined();
+  });
+
+  it('fades in a spillover title on a second turn, which had not begun to when the first came', () => {
+    const { owner, holds, motion, surface, card } = fixture();
+    const live = document.createElement('bdi');
+    live.className = 'toolbar-month-text';
+    live.textContent = 'February 2027';
+    vi.spyOn(live, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 4, 120, 20));
+    card.prepend(live);
+    const spill = { route: 'day', key: '2027-03-01', layout: 'day' } as const;
+    vi.mocked(prepareDayShot).mockReturnValue({
+      ...prep({ unveil: [], attach: vi.fn(), play: () => [] }),
+      monthWeek: MONTH_WEEK,
+      dayWeek: DAY_WEEK,
+    });
+    motion.drawn(surface(month));
+    vi.advanceTimersByTime(17);
+    const go = (from: DayMotionSurface['route'], to: DayMotionSurface['route']) =>
+      motion.request({ source: from, destination: to, day: spill.key, visit: 1, available: true });
+    go(month, spill);
+    at(card, 'week-row', DAY_WEEK);
+    live.textContent = 'March 2027';
+    motion.drawn(surface(spill));
+    expect(owner.current!.state).toBe('playing');
+    // Back before March has begun to show.
+    live.style.opacity = '0';
+    go(spill, month);
+    card.querySelector('.week-row')!.remove();
+    live.textContent = 'February 2027';
+    live.style.removeProperty('opacity');
+    motion.drawn(surface(month));
+    expect(owner.current!.state).toBe('playing');
+    go(month, spill);
+    const second = owner.current!;
+    at(card, 'week-row', DAY_WEEK);
+    live.textContent = 'March 2027';
+    made.length = 0;
+    motion.drawn(surface(spill));
+    expect(second.state).toBe('playing');
+    const root = card.querySelector('.gap-copies')!.shadowRoot!;
+    const february = [...root.children].find((ink) => ink.textContent === 'February 2027')!;
+    // February goes as March comes, where both stand.
+    const [goes] = framesOf(february);
+    expect(goes[goes.length - 1]).toMatchObject({ opacity: 0 });
+    const [comes] = framesOf(live);
+    expect(framesOf(live)).toHaveLength(1);
+    expect(comes[0]).toEqual({ opacity: 0 });
+    expect(comes[comes.length - 1]).toEqual({ opacity: 1 });
+    expect(holds.holder('title')).toBeUndefined();
   });
 
   it('turns Back around into Day, the hours copy crossfading into the live hours as they rise', () => {

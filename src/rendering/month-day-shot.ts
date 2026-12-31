@@ -7,7 +7,7 @@ import {
   playDayParts,
   weekdayBand,
 } from './month-day-effects';
-import { captureMonthDayGrid, captureMonthDayMonth } from './month-day-ink';
+import { captureMonthDayGrid, captureMonthDayMonth, monthAnchorsOf } from './month-day-ink';
 import type { DayMotionPicture, DayMotionSurface } from './month-day-motion';
 import type { Crossfade } from './month-day-reversal';
 import { type PaintBox, intersectPaint } from './month-paint';
@@ -42,6 +42,21 @@ function context(picture: DayMotionPicture, area: HTMLElement) {
     bottom: top + area.clientHeight,
   });
   return port && { ...picture, area, port };
+}
+
+/**
+ * Where the Month in `area` paints the day's numeral, told as a capture tells its anchor: within the
+ * same port, counting what the ticket `held` hides.
+ */
+export function monthAnchors(
+  picture: DayMotionPicture,
+  area: HTMLElement,
+  key: string,
+  daysIn: DaysIn,
+  held: number,
+): PaintBox[] {
+  const ctx = context(picture, area);
+  return ctx ? monthAnchorsOf(ctx, key, daysIn, held) : [];
 }
 
 /** Finds the week named by the selected control, never a visually neighboring control. */

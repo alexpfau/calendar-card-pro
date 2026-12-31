@@ -69,8 +69,11 @@ describe("the header's controls", () => {
     const root = document.createElement('div').attachShadow({ mode: 'open' });
     const held = holdControls(card, OUTER, OUTER, new ApertureCopy(performance.now() + 1000));
     const [now] = draw([['day-way-back', 'February', new DOMRect(370, 5, 70, 20)]]);
-    const { parts, copies } = controlParts(held, card, root);
+    const { parts, copies, attach } = controlParts(held, card, root);
     expect(copies).toHaveLength(1);
+    // Not on the card till its effect is in, so a failure to install leaves nothing standing.
+    expect(copies[0].copy.isConnected).toBe(false);
+    attach();
     expect(copies[0].copy.parentNode).toBe(root);
     expect(parts.map(({ element, frames }) => [element, frames])).toEqual([
       [now, [{ opacity: 0 }, { opacity: 1 }]],
@@ -84,7 +87,8 @@ describe("the header's controls", () => {
     const root = card.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
     const held = holdControls(card, OUTER, OUTER, new ApertureCopy(performance.now() + 1000));
     draw([['day-way-back', 'March', new DOMRect(380, 5, 60, 20)]]);
-    const { copies } = controlParts(held, card, root);
+    const { copies, attach } = controlParts(held, card, root);
+    attach();
     expect(copies.map(({ key }) => key)).toEqual(['mode-menu-slot|Full Month#0']);
     // Back turns it around with the copy frozen at 0.4, and Month draws the button 4 px left.
     const [{ copy }] = copies;
@@ -143,6 +147,60 @@ describe("the header's controls", () => {
     expect(held.map(({ key }) => key)).toEqual(['refresh-button|#0']);
     draw([['refresh-button', '', new DOMRect(0, 5, 20, 20)]]);
     const root = document.createElement('div').attachShadow({ mode: 'open' });
-    expect(controlParts(held, card, root)).toEqual({ parts: [], copies: [] });
+    expect(controlParts(held, card, root)).toMatchObject({ parts: [], copies: [] });
+  });
+
+  it('fades every copy repeated turns left, handing over from the most opaque alone', () => {
+    // Two turns each left a copy of the mode button: one frozen at 0.4, the next at 0.3.
+    const { card, draw } = header([['mode-menu-slot', 'Full Month', new DOMRect(370, 5, 70, 20)]]);
+    const root = card.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+    const left = () => {
+      const [held] = holdControls(card, OUTER, OUTER, new ApertureCopy(performance.now() + 1000));
+      return { key: held.key, box: held.box, copy: held.copy! };
+    };
+    const older = left();
+    const newer = left();
+    const spent = left();
+    root.append(older.copy, newer.copy, spent.copy);
+    older.copy.style.opacity = '0.4';
+    newer.copy.style.opacity = '0.3';
+    spent.copy.style.opacity = '0';
+    const [button] = draw([['mode-menu-slot', 'Full Month', new DOMRect(370, 5, 70, 20)]]);
+    const { parts, copies, attach } = controlParts([], card, root, [older, newer, spent]);
+    const of = (element: Element) => parts.filter((part) => part.element === element);
+    expect(of(button).map(({ frames }) => frames)).toEqual([
+      [{ opacity: 0 }, { opacity: 1, offset: 0.35 }, { opacity: 1 }],
+    ]);
+    expect(of(older.copy).map(({ frames }) => frames)).toEqual([
+      [{ opacity: 0.4 }, { opacity: 0, offset: 0.35 }, { opacity: 0 }],
+    ]);
+    expect(of(newer.copy)).toEqual([
+      {
+        element: newer.copy,
+        frames: [{ opacity: 0.3 }, { opacity: 0 }],
+        duration: 100,
+        easing: 'linear',
+      },
+    ]);
+    expect(of(spent.copy)).toEqual([]);
+    expect(copies.map(({ copy }) => copy)).toEqual([older.copy, newer.copy]);
+    attach();
+    expect(spent.copy.isConnected).toBe(false);
+    expect([older.copy.isConnected, newer.copy.isConnected]).toEqual([true, true]);
+  });
+
+  it('fades out every copy of a control that does not come back', () => {
+    const { card, draw } = header([['mode-menu-slot', 'Full Month', new DOMRect(370, 5, 70, 20)]]);
+    const root = card.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+    const [a, b] = [0, 1].map(() => {
+      const [held] = holdControls(card, OUTER, OUTER, new ApertureCopy(performance.now() + 1000));
+      return { key: held.key, box: held.box, copy: held.copy! };
+    });
+    root.append(a.copy, b.copy);
+    a.copy.style.opacity = '0.4';
+    b.copy.style.opacity = '0.3';
+    draw([['day-way-back', 'March', new DOMRect(380, 5, 60, 20)]]);
+    const { parts } = controlParts([], card, root, [a, b]);
+    expect(parts.filter(({ element }) => element === a.copy || element === b.copy)).toHaveLength(2);
   });
 });

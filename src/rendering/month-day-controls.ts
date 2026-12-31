@@ -123,20 +123,28 @@ function ownShift(element: Element): { x: number; y: number } {
   return translate ? { x: Number(translate[1]), y: Number(translate[2]) } : { x: 0, y: 0 };
 }
 
+/** The header's part in a motion, and how to put its copies on the card once its effects are in. */
+export interface ControlMotion {
+  readonly parts: DayEffectPart[];
+  /** Every copy the card holds for the header after `attach`, each one animated or retired. */
+  readonly copies: LeftControl[];
+  /** Puts the new copies on the card and retires the spent ones: call once the effects are in. */
+  readonly attach: () => void;
+}
+
 /**
  * The header's part in a motion, against the controls the new end draws: each one held that is
- * still drawn slides there, each new one fades in, and each gone has its copy put on the card to
- * fade out. Copies an earlier motion put there fade out from where they stand, and one whose
- * control comes back crossfades into it. Reads every box before writing anything.
- *
- * @returns The parts, and the copies it put on the card
+ * still drawn slides there, each new one fades in, and each gone has a copy to fade out. Every copy
+ * an earlier motion put there fades out from where and as it paints, but one whose control comes
+ * back crossfades into it: the most opaque of its copies, should repeated turns have left several.
+ * Reads every box before writing anything, and writes nothing until `attach`.
  */
 export function controlParts(
   held: ReadonlyArray<HeldControl>,
   card: HTMLElement,
   root: ShadowRoot,
   earlier: ReadonlyArray<LeftControl> = [],
-): { parts: DayEffectPart[]; copies: LeftControl[] } {
+): ControlMotion {
   const live = headerControls(card);
   const before = new Map(held.map((control) => [control.key, control]));
   const slots = [...live].map(([key, element]) => {
@@ -153,19 +161,28 @@ export function controlParts(
       },
     };
   });
-  const fadesFrom = new Map<string, LeftControl & { opacity: number }>();
+  const showing: Array<LeftControl & { opacity: number }> = [];
+  const spent: HTMLElement[] = [];
   for (const left of earlier) {
     const opacity = left.copy.isConnected ? Number(getComputedStyle(left.copy).opacity || 1) : 0;
-    if (opacity > 0) fadesFrom.set(left.key, { ...left, opacity });
+    if (opacity > 0) showing.push({ ...left, opacity });
+    else spent.push(left.copy);
   }
+  // The copy a returning control hands over from: its most opaque, the latest where they tie.
+  const source = new Map<string, LeftControl & { opacity: number }>();
+  for (const left of showing) {
+    const best = source.get(left.key);
+    if (!best || left.opacity >= best.opacity) source.set(left.key, left);
+  }
+  const handed = new Set<HTMLElement>();
   const parts: DayEffectPart[] = [];
   for (const { key, element, at } of slots) {
     const was = before.get(key);
-    const left = was ? undefined : fadesFrom.get(key);
+    const left = was ? undefined : source.get(key);
     if (left) {
       // A control coming back while its copy still fades out crossfades with that copy, from the
       // opacity and place the copy paints at, both on the cohort's spring (§7.3).
-      fadesFrom.delete(key);
+      handed.add(left.copy);
       const [from, to] = [middle(left.box), middle(at)];
       const [dx, dy] = [from.x - to.x, from.y - to.y];
       const moves = Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5;
@@ -213,7 +230,8 @@ export function controlParts(
     }
     parts.push({ element, frames: [start, end], live: true });
   }
-  for (const { copy, opacity } of fadesFrom.values()) {
+  for (const { copy, opacity } of showing) {
+    if (handed.has(copy)) continue;
     parts.push({
       element: copy,
       frames: [{ opacity }, { opacity: 0 }],
@@ -221,11 +239,10 @@ export function controlParts(
       easing: 'linear',
     });
   }
-  const copies: LeftControl[] = [];
+  const added: LeftControl[] = [];
   for (const { key, box, copy } of held) {
     if (live.has(key) || !copy) continue;
-    root.append(copy);
-    copies.push({ key, box, copy });
+    added.push({ key, box, copy });
     parts.push({
       element: copy,
       frames: [{ opacity: Number(copy.style.opacity || 1) }, { opacity: 0 }],
@@ -233,5 +250,12 @@ export function controlParts(
       easing: 'linear',
     });
   }
-  return { parts, copies };
+  return {
+    parts,
+    copies: [...showing, ...added].map(({ key, box, copy }) => ({ key, box, copy })),
+    attach: () => {
+      for (const copy of spent) copy.remove();
+      for (const { copy } of added) root.append(copy);
+    },
+  };
 }

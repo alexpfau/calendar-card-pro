@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ApertureCopy } from '../src/rendering/aperture-copy';
-import { captureMonthDayGrid, captureMonthDayMonth } from '../src/rendering/month-day-ink';
+import {
+  captureMonthDayGrid,
+  captureMonthDayMonth,
+  monthAnchorsOf,
+} from '../src/rendering/month-day-ink';
 
 const chosen = Date.UTC(2027, 1, 11);
 const outer = new DOMRect(0, 0, 320, 300);
@@ -90,6 +94,45 @@ describe('bounded Month and Day paint', () => {
     const copy = ink.copies.get('anchorless')!;
     expect([...copy.copies.keys()]).toEqual([selected, neighbor]);
     expect(copy.ink.querySelector('[data-gap-held]')).toBeNull();
+  });
+
+  it('finds no week to return to where the capture found none: drawn, but clipped beside a Day List', () => {
+    const ctx = fixture();
+    const beside = add(ctx.area, 'month-beside', outer);
+    const month = add(beside, 'month-container', new DOMRect(0, 0, 240, 300));
+    const weeks = add(month, 'month-weeks', new DOMRect(0, 30, 240, 270));
+    // Scrolled so the selected week's numeral sits above the weeks' clip, while its row stays drawn.
+    const selected = week(weeks, 5, chosen);
+    week(weeks, 65, chosen + 7 * 86_400_000);
+    const side = add(beside, 'month-side', new DOMRect(240, 0, 80, 300));
+    add(side, 'month-day-list', new DOMRect(240, 0, 80, 300), 'Thursday');
+
+    expect(selected.isConnected).toBe(true);
+    expect(captureMonthDayMonth(ctx, '2027-02-11', noDays)?.anchor).toBeUndefined();
+    expect(monthAnchorsOf(ctx, '2027-02-11', noDays)).toEqual([]);
+
+    // Scrolled back into view, both find it, at one box.
+    vi.mocked(selected.getBoundingClientRect).mockReturnValue(new DOMRect(0, 35, 240, 60));
+    vi.mocked(selected.querySelector<HTMLElement>('.day')!.getBoundingClientRect).mockReturnValue(
+      new DOMRect(10, 40, 15, 10),
+    );
+    const anchor = captureMonthDayMonth(ctx, '2027-02-11', noDays)?.anchor;
+    expect(anchor?.element).toBe(selected);
+    expect(monthAnchorsOf(ctx, '2027-02-11', noDays)).toEqual([anchor!.box]);
+  });
+
+  it('counts a week the ticket holds hidden, as its capture does', () => {
+    const ctx = fixture();
+    const month = add(ctx.area, 'month-container', outer);
+    const weeks = add(month, 'month-weeks', new DOMRect(0, 30, 320, 270));
+    const selected = week(weeks, 35, chosen);
+    selected.style.visibility = 'hidden';
+    selected.dataset.gapHeld = '4';
+
+    expect(monthAnchorsOf(ctx, '2027-02-11', noDays)).toEqual([]);
+    expect(monthAnchorsOf(ctx, '2027-02-11', noDays, 4)).toEqual([
+      selected.getBoundingClientRect(),
+    ]);
   });
 
   it('clones no week another copy carries, and still names it', () => {

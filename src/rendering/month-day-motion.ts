@@ -3,6 +3,7 @@ import type { DayMotionHolds, DayMotionPart } from './day-motion-holds';
 import { gapGround, newGapLayer } from './gap-motion';
 import { blendHeading } from './heading-blend';
 import {
+  type ControlMotion,
   type HeldControl,
   type LeftControl,
   controlParts,
@@ -14,7 +15,6 @@ import {
   dayMotionEasing,
   playDayParts,
 } from './month-day-effects';
-import { monthWeeksOf } from './month-day-ink';
 import {
   type Crossfade,
   type End,
@@ -25,7 +25,7 @@ import {
   translatedY,
   travelOf,
 } from './month-day-reversal';
-import { type DayShotSource, captureDayShot, prepareDayShot } from './month-day-shot';
+import { type DayShotSource, captureDayShot, monthAnchors, prepareDayShot } from './month-day-shot';
 import { type PaintBox, intersectPaint } from './month-paint';
 import {
   type Endpoint,
@@ -111,7 +111,16 @@ interface Recorded {
   readonly slide: number;
   /** Each end's layout, where it was drawn. */
   readonly layouts: { readonly month?: string; readonly day?: string };
+  /**
+   * The Day's pieces that were still to fade in when a reversal took the shot back, painting
+   * nothing to copy: a reversal that turns to Day again fades them in all the same, the title by its
+   * own ends.
+   */
+  readonly unpainted?: ReadonlyMap<Unpainted, End | undefined>;
 }
+
+/** A Day piece a reversal can find unpainted, still held under it. */
+type Unpainted = 'facts' | 'band' | 'title';
 
 interface Shot {
   readonly ticket: MotionTicket;
@@ -264,13 +273,17 @@ const waitFor = (finished: Promise<unknown>): MotionEffect => ({
  * Plays the header controls' parts with the cohort. They fail open: controls that can't move are
  * drawn where the new end puts them, and the rest of the motion plays.
  */
-function playControls(parts: ReadonlyArray<DayEffectPart>, start: number): MotionEffect[] {
-  if (!parts.length) return [];
+function playControls({ parts, attach }: ControlMotion, start: number): MotionEffect[] {
+  let effects: MotionEffect[] = [];
   try {
-    return playDayParts(parts, start, document.timeline);
+    if (parts.length) effects = playDayParts(parts, start, document.timeline);
   } catch {
+    // Nothing was put on the card for them, so nothing is left to stand still.
     return [];
   }
+  // Copies go on the card once their effects hold them, and never where those failed.
+  attach();
+  return effects;
 }
 
 /** Records which endpoint has actually painted, and owns its still picture across the next draw. */
@@ -449,12 +462,22 @@ export class MonthDayMotion {
     clearTimeout(shot.watchdog);
     shot.input?.abort();
     const pieces = new Map(recorded.pieces);
+    const unpainted = new Map(recorded.unpainted);
     const turned: Recorded = {
       ...recorded,
       toDay: !recorded.toDay,
       pieces,
       live: [],
       liveEnds: new Map(),
+      unpainted,
+    };
+    // Going to Day, a piece that has not begun to fade in has no copy, yet stays held: it is the
+    // Day's to fade in again should the shot turn back.
+    const skipped = (element: HTMLElement): void => {
+      if (!recorded.toDay) return;
+      if (element.matches(TITLE)) unpainted.set('title', recorded.liveEnds.get(element));
+      else if (element.matches('.day-facts')) unpainted.set('facts', undefined);
+      else if (element.matches('.week-band')) unpainted.set('band', undefined);
     };
     let whole = true;
     let held: HeldControl[] = [];
@@ -469,12 +492,13 @@ export class MonthDayMotion {
           recorded.slide,
           budget,
           (element) => recorded.liveEnds.get(element),
+          skipped,
         );
         if (snapshots) for (const { ink, end } of snapshots) pieces.set(ink, end);
         else whole = false;
       }
       held = holdControls(picture.card, picture.outer, picture.origin, budget);
-      const title = live.some((element) => element.matches(TITLE));
+      const title = live.some((element) => element.matches(TITLE)) || unpainted.has('title');
       this._holds.hold(next, title ? [...MONTH, ...DAY, 'title'] : [...MONTH, ...DAY]);
       this._flight.freeze(shot.run);
     } catch (error) {
@@ -724,7 +748,15 @@ export class MonthDayMotion {
       return land(surface.ready ? 'deadline' : 'invalid');
     // The end stands where it was left: its week where it drew one, and none where it drew none.
     const week = card.querySelector<HTMLElement>(WEEK_ROW);
-    const weeks = toDay ? [] : monthWeeksOf(surface.content, shot.day);
+    const weeks = toDay
+      ? []
+      : monthAnchors(
+          shot.captured!.picture,
+          surface.content,
+          shot.day,
+          this._host.daysIn,
+          ticket.id,
+        );
     const { monthWeek, dayWeek } = recorded;
     const stands = toDay
       ? dayWeek
@@ -741,6 +773,14 @@ export class MonthDayMotion {
       kinds.add(end.crossfade);
       if (end.crossfade === 'grid' && end.day.transform !== undefined) hours = element;
     }
+    // What had not begun to fade in when the shot turned back fades in now, from no copy.
+    const unpainted = toDay
+      ? (recorded.unpainted ?? new Map<Unpainted, End | undefined>())
+      : undefined;
+    for (const kind of unpainted?.keys() ?? []) if (kind !== 'title') kinds.add(kind);
+    const title = unpainted?.has('title')
+      ? (card.querySelector<HTMLElement>(TITLE) ?? undefined)
+      : undefined;
     // The live hours rise from where their copy stands, to where the Day draws them.
     const from = hours
       ? translatedY(hours) - travelOf(recorded.pieces.get(hours)!.day.transform)
@@ -764,6 +804,19 @@ export class MonthDayMotion {
         if (Object.keys(frames[0]).length) parts.push({ element, frames });
       }
       parts.push(...replacements);
+      const titleEnd = title && unpainted!.get('title');
+      if (title) {
+        const k = titleEnd?.k ?? CROSSFADE;
+        parts.push({
+          element: title,
+          frames: [
+            { opacity: 0 },
+            ...(k > 0 && k < 1 ? [{ opacity: 1, offset: k }] : []),
+            { opacity: 1 },
+          ],
+          live: true,
+        });
+      }
       let effects: MotionEffect[];
       try {
         effects = playDayParts(parts, later, document.timeline);
@@ -779,7 +832,22 @@ export class MonthDayMotion {
       // from, so its hold goes in this task (§7.3 step 2).
       for (const kind of kinds)
         for (const part of REPLACES[kind]) this._holds.release(ticket, part);
-      shot.recorded = { ...recorded, live: replacements.map(({ element }) => element) };
+      if (title) this._holds.release(ticket, 'title');
+      const live = replacements.map(({ element }) => element);
+      const liveEnds = new Map(recorded.liveEnds);
+      if (title) {
+        live.push(title);
+        liveEnds.set(
+          title,
+          titleEnd ?? { month: { opacity: 0 }, day: { opacity: 1 }, k: CROSSFADE },
+        );
+      }
+      shot.recorded = {
+        ...recorded,
+        live,
+        liveEnds,
+        unpainted: toDay ? new Map() : recorded.unpainted,
+      };
       return effects;
     });
     this._startAt(
@@ -794,11 +862,18 @@ export class MonthDayMotion {
    * The header's controls against those the end just drawn has (§5.2), each copy of one gone put on
    * the card: read before the cohort is written, kept on the shot for a reversal to fade out.
    */
-  private _controls(shot: Shot, picture: DayMotionPicture): DayEffectPart[] {
+  private _controls(shot: Shot, picture: DayMotionPicture): ControlMotion {
     const { held = [], copies = [] } = shot.controls ?? {};
-    const { parts, copies: added } = controlParts(held, picture.card, picture.root, copies);
-    shot.controls = { held: [], copies: [...copies, ...added] };
-    return parts;
+    const motion = controlParts(held, picture.card, picture.root, copies);
+    // Until they play, the copies are the ones already on the card.
+    shot.controls = { held: [], copies };
+    return {
+      ...motion,
+      attach: () => {
+        motion.attach();
+        shot.controls = { held: [], copies: motion.copies };
+      },
+    };
   }
 
   /** Makes the new day turn from the native Day instead of from a frozen pose. */

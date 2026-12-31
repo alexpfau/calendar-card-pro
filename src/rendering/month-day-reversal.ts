@@ -155,6 +155,7 @@ const liveEnd = (toDay: boolean, crossfade?: Crossfade): End => ({
  * @param slide - How far the hours go down as Back takes them away (the area's height and a pixel)
  * @param budget - What copying may cost, until the reversal's own deadline
  * @param endOf - A piece's own ends, where it has its own rule: the title's blend
+ * @param unpainted - Told of each live piece that paints nothing yet, which has no copy to make
  */
 export function snapshotLive(
   picture: Picture,
@@ -163,6 +164,7 @@ export function snapshotLive(
   slide: number,
   budget: ApertureCopy,
   endOf: (element: HTMLElement) => End | undefined = () => undefined,
+  unpainted: (element: HTMLElement) => void = () => undefined,
 ): Snapshot[] | undefined {
   const { card, outer, origin, root } = picture;
   const snapshots: Snapshot[] = [];
@@ -203,7 +205,10 @@ export function snapshotLive(
   for (const element of live) {
     if (element === group || inGroup(element) || !element.isConnected) continue;
     const opacity = paintedOpacity(element, card);
-    if (opacity <= 0) continue;
+    if (opacity <= 0) {
+      unpainted(element);
+      continue;
+    }
     const box = element.getBoundingClientRect();
     const clip = intersectPaint(outer, box);
     if (!clip) continue;
