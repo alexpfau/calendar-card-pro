@@ -80,6 +80,10 @@ interface MonthDayMotionHost {
   holdTile(key: string): void;
   /** Shows it again, where the hold is still that day's. */
   releaseTile(key: string): void;
+  /** Keeps a press on what moves to a swipe, as long as the ticket owns the picture. */
+  lockPresses(ticket: MotionTicket): void;
+  /** Lets presses through again; a press already kept still owes its click. */
+  releasePresses(ticket: MotionTicket): void;
 }
 
 /** The title's visible words, which both ends draw in one place (§8.3). */
@@ -207,6 +211,7 @@ export class MonthDayMotion {
           }
           this._holds.release(retired);
           this._holds.unlock(retired);
+          this._host.releasePresses(retired);
         },
       },
     );
@@ -228,6 +233,7 @@ export class MonthDayMotion {
     shot.captured = captured;
     this._holds.hold(ticket, [...MONTH, ...DAY]);
     this._holds.lock(ticket, ['grid', 'allday', 'facts']);
+    this._host.lockPresses(ticket);
     shot.input = new AbortController();
     captured.picture.card.addEventListener(
       'wheel',

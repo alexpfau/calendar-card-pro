@@ -318,6 +318,89 @@ describe('a day opened out of a month', () => {
   );
 });
 
+describe('a day opening out of a month', () => {
+  /** A Month card opening March 16 with a picture taken, held before it plays. */
+  async function opening() {
+    const card = await month();
+    await frame();
+    await card.settle();
+    const motion = card.element._dayMotion;
+    const ha = card.root.querySelector<HTMLElement>('ha-card')!;
+    const layer = document.createElement('div');
+    const outer = new DOMRect(0, 0, 900, 800);
+    vi.spyOn(motion, '_capture').mockReturnValue({
+      picture: {
+        card: ha,
+        outer,
+        origin: { left: 0, top: 0, right: 900, bottom: 800 },
+        budget: {},
+        layer,
+        root: layer.attachShadow({ mode: 'open' }),
+      },
+      ink: {},
+    });
+    // Held where it would play, so the presses land while the ticket owns the picture.
+    vi.spyOn(motion, '_afterPaint').mockImplementation(() => {});
+    card.element._day.openDay(new Date(2026, 2, 16), true);
+    await card.settle();
+    const owner = card.element._swipe.motionOwner;
+    expect(owner.current?.state).toBe('preparing');
+    const grid = card.root.querySelector<HTMLElement>('[data-gap-locked]')!;
+    expect(grid.dataset.gapLocked).toBe(String(owner.current!.id));
+    vi.spyOn(grid, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 120, 900, 600));
+    const finger = (type: string, clientX: number, pointerId: number) =>
+      grid.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+          isPrimary: true,
+          pointerId,
+          pointerType: 'touch',
+          clientX,
+          clientY: 400,
+          button: 0,
+          buttons: type === 'pointerup' ? 0 : 1,
+        }),
+      );
+    const tap = (pointerId: number) => {
+      finger('pointerdown', 400, pointerId);
+      finger('pointerup', 400, pointerId);
+      return grid.dispatchEvent(
+        new MouseEvent('click', {
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+          clientX: 400,
+          clientY: 400,
+          detail: 1,
+        }),
+      );
+    };
+    return { card, owner, finger, tap };
+  }
+
+  it('swallows a press that stays still on what moves, and lets presses through once it ends', async () => {
+    const { card, owner, tap } = await opening();
+    expect(tap(1)).toBe(false);
+    expect(card.day()).toBe('2026-03-16');
+    owner.cancel(owner.current!, 'superseded');
+    await vi.advanceTimersByTimeAsync(TIMING.DERIVED_CLICK_WINDOW + 1);
+    expect(tap(2)).toBe(true);
+  });
+
+  it('still turns the day for a swipe over what moves', async () => {
+    const { card, finger } = await opening();
+    finger('pointerdown', 400, 3);
+    for (let step = 1; step <= 5; step += 1) finger('pointermove', 400 - 30 * step, 3);
+    finger('pointerup', 250, 3);
+    await card.settle();
+    await over();
+    await card.settle();
+    expect(card.day()).toBe('2026-03-17');
+  });
+});
+
 /**
  * What every gap does, whatever it opens: a day out of Several Days here, the one leg left that opens
  * out of a view of its own (a day out of Month has a motion of its own, `MonthDayMotion`).

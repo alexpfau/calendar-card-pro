@@ -88,6 +88,8 @@ function fixture() {
       daysIn: () => [],
       holdTile: vi.fn(),
       releaseTile: vi.fn(),
+      lockPresses: vi.fn(),
+      releasePresses: vi.fn(),
     },
     owner,
     holds,

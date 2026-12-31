@@ -3201,6 +3201,10 @@ class CalendarCardPro extends LitElement {
       daysIn: (box, top, bottom) => this._month.monthDaysIn(box, top, bottom),
       holdTile: (key) => this._holdTile(key),
       releaseTile: (key) => this._releaseTile(key),
+      lockPresses: (ticket) => {
+        if (this.shadowRoot) this._dayMotionLock.lock(this.shadowRoot, ticket);
+      },
+      releasePresses: (ticket) => this._dayMotionLock.release(ticket),
     },
     this._swipe.motionOwner,
     this._dayMotionHolds,
