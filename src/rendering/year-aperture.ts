@@ -433,7 +433,10 @@ export function changesInk(records: ReadonlyArray<MutationRecord>, endpoint: Ink
       // Lit writes a style again through CSSOM, which reads differently with the same declarations.
       if (name === 'style' && copied) {
         if (performance.now() >= until) return true;
-        if (sameStyle(oldValue ?? '', now ?? '', read)) continue;
+        const same = sameStyle(oldValue ?? '', now ?? '', read);
+        // Checked after the read too, so one that runs past the budget lands natively, the last too.
+        if (performance.now() >= until) return true;
+        if (same) continue;
       }
       if (name === 'style' && !copied && uncarried(oldValue) === uncarried(now)) continue;
       if (copied) return true;

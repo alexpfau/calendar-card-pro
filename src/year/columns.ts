@@ -706,7 +706,8 @@ function renderEvents(
     sizes: { row, pitch, scale },
   } = fit;
   const colored = (event: CalendarEventData) => ({ '--year-color': looks.of(event).color });
-  const top = (day: number) => ({ top: px((day - 1) * row) });
+  // Logical beside the logical inline insets, as a Planner's are (`bottom` in `renderItems`).
+  const top = (day: number) => ({ 'inset-block-start': px((day - 1) * row) });
   const across = ({ from, to }: { from: number; to: number }) => ({
     ...top(from),
     height: px((to - from + 1) * row),

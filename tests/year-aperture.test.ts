@@ -2,10 +2,12 @@ import { html, render } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { setLikeCssom } from './helpers/logical-groups';
 import { ApertureCopy, sameContent } from '../src/rendering/aperture-copy';
 import { newGapLayer } from '../src/rendering/gap-motion';
 import { MotionOwner } from '../src/rendering/motion-ticket';
 import { VEILED, YearAperture, changesInk, isExactYearMonth } from '../src/rendering/year-aperture';
+import { barStyle } from '../src/year/planner';
 
 const first = new Date(2026, 3, 1);
 
@@ -219,16 +221,11 @@ describe('Year aperture preparation', () => {
   });
 
   // Lit's styleMap writes a bar's style as one string on its first render and through CSSOM after
-  // that, so a bar updated before the tap reads its same declarations in another order and spacing
-  // than the Year Back draws afresh. The bars hold what a Planner bar declares (`planner.ts`).
+  // that, so a bar updated before the tap reads its same declarations with other spacing than the
+  // Year Back draws afresh, and in another order wherever it mixes physical and logical insets,
+  // which CSSOM moves to the end (`setLikeCssom`). The bars declare what a Planner's do.
   const planned = (width: number, color = '#1e88e5') =>
-    styleMap({
-      '--year-color': color,
-      bottom: '1.5px',
-      'inset-inline-start': '12px',
-      width: `${width}px`,
-      'padding-inline': '4px',
-    });
+    styleMap(barStyle(color, '1.5px', 12, width, 4));
   const drawBar = (width: number, color?: string) => {
     const month = area.querySelector('.year-month')!;
     const slot =
@@ -237,24 +234,57 @@ describe('Year aperture preparation', () => {
     render(html`<span class="year-bar" style=${planned(width, color)}></span>`, slot);
   };
 
+  it('moves a declaration as Chromium and WebKit do, where happy-dom alone would not', () => {
+    const declarations: Array<[string, string]> = [
+      ['--c', '#1e88e5'],
+      ['bottom', '1.5px'],
+      ['inset-inline-start', '281px'],
+      ['width', '58px'],
+      ['padding-inline', '4px'],
+    ];
+    const twice = (each: Array<[string, string]>) => {
+      const { style } = document.createElement('span');
+      for (const [name, value] of [...each, ...each]) style.setProperty(name, value);
+      return style.cssText;
+    };
+    const restore = setLikeCssom();
+    try {
+      // Measured in Chromium and WebKit: both read the same two styles exactly so.
+      expect(twice(declarations)).toBe(
+        '--c: #1e88e5; width: 58px; padding-inline: 4px; bottom: 1.5px; inset-inline-start: 281px;',
+      );
+      declarations[1] = ['inset-block-end', '1.5px'];
+      expect(twice(declarations)).toBe(
+        '--c: #1e88e5; inset-block-end: 1.5px; inset-inline-start: 281px; width: 58px; padding-inline: 4px;',
+      );
+    } finally {
+      restore();
+    }
+  });
+
   it('reverses onto a fresh Year whose bars read their unchanged styles differently', async () => {
-    year();
-    drawBar(40);
-    const { aperture, open, month, visit } = await setup();
-    drawBar(58);
-    const updated = area.querySelector('.year-bar')!.getAttribute('style');
-    open();
-    month();
-    play();
-    const layer = card.querySelector('.gap-copies');
-    now = 110;
-    aperture.request({ into: false, date: first, visit, deadline: 230 }, true);
-    year();
-    drawBar(58);
-    expect(area.querySelector('.year-bar')!.getAttribute('style')).not.toBe(updated);
-    aperture.drawn({ into: false, date: first, visit, ready: true });
-    expect(aperture.runs).toBe(true);
-    expect(card.querySelector('.gap-copies')).toBe(layer);
+    const restore = setLikeCssom();
+    try {
+      year();
+      drawBar(40);
+      const { aperture, open, month, visit } = await setup();
+      drawBar(58);
+      const updated = area.querySelector('.year-bar')!.getAttribute('style');
+      open();
+      month();
+      play();
+      const layer = card.querySelector('.gap-copies');
+      now = 110;
+      aperture.request({ into: false, date: first, visit, deadline: 230 }, true);
+      year();
+      drawBar(58);
+      expect(area.querySelector('.year-bar')!.getAttribute('style')).not.toBe(updated);
+      aperture.drawn({ into: false, date: first, visit, ready: true });
+      expect(aperture.runs).toBe(true);
+      expect(card.querySelector('.gap-copies')).toBe(layer);
+    } finally {
+      restore();
+    }
   });
 
   it('still falls back to a fresh Year whose bars changed what they declare', async () => {
@@ -1616,6 +1646,34 @@ describe('what a change to the hidden endpoint does to its capture', () => {
     } finally {
       now.mockRestore();
       for (const bar of bars) bar.remove();
+    }
+  });
+
+  it('lands natively when the last style read runs past the budget', () => {
+    const bar = document.createElement('span');
+    bar.setAttribute('style', '--year-color: rgb(30, 136, 229); width: 58px;');
+    shown.append(bar);
+    const batch = [attribute(bar, 'style', '--year-color:rgb(30, 136, 229);width:58px')];
+    expect(changesInk(batch, inked())).toBe(false);
+    const endpoint = inked();
+    // Time passes only while the style is read, as it is parsed into the batch's shared cache.
+    let clock = 0;
+    const now = vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    const set = Map.prototype.set;
+    const parse = vi.spyOn(Map.prototype, 'set').mockImplementation(function (
+      this: Map<unknown, unknown>,
+      key,
+      value,
+    ) {
+      if (typeof key === 'string') clock += 10;
+      return set.call(this, key, value);
+    });
+    try {
+      expect(changesInk(batch, endpoint)).toBe(true);
+    } finally {
+      parse.mockRestore();
+      now.mockRestore();
+      bar.remove();
     }
   });
 
