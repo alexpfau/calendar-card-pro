@@ -1028,9 +1028,30 @@ state on the card and nowhere else.
   leaves with the first group. Month rises through the opening in the form the card actually fits,
   which may be Day List. Only visible pieces are copied; for a long Day List, cached offsets find
   the visible days and a binary search finds the first visible row within each day. The copies are
-  inert and live only for the shot. Back during the shot reverses those same effects; Back after
+  inert and live only for the shot. What sticks in a copied piece is pinned where it stands natively:
+  a piece's own children, such as a month's name, and a Planner trip's name (`.year-label`) further
+  down, which sticks to the scroller's edge (`STICKY_WITHIN`, `pinSticky`). Back during the shot reverses those same effects; Back after
   it captures the current Month and the restored Year again. If the exact label is offscreen, a
   surface is not ready, or capture exceeds its budget, the card lands natively without a zoom.
+  The budget (`CAPTURE_BUDGET`, 24 ms, or the route's deadline if that comes first) is checked
+  between the pieces of a copy, so a capture can run a few ms past it before it gives up. A card
+  whose capture took the whole 24 ms remembers it at once (`_late`); a capture the route's deadline
+  cut short sooner counts as a missed deadline, as does a shot that fell back on the deadline, and
+  is remembered on a second tap in a row at the same width and density (`_missed`), since a card's
+  first tap can wait on work no later tap does; a shot that plays forgets a single miss. From then
+  on its taps go straight to Month and back, with nothing copied, until its width, its
+  configuration (`forgetOutcome` from `setConfig`) or the Planner's density (`Host.density`: the
+  form drawn, whether its days scroll sideways, its rows and each month's height) changes. It tries
+  once more on the fifth tap it would skip, or the first after 30 s (`RETRY_TAPS`, `RETRY_AFTER`):
+  a retry that plays forgets the card was late, and one that does not leaves it skipped, counting
+  again from that tap. A retry is made only where it could land: each miss records what its copy
+  cost in its direction (`_cost`), and each skipped tap how long before its deadline the native
+  view it opened was on screen (`_spare`). A due retry with no more time to spare than the last
+  miss that way cost stays skipped, so a card whose native draw alone takes most of the deadline
+  pays for no copy that could never play. Both times count only at the width and density they were
+  measured at, so a sample taken before a resize vetoes nothing after it. The cost expires after two
+  minutes or three vetoes, whichever comes first (`COST_FOR`, `COST_VETOES`), so one unusually
+  expensive copy cannot hold back retries for good: the next retry copies and measures afresh.
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on

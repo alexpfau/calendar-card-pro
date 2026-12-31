@@ -94,3 +94,82 @@ describe('the aperture copy keeps the clip of a native ancestor', () => {
     expect(capture('', ['.two', '.one']).order).toEqual(['piece one', 'piece two']);
   });
 });
+
+/**
+ * Captures a piece holding a trip's sticky name inside its run, natively 30px past where it would
+ * rest, and 5px more where the run sticks too. Returns the copies of the run and of the name.
+ */
+function captureTrip(runSticks: boolean) {
+  const card = document.createElement('ha-card');
+  const sheet = document.createElement('style');
+  sheet.textContent = `.year-label { position: sticky } ${runSticks ? '.year-run { position: sticky }' : ''}`;
+  card.innerHTML = `<div class="content-container"><div class="holder"><div class="year-bar">
+    <div class="year-run"><span class="year-label">Trip</span></div></div></div></div>`;
+  document.head.append(sheet);
+  document.body.append(card);
+  const resting = (element: Element) =>
+    (element as HTMLElement).style.getPropertyValue('position') === 'static';
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    if (this.matches('.year-run'))
+      return new DOMRect(resting(this) || !runSticks ? 10 : 40, 10, 100, 20);
+    if (this.matches('.year-label')) {
+      const run = this.parentElement!;
+      const left =
+        10 + (runSticks && !resting(run) ? 30 : 0) + (resting(this) ? 0 : runSticks ? 5 : 30);
+      return new DOMRect(left, 12, 40, 16);
+    }
+    if (this.matches('.year-bar, .holder')) return new DOMRect(10, 10, 100, 20);
+    return new DOMRect(0, 0, 400, 300);
+  });
+  const area = card.querySelector<HTMLElement>('.content-container')!;
+  const element = card.querySelector<HTMLElement>('.year-bar')!;
+  const box = element.getBoundingClientRect();
+  const taken = capturePaint(
+    card,
+    area.getBoundingClientRect(),
+    [{ element, box, clip: box }],
+    new ApertureCopy(Infinity),
+  );
+  return {
+    run: taken?.ink.querySelector<HTMLElement>('.year-run'),
+    label: taken?.ink.querySelector<HTMLElement>('.year-label'),
+    native: card.querySelector<HTMLElement>('.year-label')!,
+  };
+}
+
+describe('the aperture copy holds what sticks where it stands natively', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+    document.head.replaceChildren();
+  });
+
+  it("pins a trip's name below a piece's own children, and lets the native one go", () => {
+    const { label, native } = captureTrip(false);
+    expect(label?.style.position).toBe('relative');
+    expect(label?.style.left).toBe('30px');
+    expect(label?.style.top).toBe('0px');
+    expect(native.hasAttribute('style')).toBe(false);
+  });
+
+  it('offsets a name sticking inside a run that sticks by what it moved past the run', () => {
+    const { run, label } = captureTrip(true);
+    expect(run?.style.left).toBe('30px');
+    expect(label?.style.left).toBe('5px');
+  });
+});
+
+describe('what a copy found sticking', () => {
+  afterEach(() => document.body.replaceChildren());
+
+  it("is the last copy's alone, and handed over once", () => {
+    document.body.innerHTML = `<div class="a"><span class="year-label">Trip</span></div><div class="b"></div>`;
+    const budget = new ApertureCopy(Infinity);
+    budget.copy(document.querySelector<HTMLElement>('.a')!);
+    expect(budget.stuck()).toHaveLength(1);
+    expect(budget.stuck()).toHaveLength(0);
+    budget.copy(document.querySelector<HTMLElement>('.a')!);
+    budget.copy(document.querySelector<HTMLElement>('.b')!);
+    expect(budget.stuck()).toHaveLength(0);
+  });
+});

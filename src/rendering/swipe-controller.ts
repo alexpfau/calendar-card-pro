@@ -201,6 +201,8 @@ export interface SwipeHost {
   gridCame(): -1 | 0 | 1;
   /** The name of a month in the year drawn. */
   yearNameOf(first: Date): HTMLElement | undefined;
+  /** How densely the year is drawn (`YearController.yearDensity`). */
+  yearDensity(): string;
   monthDaysIn(box: HTMLElement, top: number, bottom: number): Iterable<HTMLElement>;
   /** Has the rows over Grid's hours stay at its top now, if they do (`ScrollController.pinNow`). */
   pinHead(): void;
@@ -272,7 +274,6 @@ export class SwipeController {
   private readonly _gap = new GapMotion(
     {
       renderRoot: () => this._host.renderRoot(),
-      yearNameOf: (first) => this._host.yearNameOf(first),
       pinHead: () => this._host.pinHead(),
       weekShown: () => this._host.weekShown(),
     },
@@ -289,6 +290,7 @@ export class SwipeController {
       days: (box, top, bottom) => this._host.monthDaysIn(box, top, bottom),
       layer: newGapLayer,
       stable: gapGround,
+      density: () => this._host.yearDensity(),
     },
     this.motionOwner,
   );
@@ -331,7 +333,7 @@ export class SwipeController {
     } else this._aperture.left();
   }
 
-  /** What the next draw waits for, a frame at most: a month on its way apart. */
+  /** What the next draw waits for, a frame at most: the gap's copies on their way to the browser. */
   get gapHeld(): Promise<void> | null {
     return this._gap.handedOver;
   }
@@ -442,10 +444,14 @@ export class SwipeController {
     else this.motionOwner.cancel(ticket, 'superseded');
   }
 
-  /** Lets go of the year kept for the way back out of a month. */
+  /** Lets go of the year route a month out of Year was opened by (`YearAperture.left`). */
   forgetGap(): void {
-    this._gap.forget();
     this._aperture.left();
+  }
+
+  /** Forgets a Year copy that came too late, for a card given a new configuration. */
+  forgetYearOutcome(): void {
+    this._aperture.forgetOutcome();
   }
 
   /** Whether the next draw is the one a change between several days and one waits for. */
@@ -1013,8 +1019,7 @@ export class SwipeController {
   }
 
   /**
-   * Plays the step into what was opened in the card, a day or a month out of Year, or back out of it,
-   * over the days just drawn, the lists beside them with it where they came or went (`_arriving`).
+   * Plays the step into a day opened in the card, or back out of it, over the days just drawn, the lists beside them with it where they came or went (`_arriving`).
    *
    * @param into - Whether it was opened
    * @param at - Where in the days, or null for the middle

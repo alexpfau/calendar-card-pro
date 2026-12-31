@@ -1,9 +1,21 @@
 import type { MonthPaintPiece, PaintBox } from './month-paint';
 import { computedPx } from '../utils/content-box';
 
+/** How many elements a capture may walk, for every motion but Year ↔ Month. */
 const MAX_ELEMENTS = 1200;
+/**
+ * Year ↔ Month's own cap: a wide Planner on a card with a few profiles shows ten rows of about 150
+ * elements each. That capture has a work budget and the route deadline of its own, which bound its
+ * time; Month ↔ Day copies synchronously within its press and keeps the shared cap.
+ */
+export const YEAR_MAX_ELEMENTS = 2400;
 const MAX_TEXT = 64 * 1024;
 const OMIT = '.label-name, .visually-hidden, .month-list-probe, [data-probe]';
+/**
+ * What sticks further down a copied piece than its own children, and so is pinned too: the name of a
+ * Planner trip, which sticks inside its bar to the edge of the scroller the bar's row runs in.
+ */
+const STICKY_WITHIN = '.year-label';
 /** The attributes of a copied element that change what it paints, besides its text. */
 const CONTENT_ATTRIBUTES = ['class', 'style', 'hidden', 'src', 'icon', 'href', 'd'];
 
@@ -13,8 +25,13 @@ export class ApertureCopy {
   private _text = 0;
   /** What every copied node says and how each copied element is marked, in copy order. */
   private readonly _content: string[] = [];
+  /** Each element matching `STICKY_WITHIN` that the last `copy` copied, with its copy. */
+  private _stuck: Array<[HTMLElement, HTMLElement]> = [];
 
-  constructor(private readonly _deadline: number) {}
+  constructor(
+    private readonly _deadline: number,
+    private readonly _maxElements = MAX_ELEMENTS,
+  ) {}
 
   /** Where the next copy's content starts, for `content`. */
   get mark(): number {
@@ -29,9 +46,21 @@ export class ApertureCopy {
     return this._content.slice(from).join('\u0000');
   }
 
+  /**
+   * The elements the last `copy` copied that may stick inside its piece, with their copies, once:
+   * a later `copy`, or a later call, starts empty, so a piece never pins another's.
+   */
+  stuck(): Array<[HTMLElement, HTMLElement]> {
+    const taken = this._stuck;
+    this._stuck = [];
+    return taken;
+  }
+
   get allowed(): boolean {
     return (
-      this._elements <= MAX_ELEMENTS && this._text <= MAX_TEXT && performance.now() < this._deadline
+      this._elements <= this._maxElements &&
+      this._text <= MAX_TEXT &&
+      performance.now() < this._deadline
     );
   }
 
@@ -43,6 +72,7 @@ export class ApertureCopy {
 
   /** Copies visible content, stopping before allocating the first branch outside the budget. */
   copy(element: HTMLElement): HTMLElement | undefined {
+    this._stuck = [];
     const node = this._node(element);
     return node instanceof HTMLElement && this.allowed ? node : undefined;
   }
@@ -76,6 +106,12 @@ export class ApertureCopy {
     if (original.localName.includes('-')) return null;
     const copy = original.cloneNode(false) as Element;
     unbindCopy(copy);
+    if (
+      original instanceof HTMLElement &&
+      copy instanceof HTMLElement &&
+      original.matches(STICKY_WITHIN)
+    )
+      this._stuck.push([original, copy]);
     for (let child = original.firstChild; child && this.allowed; child = child.nextSibling) {
       const node = this._node(child);
       if (node) copy.append(node);
@@ -305,34 +341,62 @@ function bareClip(copy: HTMLElement): void {
 }
 
 /**
- * Holds a piece's sticky children where they stand natively. In the copy a sticky child would stick
- * to whichever copied box scrolls, or to none, so each is made relative and offset by how far it
- * stands from where it would be at rest, which is zero for one that isn't stuck. Only the piece's
- * own children are asked, which is where a month's name sticks, so the walk stays as long as the
- * piece is wide.
+ * Holds sticky elements where they stand natively. In the copy one would stick to whichever copied
+ * box scrolls, or to none, so each is made relative and offset by how far it stands from where it
+ * would be at rest, which is zero for one that isn't stuck. Every position is read before any is
+ * let go, and all are let go at once, so the card is laid out twice however many there are; one that
+ * sticks inside another is offset by what it moved past the other.
  */
-function pinSticky(copy: HTMLElement, element: HTMLElement): void {
-  for (let index = 0; index < element.children.length; index += 1) {
-    const child = element.children[index];
-    const held = copy.children[index];
-    if (!(child instanceof HTMLElement) || !(held instanceof HTMLElement)) continue;
-    if (getComputedStyle(child).position !== 'sticky') continue;
-    const stuck = child.getBoundingClientRect();
-    // Written back exactly, so a watcher reading the batch sees the attribute it began with.
-    const style = child.getAttribute('style');
-    child.style.setProperty('position', 'static', 'important');
-    const rest = child.getBoundingClientRect();
-    if (style === null) child.removeAttribute('style');
-    else child.setAttribute('style', style);
-    const left = stuck.left - rest.left;
-    const top = stuck.top - rest.top;
+function pinSticky(pairs: ReadonlyArray<readonly [HTMLElement, HTMLElement]>): void {
+  const sticky = pairs.filter(([element]) => getComputedStyle(element).position === 'sticky');
+  if (!sticky.length) return;
+  const stuck = sticky.map(([element]) => element.getBoundingClientRect());
+  // Written back exactly, so a watcher reading the batch sees the attribute it began with.
+  const styles = sticky.map(([element]) => element.getAttribute('style'));
+  for (const [element] of sticky) element.style.setProperty('position', 'static', 'important');
+  const rest = sticky.map(([element]) => element.getBoundingClientRect());
+  sticky.forEach(([element], index) => {
+    const style = styles[index];
+    if (style === null) element.removeAttribute('style');
+    else element.setAttribute('style', style);
+  });
+  const moved = sticky.map((_, index) => ({
+    left: stuck[index].left - rest[index].left,
+    top: stuck[index].top - rest[index].top,
+  }));
+  sticky.forEach(([element, held], index) => {
+    // One sticking inside another moved with it, which its copy's offset already carries.
+    let within = -1;
+    sticky.forEach(([other], at) => {
+      if (other === element || !other.contains(element)) return;
+      if (within < 0 || sticky[within][0].contains(other)) within = at;
+    });
+    const by = within < 0 ? { left: 0, top: 0 } : moved[within];
     Object.assign(held.style, {
       position: 'relative',
       inset: 'auto',
-      left: `${left}px`,
-      top: `${top}px`,
+      left: `${moved[index].left - by.left}px`,
+      top: `${moved[index].top - by.top}px`,
     });
+  });
+}
+
+/**
+ * A piece's own children, each with its copy: where a month's name sticks. Further down, only what
+ * `STICKY_WITHIN` names is asked, which the copy records as it goes, so the walk stays as long as the
+ * piece is wide and a sticky element's place is read only for a few known ones.
+ */
+function stickyChildren(
+  copy: HTMLElement,
+  element: HTMLElement,
+): Array<[HTMLElement, HTMLElement]> {
+  const pairs: Array<[HTMLElement, HTMLElement]> = [];
+  for (let index = 0; index < element.children.length; index += 1) {
+    const child = element.children[index];
+    const held = copy.children[index];
+    if (child instanceof HTMLElement && held instanceof HTMLElement) pairs.push([child, held]);
   }
+  return pairs;
 }
 
 /**
@@ -431,6 +495,7 @@ export function capturePaint(
     into.insertBefore(copy, next ?? null);
   };
   const borders = new Map<HTMLElement, Borders>();
+  const sticky: Array<[HTMLElement, HTMLElement]> = [];
   const context = (element: HTMLElement): { copy: HTMLElement; origin: PaintBox } | undefined => {
     const known = shells.get(element);
     if (known) return known;
@@ -460,7 +525,10 @@ export function capturePaint(
     const parent = context(above);
     const copy = budget.copy(element);
     if (!parent || !copy) return undefined;
-    pinSticky(copy, element);
+    const within = budget
+      .stuck()
+      .filter(([found]) => found !== element && found.parentElement !== element);
+    sticky.push(...stickyChildren(copy, element), ...within);
     pinFocus(copy, element);
     let positioned = copy;
     if (table) {
@@ -487,6 +555,7 @@ export function capturePaint(
     sources.push({ element, box });
   }
   if (!budget.allowed) return undefined;
+  pinSticky(sticky);
   // Each ancestor's clip, which a change re-lays on its shell (the edge fade moves its mask as a
   // view settles), and what each captured element paints with, which a change ends the shot for.
   const carried = [...shells]

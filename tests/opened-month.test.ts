@@ -638,4 +638,45 @@ describe('a month opened out of Year and its motion', () => {
     expect(started()).toEqual([]);
     expect(shows(card)).toEqual(['Month', 'June 2026', '2026']);
   });
+
+  it('goes straight on after a shot came too late, until the card is given its configuration again', async () => {
+    const { card, aperture } = await yearCard();
+    const copies = vi.mocked((aperture as unknown as { _year: () => unknown })._year);
+    const tapJune = async () => {
+      tap(name(card, 'June 2026'));
+      await vi.advanceTimersByTimeAsync(20);
+      await card.settle();
+    };
+    const home = async () => {
+      history.go(-1);
+      await vi.advanceTimersByTimeAsync(400);
+      await card.settle();
+    };
+    // A tap whose frames stall past the deadline, as a busy page leaves it.
+    const stalled = async () => {
+      frame = () => 0;
+      await tapJune();
+      await vi.advanceTimersByTimeAsync(150);
+      frame = (callback) => window.setTimeout(() => callback(performance.now()), 16);
+      await card.settle();
+      await home();
+    };
+    await stalled();
+    expect([copies.mock.calls.length, card.marked()]).toEqual([1, 'Year']);
+    // One missed deadline is not yet remembered; a second in a row is.
+    await stalled();
+    expect([copies.mock.calls.length, card.marked()]).toEqual([2, 'Year']);
+    await tapJune();
+    expect([copies.mock.calls.length, aperture.runs, shows(card)]).toEqual([
+      2,
+      false,
+      ['Month', 'June 2026', '2026'],
+    ]);
+    await home();
+    card.element.setConfig({ ...card.config });
+    await vi.advanceTimersByTimeAsync(400);
+    await card.settle();
+    await tapJune();
+    expect([copies.mock.calls.length, aperture.runs]).toEqual([3, true]);
+  });
 });

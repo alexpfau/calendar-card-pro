@@ -1,4 +1,4 @@
-import { ApertureCopy, capturePaint, placePaint } from './aperture-copy';
+import { ApertureCopy, YEAR_MAX_ELEMENTS, capturePaint, placePaint } from './aperture-copy';
 import {
   type MonthPaintPiece,
   type PaintBox,
@@ -20,6 +20,34 @@ const EASE = 'cubic-bezier(.40, 0, .18, 1)';
 const MONTHS = '.year-month, .columns-month, .year-dates-month';
 /** The Day List's fold of earlier months, drawn in the track above its months. */
 const FOLD = '.year-earlier';
+/**
+ * How long a copy may take on the tap's own path, in milliseconds. One that takes longer is given up
+ * at once, so the tap goes on to the view it opens as though there were none. The clock is read
+ * between pieces of the copy, never inside one, so a capture can run a few milliseconds past it.
+ */
+const CAPTURE_BUDGET = 24;
+/**
+ * A card remembered as late tries a copy again on the fifth tap it would have skipped, or the first
+ * one this long after it was remembered, so a miss that was the moment's and not the card's ends.
+ */
+const RETRY_TAPS = 5;
+const RETRY_AFTER = 30_000;
+/**
+ * What a missed shot's copy cost stops weighing against retries once it is this old, or once it has
+ * held back this many, so one dear capture cannot hold a card's retries back for good. Three vetoes
+ * are fifteen skipped taps, or a minute and a half of retries every 30 seconds; the age bounds a card
+ * tapped so seldom that each tap is a retry, where three vetoes could otherwise take an hour. A retry
+ * the sample would have held back then copies, and what it costs is measured afresh.
+ */
+const COST_FOR = 120_000;
+const COST_VETOES = 3;
+/**
+ * The opacity `_hide` veils a drawn area with. Zero would read better, but in WebKit veiling a
+ * dense Year Planner at exactly 0 cost the tap 35 to 40 ms more style recalculation than any value
+ * above it, measured with a forced style flush after the request. A thousandth still takes hits, so
+ * Back stays pressable, and adds under one level to any channel of what is drawn over it.
+ */
+export const VEILED = '0.001';
 
 export interface YearRoute {
   readonly into: boolean;
@@ -95,7 +123,37 @@ interface Shot {
   reverse: boolean;
   /** The card's motion owner's ticket for this shot, carried across a reversal. */
   ticket?: MotionTicket;
+  /** What the card was when the tap came, which a copy that came too late is remembered by. */
+  readonly drawn: Outcome;
+  /** Milliseconds this shot's copies have taken on the tap's own path so far. */
+  cost: number;
 }
+
+/** A card's width and how densely its Year is drawn, which a remembered fallback holds for. */
+interface Outcome {
+  readonly width: number;
+  readonly density: string;
+}
+
+const routeMatches = (draw: NativeYearRoute, route: YearRoute): boolean =>
+  draw.visit === route.visit && draw.into === route.into && sameMonth(draw.date, route.date);
+
+const sameOutcome = (a: Outcome, b: Outcome): boolean =>
+  Math.abs(a.width - b.width) < 1 && a.density === b.density;
+
+/** A time a retry is weighed by, and the card it was measured on, which it counts for alone. */
+interface Sample {
+  readonly value: number;
+  readonly at: Outcome;
+}
+
+/** What a missed shot's copy cost, with when it was measured and how many retries it has held back. */
+interface Cost extends Sample {
+  readonly when: number;
+  vetoes: number;
+}
+
+type Way = 'into' | 'back';
 
 interface Host {
   root(): ShadowRoot | undefined;
@@ -103,6 +161,8 @@ interface Host {
   days(box: HTMLElement, top: number, bottom: number): Iterable<HTMLElement>;
   layer(source: ShadowRoot): { layer: HTMLElement; root: ShadowRoot };
   stable(card: HTMLElement): string;
+  /** How densely Year is drawn: what decides how much a copy of it takes. */
+  density(): string;
 }
 
 /** The owner counts visits by number; a route's visit is the object the card keeps for it. */
@@ -185,6 +245,12 @@ function monthKey(element: Element): number | string | undefined {
   return (element as Element & { calendarCardYearMonth?: number | string }).calendarCardYearMonth;
 }
 
+/** The midnight a Planner row's first day stands for. */
+function cellOf(row: Element): number | undefined {
+  const day = row.querySelector(':scope > .year-day');
+  return (day as (Element & { calendarCardMonthCell?: number }) | null)?.calendarCardMonthCell;
+}
+
 /** Checks the activation mark, not the Year focus helper's nearest-month fallback. */
 export function isExactYearMonth(month: Element, name: Element, date: Date): boolean {
   const year = Zone.year(date);
@@ -192,6 +258,31 @@ export function isExactYearMonth(month: Element, name: Element, date: Date): boo
   return month.matches('.year-dates-month')
     ? monthKey(month) === `${year}-${index + 1}`
     : monthKey(name) === Zone.at(year, index, 1).getTime();
+}
+
+/**
+ * A month's row from its name, with the head the name stands in where a Planner's days scroll
+ * sideways: there the name is in a row of its own, which takes the days through `aria-owns`.
+ */
+function monthOfName(name: HTMLElement): { own: HTMLElement; head?: HTMLElement } | undefined {
+  const own = name.closest<HTMLElement>(MONTHS);
+  if (own) return { own };
+  const head = name.closest<HTMLElement>('.year-head');
+  const id = head?.getAttribute('aria-owns');
+  const root = head?.getRootNode();
+  const row =
+    id && (root instanceof ShadowRoot || root instanceof Document) ? root.getElementById(id) : null;
+  return head && row instanceof HTMLElement && row.matches('.year-month')
+    ? { own: row, head }
+    : undefined;
+}
+
+/** The head a sideways Planner row's name stands in, among the heads beside the rows. */
+function headOfRow(row: Element, heads: Element | undefined): HTMLElement | undefined {
+  if (!heads || !row.id) return undefined;
+  for (const head of heads.children)
+    if (head instanceof HTMLElement && head.getAttribute('aria-owns') === row.id) return head;
+  return undefined;
 }
 
 const translate = (x: number, y: number): string => `translate(${x}px,${y}px)`;
@@ -207,6 +298,48 @@ function piece(element: HTMLElement, port: PaintBox): MonthPaintPiece[] {
   const box = element.getBoundingClientRect();
   const clip = intersectPaint(port, box);
   return clip ? [{ element, box, clip }] : [];
+}
+
+/**
+ * What of a row whose days scroll sideways its scroller shows: the days and what is laid on them,
+ * each where it is drawn, so the copy keeps the row's scroll offset and copies nothing the scroller
+ * clips. The row's line comes with the shell it is copied in, cut where the scroller cuts it, and the
+ * layer over the days draws nothing of its own.
+ */
+function* sideways(
+  row: HTMLElement,
+  scroller: HTMLElement,
+  port: PaintBox,
+): Iterable<MonthPaintPiece> {
+  const clip = intersectPaint(port, scroller.getBoundingClientRect());
+  if (!clip) return;
+  for (const child of row.children) {
+    if (!(child instanceof HTMLElement)) continue;
+    if (!child.matches('.year-items')) {
+      yield* piece(child, clip);
+      continue;
+    }
+    for (const item of child.children) if (item instanceof HTMLElement) yield* piece(item, clip);
+  }
+}
+
+/**
+ * What of a sideways Planner's dates the port shows: the corner, and each date the strip shows,
+ * where it is drawn. A copy of the strip whole would stand at its start, whatever the rows were
+ * scrolled to.
+ */
+function rulerInk(ruler: HTMLElement, port: PaintBox): MonthPaintPiece[] | undefined {
+  const strip = ruler.querySelector<HTMLElement>(':scope > .year-strip');
+  if (!strip) return undefined;
+  const found: MonthPaintPiece[] = [];
+  for (const child of ruler.children)
+    if (child instanceof HTMLElement && child !== strip) found.push(...piece(child, port));
+  const clip = intersectPaint(port, strip.getBoundingClientRect());
+  const days = strip.querySelector(':scope > .year-strip-days');
+  if (clip && days)
+    for (const date of days.children)
+      if (date instanceof HTMLElement) found.push(...piece(date, clip));
+  return found;
 }
 
 /**
@@ -232,6 +365,10 @@ function* yearInk(month: HTMLElement, port: PaintBox): Iterable<MonthPaintPiece>
         }
       }
     }
+    return;
+  }
+  if (month.matches('.year-month') && month.parentElement?.matches('.year-across')) {
+    yield* sideways(month, month.parentElement, port);
     return;
   }
   if (!month.matches('.year-dates-month')) {
@@ -332,6 +469,33 @@ export class YearAperture {
   private _presented?: NativeYearRoute;
   private _paint?: number;
   private _afterPaint?: ReturnType<typeof setTimeout>;
+  /**
+   * A card whose copy came too late is taken straight to the view it opens from then on, until
+   * its width, its configuration or how densely Year is drawn changes, or a retry plays.
+   */
+  private _late?: Outcome;
+  /**
+   * A shot that missed the route's deadline once. A copy that ran past its own budget is
+   * remembered at once, since copying costs the same next time; a missed deadline only on a
+   * second miss in a row, since the first tap on a card can wait on work no later tap does.
+   */
+  private _missed?: Outcome;
+  /** Taps skipped since the card was remembered as late, and when it was (`RETRY_TAPS`). */
+  private _skips = 0;
+  private _lateAt = 0;
+  /**
+   * What the copies of the last shot that missed took on the tap's path, by direction, which a
+   * retry that way would add before the view it opens draws. Each counts only for the width and
+   * density it was measured at.
+   */
+  private _cost: { [way in Way]?: Cost } = {};
+  /**
+   * How long before its route's deadline the view a skipped tap opened went on screen, by
+   * direction, the last time it was seen. A retry whose copy would not fit in that is not tried.
+   */
+  private _spare: { [way in Way]?: Sample } = {};
+  /** The skipped route whose view's first paint is being waited for, and the card it was tapped on. */
+  private _skipped?: { route: YearRoute; at: Outcome };
 
   constructor(
     private readonly _host: Host,
@@ -340,6 +504,35 @@ export class YearAperture {
 
   get runs(): boolean {
     return this._shot !== undefined;
+  }
+
+  /** Forgets a copy that came too late, for a card that was given another configuration. */
+  forgetOutcome(): void {
+    this._late = this._missed = this._skipped = undefined;
+    this._skips = 0;
+    this._spare = {};
+    this._cost = {};
+  }
+
+  /**
+   * Remembers that this shot's copy ran past its budget, that the native view it waited for came
+   * after the route's deadline for the second time in a row.
+   */
+  private _cameLate(shot: Shot, why: 'budget' | 'deadline'): void {
+    const missed = this._missed;
+    this._cost[shot.route.into ? 'into' : 'back'] = {
+      value: shot.cost,
+      at: shot.drawn,
+      when: performance.now(),
+      vetoes: 0,
+    };
+    if (why === 'budget' || (missed && sameOutcome(missed, shot.drawn))) {
+      this._late = shot.drawn;
+      this._lateAt = performance.now();
+      this._skips = 0;
+      this._spare = {};
+      this._missed = undefined;
+    } else this._missed = shot.drawn;
   }
 
   /** Admits a route before any navigation state or other gap owner is changed. */
@@ -400,9 +593,51 @@ export class YearAperture {
       typeof globalThis.Animation?.prototype.reverse !== 'function'
     )
       return;
+    // What the tap pays for a shot is read from here, the first layout it asks for.
+    const entered = performance.now();
+    const outer = card.getBoundingClientRect();
+    const drawn = { width: outer.width, density: this._host.density() };
+    const late = this._late;
+    if (late && sameOutcome(late, drawn)) {
+      const due = ++this._skips >= RETRY_TAPS || performance.now() - this._lateAt >= RETRY_AFTER;
+      const way: Way = route.into ? 'into' : 'back';
+      const here = (sample?: Sample) =>
+        sample && sameOutcome(sample.at, drawn) ? sample.value : undefined;
+      const spare = here(this._spare[way]);
+      const measured = this._cost[way];
+      const cost =
+        measured &&
+        sameOutcome(measured.at, drawn) &&
+        measured.vetoes < COST_VETOES &&
+        performance.now() - measured.when < COST_FOR
+          ? measured
+          : undefined;
+      // A retry: the skip stays armed through it and counts again from here, so only a shot that
+      // plays forgets it, and one that misses for any reason is skipped again at once. Where the
+      // view this tap opens was last seen to draw too close to the deadline for the copies of the
+      // last shot that missed that way to fit before it, no retry is made: it would miss the same
+      // way, and the tap pays for copies that never show. That is learned from the card's own
+      // skipped taps, so a card whose view has not been seen since it was remembered retries as
+      // before. Either time counts only at the width and density it was measured at, and the
+      // cost only until it is COST_FOR old or has held back COST_VETOES retries.
+      if (due) {
+        this._skips = 0;
+        this._lateAt = performance.now();
+      }
+      if (!due || (spare !== undefined && spare <= (cost?.value ?? 0))) {
+        if (due && cost) cost.vetoes++;
+        this._skipped = { route, at: drawn };
+        return;
+      }
+    } else {
+      // What a miss cost is kept until one is remembered, then for as long as that memory is.
+      if (late) this._cost = {};
+      this._late = this._skipped = undefined;
+      this._skips = 0;
+      this._spare = {};
+    }
     const ground = this._host.stable(card);
     if (!ground) return;
-    const outer = card.getBoundingClientRect();
     const { layer, root: layerRoot } = this._host.layer(root);
     const origin = {
       left: outer.left + card.clientLeft,
@@ -419,9 +654,22 @@ export class YearAperture {
       root: layerRoot,
       ring: document.createElement('div'),
       reverse: false,
+      drawn,
+      cost: 0,
     };
-    const source = route.into ? this._year(shot, area, ground) : this._month(shot, area);
-    if (!source || performance.now() >= route.deadline) return;
+    const start = performance.now();
+    const limit = Math.min(route.deadline, start + CAPTURE_BUDGET);
+    const source = route.into
+      ? this._year(shot, area, ground, limit)
+      : this._month(shot, area, limit);
+    // A copy cut short by the route's deadline before its own budget ran out is a missed deadline.
+    const now = performance.now();
+    shot.cost = now - entered;
+    if (now >= limit) {
+      this._cameLate(shot, now - start >= CAPTURE_BUDGET ? 'budget' : 'deadline');
+      return;
+    }
+    if (!source) return;
     const { ticket, decision } = this._admit(route, () => 'fresh', this._resources(shot));
     if (decision !== 'fresh' || this._owner.current !== ticket) return;
     shot.ticket = ticket;
@@ -444,6 +692,12 @@ export class YearAperture {
       root.removeEventListener('focusout', refocus);
     };
     this._ring(shot);
+    // The copy's styles are resolved here rather than in the frame that first shows it, which
+    // would resolve them anyway, so that what the copy adds to the tap is read whole: a retry
+    // weighs it against how early the view the tap opens was last seen to draw.
+    const first = source.parts[0]?.element;
+    if (first) void getComputedStyle(first).opacity;
+    shot.cost = performance.now() - entered;
   }
 
   /** Records commit separately from a chance to paint the same view without any overlay. */
@@ -476,16 +730,22 @@ export class YearAperture {
     this._paint = requestAnimationFrame(() => {
       this._paint = undefined;
       this._afterPaint = setTimeout(() => {
-        if (this._drawn === drawn && !this._shot && !document.hidden) this._presented = drawn;
+        if (this._drawn !== drawn || this._shot || document.hidden) return;
+        this._presented = drawn;
+        const skipped = this._skipped;
+        if (skipped && routeMatches(drawn, skipped.route)) {
+          this._skipped = undefined;
+          this._spare[skipped.route.into ? 'into' : 'back'] = {
+            value: skipped.route.deadline - performance.now(),
+            at: skipped.at,
+          };
+        }
       });
     });
   }
 
   private _matches(draw: NativeYearRoute, shot: Shot): boolean {
-    const { route } = shot;
-    return (
-      draw.visit === route.visit && draw.into === route.into && sameMonth(draw.date, route.date)
-    );
+    return routeMatches(draw, shot.route);
   }
 
   /** Once the committed endpoint has settled its native fit, prepares it for the same layer. */
@@ -493,12 +753,12 @@ export class YearAperture {
     if (shot.native) return;
     const { into } = shot.route;
     const area = this._host.root()?.querySelector<HTMLElement>('.content-container');
-    if (
-      !area ||
-      document.hidden ||
-      performance.now() >= shot.route.deadline ||
-      !sameBox(shot.outer, shot.card.getBoundingClientRect())
-    ) {
+    if (!area || document.hidden || !sameBox(shot.outer, shot.card.getBoundingClientRect())) {
+      this.end();
+      return;
+    }
+    if (performance.now() >= shot.route.deadline) {
+      this._cameLate(shot, 'deadline');
       this.end();
       return;
     }
@@ -507,9 +767,15 @@ export class YearAperture {
       this.end();
       return;
     }
-    const endpoint = into ? this._month(shot, area) : this._year(shot, area, ground);
+    // Drawn on the way to the native view's first paint, so held to the same budget as the tap's copy.
+    const start = performance.now();
+    const limit = Math.min(shot.route.deadline, start + CAPTURE_BUDGET);
+    const endpoint = into ? this._month(shot, area, limit) : this._year(shot, area, ground, limit);
     // Capturing and comparing read layout and styles, which can run past the deadline themselves.
-    if (performance.now() >= shot.route.deadline) {
+    const now = performance.now();
+    shot.cost += now - start;
+    if (now >= limit) {
+      this._cameLate(shot, now - start >= CAPTURE_BUDGET ? 'budget' : 'deadline');
       this.end();
       return;
     }
@@ -523,6 +789,7 @@ export class YearAperture {
     }
     // Relaying reads and writes styles too, so the clock is read again before anything is shown.
     if (performance.now() >= shot.route.deadline) {
+      this._cameLate(shot, 'deadline');
       this.end();
       return;
     }
@@ -574,20 +841,30 @@ export class YearAperture {
       !document.hidden &&
       sameBox(shot.outer, shot.card.getBoundingClientRect()) &&
       shot.native === endpoint &&
-      unchanged(endpoint) &&
-      performance.now() < shot.route.deadline;
+      unchanged(endpoint);
+    // A frame that comes after the deadline is one the copy waited for too long, which counts
+    // toward remembering the card as late (`_cameLate`); anything else that ends it here does not.
+    const onTime = () => {
+      if (performance.now() < shot.route.deadline) return true;
+      this._cameLate(shot, 'deadline');
+      return false;
+    };
     this._frame = requestAnimationFrame(() => {
       this._frame = undefined;
-      if (!current()) {
+      if (!current() || !onTime()) {
         this.end();
         return;
       }
       this._frame = requestAnimationFrame(() => {
         this._frame = undefined;
-        if (!current()) {
+        if (!current() || !onTime()) {
           this.end();
           return;
         }
+        // A shot that plays came in time, so a missed deadline before it was not the card's, and
+        // a retry that plays shows the card no longer late.
+        this._missed = this._late = undefined;
+        this._skips = 0;
         this._play(shot);
       });
     });
@@ -638,7 +915,10 @@ export class YearAperture {
       transfer: (_old, next) => {
         shot.ticket = next;
       },
-      land: teardown,
+      land: (_ticket, reason) => {
+        if (reason === 'deadline' && this._shot === shot) this._cameLate(shot, 'deadline');
+        teardown();
+      },
       requestLanding: (ticket) => {
         queueMicrotask(() => this._owner.landingDrawn(ticket));
       },
@@ -670,6 +950,7 @@ export class YearAperture {
     clearTimeout(this._timer);
     this._timer = setTimeout(
       () => {
+        // Landing on the deadline is what counts the shot as late (`_resources`).
         if (this._shot === shot) this.end('deadline');
       },
       Math.max(0, shot.route.deadline - performance.now()),
@@ -688,7 +969,7 @@ export class YearAperture {
     const area = focused?.closest<HTMLElement>('.content-container');
     const drawn =
       focused instanceof HTMLElement &&
-      area?.style.opacity === '0' &&
+      area?.style.opacity === VEILED &&
       focused.matches(':focus-visible')
         ? [focused, ...focused.querySelectorAll<HTMLElement>('*')].find((node) => {
             const { outlineStyle, outlineWidth } = getComputedStyle(node);
@@ -718,15 +999,15 @@ export class YearAperture {
   private _hide(endpoint: Endpoint): void {
     const { area } = endpoint;
     const before = area.style.opacity;
-    area.style.opacity = '0';
+    area.style.opacity = VEILED;
     this._veil.push(() => {
-      if (area.style.opacity === '0') area.style.opacity = before;
+      if (area.style.opacity === VEILED) area.style.opacity = before;
     });
   }
 
-  private _month(shot: Shot, area: HTMLElement): Endpoint | undefined {
+  private _month(shot: Shot, area: HTMLElement, limit: number): Endpoint | undefined {
     const port = area.getBoundingClientRect();
-    const budget = new ApertureCopy(shot.route.deadline);
+    const budget = new ApertureCopy(limit, YEAR_MAX_ELEMENTS);
     const pieces = monthPaintPieces(area, port, this._host.days);
     let edge = Infinity;
     function* measured() {
@@ -758,16 +1039,33 @@ export class YearAperture {
     };
   }
 
-  private _year(shot: Shot, area: HTMLElement, ground: string): Endpoint | undefined {
+  private _year(
+    shot: Shot,
+    area: HTMLElement,
+    ground: string,
+    limit: number,
+  ): Endpoint | undefined {
     const name =
       shot.route.into && shot.route.name?.isConnected
         ? shot.route.name
         : this._host.name(shot.route.date);
-    const own = name?.closest<HTMLElement>(MONTHS);
+    const resolved = name ? monthOfName(name) : undefined;
+    const own = resolved?.own;
     if (!name || !own || !area.contains(own) || !isExactYearMonth(own, name, shot.route.date))
       return undefined;
+    const head = resolved?.head;
+    // The name's month is checked above; the row a head takes is checked by its own days, so a row
+    // the head points to that holds another month's days is never copied as this one.
+    if (head && !sameMonth(new Date(cellOf(own) ?? NaN), shot.route.date)) return undefined;
+    const heads = head?.parentElement ?? undefined;
     const track = own.parentElement!;
-    const ruler = track.querySelector<HTMLElement>(':scope > .year-dates');
+    const ruler =
+      track.querySelector<HTMLElement>(':scope > .year-dates') ??
+      (head
+        ? track
+            .closest('.year-beside')
+            ?.parentElement?.querySelector<HTMLElement>(':scope > .year-dates')
+        : null);
     const areaBox = area.getBoundingClientRect();
     const within = track.getBoundingClientRect();
     const horizontal = own.matches('.columns-month');
@@ -778,10 +1076,22 @@ export class YearAperture {
       bottom: within.bottom,
     });
     if (!port) return undefined;
-    const anchor = intersectPaint(port, own.getBoundingClientRect());
+    const ownBox = own.getBoundingClientRect();
+    const headBox = head?.getBoundingClientRect();
+    const anchor = intersectPaint(
+      port,
+      headBox
+        ? {
+            left: Math.min(ownBox.left, headBox.left),
+            right: Math.max(ownBox.right, headBox.right),
+            top: Math.min(ownBox.top, headBox.top),
+            bottom: Math.max(ownBox.bottom, headBox.bottom),
+          }
+        : ownBox,
+    );
     if (!anchor) return undefined;
     const rtl = horizontal && getComputedStyle(track).direction === 'rtl';
-    const budget = new ApertureCopy(shot.route.deadline);
+    const budget = new ApertureCopy(limit, YEAR_MAX_ELEMENTS);
     const months = (before: boolean) => {
       const next = (node: Element) =>
         before ? node.previousElementSibling : node.nextElementSibling;
@@ -798,7 +1108,10 @@ export class YearAperture {
             ? box.bottom <= port.top
             : box.top >= port.bottom;
         if (past) break;
-        if (intersectPaint(port, box)) found.push({ element: node, box });
+        if (!intersectPaint(port, box)) continue;
+        found.push({ element: node, box });
+        const nodeHead = headOfRow(node, heads);
+        if (nodeHead) found.push({ element: nodeHead, box: nodeHead.getBoundingClientRect() });
       }
       return found;
     };
@@ -806,6 +1119,7 @@ export class YearAperture {
     const lower = months(false);
     if (!upper || !lower) return undefined;
     upper.reverse().push({ element: own, box: anchor });
+    if (head) upper.push({ element: head, box: anchor });
     const body = pane(shot.origin, port);
     const group = (months: typeof upper, first: boolean) => {
       const copy = document.createElement('div');
@@ -837,17 +1151,29 @@ export class YearAperture {
     const below = lower.length ? group(lower, false) : undefined;
     if (!above || (lower.length && !below)) return undefined;
     const parts: MotionPart[] = [];
-    let rulerContent = '';
+    let rulerCopy: ReturnType<typeof capturePaint>;
     if (ruler) {
-      const copy = capturePaint(shot.card, shot.origin, piece(ruler, areaBox), budget);
-      if (!copy) return undefined;
-      rulerContent = copy.content;
+      const dates = rulerInk(ruler, areaBox);
+      rulerCopy = capturePaint(shot.card, shot.origin, dates ?? piece(ruler, areaBox), budget);
+      if (!rulerCopy) return undefined;
+      let element = rulerCopy.ink;
+      // Copied in pieces, the dates have none of the ruler's ground under them; it is laid back.
+      const under = dates && intersectPaint(areaBox, ruler.getBoundingClientRect());
+      if (under) {
+        element = document.createElement('div');
+        element.style.cssText = 'position:absolute;inset:0;pointer-events:none';
+        const plate = document.createElement('div');
+        plate.style.background = ground;
+        placePaint(plate, under, shot.origin);
+        element.append(plate, rulerCopy.ink);
+      }
       parts.push({
-        element: copy.ink,
+        element,
         frames: [{ opacity: 1 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }],
       });
     }
     if (!budget.allowed) return undefined;
+    const held = [above.held, ...(below ? [below.held] : []), ...(rulerCopy ? [rulerCopy] : [])];
     return {
       area,
       port,
@@ -859,20 +1185,20 @@ export class YearAperture {
         upperX: rtl ? port.right - above.visible.left : port.left - above.visible.right,
       }),
       upper: { copy: above.copy, ink: above.held.ink },
-      sources: [...above.held.sources, ...(below?.held.sources ?? [])],
-      form: [above.held.form, below?.held.form ?? ''].join('|'),
-      scrolls: [...above.held.scrolls, ...(below?.held.scrolls ?? [])],
-      scrollMoved: (element) =>
-        above.held.scrollMoved(element) || below?.held.scrollMoved(element) === true,
-      repainted: () => above.held.repainted() || below?.held.repainted() === true,
-      paint: `${above.held.paint}/${below?.held.paint ?? ''}`,
-      content: [above.held.content, below?.held.content ?? '', rulerContent].join('\u0002'),
-      painted: () => above.held.painted() || below?.held.painted() === true,
-      shells: [above.held.shells, ...(below ? [below.held.shells] : [])],
+      // The ruler is held as the months are, so a reversal whose dates moved or scrolled falls back.
+      sources: held.flatMap((each) => each.sources),
+      form: [above.held.form, below?.held.form ?? '', rulerCopy?.form ?? ''].join('|'),
+      scrolls: held.flatMap((each) => each.scrolls),
+      scrollMoved: (element) => held.some((each) => each.scrollMoved(element)),
+      repainted: () => held.some((each) => each.repainted()),
+      paint: `${above.held.paint}/${below?.held.paint ?? ''}/${rulerCopy?.paint ?? ''}`,
+      content: [above.held.content, below?.held.content ?? '', rulerCopy?.content ?? ''].join(
+        '\u0002',
+      ),
+      painted: () => held.some((each) => each.painted()),
+      shells: held.map((each) => each.shells),
       relay: (from) =>
-        from.length === (below ? 2 : 1) &&
-        above.held.relay(from[0]) &&
-        (!below || below.held.relay(from[1])),
+        from.length === held.length && held.every((each, index) => each.relay(from[index])),
       lower: below && {
         copy: below.copy,
         horizontal,
