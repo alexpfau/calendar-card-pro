@@ -192,6 +192,27 @@ describe('one motion owner', () => {
     },
   );
 
+  it.each([
+    ['at the start', 0, 1, false],
+    ['before its clock resolves', null, 1, false],
+    ['at the end of a reversed run', 300, -1, false],
+    ['mid-flight', 150, 1, true],
+  ] as const)('turns a kept cohort %s without rewinding it', (_, time, rate, reverses) => {
+    const moving = effect();
+    const animation = {
+      ...moving.animation,
+      currentTime: time as number | null,
+      playbackRate: rate as number,
+      effect: { getComputedTiming: () => ({ endTime: 300 }) },
+    };
+    const old = owner.admit('year-month', 1, year, month, fresh, {}).ticket;
+    owner.play(old, () => [{ animation: animation as unknown as Animation }]);
+    owner.admit('year-month', 1, month, year, reverse, {});
+    expect(animation.reverse).toHaveBeenCalledTimes(reverses ? 1 : 0);
+    expect(animation.playbackRate).toBe(reverses ? rate : -rate);
+    expect(animation.currentTime).toBe(time);
+  });
+
   it('freezes before canceling and restores the original ledger after the new effects finish', async () => {
     const node = document.createElement('div');
     node.style.transform = 'translateY(5px)';
