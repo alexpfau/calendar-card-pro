@@ -44,11 +44,8 @@ describe('Year aperture preparation', () => {
     card = document.createElement('ha-card');
     area = document.createElement('div');
     area.className = 'content-container';
-    area.innerHTML = `<div class="year-track"><div class="year-month">
-      <button type="button">April</button></div><div class="year-month later">May</div></div>`;
-    name = area.querySelector('button')!;
-    name.calendarCardYearMonth = first.getTime();
     card.append(area);
+    year();
     root.append(card);
     document.body.append(host);
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
@@ -58,6 +55,8 @@ describe('Year aperture preparation', () => {
       if (this.matches('.later')) return new DOMRect(0, 200, 900, 100);
       if (this.matches('.year-month')) return new DOMRect(0, 100, 900, 100);
       if (this.matches('button')) return new DOMRect(0, 100, 80, 22);
+      if (this.matches('.month-weekdays') && this.closest('.narrow'))
+        return new DOMRect(0, 50, 900, 580);
       return new DOMRect(0, 50, 900, 600);
     });
   });
@@ -71,7 +70,16 @@ describe('Year aperture preparation', () => {
     vi.useRealTimers();
   });
 
+  function year() {
+    area.innerHTML = `<div class="year-track"><div class="year-month">
+      <button type="button">April</button></div><div class="year-month later">May</div></div>`;
+    name = area.querySelector('button')!;
+    name.calendarCardYearMonth = first.getTime();
+  }
+
   async function setup() {
+    // Each shot starts from Year, so a test opening Month more than once draws Year again first.
+    if (!area.querySelector('.year-track')) year();
     const visit = {};
     const aperture = new YearAperture({
       root: () => root,
@@ -199,22 +207,51 @@ describe('Year aperture preparation', () => {
   });
 
   it('ends a shot when the hidden endpoint changes its look at the same size', async () => {
+    root.adoptedStyleSheets[0].replaceSync(
+      '.month-beside .month-weekdays { color: red } .narrow .month-weekdays { font-size: 20px }',
+    );
     for (const change of [
       (weekdays: HTMLElement) => weekdays.classList.add('month-today'),
       (weekdays: HTMLElement) => (weekdays.style.color = 'red'),
       (weekdays: HTMLElement) => weekdays.parentElement!.classList.add('month-beside'),
       (weekdays: HTMLElement) => (weekdays.parentElement!.hidden = true),
+      // happy-dom keeps the style it computed below the card through a class on the card, so the
+      // narrow form is read here by the box it gives what was captured, as a browser reads it too.
       () => card.classList.add('narrow'),
     ]) {
       const { aperture, open, month } = await setup();
       open();
       month();
       frames.shift()!(now);
+      expect(aperture.runs).toBe(true);
       change(area.querySelector<HTMLElement>('.month-weekdays')!);
       await vi.advanceTimersByTimeAsync(0);
-      expect(aperture.runs).toBe(false);
+      expect(aperture.runs, String(change)).toBe(false);
       expect(area.style.opacity).toBe('');
       aperture.end();
+      card.className = '';
+      frames.length = 0;
+    }
+  });
+
+  it('keeps a shot through a class above the capture that changes none of its paint', async () => {
+    root.adoptedStyleSheets[0].replaceSync('.narrow .month-weekdays { font-size: 20px }');
+    for (const change of [
+      () => card.classList.add('swipe-paging'),
+      () => area.classList.add('loading'),
+      (weekdays: HTMLElement) => weekdays.parentElement!.classList.add('settled'),
+    ]) {
+      const { aperture, open, month } = await setup();
+      open();
+      month();
+      frames.shift()!(now);
+      expect(aperture.runs).toBe(true);
+      change(area.querySelector<HTMLElement>('.month-weekdays')!);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(aperture.runs).toBe(true);
+      aperture.end();
+      card.className = '';
+      area.className = 'content-container';
       frames.length = 0;
     }
   });
@@ -234,23 +271,69 @@ describe('Year aperture preparation', () => {
     expect(aperture.runs).toBe(true);
   });
 
-  it('ends a shot when a clip its copy carries changes', async () => {
-    for (const change of [
-      () => area.style.setProperty('mask-image', 'linear-gradient(#000 0 0)'),
-      () => area.style.setProperty('-webkit-mask-image', 'linear-gradient(#000 0 0)'),
-      () => area.style.setProperty('clip-path', 'inset(4px)'),
-    ]) {
+  // The edge fade writes its mask and clip-path on the area as the view settles, so a clip the copy
+  // carries changing is laid on the copy again rather than ending the shot; only one the copy can't
+  // follow, borders that move what the area holds, ends it.
+  it('lays a clip its copy carries on the copy again when it changes', async () => {
+    for (const [change, carried] of [
+      [
+        () => area.style.setProperty('mask-image', 'linear-gradient(#000 0 0)'),
+        (shell: HTMLElement) => shell.style.getPropertyValue('mask-image'),
+      ],
+      // A class that lays a prefixed mask on the area. happy-dom drops a prefixed mask from any
+      // stylesheet or style, so the one an engine computes for the class is stood in for here, and
+      // read back off the copy through the same stand-in.
+      [
+        () => {
+          const computed = getComputedStyle;
+          vi.spyOn(globalThis, 'getComputedStyle').mockImplementation((element, pseudo) => {
+            const style = computed(element, pseudo);
+            if (element !== area) return style;
+            return new Proxy(style, {
+              get: (target, key) =>
+                key === 'getPropertyValue'
+                  ? (name: string) =>
+                      name === '-webkit-mask-image'
+                        ? 'linear-gradient(#000 0 0)'
+                        : target.getPropertyValue(name)
+                  : Reflect.get(target, key, target),
+            });
+          });
+          area.classList.add('faded');
+        },
+        () => (area.classList.contains('faded') ? 'linear-gradient(#000 0 0)' : ''),
+      ],
+      [
+        () => area.style.setProperty('clip-path', 'inset(4px)'),
+        (shell: HTMLElement) => shell.style.clipPath,
+      ],
+    ] as const) {
       const { aperture, open, month } = await setup();
       open();
       month();
       frames.shift()!(now);
+      expect(aperture.runs).toBe(true);
+      const layer = card.querySelector<HTMLElement>('.gap-copies')!;
+      const shell = layer.shadowRoot!.querySelector<HTMLElement>('.content-container[data-bare]')!;
+      expect(carried(shell)).not.toMatch(/gradient|inset/);
       change();
       await vi.advanceTimersByTimeAsync(0);
-      expect(aperture.runs).toBe(false);
+      expect(aperture.runs, String(change)).toBe(true);
+      expect(carried(shell), String(change)).toMatch(/gradient|inset/);
       aperture.end();
+      vi.mocked(getComputedStyle).mockRestore?.();
       area.removeAttribute('style');
+      area.className = 'content-container';
       frames.length = 0;
     }
+    const { aperture, open, month } = await setup();
+    open();
+    month();
+    frames.shift()!(now);
+    area.style.borderTop = '3px solid red';
+    await vi.advanceTimersByTimeAsync(0);
+    expect(aperture.runs).toBe(false);
+    area.removeAttribute('style');
   });
 
   it('does not start playback if the ready endpoint misses its frame deadline', async () => {
@@ -346,14 +429,20 @@ describe('what a change to the hidden endpoint does to its capture', () => {
     expect(changesInk([record(shown, [], [], 'characterData')], inked())).toBe(true);
   });
 
-  it('holds a new class or style on what was captured or holds it, and nothing else', () => {
+  it('holds a new class or style on what was captured, and one above it only once it repaints or moves the capture', () => {
     shown.className = 'today';
     expect(changesInk([attribute(shown, 'class', '')], inked())).toBe(true);
     expect(changesInk([attribute(shown.firstElementChild!, 'style', null)], inked())).toBe(false);
     shown.firstElementChild!.setAttribute('style', 'color: red');
     expect(changesInk([attribute(shown.firstElementChild!, 'style', null)], inked())).toBe(true);
     track.className = 'beside';
+    expect(changesInk([attribute(track, 'class', '')], inked())).toBe(false);
+    expect(changesInk([attribute(track, 'class', '')], { ...inked(), repainted: () => true })).toBe(
+      true,
+    );
+    boxes.set(shown, new DOMRect(0, 120, 400, 100));
     expect(changesInk([attribute(track, 'class', '')], inked())).toBe(true);
+    boxes.set(shown, new DOMRect(0, 100, 400, 100));
     shown.setAttribute('aria-label', 'May');
     expect(changesInk([attribute(shown, 'aria-label', null)], inked())).toBe(false);
     track.style.opacity = '0';

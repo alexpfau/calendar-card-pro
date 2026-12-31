@@ -165,6 +165,80 @@ export function carryClip(copy: HTMLElement, element: Element): { left: number; 
   return { left: width('Left'), top: width('Top') };
 }
 
+const kebab = (name: string) => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+
+/**
+ * What `carryClip` reads off an ancestor, so a change to any of it changes the copy's clip, and
+ * whether the ancestor is drawn at all.
+ */
+const CLIP_PRINT = [
+  'display',
+  'overflow-x',
+  'overflow-y',
+  'contain',
+  ...CORNERS.map((corner) => `border-${kebab(corner)}-radius`),
+  ...SIDES.flatMap((side) =>
+    ['width', 'style', 'color'].map((part) => `border-${side.toLowerCase()}-${part}`),
+  ),
+  'clip-path',
+  ...MASK.flatMap((name) => [`mask-${name}`, `-webkit-mask-${name}`]),
+];
+
+/** What a captured element paints with that its ancestors' classes can change under it. */
+const PAINT_PRINT = [
+  'color',
+  'background-color',
+  'opacity',
+  'visibility',
+  'font-size',
+  'font-weight',
+  'transform',
+];
+
+// The inline value and `hidden` too: an engine may compute a prefixed alias, -webkit-mask among
+// them, as nothing, and one without a default stylesheet draws a hidden element all the same.
+const printOf = (element: Element, names: ReadonlyArray<string>): string => {
+  const style = getComputedStyle(element);
+  const own = element as Partial<HTMLElement>;
+  return `${own.hidden};${names
+    .map((name) => `${style.getPropertyValue(name)},${own.style?.getPropertyValue(name) ?? ''}`)
+    .join(';')}`;
+};
+
+/** What a shell starts from before `carryClip` lays its ancestor's clip on it. */
+const BARE_SHELL = {
+  display: 'block',
+  minHeight: '0',
+  maxHeight: 'none',
+  minWidth: '0',
+  maxWidth: 'none',
+  background: 'none',
+  padding: '0',
+  border: '0',
+  boxShadow: 'none',
+  overflow: 'visible',
+  transform: 'none',
+  mask: 'none',
+  clipPath: 'none',
+  contain: 'none',
+  opacity: '1',
+} as const;
+
+/** The clip a shell carries, cleared so `carryClip` can lay its ancestor's again. */
+function bareClip(copy: HTMLElement): void {
+  for (const name of MASK) {
+    copy.style.removeProperty(`mask-${name}`);
+    copy.style.removeProperty(`-webkit-mask-${name}`);
+  }
+  for (const corner of CORNERS) copy.style[`border${corner}Radius`] = '';
+  Object.assign(copy.style, {
+    border: BARE_SHELL.border,
+    overflow: BARE_SHELL.overflow,
+    mask: BARE_SHELL.mask,
+    clipPath: BARE_SHELL.clipPath,
+  });
+}
+
 /**
  * Holds a piece's sticky children where they stand natively. In the copy a sticky child would stick
  * to whichever copied box scrolls, or to none, so each is made relative and offset by how far it
@@ -235,6 +309,12 @@ export function capturePaint(
       /** Where the card and each element between it and a captured one were scrolled to. */
       scrolls: ReadonlyArray<{ readonly top: number; readonly left: number }>;
       scrollMoved: (element: HTMLElement) => boolean;
+      /**
+       * Whether what was captured paints differently from its capture, or an ancestor's clip changed in
+       * a way its shell can't take: it stopped being drawn, or its borders moved what it holds. Any
+       * other clip change, a mask or a clip-path, is laid on the shell again and keeps the shot.
+       */
+      repainted: () => boolean;
     }
   | undefined {
   const ink = document.createElement('div');
@@ -270,6 +350,7 @@ export function capturePaint(
     });
     into.insertBefore(copy, next ?? null);
   };
+  const borders = new Map<HTMLElement, { left: number; top: number }>();
   const context = (element: HTMLElement): { copy: HTMLElement; origin: PaintBox } | undefined => {
     const known = shells.get(element);
     if (known) return known;
@@ -280,24 +361,9 @@ export function capturePaint(
     if (!parent || !copy) return undefined;
     const box = element.getBoundingClientRect();
     copy.dataset.bare = '';
-    Object.assign(copy.style, {
-      display: 'block',
-      minHeight: '0',
-      maxHeight: 'none',
-      minWidth: '0',
-      maxWidth: 'none',
-      background: 'none',
-      padding: '0',
-      border: '0',
-      boxShadow: 'none',
-      overflow: 'visible',
-      transform: 'none',
-      mask: 'none',
-      clipPath: 'none',
-      contain: 'none',
-      opacity: '1',
-    });
+    Object.assign(copy.style, BARE_SHELL);
     const border = carryClip(copy, element);
+    borders.set(element, border);
     placePaint(copy, box, parent.origin);
     insert(parent.copy, copy, element);
     const inner = { ...box, left: box.left + border.left, top: box.top + border.top };
@@ -340,21 +406,44 @@ export function capturePaint(
     copies.set(element, copy);
     sources.push({ element, box });
   }
+  if (!budget.allowed) return undefined;
+  // Each ancestor's clip, which a change re-lays on its shell (the edge fade moves its mask as a
+  // view settles), and what each captured element paints with, which a change ends the shot for.
+  const carried = [...shells]
+    .filter(([element]) => element !== card)
+    .map(([element, { copy }]) => ({
+      element,
+      copy,
+      drawn: printOf(element, ['display']),
+      clip: printOf(element, CLIP_PRINT),
+    }));
+  const captured = sources.map(({ element }) => element);
+  const painted = captured.map((element) => printOf(element, PAINT_PRINT)).join('|');
+  const recarried = () =>
+    carried.every((shell) => {
+      const clip = printOf(shell.element, CLIP_PRINT);
+      if (clip === shell.clip) return true;
+      if (printOf(shell.element, ['display']) !== shell.drawn) return false;
+      const before = borders.get(shell.element);
+      bareClip(shell.copy);
+      const border = carryClip(shell.copy, shell.element);
+      shell.clip = clip;
+      return border.left === before?.left && border.top === before.top;
+    });
   const formOf = (element: HTMLElement) =>
     `${element.localName}.${element.className}${element.hidden ? '[hidden]' : ''}${element.inert ? '[inert]' : ''}`;
-  return budget.allowed
-    ? {
-        ink,
-        copies,
-        sources,
-        form: [...shells.keys(), ...sources.map(({ element }) => element)].map(formOf).join(' '),
-        scrolls: [...shells.values()].map(({ top, left }) => ({ top, left })),
-        scrollMoved: (element) => {
-          const before = shells.get(element);
-          return (
-            !!before && (element.scrollTop !== before.top || element.scrollLeft !== before.left)
-          );
-        },
-      }
-    : undefined;
+  return {
+    ink,
+    copies,
+    sources,
+    form: [...shells.keys(), ...sources.map(({ element }) => element)].map(formOf).join(' '),
+    scrolls: [...shells.values()].map(({ top, left }) => ({ top, left })),
+    scrollMoved: (element) => {
+      const before = shells.get(element);
+      return !!before && (element.scrollTop !== before.top || element.scrollLeft !== before.left);
+    },
+    repainted: () =>
+      captured.map((element) => printOf(element, PAINT_PRINT)).join('|') !== painted ||
+      !recarried(),
+  };
 }

@@ -32,6 +32,8 @@ interface Endpoint {
   readonly form: string;
   /** The scroll offsets of the card and every element between it and a captured one. */
   readonly scrolls: ReadonlyArray<{ readonly top: number; readonly left: number }>;
+  /** Whether what was captured paints or is clipped differently from its capture. */
+  repainted(): boolean;
   readonly body?: HTMLElement;
   readonly parts: ReadonlyArray<MotionPart>;
   readonly edge: number;
@@ -46,7 +48,7 @@ interface Endpoint {
 }
 
 /** What `changesInk` holds a change against. */
-export type Inked = Pick<Endpoint, 'sources' | 'port'>;
+export type Inked = Pick<Endpoint, 'sources' | 'port'> & Partial<Pick<Endpoint, 'repainted'>>;
 
 interface MotionPart {
   readonly element: HTMLElement;
@@ -99,6 +101,13 @@ const sameLook = (held: Endpoint, drawn: Endpoint): boolean =>
   ) &&
   held.sources.length === drawn.sources.length &&
   held.sources.every(({ box }, index) => sameBox(box, drawn.sources[index].box));
+
+/** Whether an element paints anything inside the port: rendered, visible and within it. */
+function paintsIn(element: Element, port: PaintBox): boolean {
+  if (!intersectPaint(port, element.getBoundingClientRect())) return false;
+  const style = getComputedStyle(element);
+  return style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
+}
 
 /** Attributes that change no pixel of what was captured. */
 const INKLESS = /^(?:data-probe|aria-.*|role|tabindex|title)$/;
@@ -167,9 +176,13 @@ function* yearInk(month: HTMLElement, port: PaintBox): Iterable<MonthPaintPiece>
 
 /**
  * Whether a change to the hidden native endpoint changes what its capture shows: a change inside a
- * captured element, one taken away, text, new ink inside the port, a class or style on a captured
- * element or one holding it, or a captured element that moved. A windowed track filling in months
- * out of sight changes none of it, and neither does the aperture's own veil on the area.
+ * captured element, one taken away, text, new ink inside the port, or a captured element that moved.
+ * A class or style on an element holding a capture, the card included, or on one out of the port is
+ * judged by what it did: it changes the capture only where a captured element now stands elsewhere,
+ * paints differently, or is clipped in a way its copy can't follow (`repainted`). The card and the
+ * area take state classes as the view settles that change no captured pixel, and the area's edge
+ * fade moves its mask, which the copy takes on again. A windowed track filling in months out
+ * of sight changes none of it, and neither does the aperture's own veil on the area.
  */
 export function changesInk(records: ReadonlyArray<MutationRecord>, endpoint: Inked): boolean {
   const { sources, port } = endpoint;
@@ -177,6 +190,7 @@ export function changesInk(records: ReadonlyArray<MutationRecord>, endpoint: Ink
     sources.some(({ element }) => node === element || node.contains(element));
   const probe = (node: Node) => node instanceof Element && node.hasAttribute('data-probe');
   let moved = false;
+  let restyled = false;
   const written = new WeakMap<Element, Set<string>>();
   for (const record of records) {
     if (record.type === 'attributes') {
@@ -193,9 +207,14 @@ export function changesInk(records: ReadonlyArray<MutationRecord>, endpoint: Ink
       if (oldValue === now) continue;
       const copied = sources.some(({ element }) => element.contains(target));
       if (name === 'style' && !copied && uncarried(oldValue) === uncarried(now)) continue;
-      if (copied || holds(target)) return true;
-      if (intersectPaint(port, target.getBoundingClientRect())) return true;
-      moved = true;
+      if (copied) return true;
+      // Read once for the whole batch below, rather than once per record.
+      restyled = true;
+      if (holds(target)) continue;
+      // An element outside every capture shown inside the port is ink the copy lacks. One that was
+      // already showing there held no ink of its own, or it would have been captured.
+      if (name === 'hidden' && oldValue !== null && now === null && paintsIn(target, port))
+        return true;
       continue;
     }
     if (record.type !== 'childList') return true;
@@ -217,12 +236,14 @@ export function changesInk(records: ReadonlyArray<MutationRecord>, endpoint: Ink
       moved = true;
     }
   }
-  return (
-    moved &&
+  if (!moved && !restyled) return false;
+  if (
     sources.some(
       ({ element, box }) => !element.isConnected || !sameBox(box, element.getBoundingClientRect()),
     )
-  );
+  )
+    return true;
+  return restyled && endpoint.repainted?.() === true;
 }
 
 /** The Year/Full Month leg owns a single reversible cohort until the matching native draw can show. */
@@ -514,6 +535,7 @@ export class YearAperture {
       form: held.form,
       scrolls: held.scrolls,
       scrollMoved: held.scrollMoved,
+      repainted: held.repainted,
     };
   }
 
@@ -621,6 +643,7 @@ export class YearAperture {
       scrolls: [...above.held.scrolls, ...(below?.held.scrolls ?? [])],
       scrollMoved: (element) =>
         above.held.scrollMoved(element) || below?.held.scrollMoved(element) === true,
+      repainted: () => above.held.repainted() || below?.held.repainted() === true,
       lower: below && {
         copy: below.copy,
         horizontal,
