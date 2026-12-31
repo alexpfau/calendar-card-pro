@@ -172,6 +172,40 @@ describe('the Month and Day presentation boundary', () => {
     }
   });
 
+  it('holds the all-day band still while the hours it sits in rise', () => {
+    const grid = document.createElement('div');
+    const band = grid.appendChild(document.createElement('div'));
+    const parts = monthDayParts(
+      true,
+      { grid: [grid], dayBand: band },
+      { weekTravel: 40, belowTravel: 300, gridHeight: 300 },
+    );
+    const moves = (element: HTMLElement) =>
+      parts.filter((part) => part.element === element && part.frames.some((f) => f.transform));
+    const ends = (part: (typeof parts)[number]) => {
+      const y = part.frames
+        .map((frame) => frame.transform)
+        .filter((value): value is string => typeof value === 'string')
+        .map((value) => Number(/translateY\((-?[\d.]+)px\)/.exec(value)?.[1]));
+      return [y[0], y[y.length - 1]];
+    };
+    const [hours] = moves(grid);
+    const [still] = moves(band);
+    expect(still).toBeDefined();
+    // Same clock and the same interpolation, so the band's painted offset is zero at every p.
+    expect(still.delay).toBe(hours.delay);
+    expect(still.duration).toBe(hours.duration);
+    const [h0, h1] = ends(hours);
+    const [b0, b1] = ends(still);
+    for (const p of [0, 0.1, 0.35, 0.5, 0.85, 1]) {
+      expect(h0 + (h1 - h0) * p + (b0 + (b1 - b0) * p)).toBeCloseTo(0, 9);
+    }
+    expect(h0).toBeCloseTo(198, 9);
+    // It still only fades in place, late.
+    const fade = parts.find((part) => part.element === band && !part.frames.some((f) => f.transform));
+    expect(fade?.frames.map((frame) => frame.opacity)).toEqual([0, 0, 1, 1]);
+  });
+
   it('keeps a native admission until the destination commits, even when it is still loading', () => {
     const { owner, motion, surface, request, requestUpdate } = fixture();
     request(false);

@@ -141,8 +141,14 @@ export function monthDayParts(
         true,
       );
     }
+    const rise = 0.66 * gridHeight;
     for (const piece of pieces.grid) {
-      add(piece, together(0.66 * gridHeight, 0, inBy(0.35)), true, TIMING.MONTH_DAY_STAGGER);
+      add(piece, together(rise, 0, inBy(0.35)), true, TIMING.MONTH_DAY_STAGGER);
+      // The band is a subgrid item of the hours' container, so it stands still by taking the
+      // exact opposite of the rise, on the same clock, and only fades.
+      if (pieces.dayBand && piece !== pieces.dayBand && piece.contains(pieces.dayBand)) {
+        add(pieces.dayBand, move(-rise, 0), true, TIMING.MONTH_DAY_STAGGER);
+      }
     }
     const arrive = [
       { opacity: 0 },
