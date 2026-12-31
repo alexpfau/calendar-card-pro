@@ -353,6 +353,10 @@ function renderItems(draw: PlannerDraw, at: number, over: number) {
   const spare = months[at] - size.month - (rows - 1) * size.bars;
   const foot = Math.max(size.foot, Math.min(2, Math.max(0, spare)) + (size.bars - size.bar) / 2);
   const above = (row: number) => foot + (rows - 1 - row) * size.bars;
+  // Written as `inset-block-end` beside `inset-inline-start`, never `bottom`: CSSOM moves a declaration
+  // to the end of its style when that holds another of its group with a different mapping, so a
+  // physical one beside a logical one reads in another order once Lit updates it, and the Year
+  // aperture could not tell a bar updated so from the same bar drawn afresh (`sameStyle`).
   const bottom = (row: number) => px(above(row));
   const start = (x: number) => ({ 'inset-inline-start': px(x) });
   // A press on a mark reaches past it, up to what stands beside it and in the rows under it.
@@ -462,7 +466,7 @@ function renderTint(
           style=${styleMap({
             ...color,
             'inset-inline-start': px(name.x),
-            ...(name.row !== undefined && { bottom: bottom(name.row) }),
+            ...(name.row !== undefined && { 'inset-block-end': bottom(name.row) }),
           })}
           >${faces(look.faces, name.faces)}<span
             class="year-title"
@@ -485,6 +489,15 @@ const RUNS_ON = 3;
 const midnightOf = ({ plan }: PlannerDraw, at: number, day: number): number =>
   Zone.at(plan[at].month.year, plan[at].month.month, day).getTime();
 
+/** What a trip's bar declares inline, every inset logical (see `bottom` in `renderItems`). */
+export const barStyle = (color: string, bottom: string, x: number, width: number, pad: number) => ({
+  '--year-color': color,
+  'inset-block-end': bottom,
+  'inset-inline-start': px(x),
+  width: px(width),
+  'padding-inline': px(pad),
+});
+
 function renderBar(
   { looks, tappable, isSideways, sizes }: PlannerDraw,
   bar: PlacedBar,
@@ -502,7 +515,6 @@ function renderBar(
     arrows && 'arrows',
     over && 'over',
   ];
-  const color = { '--year-color': look.color, bottom };
   const says = html`${bar.faces > 0 ? faces(look.faces, bar.faces) : nothing}${
     inside
       ? html`<span
@@ -515,12 +527,7 @@ function renderBar(
   }`;
   return html`<span
     class=${classes.filter(Boolean).join(' ')}
-    style=${styleMap({
-      ...color,
-      'inset-inline-start': px(x),
-      width: px(width),
-      'padding-inline': px(pad),
-    })}
+    style=${styleMap(barStyle(look.color, bottom, x, width, pad))}
     .calendarCardEventTap=${tap}
     .calendarCardSource=${run.event._entityId}
     .calendarCardDaySlot=${COVERED}
@@ -548,7 +555,11 @@ function renderPill(
   const count = events.length;
   return html`<span
     class=${over ? 'year-pill over' : 'year-pill'}
-    style=${styleMap({ bottom, 'inset-inline-start': px(pill.x), width: px(pill.width) })}
+    style=${styleMap({
+      'inset-block-end': bottom,
+      'inset-inline-start': px(pill.x),
+      width: px(pill.width),
+    })}
     .calendarCardYearDays=${[pill.from, pill.to] satisfies DaysPressed}
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {

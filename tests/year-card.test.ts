@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { recordArrivals } from './helpers/arrivals';
+import { mixedGroups } from './helpers/logical-groups';
 import { memoryStorage } from './memory-storage';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
@@ -707,6 +708,51 @@ describe('the events of a year', () => {
     const plain = await mount();
     expect(plain.text('.year-icons .ccp-avatar')).toBe('A');
   });
+
+  // CSSOM moves a declaration to the end of its style where that holds another of its group with
+  // a different mapping, so a style mixing physical and logical insets reads in another order once
+  // Lit updates it. The Year and Month copies are compared by what their styles say in order, so
+  // Back from Month cut wherever a bar had been updated before the tap (`setLikeCssom`). Dates and
+  // Month draw no inset inline today, so there only what they may come to draw is held to it.
+  const CROWD = [
+    ...Array.from({ length: 6 }, (_, at) => day(`Crowd ${at}`, '2027-01-11', '2027-01-15')),
+    day('Away', '2027-02-01', '2027-03-20'),
+  ];
+  const tinted = [{ ...PROFILES[0], calendars: [{ entity: 'calendar.anna', day_tint: true }] }];
+  it.each([
+    ['a Planner', 1000, {}, ['year-bar', 'year-pill']],
+    ['a shaded Planner', 1000, { profiles: [...tinted, PROFILES[1]] }, ['year-wash-name']],
+    ['Month Columns', 1000, { year: { mode: 'month_columns' } }, ['columns-bar', 'columns-on']],
+    ['Dates', 390, { year: { mode: 'dates' } }, []],
+    ['Month', 1000, { view: 'month' }, []],
+    ['a narrow Month', 390, { view: 'month' }, []],
+  ])(
+    'mix no physical and logical insets in one style, in %s',
+    async (_name, width, config, own) => {
+      widthPx = width;
+      answers = (id) => (id === 'calendar.anna' ? [...YEAR, ...CROWD] : []);
+      const { card } = await mount(config);
+      const styles = [...card.shadowRoot.querySelectorAll('[style]')].map(
+        (each) => [each.classList[0], each.getAttribute('style')!] as const,
+      );
+      const names = (style: string) => style.split(';').map((part) => part.split(':')[0].trim());
+      // Each of what this form draws at a block offset of its own says it logically.
+      const logical = new Set(
+        styles.flatMap(([name, style]) =>
+          names(style).some((each) => /^inset-block-(?:start|end)$/.test(each)) ? [name] : [],
+        ),
+      );
+      const mixed = styles.flatMap(([name, style]) =>
+        mixedGroups(style)
+          .filter((group) => group === 'inset')
+          .map((group) => `${name}: ${group}`),
+      );
+      expect({ logical: own.filter((each) => logical.has(each)), mixed }).toEqual({
+        logical: own,
+        mixed: [],
+      });
+    },
+  );
 });
 
 /** Has the card take another width, as its observer says it. */
