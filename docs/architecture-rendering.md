@@ -1016,7 +1016,9 @@ state on the card and nowhere else.
   leaves with the first group. Month rises through the opening in the form the card actually fits,
   which may be Day List. Only visible pieces are copied; for a long Day List, cached offsets find
   the visible days and a binary search finds the first visible row within each day. The copies are
-  inert and live only for the shot. Back during the shot reverses those same effects; Back after
+  inert and live only for the shot. What sticks in a copied piece is pinned where it stands natively:
+  a piece's own children, such as a month's name, and a Planner trip's name (`.year-label`) further
+  down, which sticks to the scroller's edge (`STICKY_WITHIN`, `pinSticky`). Back during the shot reverses those same effects; Back after
   it captures the current Month and the restored Year again. If the exact label is offscreen, a
   surface is not ready, or capture exceeds its budget, the card lands natively without a zoom.
   The budget (`CAPTURE_BUDGET`, 24 ms, or the route's deadline if that comes first) is checked
