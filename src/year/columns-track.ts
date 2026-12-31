@@ -7,6 +7,7 @@
  */
 
 import { Still } from './still';
+import { LANDING } from '../rendering/landing';
 
 const YEAR = 12;
 
@@ -138,6 +139,9 @@ export class Track {
     readonly offset: number;
     readonly pitch: number;
   } | null = null;
+  /** When somebody's scroll was last read, and whether the months were put back where it had them since it began. */
+  private _readAt = -Infinity;
+  private _keptOnWay = false;
 
   /**
    * Takes what the months are drawn with.
@@ -407,7 +411,17 @@ export class Track {
         const [start] = this.ends;
         const pitch = this._laid.between(anchor.month, anchor.month + 1);
         const offset = anchor.pitch > 0 ? (anchor.offset * pitch) / anchor.pitch : anchor.offset;
-        this._along = this._laid.between(start, anchor.month) + offset;
+        const to = this._laid.between(start, anchor.month) + offset;
+        // Only where what is above it moved, and once while somebody's scroll carries on, as a write ends
+        // WebKit's momentum: from there on it goes from wherever that leaves it.
+        const onWay = performance.now() - this._readAt < LANDING.quiet;
+        if (Math.abs(to - this._along) < 1) this._anchor = { ...anchor, offset, pitch };
+        else if (onWay && this._keptOnWay) this._anchorHere();
+        else {
+          this._keptOnWay = onWay;
+          this._along = to;
+          this._anchor = { ...anchor, offset, pitch };
+        }
       } else {
         this._anchor = null;
         this._along = left;
@@ -486,7 +500,12 @@ export class Track {
     const { byYear, start } = this._laid;
     // What a browser moves while the months take another size says nothing of a reader.
     if (!element || this._placed !== this._laidOn(element)) return;
-    if (this._host.down) this._anchorHere();
+    if (this._host.down) {
+      const now = performance.now();
+      if (now - this._readAt >= LANDING.quiet) this._keptOnWay = false;
+      this._readAt = now;
+      this._anchorHere();
+    }
     const at = this._nearest(Math.abs(this._along));
     const near = byYear ? start + Math.round((at - start) / YEAR) * YEAR : at;
     const first = this._aligned(near);

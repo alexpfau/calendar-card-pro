@@ -88,6 +88,14 @@ export class StepScroll {
   /** What it was put at, until somebody scrolls it, and how far down that was as last laid out. */
   private _goal: Goal | null = null;
   private _aimed = 0;
+  /** Where the card last had the list stand, which a hand's scroll leaves (`_left`). */
+  private _stood = 0;
+  /**
+   * Whether a hand has the list, from its first scroll until it rests: what is in view is read at each of
+   * its scrolls, and the list is put back by it at most once, where what is drawn above moves.
+   */
+  private _byHand = false;
+  private _wrote = false;
   /** Hears that what is drawn is another size, and of what. */
   private _sizes: ResizeObserver | null = null;
   private _sized = new WeakSet<Element>();
@@ -183,7 +191,7 @@ export class StepScroll {
     if (area === this._area) return;
     this.leave();
     this._area = area;
-    this._put = area.scrollTop;
+    this._put = this._stood = area.scrollTop;
     const { signal } = this._listens;
     area.addEventListener('scroll', this._scrolled, { passive: true, signal });
     for (const type of HANDS) area.addEventListener(type, this._hand, { passive: true, signal });
@@ -254,7 +262,7 @@ export class StepScroll {
     this.letGo();
     this._stop();
     this._landing.leave();
-    this._rests = false;
+    this._rests = this._byHand = this._wrote = false;
     if (!this._area) return;
     this._listens.abort();
     this._listens = new AbortController();
@@ -280,7 +288,16 @@ export class StepScroll {
     const at = this._placeOf(this._goal, area, read);
     const hasMoved = Math.abs(at - this._aimed) >= 1;
     if (this._glides) this._aim = at;
-    else if (hasMoved || Number.isNaN(this._put)) this._set(area, at);
+    else if (this._byHand) {
+      // The browser carries it on from what moved above it, which only a write can take back: once, as
+      // that ends WebKit's momentum, and from there on the hand's way goes from wherever that is.
+      if (hasMoved && !this._wrote) {
+        this._wrote = true;
+        this._set(area, at);
+      } else if (hasMoved) this._note(area);
+      this._watchSizes(area);
+      return;
+    } else if (hasMoved || Number.isNaN(this._put)) this._set(area, at);
     // Something else in the card scrolled it.
     else if (Math.abs(area.scrollTop - this._put) > 1) {
       this.letGo();
@@ -300,16 +317,25 @@ export class StepScroll {
     const area = this._area;
     if (!area || this._glides || area.clientHeight <= 0) return;
     const at = area.scrollTop;
-    if (Math.abs(at - this._put) > 1) {
+    if (Math.abs(at - this._stood) > 1) {
       clearTimeout(this._settling);
       this._settling = undefined;
       this._left();
     }
+    this._byHand = this._wrote = false;
     const read = this._measure(area);
     this._goal = this._goalAt(read, at);
-    this._put = this._aimed = at;
+    this._put = this._aimed = this._stood = at;
     this._rests = isStart(area, read, at);
     this._watchSizes(area);
+  }
+
+  /** Reads where a hand has the list as it goes, by the day there and how far into it. */
+  private _note(area: HTMLElement): void {
+    if (area.clientHeight <= 0) return;
+    const at = area.scrollTop;
+    this._goal = this._goalAt(this._measure(area), at);
+    this._put = this._aimed = at;
   }
 
   private _watchSizes(area: HTMLElement): void {
@@ -398,8 +424,9 @@ export class StepScroll {
     this.watch(area);
     this.letGo();
     this._stop();
+    this._byHand = this._wrote = false;
     this._goal = atEnd ? { keys: [], within: { px: 0, part: 0 } } : this._goalAt(read, at);
-    this._put = this._aimed = at;
+    this._put = this._aimed = this._stood = at;
     this._rests = isStart(area, read, at);
     this._watchSizes(area);
     if (ms > 0) {
@@ -426,6 +453,7 @@ export class StepScroll {
   private _set(area: HTMLElement, at: number): void {
     area.scrollTop = at;
     this._put = area.clientHeight > 0 ? area.scrollTop : NaN;
+    if (!this._byHand) this._stood = this._put;
   }
 
   /**
@@ -437,13 +465,20 @@ export class StepScroll {
     if (ev.type === 'focusin' && !this._glides) return;
     if (ev.type === 'focusin') this._stop();
     else this._catch(ev);
-    this.letGo();
+    // The list is the hand's: what it reads from here on, nothing puts it anywhere.
+    this._byHand = true;
+    this._wrote = false;
+    if (this._area) this._watchSizes(this._area);
     if (ev.type !== 'touchmove' && ev.type !== 'focusin') this._landing.byHand();
   };
 
   private readonly _scrolled = (ev: Event): void => {
     if (ev.target !== this._area) return;
-    if (!this._glides) {
+    if (!this._glides && this._byHand) {
+      this._note(this._area!);
+      this._rests = false;
+      this._landing.scrolled();
+    } else if (!this._glides) {
       // Something else in the card may have put it back in its place, too.
       if (Math.abs(this._area!.scrollTop - this._put) > 1) this.keep();
       if (!this._goal) {
@@ -460,7 +495,7 @@ export class StepScroll {
       this._settling = undefined;
       if (this._glides) return;
       const area = this._area;
-      if (area && Math.abs(area.scrollTop - this._put) > 1) this._left();
+      if (area && Math.abs(area.scrollTop - this._stood) > 1) this._left();
     }, TIMING.READING_SETTLED);
   }
 }

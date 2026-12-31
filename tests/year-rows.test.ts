@@ -335,6 +335,48 @@ describe('a track whose months take other heights once their events are here', (
     expect(at).toEqual([1, 1, 1, 2]);
   });
 
+  it('stays where somebody scrolled it as the room is another height, and writes once a scroll', () => {
+    const track = trackAt();
+    const element = document.createElement('div');
+    let [top, tall] = [0, 500];
+    const writes: number[] = [];
+    Object.defineProperties(element, {
+      clientHeight: { get: () => tall },
+      scrollTop: {
+        get: () => top,
+        set: (px: number) => {
+          writes.push(px);
+          top = px;
+        },
+      },
+    });
+    track.place(element);
+    const year = top;
+    writes.length = 0;
+    // 37 px into the third month, as somebody scrolled it.
+    top = year + 237;
+    element.dispatchEvent(new Event('scroll'));
+    tall = 540;
+    track.place(element);
+    tall = 460;
+    track.place(element);
+    expect(writes).toEqual([]);
+    // Months of another height while the scroll carries on: put back once, the same part of the month.
+    track.lay({ ...layout(() => 120), between: (from, to) => (to - from) * 120, places: '120' });
+    track.place(element);
+    track.lay({ ...layout(() => 140), between: (from, to) => (to - from) * 140, places: '140' });
+    track.place(element);
+    const px = (each: number[]) => each.map((at) => Math.round(at * 100) / 100);
+    expect(px(writes)).toEqual(px([1.2 * (year + 200) + 0.37 * 120]));
+    // Once it rests, again: half into the third month as it was read last.
+    top = 1.4 * (year + 200) + 70;
+    element.dispatchEvent(new Event('scroll'));
+    vi.advanceTimersByTime(200);
+    track.lay({ ...layout(() => 160), between: (from, to) => (to - from) * 160, places: '160' });
+    track.place(element);
+    expect(px(writes.slice(1))).toEqual(px([1.6 * (year + 200) + 80]));
+  });
+
   it('keeps the month at the top in another room', () => {
     const track = trackAt();
     track.turn(-1);

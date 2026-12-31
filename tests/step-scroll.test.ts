@@ -68,3 +68,89 @@ it('keeps the row it knows as others go, before it or after', async () => {
   names = names.slice(1);
   expect(day.draw(each(8, 100))).toEqual([row - 1, part]);
 });
+
+/** Days of these heights in a room of 200px, scrolled by a hand, with every write the card makes counted. */
+function byHand(heights: number[]) {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  let drawn = heights;
+  const days = () => {
+    let y = 0;
+    return drawn.map((height, day) => ({ key: `day ${day}`, from: y, to: (y += height) }));
+  };
+  let top = 0;
+  const writes: number[] = [];
+  const area = document.createElement('div');
+  Object.defineProperties(area, {
+    clientHeight: { value: 200 },
+    scrollHeight: { get: () => days()[drawn.length - 1].to },
+    scrollTop: {
+      get: () => top,
+      set: (at: number) => {
+        writes.push(at);
+        top = at;
+      },
+    },
+  });
+  const scroll = new StepScroll(
+    () => ({ days: days(), top: 0 }),
+    () => undefined,
+    () => undefined,
+  );
+  scroll.open(area, false);
+  writes.length = 0;
+  /** Where the top of the room stands: in which day, and how far into it. */
+  const stands = () => {
+    const day = days().findIndex(({ to }) => to > top);
+    return [day, Math.round((top - days()[day].from) * 100) / 100];
+  };
+  return {
+    writes,
+    stands,
+    hand: () => area.dispatchEvent(new Event('wheel')),
+    /** The browser's momentum carries the list on, as no write of the card's does. */
+    goes(to: number) {
+      top = to;
+      area.dispatchEvent(new Event('scroll'));
+    },
+    draw(next: number[]) {
+      drawn = next;
+      scroll.keep();
+    },
+  };
+}
+
+it('keeps the day and the place in it a hand has come to, as a day above it grows on the way', () => {
+  const list = byHand(each(12, 100));
+  list.hand();
+  list.goes(237);
+  expect(list.stands()).toEqual([2, 37]);
+  list.draw([140, ...each(11, 100)]);
+  expect(list.writes).toEqual([277]);
+  expect(list.stands()).toEqual([2, 37]);
+});
+
+it('writes nothing on the way where nothing above it moved', () => {
+  const list = byHand(each(12, 100));
+  list.hand();
+  list.goes(237);
+  list.draw(each(12, 100));
+  list.draw([...each(3, 100), 160, ...each(8, 100)]);
+  list.goes(251.5);
+  list.draw([...each(3, 100), 160, ...each(8, 100)]);
+  expect(list.writes).toEqual([]);
+  expect(list.stands()).toEqual([2, 51.5]);
+});
+
+it("puts it back once a hand's way, and again only on another", () => {
+  const list = byHand(each(12, 100));
+  list.hand();
+  list.goes(237);
+  list.draw([140, ...each(11, 100)]);
+  list.goes(300);
+  list.draw([180, ...each(11, 100)]);
+  expect(list.writes).toEqual([277]);
+  list.hand();
+  list.goes(310);
+  list.draw([220, ...each(11, 100)]);
+  expect(list.writes).toEqual([277, 350]);
+});

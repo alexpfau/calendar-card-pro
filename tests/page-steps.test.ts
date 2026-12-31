@@ -351,7 +351,12 @@ describe('a page higher than its card', () => {
     expect([area(card).scrollTop, said(card)]).toEqual([220, 'Jun 19 – 20']);
   });
 
-  it.each(['wheel', 'find'])('holds it there no longer once scrolled: %s', async (by) => {
+  it.each([
+    // A hand's scroll keeps the day it came to and the part of it, as the days are another height.
+    ['wheel', 27],
+    // Something else in the card scrolled it, which is let be.
+    ['find', 30],
+  ])('holds the step there no longer once scrolled: %s', async (by, stays) => {
     const card = await mount();
     await press(card, 1);
     if (by === 'wheel') area(card).dispatchEvent(new Event(by));
@@ -360,7 +365,7 @@ describe('a page higher than its card', () => {
     high = 90;
     card.requestUpdate();
     await settle(card, 300);
-    expect(area(card).scrollTop).toBe(30);
+    expect(area(card).scrollTop).toBe(stays);
   });
 
   it('stops as focus goes into the days, and leaves them where the browser brings it', async () => {
