@@ -7,7 +7,10 @@ import { TIMING } from '../src/config/constants';
 import { FilterController } from '../src/rendering/filter-controller';
 import type { SwipeController } from '../src/rendering/swipe-controller';
 import { setYearImporter } from '../src/utils/year-loader';
+import * as Zone from '../src/utils/zone';
+import { SERVER_ZONE, setZoneImporter } from '../src/utils/zone-loader';
 import * as YearFile from '../src/year';
+import * as ZoneModule from '../src/zone/index';
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -328,6 +331,13 @@ describe('a day opening out of a month', () => {
     const ha = card.root.querySelector<HTMLElement>('ha-card')!;
     const layer = document.createElement('div');
     const outer = new DOMRect(0, 0, 900, 800);
+    // Own boxes: a spy on one element would reach the harness's spy on every element.
+    const boxed = (element: Element, rect: DOMRect) =>
+      Object.defineProperty(element, 'getBoundingClientRect', {
+        value: () => rect,
+        configurable: true,
+      });
+    boxed(ha, outer);
     vi.spyOn(motion, '_capture').mockReturnValue({
       picture: {
         card: ha,
@@ -351,7 +361,7 @@ describe('a day opening out of a month', () => {
     // The title is held through the toolbar's own template, so any node a draw makes is held too.
     const title = card.root.querySelector<HTMLElement>('.toolbar-month-text')!;
     expect(title.dataset.gapHeld).toBe(String(owner.current!.id));
-    vi.spyOn(grid, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 120, 900, 600));
+    boxed(grid, new DOMRect(0, 120, 900, 600));
     const finger = (type: string, clientX: number, pointerId: number) =>
       grid.dispatchEvent(
         new PointerEvent(type, {
@@ -391,6 +401,48 @@ describe('a day opening out of a month', () => {
     owner.cancel(owner.current!, 'superseded');
     await vi.advanceTimersByTimeAsync(TIMING.DERIVED_CLICK_WINDOW + 1);
     expect(tap(2)).toBe(true);
+  });
+
+  it('lands where the zone it draws in changes, the zone being part of the route', async () => {
+    const shipped = SERVER_ZONE.enabled;
+    SERVER_ZONE.enabled = true;
+    setZoneImporter(() => Promise.resolve(ZoneModule));
+    try {
+      const { card, owner } = await opening();
+      const ticket = owner.current!;
+      // The cohort playing over the drawn Day: only another route, layout or zone ends it now.
+      owner.ready(ticket);
+      owner.play(ticket, () => [
+        {
+          animation: { finished: new Promise(() => {}), cancel: () => {} } as unknown as Animation,
+        },
+      ]);
+      expect(ticket.state).toBe('playing');
+      await card.settle();
+      expect(ticket.state).toBe('playing');
+      const drawn = vi.spyOn(card.element._dayMotion, 'drawn');
+      const hass = card.element.hass;
+      card.element.hass = {
+        ...hass,
+        locale: { ...hass.locale, time_zone: 'server' },
+        config: { ...hass.config, time_zone: 'Pacific/Honolulu' },
+      } as typeof hass;
+      await card.settle();
+      await card.settle();
+      expect(Zone.key()).toBe('Pacific/Honolulu');
+      // A route drawn in another zone is another route, whatever its geometry: the old zone's
+      // copies never stand over the new zone's grid.
+      const layouts = drawn.mock.calls.map(
+        ([surface]) => (surface as { route?: { layout?: string } } | undefined)?.route?.layout,
+      );
+      expect(layouts.some((layout) => layout?.endsWith(';Pacific/Honolulu'))).toBe(true);
+      expect(card.day()).toBe('2026-03-16');
+      expect(owner.current).not.toBe(ticket);
+      expect(ticket.state).toBe('done');
+    } finally {
+      SERVER_ZONE.enabled = shipped;
+      setZoneImporter(undefined);
+    }
   });
 
   it('still turns the day for a swipe over what moves', async () => {

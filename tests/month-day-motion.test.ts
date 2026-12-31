@@ -263,6 +263,26 @@ describe('the Month and Day presentation boundary', () => {
     expect(play).toHaveBeenCalledExactlyOnceWith(123, document.timeline);
   });
 
+  it('lands a playing cohort where the same day is drawn in another zone', () => {
+    const { owner, motion, surface, request, card } = fixture();
+    vi.mocked(prepareDayShot).mockReturnValue({
+      unveil: [],
+      attach: vi.fn(),
+      play: vi.fn(() => []),
+    });
+    motion.drawn(surface(month));
+    vi.advanceTimersByTime(17);
+    request(true);
+    const ticket = owner.current!;
+    motion.drawn(surface(day));
+    vi.advanceTimersByTime(17);
+    expect(ticket.state).toBe('playing');
+    motion.drawn(surface({ ...day, layout: 'day;Pacific/Honolulu' }));
+    expect(ticket.landReason).toBe('layout');
+    expect(owner.current).toBeNull();
+    expect(card.querySelector('.gap-copies')).toBeNull();
+  });
+
   it('retires the held picture at a resized native draw without playing a late cohort', () => {
     const { owner, holds, motion, surface, request, card, resize } = fixture();
     motion.drawn(surface(month));

@@ -1308,6 +1308,8 @@ export class OpenedDayController {
             form?.className,
             !!card?.querySelector('.week-row'),
             !!content.querySelector('.month-beside'),
+            // The same day drawn in another zone is another drawing: its hours and its events moved.
+            Zone.key(),
           ].join(';'),
         },
         content,
