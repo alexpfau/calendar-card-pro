@@ -69,6 +69,9 @@ interface Shot {
   year?: Endpoint;
   month?: Endpoint;
   native?: Endpoint;
+  /** The destination's effects, attached at their first keyframe with the clock not yet started. */
+  held?: Animation[];
+  /** The effects once their clock has started. */
   effects?: Animation[];
   reverse: boolean;
   complete: boolean;
@@ -87,6 +90,12 @@ const sameBox = (a: PaintBox, b: PaintBox): boolean =>
   Math.abs(a.top - b.top) <= 1 &&
   Math.abs(a.right - b.right) <= 1 &&
   Math.abs(a.bottom - b.bottom) <= 1;
+
+/** Whether every captured piece of an endpoint is still where, and as, it was captured. */
+const unchanged = (endpoint: Endpoint): boolean =>
+  endpoint.sources.every(
+    ({ element, box }) => element.isConnected && sameBox(box, element.getBoundingClientRect()),
+  ) && !endpoint.repainted();
 
 /** Whether an endpoint drawn again looks as its capture did: form, scroll offsets and pieces. */
 const sameLook = (held: Endpoint, drawn: Endpoint): boolean =>
@@ -451,18 +460,30 @@ export class YearAperture {
     }
     if (into) shot.month = endpoint;
     else shot.year = endpoint;
+    if (!this._hold(shot)) return;
+    // The destination stays at its first keyframe through one chance to paint, so its first
+    // presented frame is the cohort as attached; the clock starts in the frame after that.
+    const current = () =>
+      this._shot === shot &&
+      performance.now() < shot.route.deadline &&
+      !document.hidden &&
+      sameBox(shot.outer, shot.card.getBoundingClientRect()) &&
+      shot.native === endpoint &&
+      unchanged(endpoint);
     this._frame = requestAnimationFrame(() => {
       this._frame = undefined;
-      if (
-        this._shot !== shot ||
-        performance.now() >= shot.route.deadline ||
-        document.hidden ||
-        !sameBox(shot.outer, shot.card.getBoundingClientRect())
-      ) {
-        if (this._shot === shot) this.end();
+      if (!current()) {
+        this.end();
         return;
       }
-      this._play(shot);
+      this._frame = requestAnimationFrame(() => {
+        this._frame = undefined;
+        if (!current()) {
+          this.end();
+          return;
+        }
+        this._play(shot);
+      });
     });
   }
 
@@ -483,7 +504,7 @@ export class YearAperture {
     if (this._frame !== undefined) cancelAnimationFrame(this._frame);
     this._frame = undefined;
     shot.layer.remove();
-    for (const effect of shot.effects ?? []) effect.cancel();
+    for (const effect of shot.held ?? shot.effects ?? []) effect.cancel();
     this._veil
       .splice(0)
       .reverse()
@@ -656,11 +677,12 @@ export class YearAperture {
     };
   }
 
-  private _play(shot: Shot): void {
+  /** Attaches the destination cohort at its first keyframe without starting its clock. */
+  private _hold(shot: Shot): boolean {
     const { year, month } = shot;
     if (!year?.body || !year.upper || !month?.body) {
       this.end();
-      return;
+      return false;
     }
     const { port, edge, upperX, lower } = year;
     const { upper } = year;
@@ -706,8 +728,7 @@ export class YearAperture {
         ],
       });
     shot.root.append(month.body, year.body, ...year.parts.map(({ element }) => element));
-    const startTime = document.timeline.currentTime;
-    shot.effects = parts.map(({ element, frames }) => {
+    shot.held = parts.map(({ element, frames }) => {
       const motion = element.animate(
         into
           ? [...frames]
@@ -717,9 +738,22 @@ export class YearAperture {
             })),
         { duration: DURATION, easing: EASE, fill: 'both' },
       );
-      if (startTime !== null) motion.startTime = startTime;
+      motion.pause();
+      motion.currentTime = 0;
       return motion;
     });
+    return true;
+  }
+
+  /** Starts the held cohort's clock, once its first keyframe has had a chance to paint. */
+  private _play(shot: Shot): void {
+    const startTime = document.timeline.currentTime;
+    const effects = shot.held!;
+    shot.held = undefined;
+    for (const motion of effects)
+      if (startTime === null) motion.play();
+      else motion.startTime = startTime;
+    shot.effects = effects;
     clearTimeout(this._timer);
     this._completion(shot);
   }

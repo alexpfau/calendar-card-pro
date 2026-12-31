@@ -34,6 +34,10 @@ describe('Year aperture preparation', () => {
     finish = [];
     animate = vi.fn(() => ({
       cancel: vi.fn(),
+      pause: vi.fn(),
+      play: vi.fn(),
+      currentTime: null,
+      startTime: null,
       updatePlaybackRate: vi.fn(),
       finished: new Promise<void>((resolve) => finish.push(resolve)),
     }));
@@ -77,6 +81,12 @@ describe('Year aperture preparation', () => {
     name.calendarCardYearMonth = first.getTime();
   }
 
+  /** Runs the frame the held first keyframe paints in, and the one the clock starts in. */
+  function play() {
+    frames.shift()!(now);
+    frames.shift()!(now);
+  }
+
   async function setup() {
     // Each shot starts from Year, so a test opening Month more than once draws Year again first.
     if (!area.querySelector('.year-track')) year();
@@ -109,7 +119,7 @@ describe('Year aperture preparation', () => {
     month();
     const layer = card.querySelector<HTMLElement>('.gap-copies')!;
     expect(layer.getAttribute('aria-hidden')).toBe('true');
-    frames.shift()!(now);
+    play();
     expect(animate).toHaveBeenCalledTimes(4);
     const copies = Array.from(layer.shadowRoot!.children).filter(
       (node) => node.localName === 'div',
@@ -137,7 +147,7 @@ describe('Year aperture preparation', () => {
     const { aperture, open, month } = await setup();
     open();
     month();
-    frames.shift()!(now);
+    play();
     area.scrollTop = 40;
     area.dispatchEvent(new Event('scroll'));
     expect(aperture.runs).toBe(false);
@@ -149,7 +159,7 @@ describe('Year aperture preparation', () => {
     const track = area.firstElementChild!;
     open();
     month();
-    frames.shift()!(now);
+    play();
     const layer = card.querySelector('.gap-copies');
     const played = animate.mock.results.map(({ value }) => value);
     now = 110;
@@ -174,7 +184,7 @@ describe('Year aperture preparation', () => {
     const track = area.firstElementChild!;
     open();
     month(40);
-    frames.shift()!(now);
+    play();
     now = 50;
     aperture.request({ into: false, date: first, visit, deadline: 170 }, true);
     area.replaceChildren(track);
@@ -222,7 +232,7 @@ describe('Year aperture preparation', () => {
       const { aperture, open, month } = await setup();
       open();
       month();
-      frames.shift()!(now);
+      play();
       expect(aperture.runs).toBe(true);
       change(area.querySelector<HTMLElement>('.month-weekdays')!);
       await vi.advanceTimersByTimeAsync(0);
@@ -244,7 +254,7 @@ describe('Year aperture preparation', () => {
       const { aperture, open, month } = await setup();
       open();
       month();
-      frames.shift()!(now);
+      play();
       expect(aperture.runs).toBe(true);
       change(area.querySelector<HTMLElement>('.month-weekdays')!);
       await vi.advanceTimersByTimeAsync(0);
@@ -260,7 +270,7 @@ describe('Year aperture preparation', () => {
     const { aperture, open, month } = await setup();
     open();
     month();
-    frames.shift()!(now);
+    play();
     const weekdays = area.querySelector<HTMLElement>('.month-weekdays')!;
     weekdays.setAttribute('aria-label', 'Weekdays');
     weekdays.classList.add('month-today');
@@ -311,7 +321,7 @@ describe('Year aperture preparation', () => {
       const { aperture, open, month } = await setup();
       open();
       month();
-      frames.shift()!(now);
+      play();
       expect(aperture.runs).toBe(true);
       const layer = card.querySelector<HTMLElement>('.gap-copies')!;
       const shell = layer.shadowRoot!.querySelector<HTMLElement>('.content-container[data-bare]')!;
@@ -329,7 +339,7 @@ describe('Year aperture preparation', () => {
     const { aperture, open, month } = await setup();
     open();
     month();
-    frames.shift()!(now);
+    play();
     area.style.borderTop = '3px solid red';
     await vi.advanceTimersByTimeAsync(0);
     expect(aperture.runs).toBe(false);
@@ -343,7 +353,42 @@ describe('Year aperture preparation', () => {
     expect(aperture.runs).toBe(true);
     now = 121;
     frames.shift()!(now);
-    expect(animate).not.toHaveBeenCalled();
+    const held = animate.mock.results.map(({ value }) => value);
+    expect(
+      held.every((effect) => effect.startTime === null && effect.cancel.mock.calls.length),
+    ).toBe(true);
+    expect(aperture.runs).toBe(false);
+    expect(area.style.opacity).toBe('');
+  });
+
+  it('holds the destination at its first keyframe through a frame before starting its clock', async () => {
+    const { aperture, open, month } = await setup();
+    open();
+    month();
+    const held = animate.mock.results.map(({ value }) => value);
+    expect(held).toHaveLength(4);
+    expect(held.every((effect) => effect.pause.mock.calls.length && effect.currentTime === 0)).toBe(
+      true,
+    );
+    frames.shift()!(now);
+    expect(held.every((effect) => effect.startTime === null)).toBe(true);
+    expect(frames).toHaveLength(1);
+    frames.shift()!(now);
+    expect(held.every((effect) => effect.startTime === 0)).toBe(true);
+    expect(aperture.runs).toBe(true);
+  });
+
+  it('releases the hold when the deadline passes between the held frame and playback', async () => {
+    const { aperture, open, month } = await setup();
+    open();
+    month();
+    const held = animate.mock.results.map(({ value }) => value);
+    frames.shift()!(now);
+    now = 121;
+    frames.shift()!(now);
+    expect(
+      held.every((effect) => effect.startTime === null && effect.cancel.mock.calls.length),
+    ).toBe(true);
     expect(aperture.runs).toBe(false);
     expect(area.style.opacity).toBe('');
   });
