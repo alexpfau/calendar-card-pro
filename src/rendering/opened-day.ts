@@ -671,7 +671,7 @@ export class OpenedDayController {
     const key = FormatUtils.getLocalDateKey(day);
     if (!this.dayIsOpen || key === this._asked) return false;
     this._motion.settleForTurn();
-    this._motion.turnTitle();
+    this._motion.turnTitle(key);
     this._motionDay = key;
     this._motionVisit += 1;
     this._asked = key;

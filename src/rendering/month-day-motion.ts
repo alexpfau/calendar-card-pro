@@ -119,6 +119,10 @@ interface Title {
 
 /** A day turn's title (§8.4): the words before it, copied, until a draw writes others. */
 interface TitleTurn {
+  /** The Day the turn leads to: only its draw may write the other words. */
+  readonly day: string;
+  /** The Day's layout once its blend began, which another layout invalidates. */
+  layout?: string;
   readonly card: HTMLElement;
   readonly outer: PaintBox;
   readonly layer: HTMLElement;
@@ -305,7 +309,7 @@ export class MonthDayMotion {
   /** Runs after measurements, reading placement, and focus for the current Lit commit. */
   drawn(surface: DayMotionSurface | undefined, redrawPending = false): void {
     this._checkHolder();
-    this._drawTurn();
+    this._drawTurn(redrawPending ? undefined : surface, redrawPending);
     const shot = this._shot;
     if (!shot) {
       this._record(redrawPending ? undefined : surface);
@@ -489,7 +493,7 @@ export class MonthDayMotion {
    * Copies the title before a day turn draws, for the draw that writes another month in it to blend
    * the two where they stand (§8.4). Nothing is hidden: the old words stay live until that draw.
    */
-  turnTitle(): void {
+  turnTitle(day: string): void {
     this._endTurn();
     const card = this._host.root()?.querySelector<HTMLElement>('ha-card');
     const source = this._host.root();
@@ -514,27 +518,40 @@ export class MonthDayMotion {
     const { layer, root } = newGapLayer(source);
     root.adoptedStyleSheets = [...source.adoptedStyleSheets];
     root.append(copy);
-    this._turn = { card, outer, layer, copy, deadline };
+    this._turn = { day, card, outer, layer, copy, deadline };
   }
 
-  /** Starts a day turn's blend once a draw wrote other words, or lets the copy go. */
-  private _drawTurn(): void {
+  /**
+   * Starts a day turn's blend once the Day it leads to wrote other words, or lets the copy go. A
+   * blend belongs to that Day at its layout and size: any other route, layout or size ends it.
+   */
+  private _drawTurn(surface: DayMotionSurface | undefined, pending = false): void {
     const turn = this._turn;
-    if (!turn || turn.effects) return;
-    const live = turn.card.querySelector<HTMLElement>(TITLE);
-    const late = performance.now() >= turn.deadline;
-    if (
-      late ||
-      !live ||
-      !turn.card.isConnected ||
-      !within(turn.outer, turn.card.getBoundingClientRect())
-    ) {
+    if (!turn) return;
+    const route = surface?.route;
+    const atDay = route?.route === 'day' && route.key === turn.day;
+    const stands = turn.card.isConnected && within(turn.outer, turn.card.getBoundingClientRect());
+    if (turn.effects) {
+      // A fit pass still to come is the same Day; anything else drawn is not.
+      if (!stands || (!pending && (!atDay || route.layout !== turn.layout))) this._endTurn();
+      return;
+    }
+    if (!stands || performance.now() >= turn.deadline) {
       this._endTurn();
       return;
     }
+    // The day turned from, drawn again before the new one, leaves the copy waiting.
+    if (pending || (route?.route === 'day' && !atDay)) return;
+    const live = turn.card.querySelector<HTMLElement>(TITLE);
+    if (!atDay || !live) {
+      this._endTurn();
+      return;
+    }
+    turn.layout = route.layout;
     const start = document.timeline?.currentTime;
     const parts = blendHeading(turn.copy, live);
-    if (!parts) return;
+    // The same month: nothing to blend, and nothing later may.
+    if (!parts) return this._endTurn();
     if (typeof start !== 'number') return this._endTurn();
     turn.card.append(turn.layer);
     try {

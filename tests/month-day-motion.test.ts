@@ -202,7 +202,9 @@ describe('the Month and Day presentation boundary', () => {
     }
     expect(h0).toBeCloseTo(198, 9);
     // It still only fades in place, late.
-    const fade = parts.find((part) => part.element === band && !part.frames.some((f) => f.transform));
+    const fade = parts.find(
+      (part) => part.element === band && !part.frames.some((f) => f.transform),
+    );
     expect(fade?.frames.map((frame) => frame.opacity)).toEqual([0, 0, 1, 1]);
   });
 
@@ -554,44 +556,87 @@ describe('the title', () => {
   });
 
   describe('turning the opened day', () => {
-    const turning = (words: string) => {
+    const next = { route: 'day', key: '2027-03-01', layout: 'day' } as const;
+    const turning = (words: string, to: string = next.key) => {
       const fixture_ = fixture();
       const live = document.createElement('bdi');
       live.className = 'toolbar-month-text';
       live.textContent = words;
       vi.spyOn(live, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 4, 120, 20));
       fixture_.card.prepend(live);
-      fixture_.motion.turnTitle();
+      fixture_.motion.turnTitle(to);
       const layer = () => fixture_.card.querySelector<HTMLElement>('.gap-copies');
       return { ...fixture_, live, layer };
     };
 
-    it('blends the months where a turn writes another', () => {
-      const { live, layer, motion } = turning('January 2027');
+    it('blends the months where the Day turned to writes another', () => {
+      const { live, layer, motion, surface } = turning('February 2027');
       expect(layer()).toBeNull();
       expect(live.dataset.gapHeld).toBeUndefined();
-      live.textContent = 'February 2027';
-      motion.drawn(undefined);
+      live.textContent = 'March 2027';
+      motion.drawn(surface(next));
       const copy = layer()?.shadowRoot?.querySelector('bdi');
-      expect(copy?.textContent).toBe('January 2027');
+      expect(copy?.textContent).toBe('February 2027');
     });
 
-    it('waits for the draw that writes other words, and lets the copy go past the deadline', () => {
-      const { live, layer, motion } = turning('January 2027');
-      motion.drawn(undefined);
+    it('waits while the day turned from draws again, and lets the copy go past the deadline', () => {
+      const { live, layer, motion, surface } = turning('February 2027');
+      motion.drawn(surface(day));
       expect(layer()).toBeNull();
       vi.advanceTimersByTime(TIMING.MOTION_ENDPOINT);
-      live.textContent = 'February 2027';
+      live.textContent = 'March 2027';
+      motion.drawn(surface(next));
+      expect(layer()).toBeNull();
+    });
+
+    it('blends nothing for other words that no Day turned to wrote', () => {
+      const { live, layer, motion, surface } = turning('February 2027', '2027-02-17');
+      live.textContent = 'March 2027';
       motion.drawn(undefined);
       expect(layer()).toBeNull();
+      motion.drawn(surface({ route: 'day', key: '2027-02-17', layout: 'day' }));
+      expect(layer()).toBeNull();
+    });
+
+    it('lets a same-month turn go, so a quick mode change after it blends nothing', () => {
+      const { live, layer, motion, surface } = turning('February 2027', '2027-02-17');
+      motion.drawn(surface({ route: 'day', key: '2027-02-17', layout: 'day' }));
+      live.textContent = 'Week 7';
+      motion.drawn(surface(month));
+      expect(layer()).toBeNull();
+    });
+
+    it('ends a playing blend where the route leaves its Day or the layout changes', () => {
+      for (const after of [month, { ...next, layout: 'lanes' }]) {
+        const { live, layer, motion, surface } = turning('February 2027');
+        live.textContent = 'March 2027';
+        motion.drawn(surface(next));
+        const blend = layer();
+        expect(blend?.isConnected).toBe(true);
+        motion.drawn(surface(next), true);
+        expect(blend?.isConnected).toBe(true);
+        motion.drawn(surface(after));
+        expect(blend?.isConnected).toBe(false);
+        document.body.replaceChildren();
+      }
+    });
+
+    it('ends a playing blend where the card changes size', () => {
+      const { live, layer, motion, surface, resize } = turning('February 2027');
+      live.textContent = 'March 2027';
+      motion.drawn(surface(next));
+      const blend = layer();
+      resize();
+      motion.drawn(surface(next));
+      expect(blend?.isConnected).toBe(false);
     });
 
     it('ends the last blend where the next turn begins', () => {
-      const { live, layer, motion } = turning('January 2027');
-      live.textContent = 'February 2027';
-      motion.drawn(undefined);
+      const { live, layer, motion, surface } = turning('February 2027');
+      live.textContent = 'March 2027';
+      motion.drawn(surface(next));
       const first = layer();
-      motion.turnTitle();
+      motion.turnTitle('2027-03-02');
       expect(first?.isConnected).toBe(false);
     });
   });
