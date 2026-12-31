@@ -194,6 +194,50 @@ describe('the grid head and band pinned over the hours (D54)', () => {
     expect(pinned(band)).toBeNull();
   });
 
+  it('pins nothing on a Day that fits at rest while its hours still rise into place', async () => {
+    const card = await mount({ card_max_height: '260px', days_to_show: 1 }, '.grid-banner', [
+      EVENTS[0],
+      { summary: 'Sports day', start: { date: '2026-06-17' }, end: { date: '2026-06-18' } },
+    ]);
+    const head = $(card, '.grid-head');
+    const band = $(card, '.grid-allday-row');
+    const observer = pinObserver(card, head);
+    heights([
+      [head, 75],
+      [band, 99],
+    ]);
+    // As Month opens the day: the hours stand 200 px below where they rest, and the area's scroll
+    // height takes that in, 560 where the day is 360 tall and fits its 400 at rest.
+    let rise = 200;
+    const style = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const real = style(element, pseudo);
+      if (!element.classList.contains('grid-container') || !rise) return real;
+      return new Proxy(real, {
+        get: (target, key) => {
+          if (key === 'transform') return `matrix(1, 0, 0, 1, 0, ${rise})`;
+          const value = Reflect.get(target, key, target) as unknown;
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+    });
+    area(card, 400, 560);
+    observer.fire();
+    expect([pinned(head), pinned(band), margin(card)]).toEqual([null, null, '']);
+
+    // Settled, it still fits: nothing to undo at the handoff.
+    rise = 0;
+    area(card, 400, 360);
+    observer.fire();
+    expect([pinned(head), pinned(band), margin(card)]).toEqual([null, null, '']);
+
+    // A Day that scrolls at rest pins through its rise too.
+    rise = 200;
+    area(card, 162, 660);
+    observer.fire();
+    expect([pinned(head), pinned(band), margin(card)]).toEqual(['', '', '99px']);
+  });
+
   it('keeps the rule under the headers with them while there is no band', async () => {
     const card = await mount({ card_max_height: '260px' }, '.grid-event', [EVENTS[0]]);
     expect(card.shadowRoot!.querySelector('.grid-allday-band')).toBeNull();

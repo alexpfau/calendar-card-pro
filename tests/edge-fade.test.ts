@@ -187,6 +187,30 @@ describe('how long the fade is', () => {
 });
 
 describe('what a fade leaves alone', () => {
+  it('fades nothing past Day hours that fit once they rest, while they still rise', () => {
+    const element = region(DOWN, { scroll: [300, 500] });
+    const hours = document.createElement('div');
+    hours.className = 'grid-container';
+    hours.innerHTML = '<div class="grid-day-body"></div>';
+    element.append(hours);
+    // 200 px below where they rest, which the area's 500 takes in: 300 at rest, as tall as the area.
+    const style = window.getComputedStyle.bind(window);
+    const rising = vi.spyOn(window, 'getComputedStyle').mockImplementation((target, pseudo) => {
+      const real = style(target, pseudo);
+      if (target !== hours) return real;
+      return new Proxy(real, {
+        get: (from, key) => {
+          if (key === 'transform') return 'matrix(1, 0, 0, 1, 0, 200)';
+          const value = Reflect.get(from, key, from) as unknown;
+          return typeof value === 'function' ? value.bind(from) : value;
+        },
+      });
+    });
+    measureEdges(element);
+    expect(mask(element)).toBe('');
+    rising.mockRestore();
+  });
+
   it('starts under what stays at the top, ends over what stays at the foot, beside what stays at the start', () => {
     const element = region(
       { axis: 'both', pins: () => ({ top: 50, bottom: 20, start: 70, cut: 8, clearTop: 0 }) },

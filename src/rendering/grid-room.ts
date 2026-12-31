@@ -8,6 +8,7 @@ import { daySlotOn } from './activation';
 import { drawnScale } from './edge-fade';
 import { focusDate } from './grid-overlaps';
 import { DEV_READING_TRACE, readingPlaced, recordingReading } from './reading-trace';
+import { movedBy, restingMost } from './resting-range';
 import { seenIn } from './veil';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -561,8 +562,7 @@ export class GridRoom {
     if (!seen?.area.isConnected || !this._place) return;
     const { area } = seen;
     const top = area.scrollTop;
-    const body = area.querySelector<HTMLElement>(DAYS);
-    const most = restingMost(area, body ? movedBy(body, area) : 0);
+    const most = restingMost(area);
     const theirs = performance.now() - this._handledAt < HAND_MS;
     if (Math.abs(top - seen.top) <= 1 || !(theirs || this._host.showsPick())) return;
     // Cut short by an area that has less to scroll, whatever a hand did just before.
@@ -964,29 +964,4 @@ export class GridRoom {
     const after = seen.area.scrollTop;
     if (after !== before) this._recordPosition(seen, after);
   }
-}
-
-/**
- * How far the area scrolls once the hours rest. Hours a motion still moves down reach past where they
- * rest by as much, and the browser takes that back as they settle.
- */
-function restingMost(area: HTMLElement, moved: number): number {
-  return Math.max(0, area.scrollHeight - Math.max(0, moved) - area.clientHeight);
-}
-
-/**
- * How far a transform has moved the hours off their place in the area, as the Day's hours rise while
- * Month opens a day. Their place is where they come to rest: read with the rise in it, it scrolls the
- * area by the rise, which the hours then fall short of once they settle.
- */
-function movedBy(body: HTMLElement, area: HTMLElement): number {
-  let moved = 0;
-  for (let at: HTMLElement | null = body; at && at !== area; at = at.parentElement) {
-    const transform = getComputedStyle(at).transform;
-    if (!transform || transform === 'none') continue;
-    const values = /^matrix(3d)?\((.*)\)$/.exec(transform);
-    const y = values && Number(values[2].split(',')[values[1] ? 13 : 5]);
-    if (y) moved += y;
-  }
-  return moved;
 }
