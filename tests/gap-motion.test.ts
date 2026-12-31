@@ -7,10 +7,7 @@ import { TIMING } from '../src/config/constants';
 import { FilterController } from '../src/rendering/filter-controller';
 import type { SwipeController } from '../src/rendering/swipe-controller';
 import { setYearImporter } from '../src/utils/year-loader';
-import * as Zone from '../src/utils/zone';
-import { SERVER_ZONE, setZoneImporter } from '../src/utils/zone-loader';
 import * as YearFile from '../src/year';
-import * as ZoneModule from '../src/zone/index';
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -304,148 +301,6 @@ describe('a day opened out of a month', () => {
   );
 });
 
-describe('a day opening out of a month', () => {
-  /** A Month card opening March 16 with a picture taken, held before it plays. */
-  async function opening() {
-    // A frame's time, as a browser reports it: the Month is painted once a later frame comes.
-    vi.spyOn(document, 'timeline', 'get').mockReturnValue({
-      get currentTime() {
-        return performance.now();
-      },
-    } as DocumentTimeline);
-    const card = await month();
-    await frame();
-    await card.settle();
-    const motion = card.element._dayMotion;
-    const ha = card.root.querySelector<HTMLElement>('ha-card')!;
-    const layer = document.createElement('div');
-    const outer = new DOMRect(0, 0, 900, 800);
-    // Own boxes: a spy on one element would reach the harness's spy on every element.
-    const boxed = (element: Element, rect: DOMRect) =>
-      Object.defineProperty(element, 'getBoundingClientRect', {
-        value: () => rect,
-        configurable: true,
-      });
-    boxed(ha, outer);
-    vi.spyOn(motion, '_capture').mockReturnValue({
-      picture: {
-        card: ha,
-        outer,
-        origin: { left: 0, top: 0, right: 900, bottom: 800 },
-        budget: {},
-        layer,
-        root: layer.attachShadow({ mode: 'open' }),
-      },
-      ink: {},
-      title: { copy: document.createElement('bdi') },
-    });
-    // Held where it would play, so the presses land while the ticket owns the picture.
-    vi.spyOn(motion, '_install').mockImplementation(() => {});
-    card.element._day.openDay(new Date(2026, 2, 16), true);
-    await card.settle();
-    const owner = card.element._swipe.motionOwner;
-    expect(owner.current?.state).toBe('preparing');
-    const grid = card.root.querySelector<HTMLElement>('[data-gap-locked]')!;
-    expect(grid.dataset.gapLocked).toBe(String(owner.current!.id));
-    // The title is held through the toolbar's own template, so any node a draw makes is held too.
-    const title = card.root.querySelector<HTMLElement>('.toolbar-month-text')!;
-    expect(title.dataset.gapHeld).toBe(String(owner.current!.id));
-    boxed(grid, new DOMRect(0, 120, 900, 600));
-    const finger = (type: string, clientX: number, pointerId: number) =>
-      grid.dispatchEvent(
-        new PointerEvent(type, {
-          bubbles: true,
-          composed: true,
-          cancelable: true,
-          isPrimary: true,
-          pointerId,
-          pointerType: 'touch',
-          clientX,
-          clientY: 400,
-          button: 0,
-          buttons: type === 'pointerup' ? 0 : 1,
-        }),
-      );
-    const tap = (pointerId: number) => {
-      finger('pointerdown', 400, pointerId);
-      finger('pointerup', 400, pointerId);
-      return grid.dispatchEvent(
-        new MouseEvent('click', {
-          bubbles: true,
-          composed: true,
-          cancelable: true,
-          clientX: 400,
-          clientY: 400,
-          detail: 1,
-        }),
-      );
-    };
-    return { card, owner, finger, tap };
-  }
-
-  it('swallows a press that stays still on what moves, and lets presses through once it ends', async () => {
-    const { card, owner, tap } = await opening();
-    expect(tap(1)).toBe(false);
-    expect(card.day()).toBe('2026-03-16');
-    owner.cancel(owner.current!, 'superseded');
-    await vi.advanceTimersByTimeAsync(TIMING.DERIVED_CLICK_WINDOW + 1);
-    expect(tap(2)).toBe(true);
-  });
-
-  it('lands where the zone it draws in changes, the zone being part of the route', async () => {
-    const shipped = SERVER_ZONE.enabled;
-    SERVER_ZONE.enabled = true;
-    setZoneImporter(() => Promise.resolve(ZoneModule));
-    try {
-      const { card, owner } = await opening();
-      const ticket = owner.current!;
-      // The cohort playing over the drawn Day: only another route, layout or zone ends it now.
-      owner.ready(ticket);
-      owner.play(ticket, () => [
-        {
-          animation: { finished: new Promise(() => {}), cancel: () => {} } as unknown as Animation,
-        },
-      ]);
-      expect(ticket.state).toBe('playing');
-      await card.settle();
-      expect(ticket.state).toBe('playing');
-      const drawn = vi.spyOn(card.element._dayMotion, 'drawn');
-      const hass = card.element.hass;
-      card.element.hass = {
-        ...hass,
-        locale: { ...hass.locale, time_zone: 'server' },
-        config: { ...hass.config, time_zone: 'Pacific/Honolulu' },
-      } as typeof hass;
-      await card.settle();
-      await card.settle();
-      expect(Zone.key()).toBe('Pacific/Honolulu');
-      // A route drawn in another zone is another route, whatever its geometry: the old zone's
-      // copies never stand over the new zone's grid.
-      const layouts = drawn.mock.calls.map(
-        ([surface]) => (surface as { route?: { layout?: string } } | undefined)?.route?.layout,
-      );
-      expect(layouts.some((layout) => layout?.endsWith(';Pacific/Honolulu'))).toBe(true);
-      expect(card.day()).toBe('2026-03-16');
-      expect(owner.current).not.toBe(ticket);
-      expect(ticket.state).toBe('done');
-    } finally {
-      SERVER_ZONE.enabled = shipped;
-      setZoneImporter(undefined);
-    }
-  });
-
-  it('still turns the day for a swipe over what moves', async () => {
-    const { card, finger } = await opening();
-    finger('pointerdown', 400, 3);
-    for (let step = 1; step <= 5; step += 1) finger('pointermove', 400 - 30 * step, 3);
-    finger('pointerup', 250, 3);
-    await card.settle();
-    await over();
-    await card.settle();
-    expect(card.day()).toBe('2026-03-17');
-  });
-});
-
 /**
  * What every gap does, whatever it opens: a day out of Several Days here, the one leg left that opens
  * out of a view of its own (a day out of Month has a motion of its own, `MonthDayMotion`).
@@ -495,7 +350,7 @@ describe('a gap', () => {
     await Promise.resolve();
     expect(released).toBe(false);
     const owner = card.element._swipe.motionOwner;
-    expect(owner.current?.leg).toBe('legacy');
+    expect(owner.current).not.toBeNull();
     owner.end(owner.current!);
     // No frame and no time pass: only taking the copies away lets the draw go.
     for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
@@ -575,60 +430,6 @@ describe('a gap', () => {
     },
   );
 
-  it('lands over a deferred Lit commit without releasing the picture or playing a generic step', async () => {
-    const card = await several();
-    const swipe: SwipeController = card.element._swipe;
-    const draw = deferDraw(card);
-    const source = card.root.querySelector<HTMLElement>('.content-container')!;
-    const copy = document.createElement('div');
-    copy.className = 'gap-copies';
-    card.root.querySelector('ha-card')!.append(copy);
-    source.dataset.testHeld = '';
-    const updated = card.element.updated.bind(card.element);
-    const beforeHandoff: boolean[][] = [];
-    const ready = vi.spyOn(card.element, 'updated').mockImplementation((changed) => {
-      updated(changed);
-      if (
-        swipe.motionOwner.current !== ticket ||
-        card.root.querySelectorAll('.grid-day-header').length !== 1
-      )
-        return;
-      beforeHandoff.push([copy.isConnected, source.hasAttribute('data-test-held')]);
-      swipe.motionOwner.landingDrawn(ticket);
-    });
-    const release = vi.fn(() => {
-      copy.remove();
-      delete source.dataset.testHeld;
-    });
-    vi.spyOn(swipe, 'startGap').mockReturnValueOnce(true);
-    played = [];
-    const { ticket } = swipe.motionOwner.admit(
-      'month-day',
-      1,
-      { route: 'columns', key: '2026-03-16', layout: 'several_days' },
-      { route: 'day', key: '2026-03-17', layout: 'day' },
-      () => 'land',
-      {
-        // The leg supplies the authoritative request and accepts its commit in updated().
-        requestLanding: () => open(card),
-        release,
-      },
-    );
-    await frame();
-    expect(ready).not.toHaveBeenCalled();
-    expect(swipe.motionOwner.current).toBe(ticket);
-    expect(copy.isConnected).toBe(true);
-    expect(source.hasAttribute('data-test-held')).toBe(true);
-    expect(release).not.toHaveBeenCalled();
-    draw();
-    await card.settle();
-    expect(card.day()).toBe('2026-03-17');
-    expect(beforeHandoff).toEqual([[true, true]]);
-    expect(release).toHaveBeenCalledExactlyOnceWith(ticket);
-    expect(copy.isConnected).toBe(false);
-    expect(swipe.motionOwner.current).toBeNull();
-    expect(played.some(({ options }) => options.duration === TIMING.STEP)).toBe(false);
-  });
   it.each([
     ['at once', 0],
     ['on the way', TIMING.GAP / 2],
@@ -826,7 +627,7 @@ describe('one day out of several, and back', () => {
     const touch = listens.mock.calls.find(([type]) => type === 'touchmove')?.[1];
     if (typeof touch !== 'function') throw new Error('No gap touch listener was installed');
     await over();
-    expect(first?.state).toBe('done');
+    expect(swipe.motionOwner.current).not.toBe(first);
     pick(card, 'days');
     const layer = copies(card);
     const next = swipe.motionOwner.current;
@@ -841,7 +642,7 @@ describe('one day out of several, and back', () => {
     expect(copies(card)).toBe(layer);
     newTimer();
     expect(copies(card)).toBeNull();
-    expect(next?.state).toBe('done');
+    expect(swipe.motionOwner.current).toBeNull();
     await card.settle();
   });
 
@@ -1157,7 +958,7 @@ describe('a month opened out of the year', () => {
     setYearImporter((async () => file) as unknown as Parameters<typeof setYearImporter>[0]),
   );
 
-  it('requests the Year route in both directions without dispatching the old gap or zoom', async () => {
+  it('goes both ways by the relay, without a gap or a zoom', async () => {
     const card = await cardWithDays({
       view: 'year',
       views: ['agenda', 'month', 'year'],
@@ -1166,7 +967,7 @@ describe('a month opened out of the year', () => {
     });
     const april = new Date(2026, 3, 1);
     const swipe: SwipeController = card.element._swipe;
-    const requested = vi.spyOn(swipe, 'requestYearRoute');
+    const requested = vi.spyOn(card.element._relay, 'begin');
     const legacy = vi.spyOn(swipe, 'startGap');
     played = [];
     card.element._visit.openMonth(april, true);
@@ -1174,11 +975,10 @@ describe('a month opened out of the year', () => {
     expect(card.root.querySelector('.month-container:not(.month-narrow)')).not.toBeNull();
     card.element._visit.leaveMonth(true);
     await card.settle();
-    expect(requested.mock.calls.map(([route]) => [route.into, route.date.getTime()])).toEqual([
-      [true, april.getTime()],
-      [false, april.getTime()],
+    expect(requested.mock.calls).toEqual([
+      [{ leg: 'year', into: true, date: april }],
+      [{ leg: 'year', into: false, date: april }],
     ]);
-    expect(requested.mock.calls[0][0].visit).toBe(requested.mock.calls[1][0].visit);
     expect(legacy).not.toHaveBeenCalled();
     expect(played).toEqual([]);
     expect(copies(card)).toBeNull();

@@ -77,6 +77,8 @@ export interface YearHost {
   rightToLeft(): boolean;
   /** Whether a change of view is still on its way in. */
   arrives(): boolean;
+  /** Runs what measures with everything in its place, however far it is on its way in. */
+  atRest(run: () => void): void;
   /** Runs what Enter runs on a day of a grid. */
   enterDay(day: number, cell: HTMLElement): void;
   /** Has Space list a day once it is let go. */
@@ -597,17 +599,6 @@ export class YearView {
     const as = this._as;
     if (as === 'rows') return this._rows.scrollsSideways;
     return as === 'columns' || (as === 'planner' && this._across !== undefined);
-  }
-
-  /**
-   * How densely the year is drawn, as a key: its form, whether its days scroll sideways and, in the
-   * Planner, how many rows of bars its months draw and how tall each is. What a copy of the year
-   * costs moves with these, and an update that adds no row of bars leaves the key as it was.
-   */
-  get density(): string {
-    const heights = this._drawnAs === 'planner' ? this._heights : undefined;
-    const planner = heights ? `${heights.rows}|${heights.months.join(',')}` : '';
-    return `${this._drawnAs ?? ''}|${this.scrollsSideways}|${planner}`;
   }
 
   /** Whether the year is one a finger scrolls up and down in the card, however long it is. */

@@ -353,10 +353,7 @@ function renderItems(draw: PlannerDraw, at: number, over: number) {
   const spare = months[at] - size.month - (rows - 1) * size.bars;
   const foot = Math.max(size.foot, Math.min(2, Math.max(0, spare)) + (size.bars - size.bar) / 2);
   const above = (row: number) => foot + (rows - 1 - row) * size.bars;
-  // Written as `inset-block-end` beside `inset-inline-start`, never `bottom`: CSSOM moves a declaration
-  // to the end of its style when that holds another of its group with a different mapping, so a
-  // physical one beside a logical one reads in another order once Lit updates it, and the Year
-  // aperture could not tell a bar updated so from the same bar drawn afresh (`sameStyle`).
+  // A logical inset beside the logical one below: CSSOM reorders a physical one as Lit updates it.
   const bottom = (row: number) => px(above(row));
   const start = (x: number) => ({ 'inset-inline-start': px(x) });
   // A press on a mark reaches past it, up to what stands beside it and in the rows under it.

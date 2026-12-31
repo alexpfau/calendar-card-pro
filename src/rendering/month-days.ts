@@ -282,19 +282,6 @@ export class MonthDays {
     return this._laid;
   }
 
-  /** The laid-out day sections painted in a clipped piece of the current list viewport. */
-  *monthDaysIn(box: HTMLElement, top: number, bottom: number): Iterable<HTMLElement> {
-    const laid = this._laid;
-    if (laid?.box !== box || top >= bottom) return;
-    const origin = box.getBoundingClientRect().top + box.clientTop - box.scrollTop;
-    const start = top - origin;
-    const end = bottom - origin;
-    const { sections, tops } = laid;
-    for (let index = dayAt(tops, start); index < sections.length && tops[index] < end; index += 1) {
-      yield sections[index];
-    }
-  }
-
   /**
    * Notes how far the list is scrolled as a draw begins. Days laid out before they are placed here get
    * room under them until then, or the browser would scroll a list back that is shorter meanwhile.

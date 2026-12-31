@@ -85,50 +85,6 @@ describe('the day key a tile carries', () => {
   );
 });
 
-describe("a day's tiles held", () => {
-  it('hides those drawn at once, draws those mounted later hidden, and shows them again unasked', async () => {
-    const card = await cardWithDays({ view: 'month' });
-    const held = () =>
-      [...card.root.querySelectorAll<HTMLElement>('.day-tile[data-held]')].map(
-        (tile) => tile.dataset.day,
-      );
-    card.element._holdTile('2026-03-17');
-    expect(held()).toEqual(['2026-03-17']);
-    // A day not drawn yet: its tile comes in held, from the first frame it is in.
-    card.element._holdTile('2026-04-14');
-    expect(held()).toEqual([]);
-    const added: string[] = [];
-    const watch = new MutationObserver((records) => {
-      for (const record of records) {
-        if (record.type === 'attributes') added.push((record.target as HTMLElement).dataset.day!);
-      }
-    });
-    watch.observe(card.root, { subtree: true, attributeFilter: ['data-held'] });
-    await card.click('.date-navigation-segment[aria-label^="Next"]');
-    expect(held()).toEqual(['2026-04-14']);
-    expect(added).toEqual([]);
-    let asked = 0;
-    const update = card.element.requestUpdate.bind(card.element);
-    card.element.requestUpdate = (...args: Parameters<typeof update>) => {
-      asked += 1;
-      return update(...args);
-    };
-    card.element._releaseTile('2026-04-14');
-    expect(held()).toEqual([]);
-    expect(asked).toBe(0);
-    watch.disconnect();
-  });
-
-  it('lets go only of the day it holds', async () => {
-    const card = await cardWithDays({ view: 'month' });
-    card.element._holdTile('2026-03-17');
-    card.element._releaseTile('2026-03-18');
-    expect(card.root.querySelector('.day-tile[data-held]')?.getAttribute('data-day')).toBe(
-      '2026-03-17',
-    );
-  });
-});
-
 describe('a press on a day of the wide month', () => {
   const press = (card: Mounted, day: number) => {
     const target = card.date(day);

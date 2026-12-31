@@ -40,7 +40,6 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
 import { renderDayMarks } from './day-marks';
-import { dayHeld } from './day-motion-holds';
 import * as DayTile from './day-tile';
 import { fadeEdges } from './edge-fade';
 import { renderBanner } from './grid';
@@ -1810,7 +1809,6 @@ function renderWeek(
   return html`
     <div
       class="month-week"
-      data-gap-held=${dayHeld('month')}
       role="row"
       style=${styleMap({
         gridTemplateRows: `auto${lines > 0 ? ` repeat(${lines}, auto)` : ''} minmax(0, 1fr)`,
@@ -1962,7 +1960,6 @@ export function renderWeekdays(
           })
         : 'month-weekdays'
     }
-    data-gap-held=${dayHeld('band')}
     role=${day ? nothing : 'row'}
     aria-hidden=${day ? 'true' : nothing}
     style=${
@@ -2530,7 +2527,7 @@ function renderNarrowMonth(
     );
     const tints = tinting ? MonthTints.narrowTints(lists, starts) : [];
     const colors = tints.map((tint) => tintColors(tint, config, language, hass));
-    return html`<div class="month-week" data-gap-held=${dayHeld('month')} role="row">
+    return html`<div class="month-week" role="row">
       ${
         weekNumbers
           ? html`<div class=${classMap({ 'month-week-number': true, current })} aria-hidden="true">
@@ -2819,6 +2816,8 @@ function renderMonthDays(
               lists && narrow.todoRows === undefined
                 ? [
                     lists,
+                    days[0].date.getTime(),
+                    days.length,
                     passedIn(lists, now, config),
                     today,
                     config,
@@ -2832,7 +2831,8 @@ function renderMonthDays(
                     days.some(({ date }) => date.getTime() === covered),
                   ]
                 : [{}],
-              () => days.map(renderDay),
+              // By their dates: a list drawn in part first keeps its days, and focus in them, as the rest comes.
+              () => repeat(days, ({ date }) => date.getTime(), renderDay),
             )}
           </div>`,
       )}
@@ -3376,7 +3376,6 @@ export function renderMonthDayList(
   if (scroll) {
     return html`<div
       class="month-day-list${rowsClasses}"
-      data-gap-held=${dayHeld('side')}
       style=${styleMap(dayListStyle(config, todoRows))}
       .calendarCardDaySlot=${Activation.daySlot(timestamp)}
       ${beside}
@@ -3396,7 +3395,6 @@ export function renderMonthDayList(
 
   return html`<div
     class=${rowsClasses ? `month-day-list${rowsClasses}` : 'month-day-list'}
-    data-gap-held=${dayHeld('side')}
     style=${styleMap(dayListStyle(config, todoRows))}
     .calendarCardDaySlot=${Activation.daySlot(timestamp)}
     ${beside}

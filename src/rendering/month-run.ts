@@ -64,6 +64,25 @@ export interface RunView {
   }>;
 }
 
+/**
+ * The days of a list near one of them, as many as a view that is still to come in shows: from that day
+ * on, and from before it only where too few come after. The list keeps its place as the rest is drawn.
+ *
+ * @param months - The list's months
+ * @param day - The day being read
+ * @param count - How many days fill the list
+ * @returns The months with those days
+ */
+export function daysNear(months: RunView['months'], day: Date, count: number): RunView['months'] {
+  const days = months.flatMap((month) => month.days);
+  const at = days.findIndex(({ date }) => date.getTime() === day.getTime());
+  const from = Math.max(0, Math.min(at, days.length - count));
+  const drawn = new Set(days.slice(from, from + count));
+  return months
+    .map((month) => ({ ...month, days: month.days.filter((each) => drawn.has(each)) }))
+    .filter((month) => month.days.length > 0);
+}
+
 /** The days a page's own load holds. */
 export interface RunPage {
   readonly start: Date;

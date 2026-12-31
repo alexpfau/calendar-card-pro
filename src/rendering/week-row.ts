@@ -10,7 +10,6 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { renderDayMarks } from './day-marks';
-import { dayHeld } from './day-motion-holds';
 import * as DayTile from './day-tile';
 import * as Leaves from './leaves';
 import { type DayWeekdays, type EmptyDays, cellWords, renderWeekdays } from './month';
@@ -186,7 +185,6 @@ export class WeekRowController {
 
     const row = html`<div
       class=${weekdays ? classes : overLanes ? 'week-row over-lanes' : 'week-row'}
-      data-gap-held=${dayHeld('weekRow')}
       role="group"
       aria-label=${Paging.rangeLabel({ start, days: 7 }, language, new Date())}
       style=${styleMap({
@@ -228,7 +226,6 @@ export class WeekRowController {
                 >`
           }<span
             class=${tile ? 'day today-tile' : 'day'}
-            data-gap-held=${dayHeld('numerals')}
             style=${Leaves.datePartStyle({
               color: colors.day,
               'font-weight': weight,

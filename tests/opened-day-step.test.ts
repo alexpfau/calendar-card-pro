@@ -406,17 +406,18 @@ describe('a month opened out of Year', () => {
 
   it('has the year settle around the month turned to since', async () => {
     const card = await year();
-    const route = vi.spyOn(card.element._swipe, 'requestYearRoute');
+    const route = vi.spyOn(card.element._relay, 'begin');
     await open(card);
     await card.click('.date-navigation-segment[aria-label^="Next"]');
     await passed();
     taken();
     await card.key('Escape');
     await passed();
-    expect(route).toHaveBeenLastCalledWith(
-      expect.objectContaining({ into: false, date: new Date(2026, 6, 1) }),
-      true,
-    );
+    expect(route).toHaveBeenLastCalledWith({
+      leg: 'year',
+      into: false,
+      date: new Date(2026, 6, 1),
+    });
     expect(taken()).toEqual([]);
   });
 
@@ -442,7 +443,7 @@ describe('a month opened out of Year', () => {
     expect(card.root.querySelector('.month-container')).not.toBeNull();
     await card.key('Escape');
     await passed();
-    // Month and Day are one motion-owned pair, and the Year route is the aperture's.
+    // Both ways are the relay's (`relay.ts`).
     expect(taken()).toEqual([]);
   });
 
@@ -457,8 +458,7 @@ describe('a month opened out of Year', () => {
     await card.key('Escape');
     await passed();
     expect(card.marked()).toBe('Year');
-    expect(card.element._swipe.motionOwner.current?.leg).not.toBe('month-day');
-    expect(card.root.querySelector('[data-gap-held]')).toBeNull();
+    expect(card.element._relay.runs).toBe(false);
     const running = begun.filter(({ motion }) => motion.playState === 'running');
     expect(running.map(({ on }) => on.className)).toEqual([]);
     expect(card.element._swipe.moves).toBe(false);

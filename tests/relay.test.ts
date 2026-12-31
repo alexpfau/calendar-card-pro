@@ -1,0 +1,640 @@
+/** How Year, Month and Day give way to one another (`relay.ts`, backlog item 1083). */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
+import { TIMING } from '../src/config/constants';
+import { type Move, Relay, monthNameIn } from '../src/rendering/relay';
+import { setYearImporter } from '../src/utils/year-loader';
+import * as YearFile from '../src/year';
+
+vi.mock('../src/utils/logger', () => ({
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  setLogLevel: vi.fn(),
+  initializeLogger: vi.fn(),
+  printVersionInfo: vi.fn(),
+}));
+
+/** An effect as a browser gives it, going only as far as the test says. */
+class Effect {
+  playState: AnimationPlayState = 'running';
+  currentTime: number | null = 0;
+  startTime: number | null = 0;
+  finish!: () => void;
+  readonly finished = new Promise<void>((resolve) => {
+    this.finish = () => {
+      this.playState = 'finished';
+      resolve();
+    };
+  });
+  readonly effect: { getTiming(): { duration: number } };
+  constructor(
+    readonly on: HTMLElement,
+    readonly frames: Keyframe[],
+    { duration }: { duration: number },
+  ) {
+    this.effect = { getTiming: () => ({ duration }) };
+  }
+  play = () => void (this.playState = 'running');
+  pause = () => void (this.playState = 'paused');
+  cancel = () => void (this.playState = 'idle');
+  /** What it changes, and from where to where. */
+  get property(): 'transform' | 'opacity' {
+    return 'transform' in this.frames[0] ? 'transform' : 'opacity';
+  }
+  get way(): unknown[] {
+    return this.frames.map((frame) => frame[this.property]);
+  }
+}
+
+let effects: Effect[];
+const live = () => effects.filter(({ playState }) => playState !== 'idle');
+/** What plays on something, on the card or in what stands over it. */
+const of = (selector: string, property = 'transform', isOver = false) =>
+  live().filter(
+    (each) =>
+      each.on.matches(selector) &&
+      each.property === property &&
+      (each.on.getRootNode() instanceof ShadowRoot &&
+        (each.on.getRootNode() as ShadowRoot).host.className === 'gap-copies') === isOver,
+  );
+
+const DAY = new Date(2027, 1, 10);
+const INTO: Move = { leg: 'day', into: true, date: DAY };
+const BACK: Move = { leg: 'day', into: false, date: DAY };
+
+/** Where an element is: `left top width height`, in the card's own pixels. */
+const box = (at: string) => `data-box="${at}"`;
+const HEADING = `<div class="toolbar-heading">
+  <span class="toolbar-month-slot"><bdi class="toolbar-month-text">February 2027</bdi></span>
+  <button class="day-way-back" ${box('300 10 80 24')}></button></div>`;
+
+function date(day: Date, left: number, top: number): string {
+  const key = [day.getFullYear(), day.getMonth() + 1, day.getDate()]
+    .map((part) => String(part).padStart(2, '0'))
+    .join('-');
+  return `<div class="month-day" aria-selected="false" data-at="${day.getTime()}"
+      ${box(`${left} ${top} 50 100`)}></div>
+    <div class="month-date" ${box(`${left} ${top} 50 20`)}><span class="day"
+      ${box(`${left + 30} ${top} 20 20`)}><span class="day-tile" data-day="${key}"></span></span></div>`;
+}
+
+/** Three weeks from Feb 1, each 100 px high under 20 px of weekdays. */
+const MONTH = `${HEADING}<div class="content-container" ${box('0 50 350 320')}>
+  <div class="month-container" ${box('0 50 350 320')}>
+    <div class="month-weekdays" ${box('0 50 350 20')}></div>
+    ${[0, 1, 2]
+      .map(
+        (week) => `<div class="month-week" id="week-${week}" ${box(`0 ${70 + week * 100} 350 100`)}>
+        ${[0, 1, 2, 3, 4, 5, 6].map((at) => date(new Date(2027, 1, 1 + week * 7 + at), at * 50, 70 + week * 100)).join('')}
+        <div class="event" ${box(`0 ${95 + week * 100} 50 15`)}></div></div>`,
+      )
+      .join('')}
+  </div></div>`;
+
+const GRID = `${HEADING}<div class="week-row" ${box('0 70 350 40')}>${[8, 9, 10, 11, 12, 13, 14]
+  .map(
+    (day, at) => `<button class="week-day" data-day="2027-02-${String(day).padStart(2, '0')}"
+      ${box(`${at * 50} 70 50 40`)}><span class="day" ${box(`${at * 50 + 15} 72 20 20`)}></span></button>`,
+  )
+  .join('')}</div>
+  <div class="content-container" ${box('0 110 350 260')}>
+    <div class="grid-container" ${box('0 110 350 600')}></div></div>`;
+
+describe('a relay', () => {
+  let root: ShadowRoot;
+  let card: HTMLElement;
+  let relay: Relay;
+  let frames: FrameRequestCallback[];
+  let calm: boolean;
+  let hidden: boolean;
+  let weekShown: boolean;
+  let editing: boolean;
+  const layers = () => card.querySelectorAll('.gap-copies').length;
+
+  /** Draws a view, as the card does, which takes what is not the card's own with it. */
+  const draw = (view: string, again = false) => {
+    relay.drawing();
+    relay.lift();
+    if (view) {
+      for (const each of [...card.children]) if (each.className !== 'gap-copies') each.remove();
+      // As Lit does, after what was put first in the card and before what was put last.
+      const first = card.firstElementChild;
+      if (first && relay['_move'] && !relay['_move'].into)
+        first.insertAdjacentHTML('afterend', view);
+      else card.insertAdjacentHTML('afterbegin', view);
+      for (const cell of card.querySelectorAll<HTMLElement>('[data-at]')) {
+        Object.assign(cell, { calendarCardMonthCell: Number(cell.dataset.at) });
+      }
+    }
+    relay.drawn(again);
+  };
+  /** The browser's next frame, and what is done between that and the one after. */
+  const frame = async () => {
+    for (const run of frames.splice(0)) run(performance.now());
+    await vi.advanceTimersByTimeAsync(0);
+  };
+  /** How long the next draw is held, looking every few milliseconds. */
+  const heldFor = async (most = 2000) => {
+    for (let at = 0; at <= most; at += 4) {
+      if (!relay.held) return at;
+      if (at % 16 === 0) await frame();
+      await vi.advanceTimersByTimeAsync(4);
+    }
+    return Infinity;
+  };
+  /** Takes the card from Month to Day, until that shows. */
+  const enter = async (took = 0) => {
+    relay.begin(INTO);
+    await heldFor();
+    await vi.advanceTimersByTimeAsync(took);
+    draw(GRID);
+    await frame();
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    [effects, frames, calm, hidden, weekShown, editing] = [[], [], false, false, true, false];
+    vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => frames.push(run));
+    vi.stubGlobal('matchMedia', () => ({ matches: calm, addEventListener: () => {} }));
+    vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      const [left, top, width, height] = ((this as HTMLElement).dataset.box ?? '0 0 0 0')
+        .split(' ')
+        .map(Number);
+      return new DOMRect(left, top, width, height);
+    });
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    HTMLElement.prototype.animate = function (
+      this: HTMLElement,
+      frames: Keyframe[],
+      timing: { duration: number },
+    ) {
+      const effect = new Effect(this, frames, timing);
+      effects.push(effect);
+      return effect as unknown as Animation;
+    } as unknown as typeof HTMLElement.prototype.animate;
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = '<ha-card data-box="0 0 350 400"></ha-card>';
+    card = root.querySelector('ha-card')!;
+    relay = new Relay({
+      root: () => root,
+      isBeingEdited: () => editing,
+      weekShown: () => weekShown,
+    });
+    draw(MONTH);
+  });
+
+  afterEach(() => {
+    relay.stop();
+    root.host.remove();
+    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  /** The first and the last value of what plays. */
+  const ends = ({ way }: Effect) => [way[0], way[way.length - 1]];
+  const px = (value: unknown) => Number(/(-?[\d.e-]+)px\)?$/.exec(String(value))?.[1]);
+
+  it('parts the month under the week pressed: that one up under the weekdays with those before it, the rest down', () => {
+    relay.begin(INTO);
+    expect(ends(of('#week-1')[0])[1]).toBe('translateY(-100px)');
+    expect(ends(of('#week-0')[0])[1]).toBe('translateY(-100px)');
+    // Its foot is at 270 of an area down to 370.
+    expect(ends(of('#week-2')[0])[1]).toBe('translateY(100px)');
+  });
+
+  it('moves something in its first frame, and no more than a little until the day is there', async () => {
+    relay['_took'].day = 400;
+    relay.begin(INTO);
+    const [week] = of('#week-2');
+    const { duration } = week.effect.getTiming();
+    const at = (time: number) =>
+      px(week.way[Math.round((time / duration) * (week.way.length - 1))]);
+    expect(at(0)).toBeGreaterThan(0.5);
+    expect(at(400)).toBeLessThan(20);
+    expect(duration).toBeGreaterThan(400 + 350);
+    // A straight line between two steps has to look round.
+    expect(duration / (week.way.length - 1)).toBeLessThanOrEqual(24);
+  });
+
+  it('takes no longer than its own time where the day is there at once', () => {
+    relay['_took'].day = 40;
+    relay.begin(INTO);
+    expect(of('#week-2')[0].effect.getTiming().duration).toBe(500);
+  });
+
+  it('writes every value out, one property an effect, all by one clock', async () => {
+    await enter();
+    const all = live();
+    expect(all.length).toBeGreaterThan(10);
+    for (const { frames: keys, property, startTime, effect } of all) {
+      expect([keys[0].offset, keys[keys.length - 1].offset]).toEqual([0, 1]);
+      const other = property === 'transform' ? 'opacity' : 'transform';
+      for (const key of keys) {
+        expect(String(key[property])).not.toMatch(/undefined|NaN/);
+        expect(key).not.toHaveProperty(other);
+      }
+      expect([startTime, effect.getTiming()]).toEqual([
+        all[0].startTime,
+        all[0].effect.getTiming(),
+      ]);
+    }
+  });
+
+  it('is styled as where it goes, for a browser that lets go of an effect that is over', () => {
+    relay.begin(INTO);
+    const [week] = of('#week-2');
+    expect(week.on.style.transform).toBe('translateY(100px)');
+  });
+
+  it('never fades the day, which lies under the weeks as one sheet', async () => {
+    await enter(300);
+    expect(of('.grid-container', 'opacity')).toEqual([]);
+    expect(of('.content-container', 'opacity')).toEqual([]);
+    const [hours] = of('.grid-container');
+    // From where the month parted, 270, up to the top of the hours at 110.
+    expect(ends(hours)).toEqual(
+      ['translateY(0px)', 'translateY(0px)'].map((_, at) =>
+        at ? 'translateY(0px)' : hours.way[0],
+      ),
+    );
+    expect(px(hours.way[0])).toBeLessThanOrEqual(160);
+    expect(px(hours.way[0])).toBeGreaterThan(150);
+  });
+
+  /** What moves over the day: each side of the month as one, with the card's ground behind it. */
+  const overDay = () => {
+    const layer = card.querySelector('.gap-copies')!.shadowRoot!;
+    return live().filter((each) => layer.contains(each.on) && each.property === 'transform');
+  };
+
+  it('takes the weeks out of the card for the draw, as few groups that go on from where they were', async () => {
+    relay.begin(INTO);
+    await heldFor();
+    const week = card.querySelector<HTMLElement>('#week-2')!;
+    draw(GRID);
+    const layer = card.querySelector<HTMLElement>('.gap-copies')!;
+    expect(layer.inert).toBe(true);
+    expect(layer.shadowRoot!.contains(week)).toBe(true);
+    // The weeks before, the one pressed, those after.
+    expect(overDay().map((each) => ends(each)[1])).toEqual([
+      'translateY(-100px)',
+      'translateY(-100px)',
+      'translateY(100px)',
+    ]);
+    expect(root.querySelector('.month-week')).toBeNull();
+  });
+
+  it('fades the weeks on the way in only once the day is under them', async () => {
+    relay.begin(INTO);
+    expect(of('.month-week', 'opacity')).toEqual([]);
+    await heldFor();
+    draw(GRID);
+    const layer = card.querySelector('.gap-copies')!.shadowRoot!;
+    const fading = live().filter((each) => layer.contains(each.on) && each.property === 'opacity');
+    expect(fading.length).toBeGreaterThanOrEqual(3);
+    for (const each of fading) expect(ends(each)[1]).toBe('0');
+  });
+
+  it('puts it all back where the card draws the same view after all', async () => {
+    const before = card.innerHTML;
+    relay.begin(INTO);
+    await heldFor();
+    draw('');
+    expect(card.innerHTML).toBe(before);
+    expect([relay.runs, live(), layers()]).toEqual([false, [], 0]);
+  });
+
+  it('has what stood in the heading gone before anything else shows there', async () => {
+    relay.begin(INTO);
+    const goes = of('.day-way-back', 'opacity')[0];
+    expect(ends(goes)[1]).toBe('0');
+    expect(Number(ends(goes)[0])).toBeGreaterThan(0.5);
+    await heldFor();
+    draw(GRID);
+    const comes = of('.day-way-back', 'opacity')[0];
+    const left = card.querySelector('.gap-copies')!.shadowRoot!;
+    const copy = live().find(
+      (each) =>
+        each.property === 'opacity' &&
+        left.contains(each.on) &&
+        each.on.querySelector('.day-way-back'),
+    )!;
+    copy.way.forEach((shown, at) => {
+      if (Number(shown) > 0) expect(Number(comes.way[at])).toBe(0);
+    });
+  });
+
+  describe('holds the next draw', () => {
+    it('until the browser had a frame, however long the last took', async () => {
+      relay['_took'].day = 900;
+      relay.begin(INTO);
+      const held = await heldFor();
+      expect(held).toBeGreaterThan(0);
+      expect(held).toBeLessThan(40);
+    });
+
+    it('not for good where the browser gives no frame', async () => {
+      relay.begin(INTO);
+      let isFree = false;
+      void relay.held!.then(() => (isFree = true));
+      await vi.advanceTimersByTimeAsync(TIMING.FRAME_WAIT);
+      expect([relay.held, isFree]).toEqual([null, true]);
+    });
+
+    it('no more once something ends it', async () => {
+      relay.begin(INTO);
+      let isFree = false;
+      void relay.held!.then(() => (isFree = true));
+      relay.stop();
+      await Promise.resolve();
+      expect([relay.held, isFree, relay.runs, live()]).toEqual([null, true, false, []]);
+      expect(card.querySelector('.month-week')!.hasAttribute('style')).toBe(false);
+    });
+  });
+
+  it.each([
+    ['less motion is asked for', () => (calm = true)],
+    ['the page is hidden', () => (hidden = true)],
+    ['the card is edited', () => (editing = true)],
+  ])('moves and holds nothing where %s', (_name, set) => {
+    set();
+    relay.begin(INTO);
+    expect([relay.held, relay.settled, relay.runs, effects]).toEqual([null, null, false, []]);
+  });
+
+  it('ends at once where the page is hidden meanwhile', async () => {
+    await enter();
+    expect(layers()).toBe(1);
+    hidden = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect([relay.held, relay.runs, live(), layers()]).toEqual([null, false, [], 0]);
+  });
+
+  it('shows the card’s ground where a draw takes longer than the last, and joins in when it is there', async () => {
+    relay['_took'].day = 60;
+    relay.begin(INTO);
+    const { duration } = of('#week-2')[0].effect.getTiming();
+    await heldFor();
+    await vi.advanceTimersByTimeAsync(duration + 1000);
+    // Nothing refused, nothing ended: the weeks rest where they went.
+    expect([relay.runs, card.querySelector<HTMLElement>('#week-2')!.style.transform]).toEqual([
+      true,
+      'translateY(100px)',
+    ]);
+    draw(GRID);
+    const [hours] = of('.grid-container');
+    expect(ends(hours)[1]).toBe('translateY(0px)');
+    expect(of('.grid-container', 'opacity')).toEqual([]);
+    await frame();
+    for (const each of live()) each.finish();
+    await vi.advanceTimersByTimeAsync(0);
+    await frame();
+    expect([relay.runs, live(), layers()]).toEqual([false, [], 0]);
+  });
+
+  it('keeps a first visit from being wide open before its day is there, by the card’s longest draw', () => {
+    relay['_longest'] = 200;
+    relay.begin(INTO);
+    // No draw of a day to go by yet: half as long again as the longest, and a bit.
+    expect(of('#week-2')[0].effect.getTiming().duration).toBeGreaterThan(1.5 * 200 + 120 + 350);
+  });
+
+  it('shows nothing between two passes of a draw', async () => {
+    relay.begin(INTO);
+    await heldFor();
+    draw(GRID, true);
+    expect(of('.content-container', 'opacity')[0].way).toEqual([0, 0]);
+    draw(GRID);
+    expect(of('.content-container', 'opacity')).toEqual([]);
+    expect(of('.grid-container')).toHaveLength(1);
+  });
+
+  it('has each date go from where its month has it to where the week over the day does', async () => {
+    await enter();
+    const dates = of('.week-day > .day');
+    expect(dates).toHaveLength(7);
+    for (const each of dates) {
+      const [from, to] = ends(each);
+      expect(to).toBe('translate(0px, 0px)');
+      // From the corner of its cell at 170 to the middle of its day at 72.
+      const [, x, y] = /translate\((.*)px, (.*)px\)/.exec(String(from))!.map(Number);
+      expect(x).toBeGreaterThan(14);
+      expect(y).toBeGreaterThan(95);
+      expect(y).toBeLessThanOrEqual(98);
+    }
+  });
+
+  it('leaves nothing behind', async () => {
+    await enter();
+    for (const each of live()) each.finish();
+    await vi.advanceTimersByTimeAsync(0);
+    await frame();
+    expect([relay.runs, relay.settled, live(), layers()]).toEqual([false, null, [], 0]);
+    expect(card.querySelector('[style]')).toBeNull();
+  });
+
+  describe('on the way back', () => {
+    it('closes the weeks over the day at full strength, each from as far as it went', async () => {
+      await enter();
+      relay.stop();
+      relay.begin(BACK);
+      await heldFor();
+      draw(MONTH);
+      expect(of('#week-0', 'opacity')).toEqual([]);
+      expect(of('#week-2', 'opacity')).toEqual([]);
+      expect(ends(of('#week-2')[0])[1]).toBe('translateY(0px)');
+      expect(px(of('#week-2')[0].way[0])).toBeGreaterThan(90);
+      expect(px(of('#week-0')[0].way[0])).toBeLessThan(-90);
+      // The day lies under them, first in the card.
+      expect(card.firstElementChild!.className).toBe('gap-copies');
+      // Only the week that was there all along crosses over.
+      expect(of('#week-1', 'opacity')).toHaveLength(1);
+    });
+  });
+
+  /** Has the browser paint something elsewhere than where it rests. */
+  const paint = (element: Element, transform: string, opacity: string) => {
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((each) =>
+      each === element ? ({ transform, opacity } as CSSStyleDeclaration) : real(each),
+    );
+  };
+
+  it('brings its pieces home on Back before the draw, which then moves nothing', async () => {
+    relay.begin(INTO);
+    const day = card.querySelectorAll('.month-day')[9];
+    expect(day.getAttribute('aria-selected')).toBe('true');
+    await vi.advanceTimersByTimeAsync(50);
+    const [week] = of('#week-1');
+    paint(week.on, 'matrix(1, 0, 0, 1, 0, -40)', '1');
+    relay.begin(BACK);
+    // From where it is painted, neither from its place nor from where it went.
+    expect(of('#week-1').map(ends)).toEqual([['translate(0px, -40px)', 'translate(0px, 0px)']]);
+    expect(week.on.hasAttribute('style')).toBe(false);
+    expect(day.getAttribute('aria-selected')).toBe('false');
+    expect(await heldFor()).toBeLessThan(40);
+    const before = effects.length;
+    draw('');
+    expect(effects).toHaveLength(before);
+    for (const each of live()) each.finish();
+    await vi.advanceTimersByTimeAsync(0);
+    await frame();
+    expect([relay.runs, live(), layers()]).toEqual([false, [], 0]);
+  });
+
+  it('turns around on Back after the draw, the weeks from where they are painted', async () => {
+    await enter();
+    const month = card.querySelector('.gap-copies')!;
+    const lower = overDay()[2].on;
+    paint(lower, 'matrix(1, 0, 0, 1, 0, 60)', '0.4');
+    relay.begin(BACK);
+    const [comes] = live().filter((each) => each.on === lower && each.property === 'transform');
+    // From there, less what the first frame shows of the way.
+    expect(px(comes.way[0])).toBeGreaterThan(57);
+    expect(px(comes.way[0])).toBeLessThanOrEqual(60);
+    expect(ends(comes)[1]).toBe('translate(0px, 0px)');
+    const [shows] = live().filter((each) => each.on === lower && each.property === 'opacity');
+    expect(Number(ends(shows)[0])).toBeCloseTo(0.4, 0);
+    expect(ends(shows)[1]).toBe('1');
+    await heldFor();
+    draw(MONTH);
+    // The card's own from there on.
+    expect(month.isConnected).toBe(false);
+    expect(of('#week-2', 'opacity')).toEqual([]);
+    expect(layers()).toBe(1);
+  });
+
+  it('has a week that is at the top already stay there', () => {
+    relay.begin({ ...INTO, date: new Date(2027, 1, 3) });
+    const [week] = of('#week-0');
+    expect(new Set(week.way.map(px))).toEqual(new Set([0]));
+    expect(week.on.style.transform).toBe('translateY(0px)');
+  });
+
+  describe('turned around on the way back', () => {
+    /** The card's ground over the day, where the weeks close over it. */
+    const grounds = () =>
+      [...card.querySelectorAll('.gap-copies')].flatMap((layer) =>
+        [...layer.shadowRoot!.querySelectorAll<HTMLElement>('div:not([data-bare])')].filter(
+          ({ style }) => style.background !== '' && style.background !== 'none',
+        ),
+      );
+    const goBack = async () => {
+      await enter();
+      relay.stop();
+      relay.begin(BACK);
+      await heldFor();
+    };
+
+    it('lays its ground once, however often the card draws before a frame', async () => {
+      card.style.backgroundColor = 'rgb(255, 255, 255)';
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(350);
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400);
+      await goBack();
+      draw(MONTH);
+      const once = grounds().length;
+      expect(once).toBeGreaterThan(0);
+      draw(MONTH);
+      expect(grounds()).toHaveLength(once);
+      // The day comes home, with nothing closing over it any more.
+      const day = card.querySelector('.gap-copies')!;
+      await frame();
+      relay.begin(INTO);
+      expect(day.isConnected).toBe(true);
+      expect(grounds()).toEqual([]);
+    });
+
+    it('opens the edges the day is cut at again on a card one sees through', async () => {
+      await goBack();
+      draw(MONTH);
+      const layer = card.querySelector('.gap-copies')!.shadowRoot!;
+      const boxes = [...layer.querySelectorAll<HTMLElement>('div')].filter(
+        (each) => each.style.overflow === 'hidden' && live().some(({ on }) => on === each),
+      );
+      expect(boxes).toHaveLength(2);
+      await frame();
+      relay.begin(INTO);
+      for (const each of boxes) {
+        const [way] = live().filter(({ on }) => on === each);
+        expect(ends(way)[1]).toBe('translate(0px, 0px)');
+      }
+    });
+  });
+
+  it('ends where the card draws another view than the one it left for', async () => {
+    relay.begin(INTO);
+    await heldFor();
+    draw(`${HEADING}<div class="content-container"><div class="year"></div></div>`);
+    expect([relay.runs, relay.settled, live(), layers()]).toEqual([false, null, [], 0]);
+  });
+
+  it('measures with every piece in its place, and has them go on from where they were', async () => {
+    await enter();
+    const moving = of('.grid-container')[0];
+    const began = moving.startTime;
+    let measured: number | null = null;
+    relay.atRest(() => (measured = moving.currentTime));
+    expect(measured).toBe(moving.effect.getTiming().duration);
+    expect(moving.startTime).toBe(began);
+  });
+});
+
+describe('a card on its way to another view', () => {
+  beforeEach(() => {
+    startDays();
+    setYearImporter((async () => ({
+      STAMP: 'YEAR_STAMP',
+      install: () => YearFile,
+    })) as unknown as Parameters<typeof setYearImporter>[0]);
+  });
+  afterEach(() => stopDays());
+
+  it('draws what somebody asks for at once, and news once the view is in', async () => {
+    const card = await cardWithDays({ view: 'month' });
+    let settle!: () => void;
+    card.element._relay.settled = new Promise<void>((resolve) => (settle = resolve));
+    const drew = vi.spyOn(card.element, 'render');
+    const news = () => {
+      card.element.events = [...card.element.events];
+    };
+    news();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(drew).not.toHaveBeenCalled();
+    card.element.requestUpdate();
+    await card.settle();
+    expect(drew).toHaveBeenCalled();
+    drew.mockClear();
+    news();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(drew).not.toHaveBeenCalled();
+    card.element._relay.settled = null;
+    settle();
+    await card.settle();
+    expect(drew).toHaveBeenCalled();
+  });
+
+  it.each(['planner', 'dates', 'columns'])('finds a month’s name in a year of %s', async (mode) => {
+    const card = await cardWithDays({
+      view: 'year',
+      views: ['month', 'year'],
+      year: { mode },
+      month: { mode: 'full_month', modes: ['full_month'] },
+    });
+    const year = card.root.querySelector<HTMLElement>('.year')!;
+    const name = monthNameIn(year, new Date(2026, 2, 9));
+    expect(name?.textContent).toContain('Mar');
+    expect(
+      name?.closest('.year-month, .year-head, .columns-month, .year-dates-month'),
+    ).not.toBeNull();
+  });
+});

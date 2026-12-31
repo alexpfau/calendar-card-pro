@@ -239,8 +239,7 @@ describe("the selected day's tile (backlog item 1077)", () => {
     }
   });
 
-  it("hides a held day's tile at once, and draws the system's pair in forced colors", () => {
-    expect(rules('.day-tile[data-held]', 'visibility')).toMatchObject([{ value: 'hidden' }]);
+  it("draws the system's pair in forced colors", () => {
     // Today's tile too, which outranks the plain tile's paint.
     for (const tile of ['.day-tile', '.day.today-tile .day-tile']) {
       expect(rules(tile, 'background')).toContainEqual(

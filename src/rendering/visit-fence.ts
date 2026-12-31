@@ -17,7 +17,7 @@ export class VisitFence {
       this.clear();
       if (!pending) return;
       const { source, target } = pending;
-      const hop = { began: source.began, before: source.before, after: target.after };
+      const hop = { before: source.before, after: target.after };
       pending.run.forEach((next) => next(hop));
     };
     this._frame = requestAnimationFrame(finish);

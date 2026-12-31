@@ -750,12 +750,6 @@ export class ScrollController {
     const area = this._host.isConnected()
       ? this._host.renderRoot().querySelector<HTMLElement>('.content-container')
       : null;
-    // A held Grid's controls are only temporarily invisible. Unveiling it requests an update;
-    // measuring it before then would add a transient tab stop and another draw before playback.
-    if (area?.querySelector(':scope > .grid-container[data-gap-held]')) {
-      this._watchArea(null);
-      return;
-    }
     // The loading and error notices are a line each and never scroll, so a card still loading
     // watches nothing. A Summary that scrolls on is a stop anyway, and has days to look through.
     const candidate =
@@ -842,7 +836,9 @@ export class ScrollController {
     this._areaWatch?.disconnect();
     this._areaWatched = [];
     if (targets.length === 0 || typeof ResizeObserver === 'undefined') return;
-    this._areaWatch ??= new ResizeObserver(() => this.syncAreaScrollStop());
+    this._areaWatch ??= new ResizeObserver(() =>
+      this._host.atRest(() => this.syncAreaScrollStop()),
+    );
     for (const target of targets) this._areaWatch.observe(target);
     this._areaWatched = targets;
   }
