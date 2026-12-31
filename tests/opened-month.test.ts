@@ -648,16 +648,23 @@ describe('a month opened out of Year and its motion', () => {
       await vi.advanceTimersByTimeAsync(400);
       await card.settle();
     };
-    frame = () => 0;
-    await tapJune();
-    await vi.advanceTimersByTimeAsync(150);
-    frame = (callback) => window.setTimeout(() => callback(performance.now()), 16);
-    await card.settle();
-    await home();
+    // A tap whose frames stall past the deadline, as a busy page leaves it.
+    const stalled = async () => {
+      frame = () => 0;
+      await tapJune();
+      await vi.advanceTimersByTimeAsync(150);
+      frame = (callback) => window.setTimeout(() => callback(performance.now()), 16);
+      await card.settle();
+      await home();
+    };
+    await stalled();
     expect([copies.mock.calls.length, card.marked()]).toEqual([1, 'Year']);
+    // One missed deadline is not yet remembered; a second in a row is.
+    await stalled();
+    expect([copies.mock.calls.length, card.marked()]).toEqual([2, 'Year']);
     await tapJune();
     expect([copies.mock.calls.length, aperture.runs, shows(card)]).toEqual([
-      1,
+      2,
       false,
       ['Month', 'June 2026', '2026'],
     ]);
@@ -666,6 +673,6 @@ describe('a month opened out of Year and its motion', () => {
     await vi.advanceTimersByTimeAsync(400);
     await card.settle();
     await tapJune();
-    expect([copies.mock.calls.length, aperture.runs]).toEqual([2, true]);
+    expect([copies.mock.calls.length, aperture.runs]).toEqual([3, true]);
   });
 });

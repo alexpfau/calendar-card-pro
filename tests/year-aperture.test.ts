@@ -353,8 +353,17 @@ describe('Year aperture preparation', () => {
     expect(card.querySelector('.gap-copies')).toBeNull();
     expect(area.style.opacity).toBe('');
     area.removeAttribute('style');
-    // A shot that came too late is remembered: the next tap goes straight to Month.
+    // One missed deadline is not yet the card's: the next tap still shoots. Missing it again, in
+    // a row, is remembered, and the tap after goes straight to Month.
     vi.mocked(attached.style.removeProperty).mockRestore();
+    now = 0;
+    area.replaceChildren(track);
+    await present(aperture, visit);
+    open();
+    expect([aperture.runs, area.style.opacity]).toEqual([true, '0']);
+    now = 121;
+    month();
+    expect(aperture.runs).toBe(false);
     now = 0;
     area.replaceChildren(track);
     await present(aperture, visit);
@@ -746,17 +755,29 @@ describe('Year aperture preparation', () => {
   });
 
   describe('a tap whose shot fell back on the deadline', () => {
+    const late = (month: () => void) => ((now = 121), month());
+    /** Draws Year again, as Back leaves it, and taps the month once more. */
+    async function again(aperture: YearAperture, visit: object, open: () => void) {
+      now = 0;
+      outerHeight = 650;
+      year();
+      await present(aperture, visit);
+      open();
+    }
+    const straight = () => [aperture().runs, area.style.opacity, owner.current === null];
+    let aperture: () => YearAperture;
+
     it.each([
-      ['the native Month came after it', (month: () => void) => ((now = 121), month()), true],
+      ['the native Month came after it', late, 'second'],
       [
         'its first frame came after it',
         (month: () => void) => (month(), (now = 121), frames.shift()!(now)),
-        true,
+        'second',
       ],
       [
         'the native Month never came',
         async () => void (await vi.advanceTimersByTimeAsync(121)),
-        true,
+        'second',
       ],
       [
         'capturing the native Month ran past its budget',
@@ -773,29 +794,69 @@ describe('Year aperture preparation', () => {
           });
           month();
         },
-        true,
+        'first',
       ],
-      ['the card changed size', (month: () => void) => ((outerHeight -= 20), month()), false],
+      ['the card changed size', (month: () => void) => ((outerHeight -= 20), month()), 'never'],
     ])(
-      'takes the next tap straight through where %s',
-      async (_, spoil: (month: () => void) => unknown, remembered) => {
-        const { aperture, open, month, visit } = await setup();
+      'takes a later tap straight through where %s, from the %s time on',
+      async (_, spoil: (month: () => void) => unknown, from) => {
+        const setUp = await setup();
+        const { open, month, visit } = setUp;
+        aperture = () => setUp.aperture;
         open();
-        expect(aperture.runs).toBe(true);
+        expect(setUp.aperture.runs).toBe(true);
         await spoil(month);
-        expect(aperture.runs).toBe(false);
-        now = 0;
-        outerHeight = 650;
-        year();
-        await present(aperture, visit);
-        open();
-        expect([aperture.runs, area.style.opacity, owner.current === null]).toEqual([
-          !remembered,
-          remembered ? '' : '0',
-          remembered,
-        ]);
+        expect(setUp.aperture.runs).toBe(false);
+        await again(setUp.aperture, visit, open);
+        if (from === 'first') {
+          expect(straight()).toEqual([false, '', true]);
+          return;
+        }
+        expect(straight()).toEqual([true, '0', false]);
+        await spoil(month);
+        expect(setUp.aperture.runs).toBe(false);
+        await again(setUp.aperture, visit, open);
+        expect(straight()).toEqual(from === 'second' ? [false, '', true] : [true, '0', false]);
       },
     );
+
+    it('forgets a missed deadline once a shot between plays', async () => {
+      const setUp = await setup();
+      const { open, month, visit } = setUp;
+      aperture = () => setUp.aperture;
+      open();
+      late(month);
+      await again(setUp.aperture, visit, open);
+      month();
+      play();
+      expect(animate).toHaveBeenCalled();
+      for (const done of finish) done();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(setUp.aperture.runs).toBe(false);
+      await again(setUp.aperture, visit, open);
+      late(month);
+      await again(setUp.aperture, visit, open);
+      // One missed deadline after a shot that played is a first again.
+      expect(straight()).toEqual([true, '0', false]);
+    });
+
+    it('counts two missed deadlines as one only where Year was drawn alike', async () => {
+      const setUp = await setup();
+      const { open, month, visit } = setUp;
+      aperture = () => setUp.aperture;
+      open();
+      late(month);
+      density = 'planner|4';
+      await again(setUp.aperture, visit, open);
+      expect(straight()).toEqual([true, '0', false]);
+      late(month);
+      await again(setUp.aperture, visit, open);
+      // A miss on a Year drawn otherwise is the first for this one.
+      expect(straight()).toEqual([true, '0', false]);
+      late(month);
+      await again(setUp.aperture, visit, open);
+      expect(straight()).toEqual([false, '', true]);
+    });
   });
 
   describe('a Month Column the port shows in part', () => {
