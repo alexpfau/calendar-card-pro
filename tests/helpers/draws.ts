@@ -13,7 +13,7 @@ const REGION = '.toolbar-range-text';
  * Each date its heading comes to say is told with what the region was at two moments: as the words
  * changed in it, and once the task that changed them was over, no sooner than which a browser asks. A
  * reader hears them only where it is `polite` at both, and is kept from them only where it is `off` at
- * both; anything between is `torn`, and which of the two it comes to is the browser's to say.
+ * both. Anything else is `torn`: a region that changes meanwhile, or one that says neither.
  *
  * @param element - The card
  * @returns How often it drew since, and those dates, as `Mar 23 – 29: said`, `… unsaid` or `… torn`
@@ -33,7 +33,9 @@ export function watchDraws(element: HTMLElement) {
     const at = heard.push(`${says}: torn`) - 1;
     const then = mode();
     setImmediate(() => {
-      if (then === mode()) heard[at] = `${says}: ${then === 'off' ? 'unsaid' : 'said'}`;
+      if (then !== mode()) return;
+      if (then === 'polite') heard[at] = `${says}: said`;
+      if (then === 'off') heard[at] = `${says}: unsaid`;
     });
   };
 

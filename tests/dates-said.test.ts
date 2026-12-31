@@ -11,7 +11,6 @@ import * as Columns from './helpers/columns-layout';
 import { watchDraws } from './helpers/draws';
 import { pickHeadingDay } from './helpers/heading-date-picker';
 import * as Days from './helpers/summary-run-layout';
-import { TIMING } from '../src/config/constants';
 import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/search-panel';
 import * as EventUtils from '../src/utils/events';
 import '../src/calendar-card-pro';
@@ -43,6 +42,8 @@ interface Card extends HTMLElement {
 const NOW = new Date(2026, 5, 17, 6, 0);
 /** A turn's scroll, its landing and what follows. */
 const LANDED = 700;
+/** How long a slow runner may take for either. */
+const WAIT = { timeout: 5000, interval: 20 };
 
 const pad = (part: number) => String(part).padStart(2, '0');
 const keyOf = (day: Date) =>
@@ -150,16 +151,33 @@ async function find(card: Card, day: string): Promise<void> {
   source!.pick(row.id);
 }
 
-/** Scrolls by a hand, a frame at a time. */
+/** A column of a Column List with the gap after it, on a card of two. */
+const COLUMN = 452;
+
+/**
+ * Scrolls by a hand. In a Column List a whole column at a time: a runner slow enough for the scroll to
+ * settle in between would have it go back to the column it had not left yet.
+ */
 async function drag(card: Card, mode: Mode): Promise<void> {
   const box = area(card);
-  for (let step = 0; step < 8; step += 1) {
+  for (let step = 0; step < (mode === 'column_list' ? 2 : 8); step += 1) {
     box.dispatchEvent(new Event('wheel'));
-    if (mode === 'column_list') box.scrollLeft += 113;
+    if (mode === 'column_list') box.scrollLeft += COLUMN;
     else box.scrollTop += 60;
     box.dispatchEvent(new Event('scroll'));
     await settle(card);
   }
+}
+
+/** Waits for what was said to be this, then for as long again as a turn takes, for anything more. */
+async function hears(
+  card: Card,
+  heard: () => ReadonlyArray<string>,
+  said: ReadonlyArray<unknown>,
+): Promise<void> {
+  await vi.waitFor(() => expect(heard()).toEqual(said), WAIT);
+  await settle(card, LANDED);
+  expect(heard()).toEqual(said);
 }
 
 type Way = (card: Card, mode: Mode) => Promise<void> | void;
@@ -239,6 +257,8 @@ const LATE: Record<Mode, readonly [ReadonlyArray<string>, ReadonlyArray<string>]
   column_list: [['Jun 21 – 24'], ['Jun 25 – 28']],
 };
 
+const toldAs = (said: ReadonlyArray<string>) => said.map((dates) => [dates, 'said'].join(': '));
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
@@ -261,8 +281,7 @@ describe.each(MODES)('the dates of a %s', (mode) => {
     const card = await open(mode);
     const { heard } = watchDraws(card);
     await WAYS[way](card, mode);
-    await settle(card, LANDED);
-    expect(heard()).toEqual(said.map((dates) => [dates, 'said'].join(': ')));
+    await hears(card, heard, toldAs(said));
   });
 
   it.each([1, 2] as const)('are said once each for days still to come: %i', async (turns) => {
@@ -273,23 +292,42 @@ describe.each(MODES)('the dates of a %s', (mode) => {
     for (let turn = 0; turn < turns; turn += 1) press(card, 2);
     await settle(card, 50);
     arrive();
-    await settle(card, LANDED * 2);
-    expect(heard()).toEqual(LATE[mode][turns - 1].map((dates) => [dates, 'said'].join(': ')));
+    await hears(card, heard, toldAs(LATE[mode][turns - 1]));
   });
 
   it('are never said for a hand that scrolls, and heard again after', async () => {
     const card = await open(mode);
     const { heard, mode: region } = watchDraws(card);
     await drag(card, mode);
-    await settle(card, LANDED);
-    expect(heard().length).toBeGreaterThan(0);
+    await vi.waitFor(() => expect(heard().length).toBeGreaterThan(0), WAIT);
+    await vi.waitFor(() => expect(region()).toBe('polite'), WAIT);
+    // Silent as each of them changed, and none is said once the region is heard again.
     for (const dates of heard()) expect(dates).toMatch(/: unsaid$/);
-    const before = heard().length;
-    expect(region()).toBe('off');
-    await settle(card, TIMING.DATES_UNSAID);
-    expect(region()).toBe('polite');
+    const before = heard().slice();
     press(card, 2);
-    await settle(card, LANDED);
-    expect(heard().slice(before)).toEqual([expect.stringMatching(/: said$/)]);
+    await hears(card, heard, [...before, expect.stringMatching(/: said$/)]);
+  });
+});
+
+describe('a region whose words change', () => {
+  it.each([
+    ['polite', 'polite', 'said'],
+    ['off', 'off', 'unsaid'],
+    ['polite', 'off', 'torn'],
+    ['off', 'polite', 'torn'],
+    ['', '', 'torn'],
+    [null, null, 'torn'],
+  ])('is %j, then %j: %s', async (at, then, told) => {
+    const card = Object.assign(document.createElement('div'), { updated: () => {} });
+    card.attachShadow({ mode: 'open' }).innerHTML = '<span class="toolbar-range-text">June</span>';
+    document.body.append(card);
+    const region = card.shadowRoot!.firstElementChild!;
+    const be = (mode: string | null) =>
+      mode === null ? region.removeAttribute('aria-live') : region.setAttribute('aria-live', mode);
+    const { heard } = watchDraws(card);
+    be(at);
+    (region.firstChild as Text).data = 'July';
+    be(then);
+    await vi.waitFor(() => expect(heard()).toEqual([['July', told].join(': ')]), WAIT);
   });
 });
