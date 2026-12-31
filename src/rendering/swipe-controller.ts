@@ -206,10 +206,6 @@ export interface SwipeHost {
   pinHead(): void;
   /** Whether the week over an opened day stays drawn (`WeekRow.shown`). */
   weekShown(): boolean;
-  /** Hides a day's tile wherever it is drawn, now and in every draw, while a gap paints it. */
-  holdTile(key: string): void;
-  /** Shows it again, where the hold is still that day's. */
-  releaseTile(key: string): void;
   /** Turns to the next page or the one before; whether it turned. */
   turnPage(direction: -1 | 1): boolean;
   /** Whether a month turns by sliding up or down, whatever turns it (`MonthController.turnsDown`). */
@@ -279,8 +275,6 @@ export class SwipeController {
       yearNameOf: (first) => this._host.yearNameOf(first),
       pinHead: () => this._host.pinHead(),
       weekShown: () => this._host.weekShown(),
-      holdTile: (key) => this._host.holdTile(key),
-      releaseTile: (key) => this._host.releaseTile(key),
     },
     this.motionOwner,
   );
@@ -389,8 +383,6 @@ export class SwipeController {
       else if (reason === 'layout' || ticket.leg !== 'legacy') owner.land(ticket, reason);
     }
     owner.dropDetached();
-    // And a tile a legacy gap gave up on, left shrinking on the card, which no ticket holds.
-    this._gap.dropDetached();
   }
 
   /** Takes back an owed step when its requested route no longer survives. */

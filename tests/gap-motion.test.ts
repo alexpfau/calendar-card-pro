@@ -6,7 +6,6 @@ import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import { TIMING } from '../src/config/constants';
 import { FilterController } from '../src/rendering/filter-controller';
 import type { SwipeController } from '../src/rendering/swipe-controller';
-import * as StartDate from '../src/utils/start-date';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year';
 
@@ -241,8 +240,6 @@ type Card = Awaited<ReturnType<typeof cardWithDays>>;
 const month = (rest: object = {}) => cardWithDays({ view: 'month', ...rest });
 const copies = (card: Card) => card.root.querySelector<HTMLElement>('.gap-copies');
 const over = () => vi.advanceTimersByTimeAsync(2 * TIMING.GAP);
-const press = (card: Card) =>
-  card.root.querySelector<HTMLElement>('.month-day[aria-label*="17"]')!.click();
 const frame = () => vi.advanceTimersByTimeAsync(2 * TIMING.FRAME);
 
 /** Freezes the next Lit commit without replacing what the card does when it draws. */
@@ -254,393 +251,22 @@ function deferDraw(card: Card): () => void {
   return release;
 }
 
-/** The weeks each move carries, by the first number in them, and how far it goes. */
-const moves = () =>
-  played
-    .filter(({ from }) => /translateY/.test(String(from.transform)))
-    .map(({ on, from, to }) => [
-      [...on.querySelectorAll('.month-week:not(:empty)')].map((week) =>
-        parseInt(week.querySelector('.day')!.textContent!.trim(), 10),
-      ),
-      `${from.transform} > ${to.transform}`,
-    ]);
-
-/** Seven dates each stand in a week of their own, as far as a copy of theirs goes. */
-const DATES = [16];
-/** The dates that go by themselves, and how far. */
-const ways = (end: 'from' | 'to') =>
-  played.flatMap((each) => {
-    const by = /^translate\((\S+)px, (\S+)px\)$/.exec(String(each[end].transform));
-    return by ? [[Number(each.on.textContent), Number(by[1]), Number(by[2])]] : [];
-  });
+/** Grid showing seven days, out of which a day opens with a gap of its own. */
+const several = (rest: object = {}, width?: number) =>
+  cardWithDays(
+    {
+      config_version: 8,
+      days_to_show: undefined,
+      view: 'time_grid',
+      time_grid: { mode: 'several_days', days_to_show: 7 },
+      toolbar: { show: true, navigation: true, legend: 'chips' },
+      ...rest,
+    },
+    width,
+  );
+const open = (card: Card) => card.element._day.openDay(new Date(2026, 2, 17), true);
 
 describe('a day opened out of a month', () => {
-  it('has the weeks before its own leave upward, those after it downward, and its own take their place', async () => {
-    const card = await month();
-    played = [];
-    press(card);
-    // March 16 is the first of the fourth week: three stand over it, two under it.
-    expect(moves()).toEqual([
-      [[23, 2, 9], 'translateY(0px) > translateY(-332px)'],
-      [[23, 30], 'translateY(0px) > translateY(200px)'],
-      // The week by itself, and its dates.
-      [[16], 'translateY(0px) > translateY(-300px)'],
-      [DATES, 'translateY(0px) > translateY(-300px)'],
-    ]);
-    await card.settle();
-    expect(card.day()).toBe('2026-03-17');
-    // Onto the numbers of the week over the day, which stand 4 px higher.
-    expect(played.map(({ to }) => to.transform)).toContain('translateY(-4px)');
-    // Each on its own way there: Friday from 400 px in to 200.
-    expect(ways('to')).toEqual(
-      [16, 17, 18, 19, 20, 21, 22].map((day, at) => [day, 0 - 50 * at, 0]),
-    );
-    await over();
-    expect(copies(card)).toBeNull();
-  });
-
-  it('closes around the week of the day on screen on the way back, turned to since or not', async () => {
-    const card = await month();
-    press(card);
-    await card.settle();
-    await over();
-    await card.click('.date-navigation-segment[aria-label^="Next"]');
-    await over();
-    played = [];
-    await card.key('Escape');
-    expect(card.day()).toBeNull();
-    expect(moves()).toEqual([
-      [[23, 2, 9], 'translateY(-332px) > translateY(0px)'],
-      [[23, 30], 'translateY(200px) > translateY(0px)'],
-      [[16], 'translateY(-304px) > translateY(0px)'],
-    ]);
-    // And its dates from where they stood in the week over the day.
-    expect(ways('from')).toEqual(
-      [16, 17, 18, 19, 20, 21, 22].map((day, at) => [day, 0 - 50 * at, -304]),
-    );
-    await over();
-    expect(copies(card)).toBeNull();
-  });
-
-  it.each(['ja', 'en'])(
-    'tells a 1st that names its month from the 4th, there and back (%s)',
-    async (language) => {
-      const card = await month({ month: { mode: 'day_list' }, language });
-      const travel = () =>
-        played
-          .filter(
-            ({ on, from, to }) =>
-              // The selected day's tile flies on its own (tile-flight.ts).
-              !on.closest('.tile-flight') &&
-              /^translate\(/.test(`${from.transform}${to.transform}`.replace('none', '')),
-          )
-          .map(({ on }) => on.textContent!.replace(/\s+/g, ''));
-      const first = language === 'ja' ? '4月1日' : 'Apr1';
-      const week = ['30', '31', first, '2', '3', '4', '5'];
-      card.element._day.openDay(new Date(2026, 3, 4), true);
-      await card.settle();
-      expect(card.day()).toBe('2026-04-04');
-      expect(travel()).toEqual(week);
-      // Each goes to a place of its own: that of its date in the week over the day.
-      expect(new Set(ways('to').map(([, x]) => x)).size).toBe(7);
-      await over();
-      played = [];
-      await card.key('Escape');
-      expect(travel()).toEqual(week);
-      expect(new Set(ways('from').map(([, x]) => x)).size).toBe(7);
-    },
-  );
-
-  it('has the dates of the week over the day come in as pale as they stay', async () => {
-    const card = await month({ past_date_opacity: 20 });
-    played = [];
-    card.element._day.openDay(new Date(2026, 2, 10), true);
-    await card.settle();
-    const dates = [...card.root.querySelectorAll<HTMLElement>('.week-day > .day')];
-    const pale = dates.map((date) =>
-      Number(date.style.getPropertyValue('--calendar-card-date-fade') || 1),
-    );
-    // All of that week is over. The open one's number pales too, as selection leaves it drawn as
-    // it is; its tile over it, which no fade reaches, is what shows it (backlog item 1077).
-    expect(pale).toEqual([0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2]);
-    expect(card.root.querySelector(".week-day[aria-pressed='true'] .day-tile")).not.toBeNull();
-    // The paleness is the number's own (rule 7, backlog item 1077), so each comes in to full
-    // around it, or it would pale twice over.
-    const comes = dates.map((date) => Number(played.find(({ on }) => on === date)!.to.opacity));
-    expect(comes).toEqual([1, 1, 1, 1, 1, 1, 1]);
-  });
-
-  /** How each date that goes by itself goes: how long it takes, and how it sets out. */
-  const travels = (end: 'from' | 'to') =>
-    played
-      .filter((each) => /^translate\(/.test(String(each[end].transform)))
-      .map(({ options }) => [options.duration, options.easing]);
-
-  it('has each date go the whole way to its place from rest, however long the day took to draw', async () => {
-    const card = await month();
-    const began = performance.now();
-    press(card);
-    await Promise.resolve();
-    // The day is drawn long after the month has parted.
-    vi.spyOn(performance, 'now').mockReturnValue(began + 2 * TIMING.GAP);
-    played = [];
-    await frame();
-    await card.element.updateComplete;
-    const going = travels('to');
-    expect(going.length).toBeGreaterThan(0);
-    expect(going).toEqual(going.map(() => [0.8 * TIMING.GAP, 'ease-in-out']));
-  });
-
-  it('has each date set out back from rest, once the month is drawn', async () => {
-    const card = await month();
-    press(card);
-    await card.settle();
-    await over();
-    played = [];
-    card.element._day.leaveDay(true);
-    await card.settle();
-    const going = travels('from');
-    expect(going.length).toBeGreaterThan(0);
-    expect(going).toEqual(going.map(() => [TIMING.GAP, 'ease-in-out']));
-  });
-
-  /** A card too low for the week over the day: its days 150 px high, the row never drawn. */
-  const low = async () => {
-    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
-      this: Element,
-    ) {
-      return this.classList.contains('content-container') ? 150 : 0;
-    });
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
-      this: Element,
-    ) {
-      return this.classList.contains('week-row') ? 60 : 800;
-    });
-    cap = '300px';
-    return month({ card_height: '300px' });
-  };
-
-  it('has the dates fade at once where the card is too low for a week to land in', async () => {
-    const card = await low();
-    card.element._day.openDay(new Date(2026, 2, 17), true);
-    await card.settle();
-    expect(card.day()).toBe('2026-03-17');
-    expect(card.root.querySelector('.week-row')).toBeNull();
-    const fades = played.filter(({ from, to }) => from.opacity === 1 && to.opacity === 0);
-    const dates = fades.filter(({ on }) => on.querySelector('.day'));
-    expect(dates.length).toBeGreaterThan(0);
-    expect(dates.map(({ options }) => options.delay ?? 0)).toEqual(dates.map(() => 0));
-  });
-
-  it('has the dates come back with their week where the card is too low for one over the day', async () => {
-    const card = await low();
-    card.element._day.openDay(new Date(2026, 2, 17), true);
-    await card.settle();
-    await over();
-    played = [];
-    card.element._day.leaveDay(true);
-    await card.settle();
-    const week = played.find(
-      ({ on, from }) =>
-        /^translateY\(/.test(String(from.transform)) && on.querySelector('.month-week'),
-    )!;
-    const going = played
-      .filter(({ from }) => /^translateY\(/.test(String(from.transform)))
-      .filter(({ on }) => on.matches('.day'));
-    expect(going.length).toBeGreaterThan(0);
-    expect(going.map(({ options }) => options.easing)).toEqual(
-      going.map(() => week.options.easing),
-    );
-  });
-
-  it('keeps its timing where the card is too low for a week to land in', async () => {
-    honest = true;
-    const card = await low();
-    card.element._day.openDay(new Date(2026, 2, 17), true);
-    await card.settle();
-    expect(card.root.querySelector('.week-row')).toBeNull();
-    // What slides away is not waited for: it is gone once the dates and the day have come.
-    await vi.advanceTimersByTimeAsync(230);
-    expect(copies(card)).toBeNull();
-  });
-
-  it('puts what closes on the page at once, so it is laid out no more than that', async () => {
-    const card = await month();
-    press(card);
-    await card.settle();
-    await over();
-    card.element._day.leaveDay(true);
-    const root = copies(card)!.shadowRoot!;
-    const [before, put] = [root.childElementCount, vi.spyOn(root, 'append')];
-    await card.settle();
-    // The weeks before the day's, those after it, its own and its dates.
-    expect(root.childElementCount).toBe(before + 4);
-    expect(put).toHaveBeenCalledTimes(1);
-  });
-
-  it('is on its way before the card works out the day, which waits for one frame', async () => {
-    const card = await month();
-    press(card);
-    await Promise.resolve();
-    const drawn = () => card.root.querySelector('.grid-day-body') !== null;
-    expect([copies(card) !== null, drawn()]).toEqual([true, false]);
-    await frame();
-    await card.element.updateComplete;
-    expect(drawn()).toBe(true);
-  });
-
-  it('draws the day though the browser gives no frame', async () => {
-    const card = await month();
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
-    press(card);
-    await vi.advanceTimersByTimeAsync(TIMING.FRAME_WAIT);
-    await card.element.updateComplete;
-    expect(card.day()).toBe('2026-03-17');
-  });
-
-  it('lets a draw already waiting for the copies go as soon as they are taken away', async () => {
-    const card = await month();
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
-    press(card);
-    const held = card.element._swipe.gapHeld;
-    expect(held).not.toBeNull();
-    let released = false;
-    void held!.then(() => (released = true));
-    await Promise.resolve();
-    expect(released).toBe(false);
-    const owner = card.element._swipe.motionOwner;
-    expect(owner.current?.leg).toBe('legacy');
-    owner.end(owner.current!);
-    // No frame and no time pass: only taking the copies away lets the draw go.
-    for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
-    expect([released, card.element._swipe.gapHeld]).toEqual([true, null]);
-    await card.settle();
-  });
-
-  it('gives up where the card never draws the day, and shows what is there', async () => {
-    const card = await month();
-    vi.spyOn(card.element, 'performUpdate').mockImplementation(() => {});
-    press(card);
-    expect(copies(card)).not.toBeNull();
-    await vi.advanceTimersByTimeAsync(TIMING.GAP_LOST);
-    expect(copies(card)).toBeNull();
-  });
-
-  it('still plays the generic step when a form fade takes the captured gap in the same draw', async () => {
-    const card = await month();
-    press(card);
-    expect(copies(card)).not.toBeNull();
-    const swipe: SwipeController = card.element._swipe;
-    swipe.formFade = true;
-    played = [];
-    await card.settle();
-    expect(card.day()).toBe('2026-03-17');
-    const fade = played.find(({ options }) => options.duration === TIMING.SWIPE_ARRIVAL);
-    expect(fade?.motion.playState).toBe('idle');
-    expect(played.some(({ options }) => options.duration === TIMING.STEP)).toBe(true);
-    expect(copies(card)).toBeNull();
-  });
-
-  it('still plays the generic step when the same config retires a gap before its draw', async () => {
-    const card = await month();
-    const draw = deferDraw(card);
-    press(card);
-    expect(copies(card)).not.toBeNull();
-    card.element.setConfig({ ...card.config });
-    expect(copies(card)).toBeNull();
-    expect(card.root.querySelector('.grid-day-body')).toBeNull();
-    played = [];
-    draw();
-    await card.settle();
-    expect(card.day()).toBe('2026-03-17');
-    expect(played.some(({ options }) => options.duration === TIMING.STEP)).toBe(true);
-  });
-
-  it.each(['captured', 'declined', 'no gap'] as const)(
-    'does not play a deferred %s step over a later arrival',
-    async (source) => {
-      const card = await (source === 'no gap' ? cardWithDays({}) : month());
-      const swipe: SwipeController = card.element._swipe;
-      const draw = deferDraw(card);
-      if (source === 'declined') {
-        const start = swipe.startGap.bind(swipe);
-        calm = true;
-        vi.spyOn(swipe, 'startGap').mockImplementationOnce((into, at) => {
-          expect(start(into, at)).toBe(false);
-          calm = false;
-          return false;
-        });
-      }
-      card.element._day.openDay(new Date(2026, 2, 17), true);
-      expect(copies(card) !== null).toBe(source === 'captured');
-      played = [];
-      swipe.formFade = true;
-      swipe.syncFormFade();
-      const arrival = swipe.motionOwner.current;
-      const [fade] = played;
-      expect(arrival).not.toBeNull();
-      expect(fade?.options.duration).toBe(TIMING.SWIPE_ARRIVAL);
-      draw();
-      await card.settle();
-      expect(card.day()).toBe('2026-03-17');
-      expect(played.some(({ options }) => options.duration === TIMING.STEP)).toBe(false);
-      expect(fade.motion.playState).not.toBe('idle');
-      expect(swipe.motionOwner.current).toBe(arrival);
-    },
-  );
-
-  it('lands over a deferred Lit commit without releasing the picture or playing a generic step', async () => {
-    const card = await month();
-    const swipe: SwipeController = card.element._swipe;
-    const draw = deferDraw(card);
-    const source = card.root.querySelector<HTMLElement>('.month-container')!;
-    const copy = document.createElement('div');
-    copy.className = 'gap-copies';
-    card.root.querySelector('ha-card')!.append(copy);
-    source.dataset.testHeld = '';
-    const updated = card.element.updated.bind(card.element);
-    const beforeHandoff: boolean[][] = [];
-    const ready = vi.spyOn(card.element, 'updated').mockImplementation((changed) => {
-      updated(changed);
-      if (swipe.motionOwner.current !== ticket || !card.root.querySelector('.grid-day-body'))
-        return;
-      beforeHandoff.push([copy.isConnected, source.hasAttribute('data-test-held')]);
-      swipe.motionOwner.landingDrawn(ticket);
-    });
-    const release = vi.fn(() => {
-      copy.remove();
-      delete source.dataset.testHeld;
-    });
-    vi.spyOn(swipe, 'startGap').mockReturnValueOnce(true);
-    played = [];
-    const { ticket } = swipe.motionOwner.admit(
-      'month-day',
-      1,
-      { route: 'month', key: '2026-03', layout: 'full_month' },
-      { route: 'day', key: '2026-03-17', layout: 'day' },
-      () => 'land',
-      {
-        // The leg supplies the authoritative request and accepts its commit in updated().
-        requestLanding: () => press(card),
-        release,
-      },
-    );
-    await frame();
-    expect(ready).not.toHaveBeenCalled();
-    expect(swipe.motionOwner.current).toBe(ticket);
-    expect(copy.isConnected).toBe(true);
-    expect(source.hasAttribute('data-test-held')).toBe(true);
-    expect(release).not.toHaveBeenCalled();
-    draw();
-    await card.settle();
-    expect(card.day()).toBe('2026-03-17');
-    expect(beforeHandoff).toEqual([[true, true]]);
-    expect(release).toHaveBeenCalledExactlyOnceWith(ticket);
-    expect(copy.isConnected).toBe(false);
-    expect(swipe.motionOwner.current).toBeNull();
-    expect(played.some(({ options }) => options.duration === TIMING.STEP)).toBe(false);
-  });
-
   it.each(['edit', 'arrival'] as const)(
     'drops the body and week nudge when %s takes over before the finger lifts',
     async (takeover) => {
@@ -690,13 +316,197 @@ describe('a day opened out of a month', () => {
       );
     },
   );
+});
 
+/**
+ * What every gap does, whatever it opens: a day out of Several Days here, the one leg left that opens
+ * out of a view of its own (a day out of Month has a motion of its own, `MonthDayMotion`).
+ */
+describe('a gap', () => {
+  it('puts what closes on the page at once, so it is laid out no more than that', async () => {
+    const card = await several();
+    open(card);
+    await card.settle();
+    await over();
+    card.element._day.leaveDay(true);
+    const root = copies(card)!.shadowRoot!;
+    const [before, put] = [root.childElementCount, vi.spyOn(root, 'append')];
+    await card.settle();
+    expect(root.childElementCount).toBeGreaterThan(before);
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  it('is on its way before the card works out the day, which waits for one frame', async () => {
+    const card = await several();
+    open(card);
+    await Promise.resolve();
+    const drawn = () => card.root.querySelectorAll('.grid-day-header').length === 1;
+    expect([copies(card) !== null, drawn()]).toEqual([true, false]);
+    await frame();
+    await card.element.updateComplete;
+    expect(drawn()).toBe(true);
+  });
+
+  it('draws the day though the browser gives no frame', async () => {
+    const card = await several();
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
+    open(card);
+    await vi.advanceTimersByTimeAsync(TIMING.FRAME_WAIT);
+    await card.element.updateComplete;
+    expect(card.day()).toBe('2026-03-17');
+  });
+
+  it('lets a draw already waiting for the copies go as soon as they are taken away', async () => {
+    const card = await several();
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
+    open(card);
+    const held = card.element._swipe.gapHeld;
+    expect(held).not.toBeNull();
+    let released = false;
+    void held!.then(() => (released = true));
+    await Promise.resolve();
+    expect(released).toBe(false);
+    const owner = card.element._swipe.motionOwner;
+    expect(owner.current?.leg).toBe('legacy');
+    owner.end(owner.current!);
+    // No frame and no time pass: only taking the copies away lets the draw go.
+    for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+    expect([released, card.element._swipe.gapHeld]).toEqual([true, null]);
+    await card.settle();
+  });
+
+  it('gives up where the card never draws the day, and shows what is there', async () => {
+    const card = await several();
+    vi.spyOn(card.element, 'performUpdate').mockImplementation(() => {});
+    open(card);
+    expect(copies(card)).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(TIMING.GAP_LOST);
+    expect(copies(card)).toBeNull();
+  });
+
+  it('still plays the generic step when a form fade takes the captured gap in the same draw', async () => {
+    const card = await several();
+    open(card);
+    expect(copies(card)).not.toBeNull();
+    const swipe: SwipeController = card.element._swipe;
+    swipe.formFade = true;
+    played = [];
+    await card.settle();
+    expect(card.day()).toBe('2026-03-17');
+    const fade = played.find(({ options }) => options.duration === TIMING.SWIPE_ARRIVAL);
+    expect(fade?.motion.playState).toBe('idle');
+    expect(played.some(({ options }) => options.duration === TIMING.STEP)).toBe(true);
+    expect(copies(card)).toBeNull();
+  });
+
+  it('still plays the generic step when the same config retires a gap before its draw', async () => {
+    const card = await several();
+    const draw = deferDraw(card);
+    open(card);
+    expect(copies(card)).not.toBeNull();
+    card.element.setConfig({ ...card.config });
+    expect(copies(card)).toBeNull();
+    expect(card.root.querySelectorAll('.grid-day-header')).toHaveLength(7);
+    played = [];
+    draw();
+    await card.settle();
+    expect(card.day()).toBe('2026-03-17');
+    expect(played.some(({ options }) => options.duration === TIMING.STEP)).toBe(true);
+  });
+
+  it.each(['captured', 'declined', 'no gap'] as const)(
+    'does not play a deferred %s step over a later arrival',
+    async (source) => {
+      const card = await (source === 'no gap' ? cardWithDays({}) : several());
+      const swipe: SwipeController = card.element._swipe;
+      const draw = deferDraw(card);
+      if (source === 'declined') {
+        const start = swipe.startGap.bind(swipe);
+        calm = true;
+        vi.spyOn(swipe, 'startGap').mockImplementationOnce((into, at) => {
+          expect(start(into, at)).toBe(false);
+          calm = false;
+          return false;
+        });
+      }
+      card.element._day.openDay(new Date(2026, 2, 17), true);
+      expect(copies(card) !== null).toBe(source === 'captured');
+      played = [];
+      swipe.formFade = true;
+      swipe.syncFormFade();
+      const arrival = swipe.motionOwner.current;
+      const [fade] = played;
+      expect(arrival).not.toBeNull();
+      expect(fade?.options.duration).toBe(TIMING.SWIPE_ARRIVAL);
+      draw();
+      await card.settle();
+      expect(card.day()).toBe('2026-03-17');
+      expect(played.some(({ options }) => options.duration === TIMING.STEP)).toBe(false);
+      expect(fade.motion.playState).not.toBe('idle');
+      expect(swipe.motionOwner.current).toBe(arrival);
+    },
+  );
+
+  it('lands over a deferred Lit commit without releasing the picture or playing a generic step', async () => {
+    const card = await several();
+    const swipe: SwipeController = card.element._swipe;
+    const draw = deferDraw(card);
+    const source = card.root.querySelector<HTMLElement>('.content-container')!;
+    const copy = document.createElement('div');
+    copy.className = 'gap-copies';
+    card.root.querySelector('ha-card')!.append(copy);
+    source.dataset.testHeld = '';
+    const updated = card.element.updated.bind(card.element);
+    const beforeHandoff: boolean[][] = [];
+    const ready = vi.spyOn(card.element, 'updated').mockImplementation((changed) => {
+      updated(changed);
+      if (
+        swipe.motionOwner.current !== ticket ||
+        card.root.querySelectorAll('.grid-day-header').length !== 1
+      )
+        return;
+      beforeHandoff.push([copy.isConnected, source.hasAttribute('data-test-held')]);
+      swipe.motionOwner.landingDrawn(ticket);
+    });
+    const release = vi.fn(() => {
+      copy.remove();
+      delete source.dataset.testHeld;
+    });
+    vi.spyOn(swipe, 'startGap').mockReturnValueOnce(true);
+    played = [];
+    const { ticket } = swipe.motionOwner.admit(
+      'month-day',
+      1,
+      { route: 'columns', key: '2026-03-16', layout: 'several_days' },
+      { route: 'day', key: '2026-03-17', layout: 'day' },
+      () => 'land',
+      {
+        // The leg supplies the authoritative request and accepts its commit in updated().
+        requestLanding: () => open(card),
+        release,
+      },
+    );
+    await frame();
+    expect(ready).not.toHaveBeenCalled();
+    expect(swipe.motionOwner.current).toBe(ticket);
+    expect(copy.isConnected).toBe(true);
+    expect(source.hasAttribute('data-test-held')).toBe(true);
+    expect(release).not.toHaveBeenCalled();
+    draw();
+    await card.settle();
+    expect(card.day()).toBe('2026-03-17');
+    expect(beforeHandoff).toEqual([[true, true]]);
+    expect(release).toHaveBeenCalledExactlyOnceWith(ticket);
+    expect(copy.isConnected).toBe(false);
+    expect(swipe.motionOwner.current).toBeNull();
+    expect(played.some(({ options }) => options.duration === TIMING.STEP)).toBe(false);
+  });
   it.each([
     ['at once', 0],
     ['on the way', TIMING.GAP / 2],
   ])('is over with the next step, asked for %s', async (_name, after) => {
-    const card = await month();
-    press(card);
+    const card = await several();
+    open(card);
     if (after) await card.settle();
     await vi.advanceTimersByTimeAsync(after);
     const first = copies(card);
@@ -713,8 +523,8 @@ describe('a day opened out of a month', () => {
       (card: Card) => card.element.setConfig({ ...card.config, title: 'Home' }),
       (card: Card) => card.element.remove(),
     ]) {
-      const card = await month();
-      press(card);
+      const card = await several();
+      open(card);
       leave(card);
       expect(copies(card)).toBeNull();
       await card.settle();
@@ -727,14 +537,14 @@ describe('a day opened out of a month', () => {
     agenda.element._day.openDay(new Date(2026, 2, 17));
     expect(copies(agenda)).toBeNull();
     calm = true;
-    const card = await month();
-    press(card);
+    const card = await several();
+    open(card);
     expect([copies(card), card.element._swipe.gapHeld]).toEqual([null, null]);
   });
 
   it('leaves a day in sight until the month it goes back to is drawn', async () => {
-    const card = await month();
-    press(card);
+    const card = await several();
+    open(card);
     await card.settle();
     await over();
     played = [];
@@ -751,9 +561,9 @@ describe('a day opened out of a month', () => {
     ['a card with no ground of its own', () => (ground = 'rgba(0, 0, 0, 0)')],
     ['a card drawn at a scale', () => (scale = 0.8)],
   ])('leaves %s to the step every other view has', async (_name, set) => {
-    const card = await month();
+    const card = await several();
     set();
-    press(card);
+    open(card);
     expect(copies(card)).toBeNull();
     await card.settle();
     expect(card.day()).toBe('2026-03-17');
@@ -763,266 +573,41 @@ describe('a day opened out of a month', () => {
   it.each(['rgb(0, 0, 0)', 'rgba(0, 0, 0, 1)', 'color(srgb 0 0 0)'])(
     'opens on a black card, whose color is %s',
     async (black) => {
-      const card = await month();
+      const card = await several();
       ground = black;
-      press(card);
+      open(card);
       expect(copies(card)).not.toBeNull();
     },
   );
 
   it('copies no id, and what styles the card by its name', async () => {
-    const card = await month();
+    const card = await several();
     const style = document.createElement('style');
-    style.textContent = 'ha-card .month-week { --ha-card-border-radius: 3px }';
+    style.textContent = 'ha-card .grid-day-header { --ha-card-border-radius: 3px }';
     card.root.append(style);
-    expect(card.root.querySelector('.month-week [id]')).not.toBeNull();
-    press(card);
+    card.root.querySelector('.grid-day-header')!.id = 'the-16th';
+    open(card);
     const root = copies(card)!.shadowRoot!;
     expect(root.querySelectorAll('[id]')).toHaveLength(0);
-    const [, named] = /^\.(\S+) \.month-week \{ --ha-card-border-radius: 3px \}$/m.exec(
+    const [, named] = /^\.(\S+) \.grid-day-header \{ --ha-card-border-radius: 3px \}$/m.exec(
       [...root.querySelectorAll('style')].map(({ textContent }) => textContent).join('\n'),
     )!;
-    expect(root.querySelector(`.${named} .month-week`)).not.toBeNull();
-  });
-
-  it('pales at the ends of what scrolls, as the month does', async () => {
-    const card = await month();
-    const area = card.root.querySelector<HTMLElement>('.content-container')!;
-    area.style.setProperty('mask-image', 'linear-gradient(to bottom, #0000, #000)');
-    press(card);
-    const covers = [...copies(card)!.shadowRoot!.children].filter(
-      (each) => (each as HTMLElement).style.getPropertyValue('mask-image') !== '',
-    ) as HTMLElement[];
-    expect(covers.map(({ style }) => style.getPropertyValue('mask-image'))).toEqual([
-      'linear-gradient(#000 0 0), linear-gradient(to bottom, #0000, #000)',
-    ]);
-    // It goes as the weeks do, in its place.
-    expect(played.filter(({ on }) => on === covers[0])).toMatchObject([
-      { from: { opacity: 1 }, to: { opacity: 0 } },
-    ]);
+    expect(root.querySelector(`.${named} .grid-day-header`)).not.toBeNull();
   });
 
   it('has its copies out of the way of focus, a screen reader and the card itself', async () => {
-    const card = await month();
-    const weeks = card.root.querySelectorAll('.month-week').length;
-    press(card);
+    const card = await several();
+    const days = card.root.querySelectorAll('.grid-day-header').length;
+    open(card);
     const layer = copies(card)!;
     expect([layer.inert, layer.getAttribute('aria-hidden')]).toEqual([true, 'true']);
-    expect(card.root.querySelectorAll('.month-week')).toHaveLength(weeks);
-    // The week of the day twice, for its dates.
-    expect(layer.shadowRoot!.querySelectorAll('.month-week:not(:empty)')).toHaveLength(weeks + 1);
-  });
-});
-
-/**
- * A tile a gap given up on left shrinking on the card (`TileFlight.abort`, backlog item 1077): handed
- * over so the gap's own end leaves it, and taken away, with its day's hold, by whatever cancels a gap.
- * Its shrink never ends here, so only a teardown can end it.
- */
-describe('a tile a gap gave up on', () => {
-  let changes: Array<(event: { matches: boolean }) => void> = [];
-  let hidden = false;
-  beforeEach(() => {
-    changes = [];
-    hidden = false;
-    vi.stubGlobal('matchMedia', () => ({
-      matches: false,
-      addEventListener: (_: string, then: () => void, options?: AddEventListenerOptions) => {
-        changes.push(then);
-        options?.signal?.addEventListener('abort', () => {
-          changes = changes.filter((each) => each !== then);
-        });
-      },
-      removeEventListener: () => {},
-    }));
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
-    Object.defineProperty(Element.prototype, 'animate', {
-      configurable: true,
-      value(this: HTMLElement, [from, to]: Keyframe[], options: KeyframeAnimationOptions = {}) {
-        const motion = {
-          playState: 'running',
-          finished: new Promise<void>(() => {}),
-          cancel: () => {
-            motion.playState = 'idle';
-          },
-        };
-        played.push({ on: this, from, to, motion, options });
-        return motion;
-      },
-    });
-  });
-  afterEach(() => {
-    Reflect.deleteProperty(document, 'hidden');
-  });
-
-  /** A card that opened the 17th, whose gap then gave up waiting for its draw. */
-  const givenUp = async () => {
-    const card = await month();
-    played = [];
-    press(card);
-    const gap = card.element._swipe._gap;
-    expect(gap._flight.day).toBe('2026-03-17');
-    gap._abortLost(gap._ticket);
-    const holder = card.root.querySelector<HTMLElement>('ha-card > .tile-holder');
-    expect(holder).not.toBeNull();
-    const shrink = played.find(({ on }) => holder!.contains(on) && on !== holder)!;
-    expect(shrink.motion.playState).toBe('running');
-    return { card, gap, shrink };
-  };
-  /** The holder on the card, and the days the card keeps held. */
-  const state = (card: Card) => ({
-    holder: card.root.querySelector('ha-card > .tile-holder') !== null,
-    held: [...card.root.querySelectorAll<HTMLElement>('.day-tile[data-held]')].map(
-      (tile) => tile.dataset.day,
-    ),
-  });
-  const HOLDS = { holder: true, held: ['2026-03-17'] };
-  const GONE = { holder: false, held: [] };
-
-  it('outlives the gap, and a draw that comes late and selects its day', async () => {
-    const { card, gap, shrink } = await givenUp();
-    expect(gap.runs).toBe(false);
-    expect(state(card)).toEqual(HOLDS);
-    card.element.requestUpdate();
-    await card.settle();
-    expect(card.day()).toBe('2026-03-17');
-    expect(state(card)).toEqual(HOLDS);
-    expect(shrink.motion.playState).toBe('running');
-  });
-
-  it.each([
-    ['goes with a page URL that moves the day', 'moved', GONE],
-    ['stays through one that names the same day another way', 'reload', HOLDS],
-  ] as const)('%s', async (_name, adopted, after) => {
-    const { card } = await givenUp();
-    const element = card.element;
-    const same = StartDate.startDayKey(String(element.config.start_date ?? ''), new Date());
-    const day = adopted === 'moved' ? '2026-05-04' : same;
-    history.replaceState(null, '', `?date=${day}`);
-    try {
-      element._urlStartDate = 'url';
-      expect(element._adoptUrlStartDate()).toBe(adopted);
-      element.requestUpdate();
-      await card.settle();
-      expect(state(card)).toEqual(after);
-    } finally {
-      history.replaceState(null, '', location.pathname);
-    }
-  });
-
-  it('goes with the next gap', async () => {
-    const { card, gap, shrink } = await givenUp();
-    gap.end();
-    expect(state(card)).toEqual(GONE);
-    expect(shrink.motion.playState).toBe('idle');
-  });
-
-  it('goes with the card leaving the page', async () => {
-    const { card, gap, shrink } = await givenUp();
-    // The control: a motion the card ended meanwhile, which leaves none to cancel.
-    card.element._swipe.swipeMotion = null;
-    card.element.remove();
-    expect(gap._flight.holds).toBe(false);
-    expect(shrink.motion.playState).toBe('idle');
-    expect(card.root.querySelector('.tile-holder')).toBeNull();
-  });
-
-  it('goes with the page hidden, and not with it shown', async () => {
-    const { card, shrink } = await givenUp();
-    document.dispatchEvent(new Event('visibilitychange'));
-    expect(state(card)).toEqual(HOLDS);
-    hidden = true;
-    document.dispatchEvent(new Event('visibilitychange'));
-    expect(state(card)).toEqual(GONE);
-    expect(shrink.motion.playState).toBe('idle');
-  });
-
-  it('goes with reduced motion asked for, and stops listening once gone', async () => {
-    const { card, shrink } = await givenUp();
-    expect(changes.length).toBeGreaterThan(0);
-    for (const change of [...changes]) change({ matches: true });
-    expect(state(card)).toEqual(GONE);
-    expect(shrink.motion.playState).toBe('idle');
-    expect(changes).toEqual([]);
-  });
-
-  it.each(['deadline', 'invalid'] as const)(
-    "is what a leg's landing on %s leaves, a holder whose drop the owner keeps",
-    async (reason) => {
-      const card = await month();
-      played = [];
-      press(card);
-      const gap = card.element._swipe._gap;
-      expect(gap._flight.day).toBe('2026-03-17');
-      // Any other landing is the gap's own: no holder.
-      expect(gap.landTile('land')).toBeUndefined();
-      expect(card.root.querySelector('ha-card > .tile-holder')).toBeNull();
-      const drop = gap.landTile(reason);
-      expect(drop).toBeTypeOf('function');
-      expect(state(card)).toEqual(HOLDS);
-      drop!();
-      expect(state(card)).toEqual(GONE);
-    },
-  );
-
-  it('goes with the card drawn another size, and not with one the same size', async () => {
-    const { card, shrink } = await givenUp();
-    card.element.requestUpdate();
-    await card.settle();
-    const haCard = card.root.querySelector<HTMLElement>('ha-card')!;
-    const was = haCard.getBoundingClientRect();
-    let wider = 0;
-    vi.spyOn(haCard, 'getBoundingClientRect').mockImplementation(
-      () =>
-        ({
-          left: was.left,
-          top: was.top,
-          bottom: was.bottom,
-          right: was.right + wider,
-        }) as DOMRect,
-    );
-    // The control: a resize heard with the card as it was.
-    card.element._swipe.checkGap();
-    expect(state(card)).toEqual(HOLDS);
-    wider = 40;
-    card.element._swipe.checkGap();
-    expect(state(card)).toEqual(GONE);
-    expect(shrink.motion.playState).toBe('idle');
-  });
-
-  it('goes with a draw that selects another day, and not with one that keeps its own', async () => {
-    const { card, gap, shrink } = await givenUp();
-    card.element.requestUpdate();
-    await card.settle();
-    gap.check();
-    expect(state(card)).toEqual(HOLDS);
-    // Another day of the week over it, which steps there with no gap of its own.
-    const starts = vi.spyOn(gap, 'start');
-    const other = [...card.root.querySelectorAll<HTMLElement>('.week-day')].find(
-      (day) => day.querySelector<HTMLElement>('.day-tile')?.dataset.day === '2026-03-19',
-    )!;
-    other.click();
-    await card.settle();
-    expect(card.day()).toBe('2026-03-19');
-    expect(starts).not.toHaveBeenCalled();
-    expect(state(card)).toEqual(GONE);
-    expect(shrink.motion.playState).toBe('idle');
+    // Copied, not moved: the card keeps every day it drew.
+    expect(card.root.querySelectorAll('.grid-day-header')).toHaveLength(days);
+    expect(layer.shadowRoot!.querySelectorAll('.grid-day-header').length).toBeGreaterThan(0);
   });
 });
 
 describe('one day out of several, and back', () => {
-  const several = (rest: object = {}, width?: number) =>
-    cardWithDays(
-      {
-        config_version: 8,
-        days_to_show: undefined,
-        view: 'time_grid',
-        time_grid: { mode: 'several_days', days_to_show: 7 },
-        toolbar: { show: true, navigation: true, legend: 'chips' },
-        ...rest,
-      },
-      width,
-    );
   const pick = (card: Card, mode: string) =>
     card.root.querySelector<HTMLElement>(`.layout-menu-row[data-mode="${mode}"]`)!.click();
   /** The dates that go by themselves, how far, and how large they are drawn at the other end. */

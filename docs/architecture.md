@@ -156,7 +156,7 @@ src/
 │   ├── week-slide.ts             # That week turning with its day
 │   ├── day-marks.ts              # What a day holds as a capsule of colors, in Month and that week
 │   ├── opened-month.ts           # A month opened out of Year: a visit, with the year behind it
-│   ├── gap-motion.ts             # A month opening around a day like a gap, and closing again
+│   ├── gap-motion.ts             # A day opening out of Grid's several, and a month out of the year
 │   ├── owed-step.ts              # The step into an opened day or month and out, until it plays
 │   ├── column.ts                 # The column view
 │   ├── grid.ts                   # The timed grid and spanning all-day band

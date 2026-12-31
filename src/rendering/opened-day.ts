@@ -186,7 +186,7 @@ export class OpenedDayController {
     private readonly _pages: PagesController,
     private readonly _month: MonthController,
     private readonly _room: GridRoom,
-    private readonly _motion?: MonthDayMotion,
+    private readonly _motion: MonthDayMotion,
   ) {}
 
   /** The day asked for, `YYYY-MM-DD`, or null while none is open. */
@@ -437,7 +437,7 @@ export class OpenedDayController {
     }
     const key = FormatUtils.getLocalDateKey(day);
     const month = this._monthOn();
-    if (moves && month && this._motion) {
+    if (moves && month) {
       if (this._motionDay !== key) {
         this._motionDay = key;
         this._motionVisit += 1;
@@ -468,7 +468,7 @@ export class OpenedDayController {
     const again = this._cameFrom?.day === key ? this._cameFrom.at : null;
     const at = from ? this._host.stepPlace(from) : again;
     this._cameFrom = { day: key, at };
-    if (moves && (!month || !this._motion)) this._step.askStep(true, at, this._gapAt(day));
+    if (moves && !month) this._step.askStep(true, at, this._gapAt(day));
     if (this._host.layoutView() === 'year') this._host.yearOpensDay(from);
     this._onScreen = false;
     this._broughtTo = null;
@@ -535,7 +535,7 @@ export class OpenedDayController {
     }
     const drawn = this.dayDrawn;
     const month = drawn && (this._backInMonth(drawn)?.month ?? this._monthOn());
-    if (drawn && month && this._motion) {
+    if (drawn && month) {
       const key = Paging.pageKey(drawn);
       this._motion.request({
         source: { route: 'day', key },
@@ -547,7 +547,7 @@ export class OpenedDayController {
     }
     const day = this._close();
     if (!day) return false;
-    if (!month || !this._motion) this._step.askStep(false, null, this._gapAt(day));
+    if (!month) this._step.askStep(false, null, this._gapAt(day));
     this.revealDay(day, keyboard);
     this._returned = { page: this._pages.pageRequested, view: this._host.layoutName() };
     this._pages.sayDates();
@@ -575,11 +575,9 @@ export class OpenedDayController {
     this._close();
   }
 
-  /** Out of a month a day opens like a gap, and out of several days their dates go along (`GapMotion`). */
+  /** Out of several days of Grid their dates go along with the one opened (`GapMotion`). */
   private _gapAt(date: Date): GapAt | undefined {
-    const view = this._host.layoutView();
-    if (view === 'grid') return { kind: 'columns', date };
-    return view === 'month' ? { kind: 'week', date } : undefined;
+    return this._host.layoutView() === 'grid' ? { kind: 'columns', date } : undefined;
   }
 
   /** Lets go of the day drawn. */
@@ -672,7 +670,7 @@ export class OpenedDayController {
   showDay(day: Date): boolean {
     const key = FormatUtils.getLocalDateKey(day);
     if (!this.dayIsOpen || key === this._asked) return false;
-    this._motion?.settleForTurn();
+    this._motion.settleForTurn();
     this._motionDay = key;
     this._motionVisit += 1;
     this._asked = key;
@@ -1283,7 +1281,6 @@ export class OpenedDayController {
 
   /** Records the actual native route after the card's fit and reading position have settled. */
   dayMotionDrawn(shown: boolean, redrawPending: boolean): void {
-    if (!this._motion) return;
     const month = this._monthOn();
     if (!shown || this._host.isBeingEdited() || !month) {
       this._motion.drawn(undefined);
