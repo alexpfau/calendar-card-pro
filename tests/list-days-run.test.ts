@@ -915,11 +915,13 @@ describe('‹ and ›', () => {
     ['list', 1000],
     ['summary', 1000],
   ] as const;
+  // Each way is a test of its own: both in one took a slow runner of CI's to the time limit.
 
-  it.each(PLACES)('go through a day taller than the card: %s, %i', async (mode, px) => {
-    many = (date) => [2, 15, 1][Number(date.slice(-2)) % 3];
-    const card = await open(mode, px, 3);
-    for (const way of [2, 0] as const) {
+  describe.each(PLACES)('go through a day taller than the card: %s, %i', (mode, px) => {
+    let card: Card;
+
+    /** Seven turns one way, each to somewhere else, which pass over no event. */
+    const walk = async (way: 0 | 2): Promise<void> => {
       const seen = new Set(whole(card));
       for (let press = 0; press < 7; press += 1) {
         const was = whole(card);
@@ -929,17 +931,29 @@ describe('‹ and ›', () => {
       }
       expect(seen.size).toBeGreaterThan(30);
       expect(between(seen).filter((each) => !seen.has(each))).toEqual([]);
-    }
+    };
+
+    beforeEach(async () => {
+      many = (date) => [2, 15, 1][Number(date.slice(-2)) % 3];
+      card = await open(mode, px, 3);
+    });
+
+    it('on', () => walk(2));
+
+    describe('once seven turns on', () => {
+      // All seven, as each is led back by itself.
+      beforeEach(async () => {
+        for (let press = 0; press < 7; press += 1) await turn(card, 2);
+      });
+
+      it('back', () => walk(0));
+    });
   });
 
-  it.each(PLACES)('pass over nothing that came in since: %s, %i', async (mode, px) => {
-    for (const [there, back] of [
-      [2, 0],
-      [0, 2],
-    ] as const) {
-      document.body.replaceChildren();
-      EventUtils.clearPageStore();
-      many = () => 1;
+  it.each(PLACES.flatMap((place) => [[...place, 'on'] as const, [...place, 'back'] as const]))(
+    'pass over nothing that came in since: %s, %i, once gone %s',
+    async (mode, px, way) => {
+      const [there, back] = way === 'on' ? ([2, 0] as const) : ([0, 2] as const);
       const card = await open(mode, px, 1);
       const days = whole(card);
       await turn(card, there);
@@ -955,8 +969,8 @@ describe('‹ and ›', () => {
       }
       expect(between(seen).filter((each) => !seen.has(each))).toEqual([]);
       expect(seen).toContain(`${late} 4`);
-    }
-  });
+    },
+  );
 
   it('come back to a Summary’s days where they measure a pixel more than on the way there', async () => {
     // Ten days, whose last one ends as far past the foot as a turn on allows.
@@ -1378,6 +1392,21 @@ describe('the way the days come in', () => {
       expect(arrived()).toEqual([]);
       await turn(card, 1);
       expect(arrived()).toEqual(['content-container from below']);
+    },
+  );
+
+  it.each(['list', 'summary'])(
+    'is the same for a date that is picked, and for Home from there: %s',
+    async (mode) => {
+      if (mode === 'summary') size.row = 0;
+      const arrived = recordArrivals();
+      const card = await mount({ agenda: { mode } });
+      await come(card);
+      // Picked right after Home, while that is still being confirmed.
+      await turn(card, 0);
+      await turn(card, 1);
+      expect((card._pages as unknown as { _homeConfirming: boolean })._homeConfirming).toBe(true);
+      arrived();
       await pick(card, '2026-09-09');
       expect(arrived()).toEqual(['content-container from below']);
       await turn(card, 1);
