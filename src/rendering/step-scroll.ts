@@ -286,18 +286,22 @@ export class StepScroll {
     if (!area || !this._goal || area.clientHeight <= 0) return;
     const read = this._measure(area);
     const at = this._placeOf(this._goal, area, read);
+    // A browser that anchors its scrolls may have put it there itself, which no write takes over from.
+    const isThere = Math.abs(at - area.scrollTop) < 1;
     const hasMoved = Math.abs(at - this._aimed) >= 1;
     if (this._glides) this._aim = at;
     else if (this._byHand) {
       // The browser carries it on from what moved above it, which only a write can take back: once, as
       // that ends WebKit's momentum, and from there on the hand's way goes from wherever that is.
-      if (hasMoved && !this._wrote) {
+      if (hasMoved && isThere) this._note(area);
+      else if (hasMoved && !this._wrote) {
         this._wrote = true;
         this._set(area, at);
       } else if (hasMoved) this._note(area);
       this._watchSizes(area);
       return;
-    } else if (hasMoved || Number.isNaN(this._put)) this._set(area, at);
+    } else if (hasMoved && isThere) this._put = area.scrollTop;
+    else if (hasMoved || Number.isNaN(this._put)) this._set(area, at);
     // Something else in the card scrolled it.
     else if (Math.abs(area.scrollTop - this._put) > 1) {
       this.letGo();

@@ -116,6 +116,13 @@ function byHand(heights: number[]) {
       drawn = next;
       scroll.keep();
     },
+    /** Drawn anew, with the browser keeping what is in view where it was, before it says it scrolled. */
+    anchored(next: number[], by: number) {
+      drawn = next;
+      top += by;
+      scroll.keep();
+      area.dispatchEvent(new Event('scroll'));
+    },
   };
 }
 
@@ -153,4 +160,13 @@ it("puts it back once a hand's way, and again only on another", () => {
   list.goes(310);
   list.draw([220, ...each(11, 100)]);
   expect(list.writes).toEqual([277, 350]);
+});
+
+it('writes nothing where the browser kept the place itself, as one that anchors its scrolls does', () => {
+  const list = byHand(each(12, 100));
+  list.hand();
+  list.goes(237);
+  list.anchored([140, ...each(11, 100)], 40);
+  expect(list.writes).toEqual([]);
+  expect(list.stands()).toEqual([2, 37]);
 });
