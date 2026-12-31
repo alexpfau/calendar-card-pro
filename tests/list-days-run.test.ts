@@ -1030,7 +1030,7 @@ describe('the draws it takes', () => {
     await come(card);
     await turn(card, 2);
     await turn(card, 0);
-    await settle(card, LANDED + TIMING.DATES_UNSAID);
+    await settle(card, LANDED);
     return card;
   }
 
@@ -1060,6 +1060,20 @@ describe('the draws it takes', () => {
     await settle(card, TIMING.DATES_UNSAID);
     expect(region()).toBe('polite');
     expect(draws()).toBe(landed);
+  });
+
+  it.each(['list', 'summary'])('say a turn that waited for its days: %s', async (mode) => {
+    if (mode === 'summary') Object.assign(size, { row: 0, line: 30 });
+    let arrive = () => {};
+    late = new Promise((resolve) => (arrive = resolve));
+    const card = await mount({ agenda: { mode } });
+    await come(card);
+    const { heard } = watchDraws(card);
+    await turn(card, 2);
+    expect(heard()).toEqual([]);
+    arrive();
+    await settle(card, LANDED);
+    expect(heard()[0]).toMatch(/: polite$/);
   });
 
   it('are none for a month passed on the way', async () => {

@@ -64,6 +64,8 @@ export interface DaysRunHost extends ListDaysHost {
   renderRoot(): HTMLElement | DocumentFragment;
   /** Has the card drawn for other days of the run alone, whose days that stay are as they were. */
   requestMove(): void;
+  /** Has the dates the card comes to said (`PagesController.sayDates`). */
+  sayDates(): void;
   /** Takes back a page asked for that is still to come. */
   stayOnPage(): void;
   /** Whether List's days stand in columns, or will: `list-columns-controller.ts` has them then. */
@@ -1360,8 +1362,12 @@ export class DaysRun {
     const day = this._turn(direction);
     const left = wish.turns - direction;
     if (day && !this._slides) this._host.slideIn(direction);
-    if (day) this._goes(this._slides ? day : null, left === 0 ? null : { turns: left });
-    else if (!isMore) this._goes(null);
+    if (day) {
+      this._goes(this._slides ? day : null, left === 0 ? null : { turns: left });
+      // Asked for as the arrow was pressed, before there was anything to say.
+      this._host.sayDates();
+      this._host.requestUpdate();
+    } else if (!isMore) this._goes(null);
   }
 
   /** Back to where the card opens, its page being the card's own already. */

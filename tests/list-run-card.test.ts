@@ -333,6 +333,25 @@ describe('columns that scroll on', () => {
     expect([mode(), draws()]).toEqual(['polite', before]);
   });
 
+  it('have a page said that waited for its days', async () => {
+    const card = await mount();
+    let arrive = () => {};
+    line = new Promise((resolve) => (arrive = resolve));
+    const { heard } = watchDraws(card);
+    // On to the last day known, and once more than that.
+    let before = -1;
+    for (let press = 0; press < 40 && heard().length > before; press += 1) {
+      before = heard().length;
+      await turn(card, 2);
+    }
+    expect(heard().length).toBe(before);
+    line = null;
+    arrive();
+    await settle(card, 50);
+    expect(heard().length).toBeGreaterThan(before);
+    for (const says of heard()) expect(says).toMatch(/: polite$/);
+  });
+
   it('show no fewer and no more days for `days_to_show`', async () => {
     const drawn = async (days: number) => {
       const card = await mount({}, { days_to_show: days });

@@ -42,6 +42,8 @@ export interface ListRunHost extends ListDaysHost {
   leaveDatesUnsaid(): void;
   pageRequested(): string | null;
   pageShown(): string | null;
+  /** Has the dates the card comes to said (`PagesController.sayDates`). */
+  sayDates(): void;
 }
 
 /** What the track goes by, in numbers. */
@@ -1124,7 +1126,12 @@ export class ListRun {
     const to = this._within(this._owes);
     const owed = this._owes;
     const back = owed < this._top;
-    if (to !== this._top) this._track.moveTo((this._top = this._edge = to));
+    if (to !== this._top) {
+      this._track.moveTo((this._top = this._edge = to));
+      // Asked for as the arrow was pressed, before there was anything to say.
+      this._host.sayDates();
+      this._host.requestUpdate();
+    }
     if (to === owed || (back ? before : after).edge !== 'more') this._owes = null;
   }
 
