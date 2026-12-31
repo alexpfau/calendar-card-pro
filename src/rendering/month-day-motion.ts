@@ -1,7 +1,7 @@
 import { ApertureCopy } from './aperture-copy';
 import type { DayMotionHolds } from './day-motion-holds';
 import { gapGround, newGapLayer } from './gap-motion';
-import { captureDayShot, prepareDayShot, type DayShotSource } from './month-day-shot';
+import { type DayShotSource, captureDayShot, prepareDayShot } from './month-day-shot';
 import { type PaintBox, intersectPaint } from './month-paint';
 import { type Endpoint, type MotionOwner, type MotionTicket } from './motion-ticket';
 import { TIMING } from '../config/constants';
@@ -240,11 +240,7 @@ export class MonthDayMotion {
     if (this._shot) this._owner.cancel(this._shot.ticket, 'superseded');
   }
 
-  private _capture(
-    surface: DayMotionSurface,
-    day: string,
-    deadline: number,
-  ): Shot['captured'] {
+  private _capture(surface: DayMotionSurface, day: string, deadline: number): Shot['captured'] {
     const { content } = surface;
     const source = this._host.root();
     const card = content.closest<HTMLElement>('ha-card');

@@ -1,5 +1,5 @@
 import type { ApertureCopy } from './aperture-copy';
-import { intersectPaint, type MonthPaintPiece, type PaintBox, paintsVisibly } from './month-paint';
+import { type MonthPaintPiece, type PaintBox, intersectPaint, paintsVisibly } from './month-paint';
 
 const BRANCH = [
   '.grid-head',

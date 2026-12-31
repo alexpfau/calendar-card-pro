@@ -90,7 +90,9 @@ describe('numeralParts', () => {
     expect(rest).toEqual([]);
     expect(part.element).toBe(from.get('2027-02-11')?.element);
     // Centers: 110,110 to 45,185; the week carries 100 of the 75 px fall.
-    expect(part.frames.at(-1)?.transform).toBe('translate(-65px, -25px) scale(0.5)');
+    expect(part.frames[part.frames.length - 1]?.transform).toBe(
+      'translate(-65px, -25px) scale(0.5)',
+    );
   });
 
   it('leaves out a date that has no partner, and the date the tile carries', () => {

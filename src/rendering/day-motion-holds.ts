@@ -25,6 +25,16 @@ export const dayHeld = (part: DayMotionPart) => drawing?.holder(part) ?? nothing
 /** The current card's interaction owner for this template part. */
 export const dayLocked = (part: Region) => drawing?.locker(part) ?? nothing;
 
+function drawWith<T>(holds: DayMotionHolds, run: () => T): T {
+  const previous = drawing;
+  drawing = holds;
+  try {
+    return run();
+  } finally {
+    drawing = previous;
+  }
+}
+
 /** Keeps the template's visual owner and the already painted nodes in agreement. */
 export class DayMotionHolds {
   private readonly _held = new Map<DayMotionPart, number>();
@@ -37,13 +47,7 @@ export class DayMotionHolds {
 
   /** Exposes this card's state for the synchronous Lit draw, including its separate week row. */
   draw<T>(run: () => T): T {
-    const previous = drawing;
-    drawing = this;
-    try {
-      return run();
-    } finally {
-      drawing = previous;
-    }
+    return drawWith(this, run);
   }
 
   /** The value a part binds to data-gap-held on every draw. */
