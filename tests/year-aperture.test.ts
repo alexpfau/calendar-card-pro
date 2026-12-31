@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { newGapLayer } from '../src/rendering/gap-motion';
 import { MotionOwner } from '../src/rendering/motion-ticket';
-import { YearAperture, changesInk, isExactYearMonth } from '../src/rendering/year-aperture';
+import { VEILED, YearAperture, changesInk, isExactYearMonth } from '../src/rendering/year-aperture';
 
 const first = new Date(2026, 3, 1);
 
@@ -138,7 +138,7 @@ describe('Year aperture preparation', () => {
   it('puts the Month body behind the Year groups and releases both on a visible update', async () => {
     const { aperture, open, month } = await setup();
     open();
-    expect(area.style.opacity).toBe('0');
+    expect(area.style.opacity).toBe(VEILED);
     month();
     const layer = card.querySelector<HTMLElement>('.gap-copies')!;
     expect(layer.getAttribute('aria-hidden')).toBe('true');
@@ -163,6 +163,20 @@ describe('Year aperture preparation', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(aperture.runs).toBe(false);
     expect(layer.isConnected).toBe(false);
+    expect(area.style.opacity).toBe('');
+  });
+
+  // WebKit restyles everything under an element whose opacity becomes exactly 0, which cost a dense
+  // Planner about 40 ms of the tap, so the veil stays a hair above it and under one level of ink.
+  it('veils the area at a near-zero opacity, never exactly 0', async () => {
+    const { aperture, open, month } = await setup();
+    open();
+    const veiled = Number(area.style.opacity);
+    expect([area.style.opacity !== '', veiled > 0, veiled * 255 < 0.5]).toEqual([true, true, true]);
+    month();
+    play();
+    expect(Number(area.style.opacity)).toBe(veiled);
+    aperture.end();
     expect(area.style.opacity).toBe('');
   });
 
@@ -230,7 +244,7 @@ describe('Year aperture preparation', () => {
   it('hands a reversed shot back to a Month that looks as it was captured', async () => {
     const aperture = await backAndForward(40);
     expect(aperture.runs).toBe(true);
-    expect(area.style.opacity).toBe('0');
+    expect(area.style.opacity).toBe(VEILED);
   });
 
   it('falls back to the live Month when it comes back painted differently at the same size', async () => {
@@ -360,7 +374,7 @@ describe('Year aperture preparation', () => {
     area.replaceChildren(track);
     await present(aperture, visit);
     open();
-    expect([aperture.runs, area.style.opacity]).toEqual([true, '0']);
+    expect([aperture.runs, area.style.opacity]).toEqual([true, VEILED]);
     now = 121;
     month();
     expect(aperture.runs).toBe(false);
@@ -408,7 +422,7 @@ describe('Year aperture preparation', () => {
     aperture.drawn({ into: false, date: first, visit, ready: true });
     play();
     expect(aperture.runs).toBe(true);
-    expect(area.style.opacity).toBe('0');
+    expect(area.style.opacity).toBe(VEILED);
     const layer = card.querySelector<HTMLElement>('.gap-copies')!;
     const ring = layer.shadowRoot!.lastElementChild as HTMLElement;
     expect(ring.style.outlineColor).toBe('rgb(255, 0, 0)');
@@ -812,11 +826,11 @@ describe('Year aperture preparation', () => {
           expect(straight()).toEqual([false, '', true]);
           return;
         }
-        expect(straight()).toEqual([true, '0', false]);
+        expect(straight()).toEqual([true, VEILED, false]);
         await spoil(month);
         expect(setUp.aperture.runs).toBe(false);
         await again(setUp.aperture, visit, open);
-        expect(straight()).toEqual(from === 'second' ? [false, '', true] : [true, '0', false]);
+        expect(straight()).toEqual(from === 'second' ? [false, '', true] : [true, VEILED, false]);
       },
     );
 
@@ -837,7 +851,7 @@ describe('Year aperture preparation', () => {
       late(month);
       await again(setUp.aperture, visit, open);
       // One missed deadline after a shot that played is a first again.
-      expect(straight()).toEqual([true, '0', false]);
+      expect(straight()).toEqual([true, VEILED, false]);
     });
 
     it('counts two missed deadlines as one only where Year was drawn alike', async () => {
@@ -848,11 +862,11 @@ describe('Year aperture preparation', () => {
       late(month);
       density = 'planner|4';
       await again(setUp.aperture, visit, open);
-      expect(straight()).toEqual([true, '0', false]);
+      expect(straight()).toEqual([true, VEILED, false]);
       late(month);
       await again(setUp.aperture, visit, open);
       // A miss on a Year drawn otherwise is the first for this one.
-      expect(straight()).toEqual([true, '0', false]);
+      expect(straight()).toEqual([true, VEILED, false]);
       late(month);
       await again(setUp.aperture, visit, open);
       expect(straight()).toEqual([false, '', true]);
@@ -1204,7 +1218,7 @@ describe('Year aperture preparation', () => {
       const control = await planner(true, 31, { offset: 120, noOpen: true });
       control.open();
       expect(control.aperture.runs).toBe(true);
-      expect(area.style.opacity).toBe('0');
+      expect(area.style.opacity).toBe(VEILED);
       const clones = control.clock.clones;
       // Each element copied takes enough that the copy runs past 24 ms and stays short of 120.
       control.aperture.end();
@@ -1240,7 +1254,7 @@ describe('Year aperture preparation', () => {
         expect([aperture.runs, clock.clones > before, area.style.opacity]).toEqual([
           shoots,
           shoots,
-          shoots ? '0' : '',
+          shoots ? VEILED : '',
         ]);
         expect(owner.current === null).toBe(!shoots);
       },

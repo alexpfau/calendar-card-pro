@@ -32,6 +32,13 @@ const CAPTURE_BUDGET = 24;
  */
 const RETRY_TAPS = 5;
 const RETRY_AFTER = 30_000;
+/**
+ * The opacity `_hide` veils a drawn area with. Zero would read better, but in WebKit veiling a
+ * dense Year Planner at exactly 0 cost the tap 35 to 40 ms more style recalculation than any value
+ * above it, measured with a forced style flush after the request. A thousandth still takes hits, so
+ * Back stays pressable, and adds under one level to any channel of what is drawn over it.
+ */
+export const VEILED = '0.001';
 
 export interface YearRoute {
   readonly into: boolean;
@@ -867,7 +874,7 @@ export class YearAperture {
     const area = focused?.closest<HTMLElement>('.content-container');
     const drawn =
       focused instanceof HTMLElement &&
-      area?.style.opacity === '0' &&
+      area?.style.opacity === VEILED &&
       focused.matches(':focus-visible')
         ? [focused, ...focused.querySelectorAll<HTMLElement>('*')].find((node) => {
             const { outlineStyle, outlineWidth } = getComputedStyle(node);
@@ -897,9 +904,9 @@ export class YearAperture {
   private _hide(endpoint: Endpoint): void {
     const { area } = endpoint;
     const before = area.style.opacity;
-    area.style.opacity = '0';
+    area.style.opacity = VEILED;
     this._veil.push(() => {
-      if (area.style.opacity === '0') area.style.opacity = before;
+      if (area.style.opacity === VEILED) area.style.opacity = before;
     });
   }
 
