@@ -1426,6 +1426,32 @@ describe('Year aperture preparation', () => {
       expect(await tap(made)).toEqual([false, false]);
     });
 
+    it('lets a retry measure afresh once a miss has held back three of them', async () => {
+      const made = await late();
+      // Month draws 2 ms before the deadline, too late for the copy that gave up: three retries are
+      // held back by what it cost.
+      for (let round = 0; round < 3; round++) {
+        for (let i = 0; i < 4; i++) await skipped(made, 2);
+        expect(await tap(made)).toEqual([false, false]);
+      }
+      // That cost has held back enough, so the next retry copies and measures again.
+      for (let i = 0; i < 4; i++) await skipped(made, 2);
+      expect(await tap(made)).toEqual([true, true]);
+    });
+
+    it('lets a retry measure afresh once what a miss cost is two minutes old', async () => {
+      const made = await late();
+      const at = now;
+      for (let i = 0; i < 4; i++) await skipped(made, 2);
+      expect(await tap(made)).toEqual([false, false]);
+      // A retry 30 seconds on, just short of two minutes after the miss, is still held back.
+      now = at + 119_999;
+      expect(await tap(made)).toEqual([false, false]);
+      // The next one comes after the cost has expired, with one veto still to spare, and copies.
+      now = at + 150_000;
+      expect(await tap(made)).toEqual([true, true]);
+    });
+
     it('weighs no retry against what a miss cost at another width', async () => {
       const made = await planner(true, 31, { offset: 120, noOpen: true });
       const { aperture, clock, visit, drawMonth } = made;

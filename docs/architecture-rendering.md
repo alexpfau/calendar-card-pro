@@ -1037,7 +1037,9 @@ state on the card and nowhere else.
   view it opened was on screen (`_spare`). A due retry with no more time to spare than the last
   miss that way cost stays skipped, so a card whose native draw alone takes most of the deadline
   pays for no copy that could never play. Both times count only at the width and density they were
-  measured at, so a sample taken before a resize vetoes nothing after it.
+  measured at, so a sample taken before a resize vetoes nothing after it. The cost expires after two
+  minutes or three vetoes, whichever comes first (`COST_FOR`, `COST_VETOES`), so one unusually
+  expensive copy cannot hold back retries for good: the next retry copies and measures afresh.
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on

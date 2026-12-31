@@ -33,6 +33,15 @@ const CAPTURE_BUDGET = 24;
 const RETRY_TAPS = 5;
 const RETRY_AFTER = 30_000;
 /**
+ * What a missed shot's copy cost stops weighing against retries once it is this old, or once it has
+ * held back this many, so one dear capture cannot hold a card's retries back for good. Three vetoes
+ * are fifteen skipped taps, or a minute and a half of retries every 30 seconds; the age bounds a card
+ * tapped so seldom that each tap is a retry, where three vetoes could otherwise take an hour. A retry
+ * the sample would have held back then copies, and what it costs is measured afresh.
+ */
+const COST_FOR = 120_000;
+const COST_VETOES = 3;
+/**
  * The opacity `_hide` veils a drawn area with. Zero would read better, but in WebKit veiling a
  * dense Year Planner at exactly 0 cost the tap 35 to 40 ms more style recalculation than any value
  * above it, measured with a forced style flush after the request. A thousandth still takes hits, so
@@ -136,6 +145,12 @@ const sameOutcome = (a: Outcome, b: Outcome): boolean =>
 interface Sample {
   readonly value: number;
   readonly at: Outcome;
+}
+
+/** What a missed shot's copy cost, with when it was measured and how many retries it has held back. */
+interface Cost extends Sample {
+  readonly when: number;
+  vetoes: number;
 }
 
 type Way = 'into' | 'back';
@@ -473,7 +488,7 @@ export class YearAperture {
    * retry that way would add before the view it opens draws. Each counts only for the width and
    * density it was measured at.
    */
-  private _cost: { [way in Way]?: Sample } = {};
+  private _cost: { [way in Way]?: Cost } = {};
   /**
    * How long before its route's deadline the view a skipped tap opened went on screen, by
    * direction, the last time it was seen. A retry whose copy would not fit in that is not tried.
@@ -505,7 +520,12 @@ export class YearAperture {
    */
   private _cameLate(shot: Shot, why: 'budget' | 'deadline'): void {
     const missed = this._missed;
-    this._cost[shot.route.into ? 'into' : 'back'] = { value: shot.cost, at: shot.drawn };
+    this._cost[shot.route.into ? 'into' : 'back'] = {
+      value: shot.cost,
+      at: shot.drawn,
+      when: performance.now(),
+      vetoes: 0,
+    };
     if (why === 'budget' || (missed && sameOutcome(missed, shot.drawn))) {
       this._late = shot.drawn;
       this._lateAt = performance.now();
@@ -584,18 +604,28 @@ export class YearAperture {
       const here = (sample?: Sample) =>
         sample && sameOutcome(sample.at, drawn) ? sample.value : undefined;
       const spare = here(this._spare[way]);
+      const measured = this._cost[way];
+      const cost =
+        measured &&
+        sameOutcome(measured.at, drawn) &&
+        measured.vetoes < COST_VETOES &&
+        performance.now() - measured.when < COST_FOR
+          ? measured
+          : undefined;
       // A retry: the skip stays armed through it and counts again from here, so only a shot that
       // plays forgets it, and one that misses for any reason is skipped again at once. Where the
       // view this tap opens was last seen to draw too close to the deadline for the copies of the
       // last shot that missed that way to fit before it, no retry is made: it would miss the same
       // way, and the tap pays for copies that never show. That is learned from the card's own
       // skipped taps, so a card whose view has not been seen since it was remembered retries as
-      // before. Either time counts only at the width and density it was measured at.
+      // before. Either time counts only at the width and density it was measured at, and the
+      // cost only until it is COST_FOR old or has held back COST_VETOES retries.
       if (due) {
         this._skips = 0;
         this._lateAt = performance.now();
       }
-      if (!due || (spare !== undefined && spare <= (here(this._cost[way]) ?? 0))) {
+      if (!due || (spare !== undefined && spare <= (cost?.value ?? 0))) {
+        if (due && cost) cost.vetoes++;
         this._skipped = { route, at: drawn };
         return;
       }
