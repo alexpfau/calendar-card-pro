@@ -850,6 +850,30 @@ describe('the days slide as well', () => {
       expect(seen(card)).toEqual(days(1, 3));
     });
 
+    it('and leaves a weekend it rests on once it draws another number of days', async () => {
+      const card = await slid({
+        start_date: 'start_of_week',
+        first_day_of_week: 'monday',
+        days_to_show: 5,
+        time_grid: { mode: 'days', days: { min_days_to_show: 1, min_days_fallback: 'cramp' } },
+      });
+      const fit = async (columns: number) => {
+        card.card._takeFit({ view: 'grid', columns });
+        card.card._refitPage();
+        await card.settle(DONE);
+      };
+      await fit(1);
+      // One day, on Friday, and a finger on to Saturday, where it may rest.
+      card.card._pages.goToPage(on(3));
+      await card.settle(DONE);
+      await drag(card, 300);
+      expect([card.card._gridRun.slides, seen(card)]).toEqual([true, days(4, 1)]);
+      await fit(1);
+      expect(seen(card)).toEqual(days(4, 1));
+      await fit(2);
+      expect([card.card._gridRun.slides, seen(card)]).toEqual([true, days(2, 2)]);
+    });
+
     it('and a single day from Friday to Monday, over columns that are all there', async () => {
       const card = await slid({
         start_date: 'start_of_week',

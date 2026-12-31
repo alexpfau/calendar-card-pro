@@ -98,7 +98,7 @@ on Grid's **How It Opens**.
 A swipe turns a page instead with `scroll: 'off'` or `show_empty_days: false`. Where a day's lanes or the days themselves
 are wider than the card, it scrolls through those. A working week slides on through its weekend, which the arrows leave
 out. On a card too narrow for all its days, the arrows' last page ends with the week, showing a day again: Thursday and
-Friday where two fit.
+Friday where it shows two.
 :::
 
 ::: warning A Bad Time Resets Both
