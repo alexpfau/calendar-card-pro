@@ -11,6 +11,7 @@ const PART = {
   grid: '.grid-container',
   allday: '.grid-allday-row',
   facts: '.day-facts',
+  title: '.toolbar-month-text',
 } as const;
 
 export type DayMotionPart = keyof typeof PART;

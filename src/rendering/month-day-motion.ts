@@ -13,6 +13,7 @@ import {
 } from './motion-ticket';
 import { TileFlight, selectedElsewhere } from './tile-flight';
 import { TIMING } from '../config/constants';
+import { prefersReducedMotion } from '../utils/media';
 import { staysStill } from '../utils/switch-motion';
 
 type Route = Endpoint & { readonly route: 'month' | 'day' };
@@ -90,17 +91,52 @@ interface MonthDayMotionHost {
 const TITLE = '.toolbar-month-text';
 
 /**
- * A title whose words the two ends differ in, a spillover date's month (§8.4): its words as painted,
- * copied, and the live title hidden under the copy until the two blend where they stand.
+ * The title as painted, copied: where the other end draws other words, such as a spillover date's
+ * month (§8.4), the two blend where they stand. Which is read from the words both ends show, never
+ * from the routes, since a Month's title names the month its weeks are scrolled to.
  */
 interface Title {
   readonly copy: HTMLElement;
-  readonly live: HTMLElement;
-  readonly visibility: string;
 }
 
-/** The month an end shows: a month's key, or a day's month. */
-const monthOf = (end: Endpoint): string => end.key.slice(0, 7);
+/** A day turn's title (§8.4): the words before it, copied, until a draw writes others. */
+interface TitleTurn {
+  readonly card: HTMLElement;
+  readonly outer: PaintBox;
+  readonly layer: HTMLElement;
+  readonly copy: HTMLElement;
+  readonly deadline: number;
+  effects?: MotionEffect[];
+}
+
+/** Copies the title as painted, inside the card. */
+function copyTitle(
+  card: HTMLElement,
+  outer: PaintBox,
+  origin: PaintBox,
+  budget: ApertureCopy,
+): HTMLElement | undefined {
+  const live = card.querySelector<HTMLElement>(TITLE);
+  if (!live) return;
+  const box = live.getBoundingClientRect();
+  const clip = intersectPaint(outer, box);
+  return (
+    (clip && capturePaint(card, origin, [{ element: live, box, clip }], budget)?.ink) || undefined
+  );
+}
+
+/** Plays a title's blend on the cohort's curve, the copy going and the live words coming. */
+function playTitle(
+  parts: ReturnType<typeof blendHeading> & object,
+  live: HTMLElement,
+  start: number,
+): MotionEffect[] {
+  return playDayParts(
+    parts.map((part) => ({ ...part, live: part.element === live })),
+    start,
+    document.timeline,
+  );
+}
 
 /** The week over a day, where the selected day's tile stands in Day. */
 const WEEK_ROW = '.week-row';
@@ -141,6 +177,8 @@ export class MonthDayMotion {
   private readonly _flight: TileFlight;
   /** Which shot the flight is for, as a plain token: each admitted is another. */
   private _run = 0;
+  /** A day turn's title, between the turn and the draw that writes it. */
+  private _turn?: TitleTurn;
   /**
    * The card a holder shrinks on, and its size then: it stands where the tile was painted, which
    * another size of card moves, so a resize ends it.
@@ -165,6 +203,7 @@ export class MonthDayMotion {
     const from = settled ? draw.surface.route : { ...source, layout: '' };
     this._host.clearArrivals();
     this._clearPaint();
+    this._endTurn();
     const deadline = performance.now() + TIMING.MOTION_ENDPOINT;
     const { ticket, decision } = this._owner.admit(
       'month-day',
@@ -202,7 +241,6 @@ export class MonthDayMotion {
             // First, while it is still painted: where a flight cut short stands, for the next.
             this._flight.capture();
             this._flight.drop();
-            this._showTitle(this._shot.captured?.title);
             this._clearPaint();
             clearTimeout(this._shot.watchdog);
             this._shot.input?.abort();
@@ -219,19 +257,13 @@ export class MonthDayMotion {
     const shot: Shot = { ticket, run: ++this._run, deadline, day };
     this._shot = shot;
     if (decision !== 'fresh' || !draw) return;
-    const captured = this._capture(
-      draw.surface,
-      day,
-      deadline,
-      shot.run,
-      monthOf(from) !== monthOf(destination),
-    );
+    const captured = this._capture(draw.surface, day, deadline, shot.run);
     if (!captured) {
       this._owner.land(ticket, 'invalid');
       return;
     }
     shot.captured = captured;
-    this._holds.hold(ticket, [...MONTH, ...DAY]);
+    this._holds.hold(ticket, captured.title ? [...MONTH, ...DAY, 'title'] : [...MONTH, ...DAY]);
     this._holds.lock(ticket, ['grid', 'allday', 'facts']);
     this._host.lockPresses(ticket);
     shot.input = new AbortController();
@@ -255,6 +287,7 @@ export class MonthDayMotion {
   /** Runs after measurements, reading placement, and focus for the current Lit commit. */
   drawn(surface: DayMotionSurface | undefined, redrawPending = false): void {
     this._checkHolder();
+    this._drawTurn();
     const shot = this._shot;
     if (!shot) {
       this._record(redrawPending ? undefined : surface);
@@ -329,7 +362,7 @@ export class MonthDayMotion {
         }
         const flies = this._flight.finished;
         if (flies) effects.push(waitFor(flies));
-        effects.push(...this._blendTitle(captured.title, picture.card, start));
+        effects.push(...this._blendTitle(ticket, captured.title, picture.card, start));
         prepared.attach();
         for (const part of prepared.unveil) this._holds.release(ticket, part);
         return effects;
@@ -347,6 +380,7 @@ export class MonthDayMotion {
 
   /** A disconnected card is not a presented source when it returns. */
   forget(): void {
+    this._endTurn();
     this._clearPaint();
     if (this._shot) this._owner.cancel(this._shot.ticket, 'superseded');
   }
@@ -356,7 +390,6 @@ export class MonthDayMotion {
     day: string,
     deadline: number,
     run: number,
-    titled: boolean,
   ): Shot['captured'] {
     const { content } = surface;
     const source = this._host.root();
@@ -391,51 +424,121 @@ export class MonthDayMotion {
       this._flight.drop();
       return;
     }
-    const title = titled ? this._captureTitle(picture) : undefined;
+    const title = this._captureTitle(picture);
     card.append(picture.layer);
     picture.root.adoptedStyleSheets = [...source.adoptedStyleSheets];
     return { picture, ink, title };
   }
 
   /**
-   * Copies the title as painted where the other end draws other words in it, and hides the live one
-   * under the copy: the next draw writes those words at once, which only blend once both are there.
+   * Copies the title as painted. The ticket then holds the live one hidden under the copy, in every
+   * draw: the next one may write the other end's words, which only blend once both are there.
    */
   private _captureTitle(picture: DayMotionPicture): Title | undefined {
-    const live = picture.card.querySelector<HTMLElement>(TITLE);
-    if (!live) return;
-    const box = live.getBoundingClientRect();
-    const clip = intersectPaint(picture.outer, box);
-    const copied =
-      clip &&
-      capturePaint(picture.card, picture.origin, [{ element: live, box, clip }], picture.budget);
-    if (!copied) return;
-    picture.root.append(copied.ink);
-    const visibility = live.style.visibility;
-    live.style.visibility = 'hidden';
-    return { copy: copied.ink, live, visibility };
+    const copy = copyTitle(picture.card, picture.outer, picture.origin, picture.budget);
+    if (!copy) return;
+    picture.root.append(copy);
+    return { copy };
   }
 
-  /** Blends the title where it stands, on the cohort's clock, where the words differ after all. */
-  private _blendTitle(title: Title | undefined, card: HTMLElement, start: number): MotionEffect[] {
+  /**
+   * Blends the title where it stands, on the cohort's clock, where the words differ after all, and
+   * shows the live one again. It fails closed: a blend that can't start leaves the live title as
+   * drawn and the rest of the cohort playing.
+   */
+  private _blendTitle(
+    ticket: MotionTicket,
+    title: Title | undefined,
+    card: HTMLElement,
+    start: number,
+  ): MotionEffect[] {
     if (!title) return [];
-    this._showTitle(title);
-    const live = card.querySelector<HTMLElement>(TITLE);
-    const parts = live && blendHeading(title.copy, live);
-    if (!parts) {
-      title.copy.remove();
-      return [];
+    this._holds.release(ticket, 'title');
+    try {
+      const live = card.querySelector<HTMLElement>(TITLE);
+      const parts = live && blendHeading(title.copy, live);
+      if (parts) return playTitle(parts, live, start);
+    } catch {
+      // The live title is shown already, and stays as drawn.
     }
-    return playDayParts(
-      parts.map((part) => ({ ...part, live: part.element === live })),
-      start,
-      document.timeline,
+    title.copy.remove();
+    return [];
+  }
+
+  /**
+   * Copies the title before a day turn draws, for the draw that writes another month in it to blend
+   * the two where they stand (§8.4). Nothing is hidden: the old words stay live until that draw.
+   */
+  turnTitle(): void {
+    this._endTurn();
+    const card = this._host.root()?.querySelector<HTMLElement>('ha-card');
+    const source = this._host.root();
+    if (
+      !card ||
+      !source?.adoptedStyleSheets?.length ||
+      prefersReducedMotion() ||
+      typeof Animation !== 'function' ||
+      typeof KeyframeEffect !== 'function'
+    )
+      return;
+    const deadline = performance.now() + TIMING.MOTION_ENDPOINT;
+    const outer = card.getBoundingClientRect();
+    const origin = {
+      left: outer.left + card.clientLeft,
+      top: outer.top + card.clientTop,
+      right: outer.right,
+      bottom: outer.bottom,
+    };
+    const copy = copyTitle(card, outer, origin, new ApertureCopy(deadline));
+    if (!copy) return;
+    const { layer, root } = newGapLayer(source);
+    root.adoptedStyleSheets = [...source.adoptedStyleSheets];
+    root.append(copy);
+    this._turn = { card, outer, layer, copy, deadline };
+  }
+
+  /** Starts a day turn's blend once a draw wrote other words, or lets the copy go. */
+  private _drawTurn(): void {
+    const turn = this._turn;
+    if (!turn || turn.effects) return;
+    const live = turn.card.querySelector<HTMLElement>(TITLE);
+    const late = performance.now() >= turn.deadline;
+    if (
+      late ||
+      !live ||
+      !turn.card.isConnected ||
+      !within(turn.outer, turn.card.getBoundingClientRect())
+    ) {
+      this._endTurn();
+      return;
+    }
+    const start = document.timeline?.currentTime;
+    const parts = blendHeading(turn.copy, live);
+    if (!parts) return;
+    if (typeof start !== 'number') return this._endTurn();
+    turn.card.append(turn.layer);
+    try {
+      turn.effects = playTitle(parts, live, start);
+    } catch {
+      this._endTurn();
+      return;
+    }
+    void Promise.all(turn.effects.map(({ animation }) => animation.finished)).then(
+      () => this._turn === turn && this._endTurn(),
+      () => undefined,
     );
   }
 
-  /** Shows the live title again as it was before the copy covered it. */
-  private _showTitle(title: Title | undefined): void {
-    if (title?.live.style.visibility === 'hidden') title.live.style.visibility = title.visibility;
+  /** Ends a day turn's title where it stands: the live words, as drawn. */
+  private _endTurn(): void {
+    const turn = this._turn;
+    if (!turn) return;
+    this._turn = undefined;
+    for (const { animation } of turn.effects ?? []) {
+      void animation.finished.catch(() => undefined);
+      animation.cancel();
+    }
+    turn.layer.remove();
   }
 
   /** Freezes the flight into a holder on the card, from where it is painted. */

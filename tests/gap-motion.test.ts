@@ -338,6 +338,7 @@ describe('a day opening out of a month', () => {
         root: layer.attachShadow({ mode: 'open' }),
       },
       ink: {},
+      title: { copy: document.createElement('bdi') },
     });
     // Held where it would play, so the presses land while the ticket owns the picture.
     vi.spyOn(motion, '_afterPaint').mockImplementation(() => {});
@@ -347,6 +348,9 @@ describe('a day opening out of a month', () => {
     expect(owner.current?.state).toBe('preparing');
     const grid = card.root.querySelector<HTMLElement>('[data-gap-locked]')!;
     expect(grid.dataset.gapLocked).toBe(String(owner.current!.id));
+    // The title is held through the toolbar's own template, so any node a draw makes is held too.
+    const title = card.root.querySelector<HTMLElement>('.toolbar-month-text')!;
+    expect(title.dataset.gapHeld).toBe(String(owner.current!.id));
     vi.spyOn(grid, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 120, 900, 600));
     const finger = (type: string, clientX: number, pointerId: number) =>
       grid.dispatchEvent(

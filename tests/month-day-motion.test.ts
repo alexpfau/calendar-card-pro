@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TIMING } from '../src/config/constants';
-import { DayMotionHolds } from '../src/rendering/day-motion-holds';
+import { DayMotionHolds, dayHeld } from '../src/rendering/day-motion-holds';
 import { dayBandParts, monthDayParts, weekdayBand } from '../src/rendering/month-day-effects';
 import { type DayMotionSurface, MonthDayMotion } from '../src/rendering/month-day-motion';
 import { captureDayShot, prepareDayShot } from '../src/rendering/month-day-shot';
@@ -402,28 +402,116 @@ describe('the title', () => {
   };
   const spill = { route: 'day', key: '2027-03-01', layout: 'day' } as const;
 
-  it('blends a spillover month where it stands, the live words hidden till then', () => {
+  it('blends a spillover month where it stands, the live words held hidden till then', () => {
     const { live, copies, motion, surface, owner } = titled('February 2027', spill);
     const copy = [...copies().querySelectorAll('bdi')].find((each) => each !== live);
     expect(copy?.textContent).toBe('February 2027');
-    expect(live.style.visibility).toBe('hidden');
+    expect(live.dataset.gapHeld).toBe(String(owner.current!.id));
     live.textContent = 'March 2027';
     motion.drawn(surface(spill));
     vi.advanceTimersByTime(17);
     expect(owner.current?.state).toBe('playing');
-    expect(live.style.visibility).toBe('');
+    expect(live.dataset.gapHeld).toBeUndefined();
     expect(copy?.isConnected).toBe(true);
   });
 
-  it('copies nothing where both ends draw the same month', () => {
-    const { live, copies } = titled('February 2027');
-    expect(copies().querySelectorAll('bdi')).toHaveLength(0);
-    expect(live.style.visibility).toBe('');
+  it("holds a title the draw replaces, since the hold is the render's", () => {
+    const { holds, owner } = titled('February 2027', spill);
+    expect(holds.draw(() => dayHeld('title'))).toBe(owner.current!.id);
+  });
+
+  it('chooses by the words both ends show, not by their months', () => {
+    // Both routes are February's, but a Month scrolled to January names January.
+    const { live, copies, motion, surface } = titled('January 2027');
+    const copy = [...copies().querySelectorAll('bdi')].find((each) => each !== live);
+    live.textContent = 'February 2027';
+    motion.drawn(surface(day));
+    vi.advanceTimersByTime(17);
+    expect(copy?.isConnected).toBe(true);
+  });
+
+  it('lets the copy go where both ends draw the same words', () => {
+    const { live, copies, motion, surface } = titled('February 2027');
+    const copy = [...copies().querySelectorAll('bdi')].find((each) => each !== live);
+    motion.drawn(surface(day));
+    vi.advanceTimersByTime(17);
+    expect(copy?.isConnected).toBe(false);
+    expect(live.dataset.gapHeld).toBeUndefined();
+  });
+
+  it('fails closed: a blend that throws leaves the live words and the cohort playing', () => {
+    const { live, copies, motion, surface, owner } = titled('February 2027', spill);
+    const copy = [...copies().querySelectorAll('bdi')].find((each) => each !== live);
+    const cancel = vi.fn();
+    const body = { animation: { finished: new Promise(() => {}), cancel } as unknown as Animation };
+    vi.mocked(prepareDayShot).mockReturnValue({
+      unveil: [],
+      attach: vi.fn(),
+      play: vi.fn(() => [body]),
+    });
+    vi.stubGlobal(
+      'KeyframeEffect',
+      class {
+        constructor() {
+          throw new Error('no blend');
+        }
+      },
+    );
+    live.textContent = 'March 2027';
+    motion.drawn(surface(spill));
+    vi.advanceTimersByTime(17);
+    expect(owner.current?.state).toBe('playing');
+    expect(cancel).not.toHaveBeenCalled();
+    expect(live.dataset.gapHeld).toBeUndefined();
+    expect(copy?.isConnected).toBe(false);
   });
 
   it('shows the live words again where the motion ends before it plays', () => {
     const { live, owner } = titled('February 2027', spill);
     owner.cancel(owner.current!, 'superseded');
-    expect(live.style.visibility).toBe('');
+    expect(live.dataset.gapHeld).toBeUndefined();
+  });
+
+  describe('turning the opened day', () => {
+    const turning = (words: string) => {
+      const fixture_ = fixture();
+      const live = document.createElement('bdi');
+      live.className = 'toolbar-month-text';
+      live.textContent = words;
+      vi.spyOn(live, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 4, 120, 20));
+      fixture_.card.prepend(live);
+      fixture_.motion.turnTitle();
+      const layer = () => fixture_.card.querySelector<HTMLElement>('.gap-copies');
+      return { ...fixture_, live, layer };
+    };
+
+    it('blends the months where a turn writes another', () => {
+      const { live, layer, motion } = turning('January 2027');
+      expect(layer()).toBeNull();
+      expect(live.dataset.gapHeld).toBeUndefined();
+      live.textContent = 'February 2027';
+      motion.drawn(undefined);
+      const copy = layer()?.shadowRoot?.querySelector('bdi');
+      expect(copy?.textContent).toBe('January 2027');
+    });
+
+    it('waits for the draw that writes other words, and lets the copy go past the deadline', () => {
+      const { live, layer, motion } = turning('January 2027');
+      motion.drawn(undefined);
+      expect(layer()).toBeNull();
+      vi.advanceTimersByTime(TIMING.MOTION_ENDPOINT);
+      live.textContent = 'February 2027';
+      motion.drawn(undefined);
+      expect(layer()).toBeNull();
+    });
+
+    it('ends the last blend where the next turn begins', () => {
+      const { live, layer, motion } = turning('January 2027');
+      live.textContent = 'February 2027';
+      motion.drawn(undefined);
+      const first = layer();
+      motion.turnTitle();
+      expect(first?.isConnected).toBe(false);
+    });
   });
 });
