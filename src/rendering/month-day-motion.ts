@@ -120,7 +120,18 @@ interface Recorded {
 }
 
 /** A Day piece a reversal can find unpainted, still held under it. */
-type Unpainted = 'facts' | 'band' | 'title';
+type Unpainted = Crossfade | Arrival;
+
+/**
+ * The Day's pieces that fade in by themselves, with no copy to take over from, where a turn found
+ * them unpainted: the title, and the week strip over a Day whose Month drew no week to carry.
+ */
+type Arrival = 'title' | 'weekRow';
+const ARRIVALS: Record<Arrival, { selector: string; holds: ReadonlyArray<DayMotionPart> }> = {
+  title: { selector: '.toolbar-month-text', holds: ['title'] },
+  weekRow: { selector: '.week-row', holds: ['weekRow', 'numerals'] },
+};
+const arrival = (kind: Unpainted): kind is Arrival => kind in ARRIVALS;
 
 interface Shot {
   readonly ticket: MotionTicket;
@@ -273,12 +284,14 @@ const waitFor = (finished: Promise<unknown>): MotionEffect => ({
  * Plays the header controls' parts with the cohort. They fail open: controls that can't move are
  * drawn where the new end puts them, and the rest of the motion plays.
  */
-function playControls({ parts, attach }: ControlMotion, start: number): MotionEffect[] {
+function playControls({ parts, attach, retire }: ControlMotion, start: number): MotionEffect[] {
   let effects: MotionEffect[] = [];
   try {
     if (parts.length) effects = playDayParts(parts, start, document.timeline);
   } catch {
-    // Nothing was put on the card for them, so nothing is left to stand still.
+    // The new copies were never put on the card, and the ones an earlier motion left go with it,
+    // so none stands frozen over the controls the card draws.
+    retire();
     return [];
   }
   // Copies go on the card once their effects hold them, and never where those failed.
@@ -478,6 +491,8 @@ export class MonthDayMotion {
       if (element.matches(TITLE)) unpainted.set('title', recorded.liveEnds.get(element));
       else if (element.matches('.day-facts')) unpainted.set('facts', undefined);
       else if (element.matches('.week-band')) unpainted.set('band', undefined);
+      else if (element.matches(ARRIVALS.weekRow.selector))
+        unpainted.set('weekRow', recorded.liveEnds.get(element));
     };
     let whole = true;
     let held: HeldControl[] = [];
@@ -777,10 +792,16 @@ export class MonthDayMotion {
     const unpainted = toDay
       ? (recorded.unpainted ?? new Map<Unpainted, End | undefined>())
       : undefined;
-    for (const kind of unpainted?.keys() ?? []) if (kind !== 'title') kinds.add(kind);
-    const title = unpainted?.has('title')
-      ? (card.querySelector<HTMLElement>(TITLE) ?? undefined)
-      : undefined;
+    const arrivals: Array<{ element: HTMLElement; end: End; kind: Arrival }> = [];
+    for (const [kind, recordedEnd] of unpainted ?? []) {
+      if (!arrival(kind)) {
+        kinds.add(kind);
+        continue;
+      }
+      const element = card.querySelector<HTMLElement>(ARRIVALS[kind].selector);
+      const end = recordedEnd ?? { month: { opacity: 0 }, day: { opacity: 1 }, k: CROSSFADE };
+      if (element) arrivals.push({ element, end, kind });
+    }
     // The live hours rise from where their copy stands, to where the Day draws them.
     const from = hours
       ? translatedY(hours) - travelOf(recorded.pieces.get(hours)!.day.transform)
@@ -804,19 +825,16 @@ export class MonthDayMotion {
         if (Object.keys(frames[0]).length) parts.push({ element, frames });
       }
       parts.push(...replacements);
-      const titleEnd = title && unpainted!.get('title');
-      if (title) {
-        const k = titleEnd?.k ?? CROSSFADE;
+      for (const { element, end } of arrivals)
         parts.push({
-          element: title,
+          element,
           frames: [
             { opacity: 0 },
-            ...(k > 0 && k < 1 ? [{ opacity: 1, offset: k }] : []),
+            ...(end.k > 0 && end.k < 1 ? [{ opacity: 1, offset: end.k }] : []),
             { opacity: 1 },
           ],
           live: true,
         });
-      }
       let effects: MotionEffect[];
       try {
         effects = playDayParts(parts, later, document.timeline);
@@ -832,15 +850,12 @@ export class MonthDayMotion {
       // from, so its hold goes in this task (§7.3 step 2).
       for (const kind of kinds)
         for (const part of REPLACES[kind]) this._holds.release(ticket, part);
-      if (title) this._holds.release(ticket, 'title');
       const live = replacements.map(({ element }) => element);
       const liveEnds = new Map(recorded.liveEnds);
-      if (title) {
-        live.push(title);
-        liveEnds.set(
-          title,
-          titleEnd ?? { month: { opacity: 0 }, day: { opacity: 1 }, k: CROSSFADE },
-        );
+      for (const { element, end, kind } of arrivals) {
+        for (const part of ARRIVALS[kind].holds) this._holds.release(ticket, part);
+        live.push(element);
+        liveEnds.set(element, end);
       }
       shot.recorded = {
         ...recorded,
@@ -872,6 +887,10 @@ export class MonthDayMotion {
       attach: () => {
         motion.attach();
         shot.controls = { held: [], copies: motion.copies };
+      },
+      retire: () => {
+        motion.retire();
+        shot.controls = { held: [], copies: [] };
       },
     };
   }

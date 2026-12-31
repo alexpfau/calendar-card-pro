@@ -999,6 +999,50 @@ describe('a reversal mid-flight', () => {
     expect(root.querySelector('.mode-menu-slot')).toBeNull();
   });
 
+  it('takes the copies an earlier motion left off the card where a reversal cannot move them', () => {
+    const { owner, motion, surface, request, card } = fixture();
+    const row = document.createElement('div');
+    row.className = 'card-toolbar toolbar-heading';
+    const end = row.appendChild(document.createElement('div'));
+    end.className = 'toolbar-heading-end';
+    card.prepend(row);
+    controls(end, [['mode-menu-slot', 'Full Month', new DOMRect(380, 5, 60, 20)]]);
+    vi.mocked(prepareDayShot).mockReturnValue({
+      ...prep({ unveil: [], attach: vi.fn(), play: () => [] }),
+      monthWeek: MONTH_WEEK,
+      dayWeek: DAY_WEEK,
+    });
+    motion.drawn(surface(month));
+    vi.advanceTimersByTime(17);
+    request(true);
+    end.replaceChildren();
+    controls(end, [['day-way-back', 'February', new DOMRect(370, 5, 70, 20)]]);
+    motion.drawn(surface(day));
+    vi.advanceTimersByTime(17);
+    const root = card.querySelector('.gap-copies')!.shadowRoot!;
+    copyOf(card, 'mode-menu-slot').style.opacity = '0.3';
+    back(motion);
+    const reversal = owner.current!;
+    expect(root.querySelector('.mode-menu-slot')).not.toBeNull();
+    const Effect = KeyframeEffect;
+    vi.stubGlobal(
+      'KeyframeEffect',
+      class extends (Effect as unknown as new (...args: unknown[]) => object) {
+        constructor(target: Element, ...rest: unknown[]) {
+          if (target.closest('.toolbar-heading-end') || target.querySelector('.mode-menu-slot'))
+            throw new Error('no effect');
+          super(target, ...rest);
+        }
+      },
+    );
+    end.replaceChildren();
+    controls(end, [['mode-menu-slot', 'Full Month', new DOMRect(380, 5, 60, 20)]]);
+    motion.drawn(surface(month));
+    expect(reversal.state).toBe('playing');
+    expect(root.querySelector('.mode-menu-slot')).toBeNull();
+    expect(root.querySelector('.day-way-back')).toBeNull();
+  });
+
   it.each([
     ['a card too low to draw the week over the Day', { dayWeek: undefined }, [MONTH_WEEK]],
     ['a Month that draws no week to anchor on', { monthWeek: undefined }, []],
@@ -1143,6 +1187,66 @@ describe('a reversal mid-flight', () => {
       [{ opacity: 0 }, { opacity: 1, offset: 0.35 }, { opacity: 1 }],
     ]);
     expect(holds.holder('facts')).toBeUndefined();
+  });
+
+  it('fades in on a second turn the week strip a Month with no week had not begun to show', () => {
+    vi.mocked(monthAnchors).mockReturnValue([]);
+    const { owner, holds, motion, surface, request, card } = fixture();
+    const week = at(card, 'month-week-copy');
+    const strip = at(card, 'week-row', DAY_WEEK);
+    const parts: DayEffectPart[] = [
+      {
+        element: week,
+        frames: [{ transform: 'translateY(0px)' }, { transform: 'translateY(-90px)' }],
+      },
+      {
+        element: strip,
+        frames: [
+          { opacity: 0 },
+          { opacity: 0, offset: 0.35 },
+          { opacity: 1, offset: 0.7 },
+          { opacity: 1 },
+        ],
+        live: true,
+      },
+    ];
+    vi.mocked(prepareDayShot).mockReturnValue({
+      ...prep({
+        unveil: ['weekRow', 'numerals'],
+        attach: vi.fn(),
+        play: (start, timeline) => playDayParts(parts, start, timeline),
+      }),
+      parts,
+      monthWeek: undefined,
+      dayWeek: DAY_WEEK,
+      slide: 271,
+    });
+    motion.drawn(surface(month));
+    vi.advanceTimersByTime(17);
+    request(true);
+    motion.drawn(surface(day));
+    vi.advanceTimersByTime(17);
+    expect(owner.current!.state).toBe('playing');
+    // Back before the strip has begun to show.
+    week.style.transform = 'translateY(-10px)';
+    strip.style.opacity = '0';
+    back(motion);
+    expect(holds.holder('weekRow')).toBe(owner.current!.id);
+    strip.remove();
+    motion.drawn(surface(month));
+    expect(owner.current!.state).toBe('playing');
+    motion.request({ source: month, destination: day, day: day.key, visit: 1, available: true });
+    const second = owner.current!;
+    expect(second.state).toBe('frozen');
+    const again = at(card, 'week-row', DAY_WEEK);
+    made.length = 0;
+    motion.drawn(surface(day));
+    expect(second.state).toBe('playing');
+    expect(framesOf(again)).toEqual([
+      [{ opacity: 0 }, { opacity: 1, offset: 0.35 }, { opacity: 1 }],
+    ]);
+    expect(holds.holder('weekRow')).toBeUndefined();
+    expect(holds.holder('numerals')).toBeUndefined();
   });
 
   it('fades in a spillover title on a second turn, which had not begun to when the first came', () => {

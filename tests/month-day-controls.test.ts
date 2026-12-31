@@ -116,6 +116,33 @@ describe("the header's controls", () => {
     });
   });
 
+  it('hands over from a copy frozen part way along, where its pose paints it', () => {
+    const { card, draw } = header([['mode-menu-slot', 'Full Month', new DOMRect(370, 5, 70, 20)]]);
+    const root = card.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+    const held = holdControls(card, OUTER, OUTER, new ApertureCopy(performance.now() + 1000));
+    draw([['day-way-back', 'March', new DOMRect(380, 5, 60, 20)]]);
+    const { copies, attach } = controlParts(held, card, root);
+    attach();
+    // A turn froze the copy 6 px along its way, at 0.4.
+    const [{ copy }] = copies;
+    copy.style.opacity = '0.4';
+    copy.style.transform = 'translate(6px, 0px)';
+    const turned = holdControls(card, OUTER, OUTER, new ApertureCopy(performance.now() + 1000));
+    const [button] = draw([['mode-menu-slot', 'Full Month', new DOMRect(366, 5, 70, 20)]]);
+    const { parts } = controlParts(turned, card, root, copies);
+    const of = (element: Element) => parts.find((part) => part.element === element);
+    expect(of(button)!.frames).toEqual([
+      { transform: 'translate(10px, 0px)', opacity: 0 },
+      { opacity: 1, offset: 0.35 },
+      { transform: 'translate(0px, 0px)', opacity: 1 },
+    ]);
+    expect(of(copy)!.frames).toEqual([
+      { transform: 'translate(6px, 0px)', opacity: 0.4 },
+      { opacity: 0, offset: 0.35 },
+      { transform: 'translate(-4px, 0px)', opacity: 0 },
+    ]);
+  });
+
   it('slides a control to where it stands without the pose it was frozen at', () => {
     const { card, controls } = header([['date-navigation', '', new DOMRect(446, 5, 60, 20)]]);
     const held = holdControls(card, OUTER, OUTER, new ApertureCopy(performance.now() + 1000));

@@ -130,6 +130,11 @@ export interface ControlMotion {
   readonly copies: LeftControl[];
   /** Puts the new copies on the card and retires the spent ones: call once the effects are in. */
   readonly attach: () => void;
+  /**
+   * Takes every copy an earlier motion left off the card, where the effects could not go in: frozen,
+   * they would stand over the controls the card now draws.
+   */
+  readonly retire: () => void;
 }
 
 /**
@@ -161,15 +166,17 @@ export function controlParts(
       },
     };
   });
-  const showing: Array<LeftControl & { opacity: number }> = [];
+  type Showing = LeftControl & { opacity: number; shift: { x: number; y: number } };
+  const showing: Showing[] = [];
   const spent: HTMLElement[] = [];
   for (const left of earlier) {
     const opacity = left.copy.isConnected ? Number(getComputedStyle(left.copy).opacity || 1) : 0;
-    if (opacity > 0) showing.push({ ...left, opacity });
+    // A copy a freeze stopped part way along stands moved by the pose it was frozen at.
+    if (opacity > 0) showing.push({ ...left, opacity, shift: ownShift(left.copy) });
     else spent.push(left.copy);
   }
   // The copy a returning control hands over from: its most opaque, the latest where they tie.
-  const source = new Map<string, LeftControl & { opacity: number }>();
+  const source = new Map<string, Showing>();
   for (const left of showing) {
     const best = source.get(left.key);
     if (!best || left.opacity >= best.opacity) source.set(left.key, left);
@@ -183,9 +190,11 @@ export function controlParts(
       // A control coming back while its copy still fades out crossfades with that copy, from the
       // opacity and place the copy paints at, both on the cohort's spring (§7.3).
       handed.add(left.copy);
+      const { x: sx, y: sy } = left.shift;
       const [from, to] = [middle(left.box), middle(at)];
-      const [dx, dy] = [from.x - to.x, from.y - to.y];
-      const moves = Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5;
+      // Where the copy paints now: its box, moved by the pose it was frozen at.
+      const [dx, dy] = [from.x + sx - to.x, from.y + sy - to.y];
+      const moves = [dx, dy, sx, sy].some((value) => Math.abs(value) >= 0.5);
       const shift = (x: number, y: number): Keyframe =>
         moves ? { transform: `translate(${x}px, ${y}px)` } : {};
       parts.push({
@@ -200,9 +209,9 @@ export function controlParts(
       parts.push({
         element: left.copy,
         frames: [
-          { ...shift(0, 0), opacity: left.opacity },
+          { ...shift(sx, sy), opacity: left.opacity },
           { opacity: 0, offset: HANDOFF },
-          { ...shift(-dx, -dy), opacity: 0 },
+          { ...shift(sx - dx, sy - dy), opacity: 0 },
         ],
       });
       continue;
@@ -256,6 +265,9 @@ export function controlParts(
     attach: () => {
       for (const copy of spent) copy.remove();
       for (const { copy } of added) root.append(copy);
+    },
+    retire: () => {
+      for (const { copy } of earlier) copy.remove();
     },
   };
 }
