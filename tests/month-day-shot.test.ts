@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { DayMotionPicture, DayMotionSurface } from '../src/rendering/month-day-motion';
 import { captureMonthDayMonth } from '../src/rendering/month-day-ink';
+import type { DayMotionPicture, DayMotionSurface } from '../src/rendering/month-day-motion';
 import { prepareDayShot } from '../src/rendering/month-day-shot';
 
 vi.mock('../src/rendering/month-day-ink', () => ({

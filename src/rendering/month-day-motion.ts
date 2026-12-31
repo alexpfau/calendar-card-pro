@@ -15,6 +15,7 @@ import { TileFlight, selectedElsewhere } from './tile-flight';
 import { TIMING } from '../config/constants';
 import { prefersReducedMotion } from '../utils/media';
 import { staysStill } from '../utils/switch-motion';
+import * as Zone from '../utils/zone';
 
 type Route = Endpoint & { readonly route: 'month' | 'day' };
 
@@ -68,6 +69,8 @@ interface Shot {
   readonly run: number;
   readonly deadline: number;
   readonly day: string;
+  /** The card's time zone at admission: the source was captured in it, and both ends must agree. */
+  readonly zone: string;
   captured?: { picture: DayMotionPicture; ink: DayShotSource; title?: Title };
   layout?: string;
   candidate?: DayMotionSurface;
@@ -276,7 +279,7 @@ export class MonthDayMotion {
       },
     );
     if (decision === 'abort') return;
-    const shot: Shot = { ticket, run: ++this._run, deadline, day };
+    const shot: Shot = { ticket, run: ++this._run, deadline, day, zone: Zone.key() };
     this._shot = shot;
     if (decision !== 'fresh' || !draw) return;
     const captured = this._capture(draw.surface, day, deadline, shot.run);
@@ -334,6 +337,7 @@ export class MonthDayMotion {
     if (!captured) return;
     const { picture, ink } = captured;
     const valid = (target: DayMotionSurface) =>
+      Zone.key() === shot.zone &&
       picture.card.isConnected &&
       target.content.isConnected &&
       within(picture.outer, picture.card.getBoundingClientRect());

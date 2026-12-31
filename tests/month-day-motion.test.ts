@@ -6,6 +6,7 @@ import { dayBandParts, monthDayParts, weekdayBand } from '../src/rendering/month
 import { type DayMotionSurface, MonthDayMotion } from '../src/rendering/month-day-motion';
 import { captureDayShot, prepareDayShot } from '../src/rendering/month-day-shot';
 import { MotionOwner } from '../src/rendering/motion-ticket';
+import * as Zone from '../src/utils/zone';
 
 vi.mock('../src/rendering/month-day-shot', () => ({
   captureDayShot: vi.fn(),
@@ -323,6 +324,33 @@ describe('the Month and Day presentation boundary', () => {
     expect(owner.current).toBeNull();
     expect(card.querySelector('.gap-copies')).toBeNull();
   });
+
+  it.each(['first destination draw', 'paint before play'])(
+    'lands natively where the zone changes between capture and the %s',
+    (when) => {
+      const { owner, motion, surface, request } = fixture();
+      const play = vi.fn(() => []);
+      vi.mocked(prepareDayShot).mockReturnValue({ unveil: [], attach: vi.fn(), play });
+      motion.drawn(surface(month));
+      vi.advanceTimersByTime(17);
+      request(true);
+      const ticket = owner.current!;
+      const zone = { name: 'Pacific/Honolulu' } as Parameters<typeof Zone.use>[0];
+      try {
+        if (when === 'first destination draw') Zone.use(zone);
+        // The layout carries no zone here, so only the ticket's own record can tell.
+        motion.drawn(surface(day));
+        if (when !== 'first destination draw') Zone.use(zone);
+        vi.advanceTimersByTime(17);
+      } finally {
+        Zone.use(undefined);
+      }
+      expect(play).not.toHaveBeenCalled();
+      // Either way it lands; before play it then waits for the native draw it asked for.
+      expect(ticket.state).toBe(when === 'first destination draw' ? 'done' : 'landing');
+      expect(ticket.landReason).toBe(when === 'first destination draw' ? 'layout' : 'invalid');
+    },
+  );
 
   it('retires the held picture at a resized native draw without playing a late cohort', () => {
     const { owner, holds, motion, surface, request, card, resize } = fixture();
