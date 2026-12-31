@@ -1217,3 +1217,78 @@ it('tells an event of a calendar two people have by whose it is', () => {
   expect(identity('anna')).not.toBe(identity('anna', { recurrence_id: '20261209' }));
   expect(identity('anna', { uid: undefined })).toBeUndefined();
 });
+
+describe('the to-do lists opened and closed beside Day Cards', () => {
+  beforeEach(() => clearPageStore());
+
+  const dates = (card: Card) =>
+    card.shadowRoot!.querySelector('.toolbar-range-text')!.textContent!.trim().replace(/\s/g, ' ');
+  /** Past what the browser may still move the days for, and with another page's events in. */
+  const lists = async (card: Card) => {
+    await press(card, '.todos-button');
+    await vi.advanceTimersByTimeAsync(3000);
+    await settle([card]);
+  };
+
+  /** Six days, of which the last alone goes on under the fourth row, a page on from home. */
+  async function read(top: number): Promise<Card> {
+    more = Array.from({ length: 12 }, (_, at) => ({
+      uid: `late-${at}`,
+      summary: `Late ${at}`,
+      start: { dateTime: `2026-12-20T21:${10 + at}:00Z` },
+      end: { dateTime: `2026-12-20T22:${10 + at}:00Z` },
+    }));
+    const card = await mount(
+      {
+        agenda: {
+          mode: 'day_cards',
+          day_cards: { days_to_show: 7, min_days_to_show: 5, scroll: 'off' },
+        },
+      },
+      true,
+    );
+    deliverWidth(card, 1000);
+    await vi.advanceTimersByTimeAsync(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    await turn(card, -1);
+    drag(card, top);
+    return card;
+  }
+
+  it('keeps what is read in view, and goes back to the page and the scroll it left', async () => {
+    const card = await read(5 * ROW);
+    const before = dates(card);
+    expect(before).toBe('Dec 15 – 20');
+    await lists(card);
+    const beside = dates(card);
+    expect(beside).toBe('Dec 20 – 24');
+    const top = areaOf(card).scrollTop;
+    await lists(card);
+    expect([dates(card), areaOf(card).scrollTop]).toEqual([before, 5 * ROW]);
+    await lists(card);
+    expect([dates(card), areaOf(card).scrollTop]).toEqual([beside, top]);
+  });
+
+  it('stays where somebody turned to, though that is the page it opened on', async () => {
+    const card = await read(5 * ROW);
+    const [before, was] = [dates(card), card._pages.pageRequested];
+    await lists(card);
+    const page = card._pages.pageRequested;
+    expect(page).not.toBe(was);
+    await turn(card, -1);
+    await turn(card, 0);
+    expect(card._pages.pageRequested).toBe(page);
+    await lists(card);
+    expect(card._pages.pageRequested).toBe(page);
+    expect(dates(card)).not.toBe(before);
+  });
+
+  it('stays with a reader who scrolled on beside them', async () => {
+    const card = await read(5 * ROW);
+    await lists(card);
+    const page = card._pages.pageRequested;
+    drag(card, areaOf(card).scrollTop + 2 * ROW);
+    await lists(card);
+    expect(card._pages.pageRequested).toBe(page);
+  });
+});

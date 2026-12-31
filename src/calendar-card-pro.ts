@@ -4008,10 +4008,6 @@ class CalendarCardPro extends LitElement {
    */
   private _fits: BesideLists.WidthFits = BesideLists.NO_FITS;
 
-  /** The page left for another as the lists opened, for the day read to stay in view, and that one. */
-  private _pageLeft: { page: string | null; carried: string | null; to: string | null } | null =
-    null;
-
   /**
    * Draws another layout from here on.
    *
@@ -4021,7 +4017,6 @@ class CalendarCardPro extends LitElement {
    */
   private _takeFit(fit: ViewConfig.ColumnFit, fits = BesideLists.NO_FITS): boolean {
     this._fits = fits;
-    if (fits === BesideLists.NO_FITS) this._pageLeft = null;
     if (ViewConfig.sameFit(fit, this._fitDrawn)) return false;
     this._effectiveView = fit.view;
     this._columnCount = fit.columns;
@@ -4038,7 +4033,7 @@ class CalendarCardPro extends LitElement {
    *
    * @param fit - The layout
    * @param fits - What each of the two widths makes of it, where they were asked (`_takeFit`)
-   * @param lists - Whether the lists just opened or closed, which goes back to the page they had it leave
+   * @param lists - Whether the lists just opened or closed, which goes back to where the days stood then
    * @returns Whether it is another than was drawn
    */
   private _redrawFit(
@@ -4055,21 +4050,9 @@ class CalendarCardPro extends LitElement {
       listsDays(drawn.view);
     const read = reads ? this._reading.hold() : null;
     if (!this._takeFit(fit, fits)) return false;
-    const pages = this._pages;
-    const [page, carried] = [pages.pageRequested, pages.carriedDay];
-    const left = lists === 'closed' && this._pageLeft?.to === page ? this._pageLeft : null;
-    if (left) {
-      this._takeRingAlong(() =>
-        pages.goToPage(left.page === null ? null : Paging.pageStart(left.page)),
-      );
-      pages.carriedDay = left.carried;
-    } else {
+    if (!reads || !lists || !this._reading.standAsLists(lists === 'opened')) {
       this._refitPage();
-    }
-    this._keepDayRead(read?.day ?? null);
-    if (lists) {
-      const to = pages.pageRequested;
-      this._pageLeft = lists === 'opened' && to !== page ? { page, carried, to } : null;
+      this._keepDayRead(read?.day ?? null);
     }
     this._reading.aim();
     return true;
@@ -11541,6 +11524,7 @@ class CalendarCardPro extends LitElement {
     // four views' blocks and its profiles' calendars and lists flattened into the `entities` and
     // `todo_lists` every reader takes.
     const written = Config.withoutReading(config as Readonly<Record<string, unknown>>);
+    const previouslyWritten = JSON.stringify(this._writtenConfig);
     this._writtenConfig = written;
     this._sourcelessRead = false;
     this._upgrade = UpgradeV8.upgrade(written);
@@ -11729,11 +11713,14 @@ class CalendarCardPro extends LitElement {
       this._measuredWidthPx === null ? null : this._fitDrawn,
     );
 
-    // The same card told again keeps what its whole width held, the lists open or not.
+    // The same card told again keeps what its whole width held, the lists open or not. Another one was
+    // never fitted to it, nor stood anywhere.
     const { card } = this._fits;
     const cardPx = this._cardWidthPx;
+    const isSame = JSON.stringify(written) === previouslyWritten;
+    if (!isSame) this._reading.forgetStands();
     const cardFit =
-      card && cardPx !== null
+      isSame && card && cardPx !== null
         ? this._fitAt(cardPx, this._measuredWidthPx, card, this._cardFitConfig)
         : null;
     this._takeFit(seededFit, { card: cardFit, beside: null });

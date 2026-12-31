@@ -1284,15 +1284,16 @@ the card's whole body.
   (`crammedDayWidth`); one day alone takes what there is, and Grid's lanes scroll. A card too narrow for the
   layout by itself falls back as ever, the lists open or not. The whole card's fit and the one beside the
   lists each keep their own history (`_fits`), so the margin that holds a number of days never carries from
-  one to the other: ◧ gives back the days that stood there, and the page the day read was carried off
-  (`_pageLeft`). A day opened in place never moves the dock, which asks the layout behind (`_sidebarLayout`).
-  Every width rule of the layouts then applies to the calendar column unchanged. Whether it shows is the
-  device's choice where ◧ is drawn, else `todos.sidebar`, whose `auto` keeps a Month card under 1,000 px
-  closed, and keeps Columns or Grid closed where a fresh fit of the calendar column draws fewer than
-  `AUTO_DOCK_MIN_DAYS` days, or fewer than a shorter range's, or crams them (`sidebarOpens`, `beside-lists.ts`
-  › `keepsDays`), or where a day of Grid has half of its lanes whole or fewer (`cramsBesideLists`), beside
-  hours as wide as their font is drawn (`_gridTimeFontPx`); `DOCK_HYSTERESIS` holds that line (backlog item
-  663). The editor's At Common Card Widths asks the same rules for a card first opened (`freshCalendarWidth`).
+  one to the other: ◧ gives back the days that stood there. Their page and scroll come back with them until
+  somebody scrolls, turns the page or selects a day (`ReadingPlace.standAsLists`). A day opened in place never
+  moves the dock, which asks the layout behind (`_sidebarLayout`). Every width rule of the layouts then
+  applies to the calendar column unchanged. Whether it shows is the device's choice where ◧ is drawn, else
+  `todos.sidebar`, whose `auto` keeps a Month card under 1,000 px closed, and keeps Columns or Grid closed
+  where a fresh fit of the calendar column draws fewer than `AUTO_DOCK_MIN_DAYS` days, or fewer than a shorter
+  range's, or crams them (`sidebarOpens`, `beside-lists.ts` › `keepsDays`), or where a day of Grid has half of
+  its lanes whole or fewer (`cramsBesideLists`), beside hours as wide as their font is drawn
+  (`_gridTimeFontPx`); `DOCK_HYSTERESIS` holds that line (backlog item 663). The editor's At Common Card
+  Widths asks the same rules for a card first opened (`freshCalendarWidth`).
 - **Blocks.** `sidebar-model.ts` builds a block per shown list in Lists mode, each list's open
   to-dos overdue first, then by due date, then undated in the list's own order, or Overdue, Today and Coming Up through a week ahead in Today mode, with
   a status row where a block has nothing to draw.

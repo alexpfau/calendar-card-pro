@@ -174,25 +174,26 @@ describe('closing the to-do sidebar gives the card back what it drew', () => {
     }
   });
 
-  it.each([
-    ['goes back to the page left for the day read to stay in view', false],
-    ['stays on a page turned to since', true],
-  ])('%s', async (_, turned) => {
-    const [card] = await pair(LAYOUTS[0][1]);
-    await turn([card]);
+  it('forgets what another configuration held', async () => {
+    const layout = LAYOUTS[0][1];
+    const config = (person: string) => ({
+      type: 'custom:calendar-card-pro',
+      entities: [`calendar.${person}`],
+      ...CLOSED,
+      ...layout,
+    });
+    const [card] = await pair(layout);
     await widen([card], 1000);
-    const before = stands(card);
-    // Read out of the events' places on the page, which happy-dom has none of.
-    const reading = (card as unknown as { _reading: { hold(): unknown } })._reading;
-    const read = vi.spyOn(reading, 'hold').mockReturnValue({ day: '2026-12-02', page: null });
+    await widen([card], 920);
+    expect(stands(card).days).toBe(6);
     await toggle(card);
-    expect([before.dates, stands(card).dates]).toEqual(['Nov 27 – Dec 2', 'Dec 2 – 6']);
-    if (turned) {
-      await turn([card]);
-      read.mockReturnValue(null);
-    }
-    await toggle(card);
-    expect(stands(card)).toEqual(turned ? { ...before, dates: 'Dec 7 – 12' } : before);
+    card.setConfig(config('ben'));
+    await settle([card]);
+    if ($(card, '.todos-button')!.getAttribute('aria-expanded') === 'true') await toggle(card);
+    const fresh = await mount({ ...CLOSED, ...layout, entities: ['calendar.ben'] }, home());
+    await widen([fresh], 920);
+    expect(stands(card)).toEqual(stands(fresh));
+    expect(stands(fresh).days).toBe(5);
   });
 
   it.each([1100, 980, 900, 860, 820, 780])(
