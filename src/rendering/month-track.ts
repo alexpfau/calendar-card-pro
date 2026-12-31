@@ -223,11 +223,6 @@ export class MonthTrack {
   private _wrote = false;
   /** When a hand last wheeled or scrolled the weeks: a wheel after a quiet that long is another gesture. */
   private _handAt = -Infinity;
-  /**
-   * Whether a wheel is heard so that it can be held back, only while the card slides the weeks: the one
-   * that takes them over then is scrolled by the card's one write, which a browser can't add to.
-   */
-  private _wheelHeld = false;
   private _over?: ReturnType<typeof setTimeout>;
 
   /**
@@ -406,21 +401,16 @@ export class MonthTrack {
     this._driving = null;
     clearTimeout(this._later);
     clearTimeout(this._over);
-    // From right to left a browser counts the other way.
-    const by = notchOf(box, ev, axis) * (box[axis] < 0 ? -1 : 1);
     // The one place a hand has the card write: where the weeks are painted, which it scrolls on from.
-    // A wheel that takes them over is part of that write. Let through, its notch could come after it,
-    // or not at all where WebKit drops it for that write, and then only a second write would bring it.
-    const held = this._wheelHeld && ev instanceof WheelEvent && ev.cancelable;
-    if (held) ev.preventDefault();
-    this._line.put(box, had - left + (held ? by : 0));
-    this._holdWheel(false);
+    this._line.put(box, had - left);
     this._hand = true;
     this._at = this._weeksDown(box);
     this._anchorHere(box);
+    // From right to left a browser counts the other way.
+    const by = notchOf(box, ev, axis) * (box[axis] < 0 ? -1 : 1);
     this._landing.takenOver(Math.sign(by || left) as Way);
     this._browsed(this._at, false);
-    if (!held && Math.abs(had - goal) <= 1.5) keepNotch(box, ev, box[axis], axis);
+    if (Math.abs(had - goal) <= 1.5) keepNotch(box, ev, box[axis], axis);
   }
 
   private readonly _scrolled = (): void => {
@@ -526,31 +516,15 @@ export class MonthTrack {
     });
     this._slide = slide;
     if (this._native) this._driving = 'reveal';
-    this._holdWheel(true);
     const ended = (): void => {
       if (this._slide === slide) this._driving = null;
-      if (this._slide === slide || this._slide === null) this._holdWheel(false);
     };
     slide.finished?.then(ended, ended);
-  }
-
-  /**
-   * Hears the weeks' wheel so that it can be held back, or lets it scroll them as it goes. Only while the
-   * card slides them, as a wheel that can be held back is one a browser waits on before it scrolls.
-   */
-  private _holdWheel(held: boolean): void {
-    const box = this._box;
-    if (!box || held === this._wheelHeld) return;
-    this._wheelHeld = held;
-    box.removeEventListener('wheel', this._byHand);
-    const { signal } = this._listens;
-    box.addEventListener('wheel', this._byHand, { passive: !held, signal });
   }
 
   private _put(top: number): void {
     this._slide?.cancel();
     this._slide = null;
-    this._holdWheel(false);
     this._driving = null;
     this._anchor = null;
     this._top = top;
@@ -616,7 +590,6 @@ export class MonthTrack {
     clearTimeout(this._over);
     this._listens.abort();
     this._listens = new AbortController();
-    this._wheelHeld = false;
     this._slide?.cancel();
     this._slide = null;
     this._driving = null;
