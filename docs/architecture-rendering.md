@@ -990,7 +990,7 @@ state on the card and nowhere else.
   drawn at a scale, has the step above as well. The draw waits for the one frame that hands them over
   (`CalendarCardPro.scheduleUpdate`), or `FRAME_WAIT` where the browser gives none. They stand in a shadow root of their
   own inside the card, with its stylesheets, so no selector of the card's finds them and no press, focus or screen reader
-  gets to them. The month and year gaps move only by `transform` and `opacity`; anything else is drawn by the page and stutters.
+  gets to them. The gaps move only by `transform` and `opacity`; anything else is drawn by the page and stutters.
   `SwipeController` owns the gap as it owns every motion of the days, one at a time: whatever begins next, a
   page, a view, another step, another configuration or the card leaving, ends it at once with every copy. Where the card
   never draws what it leads to, it ends by itself (`GAP_LOST`).
