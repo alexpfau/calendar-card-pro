@@ -977,7 +977,18 @@ state on the card and nowhere else.
   otherwise, so a later draw finds the step held
   where it ends (`SwipeController.atRest`), and the card draws once more when it is over. Without motion
   the day and the view are simply there, and a full-size card that opens on a day grows by itself.
-- **The gap** (`gap-motion.ts`). Out of a month, and back into it, a day opens like a gap instead: the weeks before
+- **Out of a month, and back** (`month-day-motion.ts`), Month and Day are one transition under one title. The press is
+  admitted as a `MotionTicket` before the route changes (`MonthDayMotion.request`), and the month as last painted is copied
+  into a layer of its own, within a budget (`ApertureCopy`), with the parts of the day that will move. Nothing plays
+  until the day is drawn, fitted and painted once (`drawn`, `_afterPaint`); then one cohort runs on one clock
+  (`month-day-shot.ts`, `month-day-effects.ts`): the pressed week goes to the week row, the weeks above leave under the
+  band, those below and the Day List under them go down, and the real grid rises in the gap. Each date goes to its own
+  place in the week row, paired by its day rather than its column (`day-numerals.ts`), and takes the row's style only
+  near the end. The band is the month's own, drawn by both with one renderer, so a band that matches stays put. What
+  the ticket holds is hidden by `data-gap-held` (`day-motion-holds.ts`) and handed back once it completes or lands. A day
+  not drawn and fitted within `TIMING.MOTION_ENDPOINT` is not dissolved into: the ticket lands, and the day is simply
+  there. Back plays the same in reverse, from the day as painted.
+- **The gap** (`gap-motion.ts`). Out of a month the motion above cannot name a page for, and back into it, a day opens like a gap instead: the weeks before
   its own leave upward, those after it downward with the list under them. Its own week fades, but for its dates, which go
   one by one to their places in the week over the day (`_takeDates`, `_land`): that week is as wide as the card, or a tray
   over lanes, and the month may have half the card beside its Day List. Until the day is drawn nobody knows those places,
