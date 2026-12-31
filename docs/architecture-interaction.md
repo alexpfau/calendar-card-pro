@@ -205,6 +205,25 @@ node those events are sent to; `ripple-release.ts` then sends `ha-card` the `tou
 `feedback.ts` draws the hold indicator and records where a press was (`PressOrigin`), for the
 popover to open at.
 
+### Motion Ownership
+
+`SwipeController` owns one `MotionOwner` per card. A gap, swipe, or view step takes a
+ticket before it paints. Timers and effect completions act only on their own ticket.
+An owed step records ownership even without a gap: it can replace an arrival or a form
+fade started by its own draw, but cannot take over a newer request made while it waited.
+A configuration update can retire the gap without dropping the step if the route survives.
+The owner starts effects through a factory, so a frozen replacement cannot animate before
+its endpoint is ready.
+A swipe's ticket clears both its body and week offsets when another motion takes over.
+Legacy gaps still clean up immediately; the Columns close probes the running opening
+before taking over, so Back can consume the step without animating.
+
+The Year–Month and Month–Day legs can use separate gates for playback completion and a
+validated destination. A native landing stops playback but keeps the picture until the
+authoritative draw commits, or until the landing guard releases it. A reversal can keep
+the current effects or freeze their painted pose and start a fresh cohort. Any inline
+styles written to freeze live nodes are restored even if those nodes have since detached.
+
 ## ↩️ An Opened Day & the Browser's Back
 
 `day-history.ts` holds one `DayHistory` per page. An opened day adds one entry to the browser's
