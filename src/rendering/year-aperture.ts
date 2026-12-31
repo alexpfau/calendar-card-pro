@@ -66,6 +66,8 @@ interface Shot {
   readonly origin: PaintBox;
   readonly layer: HTMLElement;
   readonly root: ShadowRoot;
+  /** The focus ring of the veiled native view, drawn above every copy while the shot runs. */
+  readonly ring: HTMLElement;
   year?: Endpoint;
   month?: Endpoint;
   native?: Endpoint;
@@ -286,6 +288,7 @@ export class YearAperture {
   private _frame?: number;
   private _veil: Array<() => void> = [];
   private _unwatch?: () => void;
+  private _unfocus?: () => void;
   private _drawn?: NativeYearRoute;
   private _presented?: NativeYearRoute;
   private _paint?: number;
@@ -368,6 +371,7 @@ export class YearAperture {
       origin,
       layer,
       root: layerRoot,
+      ring: document.createElement('div'),
       reverse: false,
       complete: false,
     };
@@ -382,6 +386,16 @@ export class YearAperture {
     card.append(layer);
     shot.root.adoptedStyleSheets = [...root.adoptedStyleSheets];
     this._hide(source);
+    const refocus = () => {
+      if (this._shot === shot) this._ring(shot);
+    };
+    root.addEventListener('focusin', refocus);
+    root.addEventListener('focusout', refocus);
+    this._unfocus = () => {
+      root.removeEventListener('focusin', refocus);
+      root.removeEventListener('focusout', refocus);
+    };
+    this._ring(shot);
   }
 
   /** Records commit separately from a chance to paint the same view without any overlay. */
@@ -454,6 +468,7 @@ export class YearAperture {
     }
     shot.native = endpoint;
     this._hide(endpoint);
+    this._ring(shot);
     const invalidated = () => {
       if (this._shot === shot) this.end();
     };
@@ -485,6 +500,7 @@ export class YearAperture {
     if (into) shot.month = endpoint;
     else shot.year = endpoint;
     if (!this._hold(shot)) return;
+    this._ring(shot);
     // The destination stays at its first keyframe through one chance to paint, so its first
     // presented frame is the cohort as attached; the clock starts in the frame after that.
     const current = () =>
@@ -524,6 +540,8 @@ export class YearAperture {
     this._shot = undefined;
     this._unwatch?.();
     this._unwatch = undefined;
+    this._unfocus?.();
+    this._unfocus = undefined;
     clearTimeout(this._timer);
     if (this._frame !== undefined) cancelAnimationFrame(this._frame);
     this._frame = undefined;
@@ -544,6 +562,45 @@ export class YearAperture {
       },
       Math.max(0, shot.route.deadline - performance.now()),
     );
+  }
+
+  /**
+   * Draws the ring of a keyboard focus inside the veiled area above the copies, where the native
+   * ring would be. Keyboard Back focuses the Year label while its copy is still fading in, so a
+   * ring drawn only by the native view or the copy would be missing for most of the shot.
+   */
+  private _ring(shot: Shot): void {
+    const { ring } = shot;
+    let focused = this._host.root()?.activeElement;
+    while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+    const area = focused?.closest<HTMLElement>('.content-container');
+    const drawn =
+      focused instanceof HTMLElement &&
+      area?.style.opacity === '0' &&
+      focused.matches(':focus-visible')
+        ? [focused, ...focused.querySelectorAll<HTMLElement>('*')].find((node) => {
+            const { outlineStyle, outlineWidth } = getComputedStyle(node);
+            // A computed outline width is in px, so a ring that draws nothing reads as 0px.
+            return !['', 'none'].includes(outlineStyle) && !['', '0px'].includes(outlineWidth);
+          })
+        : undefined;
+    if (!drawn) {
+      ring.remove();
+      return;
+    }
+    const style = getComputedStyle(drawn);
+    placePaint(ring, drawn.getBoundingClientRect(), shot.origin);
+    for (const name of [
+      'outline-style',
+      'outline-width',
+      'outline-color',
+      'outline-offset',
+      'border-radius',
+    ])
+      ring.style.setProperty(name, style.getPropertyValue(name));
+    ring.style.pointerEvents = 'none';
+    // Kept last, so the copies appended after it never cover it.
+    shot.root.append(ring);
   }
 
   private _hide(endpoint: Endpoint): void {

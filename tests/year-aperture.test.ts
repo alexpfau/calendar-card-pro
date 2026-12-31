@@ -203,6 +203,54 @@ describe('Year aperture preparation', () => {
     expect(area.style.opacity).toBe('0');
   });
 
+  it('draws the focus ring of the Year label keyboard Back focuses over the veiled area', async () => {
+    const { aperture, open, month, visit } = await setup();
+    const track = area.firstElementChild!;
+    // happy-dom computes no style from a sheet's :focus rule, so the ring the label draws is set on it.
+    Object.assign(name.style, {
+      outlineStyle: 'solid',
+      outlineWidth: '2px',
+      outlineColor: 'rgb(255, 0, 0)',
+    });
+    open();
+    month();
+    play();
+    for (const done of finish) done();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(aperture.runs).toBe(false);
+    // The Month the shot settled into paints on its own, which lets Back take a shot of it.
+    aperture.drawn({ into: true, date: first, visit, ready: true });
+    frames.filter(Boolean).forEach((frame) => frame(now));
+    frames.length = 0;
+    await vi.advanceTimersByTimeAsync(0);
+    // happy-dom doesn't match :focus-visible, which a keyboard press gives the label in a browser.
+    const matches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+      this: Element,
+      selector: string,
+    ) {
+      return selector === ':focus-visible'
+        ? this === root.activeElement
+        : matches.call(this, selector);
+    });
+    now = 500;
+    aperture.request({ into: false, date: first, visit, deadline: 620 }, true);
+    area.replaceChildren(track);
+    name.focus();
+    aperture.drawn({ into: false, date: first, visit, ready: true });
+    play();
+    expect(aperture.runs).toBe(true);
+    expect(area.style.opacity).toBe('0');
+    const layer = card.querySelector<HTMLElement>('.gap-copies')!;
+    const ring = layer.shadowRoot!.lastElementChild as HTMLElement;
+    expect(ring.style.outlineColor).toBe('rgb(255, 0, 0)');
+    expect(ring.style.outlineWidth).toBe('2px');
+    expect(ring.style.outlineStyle).toBe('solid');
+    // The label loses focus mid-shot: so does its drawn ring.
+    name.blur();
+    expect(ring.isConnected).toBe(false);
+  });
+
   it('falls back to the live Month when it comes back scrolled elsewhere', async () => {
     const aperture = await backAndForward(0);
     expect(aperture.runs).toBe(false);
