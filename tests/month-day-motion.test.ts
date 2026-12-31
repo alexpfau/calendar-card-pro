@@ -225,6 +225,7 @@ describe('the Month and Day presentation boundary', () => {
   it('ends where the route goes back to the source after the destination drew', () => {
     for (const lands of [false, true]) {
       const { owner, motion, surface, request } = fixture();
+      vi.mocked(prepareDayShot).mockReturnValue({ unveil: [], attach: vi.fn(), play: () => [] });
       motion.drawn(surface(month));
       vi.advanceTimersByTime(17);
       request(true);
@@ -284,25 +285,37 @@ describe('the Month and Day presentation boundary', () => {
     });
   });
 
-  it('ignores a pending fit but uses the latest settled draw on the existing paint fence', () => {
-    const { owner, motion, surface, request } = fixture();
-    const play = vi.fn(() => []);
-    vi.mocked(prepareDayShot).mockReturnValue({ unveil: [], attach: vi.fn(), play });
+  it('waits out a pending fit, installs at the settled draw, and starts at the next frame', () => {
+    const { owner, holds, motion, surface, request } = fixture();
+    const animation = { startTime: null as number | null, finished: new Promise(() => {}) };
+    const attach = vi.fn();
+    const play = vi.fn(() => [{ animation: animation as unknown as Animation }]);
+    vi.mocked(prepareDayShot).mockReturnValue({ unveil: ['month'], attach, play });
     motion.drawn(surface(month));
     vi.advanceTimersByTime(17);
     request(true);
-    expect(owner.current?.state).toBe('preparing');
+    const ticket = owner.current!;
+    expect(ticket.state).toBe('preparing');
     motion.drawn(surface(day), true);
     vi.advanceTimersByTime(20);
     expect(prepareDayShot).not.toHaveBeenCalled();
-    motion.drawn(surface(day));
-    vi.advanceTimersByTime(15);
-    const latest = surface(day);
-    motion.drawn(latest);
-    vi.advanceTimersByTime(2);
+    const settled = surface(day);
+    motion.drawn(settled);
+    // Installed in the draw's own task, at their first frame, with the holds let go of in it.
     expect(prepareDayShot).toHaveBeenCalledOnce();
-    expect(vi.mocked(prepareDayShot).mock.calls[0][2]).toBe(latest);
-    expect(play).toHaveBeenCalledExactlyOnceWith(document.timeline.currentTime, document.timeline);
+    expect(vi.mocked(prepareDayShot).mock.calls[0][2]).toBe(settled);
+    expect(play).toHaveBeenCalledOnce();
+    const [installedAt] = play.mock.calls[0] as unknown as [number];
+    expect(installedAt).toBeGreaterThan(1e12);
+    expect(attach).toHaveBeenCalledOnce();
+    expect(holds.holder('month')).toBeUndefined();
+    expect(ticket.state).toBe('playing');
+    // A later draw of the same Day adds nothing.
+    motion.drawn(surface(day));
+    expect(prepareDayShot).toHaveBeenCalledOnce();
+    // The clock starts at the frame that paints them.
+    vi.advanceTimersByTime(16);
+    expect(animation.startTime).toBe(document.timeline.currentTime);
   });
 
   it('lands a playing cohort where the same day is drawn in another zone', () => {
@@ -325,7 +338,7 @@ describe('the Month and Day presentation boundary', () => {
     expect(card.querySelector('.gap-copies')).toBeNull();
   });
 
-  it.each(['first destination draw', 'paint before play'])(
+  it.each(['first destination draw', 'frame the clock starts at'])(
     'lands natively where the zone changes between capture and the %s',
     (when) => {
       const { owner, motion, surface, request } = fixture();
@@ -336,19 +349,20 @@ describe('the Month and Day presentation boundary', () => {
       request(true);
       const ticket = owner.current!;
       const zone = { name: 'Pacific/Honolulu' } as Parameters<typeof Zone.use>[0];
+      const first = when === 'first destination draw';
       try {
-        if (when === 'first destination draw') Zone.use(zone);
+        if (first) Zone.use(zone);
         // The layout carries no zone here, so only the ticket's own record can tell.
         motion.drawn(surface(day));
-        if (when !== 'first destination draw') Zone.use(zone);
+        if (!first) Zone.use(zone);
         vi.advanceTimersByTime(17);
       } finally {
         Zone.use(undefined);
       }
-      expect(play).not.toHaveBeenCalled();
-      // Either way it lands; before play it then waits for the native draw it asked for.
-      expect(ticket.state).toBe(when === 'first destination draw' ? 'done' : 'landing');
-      expect(ticket.landReason).toBe(when === 'first destination draw' ? 'layout' : 'invalid');
+      // Installed or not, nothing plays on: before the clock starts it waits for the native draw.
+      expect(play).toHaveBeenCalledTimes(first ? 0 : 1);
+      expect(ticket.state).toBe(first ? 'done' : 'landing');
+      expect(ticket.landReason).toBe(first ? 'layout' : 'invalid');
     },
   );
 
@@ -360,7 +374,8 @@ describe('the Month and Day presentation boundary', () => {
     const ticket = owner.current;
     expect(holds.holder('month')).toBe(ticket?.id);
     expect(card.querySelector('.gap-copies')).not.toBeNull();
-    motion.drawn(surface(day));
+    vi.mocked(prepareDayShot).mockReturnValue({ unveil: [], attach: vi.fn(), play: () => [] });
+    motion.drawn(surface(day), true);
     resize();
     motion.drawn(surface(day));
     expect(ticket?.landReason).toBe('layout');
@@ -411,10 +426,11 @@ describe("the selected day's tile", () => {
     const { owner } = playing();
     const land = flights[0].calls.find(([name]) => name === 'land')!;
     expect(land.slice(1, 2)).toEqual([1]);
+    // The frame after the draw, which ran a millisecond before this was read.
     expect(land.slice(3)).toEqual([
       TIMING.MONTH_DAY_TRAVEL,
       expect.any(String),
-      document.timeline.currentTime,
+      (document.timeline.currentTime as number) - 1,
     ]);
     const ticket = owner.current!;
     await vi.advanceTimersByTimeAsync(0);

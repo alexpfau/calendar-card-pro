@@ -980,7 +980,8 @@ state on the card and nowhere else.
 - **Out of a month, and back** (`month-day-motion.ts`), Month and Day are one transition under one title. The press is
   admitted as a `MotionTicket` before the route changes (`MonthDayMotion.request`), and the month as last painted is copied
   into a layer of its own, within a budget (`ApertureCopy`), with the parts of the day that will move. Nothing plays
-  until the day is drawn, fitted and painted once (`drawn`, `_afterPaint`); then one cohort runs on one clock
+  until the day is drawn and fitted (`drawn`). That draw installs the cohort at its first frame and lets go of the
+  holds before anything paints, and the clock starts at the frame that paints it; then one cohort runs on one clock
   (`month-day-shot.ts`, `month-day-effects.ts`): the pressed week goes to the week row, the weeks above leave under the
   band, those below and the Day List under them go down, and the real grid rises in the gap. Each date goes to its own
   place in the week row, paired by its day rather than its column (`day-numerals.ts`), and takes the row's style only

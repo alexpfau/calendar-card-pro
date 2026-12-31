@@ -359,42 +359,57 @@ export class MonthDayMotion {
     shot.candidate = redrawPending ? undefined : surface;
     if (redrawPending || this._frame !== undefined || this._task !== undefined) return;
     shot.layout = surface.route.layout;
-    this._afterPaint(() => {
-      if (this._owner.current !== ticket || ticket.state !== 'preparing') return;
-      const target = shot.candidate;
-      if (!target) return;
-      if (document.hidden || performance.now() >= deadline || !valid(target)) {
-        this._owner.land(ticket, document.hidden ? 'hidden' : 'invalid');
-        return;
-      }
-      const prepared = prepareDayShot(ink, picture, target, shot.day, this._host.daysIn, ticket.id);
-      if (!prepared || performance.now() >= deadline || !valid(target)) {
-        this._owner.land(ticket, 'invalid');
-        return;
-      }
-      const start = document.timeline.currentTime;
-      if (typeof start !== 'number') return this._owner.land(ticket, 'invalid');
-      this._owner.ready(ticket);
-      this._owner.play(ticket, () => {
-        // Read before any copy is attached: where the day's tile is drawn in what comes.
+    if (document.hidden) {
+      this._owner.land(ticket, 'hidden');
+      return;
+    }
+    // Installed before this draw paints, at their first frame (`fill: both` before a start that is
+    // not set yet), so the holds can go in the same task; the clock starts at the next frame.
+    const prepared = prepareDayShot(ink, picture, surface, shot.day, this._host.daysIn, ticket.id);
+    if (!prepared || performance.now() >= deadline || !valid(surface)) {
+      this._owner.land(ticket, 'invalid');
+      this._owner.landingDrawn(ticket);
+      this._record(surface);
+      return;
+    }
+    const target = surface;
+    const later = Number.MAX_SAFE_INTEGER / 2;
+    let started: ((start: number) => void) | undefined;
+    const flown = new Promise<unknown>((resolve) => {
+      started = (start) => {
         const to =
           target.route.route === 'day'
             ? (picture.card.querySelector<HTMLElement>(WEEK_ROW) ?? null)
             : target.content;
-        const easing = dayMotionEasing();
-        this._flight.land(shot.run, to, TIMING.MONTH_DAY_TRAVEL, easing, start);
-        const effects = prepared.play(start, document.timeline);
-        if (!effects) {
-          this._owner.land(ticket, 'invalid');
-          return [];
-        }
-        const flies = this._flight.finished;
-        if (flies) effects.push(waitFor(flies));
-        effects.push(...this._blendTitle(ticket, captured.title, picture.card, start));
-        prepared.attach();
-        for (const part of prepared.unveil) this._holds.release(ticket, part);
-        return effects;
-      });
+        this._flight.land(shot.run, to, TIMING.MONTH_DAY_TRAVEL, dayMotionEasing(), start);
+        resolve(this._flight.finished);
+      };
+    });
+    this._owner.ready(ticket);
+    let installed: MotionEffect[] = [];
+    this._owner.play(ticket, () => {
+      const effects = prepared.play(later, document.timeline);
+      if (!effects) {
+        this._owner.land(ticket, 'invalid');
+        return [];
+      }
+      effects.push(...this._blendTitle(ticket, captured.title, picture.card, later));
+      installed = [...effects];
+      effects.push(waitFor(flown));
+      prepared.attach();
+      for (const part of prepared.unveil) this._holds.release(ticket, part);
+      return effects;
+    });
+    this._frame = requestAnimationFrame((painted) => {
+      this._frame = undefined;
+      if (this._owner.current !== ticket || ticket.state !== 'playing') return;
+      const now = document.timeline.currentTime;
+      if (typeof now !== 'number' || !valid(target)) return this._owner.land(ticket, 'invalid');
+      // Both count from the page's time origin. WebKit can hand a frame's callbacks a timeline
+      // time frames old, which would start the cohort part way in; the frame's own time never is.
+      const start = Math.max(now, painted);
+      for (const { animation } of installed) (animation as Animation).startTime = start;
+      started?.(start);
     });
   }
 
@@ -618,16 +633,6 @@ export class MonthDayMotion {
     this._clearPaint();
     const frame = document.timeline?.currentTime;
     if (surface?.ready && typeof frame === 'number') this._draw = { surface, frame };
-  }
-
-  private _afterPaint(run: () => void): void {
-    this._frame = requestAnimationFrame(() => {
-      this._frame = undefined;
-      this._task = setTimeout(() => {
-        this._task = undefined;
-        run();
-      });
-    });
   }
 
   private _clearPaint(): void {
