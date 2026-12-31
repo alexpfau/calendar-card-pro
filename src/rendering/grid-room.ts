@@ -786,6 +786,7 @@ export class GridRoom {
       area,
       from:
         (body.getBoundingClientRect().top - area.getBoundingClientRect().top) / scale -
+        movedBy(body, area) -
         area.clientTop +
         was,
       perMinute,
@@ -959,4 +960,21 @@ export class GridRoom {
     const after = seen.area.scrollTop;
     if (after !== before) this._recordPosition(seen, after);
   }
+}
+
+/**
+ * How far a transform has moved the hours off their place in the area, as the Day's hours rise while
+ * Month opens a day. Their place is where they come to rest: read with the rise in it, it scrolls the
+ * area by the rise, which the hours then fall short of once they settle.
+ */
+function movedBy(body: HTMLElement, area: HTMLElement): number {
+  let moved = 0;
+  for (let at: HTMLElement | null = body; at && at !== area; at = at.parentElement) {
+    const transform = getComputedStyle(at).transform;
+    if (!transform || transform === 'none') continue;
+    const values = /^matrix(3d)?\((.*)\)$/.exec(transform);
+    const y = values && Number(values[2].split(',')[values[1] ? 13 : 5]);
+    if (y) moved += y;
+  }
+  return moved;
 }
