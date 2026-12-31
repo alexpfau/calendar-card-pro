@@ -29,7 +29,7 @@ export const modeMenuStyles = css`
   }
 
   .mode-button[data-form='icon'],
-  .title-mode-measure > [data-form='icon'] {
+  .title-mode-measure > .mode-control[data-form='icon'] {
     padding-inline: 8px 2px;
   }
 
@@ -47,7 +47,7 @@ export const modeMenuStyles = css`
   }
 
   .large-controls .mode-button[data-form='icon'],
-  .large-controls .title-mode-measure > [data-form='icon'] {
+  .large-controls .title-mode-measure > .mode-control[data-form='icon'] {
     padding-inline: 10px 4px;
   }
 
