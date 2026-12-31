@@ -42,7 +42,8 @@ export class DayMotionLock {
 
   /** Whether the card's pointer handler may arm only a swipe for this press. */
   swipeOnly(pointerId: number): boolean {
-    return this._press?.pointerId === pointerId && performance.now() < this._press.until;
+    const press = this._press;
+    return press !== undefined && press.pointerId === pointerId && performance.now() < press.until;
   }
 
   /** Disconnect, including any release listeners on the browser window. */

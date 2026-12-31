@@ -81,6 +81,10 @@ describe('a crossfading Day pointer', () => {
     expect(regions).toHaveBeenCalledTimes(1);
   });
 
+  it('arms nothing for a press without a pointer id while no press is marked', () => {
+    expect(fixture.lock.swipeOnly(undefined as unknown as number)).toBe(false);
+  });
+
   it('swallows a pointer context menu before the release, but ignores keyboard context menus', () => {
     const { child } = fixture;
     child.dispatchEvent(pointer('pointerdown', 4));
