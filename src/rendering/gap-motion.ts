@@ -22,6 +22,7 @@
  */
 
 import * as Activation from './activation';
+import type { MotionOwner, MotionTicket } from './motion-ticket';
 import { TIMING } from '../config/constants';
 import { computedPx } from '../utils/content-box';
 import * as Dates from '../utils/dates';
@@ -423,7 +424,10 @@ function isScaled(card: HTMLElement): boolean {
 
 /** One card's gap: one at a time. */
 export class GapMotion {
-  constructor(private readonly _host: GapHost) {}
+  constructor(
+    private readonly _host: GapHost,
+    private readonly _owner: MotionOwner,
+  ) {}
 
   /** The copies, their root, and all that moves. */
   private _layer: HTMLElement | null = null;
@@ -441,6 +445,7 @@ export class GapMotion {
     readonly frame: GridFrame;
     readonly key: string;
     readonly box: Box;
+    readonly interrupt: (event: Event) => void;
   } | null = null;
   private _closingGrid: { readonly copy: HTMLElement; readonly held: HTMLElement } | null = null;
 
@@ -471,11 +476,7 @@ export class GapMotion {
   /** What leaves on the way into a month: it goes on until it is out of sight, however soon the rest is there. */
   private _leaving: Animation[] = [];
 
-  /**
-   * Which way in or back is under way. What one leaves to be done once its motions settle is done only
-   * while it is still the one: the way back from a month takes up the layer the way in kept.
-   */
-  private _run = 0;
+  private _ticket: MotionTicket | null = null;
 
   /** Copies made while others are on the page: each put there by itself would have it laid out again. */
   private _made: DocumentFragment | null = null;
@@ -510,8 +511,10 @@ export class GapMotion {
    * @param at - What opens or closes
    * @returns Whether it began: not where nothing moves, or no week of the month shows
    */
-  start(into: boolean, at: GapAt): boolean {
-    this.end();
+  start(ticket: MotionTicket, into: boolean, at: GapAt): boolean {
+    this._ticket = ticket;
+    this._skipClose = ticket.consumeWithoutMotion;
+    if (this._skipClose) return true;
     const area = this._find('.content-container');
     const card = this._find('ha-card');
     const sheets = (this._host.renderRoot() as ShadowRoot | undefined)?.adoptedStyleSheets;
@@ -544,22 +547,18 @@ export class GapMotion {
     // Only now: WebKit measures without sheets given to a root that is not on the page yet.
     this._root!.adoptedStyleSheets = [...sheets];
     this._finish();
-    this._lost = setTimeout(() => this.end(), TIMING.GAP_LOST);
+    this._lost = setTimeout(() => this._owner.end(ticket), TIMING.GAP_LOST);
     this._handOver();
     return true;
   }
 
   /** Takes Back straight to Several Days rather than copying a still-clipped Day at full width. */
-  skipInterruptedGridClose(): boolean {
+  interruptedGridOpening(): boolean {
     const state = this._gridOpening?.playState;
-    if (state !== 'running' && state !== 'paused' && !this._gridOpening?.pending) return false;
-    this.end();
-    this._skipClose = true;
-    return true;
+    return state === 'running' || state === 'paused' || this._gridOpening?.pending === true;
   }
 
   private _makeLayer(): void {
-    this._run += 1;
     this._layer = document.createElement('div');
     this._layer.className = 'gap-copies';
     this._layer.inert = true;
@@ -598,18 +597,19 @@ export class GapMotion {
    *
    * @returns Whether there was one to go on with
    */
-  goOn(): boolean {
+  goOn(ticket: MotionTicket): boolean {
+    if (this._owner.current !== ticket || this._ticket !== ticket) return false;
     if (this._skipClose) {
       this._skipClose = false;
+      this._owner.end(ticket);
       return true;
     }
     const area = this._find('.content-container');
     const card = this._find('ha-card');
     const layer = this._layer;
     if (!layer || !area || !card) return false;
-    const run = this._run;
     clearTimeout(this._lost);
-    if (this._closing) return this._goOnKept(card, area, this._closing);
+    if (this._closing) return this._goOnKept(ticket, card, area, this._closing);
     const at = this._at!;
     const blocks = this._into || at.kind === 'columns' ? null : this._blocksAround(area, at);
     const from = this._motions.length;
@@ -621,7 +621,7 @@ export class GapMotion {
       ? { duration: TIMING.GAP, easing: 'ease-in-out' }
       : { duration: 0.6 * TIMING.GAP_FADE };
     if (!this._into && at.kind === 'columns') this._host.pinHead();
-    const aperture = at.kind === 'columns' && this._gridAperture(area, card, at.date);
+    const aperture = at.kind === 'columns' && this._gridAperture(ticket, area, card, at.date);
     for (const each of this._going) {
       if (aperture && each === this._closingGrid?.held) continue;
       this._play(each, [{ opacity: 1 }, { opacity: 0 }], going);
@@ -647,14 +647,17 @@ export class GapMotion {
     const comes = this._motions.slice(from);
     comes.forEach(fromFirstFrame);
     const done = [...comes, ...this._leaving].map((each) => each.finished);
-    void Promise.allSettled(done).then(() => {
-      if (this._run === run) this.end();
-    });
+    void Promise.allSettled(done).then(() => this._owner.end(ticket));
     return true;
   }
 
   /** Reveal the laid-out Day, or close its existing copy over the restored Several Days. */
-  private _gridAperture(area: HTMLElement, card: HTMLElement, date?: Date): boolean {
+  private _gridAperture(
+    ticket: MotionTicket,
+    area: HTMLElement,
+    card: HTMLElement,
+    date?: Date,
+  ): boolean {
     const was = this._gridFrom;
     if (!was) return false;
     const now = gridFrame(area, card);
@@ -673,9 +676,20 @@ export class GapMotion {
     if (!this._into && !closing) return false;
     const open = gridClip(day, day.field.left, day.field.right, this._into);
     const narrow = gridClip(day, left, right, this._into);
-    this._gridLanding = { card, frame: now, key, box: this._into ? day.days[0].box : column };
-    card.addEventListener('touchmove', this._endGridAperture, { passive: true, capture: true });
-    card.addEventListener('wheel', this._endGridAperture, { passive: true, capture: true });
+    const interrupt = (event: Event): void => {
+      if (!(event instanceof WheelEvent) || event.deltaX !== 0 || event.shiftKey) {
+        this._owner.end(ticket);
+      }
+    };
+    this._gridLanding = {
+      card,
+      frame: now,
+      key,
+      box: this._into ? day.days[0].box : column,
+      interrupt,
+    };
+    card.addEventListener('touchmove', interrupt, { passive: true, capture: true });
+    card.addEventListener('wheel', interrupt, { passive: true, capture: true });
     if (this._into) {
       this._gridOpening = this._play(area, [{ clipPath: narrow }, { clipPath: open }], {
         duration: TIMING.GAP,
@@ -692,10 +706,6 @@ export class GapMotion {
     return true;
   }
 
-  private readonly _endGridAperture = (event: Event): void => {
-    if (!(event instanceof WheelEvent) || event.deltaX !== 0 || event.shiftKey) this.end();
-  };
-
   /** Notes the dates that copies go to, before anything there moves. */
   private _landOn(dates: Iterable<HTMLElement>): void {
     const card = this._find('ha-card');
@@ -704,6 +714,8 @@ export class GapMotion {
 
   /** Ends it where one of those has moved since: by another width, a later draw or a later scroll. */
   check(): void {
+    const ticket = this._ticket;
+    if (!ticket) return;
     const landing = this._gridLanding;
     const card = (this._landing.length > 0 || landing) && this._find('ha-card');
     if (!card) return;
@@ -719,7 +731,7 @@ export class GapMotion {
         now.days.length !== 1 ||
         !sameWidthAt(box, now.days[0].box)
       ) {
-        this.end();
+        this._owner.end(ticket);
         return;
       }
     }
@@ -729,7 +741,7 @@ export class GapMotion {
         Math.abs(x - at.x) > 1 || Math.abs(y - at.y) > 1 || Math.abs(size / at.size - 1) > 0.01
       );
     });
-    if (hasMoved) this.end();
+    if (hasMoved) this._owner.end(ticket);
   }
 
   /** The filters in the toolbar have another place beside a longer heading, and go there. */
@@ -753,8 +765,8 @@ export class GapMotion {
   }
 
   /** Takes it all away, wherever it is. */
-  end(): void {
-    this._run += 1;
+  release(): void {
+    this._ticket = null;
     clearTimeout(this._lost);
     this._layer?.remove();
     for (const each of this._motions) each.cancel();
@@ -767,8 +779,9 @@ export class GapMotion {
     this._layer = this._root = this._made = this._dates = this._numbers = null;
     this._chips = null;
     this._landing = [];
-    this._gridLanding?.card.removeEventListener('touchmove', this._endGridAperture, true);
-    this._gridLanding?.card.removeEventListener('wheel', this._endGridAperture, true);
+    const landing = this._gridLanding;
+    landing?.card.removeEventListener('touchmove', landing.interrupt, true);
+    landing?.card.removeEventListener('wheel', landing.interrupt, true);
     this._gridFrom = this._gridLanding = this._closingGrid = null;
     this._gridOpening = null;
     this._skipClose = false;
@@ -840,7 +853,6 @@ export class GapMotion {
   /** Has the year close as it was kept, over the month going. */
   private _closeKept(card: HTMLElement, area: HTMLElement, kept: Kept): void {
     const { layer, ways, month: own, names, ends } = kept;
-    this._run += 1;
     this._layer = layer;
     this._closing = kept;
     this._root = layer.shadowRoot;
@@ -855,20 +867,22 @@ export class GapMotion {
   }
 
   /** Has the year just drawn take the copies' place once they have closed, where it is the same. */
-  private _goOnKept(card: HTMLElement, area: HTMLElement, { date, place }: Kept): boolean {
+  private _goOnKept(
+    ticket: MotionTicket,
+    card: HTMLElement,
+    area: HTMLElement,
+    { date, place }: Kept,
+  ): boolean {
     const own = this._host.yearNameOf(date)?.closest<HTMLElement>(MONTHS);
     const now = own && placeOn(card, own);
     if (!now || Math.abs(now.left - place.left) > 1 || Math.abs(now.top - place.top) > 1) {
       return false;
     }
-    const run = this._run;
     const moving = this._motions.map((each) => each.finished);
     // The area may be another one than the month's.
     this._show();
     this._hide(area);
-    void Promise.allSettled(moving).then(() => {
-      if (this._run === run) this.end();
-    });
+    void Promise.allSettled(moving).then(() => this._owner.end(ticket));
     return true;
   }
 

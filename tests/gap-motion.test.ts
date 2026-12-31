@@ -5,6 +5,7 @@ import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import { TIMING } from '../src/config/constants';
 import { FilterController } from '../src/rendering/filter-controller';
+import type { SwipeController } from '../src/rendering/swipe-controller';
 import { getCacheDuration } from '../src/utils/events';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year';
@@ -245,6 +246,15 @@ const over = () => vi.advanceTimersByTimeAsync(2 * TIMING.GAP);
 const press = (card: Card) =>
   card.root.querySelector<HTMLElement>('.month-day[aria-label*="17"]')!.click();
 const frame = () => vi.advanceTimersByTimeAsync(2 * TIMING.FRAME);
+
+/** Freezes the next Lit commit without replacing what the card does when it draws. */
+function deferDraw(card: Card): () => void {
+  const schedule = card.element.scheduleUpdate.bind(card.element);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  vi.spyOn(card.element, 'scheduleUpdate').mockImplementationOnce(() => gate.then(schedule));
+  return release;
+}
 
 /** The weeks each move carries, by the first number in them, and how far it goes. */
 const moves = () =>
@@ -489,6 +499,171 @@ describe('a day opened out of a month', () => {
     expect(copies(card)).toBeNull();
   });
 
+  it('still plays the generic step when a form fade takes the captured gap in the same draw', async () => {
+    const card = await month();
+    press(card);
+    expect(copies(card)).not.toBeNull();
+    const swipe: SwipeController = card.element._swipe;
+    swipe.formFade = true;
+    played = [];
+    await card.settle();
+    expect(card.day()).toBe('2026-03-17');
+    const fade = played.find(({ options }) => options.duration === TIMING.SWIPE_ARRIVAL);
+    expect(fade?.motion.playState).toBe('idle');
+    expect(played.some(({ options }) => options.duration === TIMING.STEP)).toBe(true);
+    expect(copies(card)).toBeNull();
+  });
+
+  it('still plays the generic step when the same config retires a gap before its draw', async () => {
+    const card = await month();
+    const draw = deferDraw(card);
+    press(card);
+    expect(copies(card)).not.toBeNull();
+    card.element.setConfig({ ...card.config });
+    expect(copies(card)).toBeNull();
+    expect(card.root.querySelector('.grid-day-body')).toBeNull();
+    played = [];
+    draw();
+    await card.settle();
+    expect(card.day()).toBe('2026-03-17');
+    expect(played.some(({ options }) => options.duration === TIMING.STEP)).toBe(true);
+  });
+
+  it.each(['captured', 'declined', 'no gap'] as const)(
+    'does not play a deferred %s step over a later arrival',
+    async (source) => {
+      const card = await (source === 'no gap' ? cardWithDays({}) : month());
+      const swipe: SwipeController = card.element._swipe;
+      const draw = deferDraw(card);
+      if (source === 'declined') {
+        const start = swipe.startGap.bind(swipe);
+        calm = true;
+        vi.spyOn(swipe, 'startGap').mockImplementationOnce((into, at) => {
+          expect(start(into, at)).toBe(false);
+          calm = false;
+          return false;
+        });
+      }
+      card.element._day.openDay(new Date(2026, 2, 17), true);
+      expect(copies(card) !== null).toBe(source === 'captured');
+      played = [];
+      swipe.formFade = true;
+      swipe.syncFormFade();
+      const arrival = swipe.motionOwner.current;
+      const [fade] = played;
+      expect(arrival).not.toBeNull();
+      expect(fade?.options.duration).toBe(TIMING.SWIPE_ARRIVAL);
+      draw();
+      await card.settle();
+      expect(card.day()).toBe('2026-03-17');
+      expect(played.some(({ options }) => options.duration === TIMING.STEP)).toBe(false);
+      expect(fade.motion.playState).not.toBe('idle');
+      expect(swipe.motionOwner.current).toBe(arrival);
+    },
+  );
+
+  it('lands over a deferred Lit commit without releasing the picture or playing a generic step', async () => {
+    const card = await month();
+    const swipe: SwipeController = card.element._swipe;
+    const draw = deferDraw(card);
+    const source = card.root.querySelector<HTMLElement>('.month-container')!;
+    const copy = document.createElement('div');
+    copy.className = 'gap-copies';
+    card.root.querySelector('ha-card')!.append(copy);
+    source.dataset.testHeld = '';
+    const updated = card.element.updated.bind(card.element);
+    const beforeHandoff: boolean[][] = [];
+    const ready = vi.spyOn(card.element, 'updated').mockImplementation((changed) => {
+      updated(changed);
+      if (swipe.motionOwner.current !== ticket || !card.root.querySelector('.grid-day-body'))
+        return;
+      beforeHandoff.push([copy.isConnected, source.hasAttribute('data-test-held')]);
+      swipe.motionOwner.landingDrawn(ticket);
+    });
+    const release = vi.fn(() => {
+      copy.remove();
+      delete source.dataset.testHeld;
+    });
+    vi.spyOn(swipe, 'startGap').mockReturnValueOnce(true);
+    played = [];
+    const { ticket } = swipe.motionOwner.admit(
+      'month-day',
+      1,
+      { route: 'month', key: '2026-03', layout: 'full_month' },
+      { route: 'day', key: '2026-03-17', layout: 'day' },
+      () => 'land',
+      {
+        // The leg supplies the authoritative request and accepts its commit in updated().
+        requestLanding: () => press(card),
+        release,
+      },
+    );
+    await frame();
+    expect(ready).not.toHaveBeenCalled();
+    expect(swipe.motionOwner.current).toBe(ticket);
+    expect(copy.isConnected).toBe(true);
+    expect(source.hasAttribute('data-test-held')).toBe(true);
+    expect(release).not.toHaveBeenCalled();
+    draw();
+    await card.settle();
+    expect(card.day()).toBe('2026-03-17');
+    expect(beforeHandoff).toEqual([[true, true]]);
+    expect(release).toHaveBeenCalledExactlyOnceWith(ticket);
+    expect(copy.isConnected).toBe(false);
+    expect(swipe.motionOwner.current).toBeNull();
+    expect(played.some(({ options }) => options.duration === TIMING.STEP)).toBe(false);
+  });
+
+  it.each(['edit', 'arrival'] as const)(
+    'drops the body and week nudge when %s takes over before the finger lifts',
+    async (takeover) => {
+      const card = await month();
+      card.element._day.openDay(new Date(2026, 2, 16), true);
+      await card.settle();
+      await over();
+      const area = card.root.querySelector<HTMLElement>('.content-container')!;
+      const week = card.root.querySelector<HTMLElement>('.week-row')!;
+      const pointer = (type: string, clientX: number) =>
+        area.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            composed: true,
+            isPrimary: true,
+            pointerId: 1,
+            pointerType: 'touch',
+            clientX,
+            clientY: 400,
+            button: 0,
+            buttons: type === 'pointercancel' ? 0 : 1,
+          }),
+        );
+      pointer('pointerdown', 400);
+      pointer('pointermove', 450);
+      expect(area.style.transform).toMatch(/^translateX\(/);
+      expect(week.style.transform).toBe(area.style.transform);
+
+      const swipe: SwipeController = card.element._swipe;
+      played = [];
+      if (takeover === 'edit') {
+        card.element.editMode = true;
+        await card.settle();
+      } else {
+        swipe.formFade = true;
+        swipe.syncFormFade();
+        expect(played).toHaveLength(1);
+      }
+      const current = swipe.motionOwner.current;
+      expect([area.style.transform, week.style.transform]).toEqual(['', '']);
+      pointer('pointermove', 460);
+      expect([area.style.transform, week.style.transform]).toEqual(['', '']);
+      pointer('pointercancel', 460);
+      expect(swipe.motionOwner.current).toBe(current);
+      expect(played.some(({ options }) => options.duration === TIMING.SWIPE_SPRING_BACK)).toBe(
+        false,
+      );
+    },
+  );
+
   it.each([
     ['at once', 0],
     ['on the way', TIMING.GAP / 2],
@@ -695,6 +870,43 @@ describe('one day out of several, and back', () => {
     another.root.querySelector('ha-card')!.dispatchEvent(new Event('touchmove'));
     expect(copies(another)).toBeNull();
     expect(opening.motion.playState).toBe('idle');
+  });
+
+  it('keeps the next gap when a retired gap’s actual timer and touch listener fire', async () => {
+    const card = await several();
+    const swipe: SwipeController = card.element._swipe;
+    const clocks = vi.spyOn(globalThis, 'setTimeout');
+    const node = card.root.querySelector('ha-card')!;
+    const listens = vi.spyOn(node, 'addEventListener');
+    const lost = () => {
+      const run = clocks.mock.calls.filter(([, delay]) => delay === TIMING.GAP_LOST).pop()?.[0];
+      if (typeof run !== 'function') throw new Error('No gap timer was armed');
+      return run;
+    };
+    pick(card, 'day');
+    const first = swipe.motionOwner.current;
+    const oldTimer = lost();
+    await card.settle();
+    const touch = listens.mock.calls.find(([type]) => type === 'touchmove')?.[1];
+    if (typeof touch !== 'function') throw new Error('No gap touch listener was installed');
+    await over();
+    expect(first?.state).toBe('done');
+    pick(card, 'days');
+    const layer = copies(card);
+    const next = swipe.motionOwner.current;
+    const newTimer = lost();
+    expect(layer).not.toBeNull();
+    expect(next).not.toBe(first);
+    expect(newTimer).not.toBe(oldTimer);
+
+    oldTimer();
+    touch.call(node, new Event('touchmove'));
+    expect(swipe.motionOwner.current).toBe(next);
+    expect(copies(card)).toBe(layer);
+    newTimer();
+    expect(copies(card)).toBeNull();
+    expect(next?.state).toBe('done');
+    await card.settle();
   });
 
   it.each([

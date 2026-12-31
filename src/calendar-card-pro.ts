@@ -2499,9 +2499,9 @@ class CalendarCardPro extends LitElement {
       yearSize: () => this._year.yearSize,
       yearLoadsDates: () => this._year.yearLoadsDates,
       yearFromMonth: (first) => this._year.yearFromMonth(first),
-      playStep: (into, at, stood, opens) => this._swipe.playStep(into, at, stood, opens),
-      startGap: (into, day) => this._swipe.startGap(into, day),
-      endGap: () => this._swipe.endGap(),
+      playStep: (into, at, stood, claim) => this._swipe.playStep(into, at, stood, claim),
+      claimStep: (into, gap) => this._swipe.claimStep(into, gap),
+      dropStep: (claim) => this._swipe.dropStep(claim),
       forgetGap: () => this._swipe.forgetGap(),
       drawAhead: () => this._drawAhead(),
       pageAhead: () => this._pageAhead,
@@ -6413,11 +6413,13 @@ class CalendarCardPro extends LitElement {
    * begins it.
    */
   protected override performUpdate(): void {
-    this._swipe.atRest(() => super.performUpdate());
-    this._swipe.syncGap();
-    this._day.playStep();
-    this._visit.playStep();
-    this._swipe.syncPieces();
+    this._swipe.draw(() => {
+      this._swipe.atRest(() => super.performUpdate());
+      this._swipe.syncGap();
+      this._day.playStep();
+      this._visit.playStep();
+      this._swipe.syncPieces();
+    });
   }
 
   /**
@@ -6693,8 +6695,7 @@ class CalendarCardPro extends LitElement {
     this._derivedClick = null;
     this._spaceArmedOn = null;
     this._swipe.swipeArrival = null;
-    this._swipe.swipeMotion?.cancel();
-    this._swipe.swipeMotion = null;
+    this._swipe.stopMotion('disconnect');
     this._swipe.bodyArrival = undefined;
 
     this._grid.stopNowLineTimer();
@@ -8685,8 +8686,7 @@ class CalendarCardPro extends LitElement {
     if ((changedProps.has('editMode') || changedProps.has('preview')) && this._isBeingEdited) {
       this._leaveDashboard();
       this._swipe.bodyArrival = undefined;
-      this._swipe.swipeMotion?.cancel();
-      this._swipe.swipeMotion = null;
+      this._swipe.stopMotion('edit');
       this._pages.carriedDay = null;
       if (this._month.headingSelection || this._month.monthSelection || this._month.monthFocusDay) {
         this._month.headingSelection = null;
@@ -9593,6 +9593,7 @@ class CalendarCardPro extends LitElement {
    * Handle visibility changes to refresh data when returning to the page
    */
   private _handleVisibilityChange = () => {
+    if (document.visibilityState !== 'visible') this._swipe.stopMotion('hidden');
     // A hidden tab must not keep repainting, and a tab coming back must not wait a
     // minute for its line to catch up. `_grid.syncNowLineTimer` does both, and the
     // `requestUpdate` below it is what redraws immediately on return.
@@ -11406,8 +11407,7 @@ class CalendarCardPro extends LitElement {
     }
     this._futureConfig = undefined;
     this._swipe.bodyArrival = undefined;
-    this._swipe.swipeMotion?.cancel();
-    this._swipe.swipeMotion = null;
+    this._swipe.stopMotion('layout');
     if (this._previewChoice !== undefined) this._setPreviewChoice(undefined);
     const previousConfig = this.config;
     const previousInstanceId = this._instanceId;
@@ -11586,6 +11586,7 @@ class CalendarCardPro extends LitElement {
     // Any other configuration starts at home, as a reload does. The days on screen stay until
     // home's events are committed, so nothing is drawn under the wrong dates meanwhile.
     if (replaced) {
+      this._swipe.forgetStep();
       this._day.dropDay();
       this._visit.forgetMonth();
     }

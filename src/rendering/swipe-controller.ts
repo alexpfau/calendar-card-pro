@@ -5,6 +5,8 @@
  */
 
 import { type GapAt, GapMotion } from './gap-motion';
+import { MotionOwner, type MotionTicket } from './motion-ticket';
+import type { StepClaim } from './owed-step';
 import type { WeekSlide } from './week-slide';
 import * as Constants from '../config/constants';
 import * as ScrollEdge from '../interaction/scroll-edge';
@@ -250,6 +252,7 @@ export class SwipeController {
    */
   private _swipeNudge: {
     readonly element: HTMLElement;
+    readonly ticket: MotionTicket;
     offset: number;
     /** Which way it is moved: sideways, or up and down on a month a finger turns that way too. */
     axis: 'X' | 'Y';
@@ -257,18 +260,43 @@ export class SwipeController {
   } | null = null;
 
   /** The motion last started on the content container, and the week over it: a spring-back or an arrival. */
-  swipeMotion: Motion | null = null;
+  private _swipeMotion: Motion | null = null;
 
-  private readonly _gap = new GapMotion({
-    renderRoot: () => this._host.renderRoot(),
-    yearNameOf: (first) => this._host.yearNameOf(first),
-    pinHead: () => this._host.pinHead(),
-    weekShown: () => this._host.weekShown(),
-  });
+  readonly motionOwner = new MotionOwner(() => this._host.measureAgain());
+
+  private _owed: StepClaim | null = null;
+  private _draw: { readonly before: number; through: number } | null = null;
+
+  private readonly _gap = new GapMotion(
+    {
+      renderRoot: () => this._host.renderRoot(),
+      yearNameOf: (first) => this._host.yearNameOf(first),
+      pinHead: () => this._host.pinHead(),
+      weekShown: () => this._host.weekShown(),
+    },
+    this.motionOwner,
+  );
 
   /** What the next draw waits for, a frame at most: a month on its way apart. */
   get gapHeld(): Promise<void> | null {
     return this._gap.handedOver;
+  }
+
+  /** Keeps the draw's own arrivals below the owed step, as before legacy ticketing. */
+  draw(run: () => void): void {
+    const before = this.motionOwner.revision;
+    this._draw = { before, through: before };
+    try {
+      run();
+    } finally {
+      this._draw = null;
+    }
+  }
+
+  /** Claims the step even when there is no gap, or the gap declined to open. */
+  claimStep(into: boolean, gap?: GapAt): StepClaim {
+    const ticket = gap && this.startGap(into, gap) ? this.motionOwner.current : null;
+    return (this._owed = { revision: this.motionOwner.revision, ticket });
   }
 
   /** Has a month open around a day, or close, before the card draws that. */
@@ -276,19 +304,40 @@ export class SwipeController {
     if (this._host.isBeingEdited()) return false;
     this.swipeArrival = null;
     this.bodyArrival = undefined;
-    if (!into && at.kind === 'columns' && this._gap.skipInterruptedGridClose()) return true;
-    this.swipeMotion?.cancel();
-    if (!this._gap.start(into, at)) return false;
-    const gap = this._gap;
-    this.swipeMotion = {
-      get playState() {
-        return gap.runs ? 'running' : 'finished';
-      },
-      currentTime: null,
-      finished: undefined,
-      cancel: () => gap.end(),
-    };
-    return true;
+    return this.motionOwner.wrap(
+      (ticket) => this._gap.start(ticket, into, at),
+      () => this._gap.release(),
+      !into && at.kind === 'columns' ? () => this._gap.interruptedGridOpening() : undefined,
+    );
+  }
+
+  /** Handles immediate card-wide changes without routing them through a retired step. */
+  stopMotion(reason: 'disconnect' | 'edit' | 'layout' | 'hidden' | 'reduced-motion'): void {
+    if (reason === 'disconnect' || reason === 'edit') this.forgetStep();
+    const owner = this.motionOwner;
+    const ticket = owner.current;
+    if (ticket) {
+      if (reason === 'disconnect' || reason === 'edit') owner.cancel(ticket, reason);
+      else if (reason === 'layout' || ticket.leg !== 'legacy') owner.land(ticket, reason);
+    }
+    owner.dropDetached();
+  }
+
+  /** Takes back an owed step when its requested route no longer survives. */
+  forgetStep(): void {
+    this._owed = null;
+  }
+
+  private _legacy<T>(run: (ticket: MotionTicket) => T, arriving = false): T {
+    const before = this.motionOwner.revision;
+    const result = this.motionOwner.wrap(run, () => {
+      const motion = this._swipeMotion;
+      this._swipeMotion = null;
+      motion?.cancel();
+    });
+    const draw = this._draw;
+    if (arriving && draw?.through === before) draw.through = this.motionOwner.revision;
+    return result;
   }
 
   /**
@@ -298,8 +347,8 @@ export class SwipeController {
    * @returns Whether it began
    */
   startColumns(into: boolean): boolean {
-    this._columnsGo = this.startGap(into, { kind: 'columns' });
-    return this._columnsGo;
+    this._columnsGo = this.startGap(into, { kind: 'columns' }) ? this.motionOwner.current : null;
+    return this._columnsGo !== null;
   }
 
   /**
@@ -311,8 +360,9 @@ export class SwipeController {
       this._gap.check();
       return;
     }
-    this._columnsGo = false;
-    this._gap.goOn();
+    const ticket = this._columnsGo;
+    this._columnsGo = null;
+    this._gap.goOn(ticket);
   }
 
   /** Ends a gap whose place has moved, as the card may have another width. */
@@ -320,8 +370,13 @@ export class SwipeController {
     this._gap.check();
   }
 
-  endGap(): void {
-    this._gap.end();
+  /** Takes a step back without ending a replacement. */
+  dropStep(claim: StepClaim): void {
+    if (this._owed === claim) this._owed = null;
+    const { ticket } = claim;
+    if (!ticket) return;
+    if (ticket.leg === 'legacy') this.motionOwner.end(ticket);
+    else this.motionOwner.cancel(ticket, 'superseded');
   }
 
   /** Lets go of the year kept for the way back out of a month. */
@@ -330,7 +385,7 @@ export class SwipeController {
   }
 
   /** Whether the next draw is the one a change between several days and one waits for. */
-  private _columnsGo = false;
+  private _columnsGo: MotionTicket | null = null;
 
   /** The step into what was opened or out of it while it plays (`playStep`). */
   private _step: Motion | null = null;
@@ -552,20 +607,28 @@ export class SwipeController {
    * @param deltaY - Vertical travel, positive downward
    */
   nudgeSwipe(deltaX: number, deltaY: number): void {
+    // Keep a retired nudge until the finger lifts, so another move of the same press can't take
+    // ownership back from the transition that interrupted it.
+    let nudge = this._swipeNudge;
+    if (this._host.isBeingEdited() || (nudge && this.motionOwner.current !== nudge.ticket)) return;
     this._lockAxis(deltaX, deltaY);
     const locked = this._strokeAxis;
     const sideways =
       locked !== 'Y' && Math.abs(deltaX) >= Constants.UI.SWIPE_MIN_SLOPE_RATIO * Math.abs(deltaY);
     const upright = !sideways && locked !== 'X' && this._isUpright(deltaX, deltaY);
-    let nudge = this._swipeNudge;
     if (!nudge) {
       if ((!sideways && !upright) || prefersReducedMotion()) return;
       const element = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
       if (!element) return;
       this.bodyArrival = undefined;
-      this.swipeMotion?.cancel();
-      this.swipeMotion = null;
-      nudge = this._swipeNudge = { element, offset: 0, axis: 'X', week: null };
+      nudge = this.motionOwner.wrap(
+        (ticket) => (this._swipeNudge = { element, ticket, offset: 0, axis: 'X', week: null }),
+        () => {
+          if (!nudge || nudge.offset === 0) return;
+          shift(element, 0);
+          if (nudge.week) shift(nudge.week, 0);
+        },
+      );
     }
 
     const axis = upright ? 'Y' : 'X';
@@ -595,25 +658,29 @@ export class SwipeController {
     const nudge = this._swipeNudge;
     if (!nudge) return;
     this._swipeNudge = null;
+    if (this.motionOwner.current !== nudge.ticket) return;
     const { element, offset, axis, week } = nudge;
     const moved = week ? [element, week] : [element];
-    for (const part of moved) shift(part, 0);
-    if (offset === 0) return;
+    if (offset === 0 || this._host.isBeingEdited()) {
+      this.motionOwner.end(nudge.ticket);
+      return;
+    }
 
-    this.swipeMotion?.cancel();
-    this.swipeMotion = null;
-    if (typeof element.animate !== 'function' || prefersReducedMotion()) return;
-    const motions = moved.map((part) =>
-      part.animate(
-        [
-          { transform: `translate${axis}(${offset.toFixed(1)}px)` },
-          { transform: `translate${axis}(0)` },
-        ],
-        { duration: Constants.TIMING.SWIPE_SPRING_BACK, easing: 'ease-out' },
-      ),
-    );
-    for (const motion of motions) motion.finished?.catch(() => undefined);
-    this.swipeMotion = together(motions);
+    const motion = this._legacy(() => {
+      if (typeof element.animate !== 'function' || prefersReducedMotion()) return null;
+      const motions = moved.map((part) =>
+        part.animate(
+          [
+            { transform: `translate${axis}(${offset.toFixed(1)}px)` },
+            { transform: `translate${axis}(0)` },
+          ],
+          { duration: Constants.TIMING.SWIPE_SPRING_BACK, easing: 'ease-out' },
+        ),
+      );
+      for (const each of motions) each.finished?.catch(() => undefined);
+      return (this._swipeMotion = together(motions));
+    });
+    if (!motion) return;
     for (const running of element.getAnimations?.() ?? []) {
       if ((running as Partial<CSSTransition>).transitionProperty === 'opacity') running.cancel();
     }
@@ -690,7 +757,7 @@ export class SwipeController {
    */
   stepPlace(element: HTMLElement): StepPlace | null {
     const days = this._host.renderRoot()?.querySelector<HTMLElement>(DAYS);
-    return days ? atEnd(this.swipeMotion, () => this._placeInDays(days, element)) : null;
+    return days ? atEnd(this._swipeMotion, () => this._placeInDays(days, element)) : null;
   }
 
   private _placeInDays(days: HTMLElement, element: HTMLElement): StepPlace | null {
@@ -711,7 +778,7 @@ export class SwipeController {
   /** What stands now: read before a change, it says afterwards what is new. */
   get stands(): Stood {
     const title = this._title;
-    return { body: this._body, title: atEnd(this.swipeMotion, () => this._placeOf(title)) };
+    return { body: this._body, title: atEnd(this._swipeMotion, () => this._placeOf(title)) };
   }
 
   /**
@@ -735,8 +802,8 @@ export class SwipeController {
 
   /** Whether a change of view is on its way in, its first frame still to come included. */
   get moves(): boolean {
-    const state = this.swipeMotion?.playState;
-    return state === 'running' || state === 'paused';
+    const state = this._swipeMotion?.playState;
+    return this._gap.runs || state === 'running' || state === 'paused';
   }
 
   /**
@@ -787,13 +854,16 @@ export class SwipeController {
     all: boolean,
     play: (part: HTMLElement, whole: HTMLElement) => Animation | undefined,
     again: () => void,
+    arriving = false,
   ): { whole: HTMLElement; motion: Motion } | null {
     const moving = () => this._arriving(all ? null : stood.body);
     const whole = moving();
     if (!whole) return null;
-    this.swipeMotion?.cancel();
-    const parts = this._pieces(stood, whole);
-    const motion = this._play(parts, (part) => play(part, whole));
+    let parts: HTMLElement[] = [];
+    const motion = this._legacy(() => {
+      parts = this._pieces(stood, whole);
+      return this._playParts(parts, (part) => play(part, whole));
+    }, arriving);
     if (!motion) return null;
     const pieces = () => {
       const now = moving();
@@ -810,7 +880,7 @@ export class SwipeController {
   syncPieces(): void {
     const begun = this._begun;
     if (!begun) return;
-    if (begun.motion !== this.swipeMotion || begun.motion.playState !== 'paused') {
+    if (begun.motion !== this._swipeMotion || begun.motion.playState !== 'paused') {
       this._begun = null;
       return;
     }
@@ -831,11 +901,16 @@ export class SwipeController {
     parts: ReadonlyArray<HTMLElement>,
     play: (part: HTMLElement) => Animation | undefined,
   ): Motion | null {
+    return this._legacy(() => this._playParts(parts, play), true);
+  }
+
+  private _playParts(
+    parts: ReadonlyArray<HTMLElement>,
+    play: (part: HTMLElement) => Animation | undefined,
+  ): Motion | null {
     this.swipeArrival = null;
-    this.swipeMotion?.cancel();
     const motions = parts.map(play);
-    this.swipeMotion = together(motions.filter((motion) => motion !== undefined));
-    return this.swipeMotion;
+    return (this._swipeMotion = together(motions.filter((motion) => motion !== undefined)));
   }
 
   /**
@@ -847,7 +922,7 @@ export class SwipeController {
    */
   queueBodyArrival(side?: SwitchSide, whole = false): void {
     this.swipeArrival = null;
-    this._columnsGo = false;
+    this._columnsGo = null;
     const { stood } = this.bodyArrival ?? { stood: this.stands };
     this.bodyArrival = { side, stood, whole };
   }
@@ -861,7 +936,7 @@ export class SwipeController {
     if (this._host.isBeingEdited()) return false;
     const { side, stood, whole } = arrival;
     const begin = (): boolean =>
-      this._begin(stood, whole, (part) => arriveFrom(part, side), begin) !== null;
+      this._begin(stood, whole, (part) => arriveFrom(part, side), begin, true) !== null;
     return begin();
   }
 
@@ -872,11 +947,22 @@ export class SwipeController {
    * @param into - Whether it was opened
    * @param at - Where in the days, or null for the middle
    * @param stood - What stood before (`stands`)
+   * @param claim - The ownership recorded when this step was asked for
    */
-  playStep(into: boolean, at: StepPlace | null, stood: Stood, opens = false): void {
+  playStep(into: boolean, at: StepPlace | null, stood: Stood, claim: StepClaim): void {
+    if (this._owed !== claim) return;
+    this._owed = null;
+    const { ticket, revision } = claim;
+    const now = this.motionOwner.revision;
+    const draw = this._draw;
+    if (revision !== now && !(revision === draw?.before && now === draw.through)) return;
     this.bodyArrival = undefined;
     if (this._host.isBeingEdited()) return;
-    if (opens && this._gap.goOn()) return;
+    if (ticket?.step === 'motion' || (ticket && this._gap.goOn(ticket))) return;
+    this._playStep(into, at, stood);
+  }
+
+  private _playStep(into: boolean, at: StepPlace | null, stood: Stood): void {
     const begun = this._begin(
       stood,
       false,
@@ -884,14 +970,16 @@ export class SwipeController {
         const within = at && this._body !== stood.body ? this._placeIn(whole, at) : at;
         return step(part, into, part === whole ? within : pointIn(part, whole, within));
       },
-      () => this.playStep(into, at, stood),
+      () => this._playStep(into, at, stood),
     );
     this._step = begun?.motion ?? null;
     if (!begun) return;
     const { whole: pane, motion } = begun;
+    const stepTicket = this.motionOwner.current;
     // What measures between two draws, as a font that arrives does, measures again at rest.
     const rest = () => {
       if (this._step === motion) this._step = null;
+      if (this.motionOwner.current !== stepTicket) return;
       // Chromium keeps an avatar's letter as it laid it out while scaled, until its place is written again.
       for (const letter of pane.querySelectorAll('svg text')) {
         letter.setAttribute('y', letter.getAttribute('y') ?? '');
