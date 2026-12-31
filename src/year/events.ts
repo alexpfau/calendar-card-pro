@@ -127,7 +127,7 @@ export interface YearAnswers {
 /** One card's years. */
 export class YearEvents {
   /**
-   * @param _heard - Hears that more of the year shown is in, or that it failed
+   * @param _heard - Hears that more of a year shown is in, or all of one loaded ahead, or that it failed
    * @param _dropped - Hears that the years have gone from memory
    */
   constructor(
@@ -188,7 +188,11 @@ export class YearEvents {
     const known = this._years.get(key);
     const load =
       known ??
-      new WideEvents(() => this._shown.some((each) => each.load === load) && this._heard());
+      new WideEvents(() => {
+        // One that isn't on screen is drawn once, with the last of its calendars.
+        const shown = this._shown.find((each) => each.load === load);
+        if (shown && !(shown.ahead && waitingIn(shown).length > 0)) this._heard();
+      });
     this._years.delete(key);
     this._years.set(key, load);
     const drawn = this._drawn(ask);

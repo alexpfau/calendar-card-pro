@@ -103,6 +103,8 @@ export interface YearHost {
   dark(): boolean;
   root(): ShadowRoot | null;
   requestUpdate(): void;
+  /** The months in view are others, and nothing else of the card changes until they come to rest. */
+  renamed(): void;
 }
 
 /** What a year is drawn as. */
@@ -157,6 +159,12 @@ export class YearView {
       },
       look: () => this._measured ?? this._guess(null),
       requestUpdate: () => _host.requestUpdate(),
+      renamed: () => {
+        const { shown, ahead } = this._tracked!.years;
+        const months = (turned: number) => this._months(turned);
+        this._ask(shown.map(months), ahead.map(months));
+        _host.renamed();
+      },
       months: (turned) => this._months(turned),
       plan: (turned) => this._planOf(turned),
       read: (turned) => this._readOf(turned),
@@ -167,7 +175,7 @@ export class YearView {
   }
 
   private readonly _events = new YearEvents(
-    () => this._host.requestUpdate(),
+    () => this._cameIn(),
     // What was worked out from the years goes with them.
     () => {
       this._plan.forget();
@@ -197,7 +205,7 @@ export class YearView {
   private readonly _newHolds = () =>
     new YearHolds(
       (events, start, days) => this._host.counts(events, start, days),
-      () => this._host.requestUpdate(),
+      () => this._cameIn(),
     );
   private readonly _holds = this._newHolds();
   private readonly _sight = new Last<object>();
@@ -883,6 +891,11 @@ export class YearView {
     });
     this._events.show(years.map(askFor), Date.now(), ahead.map(askFor));
     return true;
+  }
+
+  /** Draws what was loaded or counted, once a scroll over months that are drawn rests: it does so then. */
+  private _cameIn(): void {
+    if (!this._tracked?.isHeld) this._host.requestUpdate();
   }
 
   private _windowOf(months: ReadonlyArray<YearMonth>) {

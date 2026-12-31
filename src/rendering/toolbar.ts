@@ -45,6 +45,7 @@ import {
   mdiUndoVariant,
 } from '@mdi/js';
 import { TemplateResult, html, nothing } from 'lit';
+import { AsyncDirective } from 'lit/async-directive.js';
 import { Directive, type ElementPart, directive } from 'lit/directive.js';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -308,6 +309,8 @@ export interface MonthHeading {
   short: boolean;
   /** The heading in full, which assistive technology hears while a shorter form is drawn. */
   spoken?: string;
+  /** Where the words may change without a draw, what changes them ({@link HeadingWords}). */
+  words?: HeadingWords;
   /** Month and Day share these words, their picker space, and the same ink nodes. */
   sharedTitle?: boolean;
   titleBudget?: number;
@@ -1649,6 +1652,23 @@ function renderHeadingText(heading: MonthHeadingText): Array<TemplateResult | st
   );
 }
 
+/** Changes the words of a heading drawn, for as long as it is; none before that. */
+export interface HeadingWords {
+  say?: (text: MonthHeadingText) => void;
+}
+
+/** A heading's words that change between draws as well, as a reader scrolls on through the months. */
+const changingWords = directive(
+  class extends AsyncDirective {
+    render(text: MonthHeadingText, words: HeadingWords) {
+      words.say = (next) => {
+        if (this.isConnected) this.setValue(renderHeadingText(next));
+      };
+      return renderHeadingText(text);
+    }
+  },
+);
+
 /**
  * Render each heading in a set, laid over one another by the stylesheet, so the set is as wide
  * as the widest of them. Each is drawn as the visible heading is, its month as heavy, so the
@@ -1701,7 +1721,9 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
     aria-live=${live(heading.unsaid ? 'off' : 'polite')}
     >${TextDirection.inLanguageDirection(heading.said ?? heading.range, heading.languageMark ?? '')}</span
   >`;
-  const drawn = renderHeadingText(heading.text);
+  const drawn = heading.words
+    ? changingWords(heading.text, heading.words)
+    : renderHeadingText(heading.text);
   // A shorter form is only drawn; the full one is what the button is called and what is read out.
   const words =
     heading.spoken === undefined

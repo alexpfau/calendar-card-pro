@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { recordArrivals } from './helpers/arrivals';
+import { watchDraws } from './helpers/draws';
 import { mixedGroups } from './helpers/logical-groups';
 import { memoryStorage } from './memory-storage';
 import type * as Types from '../src/config/types';
@@ -3148,6 +3149,63 @@ describe('a press in the Planner', () => {
       await roll(26);
       expect([heading(year), days(42)]).toEqual(['Feb – Jul 2029', 30]);
       watch.disconnect();
+    });
+
+    it('draws the card once a scroll over months that are drawn has come to rest, and names them meanwhile', async () => {
+      inRows(900);
+      const year = await mount(COLUMNS);
+      await vi.advanceTimersByTimeAsync(500);
+      await year.settle();
+      const track = year.one('.columns-track')!;
+      const { month } = year.card._year._view._columns._lay();
+      const watched = watchDraws(year.card);
+      const says = () => year.one('.toolbar-range-text')!.textContent!.trim();
+      const before = says();
+      const askedFor = forYear().length;
+      answers = null;
+      const named: string[] = [];
+      for (const months of [1, 2, 5, 7, 12]) {
+        track.scrollLeft = (12 + months) * month;
+        track.dispatchEvent(new Event('scroll'));
+        await vi.advanceTimersByTimeAsync(50);
+        named.push(heading(year));
+      }
+      expect(named).toEqual([
+        'Jan – Jun 2027',
+        'Feb – Jul 2027',
+        'May – Oct 2027',
+        'Jul – Dec 2027',
+        'Dec 2027 – May 2028',
+      ]);
+      // The years come near are asked for all the same, and what they answer waits as well.
+      const coming = forYear().slice(askedFor);
+      expect(coming.length).toBeGreaterThan(0);
+      for (const each of coming) each.answer([TRIP]);
+      await vi.advanceTimersByTimeAsync(50);
+      expect([watched.draws(), says()]).toEqual([0, before]);
+      await vi.advanceTimersByTimeAsync(300);
+      await year.settle();
+      expect(watched.draws()).toBeGreaterThan(0);
+      expect(watched.heard()).toEqual(['December 2027 – May 2028: polite']);
+      expect(heading(year)).toBe('Dec 2027 – May 2028');
+    });
+
+    it('draws a year out of view once, with the last of its calendars', async () => {
+      inRows(900);
+      const all = answers!;
+      answers = (id, from) => (from === '2025-12-01' ? null : all(id, from));
+      const year = await mount(COLUMNS);
+      await vi.advanceTimersByTimeAsync(500);
+      const waiting = forYear().filter(({ from }) => from === '2025-12-01');
+      expect(waiting).toHaveLength(2);
+      const watched = watchDraws(year.card);
+      const answer = async ({ answer: say }: Asked) => {
+        say([TRIP]);
+        await year.settle();
+        return watched.draws();
+      };
+      expect(await answer(waiting[0])).toBe(0);
+      expect(await answer(waiting[1])).toBeGreaterThan(0);
     });
 
     it('puts nothing over the months, and takes nothing away, until a scroll has come to rest', async () => {

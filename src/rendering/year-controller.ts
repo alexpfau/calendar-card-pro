@@ -158,6 +158,7 @@ export class YearController {
       dark: () => this._host.panelsDark(),
       root: () => this._host.shadowRoot(),
       requestUpdate: () => this._host.requestUpdate(),
+      renamed: () => this._rename(),
     });
     if (this._toDay) this._view.showDay(this._toDay);
     this._toDay = undefined;
@@ -292,6 +293,19 @@ export class YearController {
   // THE TOOLBAR
   //---------------------------------------------------------------------------
 
+  /** The heading's words as they are drawn, and whether in their short form. */
+  private readonly _words: Toolbar.HeadingWords = {};
+  private _isShort = false;
+
+  /**
+   * Names the months a scroll came to, in the heading's words alone: what it is called besides, and what
+   * is read out, follow with the draw once it rests.
+   */
+  private _rename(): void {
+    const name = this._view?.heading;
+    if (name) this._words.say?.(this._isShort ? name.short : name.full);
+  }
+
   /**
    * The toolbar's heading while Year shows: its months, or its years alone where the row is narrow.
    *
@@ -303,8 +317,10 @@ export class YearController {
     const now = { text: String(Zone.year(new Date())), month: true };
     const said = this._view?.said;
     const name = this._view?.heading ?? { full: [now], short: [now], range: now.text };
+    this._isShort = short;
     return {
       text: short ? name.short : name.full,
+      words: this._words,
       ...(short && { spoken: Paging.monthHeadingText(name.full) }),
       reserve: [],
       full: [name.full],
