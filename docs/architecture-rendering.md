@@ -1032,7 +1032,11 @@ state on the card and nowhere else.
   form drawn, whether its days scroll sideways, its rows and each month's height) changes. It tries
   once more on the fifth tap it would skip, or the first after 30 s (`RETRY_TAPS`, `RETRY_AFTER`):
   a retry that plays forgets the card was late, and one that does not leaves it skipped, counting
-  again from that tap.
+  again from that tap. A retry is made only where it could land: each miss records what its copy
+  cost in its direction (`_cost`), and each skipped tap how long before its deadline the native
+  view it opened was on screen (`_spare`). A due retry with no more time to spare than the last
+  miss that way cost stays skipped, so a card whose native draw alone takes most of the deadline
+  pays for no copy that could never play.
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on

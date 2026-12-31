@@ -116,6 +116,8 @@ interface Shot {
   ticket?: MotionTicket;
   /** What the card was when the tap came, which a copy that came too late is remembered by. */
   readonly drawn: Outcome;
+  /** Milliseconds this shot's copies have taken on the tap's own path so far. */
+  cost: number;
 }
 
 /** A card's width and how densely its Year is drawn, which a remembered fallback holds for. */
@@ -123,6 +125,9 @@ interface Outcome {
   readonly width: number;
   readonly density: string;
 }
+
+const routeMatches = (draw: NativeYearRoute, route: YearRoute): boolean =>
+  draw.visit === route.visit && draw.into === route.into && sameMonth(draw.date, route.date);
 
 const sameOutcome = (a: Outcome, b: Outcome): boolean =>
   Math.abs(a.width - b.width) < 1 && a.density === b.density;
@@ -455,6 +460,18 @@ export class YearAperture {
   /** Taps skipped since the card was remembered as late, and when it was (`RETRY_TAPS`). */
   private _skips = 0;
   private _lateAt = 0;
+  /**
+   * What the copies of the last shot that missed took on the tap's path, by direction, which a
+   * retry that way would add before the view it opens draws.
+   */
+  private _cost: { into?: number; back?: number } = {};
+  /**
+   * How long before its route's deadline the view a skipped tap opened went on screen, by
+   * direction, the last time it was seen. A retry whose copy would not fit in that is not tried.
+   */
+  private _spare: { into?: number; back?: number } = {};
+  /** The skipped route whose view's first paint is being waited for. */
+  private _skipped?: YearRoute;
 
   constructor(
     private readonly _host: Host,
@@ -467,8 +484,10 @@ export class YearAperture {
 
   /** Forgets a copy that came too late, for a card that was given another configuration. */
   forgetOutcome(): void {
-    this._late = this._missed = undefined;
+    this._late = this._missed = this._skipped = undefined;
     this._skips = 0;
+    this._spare = {};
+    this._cost = {};
   }
 
   /**
@@ -477,10 +496,12 @@ export class YearAperture {
    */
   private _cameLate(shot: Shot, why: 'budget' | 'deadline'): void {
     const missed = this._missed;
+    this._cost[shot.route.into ? 'into' : 'back'] = shot.cost;
     if (why === 'budget' || (missed && sameOutcome(missed, shot.drawn))) {
       this._late = shot.drawn;
       this._lateAt = performance.now();
       this._skips = 0;
+      this._spare = {};
       this._missed = undefined;
     } else this._missed = shot.drawn;
   }
@@ -543,18 +564,35 @@ export class YearAperture {
       typeof globalThis.Animation?.prototype.reverse !== 'function'
     )
       return;
+    // What the tap pays for a shot is read from here, the first layout it asks for.
+    const entered = performance.now();
     const outer = card.getBoundingClientRect();
     const drawn = { width: outer.width, density: this._host.density() };
     const late = this._late;
     if (late && sameOutcome(late, drawn)) {
-      if (++this._skips < RETRY_TAPS && performance.now() - this._lateAt < RETRY_AFTER) return;
+      const due = ++this._skips >= RETRY_TAPS || performance.now() - this._lateAt >= RETRY_AFTER;
+      const way = route.into ? 'into' : 'back';
+      const spare = this._spare[way];
       // A retry: the skip stays armed through it and counts again from here, so only a shot that
-      // plays forgets it, and one that misses for any reason is skipped again at once.
-      this._skips = 0;
-      this._lateAt = performance.now();
+      // plays forgets it, and one that misses for any reason is skipped again at once. Where the
+      // view this tap opens was last seen to draw too close to the deadline for the copies of the
+      // last shot that missed that way to fit before it, no retry is made: it would miss the same way, and the tap pays
+      // for copies that never show. That is learned from the card's own skipped taps, so a card
+      // whose view has not been seen since it was remembered retries as before.
+      if (due) {
+        this._skips = 0;
+        this._lateAt = performance.now();
+      }
+      if (!due || (spare !== undefined && spare <= (this._cost[way] ?? 0))) {
+        this._skipped = route;
+        return;
+      }
     } else {
-      this._late = undefined;
+      // What a miss cost is kept until one is remembered, then for as long as that memory is.
+      if (late) this._cost = {};
+      this._late = this._skipped = undefined;
       this._skips = 0;
+      this._spare = {};
     }
     const ground = this._host.stable(card);
     if (!ground) return;
@@ -575,6 +613,7 @@ export class YearAperture {
       ring: document.createElement('div'),
       reverse: false,
       drawn,
+      cost: 0,
     };
     const start = performance.now();
     const limit = Math.min(route.deadline, start + CAPTURE_BUDGET);
@@ -583,6 +622,7 @@ export class YearAperture {
       : this._month(shot, area, limit);
     // A copy cut short by the route's deadline before its own budget ran out is a missed deadline.
     const now = performance.now();
+    shot.cost = now - entered;
     if (now >= limit) {
       this._cameLate(shot, now - start >= CAPTURE_BUDGET ? 'budget' : 'deadline');
       return;
@@ -610,6 +650,12 @@ export class YearAperture {
       root.removeEventListener('focusout', refocus);
     };
     this._ring(shot);
+    // The copy's styles are resolved here rather than in the frame that first shows it, which
+    // would resolve them anyway, so that what the copy adds to the tap is read whole: a retry
+    // weighs it against how early the view the tap opens was last seen to draw.
+    const first = source.parts[0]?.element;
+    if (first) void getComputedStyle(first).opacity;
+    shot.cost = performance.now() - entered;
   }
 
   /** Records commit separately from a chance to paint the same view without any overlay. */
@@ -642,16 +688,19 @@ export class YearAperture {
     this._paint = requestAnimationFrame(() => {
       this._paint = undefined;
       this._afterPaint = setTimeout(() => {
-        if (this._drawn === drawn && !this._shot && !document.hidden) this._presented = drawn;
+        if (this._drawn !== drawn || this._shot || document.hidden) return;
+        this._presented = drawn;
+        const skipped = this._skipped;
+        if (skipped && routeMatches(drawn, skipped)) {
+          this._skipped = undefined;
+          this._spare[skipped.into ? 'into' : 'back'] = skipped.deadline - performance.now();
+        }
       });
     });
   }
 
   private _matches(draw: NativeYearRoute, shot: Shot): boolean {
-    const { route } = shot;
-    return (
-      draw.visit === route.visit && draw.into === route.into && sameMonth(draw.date, route.date)
-    );
+    return routeMatches(draw, shot.route);
   }
 
   /** Once the committed endpoint has settled its native fit, prepares it for the same layer. */
@@ -679,6 +728,7 @@ export class YearAperture {
     const endpoint = into ? this._month(shot, area, limit) : this._year(shot, area, ground, limit);
     // Capturing and comparing read layout and styles, which can run past the deadline themselves.
     const now = performance.now();
+    shot.cost += now - start;
     if (now >= limit) {
       this._cameLate(shot, now - start >= CAPTURE_BUDGET ? 'budget' : 'deadline');
       this.end();

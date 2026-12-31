@@ -1371,6 +1371,61 @@ describe('Year aperture preparation', () => {
       expect(taps).toEqual([...Array(4).fill([false, false]), [true, true]]);
     });
 
+    /**
+     * Taps a month's name on a late card, the tap skipped, and draws the Month it opens on screen
+     * `spare` milliseconds before the route's deadline.
+     */
+    async function skipped(made: Awaited<ReturnType<typeof late>>, spare: number) {
+      const { aperture, visit } = made;
+      await present(aperture, visit);
+      aperture.request({ into: true, date: first, visit, name, deadline: now + 120 }, true);
+      expect(aperture.runs).toBe(false);
+      now += 120 - spare;
+      aperture.drawn({ into: true, date: first, visit, ready: true });
+      while (frames.length) frames.shift()?.(now);
+      await vi.advanceTimersByTimeAsync(0);
+    }
+
+    it('makes no retry where the Month a skipped tap opened drew too late for the copy to fit', async () => {
+      const made = await late();
+      // The copy that gave up took the whole budget; Month went on screen 2 ms before the deadline.
+      for (let i = 0; i < 4; i++) await skipped(made, 2);
+      expect(await tap(made)).toEqual([false, false]);
+      // The retry that was not made counts again from here, and is still not made.
+      for (let i = 0; i < 4; i++) await skipped(made, 2);
+      expect(await tap(made)).toEqual([false, false]);
+    });
+
+    it('retries where the Month a skipped tap opened drew with time to spare for the copy', async () => {
+      const made = await late();
+      // Month drew with room for a copy on the skipped taps, so the fifth tap tries again.
+      for (let i = 0; i < 4; i++) await skipped(made, 80);
+      expect(await tap(made)).toEqual([true, true]);
+    });
+
+    it('weighs a retry against what the last miss cost the same way, not the other', async () => {
+      const made = await planner(true, 31, { offset: 120, noOpen: true });
+      const { aperture, clock, visit, drawMonth } = made;
+      const year = Array.from(area.childNodes);
+      // Opening misses its deadline with 20 ms left, its copy of Year taking all 20.
+      clock.step = 1;
+      now = 100;
+      made.open();
+      expect(aperture.runs).toBe(false);
+      // Back misses too, with 2 ms left, and its copy of Month is far quicker: the card is late.
+      drawMonth();
+      now = 200;
+      while (frames.length) frames.shift()?.(now);
+      await vi.advanceTimersByTimeAsync(0);
+      aperture.request({ into: false, date: first, visit, deadline: 202 }, true);
+      expect(aperture.runs).toBe(false);
+      clock.step = 0;
+      area.replaceChildren(...year);
+      // Month went on screen 10 ms before the deadline: room for Back's copy, not for Year's.
+      for (let i = 0; i < 4; i++) await skipped(made, 10);
+      expect(await tap(made)).toEqual([false, false]);
+    });
+
     it('takes no shot where the row a head takes holds another month', async () => {
       const control = await planner(true);
       expect(control.aperture.runs).toBe(true);
