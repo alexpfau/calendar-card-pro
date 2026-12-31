@@ -1481,9 +1481,12 @@ const frameStyles = css`
     max-width: 100%;
   }
 
+  /* The title stands right over the month, as in every other heading row, so a card moves nothing
+     as it changes into Month or a day and back. */
   .toolbar-heading.shared-title-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0;
   }
 
   .toolbar-heading.shared-title-row.chips-shown {
@@ -1494,8 +1497,13 @@ const frameStyles = css`
     display: contents;
   }
 
-  .shared-title-row .toolbar-identity > .card-header {
+  /* A line of its own, and an empty one without a title: in the first cell, the placeholder would
+     move the month to the row's end and the arrows under it. */
+  .shared-title-row .toolbar-identity > :is(.card-header, .card-header-placeholder) {
     grid-column: 1 / -1;
+  }
+
+  .shared-title-row .toolbar-identity > .card-header {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1517,6 +1525,10 @@ const frameStyles = css`
   .toolbar-heading.shared-title-row > .day-way-back {
     grid-column: 1 / -1;
     justify-self: end;
+    margin-block-start: calc(
+      8px + (var(--calendar-card-heading-line, 24px) - var(--calendar-card-heading-control, 24px)) /
+        2
+    );
   }
 
   .toolbar-title {
@@ -1539,8 +1551,10 @@ const frameStyles = css`
     box-sizing: border-box;
   }
 
+  /* On one baseline, on which the box that measures the capitals stands (.toolbar-month-cap). */
   .shared-month-title .toolbar-month-text {
     display: flex;
+    align-items: baseline;
     min-inline-size: 0;
     overflow: visible;
     white-space: pre;

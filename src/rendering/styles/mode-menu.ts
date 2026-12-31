@@ -124,7 +124,8 @@ export const modeMenuStyles = css`
     min-height: calc(2.4 * var(--calendar-card-text-em, 1em));
   }
 
-  .toolbar-heading.wraps > .toolbar-heading-end {
+  /* Beside a shared title they stay level with the month: only the way back goes under it. */
+  .toolbar-heading.wraps:not(.shared-title-row) > .toolbar-heading-end {
     margin-block-end: 0;
     margin-inline-start: auto;
   }
