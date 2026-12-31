@@ -939,7 +939,7 @@ export class ListRun {
     if (page && this._host.adoptPage(page)) {
       this._page = this._host.pageShown();
       // Other days lie around that page: what is at hand of them is drawn with it, not after it.
-      this._days.hold(this.dayRead, this._onward, null);
+      if (this._days.hold(this.dayRead, this._onward, null)) this._host.requestUpdate();
     }
   }
 

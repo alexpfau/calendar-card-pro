@@ -873,7 +873,7 @@ export class DaysRun {
     if (page && host.adoptPage(page)) {
       this._page = host.pageShown();
       // Other days lie around that page: what is at hand of them is drawn with it, not after it.
-      this._days.hold(this._read, this._onward, null);
+      if (this._days.hold(this._read, this._onward, null)) host.requestUpdate();
     }
     // A page that follows the reader is no other place to go.
     if (due) this._goes(this._going, due);
