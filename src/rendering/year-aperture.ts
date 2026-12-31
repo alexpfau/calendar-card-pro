@@ -33,6 +33,8 @@ const FOLD = '.year-earlier';
  * between pieces of the copy, never inside one, so a capture can run a few milliseconds past it.
  */
 const CAPTURE_BUDGET = 24;
+/** How long the observer may spend reading restyled copied elements apart, in a microtask before paint. */
+const INK_BUDGET = 4;
 /**
  * A card remembered as late tries a copy again on the fifth tap it would have skipped, or the first
  * one this long after it was remembered, so a miss that was the moment's and not the card's ends.
@@ -411,6 +413,9 @@ export function changesInk(records: ReadonlyArray<MutationRecord>, endpoint: Ink
   let moved = false;
   let restyled = false;
   const written = new WeakMap<Element, Set<string>>();
+  // Styles read apart share one parse, and a batch too dense to read before paint lands natively.
+  const read = new Map<string, string | undefined>();
+  const until = performance.now() + INK_BUDGET;
   for (const record of records) {
     if (record.type === 'attributes') {
       const { target, attributeName: name, oldValue } = record;
@@ -426,7 +431,10 @@ export function changesInk(records: ReadonlyArray<MutationRecord>, endpoint: Ink
       if (oldValue === now) continue;
       const copied = sources.some(({ element }) => element.contains(target));
       // Lit writes a style again through CSSOM, which reads differently with the same declarations.
-      if (name === 'style' && copied && sameStyle(oldValue ?? '', now ?? '')) continue;
+      if (name === 'style' && copied) {
+        if (performance.now() >= until) return true;
+        if (sameStyle(oldValue ?? '', now ?? '', read)) continue;
+      }
       if (name === 'style' && !copied && uncarried(oldValue) === uncarried(now)) continue;
       if (copied) return true;
       // Read once for the whole batch below, rather than once per record.

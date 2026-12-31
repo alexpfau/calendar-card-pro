@@ -1598,6 +1598,27 @@ describe('what a change to the hidden endpoint does to its capture', () => {
     ({ type: 'attributes', target, attributeName, oldValue }) as unknown as MutationRecord;
   const inked = () => ({ port, sources: [{ element: shown, box: new DOMRect(0, 100, 400, 100) }] });
 
+  it('lands natively on a batch of restyles too dense to read before paint', () => {
+    const bars = Array.from({ length: 60 }, () => {
+      const bar = document.createElement('span');
+      bar.setAttribute('style', '--year-color: rgb(30, 136, 229); width: 58px;');
+      shown.append(bar);
+      return bar;
+    });
+    const batch = bars.map((bar) =>
+      attribute(bar, 'style', '--year-color:rgb(30, 136, 229);width:58px'),
+    );
+    expect(changesInk(batch, inked())).toBe(false);
+    let clock = 0;
+    const now = vi.spyOn(performance, 'now').mockImplementation(() => (clock += 1));
+    try {
+      expect(changesInk(batch, inked())).toBe(true);
+    } finally {
+      now.mockRestore();
+      for (const bar of bars) bar.remove();
+    }
+  });
+
   it('lets a windowed track fill in months out of sight, and its markers', () => {
     const far = document.createElement('div');
     const gone = document.createElement('div');
