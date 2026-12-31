@@ -1291,4 +1291,19 @@ describe('the to-do lists opened and closed beside Day Cards', () => {
     await lists(card);
     expect(card._pages.pageRequested).toBe(page);
   });
+
+  it('has nothing to go back to once the card has another configuration', async () => {
+    const card = await read(5 * ROW);
+    // Each way leaves a record of where the days stood on the other side of it.
+    await lists(card);
+    await lists(card);
+    const { _stands: stands } = card._reading as unknown as { _stands: Map<string, unknown> };
+    const beside = () => [...stands.keys()].filter((key) => / (alone|beside)$/.test(key)).length;
+    expect(beside()).toBe(2);
+    const { config } = (card as unknown as { given: { config: object } }).given;
+    card.setConfig({ ...config });
+    expect(beside()).toBe(2);
+    card.setConfig({ ...config, title: 'Family' });
+    expect(beside()).toBe(0);
+  });
 });

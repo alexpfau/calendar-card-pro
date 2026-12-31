@@ -37,6 +37,9 @@ In the visual editor these are under **Modes**, on Grid's **How It Opens**. A
 Day opens from that date's visible column. Back closes it into the column for the day you last viewed, when that
 column is fully in view.
 
+Day opens on today, or, where the card's own days leave today out, on the nearest of them: the first while they are all
+ahead, the last once they are all over.
+
 A single day is named in the heading, "Tuesday, December 29", with its year where that is another one and there is room. Over it
 stand the seven dates of its week, each with a mark for every event and to-do on it. A press shows that day, and a swipe across
 the dates turns a week. In [lanes](/features/lanes) the dates stand on a gray strip of their own, over the names.
