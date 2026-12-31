@@ -6,6 +6,7 @@
 
 import { type GapAt, GapMotion } from './gap-motion';
 import { MotionOwner, type MotionTicket } from './motion-ticket';
+import type { StepClaim } from './owed-step';
 import type { WeekSlide } from './week-slide';
 import * as Constants from '../config/constants';
 import * as ScrollEdge from '../interaction/scroll-edge';
@@ -263,6 +264,9 @@ export class SwipeController {
 
   readonly motionOwner = new MotionOwner(() => this._host.measureAgain());
 
+  private _owed: StepClaim | null = null;
+  private _draw: { readonly before: number; through: number } | null = null;
+
   private readonly _gap = new GapMotion(
     {
       renderRoot: () => this._host.renderRoot(),
@@ -276,6 +280,23 @@ export class SwipeController {
   /** What the next draw waits for, a frame at most: a month on its way apart. */
   get gapHeld(): Promise<void> | null {
     return this._gap.handedOver;
+  }
+
+  /** Keeps the draw's own arrivals below the owed step, as before legacy ticketing. */
+  draw(run: () => void): void {
+    const before = this.motionOwner.revision;
+    this._draw = { before, through: before };
+    try {
+      run();
+    } finally {
+      this._draw = null;
+    }
+  }
+
+  /** Claims the step even when there is no gap, or the gap declined to open. */
+  claimStep(into: boolean, gap?: GapAt): StepClaim {
+    const ticket = gap && this.startGap(into, gap) ? this.motionOwner.current : null;
+    return (this._owed = { revision: this.motionOwner.revision, ticket });
   }
 
   /** Has a month open around a day, or close, before the card draws that. */
@@ -292,6 +313,7 @@ export class SwipeController {
 
   /** Handles immediate card-wide changes without routing them through a retired step. */
   stopMotion(reason: 'disconnect' | 'edit' | 'layout' | 'hidden' | 'reduced-motion'): void {
+    if (reason === 'disconnect' || reason === 'edit' || reason === 'layout') this._owed = null;
     const owner = this.motionOwner;
     const ticket = owner.current;
     if (ticket) {
@@ -301,12 +323,16 @@ export class SwipeController {
     owner.dropDetached();
   }
 
-  private _legacy<T>(run: (ticket: MotionTicket) => T): T {
-    return this.motionOwner.wrap(run, () => {
+  private _legacy<T>(run: (ticket: MotionTicket) => T, arriving = false): T {
+    const before = this.motionOwner.revision;
+    const result = this.motionOwner.wrap(run, () => {
       const motion = this._swipeMotion;
       this._swipeMotion = null;
       motion?.cancel();
     });
+    const draw = this._draw;
+    if (arriving && draw?.through === before) draw.through = this.motionOwner.revision;
+    return result;
   }
 
   /**
@@ -339,7 +365,11 @@ export class SwipeController {
     this._gap.check();
   }
 
-  endGap(ticket: MotionTicket): void {
+  /** Takes a step back without ending a replacement. */
+  dropStep(claim: StepClaim): void {
+    if (this._owed === claim) this._owed = null;
+    const { ticket } = claim;
+    if (!ticket) return;
     if (ticket.leg === 'legacy') this.motionOwner.end(ticket);
     else this.motionOwner.cancel(ticket, 'superseded');
   }
@@ -572,20 +602,28 @@ export class SwipeController {
    * @param deltaY - Vertical travel, positive downward
    */
   nudgeSwipe(deltaX: number, deltaY: number): void {
+    // Keep a retired nudge until the finger lifts, so another move of the same press can't take
+    // ownership back from the transition that interrupted it.
+    let nudge = this._swipeNudge;
+    if (this._host.isBeingEdited() || (nudge && this.motionOwner.current !== nudge.ticket)) return;
     this._lockAxis(deltaX, deltaY);
     const locked = this._strokeAxis;
     const sideways =
       locked !== 'Y' && Math.abs(deltaX) >= Constants.UI.SWIPE_MIN_SLOPE_RATIO * Math.abs(deltaY);
     const upright = !sideways && locked !== 'X' && this._isUpright(deltaX, deltaY);
-    let nudge = this._swipeNudge;
     if (!nudge) {
       if ((!sideways && !upright) || prefersReducedMotion()) return;
       const element = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
       if (!element) return;
       this.bodyArrival = undefined;
-      nudge = this._legacy((ticket) => {
-        return (this._swipeNudge = { element, ticket, offset: 0, axis: 'X', week: null });
-      });
+      nudge = this.motionOwner.wrap(
+        (ticket) => (this._swipeNudge = { element, ticket, offset: 0, axis: 'X', week: null }),
+        () => {
+          if (!nudge || nudge.offset === 0) return;
+          shift(element, 0);
+          if (nudge.week) shift(nudge.week, 0);
+        },
+      );
     }
 
     const axis = upright ? 'Y' : 'X';
@@ -615,15 +653,13 @@ export class SwipeController {
     const nudge = this._swipeNudge;
     if (!nudge) return;
     this._swipeNudge = null;
+    if (this.motionOwner.current !== nudge.ticket) return;
     const { element, offset, axis, week } = nudge;
     const moved = week ? [element, week] : [element];
-    for (const part of moved) shift(part, 0);
-    if (offset === 0) {
+    if (offset === 0 || this._host.isBeingEdited()) {
       this.motionOwner.end(nudge.ticket);
       return;
     }
-    const current = this.motionOwner.current;
-    if (current && current !== nudge.ticket) return;
 
     const motion = this._legacy(() => {
       if (typeof element.animate !== 'function' || prefersReducedMotion()) return null;
@@ -813,6 +849,7 @@ export class SwipeController {
     all: boolean,
     play: (part: HTMLElement, whole: HTMLElement) => Animation | undefined,
     again: () => void,
+    arriving = false,
   ): { whole: HTMLElement; motion: Motion } | null {
     const moving = () => this._arriving(all ? null : stood.body);
     const whole = moving();
@@ -821,7 +858,7 @@ export class SwipeController {
     const motion = this._legacy(() => {
       parts = this._pieces(stood, whole);
       return this._playParts(parts, (part) => play(part, whole));
-    });
+    }, arriving);
     if (!motion) return null;
     const pieces = () => {
       const now = moving();
@@ -859,7 +896,7 @@ export class SwipeController {
     parts: ReadonlyArray<HTMLElement>,
     play: (part: HTMLElement) => Animation | undefined,
   ): Motion | null {
-    return this._legacy(() => this._playParts(parts, play));
+    return this._legacy(() => this._playParts(parts, play), true);
   }
 
   private _playParts(
@@ -894,7 +931,7 @@ export class SwipeController {
     if (this._host.isBeingEdited()) return false;
     const { side, stood, whole } = arrival;
     const begin = (): boolean =>
-      this._begin(stood, whole, (part) => arriveFrom(part, side), begin) !== null;
+      this._begin(stood, whole, (part) => arriveFrom(part, side), begin, true) !== null;
     return begin();
   }
 
@@ -905,12 +942,22 @@ export class SwipeController {
    * @param into - Whether it was opened
    * @param at - Where in the days, or null for the middle
    * @param stood - What stood before (`stands`)
+   * @param claim - The ownership recorded when this step was asked for
    */
-  playStep(into: boolean, at: StepPlace | null, stood: Stood, ticket?: MotionTicket): void {
+  playStep(into: boolean, at: StepPlace | null, stood: Stood, claim: StepClaim): void {
+    if (this._owed !== claim) return;
+    this._owed = null;
+    const { ticket, revision } = claim;
+    const now = this.motionOwner.revision;
+    const draw = this._draw;
+    if (revision !== now && !(revision === draw?.before && now === draw.through)) return;
     this.bodyArrival = undefined;
     if (this._host.isBeingEdited()) return;
     if (ticket?.step === 'motion' || (ticket && this._gap.goOn(ticket))) return;
-    if (ticket && this.motionOwner.current && this.motionOwner.current !== ticket) return;
+    this._playStep(into, at, stood);
+  }
+
+  private _playStep(into: boolean, at: StepPlace | null, stood: Stood): void {
     const begun = this._begin(
       stood,
       false,
@@ -918,7 +965,7 @@ export class SwipeController {
         const within = at && this._body !== stood.body ? this._placeIn(whole, at) : at;
         return step(part, into, part === whole ? within : pointIn(part, whole, within));
       },
-      () => this.playStep(into, at, stood),
+      () => this._playStep(into, at, stood),
     );
     this._step = begun?.motion ?? null;
     if (!begun) return;

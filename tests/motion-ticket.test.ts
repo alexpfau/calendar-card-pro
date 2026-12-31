@@ -149,12 +149,23 @@ describe('one motion owner', () => {
       const transfer = vi.fn();
       const resources = { complete, transfer };
       const moving = effect();
+      const reversed = effect();
+      let finished = moving.animation.finished;
+      const animation = {
+        ...moving.animation,
+        get finished() {
+          return finished;
+        },
+        reverse: vi.fn(() => {
+          finished = reversed.animation.finished;
+        }),
+      };
       const old = owner.admit('year-month', 1, year, month, fresh, resources).ticket;
-      owner.play(old, [moving]);
+      owner.play(old, [{ animation }]);
       await vi.advanceTimersByTimeAsync(80);
       const next = owner.admit('year-month', 1, month, year, reverse, resources).ticket;
       expect(old.state).toBe('done');
-      expect(moving.animation.reverse).toHaveBeenCalledOnce();
+      expect(animation.reverse).toHaveBeenCalledOnce();
       expect(transfer).toHaveBeenCalledExactlyOnceWith(old, next, 'keep');
       expect(moving.animation.cancel).not.toHaveBeenCalled();
       if (first === 'neither') {
@@ -165,15 +176,16 @@ describe('one motion owner', () => {
         return;
       }
       if (first === 'effects') {
-        await moving.finish();
+        await reversed.finish();
         expect(complete).not.toHaveBeenCalled();
         owner.ready(next);
       } else {
         owner.ready(next);
+        await moving.finish();
         await vi.advanceTimersByTimeAsync(121);
         expect(next.state).toBe('playing');
         expect(complete).not.toHaveBeenCalled();
-        await moving.finish();
+        await reversed.finish();
       }
       expect(complete).toHaveBeenCalledExactlyOnceWith(next);
       expect(owner.current).toBeNull();
@@ -207,6 +219,7 @@ describe('one motion owner', () => {
     node.style.transform = 'translateY(5px)';
     const next = owner.admit('month-day', 1, day, month, reverse, { complete }).ticket;
     expect(transfer).toHaveBeenCalledExactlyOnceWith(old, next, 'freeze');
+    owner.play(next, [newEffect]);
     expect(next.state).toBe('frozen');
     await Promise.resolve();
     owner.ready(next);

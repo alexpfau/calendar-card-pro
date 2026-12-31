@@ -7,13 +7,17 @@ import type { GapAt } from './gap-motion';
 import type { MotionTicket } from './motion-ticket';
 import type { StepPlace, Stood } from './swipe-controller';
 
+/** The motion revision at the request, and the gap ticket when the request opened one. */
+export interface StepClaim {
+  readonly revision: number;
+  readonly ticket: MotionTicket | null;
+}
+
 /** What a step owed asks of the card. */
 export interface OwedStepHost {
-  playStep(into: boolean, at: StepPlace | null, stood: Stood, ticket?: MotionTicket): void;
-  /** Has the view open around something, or close, before the card draws that (`GapMotion`). */
-  startGap(into: boolean, at: GapAt): boolean;
-  currentMotion(): MotionTicket | null;
-  endGap(ticket: MotionTicket): void;
+  playStep(into: boolean, at: StepPlace | null, stood: Stood, claim: StepClaim): void;
+  claimStep(into: boolean, gap?: GapAt): StepClaim;
+  dropStep(claim: StepClaim): void;
   /** What the step may leave standing, as it stands now (`SwipeController.standsNow`). */
   standsNow(): Stood;
   /** Where something in the events area is, for a step out of it or around it. */
@@ -28,8 +32,7 @@ export class OwedStep {
     readonly into: boolean;
     at: StepPlace | null;
     readonly stood: Stood;
-    /** Whether it opens or closes a gap in a month (`GapMotion`). */
-    readonly ticket?: MotionTicket;
+    readonly claim: StepClaim;
   } | null = null;
 
   /** Whether what it leads to is drawn and in its place. */
@@ -44,9 +47,8 @@ export class OwedStep {
    */
   askStep(into: boolean, at: StepPlace | null, gap?: GapAt): void {
     const stood = this._host.standsNow();
-    const opens = gap !== undefined && this._host.startGap(into, gap);
-    const ticket = opens ? (this._host.currentMotion() ?? undefined) : undefined;
-    this._step = { into, at, stood, ticket };
+    const claim = this._host.claimStep(into, gap);
+    this._step = { into, at, stood, claim };
     this._isDrawn = false;
   }
 
@@ -64,7 +66,7 @@ export class OwedStep {
 
   /** Takes it back. */
   dropStep(): void {
-    if (this._step?.ticket) this._host.endGap(this._step.ticket);
+    if (this._step) this._host.dropStep(this._step.claim);
     this._step = null;
   }
 
@@ -76,6 +78,6 @@ export class OwedStep {
     const step = this._step;
     if (!step || !this._isDrawn) return;
     this._step = null;
-    this._host.playStep(step.into, step.at, step.stood, step.ticket);
+    this._host.playStep(step.into, step.at, step.stood, step.claim);
   }
 }

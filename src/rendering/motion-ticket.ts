@@ -74,6 +74,11 @@ export class MotionOwner {
     return this._active?.ticket ?? null;
   }
 
+  /** The last admission, even if its motion has already ended. */
+  get revision(): number {
+    return this._nextId;
+  }
+
   /** Admits a route before tearing down the picture it may reverse. */
   admit(
     leg: Exclude<MotionLeg, 'legacy'>,
@@ -128,7 +133,10 @@ export class MotionOwner {
   /** Starts watching the required effects only after the destination has been prepared. */
   play(ticket: MotionTicket, effects: ReadonlyArray<MotionEffect>): void {
     const run = this._active;
-    if (run?.ticket !== ticket || (ticket.state !== 'preparing' && ticket.state !== 'frozen'))
+    if (
+      run?.ticket !== ticket ||
+      (ticket.state !== 'preparing' && !(ticket.state === 'frozen' && ticket.endpointReady))
+    )
       return;
     run.effects = effects;
     this._watch(run);

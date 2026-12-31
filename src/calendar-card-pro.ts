@@ -2499,10 +2499,9 @@ class CalendarCardPro extends LitElement {
       yearSize: () => this._year.yearSize,
       yearLoadsDates: () => this._year.yearLoadsDates,
       yearFromMonth: (first) => this._year.yearFromMonth(first),
-      playStep: (into, at, stood, ticket) => this._swipe.playStep(into, at, stood, ticket),
-      startGap: (into, day) => this._swipe.startGap(into, day),
-      currentMotion: () => this._swipe.motionOwner.current,
-      endGap: (ticket) => this._swipe.endGap(ticket),
+      playStep: (into, at, stood, claim) => this._swipe.playStep(into, at, stood, claim),
+      claimStep: (into, gap) => this._swipe.claimStep(into, gap),
+      dropStep: (claim) => this._swipe.dropStep(claim),
       forgetGap: () => this._swipe.forgetGap(),
       drawAhead: () => this._drawAhead(),
       pageAhead: () => this._pageAhead,
@@ -6414,11 +6413,13 @@ class CalendarCardPro extends LitElement {
    * begins it.
    */
   protected override performUpdate(): void {
-    this._swipe.atRest(() => super.performUpdate());
-    this._swipe.syncGap();
-    this._day.playStep();
-    this._visit.playStep();
-    this._swipe.syncPieces();
+    this._swipe.draw(() => {
+      this._swipe.atRest(() => super.performUpdate());
+      this._swipe.syncGap();
+      this._day.playStep();
+      this._visit.playStep();
+      this._swipe.syncPieces();
+    });
   }
 
   /**

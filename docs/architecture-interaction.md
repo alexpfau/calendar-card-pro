@@ -208,10 +208,12 @@ popover to open at.
 ### Motion Ownership
 
 `SwipeController` owns one `MotionOwner` per card. A gap, swipe, or view step takes a
-ticket before it paints. Timers, effect completions, and the step owed to a particular
-draw can end only that ticket. Legacy gaps still clean up immediately; in particular, the
-Columns close probes the running opening before taking over, so Back can consume the step
-without animating.
+ticket before it paints. Timers and effect completions act only on their own ticket.
+An owed step records ownership even without a gap: it can replace an arrival or a form
+fade started by its own draw, but cannot take over a newer request made while it waited.
+A swipe's ticket clears both its body and week offsets when another motion takes over.
+Legacy gaps still clean up immediately; the Columns close probes the running opening
+before taking over, so Back can consume the step without animating.
 
 The Year–Month and Month–Day legs can use separate gates for playback completion and a
 validated destination. A native landing stops playback but keeps the picture until the
