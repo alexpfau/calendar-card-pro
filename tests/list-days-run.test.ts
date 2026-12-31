@@ -8,8 +8,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { recordArrivals, swipeAcross } from './helpers/arrivals';
+import { watchDraws } from './helpers/draws';
 import { pickHeadingDay } from './helpers/heading-date-picker';
 import { layOut, resetSize, resized, size, topOf } from './helpers/summary-run-layout';
+import { TIMING } from '../src/config/constants';
 import * as EventUtils from '../src/utils/events';
 import '../src/calendar-card-pro';
 
@@ -1003,6 +1005,57 @@ describe('‹ and ›', () => {
     }
     expect(between(seen).filter((each) => !seen.has(each))).toEqual([]);
     expect(seen).toContain(`${empty} 1`);
+  });
+});
+
+describe('the draws it takes', () => {
+  /** With the days around those in view there already, as after a turn or two. */
+  async function open(mode: string): Promise<Card> {
+    if (mode === 'summary') Object.assign(size, { row: 0, line: 30 });
+    const card = await mount({ agenda: { mode } });
+    await come(card);
+    await turn(card, 2);
+    await turn(card, 0);
+    await settle(card, LANDED + TIMING.DATES_UNSAID);
+    return card;
+  }
+
+  it.each(['list', 'summary'])('are one for a turn and one as it lands: %s', async (mode) => {
+    const card = await open(mode);
+    const { draws, heard, mode: region } = watchDraws(card);
+    await turn(card, 2);
+    await settle(card, LANDED);
+    const landed = draws();
+    expect(landed).toBeLessThanOrEqual(2);
+    expect(card._pages.pageRequested).not.toBeNull();
+    // The dates were said as it was pressed, and those of where it landed are not.
+    expect(heard()[0]).toMatch(/: polite$/);
+    await settle(card, TIMING.DATES_UNSAID);
+    expect(region()).toBe('polite');
+    expect(draws()).toBe(landed);
+  });
+
+  it.each(['list', 'summary'])('leave a reader’s dates unsaid: %s', async (mode) => {
+    const card = await open(mode);
+    const { draws, heard, mode: region } = watchDraws(card);
+    await scroll(card, 120);
+    expect(heard().length).toBeGreaterThan(0);
+    for (const each of heard()) expect(each).toMatch(/: off$/);
+    expect(region()).toBe('off');
+    const landed = draws();
+    await settle(card, TIMING.DATES_UNSAID);
+    expect(region()).toBe('polite');
+    expect(draws()).toBe(landed);
+  });
+
+  it('are none for a month passed on the way', async () => {
+    vi.setSystemTime(new Date(2026, 5, 29, 6, 0));
+    const card = await open('list');
+    const { draws } = watchDraws(card);
+    await turn(card, 2);
+    await settle(card, LANDED);
+    expect(Object.keys(inView(card))[0] > '2026-07-01').toBe(true);
+    expect(draws()).toBeLessThanOrEqual(2);
   });
 });
 

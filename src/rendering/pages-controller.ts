@@ -65,6 +65,7 @@ export interface PagesHost {
   openPageDatePicker(button: HTMLElement, pressed: Toolbar.ButtonPress | undefined): void;
   /** Hears a press begin on the date picker's button, whose click is its own then. */
   pressPageDatePicker(): void;
+  renderRoot(): HTMLElement | DocumentFragment;
   writtenConfig(): Readonly<Record<string, unknown>>;
   requestUpdate(): void;
   /** Turns the page where List's days run in columns; false for any other view. */
@@ -1004,6 +1005,9 @@ export class PagesController {
     if (asked) {
       this.sayDates();
       this._host.requestUpdate();
+    } else if (this._asked) {
+      // Turned there just now, in no frame yet: a browser would find them off, and never say them.
+      this._host.requestUpdate();
     } else this.leaveUnsaid();
     return this.pageShown === page;
   }
@@ -1027,7 +1031,11 @@ export class PagesController {
     if (!this._host.isConnected()) return;
     this._unsaid = setTimeout(() => {
       this._unsaid = null;
-      this._host.requestUpdate();
+      // On the element itself: nothing else of the card changes with it, so nothing is drawn.
+      this._host
+        .renderRoot()
+        .querySelector('.toolbar-range-text')
+        ?.setAttribute('aria-live', 'polite');
     }, Constants.TIMING.DATES_UNSAID);
   }
 
@@ -1079,7 +1087,7 @@ export class PagesController {
   }
 
   /**
-   * Has dates that changed unsaid heard again from a draw of its own on. After every update.
+   * Has dates that changed unsaid heard again a while later. After every update.
    *
    * @param settled - Whether no other draw follows this one
    */

@@ -927,9 +927,18 @@ export class ListRun {
     // What is in view is painted before anything beside it is asked for.
     if (!this._wide || this._host.isInitialLoad()) return;
     this._ask();
+    this._follow();
+  }
+
+  /** Holds the days around those in view, and at rest makes their first the start of the card's page. */
+  private _follow(): void {
     const page = this._settles() ? Paging.pageStart(this.dayRead) : null;
     if (this._days.hold(this.dayRead, this._onward, page)) this._host.requestUpdate();
-    if (page && this._host.adoptPage(page)) this._page = this._host.pageShown();
+    if (page && this._host.adoptPage(page)) {
+      this._page = this._host.pageShown();
+      // Other days lie around that page: what is at hand of them is drawn with it, not after it.
+      this._days.hold(this.dayRead, this._onward, null);
+    }
   }
 
   /** Whether the columns rest on another day than the card's page starts with. */
@@ -1061,6 +1070,8 @@ export class ListRun {
     this._owes = null;
     if (rests) this._host.leaveDatesUnsaid();
     this._scrolled(rests);
+    // Before the draw asked for here, which then draws the page with it.
+    if (rests && this._wide && !this._host.isInitialLoad()) this._follow();
     if (rests || this._differs) this._host.requestUpdate();
   }
 
