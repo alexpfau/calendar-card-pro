@@ -734,6 +734,31 @@ describe('a tile a gap gave up on', () => {
     expect(changes).toEqual([]);
   });
 
+  it('goes with the card drawn another size, and not with one the same size', async () => {
+    const { card, shrink } = await givenUp();
+    card.element.requestUpdate();
+    await card.settle();
+    const haCard = card.root.querySelector<HTMLElement>('ha-card')!;
+    const was = haCard.getBoundingClientRect();
+    let wider = 0;
+    vi.spyOn(haCard, 'getBoundingClientRect').mockImplementation(
+      () =>
+        ({
+          left: was.left,
+          top: was.top,
+          bottom: was.bottom,
+          right: was.right + wider,
+        }) as DOMRect,
+    );
+    // The control: a resize heard with the card as it was.
+    card.element._swipe.checkGap();
+    expect(state(card)).toEqual(HOLDS);
+    wider = 40;
+    card.element._swipe.checkGap();
+    expect(state(card)).toEqual(GONE);
+    expect(shrink.motion.playState).toBe('idle');
+  });
+
   it('goes with a draw that selects another day, and not with one that keeps its own', async () => {
     const { card, gap, shrink } = await givenUp();
     card.element.requestUpdate();

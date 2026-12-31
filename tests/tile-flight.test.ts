@@ -181,15 +181,22 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-/** A tile drawn where the flight goes: its day's, 20 px square, its middle at (x, y) on the card. */
-function destination(card: HTMLElement, x: number, y: number) {
+/**
+ * A tile drawn where the flight goes: its day's, 20 px square, its middle at (x, y) on the card, in a
+ * week day drawn selected unless it is not.
+ */
+function destination(card: HTMLElement, x: number, y: number, selected = true) {
   const to = document.createElement('div');
+  const day = document.createElement('div');
+  day.className = 'week-day';
+  day.setAttribute('aria-pressed', String(selected));
   const there = document.createElement('span');
   there.className = 'day-tile';
   there.dataset.day = '2026-03-17';
   Object.defineProperty(there, 'offsetWidth', { value: 20 });
   Object.defineProperty(there, 'offsetHeight', { value: 20 });
-  to.append(there);
+  day.append(there);
+  to.append(day);
   card.append(to);
   boxes.set(there, box(10 + x - 10, 20 + y - 10, 20, 20));
   return to;
@@ -198,10 +205,21 @@ function destination(card: HTMLElement, x: number, y: number) {
 const frameIn = (root: ParentNode) => root.querySelector<HTMLElement>('.tile-flight')!;
 
 describe('a flight', () => {
+  it('clips to one box around all it is given, as the week over a day stands above the content', () => {
+    const { card, area, root, tile } = scene(40);
+    // The week over the day, 40 px to 80 px down the card, above the content, which starts at 100.
+    const row = document.createElement('div');
+    card.prepend(row);
+    row.append(tile);
+    boxes.set(row, box(10, 20 + 40, 400, 40));
+    expect(new TileFlight(host).fly(1, '2026-03-17', row, card, [row, area], root)).toBe(true);
+    expect(frameIn(root).style.clipPath).toBe('inset(40px 0px 100px 0px)');
+  });
+
   it('sets out from the live tile, holds the day and freezes the clip on a frame that stays still', () => {
     const { card, area, root } = scene();
     const flight = new TileFlight(host);
-    expect(flight.fly(1, '2026-03-17', area, card, area, root)).toBe(true);
+    expect(flight.fly(1, '2026-03-17', area, card, [area], root)).toBe(true);
     expect(host.holdTile).toHaveBeenCalledWith('2026-03-17');
     const frame = frameIn(root);
     // The card's content, 100 px down to 500, on a frame of the card's size.
@@ -215,7 +233,7 @@ describe('a flight', () => {
 
   it('does not set out where the day has no tile drawn', () => {
     const { card, area, root } = scene();
-    expect(new TileFlight(host).fly(1, '2026-03-18', area, card, area, root)).toBe(false);
+    expect(new TileFlight(host).fly(1, '2026-03-18', area, card, [area], root)).toBe(false);
     expect(host.holdTile).not.toHaveBeenCalled();
     expect(root.childElementCount).toBe(0);
   });
@@ -223,7 +241,7 @@ describe('a flight', () => {
   it('lands on the tile drawn where it goes, then hands over to it in the task that ends the gap', async () => {
     const { card, area, root } = scene(200);
     const flight = new TileFlight(host);
-    flight.fly(1, '2026-03-17', area, card, area, root);
+    flight.fly(1, '2026-03-17', area, card, [area], root);
     flight.land(1, destination(card, 300, 150), 160, 'ease');
     const frame = frameIn(root);
     last(animations)!.progress = 1;
@@ -244,7 +262,7 @@ describe('a flight', () => {
     async (scale) => {
       const { card, area, root } = scene(200, scale);
       const flight = new TileFlight(host);
-      flight.fly(1, '2026-03-17', area, card, area, root);
+      flight.fly(1, '2026-03-17', area, card, [area], root);
       const frame = frameIn(root);
       const face = faceIn(frame);
       const grow = last(animations)!;
@@ -280,10 +298,35 @@ describe('a flight', () => {
     },
   );
 
+  it('shrinks as it lands where the day is not drawn selected, and hands over at a dot', () => {
+    const { card, area, root } = scene(200);
+    const flight = new TileFlight(host);
+    flight.fly(1, '2026-03-17', area, card, [area], root);
+    const frame = frameIn(root);
+    const face = faceIn(frame);
+    flight.land(1, destination(card, 300, 150, false), 160, 'ease');
+    const [move, shrink] = animations.slice(-2);
+    // The box flies all the way; the face shrinks in the landing's last 65 ms, from the scale it had.
+    expect(move.on).toBe(frame.firstElementChild);
+    expect(shrink.on).toBe(face);
+    expect(shrink.options).toMatchObject({
+      duration: TILE_SHRINK.duration,
+      easing: TILE_SHRINK.easing,
+      delay: 160 - TILE_SHRINK.duration,
+      fill: 'both',
+    });
+    expect(painted(frame).sx).toBe(1);
+    move.progress = shrink.progress = 1;
+    expect(painted(frame)).toMatchObject({ x: 300, y: 150, sx: 0, sy: 0 });
+    flight.complete(1);
+    expect(root.querySelector('.tile-flight')).toBeNull();
+    expect(host.releaseTile).toHaveBeenCalledExactlyOnceWith('2026-03-17');
+  });
+
   it('shrinks where it is where nothing is drawn to land on, and the gap waits for it', async () => {
     const { card, area, root } = scene(200);
     const flight = new TileFlight(host);
-    flight.fly(1, '2026-03-17', area, card, area, root);
+    flight.fly(1, '2026-03-17', area, card, [area], root);
     flight.land(1, null, 160, 'ease');
     const shrink = last(animations)!;
     expect(shrink.options).toMatchObject({
@@ -316,7 +359,7 @@ describe('a flight', () => {
     const { card, area, root } = scene(200, 0);
     const flight = new TileFlight(host);
     const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
-    flight.fly(1, '2026-03-17', area, card, area, root);
+    flight.fly(1, '2026-03-17', area, card, [area], root);
     last(animations)!.progress = 0.5;
     flight.shift(40, { duration: 100 });
     last(animations)!.progress = 0.5;
@@ -324,14 +367,14 @@ describe('a flight', () => {
     flight.drop();
     expect(root.querySelector('.tile-flight')).toBeNull();
     now.mockReturnValue(1030);
-    flight.fly(2, '2026-03-17', area, card, area, root);
+    flight.fly(2, '2026-03-17', area, card, [area], root);
     // Where it was, at the scale it had, growing on from there.
     expect(painted(frameIn(root))).toMatchObject({ x: 65, y: 220, sx: 0.5 });
     expect(last(animations)!.keyframes[0].transform).toBe('scale(0.5, 0.5)');
     flight.capture();
     flight.drop();
     now.mockReturnValue(1200);
-    flight.fly(3, '2026-03-17', area, card, area, root);
+    flight.fly(3, '2026-03-17', area, card, [area], root);
     expect(painted(frameIn(root))).toMatchObject({ x: 65, y: 200, sx: 0 });
   });
 });
@@ -349,7 +392,7 @@ describe('a flight given up on', () => {
       // Its middle 95 px down: the content's top edge, at 100, cuts across it all the way down.
       const { card, area, root } = scene(95, scale);
       const flight = new TileFlight(host);
-      flight.fly(1, '2026-03-17', area, card, area, root);
+      flight.fly(1, '2026-03-17', area, card, [area], root);
       const growth = scale < 1 ? last(animations)! : null;
       if (growth) growth.progress = (grown - scale) / (1 - scale);
       const clip = frameIn(root).style.clipPath;
@@ -407,7 +450,7 @@ describe('a flight given up on', () => {
     const { card, area, root } = scene(95);
     const idle = vi.fn();
     const flight = new TileFlight({ ...host, idle });
-    flight.fly(1, '2026-03-17', area, card, area, root);
+    flight.fly(1, '2026-03-17', area, card, [area], root);
     flight.abort(card);
     const shrink = last(animations)!;
     flight.dropDetached();
@@ -416,7 +459,7 @@ describe('a flight given up on', () => {
     expect(host.releaseTile).toHaveBeenCalledOnce();
     expect(idle).toHaveBeenCalledOnce();
     // A newer holder for the same day is not the old one's to end.
-    flight.fly(2, '2026-03-17', area, card, area, root);
+    flight.fly(2, '2026-03-17', area, card, [area], root);
     flight.abort(card);
     await shrink.finish();
     expect(card.querySelector('.tile-holder')).not.toBeNull();

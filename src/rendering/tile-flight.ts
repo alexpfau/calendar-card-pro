@@ -17,7 +17,7 @@
  * ends that holder at once.
  */
 
-import { TILE_GROW, TILE_SHRINK } from './day-tile';
+import { SELECTED_TILE, TILE_GROW, TILE_SHRINK } from './day-tile';
 
 /** What the flight asks of the card. */
 export interface TileFlightHost {
@@ -239,7 +239,8 @@ export class TileFlight {
    * @param key - The day's key
    * @param from - Where its tiles are drawn now
    * @param card - The card, whose inner corner places it
-   * @param area - What clips it: the card's content
+   * @param clipTo - What clips it, as one box around all of them: the card's content, and the week over
+   *   a day where it sets out from that, which is drawn above the content
    * @param holder - Where it is put: the gap's root
    * @returns Whether it set out, which it does only where the day's tile is drawn, or was flying
    */
@@ -248,7 +249,7 @@ export class TileFlight {
     key: string,
     from: ParentNode,
     card: HTMLElement,
-    area: HTMLElement,
+    clipTo: ReadonlyArray<HTMLElement>,
     holder: ParentNode,
   ): boolean {
     this.drop();
@@ -270,12 +271,12 @@ export class TileFlight {
     );
     const corner = style.getPropertyValue('corner-shape');
     if (corner) paint.set('corner-shape', corner);
-    const { left, top, right, bottom } = area.getBoundingClientRect();
+    const boxes = clipTo.map((each) => each.getBoundingClientRect());
     this._clip = {
-      left: left - origin.left,
-      top: top - origin.top,
-      right: right - origin.left,
-      bottom: bottom - origin.top,
+      left: Math.min(...boxes.map(({ left }) => left)) - origin.left,
+      top: Math.min(...boxes.map(({ top }) => top)) - origin.top,
+      right: Math.max(...boxes.map(({ right }) => right)) - origin.left,
+      bottom: Math.max(...boxes.map(({ bottom }) => bottom)) - origin.top,
     };
     this._size = { width: card.clientWidth, height: card.clientHeight };
     this._source = { numeral: live.dataset.n ?? live.textContent ?? '', paint };
@@ -312,8 +313,9 @@ export class TileFlight {
 
   /**
    * Lands on the day's tile where the card has drawn it, read with the gap's own reads: its box goes
-   * there from where it is painted, and its face goes on with the scale it has. Where that is not to be
-   * seen, it shrinks where it is instead and lets go of the day once it is gone.
+   * there from where it is painted, and its face goes on with the scale it has, or shrinks as it
+   * arrives where the day is not drawn selected, as Full Month draws none. Where that is not to be seen,
+   * it shrinks where it is instead and lets go of the day once it is gone.
    *
    * @param run - The run it is for
    * @param to - Where the card has drawn what comes
@@ -342,6 +344,16 @@ export class TileFlight {
       [{ transform: transformTo(from, now) }, { transform: transformTo(from, pose) }],
       { duration, easing, fill: 'forwards' },
     );
+    if (target && !target.matches(SELECTED_TILE)) {
+      // The tile there is drawn at a dot, so the face is at one when the flight hands over to it.
+      this._grow?.cancel();
+      this._grow = built.face.animate([{ transform: faceAt(now) }, { transform: 'scale(0, 0)' }], {
+        ...TILE_SHRINK,
+        delay: Math.max(0, duration - TILE_SHRINK.duration),
+        fill: 'both',
+      });
+      return;
+    }
     // A face not grown, and no longer growing, grows on the way, as the tile there is grown.
     if (!this._grow && (now.sx < GROWN || now.sy < GROWN)) this._growFrom(now);
   }

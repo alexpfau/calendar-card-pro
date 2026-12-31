@@ -481,6 +481,15 @@ export class GapMotion {
 
   /** The dates that copies go to, and where on the card each stood as they set out for it. */
   private _landing: ReadonlyArray<{ readonly on: HTMLElement; readonly at: Stand }> = [];
+  /**
+   * The card a holder was put on, and its size then: a holder stands where the tile was painted, which
+   * another size of card moves, so a resize ends it. Kept apart from the gap's own, which it outlives.
+   */
+  private _heldOn: {
+    readonly card: HTMLElement;
+    readonly width: number;
+    readonly height: number;
+  } | null = null;
 
   /** Where the filters stood in the toolbar, where they may have another place now. */
   private _chips: Box | null = null;
@@ -564,7 +573,7 @@ export class GapMotion {
       this._makeLayer();
       // Read before anything is copied, so the copies are made with the day's tiles held.
       if (into && at.kind === 'week') {
-        this._flight.fly(this._run, pageKey(at.date), area, card, area, this._root!);
+        this._flight.fly(this._run, pageKey(at.date), area, card, [area], this._root!);
       }
       if (blocks) this._part(card, area, blocks);
       else if (heads) this._leaveColumns(card, area, heads);
@@ -765,7 +774,9 @@ export class GapMotion {
   check(): void {
     // A holder shrinks the day that was selected; a draw that selects another ends it.
     const held = this._flight.heldDay;
-    if (held !== null && selectedElsewhere(this._host.renderRoot(), held)) this.end();
+    if (held !== null && (selectedElsewhere(this._host.renderRoot(), held) || this._heldMoved())) {
+      this.end();
+    }
     const landing = this._gridLanding;
     const card = (this._landing.length > 0 || landing) && this._find('ha-card');
     if (!card) return;
@@ -829,7 +840,10 @@ export class GapMotion {
    */
   private _abortLost(): void {
     const card = this._find('ha-card');
-    if (card) this._flight.abort(card);
+    if (card && this._flight.abort(card)) {
+      const { left, top, right, bottom } = boxOf(card);
+      this._heldOn = { card, width: right - left, height: bottom - top };
+    }
     this._retire();
     if (this._flight.holds) this._watch();
   }
@@ -841,7 +855,21 @@ export class GapMotion {
    */
   end(): void {
     this._flight.dropDetached();
+    this._heldOn = null;
     this._retire();
+  }
+
+  /** Whether the card a holder stands on is another size now, or another card. */
+  private _heldMoved(): boolean {
+    const on = this._heldOn;
+    const card = this._find('ha-card');
+    if (!on || !card) return true;
+    const { left, top, right, bottom } = boxOf(card);
+    return (
+      card !== on.card ||
+      Math.abs(right - left - on.width) > 1 ||
+      Math.abs(bottom - top - on.height) > 1
+    );
   }
 
   /** Takes the gap away, wherever it is; a holder on the card stays. */
@@ -1083,7 +1111,8 @@ export class GapMotion {
   private _fadeDay(card: HTMLElement, area: HTMLElement): void {
     const row = this._find('.week-row');
     if (row && this._at?.kind === 'week') {
-      this._flight.fly(this._run, pageKey(this._at.date), row, card, area, this._root!);
+      // The week is drawn above the content, so the one box that clips the flight holds both.
+      this._flight.fly(this._run, pageKey(this._at.date), row, card, [row, area], this._root!);
     }
     const body: HTMLElement[] = [];
     const blockCopy = this._copy(card, [area], undefined, body);
