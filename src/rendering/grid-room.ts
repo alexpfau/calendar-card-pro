@@ -172,7 +172,8 @@ export class GridRoom {
     /** The day it was when they came there, since which it holds where the whole day scrolls. */
     readonly today: string;
     minute: number | null;
-    following?: ReadingPosition;
+    /** A followed reading place, for the day it was taken on alone. */
+    following?: ReadingPosition & { readonly day: string };
     readonly from?: number;
   } | null = null;
 
@@ -402,7 +403,9 @@ export class GridRoom {
     clearTimeout(anchor.timer);
     if (keep && anchor.position && this._place?.key === anchor.day) {
       this._place.minute = anchor.position.minute;
-      this._place.following = anchor.position.since ? anchor.position : undefined;
+      this._place.following = anchor.position.since
+        ? { ...anchor.position, day: anchor.day }
+        : undefined;
     }
   }
 
@@ -792,6 +795,8 @@ export class GridRoom {
     };
     const place = this._place!;
     const anchor = this._anchor;
+    // Where the whole day keeps its place across days, a followed one is still that day's alone.
+    if (place.following && place.following.day !== key) place.following = undefined;
     let position = anchor?.position ?? place.following;
     if (position?.since && !Zone.sameDay(position.since, now)) {
       this._retireReading();
@@ -819,7 +824,7 @@ export class GridRoom {
       if (Number.isFinite(read)) {
         position = { minute: read, since: canFollow && place.from === undefined ? now : undefined };
         if (anchor && this._anchor === anchor) anchor.position = position;
-        else place.following = position;
+        else place.following = { ...position, day: key };
       }
     }
     const top = Math.max(0, Math.min(most, wanted));
