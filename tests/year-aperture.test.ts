@@ -830,21 +830,65 @@ describe('Year aperture preparation', () => {
   });
 
   describe('a Planner', () => {
+    /** How wide a day is drawn where a Planner's days scroll sideways. */
+    const DAY = 40;
+    // Read before any test spies on it, so a test drawing two Planners does not wrap its own spy.
+    const clone = Node.prototype.cloneNode;
+
+    interface PlannerOptions {
+      /** How far the days are scrolled from their start, in pixels. */
+      readonly offset?: number;
+      readonly rtl?: boolean;
+      /** Points April's head at May's row. */
+      readonly wrongMonth?: boolean;
+      /** Leaves the tap to the test, so it can set the clock up first. */
+      readonly noOpen?: boolean;
+    }
+
     /**
      * Draws Year Planner's months from March to July, a row each 60 tall from the dates ruler's
-     * bottom at 80, every row holding `cells` elements. Where the days scroll sideways, each name
-     * stands in a head of its own beside its row, which takes the days through `aria-owns`.
+     * bottom at 80, every row holding `cells` days. Where the days scroll sideways, each name
+     * stands in a head of its own beside its row, which takes the days through `aria-owns`; the
+     * days are DAY wide, scrolled `offset` along a scroller 820 wide, and the ruler's strip holds a
+     * date over each, scrolled with them.
      */
-    async function planner(sideways: boolean, cells = 3) {
-      const { aperture, open, month: drawMonth } = await setup();
+    async function planner(sideways: boolean, cells = 3, options: PlannerOptions = {}) {
+      const { offset = 0, rtl = false, wrongMonth = false, noOpen = false } = options;
+      const { aperture, open, month: drawMonth, visit } = await setup();
       const rects = new Map<Element, DOMRect>();
       area.innerHTML = '';
       const plan = document.createElement('div');
       plan.className = sideways ? 'year-planner sideways' : 'year-planner';
+      if (rtl) plan.style.direction = 'rtl';
+      // The scroller's left and right, and where the n-th day is drawn along it.
+      const lo = rtl ? 0 : 80;
+      const hi = lo + 820;
+      const dayAt = (n: number) => (rtl ? hi - (n + 1) * DAY + offset : lo + n * DAY - offset);
+      const startAt = rtl ? hi - cells * DAY + offset : lo - offset;
       const dates = document.createElement('div');
       dates.className = 'year-dates';
-      dates.textContent = '1 2 3';
       rects.set(dates, new DOMRect(0, 50, 900, 30));
+      const strip = document.createElement('div');
+      if (sideways) {
+        const corner = document.createElement('span');
+        corner.setAttribute('role', 'columnheader');
+        rects.set(corner, new DOMRect(rtl ? 820 : 0, 50, 80, 30));
+        strip.className = 'year-strip';
+        rects.set(strip, new DOMRect(lo, 50, 820, 30));
+        const days = document.createElement('div');
+        days.className = 'year-strip-days';
+        rects.set(days, new DOMRect(startAt, 50, cells * DAY, 30));
+        for (let cell = 0; cell < cells; cell += 1) {
+          const date = document.createElement('span');
+          date.className = 'year-date';
+          date.dataset.date = String(cell);
+          date.innerHTML = `<b>${cell + 1}</b>`;
+          rects.set(date, new DOMRect(dayAt(cell), 50, DAY, 30));
+          days.append(date);
+        }
+        strip.append(days);
+        dates.append(corner, strip);
+      } else dates.textContent = '1 2 3';
       plan.append(dates);
       const heads = document.createElement('div');
       heads.className = 'year-heads';
@@ -858,6 +902,10 @@ describe('Year aperture preparation', () => {
         for (let cell = 0; cell < cells; cell += 1) {
           const day = document.createElement('div');
           day.className = 'year-day';
+          day.dataset.day = `${at}-${cell}`;
+          (day as HTMLElement & { calendarCardMonthCell?: number }).calendarCardMonthCell =
+            new Date(2026, 2 + at, 1 + cell).getTime();
+          if (sideways) rects.set(day, new DOMRect(dayAt(cell), top, DAY, 60));
           row.append(day);
         }
         const nameOf = document.createElement('div');
@@ -868,17 +916,18 @@ describe('Year aperture preparation', () => {
           name = button;
           name.calendarCardYearMonth = first.getTime();
         }
-        rects.set(button, new DOMRect(0, top, 80, 22));
         if (sideways) {
           row.id = `year-days-${at}`;
           const head = document.createElement('div');
           head.className = 'year-head';
-          head.setAttribute('aria-owns', row.id);
+          head.setAttribute('aria-owns', wrongMonth && label === 'April' ? 'year-days-2' : row.id);
           head.append(nameOf);
           heads.append(head);
-          rects.set(head, new DOMRect(0, top, 80, 60));
-          rects.set(row, new DOMRect(80, top, 820, 60));
+          rects.set(button, new DOMRect(rtl ? 820 : 0, top, 80, 22));
+          rects.set(head, new DOMRect(rtl ? 820 : 0, top, 80, 60));
+          rects.set(row, new DOMRect(startAt, top, cells * DAY, 60));
         } else {
+          rects.set(button, new DOMRect(0, top, 80, 22));
           row.prepend(nameOf);
           rects.set(row, new DOMRect(0, top, 900, 60));
         }
@@ -889,7 +938,9 @@ describe('Year aperture preparation', () => {
         beside.className = 'year-beside';
         beside.append(heads, across);
         plan.append(beside);
-        rects.set(across, new DOMRect(80, 80, 820, 570));
+        rects.set(across, new DOMRect(lo, 80, 820, 570));
+        across.scrollLeft = rtl ? -offset : offset;
+        strip.scrollLeft = rtl ? -offset : offset;
       } else {
         plan.append(...across.children);
         rects.set(plan, new DOMRect(0, 50, 900, 600));
@@ -902,23 +953,58 @@ describe('Year aperture preparation', () => {
         return rects.get(this) ?? new DOMRect(0, 50, 900, 600);
       });
       const copied = new Set<string>();
-      const clone = Node.prototype.cloneNode;
+      const copiedDays = new Set<string>();
+      const copiedDates = new Set<number>();
+      const clock = { step: 0, clones: 0 };
       vi.spyOn(Node.prototype, 'cloneNode').mockImplementation(function (this: Node, deep) {
+        clock.clones += 1;
+        now += clock.step;
+        if (this instanceof HTMLElement && this.matches('.year-day'))
+          copiedDays.add(this.dataset.day!);
+        if (this instanceof HTMLElement && this.matches('.year-date'))
+          copiedDates.add(Number(this.dataset.date));
         if (this instanceof Element && this.matches('.year-head, .year-month, .year-dates'))
           copied.add(
-            this.className + (this.textContent?.trim() ? ` ${this.textContent.trim()}` : ''),
+            this.className +
+              (this.textContent?.trim() && !this.matches('.year-month, .year-dates')
+                ? ` ${this.textContent.trim()}`
+                : ''),
           );
         return clone.call(this, deep);
       });
-      open();
-      return { aperture, copied, drawMonth };
+      if (!noOpen) open();
+      return {
+        aperture,
+        open,
+        copied,
+        copiedDays,
+        copiedDates,
+        clock,
+        drawMonth,
+        visit,
+        plan,
+        rects,
+        strip,
+        dayAt,
+      };
+    }
+
+    /** Where a copy in the layer is drawn across the card: its left and its shells' added up. */
+    function copiedLeft(selector: string): number | undefined {
+      const layer = card.querySelector<HTMLElement>('.gap-copies')!.shadowRoot!;
+      const found = layer.querySelector<HTMLElement>(selector);
+      if (!found) return undefined;
+      let left = 0;
+      for (let at: HTMLElement | null = found; at; at = at.parentElement)
+        left += parseFloat(at.style.left) || 0;
+      return left;
     }
 
     it('opens a month from its name in a head beside its sideways days, and copies both', async () => {
       const { aperture, copied, drawMonth } = await planner(true);
       expect(aperture.runs).toBe(true);
       expect([...copied].sort()).toEqual([
-        'year-dates 1 2 3',
+        'year-dates',
         'year-head April',
         'year-head July',
         'year-head June',
@@ -929,6 +1015,83 @@ describe('Year aperture preparation', () => {
       drawMonth();
       play();
       expect(animate).toHaveBeenCalled();
+    });
+
+    it.each([false, true])(
+      'copies the dates where the strip scrolled them, over the days they head (rtl: %s)',
+      async (rtl) => {
+        const { aperture, dayAt } = await planner(true, 31, { offset: 120, rtl });
+        expect(aperture.runs).toBe(true);
+        for (const at of [3, 10, 23]) {
+          expect(copiedLeft(`.year-date[data-date="${at}"]`)).toBe(dayAt(at));
+          // April's days, under the same dates.
+          expect(copiedLeft(`.year-day[data-day="1-${at}"]`)).toBe(dayAt(at));
+        }
+      },
+    );
+
+    it('copies only the days and dates the scroller shows', async () => {
+      const { aperture, copiedDays, copiedDates } = await planner(true, 31, { offset: 120 });
+      expect(aperture.runs).toBe(true);
+      // Days 3 to 23 stand inside 80 to 900; 0 to 2 are scrolled out at the start, 24 on past the end.
+      const shown = Array.from({ length: 21 }, (_, index) => index + 3);
+      expect([...copiedDates].sort((a, b) => a - b)).toEqual(shown);
+      for (const at of [0, 1, 2, 3, 4]) {
+        const days = [...copiedDays]
+          .filter((day) => day.startsWith(`${at}-`))
+          .map((day) => Number(day.split('-')[1]))
+          .sort((a, b) => a - b);
+        expect(days).toEqual(shown);
+      }
+    });
+
+    it.each(['unchanged', 'dates moved', 'strip scrolled'])(
+      'hands a reversed shot back to a Planner only where its ruler is as it was (%s)',
+      async (change) => {
+        const { aperture, drawMonth, visit, plan, rects, strip } = await planner(true, 31, {
+          offset: 120,
+        });
+        drawMonth();
+        play();
+        now = 50;
+        aperture.request({ into: false, date: first, visit, deadline: 170 }, true);
+        area.replaceChildren(plan);
+        if (change === 'dates moved')
+          for (const date of strip.querySelectorAll('.year-date')) {
+            const box = rects.get(date)!;
+            rects.set(date, new DOMRect(box.x - DAY, box.y, box.width, box.height));
+          }
+        if (change === 'strip scrolled') strip.scrollLeft = 120 + DAY;
+        aperture.drawn({ into: false, date: first, visit, ready: true });
+        expect(aperture.runs).toBe(change === 'unchanged');
+      },
+    );
+
+    it('gives a copy that takes longer than its budget up, and lets the tap through', async () => {
+      const control = await planner(true, 31, { offset: 120, noOpen: true });
+      control.open();
+      expect(control.aperture.runs).toBe(true);
+      expect(area.style.opacity).toBe('0');
+      const clones = control.clock.clones;
+      // Each element copied takes enough that the copy runs past 24 ms and stays short of 120.
+      control.aperture.end();
+      const slow = await planner(true, 31, { offset: 120, noOpen: true });
+      slow.clock.step = 60 / clones;
+      slow.open();
+      expect(slow.aperture.runs).toBe(false);
+      expect(area.style.opacity).toBe('');
+      expect(card.querySelector('.gap-copies')).toBeNull();
+      expect(owner.current).toBeNull();
+    });
+
+    it('takes no shot where the row a head takes holds another month', async () => {
+      const control = await planner(true);
+      expect(control.aperture.runs).toBe(true);
+      control.aperture.end();
+      const { aperture } = await planner(true, 3, { wrongMonth: true });
+      expect(aperture.runs).toBe(false);
+      expect(area.style.opacity).toBe('');
+      expect(card.querySelector('.gap-copies')).toBeNull();
     });
 
     it('copies a wide Planner of ten rows of about 150 elements each', async () => {

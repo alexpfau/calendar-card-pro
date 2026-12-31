@@ -20,6 +20,11 @@ const EASE = 'cubic-bezier(.40, 0, .18, 1)';
 const MONTHS = '.year-month, .columns-month, .year-dates-month';
 /** The Day List's fold of earlier months, drawn in the track above its months. */
 const FOLD = '.year-earlier';
+/**
+ * How long a copy may take on the tap's own path, in milliseconds. One that takes longer is given up
+ * at once, so the tap goes on to the view it opens as though there were none.
+ */
+const CAPTURE_BUDGET = 24;
 
 export interface YearRoute {
   readonly into: boolean;
@@ -185,6 +190,12 @@ function monthKey(element: Element): number | string | undefined {
   return (element as Element & { calendarCardYearMonth?: number | string }).calendarCardYearMonth;
 }
 
+/** The midnight a Planner row's first day stands for. */
+function cellOf(row: Element): number | undefined {
+  const day = row.querySelector(':scope > .year-day');
+  return (day as (Element & { calendarCardMonthCell?: number }) | null)?.calendarCardMonthCell;
+}
+
 /** Checks the activation mark, not the Year focus helper's nearest-month fallback. */
 export function isExactYearMonth(month: Element, name: Element, date: Date): boolean {
   const year = Zone.year(date);
@@ -235,6 +246,48 @@ function piece(element: HTMLElement, port: PaintBox): MonthPaintPiece[] {
 }
 
 /**
+ * What of a row whose days scroll sideways its scroller shows: the days and what is laid on them,
+ * each where it is drawn, so the copy keeps the row's scroll offset and copies nothing the scroller
+ * clips. The row's line comes with the shell it is copied in, cut where the scroller cuts it, and the
+ * layer over the days draws nothing of its own.
+ */
+function* sideways(
+  row: HTMLElement,
+  scroller: HTMLElement,
+  port: PaintBox,
+): Iterable<MonthPaintPiece> {
+  const clip = intersectPaint(port, scroller.getBoundingClientRect());
+  if (!clip) return;
+  for (const child of row.children) {
+    if (!(child instanceof HTMLElement)) continue;
+    if (!child.matches('.year-items')) {
+      yield* piece(child, clip);
+      continue;
+    }
+    for (const item of child.children) if (item instanceof HTMLElement) yield* piece(item, clip);
+  }
+}
+
+/**
+ * What of a sideways Planner's dates the port shows: the corner, and each date the strip shows,
+ * where it is drawn. A copy of the strip whole would stand at its start, whatever the rows were
+ * scrolled to.
+ */
+function rulerInk(ruler: HTMLElement, port: PaintBox): MonthPaintPiece[] | undefined {
+  const strip = ruler.querySelector<HTMLElement>(':scope > .year-strip');
+  if (!strip) return undefined;
+  const found: MonthPaintPiece[] = [];
+  for (const child of ruler.children)
+    if (child instanceof HTMLElement && child !== strip) found.push(...piece(child, port));
+  const clip = intersectPaint(port, strip.getBoundingClientRect());
+  const days = strip.querySelector(':scope > .year-strip-days');
+  if (clip && days)
+    for (const date of days.children)
+      if (date instanceof HTMLElement) found.push(...piece(date, clip));
+  return found;
+}
+
+/**
  * What of a month the port shows. A planner's or a row's month is one row of at most 31 cells and is
  * copied whole. A column runs a day a row down the track, so only the days the port reaches are
  * copied, sought rather than walked, with the name over them and the events laid on them; a date the
@@ -257,6 +310,10 @@ function* yearInk(month: HTMLElement, port: PaintBox): Iterable<MonthPaintPiece>
         }
       }
     }
+    return;
+  }
+  if (month.matches('.year-month') && month.parentElement?.matches('.year-across')) {
+    yield* sideways(month, month.parentElement, port);
     return;
   }
   if (!month.matches('.year-dates-month')) {
@@ -445,8 +502,11 @@ export class YearAperture {
       ring: document.createElement('div'),
       reverse: false,
     };
-    const source = route.into ? this._year(shot, area, ground) : this._month(shot, area);
-    if (!source || performance.now() >= route.deadline) return;
+    const limit = Math.min(route.deadline, performance.now() + CAPTURE_BUDGET);
+    const source = route.into
+      ? this._year(shot, area, ground, limit)
+      : this._month(shot, area, limit);
+    if (!source || performance.now() >= limit) return;
     const { ticket, decision } = this._admit(route, () => 'fresh', this._resources(shot));
     if (decision !== 'fresh' || this._owner.current !== ticket) return;
     shot.ticket = ticket;
@@ -532,9 +592,11 @@ export class YearAperture {
       this.end();
       return;
     }
-    const endpoint = into ? this._month(shot, area) : this._year(shot, area, ground);
+    // Drawn on the way to the native view's first paint, so held to the same budget as the tap's copy.
+    const limit = Math.min(shot.route.deadline, performance.now() + CAPTURE_BUDGET);
+    const endpoint = into ? this._month(shot, area, limit) : this._year(shot, area, ground, limit);
     // Capturing and comparing read layout and styles, which can run past the deadline themselves.
-    if (performance.now() >= shot.route.deadline) {
+    if (performance.now() >= limit) {
       this.end();
       return;
     }
@@ -749,9 +811,9 @@ export class YearAperture {
     });
   }
 
-  private _month(shot: Shot, area: HTMLElement): Endpoint | undefined {
+  private _month(shot: Shot, area: HTMLElement, limit: number): Endpoint | undefined {
     const port = area.getBoundingClientRect();
-    const budget = new ApertureCopy(shot.route.deadline);
+    const budget = new ApertureCopy(limit);
     const pieces = monthPaintPieces(area, port, this._host.days);
     let edge = Infinity;
     function* measured() {
@@ -783,7 +845,12 @@ export class YearAperture {
     };
   }
 
-  private _year(shot: Shot, area: HTMLElement, ground: string): Endpoint | undefined {
+  private _year(
+    shot: Shot,
+    area: HTMLElement,
+    ground: string,
+    limit: number,
+  ): Endpoint | undefined {
     const name =
       shot.route.into && shot.route.name?.isConnected
         ? shot.route.name
@@ -793,6 +860,9 @@ export class YearAperture {
     if (!name || !own || !area.contains(own) || !isExactYearMonth(own, name, shot.route.date))
       return undefined;
     const head = resolved?.head;
+    // The name's month is checked above; the row a head takes is checked by its own days, so a row
+    // the head points to that holds another month's days is never copied as this one.
+    if (head && !sameMonth(new Date(cellOf(own) ?? NaN), shot.route.date)) return undefined;
     const heads = head?.parentElement ?? undefined;
     const track = own.parentElement!;
     const ruler =
@@ -827,7 +897,7 @@ export class YearAperture {
     );
     if (!anchor) return undefined;
     const rtl = horizontal && getComputedStyle(track).direction === 'rtl';
-    const budget = new ApertureCopy(shot.route.deadline);
+    const budget = new ApertureCopy(limit);
     const months = (before: boolean) => {
       const next = (node: Element) =>
         before ? node.previousElementSibling : node.nextElementSibling;
@@ -887,17 +957,29 @@ export class YearAperture {
     const below = lower.length ? group(lower, false) : undefined;
     if (!above || (lower.length && !below)) return undefined;
     const parts: MotionPart[] = [];
-    let rulerContent = '';
+    let rulerCopy: ReturnType<typeof capturePaint>;
     if (ruler) {
-      const copy = capturePaint(shot.card, shot.origin, piece(ruler, areaBox), budget);
-      if (!copy) return undefined;
-      rulerContent = copy.content;
+      const dates = rulerInk(ruler, areaBox);
+      rulerCopy = capturePaint(shot.card, shot.origin, dates ?? piece(ruler, areaBox), budget);
+      if (!rulerCopy) return undefined;
+      let element = rulerCopy.ink;
+      // Copied in pieces, the dates have none of the ruler's ground under them; it is laid back.
+      const under = dates && intersectPaint(areaBox, ruler.getBoundingClientRect());
+      if (under) {
+        element = document.createElement('div');
+        element.style.cssText = 'position:absolute;inset:0;pointer-events:none';
+        const plate = document.createElement('div');
+        plate.style.background = ground;
+        placePaint(plate, under, shot.origin);
+        element.append(plate, rulerCopy.ink);
+      }
       parts.push({
-        element: copy.ink,
+        element,
         frames: [{ opacity: 1 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }],
       });
     }
     if (!budget.allowed) return undefined;
+    const held = [above.held, ...(below ? [below.held] : []), ...(rulerCopy ? [rulerCopy] : [])];
     return {
       area,
       port,
@@ -909,20 +991,20 @@ export class YearAperture {
         upperX: rtl ? port.right - above.visible.left : port.left - above.visible.right,
       }),
       upper: { copy: above.copy, ink: above.held.ink },
-      sources: [...above.held.sources, ...(below?.held.sources ?? [])],
-      form: [above.held.form, below?.held.form ?? ''].join('|'),
-      scrolls: [...above.held.scrolls, ...(below?.held.scrolls ?? [])],
-      scrollMoved: (element) =>
-        above.held.scrollMoved(element) || below?.held.scrollMoved(element) === true,
-      repainted: () => above.held.repainted() || below?.held.repainted() === true,
-      paint: `${above.held.paint}/${below?.held.paint ?? ''}`,
-      content: [above.held.content, below?.held.content ?? '', rulerContent].join('\u0002'),
-      painted: () => above.held.painted() || below?.held.painted() === true,
-      shells: [above.held.shells, ...(below ? [below.held.shells] : [])],
+      // The ruler is held as the months are, so a reversal whose dates moved or scrolled falls back.
+      sources: held.flatMap((each) => each.sources),
+      form: [above.held.form, below?.held.form ?? '', rulerCopy?.form ?? ''].join('|'),
+      scrolls: held.flatMap((each) => each.scrolls),
+      scrollMoved: (element) => held.some((each) => each.scrollMoved(element)),
+      repainted: () => held.some((each) => each.repainted()),
+      paint: `${above.held.paint}/${below?.held.paint ?? ''}/${rulerCopy?.paint ?? ''}`,
+      content: [above.held.content, below?.held.content ?? '', rulerCopy?.content ?? ''].join(
+        '\u0002',
+      ),
+      painted: () => held.some((each) => each.painted()),
+      shells: held.map((each) => each.shells),
       relay: (from) =>
-        from.length === (below ? 2 : 1) &&
-        above.held.relay(from[0]) &&
-        (!below || below.held.relay(from[1])),
+        from.length === held.length && held.every((each, index) => each.relay(from[index])),
       lower: below && {
         copy: below.copy,
         horizontal,
