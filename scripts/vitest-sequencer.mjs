@@ -95,7 +95,7 @@ import { relative, sep } from 'node:path';
  */
 export const WEIGHTS = {
   'tests/todo-dock-month.test.ts': 484,
-  'tests/list-days-run.test.ts': 270,
+  'tests/list-days-run.test.ts': 285,
   'tests/year-card.test.ts': 226,
   'tests/list-columns-card.test.ts': 210,
   'tests/editor-workspace.test.ts': 175,
