@@ -7,6 +7,7 @@ import { TIMING } from '../src/config/constants';
 import { FilterController } from '../src/rendering/filter-controller';
 import type { SwipeController } from '../src/rendering/swipe-controller';
 import { getCacheDuration } from '../src/utils/events';
+import * as StartDate from '../src/utils/start-date';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year';
 
@@ -871,6 +872,26 @@ describe('a tile a gap gave up on', () => {
     expect(card.day()).toBe('2026-03-17');
     expect(state(card)).toEqual(HOLDS);
     expect(shrink.motion.playState).toBe('running');
+  });
+
+  it.each([
+    ['goes with a page URL that moves the day', 'moved', GONE],
+    ['stays through one that names the same day another way', 'reload', HOLDS],
+  ] as const)('%s', async (_name, adopted, after) => {
+    const { card } = await givenUp();
+    const element = card.element;
+    const same = StartDate.startDayKey(String(element.config.start_date ?? ''), new Date());
+    const day = adopted === 'moved' ? '2026-05-04' : same;
+    history.replaceState(null, '', `?date=${day}`);
+    try {
+      element._urlStartDate = 'url';
+      expect(element._adoptUrlStartDate()).toBe(adopted);
+      element.requestUpdate();
+      await card.settle();
+      expect(state(card)).toEqual(after);
+    } finally {
+      history.replaceState(null, '', location.pathname);
+    }
   });
 
   it('goes with the next gap', async () => {

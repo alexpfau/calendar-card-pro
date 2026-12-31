@@ -11767,6 +11767,8 @@ class CalendarCardPro extends LitElement {
     this._modes.settleShown();
     // A page's query names its own first day, so only home's moves with the form.
     if (!moved) return this._pages.pageRequested === null ? 'reload' : 'none';
+    // The route any motion was drawing to is gone, and with it a tile left shrinking on the old day.
+    this._swipe.stopMotion('layout');
     this._day.dropDay();
     if (this._pages.pageRequested !== null) this._pages.requestPage(null);
     this._pages.carriedDay = null;

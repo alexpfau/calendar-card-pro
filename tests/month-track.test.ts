@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { LANDING } from '../src/rendering/landing';
-import { MonthTrack } from '../src/rendering/month-track';
+import { DOWN, MonthTrack } from '../src/rendering/month-track';
 
 let box: HTMLElement;
 let weeks: HTMLElement;
@@ -86,3 +86,52 @@ it('are scrolled by a wheel from there', async () => {
   await vi.advanceTimersByTimeAsync(LANDING.quiet);
   expect(box.scrollTop).toBe(900);
 });
+
+it.each([
+  ['in one gesture, whose wheels keep coming', 20, 1],
+  ['again in the next gesture, after a quiet', LANDING.quiet, 2],
+])(
+  'that scroll natively are put back once as a week gets taller %s',
+  async (_name, apart, writes) => {
+    const own = document.body.appendChild(document.createElement('div'));
+    let [pitch, puts] = [100, 0];
+    const counted = {
+      ...DOWN,
+      put: (at: HTMLElement, px: number) => {
+        puts += 1;
+        DOWN.put(at, px);
+      },
+    };
+    const native = new MonthTrack(
+      () => own,
+      () => pitch,
+      () => undefined,
+      () => undefined,
+      undefined,
+      counted,
+      undefined,
+      undefined,
+      true,
+    );
+    native.syncTrack(10);
+    const scrolled = (px: number) => {
+      own.scrollTop = px;
+      own.dispatchEvent(new Event('scroll'));
+    };
+    own.dispatchEvent(new WheelEvent('wheel', { deltaY: 40 }));
+    scrolled(1040);
+    puts = 0;
+    // Momentum runs on as the week gets taller twice, with another wheel of the gesture between.
+    pitch = 110;
+    native.syncTrack(10);
+    expect(puts).toBe(1);
+    await vi.advanceTimersByTimeAsync(apart);
+    own.dispatchEvent(new WheelEvent('wheel', { deltaY: 40 }));
+    scrolled(own.scrollTop + 40);
+    pitch = 120;
+    native.syncTrack(10);
+    expect(puts).toBe(writes);
+    native.leaveTrack();
+    own.remove();
+  },
+);

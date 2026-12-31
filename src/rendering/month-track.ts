@@ -221,6 +221,8 @@ export class MonthTrack {
   private _anchor: Anchor | null = null;
   /** Whether the card wrote a place for them since a hand last took them, which it does once at most. */
   private _wrote = false;
+  /** When a hand last wheeled or scrolled the weeks: a wheel after a quiet that long is another gesture. */
+  private _handAt = -Infinity;
   private _over?: ReturnType<typeof setTimeout>;
 
   /**
@@ -375,7 +377,10 @@ export class MonthTrack {
   private readonly _byHand = (ev: Event): void => {
     this._catch(ev);
     if (!this._touched) {
-      this._wrote = false;
+      // One gesture's wheels share its one write; a press, a key or a wheel after a quiet starts another.
+      const now = Date.now();
+      if (ev.type !== 'wheel' || now - this._handAt >= LANDING.quiet) this._wrote = false;
+      this._handAt = now;
       this._landing.byHand();
     }
   };
@@ -421,6 +426,7 @@ export class MonthTrack {
       return;
     }
     this._hand = true;
+    this._handAt = Date.now();
     this._at = this._weeksDown(box);
     this._anchorHere(box);
     this._browsed(this._at, false);
