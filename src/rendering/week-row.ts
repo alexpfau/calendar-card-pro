@@ -13,12 +13,7 @@ import { renderDayMarks } from './day-marks';
 import { dayHeld } from './day-motion-holds';
 import * as DayTile from './day-tile';
 import * as Leaves from './leaves';
-import {
-  type DayWeekdays,
-  type EmptyDays,
-  cellWords,
-  renderWeekdays,
-} from './month';
+import { type DayWeekdays, type EmptyDays, cellWords, renderWeekdays } from './month';
 import type { PageLoad } from './month-controller';
 import { LEAST_ROOM } from './opened-day';
 import { todoLeaves } from './todo-seam';
