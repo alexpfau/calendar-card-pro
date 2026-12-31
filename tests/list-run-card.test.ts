@@ -321,12 +321,12 @@ describe('columns that scroll on', () => {
     const { draws, heard, mode } = watchDraws(card);
     await turn(card, 2);
     expect(heard().length).toBeGreaterThan(0);
-    for (const says of heard()) expect(says).toMatch(/: polite$/);
+    for (const says of heard()) expect(says).toMatch(/: said$/);
     await settle(card, 1_100);
     heard().length = 0;
     await scroll(card, 1);
     expect(heard().length).toBeGreaterThan(0);
-    for (const says of heard()) expect(says).toMatch(/: off$/);
+    for (const says of heard()) expect(says).toMatch(/: unsaid$/);
     expect(mode()).toBe('off');
     const before = draws();
     await settle(card, 1_100);
@@ -349,7 +349,7 @@ describe('columns that scroll on', () => {
     arrive();
     await settle(card, 50);
     expect(heard().length).toBeGreaterThan(before);
-    for (const says of heard()) expect(says).toMatch(/: polite$/);
+    for (const says of heard()) expect(says).toMatch(/: said$/);
   });
 
   it('show no fewer and no more days for `days_to_show`', async () => {
