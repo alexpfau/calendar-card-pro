@@ -22,6 +22,11 @@ export interface DayMotionSurface {
   readonly route: Route;
   readonly content: HTMLElement;
   readonly ready: boolean;
+  /**
+   * What the draw shows, told apart without working out its route, where that costs more: the same
+   * drawing is the same route. Without it, the routes are compared.
+   */
+  readonly drawing?: string;
 }
 
 export interface DayMotionPicture {
@@ -33,10 +38,21 @@ export interface DayMotionPicture {
   readonly budget: ApertureCopy;
 }
 
+/**
+ * An endpoint as drawn, and the time of the frame it was drawn in: it is painted once the browser
+ * has had a later frame, which needs nothing scheduled, so a card that never opens a day pays for
+ * nothing.
+ */
 interface Draw {
   readonly surface: DayMotionSurface;
-  presented: boolean;
+  readonly frame: number;
 }
+
+/** Whether the browser has had a frame since one drawn in at `frame`: a draw then is painted. */
+const painted = (draw: Draw | undefined): draw is Draw => {
+  const now = document.timeline?.currentTime;
+  return draw !== undefined && typeof now === 'number' && now > draw.frame;
+};
 
 interface Request {
   readonly source: Pick<Route, 'route' | 'key'>;
@@ -201,7 +217,7 @@ export class MonthDayMotion {
   request(request: Request): void {
     const { source, destination, day, visit, available } = request;
     const draw = this._draw;
-    const settled = draw?.presented === true && routeIs(draw.surface.route, source);
+    const settled = painted(draw) && routeIs(draw.surface.route, source);
     const from = settled ? draw.surface.route : { ...source, layout: '' };
     this._host.clearArrivals();
     this._clearPaint();
@@ -572,24 +588,15 @@ export class MonthDayMotion {
     if (
       surface &&
       this._draw?.surface.content === surface.content &&
-      same(this._draw.surface.route, surface.route) &&
+      (surface.drawing === undefined
+        ? same(this._draw.surface.route, surface.route)
+        : this._draw.surface.drawing === surface.drawing) &&
       this._draw.surface.ready === surface.ready
     )
       return;
     this._clearPaint();
-    if (
-      !surface?.ready ||
-      typeof Animation !== 'function' ||
-      document.hidden ||
-      staysStill(surface.content)
-    )
-      return;
-    const draw: Draw = { surface, presented: false };
-    this._draw = draw;
-    this._afterPaint(() => {
-      if (this._draw === draw && !document.hidden) draw.presented = true;
-      else if (this._draw === draw) this._draw = undefined;
-    });
+    const frame = document.timeline?.currentTime;
+    if (surface?.ready && typeof frame === 'number') this._draw = { surface, frame };
   }
 
   private _afterPaint(run: () => void): void {

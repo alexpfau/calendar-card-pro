@@ -4715,8 +4715,8 @@ todos: policy and lock: dom 1, activity 1
     "config": 56,
     "config.country": 56,
     "language": 54,
-    "locale": 48,
-    "locale.first_weekday": 34,
+    "locale": 46,
+    "locale.first_weekday": 32,
     "locale.time_format": 14,
     "localize": 6,
     "states": 7,
@@ -4741,8 +4741,6 @@ todos: policy and lock: dom 1, activity 1
     "#1 setTimeout(17999900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
     "clearTimeout(unknown) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
     "#2 setTimeout(50399900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#3 requestAnimationFrame(\"-\") by MonthDayMotion._afterPaint @ src/rendering/month-day-motion.ts",
-    "#4 setTimeout(0) by (anonymous) @ src/rendering/month-day-motion.ts",
     "clearTimeout(unknown) by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "clearTimeout(#0) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
     "clearTimeout(#1) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
@@ -4754,7 +4752,6 @@ todos: policy and lock: dom 1, activity 1
     "ResizeObserver #2 disconnect by MonthController.stopMonthProbes @ src/rendering/month-controller.ts"
   ],
   "listeners": [
-    "matchMedia (prefers-reduced-motion: reduce) by wantsLess @ src/utils/switch-motion.ts",
     "document remove visibilitychange by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-calendars-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-legend-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",

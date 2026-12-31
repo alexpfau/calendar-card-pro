@@ -131,7 +131,12 @@ beforeEach(() => {
     },
   );
   vi.stubGlobal('KeyframeEffect', class {});
-  vi.spyOn(document, 'timeline', 'get').mockReturnValue({ currentTime: 123 } as DocumentTimeline);
+  // A frame's time, which moves on as the browser's frames do: a draw is painted at a later one.
+  vi.spyOn(document, 'timeline', 'get').mockReturnValue({
+    get currentTime() {
+      return 123 + performance.now();
+    },
+  } as DocumentTimeline);
   vi.mocked(captureDayShot).mockReturnValue({
     route: 'month',
     month: { copies: new Map(), weekMarks: [] },
@@ -260,7 +265,7 @@ describe('the Month and Day presentation boundary', () => {
     vi.advanceTimersByTime(2);
     expect(prepareDayShot).toHaveBeenCalledOnce();
     expect(vi.mocked(prepareDayShot).mock.calls[0][2]).toBe(latest);
-    expect(play).toHaveBeenCalledExactlyOnceWith(123, document.timeline);
+    expect(play).toHaveBeenCalledExactlyOnceWith(document.timeline.currentTime, document.timeline);
   });
 
   it('lands a playing cohort where the same day is drawn in another zone', () => {
@@ -342,7 +347,11 @@ describe("the selected day's tile", () => {
     const { owner } = playing();
     const land = flights[0].calls.find(([name]) => name === 'land')!;
     expect(land.slice(1, 2)).toEqual([1]);
-    expect(land.slice(3)).toEqual([TIMING.MONTH_DAY_TRAVEL, expect.any(String), 123]);
+    expect(land.slice(3)).toEqual([
+      TIMING.MONTH_DAY_TRAVEL,
+      expect.any(String),
+      document.timeline.currentTime,
+    ]);
     const ticket = owner.current!;
     await vi.advanceTimersByTimeAsync(0);
     // The cohort is over; the tile is not.

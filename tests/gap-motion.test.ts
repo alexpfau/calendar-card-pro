@@ -324,6 +324,12 @@ describe('a day opened out of a month', () => {
 describe('a day opening out of a month', () => {
   /** A Month card opening March 16 with a picture taken, held before it plays. */
   async function opening() {
+    // A frame's time, as a browser reports it: the Month is painted once a later frame comes.
+    vi.spyOn(document, 'timeline', 'get').mockReturnValue({
+      get currentTime() {
+        return performance.now();
+      },
+    } as DocumentTimeline);
     const card = await month();
     await frame();
     await card.settle();

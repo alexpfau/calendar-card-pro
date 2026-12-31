@@ -1282,8 +1282,7 @@ export class OpenedDayController {
 
   /** Records the actual native route after the card's fit and reading position have settled. */
   dayMotionDrawn(shown: boolean, redrawPending: boolean): void {
-    const month = this._monthOn();
-    if (!shown || this._host.isBeingEdited() || !month) {
+    if (!shown || this._host.isBeingEdited() || this._host.layoutView() !== 'month') {
       this._motion.drawn(undefined);
       return;
     }
@@ -1294,24 +1293,27 @@ export class OpenedDayController {
     }
     const card = this._card;
     const day = this._drawn;
-    const route = day === null ? 'month' : 'day';
-    const key = day ?? Paging.pageKey(month).slice(0, 7);
     const form = content.querySelector<HTMLElement>('.grid-container, .month-container');
-    const width = this._host.measuredWidthPx();
+    const layout = [
+      this._host.measuredWidthPx(),
+      form?.className,
+      !!card?.querySelector('.week-row'),
+      !!content.querySelector('.month-beside'),
+      // The same day drawn in another zone is another drawing: its hours and its events moved.
+      Zone.key(),
+    ].join(';');
+    // A month's key is worked out from its page, which reads the week's first day: only once a day
+    // opens, or a shot compares, so a Month card that never opens one pays nothing for it.
+    let month: string | undefined;
+    const monthKey = () => (month ??= Paging.pageKey(this._host.monthShown()).slice(0, 7));
     this._motion.drawn(
       {
-        route: {
-          route,
-          key,
-          layout: [
-            width,
-            form?.className,
-            !!card?.querySelector('.week-row'),
-            !!content.querySelector('.month-beside'),
-            // The same day drawn in another zone is another drawing: its hours and its events moved.
-            Zone.key(),
-          ].join(';'),
+        get route() {
+          return day === null
+            ? { route: 'month' as const, key: monthKey(), layout }
+            : { route: 'day' as const, key: day, layout };
         },
+        drawing: `${day ?? `page ${this._pages.pageRequested}`};${layout}`,
         content,
         ready:
           !!form && (day === null ? !this._pages.pageLoads : !this.dayLoads && !this.dayPending),
