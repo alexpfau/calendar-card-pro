@@ -202,7 +202,9 @@ export class MonthRun {
     if (look !== this._look) box.style.removeProperty(WEEK);
     this._look = look;
     const week = Math.ceil(weeks.offsetHeight / weeks.childElementCount - 0.05);
-    if (week > 0) box.style.setProperty(WEEK, `${week}px`);
+    if (week > 0 && box.style.getPropertyValue(WEEK) !== `${week}px`) {
+      box.style.setProperty(WEEK, `${week}px`);
+    }
     return week || 0;
   }
 
