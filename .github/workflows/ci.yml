@@ -40,7 +40,7 @@ permissions:
   contents: read
 
 # A newer push to the same pull request or branch makes a run still going moot, so it is
-# canceled rather than left holding runners: each run takes six jobs now, and the account's
+# canceled rather than left holding runners: each run takes eight jobs now, and the account's
 # plan runs twenty at once across every session pushing. The tip is what gets checked.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -49,7 +49,7 @@ concurrency:
 # Three jobs where there was one. Every gate used to run in a single job, `lint-build`, and
 # `npm test` was most of it: about 950 s of a 1,070 s job on a quiet runner and up to 1,400 s
 # on a busy one, because one runner's three workers worked through 2,260 s of test files one
-# after another. Now the gates run beside four test jobs that split the suite between them,
+# after another. Now the gates run beside six test jobs that split the suite between them,
 # and `lint-build` waits for all of them.
 #
 # `lint-build` keeps its name because `main`'s ruleset requires a status check of exactly that
@@ -203,18 +203,18 @@ jobs:
   # past the type boundary at setConfig.
   #
   # Each job runs `npm test` on its share of the suite. `scripts/vitest-sequencer.mjs` deals
-  # the files out by what each costs, so the four finish together, and every job deals the
+  # the files out by what each costs, so the six finish together, and every job deals the
   # same way, so between them they run each file once. A larger runner would not buy this:
   # larger GitHub-hosted runners need a Team or Enterprise plan and are billed by the minute
   # even for a public repository, and a self-hosted one would run pull requests from forks on
-  # a machine of our own. Four standard runners are free here and run side by side.
+  # a machine of our own. Six standard runners are free here and run side by side.
   test:
     runs-on: ubuntu-latest
     strategy:
       # Every share runs to its end, so one failing file does not hide the others' failures.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - name: Checkout
         uses: actions/checkout@v7

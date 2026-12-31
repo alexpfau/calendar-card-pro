@@ -41,6 +41,8 @@ import { relative, sep } from 'node:path';
  * table within 15% for all but seven files, each of 17 s or less. Entries under 10 s are kept, since
  * they are nearer what those files cost than `DEFAULT_WEIGHT`; every other file averaged 1 s.
  *
+ * `dates-said`, written since: what it takes locally, by how much longer `list-days-run` takes there.
+ *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
  * table, read the files from the summary of CI's `lint-build` job, which lists every one that took
@@ -76,6 +78,7 @@ export const WEIGHTS = {
   'tests/opened-month.test.ts': 88,
   'tests/todo-dock-return.test.ts': 85,
   'tests/todo-list-switcher.test.ts': 84,
+  'tests/dates-said.test.ts': 80,
   'tests/grid-swipe.test.ts': 72,
   'tests/editor-search-aliases.test.ts': 70,
   'tests/month-run.test.ts': 69,
