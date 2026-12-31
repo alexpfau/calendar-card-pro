@@ -95,6 +95,7 @@ import { relative, sep } from 'node:path';
  */
 export const WEIGHTS = {
   'tests/todo-dock-month.test.ts': 484,
+  'tests/list-days-run.test.ts': 270,
   'tests/year-card.test.ts': 226,
   'tests/list-columns-card.test.ts': 210,
   'tests/editor-workspace.test.ts': 175,
@@ -112,7 +113,6 @@ export const WEIGHTS = {
   'tests/editor-reachability-1.test.ts': 105,
   'tests/grid-slide.test.ts': 90,
   'tests/grid-slide-cards.test.ts': 90,
-  'tests/list-days-run.test.ts': 86,
   'tests/todo-dock-fit.test.ts': 84,
   'tests/summary-run-card.test.ts': 77,
   'tests/todo-add-row.test.ts': 72,
