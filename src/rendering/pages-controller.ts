@@ -1315,15 +1315,18 @@ export class PagesController {
     if (day === null) return;
     const start = Paging.pageStart(day);
     // A working week's last page, once more days fit, would show the weekend: it ends with the week again.
-    // Days that already ran on past it, at rest where a finger left them, stay where they are.
+    // Days that already ran on past it, at rest where a finger left them, stay where they are. So does a
+    // weekend they rest on, until another number of days is drawn, as from Day to several: a page anew.
     const window = this.weekWindow();
     const first = this._host.cardFirstWeekday();
     const before = this._host.slidDays()?.days ?? this._weekColumns;
-    const overruns =
+    const isCut =
       stays &&
-      Paging.weekPageOverruns(start, window, this._weekColumns, first) &&
-      !Paging.weekPageOverruns(start, window, before, first);
-    if (stays) this.goToPage(overruns ? this._weekPageFor(start) : start);
+      (Paging.inWeekWindow(start, window)
+        ? Paging.weekPageOverruns(start, window, this._weekColumns, first) &&
+          !Paging.weekPageOverruns(start, window, before, first)
+        : before !== this._weekColumns);
+    if (stays) this.goToPage(isCut ? this._weekPageFor(start) : start);
     else this.openOnDate(start);
   }
 
