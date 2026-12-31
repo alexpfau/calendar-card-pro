@@ -313,7 +313,7 @@ export class SwipeController {
 
   /** Handles immediate card-wide changes without routing them through a retired step. */
   stopMotion(reason: 'disconnect' | 'edit' | 'layout' | 'hidden' | 'reduced-motion'): void {
-    if (reason === 'disconnect' || reason === 'edit' || reason === 'layout') this._owed = null;
+    if (reason === 'disconnect' || reason === 'edit') this.forgetStep();
     const owner = this.motionOwner;
     const ticket = owner.current;
     if (ticket) {
@@ -321,6 +321,11 @@ export class SwipeController {
       else if (reason === 'layout' || ticket.leg !== 'legacy') owner.land(ticket, reason);
     }
     owner.dropDetached();
+  }
+
+  /** Takes back an owed step when its requested route no longer survives. */
+  forgetStep(): void {
+    this._owed = null;
   }
 
   private _legacy<T>(run: (ticket: MotionTicket) => T, arriving = false): T {

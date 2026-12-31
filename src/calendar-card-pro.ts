@@ -11586,6 +11586,7 @@ class CalendarCardPro extends LitElement {
     // Any other configuration starts at home, as a reload does. The days on screen stay until
     // home's events are committed, so nothing is drawn under the wrong dates meanwhile.
     if (replaced) {
+      this._swipe.forgetStep();
       this._day.dropDay();
       this._visit.forgetMonth();
     }

@@ -130,14 +130,22 @@ export class MotionOwner {
     return result;
   }
 
-  /** Starts watching the required effects only after the destination has been prepared. */
-  play(ticket: MotionTicket, effects: ReadonlyArray<MotionEffect>): void {
+  /** Creates and owns the required effects only after checking that the ticket may play. */
+  play(ticket: MotionTicket, start: () => ReadonlyArray<MotionEffect>): void {
     const run = this._active;
     if (
       run?.ticket !== ticket ||
       (ticket.state !== 'preparing' && !(ticket.state === 'frozen' && ticket.endpointReady))
     )
       return;
+    const effects = start();
+    if (this._active !== run || run.ticket.state === 'landing') {
+      for (const { animation } of effects) {
+        void animation.finished.catch(() => {});
+        animation.cancel();
+      }
+      return;
+    }
     run.effects = effects;
     this._watch(run);
   }

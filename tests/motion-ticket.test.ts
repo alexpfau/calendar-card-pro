@@ -54,7 +54,7 @@ describe('one motion owner', () => {
     const releaseSwipe = vi.fn();
     const a = owner.admit('year-month', 1, year, month, fresh, { release: releaseYear }).ticket;
     const old = effect();
-    owner.play(a, [old]);
+    owner.play(a, () => [old]);
     const b = owner.admit('month-day', 2, month, day, fresh, { release: releaseDay }).ticket;
     await old.finish();
     owner.land(a, 'deadline');
@@ -111,7 +111,7 @@ describe('one motion owner', () => {
         release,
         requestLanding: landing,
       });
-      owner.play(ticket, [{ ...moving, target: node, live: true }]);
+      owner.play(ticket, () => [{ ...moving, target: node, live: true }]);
       await vi.advanceTimersByTimeAsync(119);
       expect(moving.animation.cancel).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(1);
@@ -161,7 +161,7 @@ describe('one motion owner', () => {
         }),
       };
       const old = owner.admit('year-month', 1, year, month, fresh, resources).ticket;
-      owner.play(old, [{ animation }]);
+      owner.play(old, () => [{ animation }]);
       await vi.advanceTimersByTimeAsync(80);
       const next = owner.admit('year-month', 1, month, year, reverse, resources).ticket;
       expect(old.state).toBe('done');
@@ -196,7 +196,8 @@ describe('one motion owner', () => {
     const node = document.createElement('div');
     node.style.transform = 'translateY(5px)';
     const oldEffect = effect();
-    const newEffect = effect();
+    const start = vi.fn(effect);
+    const play = () => [start()];
     const complete = vi.fn();
     const transfer = vi.fn<NonNullable<MotionResources['transfer']>>((from, to, mode) => {
       expect(owner.current).toBe(to);
@@ -206,7 +207,7 @@ describe('one motion owner', () => {
       expect(getComputedStyle(node).getPropertyValue('transform')).toBe('translateY(25px)');
     });
     const old = owner.admit('month-day', 1, month, day, fresh, { transfer }).ticket;
-    owner.play(old, [{ ...oldEffect, target: node, live: true }]);
+    owner.play(old, () => [{ ...oldEffect, target: node, live: true }]);
     node.style.transform = 'translateY(25px)';
     oldEffect.animation.cancel.mockImplementation(() => {
       expect(node.style.transform).toBe('translateY(25px)');
@@ -219,15 +220,29 @@ describe('one motion owner', () => {
     node.style.transform = 'translateY(5px)';
     const next = owner.admit('month-day', 1, day, month, reverse, { complete }).ticket;
     expect(transfer).toHaveBeenCalledExactlyOnceWith(old, next, 'freeze');
-    owner.play(next, [newEffect]);
+    owner.play(next, play);
+    expect(start).not.toHaveBeenCalled();
     expect(next.state).toBe('frozen');
     await Promise.resolve();
     owner.ready(next);
     expect(complete).not.toHaveBeenCalled();
-    owner.play(next, [newEffect]);
-    await newEffect.finish();
+    owner.play(next, play);
+    expect(start).toHaveBeenCalledOnce();
+    await start.mock.results[0].value.finish();
     expect(complete).toHaveBeenCalledExactlyOnceWith(next);
     expect(node.style.transform).toBe('translateY(5px)');
+  });
+
+  it('cancels the cohort if its factory retires the ticket before returning it', () => {
+    const moving = effect();
+    moving.animation.cancel.mockImplementationOnce(moving.fail);
+    const ticket = owner.admit('month-day', 1, month, day, fresh, {}).ticket;
+    owner.play(ticket, () => {
+      owner.cancel(ticket, 'disconnect');
+      return [moving];
+    });
+    expect(moving.animation.cancel).toHaveBeenCalledOnce();
+    expect(owner.current).toBeNull();
   });
 
   it.each(['admit', 'disconnect'] as const)('drops a detached holder on %s', async (exit) => {

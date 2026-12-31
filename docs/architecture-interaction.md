@@ -211,6 +211,9 @@ popover to open at.
 ticket before it paints. Timers and effect completions act only on their own ticket.
 An owed step records ownership even without a gap: it can replace an arrival or a form
 fade started by its own draw, but cannot take over a newer request made while it waited.
+A configuration update can retire the gap without dropping the step if the route survives.
+The owner starts effects through a factory, so a frozen replacement cannot animate before
+its endpoint is ready.
 A swipe's ticket clears both its body and week offsets when another motion takes over.
 Legacy gaps still clean up immediately; the Columns close probes the running opening
 before taking over, so Back can consume the step without animating.

@@ -514,6 +514,21 @@ describe('a day opened out of a month', () => {
     expect(copies(card)).toBeNull();
   });
 
+  it('still plays the generic step when the same config retires a gap before its draw', async () => {
+    const card = await month();
+    const draw = deferDraw(card);
+    press(card);
+    expect(copies(card)).not.toBeNull();
+    card.element.setConfig({ ...card.config });
+    expect(copies(card)).toBeNull();
+    expect(card.root.querySelector('.grid-day-body')).toBeNull();
+    played = [];
+    draw();
+    await card.settle();
+    expect(card.day()).toBe('2026-03-17');
+    expect(played.some(({ options }) => options.duration === TIMING.STEP)).toBe(true);
+  });
+
   it.each(['captured', 'declined', 'no gap'] as const)(
     'does not play a deferred %s step over a later arrival',
     async (source) => {
