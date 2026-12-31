@@ -84,8 +84,11 @@
             #comment ""
             #comment ""
             <span class="month-first-day">
+              <span class="day-n">
+                #comment "?lit$#$"
+                #text "1"
               #comment "?lit$#$"
-              #text "1"
+              <span class="day-tile" aria-hidden="true" data-day="2026-06-01" data-n="1">
             #comment ""
             #comment "?"
         #text "\n    "
@@ -100,7 +103,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "2"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "2"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-02" data-n="2">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -113,7 +121,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "3"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "3"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-03" data-n="3">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -126,7 +139,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "4"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "4"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-04" data-n="4">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -139,7 +157,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "5"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "5"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-05" data-n="5">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -152,7 +175,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "6"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "6"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-06" data-n="6">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -165,7 +193,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "7"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "7"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-07" data-n="7">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -186,7 +219,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "8"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "8"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-08" data-n="8">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -199,7 +237,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "9"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "9"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-09" data-n="9">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -212,7 +255,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "10"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "10"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-10" data-n="10">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -225,7 +273,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "11"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "11"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-11" data-n="11">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -238,7 +291,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "12"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "12"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-12" data-n="12">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -251,7 +309,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "13"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "13"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-13" data-n="13">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -264,7 +327,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "14"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "14"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-14" data-n="14">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -285,7 +353,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "15"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "15"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-15" data-n="15">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -301,7 +374,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "16"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "16"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-16" data-n="16">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -329,7 +407,12 @@
         <span class="month-date">
           <span class="day today-tile" style="color: var(--calendar-card-today-indicator-ink)">
             #comment "?lit$#$"
-            #text "17"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "17"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-17" data-n="17">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -360,7 +443,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "18"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "18"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-18" data-n="18">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -421,7 +509,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "19"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "19"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-19" data-n="19">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -437,7 +530,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "20"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "20"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-20" data-n="20">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -456,7 +554,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "21"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "21"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-21" data-n="21">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -480,7 +583,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "22"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "22"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-22" data-n="22">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -493,7 +601,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "23"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "23"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-23" data-n="23">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -509,7 +622,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "24"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "24"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-24" data-n="24">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -525,7 +643,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "25"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "25"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-25" data-n="25">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -538,7 +661,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "26"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "26"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-26" data-n="26">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -551,7 +679,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "27"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "27"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-27" data-n="27">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -564,7 +697,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "28"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "28"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-28" data-n="28">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -585,7 +723,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "29"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "29"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-29" data-n="29">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -598,7 +741,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "30"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "30"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-30" data-n="30">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -620,8 +768,11 @@
             #comment ""
             #comment ""
             <span class="month-first-day">
+              <span class="day-n">
+                #comment "?lit$#$"
+                #text "1"
               #comment "?lit$#$"
-              #text "1"
+              <span class="day-tile" aria-hidden="true" data-day="2026-07-01" data-n="1">
             #comment ""
             #comment "?"
         #text "\n    "
@@ -636,7 +787,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "2"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "2"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-07-02" data-n="2">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -649,7 +805,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "3"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "3"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-07-03" data-n="3">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -662,7 +823,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "4"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "4"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-07-04" data-n="4">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -675,7 +841,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "5"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "5"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-07-05" data-n="5">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -696,7 +867,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "6"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "6"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-07-06" data-n="6">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -709,7 +885,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "7"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "7"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-07-07" data-n="7">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -722,7 +903,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "8"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "8"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-07-08" data-n="8">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -735,7 +921,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "9"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "9"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-07-09" data-n="9">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -748,7 +939,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "10"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "10"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-07-10" data-n="10">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -761,7 +957,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "11"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "11"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-07-11" data-n="11">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -774,7 +975,12 @@
         <span class="month-date">
           <span class="day">
             #comment "?lit$#$"
-            #text "12"
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "12"
+            #comment "?lit$#$"
+            <span class="day-tile" aria-hidden="true" data-day="2026-07-12" data-n="12">
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">

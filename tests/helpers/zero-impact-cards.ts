@@ -874,7 +874,6 @@ function renumberTimers(lines: readonly string[]): string[] {
 /** The declarations happy-dom's in-place path records otherwise: property, recorded, rebuilt. */
 const HAPPY_DOM_IN_PLACE: ReadonlyArray<readonly [string, string | undefined, string | undefined]> =
   [
-    ['opacity', 'null', undefined],
     ['height', '760px', undefined],
     // Ben's bar, in his Automatic color, the card's second profile's (DESIGN A22).
     ['background-color', undefined, 'color-mix(in srgb, var(--red-color) 20%, transparent)'],

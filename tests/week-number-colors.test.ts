@@ -462,11 +462,9 @@ describe('the stylesheet', () => {
         const monthTile =
           pattern === RELATIVE && property === '--calendar-card-today-indicator-ink'
             ? [
-                [
-                  '.month-container:not(.month-narrow) .month-date > .day.today-tile',
-                  '.month-narrow .month-day.month-selected .month-date > .day.today-tile',
-                  ".week-day[aria-pressed='true'] > .day.today-tile",
-                ],
+                // Selected, today is drawn by the selected day's tile over it, which paints its own
+                // ink (backlog item 1077), so only the wide month's resting tile redefines it.
+                ['.month-container:not(.month-narrow) .month-date > .day.today-tile'],
               ]
             : [];
         expect(
@@ -514,18 +512,11 @@ describe('the stylesheet', () => {
     );
     expect(floors.map((d) => [d.at, d.selectors, d.value])).toEqual([
       [[], ['.day.today-tile'], 'var(--text-primary-color, #fff)'],
-      // Month's two filled tiles, each declared on the tile as well and never on ha-card.
+      // Month's wide filled tile, declared on the tile as well and never on ha-card; selected,
+      // today's digits are the selected day's tile's own (backlog item 1077).
       [
         [],
         ['.month-container:not(.month-narrow) .month-date > .day.today-tile'],
-        'var(--text-primary-color, #fff)',
-      ],
-      [
-        [],
-        [
-          '.month-narrow .month-day.month-selected .month-date > .day.today-tile',
-          ".week-day[aria-pressed='true'] > .day.today-tile",
-        ],
         'var(--text-primary-color, #fff)',
       ],
     ]);

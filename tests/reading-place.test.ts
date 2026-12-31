@@ -1122,9 +1122,11 @@ describe('the way back', () => {
 
   it('marks the day in a wide month, and never over one that was picked there', async () => {
     const marked = (card: Card) =>
-      [...card.shadowRoot!.querySelectorAll('.month-picked')].map((each) =>
-        each.textContent?.trim(),
-      );
+      [
+        ...card.shadowRoot!.querySelectorAll(
+          ".month-day[aria-selected='true'] + .month-date > .day",
+        ),
+      ].map((each) => each.textContent?.trim());
     const card = await mount();
     scrollTo(card, 'Dec 14 c');
     await show(card, 'month');

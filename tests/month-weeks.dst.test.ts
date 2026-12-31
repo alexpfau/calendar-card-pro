@@ -503,8 +503,8 @@ describe('the narrow form', () => {
     expect(named(card)).toEqual([['2026-12-01', 'Dec', '1']]);
     const label = root(card).querySelector<HTMLElement>('.month-narrow .month-date-month')!;
     expect(label.parentElement!.className).toBe('day month-first');
-    // Off a mark it takes the month's color from the stylesheet; on the selected day's mark, the
-    // mark's ink, as the number does.
+    // It takes the month's color from the stylesheet, selected or not: the selected day's tile
+    // copies the number alone and changes nothing under it (backlog item 1077).
     expect(label.style.color).toBe('');
     const first = [...root(card).querySelectorAll('.month-narrow .month-day')].find(
       (cell) => cellDay(cell) === '2026-12-01',
@@ -524,7 +524,11 @@ describe('the narrow form', () => {
     expect(listed(card)).toContain('December 1');
     expect(
       root(card).querySelector<HTMLElement>('.month-narrow .month-date-month')!.style.color,
-    ).toBe('inherit');
+    ).toBe('');
+    expect(
+      root(card).querySelector<HTMLElement>('.month-narrow .month-first-day > .day-tile')?.dataset
+        .n,
+    ).toBe('1');
 
     // The same card without month names names none, and a calendar month's narrow form each of its
     // two, the next month's in its dimmed cell.

@@ -2,50 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { glide, keepNotch, paceOf } from '../src/rendering/glide';
-import { LANDING, Landing, MOMENTUM, type Rest, landsOn, restNear } from '../src/rendering/landing';
+import { LANDING, Landing, MOMENTUM, type Rest, landsOn } from '../src/rendering/landing';
 import { MonthDays } from '../src/rendering/month-days';
 
-/** Days of 40 one under another in a room of 200, or of the heights given. */
-const starts = (bySteps: boolean, ...heights: number[]) => {
-  const tops = [0];
-  for (const height of heights.length ? heights : Array(20).fill(40)) {
-    tops.push(tops[tops.length - 1] + height);
-  }
-  return { tops, room: 200, most: tops[tops.length - 1] - 200, bySteps };
-};
-
 describe('where a scroll rests', () => {
-  it.each([
-    ['on goes on', 1, false, 90, 130, 3],
-    ['back goes back', -1, false, 110, 70, 2],
-    ['never back though the one behind is nearer', 1, false, 82, 85, 3],
-    ['never on though the one before is nearer', -1, false, 78, 75, 1],
-    ['standing a bit past one returns to it', 1, true, 88, 88, 2],
-    ['standing a good way past one goes on', 1, true, 95, 95, 3],
-    ['the same on the way back', -1, true, 65, 65, 1],
-    ['a scroll without a way rests on the nearest', 0, true, 99, 99, 2],
-  ] as const)('days of a line: %s', (_name, way, isStill, at, end, day) => {
-    expect(restNear(starts(true), at, end, way, isStill)).toBe(day);
-  });
-
-  it.each([
-    ['close before one, on to it', 1, 270, 290, 1],
-    ['in the middle of a long day, not at all', 1, 120, 150, -1],
-    ['close past one, not back', 1, 310, 320, -1],
-    ['close to one on the way back', -1, 330, 310, 1],
-  ] as const)('days that may be long: %s', (_name, way, at, end, day) => {
-    expect(restNear(starts(false, 300, 300, 300), at, end, way, false)).toBe(day);
-  });
-
-  it('treats a line higher than the room as a long one, and leaves either end alone', () => {
-    expect(restNear(starts(true, 300, 40, 400), 120, 150, 1, false)).toBe(-1);
-    expect(restNear(starts(true), 590, 600, 1, false)).toBe(-1);
-    expect(restNear(starts(true), 5, 0, -1, false)).toBe(-1);
-  });
-
   it('takes one it stands on for no movement', () => {
     expect(landsOn(0, 0, 0, true)).toBe(0);
-    expect(restNear(starts(true), 80, 80, 0, true)).toBe(-1);
   });
 });
 
@@ -586,15 +548,6 @@ it('takes no single reading for where a fling ends', async () => {
   vi.useRealTimers();
 });
 
-it('leaves a list that springs back to its end alone', () => {
-  const list = starts(true, 60, 60, 60, 60, 60, 60);
-  expect(list.most).toBe(160);
-  expect(restNear(list, 172, 150, -1, false)).toBe(-1);
-  expect(restNear(list, 160, 160, -1, true)).toBe(-1);
-  expect(restNear(list, -8, 20, 1, false)).toBe(-1);
-  expect(restNear(list, 150, 130, -1, false)).toBeGreaterThan(0);
-});
-
 it('goes to where a day stands by then, though others came in above it on the way', async () => {
   vi.useFakeTimers();
   const box = document.createElement('div');
@@ -671,10 +624,11 @@ it('hears all of a wheel’s turns with one wait, and makes up for those dropped
   vi.useRealTimers();
 });
 
-describe('what scrolls freely', () => {
+describe('what is only watched (backlog item 1077)', () => {
   let at = 0;
   let box: HTMLElement;
-  let landed: Array<{ to: number; ms: number }>;
+  let landed: number[];
+  let asked = 0;
   let stayed = 0;
   let landing: Landing;
   const move = async (...frames: number[]) => {
@@ -684,22 +638,29 @@ describe('what scrolls freely', () => {
       landing.scrolled();
     }
   };
+  /** A finger moves it so far, stands, and lifts. */
+  const stand = async (...frames: number[]) => {
+    landing.finger(true);
+    await move(...frames);
+    await vi.advanceTimersByTimeAsync(200);
+    landing.finger(false);
+  };
 
   beforeEach(() => {
     vi.useFakeTimers();
     vi.stubGlobal('CSS', { supports: () => false });
-    [at, landed, stayed] = [0, [], 0];
+    [at, landed, asked, stayed] = [0, [], 0, 0];
     box = document.createElement('div');
     landing = new Landing(
       {
         box: () => box,
         at: () => at,
-        rests: (end, way, isStill) => {
-          const day = Math.floor(end / 100);
-          const to = 100 * (day + landsOn(end / 100 - day, at / 100 - day, way, isStill));
-          return () => to;
+        // Days of a hundred pixels: what a box that is brought to rest would be brought to.
+        rests: () => {
+          asked += 1;
+          return () => 100 * Math.round(at / 100);
         },
-        land: (rest: Rest, ms) => landed.push({ to: rest(), ms }),
+        land: (rest: Rest) => landed.push(rest()),
         stays: () => (stayed += 1),
       },
       true,
@@ -711,253 +672,54 @@ describe('what scrolls freely', () => {
     vi.useRealTimers();
   });
 
-  it('leaves a finger’s movement to end where the browser ends it, close to a start or not', async () => {
-    landing.finger(true);
-    await move(12, 12, 12, 12);
-    landing.finger(false);
-    for (let by = 12; by > 0.1; by *= 0.95) await move(by);
-    const end = at;
+  it.each([
+    ['a finger that stood close to a start, on the way to it', () => stand(35, 35), 70],
+    ['a finger that stood just past one', () => stand(12, 12), 24],
+    ['a finger that stood far from any', () => stand(20, 20, 10), 50],
+    [
+      'a wheel’s notch close to a start',
+      async () => {
+        landing.byHand();
+        await move(70);
+      },
+      70,
+    ],
+    [
+      'a trackpad that turned back',
+      async () => {
+        at = 1000;
+        landing.byHand();
+        await move(40, 70, -20);
+      },
+      1090,
+    ],
+    [
+      'a flick whose movement the browser carries on',
+      async () => {
+        landing.finger(true);
+        await move(12, 12, 12, 12);
+        landing.finger(false);
+        for (let by = 12; by > 0.1; by *= 0.95) await move(by);
+      },
+      null,
+    ],
+  ] as const)('leaves %s where it ended', async (_name, gesture, end) => {
+    await gesture();
+    const ended = at;
     await vi.advanceTimersByTimeAsync(1000);
-    expect(landed).toEqual([]);
-    expect([at, stayed, box.style.overflow]).toEqual([end, 1, '']);
-    // It ends within the reach of a start, which nothing pulls it to.
-    expect(Math.min(end % 100, 100 - (end % 100))).toBeLessThan(LANDING.near);
-    expect(end % 100).not.toBe(0);
-  });
-
-  it('nudges no fling whose movement is heard of again after a pause, until a hand is back', async () => {
-    landing.finger(true);
-    await move(12, 12, 12, 12);
-    landing.finger(false);
-    await move(10, 8);
-    // A busy page hears of nothing for a while, then of the rest, which ends close to a start.
-    await vi.advanceTimersByTimeAsync(400);
-    await move(90 - (at % 100));
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(landed).toEqual([]);
-    landing.byHand();
-    await move(2);
-    await vi.advanceTimersByTimeAsync(LANDING.quiet);
-    expect(landed).toEqual([{ to: Math.ceil(at / 100) * 100, ms: LANDING.nudge }]);
-  });
-
-  it.each([1, 0])(
-    'nudges no fling that goes on after the lift, of which %i scroll was heard before it',
-    async (heard) => {
-      landing.finger(true);
-      await vi.advanceTimersByTimeAsync(32);
-      at += 40 * heard;
-      if (heard) landing.scrolled();
-      landing.finger(false);
-      at = Math.max(at, 40);
-      // What the finger left it with carries it on, slowly by its end, to close to a start.
-      for (const by of [30, 20, 12, 6, 2]) await move(by);
-      expect(at).toBe(110);
-      await vi.advanceTimersByTimeAsync(1000);
-      expect(landed).toEqual([]);
-      expect(stayed).toBe(1);
-    },
-  );
-
-  /** A finger moves it so far, stands, and lifts. */
-  const stand = async (...frames: number[]) => {
-    landing.finger(true);
-    await move(...frames);
-    await vi.advanceTimersByTimeAsync(200);
-    landing.finger(false);
-    await vi.advanceTimersByTimeAsync(LANDING.lift);
-  };
-
-  it('takes one that stood close to a start on to it, in a nudge', async () => {
-    await stand(35, 35);
-    expect(landed).toEqual([{ to: 100, ms: LANDING.nudge }]);
-  });
-
-  it('takes it back where it went less than a quarter of the way', async () => {
-    await stand(12, 12);
-    expect(landed).toEqual([{ to: 0, ms: LANDING.nudge }]);
-  });
-
-  it('leaves one that stood far from any start where it stood', async () => {
-    await stand(20, 20, 10);
-    expect(landed).toEqual([]);
+    expect([landed, asked, box.style.overflow]).toEqual([[], 0, '']);
+    expect(at).toBe(end ?? ended);
     expect(stayed).toBe(1);
   });
 
-  it('nudges a wheel’s notch on to a start close by', async () => {
-    landing.byHand();
-    await move(70);
-    await vi.advanceTimersByTimeAsync(LANDING.quiet);
-    expect(landed).toEqual([{ to: 100, ms: LANDING.nudge }]);
-  });
-
-  it('takes no wheel, key or scroll of the browser back to a start it went past', async () => {
-    for (const isWheel of [true, false]) {
-      [at, landed, stayed] = [100, [], 0];
-      landing.stop();
-      if (isWheel) landing.byHand();
-      await move(8);
-      await vi.advanceTimersByTimeAsync(1000);
-      expect([landed, at]).toEqual([[], 108]);
-    }
-  });
-
-  it('leaves a finger’s movement where it ends, whether the browser tells of it before the lift or after', async () => {
-    for (const isLate of [false, true]) {
-      [at, landed, stayed] = [80, [], 0];
-      landing.stop();
-      landing.finger(true);
-      for (let frame = 0; frame < 4; frame += 1) {
-        await vi.advanceTimersByTimeAsync(16);
-        at += 10;
-        if (!isLate) landing.scrolled();
-      }
-      landing.finger(false);
-      if (isLate) landing.scrolled();
-      await vi.advanceTimersByTimeAsync(1000);
-      expect([landed, at]).toEqual([[], 120]);
-    }
-  });
-
-  it('goes the way a scroll went last, where it turned back before it stood', async () => {
-    at = 1000;
-    landing.byHand();
-    await move(40, 70, -20);
-    await vi.advanceTimersByTimeAsync(1000);
-    expect([landed, at]).toEqual([[], 1090]);
-  });
-
-  it('goes on to the next start the way it went, where the one a view gives first is behind', async () => {
-    // Days of forty pixels, as a short list has, where a step just past one is still read as in it.
-    const short = new Landing(
-      {
-        box: () => box,
-        at: () => at,
-        rests: (end, way, isStill) => {
-          const day = Math.floor(end / 40);
-          const to = 40 * (day + landsOn(end / 40 - day, at / 40 - day, way, isStill));
-          return () => to;
-        },
-        land: (rest: Rest, ms) => landed.push({ to: rest(), ms }),
-      },
-      true,
-    );
-    short.stop();
-    at = 80;
-    short.byHand();
-    await vi.advanceTimersByTimeAsync(16);
-    at = 88;
-    short.scrolled();
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(landed).toEqual([{ to: 120, ms: LANDING.nudge }]);
-    short.stop();
-  });
-
-  it('goes the way a trackpad went last, though by less than a pixel at a time', async () => {
-    at = 1000;
-    landing.byHand();
-    await move(49, 49);
-    for (let step = 0; step < 16; step += 1) await move(-0.5);
-    await vi.advanceTimersByTimeAsync(1000);
-    expect([landed, at]).toEqual([[], 1090]);
-  });
-
-  it('takes the way a new finger goes from where it finds the box, not the way the last one went', async () => {
-    // Weeks of 52 pixels, as a short card has.
-    const weeks = new Landing(
-      {
-        box: () => box,
-        at: () => at,
-        rests: (end, way, isStill) => {
-          const week = Math.floor(end / 52);
-          const to = 52 * (week + landsOn(end / 52 - week, at / 52 - week, way, isStill));
-          return () => to;
-        },
-        land: (rest: Rest, ms) => landed.push({ to: rest(), ms }),
-      },
-      true,
-    );
-    weeks.stop();
-    at = 500;
-    weeks.finger(true);
-    for (const by of [10, 10, 10]) {
-      await vi.advanceTimersByTimeAsync(16);
-      at += by;
-      weeks.scrolled();
-    }
-    weeks.finger(false);
-    // Its movement goes on to 556 before the browser says so, as a new finger comes down.
-    await vi.advanceTimersByTimeAsync(16);
-    at = 556;
-    weeks.finger(true);
-    await vi.advanceTimersByTimeAsync(16);
-    at = 544;
-    weeks.scrolled();
-    await vi.advanceTimersByTimeAsync(200);
-    weeks.finger(false);
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(landed).toEqual([{ to: 520, ms: LANDING.nudge }]);
-    weeks.stop();
-  });
-
-  it('keeps no way of the last finger for a new one that moved the box, though by less than a pixel', async () => {
-    // Days of forty pixels, as a short list has.
-    const short = new Landing(
-      {
-        box: () => box,
-        at: () => at,
-        rests: (end, way, isStill) => {
-          const day = Math.floor(end / 40);
-          const to = 40 * (day + landsOn(end / 40 - day, at / 40 - day, way, isStill));
-          return () => to;
-        },
-        land: (rest: Rest, ms) => landed.push({ to: rest(), ms }),
-      },
-      true,
-    );
-    short.stop();
-    at = 40;
-    short.finger(true);
-    for (const by of [12, 12, 12]) {
-      await vi.advanceTimersByTimeAsync(16);
-      at += by;
-      short.scrolled();
-    }
-    short.finger(false);
-    await vi.advanceTimersByTimeAsync(16);
-    at = 99;
-    short.scrolled();
-    // Still going down as a new finger comes down, which takes it half a pixel up and stands.
-    short.finger(true);
-    await vi.advanceTimersByTimeAsync(16);
-    at = 98.5;
-    short.scrolled();
-    await vi.advanceTimersByTimeAsync(300);
-    short.finger(false);
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(landed).toEqual([{ to: 80, ms: LANDING.nudge }]);
-    short.stop();
-  });
-
-  it('reads the way it went at the size the box has, as it gets another', async () => {
-    at = 1000;
-    landing.byHand();
-    await move(10);
-    // Laid out at four fifths, with what it shows where it was.
-    landing.rescale(0.8);
-    at = 808;
-    // A trackpad's half a pixel on is no way back.
-    await move(0.5);
-    await vi.advanceTimersByTimeAsync(1000);
-    expect([landed, at]).toEqual([[], 808.5]);
-  });
-
-  it('reads a finger that turned back just before it lifted as moving, the way it went last', async () => {
-    at = 1008;
+  it('reads a fling that goes on after the lift as one, and says it stays once', async () => {
     landing.finger(true);
-    await move(-30, -30, 29, 33);
+    await vi.advanceTimersByTimeAsync(32);
+    at += 40;
+    landing.scrolled();
     landing.finger(false);
+    for (const by of [30, 20, 12, 6, 2]) await move(by);
     await vi.advanceTimersByTimeAsync(1000);
-    expect([landed, at]).toEqual([[], 1010]);
+    expect([landed, at, stayed]).toEqual([[], 110, 1]);
   });
 });

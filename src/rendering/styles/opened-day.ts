@@ -473,10 +473,11 @@ export const openedDayStyles: CSSResult = css`
     outline-offset: -2px;
   }
 
-  /* A number on a fill of its own, today's or the day picked in the heading, whose rules replace the
-     wash above: a tint of the ink the card's text or the number's digits have, over the fill. */
+  /* A number on a fill of its own, today's or the selected day's tile (day-tile.ts), whose rules
+     replace the wash above: a tint of the ink the card's text or the tile's digits have, over the fill. */
   @media (hover: hover) {
-    .month-date > .day.day-opens-apart:is(.today-tile, .month-picked):hover {
+    .month-date > .day.day-opens-apart.today-tile:hover,
+    .month-date > .day.day-opens-apart:hover > .day-tile {
       background-image: linear-gradient(
         var(--calendar-card-filled-day-hover),
         var(--calendar-card-filled-day-hover)
@@ -484,7 +485,8 @@ export const openedDayStyles: CSSResult = css`
     }
   }
 
-  .month-date > .day.day-opens-apart:is(.today-tile, .month-picked):active {
+  .month-date > .day.day-opens-apart.today-tile:active,
+  .month-date > .day.day-opens-apart:active > .day-tile {
     background-image: linear-gradient(
       var(--calendar-card-filled-day-pressed),
       var(--calendar-card-filled-day-pressed)
@@ -496,7 +498,7 @@ export const openedDayStyles: CSSResult = css`
     --calendar-card-filled-day-pressed: var(--calendar-card-day-mark-pressed);
   }
 
-  .month-date > .day.month-picked {
+  .month-date > .day:not(.today-tile) > .day-tile {
     --calendar-card-filled-day-hover: color-mix(in srgb, ${selectedDayInk} 15%, transparent);
     --calendar-card-filled-day-pressed: color-mix(in srgb, ${selectedDayInk} 30%, transparent);
   }
@@ -590,7 +592,7 @@ export const openedDayStyles: CSSResult = css`
       );
     }
 
-    .month-date > .day.month-picked {
+    .month-date > .day:not(.today-tile) > .day-tile {
       --calendar-card-filled-day-hover: var(--calendar-card-day-mark-hover);
       --calendar-card-filled-day-pressed: var(--calendar-card-day-mark-pressed);
     }

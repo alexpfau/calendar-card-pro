@@ -335,7 +335,12 @@ describe('dated to-dos beside a calendar failure', () => {
   });
 
   it.each([
-    ['wide', 900, '.month-container:not(.month-narrow)', '.day.month-picked'],
+    [
+      'wide',
+      900,
+      '.month-container:not(.month-narrow)',
+      ".month-day[aria-selected='true'] + .month-date > .day",
+    ],
     ['narrow', 380, '.month-narrow', '.month-day.month-selected .month-date > .day'],
   ] as const)(
     'marks the picked day in %s Month without claiming the unknown days are empty',

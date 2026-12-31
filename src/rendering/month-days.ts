@@ -10,8 +10,8 @@
  */
 
 import { FADE } from './edge-fade';
-import { glide, keepNotch, notchOf, paceOf } from './glide';
-import { Landing, type Rest, type Way, restNear } from './landing';
+import { keepNotch, notchOf } from './glide';
+import { Landing, type Way } from './landing';
 import { rowKey } from './reading-place';
 import { spansIn } from './step-scroll';
 import { TIMING } from '../config/constants';
@@ -204,43 +204,18 @@ export class MonthDays {
   /** Whether the browser may still be at that scroll, and where the card put the list meanwhile. */
   private _slid = false;
   private _aim: number | null = null;
-  /** Has a hand's scroll rest on a day's start, and ends the way there. */
+  /** Hears a hand's scrolls, which end where the browser ends them: nothing brings the list anywhere. */
   private readonly _landing = new Landing(
-    {
-      box: () => this.box,
-      at: () => this.box?.scrollTop ?? 0,
-      rests: (end, way, isStill) => {
-        const { box } = this;
-        if (!box || !this._laid || this._slides !== null) return null;
-        const { days, tops } = this._laid;
-        const [room, most] = [box.clientHeight, box.scrollHeight - box.clientHeight];
-        const starts = { tops, room, most, bySteps: this._host.parts?.bySteps === true };
-        const day = days[restNear(starts, box.scrollTop, end, way, isStill)] as string | undefined;
-        if (day === undefined) return null;
-        // By its date: what comes in above moves it.
-        return () => this._laid?.tops[this._laid.days.indexOf(day)] ?? box.scrollTop;
-      },
-      land: (rest, ms, speed) => {
-        this._lands?.();
-        this._landsAt = rest;
-        const pace = paceOf(speed, rest() - this.box!.scrollTop, ms);
-        this._lands = glide(this.box!, rest, ms, () => (this._lands = null), 'scrollTop', pace);
-      },
-    },
+    { box: () => this.box, at: () => this.box?.scrollTop ?? 0 },
     true,
   );
-  /** Ends the way to where a scroll rests, and where that is. */
-  private _lands: (() => number) | null = null;
-  private _landsAt: Rest = () => 0;
   /** How tall the list was as it was last placed, and how tall what it holds. */
   private _tall: readonly [number, number] = [0, 0];
 
   constructor(private readonly _host: MonthDaysHost) {}
 
-  /** Whatever was on its way to a day's start stays where it is. */
+  /** Whatever was heard of a hand's scroll counts no more. */
   private _stopLanding(): void {
-    this._lands?.();
-    this._lands = null;
     this._landing.stop();
   }
 
@@ -250,20 +225,8 @@ export class MonthDays {
     this._hearLater(at);
     // One the list has moved by already is not lost.
     if (ev.type === 'wheel') this._wheel = this._isUnheard ? null : { ev, at };
-    this._catch(ev);
     this._landing.byHand();
   };
-
-  /** A hand takes the list on its way to a day's start. */
-  private _catch(ev?: Event): void {
-    const { box } = this;
-    if (!box || !this._lands) return;
-    const last = this._lands();
-    this._lands = null;
-    const way = notchOf(box, ev) || this._landsAt() - box.scrollTop;
-    this._landing.takenOver(Math.sign(way) as Way);
-    keepNotch(box, ev, last, 'scrollTop', this._listens.signal);
-  }
 
   /** Whether the list was hidden as it was last drawn, so that nothing of it could be measured. */
   get isHidden(): boolean {
@@ -1277,7 +1240,6 @@ export class MonthDays {
     }
     watchFingers(box, signal, (down) => {
       this._touched = down;
-      if (down) this._catch();
       this._landing.finger(down);
       // Lifted without another scroll, the list is made even all the same.
       if (!down && this._place) this._settle();
@@ -1319,8 +1281,7 @@ export class MonthDays {
     if (at < 1 && this._host.before) this.even(true);
     this._bound(box);
     const isOther = this._read(box);
-    // What the landing scrolls is on its way to rest already.
-    if (!this._lands) this._landing.scrolled();
+    this._landing.scrolled();
     // Of the Summary's days another may be in view with the same one at the top.
     if (isOther || isPast || this._host.parts || this._settling !== undefined) this._settle();
   };

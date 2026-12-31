@@ -469,6 +469,133 @@ describe('a card whose height alone changes', () => {
     expect(find(card, '.month-weeks')!.scrollTop).toBe(top);
   });
 
+  it('keeps the week a reader scrolled to, part of it and all, as the weeks are drawn another size', async () => {
+    onPhone();
+    let pitch = 51;
+    define('offsetTop', function () {
+      const week = this.closest('.month-week');
+      return week
+        ? pitch * [...week.parentElement!.querySelectorAll('.month-week')].indexOf(week)
+        : 0;
+    });
+    const at = (weeks: number) =>
+      [
+        ['.month-weeks', 100],
+        ['.month-week', weeks],
+      ] as typeof heights;
+    heights = [...at(51), ...small(250)];
+    const card = await mount(undefined, 400, { grid_options: { rows: 5 } }, 'grid');
+    const box = find(card, '.month-weeks')!;
+    let top = 0;
+    const writes: number[] = [];
+    Object.defineProperty(box, 'scrollTop', {
+      get: () => top,
+      set: (to: number) => {
+        writes.push(to);
+        top = to;
+      },
+    });
+    // A reader's scroll, which the browser makes: 37% into the second week.
+    top = 51 + 0.37 * 51;
+    box.dispatchEvent(new Event('scroll'));
+
+    // Drawn again as it was, and at another height of the card that moves no week: nothing is written.
+    await setArea(card, 250, at(51));
+    await setArea(card, 260, at(51));
+    expect(writes).toEqual([]);
+    // Weeks of another pitch in a box of the same height: the same place of the same week.
+    pitch = 60;
+    await setArea(card, 260, at(60));
+    expect(writes.map((to) => Math.round(to * 100) / 100)).toEqual([82.2]);
+    expect(find(card, '.month-weeks')).toBe(box);
+  });
+
+  it('puts the weeks back once while a reader’s scroll carries on', async () => {
+    onPhone();
+    let pitch = 51;
+    define('offsetTop', function () {
+      const week = this.closest('.month-week');
+      return week
+        ? pitch * [...week.parentElement!.querySelectorAll('.month-week')].indexOf(week)
+        : 0;
+    });
+    const at = (weeks: number) =>
+      [
+        ['.month-weeks', 100],
+        ['.month-week', weeks],
+      ] as typeof heights;
+    heights = [...at(51), ...small(250)];
+    const card = await mount(undefined, 400, { grid_options: { rows: 5 } }, 'grid');
+    const box = find(card, '.month-weeks')!;
+    let top = 0;
+    const writes: number[] = [];
+    Object.defineProperty(box, 'scrollTop', {
+      get: () => top,
+      set: (to: number) => {
+        writes.push(to);
+        top = to;
+      },
+    });
+    box.dispatchEvent(new Event('wheel'));
+    top = 51;
+    box.dispatchEvent(new Event('scroll'));
+    pitch = 60;
+    await setArea(card, 250, at(60));
+    top += 5;
+    box.dispatchEvent(new Event('scroll'));
+    pitch = 70;
+    await setArea(card, 250, at(70));
+    expect(writes).toEqual([60]);
+    // Not twice: the place is where the weeks have it then, 65 px into the first of 70. At rest, it is
+    // put back again.
+    await vi.advanceTimersByTimeAsync(200);
+    pitch = 80;
+    await setArea(card, 250, at(80));
+    expect(writes.map((to) => Math.round(to * 100) / 100)).toEqual([60, 74.29]);
+  });
+
+  it('puts the weeks back once in a trackpad’s gesture, whose wheels keep coming', async () => {
+    onPhone();
+    let pitch = 51;
+    define('offsetTop', function () {
+      const week = this.closest('.month-week');
+      return week
+        ? pitch * [...week.parentElement!.querySelectorAll('.month-week')].indexOf(week)
+        : 0;
+    });
+    const at = (weeks: number) =>
+      [
+        ['.month-weeks', 100],
+        ['.month-week', weeks],
+      ] as typeof heights;
+    heights = [...at(51), ...small(250)];
+    const card = await mount(undefined, 400, { grid_options: { rows: 5 } }, 'grid');
+    const box = find(card, '.month-weeks')!;
+    let top = 0;
+    const writes: number[] = [];
+    Object.defineProperty(box, 'scrollTop', {
+      get: () => top,
+      set: (to: number) => {
+        writes.push(to);
+        top = to;
+      },
+    });
+    box.dispatchEvent(new Event('wheel'));
+    top = 51;
+    box.dispatchEvent(new Event('scroll'));
+    pitch = 60;
+    await setArea(card, 250, at(60));
+    for (let n = 0; n < 3; n++) {
+      await vi.advanceTimersByTimeAsync(16);
+      box.dispatchEvent(new Event('wheel'));
+      top += 2;
+      box.dispatchEvent(new Event('scroll'));
+    }
+    pitch = 70;
+    await setArea(card, 250, at(70));
+    expect(writes).toEqual([60]);
+  });
+
   it('brings today’s week back by a press on home, though its month is in the card already', async () => {
     onPhone();
     heights = [['.month-weeks', 100], ...small(250)];
@@ -1290,22 +1417,24 @@ describe('the Day List beside the weeks', () => {
     expect([dates(), said()]).toEqual([home, expect.stringMatching(/^Wednesday, November 18/)]);
   });
 
-  it('draws another month’s selected day in full there alone', async () => {
+  it('dims another month’s selected day as an unselected one, its tile over it whole', async () => {
     heights = beside(400);
-    const full = (card: CardUnderTest) => {
+    // Nothing undoes the dim for a selected day, beside a list or not: the tile is drawn whole on
+    // its own, outside what is dimmed (backlog item 1077).
+    const restored = (card: CardUnderTest) => {
       const date = find(card, '.month-day.other-month.month-selected > .month-date')!;
+      expect(date.querySelector('.day-tile')).not.toBeNull();
       return declarations(cardStyles.cssText).some(
         ({ property, value, selectors }) =>
-          property === 'opacity' &&
+          (property === 'opacity' || property === '--calendar-card-date-dim') &&
           value === '1' &&
           selectors.some((each) => each.startsWith('.') && date.matches(each)),
       );
     };
-    // Where the list runs on, the month of the day selected is the one the others stand back from.
     const card = await mount({ ...DAY_LIST, scroll: 'off' }, 900);
     await press(card, -5);
-    expect(full(card)).toBe(true);
+    expect(restored(card)).toBe(false);
     await setWidth(card, 500);
-    expect(full(card)).toBe(false);
+    expect(restored(card)).toBe(false);
   });
 });

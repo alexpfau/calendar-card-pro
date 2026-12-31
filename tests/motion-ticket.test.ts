@@ -278,4 +278,17 @@ describe('one motion owner', () => {
     else owner.dropDetached();
     expect(drop).toHaveBeenCalledOnce();
   });
+
+  it("keeps a detached holder when another's drop asks, and lets its own clear it", async () => {
+    const drop = vi.fn();
+    const { ticket } = owner.admit('month-day', 1, month, day, fresh, { land: () => drop });
+    await vi.advanceTimersByTimeAsync(120);
+    owner.landingDrawn(ticket);
+    owner.dropDetached(() => undefined);
+    expect(drop).not.toHaveBeenCalled();
+    owner.dropDetached(drop);
+    expect(drop).toHaveBeenCalledOnce();
+    owner.dropDetached();
+    expect(drop).toHaveBeenCalledOnce();
+  });
 });

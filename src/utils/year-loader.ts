@@ -60,6 +60,7 @@ import { WideEvents } from '../interaction/wide-events';
 import * as Activation from '../rendering/activation';
 import { drawAvatar, profileAvatar, profileById, resolveAvatar } from '../rendering/avatar';
 import { FADE, fadeEdges } from '../rendering/edge-fade';
+import { LANDING } from '../rendering/landing';
 import { renderHiddenLabelNames, renderLabelRun } from '../rendering/leaves';
 import { monthCellName, monthDayTitle } from '../rendering/month';
 import { todayTileFill, todayTileInk } from '../rendering/month-marks';
@@ -122,6 +123,7 @@ const cardKit = () => ({
   todayWord,
   verticalScrollerOf,
   FADE,
+  LANDING,
   StepScroll,
   spansIn,
   fadeEdges,
