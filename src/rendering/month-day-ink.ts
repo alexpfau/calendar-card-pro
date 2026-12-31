@@ -82,6 +82,16 @@ function numeralFor(week: HTMLElement, key: string): HTMLElement | undefined {
 }
 
 /**
+ * Where the Month draws each week holding the day: what a motion turned around on its way into Day
+ * must find standing where it left it.
+ */
+export function monthWeeksOf(area: HTMLElement, key: string): PaintBox[] {
+  return [...area.querySelectorAll<HTMLElement>('.month-week')]
+    .filter((week) => numeralFor(week, key) !== undefined)
+    .map((week) => week.getBoundingClientRect());
+}
+
+/**
  * Captures only visible Month ink, in groups that can move without dragging their siblings. Where
  * another copy `carries` the chosen week, its own is never cloned.
  */

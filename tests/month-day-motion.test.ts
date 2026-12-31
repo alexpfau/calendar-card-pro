@@ -2,12 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TIMING } from '../src/config/constants';
 import { DayMotionHolds, dayHeld } from '../src/rendering/day-motion-holds';
-import { dayBandParts, monthDayParts, weekdayBand } from '../src/rendering/month-day-effects';
+import {
+  type DayEffectPart,
+  dayBandParts,
+  monthDayParts,
+  playDayParts,
+  weekdayBand,
+} from '../src/rendering/month-day-effects';
+import { monthWeeksOf } from '../src/rendering/month-day-ink';
 import { type DayMotionSurface, MonthDayMotion } from '../src/rendering/month-day-motion';
 import { captureDayShot, prepareDayShot } from '../src/rendering/month-day-shot';
 import { MotionOwner } from '../src/rendering/motion-ticket';
 import * as Zone from '../src/utils/zone';
 
+vi.mock('../src/rendering/month-day-ink', () => ({ monthWeeksOf: vi.fn(() => []) }));
 vi.mock('../src/rendering/month-day-shot', () => ({
   captureDayShot: vi.fn(),
   prepareDayShot: vi.fn(),
@@ -42,6 +50,9 @@ vi.mock('../src/rendering/tile-flight', () => ({
     capture() {
       this.calls.push(['capture']);
     }
+    freeze(run: number) {
+      this.calls.push(['freeze', run]);
+    }
     drop() {
       this.calls.push(['drop']);
     }
@@ -56,6 +67,14 @@ vi.mock('../src/rendering/tile-flight', () => ({
     }
   },
 }));
+/** A prepared shot as the mocked `prepareDayShot` returns it, with nothing to reverse by. */
+type Prepared = NonNullable<ReturnType<typeof prepareDayShot>>;
+const prep = (shot: Pick<Prepared, 'unveil' | 'attach' | 'play'>): Prepared => ({
+  parts: [],
+  crossfades: new Map(),
+  slide: 0,
+  ...shot,
+});
 const asked = () => flights[flights.length - 1].calls.map(([name]) => name);
 
 const month = { route: 'month', key: '2027-02', layout: 'wide' } as const;
@@ -239,7 +258,9 @@ describe('the Month and Day presentation boundary', () => {
   it('ends where the route goes back to the source after the destination drew', () => {
     for (const lands of [false, true]) {
       const { owner, motion, surface, request } = fixture();
-      vi.mocked(prepareDayShot).mockReturnValue({ unveil: [], attach: vi.fn(), play: () => [] });
+      vi.mocked(prepareDayShot).mockReturnValue(
+        prep({ unveil: [], attach: vi.fn(), play: () => [] }),
+      );
       motion.drawn(surface(month));
       vi.advanceTimersByTime(17);
       request(true);
@@ -304,7 +325,7 @@ describe('the Month and Day presentation boundary', () => {
     const animation = { startTime: null as number | null, finished: new Promise(() => {}) };
     const attach = vi.fn();
     const play = vi.fn(() => [{ animation: animation as unknown as Animation }]);
-    vi.mocked(prepareDayShot).mockReturnValue({ unveil: ['month'], attach, play });
+    vi.mocked(prepareDayShot).mockReturnValue(prep({ unveil: ['month'], attach, play }));
     motion.drawn(surface(month));
     vi.advanceTimersByTime(17);
     request(true);
@@ -334,11 +355,13 @@ describe('the Month and Day presentation boundary', () => {
 
   it('lands a playing cohort where the same day is drawn in another zone', () => {
     const { owner, motion, surface, request, card } = fixture();
-    vi.mocked(prepareDayShot).mockReturnValue({
-      unveil: [],
-      attach: vi.fn(),
-      play: vi.fn(() => []),
-    });
+    vi.mocked(prepareDayShot).mockReturnValue(
+      prep({
+        unveil: [],
+        attach: vi.fn(),
+        play: vi.fn(() => []),
+      }),
+    );
     motion.drawn(surface(month));
     vi.advanceTimersByTime(17);
     request(true);
@@ -357,7 +380,7 @@ describe('the Month and Day presentation boundary', () => {
     (when) => {
       const { owner, motion, surface, request } = fixture();
       const play = vi.fn(() => []);
-      vi.mocked(prepareDayShot).mockReturnValue({ unveil: [], attach: vi.fn(), play });
+      vi.mocked(prepareDayShot).mockReturnValue(prep({ unveil: [], attach: vi.fn(), play }));
       motion.drawn(surface(month));
       vi.advanceTimersByTime(17);
       request(true);
@@ -388,7 +411,9 @@ describe('the Month and Day presentation boundary', () => {
     const ticket = owner.current;
     expect(holds.holder('month')).toBe(ticket?.id);
     expect(card.querySelector('.gap-copies')).not.toBeNull();
-    vi.mocked(prepareDayShot).mockReturnValue({ unveil: [], attach: vi.fn(), play: () => [] });
+    vi.mocked(prepareDayShot).mockReturnValue(
+      prep({ unveil: [], attach: vi.fn(), play: () => [] }),
+    );
     motion.drawn(surface(day), true);
     resize();
     motion.drawn(surface(day));
@@ -411,7 +436,9 @@ describe("the selected day's tile", () => {
       flights[flights.length - 1].calls.push(['copied']);
       return { route: 'month', month: { copies: new Map(), weekMarks: [] } };
     });
-    vi.mocked(prepareDayShot).mockReturnValue({ unveil: [], attach: vi.fn(), play: () => [] });
+    vi.mocked(prepareDayShot).mockReturnValue(
+      prep({ unveil: [], attach: vi.fn(), play: () => [] }),
+    );
     motion.drawn(surface(month));
     vi.advanceTimersByTime(17);
     request(true);
@@ -528,7 +555,7 @@ describe('the title', () => {
     vi.spyOn(live, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 4, 120, 20));
     fixture_.card.prepend(live);
     const play = vi.fn(() => []);
-    vi.mocked(prepareDayShot).mockReturnValue({ unveil: [], attach: vi.fn(), play });
+    vi.mocked(prepareDayShot).mockReturnValue(prep({ unveil: [], attach: vi.fn(), play }));
     fixture_.motion.drawn(fixture_.surface(month));
     vi.advanceTimersByTime(17);
     fixture_.motion.request({
@@ -585,11 +612,13 @@ describe('the title', () => {
     const copy = [...copies().querySelectorAll('bdi')].find((each) => each !== live);
     const cancel = vi.fn();
     const body = { animation: { finished: new Promise(() => {}), cancel } as unknown as Animation };
-    vi.mocked(prepareDayShot).mockReturnValue({
-      unveil: [],
-      attach: vi.fn(),
-      play: vi.fn(() => [body]),
-    });
+    vi.mocked(prepareDayShot).mockReturnValue(
+      prep({
+        unveil: [],
+        attach: vi.fn(),
+        play: vi.fn(() => [body]),
+      }),
+    );
     vi.stubGlobal(
       'KeyframeEffect',
       class {
@@ -713,5 +742,285 @@ describe('the title', () => {
       motion.turnTitle('2027-03-02');
       expect(first?.isConnected).toBe(false);
     });
+  });
+});
+
+/** Back while forward plays, or forward while Back plays, goes on from where it is painted (§7.3). */
+describe('a reversal mid-flight', () => {
+  /** Every effect made, with its target and frames, in the order made. */
+  const made: Array<{ target: Element; frames: Keyframe[] }> = [];
+  const MONTH_WEEK = new DOMRect(0, 120, 500, 40);
+  const DAY_WEEK = new DOMRect(0, 30, 500, 40);
+
+  beforeEach(() => {
+    made.length = 0;
+    vi.stubGlobal('CSS', { supports: () => true });
+    vi.stubGlobal(
+      'KeyframeEffect',
+      class {
+        constructor(
+          public target: Element,
+          public frames: Keyframe[],
+        ) {
+          made.push(this);
+        }
+      },
+    );
+    vi.stubGlobal(
+      'Animation',
+      class {
+        finished = new Promise(() => {});
+        startTime: number | null = null;
+        cancel() {}
+      },
+    );
+    vi.mocked(monthWeeksOf).mockReturnValue([MONTH_WEEK]);
+  });
+
+  /** An element on the card at a box, painting at the pose written on it. */
+  const at = (card: HTMLElement, className: string, box = new DOMRect(0, 40, 500, 200)) => {
+    const element = document.createElement('div');
+    element.className = className;
+    vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(box);
+    card.append(element);
+    return element;
+  };
+  const framesOf = (element: Element) =>
+    made.filter((effect) => effect.target === element).map((effect) => effect.frames);
+  /** The ink layers of the facts' copies, which carry the opacity they were painted at. */
+  const copiesIn = (card: HTMLElement): HTMLElement[] => {
+    const root = card.querySelector('.gap-copies')?.shadowRoot;
+    const inks = [...(root?.children ?? [])] as HTMLElement[];
+    return [...(root?.querySelectorAll('.day-facts') ?? [])].map((copy) =>
+      inks.find((ink) => ink.contains(copy))!,
+    );
+  };
+
+  /** A shot out of the month into Day, playing: the Month week's copy travels, the facts fade in. */
+  const forward = () => {
+    const fixture_ = fixture();
+    const { card, motion, surface, request } = fixture_;
+    const week = at(card, 'month-week-copy');
+    const facts = at(card, 'day-facts', new DOMRect(10, 5, 100, 20));
+    const parts: DayEffectPart[] = [
+      {
+        element: week,
+        frames: [{ transform: 'translateY(0px)' }, { transform: 'translateY(-90px)' }],
+      },
+      {
+        element: facts,
+        frames: [
+          { opacity: 0 },
+          { opacity: 0, offset: 0.55 },
+          { opacity: 1, offset: 0.85 },
+          { opacity: 1 },
+        ],
+        live: true,
+      },
+    ];
+    vi.mocked(prepareDayShot).mockReturnValue({
+      ...prep({
+        unveil: ['facts'],
+        attach: vi.fn(),
+        play: (start, timeline) => playDayParts(parts, start, timeline),
+      }),
+      parts,
+      monthWeek: MONTH_WEEK,
+      dayWeek: DAY_WEEK,
+      slide: 271,
+    });
+    motion.drawn(surface(month));
+    vi.advanceTimersByTime(17);
+    request(true);
+    motion.drawn(surface(day));
+    vi.advanceTimersByTime(17);
+    return { ...fixture_, week, facts };
+  };
+  const back = (motion: MonthDayMotion) =>
+    motion.request({ source: day, destination: month, day: day.key, visit: 1, available: true });
+
+  it('freezes Back mid-flight where it is painted, and plays it back from there once Month draws', () => {
+    const { owner, holds, motion, surface, card, week, facts } = forward();
+    const shot = owner.current!;
+    expect(shot.state).toBe('playing');
+    // Where the cohort has them now, part way.
+    week.style.transform = 'translateY(-36px)';
+    facts.style.opacity = '0.4';
+    made.length = 0;
+    back(motion);
+    const reversal = owner.current!;
+    expect(reversal).not.toBe(shot);
+    expect(shot.state).toBe('done');
+    expect(reversal.state).toBe('frozen');
+    expect(reversal.landReason).toBeUndefined();
+    // The flight is held where it is, for the same run, and nothing lands.
+    expect(asked().slice(-1)).toEqual(['freeze']);
+    expect(flights[0].calls.slice(-1)[0]).toEqual(['freeze', 1]);
+    // The live facts, which the Month takes away, are copied as painted; the live ones are held.
+    const [copy] = copiesIn(card);
+    expect(copy).toBeDefined();
+    expect(copy.style.opacity).toBe('0.4');
+    expect(holds.holder('facts')).toBe(reversal.id);
+    expect(holds.holder('month')).toBe(reversal.id);
+    expect(week.style.transform).toBe('translateY(-36px)');
+
+    motion.drawn(surface(month));
+    expect(reversal.state).toBe('playing');
+    expect(framesOf(week)).toEqual([
+      [{ transform: 'translateY(-36px)' }, { transform: 'translateY(0px)' }],
+    ]);
+    // Back's fade, from the opacity the copy was frozen at.
+    expect(framesOf(copy)).toEqual([
+      [{ opacity: 0.4 }, { opacity: 0, offset: 0.35 }, { opacity: 0 }],
+    ]);
+    vi.advanceTimersByTime(16);
+    const landed = flights[0].calls.slice(-1)[0]!;
+    expect(landed[0]).toBe('land');
+    expect(landed[2]).toBe(card.firstElementChild);
+  });
+
+  it('lands where the Month does not draw the week where the shot left it', () => {
+    const { owner, motion, surface } = forward();
+    back(motion);
+    const reversal = owner.current!;
+    vi.mocked(monthWeeksOf).mockReturnValue([new DOMRect(0, 160, 500, 40)]);
+    motion.drawn(surface(month));
+    expect(reversal.landReason).toBe('invalid');
+    expect(made).toHaveLength(2);
+    expect(owner.current).toBeNull();
+  });
+
+  it('lands where the Month does not draw in time, the frozen picture held till it does', () => {
+    const { owner, motion, surface, card } = forward();
+    back(motion);
+    const reversal = owner.current!;
+    vi.advanceTimersByTime(TIMING.MOTION_ENDPOINT + 1);
+    expect(reversal.state).toBe('landing');
+    expect(reversal.landReason).toBe('deadline');
+    expect(card.querySelector('.gap-copies')).not.toBeNull();
+    motion.drawn(surface(month));
+    expect(owner.current).toBeNull();
+    expect(card.querySelector('.gap-copies')).toBeNull();
+  });
+
+  it('still drops a shot that has not drawn yet, reversing nothing', () => {
+    const { owner, motion, surface, request } = fixture();
+    motion.drawn(surface(month));
+    vi.advanceTimersByTime(17);
+    request(true);
+    const shot = owner.current!;
+    back(motion);
+    expect(shot.state).toBe('done');
+    expect(owner.current).toBeNull();
+    expect(asked()).not.toContain('freeze');
+  });
+
+  it('reverses again before the first reversal plays, and goes on to Day as forward', () => {
+    const { owner, holds, motion, surface, card, week, facts: drawn } = forward();
+    week.style.transform = 'translateY(-36px)';
+    back(motion);
+    const first = owner.current!;
+    // The Month the route went back to took the Day's facts away.
+    drawn.remove();
+    motion.request({ source: month, destination: day, day: day.key, visit: 1, available: true });
+    const second = owner.current!;
+    expect(first.state).toBe('done');
+    expect(second.state).toBe('frozen');
+    expect(flights[0].calls.filter(([name]) => name === 'freeze')).toEqual([
+      ['freeze', 1],
+      ['freeze', 1],
+    ]);
+    // Day draws its week where the shot left it, and the facts copy hands over to the live facts.
+    const row = at(card, 'week-row', DAY_WEEK);
+    const facts = at(card, 'day-facts', new DOMRect(10, 5, 100, 20));
+    made.length = 0;
+    motion.drawn(surface(day));
+    expect(second.state).toBe('playing');
+    expect(framesOf(week)).toEqual([
+      [{ transform: 'translateY(-36px)' }, { transform: 'translateY(-90px)' }],
+    ]);
+    const [copy] = copiesIn(card);
+    expect(framesOf(copy)).toEqual([
+      [{ opacity: 1 }, { opacity: 0, offset: 0.35 }, { opacity: 0 }],
+    ]);
+    expect(framesOf(facts)).toEqual([
+      [{ opacity: 0 }, { opacity: 1, offset: 0.35 }, { opacity: 1 }],
+    ]);
+    // The live facts paint from their first frame: their hold went in the play task.
+    expect(holds.holder('facts')).toBeUndefined();
+    expect(holds.holder('weekRow')).toBe(second.id);
+    vi.advanceTimersByTime(16);
+    expect(flights[0].calls.slice(-1)[0]?.[2]).toBe(row);
+  });
+
+  it('turns Back around into Day, the hours copy crossfading into the live hours as they rise', () => {
+    const { owner, holds, motion, surface, card } = fixture();
+    const hours = at(card, 'grid-copy');
+    const parts: DayEffectPart[] = [
+      {
+        element: hours,
+        frames: [{ transform: 'translateY(0px)' }, { transform: 'translateY(271px)' }],
+      },
+    ];
+    vi.mocked(captureDayShot).mockReturnValue({
+      route: 'day',
+      day: new Map(),
+      height: 270,
+    } as unknown as ReturnType<typeof captureDayShot>);
+    vi.mocked(prepareDayShot).mockReturnValue({
+      ...prep({
+        unveil: [],
+        attach: vi.fn(),
+        play: (start, timeline) => playDayParts(parts, start, timeline),
+      }),
+      parts,
+      crossfades: new Map([[hours, 'grid']]),
+      monthWeek: MONTH_WEEK,
+      dayWeek: DAY_WEEK,
+      slide: 271,
+    });
+    motion.drawn(surface(day));
+    vi.advanceTimersByTime(17);
+    back(motion);
+    motion.drawn(surface(month));
+    vi.advanceTimersByTime(17);
+    expect(owner.current?.state).toBe('playing');
+    hours.style.transform = 'translateY(120px)';
+    hours.style.opacity = '1';
+    motion.request({ source: month, destination: day, day: day.key, visit: 1, available: true });
+    const reversal = owner.current!;
+    expect(reversal.state).toBe('frozen');
+    at(card, 'week-row', DAY_WEEK);
+    const grid = document.createElement('div');
+    grid.className = 'grid-container';
+    const head = grid.appendChild(document.createElement('div'));
+    const band = grid.appendChild(document.createElement('div'));
+    band.className = 'grid-allday-row';
+    card.firstElementChild!.append(grid);
+    made.length = 0;
+    motion.drawn(surface(day));
+    expect(reversal.state).toBe('playing');
+    // The copy slides back up and fades out by the knots; the live hours fade in under it, what they
+    // hold rising from where the copy stands, the all-day band only fading.
+    expect(framesOf(hours)).toEqual([
+      [
+        { transform: 'translateY(120px)', opacity: 1 },
+        { opacity: 0, offset: 0.35 },
+        { transform: 'translateY(0px)', opacity: 0 },
+      ],
+    ]);
+    expect(framesOf(grid)).toEqual([
+      [
+        { opacity: 0, overflowY: 'clip' },
+        { opacity: 1, offset: 0.35, overflowY: 'clip' },
+        { opacity: 1, overflowY: 'clip' },
+      ],
+    ]);
+    expect(framesOf(head)).toEqual([
+      [{ transform: 'translateY(120px)' }, { transform: 'translateY(0px)' }],
+    ]);
+    expect(framesOf(band)).toEqual([]);
+    expect([holds.holder('grid'), holds.holder('allday')]).toEqual([undefined, undefined]);
+    expect(holds.locker('grid')).toBe(reversal.id);
   });
 });

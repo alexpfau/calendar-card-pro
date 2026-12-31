@@ -387,6 +387,22 @@ export class TileFlight {
   }
 
   /**
+   * Holds the flight where it is painted, as the motion it flies over turns around: it stays on the
+   * card, its day held, until `land` sends it on from there to the other end.
+   *
+   * @param run - The run it is for: another's does nothing
+   */
+  freeze(run: number): void {
+    if (run !== this._run || !this._built || !this._from || this._shrinks) return;
+    const now = this._painted();
+    this._motion?.cancel();
+    this._grow?.cancel();
+    this._motion = this._grow = null;
+    this._built.tile.style.transform = transformTo(this._from, now);
+    this._built.face.style.transform = faceAt(now);
+  }
+
+  /**
    * Gives up on a draw that never came: freezes the tile where it is painted, its box and its face as
    * they are, puts it on the card in a holder of its own that shrinks its face there from the scale it
    * had, and keeps the day's tiles held till it is gone. Whatever ends the motion afterwards no longer

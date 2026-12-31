@@ -94,7 +94,7 @@ export function dayBandParts(
 }
 
 /** Whether the browser has `overflow: clip`, which keeps the Day's rising hours out of the scroll range. */
-const clipsOverflow = (): boolean =>
+export const clipsOverflow = (): boolean =>
   typeof CSS === 'undefined' ||
   typeof CSS.supports !== 'function' ||
   CSS.supports('overflow', 'clip');
