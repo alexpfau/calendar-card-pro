@@ -1223,7 +1223,7 @@ export const monthStyles: CSSResult = css`
     background: ${selectedDayFill};
     color: ${selectedDayInk};
     line-height: 1;
-    white-space: pre;
+    white-space: nowrap;
     pointer-events: none;
     transform: translate(-50%, -50%) scale(0);
   }

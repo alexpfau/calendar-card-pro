@@ -1290,22 +1290,24 @@ describe('the Day List beside the weeks', () => {
     expect([dates(), said()]).toEqual([home, expect.stringMatching(/^Wednesday, November 18/)]);
   });
 
-  it('draws another month’s selected day in full there alone', async () => {
+  it('dims another month’s selected day as an unselected one, its tile over it whole', async () => {
     heights = beside(400);
-    const full = (card: CardUnderTest) => {
+    // Nothing undoes the dim for a selected day, beside a list or not: the tile is drawn whole on
+    // its own, outside what is dimmed (backlog item 1077).
+    const restored = (card: CardUnderTest) => {
       const date = find(card, '.month-day.other-month.month-selected > .month-date')!;
+      expect(date.querySelector('.day-tile')).not.toBeNull();
       return declarations(cardStyles.cssText).some(
         ({ property, value, selectors }) =>
-          property === 'opacity' &&
+          (property === 'opacity' || property === '--calendar-card-date-dim') &&
           value === '1' &&
           selectors.some((each) => each.startsWith('.') && date.matches(each)),
       );
     };
-    // Where the list runs on, the month of the day selected is the one the others stand back from.
     const card = await mount({ ...DAY_LIST, scroll: 'off' }, 900);
     await press(card, -5);
-    expect(full(card)).toBe(true);
+    expect(restored(card)).toBe(false);
     await setWidth(card, 500);
-    expect(full(card)).toBe(false);
+    expect(restored(card)).toBe(false);
   });
 });

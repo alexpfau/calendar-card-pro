@@ -1544,9 +1544,10 @@ describe('every piece of text is sized by its own option', () => {
       'day in summary-date': ['day_font_size'],
       'month in summary-date': ['month_font_size'],
       'weekday in summary-date': ['weekday_font_size'],
-      // A month cell's date takes the day's size, as a list's date does, and so does the strut
-      // the date line is as tall as and the probe the card reads that line from.
-      'day in month-date': ['day_font_size'],
+      // A month cell's number takes the day's size, as a list's date does, and so does the strut
+      // the date line is as tall as and the probe the card reads that line from. The number is a
+      // span of its own, beside the selected day's tile that copies it (backlog item 1077).
+      'day-n in day': ['day_font_size'],
       'event-title in summary': ['event_font_size'],
       'event-title-scroll in event-title': ['event_font_size'],
       'grid-axis-label in grid-axis': ['time_font_size'],
@@ -1598,7 +1599,7 @@ describe('every piece of text is sized by its own option', () => {
       // The same in a small month, in the number's size on one line with it. Over it, the card
       // writes what fits as generated text (`fitNarrowFirsts`), whose size `month-weeks.dst.test.ts` has.
       'month-date-month in day': ['day_font_size'],
-      'month-first-day in day': ['day_font_size'],
+      'day-n in month-first-day': ['day_font_size'],
       // Under a small month too low for a day's list, what a press on a date does.
       'span in month-hint': ['time_font_size'],
       // The Day List beside a small month: the way on at its end in the event font, the way back in the time's

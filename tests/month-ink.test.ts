@@ -48,12 +48,18 @@ function value(selector: string, property: string): string | undefined {
 describe('Month’s dimmed dates and times (RV3 20)', () => {
   it('steps another month’s date back once, at 4.5:1 and below a weekend’s secondary ink', () => {
     const fades = [
-      value('.month-day.other-month + .month-date', 'opacity'),
-      value('.month-narrow .month-day.other-month > .month-date', 'opacity'),
+      value('.month-day.other-month + .month-date', '--calendar-card-date-dim'),
+      value('.month-narrow .month-day.other-month > .month-date', '--calendar-card-date-dim'),
     ].map(Number);
     expect(fades).toEqual([0.6, 0.6]);
+    // The dim falls on the date's text, never on a selected day's tile over it (backlog item 1077).
+    expect(value('.month-date .day-n', 'opacity')).toBe(
+      'calc(var(--calendar-card-date-dim, 1) * var(--calendar-card-date-fade, 1))',
+    );
     // Its marks are no text and keep their fade.
-    expect(value('.month-narrow .month-day.other-month > *', 'opacity')).toBe('0.45');
+    expect(value('.month-narrow .month-day.other-month > .month-narrow-marks', 'opacity')).toBe(
+      '0.45',
+    );
     for (const { text, secondary, card } of THEMES)
       for (const fade of fades) {
         const ratio = contrast(over(text, fade, card), card);
@@ -104,8 +110,12 @@ describe('Month’s dimmed dates and times (RV3 20)', () => {
   });
 
   it('keeps today whole among another month’s days, its filled tile with it', () => {
-    expect(value('.month-day.other-month.today + .month-date', 'opacity')).toBe('1');
-    expect(value('.month-narrow .month-day.other-month.today > .month-date', 'opacity')).toBe('1');
+    expect(value('.month-day.other-month.today + .month-date', '--calendar-card-date-dim')).toBe(
+      '1',
+    );
+    expect(
+      value('.month-narrow .month-day.other-month.today > .month-date', '--calendar-card-date-dim'),
+    ).toBe('1');
   });
 
   it('fades a time in a color the card sets as the title, reading the fade on the time itself', () => {
