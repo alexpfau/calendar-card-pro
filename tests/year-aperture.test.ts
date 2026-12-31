@@ -1,5 +1,8 @@
+import { html, render } from 'lit';
+import { styleMap } from 'lit/directives/style-map.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ApertureCopy, sameContent } from '../src/rendering/aperture-copy';
 import { newGapLayer } from '../src/rendering/gap-motion';
 import { MotionOwner } from '../src/rendering/motion-ticket';
 import { VEILED, YearAperture, changesInk, isExactYearMonth } from '../src/rendering/year-aperture';
@@ -213,6 +216,60 @@ describe('Year aperture preparation', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(aperture.runs).toBe(false);
     expect(area.style.opacity).toBe('');
+  });
+
+  // Lit's styleMap writes a bar's style as one string on its first render and through CSSOM after
+  // that, so a bar updated before the tap reads its same declarations in another order and spacing
+  // than the Year Back draws afresh. The bars hold what a Planner bar declares (`planner.ts`).
+  const planned = (width: number, color = '#1e88e5') =>
+    styleMap({
+      '--year-color': color,
+      bottom: '1.5px',
+      'inset-inline-start': '12px',
+      width: `${width}px`,
+      'padding-inline': '4px',
+    });
+  const drawBar = (width: number, color?: string) => {
+    const month = area.querySelector('.year-month')!;
+    const slot =
+      month.querySelector<HTMLElement>('.bar-slot') ??
+      month.appendChild(Object.assign(document.createElement('span'), { className: 'bar-slot' }));
+    render(html`<span class="year-bar" style=${planned(width, color)}></span>`, slot);
+  };
+
+  it('reverses onto a fresh Year whose bars read their unchanged styles differently', async () => {
+    year();
+    drawBar(40);
+    const { aperture, open, month, visit } = await setup();
+    drawBar(58);
+    const updated = area.querySelector('.year-bar')!.getAttribute('style');
+    open();
+    month();
+    play();
+    const layer = card.querySelector('.gap-copies');
+    now = 110;
+    aperture.request({ into: false, date: first, visit, deadline: 230 }, true);
+    year();
+    drawBar(58);
+    expect(area.querySelector('.year-bar')!.getAttribute('style')).not.toBe(updated);
+    aperture.drawn({ into: false, date: first, visit, ready: true });
+    expect(aperture.runs).toBe(true);
+    expect(card.querySelector('.gap-copies')).toBe(layer);
+  });
+
+  it('still falls back to a fresh Year whose bars changed what they declare', async () => {
+    year();
+    drawBar(40);
+    const { aperture, open, month, visit } = await setup();
+    open();
+    month();
+    play();
+    now = 110;
+    aperture.request({ into: false, date: first, visit, deadline: 230 }, true);
+    year();
+    drawBar(40, '#e53935');
+    aperture.drawn({ into: false, date: first, visit, ready: true });
+    expect(aperture.runs).toBe(false);
   });
 
   /** Opens a Month scrolled to 40, goes Back to Year, and Forward again to the Month given. */
@@ -1541,6 +1598,27 @@ describe('what a change to the hidden endpoint does to its capture', () => {
     ({ type: 'attributes', target, attributeName, oldValue }) as unknown as MutationRecord;
   const inked = () => ({ port, sources: [{ element: shown, box: new DOMRect(0, 100, 400, 100) }] });
 
+  it('lands natively on a batch of restyles too dense to read before paint', () => {
+    const bars = Array.from({ length: 60 }, () => {
+      const bar = document.createElement('span');
+      bar.setAttribute('style', '--year-color: rgb(30, 136, 229); width: 58px;');
+      shown.append(bar);
+      return bar;
+    });
+    const batch = bars.map((bar) =>
+      attribute(bar, 'style', '--year-color:rgb(30, 136, 229);width:58px'),
+    );
+    expect(changesInk(batch, inked())).toBe(false);
+    let clock = 0;
+    const now = vi.spyOn(performance, 'now').mockImplementation(() => (clock += 1));
+    try {
+      expect(changesInk(batch, inked())).toBe(true);
+    } finally {
+      now.mockRestore();
+      for (const bar of bars) bar.remove();
+    }
+  });
+
   it('lets a windowed track fill in months out of sight, and its markers', () => {
     const far = document.createElement('div');
     const gone = document.createElement('div');
@@ -1571,6 +1649,14 @@ describe('what a change to the hidden endpoint does to its capture', () => {
     expect(changesInk([attribute(shown.firstElementChild!, 'style', null)], inked())).toBe(false);
     shown.firstElementChild!.setAttribute('style', 'color: red');
     expect(changesInk([attribute(shown.firstElementChild!, 'style', null)], inked())).toBe(true);
+    // A batch that writes a style back to its declarations through CSSOM reads differently only.
+    shown.firstElementChild!.setAttribute('style', 'width: 40px; color: red;');
+    expect(
+      changesInk([attribute(shown.firstElementChild!, 'style', 'width:40px;color:red')], inked()),
+    ).toBe(false);
+    expect(
+      changesInk([attribute(shown.firstElementChild!, 'style', 'width:41px;color:red')], inked()),
+    ).toBe(true);
     track.className = 'beside';
     expect(changesInk([attribute(track, 'class', '')], inked())).toBe(false);
     expect(changesInk([attribute(track, 'class', '')], { ...inked(), repainted: () => true })).toBe(
@@ -1594,5 +1680,76 @@ describe('what a change to the hidden endpoint does to its capture', () => {
     track.prepend(above);
     boxes.set(shown, new DOMRect(0, 160, 400, 100));
     expect(changesInk([record(track, [above])], inked())).toBe(true);
+  });
+});
+
+describe('sameContent', () => {
+  // A record is the element's name and its CONTENT_ATTRIBUTES: class, style, hidden, src, icon, href, d.
+  const record = (style: string, cls = 'year-bar') =>
+    ['span', cls, style, '', '', '', '', ''].join('\u0001');
+  const updated = '--year-color: #1e88e5; width: 58px; padding-inline: 4px;';
+  const fresh = '--year-color:#1e88e5;width:58px;padding-inline:4px';
+
+  it('reads a style by its declarations, and nothing else that way', () => {
+    expect(sameContent(record(updated), record(fresh))).toBe(true);
+    expect(sameContent(record(updated), record(fresh.replace('58px', '59px')))).toBe(false);
+    expect(sameContent(record(updated, 'year-bar on'), record(fresh))).toBe(false);
+    expect(sameContent(['April', record(updated)].join('\u0000'), record(fresh))).toBe(false);
+    expect(sameContent('April', 'May')).toBe(false);
+  });
+
+  it('never reorders declarations, since their order decides which wins', () => {
+    for (const [one, two] of [
+      [
+        'margin-left: 10px; margin-inline-start: 20px;',
+        'margin-inline-start:20px;margin-left:10px',
+      ],
+      [
+        'border: 1px solid red; border-top-color: blue;',
+        'border-top-color:blue;border:1px solid red',
+      ],
+      // Two that never override each other cut too: no list of properties says which can.
+      ['width: 1px; height: 2px;', 'height:2px;width:1px'],
+    ])
+      expect(sameContent(record(one), record(two))).toBe(false);
+  });
+
+  it('stops comparing once its time is up', () => {
+    const many = (style: string) =>
+      Array.from({ length: 40 }, (_, at) => record(`${style.replace('58', String(at))}`)).join(
+        '\u0000',
+      );
+    const [held, drawn] = [many(updated), many(fresh)];
+    expect(sameContent(held, drawn)).toBe(true);
+    expect(sameContent(held, drawn, performance.now() - 1)).toBe(false);
+  });
+
+  it('reads no escaped separator in a style as CSS', () => {
+    const escaped = (style: string) => record(`font-family: A\u00040,monospace;${style}`);
+    expect(sameContent(escaped(' width: 1px;'), escaped('width:1px'))).toBe(false);
+  });
+
+  it('never reads text as an element', () => {
+    // Text holding the separators and an element's record, copied, compares only as text.
+    const captured = (inside: string) => {
+      const copy = new ApertureCopy(Infinity);
+      const holder = document.createElement('div');
+      holder.textContent = `trip\u0000${inside}`;
+      copy.copy(holder);
+      return copy.content(0);
+    };
+    expect(sameContent(captured(record('width: 58px;')), captured(record('width:58px')))).toBe(
+      false,
+    );
+    expect(sameContent(captured(record('width: 58px;')), captured(record('width: 58px;')))).toBe(
+      true,
+    );
+  });
+
+  it('holds each piece of a Year to its own records', () => {
+    const a = [record(updated), 'April'].join('\u0000');
+    const b = [record(fresh), 'April'].join('\u0000');
+    expect(sameContent(`${a}\u0002May`, `${b}\u0002May`)).toBe(true);
+    expect(sameContent(`${a}\u0002May`, `${record(fresh)}\u0002April\u0000May`)).toBe(false);
   });
 });

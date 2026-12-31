@@ -1,4 +1,11 @@
-import { ApertureCopy, YEAR_MAX_ELEMENTS, capturePaint, placePaint } from './aperture-copy';
+import {
+  ApertureCopy,
+  YEAR_MAX_ELEMENTS,
+  capturePaint,
+  placePaint,
+  sameContent,
+  sameStyle,
+} from './aperture-copy';
 import {
   type MonthPaintPiece,
   type PaintBox,
@@ -26,6 +33,8 @@ const FOLD = '.year-earlier';
  * between pieces of the copy, never inside one, so a capture can run a few milliseconds past it.
  */
 const CAPTURE_BUDGET = 24;
+/** How long the observer may spend reading restyled copied elements apart, in a microtask before paint. */
+const INK_BUDGET = 4;
 /**
  * A card remembered as late tries a copy again on the fifth tap it would have skipped, or the first
  * one this long after it was remembered, so a miss that was the moment's and not the card's ends.
@@ -197,9 +206,8 @@ const unchanged = (endpoint: Endpoint): boolean =>
  * they paint with and what they say. The clips over them are the native view's to settle, and are laid on the copy as
  * they do (`relay`).
  */
-const sameLook = (held: Endpoint, drawn: Endpoint): boolean =>
+const sameLook = (held: Endpoint, drawn: Endpoint, until = Infinity): boolean =>
   held.paint === drawn.paint &&
-  held.content === drawn.content &&
   sameBox(held.port, drawn.port) &&
   (!held.anchor || (!!drawn.anchor && sameBox(held.anchor, drawn.anchor))) &&
   held.form === drawn.form &&
@@ -210,7 +218,9 @@ const sameLook = (held: Endpoint, drawn: Endpoint): boolean =>
       Math.abs(left - drawn.scrolls[index].left) <= 1,
   ) &&
   held.sources.length === drawn.sources.length &&
-  held.sources.every(({ box }, index) => sameBox(box, drawn.sources[index].box));
+  held.sources.every(({ box }, index) => sameBox(box, drawn.sources[index].box)) &&
+  // Last, since reading two styles apart is the one part that costs.
+  sameContent(held.content, drawn.content, until);
 
 /** Whether an element paints anything inside the port: rendered, visible and within it. */
 function paintsIn(element: Element, port: PaintBox): boolean {
@@ -403,6 +413,9 @@ export function changesInk(records: ReadonlyArray<MutationRecord>, endpoint: Ink
   let moved = false;
   let restyled = false;
   const written = new WeakMap<Element, Set<string>>();
+  // Styles read apart share one parse, and a batch too dense to read before paint lands natively.
+  const read = new Map<string, string | undefined>();
+  const until = performance.now() + INK_BUDGET;
   for (const record of records) {
     if (record.type === 'attributes') {
       const { target, attributeName: name, oldValue } = record;
@@ -417,6 +430,11 @@ export function changesInk(records: ReadonlyArray<MutationRecord>, endpoint: Ink
       const now = target.getAttribute(name);
       if (oldValue === now) continue;
       const copied = sources.some(({ element }) => element.contains(target));
+      // Lit writes a style again through CSSOM, which reads differently with the same declarations.
+      if (name === 'style' && copied) {
+        if (performance.now() >= until) return true;
+        if (sameStyle(oldValue ?? '', now ?? '', read)) continue;
+      }
       if (name === 'style' && !copied && uncarried(oldValue) === uncarried(now)) continue;
       if (copied) return true;
       // Read once for the whole batch below, rather than once per record.
@@ -771,6 +789,9 @@ export class YearAperture {
     const start = performance.now();
     const limit = Math.min(shot.route.deadline, start + CAPTURE_BUDGET);
     const endpoint = into ? this._month(shot, area, limit) : this._year(shot, area, ground, limit);
+    const held = into ? shot.month : shot.year;
+    // Compared inside the budget too: reading many restyled pieces apart can cost as much as the copy.
+    const looks = !!endpoint && !!held && !!shot.effects && sameLook(held, endpoint, limit);
     // Capturing and comparing read layout and styles, which can run past the deadline themselves.
     const now = performance.now();
     shot.cost += now - start;
@@ -780,10 +801,9 @@ export class YearAperture {
       return;
     }
     if (!endpoint) return;
-    const held = into ? shot.month : shot.year;
     // After a reversal the copy on screen is the one held from before, not this capture, so the
     // clips the native view settles with are laid on that copy, now and as they change.
-    if (shot.effects && (!held || !sameLook(held, endpoint) || !held.relay(endpoint.shells))) {
+    if (shot.effects && (!held || !looks || !held.relay(endpoint.shells))) {
       this.end();
       return;
     }
