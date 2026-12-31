@@ -1072,8 +1072,7 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     expect(docked.view).toBe('column');
     expect(docked.days).toBeLessThan(across.days);
     expect(drawn(card)).toEqual({ ...docked, docked: true });
-    // Each press refits the days to the width the layout now has, as a card without lists given
-    // that width draws them, inside the same hysteresis band.
+    // Closed, it draws what a card without lists that width does.
     const toggle = () => card.shadowRoot!.querySelector<HTMLElement>('.todos-button')!.click();
     toggle();
     await settle([card]);
@@ -1083,10 +1082,9 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     expect(drawn(card)).toEqual({ ...across, docked: false });
     toggle();
     await settle([card]);
-    await widen([beside], TodoConfig.calendarWidth(1100));
-    expect(drawn(beside).view).toBe('column');
-    expect(drawn(beside).days).toBeLessThan(across.days);
-    expect(drawn(card)).toEqual({ ...drawn(beside), docked: true });
+    // Opened again, what stood beside the lists, whatever the whole card held meanwhile
+    // (`todo-dock-return.test.ts`).
+    expect(drawn(card)).toEqual({ ...docked, docked: true });
   });
 
   it('recognizes Columns home when switching from a List beside its sidebar', async () => {

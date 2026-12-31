@@ -74,6 +74,7 @@ export const WEIGHTS = {
   'tests/grid-release.test.ts': 98,
   'tests/gap-motion.test.ts': 90,
   'tests/opened-month.test.ts': 88,
+  'tests/todo-dock-return.test.ts': 85,
   'tests/todo-list-switcher.test.ts': 84,
   'tests/grid-swipe.test.ts': 72,
   'tests/editor-search-aliases.test.ts': 70,

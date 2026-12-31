@@ -16,6 +16,15 @@ import { isWideAt } from '../utils/wide-line';
 /** What a card says of its sidebar. */
 type Sidebar = Pick<TodoConfig.TodoSetup, 'kind' | 'sidebar' | 'sidebarWidth'>;
 
+/** What a layout makes of the card's whole width, and of the calendar's beside open lists; null where not asked. */
+export interface WidthFits {
+  readonly card: ViewConfig.ColumnFit | null;
+  readonly beside: ViewConfig.ColumnFit | null;
+}
+
+/** Neither width asked. */
+export const NO_FITS: WidthFits = { card: null, beside: null };
+
 /** Marks a configuration as fitted beside an open sidebar, once for each. */
 const marked = new WeakMap<Types.Config, Types.Config>();
 

@@ -119,9 +119,9 @@ describe('Month beside the sidebar (backlog item 607)', () => {
       return withoutComments(root).innerHTML.replace(/>\s+</g, '><');
     };
     for (const [view, docked] of [
-      ['column', false],
+      ['column', true],
       ['list', true],
-      ['column', false],
+      ['column', true],
     ] as const) {
       for (const card of cards) {
         await pickView(card, view);
