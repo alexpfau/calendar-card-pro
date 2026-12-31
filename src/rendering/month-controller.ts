@@ -1241,16 +1241,26 @@ export class MonthController {
   }
 
   /**
-   * Whether nothing of the layout drawn before stands between the header and its events, which the
-   * month would not draw: the events area sits in the card itself, not beside the to-do lists, and
-   * the header holds no Now & Next, which Month never draws. So of a card of one height, the month's
-   * events area is as tall as the one on screen.
+   * Whether the events area Year drew is as tall as the month's will be, beyond the card's height:
+   * it sits in the card itself, not beside to-do lists, and no list can bring Month a dock either;
+   * no Now & Next or fetch-error rows stand over it, which Month may not draw; Year capped it at no
+   * `max_height`, which Month doesn't apply; and Month draws the same title and toolbar.
    *
-   * @param card - The card as the layout before drew it
+   * @param card - The card as Year drew it
    */
   private _chromeCarries(card: HTMLElement): boolean {
     const area = card.querySelector<HTMLElement>(':scope > .content-container');
-    return area !== null && card.querySelector('.now-next') === null;
+    if (!area || card.querySelector('.now-next, .fetch-error')) return false;
+    if (!['', 'none'].includes(card.style.getPropertyValue('--calendar-card-max-height').trim())) {
+      return false;
+    }
+    if (this._host.todoSetup().kind !== 'none') return false;
+    const config = this._host.config();
+    const month = ViewConfig.resolveEffectiveConfig(config, 'month');
+    return (
+      month.title === config.title &&
+      JSON.stringify(month.toolbar) === JSON.stringify(config.toolbar)
+    );
   }
 
   /** Whether a dashboard's slot, full size or the month's height for its weeks sizes the card. */

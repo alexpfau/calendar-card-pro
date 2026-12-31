@@ -1008,6 +1008,14 @@ describe('a list that runs on under the weeks', () => {
       expect(opened.updates).toBe(tall.updates);
     });
 
+    it("judges nothing from a Year of the month's card height that caps its events", async () => {
+      const tall = await opening(900, FIXED, YEAR);
+      // Year's events stop at 300 px under its max_height, which Month doesn't apply.
+      const opened = await opening(roomier, { ...FIXED, max_height: '300px' }, YEAR);
+      expect([opened.first, opened.last]).toEqual([DRAWN_WHOLE, WHOLE]);
+      expect(opened.updates).toBe(tall.updates);
+    });
+
     it('judges nothing in a panel from a layout of another height', async () => {
       const tall = await opening(900, FIXED, { layout: 'panel' });
       const opened = await opening(roomier, { card_height: '300px' }, { layout: 'panel' });
