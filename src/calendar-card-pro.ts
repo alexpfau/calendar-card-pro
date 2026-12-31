@@ -6447,12 +6447,18 @@ class CalendarCardPro extends LitElement {
    */
   protected override performUpdate(): void {
     this._relay.drawing();
-    this._swipe.draw(() => {
-      this._swipe.atRest(() => this._relay.atRest(() => super.performUpdate()));
-      this._swipe.syncGap();
-      this._day.playStep();
-      this._swipe.syncPieces();
-    });
+    try {
+      this._swipe.draw(() => {
+        this._swipe.atRest(() => this._relay.atRest(() => super.performUpdate()));
+        this._swipe.syncGap();
+        this._day.playStep();
+        this._swipe.syncPieces();
+      });
+    } catch (error) {
+      // What was taken out of the card for this draw is all it has left to show.
+      this._relay.stop();
+      throw error;
+    }
     this._relay.drawn(this.isUpdatePending && !this._bringsNews());
   }
 

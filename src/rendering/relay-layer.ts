@@ -231,52 +231,58 @@ export class LeavingLayer<G extends Group = Group> {
       return { shellOf, boxes };
     };
 
-    this.movers = groups.map(({ group, parts }) => {
-      const mover = this._moverIn(group);
-      const { shellOf, boxes } = holderIn(mover, group.clip ?? this._origin);
-      const move = ({ el, box, parts: inside }: Part): void => {
-        if (inside) {
-          boxes.set(el, box);
-          for (const part of inside) move(part);
-          return;
-        }
-        const parent = el.parentElement!;
-        const holder = shellOf(parent);
-        const mark = document.createComment('');
-        const style = el.getAttribute('style');
-        const [before, after] = [
-          besideOf(el.previousElementSibling),
-          besideOf(el.nextElementSibling),
-        ];
-        el.replaceWith(mark);
-        // What the stylesheet says of the first, the last or the one after another holds as it did.
-        if (!holder.childElementCount && before) holder.append(before);
-        holder.append(el);
-        if (after) holder.append(after);
-        put(el, box, boxes.get(parent)!);
-        this._returns.push(() => {
-          mark.replaceWith(el);
-          if (style === null) el.removeAttribute('style');
-          else el.setAttribute('style', style);
-        });
-      };
-      for (const part of parts) move(part);
-      return { el: mover, group };
-    });
+    try {
+      this.movers = groups.map(({ group, parts }) => {
+        const mover = this._moverIn(group);
+        const { shellOf, boxes } = holderIn(mover, group.clip ?? this._origin);
+        const move = ({ el, box, parts: inside }: Part): void => {
+          if (inside) {
+            boxes.set(el, box);
+            for (const part of inside) move(part);
+            return;
+          }
+          const parent = el.parentElement!;
+          const holder = shellOf(parent);
+          const mark = document.createComment('');
+          const style = el.getAttribute('style');
+          const [before, after] = [
+            besideOf(el.previousElementSibling),
+            besideOf(el.nextElementSibling),
+          ];
+          this._returns.push(() => {
+            mark.replaceWith(el);
+            if (style === null) el.removeAttribute('style');
+            else el.setAttribute('style', style);
+          });
+          el.replaceWith(mark);
+          // What the stylesheet says of the first, the last or the one after another holds as it did.
+          if (!holder.childElementCount && before) holder.append(before);
+          holder.append(el);
+          if (after) holder.append(after);
+          put(el, box, boxes.get(parent)!);
+        };
+        for (const part of parts) move(part);
+        return { el: mover, group };
+      });
 
-    this.copies = copies.map(({ el, box }) => {
-      const mover = this._moverIn({});
-      const copy = el.cloneNode(true) as HTMLElement;
-      for (const each of [copy, ...copy.querySelectorAll('[id]')]) each.removeAttribute('id');
-      const { shellOf, boxes } = holderIn(mover, this._origin);
-      shellOf(el.parentElement!).append(copy);
-      put(copy, box, boxes.get(el.parentElement!)!);
-      return mover;
-    });
-    if (isUnder) card.prepend(layer);
-    else card.append(layer);
-    // Only now: WebKit measures without sheets given to a root that is not on the page yet.
-    own.adoptedStyleSheets = [...root.adoptedStyleSheets];
+      this.copies = copies.map(({ el, box }) => {
+        const mover = this._moverIn({});
+        const copy = el.cloneNode(true) as HTMLElement;
+        for (const each of [copy, ...copy.querySelectorAll('[id]')]) each.removeAttribute('id');
+        const { shellOf, boxes } = holderIn(mover, this._origin);
+        shellOf(el.parentElement!).append(copy);
+        put(copy, box, boxes.get(el.parentElement!)!);
+        return mover;
+      });
+      if (isUnder) card.prepend(layer);
+      else card.append(layer);
+      // Only now: WebKit measures without sheets given to a root that is not on the page yet.
+      own.adoptedStyleSheets = [...root.adoptedStyleSheets];
+    } catch (error) {
+      // Nobody has the layer yet, so nobody else could.
+      this.giveBack();
+      throw error;
+    }
   }
 
   /** Something in the layer that moves as one, in what it is seen through, over what it covers. */

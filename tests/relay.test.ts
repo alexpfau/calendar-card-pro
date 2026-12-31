@@ -1,4 +1,7 @@
 /** How Year, Month and Day give way to one another (`relay.ts`, backlog item 1083). */
+import { html, nothing, render } from 'lit';
+import { Directive, directive } from 'lit/directive.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
@@ -21,7 +24,15 @@ vi.mock('../src/utils/logger', () => ({
 class Effect {
   playState: AnimationPlayState = 'running';
   currentTime: number | null = 0;
-  startTime: number | null = 0;
+  private _start: number | null = 0;
+  get startTime(): number | null {
+    return this._start;
+  }
+  /** Plays again with this, as in a browser, even where it was canceled. */
+  set startTime(at: number | null) {
+    this._start = at;
+    if (at !== null && this.playState === 'idle') this.playState = 'running';
+  }
   finish!: () => void;
   readonly finished = new Promise<void>((resolve) => {
     this.finish = () => {
@@ -39,7 +50,10 @@ class Effect {
   }
   play = () => void (this.playState = 'running');
   pause = () => void (this.playState = 'paused');
-  cancel = () => void (this.playState = 'idle');
+  cancel = () => {
+    this._start = null;
+    this.playState = 'idle';
+  };
   /** What it changes, and from where to where. */
   get property(): 'transform' | 'opacity' {
     return 'transform' in this.frames[0] ? 'transform' : 'opacity';
@@ -103,6 +117,19 @@ const GRID = `${HEADING}<div class="week-row" ${box('0 70 350 40')}>${[8, 9, 10,
   <div class="content-container" ${box('0 110 350 260')}>
     <div class="grid-container" ${box('0 110 350 600')}></div></div>`;
 
+/** A year's months beside one another from Jan, each 100 px wide, of which three and a half show. */
+const columns = (isRtl = false) => `${HEADING}
+  <div class="content-container" ${box('0 50 350 320')}>
+    <div class="year" style="direction: ${isRtl ? 'rtl' : 'ltr'}" ${box('0 50 350 320')}>
+    ${[0, 1, 2, 3]
+      .map(
+        (at) => `<div class="columns-month" id="column-${at}"
+          ${box(`${isRtl ? 250 - at * 100 : at * 100} 50 100 320`)}>
+          <button class="year-month-name" data-month="${new Date(2027, at, 1).getTime()}"></button>
+        </div>`,
+      )
+      .join('')}</div></div>`;
+
 describe('a relay', () => {
   let root: ShadowRoot;
   let card: HTMLElement;
@@ -127,6 +154,9 @@ describe('a relay', () => {
       else card.insertAdjacentHTML('afterbegin', view);
       for (const cell of card.querySelectorAll<HTMLElement>('[data-at]')) {
         Object.assign(cell, { calendarCardMonthCell: Number(cell.dataset.at) });
+      }
+      for (const name of card.querySelectorAll<HTMLElement>('[data-month]')) {
+        Object.assign(name, { calendarCardYearMonth: Number(name.dataset.month) });
       }
     }
     relay.drawn(again);
@@ -587,6 +617,292 @@ describe('a relay', () => {
     expect(measured).toBe(moving.effect.getTiming().duration);
     expect(moving.startTime).toBe(began);
   });
+
+  describe.each([
+    // The month pressed parts on its nearer side: Feb with those before it, wherever that is.
+    ['left to right', false, { left: -200, right: 150 }, ['#column-0', '#column-1']],
+    ['right to left', true, { left: -150, right: 200 }, ['#column-2', '#column-3']],
+  ])('with a year in columns, %s', (_name, isRtl, goes, onLeft) => {
+    const IN: Move = { leg: 'year', into: true, date: DAY };
+    const OUT: Move = { ...IN, into: false };
+    const all = ['#column-0', '#column-1', '#column-2', '#column-3'];
+
+    it('parts it to the sides, with the month under it standing still', async () => {
+      draw(columns(isRtl));
+      relay.begin(IN);
+      for (const each of all) {
+        const x = onLeft.includes(each) ? goes.left : goes.right;
+        expect([each, ends(of(each)[0])[1]]).toEqual([each, `translateX(${x}px)`]);
+      }
+      await heldFor();
+      draw(MONTH);
+      expect(overDay().map((each) => ends(each)[1])).toEqual([
+        `translateX(${goes.left}px)`,
+        `translateX(${goes.right}px)`,
+      ]);
+      expect(of('.month-container')).toEqual([]);
+    });
+
+    it('closes it from the sides again, its ground from the first frame on', async () => {
+      card.style.backgroundColor = 'rgb(255, 255, 255)';
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(350);
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400);
+      draw(columns(isRtl));
+      relay.begin(IN);
+      await heldFor();
+      draw(MONTH);
+      relay.stop();
+      const before = effects.length;
+      relay.begin(OUT);
+      const strips = effects.slice(before).filter(({ on }) => on.style.background !== '');
+      expect(strips.map((each) => ends(each)[1])).toEqual(['translateX(0px)', 'translateX(0px)']);
+      const away = (each: Effect) => Number(/\((-?[\d.e-]+)px/.exec(String(each.way[0]))![1]);
+      const near = (each: Effect, x: number) => {
+        // As far as it went, but for what the first frame shows of the way.
+        expect(away(each) / x).toBeGreaterThan(0.93);
+        expect(away(each) / x).toBeLessThanOrEqual(1);
+      };
+      near(strips[0], goes.left);
+      near(strips[1], goes.right);
+      await heldFor();
+      draw(columns(isRtl));
+      for (const each of all) {
+        near(of(each)[0], onLeft.includes(each) ? goes.left : goes.right);
+        expect(ends(of(each)[0])[1]).toBe('translateX(0px)');
+      }
+      relay.stop();
+      // Nor is there anything left of its ground.
+      const bare = [...card.children].filter(({ className }) => className === '');
+      expect([live(), layers(), bare]).toEqual([[], 0, []]);
+    });
+  });
+
+  describe('is over in the end', () => {
+    const rests = () => [relay.runs, relay.settled, relay.held, live(), layers()];
+    const over = [false, null, null, [], 0];
+
+    it('where the browser never says that an effect is over', async () => {
+      await enter();
+      let isSettled = false;
+      void relay.settled!.then(() => (isSettled = true));
+      await vi.advanceTimersByTimeAsync(2 * TIMING.GAP_LOST);
+      expect([...rests(), isSettled]).toEqual([...over, true]);
+    });
+
+    it('where the display is off and no frame ever comes', async () => {
+      relay.begin(INTO);
+      const { settled } = relay;
+      let isSettled = false;
+      void settled!.then(() => (isSettled = true));
+      await vi.advanceTimersByTimeAsync(TIMING.FRAME_WAIT);
+      expect(relay.held).toBeNull();
+      draw(GRID);
+      expect(relay.runs).toBe(true);
+      await vi.advanceTimersByTimeAsync(2 * TIMING.GAP_LOST + 2 * TIMING.FIRST_FRAME_WAIT);
+      expect([...rests(), isSettled]).toEqual([...over, true]);
+      expect(card.querySelector('.grid-container')).not.toBeNull();
+      expect(card.querySelector('[style]')).toBeNull();
+    });
+
+    it('where the draw it waits for never comes', async () => {
+      relay.begin(INTO);
+      await vi.advanceTimersByTimeAsync(2 * TIMING.GAP_LOST);
+      expect(rests()).toEqual(over);
+      expect(card.querySelector('.month-week')!.hasAttribute('style')).toBe(false);
+    });
+
+    it('where a press turned it around', async () => {
+      relay.begin(INTO);
+      relay.begin(BACK);
+      await vi.advanceTimersByTimeAsync(2 * TIMING.GAP_LOST);
+      expect(rests()).toEqual(over);
+    });
+
+    it('with nothing that plays again, where a draw ended it', async () => {
+      await enter();
+      relay.atRest(() => relay.stop());
+      expect(rests()).toEqual(over);
+    });
+  });
+
+  describe('shows what the card draws where a step of it fails', () => {
+    /** Has the browser refuse every effect after so many more. */
+    const refuse = (after: number) => {
+      const real = HTMLElement.prototype.animate;
+      let left = after;
+      HTMLElement.prototype.animate = function (...args) {
+        if (left-- <= 0) throw new Error('refused');
+        return real.apply(this, args);
+      };
+      return () => (HTMLElement.prototype.animate = real);
+    };
+    const rests = () => [relay.runs, relay.settled, relay.held, live(), layers()];
+    const over = [false, null, null, [], 0];
+
+    it.each([0, 3])('as it sets out, after %i effects', (after) => {
+      const before = card.innerHTML;
+      refuse(after);
+      relay.begin(INTO);
+      expect(rests()).toEqual(over);
+      expect(card.innerHTML).toBe(before);
+    });
+
+    it.each([0, 3])('as it takes the weeks out, after %i effects', async (after) => {
+      const before = card.innerHTML;
+      relay.begin(INTO);
+      await heldFor();
+      const undo = refuse(after);
+      relay.lift();
+      undo();
+      expect(rests()).toEqual(over);
+      expect(card.innerHTML).toBe(before);
+    });
+
+    it('as it takes them out, halfway through', async () => {
+      const before = card.innerHTML;
+      relay.begin(INTO);
+      await heldFor();
+      const real = Element.prototype.replaceWith;
+      let left = 1;
+      vi.spyOn(Element.prototype, 'replaceWith').mockImplementation(function (
+        this: Element,
+        ...on
+      ) {
+        if (left-- <= 0) throw new Error('refused');
+        real.apply(this, on);
+      });
+      relay.lift();
+      expect(rests()).toEqual(over);
+      expect(card.innerHTML).toBe(before);
+    });
+
+    it.each([0, 3])('as the day comes in, after %i effects', async (after) => {
+      relay.begin(INTO);
+      await heldFor();
+      relay.lift();
+      const undo = refuse(after);
+      draw(GRID);
+      undo();
+      expect(rests()).toEqual(over);
+      expect(card.querySelector('.grid-container')).not.toBeNull();
+      expect(card.querySelector('[style]')).toBeNull();
+    });
+  });
+
+  describe('with a draw of Lit’s over what it took out', () => {
+    /** Throws while it draws, where asked to. */
+    const orFail = directive(
+      class extends Directive {
+        render(fails: boolean) {
+          if (fails) throw new Error('no such thing');
+          return nothing;
+        }
+      },
+    );
+    const month = (word = '', fails = false) =>
+      html`<div class="content-container" data-box="0 50 350 320">
+        <div class="month-container" data-box="0 50 350 320">
+          <div class="month-weekdays" data-box="0 50 350 20"></div>
+          ${repeat(
+            [0, 1, 2],
+            (week) => week,
+            (week) =>
+              html`<div
+                class="month-week"
+                id="week-${week}"
+                data-box="0 ${70 + week * 100} 350 100"
+              >
+                ${[0, 1, 2, 3, 4, 5, 6].map((at) => {
+                  const day = `2027-02-${String(1 + week * 7 + at).padStart(2, '0')}`;
+                  const top = 70 + week * 100;
+                  return html`<div class="month-date" data-box="${at * 50} ${top} 50 20">
+                    <span class="day" data-box="${at * 50 + 30} ${top} 20 20"
+                      ><span class="day-tile" data-day=${day}>${word}</span></span
+                    >
+                  </div>`;
+                })}
+                ${orFail(fails && week === 1)}
+              </div>`,
+          )}
+        </div>
+      </div>`;
+    const day = (fails = false) =>
+      html`<div class="content-container" data-box="0 110 350 260">
+        ${orFail(fails)}
+        <div class="grid-container" data-box="0 110 350 600"></div>
+      </div>`;
+    /** Whether the draw found the weeks taken out of the card. */
+    let lifted = false;
+    const show = (view: unknown) => {
+      relay.drawing();
+      relay.lift();
+      lifted = weeks().length < 3;
+      render(
+        // Ends in text of its own, as the card's does: Lit clears up to the next node it knows.
+        html`<ha-card data-box="0 0 350 400">
+          <div class="toolbar-heading"></div>
+          ${view}
+        </ha-card>`,
+        root,
+      );
+      card = root.querySelector('ha-card')!;
+      relay.drawn(false);
+    };
+    /** What is on the card but Lit's own marks. */
+    const drawn = () => card.innerHTML.replace(/<!--.*?-->/g, '');
+    const weeks = () => [...card.querySelectorAll('.month-week')];
+
+    beforeEach(() => {
+      root.innerHTML = '';
+      show(month());
+    });
+
+    it('shows each view as it is drawn at rest, there and back', async () => {
+      const [asMonth] = [drawn()];
+      relay.begin(INTO);
+      await heldFor();
+      show(day());
+      expect(layers()).toBe(1);
+      relay.stop();
+      expect(weeks()).toEqual([]);
+      relay.begin(BACK);
+      await heldFor();
+      show(month());
+      expect(layers()).toBe(1);
+      relay.stop();
+      expect(drawn()).toBe(asMonth);
+    });
+
+    it('has the very same weeks where it draws the month after all, with what is new in them', async () => {
+      const before = weeks();
+      relay.begin(INTO);
+      await heldFor();
+      show(month('new'));
+      expect(lifted).toBe(true);
+      expect(weeks()).toEqual(before);
+      expect(weeks().every((each, at) => each === before[at])).toBe(true);
+      expect(card.querySelectorAll('.day-tile')[20].textContent).toBe('new');
+      expect([relay.runs, live(), layers()]).toEqual([false, [], 0]);
+    });
+
+    it.each([
+      ['the day', () => day(true)],
+      ['the month', () => month('', true)],
+    ])('has its weeks where drawing %s fails, and draws again', async (_view, view) => {
+      const asMonth = drawn();
+      relay.begin(INTO);
+      await heldFor();
+      expect(() => show(view())).toThrow('no such thing');
+      expect(lifted).toBe(true);
+      // As the card does with whatever it can't draw.
+      relay.stop();
+      expect([relay.runs, live(), layers()]).toEqual([false, [], 0]);
+      show(month());
+      expect(drawn()).toBe(asMonth);
+      show(day());
+      expect(weeks()).toEqual([]);
+    });
+  });
 });
 
 describe('a card on its way to another view', () => {
@@ -621,6 +937,17 @@ describe('a card on its way to another view', () => {
     settle();
     await card.settle();
     expect(drew).toHaveBeenCalled();
+  });
+
+  it('takes back what it took out where the draw fails', async () => {
+    const card = await cardWithDays({ view: 'month' });
+    const stop = vi.spyOn(card.element._relay, 'stop');
+    vi.spyOn(card.element, 'render').mockImplementation(() => {
+      throw new Error('no such thing');
+    });
+    card.element.requestUpdate();
+    expect(() => card.element.performUpdate()).toThrow('no such thing');
+    expect(stop).toHaveBeenCalled();
   });
 
   it.each(['planner', 'dates', 'columns'])('finds a month’s name in a year of %s', async (mode) => {

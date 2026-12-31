@@ -39,6 +39,7 @@ import {
 } from './relay-layer';
 import { type Clock, LASTS, Motions, type Way, clockFor, fades, paced } from './relay-motions';
 import { TIMING } from '../config/constants';
+import * as Logger from '../utils/logger';
 import { prefersReducedMotion } from '../utils/media';
 import { pageKey } from '../utils/paging';
 import * as Zone from '../utils/zone';
@@ -210,6 +211,7 @@ export class Relay {
   private _veil: Animation | null = null;
   /** Ends whatever still waits: for a frame, a time or the browser's word. */
   private _waits = new AbortController();
+  private _limited: ReturnType<typeof setTimeout> | undefined;
   /** When the move began, and the card's last draw. */
   private _setOut = 0;
   private _drewAt = 0;
@@ -261,6 +263,20 @@ export class Relay {
    * @param move - Where the card goes
    */
   begin(move: Move): void {
+    this._safely(() => this._begin(move));
+  }
+
+  /** Runs a step of a move. One that fails ends it with what the card draws, and takes no draw with it. */
+  private _safely(run: () => void): void {
+    try {
+      run();
+    } catch (error) {
+      this.stop();
+      Logger.error(error, 'A change of view could not be played');
+    }
+  }
+
+  private _begin(move: Move): void {
     const area = this._area;
     if (!area || this._staysStill(area)) return this.stop();
     const view = this._viewIn(area) ?? (move.into ? undefined : 'day');
@@ -314,6 +330,10 @@ export class Relay {
 
   /** Right before the card's elements change: takes what leaves out of them. */
   lift(): void {
+    this._safely(() => this._lift());
+  }
+
+  private _lift(): void {
     const plan = this._plan;
     const root = this._host.root();
     if (this._phase !== 'leaving' || !plan || !root) return;
@@ -324,6 +344,9 @@ export class Relay {
     this._clear();
     const allDay = this._all(ALL_DAY_ROW);
     const layer = new LeavingLayer(plan, root as ShadowRoot, gapGround(plan.card), !move.into);
+    // Before anything plays there: from here on what ends the move finds the card's elements in it.
+    this._fresh = { view: this._viewLeft(move), leg: move.leg, layer };
+    this._left.push(this._fresh);
     for (const { el, group } of layer.movers) {
       const { goes } = group;
       if (goes) {
@@ -352,8 +375,6 @@ export class Relay {
       copy.style.zIndex = '1';
       layer.motions.play(copy, 'opacity', fades(from, 0, HEADING_GOES), this._clock);
     });
-    this._fresh = { view: this._viewLeft(move), leg: move.leg, layer };
-    this._left.push(this._fresh);
   }
 
   /**
@@ -362,21 +383,18 @@ export class Relay {
    * @param again - Whether the card draws once more before the browser gets a frame, as to fit
    */
   drawn(again: boolean): void {
+    this._safely(() => this._drawn(again));
+  }
+
+  private _drawn(again: boolean): void {
     this._longest = Math.max(this._longest, performance.now() - this._drewAt);
     const area = this._area;
     const move = this._move;
     if (this._phase === 'leaving') {
       const view = area && this._viewIn(area);
-      const fresh = this._fresh;
+      // Another way out of this than was asked for shows what it drew, with what it still has of it.
+      if (!area || !move || (view && view !== this._target(move))) return this.stop();
       this._fresh = null;
-      // Another way out of this than was asked for shows what it drew.
-      if (!area || !move || (view && view !== this._target(move))) {
-        if (fresh && view === fresh.view) {
-          fresh.layer.giveBack();
-          this._drop(fresh);
-        }
-        return this.stop();
-      }
       this._phase = 'waiting';
       this._comeIn();
     } else if (this._phase !== 'waiting') return;
@@ -391,6 +409,7 @@ export class Relay {
   /** Notes when the new view is painted, and ends with all that plays. */
   private _comeIn(): void {
     const target = this._target(this._move!);
+    this._limit();
     this._inFrame(() => {
       const paints = performance.now();
       this._after(0, () => {
@@ -409,11 +428,16 @@ export class Relay {
     this._left = this._left.filter((each) => each !== left);
   }
 
-  /** Ends it at once with what the card draws, wherever it is. */
+  /**
+   * Ends it at once with what the card draws, wherever it is. Where that is still drawing, or failed to,
+   * what was taken out for it goes back to wherever it is still wanted.
+   */
   stop(): void {
+    clearTimeout(this._limited);
     this._cancelWaits();
     this._clear();
     this._openGround();
+    this._fresh?.layer.giveBack();
     for (const { layer } of this._left) layer.end();
     this._phase = 'idle';
     this._move = this._carried = this._plan = this._back = this._fresh = null;
@@ -437,7 +461,8 @@ export class Relay {
     try {
       run();
     } finally {
-      ways.forEach((way, at) => (way.startTime = starts[at]));
+      // Not one that was ended meanwhile, which would play again.
+      ways.forEach((way, at) => way.playState !== 'idle' && (way.startTime = starts[at]));
     }
   }
 
@@ -975,13 +1000,21 @@ export class Relay {
   /** Ends with the last of the effects, each at rest by then: what left first, in a frame of its own. */
   private _endWith(animations: ReadonlyArray<Animation>): void {
     const { signal } = this._waits;
+    this._limit();
     void Promise.allSettled(animations.map(({ finished }) => finished)).then(() => {
       if (signal.aborted) return;
       for (const left of this._left) this._drop(left);
       this._inFrame(() => this.stop());
     });
-    // A browser that says nothing of an effect it dropped doesn't keep what waits for it.
-    this._after(2 * TIMING.GAP_LOST, () => this.stop());
+  }
+
+  /**
+   * Gives a step of a move so long, or it ends: a draw that never comes, a browser that says nothing of an
+   * effect it dropped or that shows no frame at all doesn't keep what waits for it.
+   */
+  private _limit(): void {
+    clearTimeout(this._limited);
+    this._limited = setTimeout(() => this.stop(), 2 * TIMING.GAP_LOST);
   }
 
   //---------------------------------------------------------------------------
@@ -1035,6 +1068,7 @@ export class Relay {
   /** Hears what ends it of its own accord: the page hidden, or less motion asked for. */
   private _watch(): void {
     this.settled ??= new Promise((resolve) => (this._settle = resolve));
+    this._limit();
     const { signal } = this._waits;
     const end = () => this.stop();
     document.addEventListener('visibilitychange', () => document.hidden && end(), { signal });

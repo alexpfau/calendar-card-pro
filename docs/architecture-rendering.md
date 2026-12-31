@@ -1013,6 +1013,9 @@ state on the card and nowhere else.
   - **Ending it.** A configuration, an edit, a hidden page, less motion asked for, the card leaving or a view nobody
     asked the relay for ends it with what the card draws (`Relay.stop`). Back before the draw brings the pieces home from
     where they are painted. Back after it has the view that left come home from its layer, and the card draws it right there.
+  - **It always ends.** A step that fails, or a draw of the card's own that does, ends it too, and what was taken out for
+    that draw goes back to wherever it is still wanted (`Relay._safely`, `CalendarCardPro.performUpdate`). No step has longer than
+    three seconds (`Relay._limit`), so a display that shows no frame, as a wall tablet asleep, doesn't keep what waits.
   - **Quiet meanwhile.** News nobody pressed for, another `hass`, events that arrived or the clock, waits until the view
     is in (`Relay.settled`, `CalendarCardPro._bringsNews`); whatever a press asks for is drawn at once. What measures
     during a move does so with every piece at rest (`Relay.atRest`), or weeks on their way in would read as weeks that

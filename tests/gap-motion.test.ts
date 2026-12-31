@@ -302,8 +302,8 @@ describe('a day opened out of a month', () => {
 });
 
 /**
- * What every gap does, whatever it opens: a day out of Several Days here, the one leg left that opens
- * out of a view of its own (a day out of Month has a motion of its own, `MonthDayMotion`).
+ * What a gap does as it opens a day out of several, and closes it again. Out of Month and Year it is the
+ * relay's (`relay.test.ts`).
  */
 describe('a gap', () => {
   it('puts what closes on the page at once, so it is laid out no more than that', async () => {
