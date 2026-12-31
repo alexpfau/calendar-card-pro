@@ -856,51 +856,113 @@ describe('a list that runs on under the weeks', () => {
     expect(over(card)[1]).toBe(1);
   });
 
-  it('draws a cold month on a low card folded at once, in one update rather than two', async () => {
+  describe('a cold month opened from another layout', () => {
     /**
-     * How many updates the card makes as Month opens from Agenda at a width that draws the small
-     * month, and what stands over the list then. The weeks here are 100 px each where the card
-     * measures them; before the first draw it reckons 48 from Month's 16 px fonts, and both say a
-     * 300 px area folds while a 900 px one stays whole.
+     * What stands over the list as a draw is committed, before the card measures it: the button and
+     * how many weeks the month is set to show, which the weeks then follow.
      */
-    const opening = async (areaPx: number, month: Record<string, unknown> = {}) => {
+    const standing = (card: CardUnderTest) => [
+      fold(card)?.getAttribute('aria-label') ?? null,
+      Number(
+        card
+          .shadowRoot!.querySelector<HTMLElement>('.month-track')!
+          .parentElement!.style.getPropertyValue('--calendar-card-month-shown'),
+      ),
+    ];
+    type Opened = {
+      first: ReturnType<typeof standing>;
+      last: ReturnType<typeof over>;
+      updates: number;
+    };
+    /**
+     * Opens Month from Agenda at a width that draws the small month with the list under it, and
+     * reads what stands over the list in Month's first draw and once it settles, and how many
+     * updates it took. The weeks here are 100 px each once drawn; before the first draw the card
+     * reckons 48 from Month's 16 px fonts, and both say a 300 px area folds while 900 px stays whole.
+     */
+    const opening = async (
+      areaPx: number | (() => number),
+      root: Record<string, unknown>,
+      month: Record<string, unknown> = {},
+    ): Promise<Opened> => {
       localStorage.clear();
-      lab.areaPx = areaPx;
+      const room = typeof areaPx === 'number' ? () => areaPx : areaPx;
+      Object.defineProperty(lab, 'areaPx', { configurable: true, get: room, set: () => {} });
       const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest & {
         readonly effectiveView: string;
         readonly _switcher: { chooseLayout(view: string): void };
+        updated(changed: Map<string, unknown>): void;
       };
-      card.setConfig({
-        ...CONFIG,
-        view: 'agenda',
-        views: ['agenda', 'month'],
-        toolbar: { show: true, view_switcher: true },
-        month: { mode: 'day_list', ...ON, ...month },
-      });
-      card.hass = hass();
-      document.body.appendChild(card);
-      await settle(card);
-      for (const heard of lab.widths) heard(390);
-      await settle(card);
-      const drawn = card as unknown as { updated(changed: Map<string, unknown>): void };
-      const updates = vi.spyOn(drawn, 'updated');
-      card._switcher.chooseLayout('month');
-      await settle(card);
-      const result = { updates: updates.mock.calls.length, over: over(card) };
-      updates.mockRestore();
-      card.remove();
-      return result;
+      try {
+        card.setConfig({
+          ...CONFIG,
+          ...root,
+          view: 'agenda',
+          views: ['agenda', 'month'],
+          toolbar: { show: true, view_switcher: true },
+          month: { mode: 'day_list', ...ON, ...month },
+        });
+        card.hass = hass();
+        document.body.appendChild(card);
+        await settle(card);
+        for (const heard of lab.widths) heard(390);
+        await settle(card);
+        expect(card.effectiveView).toBe('list');
+        const drawn: ReturnType<typeof standing>[] = [];
+        const updated = card.updated.bind(card);
+        card.updated = (changed) => {
+          drawn.push(standing(card));
+          updated(changed);
+        };
+        card._switcher.chooseLayout('month');
+        await settle(card);
+        expect(card.effectiveView).toBe('month');
+        return { first: drawn[0], last: over(card), updates: drawn.length };
+      } finally {
+        card.remove();
+        Object.defineProperty(lab, 'areaPx', {
+          configurable: true,
+          enumerable: true,
+          writable: true,
+          value: 660,
+        });
+      }
     };
-    const tall = await opening(900);
-    expect(tall.over).toEqual(['Show week', 6, '2026-10-26']);
-    const low = await opening(300);
-    expect(low.over).toEqual([null, 1, '2026-11-16']);
-    expect(low.updates).toBe(tall.updates);
-    // The control: a font size in other units than pixels tells nothing before the draw, so the same
-    // low card draws whole first and folds in an update more, as every cold month did before.
-    const unknown = await opening(300, { day_font_size: '1em' });
-    expect(unknown.over).toEqual([null, 1, '2026-11-16']);
-    expect(unknown.updates).toBe(tall.updates + 1);
+    const WHOLE = ['Show week', 6, '2026-10-26'];
+    const FOLDED = [null, 1, '2026-11-16'];
+    const [DRAWN_WHOLE, DRAWN_FOLDED] = [WHOLE, FOLDED].map((stands) => stands.slice(0, 2));
+    const FIXED = { card_height: '760px' };
+
+    it('draws a low card folded from its first draw, in no more updates than a tall one', async () => {
+      const tall = await opening(900, FIXED);
+      expect([tall.first, tall.last]).toEqual([DRAWN_WHOLE, WHOLE]);
+      const low = await opening(300, FIXED);
+      expect([low.first, low.last]).toEqual([DRAWN_FOLDED, FOLDED]);
+      expect(low.updates).toBe(tall.updates);
+    });
+
+    it('draws it whole first where its fonts give no height before the draw', async () => {
+      const tall = await opening(900, FIXED);
+      // The control: a font size in other units than pixels tells nothing before the draw, so the same
+      // low card draws whole first and folds in an update more, as every cold month did before.
+      const unknown = await opening(300, FIXED, { day_font_size: '1em' });
+      expect([unknown.first, unknown.last]).toEqual([DRAWN_WHOLE, FOLDED]);
+      expect(unknown.updates).toBe(tall.updates + 1);
+    });
+
+    it("judges nothing from a lower layout before it, whose room is not the month's", async () => {
+      const tall = await opening(900, FIXED);
+      // Agenda's card is lower than the month's, and its 300 px would fold a month that has 900.
+      const roomier = () =>
+        document
+          .querySelector('calendar-card-pro-dev')
+          ?.shadowRoot?.querySelector('.month-container')
+          ? 900
+          : 300;
+      const opened = await opening(roomier, { card_height: '300px' });
+      expect([opened.first, opened.last]).toEqual([DRAWN_WHOLE, WHOLE]);
+      expect(opened.updates).toBe(tall.updates);
+    });
   });
 
   it('never folds under a date the keyboard is on, but for a press', async () => {
