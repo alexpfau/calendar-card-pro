@@ -370,14 +370,20 @@ describe('a month opened out of Year and the browser’s Back', () => {
     await open(card, 'March 2026');
     await card.pressDate(19);
     expect(history.index).toBe(index + 2);
+    // One step between Month and its day moves them (spec B §4.5); a step past Month does not.
+    const days = vi.spyOn(card.element._dayMotion, 'request');
+    const between = () => days.mock.calls.map(([{ destination }]) => destination.route);
     await step(card, -1);
     expect([card.day(), card.marked(), back(card)]).toEqual([null, 'Month', '2026']);
+    expect(between()).toEqual(['month']);
     await step(card, -1);
     expect([card.marked(), back(card)]).toEqual(['Year', undefined]);
     await step(card, 1);
     expect(shows(card)).toEqual(['Month', 'March 2026', '2026']);
     await step(card, 1);
     expect([card.day(), back(card)]).toEqual(['2026-03-19', 'March']);
+    expect(between()).toEqual(['month', 'day']);
+    days.mockClear();
     const gap = vi.spyOn(card.element._swipe, 'startGap');
     const visit = vi.spyOn(card.element._swipe, 'requestYearRoute');
     const focus = vi.spyOn(card.element._month, 'takeFocusOn');
@@ -387,6 +393,7 @@ describe('a month opened out of Year and the browser’s Back', () => {
     expect([card.day(), back(card)]).toEqual(['2026-03-19', 'March']);
     expect(gap).not.toHaveBeenCalled();
     expect(focus).not.toHaveBeenCalled();
+    expect(days).not.toHaveBeenCalled();
     expect(visit.mock.calls.map(([, eligible]) => eligible)).toEqual([false, false]);
 
     visit.mockClear();
@@ -398,6 +405,7 @@ describe('a month opened out of Year and the browser’s Back', () => {
     expect(visit.mock.calls.map(([, eligible]) => eligible)).toEqual([false]);
     expect(gap).not.toHaveBeenCalled();
     expect(focus).not.toHaveBeenCalled();
+    expect(days).not.toHaveBeenCalled();
   });
 
   it('comes back on Forward at the month last shown', async () => {
