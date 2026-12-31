@@ -514,6 +514,9 @@ export class GapMotion {
   /** While the copies are being handed to the browser: resolves once it has had its frame. */
   handedOver: Promise<void> | null = null;
 
+  /** Lets a draw waiting on `handedOver` go at once, when the copies it waited for are taken away. */
+  private _releaseHandOver: (() => void) | null = null;
+
   /** Lets go of the year kept for the way back: the visit to its month is over. */
   forget(): void {
     this._kept = this._apart = null;
@@ -595,12 +598,13 @@ export class GapMotion {
     const handed = new Promise<void>((resolve) => {
       const go = () => {
         clearTimeout(late);
-        if (this.handedOver === handed) this.handedOver = null;
+        if (this.handedOver === handed) this.handedOver = this._releaseHandOver = null;
         resolve();
       };
       const late = setTimeout(go, TIMING.FRAME_WAIT);
       // After the frame rather than in it: the browser takes over what moves as it paints.
       requestAnimationFrame(() => setTimeout(go));
+      this._releaseHandOver = go;
     });
     this.handedOver = handed;
   }
@@ -768,7 +772,9 @@ export class GapMotion {
   end(): void {
     this._run += 1;
     clearTimeout(this._lost);
-    this.handedOver = null;
+    const release = this._releaseHandOver;
+    this.handedOver = this._releaseHandOver = null;
+    release?.();
     this._layer?.remove();
     for (const each of this._motions) each.cancel();
     this._show();

@@ -34,6 +34,14 @@ interface Endpoint {
   readonly scrolls: ReadonlyArray<{ readonly top: number; readonly left: number }>;
   /** Whether what was captured paints or is clipped differently from its capture. */
   repainted(): boolean;
+  /** What was captured painted with when captured. */
+  readonly paint: string;
+  /** Whether what was captured paints differently from its capture. */
+  painted(): boolean;
+  /** The elements whose clips each capture's shells carry. */
+  readonly shells: ReadonlyArray<ReadonlyArray<Element>>;
+  /** Lays the clips of another capture's elements on this one's shells where they differ. */
+  relay(from: ReadonlyArray<ReadonlyArray<Element>>): boolean;
   readonly body?: HTMLElement;
   readonly parts: ReadonlyArray<MotionPart>;
   readonly edge: number;
@@ -99,8 +107,13 @@ const unchanged = (endpoint: Endpoint): boolean =>
     ({ element, box }) => element.isConnected && sameBox(box, element.getBoundingClientRect()),
   ) && !endpoint.repainted();
 
-/** Whether an endpoint drawn again looks as its capture did: form, scroll offsets and pieces. */
+/**
+ * Whether an endpoint drawn again looks as its capture did: form, scroll offsets, pieces and what
+ * they paint with. The clips over them are the native view's to settle, and are laid on the copy as
+ * they do (`relay`).
+ */
 const sameLook = (held: Endpoint, drawn: Endpoint): boolean =>
+  held.paint === drawn.paint &&
   sameBox(held.port, drawn.port) &&
   (!held.anchor || (!!drawn.anchor && sameBox(held.anchor, drawn.anchor))) &&
   held.form === drawn.form &&
@@ -460,9 +473,16 @@ export class YearAperture {
       return;
     }
     const endpoint = into ? this._month(shot, area) : this._year(shot, area, ground);
+    // Capturing and comparing read layout and styles, which can run past the deadline themselves.
+    if (performance.now() >= shot.route.deadline) {
+      this.end();
+      return;
+    }
     if (!endpoint) return;
     const held = into ? shot.month : shot.year;
-    if (shot.effects && (!held || !sameLook(held, endpoint))) {
+    // After a reversal the copy on screen is the one held from before, not this capture, so the
+    // clips the native view settles with are laid on that copy, now and as they change.
+    if (shot.effects && (!held || !sameLook(held, endpoint) || !held.relay(endpoint.shells))) {
       this.end();
       return;
     }
@@ -472,8 +492,15 @@ export class YearAperture {
     const invalidated = () => {
       if (this._shot === shot) this.end();
     };
+    const inked: Inked =
+      shot.effects && held
+        ? {
+            ...endpoint,
+            repainted: () => endpoint.painted() || !held.relay(endpoint.shells),
+          }
+        : endpoint;
     const watch = new MutationObserver((records) => {
-      if (changesInk(records, endpoint)) invalidated();
+      if (changesInk(records, inked)) invalidated();
     });
     watch.observe(area, {
       childList: true,
@@ -503,13 +530,14 @@ export class YearAperture {
     this._ring(shot);
     // The destination stays at its first keyframe through one chance to paint, so its first
     // presented frame is the cohort as attached; the clock starts in the frame after that.
+    // The clock is read last: the layout and style reads before it take time of their own.
     const current = () =>
       this._shot === shot &&
-      performance.now() < shot.route.deadline &&
       !document.hidden &&
       sameBox(shot.outer, shot.card.getBoundingClientRect()) &&
       shot.native === endpoint &&
-      unchanged(endpoint);
+      unchanged(endpoint) &&
+      performance.now() < shot.route.deadline;
     this._frame = requestAnimationFrame(() => {
       this._frame = undefined;
       if (!current()) {
@@ -638,6 +666,10 @@ export class YearAperture {
       scrolls: held.scrolls,
       scrollMoved: held.scrollMoved,
       repainted: held.repainted,
+      paint: held.paint,
+      painted: held.painted,
+      shells: [held.shells],
+      relay: (from) => from.length === 1 && held.relay(from[0]),
     };
   }
 
@@ -746,6 +778,13 @@ export class YearAperture {
       scrollMoved: (element) =>
         above.held.scrollMoved(element) || below?.held.scrollMoved(element) === true,
       repainted: () => above.held.repainted() || below?.held.repainted() === true,
+      paint: `${above.held.paint}/${below?.held.paint ?? ''}`,
+      painted: () => above.held.painted() || below?.held.painted() === true,
+      shells: [above.held.shells, ...(below ? [below.held.shells] : [])],
+      relay: (from) =>
+        from.length === (below ? 2 : 1) &&
+        above.held.relay(from[0]) &&
+        (!below || below.held.relay(from[1])),
       lower: below && {
         copy: below.copy,
         horizontal,

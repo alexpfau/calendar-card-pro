@@ -478,6 +478,23 @@ describe('a day opened out of a month', () => {
     expect(card.day()).toBe('2026-03-17');
   });
 
+  it('lets a draw already waiting for the copies go as soon as they are taken away', async () => {
+    const card = await month();
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
+    press(card);
+    const held = card.element._swipe.gapHeld;
+    expect(held).not.toBeNull();
+    let released = false;
+    void held!.then(() => (released = true));
+    await Promise.resolve();
+    expect(released).toBe(false);
+    card.element._swipe.endGap();
+    // No frame and no time pass: only taking the copies away lets the draw go.
+    for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+    expect([released, card.element._swipe.gapHeld]).toEqual([true, null]);
+    await card.settle();
+  });
+
   it('gives up where the card never draws the day, and shows what is there', async () => {
     const card = await month();
     vi.spyOn(card.element, 'performUpdate').mockImplementation(() => {});

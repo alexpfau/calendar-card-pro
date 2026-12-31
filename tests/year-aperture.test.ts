@@ -103,9 +103,9 @@ describe('Year aperture preparation', () => {
     await vi.advanceTimersByTimeAsync(0);
     const open = () =>
       aperture.request({ into: true, date: first, visit, name, deadline: 120 }, true);
-    const month = (scrollTop = 0, form = 'month-container') => {
+    const month = (scrollTop = 0, form = 'month-container', style = 'visibility:visible') => {
       area.innerHTML = `<div class="${form}"><div class="month-weekdays"
-        style="visibility:visible">Mon Tue Wed Thu Fri Sat Sun</div></div>`;
+        style="${style}">Mon Tue Wed Thu Fri Sat Sun</div></div>`;
       area.scrollTop = scrollTop;
       aperture.drawn({ into: true, date: first, visit, ready: true });
     };
@@ -179,7 +179,7 @@ describe('Year aperture preparation', () => {
   });
 
   /** Opens a Month scrolled to 40, goes Back to Year, and Forward again to the Month given. */
-  async function backAndForward(scrollTop: number, form?: string) {
+  async function backAndForward(scrollTop: number, form?: string, style?: string) {
     const { aperture, open, month, visit } = await setup();
     const track = area.firstElementChild!;
     open();
@@ -193,7 +193,7 @@ describe('Year aperture preparation', () => {
     expect(aperture.runs).toBe(true);
     now = 80;
     aperture.request({ into: true, date: first, visit, name, deadline: 200 }, true);
-    month(scrollTop, form);
+    month(scrollTop, form, style);
     return aperture;
   }
 
@@ -201,6 +201,60 @@ describe('Year aperture preparation', () => {
     const aperture = await backAndForward(40);
     expect(aperture.runs).toBe(true);
     expect(area.style.opacity).toBe('0');
+  });
+
+  it('falls back to the live Month when it comes back painted differently at the same size', async () => {
+    const aperture = await backAndForward(40, undefined, 'visibility:visible;color:red');
+    expect(aperture.runs).toBe(false);
+    expect(area.style.opacity).toBe('');
+  });
+
+  // After a reversal the copy on screen is the Month captured on the way in; the one captured as
+  // the shot is handed back is never attached. The native view settles its clips as it draws (the
+  // edge fade comes back a few frames late), so each clip it takes, at the turn and after, is laid
+  // on the attached copy, and one the copy can't follow ends the shot.
+  const attachedShell = () =>
+    card
+      .querySelector<HTMLElement>('.gap-copies')!
+      .shadowRoot!.querySelector<HTMLElement>('.content-container[data-bare]')!;
+
+  it('lays the clip a reversed Month comes back with on the copy on screen', async () => {
+    const { aperture, open, month, visit } = await setup();
+    const track = area.firstElementChild!;
+    open();
+    month(40);
+    play();
+    const attached = attachedShell();
+    now = 50;
+    aperture.request({ into: false, date: first, visit, deadline: 170 }, true);
+    area.replaceChildren(track);
+    area.scrollTop = 0;
+    aperture.drawn({ into: false, date: first, visit, ready: true });
+    now = 80;
+    aperture.request({ into: true, date: first, visit, name, deadline: 200 }, true);
+    area.style.setProperty('clip-path', 'inset(4px)');
+    month(40);
+    expect(aperture.runs).toBe(true);
+    expect(attachedShell()).toBe(attached);
+    expect(attached.style.clipPath).toMatch(/inset/);
+    area.removeAttribute('style');
+  });
+
+  it('lays a clip change after a reversal on the copy on screen, and ends on one it cannot follow', async () => {
+    const aperture = await backAndForward(40);
+    expect(aperture.runs).toBe(true);
+    const attached = attachedShell();
+    expect(attached.style.clipPath).not.toMatch(/inset/);
+    area.style.setProperty('clip-path', 'inset(4px)');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(aperture.runs).toBe(true);
+    expect(attached.style.clipPath).toMatch(/inset/);
+    area.style.borderTop = '3px solid red';
+    await vi.advanceTimersByTimeAsync(0);
+    expect(aperture.runs).toBe(false);
+    expect(attached.isConnected).toBe(false);
+    expect(area.style.opacity).toBe('');
+    area.removeAttribute('style');
   });
 
   it('draws the focus ring of the Year label keyboard Back focuses over the veiled area', async () => {
@@ -437,6 +491,41 @@ describe('Year aperture preparation', () => {
     expect(
       held.every((effect) => effect.startTime === null && effect.cancel.mock.calls.length),
     ).toBe(true);
+    expect(aperture.runs).toBe(false);
+    expect(area.style.opacity).toBe('');
+  });
+
+  // Checking the endpoint reads layout and styles, which can take the clock past the deadline.
+  it('does not start playback when checking the endpoint runs past the deadline', async () => {
+    const { aperture, open, month } = await setup();
+    open();
+    month();
+    const held = animate.mock.results.map(({ value }) => value);
+    frames.shift()!(now);
+    const measure = vi.mocked(Element.prototype.getBoundingClientRect).getMockImplementation()!;
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      now += 70;
+      return measure.call(this);
+    });
+    frames.shift()!(now);
+    expect(now).toBeGreaterThanOrEqual(120);
+    expect(
+      held.every((effect) => effect.startTime === null && effect.cancel.mock.calls.length),
+    ).toBe(true);
+    expect(aperture.runs).toBe(false);
+  });
+
+  it('reveals the native Month when capturing it runs past the deadline', async () => {
+    const { aperture, open, month } = await setup();
+    open();
+    const measure = vi.mocked(Element.prototype.getBoundingClientRect).getMockImplementation()!;
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      // The clock passes as the capture reads what it copies.
+      if (this.matches('.month-weekdays')) now = 130;
+      return measure.call(this);
+    });
+    month();
+    expect(animate).not.toHaveBeenCalled();
     expect(aperture.runs).toBe(false);
     expect(area.style.opacity).toBe('');
   });

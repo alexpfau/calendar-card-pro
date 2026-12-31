@@ -315,6 +315,18 @@ export function capturePaint(
        * other clip change, a mask or a clip-path, is laid on the shell again and keeps the shot.
        */
       repainted: () => boolean;
+      /** What each captured element painted with when captured. */
+      paint: string;
+      /** Whether what was captured paints differently from its capture. */
+      painted: () => boolean;
+      /** The elements each shell carries the clip of, in an order the same form keeps. */
+      shells: ReadonlyArray<Element>;
+      /**
+       * Lays the clip of each of these elements on the shell in the same place where it changed,
+       * for a copy on screen that another capture of the same form now stands for. Whether each
+       * could be followed: not one that stopped being drawn or whose borders moved what it holds.
+       */
+      relay: (from: ReadonlyArray<Element>) => boolean;
     }
   | undefined {
   const ink = document.createElement('div');
@@ -419,17 +431,21 @@ export function capturePaint(
     }));
   const captured = sources.map(({ element }) => element);
   const painted = captured.map((element) => printOf(element, PAINT_PRINT)).join('|');
-  const recarried = () =>
-    carried.every((shell) => {
-      const clip = printOf(shell.element, CLIP_PRINT);
+  const relay = (from: ReadonlyArray<Element>) =>
+    from.length === carried.length &&
+    carried.every((shell, index) => {
+      const element = from[index];
+      const clip = printOf(element, CLIP_PRINT);
       if (clip === shell.clip) return true;
-      if (printOf(shell.element, ['display']) !== shell.drawn) return false;
+      if (printOf(element, ['display']) !== shell.drawn) return false;
       const before = borders.get(shell.element);
       bareClip(shell.copy);
-      const border = carryClip(shell.copy, shell.element);
+      const border = carryClip(shell.copy, element);
       shell.clip = clip;
       return border.left === before?.left && border.top === before.top;
     });
+  const shellElements = carried.map(({ element }) => element);
+  const paintNow = () => captured.map((element) => printOf(element, PAINT_PRINT)).join('|');
   const formOf = (element: HTMLElement) =>
     `${element.localName}.${element.className}${element.hidden ? '[hidden]' : ''}${element.inert ? '[inert]' : ''}`;
   return {
@@ -442,8 +458,10 @@ export function capturePaint(
       const before = shells.get(element);
       return !!before && (element.scrollTop !== before.top || element.scrollLeft !== before.left);
     },
-    repainted: () =>
-      captured.map((element) => printOf(element, PAINT_PRINT)).join('|') !== painted ||
-      !recarried(),
+    repainted: () => paintNow() !== painted || !relay(shellElements),
+    paint: painted,
+    painted: () => paintNow() !== painted,
+    shells: shellElements,
+    relay,
   };
 }

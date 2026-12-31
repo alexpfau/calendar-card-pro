@@ -527,6 +527,10 @@ describe('a month opened out of Year and its motion', () => {
         scrolls: [],
         scrollMoved: () => false,
         repainted: () => false,
+        paint: '',
+        painted: () => false,
+        shells: [[]],
+        relay: () => true,
         upper: { copy: document.createElement('div'), ink: document.createElement('div') },
       };
     };
