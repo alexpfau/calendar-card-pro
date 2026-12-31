@@ -19,6 +19,104 @@ const STICKY_WITHIN = '.year-label';
 /** The attributes of a copied element that change what it paints, besides its text. */
 const CONTENT_ATTRIBUTES = ['class', 'style', 'hidden', 'src', 'icon', 'href', 'd'];
 
+/**
+ * The separators `ApertureCopy` writes its content with, and the escape that keeps them out of what
+ * it records, so no text or attribute reads as another record or an element's fields.
+ */
+const SEPARATOR = /[\u0000-\u0004]/;
+const escaped = (text: string): string =>
+  SEPARATOR.test(text)
+    ? text.replace(/[\u0000-\u0004]/g, (mark) => `\u0004${mark.charCodeAt(0)}`)
+    : text;
+
+/** Text a style can hold whose spacing around its punctuation says nothing: no function, quote, escape or priority. */
+const PLAIN_STYLE = /^[-\w#.%,:; \t\n\r\f]*$/;
+/** A plain style without the spacing around its punctuation. */
+const squeezed = (text: string): string =>
+  text
+    .replace(/[ \t\n\r\f]*([:;])[ \t\n\r\f]*/g, '$1')
+    .replace(/^[ \t\n\r\f;]+|[ \t\n\r\f;]+$/g, '');
+
+/**
+ * A style's declarations as CSSOM reads them, in its order, or undefined where it can't say: a
+ * longhand of a shorthand that waits on `var()` reads empty whatever it resolves to.
+ */
+function declared(text: string): string | undefined {
+  const { style } = document.createElement('div');
+  style.cssText = text;
+  const declarations: string[] = [];
+  for (let index = 0; index < style.length; index++) {
+    const name = style[index];
+    const value = style.getPropertyValue(name);
+    if (value === '') return undefined;
+    declarations.push(`${name}:${value}${style.getPropertyPriority(name) ? '!important' : ''}`);
+  }
+  return declarations.join(';');
+}
+
+/**
+ * Whether two inline styles say the same. Lit's `styleMap` writes a style as one string on its
+ * first render and through CSSOM after that, which serializes the same declarations with other
+ * spacing, so the raw text of a Year bar updated once never matched the same bar drawn afresh. It
+ * updates in place, so the order stays and nothing is ever reordered here: an order decides which of
+ * two declarations wins, in ways no list of properties settles. A plain style is compared without
+ * its spacing, which costs little; any other is read through CSSOM.
+ */
+export function sameStyle(
+  one: string,
+  two: string,
+  read = new Map<string, string | undefined>(),
+): boolean {
+  if (one === two) return true;
+  if (PLAIN_STYLE.test(one) && PLAIN_STYLE.test(two) && squeezed(one) === squeezed(two))
+    return true;
+  const of = (text: string) => {
+    if (!read.has(text)) read.set(text, declared(text));
+    return read.get(text);
+  };
+  const first = of(one);
+  return first !== undefined && first === of(two);
+}
+
+const STYLE_FIELD = 1 + CONTENT_ATTRIBUTES.indexOf('style');
+
+/**
+ * Whether two copies' content (`ApertureCopy.content`, or several joined by U+0002) says the same,
+ * reading a style that is written differently by its declarations (`sameStyle`). The capture keeps
+ * the attribute as written, which costs nothing, and only a record whose text differs is read,
+ * here, once the two are compared. Past `until` it stops and says no, since that comparison came
+ * too late to be shown anyway.
+ */
+export function sameContent(held: string, drawn: string, until = Infinity): boolean {
+  if (held === drawn) return true;
+  const pieces = held.split('\u0002');
+  const others = drawn.split('\u0002');
+  if (pieces.length !== others.length) return false;
+  const read = new Map<string, string | undefined>();
+  let checked = 0;
+  for (const [at, piece] of pieces.entries()) {
+    const ones = piece.split('\u0000');
+    const twos = others[at].split('\u0000');
+    if (ones.length !== twos.length) return false;
+    for (const [index, one] of ones.entries()) {
+      const two = twos[index];
+      if (one === two) continue;
+      if ((checked += 1) % 32 === 0 && performance.now() >= until) return false;
+      const a = one.split('\u0001');
+      const b = two.split('\u0001');
+      if (
+        a.length !== b.length ||
+        !a.every((field, fieldAt) => fieldAt === STYLE_FIELD || field === b[fieldAt]) ||
+        // A style holding an escaped separator is not CSS any more; only its exact text matches.
+        SEPARATOR.test(a[STYLE_FIELD] + b[STYLE_FIELD]) ||
+        !sameStyle(a[STYLE_FIELD], b[STYLE_FIELD], read)
+      )
+        return false;
+    }
+  }
+  return true;
+}
+
 /** A detached endpoint capture may walk no more than this much already drawn material. */
 export class ApertureCopy {
   private _elements = 0;
@@ -89,7 +187,7 @@ export class ApertureCopy {
     if (original instanceof Text) {
       this._text += original.length;
       if (!this.allowed) return null;
-      this._content.push(original.data);
+      this._content.push(escaped(original.data));
       return original.cloneNode();
     }
     if (!(original instanceof Element)) return null;
@@ -97,7 +195,7 @@ export class ApertureCopy {
     this._content.push(
       [
         original.localName,
-        ...CONTENT_ATTRIBUTES.map((name) => original.getAttribute(name) ?? ''),
+        ...CONTENT_ATTRIBUTES.map((name) => escaped(original.getAttribute(name) ?? '')),
       ].join('\u0001'),
     );
     if (original instanceof HTMLImageElement) return this._image(original);
