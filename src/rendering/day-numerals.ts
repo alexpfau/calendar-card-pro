@@ -11,6 +11,8 @@ interface Numeral {
   readonly origin: string;
   readonly ink: string;
   readonly opacity: number;
+  /** An inline glyph takes no transform, so its copy is laid out as an inline block. */
+  readonly inline: boolean;
 }
 
 export type NumeralPaint = ReadonlyMap<string, Numeral>;
@@ -38,14 +40,21 @@ function cellsOf(row: HTMLElement, surface: Surface) {
   );
 }
 
-function datesOf(row: HTMLElement, cells: HTMLElement[], surface: Surface) {
-  const across =
-    surface === 'month'
-      ? row.querySelectorAll<HTMLElement>(':scope > .month-date .day')
-      : undefined;
-  return cells.map((cell, index) =>
-    numeralOf(cell.querySelector<HTMLElement>('.day') ?? across?.[index]),
-  );
+/**
+ * A day's date: inside its cell on the Narrow Month and on Day, and on the Wide Month in the
+ * `.month-date` drawn right after the cell.
+ */
+export function dateOf(cell: HTMLElement): HTMLElement | undefined {
+  const own = cell.querySelector<HTMLElement>('.day');
+  if (own) return own;
+  const next = cell.nextElementSibling;
+  return next instanceof HTMLElement && next.matches('.month-date')
+    ? (next.querySelector<HTMLElement>('.day') ?? undefined)
+    : undefined;
+}
+
+function datesOf(cells: HTMLElement[]) {
+  return cells.map((cell) => numeralOf(dateOf(cell)));
 }
 
 function glyphBox(element: HTMLElement): PaintBox {
@@ -68,8 +77,8 @@ export function readNumerals(
   const result = new Map<string, Numeral>();
   if (!row) return result;
   const cells = cellsOf(row, surface);
-  const dates = datesOf(row, cells, surface);
-  const copies = copy && datesOf(copy, cellsOf(copy, surface), surface);
+  const dates = datesOf(cells);
+  const copies = copy && datesOf(cellsOf(copy, surface));
   for (const [index, cell] of cells.entries()) {
     const glyph = dates[index];
     const element = copies ? copies[index] : glyph;
@@ -108,6 +117,7 @@ export function readNumerals(
         style.fontVariantNumeric,
       ]),
       opacity: style.opacity ? Number(style.opacity) : 1,
+      inline: style.display === 'inline',
     });
   }
   return result;
@@ -150,6 +160,7 @@ export function numeralParts(
     } else if (Math.abs(x) < 0.1 && Math.abs(y) < 0.1 && Math.abs(k - 1) < 0.001) {
       continue;
     }
+    if (source.inline) source.element.style.display = 'inline-block';
     parts.push({ element: source.element, frames });
   }
   return parts;

@@ -1,6 +1,6 @@
 import { dayControlOn } from './activation';
 import { type ApertureCopy, capturePaint } from './aperture-copy';
-import { numeralOf } from './day-numerals';
+import { dateOf, numeralOf } from './day-numerals';
 import { gridPaintPieces } from './grid-paint';
 import {
   type MonthPaintPiece,
@@ -77,11 +77,7 @@ function numeralFor(week: HTMLElement, key: string): HTMLElement | undefined {
     return time !== undefined && getLocalDateKey(new Date(time)) === key;
   });
   const cell = cells[index];
-  if (!cell) return undefined;
-  const date =
-    cell.querySelector<HTMLElement>('.day') ??
-    week.querySelectorAll<HTMLElement>(':scope > .month-date .day')[index];
-  return numeralOf(date);
+  return cell && numeralOf(dateOf(cell));
 }
 
 /** Captures only visible Month ink, in groups that can move without dragging their siblings. */
