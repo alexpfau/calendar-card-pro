@@ -422,6 +422,31 @@ function isScaled(card: HTMLElement): boolean {
   return Math.abs(width - card.offsetWidth) > 1 || Math.abs(height - card.offsetHeight) > 1;
 }
 
+/** Returns the opaque backing a copy can reproduce, or no backing for an incompatible card. */
+export function gapGround(card: HTMLElement): string {
+  return !isScaled(card) && !staysStill(card) ? backing(card) : '';
+}
+
+/** Builds the shared inert copy layer without attaching it or its adopted sheets yet. */
+export function newGapLayer(source: ParentNode): { layer: HTMLElement; root: ShadowRoot } {
+  const layer = document.createElement('div');
+  layer.className = 'gap-copies';
+  layer.inert = true;
+  layer.setAttribute('aria-hidden', 'true');
+  layer.style.cssText =
+    'position:absolute;inset:0;margin:0;overflow:hidden;pointer-events:none;z-index:1';
+  const root = layer.attachShadow({ mode: 'open' });
+  const bare = document.createElement('style');
+  bare.textContent = BARE_TOO;
+  root.append(bare);
+  for (const { textContent } of source.querySelectorAll('style')) {
+    const style = document.createElement('style');
+    style.textContent = (textContent ?? '').replace(CARD_NAMED, `$1.${CARD}`);
+    root.append(style);
+  }
+  return { layer, root };
+}
+
 /** One card's gap: one at a time. */
 export class GapMotion {
   constructor(
@@ -489,6 +514,9 @@ export class GapMotion {
 
   /** While the copies are being handed to the browser: resolves once it has had its frame. */
   handedOver: Promise<void> | null = null;
+
+  /** Lets a draw waiting on `handedOver` go at once, when the copies it waited for are taken away. */
+  private _releaseHandOver: (() => void) | null = null;
 
   /** Lets go of the year kept for the way back: the visit to its month is over. */
   forget(): void {
@@ -559,22 +587,9 @@ export class GapMotion {
   }
 
   private _makeLayer(): void {
-    this._layer = document.createElement('div');
-    this._layer.className = 'gap-copies';
-    this._layer.inert = true;
-    this._layer.setAttribute('aria-hidden', 'true');
-    this._layer.style.cssText =
-      'position:absolute;inset:0;margin:0;overflow:hidden;pointer-events:none;z-index:1';
-    this._root = this._layer.attachShadow({ mode: 'open' });
-    const bare = document.createElement('style');
-    bare.textContent = BARE_TOO;
-    this._root.append(bare);
-    // What somebody else has put into the card, as card-mod does.
-    for (const { textContent } of this._host.renderRoot()!.querySelectorAll('style')) {
-      const style = document.createElement('style');
-      style.textContent = (textContent ?? '').replace(CARD_NAMED, `$1.${CARD}`);
-      this._root.append(style);
-    }
+    const { layer, root } = newGapLayer(this._host.renderRoot()!);
+    this._layer = layer;
+    this._root = root;
   }
 
   /** Has the next draw wait until the browser has had a frame, or for a while where it gives none. */
@@ -582,12 +597,13 @@ export class GapMotion {
     const handed = new Promise<void>((resolve) => {
       const go = () => {
         clearTimeout(late);
-        if (this.handedOver === handed) this.handedOver = null;
+        if (this.handedOver === handed) this.handedOver = this._releaseHandOver = null;
         resolve();
       };
       const late = setTimeout(go, TIMING.FRAME_WAIT);
       // After the frame rather than in it: the browser takes over what moves as it paints.
       requestAnimationFrame(() => setTimeout(go));
+      this._releaseHandOver = go;
     });
     this.handedOver = handed;
   }
@@ -768,6 +784,9 @@ export class GapMotion {
   release(): void {
     this._ticket = null;
     clearTimeout(this._lost);
+    const release = this._releaseHandOver;
+    this.handedOver = this._releaseHandOver = null;
+    release?.();
     this._layer?.remove();
     for (const each of this._motions) each.cancel();
     this._show();

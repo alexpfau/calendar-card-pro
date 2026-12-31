@@ -1012,15 +1012,14 @@ state on the card and nowhere else.
 - **Where a place moves meanwhile**, by another width, a later draw or a place of reading given back late
   (`ReadingPlace.settleLate`), a gap ends at once: every date a copy goes to is looked at (`GapMotion.check`), as are the
   grid bounds used for the reveal. A date under the hour axis takes no part, as its copy would not go under it.
-- **A month out of the year** opens by the same gap: the months before the one pressed leave one way and those after it
-  the other, rows up and down in Planner and Dates, side by side in Month Columns, and the pressed one fades where it
-  stands. The month drawn comes in one fade with the pressed one going, as long as the months around it take to leave,
-  and what leaves is kept until it is out of sight, however soon the month is drawn: taken away earlier, rows still in
-  view vanished at once (backlog item 1058). The year takes several times as long to draw as a month, so its copies are kept while the month is open and
-  close as soon as the way back is taken; the year is drawn under them and takes their place once both are done. They
-  are kept for that month at that size alone, and for a year drawn from the same (`yearDrawnFrom`), which is asked before
-  a frame shows them close: after ‹ ›, at another width, with a calendar filtered since or on another day, the way back
-  has the step above. Where the year drawn stands elsewhere all the same, it takes over from them halfway. `OpenedMonthController` lets go of them (`forgetGap`) once the month is over.
+- **A month out of Year** uses `YearAperture`. It splits Year at the exact month's label:
+  above and below it in Planner and Dates, or to either side in Month Columns. The selected row
+  leaves with the first group. Month rises through the opening in the form the card actually fits,
+  which may be Day List. Only visible pieces are copied; for a long Day List, cached offsets find
+  the visible days and a binary search finds the first visible row within each day. The copies are
+  inert and live only for the shot. Back during the shot reverses those same effects; Back after
+  it captures the current Month and the restored Year again. If the exact label is offscreen, a
+  surface is not ready, or capture exceeds its budget, the card lands natively without a zoom.
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on
@@ -1051,9 +1050,9 @@ as its arrow where its words would wrap the title (`_syncTitleRoom`).
 **A month opened out of Year** (`opened-month.ts`) is a visit, not a pick: Month is drawn through
 `_viewChoice` without being remembered, so a reload finds the year. It holds the choice, the page and
 the scroll place it was opened from, and has a level of its own in the browser's history, under a
-day opened in it. The week with the month's 1st is on top of it, among Weeks too, whose other pages are counted from
-home. It opens and closes by a day's step: around the name of the month last shown, or the
-middle where the year names none. The month pressed is drawn at once, before Month has loaded it, since the
+day opened in it. History traversal tells both visits where it ends, so a jump between Day and Year
+does not present or focus the Month it passes through. The week with the month's 1st is on top of it,
+among Weeks too, whose other pages are counted from home. The month pressed is drawn at once, before Month has loaded it, since the
 page Month was on is one nobody there has seen (`_drawAhead`): with every event the year holds of its days
 (`YearEvents.heldIn`), and with nothing said of a day without any until Month's own answer is in, since a
 calendar may send a year fewer days than it was asked for. Its own events then take their place. Picking Year in the switcher goes back, picking Month stays, and any other layout,

@@ -143,6 +143,7 @@ import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams, todoSeamStyles } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
 import { seenIn } from './rendering/veil';
+import { VisitFence } from './rendering/visit-fence';
 import { WeekRowController } from './rendering/week-row';
 import { WeekSlide } from './rendering/week-slide';
 import { YearController, type YearControllerHost } from './rendering/year-controller';
@@ -2479,22 +2480,14 @@ class CalendarCardPro extends LitElement {
       leaveMonth: () => this._visit.leaveMonth(),
       forgetMonth: () => this._visit.forgetMonth(),
       closeOpenedDay: () => this._day.closeDay(),
+      openedDayHistory: () => this._day.inHistory,
+      openedMonthHistory: () => this._visit.inHistory,
+      stageHistoryVisit: (visit, run) => this._visitFence.stage(visit, run),
+      requestYearRoute: (route, eligible) => this._swipe.requestYearRoute(route, eligible),
       yearNameOf: (first) => this._year.yearNameOf(first),
+      monthDaysIn: (box, top, bottom) => this._month.monthDaysIn(box, top, bottom),
       pinHead: () => this._scroll.pinNow(),
       weekShown: () => this._week.shown,
-      yearDrawnFrom: () =>
-        this._year.yearLoads
-          ? undefined
-          : [
-              this.config,
-              this._visibility,
-              [...this._calendarFilter.activeHiddenCalendars].sort().join(),
-              // Beside the locale: a language comes in late with its file.
-              this.effectiveLanguage,
-              this.hass?.locale,
-              this._panelsDark(),
-              this._dayKey(new Date()),
-            ],
       yearDrawsAgain: () => this._year.yearDrawsAgain,
       yearSize: () => this._year.yearSize,
       yearLoadsDates: () => this._year.yearLoadsDates,
@@ -3259,6 +3252,7 @@ class CalendarCardPro extends LitElement {
   });
   /** Grid's days as they slide. */
   private readonly _gridRun = new GridRun(this._viewHost);
+  private readonly _visitFence = new VisitFence();
   /** A day opened over the view on screen. */
   private readonly _day = new OpenedDayController(
     this._viewHost,
@@ -6418,7 +6412,6 @@ class CalendarCardPro extends LitElement {
       this._swipe.atRest(() => super.performUpdate());
       this._swipe.syncGap();
       this._day.playStep();
-      this._visit.playStep();
       this._swipe.syncPieces();
     });
   }
@@ -6591,6 +6584,8 @@ class CalendarCardPro extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this._visitFence.clear();
+    this._swipe.yearRouteDrawn(undefined);
     this._onDashboard = undefined;
     this._placeTold = false;
     this._dropWaitingPress?.();
@@ -8933,6 +8928,9 @@ class CalendarCardPro extends LitElement {
 
     this._scrollToStart();
     this._scrollsToStart = false;
+    if (this.isConnected) {
+      this._swipe.yearRouteDrawn(this._visit.yearRouteEndpoint(!this.isUpdatePending));
+    }
 
     // Last, as an editor that hears it may configure the card there and then.
     if (this.isConnected && this._saidEdited !== this._isBeingEdited) {

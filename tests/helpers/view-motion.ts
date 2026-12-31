@@ -11,7 +11,6 @@ import { aroundTitle } from './around-title';
 import { $, ANNA, CHORES, type Card, home, mount, useDockMonthHarness, widen } from './dock-month';
 import { shardIndices, shardOf } from './file-shards';
 import { settle } from './zero-impact';
-import { TIMING, UI } from '../../src/config/constants';
 import { setYearImporter } from '../../src/utils/year-loader';
 import * as YearFile from '../../src/year/index';
 
@@ -355,8 +354,8 @@ async function walk(card: Card, offered: ReadonlyArray<string>, pairs: Pairs): P
 const NAMED = ['planner', 'month_columns', 'dates'];
 
 /**
- * Opens a month out of Year in each of Month's modes, from each of Year's that names its months, and goes
- * back, holding both to the rule: a step into the card grows, and one back out of it settles.
+ * Opens a month from each Year mode and goes back. Without layout geometry, both steps land
+ * natively instead of using the generic step animation.
  *
  * @param card - The card
  * @param offered - The modes it offers
@@ -364,23 +363,14 @@ const NAMED = ['planner', 'month_columns', 'dates'];
  */
 async function visit(card: Card, offered: ReadonlyArray<string>): Promise<string[]> {
   const wrong: string[] = [];
-  const press = async (selector: string, step: string, scale: number, over: Entry) => {
-    const docked = $(card, '.todo-dock') !== null;
+  const press = async (selector: string, step: string, over: Entry) => {
     taken();
     $(card, selector)!.click();
     await rest(card);
-    const dock = $(card, '.todo-dock') !== null;
-    const rule: Played = {
-      part: dock !== docked && dock ? 'todo-dock' : 'content-container',
-      title: 'still',
-      from: `scale(${scale}) at 0.25`,
-      ms: TIMING.STEP,
-      easing: 'cubic-bezier(0.33, 1, 0.68, 1)',
-      held: true,
-      over,
-    };
-    const was = JSON.stringify(taken());
-    if (was !== JSON.stringify([rule])) wrong.push(`${step}: ${was}`);
+    const motions = taken();
+    const landed = $(card, over === 'month' ? '.month-container' : '.year') !== null;
+    if (!landed || motions.length)
+      wrong.push(`${step}: landed=${landed}, ${JSON.stringify(motions)}`);
   };
   const months = MODES.month.filter((mode) => offered.includes(mode));
   expect(months.length).toBeGreaterThan(0);
@@ -391,8 +381,8 @@ async function visit(card: Card, offered: ReadonlyArray<string>): Promise<string
     for (const year of NAMED) {
       expect(await pickMode(card, year)).toBe(true);
       const pair = `year.${year} into month.${month}`;
-      await press('.year-month-name, .year-dates-open', pair, UI.STEP_INTO_SCALE, 'month');
-      await press('.day-way-back', `${pair}, and back`, UI.STEP_OUT_SCALE, 'year');
+      await press('.year-month-name, .year-dates-open', pair, 'month');
+      await press('.day-way-back', `${pair}, and back`, 'year');
     }
   }
   return wrong;

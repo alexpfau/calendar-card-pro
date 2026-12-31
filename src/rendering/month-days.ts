@@ -109,6 +109,8 @@ interface Place {
 
 /** The list's days as laid out, read once per layout so that a scroll only compares numbers. */
 interface Laid {
+  readonly box: HTMLElement;
+  readonly sections: ReadonlyArray<HTMLElement>;
   readonly days: ReadonlyArray<string>;
   /** Where each day begins, and after the last where it ends. */
   readonly tops: ReadonlyArray<number>;
@@ -298,6 +300,8 @@ export class MonthDays {
     const own = parts ? sections.map((each) => (each.lastElementChild ?? each) as HTMLElement) : [];
     const foot = last?.parentElement?.lastElementChild as HTMLElement | undefined;
     this._laid = {
+      box,
+      sections,
       days: sections.map(dayOf),
       tops: [...tops, ...(last ? [endOf(last)] : [])],
       bodies: parts ? own.map((each) => each.offsetTop) : tops,
@@ -313,6 +317,19 @@ export class MonthDays {
       ),
     };
     return this._laid;
+  }
+
+  /** The laid-out day sections painted in a clipped piece of the current list viewport. */
+  *monthDaysIn(box: HTMLElement, top: number, bottom: number): Iterable<HTMLElement> {
+    const laid = this._laid;
+    if (laid?.box !== box || top >= bottom) return;
+    const origin = box.getBoundingClientRect().top + box.clientTop - box.scrollTop;
+    const start = top - origin;
+    const end = bottom - origin;
+    const { sections, tops } = laid;
+    for (let index = dayAt(tops, start); index < sections.length && tops[index] < end; index += 1) {
+      yield sections[index];
+    }
   }
 
   /**
