@@ -189,8 +189,16 @@ afterEach(() => {
  * A tile drawn where the flight goes: its day's, 20 px square unless another size, its middle at (x, y)
  * on the card, in a week day drawn selected unless it is not.
  */
-function destination(card: HTMLElement, x: number, y: number, selected = true, size = 20) {
+function destination(
+  card: HTMLElement,
+  x: number,
+  y: number,
+  selected = true,
+  size = 20,
+  drawn = box(10, 120, 400, 400),
+) {
   const to = document.createElement('div');
+  boxes.set(to, drawn);
   const day = document.createElement('div');
   day.className = 'week-day';
   day.setAttribute('aria-pressed', String(selected));
@@ -259,6 +267,30 @@ describe('a flight', () => {
     flight.complete(1);
     expect(root.querySelector('.tile-flight')).toBeNull();
     expect(host.releaseTile).toHaveBeenCalledExactlyOnceWith('2026-03-17');
+  });
+
+  it('lands where the other end draws it above the box it set out in, and clips to both', () => {
+    // Set out from the content, 100 px down the card; the other end draws the day at 50, in its own
+    // box from 40 down, as the Day List's weeks stand above the Day's content.
+    const { card, area, root } = scene(200);
+    const flight = new TileFlight(host);
+    flight.fly(1, '2026-03-17', area, card, [area], root);
+    flight.land(1, destination(card, 300, 50, true, 20, box(10, 60, 400, 460)), 160, 'ease');
+    const frame = frameIn(root);
+    expect(host.releaseTile).not.toHaveBeenCalled();
+    last(animations)!.progress = 1;
+    expect(painted(frame)).toMatchObject({ x: 300, y: 50, sx: 1 });
+    expect(frame.style.clipPath).toBe('inset(40px 0px 100px 0px)');
+  });
+
+  it('shrinks where it is where the other end draws the day outside its own box', () => {
+    const { card, area, root } = scene(200);
+    const flight = new TileFlight(host);
+    flight.fly(1, '2026-03-17', area, card, [area], root);
+    const clip = frameIn(root).style.clipPath;
+    flight.land(1, destination(card, 300, 50), 160, 'ease');
+    expect(painted(frameIn(root))).toMatchObject({ x: 65, y: 200 });
+    expect(frameIn(root).style.clipPath).toBe(clip);
   });
 
   it.each([0, 0.35])(

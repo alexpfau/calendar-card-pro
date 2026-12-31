@@ -139,6 +139,17 @@ function faceAt(pose: TilePose): string {
 /** A face at least this large has grown: it is not grown again. */
 const GROWN = 0.999;
 
+/** An element's box on the card, from the card's inner corner. */
+function boxOf(element: Element, origin: { left: number; top: number }): CardBox {
+  const { left, top, right, bottom } = element.getBoundingClientRect();
+  return {
+    left: left - origin.left,
+    top: top - origin.top,
+    right: right - origin.left,
+    bottom: bottom - origin.top,
+  };
+}
+
 /** A clip, frozen, as the frame of a tile holds it. */
 function insetOf({ left, top, right, bottom }: CardBox, width: number, height: number): string {
   return `inset(${top}px ${width - right}px ${height - bottom}px ${left}px)`;
@@ -307,16 +318,29 @@ export class TileFlight {
     const target = to && tilesOf(to, key).find((each) => each.offsetWidth > 0);
     const origin = this._originNow();
     const pose = target && origin ? poseOf(target, origin) : null;
+    // Seen where the other end draws it: its own box, which need not lie inside the one it set out in,
+    // as the Day List's weeks sit above the Day's content, under its way back.
+    const box = to instanceof Element && origin ? boxOf(to, origin) : clip;
     const inView =
       pose &&
-      pose.x >= clip.left &&
-      pose.x <= clip.right &&
-      pose.y >= clip.top &&
-      pose.y <= clip.bottom;
+      pose.x >= box.left &&
+      pose.x <= box.right &&
+      pose.y >= box.top &&
+      pose.y <= box.bottom;
     const now = this._painted();
     if (!pose || !inView) {
       this._shrinkHere(run, now);
       return;
+    }
+    if (box !== clip && this._size) {
+      const both = {
+        left: Math.min(clip.left, box.left),
+        top: Math.min(clip.top, box.top),
+        right: Math.max(clip.right, box.right),
+        bottom: Math.max(clip.bottom, box.bottom),
+      };
+      this._clip = both;
+      built.frame.style.clipPath = insetOf(both, this._size.width, this._size.height);
     }
     this._motion?.cancel();
     this._motion = built.tile.animate(
