@@ -168,7 +168,31 @@ function piece(element: HTMLElement, port: PaintBox): MonthPaintPiece[] {
   return clip ? [{ element, box, clip }] : [];
 }
 
+/**
+ * What of a month the port shows. A planner's or a row's month is one row of at most 31 cells and is
+ * copied whole. A column runs a day a row down the track, so only the days the port reaches are
+ * copied, sought rather than walked, with the name over them and the events laid on them; a date the
+ * month doesn't have paints nothing. The events' holder draws no box of its own, so each event is
+ * its own piece.
+ */
 function* yearInk(month: HTMLElement, port: PaintBox): Iterable<MonthPaintPiece> {
+  if (month.matches('.columns-month')) {
+    for (const child of month.children) {
+      if (!(child instanceof HTMLElement)) continue;
+      if (!child.matches('.columns-days')) {
+        yield* piece(child, port);
+        continue;
+      }
+      const days = child.querySelectorAll<HTMLElement>(':scope > .columns-day');
+      for (const day of visibleRows(days, port.top, port.bottom)) yield* piece(day, port);
+      for (const items of child.querySelectorAll(':scope > .columns-items')) {
+        for (const item of items.children) {
+          if (item instanceof HTMLElement) yield* piece(item, port);
+        }
+      }
+    }
+    return;
+  }
   if (!month.matches('.year-dates-month')) {
     yield* piece(month, port);
     return;

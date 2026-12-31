@@ -413,6 +413,109 @@ describe('Year aperture preparation', () => {
     expect(aperture.runs).toBe(false);
     expect(card.querySelector('.gap-copies')).toBeNull();
   });
+
+  describe('a Month Column the port shows in part', () => {
+    /**
+     * Draws Year's columns with April's days a row each under its name, from the port's top at 50,
+     * and counts the days and events the shot copies.
+     */
+    async function columns(days: number, row: number, events = 0, text = '', lateText = '') {
+      const { aperture, open, month: drawMonth } = await setup();
+      const rects = new Map<Element, DOMRect>();
+      area.innerHTML = '';
+      const track = document.createElement('div');
+      track.className = 'year-columns';
+      const month = document.createElement('section');
+      month.className = 'columns-month';
+      month.innerHTML = `<div class="columns-name"><button type="button" class="year-month-name"
+        ><b>April</b></button></div><div class="columns-days"></div>`;
+      const body = month.querySelector<HTMLElement>('.columns-days')!;
+      for (let day = 0; day < 31; day += 1) {
+        const cell = document.createElement('div');
+        cell.className = day < days ? 'columns-day' : 'columns-none';
+        cell.textContent = String(day + 1);
+        body.append(cell);
+        rects.set(cell, new DOMRect(0, 80 + day * row, 120, row));
+      }
+      const items = document.createElement('div');
+      items.className = 'columns-items';
+      for (let event = 0; event < events; event += 1) {
+        const bar = document.createElement('span');
+        bar.className = 'columns-bar';
+        bar.textContent = text;
+        items.append(bar);
+        rects.set(bar, new DOMRect(10, 80 + (event % 18) * row, 20, row));
+      }
+      // Laid on the 31st, which the port leaves out when rows are 30 tall.
+      const late = document.createElement('span');
+      late.className = 'columns-bar late';
+      late.textContent = lateText;
+      items.append(late);
+      rects.set(late, new DOMRect(10, 80 + 30 * row, 20, row));
+      body.append(items);
+      track.append(month);
+      area.append(track);
+      name = month.querySelector('button')!;
+      name.calendarCardYearMonth = first.getTime();
+      rects.set(track, new DOMRect(0, 50, 900, 600));
+      rects.set(month, new DOMRect(0, 50, 120, 80 + days * row));
+      rects.set(month.querySelector('.columns-name')!, new DOMRect(0, 50, 120, 30));
+      rects.set(name, new DOMRect(0, 50, 120, 30));
+      rects.set(body, new DOMRect(0, 80, 120, 31 * row));
+      rects.set(items, new DOMRect(0, 80, 0, 0));
+      vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (
+        this: Element,
+      ) {
+        if (this === card) return new DOMRect(0, 0, 900, outerHeight);
+        return rects.get(this) ?? new DOMRect(0, 50, 900, 600);
+      });
+      const copied = { days: 0, events: 0, late: 0 };
+      const clone = Node.prototype.cloneNode;
+      vi.spyOn(Node.prototype, 'cloneNode').mockImplementation(function (this: Node, deep) {
+        if (this instanceof Element && this.matches('.columns-day')) copied.days += 1;
+        if (this instanceof Element && this.matches('.columns-bar')) copied.events += 1;
+        if (this instanceof Element && this.matches('.late')) copied.late += 1;
+        return clone.call(this, deep);
+      });
+      open();
+      return { aperture, copied, drawMonth };
+    }
+
+    it('copies every day of a column the port shows whole', async () => {
+      const { aperture, copied, drawMonth } = await columns(30, 15);
+      expect(aperture.runs).toBe(true);
+      expect(copied.days).toBe(30);
+      expect(copied.late).toBe(1);
+      drawMonth();
+      play();
+      expect(animate).toHaveBeenCalled();
+    });
+
+    it('copies only the days the port shows, however many the month has below it', async () => {
+      const counts: number[] = [];
+      for (const days of [28, 30, 31]) {
+        // The bar off the port holds more text than a copy may, so copying it would refuse the shot.
+        const { aperture, copied } = await columns(days, 30, 4, '', 'x'.repeat(70_000));
+        expect(aperture.runs).toBe(true);
+        expect(copied.events).toBe(4);
+        expect(copied.late).toBe(0);
+        counts.push(copied.days);
+        aperture.end();
+        vi.mocked(Node.prototype.cloneNode).mockRestore();
+      }
+      // Rows from 80 to the port's bottom at 650, 30 apart.
+      expect(counts).toEqual([19, 19, 19]);
+    });
+
+    it('takes no shot when the ink the port shows is more than a copy may hold', async () => {
+      // Four titles of 20,000 characters, past the 64 KB of text a copy may hold.
+      const { aperture, copied } = await columns(31, 30, 4, 'x'.repeat(20_000));
+      expect(copied.days).toBeLessThanOrEqual(19);
+      expect(aperture.runs).toBe(false);
+      expect(area.style.opacity).toBe('');
+      expect(card.querySelector('.gap-copies')).toBeNull();
+    });
+  });
 });
 
 describe('what a change to the hidden endpoint does to its capture', () => {
