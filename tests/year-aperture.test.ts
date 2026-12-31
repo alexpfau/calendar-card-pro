@@ -828,6 +828,116 @@ describe('Year aperture preparation', () => {
       expect(card.querySelector('.gap-copies')).toBeNull();
     });
   });
+
+  describe('a Planner', () => {
+    /**
+     * Draws Year Planner's months from March to July, a row each 60 tall from the dates ruler's
+     * bottom at 80, every row holding `cells` elements. Where the days scroll sideways, each name
+     * stands in a head of its own beside its row, which takes the days through `aria-owns`.
+     */
+    async function planner(sideways: boolean, cells = 3) {
+      const { aperture, open, month: drawMonth } = await setup();
+      const rects = new Map<Element, DOMRect>();
+      area.innerHTML = '';
+      const plan = document.createElement('div');
+      plan.className = sideways ? 'year-planner sideways' : 'year-planner';
+      const dates = document.createElement('div');
+      dates.className = 'year-dates';
+      dates.textContent = '1 2 3';
+      rects.set(dates, new DOMRect(0, 50, 900, 30));
+      plan.append(dates);
+      const heads = document.createElement('div');
+      heads.className = 'year-heads';
+      const across = document.createElement('div');
+      across.className = 'year-across';
+      const months = ['March', 'April', 'May', 'June', 'July'];
+      for (const [at, label] of months.entries()) {
+        const top = 80 + at * 60;
+        const row = document.createElement('div');
+        row.className = 'year-month';
+        for (let cell = 0; cell < cells; cell += 1) {
+          const day = document.createElement('div');
+          day.className = 'year-day';
+          row.append(day);
+        }
+        const nameOf = document.createElement('div');
+        nameOf.className = 'year-name';
+        nameOf.innerHTML = `<button type="button" class="year-month-name"><b>${label}</b></button>`;
+        const button = nameOf.querySelector('button')!;
+        if (label === 'April') {
+          name = button;
+          name.calendarCardYearMonth = first.getTime();
+        }
+        rects.set(button, new DOMRect(0, top, 80, 22));
+        if (sideways) {
+          row.id = `year-days-${at}`;
+          const head = document.createElement('div');
+          head.className = 'year-head';
+          head.setAttribute('aria-owns', row.id);
+          head.append(nameOf);
+          heads.append(head);
+          rects.set(head, new DOMRect(0, top, 80, 60));
+          rects.set(row, new DOMRect(80, top, 820, 60));
+        } else {
+          row.prepend(nameOf);
+          rects.set(row, new DOMRect(0, top, 900, 60));
+        }
+        across.append(row);
+      }
+      if (sideways) {
+        const beside = document.createElement('div');
+        beside.className = 'year-beside';
+        beside.append(heads, across);
+        plan.append(beside);
+        rects.set(across, new DOMRect(80, 80, 820, 570));
+      } else {
+        plan.append(...across.children);
+        rects.set(plan, new DOMRect(0, 50, 900, 600));
+      }
+      area.append(plan);
+      vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (
+        this: Element,
+      ) {
+        if (this === card) return new DOMRect(0, 0, 900, outerHeight);
+        return rects.get(this) ?? new DOMRect(0, 50, 900, 600);
+      });
+      const copied = new Set<string>();
+      const clone = Node.prototype.cloneNode;
+      vi.spyOn(Node.prototype, 'cloneNode').mockImplementation(function (this: Node, deep) {
+        if (this instanceof Element && this.matches('.year-head, .year-month, .year-dates'))
+          copied.add(
+            this.className + (this.textContent?.trim() ? ` ${this.textContent.trim()}` : ''),
+          );
+        return clone.call(this, deep);
+      });
+      open();
+      return { aperture, copied, drawMonth };
+    }
+
+    it('opens a month from its name in a head beside its sideways days, and copies both', async () => {
+      const { aperture, copied, drawMonth } = await planner(true);
+      expect(aperture.runs).toBe(true);
+      expect([...copied].sort()).toEqual([
+        'year-dates 1 2 3',
+        'year-head April',
+        'year-head July',
+        'year-head June',
+        'year-head March',
+        'year-head May',
+        'year-month',
+      ]);
+      drawMonth();
+      play();
+      expect(animate).toHaveBeenCalled();
+    });
+
+    it('takes no shot when a Planner shows more elements than a copy may hold', async () => {
+      const { aperture } = await planner(false, 520);
+      expect(aperture.runs).toBe(false);
+      expect(area.style.opacity).toBe('');
+      expect(card.querySelector('.gap-copies')).toBeNull();
+    });
+  });
 });
 
 describe('what a change to the hidden endpoint does to its capture', () => {

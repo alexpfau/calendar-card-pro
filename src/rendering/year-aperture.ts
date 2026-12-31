@@ -194,6 +194,31 @@ export function isExactYearMonth(month: Element, name: Element, date: Date): boo
     : monthKey(name) === Zone.at(year, index, 1).getTime();
 }
 
+/**
+ * A month's row from its name, with the head the name stands in where a Planner's days scroll
+ * sideways: there the name is in a row of its own, which takes the days through `aria-owns`.
+ */
+function monthOfName(name: HTMLElement): { own: HTMLElement; head?: HTMLElement } | undefined {
+  const own = name.closest<HTMLElement>(MONTHS);
+  if (own) return { own };
+  const head = name.closest<HTMLElement>('.year-head');
+  const id = head?.getAttribute('aria-owns');
+  const root = head?.getRootNode();
+  const row =
+    id && (root instanceof ShadowRoot || root instanceof Document) ? root.getElementById(id) : null;
+  return head && row instanceof HTMLElement && row.matches('.year-month')
+    ? { own: row, head }
+    : undefined;
+}
+
+/** The head a sideways Planner row's name stands in, among the heads beside the rows. */
+function headOfRow(row: Element, heads: Element | undefined): HTMLElement | undefined {
+  if (!heads || !row.id) return undefined;
+  for (const head of heads.children)
+    if (head instanceof HTMLElement && head.getAttribute('aria-owns') === row.id) return head;
+  return undefined;
+}
+
 const translate = (x: number, y: number): string => `translate(${x}px,${y}px)`;
 
 function pane(origin: PaintBox, clip: PaintBox): HTMLElement {
@@ -763,11 +788,20 @@ export class YearAperture {
       shot.route.into && shot.route.name?.isConnected
         ? shot.route.name
         : this._host.name(shot.route.date);
-    const own = name?.closest<HTMLElement>(MONTHS);
+    const resolved = name ? monthOfName(name) : undefined;
+    const own = resolved?.own;
     if (!name || !own || !area.contains(own) || !isExactYearMonth(own, name, shot.route.date))
       return undefined;
+    const head = resolved?.head;
+    const heads = head?.parentElement ?? undefined;
     const track = own.parentElement!;
-    const ruler = track.querySelector<HTMLElement>(':scope > .year-dates');
+    const ruler =
+      track.querySelector<HTMLElement>(':scope > .year-dates') ??
+      (head
+        ? track
+            .closest('.year-beside')
+            ?.parentElement?.querySelector<HTMLElement>(':scope > .year-dates')
+        : null);
     const areaBox = area.getBoundingClientRect();
     const within = track.getBoundingClientRect();
     const horizontal = own.matches('.columns-month');
@@ -778,7 +812,19 @@ export class YearAperture {
       bottom: within.bottom,
     });
     if (!port) return undefined;
-    const anchor = intersectPaint(port, own.getBoundingClientRect());
+    const ownBox = own.getBoundingClientRect();
+    const headBox = head?.getBoundingClientRect();
+    const anchor = intersectPaint(
+      port,
+      headBox
+        ? {
+            left: Math.min(ownBox.left, headBox.left),
+            right: Math.max(ownBox.right, headBox.right),
+            top: Math.min(ownBox.top, headBox.top),
+            bottom: Math.max(ownBox.bottom, headBox.bottom),
+          }
+        : ownBox,
+    );
     if (!anchor) return undefined;
     const rtl = horizontal && getComputedStyle(track).direction === 'rtl';
     const budget = new ApertureCopy(shot.route.deadline);
@@ -798,7 +844,10 @@ export class YearAperture {
             ? box.bottom <= port.top
             : box.top >= port.bottom;
         if (past) break;
-        if (intersectPaint(port, box)) found.push({ element: node, box });
+        if (!intersectPaint(port, box)) continue;
+        found.push({ element: node, box });
+        const nodeHead = headOfRow(node, heads);
+        if (nodeHead) found.push({ element: nodeHead, box: nodeHead.getBoundingClientRect() });
       }
       return found;
     };
@@ -806,6 +855,7 @@ export class YearAperture {
     const lower = months(false);
     if (!upper || !lower) return undefined;
     upper.reverse().push({ element: own, box: anchor });
+    if (head) upper.push({ element: head, box: anchor });
     const body = pane(shot.origin, port);
     const group = (months: typeof upper, first: boolean) => {
       const copy = document.createElement('div');
