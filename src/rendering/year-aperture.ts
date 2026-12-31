@@ -132,6 +132,14 @@ const routeMatches = (draw: NativeYearRoute, route: YearRoute): boolean =>
 const sameOutcome = (a: Outcome, b: Outcome): boolean =>
   Math.abs(a.width - b.width) < 1 && a.density === b.density;
 
+/** A time a retry is weighed by, and the card it was measured on, which it counts for alone. */
+interface Sample {
+  readonly value: number;
+  readonly at: Outcome;
+}
+
+type Way = 'into' | 'back';
+
 interface Host {
   root(): ShadowRoot | undefined;
   name(first: Date): HTMLElement | undefined;
@@ -462,16 +470,17 @@ export class YearAperture {
   private _lateAt = 0;
   /**
    * What the copies of the last shot that missed took on the tap's path, by direction, which a
-   * retry that way would add before the view it opens draws.
+   * retry that way would add before the view it opens draws. Each counts only for the width and
+   * density it was measured at.
    */
-  private _cost: { into?: number; back?: number } = {};
+  private _cost: { [way in Way]?: Sample } = {};
   /**
    * How long before its route's deadline the view a skipped tap opened went on screen, by
    * direction, the last time it was seen. A retry whose copy would not fit in that is not tried.
    */
-  private _spare: { into?: number; back?: number } = {};
-  /** The skipped route whose view's first paint is being waited for. */
-  private _skipped?: YearRoute;
+  private _spare: { [way in Way]?: Sample } = {};
+  /** The skipped route whose view's first paint is being waited for, and the card it was tapped on. */
+  private _skipped?: { route: YearRoute; at: Outcome };
 
   constructor(
     private readonly _host: Host,
@@ -496,7 +505,7 @@ export class YearAperture {
    */
   private _cameLate(shot: Shot, why: 'budget' | 'deadline'): void {
     const missed = this._missed;
-    this._cost[shot.route.into ? 'into' : 'back'] = shot.cost;
+    this._cost[shot.route.into ? 'into' : 'back'] = { value: shot.cost, at: shot.drawn };
     if (why === 'budget' || (missed && sameOutcome(missed, shot.drawn))) {
       this._late = shot.drawn;
       this._lateAt = performance.now();
@@ -571,20 +580,23 @@ export class YearAperture {
     const late = this._late;
     if (late && sameOutcome(late, drawn)) {
       const due = ++this._skips >= RETRY_TAPS || performance.now() - this._lateAt >= RETRY_AFTER;
-      const way = route.into ? 'into' : 'back';
-      const spare = this._spare[way];
+      const way: Way = route.into ? 'into' : 'back';
+      const here = (sample?: Sample) =>
+        sample && sameOutcome(sample.at, drawn) ? sample.value : undefined;
+      const spare = here(this._spare[way]);
       // A retry: the skip stays armed through it and counts again from here, so only a shot that
       // plays forgets it, and one that misses for any reason is skipped again at once. Where the
       // view this tap opens was last seen to draw too close to the deadline for the copies of the
-      // last shot that missed that way to fit before it, no retry is made: it would miss the same way, and the tap pays
-      // for copies that never show. That is learned from the card's own skipped taps, so a card
-      // whose view has not been seen since it was remembered retries as before.
+      // last shot that missed that way to fit before it, no retry is made: it would miss the same
+      // way, and the tap pays for copies that never show. That is learned from the card's own
+      // skipped taps, so a card whose view has not been seen since it was remembered retries as
+      // before. Either time counts only at the width and density it was measured at.
       if (due) {
         this._skips = 0;
         this._lateAt = performance.now();
       }
-      if (!due || (spare !== undefined && spare <= (this._cost[way] ?? 0))) {
-        this._skipped = route;
+      if (!due || (spare !== undefined && spare <= (here(this._cost[way]) ?? 0))) {
+        this._skipped = { route, at: drawn };
         return;
       }
     } else {
@@ -691,9 +703,12 @@ export class YearAperture {
         if (this._drawn !== drawn || this._shot || document.hidden) return;
         this._presented = drawn;
         const skipped = this._skipped;
-        if (skipped && routeMatches(drawn, skipped)) {
+        if (skipped && routeMatches(drawn, skipped.route)) {
           this._skipped = undefined;
-          this._spare[skipped.into ? 'into' : 'back'] = skipped.deadline - performance.now();
+          this._spare[skipped.route.into ? 'into' : 'back'] = {
+            value: skipped.route.deadline - performance.now(),
+            at: skipped.at,
+          };
         }
       });
     });

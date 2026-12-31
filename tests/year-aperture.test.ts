@@ -1426,6 +1426,32 @@ describe('Year aperture preparation', () => {
       expect(await tap(made)).toEqual([false, false]);
     });
 
+    it('weighs no retry against what a miss cost at another width', async () => {
+      const made = await planner(true, 31, { offset: 120, noOpen: true });
+      const { aperture, clock, visit, drawMonth } = made;
+      const year = Array.from(area.childNodes);
+      // At 900 px, opening misses its deadline with 20 ms left, its copy of Year taking all 20.
+      clock.step = 1;
+      now = 100;
+      made.open();
+      expect(aperture.runs).toBe(false);
+      // The card narrows, and there Back's copy of Month runs past its budget: the card is late.
+      cardWidth = 800;
+      drawMonth();
+      now = 200;
+      while (frames.length) frames.shift()?.(now);
+      await vi.advanceTimersByTimeAsync(0);
+      clock.step = 30;
+      aperture.request({ into: false, date: first, visit, deadline: 320 }, true);
+      expect(aperture.runs).toBe(false);
+      clock.step = 0;
+      area.replaceChildren(...year);
+      // Month goes on screen 10 ms before the deadline, less than opening cost at 900 px, which
+      // says nothing of what it costs at 800.
+      for (let i = 0; i < 4; i++) await skipped(made, 10);
+      expect(await tap(made)).toEqual([true, true]);
+    });
+
     it('takes no shot where the row a head takes holds another month', async () => {
       const control = await planner(true);
       expect(control.aperture.runs).toBe(true);
