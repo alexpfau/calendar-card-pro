@@ -21,7 +21,7 @@ function boxed<T extends HTMLElement>(node: T, box = outer): T {
 }
 
 /** Every effect the cohort would start, by the element it moves. */
-function started() {
+function started(clips = true) {
   const on: Element[] = [];
   vi.stubGlobal(
     'KeyframeEffect',
@@ -38,7 +38,11 @@ function started() {
       cancel() {}
     },
   );
-  vi.spyOn(CSS, 'supports').mockReturnValue(true);
+  // Stubbed whole: happy-dom hands out a new `CSS` on each read, so a spy on one reaches no other.
+  vi.stubGlobal('CSS', {
+    supports: (property: string, value?: string) =>
+      property === 'overflow' && value === 'clip' ? clips : true,
+  });
   return on;
 }
 
@@ -49,53 +53,57 @@ afterEach(() => {
 });
 
 describe('the Day a Month opens', () => {
-  it('moves the hours as one group, the all-day band fading inside it', () => {
-    const on = started();
-    const card = boxed(document.createElement('div'));
-    const content = boxed(document.createElement('div'));
-    const grid = document.createElement('div');
-    grid.className = 'grid-container';
-    const band = document.createElement('div');
-    band.className = 'grid-allday-row';
-    const hours = ['grid-head', 'grid-axis', 'grid-rules', 'grid-event'].map((name) => {
-      const node = document.createElement('div');
-      node.className = name;
-      return node;
-    });
-    grid.append(hours[0], band, ...hours.slice(1));
-    content.append(grid);
-    card.append(content);
-    document.body.append(card);
-    const leaving = document.createElement('div');
-    const layer = document.createElement('div');
-    const picture: DayMotionPicture = {
-      card,
-      outer,
-      origin: outer,
-      layer,
-      root: layer.attachShadow({ mode: 'open' }),
-      budget: {} as DayMotionPicture['budget'],
-    };
-    const surface = { route: {}, content, ready: true } as unknown as DayMotionSurface;
-    const shot = prepareDayShot(
-      {
-        route: 'month',
-        month: {
-          copies: new Map([['below', { ink: leaving, copies: new Map(), sources: [] }]]),
-          weekMarks: [],
-        } as never,
-      },
-      picture,
-      surface,
-      '2027-02-11',
-      () => [],
-      1,
-    );
-    expect(shot?.play(0, {} as DocumentTimeline)).toBeDefined();
-    expect(on).toContain(grid);
-    expect(on).toContain(band);
-    for (const part of hours) expect(on).not.toContain(part);
-  });
+  it.each([true, false])(
+    'fades the hours in as one group, its parts rising inside its clip but the all-day band (clip %s)',
+    (clips) => {
+      const on = started(clips);
+      const card = boxed(document.createElement('div'));
+      const content = boxed(document.createElement('div'));
+      const grid = document.createElement('div');
+      grid.className = 'grid-container';
+      const band = document.createElement('div');
+      band.className = 'grid-allday-row';
+      const hours = ['grid-head', 'grid-axis', 'grid-rules', 'grid-event'].map((name) => {
+        const node = document.createElement('div');
+        node.className = name;
+        return node;
+      });
+      grid.append(hours[0], band, ...hours.slice(1));
+      content.append(grid);
+      card.append(content);
+      document.body.append(card);
+      const leaving = document.createElement('div');
+      const layer = document.createElement('div');
+      const picture: DayMotionPicture = {
+        card,
+        outer,
+        origin: outer,
+        layer,
+        root: layer.attachShadow({ mode: 'open' }),
+        budget: {} as DayMotionPicture['budget'],
+      };
+      const surface = { route: {}, content, ready: true } as unknown as DayMotionSurface;
+      const shot = prepareDayShot(
+        {
+          route: 'month',
+          month: {
+            copies: new Map([['below', { ink: leaving, copies: new Map(), sources: [] }]]),
+            weekMarks: [],
+          } as never,
+        },
+        picture,
+        surface,
+        '2027-02-11',
+        () => [],
+        1,
+      );
+      expect(shot?.play(0, {} as DocumentTimeline)).toBeDefined();
+      expect(on).toContain(grid);
+      // The band only fades, once; without a clip to keep a rise out of the scroll range, nothing rises.
+      expect(on.filter((node) => node === band)).toHaveLength(1);
+      for (const part of hours) expect(on.includes(part)).toBe(clips);
+    },
+  );
 
   it.each([true, false])(
     'goes back to a clipped Month whose only painted week the Day strip carries (carrier %s)',

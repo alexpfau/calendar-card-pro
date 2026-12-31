@@ -132,7 +132,7 @@ export function prepareDayShot(
   const dayFacts = forward
     ? (card.querySelector<HTMLElement>('.day-facts') ?? undefined)
     : day?.get('facts')?.ink;
-  // One effect moves the hours as a group; the all-day band inside it fades on its own.
+  // The hours fade in as one group, what they hold rising inside it; the all-day band only fades.
   const hours = [forward ? grid : day?.get('grid')?.ink].filter((node) => node != null);
   // On Back a clipped Month may leave nothing to copy but the week the Day strip carries.
   const carried = !forward && !!(named && source.week && dayWeek);
