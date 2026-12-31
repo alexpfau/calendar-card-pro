@@ -37,7 +37,7 @@ export interface MotionEffect {
 }
 
 export interface MotionResources {
-  /** Transfers run-scoped holds and the tile. The effect cohort is managed by the owner. */
+  /** Transfers holds and the tile; in freeze mode, reads live paint before effects are canceled. */
   transfer?(old: MotionTicket, next: MotionTicket, mode: 'keep' | 'freeze'): void;
   /** Stops the flight; deadline and invalid may return its separately owned holder cleanup. */
   land?(ticket: MotionTicket, reason: LandReason): (() => void) | void;
@@ -260,14 +260,15 @@ export class MotionOwner {
     next.inline = old.inline;
     const mode = next.ticket.leg === 'year-month' ? 'keep' : 'freeze';
     if (mode === 'freeze') {
-      this._freeze(old);
       next.ticket.state = 'frozen';
+      old.resources.transfer?.(old.ticket, next.ticket, mode);
+      this._freeze(old);
     } else {
       next.effects = old.effects;
       for (const { animation } of next.effects) animation.reverse();
       if (old.ticket.state === 'playing' || old.ticket.state === 'settling') this._watch(next);
+      old.resources.transfer?.(old.ticket, next.ticket, mode);
     }
-    old.resources.transfer?.(old.ticket, next.ticket, mode);
     old.ticket.state = 'done';
   }
 

@@ -186,7 +186,14 @@ describe('one motion owner', () => {
     const oldEffect = effect();
     const newEffect = effect();
     const complete = vi.fn();
-    const old = owner.admit('month-day', 1, month, day, fresh, {}).ticket;
+    const transfer = vi.fn<NonNullable<MotionResources['transfer']>>((from, to, mode) => {
+      expect(owner.current).toBe(to);
+      expect(from.state).toBe('playing');
+      expect(mode).toBe('freeze');
+      expect(oldEffect.animation.cancel).not.toHaveBeenCalled();
+      expect(getComputedStyle(node).getPropertyValue('transform')).toBe('translateY(25px)');
+    });
+    const old = owner.admit('month-day', 1, month, day, fresh, { transfer }).ticket;
     owner.play(old, [{ ...oldEffect, target: node, live: true }]);
     node.style.transform = 'translateY(25px)';
     oldEffect.animation.cancel.mockImplementation(() => {
@@ -199,6 +206,7 @@ describe('one motion owner', () => {
     vi.spyOn(window, 'getComputedStyle').mockReturnValue(style);
     node.style.transform = 'translateY(5px)';
     const next = owner.admit('month-day', 1, day, month, reverse, { complete }).ticket;
+    expect(transfer).toHaveBeenCalledExactlyOnceWith(old, next, 'freeze');
     expect(next.state).toBe('frozen');
     await Promise.resolve();
     owner.ready(next);
