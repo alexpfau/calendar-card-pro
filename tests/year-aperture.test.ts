@@ -85,9 +85,10 @@ describe('Year aperture preparation', () => {
     await vi.advanceTimersByTimeAsync(0);
     const open = () =>
       aperture.request({ into: true, date: first, visit, name, deadline: 120 }, true);
-    const month = () => {
-      area.innerHTML = `<div class="month-container"><div class="month-weekdays"
+    const month = (scrollTop = 0, form = 'month-container') => {
+      area.innerHTML = `<div class="${form}"><div class="month-weekdays"
         style="visibility:visible">Mon Tue Wed Thu Fri Sat Sun</div></div>`;
+      area.scrollTop = scrollTop;
       aperture.drawn({ into: true, date: first, visit, ready: true });
     };
     return { aperture, open, month, visit };
@@ -159,6 +160,80 @@ describe('Year aperture preparation', () => {
     expect(area.style.opacity).toBe('');
   });
 
+  /** Opens a Month scrolled to 40, goes Back to Year, and Forward again to the Month given. */
+  async function backAndForward(scrollTop: number, form?: string) {
+    const { aperture, open, month, visit } = await setup();
+    const track = area.firstElementChild!;
+    open();
+    month(40);
+    frames.shift()!(now);
+    now = 50;
+    aperture.request({ into: false, date: first, visit, deadline: 170 }, true);
+    area.replaceChildren(track);
+    area.scrollTop = 0;
+    aperture.drawn({ into: false, date: first, visit, ready: true });
+    expect(aperture.runs).toBe(true);
+    now = 80;
+    aperture.request({ into: true, date: first, visit, name, deadline: 200 }, true);
+    month(scrollTop, form);
+    return aperture;
+  }
+
+  it('hands a reversed shot back to a Month that looks as it was captured', async () => {
+    const aperture = await backAndForward(40);
+    expect(aperture.runs).toBe(true);
+    expect(area.style.opacity).toBe('0');
+  });
+
+  it('falls back to the live Month when it comes back scrolled elsewhere', async () => {
+    const aperture = await backAndForward(0);
+    expect(aperture.runs).toBe(false);
+    expect(card.querySelector('.gap-copies')).toBeNull();
+    expect(area.style.opacity).toBe('');
+  });
+
+  it('falls back to the live Month when it comes back in another form', async () => {
+    const aperture = await backAndForward(40, 'month-container month-beside');
+    expect(aperture.runs).toBe(false);
+    expect(area.style.opacity).toBe('');
+  });
+
+  it('ends a shot when the hidden endpoint changes its look at the same size', async () => {
+    for (const change of [
+      (weekdays: HTMLElement) => weekdays.classList.add('month-today'),
+      (weekdays: HTMLElement) => (weekdays.style.color = 'red'),
+      (weekdays: HTMLElement) => weekdays.parentElement!.classList.add('month-beside'),
+      (weekdays: HTMLElement) => (weekdays.parentElement!.hidden = true),
+      () => card.classList.add('narrow'),
+    ]) {
+      const { aperture, open, month } = await setup();
+      open();
+      month();
+      frames.shift()!(now);
+      change(area.querySelector<HTMLElement>('.month-weekdays')!);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(aperture.runs).toBe(false);
+      expect(area.style.opacity).toBe('');
+      aperture.end();
+      frames.length = 0;
+    }
+  });
+
+  it('keeps a shot through changes its capture does not show', async () => {
+    const { aperture, open, month } = await setup();
+    open();
+    month();
+    frames.shift()!(now);
+    const weekdays = area.querySelector<HTMLElement>('.month-weekdays')!;
+    weekdays.setAttribute('aria-label', 'Weekdays');
+    weekdays.classList.add('month-today');
+    weekdays.classList.remove('month-today');
+    area.style.setProperty('mask-image', 'linear-gradient(#000 0 0)');
+    area.style.opacity = '0';
+    await vi.advanceTimersByTimeAsync(0);
+    expect(aperture.runs).toBe(true);
+  });
+
   it('does not start playback if the ready endpoint misses its frame deadline', async () => {
     const { aperture, open, month } = await setup();
     open();
@@ -224,6 +299,8 @@ describe('what a change to the hidden endpoint does to its capture', () => {
     removed: Node[] = [],
     type: MutationRecordType = 'childList',
   ) => ({ type, target, addedNodes: added, removedNodes: removed }) as unknown as MutationRecord;
+  const attribute = (target: Element, attributeName: string, oldValue: string | null) =>
+    ({ type: 'attributes', target, attributeName, oldValue }) as unknown as MutationRecord;
   const inked = () => ({ port, sources: [{ element: shown, box: new DOMRect(0, 100, 400, 100) }] });
 
   it('lets a windowed track fill in months out of sight, and its markers', () => {
@@ -248,6 +325,24 @@ describe('what a change to the hidden endpoint does to its capture', () => {
     expect(changesInk([record(track, [], [shown])], inked())).toBe(true);
     expect(changesInk([record(track, [document.createTextNode('June')])], inked())).toBe(true);
     expect(changesInk([record(shown, [], [], 'characterData')], inked())).toBe(true);
+  });
+
+  it('holds a new class or style on what was captured or holds it, and nothing else', () => {
+    shown.className = 'today';
+    expect(changesInk([attribute(shown, 'class', '')], inked())).toBe(true);
+    expect(changesInk([attribute(shown.firstElementChild!, 'style', null)], inked())).toBe(false);
+    shown.firstElementChild!.setAttribute('style', 'color: red');
+    expect(changesInk([attribute(shown.firstElementChild!, 'style', null)], inked())).toBe(true);
+    track.className = 'beside';
+    expect(changesInk([attribute(track, 'class', '')], inked())).toBe(true);
+    shown.setAttribute('aria-label', 'May');
+    expect(changesInk([attribute(shown, 'aria-label', null)], inked())).toBe(false);
+    track.style.opacity = '0';
+    expect(changesInk([attribute(track, 'style', '')], inked())).toBe(false);
+    const far = document.createElement('div');
+    far.className = 'later';
+    track.append(far);
+    expect(changesInk([attribute(far, 'class', '')], inked())).toBe(false);
   });
 
   it('holds a month out of sight that moved what was captured', () => {

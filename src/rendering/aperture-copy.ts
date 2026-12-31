@@ -132,6 +132,10 @@ export function capturePaint(
       copies: ReadonlyMap<HTMLElement, HTMLElement>;
       /** Each captured element, with the box it was measured at. */
       sources: ReadonlyArray<{ readonly element: HTMLElement; readonly box: PaintBox }>;
+      /** The classes and states of the card, every captured element and each element between. */
+      form: string;
+      /** Where the card and each element between it and a captured one were scrolled to. */
+      scrolls: ReadonlyArray<{ readonly top: number; readonly left: number }>;
       scrollMoved: (element: HTMLElement) => boolean;
     }
   | undefined {
@@ -221,11 +225,15 @@ export function capturePaint(
     copies.set(element, copy);
     sources.push({ element, box });
   }
+  const formOf = (element: HTMLElement) =>
+    `${element.localName}.${element.className}${element.hidden ? '[hidden]' : ''}${element.inert ? '[inert]' : ''}`;
   return budget.allowed
     ? {
         ink,
         copies,
         sources,
+        form: [...shells.keys(), ...sources.map(({ element }) => element)].map(formOf).join(' '),
+        scrolls: [...shells.values()].map(({ top, left }) => ({ top, left })),
         scrollMoved: (element) => {
           const before = shells.get(element);
           return (

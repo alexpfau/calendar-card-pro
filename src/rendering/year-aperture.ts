@@ -26,6 +26,10 @@ interface Endpoint {
   scrollMoved(element: HTMLElement): boolean;
   /** What was captured, as measured then: what a later change to the native endpoint is held to. */
   readonly sources: ReadonlyArray<{ readonly element: HTMLElement; readonly box: PaintBox }>;
+  /** The classes of every captured element and its ancestors, which carry Month's form. */
+  readonly form: string;
+  /** The scroll offsets of the card and every element between it and a captured one. */
+  readonly scrolls: ReadonlyArray<{ readonly top: number; readonly left: number }>;
   readonly body?: HTMLElement;
   readonly parts: ReadonlyArray<MotionPart>;
   readonly edge: number;
@@ -80,6 +84,39 @@ const sameBox = (a: PaintBox, b: PaintBox): boolean =>
   Math.abs(a.right - b.right) <= 1 &&
   Math.abs(a.bottom - b.bottom) <= 1;
 
+/** Whether an endpoint drawn again looks as its capture did: form, scroll offsets and pieces. */
+const sameLook = (held: Endpoint, drawn: Endpoint): boolean =>
+  sameBox(held.port, drawn.port) &&
+  (!held.anchor || (!!drawn.anchor && sameBox(held.anchor, drawn.anchor))) &&
+  held.form === drawn.form &&
+  held.scrolls.length === drawn.scrolls.length &&
+  held.scrolls.every(
+    ({ top, left }, index) =>
+      Math.abs(top - drawn.scrolls[index].top) <= 1 &&
+      Math.abs(left - drawn.scrolls[index].left) <= 1,
+  ) &&
+  held.sources.length === drawn.sources.length &&
+  held.sources.every(({ box }, index) => sameBox(box, drawn.sources[index].box));
+
+/** Attributes that change no pixel of what was captured. */
+const INKLESS = /^(?:data-probe|aria-.*|role|tabindex|title)$/;
+
+/**
+ * Style text without what a capture never carries from an element holding captured ones: its
+ * copy is drawn opaque, unmasked and unclipped, so the veil `_hide` lays on the area and the edge
+ * fade's mask change nothing it shows.
+ */
+function uncarried(style: string | null): string {
+  const scratch = document.createElement('div');
+  scratch.style.cssText = style ?? '';
+  const names = Array.from({ length: scratch.style.length }, (_, index) => scratch.style[index]);
+  for (const name of names) {
+    if (/^(?:opacity|clip-path|scroll-padding.*|(?:-webkit-)?mask.*)$/.test(name))
+      scratch.style.removeProperty(name);
+  }
+  return scratch.style.cssText;
+}
+
 const sameMonth = (a: Date, b: Date): boolean =>
   Zone.year(a) === Zone.year(b) && Zone.month(a) === Zone.month(b);
 
@@ -128,8 +165,9 @@ function* yearInk(month: HTMLElement, port: PaintBox): Iterable<MonthPaintPiece>
 
 /**
  * Whether a change to the hidden native endpoint changes what its capture shows: a change inside a
- * captured element, one taken away, text, new ink inside the port, or a captured element that moved.
- * A windowed track filling in months out of sight changes none of it.
+ * captured element, one taken away, text, new ink inside the port, a class or style on a captured
+ * element or one holding it, or a captured element that moved. A windowed track filling in months
+ * out of sight changes none of it, and neither does the aperture's own veil on the area.
  */
 export function changesInk(records: ReadonlyArray<MutationRecord>, endpoint: Inked): boolean {
   const { sources, port } = endpoint;
@@ -137,7 +175,27 @@ export function changesInk(records: ReadonlyArray<MutationRecord>, endpoint: Ink
     sources.some(({ element }) => node === element || node.contains(element));
   const probe = (node: Node) => node instanceof Element && node.hasAttribute('data-probe');
   let moved = false;
+  const written = new WeakMap<Element, Set<string>>();
   for (const record of records) {
+    if (record.type === 'attributes') {
+      const { target, attributeName: name, oldValue } = record;
+      if (!(target instanceof Element) || !name || INKLESS.test(name)) continue;
+      if (target.closest('[data-probe]')) continue;
+      // The first record of an attribute holds its value before the batch: one written back to it,
+      // or written again unchanged, shows nothing new.
+      const names = written.get(target) ?? new Set<string>();
+      written.set(target, names);
+      if (names.has(name)) continue;
+      names.add(name);
+      const now = target.getAttribute(name);
+      if (oldValue === now) continue;
+      const copied = sources.some(({ element }) => element.contains(target));
+      if (name === 'style' && !copied && uncarried(oldValue) === uncarried(now)) continue;
+      if (copied || holds(target)) return true;
+      if (intersectPaint(port, target.getBoundingClientRect())) return true;
+      moved = true;
+      continue;
+    }
     if (record.type !== 'childList') return true;
     const nodes = [...record.addedNodes, ...record.removedNodes];
     if (nodes.length && nodes.every(probe)) continue;
@@ -334,12 +392,7 @@ export class YearAperture {
     const endpoint = into ? this._month(shot, area) : this._year(shot, area, ground);
     if (!endpoint) return;
     const held = into ? shot.month : shot.year;
-    if (
-      shot.effects &&
-      (!held ||
-        !sameBox(held.port, endpoint.port) ||
-        (held.anchor && (!endpoint.anchor || !sameBox(held.anchor, endpoint.anchor))))
-    ) {
+    if (shot.effects && (!held || !sameLook(held, endpoint))) {
       this.end();
       return;
     }
@@ -351,7 +404,15 @@ export class YearAperture {
     const watch = new MutationObserver((records) => {
       if (changesInk(records, endpoint)) invalidated();
     });
-    watch.observe(area, { childList: true, characterData: true, subtree: true });
+    watch.observe(area, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+      attributes: true,
+      attributeOldValue: true,
+    });
+    // The card's own classes carry the form too, and its copy is drawn from them.
+    watch.observe(shot.card, { attributes: true, attributeOldValue: true });
     const scrolled = ({ target }: Event) => {
       if (target instanceof HTMLElement && endpoint.scrollMoved(target)) invalidated();
     };
@@ -448,6 +509,8 @@ export class YearAperture {
       parts: [],
       edge,
       sources: held.sources,
+      form: held.form,
+      scrolls: held.scrolls,
       scrollMoved: held.scrollMoved,
     };
   }
@@ -552,6 +615,8 @@ export class YearAperture {
       }),
       upper: { copy: above.copy, ink: above.held.ink },
       sources: [...above.held.sources, ...(below?.held.sources ?? [])],
+      form: [above.held.form, below?.held.form ?? ''].join('|'),
+      scrolls: [...above.held.scrolls, ...(below?.held.scrolls ?? [])],
       scrollMoved: (element) =>
         above.held.scrollMoved(element) || below?.held.scrollMoved(element) === true,
       lower: below && {
