@@ -292,7 +292,11 @@ export class SwipeController {
       },
       currentTime: null,
       finished: undefined,
-      cancel: () => gap.end(),
+      // A gap that ended already is not this motion's to end again: a tile it gave up on, shrinking on
+      // the card, goes on through the step the card plays instead (`GapMotion.end` takes it away).
+      cancel: () => {
+        if (gap.runs) gap.end();
+      },
     };
     return true;
   }

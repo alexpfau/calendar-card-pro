@@ -1282,15 +1282,6 @@ export const monthStyles: CSSResult = css`
     }
   }
 
-  @media (forced-colors: active) {
-    .day-tile,
-    .day.today-tile .day-tile {
-      forced-color-adjust: none;
-      background: Highlight;
-      color: HighlightText;
-    }
-  }
-
   /* A day under the pointer, or pressed, that is not the day selected: a gray tile in the
      number's box above, the shape of today's tile and the selected day's mark (backlog items 716
      and 752), the text color at 10%, 20% pressed. A faint step toward the mark a tap draws, and
@@ -1383,6 +1374,17 @@ export const monthStyles: CSSResult = css`
 
     .day.today-tile .day-tile {
       color: ${todayTileWhite};
+    }
+  }
+
+  /* In forced colors every tile, today's selected among them, takes the system's own pair: after
+     today's rules above, which would otherwise outweigh it at the same specificity. */
+  @media (forced-colors: active) {
+    .day-tile,
+    .day.today-tile .day-tile {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
     }
   }
 

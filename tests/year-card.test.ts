@@ -2020,6 +2020,19 @@ describe('a press in the Planner', () => {
     await year.settle();
     return opened();
   };
+  // A press that opens a day with a tile shows the tile alone (backlog item 1077); a Year date,
+  // which has none, keeps its wash.
+  it('washes a date it opens, which draws no tile', async () => {
+    const year = await mount({ year: { mode: 'planner' }, day_tap_action: { action: 'open-day' } });
+    const date = year.one('.year-day')!;
+    expect(date.querySelector('.day-tile')).toBeNull();
+    const at = { bubbles: true, composed: true, cancelable: true, clientX: 5, clientY: 5 };
+    const pointer = { ...at, pointerId: 1, isPrimary: true, button: 0, pointerType: 'mouse' };
+    date.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+    expect(year.card._dayPressOn({ element: date, day: 0 })).toBe('open');
+    expect(year.all('[data-add-pressed]')).toEqual([date]);
+  });
+
   /** A click of its own on something that stops the card's gestures. */
   const tapOn = async (year: Mounted, selector: string) => {
     const init = { bubbles: true, composed: true, detail: 1 };

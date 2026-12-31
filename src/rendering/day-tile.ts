@@ -19,6 +19,33 @@ export const TILE_GROW = { duration: 120, easing: 'cubic-bezier(0, 0.82, 0.02, 0
 /** How it shrinks: 65 ms, slow at first. */
 export const TILE_SHRINK = { duration: 65, easing: 'cubic-bezier(0.4, 0, 0.65, 0.25)' } as const;
 
+/**
+ * The tile a day's control draws, if it draws one: inside it, or, on the wide month, where the date
+ * beside the cell holds it.
+ *
+ * @param control - The element a press on the day lands on
+ * @returns Its tile, or null where the day has none, as on Year's
+ */
+export function tileOf(control: Element): Element | null {
+  const beside = control.nextElementSibling;
+  return (
+    control.querySelector('.day-tile') ??
+    (control.classList.contains('month-day') && beside?.classList.contains('month-date')
+      ? beside.querySelector('.day-tile')
+      : null)
+  );
+}
+
+/**
+ * A tile drawn grown, as its day is the one selected: the rule the stylesheet grows it by
+ * (`styles/month.ts`), read by what needs to know which day that is now.
+ */
+export const SELECTED_TILE = [
+  '.month-narrow .month-day.month-selected .day-tile',
+  ".month-day[aria-selected='true'] + .month-date .day-tile",
+  ".week-day[aria-pressed='true'] .day-tile",
+].join(', ');
+
 /** The day whose tile is held, in the draw under way. */
 let drawingHold: string | null = null;
 

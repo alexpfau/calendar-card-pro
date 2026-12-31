@@ -159,6 +159,27 @@ describe('a press on a day of the wide month', () => {
   });
 });
 
+describe('a tile in forced colors', () => {
+  // The rules a browser in forced colors applies, with every feature the today rules ask for, in
+  // cascade order: what the last one says is what is painted.
+  const applies = (at: readonly string[]) =>
+    at.every((rule) => !rule.startsWith('@media') || rule === '@media (forced-colors: active)');
+  const painted = (selector: string, property: string) =>
+    declarations(cardStyles.cssText)
+      .filter((d) => d.selectors.includes(selector) && d.property === property && applies(d.at))
+      .sort((a, b) => b.index - a.index)[0]?.value;
+
+  it.each(['.day-tile', '.day.today-tile .day-tile'])(
+    "takes the system's own pair: %s",
+    (selector) => {
+      expect([painted(selector, 'background'), painted(selector, 'color')]).toEqual([
+        'Highlight',
+        'HighlightText',
+      ]);
+    },
+  );
+});
+
 describe('the number under a tile', () => {
   it.each([900, 380])('is drawn alike whether its day is selected or not, %s px', async (width) => {
     const card = await cardWithDays({ view: 'month', past_date_opacity: 40 }, width);

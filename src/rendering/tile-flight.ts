@@ -6,7 +6,10 @@
  * the card draws them (`DayTile.drawing`).
  *
  * Its frame, which holds the clip, stands still while the tile in it moves and scales, as a copy's pane
- * does in `GapMotion._copy`, so the clip never moves or scales with the tile.
+ * does in `GapMotion._copy`, so the clip never moves or scales with the tile. The tile is a box, which
+ * goes from the number it stood on to the one it goes to at that number's size, and a face in it, which
+ * paints it and grows or shrinks about its middle: apart, so a tile still growing as it sets out goes on
+ * growing wherever it goes, and one frozen keeps both as they were painted.
  *
  * Who owns a flight is the caller's: each call names the run it is for, and a run that is no longer
  * current does nothing. A flight the gap gave up waiting for its next draw is frozen where it was
@@ -14,12 +17,14 @@
  * ends that holder at once.
  */
 
-import { TILE_SHRINK } from './day-tile';
+import { TILE_GROW, TILE_SHRINK } from './day-tile';
 
 /** What the flight asks of the card. */
 export interface TileFlightHost {
   holdTile(key: string): void;
   releaseTile(key: string): void;
+  /** A holder is gone, by its own end or another's. */
+  idle?(): void;
 }
 
 /** Where a tile is painted, on its card: its middle, its size as laid out and the scale it is drawn at. */
@@ -73,10 +78,16 @@ export function tilesOf(root: ParentNode | undefined | null, key: string): HTMLE
 
 /** The scale a transform draws at, as `getComputedStyle` gives it, a running animation included. */
 function scaleOf(transform: string): { sx: number; sy: number } {
-  const values = /^matrix\(([^)]*)\)$/.exec(transform)?.[1].split(',').map(Number);
-  if (!values || values.length !== 6 || values.some(Number.isNaN)) return { sx: 1, sy: 1 };
+  const values = matrixOf(transform);
+  if (!values) return { sx: 1, sy: 1 };
   const [a, b, c, d] = values;
   return { sx: Math.hypot(a, b), sy: Math.hypot(c, d) };
+}
+
+/** A computed 2D transform's six values, or null where it is none or not a matrix. */
+function matrixOf(transform: string): number[] | null {
+  const values = /^matrix\(([^)]*)\)$/.exec(transform)?.[1].split(',').map(Number);
+  return values && values.length === 6 && !values.some(Number.isNaN) ? values : null;
 }
 
 /**
@@ -103,54 +114,82 @@ export function originOf(card: HTMLElement): { left: number; top: number } {
   return { left: left + card.clientLeft, top: top + card.clientTop };
 }
 
-/** What draws a tile in a pose, from the tile's laid-out place at the pose it set out in. */
+/**
+ * What puts a tile's box where a pose has it, from the place and size it is laid out at: its middle
+ * and its size. The scale it grows or shrinks by is its face's (`faceAt`), not this.
+ */
 function transformTo(from: TilePose, to: TilePose): string {
-  const [sx, sy] = [(to.width * to.sx) / from.width || 0, (to.height * to.sy) / from.height || 0];
-  return `translate(${to.x - from.x}px, ${to.y - from.y}px) translate(-50%, -50%) scale(${sx}, ${sy})`;
+  const [rx, ry] = [to.width / from.width || 0, to.height / from.height || 0];
+  return `translate(${to.x - from.x}px, ${to.y - from.y}px) translate(-50%, -50%) scale(${rx}, ${ry})`;
 }
+
+/** The scale a tile's face is drawn at, about its middle: its growth, from a dot to its size. */
+function faceAt(pose: TilePose): string {
+  return `scale(${pose.sx}, ${pose.sy})`;
+}
+
+/** A face at least this large has grown: it is not grown again. */
+const GROWN = 0.999;
 
 /** A clip, frozen, as the frame of a tile holds it. */
 function insetOf({ left, top, right, bottom }: CardBox, width: number, height: number): string {
   return `inset(${top}px ${width - right}px ${height - bottom}px ${left}px)`;
 }
 
+/** A tile on its way: the frame that clips it, its box, which moves, and its face, which grows. */
+interface Built {
+  readonly frame: HTMLElement;
+  readonly tile: HTMLElement;
+  readonly face: HTMLElement;
+}
+
 /**
- * Builds a tile in a pose, inside a frame of the card's size that clips it. All inline: it paints the
- * same in the gap's root and on the card.
+ * Builds a tile laid out as it is at its source, inside a frame of the card's size that clips it, and
+ * draws it in a pose. All inline: it paints the same in the gap's root and on the card, and in forced
+ * colors keeps the system's pair it was read in.
  */
 function build(
   source: { readonly numeral: string; readonly paint: ReadonlyMap<string, string> },
+  laid: TilePose,
   pose: TilePose,
   clip: CardBox,
   size: { width: number; height: number },
-): { frame: HTMLElement; tile: HTMLElement } {
+): Built {
   const frame = document.createElement('div');
   frame.className = 'tile-flight';
   frame.setAttribute('aria-hidden', 'true');
   frame.style.cssText = `position:absolute;left:0;top:0;width:${size.width}px;height:${size.height}px;margin:0;padding:0;pointer-events:none;z-index:2;clip-path:${insetOf(clip, size.width, size.height)}`;
   const tile = document.createElement('div');
-  tile.textContent = source.numeral;
-  tile.style.cssText = `position:absolute;left:${pose.x}px;top:${pose.y}px;width:${pose.width}px;height:${pose.height}px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;margin:0;padding:0;line-height:1;white-space:pre;will-change:transform`;
-  for (const [name, value] of source.paint) tile.style.setProperty(name, value);
-  tile.style.transform = transformTo(pose, pose);
+  tile.style.cssText = `position:absolute;left:${laid.x}px;top:${laid.y}px;width:${laid.width}px;height:${laid.height}px;box-sizing:border-box;margin:0;padding:0;will-change:transform`;
+  const face = document.createElement('div');
+  face.textContent = source.numeral;
+  face.style.cssText = `position:absolute;inset:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;margin:0;padding:0;line-height:1;white-space:pre;forced-color-adjust:none;will-change:transform`;
+  for (const [name, value] of source.paint) face.style.setProperty(name, value);
+  tile.style.transform = transformTo(laid, pose);
+  face.style.transform = faceAt(pose);
+  tile.append(face);
   frame.append(tile);
-  return { frame, tile };
+  return { frame, tile, face };
 }
 
 /** One card's tile, between Month and the week over a day. */
 export class TileFlight {
   constructor(private readonly _host: TileFlightHost) {}
 
-  /** The flight under way: its frame, the tile in it, its day and the run it is for. */
-  private _frame: HTMLElement | null = null;
-  private _tile: HTMLElement | null = null;
+  /** The flight under way: its frame, box and face, its day and the run it is for. */
+  private _built: Built | null = null;
   private _day: string | null = null;
   private _run = -1;
+  /** Where its box is laid out, and the pose it rests in until it moves. */
   private _from: TilePose | null = null;
+  private _rest: TilePose | null = null;
   private _clip: CardBox | null = null;
   private _size = { width: 0, height: 0 };
   private _source: { numeral: string; paint: Map<string, string> } | null = null;
+
+  /** What moves its box, and what grows its face: apart, so neither restarts the other. */
   private _motion: Animation | null = null;
+  private _grow: Animation | null = null;
 
   /** Whether the flight is shrinking where it is, with nowhere to land. */
   private _shrinks = false;
@@ -158,8 +197,12 @@ export class TileFlight {
   /** A flight cut short, which the next may go on from. */
   private _carried: Carried | null = null;
 
-  /** A frozen flight on the card, shrinking: what owns it, and the hold it keeps. */
-  private _holder: { readonly frame: HTMLElement; readonly day: string } | null = null;
+  /** A frozen flight on the card, shrinking: what owns it, its shrink, and the hold it keeps. */
+  private _holder: {
+    readonly frame: HTMLElement;
+    readonly day: string;
+    readonly shrink: Animation;
+  } | null = null;
   private _holderGen = 0;
 
   /** The day it flies for, if any. */
@@ -167,17 +210,30 @@ export class TileFlight {
     return this._day;
   }
 
+  /** The day a holder on the card keeps held, if any. */
+  get heldDay(): string | null {
+    return this._holder?.day ?? null;
+  }
+
   /**
-   * The motion that ends where the flight lands, or where its shrink in place ends, which the gap
-   * waits for with the rest: a shrink is over, and its day let go of, before the gap completes.
+   * The motions that end where the flight lands, or where its shrink in place ends, which the gap
+   * waits for with the rest: a shrink is over, and its day let go of, before the gap completes; and
+   * a tile still growing has grown.
    */
-  get finished(): Promise<Animation> | null {
-    return this._motion?.finished ?? null;
+  get finished(): Promise<unknown> | null {
+    const motions = [this._motion, this._grow].filter((each) => each !== null);
+    if (!motions.length) return null;
+    const all = Promise.all(motions.map((each) => each.finished));
+    // A motion canceled is the gap's end, which settles it otherwise; not an error unread.
+    all.catch(() => undefined);
+    return all;
   }
 
   /**
    * Sets out: takes the day's tile from where it is painted, or from a flight just cut short, and holds
-   * the day's tiles. It flies nowhere yet.
+   * the day's tiles. A tile not grown yet, as on a day opened that was not the one selected, grows from
+   * here, as the press opens it, and goes on growing wherever its box goes; one grown already does not
+   * grow again.
    *
    * @param run - The run it is for
    * @param key - The day's key
@@ -206,7 +262,8 @@ export class TileFlight {
     if (!live) return false;
     // All read at once, before anything is written.
     const origin = originOf(card);
-    const pose = goesOn?.pose ?? poseOf(live, origin);
+    const laid = poseOf(live, origin);
+    const pose = goesOn?.pose ?? laid;
     const style = getComputedStyle(live);
     const paint = new Map<string, string>(
       PAINT.map((name) => [name, style.getPropertyValue(name)]),
@@ -222,39 +279,41 @@ export class TileFlight {
     };
     this._size = { width: card.clientWidth, height: card.clientHeight };
     this._source = { numeral: live.dataset.n ?? live.textContent ?? '', paint };
-    this._from = pose;
+    this._from = laid;
+    this._rest = pose;
     this._day = key;
     this._run = run;
-    const { frame, tile } = build(this._source, pose, this._clip, this._size);
-    this._frame = frame;
-    this._tile = tile;
+    this._built = build(this._source, laid, pose, this._clip, this._size);
     this._host.holdTile(key);
-    holder.append(frame);
+    holder.append(this._built.frame);
+    if (pose.sx < GROWN || pose.sy < GROWN) this._growFrom(pose);
     return true;
   }
 
   /**
    * Goes with what the tile stands in while the card works out what comes: up or down with its week.
+   * Its face goes on growing meanwhile.
    *
    * @param by - How far, in pixels
    * @param options - As the week goes
    */
   shift(by: number, options: KeyframeAnimationOptions): void {
-    const [tile, from] = [this._tile, this._from];
-    if (!tile || !from || !by) return;
+    const [built, from, rest] = [this._built, this._from, this._rest];
+    if (!built || !from || !rest || !by) return;
     this._motion?.cancel();
-    this._motion = tile.animate(
+    this._motion = built.tile.animate(
       [
-        { transform: transformTo(from, from) },
-        { transform: transformTo(from, { ...from, y: from.y + by }) },
+        { transform: transformTo(from, rest) },
+        { transform: transformTo(from, { ...rest, y: rest.y + by }) },
       ],
       { ...options, fill: 'forwards' },
     );
   }
 
   /**
-   * Lands on the day's tile where the card has drawn it, read with the gap's own reads. Where that is
-   * not to be seen, it shrinks where it is instead and lets go of the day once it is gone.
+   * Lands on the day's tile where the card has drawn it, read with the gap's own reads: its box goes
+   * there from where it is painted, and its face goes on with the scale it has. Where that is not to be
+   * seen, it shrinks where it is instead and lets go of the day once it is gone.
    *
    * @param run - The run it is for
    * @param to - Where the card has drawn what comes
@@ -262,8 +321,8 @@ export class TileFlight {
    * @param easing - How it flies
    */
   land(run: number, to: ParentNode | null, duration: number, easing: string): void {
-    const [tile, from, key, clip] = [this._tile, this._from, this._day, this._clip];
-    if (run !== this._run || !tile || !from || !key || !clip || !this._frame) return;
+    const [built, from, key, clip] = [this._built, this._from, this._day, this._clip];
+    if (run !== this._run || !built || !from || !key || !clip) return;
     const target = to && tilesOf(to, key).find((each) => each.offsetWidth > 0);
     const origin = this._originNow();
     const pose = target && origin ? poseOf(target, origin) : null;
@@ -274,15 +333,17 @@ export class TileFlight {
       pose.y >= clip.top &&
       pose.y <= clip.bottom;
     const now = this._painted();
-    this._motion?.cancel();
     if (!pose || !inView) {
       this._shrinkHere(run, now);
       return;
     }
-    this._motion = tile.animate(
+    this._motion?.cancel();
+    this._motion = built.tile.animate(
       [{ transform: transformTo(from, now) }, { transform: transformTo(from, pose) }],
       { duration, easing, fill: 'forwards' },
     );
+    // A face not grown, and no longer growing, grows on the way, as the tile there is grown.
+    if (!this._grow && (now.sx < GROWN || now.sy < GROWN)) this._growFrom(now);
   }
 
   /**
@@ -303,42 +364,39 @@ export class TileFlight {
    * `GapMotion.end`, before anything is taken away.
    */
   capture(): void {
-    const [tile, day] = [this._tile, this._day];
-    if (!tile || !day || this._shrinks) return;
+    const day = this._day;
+    if (!this._built || !day || this._shrinks) return;
     this._carried = { day, pose: this._painted(), at: performance.now() };
   }
 
   /**
-   * Gives up on a draw that never came: freezes the tile where it is painted, puts it on the card in a
-   * holder of its own that shrinks it there and keeps the day's tiles held till it is gone. Whatever
-   * ends the gap afterwards no longer touches it.
+   * Gives up on a draw that never came: freezes the tile where it is painted, its box and its face as
+   * they are, puts it on the card in a holder of its own that shrinks its face there from the scale it
+   * had, and keeps the day's tiles held till it is gone. Whatever ends the gap afterwards no longer
+   * touches it; only `dropDetached` does.
    *
    * @param card - The card
    * @returns Whether there was a flight to freeze
    */
   abort(card: HTMLElement): boolean {
-    const [day, source, clip] = [this._day, this._source, this._clip];
-    if (!this._tile || !day || !source || !clip || this._shrinks) return false;
-    // The one read: where it is painted, the running motion included.
+    const [day, source, clip, from] = [this._day, this._source, this._clip, this._from];
+    if (!this._built || !day || !source || !clip || !from || this._shrinks) return false;
+    // The one read: where it is painted, the running motions included.
     const pose = this._painted();
     this.dropDetached();
-    const frozen = { ...pose, width: pose.width * pose.sx, height: pose.height * pose.sy };
-    const still = { ...frozen, sx: 1, sy: 1 };
-    const { frame, tile } = build(source, still, clip, this._size);
+    // Laid out as the flight was, at the size and type it was copied at, drawn at the same transforms.
+    const { frame, face } = build(source, from, pose, clip, this._size);
     frame.classList.add('tile-holder');
     card.append(frame);
     this._host.holdTile(day);
     // The hold is the holder's now: the flight goes without letting go of it.
     this._remove();
     const owner = ++this._holderGen;
-    this._holder = { frame, day };
-    const shrink = tile.animate(
-      [
-        { transform: transformTo(still, still) },
-        { transform: transformTo(still, { ...still, sx: 0, sy: 0 }) },
-      ],
-      { ...TILE_SHRINK, fill: 'forwards' },
-    );
+    const shrink = face.animate([{ transform: faceAt(pose) }, { transform: 'scale(0, 0)' }], {
+      ...TILE_SHRINK,
+      fill: 'forwards',
+    });
+    this._holder = { frame, day, shrink };
     void shrink.finished.then(
       () => {
         if (this._holderGen === owner) this.dropDetached();
@@ -354,8 +412,10 @@ export class TileFlight {
     const holder = this._holder;
     this._holder = null;
     if (!holder) return;
+    holder.shrink.cancel();
     holder.frame.remove();
     this._host.releaseTile(holder.day);
+    this._host.idle?.();
   }
 
   /** Takes the flight away with the gap, and lets go of the day it held. A holder stays. */
@@ -372,50 +432,69 @@ export class TileFlight {
 
   private _remove(): void {
     this._motion?.cancel();
-    this._frame?.remove();
-    this._frame = this._tile = this._from = this._clip = this._source = null;
-    this._motion = null;
+    this._grow?.cancel();
+    this._built?.frame.remove();
+    this._built = this._from = this._rest = this._clip = this._source = null;
+    this._motion = this._grow = null;
     this._day = null;
     this._shrinks = false;
   }
 
-  /** Where the tile is painted now, from what draws it rather than from a read of the screen. */
+  /** Grows the face from a scale to its size, as a tile grows when its day is picked. */
+  private _growFrom(pose: TilePose): void {
+    const face = this._built!.face;
+    this._grow?.cancel();
+    this._grow = face.animate([{ transform: faceAt(pose) }, { transform: 'scale(1, 1)' }], {
+      ...TILE_GROW,
+      fill: 'forwards',
+    });
+  }
+
+  /**
+   * Where the tile is painted now, from what draws it rather than from a read of the screen: its box's
+   * middle and size from the box's transform, its scale from its face's.
+   */
   private _painted(): TilePose {
-    const [tile, from] = [this._tile!, this._from!];
-    const transform = getComputedStyle(tile).transform;
-    const values = /^matrix\(([^)]*)\)$/.exec(transform)?.[1].split(',').map(Number);
-    if (!values || values.length !== 6 || values.some(Number.isNaN)) return from;
-    const [a, b, c, d, e, f] = values;
+    const [{ tile, face }, from] = [this._built!, this._from!];
+    const box = matrixOf(getComputedStyle(tile).transform);
+    const grown = scaleOf(getComputedStyle(face).transform);
+    if (!box) return { ...from, ...grown };
+    const [a, b, c, d, e, f] = box;
     // Drawn about its middle, the matrix's move is the flight's less half the laid-out size, whatever
     // the scale (`transformTo`).
     return {
-      ...from,
       x: from.x + e + from.width / 2,
       y: from.y + f + from.height / 2,
-      sx: Math.hypot(a, b),
-      sy: Math.hypot(c, d),
+      width: from.width * Math.hypot(a, b),
+      height: from.height * Math.hypot(c, d),
+      ...grown,
     };
   }
 
   /** The card's inner corner, measured from the frame, which stands at it. */
   private _originNow(): { left: number; top: number } | null {
-    const frame = this._frame;
+    const frame = this._built?.frame;
     if (!frame) return null;
     const { left, top } = frame.getBoundingClientRect();
     return { left, top };
   }
 
-  /** Shrinks where it is, as nothing is there to land on, and lets go of the day once it is gone. */
+  /**
+   * Shrinks where it is, as nothing is there to land on, and lets go of the day once it is gone: its
+   * box stays where it is painted, and its face shrinks from the scale it has.
+   */
   private _shrinkHere(run: number, now: TilePose): void {
-    const [tile, from, day] = [this._tile!, this._from!, this._day!];
+    const [{ tile, face }, from, day] = [this._built!, this._from!, this._day!];
+    this._motion?.cancel();
+    this._grow?.cancel();
+    this._grow = null;
+    tile.style.transform = transformTo(from, now);
+    face.style.transform = faceAt(now);
     this._shrinks = true;
-    this._motion = tile.animate(
-      [
-        { transform: transformTo(from, now) },
-        { transform: transformTo(from, { ...now, sx: 0, sy: 0 }) },
-      ],
-      { ...TILE_SHRINK, fill: 'forwards' },
-    );
+    this._motion = face.animate([{ transform: faceAt(now) }, { transform: 'scale(0, 0)' }], {
+      ...TILE_SHRINK,
+      fill: 'forwards',
+    });
     void this._motion.finished.then(
       () => {
         if (this._run !== run || this._day !== day) return;

@@ -622,6 +622,138 @@ describe('a day opened out of a month', () => {
   });
 });
 
+/**
+ * A tile a gap given up on left shrinking on the card (`TileFlight.abort`, backlog item 1077): handed
+ * over so the gap's own end leaves it, and taken away, with its day's hold, by whatever cancels a gap.
+ * Its shrink never ends here, so only a teardown can end it.
+ */
+describe('a tile a gap gave up on', () => {
+  let changes: Array<() => void> = [];
+  let hidden = false;
+  beforeEach(() => {
+    changes = [];
+    hidden = false;
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: (_: string, then: () => void, options?: AddEventListenerOptions) => {
+        changes.push(then);
+        options?.signal?.addEventListener('abort', () => {
+          changes = changes.filter((each) => each !== then);
+        });
+      },
+      removeEventListener: () => {},
+    }));
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    Object.defineProperty(Element.prototype, 'animate', {
+      configurable: true,
+      value(this: HTMLElement, [from, to]: Keyframe[], options: KeyframeAnimationOptions = {}) {
+        const motion = {
+          playState: 'running',
+          finished: new Promise<void>(() => {}),
+          cancel: () => {
+            motion.playState = 'idle';
+          },
+        };
+        played.push({ on: this, from, to, motion, options });
+        return motion;
+      },
+    });
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'hidden');
+  });
+
+  /** A card that opened the 17th, whose gap then gave up waiting for its draw. */
+  const givenUp = async () => {
+    const card = await month();
+    played = [];
+    press(card);
+    const gap = card.element._swipe._gap;
+    expect(gap._flight.day).toBe('2026-03-17');
+    gap._abortLost();
+    const holder = card.root.querySelector<HTMLElement>('ha-card > .tile-holder');
+    expect(holder).not.toBeNull();
+    const shrink = played.find(({ on }) => holder!.contains(on) && on !== holder)!;
+    expect(shrink.motion.playState).toBe('running');
+    return { card, gap, shrink };
+  };
+  /** The holder on the card, and the days the card keeps held. */
+  const state = (card: Card) => ({
+    holder: card.root.querySelector('ha-card > .tile-holder') !== null,
+    held: [...card.root.querySelectorAll<HTMLElement>('.day-tile[data-held]')].map(
+      (tile) => tile.dataset.day,
+    ),
+  });
+  const HOLDS = { holder: true, held: ['2026-03-17'] };
+  const GONE = { holder: false, held: [] };
+
+  it('outlives the gap, and a draw that comes late and selects its day', async () => {
+    const { card, gap, shrink } = await givenUp();
+    expect(gap.runs).toBe(false);
+    expect(state(card)).toEqual(HOLDS);
+    card.element.requestUpdate();
+    await card.settle();
+    expect(card.day()).toBe('2026-03-17');
+    expect(state(card)).toEqual(HOLDS);
+    expect(shrink.motion.playState).toBe('running');
+  });
+
+  it('goes with the next gap', async () => {
+    const { card, gap, shrink } = await givenUp();
+    gap.end();
+    expect(state(card)).toEqual(GONE);
+    expect(shrink.motion.playState).toBe('idle');
+  });
+
+  it('goes with the card leaving the page', async () => {
+    const { card, gap, shrink } = await givenUp();
+    // The control: a motion the card ended meanwhile, which leaves none to cancel.
+    card.element._swipe.swipeMotion = null;
+    card.element.remove();
+    expect(gap._flight.holds).toBe(false);
+    expect(shrink.motion.playState).toBe('idle');
+    expect(card.root.querySelector('.tile-holder')).toBeNull();
+  });
+
+  it('goes with the page hidden, and not with it shown', async () => {
+    const { card, shrink } = await givenUp();
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(state(card)).toEqual(HOLDS);
+    hidden = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(state(card)).toEqual(GONE);
+    expect(shrink.motion.playState).toBe('idle');
+  });
+
+  it('goes with reduced motion asked for, and stops listening once gone', async () => {
+    const { card, shrink } = await givenUp();
+    expect(changes.length).toBeGreaterThan(0);
+    for (const change of [...changes]) change();
+    expect(state(card)).toEqual(GONE);
+    expect(shrink.motion.playState).toBe('idle');
+    expect(changes).toEqual([]);
+  });
+
+  it('goes with a draw that selects another day, and not with one that keeps its own', async () => {
+    const { card, gap, shrink } = await givenUp();
+    card.element.requestUpdate();
+    await card.settle();
+    gap.check();
+    expect(state(card)).toEqual(HOLDS);
+    // Another day of the week over it, which steps there with no gap of its own.
+    const starts = vi.spyOn(gap, 'start');
+    const other = [...card.root.querySelectorAll<HTMLElement>('.week-day')].find(
+      (day) => day.querySelector<HTMLElement>('.day-tile')?.dataset.day === '2026-03-19',
+    )!;
+    other.click();
+    await card.settle();
+    expect(card.day()).toBe('2026-03-19');
+    expect(starts).not.toHaveBeenCalled();
+    expect(state(card)).toEqual(GONE);
+    expect(shrink.motion.playState).toBe('idle');
+  });
+});
+
 describe('one day out of several, and back', () => {
   const several = (rest: object = {}, width?: number) =>
     cardWithDays(

@@ -1136,10 +1136,17 @@ class CalendarCardPro extends LitElement {
     // A part of its own, which only a card that shows one day has: everyone else's markup is as it was.
     if (area?.parentElement && (day || this._weekIn === area)) {
       this._weekIn = area;
-      renderInto(day ? this._week.render(day, this._isBeingEdited) : nothing, area.parentElement, {
-        host: this,
-        renderBefore: area,
-      });
+      // Drawn apart from the card, its held tile too (`DayTile.drawing`).
+      DayTile.drawing(this._tileHold, () =>
+        renderInto(
+          day ? this._week.render(day, this._isBeingEdited) : nothing,
+          area.parentElement!,
+          {
+            host: this,
+            renderBefore: area,
+          },
+        ),
+      );
     }
     // A row that goes from under focus hands it to the day's date, which is back, or the heading.
     if (focused && !focused.isConnected) {
@@ -6698,6 +6705,8 @@ class CalendarCardPro extends LitElement {
     this._swipe.swipeArrival = null;
     this._swipe.swipeMotion?.cancel();
     this._swipe.swipeMotion = null;
+    // And a tile a gap given up on left shrinking on the card, which no motion stands for.
+    this._swipe.endGap();
     this._swipe.bodyArrival = undefined;
 
     this._grid.stopNowLineTimer();
@@ -8690,6 +8699,7 @@ class CalendarCardPro extends LitElement {
       this._swipe.bodyArrival = undefined;
       this._swipe.swipeMotion?.cancel();
       this._swipe.swipeMotion = null;
+      this._swipe.endGap();
       this._pages.carriedDay = null;
       if (this._month.headingSelection || this._month.monthSelection || this._month.monthFocusDay) {
         this._month.headingSelection = null;
@@ -10144,8 +10154,13 @@ class CalendarCardPro extends LitElement {
     // link would never see it. A swipe needs no capture to be followed, and a finger that
     // moved far enough to page derives no click at all.
     if (!onLink) this._captureActivePointer(ev);
-    // A press that opens the day shows its tile alone, never a wash (backlog item 1077).
-    this._washDay(dayHit && this._dayPressOn(dayHit) === 'open' ? undefined : dayHit);
+    // A press that opens a day drawn with a tile shows that tile alone, never a wash (backlog item
+    // 1077); one with none to show, as Year's dates, keeps its wash.
+    const tileShows =
+      dayHit !== undefined &&
+      DayTile.tileOf(dayHit.element) !== null &&
+      this._dayPressOn(dayHit) === 'open';
+    this._washDay(tileShows ? undefined : dayHit);
 
     // Defensive cleanup for an indicator left by an externally interrupted prior
     // gesture. Ordinary multi-touch never reaches here: the active/primary guard above
@@ -11412,6 +11427,7 @@ class CalendarCardPro extends LitElement {
     this._swipe.bodyArrival = undefined;
     this._swipe.swipeMotion?.cancel();
     this._swipe.swipeMotion = null;
+    this._swipe.endGap();
     if (this._previewChoice !== undefined) this._setPreviewChoice(undefined);
     const previousConfig = this.config;
     const previousInstanceId = this._instanceId;
