@@ -8,7 +8,6 @@ import { daySlotOn } from './activation';
 import { drawnScale } from './edge-fade';
 import { focusDate } from './grid-overlaps';
 import { DEV_READING_TRACE, readingPlaced, recordingReading } from './reading-trace';
-import { movedBy, restingMost } from './resting-range';
 import { seenIn } from './veil';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -562,7 +561,7 @@ export class GridRoom {
     if (!seen?.area.isConnected || !this._place) return;
     const { area } = seen;
     const top = area.scrollTop;
-    const most = restingMost(area);
+    const most = area.scrollHeight - area.clientHeight;
     const theirs = performance.now() - this._handledAt < HAND_MS;
     if (Math.abs(top - seen.top) <= 1 || !(theirs || this._host.showsPick())) return;
     // Cut short by an area that has less to scroll, whatever a hand did just before.
@@ -768,16 +767,13 @@ export class GridRoom {
     if (same && this._seen?.area === area) this._scrolled();
     if (this._anchor && this._anchor.day !== key) this._retireReading();
     if (!same) this._place = { key, today, minute: null };
-    const [body] = bodies;
-    // A motion moving the hours down adds the way they still have to go to the scroll range, which
-    // is gone once they rest: the range they are placed in is the one they rest in.
-    const moved = movedBy(body, area);
-    const most = restingMost(area, moved);
+    const most = area.scrollHeight - clientHeight;
     this.placesHours = most > 0;
     // All of it was in view while there was nothing to scroll, and nobody heard where focus went.
     if (most > 0 && this._fitted === area) this._inView = this._host.focusedInCard();
     this._fitted = most > 0 ? null : area;
     this._hear(this.placesHours ? area : null);
+    const [body] = bodies;
     const scale = drawnScale(area);
     const perMinute = body.offsetHeight / (slot.endMin - slot.startMin);
     if (!(perMinute > 0)) {
@@ -790,7 +786,7 @@ export class GridRoom {
       area,
       from:
         (body.getBoundingClientRect().top - area.getBoundingClientRect().top) / scale -
-        moved -
+        movedBy(body, area) -
         area.clientTop +
         was,
       perMinute,
@@ -964,4 +960,21 @@ export class GridRoom {
     const after = seen.area.scrollTop;
     if (after !== before) this._recordPosition(seen, after);
   }
+}
+
+/**
+ * How far a transform has moved the hours off their place in the area, as the Day's hours rise while
+ * Month opens a day. Their place is where they come to rest: read with the rise in it, it scrolls the
+ * area by the rise, which the hours then fall short of once they settle.
+ */
+function movedBy(body: HTMLElement, area: HTMLElement): number {
+  let moved = 0;
+  for (let at: HTMLElement | null = body; at && at !== area; at = at.parentElement) {
+    const transform = getComputedStyle(at).transform;
+    if (!transform || transform === 'none') continue;
+    const values = /^matrix(3d)?\((.*)\)$/.exec(transform);
+    const y = values && Number(values[2].split(',')[values[1] ? 13 : 5]);
+    if (y) moved += y;
+  }
+  return moved;
 }

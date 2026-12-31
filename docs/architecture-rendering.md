@@ -983,7 +983,9 @@ state on the card and nowhere else.
   until the day is drawn and fitted (`drawn`). That draw installs the cohort at its first frame and lets go of the
   holds before anything paints, and the clock starts at the frame that paints it; then one cohort runs on one clock
   (`month-day-shot.ts`, `month-day-effects.ts`): the pressed week goes to the week row, the weeks above leave under the
-  band, those below and the Day List under them go down, and the real grid rises in the gap. Each date goes to its own
+  band, those below and the Day List under them go down, and the real grid rises in the gap. What the grid holds rises
+  inside it, all but its all-day band, and the grid clips it with `overflow-y: clip` for as long as the effect runs: a
+  transform on the grid would add the way the hours still have to go to the area's scroll range. Each date goes to its own
   place in the week row, paired by its day rather than its column (`day-numerals.ts`), and takes the row's style only
   near the end. The band is the month's own, drawn by both with one renderer, so a band that matches stays put. What
   the ticket holds is hidden by `data-gap-held` (`day-motion-holds.ts`) and handed back once it completes or lands. A day

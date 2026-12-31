@@ -5,7 +5,6 @@
  */
 
 import { FADE, type FadePins, drawnScale, groundFor, measureEdges } from './edge-fade';
-import { restingHeight, restingMost } from './resting-range';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx, ownSize } from '../utils/content-box';
@@ -601,16 +600,14 @@ export class ScrollController {
       headPx = height(parts.head);
     }
 
-    // As the area is once the Day's hours rest, or a Day that fits would pin through their rise.
-    const content = restingHeight(area);
     const pin =
       unlaid === undefined
-        ? HeadPin.headPin(headPx, bandPx, area.clientHeight, content)
+        ? HeadPin.headPin(headPx, bandPx, area.clientHeight, area.scrollHeight)
         : HeadPin.headPin(headPx, bandPx, unlaid, Infinity);
     const layGround = isFirst && pin !== 'none' ? groundFor(area) : undefined;
     const away =
       pin === 'none' &&
-      content > area.clientHeight &&
+      area.scrollHeight > area.clientHeight &&
       parts.head.querySelector('.grid-lane-heads') !== null;
     if (away !== this.headScrollsAway) {
       this.headScrollsAway = away;
@@ -766,7 +763,7 @@ export class ScrollController {
       !area.querySelector(':scope > :is(.calendar-card, .days-run)') &&
       !holdsFocusable(area);
     this._watchArea(candidate ? area : null);
-    const alone = candidate && restingMost(area) > 1;
+    const alone = candidate && area.scrollHeight - area.clientHeight > 1;
     if (alone === this.areaScrollsAlone) return;
     this.areaScrollsAlone = alone;
     this._host.requestUpdate();
@@ -908,7 +905,7 @@ export class ScrollController {
     if (!this.dayLanesScroll) return pins;
     // A day's date stays in place over its lanes (`_holdDayHead`), and so do its all-day events where
     // the lanes share one band: as much of them as is pinned where the hours scroll too, else all.
-    const down = restingMost(area) > 1;
+    const down = area.scrollHeight - area.clientHeight > 1;
     const row = area.querySelector<HTMLElement>('.grid-allday-row');
     const names = row?.querySelector('.grid-band-lanes')
       ? area.querySelector('.grid-lane-heads')

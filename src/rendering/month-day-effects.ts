@@ -143,11 +143,20 @@ export function monthDayParts(
     }
     const rise = 0.66 * gridHeight;
     for (const piece of pieces.grid) {
-      add(piece, together(rise, 0, inBy(0.35)), true, TIMING.MONTH_DAY_STAGGER);
-      // The band is a subgrid item of the hours' container, so it stands still by taking the
-      // exact opposite of the rise, on the same clock, and only fades.
-      if (pieces.dayBand && piece !== pieces.dayBand && piece.contains(pieces.dayBand)) {
-        add(pieces.dayBand, move(-rise, 0), true, TIMING.MONTH_DAY_STAGGER);
+      // The hours fade in as one group, and clip what rises below them: a transform would add the
+      // way it still has to go to the area's scroll range, which a hand could scroll into and the
+      // browser would take back once they rest. The clip ends with the effect.
+      add(
+        piece,
+        inBy(0.35).map((frame) => ({ ...frame, overflowY: 'clip' })),
+        true,
+        TIMING.MONTH_DAY_STAGGER,
+      );
+      // What is in the group rises, all but the all-day band, which stands still and only fades.
+      for (const child of piece.children) {
+        if (child instanceof HTMLElement && child !== pieces.dayBand) {
+          add(child, move(rise, 0), true, TIMING.MONTH_DAY_STAGGER);
+        }
       }
     }
     const arrive = [

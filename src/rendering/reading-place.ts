@@ -13,7 +13,6 @@
 
 import { type DrawnEventElement, dayControlOn, daySlotOn, tapTargetOn } from './activation';
 import { offRest } from './edge-fade';
-import { restingMost } from './resting-range';
 import type * as Types from '../config/types';
 import { computedPx } from '../utils/content-box';
 import { getLocalDateKey } from '../utils/dates';
@@ -987,7 +986,7 @@ export class ReadingPlace {
     const scale = drawnAt(area);
     const past = (from: number, to: number, start: number, end: number) =>
       (from < start ? from - start : Math.max(0, Math.min(to - end, from - start))) / scale;
-    const down = restingMost(area) > 1;
+    const down = area.scrollHeight - area.clientHeight > 1;
     // Sideways only where a hand could: Grid hides what of its last day hangs over.
     const across =
       area.scrollWidth - area.clientWidth > 1 && getComputedStyle(area).overflowX !== 'hidden';

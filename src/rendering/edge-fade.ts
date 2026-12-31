@@ -21,7 +21,6 @@ import { noChange } from 'lit';
 import { AsyncDirective } from 'lit/async-directive.js';
 import { type DirectiveResult, type ElementPart, directive } from 'lit/directive.js';
 
-import { restingHeight } from './resting-range';
 import { cardGround, setSurfaceColor } from './surface';
 import * as Localize from '../translations/localize';
 
@@ -416,8 +415,7 @@ class Region {
   measure(): void {
     const element = this._element;
     const { axis, off, small, pins } = this._options;
-    // The range the Day's hours rest in: a fade drawn for their rise would stay once they settle.
-    const down = off || axis === 'x' ? 0 : restingHeight(element) - element.clientHeight;
+    const down = off || axis === 'x' ? 0 : element.scrollHeight - element.clientHeight;
     const across = off || axis === 'y' ? 0 : element.scrollWidth - element.clientWidth;
     const maxY = down > EDGE_TOLERANCE && element.clientHeight > 0 ? down : 0;
     const maxX = across > EDGE_TOLERANCE && element.clientWidth > 0 ? across : 0;
