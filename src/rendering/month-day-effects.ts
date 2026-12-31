@@ -93,6 +93,12 @@ export function dayBandParts(
   return parts;
 }
 
+/** Whether the browser has `overflow: clip`, which keeps the Day's rising hours out of the scroll range. */
+const clipsOverflow = (): boolean =>
+  typeof CSS === 'undefined' ||
+  typeof CSS.supports !== 'function' ||
+  CSS.supports('overflow', 'clip');
+
 /** Describes the fresh shot; the native Day is animated in place only going forward. */
 export function monthDayParts(
   forward: boolean,
@@ -142,6 +148,9 @@ export function monthDayParts(
       );
     }
     const rise = 0.66 * gridHeight;
+    // Without `overflow: clip`, as in Safari before 16, nothing can keep the rise out of the scroll
+    // range, so there the hours only fade in.
+    const rises = clipsOverflow();
     for (const piece of pieces.grid) {
       // The hours fade in as one group, and clip what rises below them: a transform would add the
       // way it still has to go to the area's scroll range, which a hand could scroll into and the
@@ -153,11 +162,12 @@ export function monthDayParts(
         TIMING.MONTH_DAY_STAGGER,
       );
       // What is in the group rises, all but the all-day band, which stands still and only fades.
-      for (const child of piece.children) {
-        if (child instanceof HTMLElement && child !== pieces.dayBand) {
-          add(child, move(rise, 0), true, TIMING.MONTH_DAY_STAGGER);
+      if (rises)
+        for (const child of piece.children) {
+          if (child instanceof HTMLElement && child !== pieces.dayBand) {
+            add(child, move(rise, 0), true, TIMING.MONTH_DAY_STAGGER);
+          }
         }
-      }
     }
     const arrive = [
       { opacity: 0 },

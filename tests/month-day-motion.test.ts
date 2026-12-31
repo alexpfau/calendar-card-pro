@@ -207,6 +207,22 @@ describe('the Month and Day presentation boundary', () => {
     ]);
   });
 
+  it('only fades the hours in where the browser cannot clip their rise', () => {
+    vi.stubGlobal('CSS', { supports: (property: string) => property !== 'overflow' });
+    const grid = document.createElement('div');
+    const head = grid.appendChild(document.createElement('div'));
+    const parts = monthDayParts(
+      true,
+      { grid: [grid] },
+      { weekTravel: 40, belowTravel: 300, gridHeight: 300 },
+    );
+    // Nothing translated could be kept out of the area's scroll range, so nothing is.
+    expect(parts.filter((part) => part.element === head)).toEqual([]);
+    const [group] = parts.filter((part) => part.element === grid);
+    expect(group.frames.map((frame) => frame.opacity)).toEqual([0, 1, 1]);
+    expect(group.frames.some((frame) => frame.transform)).toBe(false);
+  });
+
   it('keeps a native admission until the destination commits, even when it is still loading', () => {
     const { owner, motion, surface, request, requestUpdate } = fixture();
     request(false);
@@ -363,53 +379,6 @@ describe('the Month and Day presentation boundary', () => {
       expect(ticket.landReason).toBe(first ? 'layout' : 'invalid');
     },
   );
-
-  describe('a finger on the rising hours', () => {
-    const touch = (target: Element, type: string, x: number, y: number) => {
-      const event = new Event(type, { bubbles: true, composed: true });
-      Object.defineProperty(event, 'touches', { value: [{ clientX: x, clientY: y }] });
-      target.dispatchEvent(event);
-    };
-    const playing = (clips: boolean) => {
-      vi.stubGlobal('CSS', {
-        supports: (property: string, value: string) =>
-          !(property === 'overflow' && value === 'clip') || clips,
-      });
-      const { owner, motion, surface, request, card } = fixture();
-      vi.mocked(prepareDayShot).mockReturnValue({
-        unveil: [],
-        attach: vi.fn(),
-        play: vi.fn(() => []),
-      });
-      const area = card.firstElementChild!;
-      area.className = 'content-container';
-      motion.drawn(surface(month));
-      vi.advanceTimersByTime(17);
-      request(true);
-      const ticket = owner.current!;
-      motion.drawn(surface(day));
-      vi.advanceTimersByTime(17);
-      expect(ticket.state).toBe('playing');
-      return { ticket, area };
-    };
-
-    it('lands the shot at its first vertical move where the area cannot clip the rise', () => {
-      const { ticket, area } = playing(false);
-      touch(area, 'touchstart', 100, 200);
-      // Sideways is no scroll of the hours, so the motion plays on.
-      touch(area, 'touchmove', 130, 205);
-      expect(ticket.state).toBe('playing');
-      touch(area, 'touchmove', 102, 190);
-      expect(ticket.landReason).toBe('user');
-    });
-
-    it('leaves a finger alone where the clip keeps the scroll range exact', () => {
-      const { ticket, area } = playing(true);
-      touch(area, 'touchstart', 100, 200);
-      touch(area, 'touchmove', 100, 150);
-      expect(ticket.state).toBe('playing');
-    });
-  });
 
   it('retires the held picture at a resized native draw without playing a late cohort', () => {
     const { owner, holds, motion, surface, request, card, resize } = fixture();

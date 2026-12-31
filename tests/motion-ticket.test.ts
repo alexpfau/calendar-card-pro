@@ -142,6 +142,44 @@ describe('one motion owner', () => {
     },
   );
 
+  it('keeps a clip an effect gave with the frozen pose until the landing is drawn', () => {
+    // A scroller's range, as a browser reads it: what stands translated in the group reaches it
+    // unless the group clips.
+    const area = document.createElement('div');
+    const group = document.createElement('div');
+    const hours = document.createElement('div');
+    group.append(hours);
+    area.append(group);
+    document.body.append(area);
+    Object.defineProperty(area, 'scrollHeight', {
+      get: () => (group.style.overflowY === 'clip' ? 400 : 400 + (hours.style.transform ? 132 : 0)),
+    });
+    const playing = new Map<Element, Record<string, string>>([
+      [group, { transform: 'none', opacity: '0.6', 'overflow-y': 'clip' }],
+      [hours, { transform: 'translateY(132px)', opacity: '1', 'overflow-y': 'visible' }],
+    ]);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(
+      (node) =>
+        ({
+          getPropertyValue: (name: string) => playing.get(node as Element)?.[name] ?? '',
+        }) as CSSStyleDeclaration,
+    );
+    const { ticket } = owner.admit('month-day', 1, month, day, fresh, {});
+    owner.play(ticket, () => [
+      { ...effect(), target: group, live: true },
+      { ...effect(), target: hours, live: true },
+    ]);
+    owner.land(ticket, 'user');
+    // Between the landing and its drawn commit, where the Day pins and places its hours.
+    expect(hours.style.transform).toBe('translateY(132px)');
+    expect(area.scrollHeight).toBe(400);
+    owner.landingDrawn(ticket);
+    expect(group.style.overflowY).toBe('');
+    expect(hours.style.transform).toBe('');
+    expect(area.scrollHeight).toBe(400);
+    area.remove();
+  });
+
   it.each(['effects', 'endpoint', 'neither'] as const)(
     'keeps and reverses the live cohort when %s reaches its gate first',
     async (first) => {
