@@ -8505,7 +8505,12 @@ class CalendarCardPro extends LitElement {
     this._retryHeldFocus = this._focusedInCard()?.matches('.fetch-error-retry') === true;
     this._dockFocusBefore = this._todoSetup.kind === 'none' ? null : this._focusedDockPart();
     this._switcher.switcherFocusBefore = this._switcher.focusedSwitcherForm();
-    this._wayBackFocused = this._focusedInCard()?.matches('.day-way-back, .mode-button') === true;
+    const focused = this._focusedInCard();
+    this._wayBackFocused = focused?.matches('.day-way-back')
+      ? 'back'
+      : focused?.matches('.mode-button') && !focused.closest('.mode-measure')
+        ? 'mode'
+        : undefined;
     this._tapFocusBefore = this._focusedTapTarget();
     this._scroll.beforeDraw();
     this._lines.beforeDraw();
@@ -8940,9 +8945,16 @@ class CalendarCardPro extends LitElement {
     this._calendarFilter.handFocusFromChips();
     this._handFocusFromRetry();
     this._switcher.handFocusAcrossSwitcher();
-    // In the mode button's place it is another button.
+    // Drawn anew where the row wraps, each keeps focus; a mode button the row left hands it to the
+    // way back.
     if (this._wayBackFocused && !this._focusedInCard()) {
-      this.renderRoot.querySelector<HTMLElement>('.day-way-back')?.focus({ preventScroll: true });
+      const mode =
+        this._wayBackFocused === 'mode'
+          ? this.renderRoot.querySelector<HTMLElement>('.mode-button:not(.mode-measure *)')
+          : null;
+      (mode ?? this.renderRoot.querySelector<HTMLElement>('.day-way-back'))?.focus({
+        preventScroll: true,
+      });
     }
     // Where that move is still to come, focus waits for it, and goes there once.
     if (!this.isUpdatePending) this._day.settleBack();
@@ -15067,8 +15079,8 @@ class CalendarCardPro extends LitElement {
   /** Whether the way back names its month short, as last drawn. */
   private _wayBackShort = false;
 
-  /** Whether the way back held focus as the coming render began. */
-  private _wayBackFocused = false;
+  /** Which of the way back and the mode button held focus as the coming render began. */
+  private _wayBackFocused: 'back' | 'mode' | undefined;
 
   /**
    * What the way back is measured by: the view it leads to, `month` where it names one, whose room is
@@ -15114,8 +15126,18 @@ class CalendarCardPro extends LitElement {
     if (this._day.dayIsOpen) {
       const { month, mode, budget, tight } = this._sharedTitleStep(headingPx);
       if (budget === undefined) return undefined;
-      const extra = HeadingFit.besideTitle(budget - row.months[month], room, room.short);
-      return { ...extra, month, mode, tight, alone: false };
+      // It never takes a mode button's place (spec B §8.2); where there is none, on a phone it
+      // stands beside the arrows with no line to set it off, as before.
+      const alone = this._modeWord === '' && headingPx < WAY_BACK_LINED;
+      const unlined = (back: HeadingFit.WayBackWidths) => ({ ...back, lined: back.words });
+      const extra = alone
+        ? HeadingFit.besideTitle(
+            budget - row.months[month],
+            unlined(room),
+            room.short && unlined(room.short),
+          )
+        : HeadingFit.besideTitle(budget - row.months[month], room, room.short);
+      return { ...extra, month, mode, tight, alone };
     }
     // On a phone no line, whether or not a mode button was there before it.
     const lined = this._modeWord !== '' || headingPx >= WAY_BACK_LINED;
