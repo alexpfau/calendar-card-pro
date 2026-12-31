@@ -34,7 +34,9 @@ import {
   words,
 } from './helpers/month-run-lab';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
+import { setYearImporter } from '../src/utils/year-loader';
 import { setZoneImporter } from '../src/utils/zone-loader';
+import * as YearFile from '../src/year/index';
 import * as ZoneModule from '../src/zone/index';
 
 vi.mock('../src/utils/logger', () => ({
@@ -856,6 +858,172 @@ describe('a list that runs on under the weeks', () => {
     expect([list(card), $(card, '.month-short') !== null]).toEqual([null, true]);
     await sized(card, 760);
     expect(over(card)[1]).toBe(1);
+  });
+
+  describe('a cold month opened from another layout', () => {
+    /**
+     * What stands over the list as a draw is committed, before the card measures it: the button and
+     * how many weeks the month is set to show, which the weeks then follow.
+     */
+    const standing = (card: CardUnderTest) => [
+      fold(card)?.getAttribute('aria-label') ?? null,
+      Number(
+        card
+          .shadowRoot!.querySelector<HTMLElement>('.month-track')!
+          .parentElement!.style.getPropertyValue('--calendar-card-month-shown'),
+      ),
+    ];
+    type Opened = {
+      first: ReturnType<typeof standing>;
+      last: ReturnType<typeof over>;
+      updates: number;
+      /** Whether the layout before drew Now & Next. */
+      nowNext: boolean;
+    };
+    type Opening = {
+      /** Month's own options. */
+      month?: Record<string, unknown>;
+      /** The card's `layout`, as a dashboard sets it. */
+      layout?: string;
+      /** The layout Month is opened from. */
+      from?: 'agenda' | 'year';
+    };
+    /**
+     * Opens Month from Agenda or Year at a width that draws the small month with the list under it,
+     * and reads what stands over the list in Month's first draw and once it settles, and how many
+     * updates it took. The weeks here are 100 px each once drawn; before the first draw the card
+     * reckons 48 from Month's 16 px fonts, and both say a 300 px area folds while 900 px stays whole.
+     */
+    const opening = async (
+      areaPx: number | (() => number),
+      root: Record<string, unknown>,
+      { month = {}, layout, from = 'agenda' }: Opening = {},
+    ): Promise<Opened> => {
+      localStorage.clear();
+      setYearImporter((async () => ({
+        STAMP: 'YEAR_STAMP',
+        install: () => YearFile,
+      })) as unknown as Parameters<typeof setYearImporter>[0]);
+      const room = typeof areaPx === 'number' ? () => areaPx : areaPx;
+      Object.defineProperty(lab, 'areaPx', { configurable: true, get: room, set: () => {} });
+      const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest & {
+        readonly effectiveView: string;
+        readonly _switcher: { chooseLayout(view: string): void };
+        updated(changed: Map<string, unknown>): void;
+      };
+      try {
+        card.setConfig({
+          ...CONFIG,
+          ...root,
+          view: from,
+          views: [from, 'month'],
+          toolbar: { show: true, view_switcher: true },
+          month: { mode: 'day_list', ...ON, ...month },
+        });
+        card.hass = hass();
+        if (layout) (card as unknown as { layout: string }).layout = layout;
+        document.body.appendChild(card);
+        await settle(card);
+        for (const heard of lab.widths) heard(390);
+        await settle(card);
+        expect(card.effectiveView).toBe(from === 'year' ? 'year' : 'list');
+        const nowNext = card.shadowRoot!.querySelector('.now-next') !== null;
+        const drawn: ReturnType<typeof standing>[] = [];
+        const updated = card.updated.bind(card);
+        card.updated = (changed) => {
+          drawn.push(standing(card));
+          updated(changed);
+        };
+        card._switcher.chooseLayout('month');
+        await settle(card);
+        expect(card.effectiveView).toBe('month');
+        return { first: drawn[0], last: over(card), updates: drawn.length, nowNext };
+      } finally {
+        card.remove();
+        Object.defineProperty(lab, 'areaPx', {
+          configurable: true,
+          enumerable: true,
+          writable: true,
+          value: 660,
+        });
+      }
+    };
+    const WHOLE = ['Show week', 6, '2026-10-26'];
+    const FOLDED = [null, 1, '2026-11-16'];
+    const [DRAWN_WHOLE, DRAWN_FOLDED] = [WHOLE, FOLDED].map((stands) => stands.slice(0, 2));
+    const FIXED = { card_height: '760px' };
+
+    const YEAR = { from: 'year' } as const;
+
+    it('draws a low card opened from Year folded from its first draw, in no more updates than a tall one', async () => {
+      const tall = await opening(900, FIXED, YEAR);
+      expect([tall.first, tall.last]).toEqual([DRAWN_WHOLE, WHOLE]);
+      const low = await opening(300, FIXED, YEAR);
+      expect([low.first, low.last]).toEqual([DRAWN_FOLDED, FOLDED]);
+      expect(low.updates).toBe(tall.updates);
+    });
+
+    it('draws it whole first where its fonts give no height before the draw', async () => {
+      const tall = await opening(900, FIXED, YEAR);
+      // The control: a font size in other units than pixels tells nothing before the draw, so the same
+      // low card draws whole first and folds in an update more, as every cold month did before.
+      const unknown = await opening(300, FIXED, { ...YEAR, month: { day_font_size: '1em' } });
+      expect([unknown.first, unknown.last]).toEqual([DRAWN_WHOLE, FOLDED]);
+      expect(unknown.updates).toBe(tall.updates + 1);
+    });
+
+    it("judges nothing from Agenda, even at the month's card height", async () => {
+      const tall = await opening(900, FIXED);
+      // The same low card as from Year, but only Year's events area is known to be the month's.
+      const low = await opening(300, FIXED);
+      expect([low.first, low.last]).toEqual([DRAWN_WHOLE, FOLDED]);
+      expect(low.updates).toBe(tall.updates + 1);
+    });
+
+    /** An events area of 300 px until Month is drawn, and of 900 px from then on. */
+    const roomier = () =>
+      document.querySelector('calendar-card-pro-dev')?.shadowRoot?.querySelector('.month-container')
+        ? 900
+        : 300;
+
+    it("judges nothing from a lower layout before it, whose room is not the month's", async () => {
+      const tall = await opening(900, FIXED);
+      // Agenda's card is lower than the month's, and its 300 px would fold a month that has 900.
+      const opened = await opening(roomier, { card_height: '300px' });
+      expect([opened.first, opened.last]).toEqual([DRAWN_WHOLE, WHOLE]);
+      expect(opened.updates).toBe(tall.updates);
+    });
+
+    it("judges nothing from a compact Agenda, though Agenda's own height is the month's", async () => {
+      const tall = await opening(900, FIXED);
+      const opened = await opening(roomier, { ...FIXED, compact_card_height: '300px' });
+      expect([opened.first, opened.last]).toEqual([DRAWN_WHOLE, WHOLE]);
+      expect(opened.updates).toBe(tall.updates);
+    });
+
+    it('judges nothing from an Agenda of the same height that draws Now & Next over its events', async () => {
+      const tall = await opening(900, FIXED);
+      // The card is the month's height, but Now & Next takes Agenda's events area down to 300 px.
+      const opened = await opening(roomier, { ...FIXED, now_next: true });
+      expect(opened.nowNext).toBe(true);
+      expect([opened.first, opened.last]).toEqual([DRAWN_WHOLE, WHOLE]);
+      expect(opened.updates).toBe(tall.updates);
+    });
+
+    it("judges nothing from a Year of the month's card height that caps its events", async () => {
+      const tall = await opening(900, FIXED, YEAR);
+      // Year's events stop at 300 px under its max_height, which Month doesn't apply.
+      const opened = await opening(roomier, { ...FIXED, max_height: '300px' }, YEAR);
+      expect([opened.first, opened.last]).toEqual([DRAWN_WHOLE, WHOLE]);
+      expect(opened.updates).toBe(tall.updates);
+    });
+
+    it('judges nothing in a panel from a layout of another height', async () => {
+      const tall = await opening(900, FIXED, { layout: 'panel' });
+      const opened = await opening(roomier, { card_height: '300px' }, { layout: 'panel' });
+      expect([opened.first, opened.last]).toEqual([DRAWN_WHOLE, WHOLE]);
+      expect(opened.updates).toBe(tall.updates);
+    });
   });
 
   it('never folds under a date the keyboard is on, but for a press', async () => {
