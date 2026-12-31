@@ -79,7 +79,8 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   step turned it (`MonthController.turnsDown`, read by the host's `scrollsDown`). Where the card
   scrolls on its own (`MonthController.swipesDown`: a height of its own, full size or a panel view;
   on a phone only a height its author gave it, a `card_height` or a Sections slot's `rows`), and its
-  weeks fit their area (`MonthController.syncWeeksOverflow`, else a finger scrolls them into view),
+  weeks fit their area (`MonthController.syncWeeksOverflow`, read again whenever a font or a theme
+  moves the month's floors; else a finger scrolls them into view),
   a vertical swipe on the weeks turns it too, so `swipe-down` declares `touch-action: pinch-zoom` on
   `.month-container` and the browser pans nothing there; the heading and toolbar keep `pan-y`.
   A stroke is one axis: it pages only once it is half again as long on its axis as across it

@@ -665,7 +665,8 @@ export class MonthController {
   /**
    * Reads whether Full Month's weeks run past the events area, as they do on a card lower than their
    * least height. A finger up or down has to scroll them into view then, so the weeks turn only
-   * sideways (`swipesDown`). Called after every update that draws the calendar and as the card resizes.
+   * sideways (`swipesDown`). Called after every update that draws the calendar, as the card resizes, and
+   * as a font or a theme moves the month's floors (`syncMonthCapacity`).
    */
   syncWeeksOverflow(): void {
     const area = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
@@ -918,7 +919,9 @@ export class MonthController {
   syncMonthCapacity(): void {
     if (!this._host.isConnected() || this._host.effectiveView() !== 'month') return;
 
-    this._writeMonthFloors();
+    // Floors a font or a theme raised can push the weeks past a low card, which the check after the
+    // last draw could not see (`syncWeeksOverflow`).
+    if (this._writeMonthFloors()) this.syncWeeksOverflow();
     this._syncWeeks();
     const scaleLines = MonthRender.measureMonthScaleLines(this._host.renderRoot());
     const scalesMoved =
@@ -946,13 +949,16 @@ export class MonthController {
    * style and only where they changed, as `_writeMonthListMin` writes the day list's least, so it
    * costs no render. A month not laid out writes nothing and keeps what it had, or the
    * stylesheet's estimate before the first.
+   *
+   * @returns Whether it wrote a floor
    */
-  private _writeMonthFloors(): void {
+  private _writeMonthFloors(): boolean {
     const month = this._host
       .renderRoot()
       .querySelector<HTMLElement>('.month-container:not(.month-narrow)');
     const floors = month ? MonthRender.measureMonthFloors(month) : null;
-    if (!month || !floors) return;
+    if (!month || !floors) return false;
+    let wrote = false;
     if (this._weeks.leastPx !== floors.week) {
       this._weeks.leastPx = floors.week;
       this.syncMonthRoom();
@@ -962,8 +968,10 @@ export class MonthController {
       const property = MonthRender.MONTH_FLOOR_PROPERTIES[key];
       if (month.style.getPropertyValue(property) !== value) {
         month.style.setProperty(property, value);
+        wrote = true;
       }
     }
+    return wrote;
   }
 
   /**
