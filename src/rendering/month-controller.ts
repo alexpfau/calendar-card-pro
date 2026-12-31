@@ -53,6 +53,25 @@ export interface PageLoad {
 
 /** What a list that runs on under the weeks takes over its rows: the room over a day's name, and it. */
 const LIST_NAME = 41;
+const underRows = (count: number): number => LIST_NAME + count * UI.MONTH_LIST_ROW;
+
+/** What the day's name over that list leaves the button to fold the month in its line. */
+const FOLD_ROOM = '--calendar-card-month-fold-room';
+
+/**
+ * A week over such a list as its fonts make it, before one is drawn: its rule, its day's padding, the
+ * gap and the capsule (`.month-under .month-tall .month-day`), and a date box 1.75 times the day's
+ * size. The weekday names are 1.2 times theirs and the padding under them. An estimate: the weeks are
+ * measured once drawn (`_syncUnder`).
+ */
+const UNDER_WEEK = { px: 20, day: 1.75 } as const;
+const UNDER_NAMES = { px: 4, weekday: 1.2 } as const;
+
+/** A length in plain pixels, or null for any other. */
+const plainPx = (value: unknown): number | null => {
+  const match = /^\s*(\d+(?:\.\d+)?)px\s*$/.exec(String(value));
+  return match ? Number(match[1]) : null;
+};
 
 /** What the month asks of the card. */
 export interface MonthHost {
@@ -1124,21 +1143,25 @@ export class MonthController {
    * @param area - The events area
    */
   private _syncUnder(area: HTMLElement): void {
+    // Everything is read before the one property written, so the reads lay the card out once, and
+    // that is written only where it moved, so a draw that changes nothing dirties nothing.
     const side = area.querySelector<HTMLElement>('.month-under > .month-side');
     const button = area.querySelector<HTMLElement>('.month-fold')?.offsetWidth ?? 0;
-    // What the day's name leaves the button in its line.
-    side?.style.setProperty('--calendar-card-month-fold-room', `${button && button + 8}px`);
     const month = area.querySelector<HTMLElement>('.month-container.month-narrow');
     const week =
       this._run.weekPx() || (month?.querySelector<HTMLElement>('.month-week')?.offsetHeight ?? 0);
+    const names = month?.querySelector<HTMLElement>(':scope > .month-weekdays')?.offsetHeight ?? 0;
+    const height = area.clientHeight;
+    // What the day's name leaves the button in its line.
+    const foldRoom = `${button && button + 8}px`;
+    if (side && side.style.getPropertyValue(FOLD_ROOM) !== foldRoom) {
+      side.style.setProperty(FOLD_ROOM, foldRoom);
+    }
     if (!month || week === 0) return;
-    const names = month.querySelector<HTMLElement>(':scope > .month-weekdays')?.offsetHeight ?? 0;
     // A pixel for the rule under the weeks.
-    const room = EventsRoom.withoutPadding(area, area.clientHeight) - names - 1;
-    const rows = (count: number) => LIST_NAME + count * UI.MONTH_LIST_ROW;
-    const left = room - (week * this.monthPageDays) / 7;
+    const room = EventsRoom.withoutPadding(area, height) - names - 1;
     const { whole } = this._over;
-    this._over = { whole: left >= rows(1), roomy: left >= rows(3) };
+    this._judgeOver(room, week);
     this._underRead = true;
     // The button goes or comes, and what had focus on it goes on to the day being read.
     if (whole !== this._over.whole) {
@@ -1146,7 +1169,41 @@ export class MonthController {
       if (held?.matches('.month-fold')) this._focusGoes = held;
       this._host.requestUpdate();
     }
-    this._setShort(room - week < rows(1) + (this._short ? UI.MONTH_LIST_ROW / 2 : 0));
+    this._setShort(room - week < underRows(1) + (this._short ? UI.MONTH_LIST_ROW / 2 : 0));
+    this._fold(false);
+  }
+
+  /**
+   * Judges what there is room for over the list (`_over`).
+   *
+   * @param room - The height under the weekday names
+   * @param week - A week's
+   */
+  private _judgeOver(room: number, week: number): void {
+    const left = room - (week * this.monthPageDays) / 7;
+    this._over = { whole: left >= underRows(1), roomy: left >= underRows(3) };
+  }
+
+  /**
+   * Decides how much of the month stands over a list that runs on before the weeks are first drawn,
+   * from the room the card already has, its height being given, and the height its fonts give a
+   * week. So a cold month low enough to fold draws folded at once, not whole and then folded in a
+   * second update. The weeks are measured once drawn all the same (`_syncUnder`), which sets right
+   * what this misjudged at the cost of that second update, as before. Nothing is decided where the
+   * card has no events area yet or a font size is not in plain pixels.
+   */
+  private _foldBeforeDraw(): void {
+    if (this._underRead || !this._host.isConnected() || !this.drawsNarrowMonth) return;
+    if (!this._underAsked) return;
+    const area = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
+    const config = ViewConfig.resolveEffectiveConfig(this._host.config(), 'month');
+    const day = plainPx(config.day_font_size);
+    const weekday = plainPx(config.weekday_font_size);
+    const height = area?.clientHeight ?? 0;
+    if (!area || day === null || weekday === null || !(height > 0)) return;
+    const week = Math.ceil(UNDER_WEEK.px + UNDER_WEEK.day * day);
+    const names = Math.ceil(UNDER_NAMES.weekday * weekday) + UNDER_NAMES.px;
+    this._judgeOver(EventsRoom.withoutPadding(area, height) - names - 1, week);
     this._fold(false);
   }
 
@@ -1877,9 +1934,11 @@ export class MonthController {
 
   /**
    * Notes as a draw begins what has focus in the weeks or the list beside them, which the draw may take
-   * away, and where the list is: a browser that lays it out as focus goes scrolls it up with it.
+   * away, and where the list is: a browser that lays it out as focus goes scrolls it up with it. And
+   * decides a cold month's fold over a list under its weeks (`_foldBeforeDraw`).
    */
   beforeDraw(): void {
+    this._foldBeforeDraw();
     const drawn = this.drawsNarrowMonth && this._runs;
     const held = drawn || this.monthFocusPending ? this._host.focusedInCard() : null;
     this._monthFocusBeforeDraw =
@@ -2120,7 +2179,8 @@ export class MonthController {
 
   private _sayInMonth(text: string): void {
     const status = this._host.renderRoot().querySelector('.month-days-status');
-    if (status) status.textContent = text;
+    // A line already empty is left alone; anything said is written again, to be heard again.
+    if (status && (text !== '' || status.textContent !== '')) status.textContent = text;
   }
 
   /** Lets go of the list beside the weeks, as the card leaves the page. */

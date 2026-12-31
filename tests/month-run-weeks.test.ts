@@ -856,6 +856,53 @@ describe('a list that runs on under the weeks', () => {
     expect(over(card)[1]).toBe(1);
   });
 
+  it('draws a cold month on a low card folded at once, in one update rather than two', async () => {
+    /**
+     * How many updates the card makes as Month opens from Agenda at a width that draws the small
+     * month, and what stands over the list then. The weeks here are 100 px each where the card
+     * measures them; before the first draw it reckons 48 from Month's 16 px fonts, and both say a
+     * 300 px area folds while a 900 px one stays whole.
+     */
+    const opening = async (areaPx: number, month: Record<string, unknown> = {}) => {
+      localStorage.clear();
+      lab.areaPx = areaPx;
+      const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest & {
+        readonly effectiveView: string;
+        readonly _switcher: { chooseLayout(view: string): void };
+      };
+      card.setConfig({
+        ...CONFIG,
+        view: 'agenda',
+        views: ['agenda', 'month'],
+        toolbar: { show: true, view_switcher: true },
+        month: { mode: 'day_list', ...ON, ...month },
+      });
+      card.hass = hass();
+      document.body.appendChild(card);
+      await settle(card);
+      for (const heard of lab.widths) heard(390);
+      await settle(card);
+      const drawn = card as unknown as { updated(changed: Map<string, unknown>): void };
+      const updates = vi.spyOn(drawn, 'updated');
+      card._switcher.chooseLayout('month');
+      await settle(card);
+      const result = { updates: updates.mock.calls.length, over: over(card) };
+      updates.mockRestore();
+      card.remove();
+      return result;
+    };
+    const tall = await opening(900);
+    expect(tall.over).toEqual(['Show week', 6, '2026-10-26']);
+    const low = await opening(300);
+    expect(low.over).toEqual([null, 1, '2026-11-16']);
+    expect(low.updates).toBe(tall.updates);
+    // The control: a font size in other units than pixels tells nothing before the draw, so the same
+    // low card draws whole first and folds in an update more, as every cold month did before.
+    const unknown = await opening(300, { day_font_size: '1em' });
+    expect(unknown.over).toEqual([null, 1, '2026-11-16']);
+    expect(unknown.updates).toBe(tall.updates + 1);
+  });
+
   it('never folds under a date the keyboard is on, but for a press', async () => {
     lab.areaPx = 900;
     const card = await mount(ON, 390);
