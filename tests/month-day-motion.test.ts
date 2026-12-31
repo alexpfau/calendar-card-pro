@@ -798,7 +798,7 @@ describe('a reversal mid-flight', () => {
   };
 
   /** A shot out of the month into Day, playing: the Month week's copy travels, the facts fade in. */
-  const forward = () => {
+  const forward = (weeks: { monthWeek?: DOMRect; dayWeek?: DOMRect } = {}) => {
     const fixture_ = fixture();
     const { card, motion, surface, request } = fixture_;
     const week = at(card, 'month-week-copy');
@@ -828,6 +828,7 @@ describe('a reversal mid-flight', () => {
       parts,
       monthWeek: MONTH_WEEK,
       dayWeek: DAY_WEEK,
+      ...weeks,
       slide: 271,
     });
     motion.drawn(surface(month));
@@ -939,6 +940,7 @@ describe('a reversal mid-flight', () => {
     vi.advanceTimersByTime(17);
     vi.mocked(arrows.getBoundingClientRect).mockReturnValue(new DOMRect(446, 5, 60, 20));
     way.style.opacity = '0.6';
+    modes.style.opacity = '0.3';
     made.length = 0;
     back(motion);
     const reversal = owner.current!;
@@ -953,10 +955,62 @@ describe('a reversal mid-flight', () => {
     expect(framesOf(home)).toEqual([
       [{ transform: 'translate(6px, 0px)' }, { transform: 'translate(0px, 0px)' }],
     ]);
-    expect(framesOf(again)).toEqual([[{ opacity: 0 }, { opacity: 1 }]]);
-    // The way back leaves from the opacity it froze at; the modes' first copy goes on fading out.
+    // The modes come back where their copy still paints: they crossfade, from its opacity.
+    expect(framesOf(again)).toEqual([
+      [{ opacity: 0 }, { opacity: 1, offset: 0.35 }, { opacity: 1 }],
+    ]);
+    expect(framesOf(modes)).toEqual([
+      [{ opacity: 0.3 }, { opacity: 0, offset: 0.35 }, { opacity: 0 }],
+    ]);
+    // The way back leaves from the opacity it froze at.
     expect(framesOf(copyOf(card, 'day-way-back'))).toEqual([[{ opacity: 0.6 }, { opacity: 0 }]]);
-    expect(framesOf(modes).map((frames) => frames.slice(-1)[0])).toEqual([{ opacity: 0 }]);
+  });
+
+  it.each([
+    ['a card too low to draw the week over the Day', { dayWeek: undefined }, [MONTH_WEEK]],
+    ['a Month that draws no week to anchor on', { monthWeek: undefined }, []],
+  ])('turns around on %s, against the week each end drew', (_, weeks, drawn) => {
+    vi.mocked(monthWeeksOf).mockReturnValue(drawn);
+    const { owner, motion, surface, week } = forward(weeks);
+    week.style.transform = 'translateY(-36px)';
+    made.length = 0;
+    back(motion);
+    const reversal = owner.current!;
+    expect(reversal.state).toBe('frozen');
+    motion.drawn(surface(month));
+    expect(reversal.state).toBe('playing');
+    expect(framesOf(week)).toEqual([
+      [{ transform: 'translateY(-36px)' }, { transform: 'translateY(0px)' }],
+    ]);
+  });
+
+  it('lands where Month draws a week now, having drawn none to anchor on', () => {
+    vi.mocked(monthWeeksOf).mockReturnValue([]);
+    const { owner, motion, surface } = forward({ monthWeek: undefined });
+    back(motion);
+    const reversal = owner.current!;
+    vi.mocked(monthWeeksOf).mockReturnValue([MONTH_WEEK]);
+    motion.drawn(surface(month));
+    expect(reversal.landReason).toBe('invalid');
+  });
+
+  it('lands from what is painted where turning around throws, and lets go of everything after', () => {
+    const { owner, holds, motion, surface, card } = forward();
+    const all = card.querySelectorAll.bind(card);
+    vi.spyOn(card, 'querySelectorAll').mockImplementation((selector: string) => {
+      if (selector === '.card-toolbar') throw new Error('no header');
+      return all(selector);
+    });
+    back(motion);
+    const reversal = owner.current!;
+    expect(reversal.landReason).toBe('invalid');
+    // Held under the reversal, not left on the ticket it replaced.
+    expect(holds.holder('month')).toBe(reversal.id);
+    motion.drawn(surface(month));
+    expect(owner.current).toBeNull();
+    expect(holds.holder('month')).toBeUndefined();
+    expect(holds.holder('facts')).toBeUndefined();
+    expect(card.querySelector('.gap-copies')).toBeNull();
   });
 
   it('lands where the Month does not draw the week where the shot left it', () => {

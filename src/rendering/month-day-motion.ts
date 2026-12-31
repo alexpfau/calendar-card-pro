@@ -2,7 +2,12 @@ import { ApertureCopy, capturePaint } from './aperture-copy';
 import type { DayMotionHolds, DayMotionPart } from './day-motion-holds';
 import { gapGround, newGapLayer } from './gap-motion';
 import { blendHeading } from './heading-blend';
-import { type HeldControl, controlParts, holdControls } from './month-day-controls';
+import {
+  type HeldControl,
+  type LeftControl,
+  controlParts,
+  holdControls,
+} from './month-day-controls';
 import {
   type DayEffectPart,
   clipsOverflow,
@@ -99,8 +104,9 @@ interface Recorded {
   readonly live: ReadonlyArray<HTMLElement>;
   /** A live piece's own ends, where it has its own rule rather than Back's fade: the title. */
   readonly liveEnds: ReadonlyMap<HTMLElement, End>;
-  readonly monthWeek: PaintBox;
-  readonly dayWeek: PaintBox;
+  /** The day's week in Month and over the Day, where each end drew one (a low card draws none over it). */
+  readonly monthWeek?: PaintBox;
+  readonly dayWeek?: PaintBox;
   /** How far the hours go down on Back. */
   readonly slide: number;
   /** Each end's layout, where it was drawn. */
@@ -137,7 +143,7 @@ interface Shot {
 
 interface Controls {
   readonly held: ReadonlyArray<HeldControl>;
-  readonly copies: ReadonlyArray<HTMLElement>;
+  readonly copies: ReadonlyArray<LeftControl>;
 }
 
 /** What the transfer hands the reversal it admits, in the same task. */
@@ -435,40 +441,50 @@ export class MonthDayMotion {
     if (shot?.ticket !== old || !shot.captured || !shot.recorded) return;
     const { picture } = shot.captured;
     const recorded = shot.recorded;
-    const pieces = new Map(recorded.pieces);
-    const live = recorded.live.filter((element) => element.isConnected);
-    const budget = new ApertureCopy(performance.now() + TIMING.MOTION_ENDPOINT);
-    let whole = true;
-    if (live.length) {
-      const snapshots = snapshotLive(
-        picture,
-        live,
-        recorded.toDay,
-        recorded.slide,
-        budget,
-        (element) => recorded.liveEnds.get(element),
-      );
-      if (snapshots) for (const { ink, end } of snapshots) pieces.set(ink, end);
-      else whole = false;
-    }
-    const held = holdControls(picture.card, picture.outer, picture.origin, budget);
-    const title = live.some((element) => element.matches(TITLE));
+    // What the old ticket held is the reversal's first, so nothing below can strand it on a
+    // ticket already retired.
     this._holds.transfer(old, next);
-    this._holds.hold(next, title ? [...MONTH, ...DAY, 'title'] : [...MONTH, ...DAY]);
     this._holds.lock(next, ['grid', 'allday', 'facts']);
     this._host.lockPresses(next);
-    this._flight.freeze(shot.run);
     clearTimeout(shot.watchdog);
     shot.input?.abort();
+    const pieces = new Map(recorded.pieces);
+    const turned: Recorded = {
+      ...recorded,
+      toDay: !recorded.toDay,
+      pieces,
+      live: [],
+      liveEnds: new Map(),
+    };
+    let whole = true;
+    let held: HeldControl[] = [];
+    try {
+      const live = recorded.live.filter((element) => element.isConnected);
+      const budget = new ApertureCopy(performance.now() + TIMING.MOTION_ENDPOINT);
+      if (live.length) {
+        const snapshots = snapshotLive(
+          picture,
+          live,
+          recorded.toDay,
+          recorded.slide,
+          budget,
+          (element) => recorded.liveEnds.get(element),
+        );
+        if (snapshots) for (const { ink, end } of snapshots) pieces.set(ink, end);
+        else whole = false;
+      }
+      held = holdControls(picture.card, picture.outer, picture.origin, budget);
+      const title = live.some((element) => element.matches(TITLE));
+      this._holds.hold(next, title ? [...MONTH, ...DAY, 'title'] : [...MONTH, ...DAY]);
+      this._flight.freeze(shot.run);
+    } catch (error) {
+      // The reversal lands from what is painted; its release takes the copies away with the layer.
+      Logger.warn('Could not turn the Month and Day transition around', error);
+      whole = false;
+    }
     this._reversal = {
       from: shot,
-      recorded: {
-        ...recorded,
-        toDay: !recorded.toDay,
-        pieces,
-        live: [],
-        liveEnds: new Map(),
-      },
+      recorded: turned,
       whole,
       controls: { held, copies: shot.controls?.copies ?? [] },
     };
@@ -659,7 +675,6 @@ export class MonthDayMotion {
     prepared: NonNullable<ReturnType<typeof prepareDayShot>>,
   ): Recorded | undefined {
     const { monthWeek, dayWeek } = prepared;
-    if (!monthWeek || !dayWeek) return undefined;
     const toDay = shot.ticket.destination.route === 'day';
     const pieces = new Map<HTMLElement, End>();
     const live: HTMLElement[] = [];
@@ -707,10 +722,17 @@ export class MonthDayMotion {
     if (document.hidden) return land('hidden');
     if (!surface.ready || performance.now() >= deadline)
       return land(surface.ready ? 'deadline' : 'invalid');
+    // The end stands where it was left: its week where it drew one, and none where it drew none.
     const week = card.querySelector<HTMLElement>(WEEK_ROW);
+    const weeks = toDay ? [] : monthWeeksOf(surface.content, shot.day);
+    const { monthWeek, dayWeek } = recorded;
     const stands = toDay
-      ? !!week && within(week.getBoundingClientRect(), recorded.dayWeek)
-      : monthWeeksOf(surface.content, shot.day).some((box) => within(box, recorded.monthWeek));
+      ? dayWeek
+        ? !!week && within(week.getBoundingClientRect(), dayWeek)
+        : !week
+      : monthWeek
+        ? weeks.some((box) => within(box, monthWeek))
+        : !weeks.length;
     if (!stands) return land('invalid');
     const kinds = new Set<Crossfade>();
     let hours: HTMLElement | undefined;

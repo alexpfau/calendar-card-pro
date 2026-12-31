@@ -53,6 +53,17 @@ describe("the header's controls", () => {
     ]);
   });
 
+  it('counts the way back drawn on its own under the title, where no toolbar holds it', () => {
+    const card = document.createElement('div');
+    const head = card.appendChild(document.createElement('div'));
+    head.className = 'header-container';
+    head.appendChild(document.createElement('h1')).className = 'card-header';
+    const way = head.appendChild(document.createElement('button'));
+    way.className = 'day-way-back';
+    way.textContent = 'February';
+    expect([...headerControls(card)]).toEqual([['day-way-back|February#0', way]]);
+  });
+
   it('fades out a control whose words change and fades the new words in, rather than sliding', () => {
     const { card, draw } = header([['day-way-back', '2027', new DOMRect(380, 5, 60, 20)]]);
     const root = document.createElement('div').attachShadow({ mode: 'open' });
@@ -60,11 +71,45 @@ describe("the header's controls", () => {
     const [now] = draw([['day-way-back', 'February', new DOMRect(370, 5, 70, 20)]]);
     const { parts, copies } = controlParts(held, card, root);
     expect(copies).toHaveLength(1);
-    expect(copies[0].parentNode).toBe(root);
+    expect(copies[0].copy.parentNode).toBe(root);
     expect(parts.map(({ element, frames }) => [element, frames])).toEqual([
       [now, [{ opacity: 0 }, { opacity: 1 }]],
-      [copies[0], [{ opacity: 1 }, { opacity: 0 }]],
+      [copies[0].copy, [{ opacity: 1 }, { opacity: 0 }]],
     ]);
+  });
+
+  it('crossfades a control coming back with the copy still fading it out, from where that paints', () => {
+    // Day's way back, then Month's mode button: going to Day the mode button left as a copy.
+    const { card, draw } = header([['mode-menu-slot', 'Full Month', new DOMRect(370, 5, 70, 20)]]);
+    const root = card.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+    const held = holdControls(card, OUTER, OUTER, new ApertureCopy(performance.now() + 1000));
+    draw([['day-way-back', 'March', new DOMRect(380, 5, 60, 20)]]);
+    const { copies } = controlParts(held, card, root);
+    expect(copies.map(({ key }) => key)).toEqual(['mode-menu-slot|Full Month#0']);
+    // Back turns it around with the copy frozen at 0.4, and Month draws the button 4 px left.
+    const [{ copy }] = copies;
+    copy.style.opacity = '0.4';
+    const turned = holdControls(card, OUTER, OUTER, new ApertureCopy(performance.now() + 1000));
+    const [button] = draw([['mode-menu-slot', 'Full Month', new DOMRect(366, 5, 70, 20)]]);
+    const { parts } = controlParts(turned, card, root, copies);
+    const of = (element: Element) => parts.find((part) => part.element === element);
+    expect(of(button)).toEqual({
+      element: button,
+      frames: [
+        { transform: 'translate(4px, 0px)', opacity: 0 },
+        { opacity: 1, offset: 0.35 },
+        { transform: 'translate(0px, 0px)', opacity: 1 },
+      ],
+      live: true,
+    });
+    expect(of(copy)).toEqual({
+      element: copy,
+      frames: [
+        { transform: 'translate(0px, 0px)', opacity: 0.4 },
+        { opacity: 0, offset: 0.35 },
+        { transform: 'translate(-4px, 0px)', opacity: 0 },
+      ],
+    });
   });
 
   it('slides a control to where it stands without the pose it was frozen at', () => {
@@ -78,6 +123,14 @@ describe("the header's controls", () => {
     expect(parts.map(({ element, frames }) => [element, frames])).toEqual([
       [arrows, [{ transform: 'translate(6px, 0px)' }, { transform: 'translate(0px, 0px)' }]],
     ]);
+  });
+
+  it('copies a control frozen part way at the box it paints at, not moved by its pose again', () => {
+    const { card, controls } = header([['date-navigation', '', new DOMRect(446, 5, 60, 20)]]);
+    controls[0].style.transform = 'translate(6px, 0px)';
+    const [held] = holdControls(card, OUTER, OUTER, new ApertureCopy(performance.now() + 1000));
+    const twin = held.copy!.querySelector<HTMLElement>('.date-navigation')!;
+    expect(twin.style.transform).toBe('');
   });
 
   it('leaves out a control the card does not paint, and one that stays where it was', () => {

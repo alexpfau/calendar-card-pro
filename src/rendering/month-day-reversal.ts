@@ -211,8 +211,10 @@ export function snapshotLive(
     if (!copy) return undefined;
     const twin = copy.copies.get(element);
     if (twin) {
-      // The ink layer carries the opacity it painted with, so the copy itself paints whole.
+      // The ink layer carries the opacity it painted with, so the copy itself paints whole; it
+      // stands at the box measured with any pose a freeze wrote, so it carries none of that again.
       twin.style.opacity = '1';
+      twin.style.removeProperty('transform');
       twin.style.visibility = 'visible';
     }
     copy.ink.style.opacity = String(opacity);

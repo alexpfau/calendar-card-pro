@@ -393,11 +393,14 @@ export class TileFlight {
    * @param run - The run it is for: another's does nothing
    */
   freeze(run: number): void {
-    if (run !== this._run || !this._built || !this._from || this._shrinks) return;
+    if (run !== this._run || !this._built || !this._from) return;
     const now = this._painted();
+    // A shrink in place stops where it is too: canceled, it no longer lets go of the day, and the
+    // flight goes on from that scale, growing again on the way should it land on a tile.
     this._motion?.cancel();
     this._grow?.cancel();
     this._motion = this._grow = null;
+    this._shrinks = false;
     this._built.tile.style.transform = transformTo(this._from, now);
     this._built.face.style.transform = faceAt(now);
   }
