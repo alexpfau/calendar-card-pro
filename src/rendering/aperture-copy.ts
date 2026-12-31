@@ -1,7 +1,9 @@
 import type { MonthPaintPiece, PaintBox } from './month-paint';
 import { computedPx } from '../utils/content-box';
 
-const MAX_ELEMENTS = 1200;
+// Twice the 1,200 the design started from: a wide Planner on a card with a few profiles shows ten
+// rows of about 150 elements each. The deadline, not this, bounds the time a capture may take.
+const MAX_ELEMENTS = 2400;
 const MAX_TEXT = 64 * 1024;
 const OMIT = '.label-name, .visually-hidden, .month-list-probe, [data-probe]';
 /** The attributes of a copied element that change what it paints, besides its text. */

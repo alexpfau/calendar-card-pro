@@ -931,6 +931,15 @@ describe('Year aperture preparation', () => {
       expect(animate).toHaveBeenCalled();
     });
 
+    it('copies a wide Planner of ten rows of about 150 elements each', async () => {
+      // Five rows of 300 here stand for the ten of 150 a 1160 px card with three profiles shows.
+      const { aperture, drawMonth } = await planner(false, 296);
+      expect(aperture.runs).toBe(true);
+      drawMonth();
+      play();
+      expect(animate).toHaveBeenCalled();
+    });
+
     it('takes no shot when a Planner shows more elements than a copy may hold', async () => {
       const { aperture } = await planner(false, 520);
       expect(aperture.runs).toBe(false);
