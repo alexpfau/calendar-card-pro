@@ -2536,6 +2536,7 @@ class CalendarCardPro extends LitElement {
       cardFirstWeekday: () => this._firstDayOfWeek,
       fitConfig: () => this._fitConfig,
       besideLists: (view, config) => this._besideLists(view, config),
+      cardFit: () => this._fits.card,
       gridPinned: () => {
         if (this.effectiveView !== 'grid') return;
         this._gridRoom.fitHours();

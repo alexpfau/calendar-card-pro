@@ -806,7 +806,7 @@ describe('lists that leave a mode no room (backlog item 763)', () => {
     ['the Day List drawn is', MONTH, 'Full Month', (c) => pickMode(c, 'day_list'), 'day_list*'],
     ['the days drawn are', TWO_DAYS, '2 Days', (c) => pickMode(c, 'day'), 'day*'],
     ['the card has room for fewer', THREE_DAYS, '3 Days', (c) => widen([c], 760), 'days*'],
-    ['the card has one day’s room', TWO_DAYS, '2 Days', (c) => widen([c], 730), 'one'],
+    ['the card has one day’s room', TWO_DAYS, '2 Days', (c) => widen([c], 722), 'one'],
     ['the card has no room for them', TWO_DAYS, '2 Days', (c) => widen([c], 500), '-'],
   ])('takes back what it said once %s', async (_when, config, mode, act, stays) => {
     const { card, texts, stands } = await opens(config, 820);
@@ -821,6 +821,17 @@ describe('lists that leave a mode no room (backlog item 763)', () => {
     // Closing them draws what is drawn now, as it said no longer. One mode to have is no choice.
     await toggle(card);
     expect(offered(card)[0] || 'one').toContain(stays);
+  });
+
+  it('keeps it where the card holds its days past the width it would first draw them at', async () => {
+    const { card, texts, stands } = await opens(TWO_DAYS, 820);
+    for (const width of [750, 740, 730]) {
+      await widen([card], width);
+      await settle([card]);
+      expect(stands(), `${width} px`).toBe(true);
+    }
+    await toggle(card);
+    expect([texts, offered(card)[0]]).toEqual([[GOES('2 Days')], 'day days*']);
   });
 
   it('keeps it through widths at which closing them still brings the mode back', async () => {

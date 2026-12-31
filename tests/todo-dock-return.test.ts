@@ -87,11 +87,12 @@ async function turn(cards: Card[]): Promise<void> {
 /** Shrinking, which is when a layout keeps days it would not draw afresh. */
 const WIDTHS = Array.from({ length: 19 }, (_, at) => 1100 - 20 * at);
 
-/** The layouts, each through one half of them. */
-const HALVES = LAYOUTS.flatMap(([name, layout]) =>
-  [WIDTHS.slice(0, 10), WIDTHS.slice(9)].map(
-    (widths) => [name, `${widths[0]} to ${widths[9]} px`, layout, widths] as const,
-  ),
+/** The layouts, each through a third of them, so no case nears its limit on a slow runner. */
+const PARTS = LAYOUTS.flatMap(([name, layout]) =>
+  [0, 6, 12].map((from) => {
+    const widths = WIDTHS.slice(from, from + 7);
+    return [name, `${widths[0]} to ${widths[6]} px`, layout, widths] as const;
+  }),
 );
 
 describe('closing the to-do sidebar gives the card back what it drew', () => {
@@ -106,12 +107,12 @@ describe('closing the to-do sidebar gives the card back what it drew', () => {
     expect(stands(card)).toMatchObject({ view: 'column', days: 6 });
   });
 
-  it.each(HALVES)(
+  it.each(PARTS)(
     '%s, from %s, its page turned, and opened again',
     async (_, __, layout, widths) => {
       const [card, untouched] = await pair(layout);
       await turn([card, untouched]);
-      const counts = new Set<number>();
+      let changed = 0;
       for (const width of widths) {
         await macrotask();
         await widen([card, untouched], width);
@@ -124,9 +125,10 @@ describe('closing the to-do sidebar gives the card back what it drew', () => {
         await toggle(card);
         expect(stands(card), `${width} px, opened again`).toEqual(beside);
         await toggle(card);
-        counts.add(before.days - beside.days);
+        // Fewer days, or as many that scroll.
+        if (beside.days < before.days || beside.scrolls !== before.scrolls) changed += 1;
       }
-      expect(Math.max(...counts)).toBeGreaterThan(0);
+      expect(changed).toBeGreaterThan(0);
     },
   );
 
@@ -142,37 +144,43 @@ describe('closing the to-do sidebar gives the card back what it drew', () => {
     }
   });
 
-  it.each(LAYOUTS)('%s, opened again where it had grown beside them', async (_, layout) => {
-    const [card] = await pair(layout);
-    await widen([card], 740);
-    await toggle(card);
-    for (const width of [...WIDTHS].reverse()) {
-      await macrotask();
-      await widen([card], width);
-      const beside = stands(card);
+  it.each(PARTS)(
+    '%s, from %s, opened again where it had grown beside them',
+    async (_, __, layout, widths) => {
+      const [card] = await pair(layout);
+      await widen([card], widths[6]);
       await toggle(card);
-      await toggle(card);
-      expect(stands(card), `${width} px`).toEqual(beside);
-    }
-  });
+      for (const width of [...widths].reverse()) {
+        await macrotask();
+        await widen([card], width);
+        const beside = stands(card);
+        await toggle(card);
+        await toggle(card);
+        expect(stands(card), `${width} px`).toEqual(beside);
+      }
+    },
+  );
 
-  it.each(LAYOUTS)('%s, told the same configuration while they were open', async (_, layout) => {
-    const [card, untouched] = await pair(layout);
-    for (const width of WIDTHS) {
-      await macrotask();
-      await widen([card, untouched], width);
-      await toggle(card);
-      card.setConfig({
-        type: 'custom:calendar-card-pro',
-        entities: ['calendar.anna'],
-        ...CLOSED,
-        ...layout,
-      });
-      await settle([card]);
-      await toggle(card);
-      expect(stands(card), `${width} px`).toEqual(stands(untouched));
-    }
-  });
+  it.each(PARTS)(
+    '%s, from %s, told the same configuration while they were open',
+    async (_, __, layout, widths) => {
+      const [card, untouched] = await pair(layout);
+      for (const width of widths) {
+        await macrotask();
+        await widen([card, untouched], width);
+        await toggle(card);
+        card.setConfig({
+          type: 'custom:calendar-card-pro',
+          entities: ['calendar.anna'],
+          ...CLOSED,
+          ...layout,
+        });
+        await settle([card]);
+        await toggle(card);
+        expect(stands(card), `${width} px`).toEqual(stands(untouched));
+      }
+    },
+  );
 
   it('forgets what another configuration held', async () => {
     const layout = LAYOUTS[0][1];
