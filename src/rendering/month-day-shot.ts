@@ -130,11 +130,8 @@ export function prepareDayShot(
   const dayFacts = forward
     ? (card.querySelector<HTMLElement>('.day-facts') ?? undefined)
     : day?.get('facts')?.ink;
-  const hours = forward
-    ? [...(grid?.children ?? [])].filter(
-        (node): node is HTMLElement => node instanceof HTMLElement && node !== dayBand,
-      )
-    : [day?.get('grid')?.ink].filter((node) => node !== undefined);
+  // One effect moves the hours as a group; the all-day band inside it fades on its own.
+  const hours = [forward ? grid : day?.get('grid')?.ink].filter((node) => node != null);
   if (!hours.length || (!forward && !month.copies.size)) return;
   const gridHeight = forward ? ctx.port.bottom - ctx.port.top : source.height;
   const low = forward && !dayWeek;

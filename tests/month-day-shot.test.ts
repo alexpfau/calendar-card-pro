@@ -1,0 +1,98 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { DayMotionPicture, DayMotionSurface } from '../src/rendering/month-day-motion';
+import { prepareDayShot } from '../src/rendering/month-day-shot';
+
+vi.mock('../src/rendering/month-day-ink', () => ({
+  captureMonthDayMonth: vi.fn(),
+  captureMonthDayGrid: vi.fn(),
+}));
+
+const outer = new DOMRect(0, 0, 320, 600);
+
+function boxed<T extends HTMLElement>(node: T, box = outer): T {
+  Object.defineProperties(node, {
+    getBoundingClientRect: { value: () => box },
+    clientWidth: { value: box.width },
+    clientHeight: { value: box.height },
+  });
+  return node;
+}
+
+/** Every effect the cohort would start, by the element it moves. */
+function started() {
+  const on: Element[] = [];
+  vi.stubGlobal(
+    'KeyframeEffect',
+    class {
+      constructor(target: Element) {
+        on.push(target);
+      }
+    },
+  );
+  vi.stubGlobal(
+    'Animation',
+    class {
+      startTime: number | null = null;
+      cancel() {}
+    },
+  );
+  vi.spyOn(CSS, 'supports').mockReturnValue(true);
+  return on;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  document.body.replaceChildren();
+});
+
+describe('the Day a Month opens', () => {
+  it('moves the hours as one group, the all-day band fading inside it', () => {
+    const on = started();
+    const card = boxed(document.createElement('div'));
+    const content = boxed(document.createElement('div'));
+    const grid = document.createElement('div');
+    grid.className = 'grid-container';
+    const band = document.createElement('div');
+    band.className = 'grid-allday-row';
+    const hours = ['grid-head', 'grid-axis', 'grid-rules', 'grid-event'].map((name) => {
+      const node = document.createElement('div');
+      node.className = name;
+      return node;
+    });
+    grid.append(hours[0], band, ...hours.slice(1));
+    content.append(grid);
+    card.append(content);
+    document.body.append(card);
+    const leaving = document.createElement('div');
+    const layer = document.createElement('div');
+    const picture: DayMotionPicture = {
+      card,
+      outer,
+      origin: outer,
+      layer,
+      root: layer.attachShadow({ mode: 'open' }),
+      budget: {} as DayMotionPicture['budget'],
+    };
+    const surface = { route: {}, content, ready: true } as unknown as DayMotionSurface;
+    const shot = prepareDayShot(
+      {
+        route: 'month',
+        month: {
+          copies: new Map([['below', { ink: leaving, copies: new Map(), sources: [] }]]),
+          weekMarks: [],
+        } as never,
+      },
+      picture,
+      surface,
+      '2027-02-11',
+      () => [],
+      1,
+    );
+    expect(shot?.play(0, {} as DocumentTimeline)).toBeDefined();
+    expect(on).toContain(grid);
+    expect(on).toContain(band);
+    for (const part of hours) expect(on).not.toContain(part);
+  });
+});
