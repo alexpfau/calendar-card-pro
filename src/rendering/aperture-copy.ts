@@ -1,9 +1,14 @@
 import type { MonthPaintPiece, PaintBox } from './month-paint';
 import { computedPx } from '../utils/content-box';
 
-// Twice the 1,200 the design started from: a wide Planner on a card with a few profiles shows ten
-// rows of about 150 elements each. The deadline, not this, bounds the time a capture may take.
-const MAX_ELEMENTS = 2400;
+/** How many elements a capture may walk, for every motion but Year ↔ Month. */
+const MAX_ELEMENTS = 1200;
+/**
+ * Year ↔ Month's own cap: a wide Planner on a card with a few profiles shows ten rows of about 150
+ * elements each. That capture has a work budget and the route deadline of its own, which bound its
+ * time; Month ↔ Day copies synchronously within its press and keeps the shared cap.
+ */
+export const YEAR_MAX_ELEMENTS = 2400;
 const MAX_TEXT = 64 * 1024;
 const OMIT = '.label-name, .visually-hidden, .month-list-probe, [data-probe]';
 /**
@@ -23,7 +28,10 @@ export class ApertureCopy {
   /** Each element matching `STICKY_WITHIN` that the last `copy` copied, with its copy. */
   private _stuck: Array<[HTMLElement, HTMLElement]> = [];
 
-  constructor(private readonly _deadline: number) {}
+  constructor(
+    private readonly _deadline: number,
+    private readonly _maxElements = MAX_ELEMENTS,
+  ) {}
 
   /** Where the next copy's content starts, for `content`. */
   get mark(): number {
@@ -50,7 +58,9 @@ export class ApertureCopy {
 
   get allowed(): boolean {
     return (
-      this._elements <= MAX_ELEMENTS && this._text <= MAX_TEXT && performance.now() < this._deadline
+      this._elements <= this._maxElements &&
+      this._text <= MAX_TEXT &&
+      performance.now() < this._deadline
     );
   }
 

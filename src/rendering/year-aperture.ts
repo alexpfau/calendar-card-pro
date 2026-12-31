@@ -1,4 +1,4 @@
-import { ApertureCopy, capturePaint, placePaint } from './aperture-copy';
+import { ApertureCopy, YEAR_MAX_ELEMENTS, capturePaint, placePaint } from './aperture-copy';
 import {
   type MonthPaintPiece,
   type PaintBox,
@@ -1007,7 +1007,7 @@ export class YearAperture {
 
   private _month(shot: Shot, area: HTMLElement, limit: number): Endpoint | undefined {
     const port = area.getBoundingClientRect();
-    const budget = new ApertureCopy(limit);
+    const budget = new ApertureCopy(limit, YEAR_MAX_ELEMENTS);
     const pieces = monthPaintPieces(area, port, this._host.days);
     let edge = Infinity;
     function* measured() {
@@ -1091,7 +1091,7 @@ export class YearAperture {
     );
     if (!anchor) return undefined;
     const rtl = horizontal && getComputedStyle(track).direction === 'rtl';
-    const budget = new ApertureCopy(limit);
+    const budget = new ApertureCopy(limit, YEAR_MAX_ELEMENTS);
     const months = (before: boolean) => {
       const next = (node: Element) =>
         before ? node.previousElementSibling : node.nextElementSibling;
