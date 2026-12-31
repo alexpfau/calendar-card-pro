@@ -88,6 +88,15 @@ interface Shot {
 
 const same = (a: Route, b: Route): boolean =>
   a.route === b.route && a.key === b.key && a.layout === b.layout;
+/**
+ * Whether the browser has `overflow: clip`, which keeps the Day's rising hours out of the area's
+ * scroll range. Safari before 16 has not; there a vertical touch lands the shot instead.
+ */
+const clipsOverflow = (): boolean =>
+  typeof CSS === 'undefined' ||
+  typeof CSS.supports !== 'function' ||
+  CSS.supports('overflow', 'clip');
+
 const routeIs = (a: Endpoint, b: Pick<Route, 'route' | 'key'>): boolean =>
   a.route === b.route && a.key === b.key;
 const within = (a: PaintBox, b: PaintBox): boolean =>
@@ -297,15 +306,40 @@ export class MonthDayMotion {
     this._holds.lock(ticket, ['grid', 'allday', 'facts']);
     this._host.lockPresses(ticket);
     shot.input = new AbortController();
-    captured.picture.card.addEventListener(
+    const listens = { capture: true, passive: true, signal: shot.input.signal } as const;
+    const inArea = (event: Event): boolean =>
+      event.target instanceof Element && !!event.target.closest('.content-container');
+    const card = captured.picture.card;
+    card.addEventListener(
       'wheel',
       (event) => {
-        if (event.target instanceof Element && event.target.closest('.content-container')) {
-          this._owner.land(ticket, 'user');
-        }
+        if (inArea(event)) this._owner.land(ticket, 'user');
       },
-      { capture: true, passive: true, signal: shot.input.signal },
+      listens,
     );
+    if (destination.route === 'day' && !clipsOverflow()) {
+      // Without `overflow: clip` the rising hours widen the area's scroll range, so a finger that
+      // would scroll it lands the shot first, at its first vertical move, before the scroll does.
+      let start: { x: number; y: number } | undefined;
+      card.addEventListener(
+        'touchstart',
+        (event) => {
+          const touch = event.touches[0];
+          start = touch && inArea(event) ? { x: touch.clientX, y: touch.clientY } : undefined;
+        },
+        listens,
+      );
+      card.addEventListener(
+        'touchmove',
+        (event) => {
+          const touch = event.touches[0];
+          if (!start || !touch) return;
+          const dy = Math.abs(touch.clientY - start.y);
+          if (dy > 0 && dy >= Math.abs(touch.clientX - start.x)) this._owner.land(ticket, 'user');
+        },
+        listens,
+      );
+    }
     shot.watchdog = setTimeout(
       () => {
         if (ticket.state !== 'landing') this._owner.cancel(ticket, 'superseded');

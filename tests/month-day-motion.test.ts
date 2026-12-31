@@ -364,6 +364,53 @@ describe('the Month and Day presentation boundary', () => {
     },
   );
 
+  describe('a finger on the rising hours', () => {
+    const touch = (target: Element, type: string, x: number, y: number) => {
+      const event = new Event(type, { bubbles: true, composed: true });
+      Object.defineProperty(event, 'touches', { value: [{ clientX: x, clientY: y }] });
+      target.dispatchEvent(event);
+    };
+    const playing = (clips: boolean) => {
+      vi.stubGlobal('CSS', {
+        supports: (property: string, value: string) =>
+          !(property === 'overflow' && value === 'clip') || clips,
+      });
+      const { owner, motion, surface, request, card } = fixture();
+      vi.mocked(prepareDayShot).mockReturnValue({
+        unveil: [],
+        attach: vi.fn(),
+        play: vi.fn(() => []),
+      });
+      const area = card.firstElementChild!;
+      area.className = 'content-container';
+      motion.drawn(surface(month));
+      vi.advanceTimersByTime(17);
+      request(true);
+      const ticket = owner.current!;
+      motion.drawn(surface(day));
+      vi.advanceTimersByTime(17);
+      expect(ticket.state).toBe('playing');
+      return { ticket, area };
+    };
+
+    it('lands the shot at its first vertical move where the area cannot clip the rise', () => {
+      const { ticket, area } = playing(false);
+      touch(area, 'touchstart', 100, 200);
+      // Sideways is no scroll of the hours, so the motion plays on.
+      touch(area, 'touchmove', 130, 205);
+      expect(ticket.state).toBe('playing');
+      touch(area, 'touchmove', 102, 190);
+      expect(ticket.landReason).toBe('user');
+    });
+
+    it('leaves a finger alone where the clip keeps the scroll range exact', () => {
+      const { ticket, area } = playing(true);
+      touch(area, 'touchstart', 100, 200);
+      touch(area, 'touchmove', 100, 150);
+      expect(ticket.state).toBe('playing');
+    });
+  });
+
   it('retires the held picture at a resized native draw without playing a late cohort', () => {
     const { owner, holds, motion, surface, request, card, resize } = fixture();
     motion.drawn(surface(month));
