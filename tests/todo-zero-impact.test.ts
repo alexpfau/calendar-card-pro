@@ -483,6 +483,11 @@
  * or done moved.
  * A day the week over a single day leaves out no longer fades while it is the open one (backlog item
  * 1086), which changes only the card's stylesheet fingerprint, in every record.
+ *
+ * Dates nobody asked for are heard again without a draw (backlog item 1091), so the variant of
+ * `reconfigured-from-a-list` whose configuration change moves the heading's dates draws once less: by
+ * hand, about half its `hass` reads and the timers that draw set again are gone, and with it an
+ * `opacity: null` happy-dom writes on a second draw. Every other record is as it was.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

@@ -42,6 +42,8 @@ export interface ListRunHost extends ListDaysHost {
   leaveDatesUnsaid(): void;
   pageRequested(): string | null;
   pageShown(): string | null;
+  /** Has the dates the card comes to said (`PagesController.sayDates`). */
+  sayDates(): void;
 }
 
 /** What the track goes by, in numbers. */
@@ -927,9 +929,18 @@ export class ListRun {
     // What is in view is painted before anything beside it is asked for.
     if (!this._wide || this._host.isInitialLoad()) return;
     this._ask();
+    this._follow();
+  }
+
+  /** Holds the days around those in view, and at rest makes their first the start of the card's page. */
+  private _follow(): void {
     const page = this._settles() ? Paging.pageStart(this.dayRead) : null;
     if (this._days.hold(this.dayRead, this._onward, page)) this._host.requestUpdate();
-    if (page && this._host.adoptPage(page)) this._page = this._host.pageShown();
+    if (page && this._host.adoptPage(page)) {
+      this._page = this._host.pageShown();
+      // Other days lie around that page: what is at hand of them is drawn with it, not after it.
+      if (this._days.hold(this.dayRead, this._onward, null)) this._host.requestUpdate();
+    }
   }
 
   /** Whether the columns rest on another day than the card's page starts with. */
@@ -1061,6 +1072,8 @@ export class ListRun {
     this._owes = null;
     if (rests) this._host.leaveDatesUnsaid();
     this._scrolled(rests);
+    // Before the draw asked for here, which then draws the page with it.
+    if (rests && this._wide && !this._host.isInitialLoad()) this._follow();
     if (rests || this._differs) this._host.requestUpdate();
   }
 
@@ -1113,7 +1126,12 @@ export class ListRun {
     const to = this._within(this._owes);
     const owed = this._owes;
     const back = owed < this._top;
-    if (to !== this._top) this._track.moveTo((this._top = this._edge = to));
+    if (to !== this._top) {
+      this._track.moveTo((this._top = this._edge = to));
+      // Asked for as the arrow was pressed, before there was anything to say.
+      this._host.sayDates();
+      this._host.requestUpdate();
+    }
     if (to === owed || (back ? before : after).edge !== 'more') this._owes = null;
   }
 
