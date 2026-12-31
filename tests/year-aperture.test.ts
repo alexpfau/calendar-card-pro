@@ -228,10 +228,29 @@ describe('Year aperture preparation', () => {
     weekdays.setAttribute('aria-label', 'Weekdays');
     weekdays.classList.add('month-today');
     weekdays.classList.remove('month-today');
-    area.style.setProperty('mask-image', 'linear-gradient(#000 0 0)');
+    area.style.setProperty('scroll-padding', '0 16px');
     area.style.opacity = '0';
     await vi.advanceTimersByTimeAsync(0);
     expect(aperture.runs).toBe(true);
+  });
+
+  it('ends a shot when a clip its copy carries changes', async () => {
+    for (const change of [
+      () => area.style.setProperty('mask-image', 'linear-gradient(#000 0 0)'),
+      () => area.style.setProperty('-webkit-mask-image', 'linear-gradient(#000 0 0)'),
+      () => area.style.setProperty('clip-path', 'inset(4px)'),
+    ]) {
+      const { aperture, open, month } = await setup();
+      open();
+      month();
+      frames.shift()!(now);
+      change();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(aperture.runs).toBe(false);
+      aperture.end();
+      area.removeAttribute('style');
+      frames.length = 0;
+    }
   });
 
   it('does not start playback if the ready endpoint misses its frame deadline', async () => {

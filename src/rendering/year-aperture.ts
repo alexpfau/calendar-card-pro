@@ -11,6 +11,8 @@ import * as Zone from '../utils/zone';
 const DURATION = 450;
 const EASE = 'cubic-bezier(.40, 0, .18, 1)';
 const MONTHS = '.year-month, .columns-month, .year-dates-month';
+/** The Day List's fold of earlier months, drawn in the track above its months. */
+const FOLD = '.year-earlier';
 
 export interface YearRoute {
   readonly into: boolean;
@@ -103,16 +105,16 @@ const INKLESS = /^(?:data-probe|aria-.*|role|tabindex|title)$/;
 
 /**
  * Style text without what a capture never carries from an element holding captured ones: its
- * copy is drawn opaque, unmasked and unclipped, so the veil `_hide` lays on the area and the edge
- * fade's mask change nothing it shows.
+ * copy is drawn opaque and keeps no scroll padding, so the veil `_hide` lays on the area changes
+ * nothing it shows. Its clip, clip-path and masks are carried (`carryClip`), so the edge fade
+ * changing them does.
  */
 function uncarried(style: string | null): string {
   const scratch = document.createElement('div');
   scratch.style.cssText = style ?? '';
   const names = Array.from({ length: scratch.style.length }, (_, index) => scratch.style[index]);
   for (const name of names) {
-    if (/^(?:opacity|clip-path|scroll-padding.*|(?:-webkit-)?mask.*)$/.test(name))
-      scratch.style.removeProperty(name);
+    if (/^(?:opacity|scroll-padding.*)$/.test(name)) scratch.style.removeProperty(name);
   }
   return scratch.style.cssText;
 }
@@ -545,7 +547,7 @@ export class YearAperture {
       const found: Array<{ element: HTMLElement; box: PaintBox }> = [];
       for (let node = next(own); node; node = next(node)) {
         if (!budget.allowed) return undefined;
-        if (!(node instanceof HTMLElement) || !node.matches(MONTHS)) continue;
+        if (!(node instanceof HTMLElement) || !node.matches(`${MONTHS}, ${FOLD}`)) continue;
         const box = node.getBoundingClientRect();
         const past = horizontal
           ? before !== rtl

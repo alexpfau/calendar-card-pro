@@ -1,4 +1,5 @@
 import type { MonthPaintPiece, PaintBox } from './month-paint';
+import { computedPx } from '../utils/content-box';
 
 const MAX_ELEMENTS = 1200;
 const MAX_TEXT = 64 * 1024;
@@ -120,6 +121,103 @@ export function placeRow(copy: HTMLElement, piece: MonthPaintPiece): void {
   }
 }
 
+const SIDES = ['Top', 'Right', 'Bottom', 'Left'] as const;
+const CORNERS = ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'] as const;
+const MASK = ['image', 'position', 'size', 'repeat', 'composite', 'origin', 'clip', 'mode'];
+
+/**
+ * Carries what a native ancestor does to the paint inside it onto its shell, which stands at the
+ * same border box: its clip to the padding box (overflow other than visible, or paint containment),
+ * with its corners; its clip-path; its mask, Year's edge fades among them; and its borders, the
+ * rules between a region and the next. Returns how far its borders move what it holds.
+ */
+export function carryClip(copy: HTMLElement, element: Element): { left: number; top: number } {
+  const style = getComputedStyle(element);
+  const contained = /\b(?:paint|strict|content)\b/.test(style.contain);
+  const clips = (overflow: string) =>
+    contained || (!!overflow && overflow !== 'visible') ? 'clip' : 'visible';
+  copy.style.overflowX = clips(style.overflowX);
+  copy.style.overflowY = clips(style.overflowY);
+  for (const corner of CORNERS) {
+    const radius = style[`border${corner}Radius`];
+    if (radius && !/^0(?:px)?$/.test(radius)) copy.style[`border${corner}Radius`] = radius;
+  }
+  const width = (side: (typeof SIDES)[number]) =>
+    style[`border${side}Style`] === 'none' || style[`border${side}Style`] === 'hidden'
+      ? 0
+      : computedPx(style[`border${side}Width`]);
+  for (const side of SIDES) {
+    if (!width(side)) continue;
+    copy.style[`border${side}Width`] = style[`border${side}Width`];
+    copy.style[`border${side}Style`] = style[`border${side}Style`];
+    copy.style[`border${side}Color`] = style[`border${side}Color`];
+  }
+  if (style.clipPath && style.clipPath !== 'none') copy.style.clipPath = style.clipPath;
+  const image =
+    style.getPropertyValue('mask-image') || style.getPropertyValue('-webkit-mask-image');
+  if (image && image !== 'none') {
+    const prefixed = !style.getPropertyValue('mask-image');
+    for (const name of MASK) {
+      const value = style.getPropertyValue(`${prefixed ? '-webkit-' : ''}mask-${name}`);
+      if (value) copy.style.setProperty(`${prefixed ? '-webkit-' : ''}mask-${name}`, value);
+    }
+  }
+  return { left: width('Left'), top: width('Top') };
+}
+
+/**
+ * Holds a piece's sticky children where they stand natively. In the copy a sticky child would stick
+ * to whichever copied box scrolls, or to none, so each is made relative and offset by how far it
+ * stands from where it would be at rest, which is zero for one that isn't stuck. Only the piece's
+ * own children are asked, which is where a month's name sticks, so the walk stays as long as the
+ * piece is wide.
+ */
+function pinSticky(copy: HTMLElement, element: HTMLElement): void {
+  for (let index = 0; index < element.children.length; index += 1) {
+    const child = element.children[index];
+    const held = copy.children[index];
+    if (!(child instanceof HTMLElement) || !(held instanceof HTMLElement)) continue;
+    if (getComputedStyle(child).position !== 'sticky') continue;
+    const stuck = child.getBoundingClientRect();
+    // Written back exactly, so a watcher reading the batch sees the attribute it began with.
+    const style = child.getAttribute('style');
+    child.style.setProperty('position', 'static', 'important');
+    const rest = child.getBoundingClientRect();
+    if (style === null) child.removeAttribute('style');
+    else child.setAttribute('style', style);
+    const left = stuck.left - rest.left;
+    const top = stuck.top - rest.top;
+    Object.assign(held.style, {
+      position: 'relative',
+      inset: 'auto',
+      left: `${left}px`,
+      top: `${top}px`,
+    });
+  }
+}
+
+/**
+ * Draws the native focus ring on the copy of the focused element, which is never focused itself, so
+ * the ring the native view settles with is in the copy from the start.
+ */
+function pinFocus(copy: HTMLElement, element: HTMLElement): void {
+  const root = element.getRootNode() as Document | ShadowRoot;
+  const focused = root.activeElement;
+  if (!(focused instanceof HTMLElement) || !element.contains(focused)) return;
+  if (!focused.matches(':focus-visible')) return;
+  const path: number[] = [];
+  for (let node: Element = focused; node !== element; node = node.parentElement!) {
+    path.unshift(Array.prototype.indexOf.call(node.parentElement!.children, node));
+  }
+  let held: Element | undefined = copy;
+  for (const index of path) held = held?.children[index];
+  if (!(held instanceof HTMLElement)) return;
+  const style = getComputedStyle(focused);
+  for (const name of ['outline-style', 'outline-width', 'outline-color', 'outline-offset']) {
+    held.style.setProperty(name, style.getPropertyValue(name));
+  }
+}
+
 /** Captures separated ink with enough of its native ancestors for the same CSS to apply. */
 export function capturePaint(
   card: HTMLElement,
@@ -145,7 +243,7 @@ export function capturePaint(
   const sources: Array<{ element: HTMLElement; box: PaintBox }> = [];
   const shells = new Map<
     HTMLElement,
-    { copy: HTMLElement; box: PaintBox; top: number; left: number }
+    { copy: HTMLElement; box: PaintBox; origin: PaintBox; top: number; left: number }
   >();
   const inertCard = document.createElement('div');
   inertCard.className = `${card.className} gap-card`;
@@ -153,13 +251,26 @@ export function capturePaint(
   inertCard.style.background = 'none';
   placePaint(inertCard, card.getBoundingClientRect(), origin);
   ink.append(inertCard);
+  const cardBox = card.getBoundingClientRect();
   shells.set(card, {
     copy: inertCard,
-    box: card.getBoundingClientRect(),
+    box: cardBox,
+    origin: cardBox,
     top: card.scrollTop,
     left: card.scrollLeft,
   });
-  const context = (element: HTMLElement): { copy: HTMLElement; box: PaintBox } | undefined => {
+  // Copies go in among their copied siblings in the native document order, whatever order the
+  // pieces come in, so sibling selectors (the rule under the weekday names) and paint order hold.
+  const sourceOf = new WeakMap<Element, Element>();
+  const insert = (into: HTMLElement, copy: HTMLElement, source: Element) => {
+    sourceOf.set(copy, source);
+    const next = [...into.children].find((child) => {
+      const other = sourceOf.get(child);
+      return other && source.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING;
+    });
+    into.insertBefore(copy, next ?? null);
+  };
+  const context = (element: HTMLElement): { copy: HTMLElement; origin: PaintBox } | undefined => {
     const known = shells.get(element);
     if (known) return known;
     const above = element.parentElement;
@@ -186,9 +297,11 @@ export function capturePaint(
       contain: 'none',
       opacity: '1',
     });
-    placePaint(copy, box, parent.box);
-    parent.copy.append(copy);
-    const found = { copy, box, top: element.scrollTop, left: element.scrollLeft };
+    const border = carryClip(copy, element);
+    placePaint(copy, box, parent.origin);
+    insert(parent.copy, copy, element);
+    const inner = { ...box, left: box.left + border.left, top: box.top + border.top };
+    const found = { copy, box, origin: inner, top: element.scrollTop, left: element.scrollLeft };
     shells.set(element, found);
     return found;
   };
@@ -201,6 +314,8 @@ export function capturePaint(
     const parent = context(above);
     const copy = budget.copy(element);
     if (!parent || !copy) return undefined;
+    pinSticky(copy, element);
+    pinFocus(copy, element);
     let positioned = copy;
     if (table) {
       const wrapper = budget.shell(table);
@@ -211,7 +326,7 @@ export function capturePaint(
       placeRow(copy, piece);
       positioned = wrapper;
     }
-    placePaint(positioned, box, parent.box);
+    placePaint(positioned, box, parent.origin);
     const edges = [
       clip.top - box.top,
       box.right - clip.right,
@@ -221,7 +336,7 @@ export function capturePaint(
     if (edges.some((edge) => edge > 0)) {
       positioned.style.clipPath = `inset(${edges.map((edge) => `${edge}px`).join(' ')})`;
     }
-    parent.copy.append(positioned);
+    insert(parent.copy, positioned, table ?? element);
     copies.set(element, copy);
     sources.push({ element, box });
   }
