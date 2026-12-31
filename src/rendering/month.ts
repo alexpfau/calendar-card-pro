@@ -40,6 +40,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
 import { renderDayMarks } from './day-marks';
+import { dayHeld } from './day-motion-holds';
 import * as DayTile from './day-tile';
 import { fadeEdges } from './edge-fade';
 import { renderBanner } from './grid';
@@ -1809,6 +1810,7 @@ function renderWeek(
   return html`
     <div
       class="month-week"
+      data-gap-held=${dayHeld('month')}
       role="row"
       style=${styleMap({
         gridTemplateRows: `auto${lines > 0 ? ` repeat(${lines}, auto)` : ''} minmax(0, 1fr)`,
@@ -1926,29 +1928,47 @@ function weekdayStyle(day: Date, config: Types.Config, hass?: Types.Hass | null)
   return color ? styleMap({ color }) : nothing;
 }
 
+/** The weekday band a Day opened from Month inherits. */
+export interface DayWeekdays {
+  readonly config: Types.Config;
+  readonly narrow: boolean;
+  readonly gutter: boolean;
+  readonly names?: ReadonlyArray<string>;
+}
+
 /**
- * The weekday names, the month grid's header row: each a column header named in full for
- * assistive technology. In the narrow form over a gutter where week numbers are drawn, which,
- * as the numbers, is hidden from it, so every row holds seven cells.
- *
- * @param starts - The first row's days
- * @param config - Card configuration, resolved for month
- * @param language - Card language
- * @param hass - Home Assistant, whose country or language decides the weekend
- * @param gutter - Whether a gutter for week numbers comes first
- * @param names - The names to draw, Sunday first; the language's short ones without
- * @returns The names
+ * Draws the same weekday ink for Month and an opened Day. Day's dates already have full
+ * accessible names, so its band does not present itself as a second row of controls.
  */
-function renderWeekdays(
+export function renderWeekdays(
   starts: readonly Date[],
   config: Types.Config,
   language: string,
   hass?: Types.Hass | null,
   gutter = false,
   names: ReadonlyArray<string> = Localize.getTranslations(language).daysOfWeek,
+  day?: { readonly narrow: boolean; readonly overLanes: boolean },
 ): TemplateResult {
   const mark = TextDirection.languageMark(language, hass);
-  return html`<div class="month-weekdays" role="row">
+  return html`<div
+    class=${
+      day
+        ? classMap({
+            'month-weekdays': true,
+            'week-band': true,
+            'month-weekdays-centered': day.narrow,
+            'with-week-numbers': gutter,
+            'over-lanes': day.overLanes,
+          })
+        : 'month-weekdays'
+    }
+    data-gap-held=${dayHeld('band')}
+    role=${day ? nothing : 'row'}
+    aria-hidden=${day ? 'true' : nothing}
+    style=${
+      day ? styleMap({ '--calendar-card-font-size-weekday': config.weekday_font_size }) : nothing
+    }
+  >
     ${gutter ? html`<div class="month-weekday-gutter" aria-hidden="true"></div>` : nothing}
     ${starts.map(
       (start) =>
@@ -1958,8 +1978,8 @@ function renderWeekdays(
             weekend: FormatUtils.isWeekendDate(start, hass),
           })}
           style=${weekdayStyle(start, config, hass)}
-          role="columnheader"
-          aria-label=${weekdayName(start, language)}
+          role=${day ? nothing : 'columnheader'}
+          aria-label=${day ? nothing : weekdayName(start, language)}
         >
           ${TextDirection.inLanguageDirection(names[Zone.day(start)], mark)}
         </div>`,
@@ -2510,7 +2530,7 @@ function renderNarrowMonth(
     );
     const tints = tinting ? MonthTints.narrowTints(lists, starts) : [];
     const colors = tints.map((tint) => tintColors(tint, config, language, hass));
-    return html`<div class="month-week" role="row">
+    return html`<div class="month-week" data-gap-held=${dayHeld('month')} role="row">
       ${
         weekNumbers
           ? html`<div class=${classMap({ 'month-week-number': true, current })} aria-hidden="true">
@@ -3356,6 +3376,7 @@ export function renderMonthDayList(
   if (scroll) {
     return html`<div
       class="month-day-list${rowsClasses}"
+      data-gap-held=${dayHeld('side')}
       style=${styleMap(dayListStyle(config, todoRows))}
       .calendarCardDaySlot=${Activation.daySlot(timestamp)}
       ${beside}
@@ -3375,6 +3396,7 @@ export function renderMonthDayList(
 
   return html`<div
     class=${rowsClasses ? `month-day-list${rowsClasses}` : 'month-day-list'}
+    data-gap-held=${dayHeld('side')}
     style=${styleMap(dayListStyle(config, todoRows))}
     .calendarCardDaySlot=${Activation.daySlot(timestamp)}
     ${beside}

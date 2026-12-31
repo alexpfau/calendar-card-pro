@@ -70,6 +70,31 @@ describe('Skip to events', () => {
     expect(area.getAttribute('tabindex')).toBe('0');
   });
 
+  it('only adds a scroll stop after a transition unveils the Grid', async () => {
+    const none = { action: 'none' };
+    const card = await cardWithDays({
+      view: 'grid',
+      day_tap_action: none,
+      event_tap_action: none,
+      height: '200px',
+    });
+    const area = card.root.querySelector<HTMLElement>('.content-container')!;
+    const grid = area.querySelector(':scope > .grid-container')!;
+    expect(area.hasAttribute('tabindex')).toBe(false);
+    vi.spyOn(area, 'clientHeight', 'get').mockReturnValue(200);
+    vi.spyOn(area, 'scrollHeight', 'get').mockReturnValue(900);
+
+    grid.setAttribute('data-gap-held', '1');
+    card.element.requestUpdate();
+    await card.settle();
+    expect(area.hasAttribute('tabindex')).toBe(false);
+
+    grid.removeAttribute('data-gap-held');
+    card.element.requestUpdate();
+    await card.settle();
+    expect(area.getAttribute('tabindex')).toBe('0');
+  });
+
   it('keeps focus on the days as the sidebar beside them goes', async () => {
     const card = await cardWithDays({ view: 'list' });
     card.root.querySelector<HTMLElement>('.skip-control')!.click();

@@ -58,7 +58,7 @@ import {
   renderOnlyLine,
 } from './legend';
 import * as Menu from './menu';
-import { type ModeMenu, renderModeMenu } from './mode-menu';
+import { type ModeMenu, renderModeMenu, renderTitleModes } from './mode-menu';
 import { renderPictogram } from './pictogram';
 import { setSurfaceColor, surfaceColor } from './surface';
 import { TODOS_PICTOGRAM, VIEW_PICTOGRAMS } from './view-pictograms';
@@ -306,6 +306,10 @@ export interface MonthHeading {
   short: boolean;
   /** The heading in full, which assistive technology hears while a shorter form is drawn. */
   spoken?: string;
+  /** Month and Day share these words, their picker space, and the same ink nodes. */
+  sharedTitle?: boolean;
+  titleBudget?: number;
+  titleModes?: Parameters<typeof renderTitleModes>[0];
   /** True beside the mode button's pictogram, where the row's spacing closes up. */
   tight?: boolean;
   /** True where even the shortest leaves the controls beside it no room, which then stand below. */
@@ -1711,6 +1715,64 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
       : html`<span aria-hidden="true">${drawn}</span
           ><span class="label-name">${heading.spoken}</span>`;
 
+  if (heading.sharedTitle) {
+    const picker = nav
+      ? html`<button
+          type="button"
+          class="toolbar-month-button"
+          title=${range}
+          aria-labelledby="toolbar-month-label"
+          aria-describedby="toolbar-range-text"
+          aria-haspopup="dialog"
+          @pointerdown=${(ev: Event) => {
+            stopCardGesture(ev);
+            nav.onPressPicker?.();
+          }}
+          @click=${(ev: MouseEvent) => {
+            ev.stopPropagation();
+            if (!nav.inert) nav.onOpenPicker(ev.currentTarget as HTMLElement, pressOf(ev));
+          }}
+        >
+          <svg
+            class="toolbar-month-icon"
+            viewBox="0 0 24 24"
+            preserveAspectRatio=${heading.tight ? 'xMidYMid slice' : nothing}
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d=${mdiMenuDown}></path>
+          </svg>
+        </button>`
+      : nothing;
+    return html`<div
+      class="toolbar-month shared-month-title"
+      style=${heading.titleBudget === undefined ? nothing : `--month-title-budget: ${heading.titleBudget}px`}
+    >
+      <span class="toolbar-month-slot">
+        <span
+          class="toolbar-month-label"
+          id="toolbar-month-label"
+          title=${range}
+          aria-describedby="toolbar-range-text"
+        >
+          <bdi class="toolbar-month-text" aria-hidden=${heading.spoken ? 'true' : nothing}
+            ><span class="toolbar-month-cap"></span>${heading.text.map((part) =>
+              part.month
+                ? html`<span class="toolbar-month-name">${part.text}</span>`
+                : html`<span>${part.text}</span>`,
+            )}</bdi
+          >${
+            heading.spoken === undefined
+              ? nothing
+              : html`<span class="label-name">${heading.spoken}</span>`
+          }
+        </span>
+        ${picker}
+      </span>
+      ${measure}${renderTitleModes(heading.titleModes ?? [])}${live}
+    </div>`;
+  }
+
   if (!nav) {
     return html`<div class="toolbar-month">
       ${reserve}
@@ -1803,8 +1865,16 @@ export function slideMonth(root: ParentNode, forward: boolean): void {
  * @param nav - The date navigation, when the card draws it
  * @returns The heading
  */
-function renderHeading(heading: MonthHeading, nav: DateNavigation | undefined): TemplateResult {
+export function renderHeading(
+  heading: MonthHeading,
+  nav: DateNavigation | undefined,
+): TemplateResult {
   const name = renderMonth(heading, nav);
+  if (heading.sharedTitle) {
+    return html`<div class="toolbar-title">
+      ${name}<span class="toolbar-facts">${heading.after ?? nothing}</span>
+    </div>`;
+  }
   return heading.after ? html`<div class="toolbar-day">${name}${heading.after}</div>` : name;
 }
 
@@ -1937,6 +2007,7 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
   const todos = toolbar.body === 'todos';
   const chips = drawsLegendChips(toolbar) ? toolbar.legend : undefined;
   const heading = toolbar.heading;
+  const backBelow = heading?.sharedTitle && heading.wraps && !todos ? toolbar.wayBack : undefined;
   // One binding before the arrows' own, so a card with nothing to choose draws the row as before.
   const steps = (nav: DateNavigation | undefined) =>
     toolbar.modes
@@ -1945,7 +2016,7 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
         ? renderDateNavigation(nav)
         : nothing;
   const end = (nav: DateNavigation | undefined) =>
-    toolbar.wayBack && !todos ? html`${toolbar.wayBack}${steps(nav)}` : steps(nav);
+    toolbar.wayBack && !todos && !backBelow ? html`${toolbar.wayBack}${steps(nav)}` : steps(nav);
   const className = [
     'card-toolbar',
     'toolbar-heading',
@@ -1959,6 +2030,7 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
     // Neither fits beside the other at their shortest (`HeadingFit`).
     heading?.wraps ? 'wraps' : '',
     heading?.doubled ? 'two-lines' : '',
+    heading?.sharedTitle ? 'shared-title-row' : '',
     heading?.tight && toolbar.navigation ? 'tight' : '',
     toolbar.large ? 'large-controls' : '',
   ]
@@ -1979,6 +2051,7 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
           ${end(toolbar.navigation)}
           ${toolbar.close && !closeInActionRow(toolbar) ? renderCloseButton(toolbar.close) : nothing}
         </div>
+        ${backBelow ?? nothing}
       </div>
       ${line}`;
   }
@@ -1991,6 +2064,7 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
       ${end(toolbar.navigation)}
       ${toolbar.close && !closeInActionRow(toolbar) ? renderCloseButton(toolbar.close) : nothing}
     </div>
+    ${backBelow ?? nothing}
   </div>`;
 }
 

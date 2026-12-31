@@ -4,13 +4,41 @@ import { describe, expect, it } from 'vitest';
 import {
   DAY_STEPS,
   HEADING_STEPS,
+  besideTitle,
   fitsNaming,
   headingFits,
   headingStep,
   openedStep,
   probeWidth,
+  titleStep,
 } from '../src/utils/heading-fit';
 import { dayHeadings, monthHeadingText, monthHeadings } from '../src/utils/paging';
+
+describe('the title shared by Month and Day', () => {
+  const at = (width: number) =>
+    titleStep(width, { long: 135, short: 84 }, { full: 112, brief: 65, icon: 36 }, 80);
+
+  it('shortens the month and then the mode without dropping the year', () => {
+    expect([327, 326, 275, 228, 199].map(at)).toEqual([
+      { month: 'long', mode: 'full', budget: 135 },
+      { month: 'short', mode: 'full', budget: 134 },
+      { month: 'short', mode: 'brief', budget: 130 },
+      { month: 'short', mode: 'icon', budget: 112 },
+      { month: 'short', mode: 'icon', budget: 83 },
+    ]);
+  });
+
+  it('lets the way back shorten and wrap without taking pixels from the title', () => {
+    const long = { lined: 108, words: 100, arrow: 36 };
+    const short = { lined: 76, words: 68, arrow: 36 };
+    expect([138, 106, 69, 35].map((spare) => besideTitle(spare, long, short))).toEqual([
+      { short: false, brief: false, wraps: false, over: 30 },
+      { short: true, brief: false, wraps: false, over: 30 },
+      { short: false, brief: true, wraps: false, over: 33 },
+      { short: false, brief: true, wraps: true, over: 0 },
+    ]);
+  });
+});
 
 describe('the heading row', () => {
   const fits = headingFits({

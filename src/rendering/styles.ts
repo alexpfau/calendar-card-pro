@@ -1481,6 +1481,90 @@ const frameStyles = css`
     max-width: 100%;
   }
 
+  .toolbar-heading.shared-title-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .toolbar-heading.shared-title-row.chips-shown {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
+  }
+
+  .shared-title-row .toolbar-identity {
+    display: contents;
+  }
+
+  .shared-title-row .toolbar-identity > .card-header {
+    grid-column: 1 / -1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .shared-title-row .toolbar-title {
+    align-self: start;
+  }
+
+  .toolbar-heading.shared-title-row > .day-way-back {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+
+  .toolbar-title {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .toolbar-facts {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .shared-month-title {
+    max-inline-size: calc(var(--month-title-budget, 100%) + 24px);
+  }
+
+  .shared-month-title .toolbar-month-slot {
+    padding-inline-end: 24px;
+    box-sizing: border-box;
+  }
+
+  .shared-month-title .toolbar-month-text {
+    display: flex;
+    min-inline-size: 0;
+    overflow: visible;
+    white-space: pre;
+  }
+
+  .shared-month-title .toolbar-month-text > :not(.toolbar-month-name) {
+    flex: none;
+  }
+
+  .shared-month-title .toolbar-month-name {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .shared-month-title .toolbar-month-button {
+    position: absolute;
+    inset: 0 0 0 -8px;
+    inset-inline: -8px 0;
+    justify-content: flex-end;
+    max-width: none;
+    padding-inline-end: 0;
+  }
+
+  .shared-month-title .toolbar-month-label::after {
+    content: none;
+  }
+
+  .title-arrow-probe {
+    position: absolute;
+    width: var(--calendar-card-heading-control, 24px);
+  }
+
   /* A pill exactly the month's line tall, close around its words, so the month sits close under
      the title and its hover never reaches the title above it; the touch target reaches beyond it
      (below). */

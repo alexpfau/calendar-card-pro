@@ -316,12 +316,27 @@ function renderOwnLanes(own: OwnLanes): TemplateResult {
 const FORMS: ReadonlyArray<ModeForm> = ['full', 'brief', 'icon'];
 
 /** What the button draws in a form: its word or its pictogram, and the caret. */
-const face = (menu: ModeMenu, form: ModeForm) =>
+type ModeFace = Pick<ModeMenu, 'label' | 'brief' | 'pictogram'>;
+
+const face = (menu: ModeFace, form: ModeForm) =>
   html`${
     form === 'icon'
       ? renderPictogram(menu.pictogram)
       : html`<span>${form === 'brief' ? (menu.brief ?? menu.label) : menu.label}</span>`
   }${icon(mdiMenuDown, 'mode-button-caret')}`;
+
+/** Measure every offered face, without adding any of them to the tab order. */
+export function renderTitleModes(faces: ReadonlyArray<ModeFace>): TemplateResult {
+  return html`<span class="mode-measure title-mode-measure" aria-hidden="true">
+    ${FORMS.map((form) =>
+      faces.map(
+        (menu) =>
+          html`<span class="mode-control mode-button" data-form=${form}>${face(menu, form)}</span>`,
+      ),
+    )}
+    <span class="title-arrow-probe"></span>
+  </span>`;
+}
 
 /**
  * Render the mode button and its menu.

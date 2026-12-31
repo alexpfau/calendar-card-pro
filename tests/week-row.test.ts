@@ -85,7 +85,7 @@ describe('the week over an opened day', () => {
     await card.clickOn(on(card, '2026-03-21'));
     expect([card.day(), card.heading(), open(card)]).toEqual([
       '2026-03-21',
-      'Saturday, March 21',
+      'March 2026',
       ['2026-03-21'],
     ]);
     expect(dates(card)).toEqual(before);
@@ -109,6 +109,38 @@ describe('the week over an opened day', () => {
     expect(keys(card)[0]).toBe('2026-03-15');
   });
 
+  it('carries the Month weekday ink and gutter, without duplicating names on the buttons', async () => {
+    const card = await cardWithDays({
+      view: 'month',
+      month: { mode: 'day_list' },
+      day_tap_action: { action: 'open-day' },
+      first_day_of_week: 'sunday',
+      show_week_numbers: 'iso',
+    });
+    const ink = (band: Element) =>
+      [...band.querySelectorAll('.month-weekday')].map((cell) => cell.textContent.trim());
+    const monthBand = card.root.querySelector('.month-weekdays')!;
+    const before = ink(monthBand);
+    expect(before).toHaveLength(7);
+    expect(monthBand.querySelector('.month-weekday-gutter')).not.toBeNull();
+    const cell = card.root.querySelector<HTMLElement>(
+      '.month-day[aria-label^="Thursday, March 19"]',
+    )!;
+    await card.clickOn(cell);
+    expect(card.day()).toBeNull();
+    await card.click('.month-day-list-header[aria-label*="Thursday, March 19"]');
+    expect(card.day()).toBe('2026-03-19');
+    const dayBand = card.root.querySelector<HTMLElement>('.week-band')!;
+    expect(dayBand).not.toBeNull();
+    expect(ink(dayBand)).toEqual(before);
+    expect(dayBand.getAttribute('aria-hidden')).toBe('true');
+    expect(dayBand.querySelector('.month-weekday-gutter')).not.toBeNull();
+    expect(row(card)?.previousElementSibling).toBe(dayBand);
+    expect(row(card)?.classList.contains('with-week-numbers')).toBe(true);
+    expect(row(card)?.querySelector('.weekday')).toBeNull();
+    expect(on(card, '2026-03-19').getAttribute('aria-label')).toMatch(/^Thursday, March 19/);
+  });
+
   it('keeps the day’s own date where no heading names the day', async () => {
     const card = await cardWithDays({ view: 'list', toolbar: { show: false } });
     await card.pressDate(19);
@@ -127,9 +159,9 @@ describe('the week over an opened day', () => {
     });
     await card.pressDate(19);
     expect(card.root.querySelector('.grid-lane-heads')).not.toBeNull();
-    expect(row(card)!.className).toBe('week-row over-lanes');
+    expect(row(card)!.classList.contains('over-lanes')).toBe(true);
     await card.clickOn(on(card, '2026-03-20'));
-    expect([card.day(), row(card)!.className]).toEqual(['2026-03-20', 'week-row over-lanes']);
+    expect([card.day(), row(card)!.classList.contains('over-lanes')]).toEqual(['2026-03-20', true]);
   });
 });
 
@@ -137,6 +169,8 @@ describe('the week over Grid’s own day', () => {
   it('stands for the day’s date, which the days then don’t repeat', async () => {
     const card = await cardWithDays(DAY);
     expect(keys(card)).toEqual(WEEK);
+    expect(card.root.querySelector('.week-band')).toBeNull();
+    expect(row(card)?.querySelectorAll('.weekday')).toHaveLength(7);
     expect(open(card)).toEqual(['2026-03-16']);
     expect(card.root.querySelector('.grid-day-undated')).not.toBeNull();
     expect(card.root.querySelector('.grid-day-header .day')).toBeNull();
@@ -177,14 +211,19 @@ describe('the week over Grid’s own day', () => {
     expect(card.root.querySelector('.grid-day-header .day')).not.toBeNull();
   });
 
-  it('is named in the heading, with its year only in another one, however it is turned to', async () => {
+  it('keeps its heading in the same month while the region names the day turned to', async () => {
     const card = await cardWithDays(DAY);
-    expect(card.heading()).toBe('Monday, March 16');
+    const areaName = () =>
+      card.root.querySelector('.content-container')?.getAttribute('aria-label');
+    expect(card.heading()).toBe('March 2026');
+    expect(areaName()).toContain('Monday, March 16, 2026');
     await turn(card);
-    expect(card.heading()).toBe('Tuesday, March 17');
+    expect(card.heading()).toBe('March 2026');
+    expect(areaName()).toContain('Tuesday, March 17, 2026');
     card.element._pages.goToPickedDate('2027-01-01');
     await card.settle();
-    expect(card.heading()).toBe('Friday, January 1, 2027');
+    expect(card.heading()).toBe('January 2027');
+    expect(areaName()).toContain('Friday, January 1, 2027');
   });
 
   it.each([
@@ -442,8 +481,11 @@ describe('a card too low for the week', () => {
     layOut(() => height);
     const card = await cardWithDays({ ...DAY, card_height: '300px' });
     expect(row(card)).toBeNull();
-    // The heading still says the date, which the hours then have the room of.
-    expect(card.heading()).toBe('Monday, March 16');
+    // The week leaves the hours its room, and the region still names the exact date.
+    expect(card.heading()).toBe('March 2026');
+    expect(card.root.querySelector('.content-container')?.getAttribute('aria-label')).toContain(
+      'Monday, March 16, 2026',
+    );
     expect(card.root.querySelector('.grid-day-header .day')).toBeNull();
     height = 220;
     card.element.requestUpdate();

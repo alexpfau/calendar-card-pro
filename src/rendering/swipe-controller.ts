@@ -372,6 +372,13 @@ export class SwipeController {
     );
   }
 
+  /** A route admission replaces pending page and body arrivals. */
+  clearArrivals(): void {
+    this.swipeArrival = null;
+    this.bodyArrival = undefined;
+    this.formFade = false;
+  }
+
   /** Handles immediate card-wide changes without routing them through a retired step. */
   stopMotion(reason: 'disconnect' | 'edit' | 'layout' | 'hidden' | 'reduced-motion'): void {
     if (reason === 'disconnect' || reason === 'edit') this.forgetStep();
@@ -768,6 +775,10 @@ export class SwipeController {
    * observers that refit the grid when its structure changes see nothing.
    */
   syncSwipeArrival(): void {
+    if (this.motionOwner.current?.leg === 'month-day') {
+      this.swipeArrival = null;
+      return;
+    }
     const arrival = this.swipeArrival;
     const came = this._host.gridCame();
     if (!arrival) {
@@ -994,6 +1005,10 @@ export class SwipeController {
 
   /** Plays before the paint of the new layout, without replaying on its later data updates. */
   syncBodyArrival(): boolean {
+    if (this.motionOwner.current?.leg === 'month-day') {
+      this.bodyArrival = undefined;
+      return false;
+    }
     if (this._columnsGo) return true;
     const arrival = this.bodyArrival;
     if (!arrival) return false;
@@ -1083,6 +1098,7 @@ export class SwipeController {
   syncFormFade(): void {
     if (!this.formFade) return;
     this.formFade = false;
+    if (this.motionOwner.current?.leg === 'month-day') return;
     const element = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
     if (!element || this._host.isBeingEdited()) return;
     this._play([element], (part) => arrive(part));
