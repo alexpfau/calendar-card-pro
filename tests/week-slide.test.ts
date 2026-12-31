@@ -39,6 +39,9 @@ const row = (card: Card) => card.root.querySelector<HTMLElement>('.week-row')!;
 const area = (card: Card) => card.root.querySelector<HTMLElement>('.content-container')!;
 const press = (card: Card, nth: number) => card.click(`.date-navigation-segment:nth-child(${nth})`);
 const [PREVIOUS, HOME, NEXT] = [1, 2, 3];
+/** The day asked for, as the toolbar says it: its heading names only its month (spec B §8.5). */
+const said = (card: Card) =>
+  card.root.querySelector('.toolbar-range-text')?.textContent?.match(/\w+, \w+ \d+, \d{4}$/)?.[0];
 const to = async (card: Card, day: string) => {
   card.element._pages.goToPickedDate(day);
   await card.settle();
@@ -142,7 +145,12 @@ describe('the week as its day turns', () => {
     const came = recordArrivals();
     const first = () => row(card).querySelector<HTMLElement>('.week-day')!.dataset.day;
     await press(card, NEXT);
-    expect([card.heading(), first(), came()]).toEqual(['Monday, March 30', '2026-03-23', []]);
+    expect([card.heading(), said(card), first(), came()]).toEqual([
+      'March 2026',
+      'Monday, March 30, 2026',
+      '2026-03-23',
+      [],
+    ]);
     await vi.advanceTimersByTimeAsync(2500);
     await card.settle();
     expect([first(), came()]).toEqual(['2026-03-30', both('right')]);
@@ -178,7 +186,7 @@ describe('the week under a finger', () => {
   it('goes by the week on screen while the first day of the next one still loads', async () => {
     const card = await slow('2026-03-29');
     await press(card, NEXT);
-    expect(card.heading()).toBe('Monday, March 30');
+    expect([card.heading(), said(card)]).toEqual(['March 2026', 'Monday, March 30, 2026']);
     // On to Tuesday, of another week than the one drawn; back is Sunday, which is of that one.
     const { move, lift } = finger(card, area(card));
     expect(move(-30)).toEqual([true, true]);
@@ -188,7 +196,11 @@ describe('the week under a finger', () => {
     const came = recordArrivals();
     await vi.advanceTimersByTimeAsync(2500);
     await card.settle();
-    expect([card.heading(), came()]).toEqual(['Tuesday, March 31', both('right')]);
+    expect([card.heading(), said(card), came()]).toEqual([
+      'March 2026',
+      'Tuesday, March 31, 2026',
+      both('right'),
+    ]);
   });
 
   it('goes along from the last day a working week shows', async () => {

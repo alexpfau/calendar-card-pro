@@ -206,10 +206,6 @@ export interface SwipeHost {
   pinHead(): void;
   /** Whether the week over an opened day stays drawn (`WeekRow.shown`). */
   weekShown(): boolean;
-  /** Hides a day's tile wherever it is drawn, now and in every draw, while a gap paints it. */
-  holdTile(key: string): void;
-  /** Shows it again, where the hold is still that day's. */
-  releaseTile(key: string): void;
   /** Turns to the next page or the one before; whether it turned. */
   turnPage(direction: -1 | 1): boolean;
   /** Whether a month turns by sliding up or down, whatever turns it (`MonthController.turnsDown`). */
@@ -279,8 +275,6 @@ export class SwipeController {
       yearNameOf: (first) => this._host.yearNameOf(first),
       pinHead: () => this._host.pinHead(),
       weekShown: () => this._host.weekShown(),
-      holdTile: (key) => this._host.holdTile(key),
-      releaseTile: (key) => this._host.releaseTile(key),
     },
     this.motionOwner,
   );
@@ -372,6 +366,13 @@ export class SwipeController {
     );
   }
 
+  /** A route admission replaces pending page and body arrivals. */
+  clearArrivals(): void {
+    this.swipeArrival = null;
+    this.bodyArrival = undefined;
+    this.formFade = false;
+  }
+
   /** Handles immediate card-wide changes without routing them through a retired step. */
   stopMotion(reason: 'disconnect' | 'edit' | 'layout' | 'hidden' | 'reduced-motion'): void {
     if (reason === 'disconnect' || reason === 'edit') this.forgetStep();
@@ -382,8 +383,6 @@ export class SwipeController {
       else if (reason === 'layout' || ticket.leg !== 'legacy') owner.land(ticket, reason);
     }
     owner.dropDetached();
-    // And a tile a legacy gap gave up on, left shrinking on the card, which no ticket holds.
-    this._gap.dropDetached();
   }
 
   /** Takes back an owed step when its requested route no longer survives. */
@@ -768,6 +767,10 @@ export class SwipeController {
    * observers that refit the grid when its structure changes see nothing.
    */
   syncSwipeArrival(): void {
+    if (this.motionOwner.current?.leg === 'month-day') {
+      this.swipeArrival = null;
+      return;
+    }
     const arrival = this.swipeArrival;
     const came = this._host.gridCame();
     if (!arrival) {
@@ -994,6 +997,10 @@ export class SwipeController {
 
   /** Plays before the paint of the new layout, without replaying on its later data updates. */
   syncBodyArrival(): boolean {
+    if (this.motionOwner.current?.leg === 'month-day') {
+      this.bodyArrival = undefined;
+      return false;
+    }
     if (this._columnsGo) return true;
     const arrival = this.bodyArrival;
     if (!arrival) return false;
@@ -1083,6 +1090,7 @@ export class SwipeController {
   syncFormFade(): void {
     if (!this.formFade) return;
     this.formFade = false;
+    if (this.motionOwner.current?.leg === 'month-day') return;
     const element = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
     if (!element || this._host.isBeingEdited()) return;
     this._play([element], (part) => arrive(part));

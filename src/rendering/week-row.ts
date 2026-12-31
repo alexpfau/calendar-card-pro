@@ -10,9 +10,10 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { renderDayMarks } from './day-marks';
+import { dayHeld } from './day-motion-holds';
 import * as DayTile from './day-tile';
 import * as Leaves from './leaves';
-import { type EmptyDays, cellWords } from './month';
+import { type DayWeekdays, type EmptyDays, cellWords, renderWeekdays } from './month';
 import type { PageLoad } from './month-controller';
 import { LEAST_ROOM } from './opened-day';
 import { todoLeaves } from './todo-seam';
@@ -132,14 +133,15 @@ export class WeekRowController {
    *
    * @param day - The day asked for, whose week it is
    * @param inert - Whether nothing on it answers, as while the card is edited
+   * @param weekdays - The weekday band of the Month this day opened from, if any
    * @returns It, or nothing where the card is too low for it
    */
-  render(day: Date, inert: boolean): TemplateResult | typeof nothing {
+  render(day: Date, inert: boolean, weekdays?: DayWeekdays): TemplateResult | typeof nothing {
     if (this._low) return nothing;
     const host = this._host;
     const language = host.effectiveLanguage();
     const hass = host.hass();
-    const config = host.marksConfig();
+    const config = weekdays?.config ?? host.marksConfig();
     const start = this.weekOf(day);
     const week = this._week?.key === this._keyOf(start) ? this._week : null;
     const listed = (events: Types.CalendarEventData[]) =>
@@ -174,9 +176,17 @@ export class WeekRowController {
     const mark = TextDirection.languageMark(language, hass);
     const open = Paging.pageKey(day);
     const stop = days.some((date) => Paging.pageKey(date) === this._stop) ? this._stop : open;
+    const overLanes = host.lanesDrawn();
+    const classes = classMap({
+      'week-row': true,
+      'over-lanes': overLanes,
+      'with-week-band': !!weekdays,
+      'with-week-numbers': weekdays?.gutter === true,
+    });
 
-    return html`<div
-      class=${host.lanesDrawn() ? 'week-row over-lanes' : 'week-row'}
+    const row = html`<div
+      class=${weekdays ? classes : overLanes ? 'week-row over-lanes' : 'week-row'}
+      data-gap-held=${dayHeld('weekRow')}
       role="group"
       aria-label=${Paging.rangeLabel({ start, days: 7 }, language, new Date())}
       style=${styleMap({
@@ -210,10 +220,15 @@ export class WeekRowController {
             if (offered && !picked) host.showDay(date);
           }}
         >
-          <span class="weekday" style=${Leaves.datePartStyle({ color: colors.weekday })}
-            >${TextDirection.inLanguageDirection(names[Zone.day(date)], mark)}</span
-          ><span
+          ${
+            weekdays
+              ? nothing
+              : html`<span class="weekday" style=${Leaves.datePartStyle({ color: colors.weekday })}
+                  >${TextDirection.inLanguageDirection(names[Zone.day(date)], mark)}</span
+                >`
+          }<span
             class=${tile ? 'day today-tile' : 'day'}
+            data-gap-held=${dayHeld('numerals')}
             style=${Leaves.datePartStyle({
               color: colors.day,
               'font-weight': weight,
@@ -225,6 +240,12 @@ export class WeekRowController {
         </button>`;
       })}
     </div>`;
+    if (!weekdays) return row;
+    const band = renderWeekdays(days, config, language, hass, weekdays.gutter, weekdays.names, {
+      narrow: weekdays.narrow,
+      overLanes,
+    });
+    return html`${band}${row}`;
   }
 
   /** Arrows, Home and End go from day to day; Tab leaves the row. */
@@ -300,7 +321,13 @@ export class WeekRowController {
     const card = area?.closest<HTMLElement>('ha-card');
     if (!area || !card || area.clientHeight <= 0) return;
     if (row && row.offsetHeight > 0) {
-      this._px = row.offsetHeight + computedPx(getComputedStyle(row).marginBottom);
+      const band = row.previousElementSibling;
+      this._px =
+        row.offsetHeight +
+        computedPx(getComputedStyle(row).marginBottom) +
+        (band instanceof HTMLElement && band.classList.contains('week-band')
+          ? band.offsetHeight
+          : 0);
       this._at = area.clientWidth;
     }
     // At another width it is of another height, so it is drawn once to be measured, and goes again

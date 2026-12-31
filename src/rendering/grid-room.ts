@@ -7,6 +7,7 @@
 import { daySlotOn } from './activation';
 import { drawnScale } from './edge-fade';
 import { focusDate } from './grid-overlaps';
+import { DEV_READING_TRACE, readingPlaced, recordingReading } from './reading-trace';
 import { seenIn } from './veil';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -57,6 +58,21 @@ const HANDS = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
 
 /** How long after one a scroll is still theirs, in milliseconds. Each scroll of theirs renews it. */
 const HAND_MS = 2000;
+
+const READING_SETTLE_MS = 2000;
+
+interface ReadingPosition {
+  readonly minute: number;
+  readonly since?: Date;
+}
+
+interface ReadingAnchor {
+  readonly day: string;
+  readonly ticket: object;
+  position?: ReadingPosition;
+  until?: number;
+  timer?: ReturnType<typeof setTimeout>;
+}
 
 /** The hours as last seen: how they lay in the area, in its own pixels, and how far it was scrolled. */
 interface HoursSeen {
@@ -156,8 +172,12 @@ export class GridRoom {
     /** The day it was when they came there, since which it holds where the whole day scrolls. */
     readonly today: string;
     minute: number | null;
+    /** A followed reading place, for the day it was taken on alone. */
+    following?: ReadingPosition & { readonly day: string };
     readonly from?: number;
   } | null = null;
+
+  private _anchor?: ReadingAnchor;
 
   /** Whether the hours scroll and their place is kept here: one day's, or the whole day's of any. */
   placesHours = false;
@@ -344,14 +364,49 @@ export class GridRoom {
    * @param minute - The minute of the day it starts at
    */
   bringTo(day: string, minute: number): void {
+    this._retireReading();
     this._place = { key: day, today: getLocalDateKey(new Date()), minute: null, from: minute };
     this._seen = null;
   }
 
   /** Has the hours open anew at the next update, whatever someone scrolled them to. */
   placeAgain(): void {
+    this._retireReading();
     this._place = null;
     this._handledAt = -Infinity;
+  }
+
+  /** Anchors the first real hours of this Day draw, not the loading placeholder. */
+  beginReading(day: string, ticket: object): void {
+    this._retireReading();
+    this._anchor = { day, ticket };
+  }
+
+  /** Keeps the anchor through handoff and until the data has settled, bounded after handoff. */
+  readingHandoff(ticket: object, complete: boolean): void {
+    const anchor = this._anchor;
+    if (anchor?.ticket !== ticket || !anchor.position) return;
+    if (complete) {
+      this._retireReading(true);
+    } else if (anchor.until === undefined) {
+      anchor.until = performance.now() + READING_SETTLE_MS;
+      anchor.timer = setTimeout(() => {
+        if (this._anchor === anchor) this._retireReading(true);
+      }, READING_SETTLE_MS);
+    }
+  }
+
+  private _retireReading(keep = false): void {
+    const anchor = this._anchor;
+    this._anchor = undefined;
+    if (!anchor) return;
+    clearTimeout(anchor.timer);
+    if (keep && anchor.position && this._place?.key === anchor.day) {
+      this._place.minute = anchor.position.minute;
+      this._place.following = anchor.position.since
+        ? { ...anchor.position, day: anchor.day }
+        : undefined;
+    }
   }
 
   /** Makes up for what a press that has ended kept from being fitted or placed. */
@@ -512,10 +567,8 @@ export class GridRoom {
     // Cut short by an area that has less to scroll, whatever a hand did just before.
     if (seen.top > most && top >= most - 1) return;
     if (theirs) this.handled();
-    seen.top = top;
     // At the very top it is what stands over the hours that is read.
-    this._place.minute = top > 0 ? minuteAtTop(seen) : -Infinity;
-    this._follow(false);
+    this._recordPosition(seen, top, true);
     if (this._focusOut()?.out !== 0) this._inView = null;
   };
 
@@ -525,14 +578,28 @@ export class GridRoom {
    */
   stay(): void {
     if (!this._place || this._place.minute !== null || !this._seen) return;
-    this._place.minute = minuteAtTop({ ...this._seen, top: this._seen.area.scrollTop });
+    this._recordPosition(this._seen, this._seen.area.scrollTop);
+  }
+
+  private _recordPosition(seen: HoursSeen, top: number, atStart = false): void {
+    this._retireReading();
+    seen.top = top;
+    if (this._place) {
+      this._place.minute = top <= 0 && atStart ? -Infinity : minuteAtTop(seen);
+      this._place.following = undefined;
+    }
     this._follow(false);
   }
 
   /** Focus that comes to something out of view, as from a panel that closes, brings it into view. */
   private readonly _focused = (event: Event): void => {
     this._inView = event.target as Element;
+    const seen = this._seen;
+    const explicit =
+      seen !== null && performance.now() - this._handledAt < HAND_MS && this._focusOut() !== null;
+    if (explicit) this._retireReading();
     this._keepFocusInView();
+    if (explicit) this._recordPosition(seen, seen.area.scrollTop);
   };
 
   /** Hears the hands on the events area. */
@@ -671,19 +738,26 @@ export class GridRoom {
     const bodies = area?.querySelectorAll<HTMLElement>(DAYS) ?? [];
     const slot = daySlotOn(bodies[0]);
     const whole = this._host.wholeDay();
+    const debugRoot = DEV_READING_TRACE ? this._host.renderRoot() : undefined;
+    const trace = DEV_READING_TRACE && recordingReading(debugRoot);
     if (!area || slot?.kind !== 'time' || (bodies.length !== 1 && !whole)) {
+      if (trace) readingPlaced(debugRoot, { key: null, result: 'not-hours' });
       this._hear(null);
-      this._leaveDay(area);
+      this._leaveDay(area, this._anchor?.position === undefined && bodies.length === 0);
       this.placesHours = false;
       this._follow(false);
       return;
     }
     const { clientHeight } = area;
     if (this._host.held()) {
+      if (trace) readingPlaced(debugRoot, { key: null, result: 'held' });
       this._waits = true;
       return;
     }
-    if (clientHeight <= 0) return;
+    if (clientHeight <= 0) {
+      if (trace) readingPlaced(debugRoot, { key: null, result: 'unlaid' });
+      return;
+    }
     const day = new Date(slot.timestamp);
     const key = getLocalDateKey(day);
     const now = new Date();
@@ -691,6 +765,7 @@ export class GridRoom {
     const same = whole ? this._place?.today === today : this._place?.key === key;
     // Before what moved the hours is read: a scroll the browser hasn't told of yet.
     if (same && this._seen?.area === area) this._scrolled();
+    if (this._anchor && this._anchor.day !== key) this._retireReading();
     if (!same) this._place = { key, today, minute: null };
     const most = area.scrollHeight - clientHeight;
     this.placesHours = most > 0;
@@ -701,12 +776,17 @@ export class GridRoom {
     const [body] = bodies;
     const scale = drawnScale(area);
     const perMinute = body.offsetHeight / (slot.endMin - slot.startMin);
+    if (!(perMinute > 0)) {
+      if (trace) readingPlaced(debugRoot, { key, perMinute, result: 'unlaid' });
+      return;
+    }
     const was = area.scrollTop;
     const pinned = computedPx(area.style.getPropertyValue(PINNED_HEAD_HEIGHT_PROPERTY));
     const seen: HoursSeen = {
       area,
       from:
         (body.getBoundingClientRect().top - area.getBoundingClientRect().top) / scale -
+        movedBy(body, area) -
         area.clientTop +
         was,
       perMinute,
@@ -714,11 +794,40 @@ export class GridRoom {
       pinned,
       top: was,
     };
-    const { minute } = this._place!;
+    const place = this._place!;
+    const anchor = this._anchor;
+    // Where the whole day keeps its place across days, a followed one is still that day's alone.
+    if (place.following && place.following.day !== key) place.following = undefined;
+    let position = anchor?.position ?? place.following;
+    if (position?.since && !Zone.sameDay(position.since, now)) {
+      this._retireReading();
+      place.following = undefined;
+      place.minute = null;
+      position = undefined;
+    }
+    const canFollow =
+      this.placesHours &&
+      Zone.sameDay(day, now) &&
+      bodies.length === 1 &&
+      (!whole || this._isTall(seen, pinned, clientHeight));
+    const minute = position?.since
+      ? position.minute +
+        Math.floor(Grid.minutesFromMidnight(now)) -
+        Math.floor(Grid.minutesFromMidnight(position.since))
+      : (position?.minute ?? place.minute);
     const wanted =
       minute === null
-        ? this._opening(body, seen, day, pinned, clientHeight, bodies.length === 1)
+        ? this._opening(body, seen, day, pinned, clientHeight, bodies.length === 1, now)
         : seen.from + (minute - slot.startMin) * perMinute - pinned;
+    if (!position && minute === null && (anchor || (canFollow && place.from === undefined))) {
+      // Keep the intended minute even when today's viewport can't scroll far enough to reach it.
+      const read = minuteAtTop({ ...seen, top: wanted });
+      if (Number.isFinite(read)) {
+        position = { minute: read, since: canFollow && place.from === undefined ? now : undefined };
+        if (anchor && this._anchor === anchor) anchor.position = position;
+        else place.following = { ...position, day: key };
+      }
+    }
     const top = Math.max(0, Math.min(most, wanted));
     const shown = this._focusOut();
     if (Math.abs(top - was) > 1 && !(same && shown?.out === 0 && shown.outAfter(top - was))) {
@@ -728,13 +837,23 @@ export class GridRoom {
     this._seen = seen;
     if (same) this._keepFocusInView();
     if (this._focusOut()?.out === 0) this._inView = this._host.focusedInCard();
-    this._follow(
-      !this.hourRead &&
-        this.placesHours &&
-        Zone.sameDay(day, now) &&
-        bodies.length === 1 &&
-        (!whole || this._isTall(seen, pinned, clientHeight)),
-    );
+    this._follow(canFollow && !!(this._anchor?.position ?? place.following)?.since);
+    if (trace) {
+      readingPlaced(debugRoot, {
+        key,
+        startMin: seen.startMin,
+        from: seen.from,
+        perMinute,
+        pinned,
+        clientHeight,
+        scrollHeight: most + clientHeight,
+        minute: minute ?? position?.minute ?? null,
+        follows: this.followsNow,
+        wanted,
+        top,
+        result: seen.top,
+      });
+    }
   }
 
   /** Whether the set hours of one day are so tall that it opens at what is in them. */
@@ -745,13 +864,14 @@ export class GridRoom {
   }
 
   /** Takes back the scroll the hours of one day had, as several days open at their first hour. */
-  private _leaveDay(area: HTMLElement | null): void {
+  private _leaveDay(area: HTMLElement | null, waiting: boolean): void {
     if (area && this._seen?.area === area) area.scrollTop = 0;
-    this.leaveScroll();
+    this.leaveScroll(waiting);
   }
 
   /** Leaves the area where it is scrolled to: the days behind an opened one have theirs back. */
-  leaveScroll(): void {
+  leaveScroll(waiting = false): void {
+    if (!waiting) this._retireReading();
     this._seen = null;
     this._fitted = null;
   }
@@ -764,8 +884,8 @@ export class GridRoom {
     pinned: number,
     height: number,
     alone: boolean,
+    now: Date,
   ): number {
-    const now = new Date();
     const today = Zone.sameDay(day, now);
     const from = this._place?.from;
     const { set, opensAt } = this._host.wholeDay() ?? {};
@@ -835,7 +955,26 @@ export class GridRoom {
     const seen = this._seen;
     const shown = this._focusOut();
     if (!seen || !shown?.out || this._inView !== this._host.focusedInCard()) return;
+    const before = seen.area.scrollTop;
     seen.area.scrollTop += shown.out + Math.sign(shown.out) * LEAD_ROOM;
-    seen.top = seen.area.scrollTop;
+    const after = seen.area.scrollTop;
+    if (after !== before) this._recordPosition(seen, after);
   }
+}
+
+/**
+ * How far a transform has moved the hours off their place in the area, as the Day's hours rise while
+ * Month opens a day. Their place is where they come to rest: read with the rise in it, it scrolls the
+ * area by the rise, which the hours then fall short of once they settle.
+ */
+function movedBy(body: HTMLElement, area: HTMLElement): number {
+  let moved = 0;
+  for (let at: HTMLElement | null = body; at && at !== area; at = at.parentElement) {
+    const transform = getComputedStyle(at).transform;
+    if (!transform || transform === 'none') continue;
+    const values = /^matrix(3d)?\((.*)\)$/.exec(transform);
+    const y = values && Number(values[2].split(',')[values[1] ? 13 : 5]);
+    if (y) moved += y;
+  }
+  return moved;
 }

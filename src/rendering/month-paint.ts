@@ -21,6 +21,9 @@ export function intersectPaint(a: PaintBox, b: PaintBox): PaintBox | undefined {
   return clip.left < clip.right && clip.top < clip.bottom ? clip : undefined;
 }
 
+/** What Month draws under its weeks: the way back, its fold, or the hint. */
+export const MONTH_FOOT = '.month-foot, .month-return, .month-hint';
+
 /** The content of a scroll clip, excluding its border and any scrollbar. */
 function scrollClip(on: HTMLElement): PaintBox {
   const box = on.getBoundingClientRect();
@@ -112,6 +115,6 @@ export function* monthPaintPieces(
     if (inline) yield* list(inline, port);
   }
 
-  const foot = children(form ?? grid?.parentElement, '.month-foot, .month-return, .month-hint');
+  const foot = children(form ?? grid?.parentElement, MONTH_FOOT);
   if (foot) yield* part(foot, port);
 }

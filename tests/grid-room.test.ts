@@ -45,7 +45,7 @@ type Card = Awaited<ReturnType<typeof cardWithDays>>;
  * has these sizes.
  */
 function layOut(card: Card, visible = 300) {
-  const size = { visible, over: 0, hours: 900 };
+  const size = { visible, over: 0, head: 0, hours: 900, moved: 0 };
   const tops = new WeakMap<Element, number>();
   const isArea = (element: Element) => element.classList.contains('content-container');
   const isHours = (element: Element) => element.classList.contains('grid-day-body');
@@ -76,7 +76,8 @@ function layOut(card: Card, visible = 300) {
   const area = () => card.root.querySelector<HTMLElement>('.content-container')!;
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     if (isArea(this)) return new DOMRect(0, 0, 900, size.visible);
-    if (isHours(this)) return new DOMRect(0, size.over - top(area()), 900, size.hours);
+    if (isHours(this)) return new DOMRect(0, size.over - top(area()) + size.moved, 900, size.hours);
+    if (this.matches('.grid-head, .grid-allday-row')) return new DOMRect(0, 0, 900, size.head);
     return box.call(this);
   });
   return { area, size };
@@ -147,6 +148,48 @@ describe('where one day’s hours open', () => {
     area().style.removeProperty('--calendar-card-pinned-head-height');
     card.element._viewHost.gridPinned();
     expect(top()).toBeCloseTo(at(9) + 120, 1);
+  });
+
+  it('keeps the opened date’s logical reading minute through reflow and a temporary clamp', async () => {
+    const card = await cardWithDays({ ...day(), view: 'month' }, 900, EVENTS);
+    const { area, size } = layOut(card);
+    await card.pressDate(17);
+    expect(area().scrollTop).toBeCloseTo(at(13, 45), 1);
+
+    size.hours = 600;
+    size.over = 100;
+    size.head = 60;
+    size.visible = 500;
+    await redraw(card);
+    expect(area().scrollTop).toBe(200);
+
+    size.visible = 300;
+    await redraw(card);
+    expect(area().scrollTop).toBeCloseTo(at(13, 45) * (2 / 3) + 40, 1);
+  });
+
+  it('reads the hours where they rest while a motion moves them', async () => {
+    const card = await cardWithDays({ ...day(), view: 'month' }, 900, EVENTS);
+    const { area, size } = layOut(card);
+    await card.pressDate(17);
+    expect(area().scrollTop).toBeCloseTo(at(13, 45), 1);
+    // As the Day's hours rise into place from Month: a draw then must not scroll by the rise. A
+    // browser hands the computed transform over as a matrix, whatever the motion wrote.
+    size.moved = 227;
+    const style = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const real = style(element, pseudo);
+      if (!element.classList.contains('grid-container')) return real;
+      return new Proxy(real, {
+        get: (target, key) => {
+          if (key === 'transform') return 'matrix(1, 0, 0, 1, 0, 227)';
+          const value = Reflect.get(target, key, target) as unknown;
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+    });
+    await redraw(card);
+    expect(area().scrollTop).toBeCloseTo(at(13, 45), 1);
   });
 
   it('keeps now in view where the area shows less than the hour before it', async () => {

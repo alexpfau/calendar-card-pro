@@ -1306,11 +1306,30 @@ export class ModesController {
     if (counted === undefined || !this._hasNumber(mode)) {
       return words[name] as string;
     }
+
     return countedText(
       words[counted] as string,
       this._numberOf(mode, alone),
       this._host.effectiveLanguage(),
     );
+  }
+
+  /** Stable faces for the shared Month/Day title's width probe. */
+  get titleModes(): ReadonlyArray<Pick<ModeMenu, 'label' | 'brief' | 'pictogram'>> {
+    if (!this.keepsPicks) return [];
+    const words = this._words;
+    return [
+      ...new Set([
+        ...offeredModes(this._authored, 'month'),
+        ...offeredModes(this._authored, 'time_grid'),
+      ]),
+    ].map((mode) => {
+      const row = modeRow(mode);
+      const name = words[row.name] as string;
+      return isLaneMode(mode) && !this._lanesFixed
+        ? { label: `${name} · ${words.lanes}`, brief: words.lanes, pictogram: row.pictogram }
+        : { label: name, pictogram: row.pictogram };
+    });
   }
 
   /** The same for assistive technology, which hears what the number counts first. */

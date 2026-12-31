@@ -202,6 +202,11 @@ export const TIMING = {
   /** How long they wait for the card to draw what comes next before they give up. */
   GAP_LOST: 1500,
   MOTION_ENDPOINT: 120,
+  MONTH_DAY_TRAVEL: 410,
+  MONTH_DAY_STAGGER: 16,
+  MONTH_DAY_SPRING:
+    'linear(0, .054, .172, .308, .44, .557, .656, .736, .801, .851, .89, .919, .941, .958, .971, .98, .987, .992, .995, .998, 1)',
+  MONTH_DAY_FALLBACK: 'cubic-bezier(0.25, 0.3, 0.15, 1)',
   LAND_GUARD: 1000,
 
   /** A frame of the browser's at 60 a second: how far in a motion is as its second frame shows. */

@@ -436,7 +436,7 @@ export function renderMainCardStructure(
   const ownTitle = hasTitle
     ? html`<h1 class="card-header">${title}</h1>`
     : html`<div class="card-header-placeholder"></div>`;
-  // On a card that draws no toolbar the way back stands at the end of the title's line.
+  // Without a toolbar the way back stands on its own line under the title, at its end.
   const wayBack = Toolbar.drawsToolbar(toolbar) ? undefined : toolbar.wayBack;
   const titleBlock = wayBack ? html`${ownTitle}${wayBack}` : ownTitle;
   // The header toolbar rule:

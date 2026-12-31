@@ -341,12 +341,17 @@ describe('Pick From Preview part map', () => {
     // lands its pieces on what holds it, and a new piece inside a part arrives unannounced, and
     // either changes this table.
     expect([...absorbed].sort()).toEqual([
+      '.card-toolbar ⊃ span',
+      '.card-toolbar ⊃ span.title-arrow-probe',
+      '.card-toolbar ⊃ span.toolbar-facts',
       '.card-toolbar ⊃ span.toolbar-month-cap',
       '.card-toolbar ⊃ span.toolbar-month-name',
       '.card-toolbar ⊃ span.toolbar-range-text',
+      '.card-toolbar ⊃ svg.mode-button-caret',
       '.card-toolbar ⊃ svg.toolbar-button-icon',
       '.card-toolbar ⊃ svg.toolbar-button-icon.date-navigation-direction',
       '.card-toolbar ⊃ svg.toolbar-month-icon',
+      '.card-toolbar ⊃ svg.view-switcher-icon',
       '.column-day-header ⊃ div.day',
       '.column-day-header ⊃ div.month',
       '.column-day-header ⊃ div.weekday',

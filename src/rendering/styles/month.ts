@@ -992,12 +992,17 @@ export const monthStyles: CSSResult = css`
   /* The narrow form closes its weeks with a rule, which sets them off from the day's list under
      them. The wide form draws none: its last week ends at the card's own edge, a few pixels below,
      where a second line would only double it. */
+  .month-container.month-narrow,
+  .week-band,
+  .week-row.with-week-band {
+    /* Its 6px of air, and a number that is as wide as its text is drawn (utils/text-zoom.ts). */
+    --calendar-card-month-week-gutter: calc(6px + 16px * var(--calendar-card-text-zoom, 1));
+  }
+
   .month-container.month-narrow {
     flex: none;
     min-height: 0;
     grid-template-rows: auto repeat(var(--calendar-card-month-rows, 6), auto);
-    /* Its 6px of air, and a number that is as wide as its text is drawn (utils/text-zoom.ts). */
-    --calendar-card-month-week-gutter: calc(6px + 16px * var(--calendar-card-text-zoom, 1));
     border-block-end: 1px solid var(--calendar-card-month-rule);
   }
 
@@ -1018,11 +1023,14 @@ export const monthStyles: CSSResult = css`
   }
 
   .month-narrow.with-week-numbers > .month-weekdays,
-  .month-narrow.with-week-numbers .month-week {
+  .month-narrow.with-week-numbers .month-week,
+  .month-weekdays.with-week-numbers,
+  .week-row.with-week-numbers {
     grid-template-columns: var(--calendar-card-month-week-gutter) repeat(7, minmax(0, 1fr));
   }
 
-  .month-narrow > .month-weekdays {
+  .month-narrow > .month-weekdays,
+  .month-weekdays-centered {
     padding-block-end: 4px;
   }
 
@@ -1077,7 +1085,8 @@ export const monthStyles: CSSResult = css`
     width: 100%;
   }
 
-  .month-narrow .month-weekday {
+  .month-narrow .month-weekday,
+  .month-weekdays-centered .month-weekday {
     padding-inline: 0;
     text-align: center;
     /* Fewer letters take the ellipsis's place (syncWeekdays). */
@@ -1086,7 +1095,8 @@ export const monthStyles: CSSResult = css`
 
   /* A weekend's names and numbers step back, unless the card names a color for them, which
      the renderer writes inline. */
-  .month-narrow .month-weekday.weekend {
+  .month-narrow .month-weekday.weekend,
+  .month-weekdays-centered .month-weekday.weekend {
     color: var(--secondary-text-color);
   }
 

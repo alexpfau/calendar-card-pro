@@ -75,6 +75,8 @@ import { avatarPerson } from './rendering/avatar-shape';
 import * as CardSize from './rendering/card-size';
 import type * as DatePicker from './rendering/date-picker';
 import { DayCardsFit, type DayCardsFitHost } from './rendering/day-cards-fit';
+import { DayMotionHolds } from './rendering/day-motion-holds';
+import { DayMotionLock } from './rendering/day-motion-lock';
 import type * as DayPanel from './rendering/day-panel';
 import * as DayTile from './rendering/day-tile';
 import { DaysRun, type DaysRunHost } from './rendering/days-run';
@@ -114,6 +116,7 @@ import * as Menu from './rendering/menu';
 import { type LeftToLists, ModesController, type ModesHost } from './rendering/modes-controller';
 import * as MonthRender from './rendering/month';
 import { MonthController, type MonthHost } from './rendering/month-controller';
+import { MonthDayMotion } from './rendering/month-day-motion';
 import { NextDayController, mayStepEarly } from './rendering/next-day-controller';
 import type { CardNotice, Notice, NoticeHost } from './rendering/notice';
 import { type NowNextContent, nowNextTakesPresses, renderNowNext } from './rendering/now-next';
@@ -132,6 +135,7 @@ import {
   type ReadingPlaceHost,
   type ReadingRow,
 } from './rendering/reading-place';
+import { DEV_READING_TRACE, stopReadingTrace } from './rendering/reading-trace';
 import * as Render from './rendering/render';
 import { ScrollController, type ScrollHost } from './rendering/scroll-controller';
 import type * as SearchPanel from './rendering/search-panel';
@@ -867,6 +871,7 @@ class CalendarCardPro extends LitElement {
    * gesture runs `event_tap_action` for it instead of the card's `tap_action`.
    */
   private _pointerTapTarget: Activation.EventTapHit | null = null;
+  private _pointerSwipeOnly = false;
   /**
    * The `click` a browser owes the pointer gesture that just ended, and until when.
    *
@@ -1140,12 +1145,9 @@ class CalendarCardPro extends LitElement {
       // Drawn apart from the card, its held tile too (`DayTile.drawing`).
       DayTile.drawing(this._tileHold, () =>
         renderInto(
-          day ? this._week.render(day, this._isBeingEdited) : nothing,
+          day ? this._week.render(day, this._isBeingEdited, this._day.dayWeekdays) : nothing,
           area.parentElement!,
-          {
-            host: this,
-            renderBefore: area,
-          },
+          { host: this, renderBefore: area },
         ),
       );
     }
@@ -2496,8 +2498,6 @@ class CalendarCardPro extends LitElement {
       monthDaysIn: (box, top, bottom) => this._month.monthDaysIn(box, top, bottom),
       pinHead: () => this._scroll.pinNow(),
       weekShown: () => this._week.shown,
-      holdTile: (key) => this._holdTile(key),
-      releaseTile: (key) => this._releaseTile(key),
       yearDrawsAgain: () => this._year.yearDrawsAgain,
       yearSize: () => this._year.yearSize,
       yearLoadsDates: () => this._year.yearLoadsDates,
@@ -3189,6 +3189,33 @@ class CalendarCardPro extends LitElement {
   private readonly _scroll = new ScrollController(this._viewHost);
   /** Swiping to another page, and how a page and a body arrive. */
   private readonly _swipe = new SwipeController(this._viewHost);
+  private readonly _dayMotionHolds = new DayMotionHolds(
+    () => this.renderRoot,
+    () => this.requestUpdate(),
+  );
+  private readonly _dayMotion = new MonthDayMotion(
+    {
+      root: () => this.shadowRoot ?? undefined,
+      requestUpdate: () => this.requestUpdate(),
+      clearArrivals: () => this._swipe.clearArrivals(),
+      daysIn: (box, top, bottom) => this._month.monthDaysIn(box, top, bottom),
+      holdTile: (key) => this._holdTile(key),
+      releaseTile: (key) => this._releaseTile(key),
+      lockPresses: (ticket) => {
+        if (this.shadowRoot) this._dayMotionLock.lock(this.shadowRoot, ticket);
+      },
+      releasePresses: (ticket) => this._dayMotionLock.release(ticket),
+    },
+    this._swipe.motionOwner,
+    this._dayMotionHolds,
+  );
+  private readonly _dayMotionLock = new DayMotionLock(
+    () => this._swipe.motionOwner.current,
+    (id) =>
+      Array.from(this.renderRoot.querySelectorAll<HTMLElement>('[data-gap-locked]'))
+        .filter((node) => node.dataset.gapLocked === String(id))
+        .map((node) => node.getBoundingClientRect()),
+  );
   /** A new event drawn into Grid, and one dragged to another time. */
   private readonly _edits = new GridEditsController(this._viewHost, this._grid);
   /** The page shown, the one asked for, and the days each holds. */
@@ -3269,6 +3296,7 @@ class CalendarCardPro extends LitElement {
     this._pages,
     this._month,
     this._gridRoom,
+    this._dayMotion,
   );
   /** The week over a single day. */
   private readonly _week = new WeekRowController({
@@ -6418,8 +6446,11 @@ class CalendarCardPro extends LitElement {
    * begins it.
    */
   protected override performUpdate(): void {
+    this._dayMotionHolds.reconcile(this._swipe.motionOwner.current);
     this._swipe.draw(() => {
-      this._swipe.atRest(() => super.performUpdate());
+      this._dayMotionHolds.draw(() => {
+        this._swipe.atRest(() => super.performUpdate());
+      });
       this._swipe.syncGap();
       this._day.playStep();
       this._swipe.syncPieces();
@@ -6596,6 +6627,7 @@ class CalendarCardPro extends LitElement {
     super.disconnectedCallback();
     this._visitFence.clear();
     this._swipe.yearRouteDrawn(undefined);
+    this._dayMotionLock.clear();
     this._onDashboard = undefined;
     this._placeTold = false;
     this._dropWaitingPress?.();
@@ -6644,6 +6676,7 @@ class CalendarCardPro extends LitElement {
     this._gridRun.rest();
     this._steps.forget();
     this._dayCards.release();
+    if (DEV_READING_TRACE) stopReadingTrace(this.renderRoot);
     this._gridRoom.release();
     this._gridPast.release();
     this._lanes.laneScrollArea?.removeEventListener('scroll', this._lanes.markLanesBefore);
@@ -6702,6 +6735,7 @@ class CalendarCardPro extends LitElement {
     this._spaceArmedOn = null;
     this._swipe.swipeArrival = null;
     this._swipe.stopMotion('disconnect');
+    this._dayMotion.forget();
     this._swipe.bodyArrival = undefined;
 
     this._grid.stopNowLineTimer();
@@ -6824,7 +6858,9 @@ class CalendarCardPro extends LitElement {
     ].filter((threshold): threshold is number => typeof threshold === 'number');
     // The month is drawn in the heading row, the calendar column's beside a docked sidebar.
     const heading = this._monthFit
-      ? [this._monthFit.fullFromPx, ...(this._headingFits() ?? [])]
+      ? this._sharedMonthTitle()
+        ? this._sharedTitleThresholds()
+        : [this._monthFit.fullFromPx, ...(this._headingFits() ?? [])]
       : [];
     const band = (width: number | null): string => {
       if (width === null) return '';
@@ -8473,7 +8509,12 @@ class CalendarCardPro extends LitElement {
     this._retryHeldFocus = this._focusedInCard()?.matches('.fetch-error-retry') === true;
     this._dockFocusBefore = this._todoSetup.kind === 'none' ? null : this._focusedDockPart();
     this._switcher.switcherFocusBefore = this._switcher.focusedSwitcherForm();
-    this._wayBackFocused = this._focusedInCard()?.matches('.day-way-back, .mode-button') === true;
+    const focused = this._focusedInCard();
+    this._wayBackFocused = focused?.matches('.day-way-back')
+      ? 'back'
+      : focused?.matches('.mode-button') && !focused.closest('.mode-measure')
+        ? 'mode'
+        : undefined;
     this._tapFocusBefore = this._focusedTapTarget();
     this._scroll.beforeDraw();
     this._lines.beforeDraw();
@@ -8908,9 +8949,16 @@ class CalendarCardPro extends LitElement {
     this._calendarFilter.handFocusFromChips();
     this._handFocusFromRetry();
     this._switcher.handFocusAcrossSwitcher();
-    // In the mode button's place it is another button.
+    // Drawn anew where the row wraps, each keeps focus; a mode button the row left hands it to the
+    // way back.
     if (this._wayBackFocused && !this._focusedInCard()) {
-      this.renderRoot.querySelector<HTMLElement>('.day-way-back')?.focus({ preventScroll: true });
+      const mode =
+        this._wayBackFocused === 'mode'
+          ? this.renderRoot.querySelector<HTMLElement>('.mode-button:not(.mode-measure *)')
+          : null;
+      (mode ?? this.renderRoot.querySelector<HTMLElement>('.day-way-back'))?.focus({
+        preventScroll: true,
+      });
     }
     // Where that move is still to come, focus waits for it, and goes there once.
     if (!this.isUpdatePending) this._day.settleBack();
@@ -8941,6 +8989,7 @@ class CalendarCardPro extends LitElement {
     if (this.isConnected) {
       this._swipe.yearRouteDrawn(this._visit.yearRouteEndpoint(!this.isUpdatePending));
     }
+    this._day.dayMotionDrawn(daysStand, this.isUpdatePending);
 
     // Last, as an editor that hears it may configure the card there and then.
     if (this.isConnected && this._saidEdited !== this._isBeingEdited) {
@@ -10055,14 +10104,16 @@ class CalendarCardPro extends LitElement {
     // start anywhere on the days.
     const press = this._pressPath(ev);
     const path = press?.path;
+    const swipeOnly = this._dayMotionLock.swipeOnly(ev.pointerId);
     // The dates over a single day are buttons, which a finger may swipe over too.
     const onWeek = Activation.startsOnWeek(this._pathOf(ev) ?? [], ev.currentTarget);
-    const onLink = onWeek || this._startsOnRowLink(ev, path);
-    let tapTarget = onLink ? undefined : this._eventTapAt(ev, path);
+    const onLink = !swipeOnly && (onWeek || this._startsOnRowLink(ev, path));
+    let tapTarget = onLink || swipeOnly ? undefined : this._eventTapAt(ev, path);
     // A narrow month's day selects, and so covers whatever its day would otherwise do.
-    let monthPick = onLink || tapTarget ? undefined : this._monthPickAt(ev, path);
-    let dayHit = onLink || tapTarget || monthPick ? undefined : this._dayHitAt(ev, path);
-    let addContext = onLink ? undefined : this._addContextAt(ev, path);
+    let monthPick = onLink || swipeOnly || tapTarget ? undefined : this._monthPickAt(ev, path);
+    let dayHit =
+      onLink || swipeOnly || tapTarget || monthPick ? undefined : this._dayHitAt(ev, path);
+    let addContext = onLink || swipeOnly ? undefined : this._addContextAt(ev, path);
     // On days that wait for another page, a press on an event or a day is nothing. It may swipe.
     const stale = this._pages.drawsOtherPage && !!(tapTarget || monthPick || dayHit || addContext);
     if (stale) tapTarget = monthPick = dayHit = addContext = undefined;
@@ -10072,6 +10123,7 @@ class CalendarCardPro extends LitElement {
     const amongRows =
       stale ||
       (!onLink &&
+        !swipeOnly &&
         !tapTarget &&
         !monthPick &&
         !dayHit &&
@@ -10083,7 +10135,7 @@ class CalendarCardPro extends LitElement {
     // it. A press among a day's rows is the card's own and does nothing, so it is still too.
     (ev.currentTarget as Element | null)?.toggleAttribute?.(
       'data-own-press',
-      Boolean(onLink || tapTarget || dayHit || monthPick || amongRows),
+      Boolean(swipeOnly || onLink || tapTarget || dayHit || monthPick || amongRows),
     );
     const canSwipe = this._swipe.swipeStartsAt(ev);
     const swipePath = path ?? this._pathOf(ev) ?? [];
@@ -10093,9 +10145,9 @@ class CalendarCardPro extends LitElement {
         ? ScrollEdge.scrollEdges(ev)
         : [];
     const edgeSwipe = ScrollEdge.pullsPastEdge(edges, 1) || ScrollEdge.pullsPastEdge(edges, -1);
-    const draftFrom = this._edits.draftAnchorFor(dayHit);
+    const draftFrom = swipeOnly ? undefined : this._edits.draftAnchorFor(dayHit);
     const moveFrom =
-      press?.lifts && !stale
+      press?.lifts && !stale && !swipeOnly
         ? this._edits.moveFrom(ev, tapTarget, press.path, press.handedTo)
         : undefined;
     // A press where a new event may be drawn has a hold of its own, which draws one, and so does
@@ -10103,11 +10155,12 @@ class CalendarCardPro extends LitElement {
     const holds =
       !onLink &&
       !stale &&
+      !swipeOnly &&
       (draftFrom !== undefined || moveFrom !== undefined || this._holdRunsFor(tapTarget));
     // A press arms only when it could end in something: the card's own tap or hold, the
     // event's own, the day under it, or a swipe. Any other press is left wholly to the browser.
     if (
-      onLink
+      onLink || swipeOnly
         ? !swipeable && !edgeSwipe
         : !this._hasTapAction &&
           !holds &&
@@ -10129,13 +10182,14 @@ class CalendarCardPro extends LitElement {
     this._pointerMoved = false;
     this._holdTriggered = false;
     this._pointerTapTarget = tapTarget ?? null;
+    this._pointerSwipeOnly = swipeOnly;
     this._pointerDayHit = dayHit ?? null;
     this._pointerMonthPick = monthPick ?? null;
     this._pointerAmongRows = amongRows;
     this._pointerAddContext = addContext ?? null;
-    this._pointerActionDay = onLink ? null : (this._actionDayAt(ev, path) ?? null);
-    this._pointerDayAdd = onLink ? null : (this._dayAddAt(ev, path)?.element ?? null);
-    this._pointerHandedTo = press?.handedTo ?? null;
+    this._pointerActionDay = onLink || swipeOnly ? null : (this._actionDayAt(ev, path) ?? null);
+    this._pointerDayAdd = onLink || swipeOnly ? null : (this._dayAddAt(ev, path)?.element ?? null);
+    this._pointerHandedTo = swipeOnly ? null : (press?.handedTo ?? null);
     this._swipe.pointerSwipeable = swipeable;
     this._swipe.pointerSwipesDown = swipeable && this._swipe.swipesDownFrom(swipePath);
     if (edgeSwipe) {
@@ -10714,7 +10768,9 @@ class CalendarCardPro extends LitElement {
         Actions.handleAction(this, this.config, 'hold', actions, this._shownEntries);
       }
     } else if (!this._pointerMoved) {
-      if (this._pointerOnLink) {
+      if (this._pointerSwipeOnly) {
+        // A press on the moving Grid can page, but it stays swipe-only even after the handoff.
+      } else if (this._pointerOnLink) {
         // The link's own tap: the browser follows it with the click it derives.
       } else if (tapTarget && this._eventTapRuns) {
         this._releasePressFocus(tapTarget.element, ev);
@@ -10821,6 +10877,7 @@ class CalendarCardPro extends LitElement {
     this._pointerMoved = false;
     this._holdTriggered = false;
     this._pointerTapTarget = null;
+    this._pointerSwipeOnly = false;
     this._pointerDayHit = null;
     this._pointerMonthPick = null;
     this._pointerAmongRows = false;
@@ -13230,7 +13287,7 @@ class CalendarCardPro extends LitElement {
     return DayTile.drawing(this._tileHold, () => this._drawCard());
   }
 
-  /** The day whose tile something else paints meanwhile (`GapMotion`'s flight), hidden wherever drawn. */
+  /** The day whose tile something else paints meanwhile (`MonthDayMotion`'s flight), hidden wherever drawn. */
   private _tileHold: string | null = null;
 
   private _holdTile(key: string): void {
@@ -13647,6 +13704,10 @@ class CalendarCardPro extends LitElement {
           ? 'modeSummary'
           : Toolbar.VIEW_LABEL_KEYS[this.effectiveView]
       ];
+    const day =
+      this._day.dayDrawn ??
+      (this._ownTitleDay() ? this._pages.pageRange(this._pages.pageShown).start : null);
+    if (day) return `${name}, ${MonthRender.monthDayTitle(day, language)}`;
     if (!this._listColumns?.scrolls) return name;
     const now = new Date();
     const page = this._pages.pageRange(this._pages.pageShown, now);
@@ -14732,7 +14793,7 @@ class CalendarCardPro extends LitElement {
   //-----------------------------------------------------------------------------
 
   /**
-   * The month heading, whenever the toolbar is shown.
+   * The shared Month/Day title, or another layout's heading when the toolbar is shown.
    *
    * It names the page asked for, so a press on the arrows answers at once; the days below stay
    * those of the page whose events have arrived, dimmed, until the new page's land. The month is
@@ -14746,13 +14807,55 @@ class CalendarCardPro extends LitElement {
    *
    * @param chipsShown - Whether this render draws the legend's chips
    * @param step - How it shares the row with the mode button, where one is drawn
-   * @returns Heading description for the wrapper, or undefined while the toolbar is hidden
+   * @returns The title and its fit inputs; nonshared headings need a toolbar
    */
   private _monthHeading(
     chipsShown: boolean,
     step?: ReturnType<CalendarCardPro['_headingStep']>,
   ): Toolbar.MonthHeading | undefined {
+    // A card without a toolbar draws no date of its own: the way back and the events area say it.
     if (!Config.resolveToolbar(this.config).show) return undefined;
+    if (this._sharedMonthTitle()) {
+      const { month, mode, budget, tight } = this._sharedTitleStep();
+      const back = this._openedStep();
+      const title = { titleBudget: budget, titleModes: this._modes.titleModes };
+      const opened = this._day.dayHeading(
+        month === 'short',
+        back && { ...back, tight, month, mode },
+      );
+      if (opened) return { ...opened, ...title };
+      const now = new Date();
+      const language = this.effectiveLanguage;
+      const page = this._pages.pageRange(this._pages.pageRequested, now);
+      const day = this._ownTitleDay();
+      const date = this._titleDate(page);
+      const range = day
+        ? MonthRender.monthDayTitle(day, language)
+        : Paging.rangeLabel(this._month.weeksSaid ?? page, language, now);
+      const seen = this._steps.said;
+      // A picked Day names its mode first, as every mode does; then the day in full (spec B §8.5).
+      const said = day
+        ? this._modes.sayRange(range)
+        : seen
+          ? this._modes.sayRange(Paging.rangeLabel(seen, language, now))
+          : (this._day.dayReturned(range) ?? this._modes.sayRange(range));
+      return {
+        sharedTitle: true,
+        ...title,
+        text: Paging.monthHeadingParts(date, language, month),
+        reserve: [],
+        full: Paging.monthHeadings(language, 'long'),
+        shorter: [Paging.monthHeadings(language, 'short')],
+        short: month === 'short',
+        ...(month === 'short' && { spoken: Paging.monthHeading(date, language, 'long') }),
+        tight,
+        wraps: back?.wraps,
+        range,
+        said,
+        unsaid: this._pages.datesUnsaid(said),
+        languageMark: TextDirection.languageMark(language, this.hass),
+      };
+    }
     // Beside the chips the short form until the room they leave is measured (`_syncMonthFit`).
     const measured = this._monthFit?.signature === this._monthFitSignature();
     const shortDay = step ? step.month !== 'long' : this._monthFormShort();
@@ -14846,12 +14949,75 @@ class CalendarCardPro extends LitElement {
       : Paging.leadingDay(page, this._pages.listsNewestFirst);
   }
 
+  /** The configured one-day grid's date, even when it offers no navigation. */
+  private _ownTitleDay(): Date | null {
+    return !this._day.dayIsOpen &&
+      this.effectiveView === 'grid' &&
+      ViewConfig.layoutDays(this._fitConfig, 'grid') === 1
+      ? Dates.startOfDay(this._pages.pageRange(this._pages.pageRequested).start)
+      : null;
+  }
+
+  /** The title names the selected day's month, or the month the visible page belongs to. */
+  private _titleDate(page: Paging.PageRange): Date {
+    return this._day.dayAsked ?? this._ownTitleDay() ?? this._headerMonth(page);
+  }
+
+  /** Month and Day use the same headline rules. */
+  private _sharedMonthTitle(): boolean {
+    return this._day.dayIsOpen || this.effectiveView === 'month' || this._ownTitleDay() !== null;
+  }
+
+  /** Measurements shared across Month and Day instead of tied to the live controls. */
+  private _sharedTitleRoom?: {
+    signature: string;
+    months: Readonly<Record<'long' | 'short', number>>;
+    modes: Readonly<Record<HeadingFit.HeadingStep['mode'], number>>;
+    fixed: number;
+    inset: number;
+  };
+
+  /** The shared fit uses the same faces independent of which mode the button shows. */
+  private _sharedTitleSignature(): string {
+    const toolbar = Config.resolveToolbar(this.config);
+    return JSON.stringify([
+      this.effectiveLanguage,
+      this._toolbarFontGeneration,
+      this.config.title_font_size,
+      toolbar.show,
+      toolbar.size,
+      this._modes.titleModes.map(({ label, brief }) => [label, brief]),
+    ]);
+  }
+
+  /**
+   * The widths from which each of `TITLE_STEPS` fits the canonical budget, widest first, so a
+   * resize crossing one draws again (`_syncToolbarLabels`).
+   */
+  private _sharedTitleThresholds(): number[] {
+    const room = this._sharedTitleRoom;
+    if (!room || room.signature !== this._sharedTitleSignature()) return [];
+    return HeadingFit.TITLE_STEPS.map(
+      ({ month, mode }) => room.inset + room.months[month] + room.modes[mode] + room.fixed,
+    );
+  }
+
+  /** Choose one title form and a maximum ink width from the canonical budget. */
+  private _sharedTitleStep(width = this._calendarBodyWidth(this._toolbarWidthPx ?? 0)) {
+    const room = this._sharedTitleRoom;
+    if (!room || room.signature !== this._sharedTitleSignature() || width <= 0) {
+      return { ...HeadingFit.TITLE_STEPS[0], budget: undefined, tight: false, wraps: false };
+    }
+    const step = HeadingFit.titleStep(width - room.inset, room.months, room.modes, room.fixed);
+    return { ...step, tight: step.mode === 'icon', wraps: false };
+  }
   /**
    * What the width the month fits in full from depends on, other than the card's width.
    *
    * @returns A string that changes whenever that width might
    */
   private _monthFitSignature(): string {
+    if (this._sharedMonthTitle()) return this._sharedTitleSignature();
     return [
       this.effectiveLanguage,
       // The heading row's inline padding follows the view, and an opened day names itself.
@@ -14917,8 +15083,8 @@ class CalendarCardPro extends LitElement {
   /** Whether the way back names its month short, as last drawn. */
   private _wayBackShort = false;
 
-  /** Whether the way back held focus as the coming render began. */
-  private _wayBackFocused = false;
+  /** Which of the way back and the mode button held focus as the coming render began. */
+  private _wayBackFocused: 'back' | 'mode' | undefined;
 
   /**
    * What the way back is measured by: the view it leads to, `month` where it names one, whose room is
@@ -14961,6 +15127,22 @@ class CalendarCardPro extends LitElement {
     const [room, row, fit] = [this._wayBackRoom, this._openedRow, this._monthFit];
     if (!room || !row || headingPx <= 0 || room.name !== this._wayBackName) return undefined;
     if (fit?.signature !== this._monthFitSignature()) return undefined;
+    if (this._day.dayIsOpen) {
+      const { month, mode, budget, tight } = this._sharedTitleStep(headingPx);
+      if (budget === undefined) return undefined;
+      // It never takes a mode button's place (spec B §8.2); where there is none, on a phone it
+      // stands beside the arrows with no line to set it off, as before.
+      const alone = this._modeWord === '' && headingPx < WAY_BACK_LINED;
+      const unlined = (back: HeadingFit.WayBackWidths) => ({ ...back, lined: back.words });
+      const extra = alone
+        ? HeadingFit.besideTitle(
+            budget - row.months[month],
+            unlined(room),
+            room.short && unlined(room.short),
+          )
+        : HeadingFit.besideTitle(budget - row.months[month], room, room.short);
+      return { ...extra, month, mode, tight, alone };
+    }
     // On a phone no line, whether or not a mode button was there before it.
     const lined = this._modeWord !== '' || headingPx >= WAY_BACK_LINED;
     const stepOf = (back: HeadingFit.WayBackWidths) =>
@@ -15017,6 +15199,7 @@ class CalendarCardPro extends LitElement {
    * shorter dates are measured once the full one does not fit, so until then it is the short one.
    */
   private _headingStep(): HeadingFit.HeadingStep & { wraps: boolean; tight: boolean } {
+    if (this._sharedMonthTitle()) return this._sharedTitleStep();
     const opened = this._openedStep();
     if (opened) return { mode: 'full', ...opened };
     const fits = this._headingFits();
@@ -15072,7 +15255,7 @@ class CalendarCardPro extends LitElement {
     const full = widthOf(probe);
     this._headerUnlaid = headingWidth > 0 && rowWidth <= 0;
     if (headingWidth <= 0 || full <= 0 || rowWidth <= 0) return;
-    const block = month.closest<HTMLElement>('.toolbar-identity') ?? month;
+    const block = month.closest<HTMLElement>('.toolbar-title, .toolbar-identity') ?? month;
     const scaled = RowFit.isScaled(row);
     const monthBox = scaled ? RowFit.laidBox(month, block) : month.getBoundingClientRect();
     const blockBox = scaled ? { left: 0, right: block.offsetWidth } : block.getBoundingClientRect();
@@ -15092,17 +15275,20 @@ class CalendarCardPro extends LitElement {
     const room = content - inset;
     // Half a pixel of give: layout widths are fractional, and a month that fits exactly must
     // not be judged short by the rounding.
-    const fullFromPx = headingWidth + full - (room - navigationRoom) - 0.5;
+    let fullFromPx = headingWidth + full - (room - navigationRoom) - 0.5;
 
     // Beside a mode button each form of the date is weighed with each of the button's.
     const probes = [...row.querySelectorAll('.toolbar-month-probe')];
     const own = this._gridDay !== null;
-    const [long, short, bare] = probes.map((each) =>
-      HeadingFit.probeWidth(each, widthOf, this._day.dayIsOpen || own),
+    const sharedTitle = this._sharedMonthTitle();
+    const sharedSignature = sharedTitle ? this._sharedTitleSignature() : undefined;
+    const [long, short, measuredBare] = probes.map((each) =>
+      HeadingFit.probeWidth(each, widthOf, !sharedTitle && (this._day.dayIsOpen || own)),
     );
+    const bare = measuredBare ?? short;
     // Without one the date alone gives way.
     const [word = 0, brief = 0, icon = 0] = [
-      ...row.querySelectorAll('.mode-measure > .mode-button'),
+      ...row.querySelectorAll('.mode-measure:not(.title-mode-measure) > .mode-button'),
     ].map(widthOf);
     const between = navigation && icon > 0 ? 8 : 0;
     const rest = headingWidth - room + navigationRoom - 0.5;
@@ -15118,7 +15304,7 @@ class CalendarCardPro extends LitElement {
         })
       : kept?.fits;
     // How much narrower than the widest each month is, short, so its year goes only where it must.
-    const shorts = [...(probes[1]?.children ?? [])].map(widthOf);
+    const shorts = sharedTitle ? [] : [...(probes[1]?.children ?? [])].map(widthOf);
     const widest = Math.max(...shorts);
     const spares = shorts.map((width) => widest - width);
 
@@ -15126,6 +15312,24 @@ class CalendarCardPro extends LitElement {
     const wasShort = this._monthFormShort();
     const now = () => JSON.stringify([this._headingStep(), this._openedStep()]);
     const was = now();
+    if (sharedSignature !== undefined && short !== undefined) {
+      const widestMode = (mode: HeadingFit.HeadingStep['mode']) =>
+        Math.max(
+          0,
+          ...[...row.querySelectorAll(`.title-mode-measure > [data-form="${mode}"]`)].map(widthOf),
+        );
+      const arrow = row.querySelector('.title-arrow-probe');
+      const fixed = 2 * (arrow ? widthOf(arrow) : 0) + 24;
+      this._sharedTitleRoom = {
+        signature: sharedSignature,
+        months: { long, short },
+        modes: { full: widestMode('full'), brief: widestMode('brief'), icon: widestMode('icon') },
+        fixed,
+        inset: headingWidth - content,
+      };
+      // The shared title is in full from where its own budget says, not the live row's.
+      fullFromPx = this._sharedTitleThresholds()[0]!;
+    }
     const back = row.querySelector<HTMLElement>('.day-way-back > span');
     const before = this._wayBackName ? this._openedRow : undefined;
     this._openedRow = before;
@@ -15258,9 +15462,9 @@ class CalendarCardPro extends LitElement {
    * them.
    *
    * Read from an empty box at the start of the month's words, one capital tall (`1cap`) and
-   * standing on their baseline. The row aligns its items' feet and the month stands at its foot,
-   * so the height depends only on the month's own font and line, never on where the controls
-   * sit: writing it cannot move what it was measured from. Written straight onto the row, which
+   * standing on their baseline. The shared title's row can have another line for Back, so use
+   * the title's own foot there. Measuring the whole row would let the controls' margin increase
+   * the next measurement every time the card updates. Written straight onto the row, which
    * no render binds a style to, and only when it changed, so it costs no render. Until it is
    * first written, the stylesheet stands in 15px.
    *
@@ -15278,21 +15482,25 @@ class CalendarCardPro extends LitElement {
     const row = this.renderRoot.querySelector<HTMLElement>('.toolbar-heading');
     const marker = row?.querySelector<HTMLElement>('.toolbar-month-cap');
     if (!row || !marker) return;
-    let rowBox = row.getBoundingClientRect();
+    const line = row.classList.contains('shared-title-row')
+      ? marker.closest<HTMLElement>('.toolbar-title')
+      : row;
+    if (!line) return;
+    let rowBox = line.getBoundingClientRect();
     if (rowBox.height <= 0) return;
     let cap = marker.getBoundingClientRect();
     // While the overlay grows, WebKit moves it on between two readings (`row-fit.ts`): read again
     // until the row stands where it did.
     for (let tries = 0; tries < 4; tries++) {
-      const again = row.getBoundingClientRect();
+      const again = line.getBoundingClientRect();
       if (again.bottom === rowBox.bottom && again.width === rowBox.width) break;
       rowBox = again;
       cap = marker.getBoundingClientRect();
     }
     const scale =
-      Math.abs(rowBox.width - row.offsetWidth) < 1 ? 1 : rowBox.width / row.offsetWidth || 1;
+      Math.abs(rowBox.width - line.offsetWidth) < 1 ? 1 : rowBox.width / line.offsetWidth || 1;
 
-    const foot = rowBox.bottom - (parseFloat(getComputedStyle(row).paddingBottom) || 0) * scale;
+    const foot = rowBox.bottom - (parseFloat(getComputedStyle(line).paddingBottom) || 0) * scale;
     const value = `${Math.max(0, (foot - (cap.top + cap.bottom) / 2) / scale).toFixed(2)}px`;
     if (row.style.getPropertyValue('--calendar-card-heading-middle') !== value) {
       row.style.setProperty('--calendar-card-heading-middle', value);

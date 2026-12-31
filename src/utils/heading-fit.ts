@@ -28,6 +28,27 @@ export const HEADING_STEPS: ReadonlyArray<HeadingStep> = [
   { month: 'bare', mode: 'icon' },
 ];
 
+/** Month and Day keep their year at every width. */
+export const TITLE_STEPS = [
+  { month: 'long', mode: 'full' },
+  { month: 'short', mode: 'full' },
+  { month: 'short', mode: 'brief' },
+  { month: 'short', mode: 'icon' },
+] as const satisfies ReadonlyArray<HeadingStep>;
+
+/** Fit a shared title independently of the controls only one endpoint draws. */
+export function titleStep(
+  row: number,
+  months: Readonly<Record<'long' | 'short', number>>,
+  modes: Readonly<Record<ModeForm, number>>,
+  fixed: number,
+): (typeof TITLE_STEPS)[number] & { readonly budget: number } {
+  const step =
+    TITLE_STEPS.find(({ month, mode }) => months[month] + modes[mode] + fixed <= row) ??
+    TITLE_STEPS[3];
+  return { ...step, budget: Math.max(0, row - modes[step.mode] - fixed) };
+}
+
 /**
  * The same for a day by its name, which is a date without its year too: that goes before the button
  * gives up anything, so turning from day to day, into another year too, never changes the button.
@@ -124,6 +145,21 @@ export interface WayBackWidths {
   readonly lined: number;
   readonly words: number;
   readonly arrow: number;
+}
+
+/** Fit the extra Day controls without changing the title or the shared navigation. */
+export function besideTitle(
+  spare: number,
+  back: WayBackWidths,
+  short?: WayBackWidths,
+): { short: boolean; brief: boolean; wraps: boolean; over: number } {
+  if (spare >= back.lined)
+    return { short: false, brief: false, wraps: false, over: spare - back.lined };
+  if (short && spare >= short.lined)
+    return { short: true, brief: false, wraps: false, over: spare - short.lined };
+  if (spare >= back.arrow)
+    return { short: false, brief: true, wraps: false, over: spare - back.arrow };
+  return { short: false, brief: true, wraps: true, over: 0 };
 }
 
 /** How a row shares its width with the way back. */

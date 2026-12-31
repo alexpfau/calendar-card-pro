@@ -27,8 +27,7 @@ const layout = { card: 900, letter: 8, week: 30 };
 /** Everything in the heading's row besides its dates, in pixels: the arrows, and the button's forms. */
 const NAVIGATION = 80;
 const MODE = { full: 60, brief: 60, icon: 50 } as const;
-/** The widest short date with its caret, and what stands at the row's sides. */
-const LINE = 146;
+/** What stands at the row's sides. */
 const CHIP = 60;
 const CHIP_GAP = 5;
 
@@ -113,63 +112,79 @@ const resize = async (card: Card, width: number) => {
   card.element._syncToolbarLabels(width);
   await card.settle();
 };
-/** How the row stands: the button's form, the mode button, and whether the controls are under the date. */
+/**
+ * How the row stands: the way back's words and form, the mode button, whether the controls are
+ * tight, and whether they stand under the title.
+ */
 const row = (card: Card) => {
   const heading = card.root.querySelector('.toolbar-heading')!;
-  expect(back(card).matches('.toolbar-heading-end > :first-child')).toBe(true);
+  expect(back(card).closest('.toolbar-heading')).not.toBeNull();
   expect(card.root.querySelectorAll('.day-way-back')).toHaveLength(1);
   return [
-    back(card).className.replace('day-way-back', '').trim(),
+    back(card).classList.contains('brief') ? '‹' : back(card).textContent!.trim(),
+    back(card).classList.contains('alone') ? 'alone' : '-',
     card.root.querySelector('.mode-button:not(.mode-measure *)') ? 'mode' : '-',
     heading.classList.contains('tight') ? 'tight' : '-',
     heading.classList.contains('wraps') ? 'under' : '-',
   ].join(' ');
 };
+/** The title Month draws at the card's width, which an opened day's title has to equal. */
+const monthTitle = async (config: Record<string, unknown>, width: number) => {
+  const card = await cardWithDays(config, width);
+  await resize(card, width);
+  return card.root.querySelector('.toolbar-month-text')!.textContent!.trim();
+};
+const title = (card: Card) => card.root.querySelector('.toolbar-month-text')!.textContent!.trim();
 
 describe('the way back from an opened day', () => {
-  it('is a button in the heading’s row at every width, its words giving way last', async () => {
+  it('gives up its words, then its short month, then its line, and never the title’s form', async () => {
     const card = await open(TWO);
     const at = async (width: number) => {
       await resize(card, width);
-      return row(card);
+      return `${row(card)} | ${title(card)}`;
     };
-    // The widest short date takes 146, the arrows 80, the mode button 68 and the words 73, a short
-    // month as every other that leads out of Month here, or 94 with the line that sets them off; the
-    // arrow alone takes 44.
-    expect(await at(900)).toBe(' mode - -');
-    expect(await at(388)).toBe(' mode - -');
-    expect(await at(387)).toBe('alone - - -');
-    expect(await at(299)).toBe('alone - - -');
-    expect(await at(298)).toBe('alone - tight -');
-    expect(await at(279)).toBe('alone - tight -');
-    expect(await at(278)).toBe('alone brief - - -');
-    expect(await at(269)).toBe('alone brief - tight -');
-    expect(await at(250)).toBe('alone brief - tight -');
-    // Not even the arrow fits: the controls stand under the date, which has room for the words.
-    expect(await at(249)).toBe('alone - - under');
+    // The row holds the arrows, the mode button, the title's widest month, then the way back: its
+    // words, the short month's, its arrow alone, and last a line of its own under the title.
+    expect(await at(900)).toBe('March - mode - - | March 2026');
+    expect(await at(402)).toBe('March - mode - - | March 2026');
+    expect(await at(401)).toBe('Mar - mode - - | March 2026');
+    expect(await at(354)).toBe('Mar - mode - - | March 2026');
+    expect(await at(353)).toBe('‹ - mode - - | March 2026');
+    expect(await at(304)).toBe('‹ - mode - - | March 2026');
+    expect(await at(303)).toBe('‹ - mode - under | March 2026');
+    expect(await at(260)).toBe('‹ - mode - under | March 2026');
+    // The title takes its short form where Month's does, which frees the row for the way back again.
+    expect(await at(259)).toBe('‹ - mode - - | Mar 2026');
+    expect(await at(244)).toBe('‹ - mode - - | Mar 2026');
+    expect(await at(243)).toBe('‹ - mode - under | Mar 2026');
+    expect(await at(200)).toBe('‹ - mode - under | Mar 2026');
+    expect(await at(199)).toBe('‹ - mode tight under | Mar 2026');
     // The other way, the same.
-    expect(await at(278)).toBe('alone brief - - -');
-    expect(await at(900)).toBe(' mode - -');
+    expect(await at(353)).toBe('‹ - mode - - | March 2026');
+    expect(await at(900)).toBe('March - mode - - | March 2026');
   });
 
-  it('keeps two lines for every day where the widest needs them, so a second press on › lands', async () => {
-    // Backlog item 1012: at 320px with text twice as large, Wednesday took two lines and Thursday one.
-    const card = await open(TWO);
-    const heading = () => card.root.querySelector('.toolbar-heading')!;
-    const kept = async (width: number) => {
+  it.each([900, 401, 330, 280, 250, 210])(
+    'draws the title Month draws at the same width: %ipx',
+    async (width) => {
+      const card = await open(TWO);
       await resize(card, width);
-      return heading().classList.contains('two-lines');
-    };
-    expect([await kept(249), await kept(LINE), await kept(LINE - 1)]).toEqual([false, false, true]);
+      expect(title(card)).toBe(await monthTitle({ ...TWO }, width));
+    },
+  );
 
-    const seen = new Set<string>();
+  it('keeps the row as it is from day to day where it wraps, so a second press on › lands', async () => {
+    const card = await open(TWO);
+    await resize(card, 280);
+    const before = row(card);
+    expect(before).toContain('under');
     const next = card.root.querySelector<HTMLElement>('.date-navigation button:last-child')!;
+    const seen = new Set<string>();
     for (let turn = 0; turn < 8; turn++) {
       await card.clickOn(next);
       expect(next.isConnected).toBe(true);
-      expect(row(card)).toContain('under');
-      expect(heading().classList.contains('two-lines')).toBe(true);
-      seen.add(card.heading()!);
+      expect(row(card)).toBe(before);
+      seen.add(card.root.querySelector('.content-container')!.getAttribute('aria-label')!);
     }
     expect(seen.size).toBe(8);
   });
@@ -177,8 +192,8 @@ describe('the way back from an opened day', () => {
   it('says its full name as its arrow alone, to a pointer too', async () => {
     const card = await open(TWO);
     expect([back(card).getAttribute('aria-label'), back(card).title]).toEqual(['Back, March', '']);
-    await resize(card, 275);
-    expect(back(card).className).toBe('day-way-back alone brief');
+    await resize(card, 330);
+    expect(back(card).className).toBe('day-way-back brief');
     expect([back(card).getAttribute('aria-label'), back(card).title]).toEqual([
       'Back, March',
       'Back, March',
@@ -212,43 +227,35 @@ describe('the way back from an opened day', () => {
       ]) {
         card.element._day.slideToDay(new Date(2026, month, day));
         await card.settle();
-        forms.add(row(card));
+        forms.add(row(card).replace(/^(\S+)/, (said) => (said === '‹' ? said : 'words')));
       }
       expect([...forms]).toHaveLength(1);
-      expect(card.heading()).toMatch(/^Sat, Jan 2/);
+      expect(card.heading()).toMatch(/^Jan(uary)? 2027$/);
     },
   );
 
-  it('has a day of another year leave out its year before anything else gives way', async () => {
+  it('keeps the year of a day in another year at every width', async () => {
     const card = await open(TWO);
     card.element._day.slideToDay(new Date(2027, 0, 1));
     await card.settle();
-    const drawn = () =>
-      card.root.querySelector('.toolbar-month-text [aria-hidden]')?.textContent?.trim();
-    await resize(card, 470);
-    expect([row(card), drawn()]).toEqual([' mode - -', 'Fri, Jan 1, 2027']);
-    for (const width of [434, 387, 330]) {
+    for (const width of [900, 470, 387, 330, 250, 200]) {
       await resize(card, width);
-      expect(drawn(), String(width)).toBe('Fri, Jan 1');
+      expect(title(card), String(width)).toMatch(/^Jan(uary)? 2027$/);
     }
-    expect(card.root.querySelector('.toolbar-month-button')!.getAttribute('title')).toContain(
-      '2027',
-    );
   });
 
-  it('says the month in full where there is room, and short before anything gives way to it', async () => {
+  it('says the month in full where there is room, and short before anything else gives way to it', async () => {
     const card = await open(TWO);
+    card.element._day.slideToDay(new Date(2026, 8, 24));
+    await card.settle();
     const said = async (width: number) => {
       await resize(card, width);
       return [back(card).textContent!.trim(), card.heading()];
     };
-    card.element._day.slideToDay(new Date(2026, 8, 24));
-    await card.settle();
-    expect(await said(900)).toEqual(['September', 'Thursday, September 24']);
-    expect(await said(530)).toEqual(['Sep', 'Thursday, September 24']);
+    expect(await said(900)).toEqual(['September', 'September 2026']);
+    expect(await said(380)).toEqual(['Sep', 'September 2026']);
     expect(back(card).getAttribute('aria-label')).toBe('Back, September');
   });
-
   it('keeps the widest month’s room before a narrower one, measured at the size the button is drawn in', async () => {
     const pen = { font: '', measureText: (text: string) => ({ width: text.length * 8 }) };
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((
@@ -282,20 +289,26 @@ describe('the way back from an opened day', () => {
     expect(taken).toEqual(Array(4).fill('September'.length * 8));
   });
 
-  it('takes focus from the mode button as it takes its place', async () => {
+  it('never takes the mode button’s place, which keeps focus', async () => {
     const card = await open(TWO);
     card.root.querySelector<HTMLElement>('.mode-button:not(.mode-measure *)')!.focus();
-    await resize(card, 384);
-    expect(back(card).className).toBe('day-way-back alone');
-    expect(card.root.activeElement).toBe(back(card));
+    const seen: string[] = [];
+    for (const width of [384, 330, 280, 199]) {
+      await resize(card, width);
+      const now = card.root.querySelector<HTMLElement>('.mode-button:not(.mode-measure *)')!;
+      expect(back(card).classList.contains('alone'), String(width)).toBe(false);
+      seen.push(`${width} ${card.root.activeElement === now}`);
+    }
+    // Where the row wraps, the mode button is drawn anew under the title, and keeps focus there.
+    expect(seen).toEqual(['384 true', '330 true', '280 true', '199 true']);
   });
 
-  it('draws no line on a phone, whether or not the row had a mode button', async () => {
+  it('draws no line on a phone, where the row has no mode button', async () => {
     const card = await open({ ...OPENS, view: 'month' });
     await resize(card, 500);
-    expect(row(card)).toBe('alone - - -');
+    expect(row(card)).toBe('March alone - - -');
     await resize(card, 620);
-    expect(row(card)).toBe(' - - -');
+    expect(row(card)).toBe('March - - - -');
   });
 });
 
@@ -312,77 +325,46 @@ describe('beside the filter’s chips', () => {
     if (!heading.classList.contains('chips-shown')) return 'folded';
     return heading.classList.contains('chips-scroll') ? 'scroll' : 'all';
   };
+  const fit = async (card: Card, width: number) => {
+    await resize(card, width);
+    // As a resize asks for it, a frame later.
+    card.element._calendarFilter.scheduleLegendFit();
+    await vi.advanceTimersByTimeAsync(50);
+    await card.settle();
+  };
+  /** Whether the row leaves the week number its room. */
+  const week = (card: Card) =>
+    parseFloat(card.root.querySelector<HTMLElement>('.day-facts')!.style.maxWidth) >=
+    layout.week + 10;
 
   it('has the chips scroll, then fold, before anything else gives way', async () => {
-    const card = await open(chips(6));
-    const at = async (width: number) => {
-      await resize(card, width);
-      // As a resize asks for it, a frame later.
-      card.element._calendarFilter.scheduleLegendFit();
-      await vi.advanceTimersByTimeAsync(50);
-      await card.settle();
-      return [row(card), strip(card)];
-    };
-    expect(await at(1100)).toEqual([' mode - -', 'all']);
-    // Before the mode button goes, which stays for as long as the row holds it without them.
-    expect(await at(700)).toEqual([' mode - -', 'scroll']);
-    expect(await at(560)).toEqual([' mode - -', 'folded']);
-    expect(await at(384)).toEqual(['alone - - -', 'folded']);
-  });
-
-  /** Whether the date is in full, and whether the row leaves the week number its room. */
-  const date = (card: Card) => [
-    /^Thursday/.test(card.root.querySelector('.toolbar-month-text')!.textContent!.trim()),
-    parseFloat(card.root.querySelector<HTMLElement>('.day-facts')!.style.maxWidth) >=
-      layout.week + 10,
-  ];
-
-  it('gives way in one order, and nothing comes back in a narrower row', async () => {
     const card = await open(chips(6, { show_week_numbers: 'iso' }));
-    const seen: string[] = [];
-    for (const width of [1180, 940, 820, 660, 420, 380, 260]) {
-      await resize(card, width);
-      card.element._calendarFilter.scheduleLegendFit();
-      await vi.advanceTimersByTimeAsync(50);
-      await card.settle();
-      const [long, week] = date(card);
-      const at = [
-        long ? 'long' : 'short',
-        strip(card),
-        week ? 'week' : '-',
-        ...row(card).split(' ').slice(0, -2),
-      ].join(' ');
-      seen.push(at);
-    }
-    expect(seen).toEqual([
-      'long all week  mode',
-      'short all week  mode',
-      'short scroll week  mode',
-      'short folded week  mode',
-      'short folded -  mode',
-      'short folded - alone -',
-      'short folded - alone brief -',
-    ]);
+    const at = async (width: number) => {
+      await fit(card, width);
+      return [strip(card), week(card), row(card)];
+    };
+    expect(await at(1000)).toEqual(['all', true, 'March - mode - -']);
+    expect(await at(800)).toEqual(['scroll', true, 'March - mode - -']);
+    expect(await at(600)).toEqual(['folded', true, 'March - mode - -']);
+    // Folded, the facts give way before the way back's words, and both before the title's form.
+    expect(await at(420)).toEqual(['folded', false, 'March - mode - -']);
+    expect(title(card)).toBe('March 2026');
   });
 
-  it('fits the date and the chips anew as a forecast comes in beside the date', async () => {
+  it('fits the chips anew as a forecast comes in beside the date', async () => {
     // Spent twice, the room the date and the chips took cut the last chip off, with no way to it.
     layout.card = 974;
     const card = await open(chips(6, { show_week_numbers: 'iso' }));
-    expect([...date(card), strip(card)]).toEqual([true, true, 'all']);
-    layout.week = 60;
-    card.element.requestUpdate();
-    await card.settle();
-    expect([...date(card), strip(card)]).toEqual([false, true, 'all']);
+    expect([week(card), strip(card)]).toEqual([true, 'all']);
     layout.week = 260;
     card.element.requestUpdate();
     await card.settle();
-    expect([...date(card), strip(card)]).toEqual([false, true, 'scroll']);
+    expect([week(card), strip(card)]).toEqual([true, 'scroll']);
   });
 });
 
 describe('Grid’s own day in the heading', () => {
-  it('leaves out its year before the mode button gives up anything, so turning never changes that', async () => {
+  it('keeps its year, and turning over New Year never changes its controls', async () => {
     const config = { config_version: 8, view: 'time_grid', time_grid: { mode: 'day' } };
     const card = await cardWithDays(config, layout.card);
     const turnedTo = async (day: string) => {
@@ -392,21 +374,18 @@ describe('Grid’s own day in the heading', () => {
       const { classList } = card.root.querySelector('.toolbar-heading')!;
       return {
         controls: [button.innerHTML, classList.contains('tight'), classList.contains('wraps')],
-        says:
-          card.heading()!.replace(/Friday, January 1, 2027$|Thursday, December 31$/, '') || 'all',
+        says: card.heading()!,
       };
     };
-    const said: string[] = [];
-    const whole = (await turnedTo('2026-12-31')).controls;
-    for (let width = 520; width >= 220; width -= 5) {
+    const said = new Set<string>();
+    for (let width = 520; width >= 220; width -= 10) {
       await resize(card, width);
       const [last, first] = [await turnedTo('2026-12-31'), await turnedTo('2027-01-01')];
       expect([width, ...first.controls]).toEqual([width, ...last.controls]);
-      if (first.says !== 'Fri, Jan 1')
-        expect([width, ...first.controls]).toEqual([width, ...whole]);
-      said.push(first.says);
+      expect(last.says).toMatch(/^Dec(ember)? 2026$/);
+      said.add(first.says);
     }
-    expect([...new Set(said)]).toEqual(['all', 'Fri, Jan 1, 2027', 'Fri, Jan 1']);
+    expect([...said]).toEqual(['January 2027', 'Jan 2027']);
   });
 });
 
@@ -416,11 +395,12 @@ describe('the way back from a month opened out of Year', () => {
     const forms = new Set<string>();
     for (const width of [900, 600, 420, 390, 360, 320, 300, 280, 250]) {
       await resize(card, width);
-      forms.add(row(card).split(' ').slice(0, -3).join(' '));
+      forms.add(row(card).split(' ').slice(0, 2).join(' '));
       expect(back(card).getAttribute('aria-label')).toBe('Back, 2026');
       expect(back(card).textContent!.trim()).toBe('2026');
     }
-    expect([...forms]).toEqual(['', 'alone', 'alone brief']);
+    // No mode button: the way back stands alone below a phone's width, and gives up its words last.
+    expect([...forms]).toEqual(['2026 -', '2026 alone', '‹ alone']);
   });
 });
 

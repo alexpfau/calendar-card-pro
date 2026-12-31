@@ -2126,6 +2126,16 @@ function main() {
   for (const file of jsFiles) {
     const code = readFileSync(join(DIST, file), 'utf-8');
 
+    if (
+      file === 'calendar-card-pro.js' &&
+      /Object\.defineProperty\(\s*Element\.prototype\s*,\s*['"]scrollTop['"]/.test(code)
+    ) {
+      error(
+        `dist/${file}`,
+        'ships the dev reading trace interceptor on Element.prototype.scrollTop',
+      );
+    }
+
     if (code.includes('sourceMappingURL')) {
       error(
         `dist/${file}`,

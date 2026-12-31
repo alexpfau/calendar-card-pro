@@ -785,6 +785,7 @@ export function createBuildPlugins({
       'CURRENT_LOG_LEVEL: 1': `CURRENT_LOG_LEVEL: ${isProd ? 0 : 1}`,
       'CURRENT_LOG_LEVEL: 2': `CURRENT_LOG_LEVEL: ${isProd ? 0 : 2}`,
       'CURRENT_LOG_LEVEL: 3': `CURRENT_LOG_LEVEL: ${isProd ? 0 : 3}`,
+      'export const DEV_READING_TRACE = true;': `export const DEV_READING_TRACE = ${!isProd};`,
       // Remove -dev suffix from component name in production
       'calendar-card-pro-dev': isProd ? 'calendar-card-pro' : 'calendar-card-pro-dev',
       // And from the editor filename the card builds a URL from — same mechanism, same
