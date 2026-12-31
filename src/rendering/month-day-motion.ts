@@ -180,7 +180,6 @@ export class MonthDayMotion {
   private _draw?: Draw;
   private _shot?: Shot;
   private _frame?: number;
-  private _task?: ReturnType<typeof setTimeout>;
 
   constructor(
     private readonly _host: MonthDayMotionHost,
@@ -335,7 +334,7 @@ export class MonthDayMotion {
       return;
     }
     if (!captured) return;
-    const { picture, ink } = captured;
+    const { picture } = captured;
     const valid = (target: DayMotionSurface) =>
       Zone.key() === shot.zone &&
       picture.card.isConnected &&
@@ -357,14 +356,26 @@ export class MonthDayMotion {
     // Fit passes can schedule another draw. Incidental redraws update the candidate without
     // postponing the presentation boundary or paying for a second capture.
     shot.candidate = redrawPending ? undefined : surface;
-    if (redrawPending || this._frame !== undefined || this._task !== undefined) return;
+    if (redrawPending || this._frame !== undefined) return;
     shot.layout = surface.route.layout;
+    this._install(shot, surface, valid);
+  }
+
+  /**
+   * Installs the cohort before the Day's draw paints, at its first frame (`fill: both` before a
+   * start time far ahead), so the holds can go in the same task; its clock starts at the next frame.
+   */
+  private _install(
+    shot: Shot,
+    surface: DayMotionSurface,
+    valid: (target: DayMotionSurface) => boolean,
+  ): void {
+    const { ticket, deadline } = shot;
+    const { picture, ink, title } = shot.captured!;
     if (document.hidden) {
       this._owner.land(ticket, 'hidden');
       return;
     }
-    // Installed before this draw paints, at their first frame (`fill: both` before a start that is
-    // not set yet), so the holds can go in the same task; the clock starts at the next frame.
     const prepared = prepareDayShot(ink, picture, surface, shot.day, this._host.daysIn, ticket.id);
     if (!prepared || performance.now() >= deadline || !valid(surface)) {
       this._owner.land(ticket, 'invalid');
@@ -393,7 +404,7 @@ export class MonthDayMotion {
         this._owner.land(ticket, 'invalid');
         return [];
       }
-      effects.push(...this._blendTitle(ticket, captured.title, picture.card, later));
+      effects.push(...this._blendTitle(ticket, title, picture.card, later));
       installed = [...effects];
       effects.push(waitFor(flown));
       prepared.attach();
@@ -637,7 +648,6 @@ export class MonthDayMotion {
 
   private _clearPaint(): void {
     if (this._frame !== undefined) cancelAnimationFrame(this._frame);
-    clearTimeout(this._task);
-    this._frame = this._task = this._draw = undefined;
+    this._frame = this._draw = undefined;
   }
 }

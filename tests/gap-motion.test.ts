@@ -357,7 +357,7 @@ describe('a day opening out of a month', () => {
       title: { copy: document.createElement('bdi') },
     });
     // Held where it would play, so the presses land while the ticket owns the picture.
-    vi.spyOn(motion, '_afterPaint').mockImplementation(() => {});
+    vi.spyOn(motion, '_install').mockImplementation(() => {});
     card.element._day.openDay(new Date(2026, 2, 16), true);
     await card.settle();
     const owner = card.element._swipe.motionOwner;
