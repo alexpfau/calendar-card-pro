@@ -1865,10 +1865,7 @@ export function slideMonth(root: ParentNode, forward: boolean): void {
  * @param nav - The date navigation, when the card draws it
  * @returns The heading
  */
-export function renderHeading(
-  heading: MonthHeading,
-  nav: DateNavigation | undefined,
-): TemplateResult {
+function renderHeading(heading: MonthHeading, nav: DateNavigation | undefined): TemplateResult {
   const name = renderMonth(heading, nav);
   if (heading.sharedTitle) {
     return html`<div class="toolbar-title">

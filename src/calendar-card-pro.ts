@@ -15237,7 +15237,7 @@ class CalendarCardPro extends LitElement {
    */
   private _syncMonthFit(): void {
     if (!this.isConnected) return;
-    const row = this.renderRoot.querySelector<HTMLElement>('.toolbar-heading, .shared-title-bare');
+    const row = this.renderRoot.querySelector<HTMLElement>('.toolbar-heading');
     const month = row?.querySelector<HTMLElement>('.toolbar-month');
     const probe = month?.querySelector<HTMLElement>('.toolbar-month-probe');
     if (!row || !month || !probe) return this._syncTitleRoom();

@@ -174,11 +174,13 @@ export const weekRowStyles: CSSResult = css`
   }
 
   .week-band.over-lanes {
-    border-radius: 22px 22px 0 0;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
   }
 
   .week-row.with-week-band.over-lanes {
-    border-radius: 0 0 22px 22px;
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
   }
 
   @container (min-width: 520px) {

@@ -436,16 +436,9 @@ export function renderMainCardStructure(
   const ownTitle = hasTitle
     ? html`<h1 class="card-header">${title}</h1>`
     : html`<div class="card-header-placeholder"></div>`;
-  // Without a toolbar the way back stands at the end of its own line below the title.
-  const headed = Toolbar.drawsToolbar(toolbar);
-  const wayBack = headed ? undefined : toolbar.wayBack;
-  const bare = !headed && toolbar.heading?.sharedTitle ? toolbar.heading : undefined;
-  const identity = bare ? html`${ownTitle}${Toolbar.renderHeading(bare, undefined)}` : ownTitle;
-  const titleBlock = bare
-    ? html`${identity}${wayBack ?? nothing}`
-    : wayBack
-      ? html`${ownTitle}${wayBack}`
-      : ownTitle;
+  // Without a toolbar the way back stands on its own line under the title, at its end.
+  const wayBack = Toolbar.drawsToolbar(toolbar) ? undefined : toolbar.wayBack;
+  const titleBlock = wayBack ? html`${ownTitle}${wayBack}` : ownTitle;
   // The header toolbar rule:
   // - no control: no toolbar, and the header exactly as it was before there was one. Hence
   //   a single binding below; a second, even one rendering nothing, adds a marker and a
@@ -458,11 +451,7 @@ export function renderMainCardStructure(
   // keeping its element and classes inside `.header-container`; `.header-container
   // h1.card-header` still finds it, `.header-container > h1.card-header` only without one.
   const toolbarBlock = Toolbar.renderHeaderToolbar(toolbar, titleBlock);
-  const headerClass = toolbarBlock
-    ? 'header-container has-toolbar'
-    : bare
-      ? 'header-container shared-title-bare'
-      : 'header-container';
+  const headerClass = toolbarBlock ? 'header-container has-toolbar' : 'header-container';
   // Last above the days, in the row's own binding: one template whether the lines are drawn or not,
   // so paging to and from today keeps the header's controls, and focus on them.
   const above = (row: unknown) => (nowNext === undefined ? row : html`${row}${nowNext}`);
@@ -537,7 +526,7 @@ export function renderMainCardStructure(
     // place in the header in every body, so a press on a control there keeps its element and
     // focus across a switch.
     const rows = Toolbar.toolbarRows(toolbar, titleBlock);
-    const header = rows?.[0] ?? todo.titleRow?.(identity, wayBack) ?? titleBlock;
+    const header = rows?.[0] ?? todo.titleRow?.(ownTitle, wayBack) ?? titleBlock;
     const beside = Boolean(todo.sidebar || todo.view);
     const heading = beside ? nothing : above(rows?.[1] ?? nothing);
     // The days sit flush inside the area, with no text node either side, as a card without lists

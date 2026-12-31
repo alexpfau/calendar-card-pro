@@ -163,7 +163,9 @@ export const openedDayStyles: CSSResult = css`
     transform: scaleX(-1);
   }
 
-  /* The way back stands under the title, never taking room from its line. */
+  /* Without a toolbar the way back stands under the title, at its end, so the title keeps one line
+     of the card's whole width in Month and an opened day alike; on a card without a title, at the end
+     of a line just as tall as it takes. */
   .header-container:has(> .day-way-back) {
     display: flex;
     flex-wrap: wrap;
@@ -172,22 +174,6 @@ export const openedDayStyles: CSSResult = css`
     column-gap: 16px;
   }
 
-  .header-container.shared-title-bare,
-  .shared-title-bare .todo-title-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .shared-title-bare .toolbar-title {
-    width: 100%;
-  }
-
-  .shared-title-bare > .day-way-back,
-  .shared-title-bare .todo-title-end {
-    justify-self: end;
-  }
-
-  .shared-title-bare .card-header,
   .header-container:has(> .day-way-back) > .card-header {
     float: none;
     flex: 1 1 100%;
@@ -195,6 +181,13 @@ export const openedDayStyles: CSSResult = css`
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  @supports (overflow: clip) and (contain-intrinsic-size: 1px) {
+    .header-container:has(> .day-way-back) > .card-header {
+      overflow-x: clip;
+      overflow-y: visible;
+    }
   }
 
   .header-container > .day-way-back {

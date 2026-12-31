@@ -1501,6 +1501,15 @@ const frameStyles = css`
     text-overflow: ellipsis;
   }
 
+  /* The card's title on one line, cut along the inline axis alone, so marks above and below its
+     letters are drawn whole; see "Marks above and below the line". */
+  @supports (overflow: clip) and (contain-intrinsic-size: 1px) {
+    .shared-title-row .toolbar-identity > .card-header {
+      overflow-x: clip;
+      overflow-y: visible;
+    }
+  }
+
   .shared-title-row .toolbar-title {
     align-self: start;
   }
@@ -1547,9 +1556,18 @@ const frameStyles = css`
     text-overflow: ellipsis;
   }
 
+  /* In a shared title the month's name is what is cut, never the year beside it, so it cuts along
+     the inline axis alone, as the whole month does elsewhere, and Thai's marks are drawn whole. */
+  @supports (overflow: clip) and (contain-intrinsic-size: 1px) {
+    .shared-month-title .toolbar-month-name {
+      overflow-x: clip;
+      overflow-y: visible;
+    }
+  }
+
   .shared-month-title .toolbar-month-button {
     position: absolute;
-    inset: 0 0 0 -8px;
+    inset-block: 0;
     inset-inline: -8px 0;
     justify-content: flex-end;
     max-width: none;
@@ -2420,6 +2438,7 @@ const frameStyles = css`
      there, so a mark or a letter leaning past the first or last letter is drawn whole; see "Marks
      above and below the line". */
   .toolbar-month-text,
+  .shared-month-title .toolbar-month-name,
   .legend-chip-label,
   .column-date-content .weather,
   .month-day-list-fit,
