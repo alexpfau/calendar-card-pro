@@ -52,7 +52,7 @@ export const todoSeamStyles: CSSResult = css`
     }
   }
 
-  /* The room kept for the sidebar button where it will be drawn, so nothing moves on a switch. */
+  /* The room kept for the sidebar button where it will be drawn, so the switcher stays put on a switch. */
   .todos-slot {
     flex: none;
     width: 36px;

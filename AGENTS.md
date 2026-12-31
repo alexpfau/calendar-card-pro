@@ -742,7 +742,10 @@ On CI, `npm test` runs in four jobs at once, each on its share of the suite (`VI
 in `ci.yml`), beside a fifth that runs every other gate; `lint-build`, the job `main`'s
 ruleset requires, waits for all of them. In one job the test step took 950 to 1,400 s, as one
 runner's three workers worked through about 2,260 s of test files, and a run took 18 to 26
-minutes; in four, each test step takes about 230 to 360 s, and a run about six and a half.
+minutes; in four, each test step took about 230 to 360 s, and a run about six and a half. The
+suite has grown since: by Dec 31 it was about 15,600 s of test files on a median runner, about
+22 minutes of testing in each of the four jobs, and 18 to 32 by the runner a job meets. No
+table shortens that; only more jobs or cheaper tests do.
 Three things make the split work, and each constrains new tests:
 
 - **`scripts/vitest-sequencer.mjs` deals the files out by what they cost.** Vitest's own

@@ -101,7 +101,8 @@ the configuration.
   `start_date` replaced by it and `show_past_events` forced on. List, Columns and Grid start on
   it; Month draws the weeks of the month holding it. Arrows and swipes step by the days on screen
   (`pageSpan`), except where a week-relative `start_date` shows fewer than seven days
-  (`pagesByWeek`): those walk each week's window by the days drawn, cutting its last page short,
+  (`pagesByWeek`): those walk each week's window by the days drawn, cutting its last page short (Grid's
+  days, where they slide, end it with the window instead),
   and leap the days between (`weekPageStep`), and home, the picker and a layout switch open the
   window's page holding their day (`homeWeekPage`, `weekPageStart`), as a change of width or of
   first weekday cuts the page again (`_refitPage`, `_firstWeekdayMoved`). The heading answers at
@@ -526,7 +527,7 @@ of the flow, so the switcher folds, and turns its words into pictograms, where i
   a lone button of the configuration's own to make the swap, and a moved element loses focus.
 - **Its room kept.** Where the calendar body draws no ◧ but the To-dos view may, from
   `DOCK_MIN_WIDTH` on a card whose To-dos view is reachable, the row keeps its room (`todosSlot`,
-  `ActionRow.spacerPx`), never pinned, folded or focused, so switching bodies moves nothing.
+  `ActionRow.spacerPx`), never pinned, folded or focused, so switching bodies leaves the switcher in place.
 - **One plan for both bodies.** The To-dos body keeps the calendar body's controls and fold plan
   (`_todosBodyToolbar`), the filter included, since it hides lists there too. The To-dos body
   draws the filter as its button whatever `legend` says, never the chips, which crowded its
@@ -542,10 +543,10 @@ of the flow, so the switcher folds, and turns its words into pictograms, where i
   `TodoChrome.shownCanAdd`). A card that has no calendar to write to keeps +'s room in the calendar
   body (`addSlot`) for the To-dos view's +, as the To-dos body keeps it while the filter hides every
   list that could take one; the room reads every list (`TodoChrome.canAdd`), so the filter never
-  moves the switcher. Such a room, +'s or the filter's, goes at the start group's end, after the menu button
+  moves the switcher. Every such room, ◧'s or +'s, goes at the start group's end, after the menu button
   (`renderStartGroup`), where it reads as the space before the switcher rather than a gap between
-  two buttons. The group keeps its width, so the switcher stays where it is; the configuration's
-  own buttons and the menu button after the room close up by one place, which a gap would
+  two buttons or before the first. The group keeps its width, so the switcher stays where it is; the configuration's
+  own buttons and the menu button after the room, and the filter after ◧'s, close up by one place, which a gap would
   otherwise hold.
 - **One width for the action row.** The action row spans the card above a docked sidebar too, so
   both bodies plan it at the card's width (`_syncToolbarLabels`), whatever the sidebar does. ◧, the

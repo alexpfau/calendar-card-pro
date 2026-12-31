@@ -481,6 +481,8 @@
  * `@supports not (grid-template-columns: subgrid)`, which happy-dom and every browser with subgrids
  * leave unread. It changes only the card's stylesheet fingerprint, in every record; nothing drawn
  * or done moved.
+ * A day the week over a single day leaves out no longer fades while it is the open one (backlog item
+ * 1086), which changes only the card's stylesheet fingerprint, in every record.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
