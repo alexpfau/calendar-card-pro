@@ -1,8 +1,15 @@
 import type { DayMotionPart } from './day-motion-holds';
 import { type NumeralPaint, numeralParts, readNumerals } from './day-numerals';
-import { dayBandParts, monthDayParts, playDayParts, weekdayBand } from './month-day-effects';
-import { captureMonthDayGrid, captureMonthDayMonth } from './month-day-ink';
+import {
+  type DayEffectPart,
+  dayBandParts,
+  monthDayParts,
+  playDayParts,
+  weekdayBand,
+} from './month-day-effects';
+import { captureMonthDayGrid, captureMonthDayMonth, monthAnchorsOf } from './month-day-ink';
 import type { DayMotionPicture, DayMotionSurface } from './month-day-motion';
+import type { Crossfade } from './month-day-reversal';
 import { type PaintBox, intersectPaint } from './month-paint';
 import type { MotionEffect } from './motion-ticket';
 import * as Logger from '../utils/logger';
@@ -35,6 +42,21 @@ function context(picture: DayMotionPicture, area: HTMLElement) {
     bottom: top + area.clientHeight,
   });
   return port && { ...picture, area, port };
+}
+
+/**
+ * Where the Month in `area` paints the day's numeral, told as a capture tells its anchor: within the
+ * same port, counting what the ticket `held` hides.
+ */
+export function monthAnchors(
+  picture: DayMotionPicture,
+  area: HTMLElement,
+  key: string,
+  daysIn: DaysIn,
+  held: number,
+): PaintBox[] {
+  const ctx = context(picture, area);
+  return ctx ? monthAnchorsOf(ctx, key, daysIn, held) : [];
 }
 
 /** Finds the week named by the selected control, never a visually neighboring control. */
@@ -98,6 +120,15 @@ export function captureDayShot(
 
 interface Prepared {
   readonly unveil: ReadonlyArray<DayMotionPart>;
+  /** Every piece the cohort moves, with its frames: a turn reads each one's two ends from them. */
+  readonly parts: ReadonlyArray<DayEffectPart>;
+  /** The Day copies on Back, by the live part each hands over to should the shot turn to Day. */
+  readonly crossfades: ReadonlyMap<HTMLElement, Crossfade>;
+  /** Where the Month draws the day's week, and the Day its week strip: what a turn lands on. */
+  readonly monthWeek?: PaintBox;
+  readonly dayWeek?: PaintBox;
+  /** How far the hours go down on Back: the area's height and a pixel. */
+  readonly slide: number;
   attach(): void;
   play(start: number, timeline: DocumentTimeline): MotionEffect[] | undefined;
 }
@@ -196,8 +227,25 @@ export function prepareDayShot(
       if (anchor) parts.push({ element: anchor, frames: [{ opacity: 0 }, { opacity: 1 }] });
     }
   }
+  const crossfades = new Map<HTMLElement, Crossfade>();
+  if (day) {
+    for (const [name, kind] of [
+      ['grid', 'grid'],
+      ['allDay', 'grid'],
+      ['facts', 'facts'],
+      ['band', 'band'],
+    ] as const) {
+      const ink = day.get(name)?.ink;
+      if (ink) crossfades.set(ink, kind);
+    }
+  }
   return {
     unveil,
+    parts,
+    crossfades,
+    monthWeek: named,
+    dayWeek: week,
+    slide: gridHeight + 1,
     attach: () => {
       if (forward) return;
       for (const name of ['below', 'above', 'anchorless', 'pane'] as const) {

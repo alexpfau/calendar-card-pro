@@ -32,6 +32,8 @@ export interface DayEffectPart {
   readonly live?: boolean;
   readonly delay?: number;
   readonly duration?: number;
+  /** Its own curve, where it keeps a clock of its own: the header controls' short fades. */
+  readonly easing?: string;
 }
 
 export interface WeekdayBand {
@@ -94,7 +96,7 @@ export function dayBandParts(
 }
 
 /** Whether the browser has `overflow: clip`, which keeps the Day's rising hours out of the scroll range. */
-const clipsOverflow = (): boolean =>
+export const clipsOverflow = (): boolean =>
   typeof CSS === 'undefined' ||
   typeof CSS.supports !== 'function' ||
   CSS.supports('overflow', 'clip');
@@ -207,13 +209,13 @@ export function playDayParts(
   const easing = dayMotionEasing();
   const effects: Array<MotionEffect & { readonly animation: Animation }> = [];
   try {
-    for (const { element, frames, live, delay, duration } of parts) {
+    for (const { element, frames, live, delay, duration, easing: own } of parts) {
       const animation = new Animation(
         new KeyframeEffect(element, [...frames], {
           duration: duration ?? TIMING.MONTH_DAY_TRAVEL,
           delay: delay ?? 0,
           fill: 'both',
-          easing,
+          easing: own ?? easing,
         }),
         timeline,
       );

@@ -231,6 +231,11 @@ Back during playback is the owner's reversal of the same effects (`keep`). Any l
 back to the live view: the copies go and the native view beneath them is revealed. No
 playback starts later than 120 ms after the tap.
 
+`MonthDayMotion` runs the Month–Day leg the same way. Back during its playback, or a day pressed
+during Back, freezes the cohort where it is painted (`freeze`) and plays a new one from there once
+the other end has drawn; the selected day's tile is held where it is (`TileFlight.freeze`) and
+lands from that pose.
+
 ## ↩️ An Opened Day & the Browser's Back
 
 `day-history.ts` holds one `DayHistory` per page. An opened day adds one entry to the browser's

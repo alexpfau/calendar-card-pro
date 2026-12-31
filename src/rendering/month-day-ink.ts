@@ -81,6 +81,36 @@ function numeralFor(week: HTMLElement, key: string): HTMLElement | undefined {
   return cell && numeralOf(dateOf(cell));
 }
 
+/** The day's numeral in a Month week, where its middle is painted inside the week's clip. */
+function anchorIn(part: MonthPaintPiece, key: string): HTMLElement | undefined {
+  if (!part.element.matches('.month-week')) return;
+  const numeral = numeralFor(part.element, key);
+  return numeral && centerIn(numeral, part.clip) ? numeral : undefined;
+}
+
+/** What counts as painted: what the card shows, or what the ticket holds hidden for its copies. */
+const showsFor =
+  (held?: number) =>
+  (node: HTMLElement): boolean =>
+    (held !== undefined && !!node.closest(`[data-gap-held="${held}"]`)) || paintsVisibly(node);
+
+/**
+ * Where the Month paints the day's numeral in a week: what a motion turned around on its way into
+ * Day must find standing where it left it. Tells a week as a capture does, so a week drawn but
+ * clipped is none, as it was none when captured.
+ */
+export function monthAnchorsOf(
+  { area, port }: Pick<Context, 'area' | 'port'>,
+  key: string,
+  daysIn: DaysIn,
+  held?: number,
+): PaintBox[] {
+  const boxes: PaintBox[] = [];
+  for (const part of monthPaintPieces(area, port, daysIn, showsFor(held)))
+    if (anchorIn(part, key)) boxes.push(part.box);
+  return boxes;
+}
+
 /**
  * Captures only visible Month ink, in groups that can move without dragging their siblings. Where
  * another copy `carries` the chosen week, its own is never cloned.
@@ -97,15 +127,12 @@ export function captureMonthDayMonth(
   let anchor: MonthPaintPiece | undefined;
   let numeral: HTMLElement | undefined;
   let band: MonthPaintPiece | undefined;
-  const shows = (node: HTMLElement) =>
-    (held !== undefined && !!node.closest(`[data-gap-held="${held}"]`)) || paintsVisibly(node);
-  for (const part of monthPaintPieces(area, port, daysIn, shows)) {
+  for (const part of monthPaintPieces(area, port, daysIn, showsFor(held))) {
     if (!budget.visit()) return undefined;
     pieces.push(part);
     if (part.element.matches('.month-weekdays')) band = part;
-    if (!part.element.matches('.month-week')) continue;
-    const candidate = numeralFor(part.element, key);
-    if (candidate && centerIn(candidate, part.clip)) {
+    const candidate = anchorIn(part, key);
+    if (candidate) {
       anchor = part;
       numeral = candidate;
     }
