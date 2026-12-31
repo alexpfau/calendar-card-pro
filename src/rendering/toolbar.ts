@@ -200,7 +200,7 @@ export interface ResetButton {
 
 /**
  * An empty, inert slot of a control's width, where one body keeps a control's room without drawing
- * it: + where its body has nothing to add to. The plan is the calendar body's, so the start group
+ * it: `◧` where it is not drawn but may be in the other, + where its body has nothing to add to. The plan is the calendar body's, so the start group
  * keeps its width and the switcher stays where it is on a switch (spec §7.10).
  * `renderStartGroup` decides where it goes.
  */
@@ -416,7 +416,7 @@ export interface HeaderToolbar {
   todos?: TodosButton;
   /**
    * Room kept where `◧` is not drawn but will be, so a switch between the calendar and the To-dos
-   * view moves nothing (`utils/toolbar-fold.ts` › `ActionRow.spacerPx`).
+   * view leaves the switcher where it is (`utils/toolbar-fold.ts` › `ActionRow.spacerPx`).
    */
   todosSlot?: boolean;
   /**
@@ -673,7 +673,8 @@ function renderStartControl(
   switch (control.kind) {
     case 'todos':
       if (todosBody) return toolbar.railButton ? renderTodosButton(toolbar.railButton) : SLOT;
-      return toolbar.todos ? renderTodosButton(toolbar.todos) : nothing;
+      if (toolbar.todos) return renderTodosButton(toolbar.todos);
+      return toolbar.todosSlot ? SLOT : nothing;
     case 'filter': {
       const legend = foldedLegend(toolbar);
       return legend ? renderLegendButton(legend, drawsLegendChips(toolbar)) : nothing;
@@ -833,12 +834,10 @@ function renderStartMenu(toolbar: HeaderToolbar, fold: StartFold): TemplateResul
  * Render the start group's controls: every one, or, where the row cannot hold them all, the ones
  * the plan draws and the menu button holding the rest.
  *
- * The room a body keeps for + without drawing it, where that body has nothing to add to, goes at
- * the group's end, after the menu button: there it reads as the space before the switcher, where in
- * its place it would be a gap between two buttons (backlog item 549). The group keeps its width, so
- * the switcher stays where it is. `◧`'s room keeps its place, the first, so the filter after it
- * does not move on a switch; the configuration's own buttons, and the menu button, close up by one
- * place where a room went.
+ * The room a body keeps for `◧` or + without drawing it goes at the group's end, after the menu
+ * button: there it reads as the space before the switcher, where in its place it would be a gap
+ * between two buttons (backlog item 549), or before the first (1085). The group keeps its width, so
+ * the switcher stays where it is, and the controls after a room's place close up by one.
  *
  * Each control is drawn by its key rather than its place, so a control that comes or goes before
  * another, as `◧` does once the card is wide enough to dock its sidebar, leaves the others'
@@ -852,34 +851,24 @@ function renderStartMenu(toolbar: HeaderToolbar, fold: StartFold): TemplateResul
  */
 function renderStartGroup(toolbar: HeaderToolbar): unknown {
   const fold = toolbar.startFold;
-  // The room kept for `◧` comes first, as `◧` would; nothing in a row without it. The To-dos body
-  // draws its rail's `◧` there, where the rail can show.
-  // The room and `◧` are never drawn together, so they share a key.
-  const slot: Keyed[] = toolbar.todosSlot
-    ? [
-        [
-          'todos',
-          toolbar.body === 'todos' && toolbar.railButton
-            ? renderTodosButton(toolbar.railButton)
-            : html`<span class="todos-slot" aria-hidden="true"></span>`,
-        ],
-      ]
-    : [];
   const folded = fold !== undefined && fold.plan.overflow.length > 0;
   const drawn: Keyed[] = [];
   const rooms: Keyed[] = [];
+  const place = (key: string, rendered: TemplateResult | typeof nothing): void => {
+    // A control not drawn keeps its place, empty, beside its room's at the end.
+    drawn.push([key, rendered === SLOT ? nothing : rendered]);
+    if (rendered === SLOT) rooms.push([`room:${key}`, rendered]);
+  };
+  // The To-dos body draws its rail's `◧` first, where the rail can show, on a card whose calendar
+  // draws none.
+  if (toolbar.todosSlot) place('todos', renderStartControl(toolbar, { kind: 'todos' }));
   for (const control of folded ? fold.plan.visible : startControls(toolbar)) {
-    const rendered = renderStartControl(toolbar, control);
     const key = control.kind === 'button' ? `button:${control.index}` : control.kind;
-    if (rendered === SLOT && control.kind !== 'todos') {
-      // The control keeps its place, empty, beside its room's at the end.
-      drawn.push([key, nothing]);
-      rooms.push([`room:${key}`, rendered]);
-    } else drawn.push([key, rendered]);
+    place(key, renderStartControl(toolbar, control));
   }
   const menu: Keyed[] = folded ? [['menu', renderStartMenu(toolbar, fold)]] : [];
   return repeat(
-    [...slot, ...drawn, ...menu, ...rooms],
+    [...drawn, ...menu, ...rooms],
     ([key]) => key,
     ([, rendered]) => rendered,
   );

@@ -1465,6 +1465,49 @@ describe('a layout that pages through weeks (#1473)', () => {
     expect(range(card)).toBe(`Jul 9${TO}10`);
   }, 30_000);
 
+  /** Two days of the five held at 400 px each, on a card with less room than both take. */
+  const CRAMMED: Partial<Types.Config> = {
+    view: 'grid',
+    time_grid: {
+      days_to_show: 5,
+      min_day_width: 400,
+      min_days_to_show: 2,
+      min_days_fallback: 'cramp',
+    },
+  };
+
+  it('ends the week on a page as long where its days are wider than the card and scroll', async () => {
+    const card = await mount(CRAMMED);
+    await measure(card, 750);
+    expect([card._columnCount, card._gridRun.may]).toEqual([2, false]);
+    expect(drawnDays(card)).toEqual([17, 18]);
+    // From Wednesday, today: never Friday the 19th or the 26th alone, and no weekend.
+    expect(await step(card, 'next')).toEqual([18, 19]);
+    expect(await step(card, 'next')).toEqual([22, 23]);
+    expect(await step(card, 'next')).toEqual([24, 25]);
+    expect(await step(card, 'next')).toEqual([25, 26]);
+    expect(await step(card, 'next')).toEqual([29, 30]);
+    expect(await step(card, 'previous')).toEqual([25, 26]);
+    expect(await step(card, 'previous')).toEqual([24, 25]);
+    expect(await step(card, 'previous')).toEqual([22, 23]);
+    expect(await step(card, 'previous')).toEqual([18, 19]);
+    await pick(card, '2026-07-10');
+    expect(drawnDays(card)).toEqual([9, 10]);
+  }, 30_000);
+
+  it('draws the same page on a Friday whether or not its days can slide just now', async () => {
+    vi.setSystemTime(new Date(2026, 5, 19, 10));
+    const card = await mount(CRAMMED);
+    await measure(card, 1000);
+    expect([card._gridRun.may, drawnDays(card)]).toEqual([true, [18, 19]]);
+    await measure(card, 750);
+    expect([card._gridRun.may, drawnDays(card)]).toEqual([false, [18, 19]]);
+    await measure(card, 1000);
+    card.editMode = true;
+    await settle(card);
+    expect([card._gridRun.may, drawnDays(card)]).toEqual([false, [18, 19]]);
+  }, 30_000);
+
   it('ends that last page with the week again where the days slide and the card grows', async () => {
     const card = await mount({ view: 'grid', time_grid: { days_to_show: 5 } });
     await measure(card, GRID_WIDTH[2]);

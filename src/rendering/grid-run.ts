@@ -201,8 +201,17 @@ export class GridRun {
   get may(): boolean {
     const host = this._host;
     if (host.effectiveView() !== 'grid' || !host.canSwipeDates() || host.dayIsOpen()) return false;
-    if (host.daysScroll()) return false;
-    const config = host.gridDaysConfig();
+    return !host.daysScroll() && this.isMeantTo;
+  }
+
+  /**
+   * Whether Grid's days slide as configured, whatever keeps them from it just now: days wider together
+   * than the card, a day open over them, the card being edited. The pages are cut by this, so that none
+   * of those moves where a page starts or ends (backlog item 1085).
+   */
+  get isMeantTo(): boolean {
+    if (this._host.effectiveView() !== 'grid') return false;
+    const config = this._host.gridDaysConfig();
     return (
       ViewConfig.scrolling(config.scroll) !== 'off' &&
       config.show_empty_days &&

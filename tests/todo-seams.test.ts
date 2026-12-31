@@ -977,12 +977,35 @@ describe('◧ and the sidebar', () => {
     expect($(card, '.reset-button')!.classList.contains('unavailable')).toBe(true);
   });
 
-  it('keeps its place, undrawn, while the To-dos view shows', async () => {
+  it('leaves its room at the group’s end where the days leave none for the sidebar (1085)', async () => {
+    const start = (card: Card) =>
+      $$(card, '.toolbar-start > *').map((each) => each.className.split(' ').pop());
+    const days = { min_day_width: 400, min_days_to_show: 2, min_days_fallback: 'cramp' };
+    const card = await mount(
+      { ...LIST_CARD, view: 'time_grid', time_grid: { days_to_show: 5, ...days } },
+      800,
+    );
+    // Before the filter it would be a hole at the card's edge.
+    expect(start(card)).toEqual(['legend-button', 'checks', 'add-event-button', 'todos-slot']);
+    const filter = $(card, '.toolbar-start > .legend-button')!;
+    filter.focus();
+    // Wider, both have room: ◧ is drawn, first, and the filter keeps focus.
+    deliverWidth(card, 1300);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    expect(start(card)[0]).toContain('todos-button');
+    expect($(card, '.toolbar-start > .todos-slot')).toBeNull();
+    expect($(card, '.toolbar-start > .legend-button')).toBe(filter);
+    expect(card.shadowRoot!.activeElement).toBe(filter);
+  });
+
+  it('gives its place up, undrawn, while the To-dos view shows, its room at the end', async () => {
     const card = await mount({ ...LIST_CARD, view: 'list' }, 1200);
     $(card, '[data-view="todos"]')!.click();
     await settle([card]);
     expect($(card, '.todos-button')).toBeNull();
-    expect($(card, '.toolbar-start > :first-child')?.classList.contains('todos-slot')).toBe(true);
+    expect($(card, '.toolbar-start > :first-child')?.classList.contains('todos-slot')).toBe(false);
+    expect($(card, '.toolbar-start > :last-child')?.classList.contains('todos-slot')).toBe(true);
     expect($(card, '.todo-sidebar')).toBeNull();
     expect((card as unknown as { _measuredWidthPx: number })._measuredWidthPx).toBe(1200);
   });
