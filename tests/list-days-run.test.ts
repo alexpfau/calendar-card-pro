@@ -1043,7 +1043,7 @@ describe('the draws it takes', () => {
     expect(landed).toBeLessThanOrEqual(2);
     expect(card._pages.pageRequested).not.toBeNull();
     // The dates were said as it was pressed, and those of where it landed are not.
-    expect(heard()[0]).toMatch(/: polite$/);
+    expect(heard()[0]).toMatch(/: said$/);
     await settle(card, TIMING.DATES_UNSAID);
     expect(region()).toBe('polite');
     expect(draws()).toBe(landed);
@@ -1054,7 +1054,7 @@ describe('the draws it takes', () => {
     const { draws, heard, mode: region } = watchDraws(card);
     await scroll(card, 120);
     expect(heard().length).toBeGreaterThan(0);
-    for (const each of heard()) expect(each).toMatch(/: off$/);
+    for (const each of heard()) expect(each).toMatch(/: unsaid$/);
     expect(region()).toBe('off');
     const landed = draws();
     await settle(card, TIMING.DATES_UNSAID);
@@ -1073,7 +1073,7 @@ describe('the draws it takes', () => {
     expect(heard()).toEqual([]);
     arrive();
     await settle(card, LANDED);
-    expect(heard()[0]).toMatch(/: polite$/);
+    expect(heard()[0]).toMatch(/: said$/);
   });
 
   it('are none for a month passed on the way', async () => {

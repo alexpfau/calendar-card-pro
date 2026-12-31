@@ -106,7 +106,7 @@ describe('the shard each CI test job runs', () => {
     const deal = async (input: Spec[]) =>
       (
         await Promise.all(
-          [1, 2, 3, 4].map((index) => sequencer({ index, count: 4 }).shard(input as never)),
+          [1, 2, 3, 4, 5, 6].map((index) => sequencer({ index, count: 6 }).shard(input as never)),
         )
       ).map((shard) => shard.map(nameOf));
     const forward = await deal(specs);
