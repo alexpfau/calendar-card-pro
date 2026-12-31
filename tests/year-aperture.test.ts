@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { newGapLayer } from '../src/rendering/gap-motion';
+import { MotionOwner } from '../src/rendering/motion-ticket';
 import { YearAperture, changesInk, isExactYearMonth } from '../src/rendering/year-aperture';
 
 const first = new Date(2026, 3, 1);
@@ -15,6 +16,7 @@ describe('Year aperture preparation', () => {
   let outerHeight: number;
   let animate: ReturnType<typeof vi.fn>;
   let finish: Array<() => void>;
+  let owner: MotionOwner;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -27,18 +29,19 @@ describe('Year aperture preparation', () => {
     vi.stubGlobal(
       'Animation',
       class {
-        updatePlaybackRate(): void {}
+        reverse(): void {}
       },
     );
     Object.defineProperty(document, 'timeline', { configurable: true, value: { currentTime: 0 } });
     finish = [];
+    owner = new MotionOwner(() => {});
     animate = vi.fn(() => ({
       cancel: vi.fn(),
       pause: vi.fn(),
       play: vi.fn(),
       currentTime: null,
       startTime: null,
-      updatePlaybackRate: vi.fn(),
+      reverse: vi.fn(),
       finished: new Promise<void>((resolve) => finish.push(resolve)),
     }));
     Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, value: animate });
@@ -91,13 +94,16 @@ describe('Year aperture preparation', () => {
     // Each shot starts from Year, so a test opening Month more than once draws Year again first.
     if (!area.querySelector('.year-track')) year();
     const visit = {};
-    const aperture = new YearAperture({
-      root: () => root,
-      name: () => name,
-      days: () => [],
-      layer: newGapLayer,
-      stable: () => 'white',
-    });
+    const aperture = new YearAperture(
+      {
+        root: () => root,
+        name: () => name,
+        days: () => [],
+        layer: newGapLayer,
+        stable: () => 'white',
+      },
+      owner,
+    );
     aperture.drawn({ into: false, date: first, visit, ready: true });
     frames.shift()!(now);
     await vi.advanceTimersByTimeAsync(0);
@@ -168,7 +174,7 @@ describe('Year aperture preparation', () => {
     aperture.drawn({ into: false, date: first, visit, ready: true });
     expect(card.querySelector('.gap-copies')).toBe(layer);
     expect(animate).toHaveBeenCalledTimes(4);
-    for (const effect of played) expect(effect.updatePlaybackRate).toHaveBeenCalledWith(-1);
+    for (const effect of played) expect(effect.reverse).toHaveBeenCalledTimes(1);
     for (const done of finish.slice(0, -1)) done();
     await vi.advanceTimersByTimeAsync(0);
     expect(aperture.runs).toBe(true);
@@ -549,6 +555,95 @@ describe('Year aperture preparation', () => {
     open();
     expect(aperture.runs).toBe(false);
     expect(card.querySelector('.gap-copies')).toBeNull();
+  });
+
+  describe("the shot as the card's motion owner runs it", () => {
+    it('admits a Year route as a year-month ticket that owns the effects it plays', async () => {
+      const { open, month } = await setup();
+      open();
+      const ticket = owner.current!;
+      expect([ticket.leg, ticket.state, ticket.source.route, ticket.destination.route]).toEqual([
+        'year-month',
+        'preparing',
+        'year',
+        'month',
+      ]);
+      month();
+      play();
+      expect([owner.current, ticket.state, ticket.endpointReady]).toEqual([
+        ticket,
+        'playing',
+        true,
+      ]);
+      for (const done of finish) done();
+      await vi.advanceTimersByTimeAsync(0);
+      expect([owner.current, ticket.state]).toEqual([null, 'done']);
+    });
+
+    it('turns Back during playback into the owner reversing the same effects', async () => {
+      const { aperture, open, month, visit } = await setup();
+      const track = area.firstElementChild!;
+      open();
+      month();
+      play();
+      const forward = owner.current!;
+      const played = animate.mock.results.map(({ value }) => value);
+      now = 60;
+      aperture.request({ into: false, date: first, visit, deadline: 180 }, true);
+      const back = owner.current!;
+      expect(back).not.toBe(forward);
+      expect([back.leg, back.visit, back.state, forward.state]).toEqual([
+        'year-month',
+        forward.visit,
+        'playing',
+        'done',
+      ]);
+      expect(animate).toHaveBeenCalledTimes(4);
+      for (const effect of played) {
+        expect(effect.reverse).toHaveBeenCalledTimes(1);
+        expect(effect.cancel).not.toHaveBeenCalled();
+      }
+      area.replaceChildren(track);
+      aperture.drawn({ into: false, date: first, visit, ready: true });
+      expect(back.endpointReady).toBe(true);
+      for (const done of finish) done();
+      await vi.advanceTimersByTimeAsync(0);
+      expect([aperture.runs, owner.current, back.state]).toEqual([false, null, 'done']);
+    });
+
+    it('lets a legacy gap or step started during the shot take the card and tear its copies down', async () => {
+      const { aperture, open, month } = await setup();
+      open();
+      month();
+      play();
+      const ticket = owner.current!;
+      const layer = card.querySelector('.gap-copies')!;
+      const played = animate.mock.results.map(({ value }) => value);
+      owner.wrap(
+        () => true,
+        () => {},
+      );
+      expect([ticket.state, ticket.landReason, owner.current?.leg]).toEqual([
+        'done',
+        undefined,
+        'legacy',
+      ]);
+      expect([aperture.runs, layer.isConnected, area.style.opacity]).toEqual([false, false, '']);
+      for (const effect of played) expect(effect.cancel).toHaveBeenCalled();
+    });
+
+    it.each([
+      ['fails its check', () => (outerHeight -= 20)],
+      ['misses the deadline', () => (now = 121)],
+    ])('creates no effects for a destination that %s', async (_, spoil) => {
+      const { aperture, open, month } = await setup();
+      open();
+      expect(owner.current?.leg).toBe('year-month');
+      spoil();
+      month();
+      expect(animate).not.toHaveBeenCalled();
+      expect([aperture.runs, owner.current, area.style.opacity]).toEqual([false, null, '']);
+    });
   });
 
   describe('a Month Column the port shows in part', () => {

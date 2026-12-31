@@ -279,16 +279,19 @@ export class SwipeController {
     this.motionOwner,
   );
 
-  private readonly _aperture = new YearAperture({
-    root: () => {
-      const root = this._host.renderRoot();
-      return root instanceof ShadowRoot ? root : undefined;
+  private readonly _aperture = new YearAperture(
+    {
+      root: () => {
+        const root = this._host.renderRoot();
+        return root instanceof ShadowRoot ? root : undefined;
+      },
+      name: (first) => this._host.yearNameOf(first),
+      days: (box, top, bottom) => this._host.monthDaysIn(box, top, bottom),
+      layer: newGapLayer,
+      stable: gapGround,
     },
-    name: (first) => this._host.yearNameOf(first),
-    days: (box, top, bottom) => this._host.monthDaysIn(box, top, bottom),
-    layer: newGapLayer,
-    stable: gapGround,
-  });
+    this.motionOwner,
+  );
 
   /** Decides the Year leg before a route change can cancel its existing owner. */
   requestYearRoute(route: YearRoute, eligible: boolean): void {
@@ -316,7 +319,8 @@ export class SwipeController {
     const owner = this.motionOwner;
     const ticket = owner.current;
     if (ticket?.leg === 'legacy') owner.end(ticket);
-    else if (ticket) owner.cancel(ticket, 'superseded');
+    // A Year shot's own admission decides whether it is reversed or superseded.
+    else if (ticket && ticket.leg !== 'year-month') owner.cancel(ticket, 'superseded');
     owner.dropDetached();
   }
 

@@ -5,6 +5,13 @@ import {
   intersectPaint,
   monthPaintPieces,
 } from './month-paint';
+import {
+  type LandReason,
+  type Endpoint as MotionEndpoint,
+  type MotionOwner,
+  type MotionResources,
+  type MotionTicket,
+} from './motion-ticket';
 import { visibleRows } from './visible-rows';
 import * as Zone from '../utils/zone';
 
@@ -84,7 +91,8 @@ interface Shot {
   /** The effects once their clock has started. */
   effects?: Animation[];
   reverse: boolean;
-  complete: boolean;
+  /** The card's motion owner's ticket for this shot, carried across a reversal. */
+  ticket?: MotionTicket;
 }
 
 interface Host {
@@ -94,6 +102,21 @@ interface Host {
   layer(source: ShadowRoot): { layer: HTMLElement; root: ShadowRoot };
   stable(card: HTMLElement): string;
 }
+
+/** The owner counts visits by number; a route's visit is the object the card keeps for it. */
+const visits = new WeakMap<object, number>();
+let nextVisit = 0;
+const visitOf = (visit: object): number => {
+  let id = visits.get(visit);
+  if (id === undefined) visits.set(visit, (id = ++nextVisit));
+  return id;
+};
+
+/** A Year or Month endpoint of the owner's year-month leg, keyed by the month the route opens. */
+const endpointOf = (route: YearRoute, year: boolean): MotionEndpoint => {
+  const key = `${Zone.year(route.date)}-${Zone.month(route.date)}`;
+  return { route: year ? 'year' : 'month', key, layout: year ? 'year' : 'month' };
+};
 
 const sameBox = (a: PaintBox, b: PaintBox): boolean =>
   Math.abs(a.left - b.left) <= 1 &&
@@ -307,7 +330,10 @@ export class YearAperture {
   private _paint?: number;
   private _afterPaint?: ReturnType<typeof setTimeout>;
 
-  constructor(private readonly _host: Host) {}
+  constructor(
+    private readonly _host: Host,
+    private readonly _owner: MotionOwner,
+  ) {}
 
   get runs(): boolean {
     return this._shot !== undefined;
@@ -325,19 +351,23 @@ export class YearAperture {
         active.route.into !== route.into &&
         sameBox(active.outer, active.card.getBoundingClientRect())
       ) {
-        if (!active.effects) {
+        if (!active.effects || this._owner.current !== active.ticket) {
+          this.end();
+          return;
+        }
+        // The owner reverses the same effects and carries them to the new ticket, whose
+        // `transfer` hands it to this shot; the clock goes on and the copy on screen stays.
+        const { decision } = this._admit(route, () => 'reverse', this._resources(active));
+        if (decision !== 'reverse' || this._shot !== active) {
           this.end();
           return;
         }
         active.route = route;
         active.native = undefined;
         active.reverse = !active.reverse;
-        active.complete = false;
-        for (const effect of active.effects) effect.updatePlaybackRate(active.reverse ? -1 : 1);
         this._unwatch?.();
         this._unwatch = undefined;
         this._deadline(active);
-        this._completion(active);
         return;
       }
       this.end();
@@ -364,7 +394,7 @@ export class YearAperture {
       !area ||
       !root.adoptedStyleSheets?.length ||
       document.timeline?.currentTime == null ||
-      typeof globalThis.Animation?.prototype.updatePlaybackRate !== 'function'
+      typeof globalThis.Animation?.prototype.reverse !== 'function'
     )
       return;
     const ground = this._host.stable(card);
@@ -386,10 +416,12 @@ export class YearAperture {
       root: layerRoot,
       ring: document.createElement('div'),
       reverse: false,
-      complete: false,
     };
     const source = route.into ? this._year(shot, area, ground) : this._month(shot, area);
     if (!source || performance.now() >= route.deadline) return;
+    const { ticket, decision } = this._admit(route, () => 'fresh', this._resources(shot));
+    if (decision !== 'fresh' || this._owner.current !== ticket) return;
+    shot.ticket = ticket;
     if (route.into) shot.year = source;
     else shot.month = source;
     if (source.body) shot.root.append(source.body);
@@ -486,6 +518,11 @@ export class YearAperture {
       this.end();
       return;
     }
+    // Relaying reads and writes styles too, so the clock is read again before anything is shown.
+    if (performance.now() >= shot.route.deadline) {
+      this.end();
+      return;
+    }
     shot.native = endpoint;
     this._hide(endpoint);
     this._ring(shot);
@@ -519,11 +556,9 @@ export class YearAperture {
       watch.disconnect();
       area.removeEventListener('scroll', scrolled, true);
     };
-    if (shot.effects) {
-      if (shot.complete) this.end();
-      else clearTimeout(this._timer);
-      return;
-    }
+    if (shot.effects) clearTimeout(this._timer);
+    this._owner.ready(shot.ticket!);
+    if (shot.effects || this._shot !== shot) return;
     if (into) shot.month = endpoint;
     else shot.year = endpoint;
     if (!this._hold(shot)) return;
@@ -559,10 +594,56 @@ export class YearAperture {
   check(): void {
     const shot = this._shot;
     if (shot && (!shot.card.isConnected || !sameBox(shot.outer, shot.card.getBoundingClientRect())))
-      this.end();
+      this.end('layout');
   }
 
-  end(): void {
+  /**
+   * Ends the shot through its owner: landing it for a reason the owner knows, otherwise canceling
+   * it. Either way the owner's release or land tears it down and reveals the live view.
+   */
+  end(reason?: LandReason): void {
+    const ticket = this._shot?.ticket;
+    if (!ticket || this._owner.current !== ticket) this._teardown();
+    else if (reason) this._owner.land(ticket, reason);
+    else this._owner.cancel(ticket, 'superseded');
+  }
+
+  private _admit(
+    route: YearRoute,
+    decide: () => 'reverse' | 'fresh',
+    resources: MotionResources,
+  ): { ticket: MotionTicket; decision: string } {
+    return this._owner.admit(
+      'year-month',
+      visitOf(route.visit),
+      endpointOf(route, route.into),
+      endpointOf(route, !route.into),
+      decide,
+      resources,
+    );
+  }
+
+  /**
+   * What the owner calls for this shot. Landing, for whatever reason, falls back to the live view:
+   * the copies go and the native view, drawn beneath them all along, is revealed.
+   */
+  private _resources(shot: Shot): MotionResources {
+    const teardown = () => {
+      if (this._shot === shot) this._teardown();
+    };
+    return {
+      transfer: (_old, next) => {
+        shot.ticket = next;
+      },
+      land: teardown,
+      requestLanding: (ticket) => {
+        queueMicrotask(() => this._owner.landingDrawn(ticket));
+      },
+      release: teardown,
+    };
+  }
+
+  private _teardown(): void {
     const shot = this._shot;
     if (!shot) return;
     this._shot = undefined;
@@ -586,7 +667,7 @@ export class YearAperture {
     clearTimeout(this._timer);
     this._timer = setTimeout(
       () => {
-        if (this._shot === shot) this.end();
+        if (this._shot === shot) this.end('deadline');
       },
       Math.max(0, shot.route.deadline - performance.now()),
     );
@@ -848,20 +929,33 @@ export class YearAperture {
         ],
       });
     shot.root.append(month.body, year.body, ...year.parts.map(({ element }) => element));
-    shot.held = parts.map(({ element, frames }) => {
-      const motion = element.animate(
-        into
-          ? [...frames]
-          : [...frames].reverse().map((frame) => ({
-              ...frame,
-              offset: frame.offset == null ? undefined : 1 - frame.offset,
-            })),
-        { duration: DURATION, easing: EASE, fill: 'both' },
-      );
-      motion.pause();
-      motion.currentTime = 0;
-      return motion;
+    // The owner creates the effects only now, admitted and with the destination validated and
+    // ready. They start paused at their first keyframe; `_play` starts their clock.
+    this._owner.play(shot.ticket!, () => {
+      shot.held = parts.map(({ element, frames }) => {
+        const motion = element.animate(
+          into
+            ? [...frames]
+            : [...frames].reverse().map((frame) => ({
+                ...frame,
+                offset: frame.offset == null ? undefined : 1 - frame.offset,
+              })),
+          { duration: DURATION, easing: EASE, fill: 'both' },
+        );
+        motion.pause();
+        motion.currentTime = 0;
+        return motion;
+      });
+      return shot.held.map((animation, index) => ({
+        animation,
+        target: parts[index].element,
+        live: false,
+      }));
     });
+    if (!shot.held || this._shot !== shot || shot.ticket?.state !== 'playing') {
+      this.end();
+      return false;
+    }
     return true;
   }
 
@@ -875,15 +969,5 @@ export class YearAperture {
       else motion.startTime = startTime;
     shot.effects = effects;
     clearTimeout(this._timer);
-    this._completion(shot);
-  }
-
-  private _completion(shot: Shot): void {
-    const { route } = shot;
-    void Promise.allSettled(shot.effects!.map((effect) => effect.finished)).then(() => {
-      if (this._shot !== shot || route !== shot.route) return;
-      shot.complete = true;
-      if (shot.native) this.end();
-    });
   }
 }

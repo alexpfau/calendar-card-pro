@@ -429,7 +429,7 @@ describe('a month opened out of Year and its motion', () => {
     cancel: ReturnType<typeof vi.fn>;
     pause: ReturnType<typeof vi.fn>;
     play: ReturnType<typeof vi.fn>;
-    updatePlaybackRate: ReturnType<typeof vi.fn>;
+    reverse: ReturnType<typeof vi.fn>;
     currentTime: number | null;
     startTime: number | null;
     finished: Promise<void>;
@@ -459,7 +459,7 @@ describe('a month opened out of Year and its motion', () => {
     vi.stubGlobal(
       'Animation',
       class {
-        updatePlaybackRate(): void {}
+        reverse(): void {}
       },
     );
     Object.defineProperty(document, 'timeline', {
@@ -475,7 +475,7 @@ describe('a month opened out of Year and its motion', () => {
           cancel: vi.fn(),
           pause: vi.fn(),
           play: vi.fn(),
-          updatePlaybackRate: vi.fn(),
+          reverse: vi.fn(),
           currentTime: null,
           get startTime() {
             return startTime;
@@ -592,7 +592,7 @@ describe('a month opened out of Year and its motion', () => {
       true,
       opening.length,
     ]);
-    const rates: number[] = [];
+    let turns = 0;
     for (const [steps, marked] of [
       [-1, 'Year'],
       [1, 'Month'],
@@ -601,11 +601,10 @@ describe('a month opened out of Year and its motion', () => {
     ] as const) {
       history.go(steps);
       await vi.advanceTimersByTimeAsync(30);
-      rates.push(steps);
+      turns += 1;
       // The same effects, turned around where they are: no second shot and no earlier one left.
       expect([card.marked(), aperture.runs, effects]).toEqual([marked, true, opening]);
-      for (const each of opening)
-        expect(each.updatePlaybackRate.mock.calls.map(([rate]) => rate)).toEqual(rates);
+      for (const each of opening) expect(each.reverse).toHaveBeenCalledTimes(turns);
       expect(opening.some((each) => each.cancel.mock.calls.length > 0)).toBe(false);
       expect(layers.filter((each) => each.isConnected).length).toBe(1);
     }
