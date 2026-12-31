@@ -873,6 +873,8 @@ describe('a list that runs on under the weeks', () => {
       first: ReturnType<typeof standing>;
       last: ReturnType<typeof over>;
       updates: number;
+      /** Whether the layout before drew Now & Next. */
+      nowNext: boolean;
     };
     /**
      * Opens Month from Agenda at a width that draws the small month with the list under it, and
@@ -910,6 +912,7 @@ describe('a list that runs on under the weeks', () => {
         for (const heard of lab.widths) heard(390);
         await settle(card);
         expect(card.effectiveView).toBe('list');
+        const nowNext = card.shadowRoot!.querySelector('.now-next') !== null;
         const drawn: ReturnType<typeof standing>[] = [];
         const updated = card.updated.bind(card);
         card.updated = (changed) => {
@@ -919,7 +922,7 @@ describe('a list that runs on under the weeks', () => {
         card._switcher.chooseLayout('month');
         await settle(card);
         expect(card.effectiveView).toBe('month');
-        return { first: drawn[0], last: over(card), updates: drawn.length };
+        return { first: drawn[0], last: over(card), updates: drawn.length, nowNext };
       } finally {
         card.remove();
         Object.defineProperty(lab, 'areaPx', {
@@ -969,6 +972,15 @@ describe('a list that runs on under the weeks', () => {
     it("judges nothing from a compact Agenda, though Agenda's own height is the month's", async () => {
       const tall = await opening(900, FIXED);
       const opened = await opening(roomier, { ...FIXED, compact_card_height: '300px' });
+      expect([opened.first, opened.last]).toEqual([DRAWN_WHOLE, WHOLE]);
+      expect(opened.updates).toBe(tall.updates);
+    });
+
+    it('judges nothing from an Agenda of the same height that draws Now & Next over its events', async () => {
+      const tall = await opening(900, FIXED);
+      // The card is the month's height, but Now & Next takes Agenda's events area down to 300 px.
+      const opened = await opening(roomier, { ...FIXED, now_next: true });
+      expect(opened.nowNext).toBe(true);
       expect([opened.first, opened.last]).toEqual([DRAWN_WHOLE, WHOLE]);
       expect(opened.updates).toBe(tall.updates);
     });

@@ -1219,8 +1219,8 @@ export class MonthController {
 
   /**
    * Whether the events area on screen is as tall as the month's will be: the layout drawn before is
-   * another, and the card wrote for its height there exactly what it writes for Month now, a height
-   * among it. Never where a dashboard's slot, full size or the month's own height for its weeks gives
+   * another, the card wrote for its height there exactly what it writes for Month now, a height
+   * among it, and nothing of that layout's own stands over its events (`_chromeCarries`). Never where a dashboard's slot, full size or the month's own height for its weeks gives
    * the card its height, then or now, which may differ from one layout to the next.
    *
    * @param before - What the card drew last
@@ -1229,12 +1229,25 @@ export class MonthController {
     if (!before || before.view === 'month' || before.given || this._heightGiven) return false;
     const card = this._host.renderRoot().querySelector<HTMLElement>('ha-card');
     const size = this._host.monthCardSize();
-    if (!card || !size.height) return false;
+    if (!card || !size.height || !this._chromeCarries(card)) return false;
     const as = document.createElement('div').style;
     return CARD_SIZE.every((key) => {
       as.setProperty(key, size[key] ?? '');
       return card.style.getPropertyValue(key) === as.getPropertyValue(key);
     });
+  }
+
+  /**
+   * Whether nothing of the layout drawn before stands between the header and its events, which the
+   * month would not draw: the events area sits in the card itself, not beside the to-do lists, and
+   * the header holds no Now & Next, which Month never draws. So of a card of one height, the month's
+   * events area is as tall as the one on screen.
+   *
+   * @param card - The card as the layout before drew it
+   */
+  private _chromeCarries(card: HTMLElement): boolean {
+    const area = card.querySelector<HTMLElement>(':scope > .content-container');
+    return area !== null && card.querySelector('.now-next') === null;
   }
 
   /** Whether a dashboard's slot, full size or the month's height for its weeks sizes the card. */
