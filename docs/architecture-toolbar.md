@@ -266,7 +266,8 @@ How a layout is drawn, how many days or weeks of it, and its lanes, chosen besid
   picked opens in the author's mode, and only the modes the layouts open in are loaded for.
 - **Open to-do lists take no mode away.** The menu offers what fits beside them (`ModesController._draws`) and
   what would fit with them closed (`_drawsAlone`), asked of the card's own width: `MonthController.modeFitsAlone`,
-  `ColumnsFit.fitsAlone`, and Grid and Day Cards fitted anew. A pick of the second kind closes the lists in the
+  `ColumnsFit.fitsAlone`, and Grid and Day Cards fitted anew. Those two hold their days beside the lists, so
+  they are of the first kind wherever the card has room for them. A pick of the second kind closes the lists in the
   same step as `◧` would (`_closeLists`), says so to a screen reader and hands focus on to the mode button, drawn anew
   over the whole card (`_handFocusToMode`); one that fits beside them leaves them open.
   The Lanes switch goes by the same two questions (`_lanesFit`, `_lanesFitAlone`), and an opened day's in
@@ -505,8 +506,9 @@ sections above describe.
 
 ◧ (`renderTodosButton`) opens and closes the left column: the sidebar beside the calendar and the
 rail beside the To-dos view, one state for both, stored as the to-do choice's `sidebarOpen`
-(`_toggleLeft`). The calendar body draws it on a card with calendars only where the sidebar docks
-and `toolbar → todos` keeps it (`_drawsTodosButton`), pressed while the sidebar shows. In the
+(`_toggleLeft`). The calendar body draws it on a card with calendars wherever the sidebar docks, which
+is beside every layout from `DOCK_MIN_WIDTH`, and `toolbar → todos` keeps it (`_drawsTodosButton`),
+pressed while the sidebar shows. In the
 To-dos body it toggles the rail, where the rail fits (`railButton`).
 
 **One dot for overdue to-dos.** While a shown list holds one and neither the sidebar nor the To-dos

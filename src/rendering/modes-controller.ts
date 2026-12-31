@@ -85,6 +85,8 @@ export interface ModesHost {
   /** The layout asked for, whatever the width makes of it. */
   requestedView(): Types.EffectiveView;
   fitConfig(): Types.Config;
+  /** A configuration as a layout is fitted against it, beside the to-do sidebar where that is open. */
+  besideLists(view: Types.EffectiveView, config: Types.Config): Types.Config;
   /** Whether Column List has the room for its columns, or would have once it is picked. */
   listColumnsFit(): boolean;
   /** The same with the to-do lists closed. */
@@ -1097,8 +1099,8 @@ export class ModesController {
    */
   private _fitOf(mode: PickableMode, days?: number, alone = false): ViewConfig.ColumnFit {
     const view = viewOf({ layout: modeRow(mode).layout, mode })!;
-    // Another layout's columns are fitted to the whole card: a sidebar that leaves them no room
-    // gives way to them (`_layoutKeeps`).
+    // Another layout's columns are fitted to the whole card: what an open sidebar leaves them they hold
+    // (`BesideLists.besideListsConfig`), so it takes none of them away.
     const width =
       view === this._host.effectiveView() && !alone
         ? this._host.measuredWidthPx()
@@ -1109,13 +1111,18 @@ export class ModesController {
         : this._host.fitConfig();
     const key = view === 'grid' ? 'time_grid' : 'column';
     const asked = days ?? (mode === 'day' ? 1 : this._activePicks.counts?.[mode]);
-    const config = {
+    const alike = {
       ...fit,
       ...(asked !== undefined && {
         [key]: { ...fit[key], days_to_show: Math.max(asked, ViewConfig.configuredDays(fit, view)) },
       }),
-      _shown: { ...fit._shown, atMost: asked === undefined ? {} : { [view]: asked } },
+      _shown: {
+        ...fit._shown,
+        besideLists: false,
+        atMost: asked === undefined ? {} : { [view]: asked },
+      },
     } as Types.Config;
+    const config = alone ? alike : this._host.besideLists(view, alike);
     if (days === undefined) return ViewConfig.resolveColumnFitIfPicked(view, config, width);
     const drawn = this._host.shownFit();
     const next = ViewConfig.resolveColumnFit(view, config, width, drawn);

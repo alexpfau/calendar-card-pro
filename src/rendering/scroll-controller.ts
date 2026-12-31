@@ -218,9 +218,9 @@ export class ScrollController {
     );
   }
 
-  /** Whether the author holds a view's days below `min_day_width` (`min_days_fallback: cramp`). */
+  /** Whether a view's days are held below `min_day_width`, by the author or an open to-do sidebar. */
   private _crams(view: Types.EffectiveView): boolean {
-    return ViewConfig.resolveMinDaysFallback(this._host.fitConfig(), view) === 'cramp';
+    return ViewConfig.holdsDays(this._host.fitConfig(), view);
   }
 
   /**
@@ -243,11 +243,7 @@ export class ScrollController {
     const config = this._host.fitConfig();
     const fit = this._host.shownFit();
     if (fit.held) return ViewConfig.heldDayWidth(view, config, width, fit);
-    if (this._crams(view)) {
-      return ViewConfig.columnFitCrams(view, config, width, fit)
-        ? ViewConfig.resolveMinDayWidth(config, view)
-        : 0;
-    }
+    if (this._crams(view)) return ViewConfig.crammedDayWidth(view, config, width, fit);
     if (view !== 'grid' || fit.columns !== 1) return 0;
     return ViewConfig.dayLanesScrollPx(config, width, ViewConfig.laneFit(config, view)?.count ?? 0);
   }

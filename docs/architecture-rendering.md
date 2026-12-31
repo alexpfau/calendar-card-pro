@@ -1274,22 +1274,23 @@ arrives, takes the renderer's own path, untouched.
 the sidebar in a dock at the card's inline start, the To-dos view in the events area's place, as
 the card's whole body.
 
-- **Docking.** The sidebar docks on a card with calendars from `DOCK_MIN_WIDTH`, and only where the
-  layout the card asks for keeps its form at the calendar column's width (`todo-config.ts` ›
-  `dockFits`, `calendarWidth`), entering `DOCK_HYSTERESIS` pixels past that line. For Columns and
-  Grid that is their own fit at that width, the one the card then draws (`config/beside-lists.ts` ›
-  `keepsForm`, handed `_fitAt`):
-  the day count may drop, but not into List or `cramp`. One day of Grid keeps the dock while two of
-  its lanes are whole, since its lanes scroll, and by itself while more than half of them are
-  (`cramsBesideLists`), counted as `dayLanesScrollPx` draws them,
-  beside hours as wide as their font is drawn (`_gridTimeFontPx`). A day opened in place never moves
-  it: the dock asks the layout behind (`_sidebarLayout`). Every width rule of the layouts then
-  applies to the calendar column unchanged. Whether it shows is the device's
-  choice where ◧ is drawn, else `todos.sidebar`, whose `auto` keeps a Month card under 1,000 px
-  closed, and keeps Columns or Grid closed where a fresh fit of the calendar column draws fewer than
-  `AUTO_DOCK_MIN_DAYS` days, or fewer than a shorter range's, or crams them (`sidebarOpens`,
-  `beside-lists.ts` › `keepsDays`); the dock's own hysteresis holds that line (backlog item 663).
-  The editor's At Common Card Widths asks the same rules for a card first opened (`freshCalendarWidth`).
+- **Docking.** The sidebar docks beside every layout and mode of a card with calendars, from `DOCK_MIN_WIDTH`
+  (`todo-config.ts` › `dockFits`), so ◧ never goes as another is picked. The layout the card asks for is
+  fitted to the calendar column's width (`calendarWidth`), where Columns and Grid may draw fewer days, and
+  never turn into List for the lists' sake: where the card without them has room for such a layout, it holds
+  its fewest days there and scrolls sideways, as under `cramp` (`config/beside-lists.ts` ›
+  `besideListsConfig`, which marks the configuration it is fitted against, `ViewConfig.holdsDays`). Such a day
+  takes `min_day_width`, but at most four fifths of the room, so part of the next one shows
+  (`crammedDayWidth`); one day alone takes what there is, and Grid's lanes scroll. A card too narrow for the
+  layout by itself falls back as ever, the lists open or not. A day opened in place never moves the dock,
+  which asks the layout behind (`_sidebarLayout`). Every width rule of the layouts then applies to the
+  calendar column unchanged. Whether it shows is the device's choice where ◧ is drawn, else `todos.sidebar`,
+  whose `auto` keeps a Month card under 1,000 px closed, and keeps Columns or Grid closed where a fresh fit of
+  the calendar column draws fewer than `AUTO_DOCK_MIN_DAYS` days, or fewer than a shorter range's, or crams
+  them (`sidebarOpens`, `beside-lists.ts` › `keepsDays`), or where a day of Grid has half of its lanes whole
+  or fewer (`cramsBesideLists`), beside hours as wide as their font is drawn (`_gridTimeFontPx`);
+  `DOCK_HYSTERESIS` holds that line (backlog item 663). The editor's At Common Card Widths asks the same rules
+  for a card first opened (`freshCalendarWidth`).
 - **Blocks.** `sidebar-model.ts` builds a block per shown list in Lists mode, each list's open
   to-dos overdue first, then by due date, then undated in the list's own order, or Overdue, Today and Coming Up through a week ahead in Today mode, with
   a status row where a block has nothing to draw.

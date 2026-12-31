@@ -919,34 +919,141 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     expect(drawn(beside).days).toBeLessThan(plain.days);
   });
 
-  it('does not dock a 4-day Columns card measured first at 900 px, where it would draw List', async () => {
+  /** Eight people's lanes in Grid: 512 px at the least, more than the calendar column has. */
+  const EIGHT_LANES = {
+    view: 'grid',
+    lanes: true,
+    time_grid: { min_lane_width: 64 },
+    entities: Array.from({ length: 8 }, (_, at) => `calendar.person_${at}`),
+    todo_lists: [CHORES],
+  };
+
+  /** Presses `◧`, which every layout has from 720 px on. */
+  async function pressLists(card: Card): Promise<void> {
+    card.shadowRoot!.querySelector<HTMLElement>('.todos-button')!.click();
+    await settle([card]);
+  }
+
+  /** How wide each day is held as the days scroll sideways, 0 where they fit. */
+  const heldAt = (card: Card) =>
+    (card as unknown as { _scroll: { daysScrollPx: number } })._scroll.daysScrollPx;
+
+  it.each<[string, Record<string, unknown>]>([
+    // Without the arrows no day is out of reach, so all four are kept.
+    [
+      'Columns with 4 days',
+      { view: 'column', days_to_show: 4, toolbar: { show: true, navigation: false } },
+    ],
+    [
+      'Columns held at 5 of 7',
+      { view: 'column', days_to_show: 7, column: { min_days_to_show: 5 } },
+    ],
+    ['Grid held at 5 of 7', { view: 'grid', days_to_show: 7, time_grid: { min_days_to_show: 5 } }],
+    [
+      'Grid held at 2 days of 400px',
+      {
+        view: 'grid',
+        days_to_show: 5,
+        time_grid: { min_days_to_show: 2, min_day_width: 400, min_days_fallback: 'cramp' },
+      },
+    ],
+    [
+      'Grid with one day of 400px that its author crams',
+      {
+        view: 'grid',
+        days_to_show: 1,
+        time_grid: { min_day_width: 400, min_days_fallback: 'cramp' },
+      },
+    ],
+    [
+      'Grid with one day of 600px',
+      { view: 'grid', days_to_show: 3, time_grid: { min_day_width: 600 } },
+    ],
+    [
+      'Grid in lanes, 2 days at least',
+      { ...EIGHT_LANES, days_to_show: 3, time_grid: { min_days_to_show: 2 } },
+    ],
+  ])(
+    '%s stay the layout they are beside open lists, at every width and both ways (1088)',
+    async (name, layout) => {
+      const hass = home();
+      const toolbar = { show: true };
+      const plain = await mount({ toolbar, ...layout }, hass);
+      const open = await mount(
+        { toolbar, ...layout, todo_lists: [CHORES], todos: { sidebar: 'open' } },
+        hass,
+      );
+      let held = 0;
+      for (const width of sweep(712, 1400, 16)) {
+        await widen([plain, open], width);
+        const at = `${width} px`;
+        expect(drawn(open), at).toMatchObject({ view: drawn(plain).view, docked: width >= 720 });
+        expect(open.shadowRoot!.querySelectorAll('.todos-button'), at).toHaveLength(
+          width >= 720 ? 1 : 0,
+        );
+        // Part of the next day is always seen of days that scroll.
+        const room = TodoConfig.calendarWidth(width);
+        if (width >= 720 && heldAt(open) > 0) {
+          held += 1;
+          expect(heldAt(open), at).toBeLessThan(0.82 * room);
+        }
+      }
+      // One day alone takes what room there is, with nothing beside it to scroll to.
+      if (name.includes('one day')) expect(held).toBe(0);
+      else expect(held).toBeGreaterThan(0);
+    },
+    90_000,
+  );
+
+  it('opens beside 4 Columns only when asked, and scrolls them there rather than draw List', async () => {
     const hass = home();
-    const withLists = await mount({ view: 'column', days_to_show: 4, todo_lists: [CHORES] }, hass);
+    const bar = { toolbar: { show: true, navigation: false } };
+    const withLists = await mount(
+      { view: 'column', days_to_show: 4, todo_lists: [CHORES], ...bar },
+      hass,
+    );
     const without = await mount({ view: 'column', days_to_show: 4 }, hass);
     const beside = await mount({ view: 'column', days_to_show: 4 }, hass);
     await widen([withLists, without], 900);
     await widen([beside], TodoConfig.calendarWidth(900));
     expect(drawn(without)).toEqual({ view: 'column', days: 4, docked: false });
-    // Beside the sidebar it would fall back to List, so the sidebar stays out.
+    // A card as wide as the calendar column falls back to List, so the lists don't open by themselves.
     expect(drawn(beside).view).toBe('list');
     expect(drawn(withLists)).toEqual({ view: 'column', days: 4, docked: false });
+    await pressLists(withLists);
+    expect(drawn(withLists)).toEqual({ view: 'column', days: 4, docked: true });
+    await widen([withLists], 800);
+    expect(drawn(withLists)).toEqual({ view: 'column', days: 4, docked: true });
+    expect(heldAt(withLists)).toBeGreaterThan(0);
+    // The card's own width still says when it falls back, the lists open or not.
+    await widen([withLists, without], 500);
+    expect(drawn(without).view).toBe('list');
+    expect(drawn(withLists).view).toBe('list');
   });
 
-  it('does not dock where Grid would cram its days beside the sidebar', async () => {
+  it('opens where Grid would cram its days beside the sidebar only when asked', async () => {
     const hass = home();
     const layout = {
       view: 'grid',
       days_to_show: 7,
       time_grid: { min_days_to_show: 7, min_days_fallback: 'cramp' },
     };
-    const withLists = await mount({ ...layout, todo_lists: [CHORES] }, hass);
+    const withLists = await mount(
+      { ...layout, toolbar: { show: true }, todo_lists: [CHORES] },
+      hass,
+    );
     const without = await mount(layout, hass);
     // Seven days fit across 1,000 px, and not in the 694 px calendar column, where they would
     // be narrower than their minimum width.
     await widen([withLists, without], 1000);
     expect(drawn(without)).toEqual({ view: 'grid', days: 7, docked: false });
     expect(drawn(withLists)).toEqual({ view: 'grid', days: 7, docked: false });
-    // Wide enough for seven days beside it, it docks.
+    await pressLists(withLists);
+    expect(drawn(withLists)).toEqual({ view: 'grid', days: 7, docked: true });
+    await pressLists(withLists);
+    expect(drawn(withLists).docked).toBe(false);
+    // Wide enough for seven days beside it, it opens by itself.
+    (withLists as unknown as { _resetToConfiguration(): void })._resetToConfiguration();
     await widen([withLists], 1400);
     expect(drawn(withLists)).toEqual({ view: 'grid', days: 7, docked: true });
   });
@@ -982,7 +1089,7 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     expect(drawn(card)).toEqual({ ...drawn(beside), docked: true });
   });
 
-  it('recognizes Columns home when switching from a List that undocks its sidebar', async () => {
+  it('recognizes Columns home when switching from a List beside its sidebar', async () => {
     vi.setSystemTime(new Date('2026-06-17T10:00:00Z'));
     const card = (await mount(
       {
@@ -1006,7 +1113,7 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
 
     await pickView(card, 'column');
     await settle([card]);
-    expect(drawn(card)).toMatchObject({ view: 'column', docked: false });
+    expect(drawn(card)).toMatchObject({ view: 'column', docked: true });
     expect(card._pages.pageRequested).toBeNull();
   });
 
@@ -1039,16 +1146,7 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     }
   });
 
-  /** Eight people's lanes in Grid: 512 px at the least, more than the calendar column has. */
-  const EIGHT_LANES = {
-    view: 'grid',
-    lanes: true,
-    time_grid: { min_lane_width: 64 },
-    entities: Array.from({ length: 8 }, (_, at) => `calendar.person_${at}`),
-    todo_lists: [CHORES],
-  };
-
-  it('docks beside one day of lanes that scroll, and not beside several days left with one', async () => {
+  it('opens by itself beside one day of lanes that scroll, and not beside several days left with one', async () => {
     const hass = home();
     const one = await mount({ ...EIGHT_LANES, days_to_show: 1 }, hass);
     const several = await mount({ ...EIGHT_LANES, days_to_show: 3 }, hass);
@@ -1064,11 +1162,11 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
   });
 
   it.each([
-    // Lists that open by themselves leave more than half of the eight lanes whole; asked for, two are enough.
+    // Lists that open by themselves leave more than half of the eight lanes whole; 720 px leaves two.
     ['auto', 5],
     ['open', 2],
   ])(
-    'docks beside one day while enough of its lanes are whole there (%s)',
+    'opens beside one day of lanes: by itself while enough of them are whole, else at every width (%s)',
     async (sidebar, least) => {
       const lane = 180;
       const card = await mount(
@@ -1096,7 +1194,7 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
         const room = TodoConfig.calendarWidth(width) - beside;
         expect((room * 8) / _scroll.daysScrollPx, `${width} px`).toBeGreaterThan(least - 0.01);
       }
-      expect(states.join('')).toMatch(least === 2 ? /^0*1+0*$/ : /^0+1+0+$/);
+      expect(states.join('')).toMatch(least === 2 ? /^1+$/ : /^0+1+0+$/);
     },
   );
 
@@ -1228,7 +1326,7 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     toolbar: { show: true, view_switcher: true, view_switcher_layouts: ['column', 'grid'] },
   };
 
-  it('decides the dock again when Reset brings back a layout that does not keep its form', async () => {
+  it('decides the dock again when Reset brings back a layout the lists do not open beside', async () => {
     const hass = home();
     const card = await mount({ ...KEEPS_EVERY_DAY, todo_lists: [CHORES] }, hass);
     await widen([card], 960);

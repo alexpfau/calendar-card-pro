@@ -2535,6 +2535,7 @@ class CalendarCardPro extends LitElement {
       eventPermissions: (event, entry) => this._eventPermissions(event, entry),
       cardFirstWeekday: () => this._firstDayOfWeek,
       fitConfig: () => this._fitConfig,
+      besideLists: (view, config) => this._besideLists(view, config),
       gridPinned: () => {
         if (this.effectiveView !== 'grid') return;
         this._gridRoom.fitHours();
@@ -4612,11 +4613,19 @@ class CalendarCardPro extends LitElement {
 
   /**
    * The configuration a layout is fitted against: `_widthConfig`, marked where the height is too low
-   * for Day Cards (`DayCardsFit`), so all that asks what is drawn, or would be, gets one answer.
+   * for Day Cards (`DayCardsFit`), and where an open to-do sidebar has the layout hold its days
+   * (`BesideLists.besideListsConfig`), so all that asks what is drawn, or would be, gets one answer.
    */
   private get _fitConfig(): Types.Config {
-    const config = this._widthConfig;
-    return this._dayCards.low ? lowConfig(config) : config;
+    const config = this._dayCards.low ? lowConfig(this._widthConfig) : this._widthConfig;
+    return this._besideLists(this._sidebarLayout, config);
+  }
+
+  /** A configuration as a layout is fitted against it, beside the sidebar where that is open. */
+  private _besideLists(view: Types.EffectiveView, config: Types.Config): Types.Config {
+    const cardPx = this._cardWidthPx;
+    if (cardPx === null || !this._docked || !this._sidebarShown) return config;
+    return BesideLists.besideListsConfig(view, config, cardPx, this._fitDrawn);
   }
 
   /** The line an option has for Grid's Day, which a day opened in place goes by. */
@@ -5440,7 +5449,7 @@ class CalendarCardPro extends LitElement {
     return this._docked && this._sidebarShown && !this._showsTodos;
   }
 
-  /** The layout the dock must keep, not the fallback it might be drawing. */
+  /** The layout the sidebar stands beside, not the fallback it might be drawing. */
   private get _sidebarLayout(): Types.EffectiveView {
     return this._isBeingEdited ? this._previewLayout : this.requestedView;
   }
@@ -5525,9 +5534,9 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Decides whether the sidebar docks at a card width, and whether it shows there (spec §6.2,
-   * §6.3), from the fit of the layout the card asks for, never of a fallback it draws; on a mixed
-   * card whose sidebar is on. The first decision for a configuration takes the policy's line
-   * itself; later ones its hysteresis.
+   * §6.3), by the layout the card asks for, never a fallback it draws; on a mixed card whose sidebar
+   * is on. The first decision for a configuration takes the policy's line itself; later ones its
+   * hysteresis.
    *
    * @param widthPx - The card's width
    * @returns Whether either changed
@@ -5572,12 +5581,7 @@ class CalendarCardPro extends LitElement {
   ): { readonly docked: boolean; readonly shown: boolean } {
     const setup = this._todoSetup;
     const baseline = this._configuredSidebarWidth(widthPx, view);
-    const docked = TodoConfig.dockFits(
-      widthPx,
-      (calendarPx) => this._layoutKeeps(view, calendarPx),
-      this._docked,
-      baseline,
-    );
+    const docked = TodoConfig.dockFits(widthPx);
     const toolbar = Config.resolveToolbar(this.config);
     // The overlay's card takes its opener's state whatever its own toolbar draws (spec §8.6).
     const choice =
@@ -5602,29 +5606,6 @@ class CalendarCardPro extends LitElement {
     return BesideLists.monthOpensFrom(
       ViewConfig.monthMode(this.config) === 'day_list' || this._month.monthTooLow,
     );
-  }
-
-  /**
-   * Whether a layout keeps its form at a calendar column this wide (`config/beside-lists.ts` ›
-   * `keepsForm`), from how the card draws it now.
-   *
-   * @param view - The layout asked for (`requestedView`), or the configured one while the card is
-   *   being edited
-   * @param calendarPx - The calendar column's width
-   * @returns Whether it keeps its form
-   */
-  private _layoutKeeps(view: Types.EffectiveView, calendarPx: number): boolean {
-    // What `_handleWidthMeasured` fits (`_fitAt`); while the card is being edited and draws its
-    // configured layout in place of a pick, that layout fitted afresh (`_shownColumnCount`).
-    // Day Cards the height is too low for are fitted as though drawn: a sidebar that went by the
-    // height could move it.
-    const low = view === 'column' && this._dayCards.low;
-    const fit = low
-      ? (px: number) => ViewConfig.resolveColumnFitIfPicked(view, this._widthConfig, px)
-      : view === this.requestedView
-        ? (px: number) => this._fitAt(px)
-        : undefined;
-    return BesideLists.keepsForm(view, this._widthConfig, calendarPx, fit);
   }
 
   /**

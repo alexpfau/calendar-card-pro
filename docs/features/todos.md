@@ -118,8 +118,10 @@ todos:
 - **An orange dot** says something is overdue while the to-dos are closed: on the sidebar's button, or on **To-do** in the
   layout switcher where that button isn't drawn, as on a phone.
 - **Each device remembers** whether it is open, and on what. Open it again, and it is scrolled to where you left it.
+- **Its button is there in every layout** on a card of 720 pixels or more.
 - **The calendar gets what is left.** Grid and Day Cards may show fewer days beside it, and Month may turn
-  [narrow](/features/month-view#the-narrow-month). Where Day Cards or Grid would turn into a list, there is no sidebar.
+  [narrow](/features/month-view#the-narrow-month). Where Grid or Day Cards would go below its
+  `min_days_to_show`, it keeps that many and scrolls sideways, with part of the next day in view.
 - **`auto` opens it** in Month from about 1,000 pixels, or 1,200 where the month's own list stands beside it, and beside
   Day Cards and Grid where three days stay in view. `open` opens it wherever it fits. Either counts without the toolbar too.
 - **Where opening it leaves a mode no room,** as Full Month on a card of 800 pixels, a message at the foot of the screen says

@@ -302,8 +302,8 @@ export function filterableIds(calendars: ReadonlyArray<string>, setup: TodoSetup
 export const DOCK_MIN_WIDTH = 720;
 
 /**
- * How far past its line the dock's rule must hold before the sidebar docks, so a card resting at
- * the line does not flicker; it leaves as soon as the rule fails.
+ * How far past its line a layout must have its room before `auto` opens the sidebar beside it, so a card
+ * resting at the line does not flicker; it closes as soon as the room fails.
  */
 export const DOCK_HYSTERESIS = 4;
 
@@ -348,26 +348,15 @@ export function calendarWidth(cardPx: number, width = sidebarWidth(cardPx)): num
 }
 
 /**
- * Whether the sidebar docks at a card width: from {@link DOCK_MIN_WIDTH}, and only where the
- * calendar keeps its layout at the calendar column's width, as the layout's own live fit says
- * (`keeps`). It enters where the rule holds {@link DOCK_HYSTERESIS} pixels narrower, and leaves
- * where it fails.
+ * Whether the sidebar docks at a card width: from {@link DOCK_MIN_WIDTH}, beside every layout, so `◧`
+ * never goes from one to another. A layout it leaves too little room shows part of its days and scrolls
+ * to the rest (`ViewConfig.holdsDays`).
  *
  * @param cardPx - The card's width
- * @param keeps - Whether the layout keeps its form at a calendar column this wide
- * @param docked - Whether the sidebar docks now
- * @param baseline - The card's width setting, never a browser override
  * @returns Whether it docks
  */
-export function dockFits(
-  cardPx: number,
-  keeps: (calendarPx: number) => boolean,
-  docked: boolean,
-  baseline?: number,
-): boolean {
-  if (cardPx < DOCK_MIN_WIDTH) return false;
-  const calendar = calendarWidth(cardPx, baseline);
-  return keeps(docked ? calendar : calendar - DOCK_HYSTERESIS);
+export function dockFits(cardPx: number): boolean {
+  return cardPx >= DOCK_MIN_WIDTH;
 }
 
 /**

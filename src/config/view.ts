@@ -4666,6 +4666,23 @@ export function resolveMinDaysFallback(
 }
 
 /**
+ * Whether a side-by-side layout keeps its fewest days at a width that has no room for them, scrolled
+ * sideways, rather than fall back to the list: where its author says so, and beside an open to-do
+ * sidebar on a card with room for the layout, which the lists never turn into another one.
+ *
+ * @param config - Merged configuration, defaults already applied
+ * @param view - The layout
+ * @returns True where it holds them
+ */
+export function holdsDays(config: Types.Config, view: Types.EffectiveView): boolean {
+  return (
+    resolveMinDaysFallback(config, view) === 'cramp' ||
+    // One day in lanes scrolls through those instead.
+    (config._shown?.besideLists === true && !lanesMayScroll(config, view))
+  );
+}
+
+/**
  * What a side-by-side layout does when the card is too narrow for every day, as one choice: the
  * editor's When Too Narrow.
  *
@@ -5224,7 +5241,8 @@ function columnHysteresisHalfBandPx(
  * Day-column views render as many columns as the width carries, never more than
  * `days_to_show` and never fewer than `min_days_to_show`; below that floor
  * `min_days_fallback` decides between falling back to the list layout and holding
- * the floor with columns narrower than the configured minimum. Grid's lanes never send it to the
+ * the floor with columns narrower than the configured minimum, which an open to-do sidebar
+ * always does ({@link holdsDays}). Grid's lanes never send it to the
  * list: one day is drawn, and they scroll (`dayLanesScrollPx`).
  *
  * Hysteresis applies to width: growing costs half a band, shrinking is granted half a
@@ -5269,11 +5287,12 @@ export function resolveColumnFit(
     return { view: requestedView, columns: drawn, ...(drawn > across && { rows: 2 }), ...names };
   }
 
-  if (resolveMinDaysFallback(config, requestedView) === 'cramp') {
+  if (holdsDays(config, requestedView)) {
     return { view: requestedView, columns: floor, ...names };
   }
   return lanesMayScroll(config, requestedView) &&
-    plainGridDayFits(config, measuredWidthPx, previous?.view === requestedView)
+    (config._shown?.besideLists === true ||
+      plainGridDayFits(config, measuredWidthPx, previous?.view === requestedView))
     ? { view: requestedView, columns: 1 }
     : { view: 'list', columns: 0 };
 }
@@ -5344,18 +5363,18 @@ export function columnFitCrams(
 ): boolean {
   if (!VIEWS_WITH_WIDTH_FALLBACK.has(view) || current.view !== view) return false;
   if (measuredWidthPx === null || measuredWidthPx <= 0) return false;
-  if (resolveMinDaysFallback(config, view) !== 'cramp' && !lanesMayScroll(config, view)) {
-    return false;
-  }
+  if (!holdsDays(config, view) && !lanesMayScroll(config, view)) return false;
 
   const floor = Math.min(resolveMinDaysToShow(config, view), layoutDays(config, view));
+  // One day the lists leave less than its width takes what there is, as nothing is beside it to scroll to.
+  if (floor === 1 && config._shown?.besideLists && !laneFit(config, view)) return false;
   return daysDrawn(view, config, fittedColumns(view, config, measuredWidthPx, current)) < floor;
 }
 
 /**
- * Whether a day-column view gives up its form beside the to-do lists: crammed there
+ * Whether the to-do lists leave a day-column view less than its form: crammed beside them
  * ({@link columnFitCrams}), except for Grid's one day, whose lanes scroll. Two whole lanes are enough
- * for it where the lists are asked for; lists that open by themselves leave more than half of them. A
+ * for it where the lists are widened; lists that open by themselves leave more than half of them. A
  * Grid of several days left with one is crammed as ever.
  *
  * @param view - The day-column view
@@ -5469,6 +5488,34 @@ export function resolveColumnFitHeld(
       namesOverDays(config, view, measuredWidthPx, null) && { namesOver: true }),
     held: true,
   };
+}
+
+/** How much of the days' room one of them takes at most beside an open to-do sidebar. */
+const DAY_BESIDE_LISTS = 0.8;
+
+/**
+ * The width each day of a crammed layout keeps as its days scroll sideways: `min_day_width`, and beside
+ * an open to-do sidebar no more than leaves part of the next one in view, so that there is one is seen.
+ *
+ * @param view - Columns or Grid
+ * @param config - Merged configuration, defaults already applied
+ * @param measuredWidthPx - The layout's width
+ * @param fit - The layout on screen
+ * @returns The width in pixels, or `0` where its days fit (`columnFitCrams`)
+ */
+export function crammedDayWidth(
+  view: Types.EffectiveView,
+  config: Types.Config,
+  measuredWidthPx: number | null,
+  fit: ColumnFit,
+): number {
+  if (measuredWidthPx === null || !columnFitCrams(view, config, measuredWidthPx, fit)) return 0;
+  const least = resolveMinDayWidth(config, view);
+  if (!config._shown?.besideLists) return least;
+  const gutter = dayColumnGutterPx(config, view);
+  const beside = fit.namesOver ? 0 : dayColumnViewOverheadPx(config, view, gutter);
+  const room = measuredWidthPx - COLUMN_CARD_PADDING_PX - beside;
+  return Math.min(least, Math.floor(room * DAY_BESIDE_LISTS));
 }
 
 /** The narrowest a day of a held layout is drawn, in pixels, where `min_day_width` is wider. */
@@ -5741,10 +5788,11 @@ export function fitAtWidth(
     describeColumnLayoutBands(config, view);
   const band = bands.find((candidate) => widthPx >= candidate.minWidthPx);
   if (band !== undefined) return { kind: 'days', days: band.columns };
-  if (lanesScrollBelowPx !== undefined && widthPx >= fallbackBelowPx) {
+  const besideLists = config._shown?.besideLists === true;
+  if (lanesScrollBelowPx !== undefined && (besideLists || widthPx >= fallbackBelowPx)) {
     return { kind: 'days', days: 1, lanes: 'scroll' };
   }
-  return fallback === 'cramp'
+  return fallback === 'cramp' || besideLists
     ? { kind: 'narrower', days: heldDays }
     : { kind: 'list', days: configuredDays(config, 'list'), ...listLanesAt(config, widthPx) };
 }

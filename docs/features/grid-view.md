@@ -409,8 +409,8 @@ In the visual editor they are **When Too Narrow**, under **Narrow Cards** on Gri
 
 - At the default spacing, three grid days need 383px before hysteresis, or 399px where the card just opened on Grid or was
   switched to it. A grid already showing three keeps them down to 367px.
-- Beside the [to-do sidebar](/features/todos#the-sidebar), the days fit what is left. The sidebar stays closed where Grid
-  would turn into a List.
+- Beside the [to-do sidebar](/features/todos#the-sidebar), the days fit what is left. Where that is less than
+  `min_days_to_show` needs, Grid keeps those days and scrolls sideways rather than turn into a List.
 
 :::
 

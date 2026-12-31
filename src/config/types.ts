@@ -152,6 +152,11 @@ export interface Config {
     readonly atMost?: Readonly<Partial<Record<EffectiveView, number>>>;
     /** Whether the height is too low for Day Cards, which draw List instead (`DayCardsFit`). */
     readonly low?: boolean;
+    /**
+     * Whether an open to-do sidebar, and not the card, may leave a layout too little room: it then holds
+     * its fewest days rather than fall back (`ViewConfig.holdsDays`).
+     */
+    readonly besideLists?: boolean;
     /** Whether a host gives the card its height, so Day Cards keep to one row (`stacksDays`). */
     readonly hosted?: boolean;
     /**

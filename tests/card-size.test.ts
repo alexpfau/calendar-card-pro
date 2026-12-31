@@ -300,6 +300,27 @@ describe('the fit summary', () => {
     return fitSummary({ view: 'list', workspace: 'shared', config: merged, language: 'en' });
   }
 
+  it('says a layout beside an open to-do sidebar holds its days, where the card alone has room for it', () => {
+    const cells = (todos: Types.Config['todos']) => {
+      const result = summary({
+        view: 'column',
+        days_to_show: 7,
+        column: { min_days_to_show: 4 },
+        todo_lists: ['todo.chores'],
+        entities: ['calendar.anna'],
+        todos,
+        toolbar: { show: true, view_switcher: true, view_switcher_layouts: ['list'] },
+      } as Partial<Types.Config>);
+      return result!.rows.map((row) => row.cells[result!.layouts.indexOf('Day Cards')]);
+    };
+    const [closed, open] = [cells({ sidebar: 'closed' }), cells({ sidebar: 'open' })];
+    const lists = (row: string[]) => row.map((cell) => /List/.test(cell));
+    // At 768 px four days fit across the card, and not beside the lists.
+    expect(lists(closed)).toEqual([true, true, false, false]);
+    expect(lists(open)).toEqual(lists(closed));
+    expect(open).not.toEqual(closed);
+  });
+
   it('says what each layout the card can show draws at the common widths', () => {
     const result = summary({
       view: 'column',
