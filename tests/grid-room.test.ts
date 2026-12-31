@@ -49,7 +49,9 @@ function layOut(card: Card, visible = 300) {
   const tops = new WeakMap<Element, number>();
   const isArea = (element: Element) => element.classList.contains('content-container');
   const isHours = (element: Element) => element.classList.contains('grid-day-body');
-  const most = () => Math.max(0, size.over + size.hours - size.visible);
+  // Hours a transform moves down reach further into the scroll range, as in a browser.
+  const tall = () => size.over + size.hours + Math.max(0, size.moved);
+  const most = () => Math.max(0, tall() - size.visible);
   const top = (element: Element) => Math.min(tops.get(element) ?? 0, most());
   const own = <K extends 'clientHeight' | 'scrollHeight' | 'offsetHeight'>(
     name: K,
@@ -59,7 +61,7 @@ function layOut(card: Card, visible = 300) {
       return of(this);
     });
   own('clientHeight', (element) => (isArea(element) ? size.visible : 0));
-  own('scrollHeight', (element) => (isArea(element) ? size.over + size.hours : 0));
+  own('scrollHeight', (element) => (isArea(element) ? tall() : 0));
   own('offsetHeight', (element) => (isHours(element) ? size.hours : 0));
   vi.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockImplementation(function (
     this: HTMLElement,
@@ -81,6 +83,23 @@ function layOut(card: Card, visible = 300) {
     return box.call(this);
   });
   return { area, size };
+}
+
+/** Moves the hours down by `by` as a rise does, handed over as the matrix a browser computes. */
+function rise(size: { moved: number }, by: number) {
+  size.moved = by;
+  const style = window.getComputedStyle.bind(window);
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const real = style(element, pseudo);
+    if (!element.classList.contains('grid-container')) return real;
+    return new Proxy(real, {
+      get: (target, key) => {
+        if (key === 'transform') return `matrix(1, 0, 0, 1, 0, ${by})`;
+        const value = Reflect.get(target, key, target) as unknown;
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+  });
 }
 
 const redraw = async (card: Card) => {
@@ -175,21 +194,24 @@ describe('where one day’s hours open', () => {
     expect(area().scrollTop).toBeCloseTo(at(13, 45), 1);
     // As the Day's hours rise into place from Month: a draw then must not scroll by the rise. A
     // browser hands the computed transform over as a matrix, whatever the motion wrote.
-    size.moved = 227;
-    const style = window.getComputedStyle.bind(window);
-    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
-      const real = style(element, pseudo);
-      if (!element.classList.contains('grid-container')) return real;
-      return new Proxy(real, {
-        get: (target, key) => {
-          if (key === 'transform') return 'matrix(1, 0, 0, 1, 0, 227)';
-          const value = Reflect.get(target, key, target) as unknown;
-          return typeof value === 'function' ? value.bind(target) : value;
-        },
-      });
-    });
+    rise(size, 227);
     await redraw(card);
     expect(area().scrollTop).toBeCloseTo(at(13, 45), 1);
+  });
+
+  it('places the hours in the range they rest in while a motion moves them', async () => {
+    const card = await cardWithDays({ ...day(), view: 'month' }, 900, [
+      ...EVENTS,
+      [18, 21, 22, 'Late'],
+    ]);
+    const { area, size } = layOut(card);
+    await card.pressDate(18);
+    // Just before 21:00 is past the end of the scroll: it stops at the bottom.
+    expect(area().scrollTop).toBe(600);
+    // Mid-rise the area scrolls 198 px further, which is gone once the hours rest.
+    rise(size, 198);
+    await redraw(card);
+    expect(area().scrollTop).toBe(600);
   });
 
   it('keeps now in view where the area shows less than the hour before it', async () => {

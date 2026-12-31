@@ -561,7 +561,8 @@ export class GridRoom {
     if (!seen?.area.isConnected || !this._place) return;
     const { area } = seen;
     const top = area.scrollTop;
-    const most = area.scrollHeight - area.clientHeight;
+    const body = area.querySelector<HTMLElement>(DAYS);
+    const most = restingMost(area, body ? movedBy(body, area) : 0);
     const theirs = performance.now() - this._handledAt < HAND_MS;
     if (Math.abs(top - seen.top) <= 1 || !(theirs || this._host.showsPick())) return;
     // Cut short by an area that has less to scroll, whatever a hand did just before.
@@ -767,13 +768,16 @@ export class GridRoom {
     if (same && this._seen?.area === area) this._scrolled();
     if (this._anchor && this._anchor.day !== key) this._retireReading();
     if (!same) this._place = { key, today, minute: null };
-    const most = area.scrollHeight - clientHeight;
+    const [body] = bodies;
+    // A motion moving the hours down adds the way they still have to go to the scroll range, which
+    // is gone once they rest: the range they are placed in is the one they rest in.
+    const moved = movedBy(body, area);
+    const most = restingMost(area, moved);
     this.placesHours = most > 0;
     // All of it was in view while there was nothing to scroll, and nobody heard where focus went.
     if (most > 0 && this._fitted === area) this._inView = this._host.focusedInCard();
     this._fitted = most > 0 ? null : area;
     this._hear(this.placesHours ? area : null);
-    const [body] = bodies;
     const scale = drawnScale(area);
     const perMinute = body.offsetHeight / (slot.endMin - slot.startMin);
     if (!(perMinute > 0)) {
@@ -786,7 +790,7 @@ export class GridRoom {
       area,
       from:
         (body.getBoundingClientRect().top - area.getBoundingClientRect().top) / scale -
-        movedBy(body, area) -
+        moved -
         area.clientTop +
         was,
       perMinute,
@@ -960,6 +964,14 @@ export class GridRoom {
     const after = seen.area.scrollTop;
     if (after !== before) this._recordPosition(seen, after);
   }
+}
+
+/**
+ * How far the area scrolls once the hours rest. Hours a motion still moves down reach past where they
+ * rest by as much, and the browser takes that back as they settle.
+ */
+function restingMost(area: HTMLElement, moved: number): number {
+  return Math.max(0, area.scrollHeight - Math.max(0, moved) - area.clientHeight);
 }
 
 /**
