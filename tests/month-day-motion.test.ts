@@ -748,7 +748,7 @@ describe('the title', () => {
 /** Back while forward plays, or forward while Back plays, goes on from where it is painted (§7.3). */
 describe('a reversal mid-flight', () => {
   /** Every effect made, with its target and frames, in the order made. */
-  const made: Array<{ target: Element; frames: Keyframe[] }> = [];
+  const made: Array<{ target: Element; frames: Keyframe[]; options?: KeyframeEffectOptions }> = [];
   const MONTH_WEEK = new DOMRect(0, 120, 500, 40);
   const DAY_WEEK = new DOMRect(0, 30, 500, 40);
 
@@ -761,6 +761,7 @@ describe('a reversal mid-flight', () => {
         constructor(
           public target: Element,
           public frames: Keyframe[],
+          public options?: KeyframeEffectOptions,
         ) {
           made.push(this);
         }
@@ -877,6 +878,85 @@ describe('a reversal mid-flight', () => {
     const landed = flights[0].calls.slice(-1)[0]!;
     expect(landed[0]).toBe('land');
     expect(landed[2]).toBe(card.firstElementChild);
+  });
+
+  /** The header's end group, holding a control per name, each drawn at its box. */
+  const controls = (group: HTMLElement, drawn: ReadonlyArray<readonly [string, string, DOMRect]>) =>
+    drawn.map(([name, words, box]) => {
+      const control = document.createElement('div');
+      control.className = name;
+      control.textContent = words;
+      vi.spyOn(control, 'getBoundingClientRect').mockReturnValue(box);
+      group.append(control);
+      return control;
+    });
+  /** The ink a copy of a control stands in, by the control's name. */
+  const copyOf = (card: HTMLElement, name: string) => {
+    const root = card.querySelector('.gap-copies')!.shadowRoot!;
+    const copy = root.querySelector(`.${name}`)!;
+    return ([...root.children] as HTMLElement[]).find((ink) => ink.contains(copy))!;
+  };
+  const effectOn = (element: Element) => made.find((effect) => effect.target === element)!;
+
+  it('moves the header controls with the cohort, and turns them around with it (§5.2)', () => {
+    const { owner, motion, surface, request, card } = fixture();
+    const row = document.createElement('div');
+    row.className = 'card-toolbar toolbar-heading';
+    const end = row.appendChild(document.createElement('div'));
+    end.className = 'toolbar-heading-end';
+    card.prepend(row);
+    controls(end, [
+      ['mode-menu-slot', 'Full Month', new DOMRect(380, 5, 60, 20)],
+      ['date-navigation', '', new DOMRect(440, 5, 60, 20)],
+    ]);
+    vi.mocked(prepareDayShot).mockReturnValue({
+      ...prep({ unveil: [], attach: vi.fn(), play: () => [] }),
+      monthWeek: MONTH_WEEK,
+      dayWeek: DAY_WEEK,
+    });
+    motion.drawn(surface(month));
+    vi.advanceTimersByTime(17);
+    request(true);
+    // The Day draws its way back where the modes were, and its arrows 10 px further along.
+    end.replaceChildren();
+    const [way, arrows] = controls(end, [
+      ['day-way-back', 'February', new DOMRect(370, 5, 70, 20)],
+      ['date-navigation', '', new DOMRect(450, 5, 60, 20)],
+    ]);
+    motion.drawn(surface(day));
+    expect(owner.current!.state).toBe('playing');
+    expect(framesOf(arrows)).toEqual([
+      [{ transform: 'translate(-10px, 0px)' }, { transform: 'translate(0px, 0px)' }],
+    ]);
+    expect(effectOn(arrows).options).toMatchObject({ duration: TIMING.MONTH_DAY_TRAVEL });
+    expect(framesOf(way)).toEqual([[{ opacity: 0 }, { opacity: 1 }]]);
+    expect(effectOn(way).options).toMatchObject({ duration: 150, easing: 'linear' });
+    const modes = copyOf(card, 'mode-menu-slot');
+    expect(framesOf(modes)).toEqual([[{ opacity: 1 }, { opacity: 0 }]]);
+    expect(effectOn(modes).options).toMatchObject({ duration: 100, easing: 'linear' });
+
+    // Back part way: the arrows painted 4 px short of the Day's place, the way back at 0.6.
+    vi.advanceTimersByTime(17);
+    vi.mocked(arrows.getBoundingClientRect).mockReturnValue(new DOMRect(446, 5, 60, 20));
+    way.style.opacity = '0.6';
+    made.length = 0;
+    back(motion);
+    const reversal = owner.current!;
+    expect(reversal.state).toBe('frozen');
+    end.replaceChildren();
+    const [again, home] = controls(end, [
+      ['mode-menu-slot', 'Full Month', new DOMRect(380, 5, 60, 20)],
+      ['date-navigation', '', new DOMRect(440, 5, 60, 20)],
+    ]);
+    motion.drawn(surface(month));
+    expect(reversal.state).toBe('playing');
+    expect(framesOf(home)).toEqual([
+      [{ transform: 'translate(6px, 0px)' }, { transform: 'translate(0px, 0px)' }],
+    ]);
+    expect(framesOf(again)).toEqual([[{ opacity: 0 }, { opacity: 1 }]]);
+    // The way back leaves from the opacity it froze at; the modes' first copy goes on fading out.
+    expect(framesOf(copyOf(card, 'day-way-back'))).toEqual([[{ opacity: 0.6 }, { opacity: 0 }]]);
+    expect(framesOf(modes).map((frames) => frames.slice(-1)[0])).toEqual([{ opacity: 0 }]);
   });
 
   it('lands where the Month does not draw the week where the shot left it', () => {

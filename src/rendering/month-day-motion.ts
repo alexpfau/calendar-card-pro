@@ -2,6 +2,7 @@ import { ApertureCopy, capturePaint } from './aperture-copy';
 import type { DayMotionHolds, DayMotionPart } from './day-motion-holds';
 import { gapGround, newGapLayer } from './gap-motion';
 import { blendHeading } from './heading-blend';
+import { type HeldControl, controlParts, holdControls } from './month-day-controls';
 import {
   type DayEffectPart,
   clipsOverflow,
@@ -114,7 +115,12 @@ interface Shot {
   readonly day: string;
   /** The card's time zone at admission: the source was captured in it, and both ends must agree. */
   readonly zone: string;
-  captured?: { picture: DayMotionPicture; ink: DayShotSource; title?: Title };
+  captured?: {
+    picture: DayMotionPicture;
+    ink: DayShotSource;
+    title?: Title;
+    controls: HeldControl[];
+  };
   layout?: string;
   candidate?: DayMotionSurface;
   watchdog?: ReturnType<typeof setTimeout>;
@@ -125,6 +131,13 @@ interface Shot {
   recorded?: Recorded;
   /** Whether it is a reversal, which plays from the frozen picture of the shot before it. */
   reversed?: boolean;
+  /** The header's controls as the motion left them, and the copies it put on the card (§5.2). */
+  controls?: Controls;
+}
+
+interface Controls {
+  readonly held: ReadonlyArray<HeldControl>;
+  readonly copies: ReadonlyArray<HTMLElement>;
 }
 
 /** What the transfer hands the reversal it admits, in the same task. */
@@ -133,6 +146,7 @@ interface Reversal {
   readonly recorded: Recorded;
   /** Whether everything the switch takes away was copied, or the reversal must land. */
   readonly whole: boolean;
+  readonly controls: Controls;
 }
 
 const same = (a: Route, b: Route): boolean =>
@@ -239,6 +253,19 @@ const WEEK_ROW = '.week-row';
 const waitFor = (finished: Promise<unknown>): MotionEffect => ({
   animation: { finished, cancel: () => undefined } as unknown as Animation,
 });
+
+/**
+ * Plays the header controls' parts with the cohort. They fail open: controls that can't move are
+ * drawn where the new end puts them, and the rest of the motion plays.
+ */
+function playControls(parts: ReadonlyArray<DayEffectPart>, start: number): MotionEffect[] {
+  if (!parts.length) return [];
+  try {
+    return playDayParts(parts, start, document.timeline);
+  } catch {
+    return [];
+  }
+}
 
 /** Records which endpoint has actually painted, and owns its still picture across the next draw. */
 export class MonthDayMotion {
@@ -369,6 +396,7 @@ export class MonthDayMotion {
       return;
     }
     shot.captured = captured;
+    shot.controls = { held: captured.controls, copies: [] };
     this._holds.hold(ticket, captured.title ? [...MONTH, ...DAY, 'title'] : [...MONTH, ...DAY]);
     this._holds.lock(ticket, ['grid', 'allday', 'facts']);
     this._host.lockPresses(ticket);
@@ -409,6 +437,7 @@ export class MonthDayMotion {
     const recorded = shot.recorded;
     const pieces = new Map(recorded.pieces);
     const live = recorded.live.filter((element) => element.isConnected);
+    const budget = new ApertureCopy(performance.now() + TIMING.MOTION_ENDPOINT);
     let whole = true;
     if (live.length) {
       const snapshots = snapshotLive(
@@ -416,12 +445,13 @@ export class MonthDayMotion {
         live,
         recorded.toDay,
         recorded.slide,
-        new ApertureCopy(performance.now() + TIMING.MOTION_ENDPOINT),
+        budget,
         (element) => recorded.liveEnds.get(element),
       );
       if (snapshots) for (const { ink, end } of snapshots) pieces.set(ink, end);
       else whole = false;
     }
+    const held = holdControls(picture.card, picture.outer, picture.origin, budget);
     const title = live.some((element) => element.matches(TITLE));
     this._holds.transfer(old, next);
     this._holds.hold(next, title ? [...MONTH, ...DAY, 'title'] : [...MONTH, ...DAY]);
@@ -440,6 +470,7 @@ export class MonthDayMotion {
         liveEnds: new Map(),
       },
       whole,
+      controls: { held, copies: shot.controls?.copies ?? [] },
     };
   }
 
@@ -459,6 +490,7 @@ export class MonthDayMotion {
       layout: recorded?.toDay ? recorded.layouts.day : recorded?.layouts.month,
       recorded,
       reversed: true,
+      controls: reversal?.controls,
     };
     this._shot = shot;
     if (!reversal?.whole || !shot.captured) {
@@ -552,6 +584,7 @@ export class MonthDayMotion {
     const target = surface;
     const later = Number.MAX_SAFE_INTEGER / 2;
     const { flown, started } = this._flightTo(shot, picture.card, target);
+    const controls = this._controls(shot, picture);
     this._owner.ready(ticket);
     let installed: MotionEffect[] = [];
     this._owner.play(ticket, () => {
@@ -561,6 +594,7 @@ export class MonthDayMotion {
         return [];
       }
       effects.push(...this._blendTitle(ticket, title, picture.card, later, shot));
+      effects.push(...playControls(controls, later));
       installed = [...effects];
       effects.push(waitFor(flown));
       prepared.attach();
@@ -696,6 +730,7 @@ export class MonthDayMotion {
     shot.layout = surface.route.layout;
     const later = Number.MAX_SAFE_INTEGER / 2;
     const { flown, started } = this._flightTo(shot, card, surface);
+    const controls = this._controls(shot, shot.captured!.picture);
     this._owner.ready(ticket);
     let installed: MotionEffect[] = [];
     this._owner.play(ticket, () => {
@@ -715,6 +750,7 @@ export class MonthDayMotion {
         this._owner.land(ticket, 'invalid');
         return [];
       }
+      effects.push(...playControls(controls, later));
       installed = [...effects];
       effects.push(waitFor(flown));
       // Each replacement paints from its first frame, at no opacity, under the copy it takes over
@@ -730,6 +766,17 @@ export class MonthDayMotion {
       () => installed,
       started,
     );
+  }
+
+  /**
+   * The header's controls against those the end just drawn has (§5.2), each copy of one gone put on
+   * the card: read before the cohort is written, kept on the shot for a reversal to fade out.
+   */
+  private _controls(shot: Shot, picture: DayMotionPicture): DayEffectPart[] {
+    const { held = [], copies = [] } = shot.controls ?? {};
+    const { parts, copies: added } = controlParts(held, picture.card, picture.root, copies);
+    shot.controls = { held: [], copies: [...copies, ...added] };
+    return parts;
   }
 
   /** Makes the new day turn from the native Day instead of from a frozen pose. */
@@ -787,9 +834,10 @@ export class MonthDayMotion {
       return;
     }
     const title = this._captureTitle(picture);
+    const controls = holdControls(card, outer, origin, budget);
     card.append(picture.layer);
     picture.root.adoptedStyleSheets = [...source.adoptedStyleSheets];
-    return { picture, ink, title };
+    return { picture, ink, title, controls };
   }
 
   /**
