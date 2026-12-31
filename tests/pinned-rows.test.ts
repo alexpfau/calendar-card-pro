@@ -231,6 +231,13 @@ describe('the grid head and band pinned over the hours (D54)', () => {
     observer.fire();
     expect([pinned(head), pinned(band), margin(card)]).toEqual([null, null, '']);
 
+    // A rise of a fraction of a pixel over a day exactly as tall as the area: the browser rounds
+    // 420.6 to a whole 421, which is no overflow once the hours rest.
+    rise = 20.6;
+    area(card, 400, 421);
+    observer.fire();
+    expect([pinned(head), pinned(band), margin(card)]).toEqual([null, null, '']);
+
     // A Day that scrolls at rest pins through its rise too.
     rise = 200;
     area(card, 162, 660);

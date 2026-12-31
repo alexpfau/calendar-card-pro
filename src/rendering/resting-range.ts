@@ -31,9 +31,18 @@ function risingIn(area: HTMLElement): number {
   return body ? Math.max(0, movedBy(body, area)) : 0;
 }
 
-/** The area's `scrollHeight` once the hours rest. */
-export function restingHeight(area: HTMLElement): number {
-  return area.scrollHeight - risingIn(area);
+/**
+ * The area's `scrollHeight` once the hours rest.
+ *
+ * `scrollHeight` is a whole number and a rise seldom is, so what is left is rounded down: a 400 px
+ * day risen 20.6 px reads 421, and 400.4 would be taken for overflow in a 400 px area. That favors
+ * fitting by under a pixel, which is all any reader of it allows anyway.
+ *
+ * @param moved - What {@link movedBy} read for its hours, where the caller has read it already
+ */
+export function restingHeight(area: HTMLElement, moved = risingIn(area)): number {
+  const rise = Math.max(0, moved);
+  return rise ? Math.floor(area.scrollHeight - rise) : area.scrollHeight;
 }
 
 /**
@@ -42,5 +51,5 @@ export function restingHeight(area: HTMLElement): number {
  * @param moved - What {@link movedBy} read for its hours, where the caller has read it already
  */
 export function restingMost(area: HTMLElement, moved = risingIn(area)): number {
-  return Math.max(0, area.scrollHeight - Math.max(0, moved) - area.clientHeight);
+  return Math.max(0, restingHeight(area, moved) - area.clientHeight);
 }
