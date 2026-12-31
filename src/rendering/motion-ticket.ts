@@ -28,9 +28,10 @@ export interface MotionTicket {
 type InlineNode = HTMLElement | SVGElement;
 /**
  * What a frozen pose keeps until the run finishes. `overflow-y` holds a clip an effect gave, so
- * what still stands translated inside it adds nothing to a scroll range read before the landing.
+ * what still stands translated inside it adds nothing to a scroll range read before the landing;
+ * `transform-origin` keeps a scale about the point it was animated about.
  */
-const PROPERTIES = ['transform', 'opacity', 'overflow-y'] as const;
+const PROPERTIES = ['transform', 'transform-origin', 'opacity', 'overflow-y'] as const;
 
 /**
  * Runs an effect the other way from where it stands. At the edge it would leave from,

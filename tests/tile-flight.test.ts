@@ -269,6 +269,60 @@ describe('a flight', () => {
     expect(host.releaseTile).toHaveBeenCalledExactlyOnceWith('2026-03-17');
   });
 
+  it('holds where it is painted as its motion turns around, then lands back from there', () => {
+    const { card, area, root } = scene(200);
+    const flight = new TileFlight(host);
+    flight.fly(1, '2026-03-17', area, card, [area], root);
+    flight.land(1, destination(card, 300, 150), 160, 'ease');
+    const frame = frameIn(root);
+    const going = last(animations);
+    going.progress = 0.4;
+    const there = painted(frame);
+    // Another run's word is not this one's.
+    flight.freeze(2);
+    expect(going.canceled).toBe(false);
+    flight.freeze(1);
+    expect(going.canceled).toBe(true);
+    expect(painted(frame)).toEqual(there);
+    expect(flight.finished).toBeNull();
+    expect(host.releaseTile).not.toHaveBeenCalled();
+    // Back to the tile it set out from, from the pose it was held at.
+    flight.land(1, area, 160, 'ease');
+    const back = last(animations.filter((each) => each.on === going.on));
+    expect(back).not.toBe(going);
+    expect(painted(frame)).toEqual(there);
+    for (const each of animations) each.progress = 1;
+    expect(painted(frame)).toMatchObject({ x: 65, y: 200, width: 30 });
+  });
+
+  it('stops a shrink in place where it is painted as its motion turns around, and lands from there', async () => {
+    // A low card draws no week to land on, so the tile shrinks where it is; Back turns it around.
+    const { card, area, root } = scene(200);
+    const flight = new TileFlight(host);
+    flight.fly(1, '2026-03-17', area, card, [area], root);
+    flight.land(1, null, 160, 'ease');
+    const frame = frameIn(root);
+    const shrink = last(animations)!;
+    shrink.progress = 0.5;
+    const there = painted(frame);
+    expect(there.sx).toBeGreaterThan(0);
+    expect(there.sx).toBeLessThan(1);
+    flight.freeze(1);
+    expect(shrink.canceled).toBe(true);
+    expect(painted(frame)).toEqual(there);
+    // Canceled, the shrink no longer lets go of the day.
+    await shrink.finish();
+    expect(root.querySelector('.tile-flight')).not.toBeNull();
+    expect(host.releaseTile).not.toHaveBeenCalled();
+    // Back to the tile it set out from, from the scale it stopped at.
+    flight.land(1, area, 160, 'ease');
+    expect(painted(frame)).toEqual(there);
+    for (const each of animations) if (!each.canceled) each.progress = 1;
+    expect(painted(frame)).toMatchObject({ x: 65, y: 200, width: 30 });
+    flight.complete(1);
+    expect(host.releaseTile).toHaveBeenCalledExactlyOnceWith('2026-03-17');
+  });
+
   it('lands where the other end draws it above the box it set out in, and clips to both', () => {
     // Set out from the content, 100 px down the card; the other end draws the day at 50, in its own
     // box from 40 down, as the Day List's weeks stand above the Day's content.

@@ -990,7 +990,13 @@ state on the card and nowhere else.
   near the end. The band is the month's own, drawn by both with one renderer, so a band that matches stays put. What
   the ticket holds is hidden by `data-gap-held` (`day-motion-holds.ts`) and handed back once it completes or lands. A day
   not drawn and fitted within `TIMING.MOTION_ENDPOINT` is not dissolved into: the ticket lands, and the day is simply
-  there. Back plays the same in reverse, from the day as painted. The selected day's tile flies by itself over the
+  there. Back plays the same in reverse, from the day as painted. Back while the shot plays, or a day pressed while Back
+  plays, turns it around (`month-day-reversal.ts`): the owner freezes every piece where it is painted (`freeze`), what
+  the route takes away is copied as it paints, and once the other end has drawn its week where the shot left it, each
+  piece goes back from its frozen pose on the full spring, a Day copy crossfading into its live part; anything else
+  lands. The header's controls go with the cohort (`month-day-controls.ts`): one both ends draw slides from where it was
+  painted, one the new end adds fades in, and one it drops leaves as a copy fading out. A step through the browser's
+  history past Month, from the day to Year or back, moves nothing. The selected day's tile flies by itself over the
   copies (`tile-flight.ts`), on the cohort's clock and curve, from the number it stood on to the one it goes to, and
   hands over to the tile drawn there as the ticket completes; meanwhile the day's tiles are held wherever the card draws
   them. A ticket that lands on its deadline, or finds its motion invalid, leaves the tile shrinking where it was painted,
