@@ -3,6 +3,7 @@ import { type ApertureCopy, capturePaint } from './aperture-copy';
 import { dateOf, numeralOf } from './day-numerals';
 import { gridPaintPieces } from './grid-paint';
 import {
+  MONTH_FOOT,
   type MonthPaintPiece,
   type PaintBox,
   intersectPaint,
@@ -80,12 +81,16 @@ function numeralFor(week: HTMLElement, key: string): HTMLElement | undefined {
   return cell && numeralOf(dateOf(cell));
 }
 
-/** Captures only visible Month ink, in groups that can move without dragging their siblings. */
+/**
+ * Captures only visible Month ink, in groups that can move without dragging their siblings. Where
+ * another copy `carries` the chosen week, its own is never cloned.
+ */
 export function captureMonthDayMonth(
   ctx: Context,
   key: string,
   daysIn: DaysIn,
   held?: number,
+  carries = false,
 ): MonthInk | undefined {
   const { area, port, budget } = ctx;
   const pieces: MonthPaintPiece[] = [];
@@ -109,6 +114,8 @@ export function captureMonthDayMonth(
   for (const part of pieces) {
     // On Back the current Day supplies the copy. The destination band stays native.
     if (held !== undefined && part === band) continue;
+    // Nor is the foot held: it stands where it is drawn, and a copy would paint it twice.
+    if (held !== undefined && part.element.matches(MONTH_FOOT)) continue;
     const kind: MonthPiece =
       part === band
         ? 'band'
@@ -130,7 +137,7 @@ export function captureMonthDayMonth(
             bottom: port.bottom,
           })
         : part.clip;
-    if (!clip) continue;
+    if (!clip || (carries && kind === 'week')) continue;
     const values = groups.get(kind);
     const visible = clip === part.clip ? part : { ...part, clip };
     if (values) values.push(visible);

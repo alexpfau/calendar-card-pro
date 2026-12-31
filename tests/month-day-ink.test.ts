@@ -92,6 +92,35 @@ describe('bounded Month and Day paint', () => {
     expect(copy.ink.querySelector('[data-gap-held]')).toBeNull();
   });
 
+  it('clones no week another copy carries, and still names it', () => {
+    const ctx = fixture();
+    const month = add(ctx.area, 'month-container', outer);
+    const weeks = add(month, 'month-weeks', new DOMRect(0, 30, 320, 200));
+    const selected = week(weeks, 35, chosen);
+    week(weeks, 95, chosen + 7 * 86_400_000);
+    const ink = captureMonthDayMonth(ctx, '2027-02-11', noDays, undefined, true)!;
+
+    expect(ink.anchor?.element).toBe(selected);
+    expect(ink.copies.has('week')).toBe(false);
+    expect(ink.copies.has('below')).toBe(true);
+  });
+
+  it('leaves the foot out going back, where it stands as drawn', () => {
+    const ctx = fixture();
+    const month = add(ctx.area, 'month-container', outer);
+    const weeks = add(month, 'month-weeks', new DOMRect(0, 30, 320, 200));
+    const selected = week(weeks, 5, chosen);
+    const foot = add(ctx.area, 'month-foot', new DOMRect(0, 260, 320, 30), 'Today');
+    const copied = (held?: number) =>
+      [...captureMonthDayMonth(ctx, '2027-02-11', noDays, held)!.copies.values()].some((copy) =>
+        copy.copies.has(foot),
+      );
+
+    expect(copied()).toBe(true);
+    selected.dataset.gapHeld = '2';
+    expect(copied(2)).toBe(false);
+  });
+
   it('tests the numeral itself against the clip on a first-of-month label', () => {
     const ctx = fixture();
     const month = add(ctx.area, 'month-container', outer);

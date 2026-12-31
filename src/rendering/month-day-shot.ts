@@ -115,7 +115,9 @@ export function prepareDayShot(
   if (!ctx) return;
   const { card, root, outer } = picture;
   const forward = source.route === 'month';
-  const month = forward ? source.month : captureMonthDayMonth(ctx, key, daysIn, owner);
+  const month = forward
+    ? source.month
+    : captureMonthDayMonth(ctx, key, daysIn, owner, source.week !== undefined);
   if (!month) return;
   const named = month.anchor?.box;
   const incomingWeek = forward ? dayWeekFor(card, key) : undefined;
