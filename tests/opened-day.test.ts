@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { type DayEvents, cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
+import type { DayMotionSurface } from '../src/rendering/month-day-motion';
 import * as EventUtils from '../src/utils/events';
 import * as GridModel from '../src/utils/grid';
 import { SERVER_ZONE, setZoneImporter } from '../src/utils/zone-loader';
@@ -767,6 +768,35 @@ describe('paging an opened day', () => {
     for (const go of waiting) go();
     await card.settle();
     expect([card.day(), area.hasAttribute('inert')]).toEqual(['2026-06-19', false]);
+  });
+
+  it('tells the motion the day its heading wrote while the day drawn still loads', async () => {
+    const card = await cardWithDays({ view: 'month', ...OPENS });
+    await card.pressDate(19);
+    const waiting: Array<() => void> = [];
+    const load = card.element.hass.callApi;
+    card.element.hass.callApi = async (...args: unknown[]) => {
+      await new Promise<void>((resolve) => waiting.push(resolve));
+      return load(...args);
+    };
+    const drawn = vi.spyOn(card.element._day._motion, 'drawn');
+    card.element._day.showDay(new Date(2026, 5, 19));
+    await card.settle();
+    const title = () => card.root.querySelector('.toolbar-month-text')?.textContent ?? '';
+    const told = () => {
+      const surface = drawn.mock.calls[drawn.mock.calls.length - 1]?.[0] as
+        DayMotionSurface | undefined;
+      return [surface?.route.key, surface?.heading];
+    };
+    expect([card.day(), title(), told()]).toEqual([
+      '2026-03-19',
+      expect.stringContaining('June'),
+      ['2026-03-19', '2026-06-19'],
+    ]);
+
+    for (const go of waiting) go();
+    await card.settle();
+    expect(told()).toEqual(['2026-06-19', '2026-06-19']);
   });
 
   it('draws a day opened outside the events held without hours until its own are in', async () => {

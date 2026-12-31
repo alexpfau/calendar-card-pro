@@ -623,6 +623,22 @@ describe('the title', () => {
       expect(copy?.textContent).toBe('February 2027');
     });
 
+    it('blends at the draw that writes the new heading, while the old day still loads', () => {
+      const { live, layer, motion, surface } = turning('February 2027');
+      live.textContent = 'March 2027';
+      motion.drawn({ ...surface(day), heading: next.key });
+      const blend = layer();
+      expect(blend?.shadowRoot?.querySelector('bdi')?.textContent).toBe('February 2027');
+      const [fade] = live.getAnimations?.() ?? [];
+      // The day's events arrive within the deadline: the blend plays on, and nothing starts again.
+      motion.drawn({ ...surface(next), heading: next.key });
+      expect(layer()).toBe(blend);
+      expect(blend?.isConnected).toBe(true);
+      if (fade) expect(live.getAnimations()[0]).toBe(fade);
+      motion.drawn({ ...surface(month) });
+      expect(blend?.isConnected).toBe(false);
+    });
+
     it('waits while the day turned from draws again, and lets the copy go past the deadline', () => {
       const { live, layer, motion, surface } = turning('February 2027');
       motion.drawn(surface(day));

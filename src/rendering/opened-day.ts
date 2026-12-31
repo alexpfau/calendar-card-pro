@@ -194,6 +194,8 @@ export class OpenedDayController {
 
   /** The day drawn, which lags the one asked for while its events load. */
   private _drawn: string | null = null;
+  /** The day the toolbar's heading last wrote, which leads the day drawn while its events load. */
+  private _headed: string | null = null;
 
   /**
    * The card's height in pixels while the day is open, or null where a dashboard's slot or the card's
@@ -585,7 +587,14 @@ export class OpenedDayController {
     const day = this.dayDrawn;
     if (!day) return null;
     this._last = day;
-    this._asked = this._drawn = this._held = this._focus = this._config = this._backOwed = null;
+    this._asked =
+      this._drawn =
+      this._headed =
+      this._held =
+      this._focus =
+      this._config =
+      this._backOwed =
+        null;
     this._cold = null;
     this._waited = false;
     this._overHours = 0;
@@ -985,6 +994,7 @@ export class OpenedDayController {
   ): Toolbar.MonthHeading | undefined {
     const day = this.dayAsked;
     if (!day) return undefined;
+    this._headed = this._asked;
     const language = this._host.effectiveLanguage();
     const form = (step && step.month !== 'long') || short ? 'short' : 'long';
     const range = MonthRender.monthDayTitle(day, language);
@@ -1314,6 +1324,7 @@ export class OpenedDayController {
             : { route: 'day' as const, key: day, layout };
         },
         drawing: `${day ?? `page ${this._pages.pageRequested}`};${layout}`,
+        heading: this._headed ?? undefined,
         content,
         ready:
           !!form && (day === null ? !this._pages.pageLoads : !this.dayLoads && !this.dayPending),

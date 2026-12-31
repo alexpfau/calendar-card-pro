@@ -28,6 +28,12 @@ export interface DayMotionSurface {
    * drawing is the same route. Without it, the routes are compared.
    */
   readonly drawing?: string;
+  /**
+   * The day whose words the toolbar's heading wrote in this draw, where a day is open. It is the
+   * day asked for, which the heading writes at once while the day drawn can still be the last one,
+   * its events loading. Without it, the route's day.
+   */
+  readonly heading?: string;
 }
 
 export interface DayMotionPicture {
@@ -559,7 +565,9 @@ export class MonthDayMotion {
     const turn = this._turn;
     if (!turn) return;
     const route = surface?.route;
-    const atDay = route?.route === 'day' && route.key === turn.day;
+    // The heading the turn leads to is written before the Day's events load, so a blend binds to
+    // the draw that wrote it, not to the one that draws the day's body.
+    const atDay = route?.route === 'day' && (surface!.heading ?? route.key) === turn.day;
     const stands = turn.card.isConnected && within(turn.outer, turn.card.getBoundingClientRect());
     if (turn.effects) {
       // A fit pass still to come is the same Day; anything else drawn is not.
@@ -570,7 +578,7 @@ export class MonthDayMotion {
       this._endTurn();
       return;
     }
-    // The day turned from, drawn again before the new one, leaves the copy waiting.
+    // The day turned from, its heading drawn again before the new one, leaves the copy waiting.
     if (pending || (route?.route === 'day' && !atDay)) return;
     const live = turn.card.querySelector<HTMLElement>(TITLE);
     if (!atDay || !live) {
