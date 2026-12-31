@@ -341,7 +341,8 @@ export const seen = (card: CardUnderTest) => {
   const from = Number(
     $(card, '.month-track-weeks').style.getPropertyValue('--calendar-card-month-from'),
   );
-  const row = $(card, '.month-track').scrollTop / 100 - from;
+  // The week mostly in view, as weeks may rest part of one on top (backlog item 1077).
+  const row = Math.round($(card, '.month-track').scrollTop / 100) - from;
   return [
     words($(card, '.toolbar-month-text')),
     cells(card, '.month-selected').map(keyOf).join(),

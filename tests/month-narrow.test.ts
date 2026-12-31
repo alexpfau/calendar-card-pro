@@ -2559,7 +2559,6 @@ describe('the weeks’ lines and bars', () => {
 
 describe('today’s tile in the wide month', () => {
   const WIDE_TILE = '.month-container:not(.month-narrow) .month-date > .day.today-tile';
-  const SELECTED_TODAY = '.month-narrow .month-day.month-selected .month-date > .day.today-tile';
   const NARROW_DAY = '.month-narrow .month-date > .day';
 
   /** A rule's declarations outside any at-rule, by property. */
@@ -2572,7 +2571,6 @@ describe('today’s tile in the wide month', () => {
 
   it('is filled in the indicator color with the light ink, as the narrow form’s selected today', () => {
     const wide = rule(WIDE_TILE);
-    const selected = rule(SELECTED_TODAY);
     expect({
       background: wide.background,
       ink: wide['--calendar-card-today-indicator-ink'],
@@ -2582,13 +2580,12 @@ describe('today’s tile in the wide month', () => {
       ink: 'var(--text-primary-color, #fff)',
       weight: '600',
     });
-    // The narrow form draws the same fill behind the number, where it can scale on its own.
-    expect(rule('.month-date > .day::after').background).toBe(wide.background);
+    // Selected, in either form or the week over a day, the tile over it is the same pair.
+    const tile = rule('.day.today-tile .day-tile');
+    expect(tile.background).toBe(wide.background);
+    expect(tile.color).toBe(wide['--calendar-card-today-indicator-ink']);
     expect(rule('.month-date > .day.today-tile')['--calendar-card-selection-fill']).toBe(
       'var(--calendar-card-today-indicator-color)',
-    );
-    expect(selected['--calendar-card-today-indicator-ink']).toBe(
-      wide['--calendar-card-today-indicator-ink'],
     );
   });
 

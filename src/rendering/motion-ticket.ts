@@ -226,8 +226,13 @@ export class MotionOwner {
     if (run?.ticket === ticket && ticket.leg === 'legacy') this._finish(run);
   }
 
-  /** Drops a holder that outlived its ticket. */
-  dropDetached(): void {
+  /**
+   * Drops a holder that outlived its ticket.
+   *
+   * @param only - Drops it only where it is this one: a holder that ended by itself clears its own
+   */
+  dropDetached(only?: () => void): void {
+    if (only && this._detached !== only) return;
     const drop = this._detached;
     this._detached = undefined;
     drop?.();

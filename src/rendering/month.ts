@@ -40,6 +40,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
 import { renderDayMarks } from './day-marks';
+import * as DayTile from './day-tile';
 import { fadeEdges } from './edge-fade';
 import { renderBanner } from './grid';
 import * as Leaves from './leaves';
@@ -1041,17 +1042,19 @@ function renderDay(
   // day outside the header's month instead of replacing it. A part's color is written only where
   // the day has one of its own (`Leaves.ownDateColors`); the card's reaches it through the
   // stylesheet's custom property.
+  // The fade is the stylesheet's to apply, to the text alone (`DATE_LEAVES`), so a selected day's tile
+  // over it is never faded with it.
   const ink = (color: string | undefined) =>
-    Leaves.datePartStyle({ color, 'font-weight': weight, opacity });
+    Leaves.datePartStyle({ color, 'font-weight': weight, '--calendar-card-date-fade': opacity });
   const apart = cell.press?.apart === true;
   // A button of its own holds the whole date, the month a 1st names too.
   const alone = apart && !showsMonth;
   const number = html`<span
-    class=${`${todayTile ? 'day today-tile' : cell.selected ? 'day month-picked' : 'day'}${alone ? ' day-opens-apart' : ''}`}
-    style=${cell.selected && !todayTile ? nothing : ink(own.day ?? Leaves.inlineCardValue(config.day_color))}
+    class=${`${todayTile ? 'day today-tile' : 'day'}${alone ? ' day-opens-apart' : ''}`}
+    style=${ink(own.day ?? Leaves.inlineCardValue(config.day_color))}
     .calendarCardDaySlot=${alone ? Activation.daySlot(date.getTime()) : undefined}
     .calendarCardDayAdd=${alone ? date.getTime() : undefined}
-    >${Zone.date(date)}</span
+    ><span class="day-n">${Zone.date(date)}</span>${DayTile.dayTile(date, Zone.date(date))}</span
   >`;
   const named = showsMonth
     ? firstOfMonthParts(date, language, translations).map((part) =>
@@ -1206,7 +1209,7 @@ export function withCellSecondary(
       'font-size': '0.8em',
       'font-weight': '400',
       color: 'var(--secondary-text-color)',
-      opacity,
+      '--calendar-card-date-fade': opacity,
     })}
     >${firstThatFits(forms)}</span
   >`;
@@ -2208,15 +2211,18 @@ export function renderMonthGroupedEvents(
     <div
       class="month-container"
       role="grid"
-      ?data-opens=${options.press !== undefined}
+      data-opens=${
+        options.press === undefined
+          ? nothing
+          : options.press.opens && !options.press.apart
+            ? 'day'
+            : ''
+      }
       ?data-scrolls=${run !== undefined}
       ?data-tints=${MonthTints.tintsDays(config)}
       lang=${language}
       aria-label=${run ? Paging.rangeLabel(run.shown, language, new Date()) : page.name}
       style=${styleMap({ ...monthTintProperties(config), ...cellStyle(config), ...page.style })}
-      @transitionrun=${selectionTileMotion}
-      @transitionend=${selectionTileMotion}
-      @transitioncancel=${selectionTileMotion}
     >
       ${renderWeekdays(weeks[0].starts, config, language, hass)}
       ${
@@ -2265,33 +2271,6 @@ export function renderMonthGroupedEvents(
         })}
     </div>
   `;
-}
-
-/** Outline moving digits and release a named date's slot when its fill has gone. */
-export function selectionTileMotion(event: TransitionEvent): void {
-  const { target, pseudoElement, propertyName, type } = event;
-  if (
-    pseudoElement === '::after' &&
-    propertyName === 'transform' &&
-    target instanceof HTMLElement &&
-    target.classList.contains('day')
-  ) {
-    target.toggleAttribute('data-selection-moving', type === 'transitionrun');
-    if (
-      type === 'transitionrun' ||
-      !target.previousElementSibling?.classList.contains('month-date-month')
-    )
-      return;
-    if (type === 'transitioncancel') {
-      // A reversal cancels the old transition while the replacement still paints the fill.
-      const transform = getComputedStyle(target, '::after').transform;
-      if (transform !== 'none' && new DOMMatrixReadOnly(transform).a !== 0) return;
-    }
-    // The hold's CSS delay still bounds it if the fill never dispatches an event.
-    for (const motion of target.getAnimations?.() ?? []) {
-      if ((motion as Partial<CSSTransition>).transitionProperty === 'min-width') motion.finish();
-    }
-  }
 }
 
 //-----------------------------------------------------------------------------
@@ -2361,11 +2340,9 @@ function renderNarrowDay(
   // (`Leaves.inlineCardValue`).
   const ink = todayTile
     ? own.day
-    : selected
-      ? undefined
-      : (isToday && config.today_day_color) ||
-        (isWeekendDay && config.weekend_day_color) ||
-        Leaves.inlineCardValue(config.day_color);
+    : (isToday && config.today_day_color) ||
+      (isWeekendDay && config.weekend_day_color) ||
+      Leaves.inlineCardValue(config.day_color);
   // A 1st names its month, as every 1st does on the wide form: beside its number, in the language's
   // order, or where that is wider than the day, the card's short month over the number
   // (`fitNarrowFirsts`), sized from month_font_size (NARROW_FIRST_MONTH_SCALE). On a mark it takes
@@ -2375,8 +2352,7 @@ function renderNarrowDay(
   const dashboard = first ? TextDirection.dashboardDirection(hass) : undefined;
   const direction = languageDirection(language);
   const firstDir = dashboard && direction !== dashboard ? direction : undefined;
-  const monthInk =
-    todayTile || selected ? 'inherit' : own.month || Leaves.inlineCardValue(config.month_color);
+  const monthInk = todayTile ? 'inherit' : own.month || Leaves.inlineCardValue(config.month_color);
   const tileClass = todayTile ? 'day today-tile' : 'day';
   const dayClass = first ? `${tileClass} month-first` : tileClass;
   const number = first
@@ -2387,12 +2363,14 @@ function renderNarrowDay(
         ></span
         >${firstOfMonthParts(date, language, translations).map((part) =>
           part.day
-            ? html`<span class="month-first-day">${part.text}</span>`
+            ? html`<span class="month-first-day"
+                ><span class="day-n">${part.text}</span>${DayTile.dayTile(date, part.text)}</span
+              >`
             : html`<span class="month-date-month" style=${Leaves.datePartStyle({ color: monthInk })}
                 >${part.text}</span
               >`,
         )}`
-    : Zone.date(date);
+    : html`<span class="day-n">${Zone.date(date)}</span>${DayTile.dayTile(date, Zone.date(date))}`;
 
   return html`<div
     class=${classMap({
@@ -2422,7 +2400,7 @@ function renderNarrowDay(
         style=${Leaves.datePartStyle({
           color: ink,
           'font-weight': weight,
-          opacity,
+          '--calendar-card-date-fade': opacity,
           ...(first
             ? {
                 '--calendar-card-month-first-size': `min(${ViewConfig.scaleFontSize(config.month_font_size, NARROW_FIRST_MONTH_SCALE)}, ${NARROW_FIRST_MONTH_CAP})`,
@@ -2614,9 +2592,6 @@ function renderNarrowMonth(
         ...page.style,
         ...(under && run ? { [MONTH_SHOWN_PROPERTY]: String(run.shown) } : {}),
       })}
-      @transitionrun=${selectionTileMotion}
-      @transitionend=${selectionTileMotion}
-      @transitioncancel=${selectionTileMotion}
     >
       ${renderWeekdays(weeks[0], config, language, hass, weekNumbers, narrow.weekdays)}
       ${

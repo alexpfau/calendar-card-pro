@@ -197,65 +197,82 @@ describe('the editor', () => {
  * conversions use OKLab's published matrices; Chrome 157 computed the same contrast for six
  * theme primaries, pure green's 4.70 the lowest.
  */
-describe('the moving day selection', () => {
+describe("the selected day's tile (backlog item 1077)", () => {
   const sheet = declarations(cardStyles.cssText);
+  const rules = (selector: string, property: string) =>
+    sheet.filter((d) => d.selectors.includes(selector) && d.property === property);
+  const SELECTED = [
+    '.month-narrow .month-day.month-selected .day-tile',
+    ".month-day[aria-selected='true'] + .month-date .day-tile",
+    ".week-day[aria-pressed='true'] .day-tile",
+  ];
+  const motion = '@media (prefers-reduced-motion: no-preference)';
 
-  it.each([
-    [
-      '.month-date > .day::after',
-      '.month-narrow .month-day.month-selected .month-date > .day::after',
-    ],
-    [
-      '.month-date > .day::after',
-      ".month-day[aria-selected='true'] + .month-date .day:not(.today-tile)::after",
-    ],
-    ['.week-day > .day::after', ".week-day[aria-pressed='true'] > .day::after"],
-  ])('transitions the same out-of-flow fill into and out of selection: %s', (rest, selected) => {
-    const rules = (selector: string, property: string) =>
-      sheet.filter((d) => d.selectors.includes(selector) && d.property === property);
-    expect(rules(rest, 'position')).toMatchObject([{ at: [], value: 'absolute' }]);
-    expect(rules(rest, 'inset')).toMatchObject([{ at: [], value: '0' }]);
-    expect(rules(rest, 'transform')).toMatchObject([{ at: [], value: 'scale(0)' }]);
-    expect(rules(selected, 'transform')).toMatchObject([{ at: [], value: 'scale(1)' }]);
-    const transition = rules(rest, 'transition');
-    expect(transition).toMatchObject([{ at: ['@media (prefers-reduced-motion: no-preference)'] }]);
-    const duration = Number(/^transform (\d+)ms /.exec(transition[0].value)?.[1]);
-    expect(duration).toBeGreaterThan(0);
-    expect(duration).toBeLessThanOrEqual(150);
-    expect(rules(rest, 'display')).toMatchObject([
-      { at: ['@media (forced-colors: active)'], value: 'none' },
+  it('lays one out-of-flow tile over the number, at scale 0 until its day is selected', () => {
+    expect(rules('.day-tile', 'position')).toMatchObject([{ at: [], value: 'absolute' }]);
+    expect(rules('.day-tile', 'pointer-events')).toMatchObject([{ at: [], value: 'none' }]);
+    expect(rules('.day-tile', 'transform')).toMatchObject([
+      { at: [], value: 'translate(-50%, -50%) scale(0)' },
     ]);
+    for (const selected of SELECTED) {
+      expect(rules(selected, 'transform')).toMatchObject([
+        { at: [], value: 'translate(-50%, -50%) scale(1)' },
+      ]);
+    }
+    expect(rules('.day-tile::before', 'content')).toMatchObject([{ value: 'attr(data-n)' }]);
   });
 
-  it.each([
-    [
-      '.month-date > .day[data-selection-moving]',
-      '.month-narrow .month-day.month-selected .month-date > .day',
-    ],
-    [
-      '.month-date > .day[data-selection-moving]',
-      ".month-day[aria-selected='true'] + .month-date .day:not(.today-tile)",
-    ],
-    ['.week-day > .day[data-selection-moving]', ".week-day[aria-pressed='true'] > .day"],
-  ])('outlines the ink over both surfaces while the fill moves: %s', (moving, selected) => {
-    const value = (selector: string, property: string, media: string) =>
-      sheet.find(
-        (d) => d.selectors.includes(selector) && d.property === property && d.at.includes(media),
-      )?.value;
-    const motion = '@media (prefers-reduced-motion: no-preference)';
-    const outline = '--calendar-card-selection-outline';
-    expect(value(moving, outline, motion)).toContain('var(--card-background-color)');
-    expect(value(selected, outline, motion)).toBe('var(--calendar-card-selection-fill)');
-    expect(value(moving, 'text-shadow', motion)).toContain(`var(${outline})`);
-    expect(value(moving, 'text-shadow', '@media (forced-colors: active)')).toBe('none');
+  it('grows in 120 ms and shrinks in 65 ms, from wherever it is, and not at all with reduced motion', () => {
+    expect(rules('.day-tile', 'transition')).toEqual([
+      expect.objectContaining({
+        at: [motion],
+        value: 'transform 65ms cubic-bezier(0.4, 0, 0.65, 0.25)',
+      }),
+    ]);
+    for (const selected of SELECTED) {
+      expect(rules(selected, 'transition')).toEqual([
+        expect.objectContaining({
+          at: [motion],
+          value: 'transform 120ms cubic-bezier(0, 0.82, 0.02, 0.92)',
+        }),
+      ]);
+    }
+  });
+
+  it("hides a held day's tile at once, and draws the system's pair in forced colors", () => {
+    expect(rules('.day-tile[data-held]', 'visibility')).toMatchObject([{ value: 'hidden' }]);
+    // Today's tile too, which outranks the plain tile's paint.
+    for (const tile of ['.day-tile', '.day.today-tile .day-tile']) {
+      expect(rules(tile, 'background')).toContainEqual(
+        expect.objectContaining({ at: ['@media (forced-colors: active)'], value: 'Highlight' }),
+      );
+    }
+    expect(rules('.day-tile', 'color')).toContainEqual(
+      expect.objectContaining({ at: ['@media (forced-colors: active)'], value: 'HighlightText' }),
+    );
+  });
+
+  it('never restyles the number under it for the selection', () => {
+    // The control: the ink flip on the selected number that the tile replaced.
+    const selection = /month-selected|aria-selected|aria-pressed|month-picked/;
+    const flips = sheet.filter(
+      (d) =>
+        /^(color|opacity|font-weight|text-shadow|min-width|background|background-color)$/.test(
+          d.property,
+        ) &&
+        d.selectors.some(
+          (selector) =>
+            selection.test(selector) &&
+            /(\.day|\.day-n|\.month-first-day)(:not\([^)]*\))?$/.test(selector),
+        ),
+    );
+    expect(flips.map((d) => `${d.selectors.join(', ')} { ${d.property} }`)).toEqual([]);
   });
 });
 
 describe("Month's filled tile", () => {
   const css = cardStyles.cssText.replace(/\s+/g, ' ');
   const WIDE = '.month-container:not(.month-narrow) .month-date > .day.today-tile';
-  const NARROW = '.month-narrow .month-day.month-selected .month-date > .day.today-tile';
-  const WEEK = ".week-day[aria-pressed='true'] > .day.today-tile";
 
   const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   function oklab(r: number, g: number, b: number): [number, number, number] {
@@ -293,15 +310,17 @@ describe("Month's filled tile", () => {
     const factors = [...body.matchAll(/calc\(([lab]) \* ([\d.]+) \/ max\(l, ([\d.]+)\)\)/g)];
     expect(factors.map((f) => f[1])).toEqual(['l', 'a', 'b']);
     expect(new Set(factors.flatMap((f) => [f[2], f[3]])).size).toBe(1);
-    // All three fills redefine the ink their digits read inline, without outranking a named color.
-    const shared = body.slice(body.indexOf(`${WIDE}, ${NARROW}, ${WEEK} {`)).split('}')[0];
+    // The wide fill redefines the ink its digits read inline, without outranking a named color.
+    const shared = body.slice(body.indexOf(`${WIDE} {`)).split('}')[0];
     // White, and only with a color to be on: without one all of it is invalid, and the digits are the text's.
-    expect(shared).toContain(
-      '--calendar-card-today-indicator-ink: color-mix(in srgb, #fff 100%, var(--calendar-card-today-indicator-color));',
-    );
+    const white = 'color-mix(in srgb, #fff 100%, var(--calendar-card-today-indicator-color))';
+    expect(shared).toContain(`--calendar-card-today-indicator-ink: ${white};`);
+    expect(shared).not.toMatch(/[;{] color:/);
+    // The selected day's tile over today, in either form and the week over a day, is today's pair.
+    const tile = body.slice(body.indexOf('.day.today-tile .day-tile {')).split('}')[0];
+    expect(tile).toContain(`color: ${white};`);
     // The card would show through a see-through color, as white as the digits.
     expect(body).toMatch(/max\(l, [\d.]+\)\) \/ 1 \);/);
-    expect(shared).not.toMatch(/[;{] color:/);
   });
 
   it('gives white digits at least 4.5 to 1 on every sRGB indicator color', () => {

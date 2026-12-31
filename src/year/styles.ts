@@ -48,12 +48,12 @@ export const yearStyles = css`
     color: var(--primary-text-color);
   }
 
-  /* The months of a Planner that scrolls, each at rest right under the dates. */
+  /* The months of a Planner that scrolls. A scroll rests wherever it ends: nothing snaps it to a month
+     (backlog item 1077). What the dates cover is kept for what is brought into view. */
   .year-track {
     height: 100%;
     overflow: hidden auto;
     scroll-padding-block-start: var(--year-dates);
-    scroll-snap-type: y mandatory;
     scrollbar-width: none;
     /* So much beside the months, or it would cut the shape around a name and what is on the 31st. */
     margin-inline: calc(-6px * var(--year-scale, 1));
@@ -67,10 +67,6 @@ export const yearStyles = css`
 
   .year-track::-webkit-scrollbar {
     display: none;
-  }
-
-  .year-track > .year-month {
-    scroll-snap-align: start;
   }
 
   /* The line under the last month where it ends at the foot, as the next one's is outside. It is there
@@ -658,7 +654,6 @@ export const yearStyles = css`
     position: relative;
     box-sizing: border-box;
     border-top: 1px solid var(--divider-color);
-    scroll-snap-align: start;
   }
 
   .year-head:last-child {

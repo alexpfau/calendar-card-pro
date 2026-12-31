@@ -7,6 +7,7 @@
  */
 
 import { Still } from './still';
+import { LANDING } from '../rendering/landing';
 
 const YEAR = 12;
 
@@ -129,6 +130,18 @@ export class Track {
   );
   /** The month that was first before, while the track scrolls from it. */
   private _from: number | undefined;
+  /**
+   * Where somebody left months that run down, by the month at the top and how far into it, so that months
+   * laid out in another size stand where they were rather than on a month's start (backlog item 1077).
+   */
+  private _anchor: {
+    readonly month: number;
+    readonly offset: number;
+    readonly pitch: number;
+  } | null = null;
+  /** When somebody's scroll was last read, and whether the months were put back where it had them since it began. */
+  private _readAt = -Infinity;
+  private _keptOnWay = false;
 
   /**
    * Takes what the months are drawn with.
@@ -352,6 +365,7 @@ export class Track {
   }
 
   private _go(stop: Stop | undefined, before = this.first): void {
+    this._anchor = null;
     this._stop = stop && this._standing(stop);
     const { first } = this;
     if (first === before) return;
@@ -392,7 +406,26 @@ export class Track {
       this._still.wait();
     } else if (!stays) {
       this._end();
-      this._along = left;
+      const anchor = this._host.down && this.first === this._at ? this._anchor : null;
+      if (anchor) {
+        const [start] = this.ends;
+        const pitch = this._laid.between(anchor.month, anchor.month + 1);
+        const offset = anchor.pitch > 0 ? (anchor.offset * pitch) / anchor.pitch : anchor.offset;
+        const to = this._laid.between(start, anchor.month) + offset;
+        // Only where what is above it moved, and once while somebody's scroll carries on, as a write ends
+        // WebKit's momentum: from there on it goes from wherever that leaves it.
+        const onWay = performance.now() - this._readAt < LANDING.quiet;
+        if (Math.abs(to - this._along) < 1) this._anchor = { ...anchor, offset, pitch };
+        else if (onWay && this._keptOnWay) this._anchorHere();
+        else {
+          this._keptOnWay = onWay;
+          this._along = to;
+          this._anchor = { ...anchor, offset, pitch };
+        }
+      } else {
+        this._anchor = null;
+        this._along = left;
+      }
     }
     this._placed = laid;
     this._at = this.first;
@@ -467,6 +500,12 @@ export class Track {
     const { byYear, start } = this._laid;
     // What a browser moves while the months take another size says nothing of a reader.
     if (!element || this._placed !== this._laidOn(element)) return;
+    if (this._host.down) {
+      const now = performance.now();
+      if (now - this._readAt >= LANDING.quiet) this._keptOnWay = false;
+      this._readAt = now;
+      this._anchorHere();
+    }
     const at = this._nearest(Math.abs(this._along));
     const near = byYear ? start + Math.round((at - start) / YEAR) * YEAR : at;
     const first = this._aligned(near);
@@ -476,6 +515,16 @@ export class Track {
     this._isRead = true;
     this._host.scrolled?.();
     this._host.moved();
+  }
+
+  /** Reads where somebody has months that run down: the last month whose start is at or above the top. */
+  private _anchorHere(): void {
+    const along = this._along;
+    const [begins, ends] = this.ends;
+    let month = begins;
+    while (month < ends && this._laid.between(begins, month + 1) <= along) month++;
+    const top = this._laid.between(begins, month);
+    this._anchor = { month, offset: along - top, pitch: this._laid.between(month, month + 1) };
   }
 
   /**

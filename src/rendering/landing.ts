@@ -1,16 +1,15 @@
 /**
- * How a scroll comes to rest, in every view that lists days, weeks or columns: on the start of one of
- * them, with one slide and one curve, or, for what scrolls up and down, where it ends (`Landing`). A finger's own movement is carried on into it, so nothing stops
- * first and is pulled then; a wheel, a trackpad and keys are waited for. Where a view rests is its own to
- * say (`restNear` for what is listed); a year's months, which the browser itself snaps (`scroll-snap`),
- * need none of this.
+ * How a scroll comes to rest, in every view that lists days, weeks or columns. What a hand moves sideways
+ * comes to rest on the start of one of them, with one slide and one curve (`Landing`): a finger's own
+ * movement is carried on into it, so nothing stops first and is pulled then; a wheel, a trackpad and keys
+ * are waited for. What scrolls up and down is only watched (`observes`): it rests wherever the browser
+ * ends it, and the card writes nothing for it (backlog item 1077).
  *
  * No CSS does it here: a browser follows what it snapped to, and what is drawn of these lists is
  * exchanged under it.
  */
 
 import { STEEP } from './glide';
-import { dayAt } from '../utils/day-steps';
 
 export const LANDING = {
   /** How long after the last scroll nothing more is taken to come, in milliseconds. */
@@ -24,8 +23,6 @@ export const LANDING = {
    * seconds reads as the card's own doing, not the hand's.
    */
   most: 380,
-  /** How long a scroll that ends close to a start takes to it, where a list scrolls freely. */
-  nudge: 200,
   /** How long a movement is looked back on for its speed. */
   look: 64,
   /** How long a box is kept from moving on by itself, which takes a browser some frames to hear. */
@@ -41,8 +38,6 @@ export const LANDING = {
   late: 32,
   /** How much of the way to the next one has to be behind it for a scroll that stands to go on there. */
   lean: 0.25,
-  /** How close to a day's start a scroll has to end to rest on it, where a day may be long. */
-  near: 40,
   /** How far off the way a fling still has to go may be read. */
   doubt: 0.05,
 } as const;
@@ -95,22 +90,22 @@ export interface LandingHost {
   /** How far it is scrolled, in pixels. */
   at(): number;
   /**
-   * Where a scroll rests.
+   * Where a scroll rests, for a box that is brought to rest; one that is only watched is never asked.
    *
    * @param end - Where it would end by itself
    * @param way - Which way it goes, or went last
    * @param isStill - Whether it stands by now, else it is never pulled against the way it goes
    * @returns It, or null where it stays as it is
    */
-  rests(end: number, way: Way, isStill: boolean): Rest | null;
+  rests?(end: number, way: Way, isStill: boolean): Rest | null;
   /**
-   * Brings it there.
+   * Brings it there; never asked of a box that is only watched.
    *
    * @param rest - What `rests` gave
    * @param ms - How long that takes
    * @param speed - How fast it moved as that began, in pixels a millisecond, which it sets off with
    */
-  land(rest: Rest, ms: number, speed: number): void;
+  land?(rest: Rest, ms: number, speed: number): void;
   /**
    * Where a finger's movement ends as the finger lifts, for a box that decides that then rather than
    * after where the browser would carry it: what the browser would add is ended.
@@ -144,18 +139,18 @@ export interface LandingHost {
 /**
  * Hears one box's scrolls and has each come to rest.
  *
- * What scrolls up and down scrolls freely (`free`): a finger's movement ends where the browser ends it,
- * and only a scroll that stood, as a finger lifted from standing, a wheel or keys, is taken on to a start
- * it ended close to (`LANDING.near`). What a hand moves sideways is brought to one every time.
+ * What scrolls up and down is only watched (`observes`): every scroll ends where the browser ends it, a
+ * finger's, a wheel's, a trackpad's or the keys', and the card hears that it stays there (`stays`) and
+ * moves it nowhere. What a hand moves sideways is brought to a start every time.
  */
 export class Landing {
   /**
    * @param _host - What is brought to rest
-   * @param _free - Whether it scrolls freely
+   * @param _observes - Whether it is only watched, never brought anywhere
    */
   constructor(
     private readonly _host: LandingHost,
-    private readonly _free = false,
+    private readonly _observes = false,
   ) {}
 
   private readonly _momentum = momentum();
@@ -166,8 +161,6 @@ export class Landing {
   private _seen: Array<{ readonly time: number; readonly at: number }> = [];
   /** Whether it was scrolled since it last stood. */
   private _heard = false;
-  /** Where a finger lifted from what scrolls freely, until a hand is back. */
-  private _liftedAt: number | undefined;
   /** Where it last stood, which a scroll of one jump alone is told the way by. */
   private _stood = 0;
   private _quiet?: ReturnType<typeof setTimeout>;
@@ -189,16 +182,6 @@ export class Landing {
   private _isFlung = false;
   /** Whether it moved as the finger left it, so that a browser may move it on. */
   private _isLoose = false;
-  /**
-   * Whether what scrolls it now may be nudged to a start where it scrolls freely: not what a finger flung,
-   * however late its movement is heard of, until a hand is back.
-   */
-  private _nudges = true;
-  /**
-   * Whether a finger lifted from standing is what it rests from: that may take it back to the start it
-   * stopped just past. A wheel, keys or the browser bringing something into view only ever go on.
-   */
-  private _isLifted = false;
   /** Lets the box be scrolled again (`_brake`). */
   private _release: (() => void) | null = null;
   /** Where it was left as a finger lifted that was no swipe, and stays until it moves by itself (`decides`). */
@@ -216,12 +199,8 @@ export class Landing {
     this._owes = true;
     this._heard = true;
     this._sample(now);
-    // Whatever moves it after a finger lifted is what the finger left it with, however slowly it went.
-    if (this._liftedAt !== undefined && Math.abs(this._host.at() - this._liftedAt) >= 1) {
-      this._nudges = false;
-    }
     this._wait(this._isFlung ? this._momentum.quiet : LANDING.quiet);
-    if (this._free || !this._isFlung || this._seen.length < 2) return;
+    if (this._observes || !this._isFlung || this._seen.length < 2) return;
     const { carry, least, longest, short } = this._momentum;
     // What it had on the way here is more than it has by now, as it dies down.
     const speed = this._speed * (1 - (now - this._seen[0].time) / 2 / carry);
@@ -250,8 +229,7 @@ export class Landing {
   finger(isDown: boolean): void {
     // Where it is as the finger comes down or lifts is read then, as nothing may have been heard of yet.
     let moved = false;
-    if (isDown) this._liftedAt = undefined;
-    else {
+    if (!isDown) {
       // What moved it since it was last heard of; where nothing did, a scroll a moment ago says no less.
       const last = this._seen[this._seen.length - 1];
       moved = last !== undefined && Math.abs(this._host.at() - last.at) >= 1;
@@ -262,7 +240,12 @@ export class Landing {
     const isMoved = this._heard || this._owes || moved;
     if (isDown) this.unkeep();
     const isDecided = !isDown && this._host.decides?.() === true;
-    if (!isDown && this._host.release && (isMoved || swept !== null || isDecided)) {
+    if (
+      !isDown &&
+      !this._observes &&
+      this._host.release &&
+      (isMoved || swept !== null || isDecided)
+    ) {
       this._isTouched = false;
       this._released(swept ?? 0, isDecided);
       return;
@@ -270,10 +253,6 @@ export class Landing {
     this._isTouched = isDown;
     // A movement read as it lifts counts as one heard of before, whichever the browser tells of first.
     this._isFlung = !isDown && (this._heard || moved);
-    this._nudges = true;
-    this._isLifted = !isDown;
-    // Told of or not yet, whatever moves a free box after the lift was left to it by the finger.
-    if (!isDown && this._free) this._liftedAt = this._host.at();
     if (isDown) {
       this._release?.();
       this._forget();
@@ -287,7 +266,6 @@ export class Landing {
         performance.now() - last.time < LANDING.look &&
         Math.abs(this._speed) > this._momentum.least;
       this._isLoose = moves;
-      this._nudges = !moves;
       // Lifted from standing still, nothing more comes.
       this._wait(moves ? this._momentum.quiet : LANDING.lift);
       // One that only stopped it leaves it where it was stopped.
@@ -316,7 +294,7 @@ export class Landing {
     }
     this.stop();
     if (landing.holds === 'now' || (!isDecided && moves)) this._brake();
-    this._host.land(landing.rest, landing.ms, speed);
+    this._host.land?.(landing.rest, landing.ms, speed);
     this._stood = landing.rest();
     if (landing.holds === 'drift') {
       this._kept = { at: this._host.at(), rest: landing.rest, ms: landing.ms };
@@ -341,7 +319,7 @@ export class Landing {
     this.unkeep();
     this.stop();
     this._brake();
-    this._host.land(kept.rest, kept.ms, 0);
+    this._host.land?.(kept.rest, kept.ms, 0);
     this._stood = kept.rest();
     return true;
   }
@@ -395,7 +373,6 @@ export class Landing {
   rescale(by: number): void {
     this._seen = this._seen.map(({ time, at }) => ({ time, at: at * by }));
     this._stood *= by;
-    if (this._liftedAt !== undefined) this._liftedAt *= by;
     if (this._cameAt !== undefined) this._cameAt *= by;
     this._leads = undefined;
   }
@@ -409,9 +386,6 @@ export class Landing {
   byHand(): void {
     this.unkeep();
     this._isFlung = false;
-    this._nudges = true;
-    this._isLifted = false;
-    this._liftedAt = undefined;
     this._release?.();
     if (this._owes) this._wait();
   }
@@ -426,7 +400,6 @@ export class Landing {
   /** Whatever was heard so far counts no more: it stands, or was put somewhere. */
   stop(keepsWatch = false): void {
     if (!keepsWatch) this.unkeep();
-    this._isLifted = false;
     this._owes = false;
     this._came = 0;
     this._cameAt = undefined;
@@ -452,10 +425,10 @@ export class Landing {
    */
   private _look(time: number, at = this._host.at()): void {
     const [before, last] = this._seen.slice(-2);
-    // Turned back, where it scrolls freely: how fast it goes now counts from where it turned, not against
+    // Turned back, where it is only watched: how fast it goes now counts from where it turned, not against
     // what it did before. A swipe of days goes by what it did over all.
     if (
-      this._free &&
+      this._observes &&
       before &&
       last &&
       Math.abs(at - last.at) >= 1 &&
@@ -486,8 +459,9 @@ export class Landing {
         return;
       }
       const isFlung = this._isFlung && this._isLoose;
-      const rest = !this._free ? this._rest(0) : isFlung || !this._nudges ? null : this._near();
-      if (rest) this._land(rest, this._free ? LANDING.nudge : LANDING.slide, isFlung);
+      // What is only watched rests wherever it ended, however it was moved.
+      const rest = this._observes ? null : this._rest(0);
+      if (rest) this._land(rest, LANDING.slide, isFlung);
       else {
         this.stop();
         this._host.stays?.();
@@ -495,40 +469,16 @@ export class Landing {
     }, ms);
   }
 
-  /**
-   * The start a scroll that stood ended close to: the way it went where that is close, as a wheel's notch
-   * goes on, else, after a finger lifted from standing, the nearest; null where neither is. A wheel, keys
-   * or the browser bringing something into view never take it back to a start it passed.
-   */
-  private _near(): Rest | null {
-    const at = this._host.at();
-    const isClose = (rest: Rest | null) => rest !== null && Math.abs(rest() - at) <= LANDING.near;
-    // The way it went last, where it turned back before it stood.
-    const way = this._came || (Math.sign(this._went) as Way) || this._caught;
-    const isAhead = (rest: Rest | null) => isClose(rest) && way * (rest!() - at) >= 0;
-    const onward = this._rest(0, way);
-    if (isAhead(onward)) return onward;
-    if (this._isLifted) {
-      const nearest = this._rest(0, 0);
-      return isClose(nearest) ? nearest : null;
-    }
-    // What the host gives for the way it went may be one behind, for a day it is nearer the start of: the
-    // next one that way is the one it goes on to.
-    const next = way === 0 ? null : this._host.rests(at, way, false);
-    return isAhead(next) ? next : null;
-  }
-
   private _rest(speed: number, toward?: Way): Rest | null {
     const way = toward ?? ((Math.sign(speed || this._went) as Way) || this._came || this._caught);
     const isStill = Math.abs(speed) < this._momentum.least;
-    return this._host.rests(this._host.at() + speed * this._momentum.carry, way, isStill);
+    return this._host.rests?.(this._host.at() + speed * this._momentum.carry, way, isStill) ?? null;
   }
 
   private _land(rest: Rest, ms: number, goesOn: boolean, speed = 0): void {
     this.stop();
     if (goesOn) this._brake();
-    const least = this._free ? LANDING.nudge : LANDING.slide;
-    this._host.land(rest, Math.min(LANDING.most, Math.max(least, ms)), speed);
+    this._host.land?.(rest, Math.min(LANDING.most, Math.max(LANDING.slide, ms)), speed);
     this._stood = rest();
   }
 
@@ -586,17 +536,6 @@ export class Landing {
   }
 }
 
-/** What a list says of its days, for where a scroll of it rests. */
-export interface Starts {
-  /** Where each begins, and after the last where it ends. */
-  readonly tops: ReadonlyArray<number>;
-  /** How much of them is in view, and how far it can be scrolled. */
-  readonly room: number;
-  readonly most: number;
-  /** Whether they are read a whole one at a time, as the lines of a Summary, or may be long. */
-  readonly bySteps: boolean;
-}
-
 /**
  * Which of two places a scroll between them rests on.
  *
@@ -615,43 +554,4 @@ export function landsOn(part: number, at: number, way: Way, isStill: boolean): 0
   if (way > 0 && at > 0) return 1;
   if (way < 0 && at < 1) return 0;
   return part < 0.5 ? 0 : 1;
-}
-
-/**
- * The day whose start a scroll rests on. Days of a line or two always come to rest on one, so that the
- * first in view is never cut. One that may be longer than what is in view is only rested on where the
- * scroll ends close to its start; anywhere else in it a reader stays where they stopped.
- *
- * @param starts - The days
- * @param at - How far they are scrolled
- * @param end - Where the scroll would end
- * @param way - Which way it goes, or went last
- * @param isStill - Whether it stands by now
- * @returns Its place among them, or -1 for none: at either end, which are rests of their own, too
- */
-export function restNear(
-  { tops, room, most, bySteps }: Starts,
-  at: number,
-  end: number,
-  way: Way,
-  isStill: boolean,
-): number {
-  if (tops.length < 2 || end >= most - 1 || end <= 0) return -1;
-  // Past an end, where a browser lets a finger pull it, it springs back by itself.
-  if (at >= most - 1 || at <= 0) return -1;
-  const day = dayAt(tops, end);
-  const [top, next] = [tops[day], tops[day + 1]];
-  const parts = [end, at].map((px) => (px - top) / (next - top));
-  const isLong = !bySteps || next - top > room;
-  let to = day + landsOn(parts[0], parts[1], way, isStill);
-  if (isLong) {
-    // The one it is close to, if any, and never back to one it has passed.
-    const isNear = (each: number) => Math.abs(tops[each] - end) <= LANDING.near;
-    const near = [day, day + 1].filter((each) => isNear(each) && way * (tops[each] - at) >= 0);
-    if (near.length === 0) return -1;
-    to = near.includes(to) ? to : near[0];
-  }
-  // The end of the last one is no start, and one that can't come to the top is none to rest on.
-  if (to >= tops.length - 1 || tops[to] > most || Math.abs(tops[to] - at) < 1) return -1;
-  return to;
 }

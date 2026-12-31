@@ -10,8 +10,9 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { renderDayMarks } from './day-marks';
+import * as DayTile from './day-tile';
 import * as Leaves from './leaves';
-import { type EmptyDays, cellWords, selectionTileMotion } from './month';
+import { type EmptyDays, cellWords } from './month';
 import type { PageLoad } from './month-controller';
 import { LEAST_ROOM } from './opened-day';
 import { todoLeaves } from './todo-seam';
@@ -185,9 +186,6 @@ export class WeekRowController {
       ?inert=${inert}
       @keydown=${(ev: KeyboardEvent) => this._onKey(ev, start)}
       @focusout=${this._onFocusOut}
-      @transitionrun=${selectionTileMotion}
-      @transitionend=${selectionTileMotion}
-      @transitioncancel=${selectionTileMotion}
     >
       ${repeat(days, Paging.pageKey, (date, at) => {
         const key = Paging.pageKey(date);
@@ -217,12 +215,12 @@ export class WeekRowController {
           ><span
             class=${tile ? 'day today-tile' : 'day'}
             style=${Leaves.datePartStyle({
-              // The mark of the open day sets its own ink, and today's tile the day's.
-              color: picked && !tile ? undefined : colors.day,
+              color: colors.day,
               'font-weight': weight,
-              opacity: picked ? undefined : opacity,
+              '--calendar-card-date-fade': opacity,
             })}
-            >${Zone.date(date)}</span
+            ><span class="day-n">${Zone.date(date)}</span
+            >${DayTile.dayTile(date, Zone.date(date))}</span
           >${renderDayMarks(lists[at], config, todo?.marks, hass)}
         </button>`;
       })}

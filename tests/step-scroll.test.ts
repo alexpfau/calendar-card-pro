@@ -1,7 +1,12 @@
 /** Where a step stands inside a day taller than the room, as that day is drawn anew (`rendering/step-scroll.ts`). */
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
+import { LANDING } from '../src/rendering/landing';
 import { StepScroll } from '../src/rendering/step-scroll';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 /** One day of rows as tall as these, in a room of 200px, gone into by two steps. */
 async function stepInto(
@@ -67,4 +72,146 @@ it('keeps the row it knows as others go, before it or after', async () => {
   expect(day.draw(each(9, 100))).toEqual([row, part]);
   names = names.slice(1);
   expect(day.draw(each(8, 100))).toEqual([row - 1, part]);
+});
+
+/** Days of these heights in a room of 200px, scrolled by a hand, with every write the card makes counted. */
+function byHand(heights: number[]) {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  let drawn = heights;
+  const days = () => {
+    let y = 0;
+    return drawn.map((height, day) => ({ key: `day ${day}`, from: y, to: (y += height) }));
+  };
+  let top = 0;
+  const writes: number[] = [];
+  const area = document.createElement('div');
+  Object.defineProperties(area, {
+    clientHeight: { value: 200 },
+    scrollHeight: { get: () => days()[drawn.length - 1].to },
+    scrollTop: {
+      get: () => top,
+      set: (at: number) => {
+        writes.push(at);
+        top = at;
+      },
+    },
+  });
+  const left = vi.fn();
+  const scroll = new StepScroll(
+    () => ({ days: days(), top: 0 }),
+    left,
+    () => undefined,
+  );
+  scroll.open(area, false);
+  writes.length = 0;
+  /** Where the top of the room stands: in which day, and how far into it. */
+  const stands = () => {
+    const day = days().findIndex(({ to }) => to > top);
+    return [day, Math.round((top - days()[day].from) * 100) / 100];
+  };
+  return {
+    writes,
+    stands,
+    left,
+    hand: () => area.dispatchEvent(new Event('wheel')),
+    /** The toolbar's step forward, there at once. */
+    step: () => scroll.step(area, 1, false),
+    /** The browser's momentum carries the list on, as no write of the card's does. */
+    goes(to: number) {
+      top = to;
+      area.dispatchEvent(new Event('scroll'));
+    },
+    draw(next: number[]) {
+      drawn = next;
+      scroll.keep();
+    },
+    /** Drawn anew, with the browser keeping what is in view where it was, before it says it scrolled. */
+    anchored(next: number[], by: number) {
+      drawn = next;
+      top += by;
+      scroll.keep();
+      area.dispatchEvent(new Event('scroll'));
+    },
+  };
+}
+
+it('keeps the day and the place in it a hand has come to, as a day above it grows on the way', () => {
+  const list = byHand(each(12, 100));
+  list.hand();
+  list.goes(237);
+  expect(list.stands()).toEqual([2, 37]);
+  list.draw([140, ...each(11, 100)]);
+  expect(list.writes).toEqual([277]);
+  expect(list.stands()).toEqual([2, 37]);
+});
+
+it('writes nothing on the way where nothing above it moved', () => {
+  const list = byHand(each(12, 100));
+  list.hand();
+  list.goes(237);
+  list.draw(each(12, 100));
+  list.draw([...each(3, 100), 160, ...each(8, 100)]);
+  list.goes(251.5);
+  list.draw([...each(3, 100), 160, ...each(8, 100)]);
+  expect(list.writes).toEqual([]);
+  expect(list.stands()).toEqual([2, 51.5]);
+});
+
+it("puts it back once a hand's way, and again only on another", () => {
+  vi.useFakeTimers();
+  const list = byHand(each(12, 100));
+  list.hand();
+  list.goes(237);
+  list.draw([140, ...each(11, 100)]);
+  list.goes(300);
+  list.draw([180, ...each(11, 100)]);
+  expect(list.writes).toEqual([277]);
+  vi.advanceTimersByTime(LANDING.quiet);
+  list.hand();
+  list.goes(310);
+  list.draw([220, ...each(11, 100)]);
+  expect(list.writes).toEqual([277, 350]);
+});
+
+it('writes nothing where the browser kept the place itself, as one that anchors its scrolls does', () => {
+  const list = byHand(each(12, 100));
+  list.hand();
+  list.goes(237);
+  list.anchored([140, ...each(11, 100)], 40);
+  expect(list.writes).toEqual([]);
+  expect(list.stands()).toEqual([2, 37]);
+});
+
+it("writes once in a trackpad's gesture, whose wheels keep coming as the list goes", () => {
+  vi.useFakeTimers();
+  const list = byHand(each(12, 100));
+  list.hand();
+  list.goes(237);
+  list.draw([140, ...each(11, 100)]);
+  for (const to of [290, 300, 310]) {
+    vi.advanceTimersByTime(16);
+    list.hand();
+    list.goes(to);
+  }
+  list.draw([180, ...each(11, 100)]);
+  expect(list.writes).toEqual([277]);
+  // The same wheels after a quiet are another gesture.
+  vi.advanceTimersByTime(LANDING.quiet);
+  list.hand();
+  list.goes(320);
+  list.draw([220, ...each(11, 100)]);
+  expect(list.writes).toEqual([277, 360]);
+});
+
+it('keeps the dates it reports after a step where the browser kept the place as a day above grew', () => {
+  vi.useFakeTimers();
+  const list = byHand(each(12, 100));
+  list.step();
+  vi.runAllTimers();
+  list.left.mockClear();
+  const [day, into] = list.stands();
+  list.anchored([140, ...each(11, 100)], 40);
+  vi.runAllTimers();
+  expect(list.left).not.toHaveBeenCalled();
+  expect(list.stands()).toEqual([day, into]);
 });

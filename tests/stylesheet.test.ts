@@ -4732,8 +4732,7 @@ describe('the today tile', () => {
       return (
         /\.day(?![\w-])/.test(subject) &&
         !subject.includes('::') &&
-        !subject.includes(':not(.today-tile)') &&
-        !subject.includes('.month-picked')
+        !subject.includes(':not(.today-tile)')
       );
     };
     const setters = innermost

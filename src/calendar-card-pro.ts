@@ -76,6 +76,7 @@ import * as CardSize from './rendering/card-size';
 import type * as DatePicker from './rendering/date-picker';
 import { DayCardsFit, type DayCardsFitHost } from './rendering/day-cards-fit';
 import type * as DayPanel from './rendering/day-panel';
+import * as DayTile from './rendering/day-tile';
 import { DaysRun, type DaysRunHost } from './rendering/days-run';
 import { DefaultHeightController } from './rendering/default-height-controller';
 import * as DialogNames from './rendering/dialog-names';
@@ -1136,10 +1137,17 @@ class CalendarCardPro extends LitElement {
     // A part of its own, which only a card that shows one day has: everyone else's markup is as it was.
     if (area?.parentElement && (day || this._weekIn === area)) {
       this._weekIn = area;
-      renderInto(day ? this._week.render(day, this._isBeingEdited) : nothing, area.parentElement, {
-        host: this,
-        renderBefore: area,
-      });
+      // Drawn apart from the card, its held tile too (`DayTile.drawing`).
+      DayTile.drawing(this._tileHold, () =>
+        renderInto(
+          day ? this._week.render(day, this._isBeingEdited) : nothing,
+          area.parentElement!,
+          {
+            host: this,
+            renderBefore: area,
+          },
+        ),
+      );
     }
     // A row that goes from under focus hands it to the day's date, which is back, or the heading.
     if (focused && !focused.isConnected) {
@@ -2488,6 +2496,8 @@ class CalendarCardPro extends LitElement {
       monthDaysIn: (box, top, bottom) => this._month.monthDaysIn(box, top, bottom),
       pinHead: () => this._scroll.pinNow(),
       weekShown: () => this._week.shown,
+      holdTile: (key) => this._holdTile(key),
+      releaseTile: (key) => this._releaseTile(key),
       yearDrawsAgain: () => this._year.yearDrawsAgain,
       yearSize: () => this._year.yearSize,
       yearLoadsDates: () => this._year.yearLoadsDates,
@@ -10141,7 +10151,13 @@ class CalendarCardPro extends LitElement {
     // link would never see it. A swipe needs no capture to be followed, and a finger that
     // moved far enough to page derives no click at all.
     if (!onLink) this._captureActivePointer(ev);
-    this._washDay(dayHit);
+    // A press that opens a day drawn with a tile shows that tile alone, never a wash (backlog item
+    // 1077); one with none to show, as Year's dates, keeps its wash.
+    const tileShows =
+      dayHit !== undefined &&
+      DayTile.tileOf(dayHit.element) !== null &&
+      this._dayPressOn(dayHit) === 'open';
+    this._washDay(tileShows ? undefined : dayHit);
 
     // Defensive cleanup for an indicator left by an externally interrupted prior
     // gesture. Ordinary multi-touch never reaches here: the active/primary guard above
@@ -11750,6 +11766,8 @@ class CalendarCardPro extends LitElement {
     this._modes.settleShown();
     // A page's query names its own first day, so only home's moves with the form.
     if (!moved) return this._pages.pageRequested === null ? 'reload' : 'none';
+    // The route any motion was drawing to is gone, and with it a tile left shrinking on the old day.
+    this._swipe.stopMotion('layout');
     this._day.dropDay();
     if (this._pages.pageRequested !== null) this._pages.requestPage(null);
     this._pages.carriedDay = null;
@@ -13209,6 +13227,28 @@ class CalendarCardPro extends LitElement {
    * Render method with consistent, stable DOM structure for card-mod
    */
   render() {
+    return DayTile.drawing(this._tileHold, () => this._drawCard());
+  }
+
+  /** The day whose tile something else paints meanwhile (`GapMotion`'s flight), hidden wherever drawn. */
+  private _tileHold: string | null = null;
+
+  private _holdTile(key: string): void {
+    // One day is held at a time; a tile marked for another by hand, which Lit never set, would
+    // otherwise stay hidden after any draw.
+    const previous = this._tileHold;
+    if (previous && previous !== key) DayTile.markHeld(this.renderRoot, previous, false);
+    this._tileHold = key;
+    DayTile.markHeld(this.renderRoot, key, true);
+  }
+
+  private _releaseTile(key: string): void {
+    if (this._tileHold !== key) return;
+    this._tileHold = null;
+    DayTile.markHeld(this.renderRoot, key, false);
+  }
+
+  private _drawCard() {
     this._gridRun.beforeDraw();
     // A card that starts elsewhere where it is narrow shows no layout before its width has settled.
     const waits = this._futureConfig ? 'futureConfig' : this._modes.startOpen && 'loading';

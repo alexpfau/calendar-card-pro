@@ -221,9 +221,9 @@ describe('a page higher than its card', () => {
     area(card).dispatchEvent(new Event('wheel'));
     area(card).scrollTop = 60;
     area(card).dispatchEvent(new Event('scroll'));
-    // Once it has come to rest, on the next day's start.
+    // Once it has come to rest, where the hand left it (backlog item 1077).
     await settle(card, 400);
-    expect([area(card).scrollTop, said(card)]).toEqual([DAY, 'Jun 22 – 26']);
+    expect([area(card).scrollTop, said(card)]).toEqual([60, 'Jun 22 – 26']);
   });
 
   it('is not pulled back by a wheel that a browser says only once it has scrolled', async () => {
@@ -351,7 +351,12 @@ describe('a page higher than its card', () => {
     expect([area(card).scrollTop, said(card)]).toEqual([220, 'Jun 19 – 20']);
   });
 
-  it.each(['wheel', 'find'])('holds it there no longer once scrolled: %s', async (by) => {
+  it.each([
+    // A hand's scroll keeps the day it came to and the part of it, as the days are another height.
+    ['wheel', 27],
+    // Something else in the card scrolled it, which is let be.
+    ['find', 30],
+  ])('holds the step there no longer once scrolled: %s', async (by, stays) => {
     const card = await mount();
     await press(card, 1);
     if (by === 'wheel') area(card).dispatchEvent(new Event(by));
@@ -360,7 +365,7 @@ describe('a page higher than its card', () => {
     high = 90;
     card.requestUpdate();
     await settle(card, 300);
-    expect(area(card).scrollTop).toBe(30);
+    expect(area(card).scrollTop).toBe(stays);
   });
 
   it('stops as focus goes into the days, and leaves them where the browser brings it', async () => {

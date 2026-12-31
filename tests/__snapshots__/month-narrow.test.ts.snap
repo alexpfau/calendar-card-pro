@@ -25,25 +25,25 @@ exports[`a narrow day > matches its snapshot 1`] = `
               44
             </div>
 <div role="gridcell" class=" month-day past-day other-month " tabindex="-1" aria-label="Monday, October 26, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">26</span></span>
+<span class="month-date"><span class="day"><span class="day-n">26</span><span class="day-tile" aria-hidden="true" data-day="2026-10-26" data-n="26"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day past-day other-month " tabindex="-1" aria-label="Tuesday, October 27, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">27</span></span>
+<span class="month-date"><span class="day"><span class="day-n">27</span><span class="day-tile" aria-hidden="true" data-day="2026-10-27" data-n="27"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day past-day other-month " tabindex="-1" aria-label="Wednesday, October 28, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">28</span></span>
+<span class="month-date"><span class="day"><span class="day-n">28</span><span class="day-tile" aria-hidden="true" data-day="2026-10-28" data-n="28"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day past-day other-month " tabindex="-1" aria-label="Thursday, October 29, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">29</span></span>
+<span class="month-date"><span class="day"><span class="day-n">29</span><span class="day-tile" aria-hidden="true" data-day="2026-10-29" data-n="29"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day past-day other-month " tabindex="-1" aria-label="Friday, October 30, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">30</span></span>
+<span class="month-date"><span class="day"><span class="day-n">30</span><span class="day-tile" aria-hidden="true" data-day="2026-10-30" data-n="30"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day past-day other-month weekend " tabindex="-1" aria-label="Saturday, October 31, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">31</span></span>
+<span class="month-date"><span class="day"><span class="day-n">31</span><span class="day-tile" aria-hidden="true" data-day="2026-10-31" data-n="31"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day past-day weekend " tabindex="-1" aria-label="Sunday, November 1, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day month-first" style="--calendar-card-month-first-size: min(10px, 0.75em); opacity: null;"><span class="month-first-over" data-month="Nov"></span><span class="month-date-month">Nov </span><span class="month-first-day">1</span><!--?--></span></span>
+<span class="month-date"><span class="day month-first" style="--calendar-card-month-first-size: min(10px, 0.75em);"><span class="month-first-over" data-month="Nov"></span><span class="month-date-month">Nov </span><span class="month-first-day"><span class="day-n">1</span><span class="day-tile" aria-hidden="true" data-day="2026-11-01" data-n="1"></span></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div>
 </div><div class="month-week" role="row">
@@ -51,25 +51,25 @@ exports[`a narrow day > matches its snapshot 1`] = `
               45
             </div>
 <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Monday, November 2, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">2</span></span>
+<span class="month-date"><span class="day"><span class="day-n">2</span><span class="day-tile" aria-hidden="true" data-day="2026-11-02" data-n="2"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Tuesday, November 3, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">3</span></span>
+<span class="month-date"><span class="day"><span class="day-n">3</span><span class="day-tile" aria-hidden="true" data-day="2026-11-03" data-n="3"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Wednesday, November 4, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">4</span></span>
+<span class="month-date"><span class="day"><span class="day-n">4</span><span class="day-tile" aria-hidden="true" data-day="2026-11-04" data-n="4"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Thursday, November 5, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">5</span></span>
+<span class="month-date"><span class="day"><span class="day-n">5</span><span class="day-tile" aria-hidden="true" data-day="2026-11-05" data-n="5"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Friday, November 6, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">6</span></span>
+<span class="month-date"><span class="day"><span class="day-n">6</span><span class="day-tile" aria-hidden="true" data-day="2026-11-06" data-n="6"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day past-day weekend " tabindex="-1" aria-label="Saturday, November 7, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">7</span></span>
+<span class="month-date"><span class="day"><span class="day-n">7</span><span class="day-tile" aria-hidden="true" data-day="2026-11-07" data-n="7"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day past-day weekend " tabindex="-1" aria-label="Sunday, November 8, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">8</span></span>
+<span class="month-date"><span class="day"><span class="day-n">8</span><span class="day-tile" aria-hidden="true" data-day="2026-11-08" data-n="8"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div>
 </div><div class="month-week" role="row">
@@ -77,25 +77,25 @@ exports[`a narrow day > matches its snapshot 1`] = `
               46
             </div>
 <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Monday, November 9, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">9</span></span>
+<span class="month-date"><span class="day"><span class="day-n">9</span><span class="day-tile" aria-hidden="true" data-day="2026-11-09" data-n="9"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Tuesday, November 10, 2026, 5 events, Anna: Standup, Lunch with Ben, Gym, Ben: Review, Planning" aria-selected="false">
-<span class="month-date"><span class="day">10</span></span>
+<span class="month-date"><span class="day"><span class="day-n">10</span><span class="day-tile" aria-hidden="true" data-day="2026-11-10" data-n="10"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"><span class="month-narrow-mark" style="background-color: #3b82f6;"></span><span class="month-narrow-mark" style="background-color: #16a34a;"></span><span class="month-narrow-mark" style="background-color: #3b82f6;"></span><span class="month-narrow-mark" style="background-color: #16a34a;"></span><span class="month-narrow-mark" style="background-color: #3b82f6;"></span></span>
 </div><div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Wednesday, November 11, 2026, 3 events, Anna: Swim, Book club, Ben: Piano" aria-selected="false">
-<span class="month-date"><span class="day">11</span></span>
+<span class="month-date"><span class="day"><span class="day-n">11</span><span class="day-tile" aria-hidden="true" data-day="2026-11-11" data-n="11"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"><span class="month-narrow-mark" style="background-color: #3b82f6;"></span><span class="month-narrow-mark" style="background-color: #16a34a;"></span><span class="month-narrow-mark" style="background-color: #3b82f6;"></span></span>
 </div><div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Thursday, November 12, 2026, 2 events, Anna: Dentist, Ben: Football" aria-selected="false">
-<span class="month-date"><span class="day">12</span></span>
+<span class="month-date"><span class="day"><span class="day-n">12</span><span class="day-tile" aria-hidden="true" data-day="2026-11-12" data-n="12"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"><span class="month-narrow-mark" style="background-color: #3b82f6;"></span><span class="month-narrow-mark" style="background-color: #16a34a;"></span></span>
 </div><div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Friday, November 13, 2026, 1 event, Anna: Late show" aria-selected="false">
-<span class="month-date"><span class="day">13</span></span>
+<span class="month-date"><span class="day"><span class="day-n">13</span><span class="day-tile" aria-hidden="true" data-day="2026-11-13" data-n="13"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"><span class="month-narrow-mark" style="background-color: #3b82f6;"></span></span>
 </div><div role="gridcell" class=" month-day past-day weekend " tabindex="-1" aria-label="Saturday, November 14, 2026, 1 event, Anna: Late show" aria-selected="false">
-<span class="month-date"><span class="day">14</span></span>
+<span class="month-date"><span class="day"><span class="day-n">14</span><span class="day-tile" aria-hidden="true" data-day="2026-11-14" data-n="14"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"><span class="month-narrow-mark" style="background-color: #3b82f6;"></span></span>
 </div><div role="gridcell" class=" month-day past-day weekend " tabindex="-1" aria-label="Sunday, November 15, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">15</span></span>
+<span class="month-date"><span class="day"><span class="day-n">15</span><span class="day-tile" aria-hidden="true" data-day="2026-11-15" data-n="15"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div>
 </div><div class="month-week" role="row">
@@ -103,25 +103,25 @@ exports[`a narrow day > matches its snapshot 1`] = `
               47
             </div>
 <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Monday, November 16, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">16</span></span>
+<span class="month-date"><span class="day"><span class="day-n">16</span><span class="day-tile" aria-hidden="true" data-day="2026-11-16" data-n="16"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Tuesday, November 17, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">17</span></span>
+<span class="month-date"><span class="day"><span class="day-n">17</span><span class="day-tile" aria-hidden="true" data-day="2026-11-17" data-n="17"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day today month-selected " tabindex="0" aria-label="Wednesday, November 18, 2026, 4 events, Ben: Holiday, Standup, Anna: Swim, Lunch" aria-selected="true" aria-current="date">
-<span class="month-date"><span class="day today-tile" style="color: var(--calendar-card-today-indicator-ink); opacity: null;">18</span></span>
+<span class="month-date"><span class="day today-tile" style="color: var(--calendar-card-today-indicator-ink);"><span class="day-n">18</span><span class="day-tile" aria-hidden="true" data-day="2026-11-18" data-n="18"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"><span class="month-narrow-mark" style="background-color: #16a34a;"></span><span class="month-narrow-mark" style="background-color: #3b82f6;"></span><span class="month-narrow-mark" style="background-color: #16a34a;"></span><span class="month-narrow-mark" style="background-color: #3b82f6;"></span></span>
 </div><div role="gridcell" class=" month-day tomorrow " tabindex="-1" aria-label="Thursday, November 19, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">19</span></span>
+<span class="month-date"><span class="day"><span class="day-n">19</span><span class="day-tile" aria-hidden="true" data-day="2026-11-19" data-n="19"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day " tabindex="-1" aria-label="Friday, November 20, 2026, 1 event, Ben: Trip" aria-selected="false">
-<span class="month-date"><span class="day">20</span></span>
+<span class="month-date"><span class="day"><span class="day-n">20</span><span class="day-tile" aria-hidden="true" data-day="2026-11-20" data-n="20"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"><span class="month-narrow-mark" style="background-color: #16a34a;"></span></span>
 </div><div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Saturday, November 21, 2026, 1 event, Ben: Trip" aria-selected="false">
-<span class="month-date"><span class="day">21</span></span>
+<span class="month-date"><span class="day"><span class="day-n">21</span><span class="day-tile" aria-hidden="true" data-day="2026-11-21" data-n="21"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"><span class="month-narrow-mark" style="background-color: #16a34a;"></span></span>
 </div><div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Sunday, November 22, 2026, 1 event, Ben: Trip" aria-selected="false">
-<span class="month-date"><span class="day">22</span></span>
+<span class="month-date"><span class="day"><span class="day-n">22</span><span class="day-tile" aria-hidden="true" data-day="2026-11-22" data-n="22"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"><span class="month-narrow-mark" style="background-color: #16a34a;"></span></span>
 </div>
 </div><div class="month-week" role="row">
@@ -129,25 +129,25 @@ exports[`a narrow day > matches its snapshot 1`] = `
               48
             </div>
 <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Monday, November 23, 2026, 1 event, Ben: Trip" aria-selected="false">
-<span class="month-date"><span class="day">23</span></span>
+<span class="month-date"><span class="day"><span class="day-n">23</span><span class="day-tile" aria-hidden="true" data-day="2026-11-23" data-n="23"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"><span class="month-narrow-mark" style="background-color: #16a34a;"></span></span>
 </div><div role="gridcell" class=" month-day " tabindex="-1" aria-label="Tuesday, November 24, 2026, 1 event, Ben: Trip" aria-selected="false">
-<span class="month-date"><span class="day">24</span></span>
+<span class="month-date"><span class="day"><span class="day-n">24</span><span class="day-tile" aria-hidden="true" data-day="2026-11-24" data-n="24"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"><span class="month-narrow-mark" style="background-color: #16a34a;"></span></span>
 </div><div role="gridcell" class=" month-day " tabindex="-1" aria-label="Wednesday, November 25, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">25</span></span>
+<span class="month-date"><span class="day"><span class="day-n">25</span><span class="day-tile" aria-hidden="true" data-day="2026-11-25" data-n="25"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day " tabindex="-1" aria-label="Thursday, November 26, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">26</span></span>
+<span class="month-date"><span class="day"><span class="day-n">26</span><span class="day-tile" aria-hidden="true" data-day="2026-11-26" data-n="26"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day " tabindex="-1" aria-label="Friday, November 27, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">27</span></span>
+<span class="month-date"><span class="day"><span class="day-n">27</span><span class="day-tile" aria-hidden="true" data-day="2026-11-27" data-n="27"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Saturday, November 28, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">28</span></span>
+<span class="month-date"><span class="day"><span class="day-n">28</span><span class="day-tile" aria-hidden="true" data-day="2026-11-28" data-n="28"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Sunday, November 29, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">29</span></span>
+<span class="month-date"><span class="day"><span class="day-n">29</span><span class="day-tile" aria-hidden="true" data-day="2026-11-29" data-n="29"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div>
 </div><div class="month-week" role="row">
@@ -155,25 +155,25 @@ exports[`a narrow day > matches its snapshot 1`] = `
               49
             </div>
 <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Monday, November 30, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">30</span></span>
+<span class="month-date"><span class="day"><span class="day-n">30</span><span class="day-tile" aria-hidden="true" data-day="2026-11-30" data-n="30"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day other-month " tabindex="-1" aria-label="Tuesday, December 1, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day month-first" style="--calendar-card-month-first-size: min(10px, 0.75em); opacity: null;"><span class="month-first-over" data-month="Dec"></span><span class="month-date-month">Dec </span><span class="month-first-day">1</span><!--?--></span></span>
+<span class="month-date"><span class="day month-first" style="--calendar-card-month-first-size: min(10px, 0.75em);"><span class="month-first-over" data-month="Dec"></span><span class="month-date-month">Dec </span><span class="month-first-day"><span class="day-n">1</span><span class="day-tile" aria-hidden="true" data-day="2026-12-01" data-n="1"></span></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day other-month " tabindex="-1" aria-label="Wednesday, December 2, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">2</span></span>
+<span class="month-date"><span class="day"><span class="day-n">2</span><span class="day-tile" aria-hidden="true" data-day="2026-12-02" data-n="2"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day other-month " tabindex="-1" aria-label="Thursday, December 3, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">3</span></span>
+<span class="month-date"><span class="day"><span class="day-n">3</span><span class="day-tile" aria-hidden="true" data-day="2026-12-03" data-n="3"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day other-month " tabindex="-1" aria-label="Friday, December 4, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">4</span></span>
+<span class="month-date"><span class="day"><span class="day-n">4</span><span class="day-tile" aria-hidden="true" data-day="2026-12-04" data-n="4"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day other-month weekend " tabindex="-1" aria-label="Saturday, December 5, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">5</span></span>
+<span class="month-date"><span class="day"><span class="day-n">5</span><span class="day-tile" aria-hidden="true" data-day="2026-12-05" data-n="5"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day other-month weekend " tabindex="-1" aria-label="Sunday, December 6, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day">6</span></span>
+<span class="month-date"><span class="day"><span class="day-n">6</span><span class="day-tile" aria-hidden="true" data-day="2026-12-06" data-n="6"></span><!--?--></span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div>
 </div>
