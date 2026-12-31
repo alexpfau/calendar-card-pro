@@ -54,6 +54,12 @@ export class ApertureCopy {
     );
   }
 
+  /** Charges a geometry visit even when the element won't be cloned. */
+  visit(): boolean {
+    this._elements += 1;
+    return this.allowed;
+  }
+
   /** Copies visible content, stopping before allocating the first branch outside the budget. */
   copy(element: HTMLElement): HTMLElement | undefined {
     this._stuck = [];
@@ -63,10 +69,9 @@ export class ApertureCopy {
 
   /** Shallow positioning context costs the same as any other visited element. */
   shell(element: HTMLElement): HTMLElement | undefined {
-    this._elements += 1;
-    if (!this.allowed) return undefined;
+    if (!this.visit()) return undefined;
     const shell = element.cloneNode(false) as HTMLElement;
-    shell.removeAttribute('id');
+    unbindCopy(shell);
     return shell;
   }
 
@@ -78,8 +83,7 @@ export class ApertureCopy {
       return original.cloneNode();
     }
     if (!(original instanceof Element)) return null;
-    this._elements += 1;
-    if (!this.allowed || original.matches(OMIT)) return null;
+    if (!this.visit() || original.matches(OMIT)) return null;
     this._content.push(
       [
         original.localName,
@@ -91,7 +95,7 @@ export class ApertureCopy {
     // Cloning a custom element would run its constructor and can fetch its content again.
     if (original.localName.includes('-')) return null;
     const copy = original.cloneNode(false) as Element;
-    copy.removeAttribute('id');
+    unbindCopy(copy);
     if (
       original instanceof HTMLElement &&
       copy instanceof HTMLElement &&
@@ -142,6 +146,12 @@ export class ApertureCopy {
     }
     return replacement;
   }
+}
+
+function unbindCopy(copy: Element): void {
+  copy.removeAttribute('id');
+  copy.removeAttribute('data-gap-held');
+  copy.removeAttribute('data-gap-locked');
 }
 
 /** Places a snapshot at a measured rectangle relative to the viewport origin of its parent. */

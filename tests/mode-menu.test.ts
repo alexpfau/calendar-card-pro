@@ -387,9 +387,12 @@ describe('a press on a mode', () => {
     expect(label(card)).toBe('Day');
     expect(rows(card)[1].name).toBe('7 Days');
     expect(windows).toHaveLength(asked);
-    expect(find(card, '.toolbar-range-text')!.textContent).toMatch(/^Day, Wed, Nov 18$/);
+    // The day in full, after the mode once it is picked (spec B §8.5).
+    expect(find(card, '.toolbar-range-text')!.textContent).toMatch(
+      /^Day, Wednesday, November 18, 2026$/,
+    );
     await press(card, '.date-navigation > .date-navigation-segment:last-child');
-    expect(find(card, '.toolbar-range-text')!.textContent).toMatch(/^Thu, Nov 19$/);
+    expect(find(card, '.toolbar-range-text')!.textContent).toMatch(/^Thursday, November 19, 2026$/);
     expect(stored(config({ view: 'grid' }))).toEqual({ 'mode.time_grid': 'day' });
   });
 

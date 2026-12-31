@@ -5,6 +5,7 @@
  *
  * Wednesday, November 18, 2026, 10:00 UTC; Mondays first. Names are invented.
  */
+import * as HappyDom from 'happy-dom/lib/PropertySymbol.js';
 import { afterEach, beforeEach, vi } from 'vitest';
 
 import { swipeAcross } from './arrivals';
@@ -202,8 +203,21 @@ const originals = GIVEN.map(
 export function setUpLab(): void {
   const { getComputedStyle } = window;
   let slow = () => {};
+  /**
+   * happy-dom's own window, behind the global one. Its `Animation` ends on that window's timers,
+   * which fake timers don't replace, so a glide's `finished` came in real time: still running on a
+   * fast machine, over on a slow one, and the next scroll counted as momentum or as a hand by it.
+   */
+  const inner = (
+    document as unknown as Record<symbol, Pick<typeof globalThis, 'setTimeout' | 'clearTimeout'>>
+  )[HappyDom.window];
+  const timers = { setTimeout: inner.setTimeout, clearTimeout: inner.clearTimeout };
   beforeEach(() => {
     vi.useFakeTimers();
+    Object.assign(inner, {
+      setTimeout: (...args: Parameters<typeof setTimeout>) => setTimeout(...args),
+      clearTimeout: (id?: ReturnType<typeof setTimeout>) => clearTimeout(id),
+    });
     vi.setSystemTime(new Date('2026-11-18T10:00:00Z'));
     vi.stubGlobal('localStorage', memoryStorage());
     vi.stubGlobal(
@@ -281,6 +295,7 @@ export function setUpLab(): void {
       else Reflect.deleteProperty(HTMLElement.prototype, name);
     }
     vi.unstubAllGlobals();
+    Object.assign(inner, timers);
     vi.useRealTimers();
   });
 }

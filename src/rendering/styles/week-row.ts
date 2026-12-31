@@ -21,6 +21,15 @@ export const weekRowStyles: CSSResult = css`
     margin-block-end: 8px;
   }
 
+  .week-band {
+    clear: both;
+    flex: none;
+  }
+
+  .week-row.with-week-numbers > :first-child {
+    grid-column: 2;
+  }
+
   .week-day {
     position: relative;
     display: flex;
@@ -135,6 +144,14 @@ export const weekRowStyles: CSSResult = css`
       grid-area: 2 / 2;
     }
 
+    .with-week-band > .week-day {
+      grid-template-columns: auto;
+    }
+
+    .with-week-band > .week-day > .month-narrow-marks {
+      grid-column: 1;
+    }
+
     /* A finger's 44px, over the space around the row. */
     .week-day::after {
       content: '';
@@ -146,6 +163,7 @@ export const weekRowStyles: CSSResult = css`
   /* Over lanes the dates would read as their heads, seven over seven names, so the week is an object of
      its own there: one tray in the toolbar's gray, no wider than its dates need, whose steps are
      never those of the lanes. */
+  .week-band.over-lanes,
   .week-row.over-lanes {
     box-sizing: border-box;
     width: min(100%, 576px);
@@ -153,6 +171,16 @@ export const weekRowStyles: CSSResult = css`
     padding-inline: 6px;
     border-radius: 22px;
     background: var(--calendar-card-toolbar-fill);
+  }
+
+  .week-band.over-lanes {
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  .week-row.with-week-band.over-lanes {
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
   }
 
   @container (min-width: 520px) {

@@ -1413,6 +1413,7 @@ describe('the template whitespace gate', () => {
         'time-part',
         'todo-mark-room-month',
         'todo-notes',
+        'toolbar-month-text',
       ],
       ['listing', 'plaintext', 'pre', 'textarea', 'xmp'],
     ]);

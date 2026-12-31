@@ -162,20 +162,30 @@ const press = async (card: Card) => {
 const taken = () => played.splice(0);
 
 describe('an opened day', () => {
-  it.each([LIST, MONTH].map((form) => [form.name, form] as const))(
-    '%s: grows out of the date pressed, and the view settles around it on the way back',
-    async (_name, form) => {
-      const card = await mount(form);
-      taken();
-      await press(card);
-      expect(card.day()).not.toBeNull();
-      expect(taken()).toEqual([IN]);
-      await card.key('Escape');
-      await passed();
-      expect(card.day()).toBeNull();
-      expect(taken()).toEqual([OUT]);
-    },
-  );
+  it('grows out of the List date pressed, then settles List around it on the way back', async () => {
+    const card = await mount();
+    taken();
+    await press(card);
+    expect(card.day()).not.toBeNull();
+    expect(taken()).toEqual([IN]);
+    await card.key('Escape');
+    await passed();
+    expect(card.day()).toBeNull();
+    expect(taken()).toEqual([OUT]);
+  });
+
+  it('lands Month and Day without a legacy scale step when there is no painted endpoint', async () => {
+    const card = await mount(MONTH);
+    taken();
+    await press(card);
+    expect(card.day()).not.toBeNull();
+    expect(taken()).toEqual([]);
+    await card.key('Escape');
+    await passed();
+    expect(card.day()).toBeNull();
+    expect(card.root.querySelector('.month-container')).not.toBeNull();
+    expect(taken()).toEqual([]);
+  });
 
   it('moves once, however often it is drawn again', async () => {
     const card = await mount();
@@ -420,38 +430,35 @@ describe('a month opened out of Year', () => {
     expect(taken()).toEqual([]);
   });
 
-  it('keeps the day step separate from the Year route', async () => {
+  it('takes no generic step for a day opened and closed in a month from Year', async () => {
     const card = await year();
     await open(card);
     card.element._day.openDay(new Date(2026, 5, 17));
     await passed();
+    expect(card.day()).not.toBeNull();
     await card.key('Escape');
     await passed();
+    expect(card.day()).toBeNull();
+    expect(card.root.querySelector('.month-container')).not.toBeNull();
     await card.key('Escape');
     await passed();
-    expect(taken().map(({ over, scale }) => [over, scale])).toEqual([
-      ['day', UI.STEP_INTO_SCALE],
-      ['month', UI.STEP_OUT_SCALE],
-    ]);
+    // Month and Day are one motion-owned pair, and the Year route is the aperture's.
+    expect(taken()).toEqual([]);
   });
 
-  it('has a second Back to Year retire the step the first began, and all it holds', async () => {
+  it('has a second Back to Year leave nothing of the day running or held', async () => {
     const card = await year();
     await open(card);
     card.element._day.openDay(new Date(2026, 5, 17));
     await passed();
     await card.key('Escape');
     await passed();
-    const first = step!;
-    expect([card.marked(), first.playState, taken().pop()?.over]).toEqual([
-      'Month',
-      'running',
-      'month',
-    ]);
+    expect(card.marked()).toBe('Month');
     await card.key('Escape');
     await passed();
     expect(card.marked()).toBe('Year');
-    expect(first.playState).toBe('idle');
+    expect(card.element._swipe.motionOwner.current?.leg).not.toBe('month-day');
+    expect(card.root.querySelector('[data-gap-held]')).toBeNull();
     const running = begun.filter(({ motion }) => motion.playState === 'running');
     expect(running.map(({ on }) => on.className)).toEqual([]);
     expect(card.element._swipe.moves).toBe(false);
@@ -479,9 +486,12 @@ describe('a month opened out of Year', () => {
     card.element.hass = { ...card.element.hass, callApi: slow };
     return slow;
   };
-  /** The heading's month, what a day of the days drawn says, and whether they are dimmed. */
+  /** The heading's month as announced, one drawn day's label, and whether the days are dimmed. */
   const drawn = (card: Card, day: string) => [
-    card.heading()!.match(/[A-Z][a-z]+ \d{4}$/)?.[0],
+    (
+      card.root.querySelector('.toolbar-month-label .label-name')?.textContent?.trim() ??
+      card.heading()
+    )?.match(/[A-Z][a-z]+ \d{4}$/)?.[0],
     [...card.root.querySelectorAll('.month-day')]
       .map((each) => each.getAttribute('aria-label')!)
       .find((label) => label.includes(day)),

@@ -166,6 +166,10 @@ describe('a box that hides its overflow only as a backstop for a long word', () 
       // The month, which hides only a month too long for its row (backlog item 268). Not a chip's
       // name: the card reads its scrollWidth, which Chromium counts differently in a box that clips.
       '.toolbar-month-text': { ...INLINE_AXIS, 'min-width': '0' },
+      // In a title Month and its days share, the month's name, and the card's title on one line.
+      '.shared-month-title .toolbar-month-name': INLINE_AXIS,
+      '.shared-title-row .toolbar-identity > .card-header': INLINE_AXIS,
+      '.header-container:has(> .day-way-back) > .card-header': INLINE_AXIS,
       // A lane's header, which hides only a label too wide for it, and its name.
       '.lane-header': INLINE_AXIS,
       '.lane-name': INLINE_AXIS,
@@ -401,7 +405,7 @@ const TIME_SPAN = '.time .time-actual > span:not(.time-text):not(.allday-badge):
 const CUT_ROW = ".time-beside-title > .summary-row.title-wrap[data-title-cut='']";
 // Text outside the event fields that is cut at its inline edges (backlog item 266).
 const OUTSIDE_TEXT =
-  '.toolbar-month-text, .legend-chip-label, .column-date-content .weather, .month-day-list-fit, ' +
+  '.toolbar-month-text, .shared-month-title .toolbar-month-name, .legend-chip-label, .column-date-content .weather, .month-day-list-fit, ' +
   '.lane-name';
 const CONDITION = '.time-location .event-weather .weather-condition';
 const CONDITION_ROOM = 'var(--calendar-card-weather-condition-inline-room, 0px)';
@@ -424,6 +428,14 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.toolbar-month-reserve': 'invisible copies of the month, which keep its room in the row',
   '.toolbar-month-measure': 'invisible copies of the month, which the card measures',
   '.toolbar-month-text': [OUTSIDE_TEXT],
+  // In a title Month and its days share, the month's name is cut in place of the whole month.
+  '.shared-month-title .toolbar-month-name': [OUTSIDE_TEXT],
+  '.shared-title-row .toolbar-identity > .card-header':
+    'the card’s title on one line, cut along the inline axis alone, at margins its view sets',
+  '.header-container:has(> .day-way-back) > .card-header':
+    'the card’s title on one line above the way back, cut along the inline axis alone, at margins its view sets',
+  '.toolbar-facts':
+    'an opened day’s forecast, week and second date beside its title, no event text',
   '.summary-date::before, .summary-date::after':
     'invisible copies of the weekdays and months, which keep their room in every date',
   '.week-dates': 'the dates a week is named by, no text of an event',
@@ -954,7 +966,20 @@ describe('text outside the event fields, above and below its line (backlog item 
         ...INLINE_AXIS,
         'min-width': '0',
       },
+      // In a shared title the month's name cuts instead, so the year beside it stays whole.
+      '.shared-month-title .toolbar-month-text': {
+        display: 'flex',
+        'min-inline-size': '0',
+        overflow: 'visible',
+        'white-space': 'pre',
+      },
       [OUTSIDE_TEXT]: ROOM,
+    });
+    expect(cascadeOf('.toolbar-month-name')['.shared-month-title .toolbar-month-name']).toEqual({
+      'min-inline-size': '0',
+      overflow: 'hidden',
+      'text-overflow': 'ellipsis',
+      ...INLINE_AXIS,
     });
     expect(
       RULES.filter((rule) => rule.selectors === '.toolbar-month-text').map((r) => r.declarations),

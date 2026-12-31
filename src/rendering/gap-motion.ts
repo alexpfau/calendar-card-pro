@@ -1,8 +1,6 @@
 /**
- * Opens a day out of a month like a gap. For a day, the weeks before its
- * own leave upward, those after it downward with the list under them. Its own week fades, but for its
- * dates: each goes to its place in the week over the day (`week-row.ts`), wherever that is, as that week
- * may be wider or narrower than the month. The way back closes the gap.
+ * Opens one day of Grid out of several like a gap. A day out of Month has a motion of its own
+ * (`month-day-motion.ts`), and so has a month out of the year (`year-aperture.ts`).
  *
  * What moves is copies, in as few groups as there are ways to go, over a view that is out of sight
  * until they are done. On the way in they are made and under way before the card works out the day, on
@@ -18,12 +16,9 @@
  */
 
 import * as Activation from './activation';
-import { SELECTED_TILE } from './day-tile';
-import type { LandReason, MotionOwner, MotionTicket } from './motion-ticket';
-import { TileFlight } from './tile-flight';
+import type { MotionOwner, MotionTicket } from './motion-ticket';
 import { TIMING } from '../config/constants';
 import { computedPx } from '../utils/content-box';
-import * as Dates from '../utils/dates';
 import { pageKey } from '../utils/paging';
 import { fromFirstFrame, staysStill } from '../utils/switch-motion';
 
@@ -33,14 +28,8 @@ const EASING = 'cubic-bezier(0.25, 0.1, 0.1, 1)';
 /** How a date travels: from rest, since it sets out once what it goes to is drawn (backlog item 1058). */
 const TRAVELS = 'ease-in-out';
 
-/** How much farther than out of sight the weeks before a day's go, in pixels: its dates come close behind. */
-const AHEAD = 32;
-
 /** How much of a day stays in sight until the month it goes back to is there. */
 const STAYS = 0.35;
-
-/** What stands beside or under a small month's weeks, its list of days that scrolls on left aside. */
-const AROUND = '.month-foot, .month-hint, .month-day-list';
 
 /** Stands for the card around its copies: a second `ha-card` would start over, and card-mod with it. */
 const CARD = 'gap-card';
@@ -56,12 +45,6 @@ const PINNED = '.month-day-list-header';
 
 /** What a week or a row of names never holds, so nobody looks for it there: something scrolled. */
 const NEVER_SCROLLS = '.month-week, .month-weekdays, .week-row, .month-days-day';
-
-/** What draws the pale ends of something that scrolls. */
-const MASK = ['image', 'position', 'size', 'repeat', 'composite'].map((name) => `mask-${name}`);
-
-/** The rest of such a mask: what it leaves out. Each in front of the mask's own. */
-const LEFT_OUT = ['linear-gradient(#000 0 0)', '0 0', '100% 100%', 'no-repeat', 'exclude'];
 
 /** Takes off a copy's surroundings what they draw themselves: they are there for the stylesheet alone. */
 const BARE = {
@@ -95,39 +78,13 @@ export interface GapHost {
   pinHead(): void;
   /** Whether the week over the day stays drawn: one a low card gives up goes before a frame paints. */
   weekShown(): boolean;
-  /** Hides a day's tile wherever it is drawn, now and in every draw (`DayTile.drawing`). */
-  holdTile(key: string): void;
-  /** Shows it again, where the hold is still that day's, and draws nothing for that. */
-  releaseTile(key: string): void;
 }
 
-/** What opens or closes: a day's week in a month, or a day out of several beside it. */
-export type GapAt =
-  | { readonly kind: 'week'; readonly date: Date }
-  | { readonly kind: 'columns'; readonly date?: Date };
+/** What opens or closes: a day out of several beside it. */
+export type GapAt = { readonly kind: 'columns'; readonly date?: Date };
 
 /** A place on the screen, in pixels. */
 type Box = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>;
-
-/** The weeks of a month on the screen around one of them. */
-interface Blocks {
-  readonly names: HTMLElement | null;
-  readonly before: HTMLElement[];
-  readonly own: HTMLElement;
-  readonly after: HTMLElement[];
-  /** What leaves with the weeks after it, and what stands beside them all. */
-  readonly under: HTMLElement[];
-  readonly beside: HTMLElement[];
-  /** Where weeks show: under their names, down to the end of what scrolls. */
-  readonly port: Box;
-  /** Where the weeks after it leave, and the list under them. */
-  readonly low: Box;
-  /** Where the list beside them shows. */
-  readonly side: Box | null;
-  /** How far the weeks before it go until none shows, and those after it. */
-  readonly up: number;
-  readonly down: number;
-}
 
 /** Where something stands on the screen. */
 function boxOf(element: Element): Box {
@@ -195,14 +152,6 @@ const DATES = `${DAYS}, .month-date .day, .week-day > .day, .grid-day-header .da
  * @param copy - A copy of it to take them from instead, which knows no day itself
  * @returns Each by its date, never by what it says: a 1st may name its month first
  */
-/** Whether a day other than one is drawn selected, and that one is not. */
-function selectedElsewhere(root: ParentNode | undefined, key: string): boolean {
-  const days = [...(root?.querySelectorAll<HTMLElement>(SELECTED_TILE) ?? [])].map(
-    (tile) => tile.dataset.day,
-  );
-  return days.length > 0 && !days.includes(key);
-}
-
 function datesIn(week: HTMLElement, copy?: HTMLElement): Map<string, HTMLElement> {
   const dates = new Map<string, HTMLElement>();
   const copies = copy?.querySelectorAll<HTMLElement>(DATES);
@@ -421,28 +370,9 @@ export class GapMotion {
   constructor(
     private readonly _host: GapHost,
     private readonly _owner: MotionOwner,
-  ) {
-    this._flight = new TileFlight({
-      holdTile: (key) => _host.holdTile(key),
-      releaseTile: (key) => _host.releaseTile(key),
-      // A holder gone, with no gap left: nothing is left to hear an end for.
-      idle: () => {
-        this._heldOn = null;
-        this._owner.dropDetached(this._dropHolder);
-        if (this.runs) return;
-        this._unwatch?.();
-        this._unwatch = null;
-      },
-    });
-  }
+  ) {}
 
-  /** The selected day's tile, which flies by itself between a month and the week over its day. */
-  private readonly _flight: TileFlight;
-
-  /**
-   * Which flight is the tile's now, as a plain token: a flight or holder from an earlier one does
-   * nothing. Each gap begun, and each let go of, is another.
-   */
+  /** Which gap is the one now, as a plain token: each begun, and each let go of, is another. */
   private _run = 0;
 
   /** The copies, their root, and all that moves. */
@@ -474,15 +404,6 @@ export class GapMotion {
 
   /** The dates that copies go to, and where on the card each stood as they set out for it. */
   private _landing: ReadonlyArray<{ readonly on: HTMLElement; readonly at: Stand }> = [];
-  /**
-   * The card a holder was put on, and its size then: a holder stands where the tile was painted, which
-   * another size of card moves, so a resize ends it. Kept apart from the gap's own, which it outlives.
-   */
-  private _heldOn: {
-    readonly card: HTMLElement;
-    readonly width: number;
-    readonly height: number;
-  } | null = null;
 
   /** Where the filters stood in the toolbar, where they may have another place now. */
   private _chips: Box | null = null;
@@ -538,24 +459,17 @@ export class GapMotion {
     // A copy is put where its original is on the screen, which is elsewhere in a card drawn at a scale,
     // and what lies behind shows through one without a ground of its own.
     if (isScaled(card) || !backing(card)) return false;
-    const blocks = into && at.kind === 'week' ? this._weeksAround(area, at.date) : null;
-    const heads = into && at.kind === 'columns' ? headsIn(area) : null;
-    if (into && !blocks && !heads?.size) return false;
+    const heads = into ? headsIn(area) : null;
+    if (into && !heads?.size) return false;
 
-    this.dropDetached();
     this._run += 1;
     this._at = at;
     this._into = into;
-    if (at.kind === 'columns') this._gridFrom = gridFrame(area, card);
+    this._gridFrom = gridFrame(area, card);
     this._makeLayer();
-    // Read before anything is copied, so the copies are made with the day's tiles held.
-    if (into && at.kind === 'week') {
-      this._flight.fly(this._run, pageKey(at.date), area, card, [area], this._root!);
-    }
-    if (blocks) this._part(card, area, blocks);
-    else if (heads) this._leaveColumns(card, area, heads);
+    if (heads) this._leaveColumns(card, area, heads);
     else this._fadeDay(card, area);
-    const chips = at.kind === 'columns' ? this._find('.legend-chips') : null;
+    const chips = this._find('.legend-chips');
     this._chips = chips && boxOf(chips);
     this._hide(area);
     card.append(this._layer!);
@@ -572,8 +486,8 @@ export class GapMotion {
   private _unwatch: (() => void) | null = null;
 
   /**
-   * Hears what ends a gap, or a holder a gap given up on left, of its own accord: the page hidden, and
-   * reduced motion asked for meanwhile. Each ends it at once, with the holds.
+   * Hears what ends a gap of its own accord: the page hidden, and reduced motion asked for meanwhile.
+   * Each ends it at once.
    */
   private _watch(): void {
     this._unwatch?.();
@@ -634,7 +548,6 @@ export class GapMotion {
     const run = this._run;
     clearTimeout(this._lost);
     const at = this._at!;
-    const blocks = !this._into && at.kind === 'week' ? this._weeksAround(area, at.date) : null;
     const from = this._motions.length;
     this._made = document.createDocumentFragment();
     const going = { duration: 0.6 * TIMING.GAP_FADE };
@@ -644,21 +557,16 @@ export class GapMotion {
       if (aperture && each === this._closingGrid?.held) continue;
       this._play(each, [{ opacity: 1 }, { opacity: 0 }], going);
     }
-    if (blocks) this._close(card, area, blocks);
-    else {
-      // A month with no week of the day's to close around: its tile has nowhere to go.
-      if (!this._into && at.kind === 'week') this._flight.land(run, null, TIMING.GAP, TRAVELS);
-      this._show();
-      if (!aperture || this._into) {
-        this._play(area, [{ opacity: aperture ? 0.55 : 0 }, { opacity: 1 }], {
-          duration: (aperture ? 0.6 : 1) * TIMING.GAP_FADE,
-          easing: 'ease-out',
-          fill: 'backwards',
-        });
-      }
-      if (this._into) this._land();
-      else if (at.kind === 'columns') this._returnToColumns(card, area);
+    this._show();
+    if (!aperture || this._into) {
+      this._play(area, [{ opacity: aperture ? 0.55 : 0 }, { opacity: 1 }], {
+        duration: (aperture ? 0.6 : 1) * TIMING.GAP_FADE,
+        easing: 'ease-out',
+        fill: 'backwards',
+      });
     }
+    if (this._into) this._land();
+    else this._returnToColumns(card, area);
     this._moveChips();
     this._root!.append(this._made);
     this._made = null;
@@ -666,11 +574,9 @@ export class GapMotion {
     const comes = this._motions.slice(from);
     comes.forEach(fromFirstFrame);
     const done: Promise<unknown>[] = comes.map((each) => each.finished);
-    const flies = this._flight.finished;
-    if (flies) done.push(flies);
     void Promise.allSettled(done).then(() => {
       if (this._ticket !== ticket || this._run !== run) return;
-      this._complete(run);
+      this._show();
       this._owner.end(ticket);
     });
     return true;
@@ -739,11 +645,6 @@ export class GapMotion {
 
   /** Ends it where one of those has moved since: by another width, a later draw or a later scroll. */
   check(): void {
-    // A holder shrinks the day that was selected; a draw that selects another, or a resize, ends it.
-    const held = this._flight.heldDay;
-    if (held !== null && (selectedElsewhere(this._host.renderRoot(), held) || this._heldMoved())) {
-      this.dropDetached();
-    }
     const ticket = this._ticket;
     if (!ticket) return;
     const landing = this._gridLanding;
@@ -794,99 +695,29 @@ export class GapMotion {
     this._owed = [];
   }
 
-  /**
-   * Hands the day's tile from its flight to the tile drawn where it landed, and shows what was kept out
-   * of sight, in the one task that ends the gap: no frame shows both tiles, or neither.
-   */
-  private _complete(run: number): void {
-    this._show();
-    this._flight.complete(run);
-  }
-
-  /**
-   * Gives up on a draw that never came, leaving the tile to shrink where it is painted: the one way
-   * out that hands it on, to a holder on the card that the gap's end does not take away with it. The
-   * gap's ticket ends after it. The holder is the gap's to drop, not the owner's: the late draw it
-   * outlives comes with a step the owner admits, which would drop it mid-shrink.
-   */
+  /** Gives up on a draw that never came, and shows what is there. */
   private _abortLost(ticket: MotionTicket): void {
-    this._abortTile();
     this._owner.end(ticket);
     // A ticket the owner no longer holds: the gap goes all the same.
     if (this._ticket === ticket) this.release();
-    if (this._flight.holds) this._watch();
-  }
-
-  /** Freezes the flight into a holder on the card, from where it is painted. */
-  private _abortTile(): boolean {
-    const card = this._find('ha-card');
-    if (!card || !this._flight.abort(card)) return false;
-    const { left, top, right, bottom } = boxOf(card);
-    this._heldOn = { card, width: right - left, height: bottom - top };
-    return true;
   }
 
   /**
-   * What a leg's `MotionResources.land` does for the tile: on a deadline or a motion found invalid, the
-   * flight is frozen where it is painted and shrinks in a holder, whose drop it returns for the owner
-   * to keep (`MotionOwner.land`), and to call from `dropDetached`; anything else leaves it to the gap.
-   *
-   * @param reason - Why the leg lands
-   * @returns The holder's drop, where it made one
-   */
-  landTile(reason: LandReason): (() => void) | void {
-    if ((reason === 'deadline' || reason === 'invalid') && this._abortTile())
-      return this._dropHolder;
-  }
-
-  /** The holder's drop, as the owner keeps it: one function, so it can tell it from another's. */
-  private readonly _dropHolder = (): void => this.dropDetached();
-
-  /** Takes a tile a gap given up on left to shrink on the card away, and lets go of its day. */
-  dropDetached(): void {
-    this._flight.dropDetached();
-    this._heldOn = null;
-    if (this.runs) return;
-    this._unwatch?.();
-    this._unwatch = null;
-  }
-
-  /**
-   * Takes it all away, wherever it is: the gap, through its ticket, and a tile a gap given up on left
-   * to shrink on the card, with the day each held. What the gap hears of its own accord comes here:
-   * the page hidden, reduced motion asked for.
+   * Takes it all away, wherever it is, through its ticket. What the gap hears of its own accord comes
+   * here: the page hidden, reduced motion asked for.
    */
   end(): void {
     const ticket = this._ticket;
     if (ticket) this._owner.end(ticket);
     // A ticket another owns, or none: the gap goes all the same.
     if (this._ticket || this.runs) this.release();
-    this.dropDetached();
   }
 
-  /** Whether the card a holder stands on is another size now, or another card. */
-  private _heldMoved(): boolean {
-    const on = this._heldOn;
-    const card = this._find('ha-card');
-    if (!on || !card) return true;
-    const { left, top, right, bottom } = boxOf(card);
-    return (
-      card !== on.card ||
-      Math.abs(right - left - on.width) > 1 ||
-      Math.abs(bottom - top - on.height) > 1
-    );
-  }
-
-  /** Takes the gap away, wherever it is, as its ticket ends; a holder on the card stays. */
+  /** Takes the gap away, wherever it is, as its ticket ends. */
   release(): void {
     this._ticket = null;
-    if (!this._flight.holds) {
-      this._unwatch?.();
-      this._unwatch = null;
-    }
-    // First, while it is still painted: where a flight cut short stands, for the next to go on from.
-    this._flight.capture();
-    this._flight.drop();
+    this._unwatch?.();
+    this._unwatch = null;
     this._run += 1;
     clearTimeout(this._lost);
     const release = this._releaseHandOver;
@@ -914,29 +745,6 @@ export class GapMotion {
   //---------------------------------------------------------------------------
   // THE WAY IN AND BACK
   //---------------------------------------------------------------------------
-
-  /** Has the month come apart around the day's week. */
-  private _part(card: HTMLElement, area: HTMLElement, blocks: Blocks): void {
-    const { names, before, own, after, under, beside, port, low, side, up, down } = blocks;
-    this._ebb(this._copy(card, beside, side ?? undefined));
-    const first = this._copy(card, before, port);
-    const rest = this._copy(card, [...after, ...under], low);
-    this._slide(first, 0, up - AHEAD);
-    this._slide(rest, 0, down);
-    const block = this._copy(card, [own], area.getBoundingClientRect())!;
-    // It has no place to go to in what opens: only its dates have, in the week over a day.
-    this._ebb(block);
-    this._slide(block, 0, up);
-    this._takeDates(card, datesIn(own), own);
-    hide(datesIn(own, block).values());
-    this._slide(this._dates, 0, up);
-    this._flight.shift(up, { duration: TIMING.GAP, easing: EASING });
-    for (const each of this._stand.values()) each.at = { ...each.at, y: each.at.y + up };
-    this._numbers = numbersAt(own) + up;
-    const over = names && this._copy(card, [names]);
-    this._ebb(over);
-    for (const each of this._pale(card, own)) this._fade(each, 1, 0);
-  }
 
   /** Copies dates once more, each by itself, out of what they stand in. */
   private _takeDates(card: HTMLElement, from: Map<string, HTMLElement>, within: HTMLElement): void {
@@ -1003,7 +811,6 @@ export class GapMotion {
     // Several days reach into another week than the one over the day, and a low card has none.
     const landing = row ? datesIn(row) : new Map<string, HTMLElement>();
     this._landOn([...landing].flatMap(([day, place]) => (this._stand.has(day) ? [place] : [])));
-    if (this._at!.kind === 'week') this._flight.land(this._run, row, 0.8 * left, TRAVELS);
     if (this._at!.kind === 'columns') {
       for (const [day, { what }] of this._stand) {
         if (!landing.has(day)) this._fade(what, Number(what.style.opacity), 0, 0.4 * left);
@@ -1050,10 +857,6 @@ export class GapMotion {
   /** Has the day begin to go while the card works out the month. */
   private _fadeDay(card: HTMLElement, area: HTMLElement): void {
     const row = this._find('.week-row');
-    if (row && this._at?.kind === 'week') {
-      // The week is drawn above the content, so the one box that clips the flight holds both.
-      this._flight.fly(this._run, pageKey(this._at.date), row, card, [row, area], this._root!);
-    }
     const body: HTMLElement[] = [];
     const blockCopy = this._copy(card, [area], undefined, body);
     this._ebb(blockCopy);
@@ -1072,30 +875,6 @@ export class GapMotion {
   }
 
   /**
-   * Has what the copies go by under pale at its ends as what scrolls does (`edge-fade.ts`): the card's
-   * color over them, where a mask would have to be drawn again with every frame they move in.
-   */
-  private _pale(card: HTMLElement, from: HTMLElement): HTMLElement[] {
-    const covers: HTMLElement[] = [];
-    const on = card.getBoundingClientRect();
-    for (let each = from.parentElement; each && each !== card; each = each.parentElement) {
-      const { style } = each;
-      if (!style.getPropertyValue(MASK[0])) continue;
-      const { left, top, width, height } = each.getBoundingClientRect();
-      const cover = document.createElement('div');
-      cover.style.cssText = `position:absolute;left:${left - on.left - card.clientLeft}px;top:${
-        top - on.top - card.clientTop
-      }px;width:${width}px;height:${height}px;background:${backing(card)};will-change:opacity`;
-      MASK.forEach((name, at) => {
-        cover.style.setProperty(name, `${LEFT_OUT[at]}, ${style.getPropertyValue(name)}`);
-      });
-      covers.push(cover);
-    }
-    this._holder.append(...covers);
-    return covers;
-  }
-
-  /**
    * Has something begin to go. Not for good: what comes next can take a slow device longer than any fade,
    * and nothing would be there then.
    */
@@ -1106,46 +885,6 @@ export class GapMotion {
       easing: 'ease-out',
     });
     this._going.push(copy.firstElementChild as HTMLElement);
-  }
-
-  /** Has the month close around the day's week. Its weeks are hidden under their copies; the rest comes itself. */
-  private _close(card: HTMLElement, area: HTMLElement, blocks: Blocks): void {
-    const { names, before, own, after, under, port, low, up, down } = blocks;
-    const side = area.querySelector<HTMLElement>('.month-side');
-    this._slide(this._copy(card, before, port), up - AHEAD, 0);
-    this._slide(this._copy(card, [...after, ...under], low), down, 0);
-    const week = this._copy(card, [own], area.getBoundingClientRect())!;
-    const from = this._numbers === null ? up : this._numbers - numbersAt(own);
-    const dates = datesIn(own);
-    this._landOn([...dates.values()].filter((date) => date.matches('.day')));
-    this._flight.land(this._run, own, TIMING.GAP, TRAVELS);
-    this._slide(week, from, 0);
-    this._fade(week, 0, 1, TIMING.GAP_FADE, 0.4 * TIMING.GAP_FADE);
-    const stood = new Map(this._stand);
-    this._takeDates(card, datesIn(own), own);
-    hide(datesIn(own, week).values());
-    for (const day of datesIn(own).keys()) {
-      const left = stood.get(day);
-      if (left) left.what.style.visibility = 'hidden';
-    }
-    for (const [day, { what, at }] of this._stand) {
-      const was = stood.get(day);
-      this._go(
-        what,
-        was ? wayTo(was.at, at) : `translateY(${from}px)`,
-        'none',
-        TIMING.GAP,
-        // One with no place over the day comes with its week, and as it does.
-        was ? TRAVELS : EASING,
-      );
-    }
-    if (!stood.size) this._fade(this._dates, 0, 1);
-    for (const each of this._pale(card, own)) this._fade(each, 0, 1);
-    this._show();
-    this._hide(...before, own, ...after, ...under);
-    if (side && !under.length) this._fade(side, 0, 1, TIMING.GAP);
-    // The week over the day had names of its own there, which go first.
-    this._fade(names, 0, 1, TIMING.GAP_FADE, 0.4 * TIMING.GAP_FADE);
   }
 
   private _hide(...parts: HTMLElement[]): void {
@@ -1159,14 +898,6 @@ export class GapMotion {
   private _show(): void {
     for (const each of this._veils) each.cancel();
     this._veils = [];
-  }
-
-  private _slide(what: HTMLElement | null, from: number, to: number): void {
-    this._play(
-      what,
-      [{ transform: `translateY(${from}px)` }, { transform: `translateY(${to}px)` }],
-      { duration: TIMING.GAP, easing: EASING },
-    );
   }
 
   private _fade(
@@ -1194,62 +925,6 @@ export class GapMotion {
   //---------------------------------------------------------------------------
   // WHAT MOVES
   //---------------------------------------------------------------------------
-
-  /** The weeks on the screen around a day's, or null where that one does not show. */
-  private _weeksAround(area: HTMLElement, day: Date): Blocks | null {
-    const weeks = [...area.querySelectorAll<HTMLElement>('.month-week')];
-    const at = Dates.startOfDay(day).getTime();
-    const holds = (week: HTMLElement) =>
-      [...week.querySelectorAll(Activation.DAYS_NAMED)].some((each) => {
-        const drawn = Activation.dayControlOn(each) ?? Activation.dayNamedBy(each);
-        return drawn !== undefined && Dates.startOfDay(new Date(drawn)).getTime() === at;
-      });
-    const own = weeks.find(holds);
-    if (!own) return null;
-    const names = area.querySelector<HTMLElement>('.month-weekdays');
-    const boxes = [area, own.closest('.month-track') ?? area].map((e) => e.getBoundingClientRect());
-    const port: Box = {
-      left: Math.max(...boxes.map(({ left }) => left)),
-      right: Math.min(...boxes.map(({ right }) => right)),
-      top: Math.max(...boxes.map(({ top }) => top), names?.getBoundingClientRect().bottom ?? 0),
-      bottom: Math.min(...boxes.map(({ bottom }) => bottom)),
-    };
-    const box = own.getBoundingClientRect();
-    if (!showsIn(port, box)) return null;
-    const shown = weeks.filter((week) => showsIn(port, week.getBoundingClientRect()));
-    const list = area.querySelector('.month-days');
-    const side = list?.getBoundingClientRect() ?? null;
-    // Of a list that scrolls on through months, the days in view.
-    const days = [...(list?.querySelectorAll<HTMLElement>('.month-days-day') ?? [])].filter(
-      (each) => showsIn(side!, each.getBoundingClientRect()),
-    );
-    const around = [...area.querySelectorAll<HTMLElement>(AROUND)].filter(
-      (each) =>
-        !list?.contains(each) &&
-        showsIn(area.getBoundingClientRect(), each.getBoundingClientRect()),
-    );
-    const isUnder = (each: HTMLElement) => {
-      const { left, right } = each.getBoundingClientRect();
-      return left < box.right - 1 && right > box.left + 1;
-    };
-    // A foot stands over the days that go by under it.
-    const others = [...days, ...around];
-    const under = others.filter(isUnder);
-    const low = under.length ? { ...boxOf(area), top: port.top } : port;
-    return {
-      names,
-      before: shown.slice(0, shown.indexOf(own)),
-      own,
-      after: shown.slice(shown.indexOf(own) + 1),
-      under,
-      beside: others.filter((each) => !under.includes(each)),
-      port,
-      low,
-      side,
-      up: port.top - box.top,
-      down: low.bottom - box.bottom,
-    };
-  }
 
   /**
    * Copies parts of the card, each where it stands, in bare copies of what it stands in, which the

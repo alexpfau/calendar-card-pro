@@ -20,6 +20,10 @@ import { selectedDayInk } from '../month-marks';
 export const DAY_LINK_INK = css`color-mix(in srgb, var(--primary-color) 60%, var(--primary-text-color))`;
 
 export const openedDayStyles: CSSResult = css`
+  [data-gap-held] {
+    visibility: hidden;
+  }
+
   /* ----- The way back -----
 
      A button in the row of the mode button and ‹ ⌂ ›: tinted, since those beside it are gray and stay
@@ -159,8 +163,9 @@ export const openedDayStyles: CSSResult = css`
     transform: scaleX(-1);
   }
 
-  /* Without a toolbar it stands at the end of the title's line, which it shares, and on a card without
-     a title at the end of a line just as tall as it takes. */
+  /* Without a toolbar the way back stands under the title, at its end, so the title keeps one line
+     of the card's whole width in Month and an opened day alike; on a card without a title, at the end
+     of a line just as tall as it takes. */
   .header-container:has(> .day-way-back) {
     display: flex;
     flex-wrap: wrap;
@@ -170,17 +175,23 @@ export const openedDayStyles: CSSResult = css`
   }
 
   .header-container:has(> .day-way-back) > .card-header {
-    flex: 1 1 0;
+    float: none;
+    flex: 1 1 100%;
     min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  @supports (overflow: clip) and (contain-intrinsic-size: 1px) {
+    .header-container:has(> .day-way-back) > .card-header {
+      overflow-x: clip;
+      overflow-y: visible;
+    }
   }
 
   .header-container > .day-way-back {
     margin-inline-end: 0;
-  }
-
-  /* Centered on the title's first line. */
-  .card-header + .day-way-back {
-    margin-block: calc((32px - var(--calendar-card-heading-control, 24px)) / 2);
   }
 
   .card-header-placeholder + .day-way-back {

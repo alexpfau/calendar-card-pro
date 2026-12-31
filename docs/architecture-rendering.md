@@ -977,20 +977,32 @@ state on the card and nowhere else.
   otherwise, so a later draw finds the step held
   where it ends (`SwipeController.atRest`), and the card draws once more when it is over. Without motion
   the day and the view are simply there, and a full-size card that opens on a day grows by itself.
-- **The gap** (`gap-motion.ts`). Out of a month, and back into it, a day opens like a gap instead: the weeks before
-  its own leave upward, those after it downward with the list under them. Its own week fades, but for its dates, which go
-  one by one to their places in the week over the day (`_takeDates`, `_land`): that week is as wide as the card, or a tray
-  over lanes, and the month may have half the card beside its Day List. Until the day is drawn nobody knows those places,
-  so the dates go up with their week and turn to them then. That turn is a whole way from where each stands, from rest,
-  however long the draw took: fitted into what the draw left of the parting, it was a leap where the draw was slow
-  (backlog item 1058). On the way back the dates set out from rest too, once the month is there. The row's own numbers show once the others are there. The step is asked for as any other (`OwedStep.askStep`) and falls back to the
-  one above where no week of the month shows. What moves is copies, one group for each way, so the browser
+- **Out of a month, and back** (`month-day-motion.ts`), Month and Day are one transition under one title. The press is
+  admitted as a `MotionTicket` before the route changes (`MonthDayMotion.request`), and the month as last painted is copied
+  into a layer of its own, within a budget (`ApertureCopy`), with the parts of the day that will move. Nothing plays
+  until the day is drawn and fitted (`drawn`). That draw installs the cohort at its first frame and lets go of the
+  holds before anything paints, and the clock starts at the frame that paints it; then one cohort runs on one clock
+  (`month-day-shot.ts`, `month-day-effects.ts`): the pressed week goes to the week row, the weeks above leave under the
+  band, those below and the Day List under them go down, and the real grid rises in the gap. What the grid holds rises
+  inside it, all but its all-day band, and the grid clips it with `overflow-y: clip` for as long as the effect runs: a
+  transform on the grid would add the way the hours still have to go to the area's scroll range. A landing keeps the clip with the frozen pose (`motion-ticket.ts` freezes `overflow-y` with transform and opacity), so the landing commit measures the range at rest. Where the browser has no `overflow: clip`, as Safari before 16, the hours only fade in. Each date goes to its own
+  place in the week row, paired by its day rather than its column (`day-numerals.ts`), and takes the row's style only
+  near the end. The band is the month's own, drawn by both with one renderer, so a band that matches stays put. What
+  the ticket holds is hidden by `data-gap-held` (`day-motion-holds.ts`) and handed back once it completes or lands. A day
+  not drawn and fitted within `TIMING.MOTION_ENDPOINT` is not dissolved into: the ticket lands, and the day is simply
+  there. Back plays the same in reverse, from the day as painted. The selected day's tile flies by itself over the
+  copies (`tile-flight.ts`), on the cohort's clock and curve, from the number it stood on to the one it goes to, and
+  hands over to the tile drawn there as the ticket completes; meanwhile the day's tiles are held wherever the card draws
+  them. A ticket that lands on its deadline, or finds its motion invalid, leaves the tile shrinking where it was painted,
+  in a holder the owner drops with whatever comes next, a draw that selects another day, or another size of card.
+- **The gap** (`gap-motion.ts`). Where Month's motion cannot run, a day out of a month has the step above (`OwedStep.askStep`),
+  and nothing parts. A gap is what opens one day out of Grid's several, below. What moves is copies, so the browser
   can go on moving them however long the card takes to draw: on the way in they are under way before the day is worked
-  out, on the way back the day begins to fade and stays in sight until the weeks are there. A card one sees through, or one
+  out, on the way back the day begins to fade and stays in sight until the days are there. A card one sees through, or one
   drawn at a scale, has the step above as well. The draw waits for the one frame that hands them over
   (`CalendarCardPro.scheduleUpdate`), or `FRAME_WAIT` where the browser gives none. They stand in a shadow root of their
   own inside the card, with its stylesheets, so no selector of the card's finds them and no press, focus or screen reader
-  gets to them. The gaps move only by `transform` and `opacity`; anything else is drawn by the page and stutters.
+  gets to them. A gap moves only by `transform` and `opacity`; anything else is drawn by the page and stutters.
   `SwipeController` owns the gap as it owns every motion of the days, one at a time: whatever begins next, a
   page, a view, another step, another configuration or the card leaving, ends it at once with every copy. Where the card
   never draws what it leads to, it ends by itself (`GAP_LOST`).

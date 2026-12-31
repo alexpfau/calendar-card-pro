@@ -357,6 +357,15 @@ function focused(card: CardUnderTest): Element | null {
 }
 
 /** The month the toolbar names. */
+/**
+ * The day opened, as the card says it: the heading names its month and year, and the events area
+ * the date in full (spec B §8.1, §8.5).
+ */
+function openedDay(card: CardUnderTest): [string, string | undefined] {
+  const label = root(card).querySelector('.content-container')?.getAttribute('aria-label') ?? '';
+  return [month(card), label.match(/\w+, \w+ \d+, \d{4}$/)?.[0]];
+}
+
 function month(card: CardUnderTest): string {
   return root(card).querySelector('.toolbar-month-text')!.textContent!.trim();
 }
@@ -1557,9 +1566,7 @@ describe('picking a result', () => {
     await afterClose(card);
 
     // Past the card's one event a day: the day draws every one, and nothing about the card changed.
-    expect(root(card).querySelector('.toolbar-month-text')!.textContent!.trim()).toBe(
-      'Tuesday, December 8',
-    );
+    expect(openedDay(card)).toEqual(['December 2026', 'Tuesday, December 8, 2026']);
     expect(root(card).querySelector('.day-way-back')).not.toBeNull();
     expect(ringed(card)).toContain('Dentist check-up');
     expect((focused(card) as HTMLElement | null)?.textContent).toContain('Dentist check-up');
@@ -1627,14 +1634,14 @@ describe('picking a result', () => {
     });
 
     it.each([
-      ['travel', 'Saturday, February 27, 2027', ['22', '23', '24', '25', '26']],
-      ['market', 'Saturday, June 20', ['15', '16', '17', '18', '19']],
+      ['travel', ['February 2027', 'Saturday, February 27, 2027'], ['22', '23', '24', '25', '26']],
+      ['market', ['June 2026', 'Saturday, June 20, 2026'], ['15', '16', '17', '18', '19']],
     ])('rings %s in its day, and goes back to its week', async (term, heading, week) => {
       const card = await mount(configFor(WORKING_WEEK, TOOLBAR));
       await openSearch(card);
       await pickWithKeyboard(card, term);
       await afterClose(card);
-      expect(month(card)).toBe(heading);
+      expect(openedDay(card)).toEqual(heading);
       expect(ringed(card)?.toLowerCase()).toContain(term);
       expect(focused(card)?.closest('.search-ring')).not.toBeNull();
 
@@ -1673,7 +1680,7 @@ describe('picking a result', () => {
         if (card_height) {
           expect(panelRows(panels[0]).querySelector('.search-ring')?.textContent).toContain('Fair');
         } else {
-          expect(month(card)).toBe('Sunday, June 21');
+          expect(openedDay(card)).toEqual(['June 2026', 'Sunday, June 21, 2026']);
           expect(ringed(card)).toContain('Fair');
           root(card).querySelector<HTMLElement>('.day-way-back')!.click();
           await settle(card);
@@ -1811,7 +1818,7 @@ describe('picking a result', () => {
       await openSearch(card);
       await pickWithKeyboard(card, 'parent evening', 2);
       await afterClose(card);
-      expect(month(card)).toBe('Tuesday, December 8');
+      expect(openedDay(card)).toEqual(['December 2026', 'Tuesday, December 8, 2026']);
       expect(root(card).querySelectorAll('.grid-event.search-ring')).toHaveLength(1);
       expect(ringed(card)).toContain('Parent evening');
       expect(panels).toEqual([]);

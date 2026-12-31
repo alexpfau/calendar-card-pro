@@ -1964,6 +1964,9 @@ describe("the controls beside the month, centered on the month's capitals", () =
       if (this.classList.contains('toolbar-month-cap')) {
         return { top: capTop, bottom: baseline, height: baseline - capTop } as DOMRect;
       }
+      if (this.classList.contains('toolbar-title')) {
+        return { top: 130, bottom: 160, height: 30, width } as DOMRect;
+      }
       return realRect.call(this);
     });
     const realStyle = window.getComputedStyle.bind(window);
@@ -2000,6 +2003,16 @@ describe("the controls beside the month, centered on the month's capitals", () =
     geometry.paddingBottom = 4;
     const card = await mount();
     expect(middle(card)).toBe('12.85px');
+  });
+
+  it('keeps the Month controls level when space below the title changes', async () => {
+    const card = await mount({ view: 'month' });
+    expect(heading(card).classList.contains('shared-title-row')).toBe(true);
+    expect(middle(card)).toBe('16.85px');
+
+    geometry.rowHeight += 64;
+    await rerender(card);
+    expect(middle(card)).toBe('16.85px');
   });
 
   it('measures the same height for a card scrolled above the viewport', async () => {

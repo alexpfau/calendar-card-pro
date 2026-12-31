@@ -279,7 +279,8 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(382_000);
+    expect(saved).toBeLessThan(383_000);
+    // The notes on the shared title and on Month and Day as one transition (spec B) move it to 383,000.
     // The note on Full Month turning up and down (backlog item 1066) moves it to 382,000.
     // Grid's columns for a browser without subgrids (#1826) move it to 381,000.
     // Grid's counts, its titles that stay in view and its first layout (backlog item 1051) move it to 380,000.

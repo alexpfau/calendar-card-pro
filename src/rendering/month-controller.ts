@@ -1544,6 +1544,18 @@ export class MonthController {
     return this._weekdayStep === 0 ? undefined : this._weekdayForms()[this._weekdayStep];
   }
 
+  /** The band of the Month form the viewer is leaving for Day. */
+  dayWeekdays(): MonthRender.DayWeekdays {
+    const config = this._host.effectiveConfig();
+    const narrow = this.monthNarrow;
+    return {
+      config,
+      narrow,
+      gutter: narrow && config.show_week_numbers !== null,
+      names: narrow ? this._weekdayNames() : undefined,
+    };
+  }
+
   /**
    * The short names and their shorter forms, each shorter than the last: Catalan's own shortest ("dl.")
    * isn't. Worked out once for a language.

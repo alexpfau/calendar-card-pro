@@ -368,6 +368,8 @@ describe('the month heading beside the sidebar (backlog item 615)', () => {
       if (this.classList.contains('date-navigation')) {
         return box(left + width - layout.arrows, layout.arrows);
       }
+      // The shared title's budget reserves each arrow by its probe (spec B §8.2).
+      if (this.classList.contains('title-arrow-probe')) return box(0, (layout.arrows - 24) / 2);
       return realRect.call(this);
     });
     const realStyle = window.getComputedStyle.bind(window);

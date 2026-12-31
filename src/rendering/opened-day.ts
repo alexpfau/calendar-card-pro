@@ -18,6 +18,7 @@ import { TemplateResult, html, nothing } from 'lit';
 
 import * as Activation from './activation';
 import { FILL_CARD } from './card-size';
+import { dayHeld, dayLocked } from './day-motion-holds';
 import type { GapAt } from './gap-motion';
 import * as GridRender from './grid';
 import type { GridRoom } from './grid-room';
@@ -25,8 +26,10 @@ import * as Leaves from './leaves';
 import type { RowPlace } from './list-columns-controller';
 import * as MonthRender from './month';
 import type { MonthController } from './month-controller';
+import type { MonthDayMotion } from './month-day-motion';
 import { OwedStep, type OwedStepHost } from './owed-step';
 import type { PagesController } from './pages-controller';
+import { DEV_READING_TRACE, readingLanded, readingPressed } from './reading-trace';
 import type { Arrival, StepPlace } from './swipe-controller';
 import * as Toolbar from './toolbar';
 import type { VisitIntent } from './visit-fence';
@@ -138,6 +141,8 @@ export interface OpenedDayHost extends OwedStepHost {
   yearControlFor(day: Date): HTMLElement | undefined;
   /** Reads what stays over the events area again, which what is scrolled into view keeps clear of. */
   measureArea(): void;
+  /** Measures the pinned Grid rows before projecting the reading minute. */
+  pinHead(): void;
   measuredWidthPx(): number | null;
   /** The card's own width, open to-do lists beside the calendar or not. */
   cardWidthPx(): number | null;
@@ -181,6 +186,7 @@ export class OpenedDayController {
     private readonly _pages: PagesController,
     private readonly _month: MonthController,
     private readonly _room: GridRoom,
+    private readonly _motion: MonthDayMotion,
   ) {}
 
   /** The day asked for, `YYYY-MM-DD`, or null while none is open. */
@@ -188,6 +194,8 @@ export class OpenedDayController {
 
   /** The day drawn, which lags the one asked for while its events load. */
   private _drawn: string | null = null;
+  /** The day the toolbar's heading last wrote, which leads the day drawn while its events load. */
+  private _headed: string | null = null;
 
   /**
    * The card's height in pixels while the day is open, or null where a dashboard's slot or the card's
@@ -210,6 +218,7 @@ export class OpenedDayController {
     readonly part: RowPlace | null;
     /** The month its heading named, where the view was Month. */
     readonly month: Date | null;
+    readonly weekdays?: MonthRender.DayWeekdays;
   } | null = null;
 
   /** Ends the guard against what the press that opened or left the day still sends (`guardPress`). */
@@ -217,6 +226,11 @@ export class OpenedDayController {
 
   /** Whether the day was brought onto the screen, once per opening. */
   private _onScreen = false;
+
+  private _readingTicket?: object;
+  private _traceDrawOwed = false;
+  private _motionVisit = 0;
+  private _motionDay?: string;
 
   /** Where on the screen that left the card, where the dashboard moved for it. */
   private _broughtTo: number | null = null;
@@ -302,6 +316,11 @@ export class OpenedDayController {
   /** Whether a day is open. */
   get dayIsOpen(): boolean {
     return this._asked !== null;
+  }
+
+  /** The weekday band carried from the Month form this visit opened from. */
+  get dayWeekdays(): MonthRender.DayWeekdays | undefined {
+    return this.dayIsOpen ? this._behind?.weekdays : undefined;
   }
 
   /** The day asked for, at its first moment, or null while none is open. */
@@ -414,7 +433,25 @@ export class OpenedDayController {
 
   /** Opens a day, on a press or as the browser comes back to its entry. */
   private _open(day: Date, keyboard: boolean, from?: HTMLElement, moves = true): void {
+    if (DEV_READING_TRACE) {
+      readingPressed(this._host.renderRoot());
+      this._traceDrawOwed = true;
+    }
     const key = FormatUtils.getLocalDateKey(day);
+    const month = this._monthOn();
+    if (moves && month) {
+      if (this._motionDay !== key) {
+        this._motionDay = key;
+        this._motionVisit += 1;
+      }
+      this._motion.request({
+        source: { route: 'month', key: Paging.pageKey(month).slice(0, 7) },
+        destination: { route: 'day', key, layout: '' },
+        day: key,
+        visit: this._motionVisit,
+        available: this._host.dayComplete(key),
+      });
+    }
     const card = this._card;
     const set = this._host.holdsSectionsSlot() || 'height' in this._host.cardSize();
     this._held = set || !card || card.offsetHeight <= 0 ? null : card.offsetHeight;
@@ -427,12 +464,13 @@ export class OpenedDayController {
       at: card?.getBoundingClientRect().top ?? 0,
       pressed: from !== undefined,
       part: (from && this._host.columnsPart(from)) ?? null,
-      month: this._monthOn(),
+      month,
+      weekdays: month ? this._month.dayWeekdays() : undefined,
     };
     const again = this._cameFrom?.day === key ? this._cameFrom.at : null;
     const at = from ? this._host.stepPlace(from) : again;
     this._cameFrom = { day: key, at };
-    if (moves) this._step.askStep(true, at, this._gapAt(day));
+    if (moves && !month) this._step.askStep(true, at, this._gapAt(day));
     if (this._host.layoutView() === 'year') this._host.yearOpensDay(from);
     this._onScreen = false;
     this._broughtTo = null;
@@ -441,6 +479,10 @@ export class OpenedDayController {
     this._at = location.pathname;
     this._returned = null;
     this._room.placeAgain();
+    if (this._host.layoutView() === 'month') {
+      this._readingTicket = {};
+      this._room.beginReading(key, this._readingTicket);
+    }
     this._focus = { day: null, ring: keyboard };
     this._opening = true;
     hearEscape(this._opened);
@@ -489,9 +531,25 @@ export class OpenedDayController {
 
   /** Goes back, drawn first: what the browser's history owes for it is the caller's. */
   private _leave(keyboard: boolean): boolean {
+    if (DEV_READING_TRACE && this.dayIsOpen) {
+      readingPressed(this._host.renderRoot());
+      this._traceDrawOwed = true;
+    }
+    const drawn = this.dayDrawn;
+    const month = drawn && (this._backInMonth(drawn)?.month ?? this._monthOn());
+    if (drawn && month) {
+      const key = Paging.pageKey(drawn);
+      this._motion.request({
+        source: { route: 'day', key },
+        destination: { route: 'month', key: Paging.pageKey(month).slice(0, 7), layout: '' },
+        day: key,
+        visit: this._motionVisit,
+        available: !this.dayPending,
+      });
+    }
     const day = this._close();
     if (!day) return false;
-    this._step.askStep(false, null, this._gapAt(day));
+    if (!month) this._step.askStep(false, null, this._gapAt(day));
     this.revealDay(day, keyboard);
     this._returned = { page: this._pages.pageRequested, view: this._host.layoutName() };
     this._pages.sayDates();
@@ -519,11 +577,9 @@ export class OpenedDayController {
     this._close();
   }
 
-  /** Out of a month a day opens like a gap, and out of several days their dates go along (`GapMotion`). */
+  /** Out of several days of Grid their dates go along with the one opened (`GapMotion`). */
   private _gapAt(date: Date): GapAt | undefined {
-    const view = this._host.layoutView();
-    if (view === 'grid') return { kind: 'columns', date };
-    return view === 'month' ? { kind: 'week', date } : undefined;
+    return this._host.layoutView() === 'grid' ? { kind: 'columns', date } : undefined;
   }
 
   /** Lets go of the day drawn. */
@@ -531,10 +587,19 @@ export class OpenedDayController {
     const day = this.dayDrawn;
     if (!day) return null;
     this._last = day;
-    this._asked = this._drawn = this._held = this._focus = this._config = this._backOwed = null;
+    this._asked =
+      this._drawn =
+      this._headed =
+      this._held =
+      this._focus =
+      this._config =
+      this._backOwed =
+        null;
     this._cold = null;
     this._waited = false;
     this._overHours = 0;
+    this._readingTicket = undefined;
+    this._room.leaveScroll();
     this._step.dropStep();
     ignoreEscape(this._opened);
     this._unguard?.();
@@ -614,6 +679,10 @@ export class OpenedDayController {
   showDay(day: Date): boolean {
     const key = FormatUtils.getLocalDateKey(day);
     if (!this.dayIsOpen || key === this._asked) return false;
+    this._motion.settleForTurn();
+    this._motion.turnTitle(key);
+    this._motionDay = key;
+    this._motionVisit += 1;
     this._asked = key;
     this._opening = false;
     this._pages.sayDates();
@@ -925,23 +994,21 @@ export class OpenedDayController {
   ): Toolbar.MonthHeading | undefined {
     const day = this.dayAsked;
     if (!day) return undefined;
-    const now = new Date();
+    this._headed = this._asked;
     const language = this._host.effectiveLanguage();
-    const form = step && step.month !== 'long' ? step.month : short ? 'short' : 'long';
+    const form = (step && step.month !== 'long') || short ? 'short' : 'long';
     const range = MonthRender.monthDayTitle(day, language);
     const said = this._opening ? this._openedWords(day, language) : range;
     return {
-      text: Paging.dayHeadingParts(day, language, form, now),
+      text: Paging.monthHeadingParts(day, language, form),
+      sharedTitle: true,
       ...(form !== 'long' && {
-        spoken: Paging.monthHeadingText(Paging.dayHeadingParts(day, language, 'long', now)),
+        spoken: Paging.monthHeadingText(Paging.monthHeadingParts(day, language, 'long')),
       }),
       reserve: [],
-      full: Paging.dayHeadings(language, 'long', now, day),
+      full: Paging.monthHeadings(language, 'long'),
       short: form !== 'long',
-      shorter: [
-        Paging.dayHeadings(language, 'short', now, day),
-        Paging.dayHeadings(language, 'bare', now, day),
-      ],
+      shorter: [Paging.monthHeadings(language, 'short')],
       ...(step && { wraps: step.wraps, tight: step.tight, doubled: step.doubled }),
       range,
       said,
@@ -1011,7 +1078,12 @@ export class OpenedDayController {
     const secondary = MonthRender.monthDaySecondary(day, language, config);
     if (weather === nothing && week === null && !secondary) return undefined;
     const room = over === undefined ? nothing : `max-width: ${Math.max(0, over).toFixed(2)}px`;
-    return html`<div class="day-facts" style=${room}>
+    return html`<div
+      class="day-facts"
+      data-gap-held=${dayHeld('facts')}
+      data-gap-locked=${dayLocked('facts')}
+      style=${room}
+    >
       ${weather}${week === null ? nothing : html`<div class="week-number">${week}</div>`}${
         secondary ? html`<span class="day-facts-date">${secondary.text}</span>` : nothing
       }
@@ -1199,6 +1271,7 @@ export class OpenedDayController {
       this._bringOnScreen();
       this._room.fitBand();
       this._growToLeast();
+      this._host.pinHead();
       this._room.placeHours();
     }
     // The hours come once, at their reading place, and fade in there: nothing about them moves.
@@ -1207,7 +1280,57 @@ export class OpenedDayController {
     if (this._waited && !loads && this.dayIsOpen && hours instanceof HTMLElement) arrive(hours);
     this._waited = loads;
     this._settleFocus();
+    if (DEV_READING_TRACE && this._traceDrawOwed) {
+      this._traceDrawOwed = false;
+      readingLanded(this._host.renderRoot());
+    }
+    if (this._readingTicket && this.dayIsOpen && !this.dayPending && this._drawn !== null) {
+      this._room.readingHandoff(this._readingTicket, this._host.dayComplete(this._drawn));
+    }
     this._step.stepDrawn();
+  }
+
+  /** Records the actual native route after the card's fit and reading position have settled. */
+  dayMotionDrawn(shown: boolean, redrawPending: boolean): void {
+    if (!shown || this._host.isBeingEdited() || this._host.layoutView() !== 'month') {
+      this._motion.drawn(undefined);
+      return;
+    }
+    const content = this._area;
+    if (!content) {
+      this._motion.drawn(undefined);
+      return;
+    }
+    const card = this._card;
+    const day = this._drawn;
+    const form = content.querySelector<HTMLElement>('.grid-container, .month-container');
+    const layout = [
+      this._host.measuredWidthPx(),
+      form?.className,
+      !!card?.querySelector('.week-row'),
+      !!content.querySelector('.month-beside'),
+      // The same day drawn in another zone is another drawing: its hours and its events moved.
+      Zone.key(),
+    ].join(';');
+    // A month's key is worked out from its page, which reads the week's first day: only once a day
+    // opens, or a shot compares, so a Month card that never opens one pays nothing for it.
+    let month: string | undefined;
+    const monthKey = () => (month ??= Paging.pageKey(this._host.monthShown()).slice(0, 7));
+    this._motion.drawn(
+      {
+        get route() {
+          return day === null
+            ? { route: 'month' as const, key: monthKey(), layout }
+            : { route: 'day' as const, key: day, layout };
+        },
+        drawing: `${day ?? `page ${this._pages.pageRequested}`};${layout}`,
+        heading: this._headed ?? undefined,
+        content,
+        ready:
+          !!form && (day === null ? !this._pages.pageLoads : !this.dayLoads && !this.dayPending),
+      },
+      redrawPending,
+    );
   }
 
   /** Plays the step owed, once the card has drawn and measured (`OwedStep.playStep`). */

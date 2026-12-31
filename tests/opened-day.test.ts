@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { type DayEvents, cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
+import type { DayMotionSurface } from '../src/rendering/month-day-motion';
 import * as EventUtils from '../src/utils/events';
 import * as GridModel from '../src/utils/grid';
 import { SERVER_ZONE, setZoneImporter } from '../src/utils/zone-loader';
@@ -32,29 +33,27 @@ const ANNA = 'calendar.anna';
 const BEN = 'calendar.ben';
 
 describe('a press on a day', () => {
-  it.each([
-    ['list', 'Thursday, March 19'],
-    ['column', 'Thursday, March 19'],
-    ['grid', 'Thursday, March 19'],
-    ['month', 'Thursday, March 19'],
-  ])('opens it from %s, and the way back leads to it there', async (view, heading) => {
-    const card = await cardWithDays({ view, ...OPENS });
-    expect(card.element.effectiveView).toBe(view);
-    expect(card.day()).toBeNull();
+  it.each(['list', 'column', 'grid', 'month'])(
+    'opens it from %s, and the way back leads to it there',
+    async (view) => {
+      const card = await cardWithDays({ view, ...OPENS });
+      expect(card.element.effectiveView).toBe(view);
+      expect(card.day()).toBeNull();
 
-    await card.pressDate(19);
-    expect(card.day()).toBe('2026-03-19');
-    expect(card.heading()).toBe(heading);
-    expect(card.focused()).toMatch(/toolbar-month-button/);
-    expect(card.root.querySelectorAll('.grid-day-body')).toHaveLength(1);
-    // The switcher goes on marking the view behind.
-    expect(card.marked()).toBe(card.markedAtStart);
+      await card.pressDate(19);
+      expect(card.day()).toBe('2026-03-19');
+      expect(card.heading()).toBe('March 2026');
+      expect(card.focused()).toMatch(/toolbar-month-button/);
+      expect(card.root.querySelectorAll('.grid-day-body')).toHaveLength(1);
+      // The switcher goes on marking the view behind.
+      expect(card.marked()).toBe(card.markedAtStart);
 
-    await card.click('.day-way-back');
-    expect(card.day()).toBeNull();
-    expect(card.heading()).toBe('March 2026');
-    expect(card.focusedDay()).toBe('Thursday, March 19, 2026');
-  });
+      await card.click('.day-way-back');
+      expect(card.day()).toBeNull();
+      expect(card.heading()).toBe('March 2026');
+      expect(card.focusedDay()).toBe('Thursday, March 19, 2026');
+    },
+  );
 
   it.each(['list', 'column', 'grid', 'month'])(
     'opens it from %s on a card that writes nothing of a day’s tap',
@@ -129,9 +128,48 @@ describe('a press on a day', () => {
     expect(card.day()).toBeNull();
     await card.click('.month-day-list-header');
     expect(card.day()).toBe('2026-03-19');
-    expect(card.heading()).toBe('Thursday, March 19');
+    expect(card.heading()).toBe('March 2026');
     await card.click('.day-way-back');
     expect(card.focused()).toMatch(/month-day-list-header/);
+  });
+
+  it.each([true, false, null])(
+    'keeps the same month title ink on both legs with navigation %s (null hides the toolbar)',
+    async (navigation) => {
+      const card = await cardWithDays({
+        view: 'month',
+        ...OPENS,
+        toolbar: {
+          show: navigation !== null,
+          navigation: navigation === true,
+          view_switcher: navigation !== null,
+        },
+      });
+      const ink = () => card.root.querySelector('.toolbar-month-text');
+      const before = ink();
+      // Without a toolbar the card draws no date of its own, before or after.
+      expect(before?.textContent?.trim() ?? null).toBe(navigation === null ? null : 'March 2026');
+      await card.pressDate(19);
+      expect(ink()).toBe(before);
+      expect(card.root.querySelector('.content-container')?.getAttribute('aria-label')).toContain(
+        'Thursday, March 19, 2026',
+      );
+      await card.click('.day-way-back');
+      expect(ink()).toBe(before);
+    },
+  );
+
+  it('names the date of a configured Day grid without its week row or toolbar', async () => {
+    const card = await cardWithDays({
+      view: 'grid',
+      time_grid: { mode: 'day' },
+      toolbar: { show: false },
+    });
+    expect(card.root.querySelector('.week-row')).toBeNull();
+    expect(card.heading()).toBeUndefined();
+    expect(card.root.querySelector('.content-container')?.getAttribute('aria-label')).toContain(
+      'Monday, March 16, 2026',
+    );
   });
 
   describe('on the day a narrow month has selected already', () => {
@@ -732,6 +770,35 @@ describe('paging an opened day', () => {
     expect([card.day(), area.hasAttribute('inert')]).toEqual(['2026-06-19', false]);
   });
 
+  it('tells the motion the day its heading wrote while the day drawn still loads', async () => {
+    const card = await cardWithDays({ view: 'month', ...OPENS });
+    await card.pressDate(19);
+    const waiting: Array<() => void> = [];
+    const load = card.element.hass.callApi;
+    card.element.hass.callApi = async (...args: unknown[]) => {
+      await new Promise<void>((resolve) => waiting.push(resolve));
+      return load(...args);
+    };
+    const drawn = vi.spyOn(card.element._day._motion, 'drawn');
+    card.element._day.showDay(new Date(2026, 5, 19));
+    await card.settle();
+    const title = () => card.root.querySelector('.toolbar-month-text')?.textContent ?? '';
+    const told = () => {
+      const surface = drawn.mock.calls[drawn.mock.calls.length - 1]?.[0] as
+        DayMotionSurface | undefined;
+      return [surface?.route.key, surface?.heading];
+    };
+    expect([card.day(), title(), told()]).toEqual([
+      '2026-03-19',
+      expect.stringContaining('June'),
+      ['2026-03-19', '2026-06-19'],
+    ]);
+
+    for (const go of waiting) go();
+    await card.settle();
+    expect(told()).toEqual(['2026-06-19', '2026-06-19']);
+  });
+
   it('draws a day opened outside the events held without hours until its own are in', async () => {
     const card = await cardWithDays({ view: 'month', ...OPENS });
     const waiting: Array<() => void> = [];
@@ -752,7 +819,7 @@ describe('paging an opened day', () => {
     // Neither an empty day nor its hours, which would move as the events land, and nothing dimmed.
     expect(drawn()).toEqual([
       '2026-09-14',
-      'Monday, September 14',
+      'September 2026',
       'Loading calendar events...',
       0,
       false,
@@ -760,7 +827,7 @@ describe('paging an opened day', () => {
 
     for (const go of waiting) go();
     await card.settle();
-    expect(drawn()).toEqual(['2026-09-14', 'Monday, September 14', null, 2, false]);
+    expect(drawn()).toEqual(['2026-09-14', 'September 2026', null, 2, false]);
   });
 
   it('keeps a far day opened from Year waiting until every calendar has answered', async () => {
