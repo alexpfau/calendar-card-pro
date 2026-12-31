@@ -43,6 +43,8 @@ interface Endpoint {
   repainted(): boolean;
   /** What was captured painted with when captured. */
   readonly paint: string;
+  /** What the copies say and how their elements are marked, so a renamed event is told apart. */
+  readonly content: string;
   /** Whether what was captured paints differently from its capture. */
   painted(): boolean;
   /** The elements whose clips each capture's shells carry. */
@@ -131,12 +133,13 @@ const unchanged = (endpoint: Endpoint): boolean =>
   ) && !endpoint.repainted();
 
 /**
- * Whether an endpoint drawn again looks as its capture did: form, scroll offsets, pieces and what
- * they paint with. The clips over them are the native view's to settle, and are laid on the copy as
+ * Whether an endpoint drawn again looks as its capture did: form, scroll offsets, pieces, what
+ * they paint with and what they say. The clips over them are the native view's to settle, and are laid on the copy as
  * they do (`relay`).
  */
 const sameLook = (held: Endpoint, drawn: Endpoint): boolean =>
   held.paint === drawn.paint &&
+  held.content === drawn.content &&
   sameBox(held.port, drawn.port) &&
   (!held.anchor || (!!drawn.anchor && sameBox(held.anchor, drawn.anchor))) &&
   held.form === drawn.form &&
@@ -748,6 +751,7 @@ export class YearAperture {
       scrollMoved: held.scrollMoved,
       repainted: held.repainted,
       paint: held.paint,
+      content: held.content,
       painted: held.painted,
       shells: [held.shells],
       relay: (from) => from.length === 1 && held.relay(from[0]),
@@ -833,9 +837,11 @@ export class YearAperture {
     const below = lower.length ? group(lower, false) : undefined;
     if (!above || (lower.length && !below)) return undefined;
     const parts: MotionPart[] = [];
+    let rulerContent = '';
     if (ruler) {
       const copy = capturePaint(shot.card, shot.origin, piece(ruler, areaBox), budget);
       if (!copy) return undefined;
+      rulerContent = copy.content;
       parts.push({
         element: copy.ink,
         frames: [{ opacity: 1 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }],
@@ -860,6 +866,7 @@ export class YearAperture {
         above.held.scrollMoved(element) || below?.held.scrollMoved(element) === true,
       repainted: () => above.held.repainted() || below?.held.repainted() === true,
       paint: `${above.held.paint}/${below?.held.paint ?? ''}`,
+      content: [above.held.content, below?.held.content ?? '', rulerContent].join('\u0002'),
       painted: () => above.held.painted() || below?.held.painted() === true,
       shells: [above.held.shells, ...(below ? [below.held.shells] : [])],
       relay: (from) =>

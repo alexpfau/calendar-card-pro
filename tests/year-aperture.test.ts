@@ -109,9 +109,14 @@ describe('Year aperture preparation', () => {
     await vi.advanceTimersByTimeAsync(0);
     const open = () =>
       aperture.request({ into: true, date: first, visit, name, deadline: 120 }, true);
-    const month = (scrollTop = 0, form = 'month-container', style = 'visibility:visible') => {
+    const month = (
+      scrollTop = 0,
+      form = 'month-container',
+      style = 'visibility:visible',
+      text = 'Mon Tue Wed Thu Fri Sat Sun',
+    ) => {
       area.innerHTML = `<div class="${form}"><div class="month-weekdays"
-        style="${style}">Mon Tue Wed Thu Fri Sat Sun</div></div>`;
+        style="${style}">${text}</div></div>`;
       area.scrollTop = scrollTop;
       aperture.drawn({ into: true, date: first, visit, ready: true });
     };
@@ -185,7 +190,13 @@ describe('Year aperture preparation', () => {
   });
 
   /** Opens a Month scrolled to 40, goes Back to Year, and Forward again to the Month given. */
-  async function backAndForward(scrollTop: number, form?: string, style?: string) {
+  async function backAndForward(
+    scrollTop: number,
+    form?: string,
+    style?: string,
+    text?: string,
+    turn?: () => void,
+  ) {
     const { aperture, open, month, visit } = await setup();
     const track = area.firstElementChild!;
     open();
@@ -199,7 +210,8 @@ describe('Year aperture preparation', () => {
     expect(aperture.runs).toBe(true);
     now = 80;
     aperture.request({ into: true, date: first, visit, name, deadline: 200 }, true);
-    month(scrollTop, form, style);
+    turn?.();
+    month(scrollTop, form, style, text);
     return aperture;
   }
 
@@ -259,6 +271,74 @@ describe('Year aperture preparation', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(aperture.runs).toBe(false);
     expect(attached.isConnected).toBe(false);
+    expect(area.style.opacity).toBe('');
+    area.removeAttribute('style');
+  });
+
+  it('falls back to the live Month when it comes back saying something else in the same boxes', async () => {
+    const aperture = await backAndForward(40, undefined, undefined, 'Mon Tue Wed Thu Fri Sat Sun.');
+    expect(aperture.runs).toBe(false);
+    expect(card.querySelector('.gap-copies')).toBeNull();
+    expect(area.style.opacity).toBe('');
+  });
+
+  it.each(['borderRight', 'borderBottom'] as const)(
+    'ends a reversed shot on a %s its copy cannot follow',
+    async (side) => {
+      const aperture = await backAndForward(40);
+      expect(aperture.runs).toBe(true);
+      area.style[side] = '3px solid red';
+      await vi.advanceTimersByTimeAsync(0);
+      expect(aperture.runs).toBe(false);
+      expect(area.style.opacity).toBe('');
+      area.removeAttribute('style');
+    },
+  );
+
+  // A Year or Month drawn again lays its edge fade a few frames after the rest, so the mask the copy
+  // on screen carries stays through the turn and is laid again once the native view has one.
+  it('keeps the mask on the copy on screen through a turn the native view has none at', async () => {
+    area.style.setProperty('mask-image', 'linear-gradient(#000 0 0)');
+    const aperture = await backAndForward(40, undefined, undefined, undefined, () =>
+      area.style.removeProperty('mask-image'),
+    );
+    expect(aperture.runs).toBe(true);
+    const attached = attachedShell();
+    expect(attached.style.getPropertyValue('mask-image')).toMatch(/#000/);
+    area.style.setProperty('mask-image', 'linear-gradient(#111 0 0)');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(aperture.runs).toBe(true);
+    expect(attached.style.getPropertyValue('mask-image')).toMatch(/#111/);
+    area.removeAttribute('style');
+  });
+
+  it('falls back when laying the clip on the copy on screen runs past the deadline', async () => {
+    const { aperture, open, month, visit } = await setup();
+    const track = area.firstElementChild!;
+    open();
+    month(40);
+    play();
+    const attached = attachedShell();
+    now = 50;
+    aperture.request({ into: false, date: first, visit, deadline: 170 }, true);
+    area.replaceChildren(track);
+    area.scrollTop = 0;
+    aperture.drawn({ into: false, date: first, visit, ready: true });
+    now = 80;
+    aperture.request({ into: true, date: first, visit, name, deadline: 200 }, true);
+    // Only the relay writes the copy on screen: it is where the time runs out.
+    const removeProperty = attached.style.removeProperty.bind(attached.style);
+    vi.spyOn(attached.style, 'removeProperty').mockImplementation((property) => {
+      now = 200;
+      return removeProperty(property);
+    });
+    area.style.setProperty('clip-path', 'inset(4px)');
+    const before = animate.mock.calls.length;
+    month(40);
+    expect(now).toBe(200);
+    expect(aperture.runs).toBe(false);
+    expect(animate).toHaveBeenCalledTimes(before);
+    expect(card.querySelector('.gap-copies')).toBeNull();
     expect(area.style.opacity).toBe('');
     area.removeAttribute('style');
   });

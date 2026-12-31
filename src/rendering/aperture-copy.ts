@@ -4,13 +4,30 @@ import { computedPx } from '../utils/content-box';
 const MAX_ELEMENTS = 1200;
 const MAX_TEXT = 64 * 1024;
 const OMIT = '.label-name, .visually-hidden, .month-list-probe, [data-probe]';
+/** The attributes of a copied element that change what it paints, besides its text. */
+const CONTENT_ATTRIBUTES = ['class', 'style', 'hidden', 'src', 'icon', 'href', 'd'];
 
 /** A detached endpoint capture may walk no more than this much already drawn material. */
 export class ApertureCopy {
   private _elements = 0;
   private _text = 0;
+  /** What every copied node says and how each copied element is marked, in copy order. */
+  private readonly _content: string[] = [];
 
   constructor(private readonly _deadline: number) {}
+
+  /** Where the next copy's content starts, for `content`. */
+  get mark(): number {
+    return this._content.length;
+  }
+
+  /**
+   * What the copies made since a `mark` hold: each text and the attributes of each element that
+   * change its paint. It grows only as far as the budget lets the copy grow.
+   */
+  content(from: number): string {
+    return this._content.slice(from).join('\u0000');
+  }
 
   get allowed(): boolean {
     return (
@@ -36,11 +53,19 @@ export class ApertureCopy {
   private _node(original: Node): Node | null {
     if (original instanceof Text) {
       this._text += original.length;
-      return this.allowed ? original.cloneNode() : null;
+      if (!this.allowed) return null;
+      this._content.push(original.data);
+      return original.cloneNode();
     }
     if (!(original instanceof Element)) return null;
     this._elements += 1;
     if (!this.allowed || original.matches(OMIT)) return null;
+    this._content.push(
+      [
+        original.localName,
+        ...CONTENT_ATTRIBUTES.map((name) => original.getAttribute(name) ?? ''),
+      ].join('\u0001'),
+    );
     if (original instanceof HTMLImageElement) return this._image(original);
     if (original.localName === 'ha-icon') return this._icon(original);
     // Cloning a custom element would run its constructor and can fetch its content again.
@@ -131,7 +156,7 @@ const MASK = ['image', 'position', 'size', 'repeat', 'composite', 'origin', 'cli
  * with its corners; its clip-path; its mask, Year's edge fades among them; and its borders, the
  * rules between a region and the next. Returns how far its borders move what it holds.
  */
-export function carryClip(copy: HTMLElement, element: Element): { left: number; top: number } {
+export function carryClip(copy: HTMLElement, element: Element): Borders {
   const style = getComputedStyle(element);
   const contained = /\b(?:paint|strict|content)\b/.test(style.contain);
   const clips = (overflow: string) =>
@@ -162,8 +187,38 @@ export function carryClip(copy: HTMLElement, element: Element): { left: number; 
       if (value) copy.style.setProperty(`${prefixed ? '-webkit-' : ''}mask-${name}`, value);
     }
   }
-  return { left: width('Left'), top: width('Top') };
+  return {
+    top: width('Top'),
+    right: width('Right'),
+    bottom: width('Bottom'),
+    left: width('Left'),
+  };
 }
+
+/** The width of each of an ancestor's borders, as `carryClip` laid them on its shell. */
+interface Borders {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+}
+
+const sameBorders = (a: Borders, b: Borders | undefined): boolean =>
+  !!b && a.top === b.top && a.right === b.right && a.bottom === b.bottom && a.left === b.left;
+
+const maskImage = (style: CSSStyleDeclaration): string => {
+  const image =
+    style.getPropertyValue('mask-image') || style.getPropertyValue('-webkit-mask-image');
+  return image && image !== 'none' ? image : '';
+};
+
+/** The mask a shell carries now, inline, to lay on it again (`relay`). */
+const maskOf = (copy: HTMLElement): Array<[string, string]> | undefined =>
+  maskImage(copy.style)
+    ? MASK.flatMap((name) => [`mask-${name}`, `-webkit-mask-${name}`])
+        .map((name): [string, string] => [name, copy.style.getPropertyValue(name)])
+        .filter(([, value]) => !!value)
+    : undefined;
 
 const kebab = (name: string) => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 
@@ -317,6 +372,8 @@ export function capturePaint(
       repainted: () => boolean;
       /** What each captured element painted with when captured. */
       paint: string;
+      /** What the copies say and how their elements are marked: their text and paint attributes. */
+      content: string;
       /** Whether what was captured paints differently from its capture. */
       painted: () => boolean;
       /** The elements each shell carries the clip of, in an order the same form keeps. */
@@ -331,6 +388,7 @@ export function capturePaint(
   | undefined {
   const ink = document.createElement('div');
   ink.style.cssText = 'position:absolute;inset:0;pointer-events:none';
+  const mark = budget.mark;
   const copies = new Map<HTMLElement, HTMLElement>();
   const sources: Array<{ element: HTMLElement; box: PaintBox }> = [];
   const shells = new Map<
@@ -362,7 +420,7 @@ export function capturePaint(
     });
     into.insertBefore(copy, next ?? null);
   };
-  const borders = new Map<HTMLElement, { left: number; top: number }>();
+  const borders = new Map<HTMLElement, Borders>();
   const context = (element: HTMLElement): { copy: HTMLElement; origin: PaintBox } | undefined => {
     const known = shells.get(element);
     if (known) return known;
@@ -439,10 +497,16 @@ export function capturePaint(
       if (clip === shell.clip) return true;
       if (printOf(element, ['display']) !== shell.drawn) return false;
       const before = borders.get(shell.element);
+      // A view drawn again lays its edge fade a few frames after the rest, so a mask on screen is
+      // kept while the native element has none, and laid again once it has one.
+      const kept = maskOf(shell.copy);
       bareClip(shell.copy);
       const border = carryClip(shell.copy, element);
+      if (kept && !maskImage(getComputedStyle(element))) {
+        for (const [name, value] of kept) shell.copy.style.setProperty(name, value);
+      }
       shell.clip = clip;
-      return border.left === before?.left && border.top === before.top;
+      return sameBorders(border, before);
     });
   const shellElements = carried.map(({ element }) => element);
   const paintNow = () => captured.map((element) => printOf(element, PAINT_PRINT)).join('|');
@@ -460,6 +524,7 @@ export function capturePaint(
     },
     repainted: () => paintNow() !== painted || !relay(shellElements),
     paint: painted,
+    content: budget.content(mark),
     painted: () => paintNow() !== painted,
     shells: shellElements,
     relay,
