@@ -736,16 +736,18 @@ What that means when you work here:
   that pass in a fraction of their limit when the machine is quiet; rerun the file alone
   before treating it as a regression.
 
-### CI runs the suite in four jobs, and no file may outlast a job's share
+### CI runs the suite in six jobs, and no file may outlast a job's share
 
-On CI, `npm test` runs in four jobs at once, each on its share of the suite (`VITEST_SHARD`
-in `ci.yml`), beside a fifth that runs every other gate; `lint-build`, the job `main`'s
+On CI, `npm test` runs in six jobs at once, each on its share of the suite (`VITEST_SHARD`
+in `ci.yml`), beside a seventh that runs every other gate; `lint-build`, the job `main`'s
 ruleset requires, waits for all of them. In one job the test step took 950 to 1,400 s, as one
 runner's three workers worked through about 2,260 s of test files, and a run took 18 to 26
 minutes; in four, each test step took about 230 to 360 s, and a run about six and a half. The
-suite has grown since: by Dec 31 it was about 15,600 s of test files on a median runner, about
-22 minutes of testing in each of the four jobs, and 18 to 32 by the runner a job meets. No
-table shortens that; only more jobs or cheaper tests do.
+suite has grown since: by Dec 31 it was about 15,600 s of test files on a median runner, 22
+minutes of testing in each of four jobs, and 18 to 32 by the runner a job met. So there are six
+now, of about 14 to 15 minutes on a median runner. No table shortens that; only more jobs or
+cheaper tests do, and more jobs would gain nothing before `todo-dock-month.test.ts`, about 860 s
+on its own, is split.
 Three things make the split work, and each constrains new tests:
 
 - **`scripts/vitest-sequencer.mjs` deals the files out by what they cost.** Vitest's own
@@ -787,7 +789,7 @@ Three things make the split work, and each constrains new tests:
 
 Two things the split cannot fix, both measured. **Runners differ in speed, by a quarter or more,
 in no fixed pattern**: the nine warm-up corpus files do the same work, and on Dec 1 one took
-64 to 103 s by the runner it met, with one, two or three of a run's four runners on the slow
+64 to 103 s by the runner it met, with one, two or three of a run's four runners then on the slow
 side. So the slowest job is its runner's rather than the deal's, and `WEIGHTS` takes the lower
 of two runs, picked by their corpus files so that between them every job met a fast runner;
 otherwise it learns a slow runner as a heavy file. And **a worker on every core is slower than
@@ -1729,13 +1731,13 @@ download would have to live outside the release assets entirely.
 ## CI
 
 - `ci.yml` — every npm gate on every PR to `main`, `dev` or a `feature/**` branch, in three
-  jobs: `gates` runs all but `npm test`; `test` runs `npm test` in four shares at once (see
-  _CI runs the suite in four jobs_); and `lint-build` waits for both, checks that the test
+  jobs: `gates` runs all but `npm test`; `test` runs `npm test` in six shares at once (see
+  _CI runs the suite in six jobs_); and `lint-build` waits for both, checks that the test
   jobs ran every file between them, and fails unless every job succeeded. 🚨 **`lint-build`
   is the status check `main`'s ruleset requires, by that exact name**, so never rename it, and
   keep it `if: always()`: GitHub counts a required job that was skipped as passing, and a job
   skipped because one it needs failed would otherwise let a red release PR merge. A newer push
-  to the same PR or branch cancels a run still going (`concurrency`), since each run holds six
+  to the same PR or branch cancels a run still going (`concurrency`), since each run holds eight
   of the twenty jobs the account's plan runs at once. `gates` also guards the two
   release-infra drifts nothing else can see: `package.json` disagreeing with either version
   field in `package-lock.json`, and `.nvmrc` disagreeing with `.node-version`. Both run before
@@ -1747,8 +1749,8 @@ download would have to live outside the release assets entirely.
   GitHub-hosted runners need a Team or Enterprise plan and are billed by the minute even for a
   public repository, while standard ones are free here and run side by side; a self-hosted
   runner would run pull requests from forks on a machine of our own. A standard Linux runner
-  has four cores and 16 GB, and the suite is far more work than that holds; four of them side
-  by side give it sixteen cores for nothing.
+  has four cores and 16 GB, and the suite is far more work than that holds; six of them side
+  by side give it twenty-four cores for nothing.
 
 - `hacs-validate.yml` — HACS validation on the same PR branches, plus `main` and nightly.
   Everything it validates is decided before a merge, so running it only on `main` meant a
