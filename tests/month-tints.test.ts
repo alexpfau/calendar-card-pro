@@ -344,10 +344,11 @@ describe('the stylesheet', () => {
             s.endsWith('.day-tile'),
         ),
     );
+    // The forced-colors pair comes after today's own rule, which it would otherwise lose to.
     expect(marks.map((d) => [d.selectors.join(', '), d.at.join(' ')])).toEqual([
       ['.day-tile', ''],
-      ['.day-tile, .day.today-tile .day-tile', '@media (forced-colors: active)'],
       ['.day.today-tile .day-tile', ''],
+      ['.day-tile, .day.today-tile .day-tile', '@media (forced-colors: active)'],
     ]);
     const forced = all.filter(
       (d) =>
