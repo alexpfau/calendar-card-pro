@@ -884,6 +884,7 @@ describe('a list that runs on under the weeks', () => {
       areaPx: number | (() => number),
       root: Record<string, unknown>,
       month: Record<string, unknown> = {},
+      layout?: string,
     ): Promise<Opened> => {
       localStorage.clear();
       const room = typeof areaPx === 'number' ? () => areaPx : areaPx;
@@ -903,6 +904,7 @@ describe('a list that runs on under the weeks', () => {
           month: { mode: 'day_list', ...ON, ...month },
         });
         card.hass = hass();
+        if (layout) (card as unknown as { layout: string }).layout = layout;
         document.body.appendChild(card);
         await settle(card);
         for (const heard of lab.widths) heard(390);
@@ -950,16 +952,30 @@ describe('a list that runs on under the weeks', () => {
       expect(unknown.updates).toBe(tall.updates + 1);
     });
 
+    /** An events area of 300 px until Month is drawn, and of 900 px from then on. */
+    const roomier = () =>
+      document.querySelector('calendar-card-pro-dev')?.shadowRoot?.querySelector('.month-container')
+        ? 900
+        : 300;
+
     it("judges nothing from a lower layout before it, whose room is not the month's", async () => {
       const tall = await opening(900, FIXED);
       // Agenda's card is lower than the month's, and its 300 px would fold a month that has 900.
-      const roomier = () =>
-        document
-          .querySelector('calendar-card-pro-dev')
-          ?.shadowRoot?.querySelector('.month-container')
-          ? 900
-          : 300;
       const opened = await opening(roomier, { card_height: '300px' });
+      expect([opened.first, opened.last]).toEqual([DRAWN_WHOLE, WHOLE]);
+      expect(opened.updates).toBe(tall.updates);
+    });
+
+    it("judges nothing from a compact Agenda, though Agenda's own height is the month's", async () => {
+      const tall = await opening(900, FIXED);
+      const opened = await opening(roomier, { ...FIXED, compact_card_height: '300px' });
+      expect([opened.first, opened.last]).toEqual([DRAWN_WHOLE, WHOLE]);
+      expect(opened.updates).toBe(tall.updates);
+    });
+
+    it('judges nothing in a panel from a layout of another height', async () => {
+      const tall = await opening(900, FIXED, {}, 'panel');
+      const opened = await opening(roomier, { card_height: '300px' }, {}, 'panel');
       expect([opened.first, opened.last]).toEqual([DRAWN_WHOLE, WHOLE]);
       expect(opened.updates).toBe(tall.updates);
     });

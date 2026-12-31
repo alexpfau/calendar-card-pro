@@ -2851,6 +2851,7 @@ class CalendarCardPro extends LitElement {
       drawnFullSize: () => this.overlayFrame !== undefined || this._previewsFullSize,
       fillsPanel: () => this.layout === 'panel' && fillsPanel(this.config, this.effectiveView),
       hasMonthsHeight: () => this._ownHeight.isMonths,
+      monthCardSize: () => this._day.daySize ?? this._cardSize('month'),
       pagePartial: () => this._pagePartial,
       pageFailed: () => this._failedAttempt === this._eventRequestGeneration,
       dayComplete: (key: string) => {

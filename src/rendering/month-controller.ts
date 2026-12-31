@@ -67,6 +67,9 @@ const FOLD_ROOM = '--calendar-card-month-fold-room';
 const UNDER_WEEK = { px: 20, day: 1.75 } as const;
 const UNDER_NAMES = { px: 4, weekday: 1.2 } as const;
 
+/** What the card writes for its own height (`_roomCarries`). */
+const CARD_SIZE = ['height', 'min-height', 'max-height'] as const;
+
 /** A length in plain pixels, or null for any other. */
 const plainPx = (value: unknown): number | null => {
   const match = /^\s*(\d+(?:\.\d+)?)px\s*$/.exec(String(value));
@@ -127,6 +130,8 @@ export interface MonthHost {
   fillsPanel(): boolean;
   /** Whether it opens in Month at the height that has by itself (`DefaultHeightController.isMonths`). */
   hasMonthsHeight(): boolean;
+  /** The declarations the card writes for its own height as it draws Month now, the form being known. */
+  monthCardSize(): Readonly<Record<string, string>>;
   /** Whether a tap on a day of a month too low for its list lists the day in the Day Panel. */
   monthTapLists(): boolean;
   /** Hears that Full Month gave way to a height too low for it, or came back. */
@@ -561,8 +566,13 @@ export class MonthController {
   /** Whether the height the list under the weeks has was read. */
   private _underRead = false;
 
-  /** The view the card drew last (`beforeDraw`), whose events area a cold month opens in. */
-  private _viewDrawn: Types.EffectiveView | null = null;
+  /**
+   * The layout the card drew last, and whether something other than its configuration gave the card
+   * its height then (`_heightGiven`), as `beforeDraw` notes them: whose events area a cold month
+   * opens in.
+   */
+  private _drawnBefore: { readonly view: Types.EffectiveView; readonly given: boolean } | null =
+    null;
 
   /**
    * What there is room for over that list: `whole` all six weeks and the list's least, `roomy` a list
@@ -1165,7 +1175,8 @@ export class MonthController {
     // A pixel for the rule under the weeks.
     const room = EventsRoom.withoutPadding(area, height) - names - 1;
     const { whole } = this._over;
-    this._judgeOver(room, week);
+    const left = room - (week * this.monthPageDays) / 7;
+    this._over = { whole: left >= underRows(1), roomy: left >= underRows(3) };
     this._underRead = true;
     // The button goes or comes, and what had focus on it goes on to the day being read.
     if (whole !== this._over.whole) {
@@ -1178,30 +1189,20 @@ export class MonthController {
   }
 
   /**
-   * Judges what there is room for over the list (`_over`).
+   * Folds a cold month over a list that runs on under it before the weeks are first drawn, where it
+   * is plainly too low for a row of that list: from the room the layout drawn before leaves, and the
+   * height Month's fonts give a week. So such a month draws folded at once, not whole and then folded
+   * in a second update. That room is Month's only where the card keeps the very height it had
+   * (`_roomCarries`), and a month is folded here only where it is short by more than half a row of
+   * the list, which leaves room for what the estimate misses. Anything else, and a font
+   * size not in plain pixels, is left to the weeks' own measure once drawn (`_syncUnder`), which also
+   * sets right what this misjudged, at the cost of the second update it always took.
    *
-   * @param room - The height under the weekday names
-   * @param week - A week's
+   * @param before - What the card drew last, or null before its first draw
    */
-  private _judgeOver(room: number, week: number): void {
-    const left = room - (week * this.monthPageDays) / 7;
-    this._over = { whole: left >= underRows(1), roomy: left >= underRows(3) };
-  }
-
-  /**
-   * Decides how much of the month stands over a list that runs on before the weeks are first drawn,
-   * from the room the view drawn before it leaves, and the height Month's fonts give a week. So a
-   * cold month low enough to fold draws folded at once, not whole and then folded in a second
-   * update. That room is Month's only where the card's height does not change with its view
-   * (`_roomCarries`); anywhere else, and where a font size is not in plain pixels, nothing is decided
-   * here. The weeks are measured once drawn all the same (`_syncUnder`), which sets right what this
-   * misjudged at the cost of that second update, as before.
-   *
-   * @param was - The view drawn before this draw, or null before the first
-   */
-  private _foldBeforeDraw(was: Types.EffectiveView | null): void {
+  private _foldBeforeDraw(before: typeof this._drawnBefore): void {
     if (this._underRead || !this._host.isConnected() || !this.drawsNarrowMonth) return;
-    if (!this._underAsked || !this._roomCarries(was)) return;
+    if (!this._underAsked || !this._roomCarries(before)) return;
     const area = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
     const config = ViewConfig.resolveEffectiveConfig(this._host.config(), 'month');
     const day = plainPx(config.day_font_size);
@@ -1210,28 +1211,37 @@ export class MonthController {
     if (!area || day === null || weekday === null || !(height > 0)) return;
     const week = Math.ceil(UNDER_WEEK.px + UNDER_WEEK.day * day);
     const names = Math.ceil(UNDER_NAMES.weekday * weekday) + UNDER_NAMES.px;
-    this._judgeOver(EventsRoom.withoutPadding(area, height) - names - 1, week);
+    const room = EventsRoom.withoutPadding(area, height) - names - 1;
+    if (room - (week * this.monthPageDays) / 7 + UI.MONTH_LIST_ROW / 2 >= underRows(1)) return;
+    this._over = { whole: false, roomy: false };
     this._fold(false);
   }
 
   /**
-   * Whether the events area the view drawn before leaves is as tall as the narrow month's: where a
-   * host gives the card its height, or where that view's card height and the narrow month's are one
-   * and the same fixed length. Not before the first draw, nor where the month sets a height of its
-   * own for its weeks.
+   * Whether the events area on screen is as tall as the month's will be: the layout drawn before is
+   * another, and the card wrote for its height there exactly what it writes for Month now, a height
+   * among it. Never where a dashboard's slot, full size or the month's own height for its weeks gives
+   * the card its height, then or now, which may differ from one layout to the next.
    *
-   * @param was - The view drawn before
+   * @param before - What the card drew last
    */
-  private _roomCarries(was: Types.EffectiveView | null): boolean {
-    if (was === null || was === 'month') return false;
-    if (this._host.holdsSectionsSlot() || this._host.inPanelView() || this._host.drawnFullSize()) {
-      return true;
-    }
-    if (this._host.hasMonthsHeight()) return false;
-    const config = this._host.config();
-    const month = ViewConfig.resolveCardSize(config, 'month', 'narrow');
-    const before = ViewConfig.resolveCardSize(config, was);
-    return month.height !== 'auto' && month.height === before.height && month.max === before.max;
+  private _roomCarries(before: typeof this._drawnBefore): boolean {
+    if (!before || before.view === 'month' || before.given || this._heightGiven) return false;
+    const card = this._host.renderRoot().querySelector<HTMLElement>('ha-card');
+    const size = this._host.monthCardSize();
+    if (!card || !size.height) return false;
+    const as = document.createElement('div').style;
+    return CARD_SIZE.every((key) => {
+      as.setProperty(key, size[key] ?? '');
+      return card.style.getPropertyValue(key) === as.getPropertyValue(key);
+    });
+  }
+
+  /** Whether a dashboard's slot, full size or the month's height for its weeks sizes the card. */
+  private get _heightGiven(): boolean {
+    return (
+      this._host.holdsSectionsSlot() || this._host.drawnFullSize() || this._host.hasMonthsHeight()
+    );
   }
 
   /**
@@ -1965,9 +1975,9 @@ export class MonthController {
    * decides a cold month's fold over a list under its weeks (`_foldBeforeDraw`).
    */
   beforeDraw(): void {
-    const was = this._viewDrawn;
-    this._viewDrawn = this._host.effectiveView();
-    this._foldBeforeDraw(was);
+    const before = this._drawnBefore;
+    this._drawnBefore = { view: this._host.effectiveView(), given: this._heightGiven };
+    this._foldBeforeDraw(before);
     const drawn = this.drawsNarrowMonth && this._runs;
     const held = drawn || this.monthFocusPending ? this._host.focusedInCard() : null;
     this._monthFocusBeforeDraw =
