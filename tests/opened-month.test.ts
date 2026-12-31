@@ -53,8 +53,12 @@ const pick = (card: Card, view: string) =>
   );
 const back = (card: Card) => card.root.querySelector('.day-way-back')?.textContent?.trim();
 const focused = (card: Card) => card.root.activeElement?.getAttribute('aria-label');
-/** The heading as it is said, whichever form of the month is drawn. */
-const heading = (card: Card) => card.heading()!.match(/[A-Z][a-z]+ \d{4}$/)?.[0];
+/** The heading as it is said, whichever form of the month is drawn: the spoken words stand beside the ink. */
+const heading = (card: Card) =>
+  card.root
+    .querySelector('.toolbar-month-label')!
+    .textContent!.trim()
+    .match(/[A-Z][a-z]+ \d{4}$/)?.[0];
 /** What the card shows: the layout marked, its heading and where the way back leads. */
 const shows = (card: Card) => [card.marked(), heading(card), back(card)];
 

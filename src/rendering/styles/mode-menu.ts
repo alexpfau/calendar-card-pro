@@ -20,13 +20,16 @@ export const modeMenuStyles = css`
     margin-inline-start: 8px;
   }
 
-  .mode-button {
+  /* The title's measure draws each face as the button does, without being one (spec B §8.2). */
+  .mode-button,
+  .title-mode-measure > .mode-control {
     gap: 0;
     width: auto;
     padding-inline: 11px 3px;
   }
 
-  .mode-button[data-form='icon'] {
+  .mode-button[data-form='icon'],
+  .title-mode-measure > [data-form='icon'] {
     padding-inline: 8px 2px;
   }
 
@@ -38,11 +41,13 @@ export const modeMenuStyles = css`
     color: var(--secondary-text-color);
   }
 
-  .large-controls .mode-button {
+  .large-controls .mode-button,
+  .large-controls .title-mode-measure > .mode-control {
     padding-inline: 15px 6px;
   }
 
-  .large-controls .mode-button[data-form='icon'] {
+  .large-controls .mode-button[data-form='icon'],
+  .large-controls .title-mode-measure > [data-form='icon'] {
     padding-inline: 10px 4px;
   }
 
@@ -94,7 +99,7 @@ export const modeMenuStyles = css`
     pointer-events: none;
   }
 
-  .mode-measure > .mode-button {
+  .mode-measure > .mode-control {
     position: absolute;
   }
 

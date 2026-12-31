@@ -146,7 +146,8 @@ describe('a press on a day', () => {
       });
       const ink = () => card.root.querySelector('.toolbar-month-text');
       const before = ink();
-      expect(before?.textContent?.trim()).toBe('March 2026');
+      // Without a toolbar the card draws no date of its own, before or after.
+      expect(before?.textContent?.trim() ?? null).toBe(navigation === null ? null : 'March 2026');
       await card.pressDate(19);
       expect(ink()).toBe(before);
       expect(card.root.querySelector('.content-container')?.getAttribute('aria-label')).toContain(
@@ -164,7 +165,7 @@ describe('a press on a day', () => {
       toolbar: { show: false },
     });
     expect(card.root.querySelector('.week-row')).toBeNull();
-    expect(card.heading()).toBe('March 2026');
+    expect(card.heading()).toBeUndefined();
     expect(card.root.querySelector('.content-container')?.getAttribute('aria-label')).toContain(
       'Monday, March 16, 2026',
     );

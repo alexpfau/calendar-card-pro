@@ -6854,7 +6854,9 @@ class CalendarCardPro extends LitElement {
     ].filter((threshold): threshold is number => typeof threshold === 'number');
     // The month is drawn in the heading row, the calendar column's beside a docked sidebar.
     const heading = this._monthFit
-      ? [this._monthFit.fullFromPx, ...(this._headingFits() ?? [])]
+      ? this._sharedMonthTitle()
+        ? this._sharedTitleThresholds()
+        : [this._monthFit.fullFromPx, ...(this._headingFits() ?? [])]
       : [];
     const band = (width: number | null): string => {
       if (width === null) return '';
@@ -14795,6 +14797,8 @@ class CalendarCardPro extends LitElement {
     chipsShown: boolean,
     step?: ReturnType<CalendarCardPro['_headingStep']>,
   ): Toolbar.MonthHeading | undefined {
+    // A card without a toolbar draws no date of its own: the way back and the events area say it.
+    if (!Config.resolveToolbar(this.config).show) return undefined;
     if (this._sharedMonthTitle()) {
       const { month, mode, budget, tight } = this._sharedTitleStep();
       const back = this._openedStep();
@@ -14813,8 +14817,9 @@ class CalendarCardPro extends LitElement {
         ? MonthRender.monthDayTitle(day, language)
         : Paging.rangeLabel(this._month.weeksSaid ?? page, language, now);
       const seen = this._steps.said;
+      // A picked Day names its mode first, as every mode does; then the day in full (spec B §8.5).
       const said = day
-        ? range
+        ? this._modes.sayRange(range)
         : seen
           ? this._modes.sayRange(Paging.rangeLabel(seen, language, now))
           : (this._day.dayReturned(range) ?? this._modes.sayRange(range));
@@ -14835,7 +14840,6 @@ class CalendarCardPro extends LitElement {
         languageMark: TextDirection.languageMark(language, this.hass),
       };
     }
-    if (!Config.resolveToolbar(this.config).show) return undefined;
     // Beside the chips the short form until the room they leave is measured (`_syncMonthFit`).
     const measured = this._monthFit?.signature === this._monthFitSignature();
     const shortDay = step ? step.month !== 'long' : this._monthFormShort();
@@ -14968,6 +14972,18 @@ class CalendarCardPro extends LitElement {
       toolbar.size,
       this._modes.titleModes.map(({ label, brief }) => [label, brief]),
     ]);
+  }
+
+  /**
+   * The widths from which each of `TITLE_STEPS` fits the canonical budget, widest first, so a
+   * resize crossing one draws again (`_syncToolbarLabels`).
+   */
+  private _sharedTitleThresholds(): number[] {
+    const room = this._sharedTitleRoom;
+    if (!room || room.signature !== this._sharedTitleSignature()) return [];
+    return HeadingFit.TITLE_STEPS.map(
+      ({ month, mode }) => room.inset + room.months[month] + room.modes[mode] + room.fixed,
+    );
   }
 
   /** Choose one title form and a maximum ink width from the canonical budget. */
@@ -15233,20 +15249,16 @@ class CalendarCardPro extends LitElement {
     const room = content - inset;
     // Half a pixel of give: layout widths are fractional, and a month that fits exactly must
     // not be judged short by the rounding.
-    const fullFromPx = headingWidth + full - (room - navigationRoom) - 0.5;
+    let fullFromPx = headingWidth + full - (room - navigationRoom) - 0.5;
 
     // Beside a mode button each form of the date is weighed with each of the button's.
     const probes = [...row.querySelectorAll('.toolbar-month-probe')];
     const own = this._gridDay !== null;
     const sharedTitle = this._sharedMonthTitle();
     const sharedSignature = sharedTitle ? this._sharedTitleSignature() : undefined;
-    const sharedRoom =
-      this._sharedTitleRoom?.signature === sharedSignature ? this._sharedTitleRoom : undefined;
-    const [long, short, measuredBare] = sharedRoom
-      ? [sharedRoom.months.long, sharedRoom.months.short, undefined]
-      : probes.map((each) =>
-          HeadingFit.probeWidth(each, widthOf, !sharedTitle && (this._day.dayIsOpen || own)),
-        );
+    const [long, short, measuredBare] = probes.map((each) =>
+      HeadingFit.probeWidth(each, widthOf, !sharedTitle && (this._day.dayIsOpen || own)),
+    );
     const bare = measuredBare ?? short;
     // Without one the date alone gives way.
     const [word = 0, brief = 0, icon = 0] = [
@@ -15274,7 +15286,7 @@ class CalendarCardPro extends LitElement {
     const wasShort = this._monthFormShort();
     const now = () => JSON.stringify([this._headingStep(), this._openedStep()]);
     const was = now();
-    if (sharedSignature !== undefined && short !== undefined && !sharedRoom) {
+    if (sharedSignature !== undefined && short !== undefined) {
       const widestMode = (mode: HeadingFit.HeadingStep['mode']) =>
         Math.max(
           0,
@@ -15289,6 +15301,8 @@ class CalendarCardPro extends LitElement {
         fixed,
         inset: headingWidth - content,
       };
+      // The shared title is in full from where its own budget says, not the live row's.
+      fullFromPx = this._sharedTitleThresholds()[0]!;
     }
     const back = row.querySelector<HTMLElement>('.day-way-back > span');
     const before = this._wayBackName ? this._openedRow : undefined;

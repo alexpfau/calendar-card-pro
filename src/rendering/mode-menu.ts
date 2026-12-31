@@ -330,8 +330,7 @@ export function renderTitleModes(faces: ReadonlyArray<ModeFace>): TemplateResult
   return html`<span class="mode-measure title-mode-measure" aria-hidden="true">
     ${FORMS.map((form) =>
       faces.map(
-        (menu) =>
-          html`<span class="mode-control mode-button" data-form=${form}>${face(menu, form)}</span>`,
+        (menu) => html`<span class="mode-control" data-form=${form}>${face(menu, form)}</span>`,
       ),
     )}
     <span class="title-arrow-probe"></span>
