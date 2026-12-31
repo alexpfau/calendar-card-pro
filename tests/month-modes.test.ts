@@ -554,6 +554,48 @@ describe('a card whose height alone changes', () => {
     expect(writes.map((to) => Math.round(to * 100) / 100)).toEqual([60, 74.29]);
   });
 
+  it('puts the weeks back once in a trackpad’s gesture, whose wheels keep coming', async () => {
+    onPhone();
+    let pitch = 51;
+    define('offsetTop', function () {
+      const week = this.closest('.month-week');
+      return week
+        ? pitch * [...week.parentElement!.querySelectorAll('.month-week')].indexOf(week)
+        : 0;
+    });
+    const at = (weeks: number) =>
+      [
+        ['.month-weeks', 100],
+        ['.month-week', weeks],
+      ] as typeof heights;
+    heights = [...at(51), ...small(250)];
+    const card = await mount(undefined, 400, { grid_options: { rows: 5 } }, 'grid');
+    const box = find(card, '.month-weeks')!;
+    let top = 0;
+    const writes: number[] = [];
+    Object.defineProperty(box, 'scrollTop', {
+      get: () => top,
+      set: (to: number) => {
+        writes.push(to);
+        top = to;
+      },
+    });
+    box.dispatchEvent(new Event('wheel'));
+    top = 51;
+    box.dispatchEvent(new Event('scroll'));
+    pitch = 60;
+    await setArea(card, 250, at(60));
+    for (let n = 0; n < 3; n++) {
+      await vi.advanceTimersByTimeAsync(16);
+      box.dispatchEvent(new Event('wheel'));
+      top += 2;
+      box.dispatchEvent(new Event('scroll'));
+    }
+    pitch = 70;
+    await setArea(card, 250, at(70));
+    expect(writes).toEqual([60]);
+  });
+
   it('brings today’s week back by a press on home, though its month is in the card already', async () => {
     onPhone();
     heights = [['.month-weeks', 100], ...small(250)];

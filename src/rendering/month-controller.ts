@@ -1210,6 +1210,7 @@ export class MonthController {
   private _weekBoxes = new WeakSet<HTMLElement>();
   private _weeksBrowsed = -Infinity;
   private _weeksKept = false;
+  private _weeksWheeled = -Infinity;
 
   /** Reads where a reader has the weeks at each scroll of theirs, before anything is drawn anew. */
   private _hearWeeks(box: HTMLElement): void {
@@ -1227,8 +1228,20 @@ export class MonthController {
       },
       { passive: true },
     );
-    for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown'])
+    // A press, a touch or a key starts another gesture; a wheel only after a quiet, as a trackpad's
+    // gesture sends one with each of its moves.
+    for (const type of ['touchstart', 'pointerdown', 'keydown'])
       box.addEventListener(type, () => (this._weeksKept = false), { passive: true });
+    box.addEventListener(
+      'wheel',
+      () => {
+        const now = performance.now();
+        if (now - Math.max(this._weeksBrowsed, this._weeksWheeled) >= LANDING.quiet)
+          this._weeksKept = false;
+        this._weeksWheeled = now;
+      },
+      { passive: true },
+    );
   }
 
   /**

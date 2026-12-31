@@ -96,6 +96,8 @@ export class StepScroll {
    */
   private _byHand = false;
   private _wrote = false;
+  /** When the hand last moved the list or wheeled it: a wheel after a quiet that long is another gesture. */
+  private _handAt = -Infinity;
   /** Hears that what is drawn is another size, and of what. */
   private _sizes: ResizeObserver | null = null;
   private _sized = new WeakSet<Element>();
@@ -300,7 +302,7 @@ export class StepScroll {
       } else if (hasMoved) this._note(area);
       this._watchSizes(area);
       return;
-    } else if (hasMoved && isThere) this._put = area.scrollTop;
+    } else if (hasMoved && isThere) this._put = this._stood = area.scrollTop;
     else if (hasMoved || Number.isNaN(this._put)) this._set(area, at);
     // Something else in the card scrolled it.
     else if (Math.abs(area.scrollTop - this._put) > 1) {
@@ -469,9 +471,13 @@ export class StepScroll {
     if (ev.type === 'focusin' && !this._glides) return;
     if (ev.type === 'focusin') this._stop();
     else this._catch(ev);
-    // The list is the hand's: what it reads from here on, nothing puts it anywhere.
+    // The list is the hand's: what it reads from here on, nothing puts it anywhere. One gesture's wheels
+    // and moves share its one write; a press, a key or a wheel after a quiet starts another.
+    const now = Date.now();
+    const isOn = this._byHand && now - this._handAt < LANDING.quiet;
+    if (!isOn || (ev.type !== 'wheel' && ev.type !== 'touchmove')) this._wrote = false;
     this._byHand = true;
-    this._wrote = false;
+    this._handAt = now;
     if (this._area) this._watchSizes(this._area);
     if (ev.type !== 'touchmove' && ev.type !== 'focusin') this._landing.byHand();
   };
@@ -479,6 +485,7 @@ export class StepScroll {
   private readonly _scrolled = (ev: Event): void => {
     if (ev.target !== this._area) return;
     if (!this._glides && this._byHand) {
+      this._handAt = Date.now();
       this._note(this._area!);
       this._rests = false;
       this._landing.scrolled();
