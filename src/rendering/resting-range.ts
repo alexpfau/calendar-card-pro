@@ -32,17 +32,20 @@ function risingIn(area: HTMLElement): number {
 }
 
 /**
- * The area's `scrollHeight` once the hours rest.
- *
- * `scrollHeight` is a whole number and a rise seldom is, so what is left is rounded down: a 400 px
- * day risen 20.6 px reads 421, and 400.4 would be taken for overflow in a 400 px area. That favors
- * fitting by under a pixel, which is all any reader of it allows anyway.
+ * How far a whole-pixel `scrollHeight` can stand past a rise that is not one: the browser rounds the
+ * risen content's height, so a 400 px day risen 20.6 px reads 421.
+ */
+const RISE_TOLERANCE_PX = 1;
+
+/**
+ * The area's `scrollHeight` once the hours rest, less {@link RISE_TOLERANCE_PX} while they rise: 421
+ * less 20.6 is 400.4, which would be taken for overflow in a 400 px area.
  *
  * @param moved - What {@link movedBy} read for its hours, where the caller has read it already
  */
 export function restingHeight(area: HTMLElement, moved = risingIn(area)): number {
   const rise = Math.max(0, moved);
-  return rise ? Math.floor(area.scrollHeight - rise) : area.scrollHeight;
+  return rise ? Math.max(0, area.scrollHeight - rise - RISE_TOLERANCE_PX) : area.scrollHeight;
 }
 
 /**
