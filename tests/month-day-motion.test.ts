@@ -180,6 +180,24 @@ describe('the Month and Day presentation boundary', () => {
     expect(prepareDayShot).not.toHaveBeenCalled();
   });
 
+  it('ends where the route goes back to the source after the destination drew', () => {
+    for (const lands of [false, true]) {
+      const { owner, motion, surface, request } = fixture();
+      motion.drawn(surface(month));
+      vi.advanceTimersByTime(17);
+      request(true);
+      const ticket = owner.current!;
+      expect(ticket.state).toBe('preparing');
+      motion.drawn(surface(day));
+      if (lands) owner.land(ticket, 'user');
+      expect(owner.current).toBe(ticket);
+      // An edit closes the day without asking for another route.
+      motion.drawn(surface(month));
+      expect(owner.current).toBeNull();
+      document.body.replaceChildren();
+    }
+  });
+
   describe('the stationary weekday band', () => {
     const band = (dx = 0, height = 20) => {
       const row = document.createElement('div');

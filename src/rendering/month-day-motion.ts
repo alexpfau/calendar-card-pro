@@ -57,6 +57,8 @@ interface Shot {
   candidate?: DayMotionSurface;
   watchdog?: ReturnType<typeof setTimeout>;
   input?: AbortController;
+  /** Whether the destination has drawn: a source drawn after it is a route that went back. */
+  reached?: boolean;
 }
 
 const same = (a: Route, b: Route): boolean =>
@@ -294,14 +296,16 @@ export class MonthDayMotion {
       return;
     }
     const { ticket, captured, deadline } = shot;
-    // A redraw of the old route is neither a destination nor its native landing.
-    if (surface && routeIs(ticket.source, surface.route)) return;
+    // A redraw of the old route before the new one commits is neither a destination nor its
+    // native landing. Once the destination has drawn, the old route is another one committed.
+    if (surface && !shot.reached && routeIs(ticket.source, surface.route)) return;
     if (!surface || !routeIs(ticket.destination, surface.route)) {
       // Another route has committed. Its ink is not owned by this ticket.
       this._owner.cancel(ticket, 'superseded');
       this._record(redrawPending ? undefined : surface);
       return;
     }
+    shot.reached = true;
     if (ticket.state === 'landing') {
       this._owner.landingDrawn(ticket);
       this._record(redrawPending ? undefined : surface);
