@@ -35,7 +35,6 @@ let ground = '';
 /** The ha-card's max-height, where a test holds it to one. */
 let cap: string | null = null;
 let scale = 1;
-/** How much farther down than it was the year stands. */
 /** How far over their place the dates over several days are, scrolled along with the hours. */
 let above = 0;
 /** A date that stands 40 px lower than the others by now. */
@@ -57,13 +56,6 @@ const WEEK = 100;
 const topOf = (element: Element): number | undefined => {
   if (element.localName === 'ha-card') return 0;
   if (element.matches('.month-weekdays, .content-container')) return AREA;
-  const months = element.closest('.year-month');
-  if (months) {
-    const all = [...months.parentElement!.querySelectorAll('.year-month')];
-    return AREA + NAMES + WEEK * (all.indexOf(months) - all.findIndex(isMarch));
-  }
-  if (element.matches('.year-dates, .year-track, .columns-track, .columns-down, .columns-month'))
-    return AREA;
   // The heads over several days stand 6 px under the numbers of the week over one.
   if (element.closest('.grid-day-header')) {
     const stays = element.closest('.grid-head')?.hasAttribute('data-pinned');
@@ -79,11 +71,7 @@ const topOf = (element: Element): number | undefined => {
   // The numbers of the week over the day stand 4 px over a week's own.
   return element.closest('.week-row') ? AREA + NAMES - 4 : undefined;
 };
-/** March is the first month in view, by the name that opens it. */
-const isMarch = (month: Element) =>
-  month.querySelector('.year-month-name')?.getAttribute('aria-label')?.startsWith('March 2026') ??
-  false;
-/** Columns of months are 200 px wide, a day of a month 100, one of Grid 120 beside 50 of hours and one of the week over a day 50. */
+/** A day of a month is 100 px wide, one of Grid 120 beside 50 of hours and one of the week over a day 50. */
 const leftOf = (element: Element): number => {
   const narrowInset = narrowGrid ? 16 : 0;
   const head = element.closest('.grid-day-header');
@@ -108,13 +96,9 @@ const leftOf = (element: Element): number => {
     const at = [...days.querySelectorAll('.month-date .day, .week-day > .day')].indexOf(element);
     return at * (days.matches('.week-row') ? 50 : 100);
   }
-  const month = element.closest('.columns-month');
-  if (!month) return 0;
-  const all = [...month.parentElement!.querySelectorAll('.columns-month')];
-  return 200 * (all.indexOf(month) - all.findIndex(isMarch));
+  return 0;
 };
 const widthOf = (element: Element): number => {
-  if (element.closest('.columns-month')) return 200;
   if (element.matches('.grid-axis')) {
     return element.matches('.days-scroll *') ? gutterWidth : (dayGutterWidth ?? gutterWidth);
   }
@@ -131,9 +115,8 @@ const widthOf = (element: Element): number => {
 const heightOf = (element: Element): number => {
   if (element.localName === 'ha-card') return 800;
   if (element.matches('.content-container')) return NAMES + 6 * WEEK + gridHeightChange;
-  if (element.matches('.month-weekdays, .year-dates')) return NAMES;
-  if (element.matches('.year-track, .columns-track, .columns-down')) return NAMES + 6 * WEEK;
-  return element.matches('.month-week, .year-month, .columns-month') ? WEEK : 20;
+  if (element.matches('.month-weekdays')) return NAMES;
+  return element.matches('.month-week') ? WEEK : 20;
 };
 
 answerNullForFocusElsewhere();

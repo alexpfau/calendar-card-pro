@@ -1,6 +1,6 @@
 /**
- * The step into something opened in the card, a day or a month out of Year, or back out of it, from what
- * asks for it to the draw that plays it (`SwipeController.playStep`).
+ * The step into a day opened in the card, or back out of it, from what asks for it to the draw
+ * that plays it (`SwipeController.playStep`).
  */
 
 import type { GapAt } from './gap-motion';
