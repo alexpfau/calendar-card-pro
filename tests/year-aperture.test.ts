@@ -14,6 +14,8 @@ describe('Year aperture preparation', () => {
   let frames: FrameRequestCallback[];
   let now: number;
   let outerHeight: number;
+  let cardWidth: number;
+  let density: string;
   let animate: ReturnType<typeof vi.fn>;
   let finish: Array<() => void>;
   let owner: MotionOwner;
@@ -22,6 +24,8 @@ describe('Year aperture preparation', () => {
     vi.useFakeTimers();
     now = 0;
     outerHeight = 650;
+    cardWidth = 900;
+    density = 'planner|3';
     frames = [];
     vi.spyOn(performance, 'now').mockImplementation(() => now);
     vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame));
@@ -58,7 +62,7 @@ describe('Year aperture preparation', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: Element,
     ) {
-      if (this === card) return new DOMRect(0, 0, 900, outerHeight);
+      if (this === card) return new DOMRect(0, 0, cardWidth, outerHeight);
       if (this.matches('.later')) return new DOMRect(0, 200, 900, 100);
       if (this.matches('.year-month')) return new DOMRect(0, 100, 900, 100);
       if (this.matches('button')) return new DOMRect(0, 100, 80, 22);
@@ -90,6 +94,13 @@ describe('Year aperture preparation', () => {
     frames.shift()!(now);
   }
 
+  /** Has Year drawn and painted again, as it is once Back has come home. */
+  async function present(aperture: YearAperture, visit: object) {
+    aperture.drawn({ into: false, date: first, visit, ready: true });
+    while (frames.length) frames.shift()?.(now);
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
   async function setup() {
     // Each shot starts from Year, so a test opening Month more than once draws Year again first.
     if (!area.querySelector('.year-track')) year();
@@ -101,6 +112,7 @@ describe('Year aperture preparation', () => {
         days: () => [],
         layer: newGapLayer,
         stable: () => 'white',
+        density: () => density,
       },
       owner,
     );
@@ -341,6 +353,13 @@ describe('Year aperture preparation', () => {
     expect(card.querySelector('.gap-copies')).toBeNull();
     expect(area.style.opacity).toBe('');
     area.removeAttribute('style');
+    // A shot that came too late is remembered: the next tap goes straight to Month.
+    vi.mocked(attached.style.removeProperty).mockRestore();
+    now = 0;
+    area.replaceChildren(track);
+    await present(aperture, visit);
+    open();
+    expect([aperture.runs, area.style.opacity]).toEqual([false, '']);
   });
 
   it('draws the focus ring of the Year label keyboard Back focuses over the veiled area', async () => {
@@ -726,6 +745,59 @@ describe('Year aperture preparation', () => {
     });
   });
 
+  describe('a tap whose shot fell back on the deadline', () => {
+    it.each([
+      ['the native Month came after it', (month: () => void) => ((now = 121), month()), true],
+      [
+        'its first frame came after it',
+        (month: () => void) => (month(), (now = 121), frames.shift()!(now)),
+        true,
+      ],
+      [
+        'the native Month never came',
+        async () => void (await vi.advanceTimersByTimeAsync(121)),
+        true,
+      ],
+      [
+        'capturing the native Month ran past its budget',
+        (month: () => void) => {
+          const measure = vi
+            .mocked(Element.prototype.getBoundingClientRect)
+            .getMockImplementation()!;
+          vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (
+            this: Element,
+          ) {
+            // Past the capture's 24 ms and well short of the route's 120.
+            if (this.matches('.month-weekdays')) now = 30;
+            return measure.call(this);
+          });
+          month();
+        },
+        true,
+      ],
+      ['the card changed size', (month: () => void) => ((outerHeight -= 20), month()), false],
+    ])(
+      'takes the next tap straight through where %s',
+      async (_, spoil: (month: () => void) => unknown, remembered) => {
+        const { aperture, open, month, visit } = await setup();
+        open();
+        expect(aperture.runs).toBe(true);
+        await spoil(month);
+        expect(aperture.runs).toBe(false);
+        now = 0;
+        outerHeight = 650;
+        year();
+        await present(aperture, visit);
+        open();
+        expect([aperture.runs, area.style.opacity, owner.current === null]).toEqual([
+          !remembered,
+          remembered ? '' : '0',
+          remembered,
+        ]);
+      },
+    );
+  });
+
   describe('a Month Column the port shows in part', () => {
     /**
      * Draws Year's columns with April's days a row each under its name, from the port's top at 50,
@@ -778,7 +850,7 @@ describe('Year aperture preparation', () => {
       vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (
         this: Element,
       ) {
-        if (this === card) return new DOMRect(0, 0, 900, outerHeight);
+        if (this === card) return new DOMRect(0, 0, cardWidth, outerHeight);
         return rects.get(this) ?? new DOMRect(0, 50, 900, 600);
       });
       const copied = { days: 0, events: 0, late: 0 };
@@ -949,7 +1021,7 @@ describe('Year aperture preparation', () => {
       vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (
         this: Element,
       ) {
-        if (this === card) return new DOMRect(0, 0, 900, outerHeight);
+        if (this === card) return new DOMRect(0, 0, cardWidth, outerHeight);
         return rects.get(this) ?? new DOMRect(0, 50, 900, 600);
       });
       const copied = new Set<string>();
@@ -1082,6 +1154,53 @@ describe('Year aperture preparation', () => {
       expect(area.style.opacity).toBe('');
       expect(card.querySelector('.gap-copies')).toBeNull();
       expect(owner.current).toBeNull();
+    });
+
+    it.each([
+      ['nothing changed', () => {}, false],
+      ['the card is another width', () => (cardWidth = 800), true],
+      ['Year is drawn more densely', () => (density = 'planner|4'), true],
+    ])(
+      'takes a later tap straight through once a copy gave up, unless %s',
+      async (_, change, shoots) => {
+        const { aperture, open, clock, visit } = await planner(true, 31, {
+          offset: 120,
+          noOpen: true,
+        });
+        clock.step = 1;
+        open();
+        expect(aperture.runs).toBe(false);
+        clock.step = 0;
+        now = 0;
+        change();
+        await present(aperture, visit);
+        const before = clock.clones;
+        open();
+        expect([aperture.runs, clock.clones > before, area.style.opacity]).toEqual([
+          shoots,
+          shoots,
+          shoots ? '0' : '',
+        ]);
+        expect(owner.current === null).toBe(!shoots);
+      },
+    );
+
+    it('copies again once the card is given another configuration', async () => {
+      const { aperture, open, clock, visit } = await planner(true, 31, {
+        offset: 120,
+        noOpen: true,
+      });
+      clock.step = 1;
+      open();
+      clock.step = 0;
+      now = 0;
+      await present(aperture, visit);
+      open();
+      expect(aperture.runs).toBe(false);
+      aperture.forgetOutcome();
+      await present(aperture, visit);
+      open();
+      expect(aperture.runs).toBe(true);
     });
 
     it('takes no shot where the row a head takes holds another month', async () => {

@@ -1019,6 +1019,12 @@ state on the card and nowhere else.
   inert and live only for the shot. Back during the shot reverses those same effects; Back after
   it captures the current Month and the restored Year again. If the exact label is offscreen, a
   surface is not ready, or capture exceeds its budget, the card lands natively without a zoom.
+  The budget (`CAPTURE_BUDGET`, 24 ms, or the route's deadline if that comes first) is checked
+  between the pieces of a copy, so a capture can run a few ms past it before it gives up. A card
+  whose capture gave up, or whose shot fell back on the deadline, remembers it (`_late`): its next
+  taps go straight to Month and back, with nothing copied, until its width, its configuration
+  (`forgetOutcome` from `setConfig`) or the Planner's density (`Host.density`: the form drawn,
+  whether its days scroll sideways, its rows and each month's height) changes.
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on

@@ -201,6 +201,8 @@ export interface SwipeHost {
   gridCame(): -1 | 0 | 1;
   /** The name of a month in the year drawn. */
   yearNameOf(first: Date): HTMLElement | undefined;
+  /** How densely the year is drawn (`YearController.yearDensity`). */
+  yearDensity(): string;
   monthDaysIn(box: HTMLElement, top: number, bottom: number): Iterable<HTMLElement>;
   /** Has the rows over Grid's hours stay at its top now, if they do (`ScrollController.pinNow`). */
   pinHead(): void;
@@ -294,6 +296,7 @@ export class SwipeController {
       days: (box, top, bottom) => this._host.monthDaysIn(box, top, bottom),
       layer: newGapLayer,
       stable: gapGround,
+      density: () => this._host.yearDensity(),
     },
     this.motionOwner,
   );
@@ -445,6 +448,11 @@ export class SwipeController {
   /** Lets go of the year route a month out of Year was opened by (`YearAperture.left`). */
   forgetGap(): void {
     this._aperture.left();
+  }
+
+  /** Forgets a Year copy that came too late, for a card given a new configuration. */
+  forgetYearOutcome(): void {
+    this._aperture.forgetOutcome();
   }
 
   /** Whether the next draw is the one a change between several days and one waits for. */

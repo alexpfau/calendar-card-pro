@@ -212,6 +212,11 @@ export class YearController {
     return { panel: this.yearPanelHeight, most: this.yearMost, cut: this._view?.cut ?? 0 };
   }
 
+  /** How densely the year is drawn (`YearView.density`), empty before it is. */
+  get yearDensity(): string {
+    return this._view?.density ?? '';
+  }
+
   /** Whether a finger scrolls the year sideways, so that no swipe turns it. */
   get yearScrollsSideways(): boolean {
     return this.yearShown && this._view?.scrollsSideways === true;

@@ -2493,6 +2493,7 @@ class CalendarCardPro extends LitElement {
       stageHistoryVisit: (visit, run) => this._visitFence.stage(visit, run),
       requestYearRoute: (route, eligible) => this._swipe.requestYearRoute(route, eligible),
       yearNameOf: (first) => this._year.yearNameOf(first),
+      yearDensity: () => this._year.yearDensity,
       monthDaysIn: (box, top, bottom) => this._month.monthDaysIn(box, top, bottom),
       pinHead: () => this._scroll.pinNow(),
       weekShown: () => this._week.shown,
@@ -11423,6 +11424,7 @@ class CalendarCardPro extends LitElement {
     this._futureConfig = undefined;
     this._swipe.bodyArrival = undefined;
     this._swipe.stopMotion('layout');
+    this._swipe.forgetYearOutcome();
     if (this._previewChoice !== undefined) this._setPreviewChoice(undefined);
     const previousConfig = this.config;
     const previousInstanceId = this._instanceId;

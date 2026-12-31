@@ -599,6 +599,17 @@ export class YearView {
     return as === 'columns' || (as === 'planner' && this._across !== undefined);
   }
 
+  /**
+   * How densely the year is drawn, as a key: its form, whether its days scroll sideways and, in the
+   * Planner, how many rows of bars its months draw and how tall each is. What a copy of the year
+   * costs moves with these, and an update that adds no row of bars leaves the key as it was.
+   */
+  get density(): string {
+    const heights = this._drawnAs === 'planner' ? this._heights : undefined;
+    const planner = heights ? `${heights.rows}|${heights.months.join(',')}` : '';
+    return `${this._drawnAs ?? ''}|${this.scrollsSideways}|${planner}`;
+  }
+
   /** Whether the year is one a finger scrolls up and down in the card, however long it is. */
   get scrollsDown(): boolean {
     return this._as === 'dates' || this._as === 'rows';

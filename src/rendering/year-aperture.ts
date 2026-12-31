@@ -22,7 +22,8 @@ const MONTHS = '.year-month, .columns-month, .year-dates-month';
 const FOLD = '.year-earlier';
 /**
  * How long a copy may take on the tap's own path, in milliseconds. One that takes longer is given up
- * at once, so the tap goes on to the view it opens as though there were none.
+ * at once, so the tap goes on to the view it opens as though there were none. The clock is read
+ * between pieces of the copy, never inside one, so a capture can run a few milliseconds past it.
  */
 const CAPTURE_BUDGET = 24;
 
@@ -100,6 +101,14 @@ interface Shot {
   reverse: boolean;
   /** The card's motion owner's ticket for this shot, carried across a reversal. */
   ticket?: MotionTicket;
+  /** What the card was when the tap came, which a copy that came too late is remembered by. */
+  readonly drawn: Outcome;
+}
+
+/** A card's width and how densely its Year is drawn, which a remembered fallback holds for. */
+interface Outcome {
+  readonly width: number;
+  readonly density: string;
 }
 
 interface Host {
@@ -108,6 +117,8 @@ interface Host {
   days(box: HTMLElement, top: number, bottom: number): Iterable<HTMLElement>;
   layer(source: ShadowRoot): { layer: HTMLElement; root: ShadowRoot };
   stable(card: HTMLElement): string;
+  /** How densely Year is drawn: what decides how much a copy of it takes. */
+  density(): string;
 }
 
 /** The owner counts visits by number; a route's visit is the object the card keeps for it. */
@@ -414,6 +425,11 @@ export class YearAperture {
   private _presented?: NativeYearRoute;
   private _paint?: number;
   private _afterPaint?: ReturnType<typeof setTimeout>;
+  /**
+   * A card whose copy came too late once is taken straight to the view it opens from then on,
+   * until its width, its configuration or how densely Year is drawn changes.
+   */
+  private _late?: Outcome;
 
   constructor(
     private readonly _host: Host,
@@ -422,6 +438,16 @@ export class YearAperture {
 
   get runs(): boolean {
     return this._shot !== undefined;
+  }
+
+  /** Forgets a copy that came too late, for a card that was given another configuration. */
+  forgetOutcome(): void {
+    this._late = undefined;
+  }
+
+  /** Remembers that this shot's copy, or the native view it waited for, came too late. */
+  private _cameLate(shot: Shot): void {
+    this._late = shot.drawn;
   }
 
   /** Admits a route before any navigation state or other gap owner is changed. */
@@ -482,9 +508,13 @@ export class YearAperture {
       typeof globalThis.Animation?.prototype.reverse !== 'function'
     )
       return;
+    const outer = card.getBoundingClientRect();
+    const drawn = { width: outer.width, density: this._host.density() };
+    const late = this._late;
+    if (late && Math.abs(late.width - drawn.width) < 1 && late.density === drawn.density) return;
+    this._late = undefined;
     const ground = this._host.stable(card);
     if (!ground) return;
-    const outer = card.getBoundingClientRect();
     const { layer, root: layerRoot } = this._host.layer(root);
     const origin = {
       left: outer.left + card.clientLeft,
@@ -501,12 +531,17 @@ export class YearAperture {
       root: layerRoot,
       ring: document.createElement('div'),
       reverse: false,
+      drawn,
     };
     const limit = Math.min(route.deadline, performance.now() + CAPTURE_BUDGET);
     const source = route.into
       ? this._year(shot, area, ground, limit)
       : this._month(shot, area, limit);
-    if (!source || performance.now() >= limit) return;
+    if (performance.now() >= limit) {
+      this._cameLate(shot);
+      return;
+    }
+    if (!source) return;
     const { ticket, decision } = this._admit(route, () => 'fresh', this._resources(shot));
     if (decision !== 'fresh' || this._owner.current !== ticket) return;
     shot.ticket = ticket;
@@ -578,12 +613,12 @@ export class YearAperture {
     if (shot.native) return;
     const { into } = shot.route;
     const area = this._host.root()?.querySelector<HTMLElement>('.content-container');
-    if (
-      !area ||
-      document.hidden ||
-      performance.now() >= shot.route.deadline ||
-      !sameBox(shot.outer, shot.card.getBoundingClientRect())
-    ) {
+    if (!area || document.hidden || !sameBox(shot.outer, shot.card.getBoundingClientRect())) {
+      this.end();
+      return;
+    }
+    if (performance.now() >= shot.route.deadline) {
+      this._cameLate(shot);
       this.end();
       return;
     }
@@ -597,6 +632,7 @@ export class YearAperture {
     const endpoint = into ? this._month(shot, area, limit) : this._year(shot, area, ground, limit);
     // Capturing and comparing read layout and styles, which can run past the deadline themselves.
     if (performance.now() >= limit) {
+      this._cameLate(shot);
       this.end();
       return;
     }
@@ -610,6 +646,7 @@ export class YearAperture {
     }
     // Relaying reads and writes styles too, so the clock is read again before anything is shown.
     if (performance.now() >= shot.route.deadline) {
+      this._cameLate(shot);
       this.end();
       return;
     }
@@ -661,17 +698,23 @@ export class YearAperture {
       !document.hidden &&
       sameBox(shot.outer, shot.card.getBoundingClientRect()) &&
       shot.native === endpoint &&
-      unchanged(endpoint) &&
-      performance.now() < shot.route.deadline;
+      unchanged(endpoint);
+    // A frame that comes after the deadline is one the copy waited for too long, which is
+    // remembered; anything else that ends it here is not.
+    const onTime = () => {
+      if (performance.now() < shot.route.deadline) return true;
+      this._cameLate(shot);
+      return false;
+    };
     this._frame = requestAnimationFrame(() => {
       this._frame = undefined;
-      if (!current()) {
+      if (!current() || !onTime()) {
         this.end();
         return;
       }
       this._frame = requestAnimationFrame(() => {
         this._frame = undefined;
-        if (!current()) {
+        if (!current() || !onTime()) {
           this.end();
           return;
         }
@@ -725,7 +768,10 @@ export class YearAperture {
       transfer: (_old, next) => {
         shot.ticket = next;
       },
-      land: teardown,
+      land: (_ticket, reason) => {
+        if (reason === 'deadline' && this._shot === shot) this._cameLate(shot);
+        teardown();
+      },
       requestLanding: (ticket) => {
         queueMicrotask(() => this._owner.landingDrawn(ticket));
       },
@@ -757,6 +803,7 @@ export class YearAperture {
     clearTimeout(this._timer);
     this._timer = setTimeout(
       () => {
+        // Landing on the deadline is what remembers the shot as late (`_resources`).
         if (this._shot === shot) this.end('deadline');
       },
       Math.max(0, shot.route.deadline - performance.now()),
