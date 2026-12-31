@@ -105,6 +105,18 @@ describe('bounded Month and Day paint', () => {
     expect(ink.copies.has('below')).toBe(true);
   });
 
+  it('keeps a clipped Month whose only painted week is the one the Day strip carries', () => {
+    const ctx = fixture();
+    const month = add(ctx.area, 'month-container', outer);
+    const weeks = add(month, 'month-weeks', new DOMRect(0, 30, 320, 270));
+    const selected = week(weeks, 35, chosen);
+    selected.dataset.gapHeld = '2';
+    const ink = captureMonthDayMonth(ctx, '2027-02-11', noDays, 2, true);
+
+    expect(ink?.anchor?.element).toBe(selected);
+    expect(ink?.copies.size).toBe(0);
+  });
+
   it('leaves the foot out going back, where it stands as drawn', () => {
     const ctx = fixture();
     const month = add(ctx.area, 'month-container', outer);

@@ -143,7 +143,9 @@ export function captureMonthDayMonth(
     if (values) values.push(visible);
     else groups.set(kind, [visible]);
   }
-  if (!groups.size) return undefined;
+  // Where the carried week is all that shows, the carrier alone moves; nothing is left to copy.
+  if (!groups.size)
+    return carries && anchor ? { copies: new Map(), anchor, numeral, weekMarks: [] } : undefined;
   const copies = captureGroups(ctx, groups);
   if (!copies) return undefined;
   const week = anchor && copies.get('week')?.copies.get(anchor.element);

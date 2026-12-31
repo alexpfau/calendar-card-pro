@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { DayMotionPicture, DayMotionSurface } from '../src/rendering/month-day-motion';
+import { captureMonthDayMonth } from '../src/rendering/month-day-ink';
 import { prepareDayShot } from '../src/rendering/month-day-shot';
 
 vi.mock('../src/rendering/month-day-ink', () => ({
@@ -95,4 +96,60 @@ describe('the Day a Month opens', () => {
     expect(on).toContain(band);
     for (const part of hours) expect(on).not.toContain(part);
   });
+
+  it.each([true, false])(
+    'goes back to a clipped Month whose only painted week the Day strip carries (carrier %s)',
+    (carrier) => {
+      const on = started();
+      const card = boxed(document.createElement('div'));
+      const content = boxed(document.createElement('div'));
+      card.append(content);
+      document.body.append(card);
+      const weekRow = document.createElement('div');
+      vi.mocked(captureMonthDayMonth).mockReturnValue({
+        copies: new Map(),
+        anchor: {
+          element: document.createElement('div'),
+          box: new DOMRect(0, 200, 320, 60),
+          clip: new DOMRect(0, 200, 320, 40),
+        },
+        weekMarks: [],
+      } as never);
+      const layer = document.createElement('div');
+      const picture: DayMotionPicture = {
+        card,
+        outer,
+        origin: outer,
+        layer,
+        root: layer.attachShadow({ mode: 'open' }),
+        budget: {} as DayMotionPicture['budget'],
+      };
+      const surface = { route: {}, content, ready: true } as unknown as DayMotionSurface;
+      const hours = document.createElement('div');
+      const copy = (ink: HTMLElement) => ({ ink, copies: new Map(), sources: [] });
+      const shot = prepareDayShot(
+        {
+          route: 'day',
+          day: new Map([
+            ['grid', copy(hours)],
+            ...(carrier ? [['week', copy(weekRow)] as const] : []),
+          ]) as never,
+          week: carrier ? new DOMRect(0, 40, 320, 60) : undefined,
+          height: 300,
+        },
+        picture,
+        surface,
+        '2027-02-11',
+        () => [],
+        1,
+      );
+      if (!carrier) {
+        expect(shot).toBeUndefined();
+        return;
+      }
+      expect(shot?.play(0, {} as DocumentTimeline)).toBeDefined();
+      expect(on).toContain(weekRow);
+      expect(on).toContain(hours);
+    },
+  );
 });

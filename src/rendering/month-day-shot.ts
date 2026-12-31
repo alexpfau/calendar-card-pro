@@ -134,7 +134,9 @@ export function prepareDayShot(
     : day?.get('facts')?.ink;
   // One effect moves the hours as a group; the all-day band inside it fades on its own.
   const hours = [forward ? grid : day?.get('grid')?.ink].filter((node) => node != null);
-  if (!hours.length || (!forward && !month.copies.size)) return;
+  // On Back a clipped Month may leave nothing to copy but the week the Day strip carries.
+  const carried = !forward && !!(named && source.week && dayWeek);
+  if (!hours.length || (!forward && !month.copies.size && !carried)) return;
   const gridHeight = forward ? ctx.port.bottom - ctx.port.top : source.height;
   const low = forward && !dayWeek;
   const linked = !!(named && week);
