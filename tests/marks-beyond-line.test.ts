@@ -969,6 +969,7 @@ describe('text outside the event fields, above and below its line (backlog item 
       // In a shared title the month's name cuts instead, so the year beside it stays whole.
       '.shared-month-title .toolbar-month-text': {
         display: 'flex',
+        'align-items': 'baseline',
         'min-inline-size': '0',
         overflow: 'visible',
         'white-space': 'pre',
