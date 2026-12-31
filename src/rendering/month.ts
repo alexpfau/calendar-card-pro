@@ -1973,12 +1973,12 @@ export function renderWeekdays(
     ${starts.map(
       (start) =>
         html`<div
+          role=${day ? nothing : 'columnheader'}
           class=${classMap({
             'month-weekday': true,
             weekend: FormatUtils.isWeekendDate(start, hass),
           })}
           style=${weekdayStyle(start, config, hass)}
-          role=${day ? nothing : 'columnheader'}
           aria-label=${day ? nothing : weekdayName(start, language)}
         >
           ${TextDirection.inLanguageDirection(names[Zone.day(start)], mark)}
