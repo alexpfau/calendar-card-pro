@@ -2498,8 +2498,6 @@ class CalendarCardPro extends LitElement {
       monthDaysIn: (box, top, bottom) => this._month.monthDaysIn(box, top, bottom),
       pinHead: () => this._scroll.pinNow(),
       weekShown: () => this._week.shown,
-      holdTile: (key) => this._holdTile(key),
-      releaseTile: (key) => this._releaseTile(key),
       yearDrawsAgain: () => this._year.yearDrawsAgain,
       yearSize: () => this._year.yearSize,
       yearLoadsDates: () => this._year.yearLoadsDates,
@@ -3201,6 +3199,8 @@ class CalendarCardPro extends LitElement {
       requestUpdate: () => this.requestUpdate(),
       clearArrivals: () => this._swipe.clearArrivals(),
       daysIn: (box, top, bottom) => this._month.monthDaysIn(box, top, bottom),
+      holdTile: (key) => this._holdTile(key),
+      releaseTile: (key) => this._releaseTile(key),
     },
     this._swipe.motionOwner,
     this._dayMotionHolds,
@@ -13283,7 +13283,7 @@ class CalendarCardPro extends LitElement {
     return DayTile.drawing(this._tileHold, () => this._drawCard());
   }
 
-  /** The day whose tile something else paints meanwhile (`GapMotion`'s flight), hidden wherever drawn. */
+  /** The day whose tile something else paints meanwhile (`MonthDayMotion`'s flight), hidden wherever drawn. */
   private _tileHold: string | null = null;
 
   private _holdTile(key: string): void {

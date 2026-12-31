@@ -166,15 +166,20 @@ export function monthDayParts(
   return parts;
 }
 
+/** How everything between Month and Day travels: a spring where the browser draws one. */
+export function dayMotionEasing(): string {
+  return (spring ??= CSS.supports('animation-timing-function', TIMING.MONTH_DAY_SPRING)
+    ? TIMING.MONTH_DAY_SPRING
+    : TIMING.MONTH_DAY_FALLBACK);
+}
+
 /** Installs the whole cohort before its caller unveils native ink. */
 export function playDayParts(
   parts: ReadonlyArray<DayEffectPart>,
   startTime: number,
   timeline: DocumentTimeline,
 ): MotionEffect[] {
-  const easing = (spring ??= CSS.supports('animation-timing-function', TIMING.MONTH_DAY_SPRING)
-    ? TIMING.MONTH_DAY_SPRING
-    : TIMING.MONTH_DAY_FALLBACK);
+  const easing = dayMotionEasing();
   const effects: Array<MotionEffect & { readonly animation: Animation }> = [];
   try {
     for (const { element, frames, live, delay, duration } of parts) {

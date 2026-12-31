@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { TIMING } from '../src/config/constants';
 import { DayMotionHolds } from '../src/rendering/day-motion-holds';
 import { dayBandParts, monthDayParts, weekdayBand } from '../src/rendering/month-day-effects';
 import { type DayMotionSurface, MonthDayMotion } from '../src/rendering/month-day-motion';
@@ -10,6 +11,51 @@ vi.mock('../src/rendering/month-day-shot', () => ({
   captureDayShot: vi.fn(),
   prepareDayShot: vi.fn(),
 }));
+
+/** Every flight made, and what was asked of it in order: `TileFlight` is tested by itself. */
+const flights: Array<{ host: { idle?: () => void }; calls: unknown[][] }> = [];
+let flying: Promise<unknown> | null = null;
+let aborts = true;
+let elsewhere = false;
+vi.mock('../src/rendering/tile-flight', () => ({
+  selectedElsewhere: () => elsewhere,
+  TileFlight: class {
+    calls: unknown[][] = [];
+    heldDay: string | null = null;
+    constructor(public host: { idle?: () => void }) {
+      flights.push(this);
+    }
+    get finished() {
+      return flying;
+    }
+    fly(...args: unknown[]) {
+      this.calls.push(['fly', ...args]);
+      return true;
+    }
+    land(...args: unknown[]) {
+      this.calls.push(['land', ...args]);
+    }
+    complete(run: number) {
+      this.calls.push(['complete', run]);
+    }
+    capture() {
+      this.calls.push(['capture']);
+    }
+    drop() {
+      this.calls.push(['drop']);
+    }
+    abort(card: HTMLElement) {
+      this.calls.push(['abort', card]);
+      if (aborts) this.heldDay = '2027-02-16';
+      return aborts;
+    }
+    dropDetached() {
+      this.calls.push(['dropDetached']);
+      this.heldDay = null;
+    }
+  },
+}));
+const asked = () => flights[flights.length - 1].calls.map(([name]) => name);
 
 const month = { route: 'month', key: '2027-02', layout: 'wide' } as const;
 const day = { route: 'day', key: '2027-02-16', layout: 'day' } as const;
@@ -35,7 +81,14 @@ function fixture() {
   const owner = new MotionOwner(requestUpdate);
   const holds = new DayMotionHolds(() => root, requestUpdate);
   const motion = new MonthDayMotion(
-    { root: () => root, requestUpdate, clearArrivals: vi.fn(), daysIn: () => [] },
+    {
+      root: () => root,
+      requestUpdate,
+      clearArrivals: vi.fn(),
+      daysIn: () => [],
+      holdTile: vi.fn(),
+      releaseTile: vi.fn(),
+    },
     owner,
     holds,
   );
@@ -59,12 +112,22 @@ function fixture() {
 }
 
 beforeEach(() => {
+  flights.length = 0;
+  flying = null;
+  aborts = true;
+  elsewhere = false;
   vi.useFakeTimers();
   vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) =>
     setTimeout(() => run(performance.now()), 16),
   );
   vi.stubGlobal('cancelAnimationFrame', clearTimeout);
-  vi.stubGlobal('Animation', class {});
+  vi.stubGlobal(
+    'Animation',
+    class {
+      finished = new Promise(() => {});
+      cancel() {}
+    },
+  );
   vi.stubGlobal('KeyframeEffect', class {});
   vi.spyOn(document, 'timeline', 'get').mockReturnValue({ currentTime: 123 } as DocumentTimeline);
   vi.mocked(captureDayShot).mockReturnValue({
@@ -197,5 +260,168 @@ describe('the Month and Day presentation boundary', () => {
     expect(card.querySelector('.gap-copies')).toBeNull();
     vi.advanceTimersByTime(1000);
     expect(prepareDayShot).not.toHaveBeenCalled();
+  });
+});
+
+/** The selected day's tile flies by itself over the copies (`TileFlight`), on the cohort's clock. */
+describe("the selected day's tile", () => {
+  /** A motion out of the month, drawn and playing, its cohort's own effects already over. */
+  const playing = () => {
+    const fixture_ = fixture();
+    const { motion, surface, request } = fixture_;
+    vi.mocked(captureDayShot).mockImplementation(() => {
+      flights[flights.length - 1].calls.push(['copied']);
+      return { route: 'month', month: { copies: new Map(), weekMarks: [] } };
+    });
+    vi.mocked(prepareDayShot).mockReturnValue({ unveil: [], attach: vi.fn(), play: () => [] });
+    motion.drawn(surface(month));
+    vi.advanceTimersByTime(17);
+    request(true);
+    motion.drawn(surface(day));
+    vi.advanceTimersByTime(17);
+    return fixture_;
+  };
+
+  it("sets out before anything is copied, from the month into the copies' root", () => {
+    const { card } = playing();
+    expect(asked().slice(0, 2)).toEqual(['fly', 'copied']);
+    const [, run, key, from, on, clipTo, holder] = flights[0].calls[0];
+    expect([run, key, from, on, clipTo]).toEqual([
+      1,
+      day.key,
+      card.firstElementChild,
+      card,
+      [from],
+    ]);
+    expect((holder as Node).getRootNode()).toBe(card.querySelector('.gap-copies')!.shadowRoot);
+  });
+
+  it("lands on the cohort's clock and curve, and the motion waits for it", async () => {
+    let settle!: () => void;
+    flying = new Promise<void>((resolve) => (settle = resolve));
+    const { owner } = playing();
+    const land = flights[0].calls.find(([name]) => name === 'land')!;
+    expect(land.slice(1, 2)).toEqual([1]);
+    expect(land.slice(3)).toEqual([TIMING.MONTH_DAY_TRAVEL, expect.any(String), 123]);
+    const ticket = owner.current!;
+    await vi.advanceTimersByTimeAsync(0);
+    // The cohort is over; the tile is not.
+    expect([owner.current, ticket.state]).toEqual([ticket, 'playing']);
+    settle();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(owner.current).toBeNull();
+    // Handed over in the task that completes it, then taken away with the rest.
+    expect(asked().slice(-3)).toEqual(['complete', 'capture', 'drop']);
+  });
+
+  it('is kept where it is painted as the motion is cut short, before it goes', () => {
+    flying = new Promise<void>(() => {});
+    const { request } = playing();
+    request(true);
+    expect(asked().slice(-2)).toEqual(['capture', 'drop']);
+    expect(asked()).not.toContain('abort');
+  });
+
+  it.each(['deadline', 'invalid'] as const)(
+    'shrinks where it is painted on a landing on %s, in a holder the owner drops with what comes next',
+    (reason) => {
+      flying = new Promise<void>(() => {});
+      const { owner, card, request } = playing();
+      owner.land(owner.current!, reason);
+      expect(flights[0].calls.find(([name]) => name === 'abort')).toEqual(['abort', card]);
+      expect(asked()).not.toContain('dropDetached');
+      request(true);
+      expect(asked()).toContain('dropDetached');
+    },
+  );
+
+  it('leaves no holder on a landing of its own, or where nothing was painted to freeze', () => {
+    flying = new Promise<void>(() => {});
+    const { owner } = playing();
+    owner.land(owner.current!, 'layout');
+    expect(asked()).not.toContain('abort');
+    expect(asked()[asked().length - 1]).toBe('drop');
+    aborts = false;
+    const other = playing();
+    other.owner.land(other.owner.current!, 'deadline');
+    other.owner.dropDetached();
+    expect(asked()).not.toContain('dropDetached');
+  });
+
+  it.each([
+    ['a draw that selects another day', () => (elsewhere = true)],
+    ['another size of card', (f: ReturnType<typeof fixture>) => f.resize()],
+  ])('ends a holder with %s, and not with a draw that keeps both', (_name, change) => {
+    flying = new Promise<void>(() => {});
+    const playingNow = playing();
+    const { owner, motion, surface } = playingNow;
+    owner.land(owner.current!, 'deadline');
+    vi.advanceTimersByTime(TIMING.LAND_GUARD);
+    motion.drawn(surface(day));
+    expect(asked()).not.toContain('dropDetached');
+    change(playingNow);
+    motion.drawn(surface(day));
+    expect(asked()).toContain('dropDetached');
+  });
+
+  it('forgets a holder that shrank away by itself, so a later drop does not reach the next', () => {
+    flying = new Promise<void>(() => {});
+    const { owner } = playing();
+    owner.land(owner.current!, 'deadline');
+    flights[0].host.idle!();
+    const calls = asked().filter((name) => name === 'dropDetached').length;
+    owner.dropDetached();
+    expect(asked().filter((name) => name === 'dropDetached')).toHaveLength(calls);
+  });
+});
+
+/** A title whose words the two ends differ in blends where it stands (§8.4); one the same stays. */
+describe('the title', () => {
+  const titled = (words: string, to: DayMotionSurface['route'] = day) => {
+    const fixture_ = fixture();
+    const live = document.createElement('bdi');
+    live.className = 'toolbar-month-text';
+    live.textContent = words;
+    vi.spyOn(live, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 4, 120, 20));
+    fixture_.card.prepend(live);
+    const play = vi.fn(() => []);
+    vi.mocked(prepareDayShot).mockReturnValue({ unveil: [], attach: vi.fn(), play });
+    fixture_.motion.drawn(fixture_.surface(month));
+    vi.advanceTimersByTime(17);
+    fixture_.motion.request({
+      source: month,
+      destination: to,
+      day: to.key,
+      visit: 1,
+      available: true,
+    });
+    const copies = () => fixture_.card.querySelector('.gap-copies')!.shadowRoot!;
+    return { ...fixture_, live, copies, to };
+  };
+  const spill = { route: 'day', key: '2027-03-01', layout: 'day' } as const;
+
+  it('blends a spillover month where it stands, the live words hidden till then', () => {
+    const { live, copies, motion, surface, owner } = titled('February 2027', spill);
+    const copy = [...copies().querySelectorAll('bdi')].find((each) => each !== live);
+    expect(copy?.textContent).toBe('February 2027');
+    expect(live.style.visibility).toBe('hidden');
+    live.textContent = 'March 2027';
+    motion.drawn(surface(spill));
+    vi.advanceTimersByTime(17);
+    expect(owner.current?.state).toBe('playing');
+    expect(live.style.visibility).toBe('');
+    expect(copy?.isConnected).toBe(true);
+  });
+
+  it('copies nothing where both ends draw the same month', () => {
+    const { live, copies } = titled('February 2027');
+    expect(copies().querySelectorAll('bdi')).toHaveLength(0);
+    expect(live.style.visibility).toBe('');
+  });
+
+  it('shows the live words again where the motion ends before it plays', () => {
+    const { live, owner } = titled('February 2027', spill);
+    owner.cancel(owner.current!, 'superseded');
+    expect(live.style.visibility).toBe('');
   });
 });

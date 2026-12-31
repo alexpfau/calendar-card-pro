@@ -1,19 +1,19 @@
 /**
  * The selected day's tile on its way between Month and the week over a day (backlog item 1077). The
- * copies `GapMotion` moves fade as they go and come, and a tile among them would fade with them; so the
- * tile flies by itself, over them, from the number it stood on to the one it goes to, and hands over to
- * the tile drawn there in the task that ends the gap. Meanwhile the day's tiles are held: hidden wherever
- * the card draws them (`DayTile.drawing`).
+ * copies `MonthDayMotion` moves fade as they go and come, and a tile among them would fade with them; so
+ * the tile flies by itself, over them, from the number it stood on to the one it goes to, and hands over
+ * to the tile drawn there in the task that ends the motion. Meanwhile the day's tiles are held: hidden
+ * wherever the card draws them (`DayTile.drawing`).
  *
  * Its frame, which holds the clip, stands still while the tile in it moves and scales, as a copy's pane
- * does in `GapMotion._copy`, so the clip never moves or scales with the tile. The tile is a box, which
+ * does, so the clip never moves or scales with the tile. The tile is a box, which
  * goes from the number it stood on to the one it goes to at that number's size, and a face in it, which
  * paints it and grows or shrinks about its middle: apart, so a tile still growing as it sets out goes on
  * growing wherever it goes, and one frozen keeps both as they were painted.
  *
  * Who owns a flight is the caller's: each call names the run it is for, and a run that is no longer
- * current does nothing. A flight the gap gave up waiting for its next draw is frozen where it was
- * painted, handed to a holder on the card that shrinks it there, and outlives the gap; `dropDetached`
+ * current does nothing. A flight whose motion gave up waiting for its next draw is frozen where it was
+ * painted, handed to a holder on the card that shrinks it there, and outlives the motion; `dropDetached`
  * ends that holder at once.
  */
 
@@ -68,6 +68,14 @@ const PAINT = [
   'letter-spacing',
   'font-variant-numeric',
 ] as const;
+
+/** Whether a day other than one is drawn selected, and that one is not. */
+export function selectedElsewhere(root: ParentNode | undefined, key: string): boolean {
+  const days = [...(root?.querySelectorAll<HTMLElement>(SELECTED_TILE) ?? [])].map(
+    (tile) => tile.dataset.day,
+  );
+  return days.length > 0 && !days.includes(key);
+}
 
 /** The tiles drawn for a day, by its key. */
 export function tilesOf(root: ParentNode | undefined | null, key: string): HTMLElement[] {
@@ -145,7 +153,7 @@ interface Built {
 
 /**
  * Builds a tile laid out as it is at its source, inside a frame of the card's size that clips it, and
- * draws it in a pose. All inline: it paints the same in the gap's root and on the card, and in forced
+ * draws it in a pose. All inline: it paints the same in the motion's root and on the card, and in forced
  * colors keeps the system's pair it was read in.
  */
 function build(
@@ -180,9 +188,8 @@ export class TileFlight {
   private _built: Built | null = null;
   private _day: string | null = null;
   private _run = -1;
-  /** Where its box is laid out, and the pose it rests in until it moves. */
+  /** Where its box is laid out. */
   private _from: TilePose | null = null;
-  private _rest: TilePose | null = null;
   private _clip: CardBox | null = null;
   private _size = { width: 0, height: 0 };
   private _source: { numeral: string; paint: Map<string, string> } | null = null;
@@ -216,20 +223,6 @@ export class TileFlight {
   }
 
   /**
-   * The motions that end where the flight lands, or where its shrink in place ends, which the gap
-   * waits for with the rest: a shrink is over, and its day let go of, before the gap completes; and
-   * a tile still growing has grown.
-   */
-  get finished(): Promise<unknown> | null {
-    const motions = [this._motion, this._grow].filter((each) => each !== null);
-    if (!motions.length) return null;
-    const all = Promise.all(motions.map((each) => each.finished));
-    // A motion canceled is the gap's end, which settles it otherwise; not an error unread.
-    all.catch(() => undefined);
-    return all;
-  }
-
-  /**
    * Sets out: takes the day's tile from where it is painted, or from a flight just cut short, and holds
    * the day's tiles. A tile not grown yet, as on a day opened that was not the one selected, grows from
    * here, as the press opens it, and goes on growing wherever its box goes; one grown already does not
@@ -241,7 +234,7 @@ export class TileFlight {
    * @param card - The card, whose inner corner places it
    * @param clipTo - What clips it, as one box around all of them: the card's content, and the week over
    *   a day where it sets out from that, which is drawn above the content
-   * @param holder - Where it is put: the gap's root
+   * @param holder - Where it is put: the motion's root
    * @returns Whether it set out, which it does only where the day's tile is drawn, or was flying
    */
   fly(
@@ -281,7 +274,6 @@ export class TileFlight {
     this._size = { width: card.clientWidth, height: card.clientHeight };
     this._source = { numeral: live.dataset.n ?? live.textContent ?? '', paint };
     this._from = laid;
-    this._rest = pose;
     this._day = key;
     this._run = run;
     this._built = build(this._source, laid, pose, this._clip, this._size);
@@ -292,27 +284,7 @@ export class TileFlight {
   }
 
   /**
-   * Goes with what the tile stands in while the card works out what comes: up or down with its week.
-   * Its face goes on growing meanwhile.
-   *
-   * @param by - How far, in pixels
-   * @param options - As the week goes
-   */
-  shift(by: number, options: KeyframeAnimationOptions): void {
-    const [built, from, rest] = [this._built, this._from, this._rest];
-    if (!built || !from || !rest || !by) return;
-    this._motion?.cancel();
-    this._motion = built.tile.animate(
-      [
-        { transform: transformTo(from, rest) },
-        { transform: transformTo(from, { ...rest, y: rest.y + by }) },
-      ],
-      { ...options, fill: 'forwards' },
-    );
-  }
-
-  /**
-   * Lands on the day's tile where the card has drawn it, read with the gap's own reads: its box goes
+   * Lands on the day's tile where the card has drawn it, read with the motion's own reads: its box goes
    * there from where it is painted, and its face goes on with the scale it has, or shrinks as it
    * arrives where the day is not drawn selected, as Full Month draws none. Where that is not to be seen,
    * it shrinks where it is instead and lets go of the day once it is gone.
@@ -321,8 +293,15 @@ export class TileFlight {
    * @param to - Where the card has drawn what comes
    * @param duration - How long it flies, as the dates do
    * @param easing - How it flies
+   * @param startTime - Where on the document's timeline it sets out, with the motion it flies over
    */
-  land(run: number, to: ParentNode | null, duration: number, easing: string): void {
+  land(
+    run: number,
+    to: ParentNode | null,
+    duration: number,
+    easing: string,
+    startTime?: number,
+  ): void {
     const [built, from, key, clip] = [this._built, this._from, this._day, this._clip];
     if (run !== this._run || !built || !from || !key || !clip) return;
     const target = to && tilesOf(to, key).find((each) => each.offsetWidth > 0);
@@ -344,6 +323,7 @@ export class TileFlight {
       [{ transform: transformTo(from, now) }, { transform: transformTo(from, pose) }],
       { duration, easing, fill: 'forwards' },
     );
+    if (startTime !== undefined) this._motion.startTime = startTime;
     if (target && !target.matches(SELECTED_TILE)) {
       // The tile there is drawn at a dot, so the face is at one when the flight hands over to it.
       this._grow?.cancel();
@@ -352,6 +332,7 @@ export class TileFlight {
         delay: Math.max(0, duration - TILE_SHRINK.duration),
         fill: 'both',
       });
+      if (startTime !== undefined) this._grow.startTime = startTime;
       return;
     }
     // A face not grown, and no longer growing, grows on the way, as the tile there is grown.
@@ -359,7 +340,7 @@ export class TileFlight {
   }
 
   /**
-   * Hands over to the tile drawn where it landed, in the task that ends the gap: the day's tiles show
+   * Hands over to the tile drawn where it landed, in the task that ends the motion: the day's tiles show
    * again, at the scale they are drawn at, and the flight goes, with no frame between.
    *
    * @param run - The run it is for: another's does nothing
@@ -372,8 +353,8 @@ export class TileFlight {
   }
 
   /**
-   * Keeps where a flight is painted for the next to go on from, as the gap ends: called first in
-   * `GapMotion.end`, before anything is taken away.
+   * Keeps where a flight is painted for the next to go on from, as the motion ends: called first, before
+   * anything is taken away.
    */
   capture(): void {
     const day = this._day;
@@ -384,7 +365,7 @@ export class TileFlight {
   /**
    * Gives up on a draw that never came: freezes the tile where it is painted, its box and its face as
    * they are, puts it on the card in a holder of its own that shrinks its face there from the scale it
-   * had, and keeps the day's tiles held till it is gone. Whatever ends the gap afterwards no longer
+   * had, and keeps the day's tiles held till it is gone. Whatever ends the motion afterwards no longer
    * touches it; only `dropDetached` does.
    *
    * @param card - The card
@@ -430,11 +411,25 @@ export class TileFlight {
     this._host.idle?.();
   }
 
-  /** Takes the flight away with the gap, and lets go of the day it held. A holder stays. */
+  /** Takes the flight away with the motion, and lets go of the day it held. A holder stays. */
   drop(): void {
     const day = this._day;
     this._remove();
     if (day && this._holder?.day !== day) this._host.releaseTile(day);
+  }
+
+  /**
+   * The motions that end where the flight lands, or where its shrink in place ends, which the motion
+   * it flies over waits for with the rest: a shrink is over, and its day let go of, before that motion
+   * completes; and a tile still growing has grown.
+   */
+  get finished(): Promise<unknown> | null {
+    const motions = [this._motion, this._grow].filter((each) => each !== null);
+    if (!motions.length) return null;
+    const all = Promise.all(motions.map((each) => each.finished));
+    // A motion canceled is the flight's end, which settles it otherwise; not an error unread.
+    all.catch(() => undefined);
+    return all;
   }
 
   /** Whether a holder shrinks on the card. */
@@ -446,7 +441,7 @@ export class TileFlight {
     this._motion?.cancel();
     this._grow?.cancel();
     this._built?.frame.remove();
-    this._built = this._from = this._rest = this._clip = this._source = null;
+    this._built = this._from = this._clip = this._source = null;
     this._motion = this._grow = null;
     this._day = null;
     this._shrinks = false;
