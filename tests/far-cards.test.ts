@@ -411,15 +411,18 @@ describe('what the passing time alone asks for', () => {
     card(0);
     const all = (tops.length ? tops : [9000]).map((top) => {
       const one = card(top);
-      return Object.assign(one, { draw: vi.fn(() => one.far.draws()) });
+      const draw = vi.fn(() => {
+        one.far.draws();
+        one.far.drawn();
+      });
+      return Object.assign(one, { draw });
     });
     settle(2000);
     for (const { far, draw } of all) {
       expect(far.putsOff(draw)).toBe(true);
-      // A minute later again.
+      // Another minute's, before it drew.
       far.putsOff(draw);
     }
-    settle(60_000);
     for (const { far, draw } of all) {
       expect(far.rests).toBe(true);
       expect(draw).not.toHaveBeenCalled();
@@ -433,6 +436,70 @@ describe('what the passing time alone asks for', () => {
       scrollTo(Math.min(to, scrolled + step));
     }
   };
+
+  it('is drawn while nobody scrolls, one card after the other, and each rests again', () => {
+    const all = owing(9000, 10_000, 11_000);
+    const state = () =>
+      all.map(({ far, draw }) => `${far.rests ? '·' : '#'}${draw.mock.calls.length}`).join(' ');
+    const seen = [state()];
+    let last = 0;
+    for (let ms = 10; ms < 8000; ms += 10) {
+      settle(10);
+      if (state() === seen[seen.length - 1]) continue;
+      seen.push(state());
+      // Some frames between any two steps.
+      expect(ms - last).toBeGreaterThanOrEqual(50);
+      last = ms;
+    }
+    // The nearest first.
+    expect(seen).toEqual([
+      '·0 ·0 ·0',
+      '#0 ·0 ·0',
+      '#1 ·0 ·0',
+      '·1 ·0 ·0',
+      '·1 #0 ·0',
+      '·1 #1 ·0',
+      '·1 ·1 ·0',
+      '·1 ·1 #0',
+      '·1 ·1 #1',
+      '·1 ·1 ·1',
+    ]);
+    // And nothing more until the time asks again.
+    settle(60_000);
+    expect(state()).toBe('·1 ·1 ·1');
+    all[1].far.putsOff(all[1].draw);
+    settle(3000);
+    expect(state()).toBe('·1 ·2 ·1');
+  });
+
+  it('waits until the page has stood still, and no finger is on it', () => {
+    const [{ draw }] = owing(20_000);
+    // Each pause is long enough for what waits for one, and too short for this.
+    for (let top = 1; top < 20; top++) {
+      scrollTo(top);
+      settle(900);
+    }
+    expect(draw).not.toHaveBeenCalled();
+    const touch = (type: string, touches: unknown[]) =>
+      window.dispatchEvent(Object.assign(new Event(type), { touches }));
+    touch('touchstart', [1]);
+    settle(10_000);
+    expect(draw).not.toHaveBeenCalled();
+    touch('touchend', []);
+    settle(3000);
+    expect(draw).toHaveBeenCalledTimes(1);
+  });
+
+  it('is left alone in a tab nobody sees, and done once the time asks again', () => {
+    const [{ far, draw }] = owing();
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    settle(60_000);
+    expect(draw).not.toHaveBeenCalled();
+    hidden.mockReturnValue(false);
+    far.putsOff(draw);
+    settle(3000);
+    expect(draw).toHaveBeenCalledTimes(1);
+  });
 
   it('is drawn at once in one that has its boxes', () => {
     card(0);

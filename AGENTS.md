@@ -2383,7 +2383,8 @@ On a page with several cards, one more than a window and a half away rests: its 
 - **What measures the body outside a draw and can't wait**, from a timer or an event of the window's, wakes
   the card first (`this._far.wake()`). A draw does that by itself.
 - **Ask for a draw that only the passing time needs through `_passTime`** (or `_far.putsOff`), with a function
-  that stays the same. A card at rest puts it off until it wakes, and its timer has to be one the next draw
+  that stays the same. A card at rest puts it off until nobody scrolls,
+  and its timer has to be one the next draw
   sets again.
 - **Measure in a later frame through `measureSoon`** (the same two files), never in a
   `requestAnimationFrame` of your own. The card may have come to rest in between, and what it measures

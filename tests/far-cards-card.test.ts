@@ -199,9 +199,12 @@ describe('a card far out of the window', () => {
     await settle(card, 1000);
     expect(rests(card)).toBe(true);
     const draws = vi.spyOn(card as unknown as { updated(): void }, 'updated');
+    // A finger on the page keeps it from drawing in between.
+    window.dispatchEvent(Object.assign(new Event('touchstart'), { touches: [1] }));
     await settle(card, 4 * 60_000);
     expect(rests(card)).toBe(true);
     expect(draws).not.toHaveBeenCalled();
+    window.dispatchEvent(Object.assign(new Event('touchend'), { touches: [] }));
     (card as unknown as { _far: FarCard })._far.wake();
     await settle(card, 10);
     expect(draws).toHaveBeenCalled();

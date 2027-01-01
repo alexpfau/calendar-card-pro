@@ -15,8 +15,8 @@
  *   (`IntersectionObserver`), at the same distance.
  * - **A draw** wakes its card first, so nothing is measured without boxes, and its height is the one its
  *   content has. It rests again after. One the passing time alone asks for, a clock or an event's end, is
- *   put off until the card has its boxes back (`FarCard.putsOff`): all of them at each full minute had
- *   Safari's page stand for 200 ms.
+ *   put off (`FarCard.putsOff`), as all of them at each full minute had Safari's page stand for 200 ms:
+ *   until nobody scrolls, one card after the other, or until the card wakes before that.
  * - **A window of another height** has each measured again, one after the other, as a card's height may go
  *   by it. A font that loads wakes them all.
  * - **Tab, or a search in the page,** wakes them all for a while: both go through what has boxes.
@@ -76,6 +76,13 @@ const ONE_BY_ONE = 60;
 const LEFT_BEHIND = 2;
 const WHILE_SCROLLING = 120;
 const SLOWLY = 2;
+
+/**
+ * While nobody scrolls, one card at rest at a time draws what the time changed on it: how far apart two of them
+ * are, and how long the page has to have stood still. Each takes Safari some 60 ms, a third of that to wake.
+ */
+const CATCHES_UP = 1500;
+const STOOD_STILL = 1000;
 
 /** How long they all keep their boxes for somebody who goes through the page other than by hand. */
 const LOOKED_THROUGH = 5 * 60_000;
@@ -197,8 +204,15 @@ export class FarCard {
    * @returns Whether it does
    */
   putsOff(draw: () => void): boolean {
-    if (this.rests) this._owed.add(draw);
-    return this.rests;
+    if (!this.rests) return false;
+    this._owed.add(draw);
+    page.putOff();
+    return true;
+  }
+
+  /** Whether it is at rest and the time changed something on it. */
+  get isBehind(): boolean {
+    return this.rests && this._owed.size > 0;
   }
 
   /** Whether it has its boxes and not yet what the time changed on it. */
@@ -357,6 +371,8 @@ class Page {
   private _readUntil = 0;
   private _restedAt = 0;
   private _paused?: ReturnType<typeof setTimeout>;
+  private _idle?: ReturnType<typeof setTimeout>;
+  private _movedAt = -Infinity;
   private _isPrinted = false;
   /** Whether a finger or a button is down, and until when a scroll is a hand's. */
   private _isTouched = false;
@@ -415,9 +431,11 @@ class Page {
     clearTimeout(this._timer);
     clearTimeout(this._alone);
     clearTimeout(this._paused);
-    this._timer = this._paused = undefined;
+    clearTimeout(this._idle);
+    this._timer = this._paused = this._idle = undefined;
     this._lookedThrough = this._readUntil = this._handUntil = this._inARow = 0;
     this._isPrinted = this._isTouched = this._isPressed = false;
+    this._movedAt = -Infinity;
   }
 
   get isSeveral(): boolean {
@@ -428,6 +446,32 @@ class Page {
   catchUp(): void {
     if (this._listens) this._paused ??= setTimeout(this._wakeOn, 0, 0);
   }
+
+  /** One at rest has put a draw off: it is made while nobody scrolls. */
+  putOff(): void {
+    this._idle ??= setTimeout(this._catchUpIdle, CATCHES_UP);
+  }
+
+  /**
+   * Wakes the nearest one the time has changed something on, if the page stands still, and has it draw a moment
+   * later, so that nothing takes the page for long. It rests again as after any draw.
+   */
+  private readonly _catchUpIdle = (): void => {
+    this._idle = undefined;
+    const [next] = [...this._cards]
+      .filter((card) => card.isBehind)
+      .map((card) => ({ card, ...card.away() }))
+      .sort((one, other) => one.now - other.now);
+    // In a tab nobody sees the clocks stand still, and set out again with it.
+    if (!next || document.hidden) return;
+    const isBusy =
+      this._isTouched || this._isPressed || performance.now() - this._movedAt < STOOD_STILL;
+    if (!isBusy && this._paused === undefined) {
+      this._paused = setTimeout(this._wakeOn, ONE_BY_ONE, 0);
+      next.card.wake();
+    }
+    this.putOff();
+  };
 
   /** Looks the page over once it has settled. */
   look(after = SETTLED): void {
@@ -475,6 +519,7 @@ class Page {
       this._restOne(LEFT_BEHIND, Math.sign(speed));
     }
     if (!speed) return;
+    this._movedAt = now;
     clearTimeout(this._paused);
     this._paused = setTimeout(this._wakeOn, PAUSE, -Math.sign(speed));
   };
