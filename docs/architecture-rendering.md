@@ -311,7 +311,8 @@ heading and toolbar stay. Firefox scrolls such a page as well as a short one, an
   by the next. An `IntersectionObserver` does the same for what moves without a scroll; a browser without one has no card rest.
 - **Nothing measures it.** A draw wakes the card first (`performUpdate`), and so do another size of its own, a font that
   has loaded and leaving the page. Every `ResizeObserver` is made by `watchSizes` (`utils/rests.ts`, and `todos/rests.ts`
-  for the to-do file), which says nothing of an element at rest. It tells the size once the element has its boxes back.
+  for the to-do file), which says nothing of an element at rest. It tells the size once the element has its boxes
+  back, where that is another: to measure all of a card again was half of what it took to wake it.
 - **It is as it was.** The scroll positions in it are kept, as Safari has some of them back short of where they were. Its
   height is measured again after the window has another, as a card's height may go by that, and a card as wide as what is
   in it never rests.

@@ -285,16 +285,32 @@ describe('what hears sizes', () => {
     const [awake, resting, inside] = ['div', 'div', 'div'].map((each) =>
       document.createElement(each),
     );
-    resting.setAttribute(RESTS, '');
     resting.append(inside);
     const { heard: told } = watched[watched.length - 1];
-    told([{ target: inside }, { target: resting }], undefined);
-    expect(heard).not.toHaveBeenCalled();
-    told([{ target: inside }, { target: awake }], undefined);
-    expect(heard.mock.calls[0][0]).toEqual([{ target: awake }]);
+    const size = (target: Element, width: number, height = 20) => ({
+      target,
+      contentRect: { width, height },
+      borderBoxSize: [{ inlineSize: width, blockSize: height }],
+    });
+    /** What it tells of these sizes. */
+    const tells = (...sizes: unknown[]) => {
+      heard.mockClear();
+      told(sizes, undefined);
+      return heard.mock.calls.map(([news]) => news as unknown[]);
+    };
+    const wide = size(inside, 300);
+    expect(tells(wide)).toEqual([[wide]]);
+    resting.setAttribute(RESTS, '');
+    expect(tells(size(inside, 0, 0), size(resting, 300))).toEqual([]);
+    expect(tells(size(inside, 0, 0), size(awake, 50))).toEqual([[size(awake, 50)]]);
+    // Back at the size it had, it has no news, and at another it has.
     resting.removeAttribute(RESTS);
-    told([{ target: inside }], undefined);
-    expect(heard.mock.calls[1][0]).toEqual([{ target: inside }]);
+    expect(tells(wide)).toEqual([]);
+    expect(tells(wide)).toEqual([[wide]]);
+    resting.setAttribute(RESTS, '');
+    tells(size(inside, 0, 0));
+    resting.removeAttribute(RESTS);
+    expect(tells(size(inside, 300, 21))).toEqual([[size(inside, 300, 21)]]);
   });
 });
 

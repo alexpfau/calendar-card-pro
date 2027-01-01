@@ -14,21 +14,32 @@ export const hasBoxes = (item: Element): boolean =>
   !item.closest(`[${RESTS}], .header-container`)?.hasAttribute(RESTS);
 
 /**
- * A `ResizeObserver` that says nothing of what gives up its boxes: that is no size to draw by, and the
- * one it has with its boxes is told once it has them back. Every one in the card is made here.
+ * A `ResizeObserver` that says nothing of what gives up its boxes, as that is no size to draw by, and nothing
+ * of what has them back at the size it had: measuring all of a card again is half of what waking it costs.
+ * Every one in the card is made here.
  *
  * @param heard - Hears the sizes, as a `ResizeObserver`'s callback does
  * @returns The observer
  */
-export const watchSizes = (heard: ResizeObserverCallback): ResizeObserver =>
-  new ResizeObserver((sizes, observer) => {
+export const watchSizes = (heard: ResizeObserverCallback): ResizeObserver => {
+  const heardAt = new WeakMap<Element, string>();
+  const gone = new WeakSet<Element>();
+  return new ResizeObserver((sizes, observer) => {
     // Optional for the stand-ins of the tests, which name no element.
-    const gone = sizes?.filter(({ target }) => target && !hasBoxes(target)) ?? [];
-    if (gone.length === 0) heard(sizes, observer);
-    else if (gone.length < sizes.length) {
-      heard(
-        sizes.filter((size) => !gone.includes(size)),
-        observer,
-      );
-    }
+    const news = sizes?.filter(({ target, contentRect, borderBoxSize }) => {
+      if (!target) return true;
+      if (!hasBoxes(target)) {
+        gone.add(target);
+        return false;
+      }
+      const { inlineSize, blockSize } = borderBoxSize?.[0] ?? {};
+      const size = [contentRect?.width, contentRect?.height, inlineSize, blockSize]
+        .map((px) => px?.toFixed(2))
+        .join();
+      const isAsBefore = gone.delete(target) && heardAt.get(target) === size;
+      heardAt.set(target, size);
+      return !isAsBefore;
+    });
+    if (!sizes?.length || news.length > 0) heard(news, observer);
   });
+};
