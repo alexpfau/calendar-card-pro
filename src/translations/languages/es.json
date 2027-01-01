@@ -167,5 +167,8 @@
   "moreNow": "+{count} ahora",
   "calendarUnavailable": "no disponible: {name}",
   "laneUnavailable": "No disponible",
-  "laneUnavailableSpoken": "calendario no disponible"
+  "laneUnavailableSpoken": "calendario no disponible",
+  "timePickerHour": "Hora",
+  "timePickerMinute": "Minuto",
+  "timePickerDone": "Listo"
 }

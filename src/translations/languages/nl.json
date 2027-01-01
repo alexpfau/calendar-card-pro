@@ -175,5 +175,8 @@
   "moreNow": "+{count} nu",
   "calendarUnavailable": "{name} niet beschikbaar",
   "laneUnavailable": "Niet beschikbaar",
-  "laneUnavailableSpoken": "kalender niet beschikbaar"
+  "laneUnavailableSpoken": "kalender niet beschikbaar",
+  "timePickerHour": "Uur",
+  "timePickerMinute": "Minuut",
+  "timePickerDone": "Gereed"
 }

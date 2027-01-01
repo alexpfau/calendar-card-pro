@@ -167,5 +167,8 @@
   "moreNow": "+{count} acum",
   "calendarUnavailable": "indisponibil: {name}",
   "laneUnavailable": "Indisponibil",
-  "laneUnavailableSpoken": "calendar indisponibil"
+  "laneUnavailableSpoken": "calendar indisponibil",
+  "timePickerHour": "Oră",
+  "timePickerMinute": "Minut",
+  "timePickerDone": "Gata"
 }

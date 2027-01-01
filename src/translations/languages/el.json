@@ -175,5 +175,8 @@
   "moreNow": "+{count} τώρα",
   "calendarUnavailable": "μη διαθέσιμο: {name}",
   "laneUnavailable": "Μη διαθέσιμο",
-  "laneUnavailableSpoken": "μη διαθέσιμο ημερολόγιο"
+  "laneUnavailableSpoken": "μη διαθέσιμο ημερολόγιο",
+  "timePickerHour": "Ωρα",
+  "timePickerMinute": "Λεπτό",
+  "timePickerDone": "Τέλος"
 }

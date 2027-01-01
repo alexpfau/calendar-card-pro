@@ -20,7 +20,7 @@ import { UI, VERSION } from '../src/config/constants';
 import { resolveAvatar } from '../src/rendering/avatar-shape';
 import { ChipStrip } from '../src/rendering/chip-strip';
 import { choiceStyles, renderChoice } from '../src/rendering/choice-menu';
-import { renderDateField } from '../src/rendering/date-field';
+import { renderDateField, renderTimeField } from '../src/rendering/date-field';
 import { fadeEdges, measureEdges } from '../src/rendering/edge-fade';
 import { setTodoLeaves, todoLeavesOf } from '../src/rendering/todo-seam';
 import * as TodoModule from '../src/todos/index';
@@ -61,6 +61,7 @@ const kit = (): TodoKit => ({
     choiceStyles,
   },
   dateField: renderDateField,
+  timeField: renderTimeField,
   arriveFrom,
   switchSide,
   swipe: {
@@ -231,6 +232,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   78: ['8678bb1dc7d9c622'],
   // A press on Grid drags a to-do to another due date (backlog item 1129).
   79: ['466e4c3dfcf3005a'],
+  // A to-do's due time is chosen in the card's own time picker (backlog item 1139).
+  80: ['903cf8ae6ceae3eb'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
   // Wide Month tells the to-do leaves which timed track it yielded (backlog item 830).
@@ -339,8 +342,11 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   267: ['ef5ea947ce9f4946'],
   // A to-do is dragged on Grid, and the message about a drop may undo it (backlog item 1129).
   268: ['d7027fad83935cc8'],
+  // A due's time and Pick a Time… open the card's time picker (`TodoHost.openTimePicker`, backlog
+  // item 1139).
+  269: ['e0e579d5262e88cb'],
   // What lies beside those in view without being scrolled past, as Grid's days do (backlog item 1119).
-  269: ['014104cbb591b7c0'],
+  270: ['bbe4d7fce9962510'],
 };
 
 describe('the kit version', () => {

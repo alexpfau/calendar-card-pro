@@ -167,5 +167,8 @@
   "moreNow": "+{count} nu",
   "calendarUnavailable": "otillgänglig: {name}",
   "laneUnavailable": "Otillgänglig",
-  "laneUnavailableSpoken": "kalendern är otillgänglig"
+  "laneUnavailableSpoken": "kalendern är otillgänglig",
+  "timePickerHour": "Timme",
+  "timePickerMinute": "Minut",
+  "timePickerDone": "Klar"
 }

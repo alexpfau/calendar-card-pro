@@ -167,5 +167,8 @@
   "moreNow": "+{count} now",
   "calendarUnavailable": "{name} unavailable",
   "laneUnavailable": "Unavailable",
-  "laneUnavailableSpoken": "calendar unavailable"
+  "laneUnavailableSpoken": "calendar unavailable",
+  "timePickerHour": "Hour",
+  "timePickerMinute": "Minute",
+  "timePickerDone": "Done"
 }

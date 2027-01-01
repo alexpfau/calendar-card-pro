@@ -422,9 +422,9 @@ time_grid:
   allday_band_max_rows: 4
 ```
 
-### Time Fields Step by Five Minutes
+### Times Step by Five Minutes
 
-The popover's start and end times, and a to-do's due time, now move in steps of five minutes by default.
+For an event's start and end, and a to-do's due time, the card now offers every fifth minute by default.
 [`minute_step`](/features/actions#minute-steps) changes that, and `minute_step: 1` brings back
 the single minutes v6.2 offered:
 
