@@ -109,6 +109,9 @@ const ALL_DAY = 0.5;
  */
 const STARTS_LATE = typeof window !== 'undefined' && 'GestureEvent' in window;
 
+/** No color of its own. */
+const BARE_COLOR = /^(transparent|rgba\(.*,\s*0\))?$/;
+
 /** How far to the side or down something goes, in pixels. */
 interface By {
   readonly x?: number;
@@ -928,6 +931,15 @@ export class Relay {
     const ground = card ? gapGround(card) : '';
     const layer = this._left[this._left.length - 1]?.layer;
     const closes = !move.into && !back;
+    // What comes over the sheet takes the ground with it: two layers are never quite in step.
+    const solid = new Set(
+      closes && ground
+        ? sides
+            .filter(({ goes, covers }) => goes && covers)
+            .flatMap(({ els }) => els)
+            .filter((el) => BARE_COLOR.test(getComputedStyle(el).backgroundColor))
+        : [],
+    );
     if (closes) this._closeGround(move);
     // All of it is read by now, so nothing written below is measured again.
     layer?.uncover();
@@ -936,6 +948,7 @@ export class Relay {
       const comes = side.goes && home(side.goes, share);
       for (const el of side.els) {
         if (comes) this._motions.play(el, 'transform', comes, this._clock);
+        if (solid.has(el)) this._write(el, 'background-color', ground);
         // What closes over the sheet does so at full strength, but for what is new in its place.
         if (side.fades && !side.covers && !back) shows(el);
       }

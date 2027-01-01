@@ -537,12 +537,17 @@ describe('a relay', () => {
       expect(goesOn.map(ends)).toEqual(went);
       expect(grounds()).toHaveLength(2);
       for (const each of goesOn) expect(each.startTime).toBe(of('#week-2')[0].startTime);
+      // And under each week that comes, which is never quite in step with that.
+      const color = (week: string) =>
+        card.querySelector<HTMLElement>(week)!.style.getPropertyValue('background-color');
+      expect(color('#week-2')).toBe('rgb(255, 255, 255)');
       // Over the day, and under the weeks.
       expect([...card.children].map(({ className }) => className).slice(0, 2)).toEqual([
         'gap-copies',
         '',
       ]);
       relay.stop();
+      expect(color('#week-2')).toBe('');
       expect([...card.children].filter(({ className }) => className === '')).toEqual([]);
     });
 
