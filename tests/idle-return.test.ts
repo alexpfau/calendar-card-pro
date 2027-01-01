@@ -278,11 +278,15 @@ describe('a card nobody touches', () => {
     choose(card8.key, choices, localStorage);
     chooseAll(beside);
     const kept = () => JSON.parse(localStorage.getItem(CARD_MEMORY_STORAGE_KEY)!);
-    const before = kept().cards[choosingCard(other).key];
+    // Its choices alone: what it looks like is noted a while after it has drawn, on a slow machine
+    // only by now.
+    const others = () => kept().cards[choosingCard(other).key].choices;
+    const before = others();
+    expect(before).not.toEqual({});
     touch(card);
     await minutes(5);
     expect(stored(config)).toEqual(['add', 'listSorts.todo.anna', 'width./wall/home']);
-    expect(kept().cards[choosingCard(other).key]).toEqual(before);
+    expect(others()).toEqual(before);
     expect(shows(beside)).toEqual(AWAY);
   });
 

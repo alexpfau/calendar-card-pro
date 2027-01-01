@@ -2,7 +2,7 @@
  * What is on now and what comes next (`utils/now-next.ts`, backlog item 785), over days listed as
  * the Day Panel lists them, on ordinary days and on those the clocks change. Every name is invented.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import type * as Types from '../src/config/types';
@@ -25,6 +25,8 @@ const timed = (summary: string, from: Clock, to: Clock): Types.CalendarEventData
 /** The titles on now and the one that comes next, of a week from the moment's day. */
 function at(clock: Clock, events: ReadonlyArray<Types.CalendarEventData>) {
   const now = local(clock);
+  // The lists leave out what is over by the clock.
+  vi.setSystemTime(now);
   const list = (offset: number, days: number) =>
     monthDayLists(events, buildConfig(), addDays(startOfDay(now), offset), days, 'en');
   const { running, next } = nowAndNext(list(0, 1)[0], () => list(1, 6), now);
@@ -34,6 +36,9 @@ function at(clock: Clock, events: ReadonlyArray<Types.CalendarEventData>) {
 const CALL = timed('Client call', [1, 13, 9], [1, 13, 11]);
 const REVIEW = timed('Project review', [1, 13, 11], [1, 13, 12]);
 const SCHOOL = timed('School', [1, 14, 8], [1, 14, 13]);
+
+beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'] }));
+afterEach(() => void vi.useRealTimers());
 
 describe('Now & Next', () => {
   it('runs under a zone that is not UTC', () => {
