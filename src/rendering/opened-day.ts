@@ -568,20 +568,19 @@ export class OpenedDayController {
   /** What the heading said over the view behind, as a day opened. */
   private _headed = '';
 
-  /** Whether the heading names another month over the day than over the view behind it. */
+  /** Whether the heading names another month over the day than over the view behind it, in whatever form. */
   private _renames(date: Date, month: Date | null): boolean {
     if (month) return Paging.pageKey(date).slice(0, 7) !== Paging.pageKey(month).slice(0, 7);
-    const said = this._host.renderRoot()?.querySelector('.toolbar-month-text')?.textContent ?? '';
     if (!this.dayIsOpen) {
-      this._headed = said;
-      const language = this._host.effectiveLanguage();
-      const [long, short] = (['long', 'short'] as const).map((form) =>
-        Paging.monthHeadingText(Paging.monthHeadingParts(date, language, form)),
-      );
-      // A narrow heading draws the short form and says the long one after it.
-      return ![long, short, short + long].includes(said.trim());
+      const title = this._host.renderRoot()?.querySelector('.toolbar-month-text');
+      this._headed = title?.textContent?.trim() ?? '';
     }
-    return said !== this._headed;
+    const language = this._host.effectiveLanguage();
+    const [long, short] = (['long', 'short'] as const).map((form) =>
+      Paging.monthHeadingText(Paging.monthHeadingParts(date, language, form)),
+    );
+    // A narrow heading draws the short form and says the long one after it.
+    return ![long, short, short + long].includes(this._headed);
   }
 
   /** Lets go of the day drawn. */

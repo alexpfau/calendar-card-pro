@@ -81,11 +81,14 @@ export interface Move {
   readonly into: boolean;
   /** The day opened or left, or any of the month. */
   readonly date: Date;
-  /** Whether the heading says something else afterwards. A year's always does. */
+  /** Whether the heading names something else afterwards, in whatever form. A year's always does. */
   readonly renames?: boolean;
   /** What was pressed for the day. */
   readonly pressed?: Element;
 }
+
+/** Whether the heading's words go and come with a move, or stand through it. */
+const renames = (move: Move): boolean => move.under === 'month' || move.renames === true;
 
 /** What the relay asks of the card. */
 export interface RelayHost {
@@ -212,7 +215,6 @@ interface Carried {
   readonly shared: ReadonlyMap<string, DOMRect>;
   /** The middle of each weekday's name. */
   readonly names: readonly number[];
-  readonly title: string;
   /** Where the card stood on the screen, which may move for the day it opens. */
   readonly top: number;
   /** Where the hours stood. */
@@ -433,10 +435,7 @@ export class Relay {
 
   /** What of the heading is the view's that leaves, its words too where they name something else after. */
   private get _headingGoes(): HTMLElement[] {
-    const { under, renames } = this._move!;
-    return [OWN, ...(under === 'month' || renames ? [TITLE] : [])].flatMap((each) =>
-      this._all(each),
-    );
+    return [OWN, ...(renames(this._move!) ? [TITLE] : [])].flatMap((each) => this._all(each));
   }
 
   /** Notes that the card begins to draw. */
@@ -836,11 +835,6 @@ export class Relay {
     );
   }
 
-  /** The heading's words. */
-  private get _words(): string {
-    return this._all(`${TITLE} .toolbar-month-text`)[0]?.textContent?.trim() ?? '';
-  }
-
   /** What the next view goes on with, and where it stands. */
   private _carry(area: HTMLElement, view: View, move: Move): Carried {
     const dates = new Map<string, Stand>();
@@ -861,7 +855,7 @@ export class Relay {
     }
     const hours = move.over === 'days' ? hoursIn(area) : undefined;
     const names = this._all(WEEKDAY).map((el) => middleOf(el) + seen(el).x);
-    return { dates, shared, names, title: this._words, top: this._cardTop, hours };
+    return { dates, shared, names, top: this._cardTop, hours };
   }
 
   /** Has the day pressed marked at once, on the month it leaves, as the week over the day marks it. */
@@ -1165,7 +1159,7 @@ export class Relay {
         ),
       );
     fade(this._all(OWN), HEADING_COMES);
-    if (this._words !== carried.title) fade(this._all(TITLE), HEADING_COMES);
+    if (renames(move)) fade(this._all(TITLE), HEADING_COMES);
     if (!back) {
       // What closes over the sheet does so at full strength, but for what is new in its place.
       for (const { els, fades, isAll } of sides) if (fades === 'early' || isAll) fade(els);
@@ -1323,7 +1317,7 @@ export class Relay {
     }
     for (const [selector, was] of carried.shared) {
       const el = this._all(selector)[0];
-      if (!el || (selector === TITLE && this._words !== carried.title)) continue;
+      if (!el || (selector === TITLE && renames(move))) continue;
       // Within a month that comes in as one, its weekdays come with it.
       if (move.under === 'month' && area.contains(el)) continue;
       const now = el.getBoundingClientRect();

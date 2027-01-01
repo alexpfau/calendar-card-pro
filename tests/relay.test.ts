@@ -786,6 +786,20 @@ describe('a relay', () => {
     });
   });
 
+  it.each([
+    ['stands where it names the same month, said in full or not', false],
+    ['goes and comes with a move to another month', true],
+  ])('has a heading that %s', async (_what, renames) => {
+    const title = () => of('.toolbar-month-slot', 'opacity').map((each) => ends(each)[1]);
+    // As a narrow List draws it: short, with the name in full for a screen reader.
+    draw(MONTH.replace('February 2027', 'Feb 2027<span class="label-name">February 2027</span>'));
+    relay.begin({ ...INTO, renames });
+    expect(title()).toEqual(renames ? ['0'] : []);
+    await heldFor();
+    draw(GRID.replace('February 2027', renames ? 'Mar 2027' : 'Feb 2027'));
+    expect(title()).toEqual(renames ? ['1'] : []);
+  });
+
   describe('holds the next draw', () => {
     it('until the browser had a frame, however long the last took', async () => {
       relay['_took'].day = 900;
