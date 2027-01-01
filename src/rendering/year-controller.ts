@@ -15,6 +15,7 @@ import type * as Types from '../config/types';
 import type { YearOptions } from '../config/v8/runtime';
 import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
+import type { Wait } from '../utils/after-paint';
 import { PANEL_HEIGHT, SCREEN_ROOM, drawnLength, roomHeight } from '../utils/events-room';
 import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
@@ -31,7 +32,7 @@ export interface YearControllerHost {
   /** Whether a change of view is still on its way in (`SwipeController.moves`). */
   viewArrives(): boolean;
   atRest(run: () => void): void;
-  onceIn(run: () => void): void;
+  readonly onceIn: Wait;
   config(): Types.Config;
   effectiveLanguage(): string;
   eventsTappable(): boolean;
@@ -147,7 +148,7 @@ export class YearController {
       rightToLeft: () => this._host.cardRightToLeft(),
       arrives: () => this._host.viewArrives(),
       atRest: (run) => this._host.atRest(run),
-      onceIn: (run) => this._host.onceIn(run),
+      onceIn: this._host.onceIn,
       enterDay: (day, cell) => this._host.pressMonthCell(day, cell, true),
       armDay: (cell) => this._host.setSpaceArmedOn(cell),
       listEvents: (events, title, from, anchor) =>
