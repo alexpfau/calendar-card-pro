@@ -81,6 +81,17 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
   RecordingResizeObserver.instances = [];
   asked = [];
+  // Weeks of 60 px, one under another.
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.matches('.month-week') ? 60 : 0;
+  });
+  vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return 60 * [...(this.parentElement?.children ?? [])].indexOf(this);
+  });
   vi.spyOn(HTMLElement.prototype, 'animate').mockImplementation(function (
     this: HTMLElement,
     keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
@@ -159,16 +170,24 @@ async function swipe(card: CardUnderTest, target: Element, by: [number, number])
   await settle(card);
 }
 
-/** Where the arrival of the month turned to starts, read off the days' first keyframe. */
-const arrival = (card: CardUnderTest): string | undefined => {
-  const mine = asked.filter(({ element }) => element === content(card));
-  return mine[mine.length - 1]?.keyframes[0]?.transform as string | undefined;
+/**
+ * Which way the month turned to slides in, once the frame is over that it is painted in; undefined where it
+ * doesn't. The days as a whole never move.
+ */
+const slides = async (card: CardUnderTest): Promise<'up' | 'down' | undefined> => {
+  await vi.advanceTimersByTimeAsync(40);
+  expect(asked.filter(({ element }) => element === content(card))).toEqual([]);
+  const frames = asked.filter(({ element }) => element.matches('.month-sheet')).pop()?.keyframes;
+  if (!frames) return undefined;
+  const at = (frame?: Keyframe) => parseFloat(String(frame?.transform).slice('translateY('.length));
+  return at(frames[frames.length - 1]) < at(frames[0]) ? 'up' : 'down';
 };
 
 const UP: [number, number] = [6, -120];
 const DOWN: [number, number] = [-6, 120];
 const LEFT: [number, number] = [-120, 6];
-const OFFSET = Constants.UI.SWIPE_ARRIVAL_OFFSET;
+/** Longer than a flick takes. */
+const SLOW = Constants.TIMING.FLICK + 50;
 
 describe('Full Month on a card that scrolls on its own', () => {
   it('takes no panning on its weeks, and turns on a finger up or down', async () => {
@@ -176,18 +195,20 @@ describe('Full Month on a card that scrolls on its own', () => {
     expect(haCard(card).classList).toContain('swipe-down');
     await swipe(card, weeks(card), UP);
     expect(card._pages.pageRequested).toBe('2026-12-01');
-    expect(arrival(card)).toBe(`translateY(${OFFSET}px)`);
+    expect(await slides(card)).toBe('up');
+    // Over by the clock, where the browser says nothing of it.
+    await vi.advanceTimersByTimeAsync(600);
     await swipe(card, weeks(card), DOWN);
     await swipe(card, weeks(card), DOWN);
     expect(card._pages.pageRequested).toBe('2026-10-01');
-    expect(arrival(card)).toBe(`translateY(${-OFFSET}px)`);
+    expect(await slides(card)).toBe('down');
   });
 
   it('slides the month up or down for a finger sideways too', async () => {
     const card = await mount();
     await swipe(card, weeks(card), LEFT);
     expect(card._pages.pageRequested).toBe('2026-12-01');
-    expect(arrival(card)).toBe(`translateY(${OFFSET}px)`);
+    expect(await slides(card)).toBe('up');
   });
 
   it('turns nothing for a slanted finger, or for one up or down over the heading', async () => {
@@ -198,12 +219,32 @@ describe('Full Month on a card that scrolls on its own', () => {
     expect(card._pages.pageRequested).toBeNull();
   });
 
-  it('lets the weeks follow a finger up or down', async () => {
+  it('moves nothing with a finger, and turns for a slow one as it lifts', async () => {
     const card = await mount();
     pointer(weeks(card), 'pointerdown', 400, 300);
-    pointer(weeks(card), 'pointermove', 402, 260);
-    expect(content(card).style.transform).toMatch(/^translateY\(-[\d.]+px\)$/);
-    pointer(weeks(card), 'pointercancel', 402, 260);
+    await vi.advanceTimersByTimeAsync(SLOW);
+    pointer(weeks(card), 'pointermove', 402, 200);
+    await settle(card);
+    expect(content(card).style.transform).toBe('');
+    expect(card._pages.pageRequested).toBeNull();
+    pointer(weeks(card), 'pointerup', 402, 200);
+    await settle(card);
+    expect(card._pages.pageRequested).toBe('2026-12-01');
+  });
+
+  it('turns for a flick before it lifts, and once in a touch however far it goes', async () => {
+    const card = await mount();
+    const at = weeks(card);
+    pointer(at, 'pointerdown', 400, 300);
+    pointer(at, 'pointermove', 360, 300);
+    expect(card._pages.pageRequested).toBeNull();
+    pointer(at, 'pointermove', 350, 300);
+    expect(card._pages.pageRequested).toBe('2026-12-01');
+    await settle(card);
+    pointer(at, 'pointermove', 200, 300);
+    pointer(at, 'pointerup', 100, 300);
+    await settle(card);
+    expect(card._pages.pageRequested).toBe('2026-12-01');
   });
 
   it('turns without sliding where motion is reduced', async () => {
@@ -211,7 +252,7 @@ describe('Full Month on a card that scrolls on its own', () => {
     const card = await mount();
     await swipe(card, weeks(card), UP);
     expect(card._pages.pageRequested).toBe('2026-12-01');
-    expect(arrival(card)).toBeUndefined();
+    expect(await slides(card)).toBeUndefined();
   });
 
   it('turns up or down at full size and in a panel view, given no height', async () => {
@@ -235,7 +276,7 @@ describe('Full Month on a card that grows with the page', () => {
     expect(card._pages.pageRequested).toBeNull();
     await swipe(card, weeks(card), LEFT);
     expect(card._pages.pageRequested).toBe('2026-12-01');
-    expect(arrival(card)).toBe(`translateY(${OFFSET}px)`);
+    expect(await slides(card)).toBe('up');
   });
 
   it('slides the month up or down for the arrows as well', async () => {
@@ -243,7 +284,7 @@ describe('Full Month on a card that grows with the page', () => {
     card.shadowRoot!.querySelectorAll<HTMLElement>('.date-navigation-segment')[2].click();
     await settle(card);
     expect(card._pages.pageRequested).toBe('2026-12-01');
-    expect(arrival(card)).toBe(`translateY(${Constants.UI.STEP_ARRIVAL_OFFSET}px)`);
+    expect(await slides(card)).toBe('up');
   });
 });
 
@@ -343,6 +384,7 @@ describe('what keeps a stroke from turning the month up or down', () => {
     const card = await mount();
     const at = weeks(card);
     pointer(at, 'pointerdown', 400, 300);
+    await vi.advanceTimersByTimeAsync(SLOW);
     pointer(at, 'pointermove', 402, 240);
     for (const observer of RecordingResizeObserver.instances) {
       observer.callback([{ contentRect: { width: 320 } }]);
@@ -359,6 +401,7 @@ describe('what keeps a stroke from turning the month up or down', () => {
     const card = await mount();
     const at = weeks(card);
     pointer(at, 'pointerdown', 400, 300);
+    await vi.advanceTimersByTimeAsync(SLOW);
     for (const [x, y] of [
       [385, 300],
       [345, 302],
@@ -366,7 +409,6 @@ describe('what keeps a stroke from turning the month up or down', () => {
       [345, 180],
     ]) {
       pointer(at, 'pointermove', x, y);
-      expect(content(card).style.transform).not.toMatch(/translateY/);
     }
     pointer(at, 'pointerup', 345, 180);
     await settle(card);

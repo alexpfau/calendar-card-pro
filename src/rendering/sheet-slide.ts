@@ -1,0 +1,179 @@
+/**
+ * One slide up or down of what belongs together, as a month that is turned: its weeks as one sheet, the days
+ * of its list each by itself, all by one clock. The browser plays it, so a page that is busy drawing what
+ * comes holds nothing up. Nothing is moved for good meanwhile: what scrolls stays where it is until the
+ * slide is over, and only then is put there, in one go with the transforms' end. So a finger that scrolls
+ * meanwhile does that on top of it, and another turn bends the same slide on (`slide-path.ts`).
+ */
+
+import { type Leg, bent, framesOf, lasts, placeAt, speedAt } from './slide-path';
+
+/** How long a turn takes, in milliseconds, and how fast it sets off, by its average speed (`carried`). */
+export const TURN = { ms: 320, pace: 0.6 } as const;
+
+/**
+ * How much later than it is asked for a slide under way changes its way, in milliseconds. Safari shows the
+ * way it had for up to that long, and would fall back from there.
+ */
+const SCREEN_LAGS = 80;
+
+/** How much later than it should it is taken to be over, where the browser says nothing of it. */
+const OVERDUE = 200;
+
+interface Part {
+  /** How far from its own place it stands while nothing has gone yet. */
+  readonly off: number;
+  motion?: Animation;
+}
+
+export class SheetSlide {
+  private readonly _parts = new Map<HTMLElement, Part>();
+  private _legs: Leg[] = [];
+  private _began: number | null = null;
+  private _to = 0;
+  private _next: (() => void) | undefined;
+  private _over?: ReturnType<typeof setTimeout>;
+
+  /** @param _rests - Hears that it is over: what moved is to be put there, and then let go of (`end`) */
+  constructor(private readonly _rests: () => void) {}
+
+  /** Whether it is on its way, or about to be. */
+  get runs(): boolean {
+    return this._next !== undefined || this._legs.length > 0;
+  }
+
+  /** How far it goes in all, in pixels, up above 0. */
+  get way(): number {
+    return this._to;
+  }
+
+  /** What moves. */
+  get parts(): Iterable<HTMLElement> {
+    return this._parts.keys();
+  }
+
+  has(el: Element): boolean {
+    return this._parts.has(el as HTMLElement);
+  }
+
+  /** How far under its own place something on the sheet stands. */
+  offOf(el: HTMLElement): number {
+    return this._parts.get(el)?.off ?? 0;
+  }
+
+  /**
+   * Has something go along.
+   *
+   * @param el - It
+   * @param off - How far under its own place it stands on the sheet, in pixels
+   */
+  add(el: HTMLElement, off = 0): void {
+    if (this._parts.has(el)) return;
+    const part: Part = { off };
+    this._parts.set(el, part);
+    // Its layer is painted where it is before anything moves, or the first of the way would go unseen.
+    el.style.transform = this._at(part, this._legs.length > 0 ? this._to : 0);
+    el.style.willChange = 'transform';
+    if (this._legs.length > 0) this._play(el, part, true);
+  }
+
+  /**
+   * Sets off, or goes on from a slide under way.
+   *
+   * @param by - How far, in pixels: up above 0, down below
+   */
+  go(by: number): void {
+    this._to += by;
+    const { ms, pace } = TURN;
+    // Where a browser plays nothing it is there at once.
+    if (![...this._parts.keys()].some((el) => typeof el.animate === 'function')) {
+      this._rests();
+      return;
+    }
+    if (this._legs.length === 0) {
+      this._next?.();
+      this._next = afterFrame(() => {
+        this._next = undefined;
+        this._legs = [{ at: 0, ms, from: 0, to: this._to, sets: (pace * this._to) / ms, ends: 0 }];
+        this._began = performance.now();
+        for (const [el, part] of this._parts) this._play(el, part);
+        this._wait();
+      });
+      return;
+    }
+    const time = performance.now() - this._began! + SCREEN_LAGS;
+    const sets = speedAt(this._legs, time);
+    this._legs = bent(this._legs, time, { to: this._to, ms, sets });
+    for (const [el, part] of this._parts) {
+      el.style.transform = this._at(part, this._to);
+      const effect = part.motion?.effect as KeyframeEffect | undefined;
+      const { frames, duration } = this._frames(part);
+      effect?.setKeyframes(frames);
+      effect?.updateTiming({ duration });
+    }
+    this._wait();
+  }
+
+  /** Lets go of all that moved, which stands in its own place from then on. */
+  end(): void {
+    this._next?.();
+    this._next = undefined;
+    clearTimeout(this._over);
+    for (const [el, { motion }] of this._parts) {
+      motion?.cancel();
+      el.style.removeProperty('transform');
+      el.style.removeProperty('will-change');
+      if (!el.getAttribute('style')) el.removeAttribute('style');
+    }
+    this._parts.clear();
+    this._legs = [];
+    this._began = null;
+    this._to = 0;
+  }
+
+  /** How far it has gone by the clock. */
+  get gone(): number {
+    return this._legs.length === 0 ? 0 : placeAt(this._legs, performance.now() - this._began!);
+  }
+
+  private _at({ off }: Part, gone: number): string {
+    return `translateY(${off - gone}px)`;
+  }
+
+  private _frames(part: Part): ReturnType<typeof framesOf> {
+    return framesOf(this._legs, (gone) => this._at(part, gone));
+  }
+
+  private _play(el: HTMLElement, part: Part, joins = false): void {
+    const { frames, duration } = this._frames(part);
+    const [first] = [...this._parts.values()].flatMap(({ motion }) => motion ?? []);
+    part.motion = el.animate(frames, { duration });
+    part.motion.finished?.catch(() => undefined);
+    // By when the others began rather than how far they are, which stands still while the page is busy.
+    if (joins && typeof first?.startTime === 'number') part.motion.startTime = first.startTime;
+    // Where it goes is what shows once the browser lets go of it.
+    el.style.transform = this._at(part, this._to);
+  }
+
+  /** Waits for its end, by the browser's word or the clock's. */
+  private _wait(): void {
+    clearTimeout(this._over);
+    const legs = this._legs;
+    const over = (): void => {
+      if (this._legs === legs) this._rests();
+    };
+    const [motion] = [...this._parts.values()].flatMap((part) => part.motion ?? []);
+    this._over = setTimeout(over, lasts(legs) - (performance.now() - this._began!) + OVERDUE);
+    if (motion) motion.onfinish = over;
+  }
+}
+
+/** Runs something in a task of its own right after the next frame, and says how to call it off. */
+function afterFrame(run: () => void): () => void {
+  let task: ReturnType<typeof setTimeout> | undefined;
+  const frame = requestAnimationFrame(() => (task = setTimeout(run)));
+  return () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(task);
+  };
+}

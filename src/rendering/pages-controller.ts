@@ -105,6 +105,8 @@ export interface PagesHost {
   searchRing(): { readonly page: string | null } | null;
   setHomeStale(value: boolean): void;
   setSwipeArrival(value: Arrival | null): void;
+  /** Draws the page asked for with what is known of it, while its events are on their way. */
+  drawAhead(): void;
   settleSearchRing(): void;
   shedColumns(): number;
   todoSetup(): TodoConfig.TodoSetup;
@@ -720,7 +722,8 @@ export class PagesController {
       nextName: this._host.haString('ui.common.next'),
       inert: this._host.isBeingEdited(),
       // Only while the card is still home: paging away ends it at once.
-      homeConfirming: this.pageRequested === null ? this._homeConfirming : undefined,
+      homeConfirming: this._isHome ? this._homeConfirming : undefined,
+      onPress: () => this.readAhead(),
       onPrevious: () => this.slidePage(() => this.turnPage(-1)),
       onHome: () => this.turnHome(),
       onNext: () => this.slidePage(() => this.turnPage(1)),
@@ -743,6 +746,7 @@ export class PagesController {
     this._host.takePut();
     this.sayDates();
     turn();
+    if (this.pageRequested !== before) this._drawAhead();
     const page = this.pageRequested;
     const put = this._host.takePut();
     // Weeks that a hand has elsewhere come back to a page that is the card's already.
@@ -774,6 +778,12 @@ export class PagesController {
     return (inView ?? this._ownRange(page)).start.getTime();
   }
 
+  /** Whether the card is home, or a month that runs on reads there. */
+  private get _isHome(): boolean {
+    const reads = this._month.namedMonth;
+    return reads ? this.pageOf(reads) === null : this.pageRequested === null;
+  }
+
   /** Goes home as a press on its button does. */
   turnHome(): void {
     this.slidePage(() => this._pressHome());
@@ -785,15 +795,17 @@ export class PagesController {
    * nothing else; while the card is being edited it does nothing.
    */
   private _pressHome(): void {
-    const away = this.pageRequested !== null;
+    const away = !this._isHome;
+    const turns = this._month.turnTo(null);
     // Home lists Month's home day on a narrow month, whichever day was selected, on home's page
     // or not, and puts a month's tab stop back on its own day. Nor does a day a switch carried here
     // carry on from it.
     if (!this._host.isBeingEdited()) {
       this.carriedDay = null;
-      this._month.leaveReading();
+      if (!turns) this._month.leaveReading();
     }
     if (
+      !turns &&
       (this._month.headingSelection || this._month.monthSelection || this._month.monthFocusDay) &&
       !this._host.isBeingEdited()
     ) {
@@ -803,9 +815,11 @@ export class PagesController {
       this._host.requestUpdate();
     }
     this._host.columnsToStart();
-    if (!this._host.isBeingEdited()) this._host.daysToStart(!away);
-    this.goToPage(null);
-    if (!away || this.pageRequested !== null) return;
+    if (!turns) {
+      if (!this._host.isBeingEdited()) this._host.daysToStart(!away);
+      this.goToPage(null);
+    }
+    if (!away || !this._isHome) return;
 
     clearTimeout(this._homeConfirmTimer);
     const mark: Toolbar.HomeMark = (this._homeConfirming = {});
@@ -854,26 +868,67 @@ export class PagesController {
     return Paging.weekPageStep(from, this.weekWindow(), this._weekColumns, first, direction, even);
   }
 
+  /** Which way the page was turned last. */
+  private _onward: -1 | 1 = 1;
+
+  /** The 1st of the month before or after the one a month names; null on any other layout. */
+  private _monthBeside(direction: -1 | 1): Date | null {
+    if (this._host.effectiveView() !== 'month' || this._month.monthStartsAtWeek) return null;
+    const month =
+      this._month.namedMonth ?? Paging.majorityMonth(this.pageRange(this.pageRequested));
+    return Zone.at(Zone.year(month), Zone.month(month) + direction, 1);
+  }
+
+  /**
+   * Has the page a month turns to next at hand, the way it was turned last unless told.
+   *
+   * @param direction - `-1` for back, `1` for forward
+   */
+  readAhead(direction: -1 | 1 = this._onward): void {
+    const range = this.pageRange(this.pageRequested);
+    const next =
+      this._monthBeside(direction) ?? Paging.stepPage(range.start, range.days, direction);
+    this._month.readAhead(next);
+  }
+
+  /**
+   * Goes to a page a turn leads to: in a month that runs on by turning there, else as to any page.
+   *
+   * @param start - Its first day
+   * @returns Whether it turns there as it is
+   */
+  turnToPage(start: Date): boolean {
+    if (this._month.turnTo(this.pageOf(start))) return true;
+    this._month.leaveReading();
+    this.goToPage(start);
+    this._drawAhead();
+    return false;
+  }
+
+  /** Draws the month just turned to before its events are in: its dates, and what the one before holds of it. */
+  private _drawAhead(): void {
+    if (this.pageShown !== this.pageRequested && this._month.drawsAhead) this._host.drawAhead();
+  }
+
   /**
    * Moves by the page's own days, as `turnPage` does in every view but List's columns.
    *
    * @param direction - `-1` for back, `1` for forward
    */
   turnWholePage(direction: -1 | 1): void {
-    const from = this.pageRange(this.pageRequested);
-    if (this._host.effectiveView() === 'month' && !this._month.monthStartsAtWeek) {
-      const month = this._month.namedMonth ?? Paging.majorityMonth(from);
-      this._month.leaveReading();
-      this.goToPage(Zone.at(Zone.year(month), Zone.month(month) + direction, 1));
+    this._onward = direction;
+    const month = this._monthBeside(direction);
+    if (month) {
+      this.turnToPage(month);
       return;
     }
+    const from = this.pageRange(this.pageRequested);
     const week = this.weekTurn(from.start, direction);
     if (week) {
       this.goToPage(week);
       return;
     }
-    const start = this._month.weekOnTop ?? from.start;
-    this.goToPage(Paging.stepPage(start, from.days, direction));
+    this.turnToPage(Paging.stepPage(this._month.weekOnTop ?? from.start, from.days, direction));
   }
 
   /**
@@ -891,7 +946,8 @@ export class PagesController {
     if (isNaN(date.getTime())) return;
 
     if (this._host.effectiveView() === 'month' && !this._month.monthStartsAtWeek) {
-      this.goToPage(Zone.at(Zone.year(date), Zone.month(date), 1));
+      const first = Zone.at(Zone.year(date), Zone.month(date), 1);
+      if (!this._month.turnTo(this.pageOf(first), date)) this.goToPage(first);
       return;
     }
 

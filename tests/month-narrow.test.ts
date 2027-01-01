@@ -534,10 +534,10 @@ describe('the form a card draws', () => {
     await setWidth(card, 593);
     expect(narrowForm(card)).not.toBeNull();
     expect(days(card)).toHaveLength(42);
-    expect(root(card).querySelectorAll('.month-narrow > .month-week')).toHaveLength(6);
+    expect(root(card).querySelectorAll('.month-narrow .month-week')).toHaveLength(6);
     // The wide form's bars, lines and "+N more" are gone, and the list is under the weeks.
     expect(root(card).querySelector('.month-bar, .month-line, .month-more')).toBeNull();
-    expect(narrowForm(card)!.nextElementSibling!.classList.contains('month-day-list')).toBe(true);
+    expect(narrowForm(card)!.nextElementSibling!.querySelector('.month-day-list')).not.toBeNull();
   });
 
   it('keeps its form inside the band either side of the threshold', async () => {

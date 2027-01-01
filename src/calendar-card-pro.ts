@@ -2684,7 +2684,7 @@ class CalendarCardPro extends LitElement {
       yearOptions: () => this._modes.yearOptions,
       columnsDay: () => this._endless?.scrolledDay() ?? null,
       gridSlides: () => this._gridRun.slides,
-      monthTurnsDown: () => this.effectiveView === 'month' && this._month.turnsDown,
+      monthTurns: () => this.effectiveView === 'month' && !this._day.dayIsOpen && !this._yearDrawn,
       monthSwipesDown: () => this._monthSwipesDown,
       gridCame: () => this._gridRun.takeCame(),
       gridDaysConfig: () => this._gridDaysConfig(),
@@ -2710,9 +2710,14 @@ class CalendarCardPro extends LitElement {
       slideIn: (way) => this._pages.slideIn(way),
       stepRead: () => this._reading.stepped(),
       arrival: () => this._swipe.swipeArrival,
+      pageRests: () => this._pages.readAhead(),
+      turnToPage: (start) => this._pages.turnToPage(start),
+      tookArrival: () => {
+        this._swipe.swipeArrival = null;
+      },
       scrollsDown: () => {
-        // A month turns up or down as a whole in Full Month, whatever turns it (backlog item 1066).
-        if (this.effectiveView === 'month') return this._month.scrollsDown || this._month.turnsDown;
+        // A month turns up or down in every form, whatever turns it (backlog items 1066 and 1137).
+        if (this.effectiveView === 'month') return true;
         if (this._daysRun?.runs) return true;
         const isAcross = this._listColumns?.beside || this._lanes.lanesDrawn.length > 0;
         return !isAcross && this._steps.scrolls;
@@ -6556,7 +6561,7 @@ class CalendarCardPro extends LitElement {
   protected override scheduleUpdate(): void | Promise<unknown> {
     const parting = this._relay.held;
     if (parting) return parting.then(() => this.scheduleUpdate());
-    const settled = this._relay.settled;
+    const settled = this._settled;
     if (settled && this._bringsNews()) {
       return Promise.race([
         settled,
@@ -9054,6 +9059,7 @@ class CalendarCardPro extends LitElement {
       this._month.syncMonthListFit();
     }
     this._month.syncMonthDays();
+    this._month.syncTurn(this.isUpdatePending);
     this._followGridDate();
     const bring = this._itemToBring;
     this._itemToBring = null;
@@ -10839,6 +10845,9 @@ class CalendarCardPro extends LitElement {
       }
 
       this._pointerMoved = true;
+      if (this._swipe.pointerSwipeable && this.effectiveView === 'month') {
+        this._pages.readAhead(deltaX > 0 === this._cardRightToLeft ? 1 : -1);
+      }
       // A moved press is never a tap, so it adds nothing.
       this._washDay(undefined);
 
@@ -13195,7 +13204,12 @@ class CalendarCardPro extends LitElement {
 
   /** Resolves once a view drawn before its events were in has come in, or null where none is on its way. */
   private get _partWaits(): Promise<void> | null {
-    return this._day.dayLoads || this._pageAhead ? this._relay.settled : null;
+    return this._day.dayLoads || this._pageAhead ? this._settled : null;
+  }
+
+  /** What waits for a view or a month on its way in to be there, or null where none is. */
+  private get _settled(): Promise<void> | null {
+    return this._relay.settled ?? this._month.turned;
   }
 
   /** Whether what is drawn is this page, for these calendars, ahead of its own events (`_drawAhead`). */
@@ -13243,7 +13257,9 @@ class CalendarCardPro extends LitElement {
     if (!hass || !this.hasUpdated || isDrawn) return;
     const loaded = this._pages.loadConfigForPage(page);
     const { start, days } = this._pages.loadWindow();
-    const raw = this._year.yearHolds(start, Dates.addDays(start, days));
+    const held = this._year.yearHolds(start, Dates.addDays(start, days));
+    // Of a month turned to, the one before holds the weeks they share.
+    const raw = held.length > 0 ? held : this._drawnRaw;
     const now = Date.now();
     const none = {
       events: [],

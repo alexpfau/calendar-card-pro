@@ -1,0 +1,272 @@
+/**
+ * A page turned where only that page is drawn: a month whose weeks stand still, and the one day listed under
+ * a small one. What goes is taken out of the card right before it draws what comes, the elements themselves,
+ * and goes on beside it on one sheet (`sheet-slide.ts`). What both pages hold, as the week two months share,
+ * stays where it is on that sheet and is there once.
+ *
+ * At rest the pane and the sheet in it have no boxes of their own (`display: contents`), so a page is laid out
+ * as if neither were there. They get them for as long as it turns, in the size the new page has without.
+ */
+
+import { SheetSlide } from './sheet-slide';
+import { computedPx } from '../utils/content-box';
+
+/** What holds what turns: it is cut where that ends. */
+const PANE = '.month-pane';
+const SHEET = '.month-sheet';
+
+/** Set on a pane for as long as it turns. */
+const TURNS = 'data-turns';
+
+interface Box {
+  readonly top: number;
+  readonly left: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** What is on its way out, each with where it stood from the pane's top. */
+interface Gone {
+  readonly holder: HTMLElement;
+  /** How far under the sheet's start as of when the turn began. */
+  top: number;
+  readonly height: number;
+}
+
+/** What was taken out for the draw under way. */
+interface Taken {
+  readonly items: ReadonlyArray<{
+    readonly el: HTMLElement;
+    readonly key: string | null;
+    readonly box: Box;
+  }>;
+  /** Where each item stood that the next page may hold as well, by its key. */
+  readonly tops: ReadonlyMap<string | null, number>;
+  readonly height: number;
+}
+
+/** A pane whose page may turn. */
+export class PageTurn {
+  private readonly _slide = new SheetSlide(() => this._rests());
+  private _gone: Gone[] = [];
+  private _taken: Taken | null = null;
+  private _pane: HTMLElement | null = null;
+  private _boxes: readonly Box[] = [];
+  /** How far the page drawn stands under the one the turn began with. */
+  private _down = 0;
+
+  /**
+   * @param _find - The pane, where one is drawn
+   * @param _items - What is on its page, one under another
+   * @param _keyOf - What one shows, alike on both pages where they share it; null where they never do
+   * @param _rested - Hears that a turn is over
+   */
+  constructor(
+    private readonly _find: () => HTMLElement | null,
+    private readonly _items: (pane: HTMLElement) => HTMLElement[],
+    private readonly _keyOf: (item: HTMLElement) => string | null,
+    private readonly _rested: () => void,
+  ) {}
+
+  /** Whether it turns, or is about to. */
+  get runs(): boolean {
+    return this._slide.runs || this._taken !== null;
+  }
+
+  /** Whether it is laid out as it turns, and moved. */
+  get moves(): boolean {
+    return this._slide.runs;
+  }
+
+  /**
+   * Reads what the next page doesn't hold, right before that is drawn.
+   *
+   * @param stays - What it holds too, by its key
+   * @returns Takes it out of the card, once all that is to be read was
+   */
+  take(stays: ReadonlySet<string>): (() => void) | undefined {
+    const pane = this._find();
+    if (!pane) return undefined;
+    const items = this._items(pane).map((el) => ({ el, key: this._keyOf(el), box: boxOf(el) }));
+    const [first, last] = [items[0], items[items.length - 1]];
+    if (!first || first.box.height === 0) return undefined;
+    const from = first.box.top;
+    this._taken = {
+      items: items.filter(({ key }) => key === null || !stays.has(key)),
+      tops: new Map(items.flatMap(({ key, box }) => (key ? [[key, box.top - from]] : []))),
+      height: last.box.top + last.box.height - from,
+    };
+    const taken = this._taken;
+    return () => {
+      const shell = shellsOf(first.el.parentElement!);
+      for (const { el, box } of taken.items) {
+        Object.assign(el.style, {
+          position: 'absolute',
+          boxSizing: 'border-box',
+          insetInlineStart: '0',
+          top: `${box.top - from}px`,
+          width: '100%',
+          height: `${box.height}px`,
+        });
+        shell.append(el);
+      }
+      this._holder = holderOf(shell, first.box.width, taken.height);
+    };
+  }
+
+  private _holder: HTMLElement | null = null;
+
+  /**
+   * Sets off once that page is drawn: the old one goes, and it comes right behind.
+   *
+   * @param way - `1` where it comes after the one before, `-1` before it
+   */
+  go(way: -1 | 1): void {
+    const taken = this._taken;
+    const holder = this._holder;
+    this._taken = this._holder = null;
+    const pane = this._find();
+    const sheet = pane?.querySelector<HTMLElement>(`:scope > ${SHEET}`);
+    if (!taken || !holder || !pane || !sheet) {
+      this.end();
+      return;
+    }
+    const items = this._items(pane);
+    if (this._pane !== pane || this._boxes.length !== items.length) this.end();
+    this._pane = pane;
+    // Laid out as at rest before its first turn, and as then for another on top: what moves would stop for
+    // a moment without a box of its own.
+    if (!this._slide.runs) this._boxes = items.map(boxOf);
+    const boxes = this._boxes;
+    const height = boxes[boxes.length - 1].top + boxes[boxes.length - 1].height - boxes[0].top;
+    const shared = items.findIndex((item) => taken.tops.has(this._keyOf(item)));
+    const by =
+      shared >= 0
+        ? taken.tops.get(this._keyOf(items[shared]))! - (boxes[shared].top - boxes[0].top)
+        : way > 0
+          ? taken.height
+          : -height;
+
+    const sets = this._slide.runs;
+    if (sets) this._down += by;
+    else this._slide.add(sheet, by);
+    // The sheet begins where the page drawn does, and each that goes stands where it did from there.
+    for (const gone of this._gone) gone.top -= by;
+    this._gone.push({ holder, top: -by, height: taken.height });
+    sheet.append(holder);
+    dress(holder, sheet.getRootNode() as ShadowRoot);
+    Object.assign(pane.style, { height: `${height}px`, width: `${boxes[0].width}px` });
+    Object.assign(sheet.style, {
+      height: `${height}px`,
+      marginBlockStart: `${this._down}px`,
+      gridTemplateRows: boxes.map((box) => `${box.height}px`).join(' '),
+    });
+    for (const gone of this._gone) gone.holder.style.top = `${gone.top}px`;
+    pane.setAttribute(TURNS, '');
+    this._slide.go(by);
+  }
+
+  /** Ends a turn: the page is there, and what went is gone. */
+  end(): void {
+    this._slide.end();
+    for (const { holder } of this._gone) holder.remove();
+    this._gone = [];
+    this._taken = this._holder = null;
+    this._down = 0;
+    this._boxes = [];
+    const sheet = this._pane?.querySelector<HTMLElement>(`:scope > ${SHEET}`);
+    for (const el of [this._pane, sheet]) {
+      el?.removeAttribute(TURNS);
+      el?.removeAttribute('style');
+    }
+    this._pane = null;
+  }
+
+  private _rests(): void {
+    this.end();
+    this._rested();
+  }
+}
+
+/** The panes of a month: its weeks', and the one of the day listed under them. */
+export const WEEKS_PANE = `:is(.month-container, .month-weeks) > ${PANE}`;
+export const DAY_PANE = `:is(.content-container, .month-side) > ${PANE}`;
+
+/** Where something is laid out, whatever moves it: from what it is positioned in. */
+function boxOf(el: HTMLElement): Box {
+  const { width, height } = getComputedStyle(el);
+  const px = (size: string, whole: number) => (size.endsWith('px') ? computedPx(size) : whole);
+  return {
+    top: el.offsetTop,
+    left: el.offsetLeft,
+    width: px(width, el.offsetWidth),
+    height: px(height, el.offsetHeight),
+  };
+}
+
+/**
+ * What stands around something up to the card, without any of it drawn: the stylesheet goes by it.
+ *
+ * @param parent - What held it
+ * @returns The innermost of them
+ */
+function shellsOf(parent: HTMLElement): HTMLElement {
+  const shell = bare(parent);
+  let at = shell;
+  for (let each = parent.parentElement; each; each = each.parentElement) {
+    const around = bare(each);
+    around.append(at);
+    at = around;
+  }
+  return shell;
+}
+
+function bare(el: HTMLElement): HTMLElement {
+  // Never another element of Home Assistant's, which would start over.
+  const isOwn = !el.localName.includes('-');
+  const shell = isOwn ? (el.cloneNode(false) as HTMLElement) : document.createElement('div');
+  if (!isOwn) for (const { name, value } of el.attributes) shell.setAttribute(name, value);
+  shell.removeAttribute('id');
+  shell.removeAttribute(TURNS);
+  shell.style.setProperty('display', 'contents', 'important');
+  for (const name of ['transform', 'height', 'margin-block-start'])
+    shell.style.removeProperty(name);
+  return shell;
+}
+
+/**
+ * A root of its own for what goes: nothing the card looks for in itself is found there, and neither a press,
+ * focus nor a screen reader gets to it.
+ */
+function holderOf(inner: HTMLElement, width: number, height: number): HTMLElement {
+  const holder = document.createElement('div');
+  holder.className = 'month-gone';
+  holder.inert = true;
+  holder.setAttribute('aria-hidden', 'true');
+  Object.assign(holder.style, {
+    position: 'absolute',
+    display: 'block',
+    insetInlineStart: '0',
+    width: `${width}px`,
+    height: `${height}px`,
+    minHeight: '0',
+    pointerEvents: 'none',
+  });
+  const root = holder.attachShadow({ mode: 'open' });
+  let outer: HTMLElement = inner;
+  while (outer.parentElement) outer = outer.parentElement;
+  root.append(outer);
+  return holder;
+}
+
+/**
+ * Gives what goes the card's stylesheets, once it is on the page: WebKit measures without sheets given sooner.
+ *
+ * @param holder - What holds it
+ * @param root - The card's shadow root
+ */
+function dress(holder: HTMLElement, root: ShadowRoot): void {
+  const own = holder.shadowRoot!;
+  for (const style of root.querySelectorAll('style')) own.append(style.cloneNode(true));
+  own.adoptedStyleSheets = [...root.adoptedStyleSheets];
+}

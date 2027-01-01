@@ -34,7 +34,6 @@ import { TemplateResult, html, nothing, render } from 'lit';
 import { Directive, type ElementPart, directive } from 'lit/directive.js';
 import { classMap } from 'lit/directives/class-map.js';
 import { guard } from 'lit/directives/guard.js';
-import { keyed } from 'lit/directives/keyed.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
@@ -1047,7 +1046,6 @@ function renderDay(
     words: CellWords;
     focused: boolean;
     selected: boolean;
-    paged: boolean;
     foot?: TintFoot;
     owns: readonly string[];
     /** Whether it is the page's first day, which names its second calendar's month. */
@@ -1149,7 +1147,7 @@ function renderDay(
       style=${styleMap(dateDir ? { gridColumn, justifyContent: 'flex-start' } : { gridColumn })}
       aria-hidden="true"
     >
-      ${cell.paged ? keyed(date.getTime(), dateParts) : dateParts}
+      ${dateParts}
     </div>
   `;
 }
@@ -1643,7 +1641,6 @@ function tintFoot(
  *
  * @param week - The row
  * @param index - Its place among the rows, from 0
- * @param paged - Whether a replacement page can reuse a cell slot
  * @param headerMonth - The 1st of the month the header names, or null under `month → start: week`
  * @param config - Card configuration, resolved for month, in the cells' sizes ({@link cellConfig})
  * @param language - Card language
@@ -1662,7 +1659,6 @@ function tintFoot(
 function renderWeek(
   week: MonthWeek,
   index: number,
-  paged: boolean,
   headerMonth: Date | null,
   config: Types.Config,
   language: string,
@@ -1859,7 +1855,6 @@ function renderWeek(
             words: cellWords(start, events, emptyDays, todo, config, language, hass),
             focused: key === focusKey,
             selected: key === selectedKey,
-            paged,
             owns: owns[column],
             first: index === 0 && column === 0,
             press,
@@ -2235,7 +2230,6 @@ export function renderMonthGroupedEvents(
       week,
       // The first is where the card opens, whichever scroll before it.
       run ? Number(week.starts[0].getTime() !== run.opens.getTime()) : index,
-      !run,
       page.dimAgainst,
       cells,
       language,
@@ -2287,7 +2281,7 @@ export function renderMonthGroupedEvents(
                 )}
               </div>
             </div>`
-          : rows
+          : renderPane(rows, (_row, index) => weeks[index].starts[0].getTime())
       }
       <div
         class=${MONTH_PROBE_CLASS}
@@ -2318,6 +2312,23 @@ export function renderMonthGroupedEvents(
         })}
     </div>
   `;
+}
+
+/**
+ * What a page of a month holds that may turn (`page-turn.ts`): each in elements of its own, so that what
+ * goes can be taken from under what comes.
+ *
+ * @param items - Its weeks, or the one day listed
+ * @param keyOf - What tells one from another: a week's first day, or for the day the page it is listed on
+ * @returns The pane
+ */
+function renderPane(
+  items: ReadonlyArray<TemplateResult>,
+  keyOf: (item: TemplateResult, index: number) => number,
+): TemplateResult {
+  return html`<div class="month-pane" role="presentation">
+    <div class="month-sheet" role="presentation">${repeat(items, keyOf, (item) => item)}</div>
+  </div>`;
 }
 
 //-----------------------------------------------------------------------------
@@ -2543,8 +2554,7 @@ function renderNarrowMonth(
             own?.emptyDays ?? emptyDays,
             tints.length > 0 ? tintFoot(tints, colors, column) : undefined,
           );
-          // A replacement page must not inherit the animation of a date in the same slot.
-          return run ? cell : keyed(key, cell);
+          return cell;
         }),
         // After the days, so a day's cell keeps its place, and focus, as the ranges change.
         ...tints.flatMap((tint, at) => renderTint(tint, colors[at], weekNumbers ? 2 : 1)),
@@ -2580,6 +2590,7 @@ function renderNarrowMonth(
     )}`;
   });
 
+  const paged = run ? nothing : renderPane(rows, (_row, index) => weeks[index][0].getTime());
   const grid = html`
     <div
       class=${classMap({
@@ -2620,15 +2631,15 @@ function renderNarrowMonth(
                   )}
                 </div>
               </div>`
-            : html`<div class="month-weeks" role="rowgroup">${rows}</div>`
+            : html`<div class="month-weeks" role="rowgroup">${paged}</div>`
           : !narrow.short
-            ? rows
+            ? paged
             : html`<div
                 class="month-weeks"
                 role="rowgroup"
                 ${fadeEdges({ axis: 'y', before: MONTH_WEEK_BEFORE })}
               >
-                ${rows}
+                ${paged}
               </div>`
       }
     </div>
@@ -2683,7 +2694,7 @@ function renderNarrowMonth(
         ${
           run
             ? renderMonthDays(run, config, language, narrow, beside, todosOf, hass, eventsTappable)
-            : list()
+            : renderPane([list()], () => weeks[0][0].getTime())
         }
       </div>
       ${run ? Leaves.renderKeyControl({ label: translations.backToMonth, activate: beside.back }, 'month-days-end') : nothing}
@@ -2692,7 +2703,7 @@ function renderNarrowMonth(
   }
   return html`${grid}${
     !narrow.short
-      ? html`${list()}
+      ? html`${renderPane([list()], () => weeks[0][0].getTime())}
           <div class="month-days-status" role="status"></div>`
       : hint === undefined
         ? nothing

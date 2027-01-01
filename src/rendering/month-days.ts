@@ -17,6 +17,7 @@ import { FADE, drawnScale } from './edge-fade';
 import { keepNotch, notchOf } from './glide';
 import { Landing, type Way } from './landing';
 import { rowKey } from './reading-place';
+import { SheetSlide } from './sheet-slide';
 import { spansIn } from './step-scroll';
 import { TIMING } from '../config/constants';
 import * as Dates from '../utils/dates';
@@ -62,7 +63,7 @@ const REACH_STEPS = 6;
 const DAY = '.month-days-day';
 
 /** What the card itself writes on a day, which changes nothing of its height. */
-const OWN = new Set([RESTS, 'style', 'data-pinned']);
+const OWN = new Set([RESTS, 'style', 'data-pinned', 'data-turns']);
 
 /** The least a day is taken to be high, in pixels, for how many a list holds. */
 const LEAST_DAY = 8;
@@ -101,6 +102,8 @@ export interface MonthDaysHost {
   settled(arrived: boolean, into: number): void;
   /** The list is another height, whose days stand where they did. */
   resized?(): void;
+  /** A turn (`turnTo`) is over. */
+  turned?(): void;
   /** Days have boxes again: what is measured in them has to be before their heights are read. */
   woke?(days: ReadonlyArray<HTMLElement>): void;
   readonly parts?: DayParts;
@@ -261,7 +264,121 @@ export class MonthDays {
   /** How far the list was scrolled as the days in reach were last seen to. */
   private _reached: number | null = null;
 
+  /** A turn to a day farther away: what is in view leaves, and that day comes right behind it. */
+  private readonly _turn = new SheetSlide(() => this._turned());
+  /** The day it goes to, and how far the list was scrolled as it set off, which it stays until then. */
+  private _turnsTo: { readonly day: string; readonly from: number } | null = null;
+
   constructor(private readonly _host: MonthDaysHost) {}
+
+  /** The days drawn of which something would be in view with the list scrolled so far. */
+  private _inView(at: number): HTMLElement[] {
+    const { box, sections, tops } = this._laid!;
+    const until = at + box.clientHeight;
+    return sections.filter((_day, index) => tops[index + 1] > at + 1 && tops[index] < until - 1);
+  }
+
+  private _placeOfDay(day: HTMLElement, ends = false): number {
+    const { sections, tops } = this._laid!;
+    return tops[sections.indexOf(day) + (ends ? 1 : 0)];
+  }
+
+  /** Whether a day is drawn, so that the list can turn to it. */
+  draws(day: string): boolean {
+    const { box } = this;
+    return !!box?.clientHeight && this._sections(box).some((each) => dayOf(each) === day);
+  }
+
+  /** Whether a day is drawn without its events, which are still to come. */
+  waitsFor(day: string): boolean {
+    return this._laid?.waits.has(day) === true;
+  }
+
+  /**
+   * Turns to a day, as a page is turned: all of it slides by what is in view, whole days on either side of
+   * the join, or the way there really is where that is less. The list itself is scrolled there once it is
+   * over, which is no reading.
+   *
+   * @param day - The day, `YYYY-MM-DD`
+   * @returns Whether it does; not to a day that isn't drawn
+   */
+  turnTo(day: string): boolean {
+    const { box } = this;
+    if (!box?.clientHeight || this._host.parts) return false;
+    if (this._turn.runs && !this._laid) return false;
+    // First what a draw just made moved.
+    this._keep(this._stood);
+    this._stood = null;
+    const { days } = this._measure(box);
+    const index = days.indexOf(day);
+    if (index < 0) return false;
+    this._ready(box, this._laid!.tops[index]);
+    const from = this._turnsTo?.from ?? box.scrollTop;
+    const at = this._turnsTo ? this._laid!.tops[days.indexOf(this._turnsTo.day)] : from;
+    const goal = this._laid!.tops[index];
+    const [leaves, comes] = [this._inView(at), this._inView(goal)];
+    const away = goal - at;
+    const most =
+      away > 0
+        ? this._placeOfDay(leaves[leaves.length - 1], true) - at
+        : this._placeOfDay(comes[comes.length - 1], true) - goal + at - this._placeOfDay(leaves[0]);
+    const known = comes.find((each) => this._turn.has(each));
+    let way = this._turn.way + Math.sign(away) * Math.min(Math.abs(away), most);
+    // One that is on the sheet already stands where it does.
+    if (known) way = this._turn.offOf(known) + goal - from;
+    this._stopLanding();
+    this._slides = null;
+    this._isUnheard = false;
+    if (this._turn.runs) this._turnsTo = { day, from };
+    else {
+      this._turnsTo = { day, from };
+      for (const each of leaves) this._turn.add(each);
+    }
+    for (const each of comes) {
+      if (this._turn.has(each)) continue;
+      // Above what is in view its name would hang at its foot.
+      each.setAttribute('data-turns', '');
+      this._turn.add(each, way - (goal - from));
+    }
+    const by = way - this._turn.way;
+    if (Math.abs(by) >= 1 || this._turn.runs) this._turn.go(by);
+    else this._turned();
+    return true;
+  }
+
+  /** Whether it is on its way there. */
+  get turns(): boolean {
+    return this._turnsTo !== null;
+  }
+
+  /** Ends a turn, with the list where it was as that set off. */
+  private _endTurn(): void {
+    for (const each of this._turn.parts) each.removeAttribute('data-turns');
+    this._turn.end();
+    this._turnsTo = null;
+  }
+
+  /** The days are there: the list is scrolled there, with what a finger scrolled it meanwhile. */
+  private _turned(): void {
+    const { box } = this;
+    const { day, from } = this._turnsTo ?? {};
+    const by = box ? box.scrollTop - (from ?? 0) : 0;
+    this._endTurn();
+    if (!box || day === undefined || !this._laid) return;
+    const index = this._laid.days.indexOf(day);
+    if (index >= 0) {
+      const { tops, bodies } = this._laid;
+      const top = bodies[index];
+      const { put = null } = this._place ?? {};
+      const at = tops[index] + by;
+      const height = tops[index + 1] - top;
+      this._set = day;
+      this._place = { box, selection: READ, put, day, top, height, at };
+      this._scrollTo(box, at);
+    }
+    this._host.turned?.();
+    this._settle();
+  }
 
   /** Whatever was heard of a hand's scroll counts no more. */
   private _stopLanding(): void {
@@ -449,6 +566,7 @@ export class MonthDays {
       (day, index) =>
         index < sections.length - 1 &&
         !this._rests.has(day) &&
+        !this._turn.has(day) &&
         (tops[index + 1] <= from || tops[index] >= until) &&
         !day.matches(':focus-within'),
     );
@@ -561,6 +679,11 @@ export class MonthDays {
       this._ends = ends;
       this._lead = ends ? 0 : LEAD_PX;
       this._place = null;
+    }
+    // On its way, it stays where it is, and goes where it was told last.
+    if (this._turnsTo) {
+      this._keep(stood);
+      return;
     }
     this._leave(box);
     const was = this._place;
@@ -1510,6 +1633,7 @@ export class MonthDays {
   /** A scroll of the list: the day now at its top is the one being read. */
   readonly scrolled = (ev: Event): void => {
     const box = ev.currentTarget as HTMLElement;
+    if (this._turnsTo) return;
     // A list taken off the page is scrolled to its top by the browser, which says so afterward.
     if (box !== this._watched) return;
     this._pin(box);
@@ -1607,6 +1731,7 @@ export class MonthDays {
    * list drawn again on the same day.
    */
   leave(): void {
+    this._endTurn();
     this._stopLanding();
     this._landing.leave();
     clearTimeout(this._settling);

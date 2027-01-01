@@ -14,7 +14,7 @@ import type { Arrival } from './swipe-controller';
 import * as Types from '../config/types';
 import * as Dates from '../utils/dates';
 import * as FormatUtils from '../utils/format';
-import { WEEKS_DRAWN, drawnFrom } from '../utils/month-follow';
+import { FOLLOW, WEEKS_DRAWN, drawnFrom } from '../utils/month-follow';
 import type { PageRange } from '../utils/paging';
 import * as Paging from '../utils/paging';
 import * as Zone from '../utils/zone';
@@ -70,6 +70,7 @@ export class WeeksRun {
     undefined,
     undefined,
     true,
+    () => this._turned(),
   );
   private readonly _held: MonthsHeld;
   private readonly _count = new WeekCount(
@@ -267,6 +268,25 @@ export class WeeksRun {
     this._veil();
   }
 
+  /** The first week in view as a turn set off, which stays drawn until that is over. */
+  private _keeps: number | null = null;
+
+  /** Whether a turn goes through all that lies between, which then is drawn. */
+  private _keepsTurn(from: Date | null, to: Date): boolean {
+    if (!from) return false;
+    this._keeps ??= this._count.weekOutside(from);
+    if (Math.abs(this._count.weekOutside(to) - this._keeps) <= FOLLOW.turns) return true;
+    this._keeps = null;
+    return false;
+  }
+
+  /** A turn is over: what it went through is drawn no longer. */
+  private _turned(): void {
+    this._keeps = null;
+    this._veil();
+    this._host.requestUpdate();
+  }
+
   /**
    * Brings the card's page back into view, as it is asked for again.
    *
@@ -305,16 +325,23 @@ export class WeeksRun {
     if (this._page.day?.getTime() !== page.start.getTime()) {
       const start = stands ?? page.start;
       if (this._top.day?.getTime() !== start.getTime()) {
+        const was = this._top.day;
         this._top.day = start;
         this._part = 0;
-        this._track.jump(this._host.arrival()?.down);
+        const turns = this._host.arrival()?.down === true && this._keepsTurn(was, start);
+        this._track.jump(turns);
       }
       this._page.day = page.start;
     }
     const top = this._count.weekNumber(this._top.day ?? page.start);
     this._top.day = this._count.weekStart(top);
     this._from = drawnFrom(this._from, top, rows, WEEKS_DRAWN);
-    const count = rows + 2 * WEEKS_DRAWN.beyond;
+    let count = rows + 2 * WEEKS_DRAWN.beyond;
+    if (this._keeps !== null) {
+      const until = Math.max(this._from + count, this._keeps + rows + 1);
+      this._from = Math.min(this._from, this._keeps - 1);
+      count = until - this._from;
+    }
     const ends = this._endsAt(top);
     this._drawn = { before: ends.before, named: this._names(this._top.day!) };
     const from = this._from;

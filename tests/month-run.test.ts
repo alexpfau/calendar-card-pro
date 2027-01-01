@@ -37,6 +37,7 @@ import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { TIMING } from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { weeksLack } from '../src/rendering/month';
+import { TURN } from '../src/rendering/sheet-slide';
 import * as EventUtils from '../src/utils/events';
 
 vi.mock('../src/utils/logger', () => ({
@@ -99,7 +100,8 @@ describe('a list read on past the month', () => {
     expect(seen(card)).toEqual(['December 2026', '2026-12-04', '2026-11-09']);
     await turn(card, 'next');
     expect(seen(card)[0]).toBe('January 2027');
-    expect(lab.asked).toHaveLength(4);
+    // And the one a further turn leads to.
+    expect(lab.asked.slice(4)).toEqual(['2027-02-01']);
   });
 
   it('holds the next month near the end of its own, though nobody has scrolled', async () => {
@@ -592,7 +594,7 @@ describe('what a screen reader is told of the weeks', () => {
     await settle(card, TIMING.DATES_UNSAID);
     expect(range(card)).toEqual(['Nov 16 – Dec 27', 'polite']);
 
-    await turn(card, 'home');
+    await turn(card, 'home', REST + TURN.ms + TIMING.READING_SETTLED);
     expect([heard(card)[0], range(card)[0]]).toEqual(['2026-10-26', before]);
   });
 

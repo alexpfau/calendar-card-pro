@@ -226,6 +226,45 @@ export const monthStyles: CSSResult = css`
     white-space: nowrap;
   }
 
+  /* A page's weeks, or the day listed under them, in no box of their own but while it turns
+     (page-turn.ts), when they pass under what stands over them. */
+  .month-pane,
+  .month-sheet {
+    display: contents;
+  }
+
+  .month-pane[data-turns] {
+    position: relative;
+    display: block;
+    flex: none;
+    grid-row: 2 / -1;
+    overflow: hidden;
+  }
+
+  @supports (overflow: clip) {
+    .month-pane[data-turns] {
+      overflow: visible clip;
+    }
+  }
+
+  .month-pane[data-turns] > .month-sheet {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The rule under the weekday names stands meanwhile. */
+  .month-weekdays + .month-pane[data-turns]::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    border-block-start: 1px solid var(--calendar-card-month-header-rule);
+  }
+
+  .month-weekdays + .month-pane[data-turns] > .month-sheet > .month-week:first-child {
+    border-block-start-color: var(--calendar-card-month-rule);
+  }
+
   /* One row: seven day columns, and the lines the renderer writes inline: the date line, then
      one per line the capacity holds, then whatever is left. Each line is as tall as what is on
      it, a line everywhere empty taking none. Every cell, date, bar, line and "+N" is placed on
@@ -244,7 +283,7 @@ export const monthStyles: CSSResult = css`
   }
 
   /* The first week's rule is the one under the weekday names, in either form. */
-  .month-weekdays + .month-week {
+  .month-weekdays + .month-pane > .month-sheet > .month-week:first-child {
     border-block-start-color: var(--calendar-card-month-header-rule);
   }
 
@@ -1100,7 +1139,7 @@ export const monthStyles: CSSResult = css`
     scroll-padding-block-start: 16px;
   }
 
-  .month-weeks > .month-week:first-child {
+  .month-weeks > .month-pane > .month-sheet > .month-week:first-child {
     border-block-start-color: transparent;
   }
 
@@ -2042,7 +2081,7 @@ export const monthStyles: CSSResult = css`
     padding-inline-start: 12px;
   }
 
-  .month-side > .month-day-list {
+  .month-side > .month-pane > .month-sheet > .month-day-list {
     flex: 1 1 0;
     padding-block-start: 0;
   }
@@ -2123,6 +2162,11 @@ export const monthStyles: CSSResult = css`
     top: 0;
     z-index: 1;
     border-block-end: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
+  }
+
+  /* One on its way in from above would hang at its day's foot (month-days.ts, turnTo). */
+  .month-days-day[data-turns] .month-day-list-heading {
+    position: relative;
   }
 
   .month-day-list-heading > .month-day-list-header {

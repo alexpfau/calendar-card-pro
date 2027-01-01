@@ -18,6 +18,8 @@ export const FOLLOW = {
   step: 2,
   /** From how many weeks away the weeks arrive over the last one alone. */
   far: 3,
+  /** Over how many weeks a turn goes through all that lies between: two months, or two pages of six. */
+  turns: 12,
   /** The least time between two moves for a viewer who asked for less motion, in milliseconds. */
   still: 250,
   /**
