@@ -316,15 +316,19 @@ export class TileTrace {
 
   /**
    * Takes a tile's course off once its last step is through and the stylesheet has the tile where that leaves
-   * it. Both by what has played rather than by the clock: taken off sooner, a tile would jump.
+   * it. Both by what has played rather than by the clock: taken off sooner, a tile would jump. One canceled
+   * from elsewhere has no time any more and a hidden page's stands still, so neither is waited for.
    */
   private _endsAfter(tile: HTMLElement, step: Step): void {
     const live = this._live.get(tile)!;
     clearTimeout(live.ends);
     const left = Math.max(0, step.takes - playedOf(step));
     live.ends = setTimeout(() => {
-      const others = tile.getAnimations?.().some((each) => !live.all.includes(each));
-      if (playedOf(step) < step.takes || others) this._endsAfter(tile, step);
+      const isLost = document.hidden || step.motion.currentTime === null;
+      const isOn = () =>
+        playedOf(step) < step.takes ||
+        tile.getAnimations?.().some((each) => !live.all.includes(each));
+      if (!isLost && isOn()) this._endsAfter(tile, step);
       else this._end(tile);
     }, left + REACHES);
   }

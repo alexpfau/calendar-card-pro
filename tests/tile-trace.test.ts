@@ -39,11 +39,16 @@ let marked: Array<readonly [number, string]> = [];
 let behind = 0;
 /** Whether the stylesheet still has a tile on its way. */
 let moves = () => false;
+/** How often a tile was asked what is on it, or a motion how far it has come. */
+let asked = 0;
 const own = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
 
 beforeEach(() => {
   [played, marked, late, behind, moves] = [[], [], () => 0, 0, () => false];
-  Element.prototype.getAnimations = () => (moves() ? [{} as Animation] : []);
+  Element.prototype.getAnimations = () => {
+    asked += 1;
+    return moves() ? [{} as Animation] : [];
+  };
   Element.prototype.animate = function (this: Element, frames: unknown, timing: unknown) {
     const {
       delay = 0,
@@ -69,6 +74,7 @@ beforeEach(() => {
         return performance.now() >= one.start ? one.start : null;
       },
       get currentTime() {
+        asked += 1;
         return one.canceled < Infinity ? null : Math.max(0, performance.now() - one.start - behind);
       },
     } as unknown as Animation;
@@ -416,6 +422,47 @@ describe('a scroll through days', () => {
       moves = () => false;
       await vi.advanceTimersByTimeAsync(100);
       expect(on()).toEqual([]);
+    });
+
+    it('ends where something else canceled the shrink it waits for', async () => {
+      const card = await mount();
+      pass(card, '19');
+      await vi.advanceTimersByTimeAsync(20);
+      pass(card, '20');
+      on()
+        .filter(({ day, frames }) => day === '2026-11-19' && frames[0].opacity === 1)
+        .forEach((shrinks) => (shrinks.canceled = performance.now()));
+      await vi.advanceTimersByTimeAsync(700);
+      expect(on()).toEqual([]);
+      expect(shown('2026-11-19', performance.now())).toBe(0);
+    });
+
+    it('waits for motions that are yet to begin on a page in sight, and for none once it is hidden', async () => {
+      const card = await mount();
+      late = () => 1e6;
+      pass(card, '19');
+      pass(card, '20');
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(new Set(on().map(({ day }) => day)).size).toBe(3);
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(on()).toEqual([]);
+      asked = 0;
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(asked).toBe(0);
+    });
+
+    it('asks no more once the card has left', async () => {
+      const card = await mount();
+      moves = () => true;
+      pass(card, '19');
+      await vi.advanceTimersByTimeAsync(700);
+      expect(asked).toBeGreaterThan(0);
+      card.remove();
+      expect(on()).toEqual([]);
+      asked = 0;
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(asked).toBe(0);
     });
 
     it('holds few of them, however often it goes to and fro between two days', async () => {
