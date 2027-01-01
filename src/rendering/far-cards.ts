@@ -9,8 +9,8 @@
  * So a card well out of the window gives up the boxes of its body, and keeps its height, its heading and
  * its toolbar: Tab and a screen reader find it where it is. It has them back before it comes into view:
  *
- * - **A scroll** wakes what it leads to, more than a window ahead and further the faster it goes, in the
- *   frame the browser tells of it. So a jump is never seen without its card either.
+ * - **A scroll** wakes what it leads to, more than a window ahead and further the faster it goes, one card a
+ *   frame, and in the frame the browser tells of it what is in view. So a jump is never seen without its card.
  * - **Anything else that brings it near**, such as a card above that got shorter, is heard from the browser
  *   (`IntersectionObserver`), at the same distance.
  * - **A draw** wakes its card first, so nothing is measured without boxes, and its height is the one its
@@ -39,23 +39,29 @@ const HEIGHT = '--calendar-card-rest-height';
 const WAKES_WITHIN = 1.25;
 const RESTS_BEYOND = 1.5;
 
-/** As many of its last steps a scroll is taken to go on for. */
-const STEPS_AHEAD = 6;
-
 /**
- * Where several come near at once, one waits for a later step that is still this far out of the window after
- * so many more. A fling is two steps on before what it woke is painted.
+ * How long a scroll is taken to go on for at the speed it has, in ms. A card takes 20 to 50 ms to have its boxes back, so one has them at a time and early: several in one frame are a frame a
+ * fling shows nothing in.
  */
-const MAY_WAIT = 0.75;
-const WAITS_UNTIL = 3;
+const AHEAD = 600;
+
+/** Not one that is this near the window by the next step, which has its boxes at once. */
+const MAY_WAIT = 0.1;
+
+/** What the time between two steps is taken for at least and at most: the first has been a while. */
+const STEP = [16, 200] as const;
 
 /** How long after the last scroll or draw the page is looked over, and how far apart two cards begin to rest. */
 const SETTLED = 400;
 const ONE_BY_ONE = 60;
 
-/** In a scroll that goes on and on, one left this many windows behind rests, and how long until the next. */
+/**
+ * In a scroll that goes on and on, one left this many windows behind rests, and how long until the next. None
+ * does at more windows a second than that: a fling has no time for it, and often comes back.
+ */
 const LEFT_BEHIND = 2;
 const WHILE_SCROLLING = 120;
+const SLOWLY = 2;
 
 /** How long they all keep their boxes for somebody who goes through the page other than by hand. */
 const LOOKED_THROUGH = 5 * 60_000;
@@ -90,7 +96,7 @@ interface Away {
   readonly now: number;
   readonly next: number;
   readonly soon: number;
-  readonly step: number;
+  readonly speed: number;
   readonly side: -1 | 0 | 1;
 }
 
@@ -105,8 +111,9 @@ export class FarCard {
   private _of = 0;
   /** What was scrolled in it, and to where. */
   private _scrolled: ReadonlyArray<readonly [Element, number, number]> = [];
-  /** Where its top was when last asked, which tells how fast a scroll goes. */
+  /** Where its top was when last asked, and when that was, which tells how fast a scroll goes. */
   private _top = 0;
+  private _asked = 0;
   /** Its name at its end, for a screen reader to come to. */
   private _end: HTMLElement | null = null;
   /** Whether it is as wide as what is in it, as in a container that goes by its content. */
@@ -169,19 +176,34 @@ export class FarCard {
    * @param isReached - Whether a screen reader may be at its end, which then stays until it goes on
    */
   wake(isReached = false): void {
+    if (this.rises(isReached)) this.restore();
+  }
+
+  /**
+   * The first half of waking, which reads nothing, so that several have their boxes in one layout.
+   *
+   * @param isReached - As for `wake`
+   * @returns Whether it was at rest, and is to be restored
+   */
+  rises(isReached = false): boolean {
     const frame = this._frame;
-    if (!frame) return;
+    if (!frame) return false;
     this._frame = null;
     frame.removeAttribute(RESTS);
     frame.style.removeProperty(HEIGHT);
+    if (!isReached) this.unname();
+    page.woke(this._host.card());
+    return true;
+  }
+
+  /** The second: what was scrolled in it is where it was. */
+  restore(): void {
     // Safari has some of them back short of where they were, by what it lays out first.
     for (const [item, top, left] of this._scrolled) {
       if (item.scrollTop !== top) item.scrollTop = top;
       if (item.scrollLeft !== left) item.scrollLeft = left;
     }
     this._scrolled = [];
-    if (!isReached) this.unname();
-    page.woke(this._host.card());
   }
 
   /** Gives them up, where nothing keeps it from that. */
@@ -229,23 +251,23 @@ export class FarCard {
   /**
    * How far out of the window it is, and will be if a scroll goes on.
    *
-   * @returns All in windows, 0 for in view: now, a few steps on, and as far ahead as is looked. And by how much
-   *   it moved down since it was asked last, and on which side of the window it is: 1 for under it, -1 for over it
+   * @returns In windows, 0 for in view: now, a step on, and as far ahead as is looked. And how fast it goes down,
+   *   in windows a second, and on which side of the window it is: 1 for under it, -1 for over it
    */
   away(): Away {
     const { top, bottom } = this._host.card().getBoundingClientRect();
-    const step = top - this._top;
-    this._top = top;
     const high = window.innerHeight || 1;
-    const after = (steps: number) => {
-      const by = steps * step;
-      return Math.max(0, Math.min(top, top + by) - high, -Math.max(bottom, bottom + by)) / high;
-    };
+    const now = performance.now();
+    const ms = Math.min(STEP[1], Math.max(STEP[0], now - this._asked));
+    const step = top - this._top;
+    [this._top, this._asked] = [top, now];
+    const after = (by: number) =>
+      Math.max(0, Math.min(top, top + by) - high, -Math.max(bottom, bottom + by)) / high;
     return {
       now: after(0),
-      next: after(WAITS_UNTIL),
-      soon: after(STEPS_AHEAD),
-      step,
+      next: after(step),
+      soon: after((step * AHEAD) / ms),
+      speed: Math.abs(step) > 0.5 ? (step * 1000) / ms / high : 0,
       side: top > high ? 1 : bottom < 0 ? -1 : 0,
     };
   }
@@ -356,18 +378,18 @@ class Page {
   private readonly _scrolled = (): void => {
     const now = performance.now();
     const isHeld = this._isTouched || this._isPressed || now < this._handUntil;
-    for (const card of this._cards) card.unname();
-    const step = this._wakeNear(false, !isHeld);
+    const speed = this._wakeNear(false, !isHeld);
     clearTimeout(this._alone);
     if (isHeld) {
       this._handUntil = Math.max(this._handUntil, now + GOES_ON);
-      this._inARow = 0;
-    } else if (step) {
+      this._inARow = this._readUntil = 0;
+    } else if (speed) {
       this._inARow++;
       this._alone = setTimeout(this._wasAlone, ON_ITS_OWN);
     }
-    if (isHeld || this._inARow > AT_MOST) this._readUntil = 0;
-    if (now - this._restedAt > WHILE_SCROLLING) this._restOne(LEFT_BEHIND, Math.sign(step));
+    if (speed && Math.abs(speed) < SLOWLY && now - this._restedAt > WHILE_SCROLLING) {
+      this._restOne(LEFT_BEHIND, Math.sign(speed));
+    }
     clearTimeout(this._timer);
     this._timer = undefined;
     this.look();
@@ -386,17 +408,21 @@ class Page {
    *
    * @param all - Whether none waits
    * @param isRead - Whether it may be a screen reader's, which has come to what is in view
-   * @returns By how much the cards moved down
+   * @returns How fast the cards go down, in windows a second, 0 where none moved
    */
   private _wakeNear(all = false, isRead = false): number {
     const cards = [...this._cards].map((card) => ({ card, ...card.away() }));
+    const speed = cards.find((card) => card.speed !== 0)?.speed ?? 0;
+    // A reader that had come to one's end has gone on.
+    if (speed && !all) for (const { card } of cards) card.unname();
     const near = cards
       .filter(({ card, soon }) => card.rests && soon < WAKES_WITHIN)
       .sort((one, other) => one.now - other.now);
-    near.forEach(({ card, now, next }, index) => {
-      if (all || index === 0 || next < MAY_WAIT) card.wake(isRead && now === 0);
-    });
-    return cards.find(({ step }) => Math.abs(step) > 0.5)?.step ?? 0;
+    near
+      .filter(({ next }, index) => all || index === 0 || next < MAY_WAIT)
+      .filter(({ card, now }) => card.rises(isRead && now === 0))
+      .forEach(({ card }) => card.restore());
+    return speed;
   }
 
   private readonly _settle = (): void => {
@@ -474,7 +500,7 @@ class Page {
   };
 
   private readonly _wakeAll = (): void => {
-    for (const card of this._cards) card.wake();
+    [...this._cards].filter((card) => card.rises()).forEach((card) => card.restore());
     this.look();
   };
 

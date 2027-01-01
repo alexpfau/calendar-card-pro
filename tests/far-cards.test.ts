@@ -171,35 +171,53 @@ describe('a page with several', () => {
     expect(all[5].far.rests).toBe(false);
   });
 
+  /** A scroll that goes on, a step a frame. */
+  const goes = (from: number, until: number, step: number, each = () => undefined as void) => {
+    const way = Math.sign(until - from);
+    for (let top = from; (until - top) * way >= 0; top += way * step) {
+      scrollTo(top);
+      each();
+      settle(16);
+    }
+  };
+  const furthest = (all: ReadonlyArray<Made>) =>
+    all.reduce((most, { far }, at) => (far.rests ? most : at), 0);
+
   it('wakes further ahead the faster a scroll goes', () => {
-    const all = cards(14);
-    settle(1000);
-    scrollTo(0);
-    scrollTo(200);
-    // Six such steps on, the window ends at 2,400: what begins before 3,650 is near by then.
-    const wakes = () => all.map(({ far }) => !far.rests).lastIndexOf(true);
-    scrollTo(400);
-    expect(wakes()).toBe(6);
-    // Slowly, it is what begins before 2,650.
-    const slow = cards(14);
-    for (const each of all) each.far.leave();
-    scrollTo(0);
-    settle(2000);
-    scrollTo(400);
-    scrollTo(401);
-    expect(slow.map(({ far }) => !far.rests).lastIndexOf(true)).toBeLessThan(6);
+    const all = cards(30);
+    settle(3000);
+    // 625 px a second: 375 more, so what begins before the window's end at 1,200, 1,250 and those.
+    goes(0, 200, 10);
+    expect(furthest(all)).toBe(4);
+    // 6,250 px a second: 3,750 more.
+    goes(200, 1200, 100);
+    expect(furthest(all)).toBe(11);
   });
 
-  it('has nothing wait that a fling brings into view before it could be painted', () => {
+  it('wakes one card a step in a fling, so early that none is seen without its body', () => {
+    const all = cards(30);
+    settle(3000);
+    let had = all.filter(({ far }) => !far.rests).length;
+    goes(0, 12_000, 120, () => {
+      const has = all.filter(({ far }) => !far.rests).length;
+      expect(has - had).toBeLessThanOrEqual(1);
+      had = has;
+      for (const { far, box } of all) {
+        if (box.top + HIGH > scrolled && box.top < scrolled + WINDOW) expect(far.rests).toBe(false);
+      }
+    });
+    // None of them was put to rest on the way either, as it may well come back.
+    expect(resting(all.slice(0, 20))).toBe('#'.repeat(20));
+  });
+
+  it('wakes what is in view by the next step at once', () => {
     const all = cards(20);
     settle(3000);
     scrollTo(0);
+    settle(200);
     scrollTo(1500);
-    // Three more such steps have the window end at 7,000, and what begins before 7,750 is near then.
     const at = (top: number) => all.find(({ box }) => box.top === top)!.far.rests;
-    expect([at(3000), at(4200), at(5400), at(6600), at(7200)]).toEqual(Array(5).fill(false));
-    // What it comes to later is woken in its next steps.
-    expect(at(9000)).toBe(true);
+    expect([at(2400), at(3000), at(3600), at(4800)]).toEqual([false, false, false, true]);
   });
 
   it('wakes everything in view at once after a jump', () => {
@@ -251,26 +269,18 @@ describe('a page with several', () => {
     const all = [card(0), card(4200), card(4800), card(5400)];
     settle(3000);
     expect(resting(all)).toBe('#···');
-    scrollTo(0);
-    settle(400);
-    scrollTo(1500);
+    for (const { far } of all) far.wake();
+    goes(0, 400, 10);
     expect(resting(all)).toBe('####');
-    settle(200);
-    scrollTo(1501);
-    expect(resting(all)).toBe('####');
-    // Back from there, the last of them are what is left behind.
-    settle(200);
-    scrollTo(1400);
+    // Back from there, they are what is left behind, the furthest first.
+    goes(400, 320, 10);
     expect(resting(all)).toBe('###·');
   });
 
   it('has one left behind rest in a scroll that never stops', () => {
     const all = cards(20);
     settle(3000);
-    for (let top = 0; top <= 9000; top += 100) {
-      scrollTo(top);
-      vi.advanceTimersByTime(16);
-    }
+    goes(0, 9000, 20);
     expect(resting(all.slice(0, 10))).toMatch(/^·{6}/);
   });
 
@@ -400,6 +410,9 @@ describe('a screen reader', () => {
     comesTo(8800);
     settle(2000);
     expect([one.far.rests, ends(one).hidden]).toEqual([false, false]);
+    // A scroll of something else on the page, or of nothing.
+    comesTo(8800);
+    expect(ends(one).hidden).toBe(false);
     comesTo(8700);
     expect(ends(one).hidden).toBe(true);
     one.far.leave();
@@ -476,16 +489,19 @@ describe('a screen reader', () => {
     }
     settle(1000);
     expect(woken()).toBeLessThan(8);
-    // One that came alone before it has no say any more either.
-    comesTo(0);
-    settle(150);
-    expect(woken()).toBe(20);
+  });
+
+  it('has them whole on, however often the page scrolls by itself from there', () => {
+    const all = cards(20);
+    settle(3000);
+    comesTo(1);
+    settle(1000);
     for (let step = 1; step < 20; step += 1) {
       comesTo(step * 10);
       settle(50);
     }
     settle(3000);
-    expect(woken()).toBeLessThan(8);
+    expect(resting(all)).toBe('#'.repeat(20));
   });
 
   it('is not what scrolls something beside the cards', () => {

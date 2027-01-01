@@ -306,9 +306,9 @@ rests (`far-cards.ts`, `data-rests` on its `ha-card`): its body is `display: non
 heading and toolbar stay. Firefox scrolls such a page as well as a short one, and has none at rest.
 
 - **It is never seen that way.** The scroll itself wakes what it leads to, in the event the browser tells of it in and
-  so before that frame is painted: what is within a window and a quarter, and what six more such steps would bring
-  there. Where several come near at once, only those wait that are still out of view three steps on. An
-  `IntersectionObserver` does the same for what moves without a scroll; a browser without one has no card rest.
+  so before that frame is painted: what is within a window and a quarter, and what 600 ms more at that speed would
+  bring there. Giving a card its boxes back takes 20 to 50 ms, so it is one a step, and more only where they are in view
+  by the next. An `IntersectionObserver` does the same for what moves without a scroll; a browser without one has no card rest.
 - **Nothing measures it.** A draw wakes the card first (`performUpdate`), and so do another size of its own, a font that
   has loaded and leaving the page. Every `ResizeObserver` is made by `watchSizes` (`utils/rests.ts`, and `todos/rests.ts`
   for the to-do file), which says nothing of an element at rest. It tells the size once the element has its boxes back.
@@ -322,7 +322,7 @@ heading and toolbar stay. Firefox scrolls such a page as well as a short one, an
   end, an element of its name to come to (`FarCard.prepare`), and that scroll brings the card back before the next step. A dashboard being edited has none at rest, nor has one
   being printed.
 - **It costs little.** Cards rest one at a time, the furthest first, once a scroll and the draws are over, or two windows
-  behind in a scroll that goes on, never ahead of it. A page with one card has no listener, timer or observer for it, and full size takes no part.
+  behind in a scroll that goes on slowly, never ahead of it. A page with one card has no listener, timer or observer for it, and full size takes no part.
 
 ## 🌫️ The One Fade
 
