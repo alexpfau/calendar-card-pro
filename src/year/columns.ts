@@ -38,6 +38,7 @@ import { Last } from './last';
 import { YearLooks } from './looks';
 import { type Look, measure, widthsIn } from './measure';
 import { firstOf, monthNumber } from './months';
+import { RUNS_ON } from './place';
 import { type MonthPlan, eventsOf } from './plan';
 import { Still } from './still';
 import { type NamedBy, TrackForm, type TrackFormHost, numberOf } from './track-form';
@@ -784,11 +785,12 @@ function renderEvents(
     >`;
   };
 
-  const renderBar = ({ run, lane, title, face: hasFace }: ColumnBar) => {
+  const renderBar = ({ run, lane, title, face: hasFace, past: runsOn }: ColumnBar) => {
     const { event, before, after } = run;
     const tap = tapOf(event);
     const past = run.to <= over || looks.areOver([event]);
-    const is = { over: past, before, after, opens: tap !== undefined };
+    const along = fit.scrolls && runsOn > RUNS_ON * row;
+    const is = { over: past, before, after, opens: tap !== undefined, along };
     return html`<span
       class=${classesOf('columns-bar', is)}
       style=${styleMap({ ...colored(event), ...across(run), ...fromEdge(lane) })}

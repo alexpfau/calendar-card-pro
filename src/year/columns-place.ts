@@ -55,6 +55,8 @@ export interface ColumnBar {
   readonly title?: ColumnTitle;
   /** Whether its face is drawn: not where its title needs the room. */
   readonly face: boolean;
+  /** How far it runs on past its face and its title; less than nothing where that is cut. */
+  readonly past: number;
 }
 
 /** What had no place of its own, over the days it covers. */
@@ -323,12 +325,15 @@ export function placeColumn(
       const least = (signs: number) => Math.min(words.title(text), words.title(start(text, signs)));
       const beside = long - face - edge;
       const drawn = { run, lane: at };
-      const title = (width: number) => ({ text: cut(text, width, words.title), width });
-      if (text === '') return { ...drawn, face: true };
-      if (beside >= least(SAYS)) return { ...drawn, face: true, title: title(beside) };
+      const titled = (width: number) => ({
+        title: { text: cut(text, width, words.title), width },
+        past: width - words.title(text),
+      });
+      if (text === '') return { ...drawn, face: true, past: long - face };
+      if (beside >= least(SAYS)) return { ...drawn, face: true, ...titled(beside) };
       return long >= least(SAYS) || long >= least(HINTS)
-        ? { ...drawn, face: false, title: title(long) }
-        : { ...drawn, face: true };
+        ? { ...drawn, face: false, ...titled(long) }
+        : { ...drawn, face: true, past: long - face };
     }),
   );
 
