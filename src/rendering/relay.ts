@@ -207,6 +207,13 @@ interface Closing {
   }>;
 }
 
+/** The frame a month's weeks scroll in, over a list (`_frameOf`). */
+interface Frame {
+  readonly el: HTMLElement;
+  readonly by: number;
+  readonly further: readonly HTMLElement[];
+}
+
 /** What stands in both views, as it stood before the move. */
 interface Carried {
   /** A week's dates, by day. */
@@ -930,6 +937,31 @@ export class Relay {
     for (const [el, cut] of cuts) this._write(el, 'clip-path', cut);
   }
 
+  /**
+   * The frame a month's weeks scroll in over their list, with how far it is from its foot to the area's
+   * and the weeks further down in it.
+   */
+  private _frameOf(area: HTMLElement): Frame | null {
+    const el = this._opens?.block.closest<HTMLElement>('.month-track');
+    if (!el) return null;
+    const { bottom } = el.getBoundingClientRect();
+    const by = Math.floor(portOf(area).bottom - bottom);
+    const further = [...el.querySelectorAll<HTMLElement>('.month-week')].filter(
+      (week) => week.getBoundingClientRect().top >= bottom - 2,
+    );
+    return by > 1 ? { el, by, further } : null;
+  }
+
+  /**
+   * Has that frame reach down to the area's foot while weeks come back from there, or it would cut them
+   * until they are home and leave a gap over the list. What it holds keeps its size, and its place.
+   */
+  private _deepen({ el, by, further }: Frame): void {
+    this._write(el, 'padding-bottom', `${by}px`);
+    this._write(el, 'margin-bottom', `${-by}px`);
+    for (const week of further) this._write(week, 'visibility', 'hidden');
+  }
+
   /** Where something is painted, by how far it is from its place. */
   private _painted(el: HTMLElement): { x: number; y: number } {
     const [, x, y] =
@@ -1185,6 +1217,7 @@ export class Relay {
         : [],
     );
     const cuts = move.into ? [] : this._cutsOf(sides);
+    const frame = move.into ? null : this._frameOf(area);
     const closing = closes
       ? this._closingOf(move, this._port && moved(this._port, 0, -by), true)
       : null;
@@ -1201,6 +1234,7 @@ export class Relay {
     layer?.uncover();
     if (closes && layer && !ground && layer.cuts.length === 0) this._fadeSheet(layer);
     this._cut(cuts);
+    if (frame) this._deepen(frame);
     for (const side of sides) {
       const comes = side.goes && home(side.goes, share);
       for (const el of side.els) {

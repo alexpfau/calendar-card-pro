@@ -954,6 +954,39 @@ describe('a relay', () => {
   });
 
   describe('on the way back', () => {
+    it('has the frame of weeks that scroll reach down to where the last of them come from', async () => {
+      // The third week ends past the frame's foot, over a list, and a fourth is out of view.
+      const scrolls = MONTH.replace(
+        /(<div class="month-week" id="week-0")/,
+        `<div class="month-track" ${box('0 70 350 260')}>$1`,
+      ).replace(
+        /<\/div><\/div>$/,
+        `<div class="month-week" id="week-3" ${box('0 370 350 100')}></div></div></div>
+          <div class="month-foot" ${box('0 330 350 40')}></div></div>`,
+      );
+      const written = () => {
+        const { paddingBottom, marginBottom } =
+          card.querySelector<HTMLElement>('.month-track')!.style;
+        const weeks = [...card.querySelectorAll<HTMLElement>('.month-week')];
+        return [paddingBottom, marginBottom, ...weeks.map(({ style }) => style.visibility)];
+      };
+      draw(scrolls);
+      relay.begin(INTO);
+      expect(written()).toEqual(['', '', '', '', '', '']);
+      await heldFor();
+      draw(GRID);
+      await frame();
+      relay.stop();
+      relay.begin(BACK);
+      await heldFor();
+      draw(scrolls);
+      // The area ends at 370. What stands in the frame keeps its place.
+      expect(written()).toEqual(['40px', '-40px', '', '', '', 'hidden']);
+      expect(px(of('#week-2')[0].way[0])).toBeGreaterThan(0);
+      relay.stop();
+      expect(written()).toEqual(['', '', '', '', '', '']);
+    });
+
     it('closes the weeks over the day at full strength, each from as far as it went', async () => {
       await enter();
       relay.stop();
