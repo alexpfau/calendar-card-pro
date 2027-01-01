@@ -219,8 +219,9 @@ export const yearStyles = css`
     font-size: calc(11px * var(--year-scale, 1));
   }
 
+  /* A day, its weekday and its icons are no layers of their own: there are 365 of each, and Safari goes
+     through every one on the page for each step of a scroll (backlog item 1090). */
   .year-day {
-    position: relative;
     min-width: 0;
     scroll-margin-block: var(--year-dates) 32px;
     cursor: pointer;
@@ -247,36 +248,66 @@ export const yearStyles = css`
   }
 
   .year-day[data-add-pressed] {
-    background-image: linear-gradient(${WASH_GROUND}, ${WASH_GROUND});
+    background-color: transparent;
+    background-image: var(--year-day-over, none), linear-gradient(${WASH_GROUND}, ${WASH_GROUND});
   }
 
   @media (hover: hover) {
-    .year-day:hover,
+    .year-day:hover {
+      background-color: transparent;
+      background-image:
+        var(--year-day-over, none), linear-gradient(${EVENT_WASH_HOVER}, ${EVENT_WASH_HOVER});
+    }
+
     .year-month-name:hover > b {
       background-image: linear-gradient(${EVENT_WASH_HOVER}, ${EVENT_WASH_HOVER});
     }
   }
 
-  .year-day.weekend::before,
-  .year-day.today::before {
-    position: absolute;
-    inset: 0;
-    background: var(--primary-text-color);
-    content: '';
-    opacity: 0.05;
+  /* Its ground, and over the wash of a pointer or a press an image above that. */
+  .year-day.weekend,
+  .year-day.today {
+    --year-day-tint: var(--primary-text-color);
+    --year-day-share: 5%;
   }
 
-  .year.dark .year-day.weekend::before {
-    opacity: 0.1;
+  .year.dark .year-day.weekend {
+    --year-day-share: 10%;
   }
 
-  .year-planner .year-day.today::before {
-    background: var(--calendar-card-today-indicator-color);
-    opacity: 0.24;
+  .year-planner .year-day.today {
+    --year-day-tint: var(--calendar-card-today-indicator-color);
+    --year-day-share: 24%;
+  }
+
+  @supports (color: color-mix(in srgb, red, blue)) {
+    .year-day:is(.weekend, .today) {
+      --year-day-over: linear-gradient(
+        color-mix(in srgb, var(--year-day-tint) var(--year-day-share), transparent) 0 0
+      );
+    }
+
+    .year-day:where(.weekend, .today) {
+      background-color: color-mix(in srgb, var(--year-day-tint) var(--year-day-share), transparent);
+    }
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .year-day:is(.weekend, .today),
+    .year-day:is(.weekend, .today) > * {
+      position: relative;
+    }
+
+    .year-day:is(.weekend, .today)::before {
+      position: absolute;
+      inset: 0;
+      background: var(--year-day-tint);
+      content: '';
+      opacity: var(--year-day-share);
+    }
   }
 
   .year-day-head {
-    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -297,7 +328,6 @@ export const yearStyles = css`
 
   /* What repeats has its calendar's icon beside the weekday, or under it where a day is narrow. */
   .year-icons {
-    position: relative;
     display: flex;
     flex: none;
     justify-content: center;
