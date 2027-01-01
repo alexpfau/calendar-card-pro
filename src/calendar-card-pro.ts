@@ -534,6 +534,13 @@ const NEWS: ReadonlySet<PropertyKey> = new Set([
   'renderedTitle',
 ]);
 
+/** Events of a page, which may not be all of them (`CalendarCardPro._drawPart`). */
+interface PagePart {
+  readonly partial: Types.EventFetchResult;
+  readonly instanceId: string;
+  readonly page: string | null;
+}
+
 /**
  * Main Calendar Card Pro custom element.
  */
@@ -2508,7 +2515,7 @@ class CalendarCardPro extends LitElement {
       openedDayHistory: () => this._day.inHistory,
       openedMonthHistory: () => this._visit.inHistory,
       stageHistoryVisit: (visit, run) => this._visitFence.stage(visit, run),
-      fadeIn: (element) => this._swipe.fadeIn(element),
+      fadeIn: (elements) => this._swipe.fadeIn(elements),
       relay: (move) => {
         this._swipe.retire();
         this._relay.begin(move);
@@ -12827,7 +12834,7 @@ class CalendarCardPro extends LitElement {
           this._failureCountHint,
           afterWrite,
           store,
-          cold
+          cold || this._isAhead(page, instanceId)
             ? (partial) =>
                 this._schedulePartialCommit(partial, instanceId, page, config, generation)
             : undefined,
@@ -12837,6 +12844,9 @@ class CalendarCardPro extends LitElement {
         this._cancelPartialCommit(generation);
         this._endWaiting(generation);
       }
+
+      // A row over the hours of a day on its way in would push them as they move.
+      while (this._partWaits) await this._partWaits;
 
       if (isSuperseded()) {
         Logger.debug('Discarding a superseded event response');
@@ -13075,8 +13085,20 @@ class CalendarCardPro extends LitElement {
   ): void {
     // A request a newer one replaced must not take the newer one's place in the queue.
     if (generation !== this._eventRequestGeneration) return;
-    this._partialCommit = { partial, instanceId, page, loaded, generation };
+    // A calendar without events adds nothing, though it may take back what was drawn ahead of it.
+    if (!partial.raw?.length && !this._isAhead(page, instanceId)) return;
+    const commit = { partial, instanceId, page, loaded, generation };
+    this._partialCommit = commit;
     if (this._partialTimer !== null) return;
+    const comesIn = this._partWaits;
+    if (comesIn) {
+      // As the whole answer waits (`updateEvents`), unless that or a later part came meanwhile.
+      void comesIn.then(() => {
+        if (this._partialCommit === commit)
+          this._schedulePartialCommit(partial, instanceId, page, loaded, generation);
+      });
+      return;
+    }
 
     this._partialTimer = window.setTimeout(() => {
       this._partialTimer = null;
@@ -13084,6 +13106,9 @@ class CalendarCardPro extends LitElement {
       this._partialCommit = null;
       if (!pending || pending.generation !== this._eventRequestGeneration || !this.isConnected) {
         return;
+      }
+      if (this._isAhead(pending.page, pending.instanceId)) {
+        return this._drawPart(this._withDrawnAhead(pending));
       }
       if (!this._partialDrawsAnEvent(pending.partial.events, pending.page)) return;
       this._drawPart(pending);
@@ -13104,16 +13129,30 @@ class CalendarCardPro extends LitElement {
     }, 0);
   }
 
+  /** Resolves once a view drawn before its events were in has come in, or null where none is on its way. */
+  private get _partWaits(): Promise<void> | null {
+    return this._day.dayLoads || this._pageAhead ? this._relay.settled : null;
+  }
+
+  /** Whether what is drawn is this page, for these calendars, ahead of its own events (`_drawAhead`). */
+  private _isAhead(page: string | null, instanceId: string): boolean {
+    return (
+      this._pageAhead && page === this._pages.pageShown && instanceId === this._eventsInstanceId
+    );
+  }
+
+  /** A part of a page's events, with what was drawn ahead of it for the calendars still to answer. */
+  private _withDrawnAhead(part: PagePart & { readonly loaded: Types.Config }): PagePart {
+    const { partial, loaded } = part;
+    const hass = this.safeHass;
+    if (!hass) return part;
+    const answered = partial.lastSuccess ?? {};
+    const ahead = this._drawnRaw.filter(({ _entityId: id }) => id && !(id in answered));
+    return { ...part, partial: EventUtils.withAddedEvents(hass, loaded, partial, ahead, {}) };
+  }
+
   /** Puts events on the card that are not all of their page. */
-  private _drawPart({
-    partial,
-    instanceId,
-    page,
-  }: {
-    readonly partial: Types.EventFetchResult;
-    readonly instanceId: string;
-    readonly page: string | null;
-  }): void {
+  private _drawPart({ partial, instanceId, page }: PagePart): void {
     if (page !== this._pages.pageShown) this._pageAhead = false;
     this.events = [...partial.events];
     this._pagePartial = true;
@@ -13135,7 +13174,9 @@ class CalendarCardPro extends LitElement {
   private _drawAhead(): void {
     const page = this._pages.pageRequested;
     const hass = this.safeHass;
-    if (!hass || page === this._pages.pageShown) return;
+    // A card that only ever showed Year has drawn no page yet, its home page included.
+    const isDrawn = page === this._pages.pageShown && !this.isInitialLoad;
+    if (!hass || !this.hasUpdated || isDrawn) return;
     const loaded = this._pages.loadConfigForPage(page);
     const { start, days } = this._pages.loadWindow();
     const raw = this._year.yearHolds(start, Dates.addDays(start, days));
@@ -13517,8 +13558,6 @@ class CalendarCardPro extends LitElement {
     const renderDays = (days: Types.EventsByDay[]): TemplateResult => {
       if (this.effectiveView === 'grid') {
         if (days.length === 1) this._weekDrawn = this._weekDay();
-        if (this._day.dayLoads)
-          return Render.renderDayLoading(this.effectiveLanguage, this.safeHass);
         const lanes = this._lanes.tellFailures(
           this._lanes.laneHeadings(this._lanes.lanesDrawn),
           true,

@@ -842,21 +842,6 @@ export function renderWaitingNotice(
 }
 
 /**
- * What an opened day draws while its events load (backlog item 1058): the card's loading words where
- * its hours go, so no empty day is drawn and no hour moves as the events land.
- *
- * @param language - Language code for translations
- * @param hass - Home Assistant instance, which says which way the dashboard runs
- * @returns The words
- */
-export function renderDayLoading(language: string, hass?: Types.Hass | null): TemplateResult {
-  const mark = TextDirection.languageMark(language, hass);
-  return html`<div class="loading day-loads" role="status">
-    ${TextDirection.inLanguageDirection(Localize.getTranslations(language).loading, mark)}
-  </div>`;
-}
-
-/**
  * Render card content based on state
  *
  * Every message is marked where the card's language runs against the dashboard

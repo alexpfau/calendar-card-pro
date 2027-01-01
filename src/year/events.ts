@@ -380,6 +380,7 @@ export class YearEvents {
   /**
    * What the years shown hold of some days, for whoever draws them before their own answer is in. It
    * may not be all there is, though each calendar answered: one may send fewer days than it was asked for.
+   * A calendar that changed since has nothing here until it has answered again (`WideEvents.current`).
    *
    * @param from - The first day
    * @param until - The day after the last
@@ -390,10 +391,11 @@ export class YearEvents {
       ({ ask: { window } }) => window.start < until && window.end > from,
     );
     const [first, end] = [getLocalDateKey(from), getLocalDateKey(until)];
-    return those.flatMap(({ ask, load }, at) => {
-      const before = those[at - 1]?.load.answered;
+    const held = those.map(({ load }) => load.current);
+    return those.flatMap(({ ask }, at) => {
+      const before = held[at - 1];
       const start = getLocalDateKey(ask.window.start);
-      return [...load.answered].flatMap(([id, events]) =>
+      return [...held[at]].flatMap(([id, events]) =>
         keepWellFormedEvents(events).filter(
           (event) =>
             beginsOn(event) < end &&

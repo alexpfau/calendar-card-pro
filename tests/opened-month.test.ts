@@ -1,9 +1,11 @@
 /** A month opened out of Year: a visit with the way back an opened day has (`opened-month.ts`). */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { type FakeHistory, fakeHistory } from './helpers/fake-history';
 import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
+import { holdView } from './helpers/relay-held';
+import * as EventUtils from '../src/utils/events';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year';
 
@@ -74,6 +76,18 @@ describe('a month opened out of Year', () => {
     expect([card.marked(), back(card), focused(card)]).toEqual(['Year', undefined, 'June 2026']);
     expect(card.root.querySelector('.content-container')!.scrollTop).toBe(120);
     expect(card.element._pages.pageRequested).toBeNull();
+  });
+
+  it('draws its days at once on a card that has loaded none of its own pages yet', async () => {
+    const card = await cardWithDays(YEAR);
+    card.element.events = [];
+    card.element.isInitialLoad = true;
+    EventUtils.clearPageStore();
+    card.element.hass.callApi = () => new Promise(() => {});
+    await open(card, 'March 2026');
+    expect(shows(card)).toEqual(['Month', 'March 2026', '2026']);
+    expect(card.root.querySelector('.loading')).toBeNull();
+    expect(card.root.querySelector('.month-day')).not.toBeNull();
   });
 
   it.each([
@@ -428,5 +442,132 @@ describe('a month opened out of Year and the browser’s Back', () => {
     await card.settle();
     await vi.advanceTimersByTimeAsync(20);
     expect(history.index).toBe(index);
+  });
+});
+
+describe('a day opened out of Year', () => {
+  it('shows at once what the year holds of a day, where it stays as the rest comes', async () => {
+    const card = await cardWithDays(YEAR);
+    // The year's own days are in, and the day's page is still to be asked for.
+    EventUtils.clearPageStore();
+    const answers = card.element.hass.callApi;
+    const released: Array<() => void> = [];
+    card.element.hass.callApi = async (...args: unknown[]) => {
+      await new Promise<void>((resolve) => released.push(resolve));
+      return answers(...args);
+    };
+    const drawn = () => [...card.root.querySelectorAll('.event')];
+    const loads = () => card.root.querySelector('.day-loads') !== null;
+    card.element._day.openDay(new Date(2026, 3, 8));
+    await card.settle();
+    const [held, ...others] = drawn();
+    expect([held?.textContent, others.length]).toEqual([expect.stringContaining('Standup'), 0]);
+    expect([loads(), card.root.querySelector('.day-empty')]).toEqual([true, null]);
+    for (const go of released) go();
+    await card.settle();
+    expect([loads(), drawn()]).toEqual([false, [held]]);
+  });
+
+  it.each(['a day', 'a month'])(
+    'replaces what the year held of %s a calendar at a time, once it has come in',
+    async (what) => {
+      const [anna, ben] = ['calendar.anna', 'calendar.ben'];
+      const card = await cardWithDays({ ...YEAR, entities: [anna, ben] });
+      EventUtils.clearPageStore();
+      const waiting: Array<() => void> = [];
+      const answers = new Map<string, unknown[]>();
+      card.element.hass.callApi = async (_method: string, path: string) => {
+        const id = path.includes(ben) ? ben : anna;
+        await new Promise<void>((resolve) =>
+          waiting.push(() => {
+            if (answers.has(id)) resolve();
+          }),
+        );
+        return answers.get(id);
+      };
+      const answer = async (id: string, ...titles: string[]) => {
+        answers.set(
+          id,
+          titles.map((summary) => ({
+            uid: summary,
+            summary,
+            start: { dateTime: new Date(2026, 3, 8, 12).toISOString() },
+            end: { dateTime: new Date(2026, 3, 8, 13).toISOString() },
+          })),
+        );
+        for (const go of waiting) go();
+        await card.settle();
+      };
+      /** The day's events and whose they are, as the card has them. */
+      const drawn = () =>
+        card.element.events
+          .filter(({ start }: { start: { dateTime?: string } }) =>
+            start.dateTime?.startsWith('2026-04-08'),
+          )
+          .map((each: { _entityId: string; summary: string }) => [each._entityId, each.summary]);
+      if (what === 'a day') card.element._day.openDay(new Date(2026, 3, 8));
+      else card.element._visit.openMonth(new Date(2026, 3, 1), true);
+      await card.settle();
+      const held = [
+        [anna, 'Standup'],
+        [ben, 'Standup'],
+      ];
+      expect(drawn()).toEqual(held);
+      const comesIn = holdView(card.element);
+      await answer(ben, 'Dentist');
+      await vi.advanceTimersByTimeAsync(100);
+      expect(drawn()).toEqual(held);
+      comesIn();
+      await card.settle();
+      // Anna's answer is still out.
+      expect(drawn()).toEqual([held[0], [ben, 'Dentist']]);
+      await answer(anna);
+      expect(drawn()).toEqual([[ben, 'Dentist']]);
+      expect(card.element.isLoading).toBe(false);
+    },
+  );
+
+  it('draws a page turned to from one drawn ahead as its calendars answer', async () => {
+    const [anna, ben] = ['calendar.anna', 'calendar.ben'];
+    const card = await cardWithDays({ ...YEAR, entities: [anna, ben] });
+    EventUtils.clearPageStore();
+    const out: Array<(events: unknown[]) => void> = [];
+    // Left out, they would hold the next test's same requests.
+    onTestFinished(() => out.forEach((end) => end([])));
+    card.element.hass.callApi = (_method: string, path: string) => {
+      const from = new URLSearchParams(path.split('?')[1]).get('start')!;
+      // June's page begins in May or June, and of it Anna alone answers.
+      if (path.includes(ben) || from < '2026-05-15') {
+        return new Promise((resolve) => out.push(resolve));
+      }
+      const at = (hour: number) => new Date(2026, 5, 10, hour).toISOString();
+      return Promise.resolve([
+        { uid: 'j', summary: 'Regatta', start: { dateTime: at(9) }, end: { dateTime: at(10) } },
+      ]);
+    };
+    card.element._visit.openMonth(new Date(2026, 3, 1), true);
+    await card.settle();
+    expect([heading(card), card.element._pageAhead]).toEqual(['April 2026', true]);
+    const next = '.date-navigation-segment[aria-label="Next"]';
+    await card.click(next);
+    await card.click(next);
+    await vi.advanceTimersByTimeAsync(100);
+    await card.settle();
+    expect(heading(card)).toBe('June 2026');
+    expect(card.element.isLoading).toBe(true);
+    expect(card.root.querySelector('.content-container')!.textContent).toContain('Regatta');
+  });
+
+  it('takes back what the year held of a calendar that has nothing any more', async () => {
+    const card = await cardWithDays({ ...YEAR, entities: ['calendar.anna', 'calendar.ben'] });
+    EventUtils.clearPageStore();
+    card.element.hass.callApi = (_method: string, path: string) =>
+      path.includes('calendar.ben') ? new Promise(() => {}) : Promise.resolve([]);
+    card.element._day.openDay(new Date(2026, 3, 8));
+    await card.settle();
+    await vi.advanceTimersByTimeAsync(100);
+    await card.settle();
+    expect(card.root.querySelectorAll('.event')).toHaveLength(1);
+    expect(card.element._day.dayLoads).toBe(true);
   });
 });
