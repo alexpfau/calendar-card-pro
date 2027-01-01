@@ -189,6 +189,30 @@ describe('where the days are scrolled', () => {
     expect(days.scrollLeft).toBe(210);
   });
 
+  it.each([
+    ['its 160 ms', 100],
+    ['the first frame after them', 165],
+    ['the second', 180],
+  ])('leaves nothing waiting once it is let go of or scrolled anew, in %s', (_when, ms) => {
+    calm = false;
+    const { whole, days } = planner();
+    const sideways = at();
+    sideways.place(whole, across);
+    scroll(sideways, days, 0);
+    days.scrollTo = vi.fn() as unknown as typeof days.scrollTo;
+    sideways.bring(new Date(2026, 11, 16));
+    sideways.place(whole, across);
+    scroll(sideways, days, 40);
+    vi.advanceTimersByTime(ms);
+    expect([vi.getTimerCount(), sideways.sight]).toEqual([1, undefined]);
+    scroll(sideways, days, 80);
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(ms);
+    expect([vi.getTimerCount(), sideways.sight]).toEqual([1, undefined]);
+    sideways.leave();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('ends its fade where the card’s room begins, before what is drawn around the 31st', () => {
     const { whole } = planner();
     const sideways = at();
