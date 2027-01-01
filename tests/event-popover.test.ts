@@ -3062,6 +3062,9 @@ describe('its fields, in a to-do’s order', () => {
   it.each([true, false])(
     'keeps the dates with their times and the dash with the start (editable: %s)',
     async (canEdit) => {
+      // Dates of another year than this one name theirs.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-10-20T08:00:00Z'));
       const { root, press } = await open({
         entry: { ...SWIM, dtend: '2026-11-04T17:00:00+00:00' },
         canEdit,
@@ -3087,6 +3090,9 @@ describe('its fields, in a to-do’s order', () => {
   );
 
   it('keeps a one-day event’s times together, its day before them', async () => {
+    // Dates of another year than this one name theirs.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-20T08:00:00Z'));
     const { root } = await open({
       entry: { ...SWIM, dtstart: '2027-01-09T13:00:00Z', dtend: '2027-01-09T14:00:00Z' },
     });
