@@ -243,8 +243,8 @@ async function press(card: CardUnderTest, date: number): Promise<void> {
   day.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
   day.dispatchEvent(new PointerEvent('pointerup', pointer));
   day.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
-  // A month that opens a day has its next draw wait for a frame (`Relay.held`).
-  await vi.advanceTimersByTimeAsync(50);
+  // The tile sets out a frame before the card draws (`TileTrace.press`).
+  await vi.advanceTimersByTimeAsync(170);
   await settle(card);
 }
 
@@ -612,14 +612,15 @@ describe('a card whose height alone changes', () => {
   });
 
   it('reads what the Day List says of itself where the month falls back to it', async () => {
-    const names = (card: CardUnderTest) => count(card, '.month-narrow .month-first-over');
-    expect(names(await mount(undefined, 400))).toBe(2);
-    expect(names(await mount({ day_list: { show_month: false } }, 400))).toBe(0);
+    const numbered = (card: CardUnderTest) => count(card, '.month-container.with-week-numbers');
+    const day_list = { show_week_numbers: 'iso' };
+    expect(numbered(await mount(undefined, 400))).toBe(0);
+    expect(numbered(await mount({ day_list }, 400))).toBe(1);
     // Heard as the form changes, too, and not by the month it leaves.
-    const card = await mount({ day_list: { show_month: false } }, 900);
-    expect(text(find(card, '.month-container'))).toContain('Dec');
+    const card = await mount({ day_list }, 900);
+    expect(numbered(card)).toBe(0);
     await setWidth(card, 400);
-    expect(text(find(card, '.month-container'))).not.toContain('Dec');
+    expect(numbered(card)).toBe(1);
   });
 });
 
@@ -644,67 +645,6 @@ describe('the Day List', () => {
     // The 19th holds nothing for the filter to take.
     await press(card, 19);
     expect(text(find(card, '.month-day-list-rows'))).toBe('No events');
-  });
-
-  describe('names a 1st', () => {
-    /** Two 1sts as a narrow month draws them, ten pixels a character, and what they come to. */
-    const firsts = async (...names: string[]) => {
-      vi.resetModules();
-      const { fitNarrowFirsts } = await import('../src/utils/month-line-fit');
-      const month = document.createElement('div');
-      month.className = 'month-narrow';
-      month.innerHTML = names
-        .map(
-          (name) =>
-            `<div class="month-day"><span class="day month-first"><span class="month-first-over" data-month="${name}"></span>${name} 1</span></div>`,
-        )
-        .join('');
-      document.body.replaceChildren(month);
-      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-        font: '',
-        measureText: (drawn: string) => ({ width: 10 * Array.from(drawn).length }),
-      } as unknown as CanvasRenderingContext2D);
-      return (day: number) => {
-        define('offsetWidth', function () {
-          return this.className === 'month-day' ? day : 0;
-        });
-        fitNarrowFirsts(document.body);
-        return [...month.querySelectorAll<HTMLElement>('.month-first')].map((first) =>
-          first.hasAttribute('data-stacked')
-            ? `over: ${first.querySelector<HTMLElement>('.month-first-over')!.dataset.drawn}`
-            : 'beside',
-        );
-      };
-    };
-
-    it('beside its number where both have room, and over it where one has not', async () => {
-      const at = await firsts('Nov', 'Dec');
-      expect(at(52)).toEqual(['beside', 'beside']);
-      expect(at(51)).toEqual(['over: Nov', 'over: Dec']);
-      expect(at(60)).toEqual(['beside', 'beside']);
-      expect(at(0)).toEqual(['beside', 'beside']);
-      expect((await firsts('Marras', 'Joulu'))(75)).toEqual(['over: Marras', 'over: Joulu']);
-    });
-
-    it('with what fits of it, and without a month where hardly a letter does', async () => {
-      const at = await firsts('Marras', 'Joulu');
-      expect(at(52)).toEqual(['over: Marra', 'over: Joulu']);
-      expect(at(37)).toEqual(['over: Mar', 'over: Jou']);
-      expect(at(22)).toEqual(['over: Ma', 'over: Jo']);
-      expect(at(21)).toEqual(['over: ', 'over: ']);
-    });
-
-    it('once, and touches nothing while its text, font and day stay', async () => {
-      const at = await firsts('Marras', 'Joulu');
-      at(37);
-      const watcher = new MutationObserver(() => {});
-      watcher.observe(document.body, { attributes: true, childList: true, subtree: true });
-      for (let render = 0; render < 12; render++) at(37);
-      expect(watcher.takeRecords()).toEqual([]);
-      at(60);
-      expect(watcher.takeRecords().length).toBeGreaterThan(0);
-      watcher.disconnect();
-    });
   });
 });
 

@@ -1,0 +1,221 @@
+/**
+ * The Day List's days without boxes (backlog item 1084): Safari walks every box on the page for each
+ * step of a scroll, so only the days near those in view have any. Nothing a reader sees may tell: a day
+ * has them again before it is come to, read or measured, and what changed in it meanwhile moves nothing.
+ *
+ * Wednesday, November 18, 2026, 10:00 UTC, in the lab `month-run.test.ts` uses: October to December are
+ * drawn, each day 100 px and the list 600.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { declarations } from './helpers/css-declarations';
+import {
+  type CardUnderTest,
+  REST,
+  dayOf,
+  eventsFrom,
+  lab,
+  list,
+  mount,
+  press,
+  scroll,
+  setUpLab,
+  settle,
+  turn,
+  words,
+} from './helpers/month-run-lab';
+import { cardStyles } from '../src/rendering/styles';
+
+setUpLab();
+
+const days = (card: CardUnderTest) => [
+  ...list(card).querySelectorAll<HTMLElement>('.month-days-day'),
+];
+const rests = (day: HTMLElement) => day.hasAttribute('data-rests');
+/** The days with boxes, first and last. */
+const boxed = (card: CardUnderTest) => {
+  const near = days(card).filter((day) => !rests(day));
+  // One stretch but for the last day drawn, which is as tall as the list needs it.
+  const all = days(card);
+  const from = all.indexOf(near[0]);
+  const stretch = all.slice(from).findIndex(rests);
+  return [near[0].dataset.day, all[from + stretch - 1].dataset.day];
+};
+/** Days in view that have none. */
+const empty = (card: CardUnderTest) => {
+  const at = list(card).scrollTop;
+  return days(card)
+    .filter(
+      (day) => rests(day) && day.offsetTop < at + 600 && day.offsetTop + day.offsetHeight > at,
+    )
+    .map((day) => day.dataset.day);
+};
+const under = (card: CardUnderTest, day: string) =>
+  dayOf(card, day).offsetTop - list(card).scrollTop;
+
+describe('a day far from those in view', () => {
+  it('has no boxes and is as tall as it was, and one near has them', async () => {
+    const card = await mount();
+    // Three lists of 600 px either way of 600 in view, from November 18.
+    expect(boxed(card)).toEqual(['2026-10-31', '2026-12-11']);
+    const all = days(card);
+    expect(all.filter(rests)).toHaveLength(all.length - 42 - 1);
+    expect(rests(all[all.length - 1])).toBe(false);
+    expect(all.map((day) => day.offsetTop - all[0].offsetTop)).toEqual(
+      all.map((_day, index) => 100 * index),
+    );
+  });
+
+  it('draws nothing, whatever rule lays it out, today’s from the to-do file as well', () => {
+    const [hides, ...others] = declarations(cardStyles.cssText).filter(({ selectors }) =>
+      selectors.some((one) => one.includes('[data-rests]')),
+    );
+    expect(others).toEqual([]);
+    expect([hides.property, hides.value]).toEqual(['display', 'none !important']);
+    // On paper the days are all there.
+    expect(hides.at).toEqual(['@media screen']);
+  });
+
+  it('has them before a scroll comes to it, however far each step goes', async () => {
+    const card = await mount();
+    const box = list(card);
+    for (const [step, count] of [
+      [60, 30],
+      [500, 8],
+      [-700, 8],
+      [-90, 20],
+    ]) {
+      for (let each = 0; each < count; each += 1) {
+        box.scrollTop += step;
+        box.dispatchEvent(new Event('scroll'));
+        expect(empty(card)).toEqual([]);
+        await settle(card, 16);
+      }
+    }
+    // And no more are left with them than a list at rest has.
+    await settle(card, REST);
+    expect(days(card).filter((day) => !rests(day)).length).toBeLessThanOrEqual(44);
+  });
+
+  it('has them as another day is pressed, turned to or gone to by key, before its place is read', async () => {
+    const card = await mount();
+    const top = (day: string) => [under(card, day), empty(card)];
+    expect(rests(dayOf(card, '2026-10-26'))).toBe(true);
+    await press(card, '2026-10-26');
+    expect(top('2026-10-26')).toEqual([0, []]);
+    await turn(card, 'home');
+    expect(top('2026-11-18')).toEqual([0, []]);
+    await turn(card, 'next');
+    expect(top('2026-12-01')).toEqual([0, []]);
+    list(card).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'End', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(empty(card)).toEqual([]);
+  });
+
+  it('is given one again for an item in it to be brought up', async () => {
+    const card = await mount();
+    const day = dayOf(card, '2026-10-27');
+    expect(rests(day)).toBe(true);
+    card._month.bringItem(day.querySelector('.event-interactive')!);
+    expect(rests(day)).toBe(false);
+  });
+});
+
+describe('what changes in it meanwhile', () => {
+  /** Where three days in view stand, which nothing may move. */
+  const view = (card: CardUnderTest) =>
+    ['2026-11-18', '2026-11-19', '2026-11-22'].map((day) => under(card, day));
+
+  it('is measured with the draw that changes it, and moves nothing in view', async () => {
+    const card = await mount();
+    const [before, at] = [view(card), list(card).scrollTop];
+    expect(rests(dayOf(card, '2026-10-12'))).toBe(true);
+    lab.dayPx = (day) => (day === '2026-10-12' ? 250 : 100);
+    const start = Date.parse('2026-10-12');
+    lab.anna = eventsFrom(start, start + 86_400_000);
+    await card.refreshEvents();
+    await settle(card, REST);
+    expect(dayOf(card, '2026-10-12').offsetHeight).toBe(250);
+    expect(rests(dayOf(card, '2026-10-12'))).toBe(true);
+    expect([view(card), list(card).scrollTop]).toEqual([before, at]);
+  });
+
+  it('is nothing where a draw goes through its titles and finds nothing to do', async () => {
+    const card = await mount({ title_max_lines: 1, time_position: 'title' });
+    const far = days(card).filter(rests);
+    expect(far.length).toBeGreaterThan(40);
+    const changed: string[] = [];
+    const watch = new MutationObserver((records) => {
+      for (const { target } of records) changed.push((target as HTMLElement).className);
+    });
+    // A class taken off a title that hasn't it is a change as well, and each one gives a day its boxes.
+    far.forEach((day) => watch.observe(day, { subtree: true, attributeFilter: ['class'] }));
+    card.requestUpdate();
+    await settle(card, REST);
+    expect(changed).toEqual([]);
+    watch.disconnect();
+  });
+
+  it('is measured anew for all of them as one in reach is another height by itself, as in another font', async () => {
+    const card = await mount();
+    const before = view(card)[0];
+    lab.dayPx = () => 120;
+    // What the browser says of it: the days are taller by now.
+    for (const heard of lab.widths) heard(900);
+    card.requestUpdate();
+    await settle(card, REST);
+    expect(new Set(days(card).map((day) => day.offsetHeight))).toEqual(new Set([120]));
+    expect(view(card)[0]).toBe(before);
+  });
+
+  it('is put right out of sight where nothing told of it, with what is in view where it was', async () => {
+    const card = await mount();
+    // Days far off alone, as by a font only what is on them is drawn in.
+    lab.dayPx = (day) => (day < '2026-10-30' ? 150 : 100);
+    expect(dayOf(card, '2026-10-29').offsetHeight).toBe(100);
+    for (let day = 17; day > 5; day -= 1) {
+      const at = `2026-11-${String(day).padStart(2, '0')}`;
+      const [stood, next] = [list(card).scrollTop, dayOf(card, at).offsetTop];
+      scroll(card, at);
+      // Nothing is scrolled for it: the room above the days takes it.
+      expect(list(card).scrollTop - stood, at).toBe(next - stood);
+      expect(under(card, at), at).toBe(0);
+      expect(empty(card)).toEqual([]);
+      await settle(card, 16);
+    }
+    expect(dayOf(card, '2026-10-29').offsetHeight).toBe(150);
+  });
+
+  it('goes with its boxes as the list leaves the page', async () => {
+    const card = await mount();
+    const [box] = [list(card)];
+    card.remove();
+    expect(box.querySelectorAll('[data-rests]')).toHaveLength(0);
+    document.body.append(card);
+    await settle(card, REST);
+    expect(boxed(card)).toEqual(['2026-10-31', '2026-12-11']);
+  });
+});
+
+describe('another month read', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('is drawn once the scroll rests, and its events asked for at once', async () => {
+    const card = await mount();
+    const draws = vi.spyOn(card as unknown as { performUpdate(): void }, 'performUpdate');
+    // December is there and drawn by the time it is come to.
+    scroll(card, '2026-11-20');
+    await settle(card, REST);
+    draws.mockClear();
+    lab.asked.length = 0;
+    scroll(card, '2026-12-01');
+    await settle(card, 16);
+    expect(words(card.shadowRoot!.querySelector('.toolbar-month-text'))).toBe('November 2026');
+    expect(lab.asked).toEqual(['2026-12-28']);
+    expect(draws).not.toHaveBeenCalled();
+    await settle(card, REST);
+    expect(words(card.shadowRoot!.querySelector('.toolbar-month-text'))).toBe('December 2026');
+    expect(days(card)[days(card).length - 1].dataset.day).toBe('2027-01-31');
+  });
+});

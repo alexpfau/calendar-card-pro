@@ -6964,29 +6964,44 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
        It spans its cell, taking no press of its own, and ends before an unseen copy of the date's
        room (.todo-mark-room): the date's 11.5px end padding, a 1st's month name in the month's
-       size and a today tile's 1.45em in the day's, each laid out in the size the date's own part
-       takes, whatever unit the card sets it in. It takes the time's size. Where it needs more room
-       than is left, it gives up its number, which wraps onto a line of its own, out of sight. */
+       size and today's tile in the day's, each laid out in the size the date's own part takes,
+       whatever unit the card sets it in. It takes the time's size.
+
+       The date comes first (backlog item 1099). Where the two don't fit side by side the entry gives
+       up its number, which wraps onto a line of its own, out of sight. Where there is no room for its
+       glyph either, the copy wraps, onto a line that is as tall as this and goes on top, so the entry
+       falls below what shows. The day's name for a screen reader goes on saying it. */
     .todo-month-mark {
       z-index: 1;
       display: flex;
+      flex-wrap: wrap-reverse;
       align-items: center;
-      align-self: center;
+      align-content: flex-end;
+      align-self: stretch;
       justify-self: stretch;
-      gap: 4px;
+      /* The date alone makes the row as tall as it is, whatever falls below here. */
+      contain: size;
+      gap: 0 4px;
       min-inline-size: 0;
       padding-inline: 5px 11.5px;
+      overflow: hidden;
       line-height: 1;
       color: var(--secondary-text-color);
       white-space: nowrap;
       pointer-events: none;
     }
 
+    /* The keyboard on it has to see it. */
+    .todo-month-mark:focus-within {
+      flex-wrap: nowrap;
+      overflow: visible;
+    }
+
     .todo-mark-room {
       display: flex;
       flex: none;
       order: 2;
-      block-size: 0;
+      block-size: 100%;
       margin-inline-start: auto;
       visibility: hidden;
     }
@@ -7000,7 +7015,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     .todo-mark-room-day {
-      inline-size: calc(1.45 * var(--calendar-card-text-em, 1em));
+      inline-size: calc(0.15em + max(1.5em, 1.45 * var(--calendar-card-text-em, 1em)));
       font-size: var(--calendar-card-font-size-day);
     }
 
@@ -7016,19 +7031,18 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       visibility: hidden;
     }
 
-    /* Its glyph right after the number's gap, rather than centered in its target, which may
-       reach past it toward the date: the room between the two is a narrow day's tightest. */
-    .todo-month-mark[data-week] .todo-mark-overdue {
-      justify-content: flex-start;
-    }
-
+    /* As wide as its glyph where it has to be, and as its number needs where there is room: a target of
+       24px with it, and what is left of that in a narrow day. */
     .todo-mark-overdue {
       display: inline-flex;
+      flex: 1 1 auto;
       flex-wrap: wrap;
       align-items: center;
-      justify-content: center;
+      justify-content: flex-start;
       gap: 0 2px;
-      min-inline-size: max(24px, 1.1em);
+      inline-size: 1.1em;
+      min-inline-size: 0;
+      max-inline-size: max-content;
       block-size: max(24px, 1.1em);
       overflow: hidden;
       font-size: var(--calendar-card-font-size-time, 0.8em);
@@ -7050,6 +7064,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     /* Its own height rather than the mark's, which a device enlarging text would double. */
     .todo-mark-overdue-n {
+      min-inline-size: calc(max(24px, 1.1em) - 1.1em - 2px);
       line-height: 1;
     }
 

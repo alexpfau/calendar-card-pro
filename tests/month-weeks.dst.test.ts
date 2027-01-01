@@ -489,74 +489,24 @@ describe('the narrow form', () => {
     expect(listed(card)).toContain('November 18');
   });
 
-  /** Each day whose number names its month: the day, and both as drawn. */
-  const named = (card: CardUnderTest) =>
-    [...root(card).querySelectorAll('.month-narrow .month-day')].flatMap((cell) => {
-      const month = cell.querySelector('.month-date > .day > .month-date-month');
-      const number = cell.querySelector('.month-first-day');
-      return month ? [[cellDay(cell), text(month), text(number)]] : [];
-    });
-
-  it('names the month on its 1st, inside the number’s box, and on no other day', async () => {
-    const card = await mount({}, 360);
-    // The heading names November, and no day is dimmed: the 1st is all that shows December.
-    expect(named(card)).toEqual([['2026-12-01', 'Dec', '1']]);
-    const label = root(card).querySelector<HTMLElement>('.month-narrow .month-date-month')!;
-    expect(label.parentElement!.className).toBe('day month-first');
-    // It takes the month's color from the stylesheet, selected or not: the selected day's tile
-    // copies the number alone and changes nothing under it (backlog item 1077).
-    expect(label.style.color).toBe('');
-    const first = [...root(card).querySelectorAll('.month-narrow .month-day')].find(
-      (cell) => cellDay(cell) === '2026-12-01',
-    )!;
-    for (const type of ['pointerdown', 'pointerup']) {
-      first.dispatchEvent(
-        Object.assign(new Event(type, { bubbles: true, composed: true }), {
-          pointerId: 1,
-          button: 0,
-          isPrimary: true,
-          pointerType: 'touch',
-        }),
+  it('draws a 1st as its number alone, and says its month in the cell’s name', async () => {
+    // Weeks from today, a calendar month and one told to name its months: the title and the list's
+    // headings name them (backlog item 1089).
+    for (const options of [{}, { month: { start: 'month' } }, { show_month: true }]) {
+      const card = await mount(options, 360);
+      const firsts = [...root(card).querySelectorAll('.month-narrow .month-day')].filter((cell) =>
+        cellDay(cell).endsWith('-01'),
       );
-    }
-    first.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
-    await settle(card);
-    expect(listed(card)).toContain('December 1');
-    expect(
-      root(card).querySelector<HTMLElement>('.month-narrow .month-date-month')!.style.color,
-    ).toBe('');
-    expect(
-      root(card).querySelector<HTMLElement>('.month-narrow .month-first-day > .day-tile')?.dataset
-        .n,
-    ).toBe('1');
-
-    // The same card without month names names none, and a calendar month's narrow form each of its
-    // two, the next month's in its dimmed cell.
-    expect(named(await mount({ show_month: false }, 360))).toEqual([]);
-    expect(named(await mount({ month: { start: 'month' } }, 360))).toEqual([
-      ['2026-11-01', 'Nov', '1'],
-      ['2026-12-01', 'Dec', '1'],
-    ]);
-  });
-
-  it('sizes the month that stands over a 1st from month_font_size, capped to fit', async () => {
-    const size = async (month_font_size?: string) => {
+      expect(firsts.map(cellDay)).toContain('2026-12-01');
+      for (const cell of firsts) {
+        const day = cell.querySelector<HTMLElement>('.month-date > .day')!;
+        expect(text(day)).toBe('1');
+        expect(day.className).toBe('day');
+        expect(day.querySelector<HTMLElement>(':scope > .day-tile')!.dataset.n).toBe('1');
+        expect(cell.getAttribute('aria-label')).toMatch(/(November|December) 1\b/);
+      }
       document.body.replaceChildren();
-      const card = await mount(
-        { month: { ...FOUR_WEEKS, ...(month_font_size ? { month_font_size } : {}) } },
-        360,
-      );
-      // Read from the attribute Lit writes: happy-dom parses no min(), so the style object
-      // drops it.
-      const style = root(card).querySelector('.month-narrow .month-first')!.getAttribute('style');
-      return /--calendar-card-month-first-size:\s*([^;]+)/.exec(style ?? '')?.[1];
-    };
-    // Month's own 16px gives 10px over the number's 14px, and the cap of three quarters of the
-    // number's box size keeps a larger one from crowding it out.
-    expect(await size()).toBe('min(10px, 0.75em)');
-    expect(await size('0.75rem')).toBe('min(0.46875rem, 0.75em)');
-    expect(await size('1.5em')).toBe('min(0.9375em, 0.75em)');
-    expect(await size('120%')).toBe('min(0.75em, 0.75em)');
+    }
   });
 });
 

@@ -239,6 +239,11 @@ describe('Wide Month on Month’s pages', CORPUS, () => {
     expect(ids(month, (field, ctx) => stateOf(field, ctx)?.wideMonth === true)).toEqual([
       'calendar:multiday_banners',
       'content:multiday_banners',
+      'day_header:month_color',
+      'day_header:month_font_size',
+      'day_header:show_month',
+      'day_header:today_month_color',
+      'day_header:weekend_month_color',
     ]);
     // A setting is marked one way at most.
     expect(
@@ -269,9 +274,11 @@ describe('Wide Month on Month’s pages', CORPUS, () => {
     await editLayout(editor, 'month');
     await openPageOf(editor, 'content:multiday_banners');
     expect(factsOf(editor, 'content:multiday_banners')).toContain('Wide Month');
-    // The control: the month's name beside a 1st, which both forms draw.
+    // The month's name beside a 1st, which the wide form alone draws, and as the control the number's
+    // size, which both do.
     await openPageOf(editor, 'day_header:show_month');
-    expect(factsOf(editor, 'day_header:show_month')).not.toContain('Wide Month');
+    expect(factsOf(editor, 'day_header:show_month')).toContain('Wide Month');
+    expect(factsOf(editor, 'day_header:day_font_size')).not.toContain('Wide Month');
     document.body.replaceChildren();
     for (const workspace of ['list', 'shared'] as const) {
       expect(

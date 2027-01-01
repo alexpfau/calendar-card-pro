@@ -1,9 +1,9 @@
 /**
  * The selected day's tile: a rounded square with its own copy of the day's number, laid over the
  * number in narrow Month, Full Month and the week over a day (backlog item 1077). The number under it
- * never changes with the selection; the tile alone grows from a dot and shrinks back, as a phone's
- * calendar does. Every rendered date holds one, at scale 0 until its day is selected, so a change of
- * day is a class or attribute change the stylesheet animates.
+ * never changes with the selection; the tile alone grows out of it and shrinks back, as a phone's
+ * calendar does. Every rendered date holds one, clear and small until its day is selected, so a change
+ * of day is a class or attribute change the stylesheet animates.
  *
  * Each tile carries its day's key (`Paging.pageKey`) on itself, so whatever looks for a day's tile
  * (`GapMotion`, the card's hold) reads it rather than working it out.
@@ -13,11 +13,18 @@ import { type TemplateResult, html } from 'lit';
 
 import { pageKey } from '../utils/paging';
 
-/** How a tile grows: 120 ms, fast at once, as fitted to a phone's (target 0.78 at 17 ms). */
-export const TILE_GROW = { duration: 120, easing: 'cubic-bezier(0, 0.82, 0.02, 0.92)' } as const;
+/**
+ * How a tile grows and shrinks, its size and its opacity together, fitted frame by frame to a phone's
+ * calendar filmed at 60 frames a second: within 6 points of either on every frame (backlog item 1084).
+ */
+export const TILE_GROW = { duration: 160, easing: 'cubic-bezier(0.19, 0, 0.06, 0.82)' } as const;
+export const TILE_SHRINK = {
+  duration: 120,
+  easing: 'cubic-bezier(0.3, 0.42, 0.56, 0.77)',
+} as const;
 
-/** How it shrinks: 65 ms, slow at first. */
-export const TILE_SHRINK = { duration: 65, easing: 'cubic-bezier(0.4, 0, 0.65, 0.25)' } as const;
+/** The size a tile grows from and shrinks to, clear at that. */
+export const TILE_REST = 0.25;
 
 /**
  * The tile a day's control draws, if it draws one: inside it, or, on the wide month, where the date

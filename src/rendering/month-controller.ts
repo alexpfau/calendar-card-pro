@@ -7,6 +7,7 @@
 import type { TemplateResult } from 'lit';
 
 import * as Activation from './activation';
+import { tileOf } from './day-tile';
 import { LANDING } from './landing';
 import { isTileIndicator } from './leaves';
 import * as MonthRender from './month';
@@ -15,6 +16,7 @@ import { MonthRun, daysNear } from './month-run';
 import { gatherPage } from './months-held';
 import type * as Overlay from './overlay';
 import type { Arrival } from './swipe-controller';
+import { TileTrace } from './tile-trace';
 import { todoLeaves } from './todo-seam';
 import { slideMonth } from './toolbar';
 import { WeeksRun, type WeeksView } from './weeks-run';
@@ -109,6 +111,8 @@ export interface MonthHost {
   cardFirstWeekday(): number;
   /** Hears a font finish loading, for as long as the card is on the page. */
   watchToolbarFonts(): void;
+  /** Measures what the card measures in days of the Day List whose boxes are back. */
+  fitDays(days: ReadonlyArray<HTMLElement>): void;
   focusedInCard(): Element | null;
   focusLost(): boolean;
   goToPage(start: Date | null): void;
@@ -309,22 +313,33 @@ export class MonthController {
   private readonly _days = new MonthDays({
     root: () => this._host.renderRoot(),
     read: (day) => this._readDay(day),
+    woke: (days) => this._host.fitDays(days),
     // The weeks and the list are drawn as they stand; what may differ is whether Home has a way to go.
     settled: () => {
-      this._takePage();
-      this._run.syncRun(this.monthSelectedDay(), this._measured, true);
-      this._sayWeeks();
-      if (this.monthSelectionAway !== this._awayDrawn) this._host.requestUpdate();
+      // Another month's days first, which the rest goes by.
+      if (this._restDraws) {
+        this._settlesDrawn = true;
+        this._drawRead();
+      } else this._settle();
     },
   });
 
   /** The weeks that follow that list, and the months it holds. */
-  private readonly _run = new MonthRun(this._host, (rests) => {
-    if (rests) {
-      this._sayWeeks();
-      this._host.requestUpdate();
-    } else if (this._run.browseDiffers) this._host.requestUpdate();
-  });
+  private readonly _run = new MonthRun(
+    // Events that come for days nobody is about to see are drawn once the scroll rests.
+    Object.assign(Object.create(this._host) as MonthHost, {
+      requestUpdate: () => {
+        if (this._days.scrolls && !this._days.waitsInView) this._restDraws = true;
+        else this._host.requestUpdate();
+      },
+    }),
+    (rests) => {
+      if (rests) {
+        this._sayWeeks();
+        this._host.requestUpdate();
+      } else if (this._run.browseDiffers) this._host.requestUpdate();
+    },
+  );
 
   /** The weeks that scroll in a wide month (`weeksScroll`). */
   private readonly _weeks = new WeeksRun(
@@ -2041,7 +2056,7 @@ export class MonthController {
     const held = this._besideRead ? this._besideFits : holds;
     const root = this._host.renderRoot();
     // What the weeks need depends on their width and font too: with another it is measured again.
-    const date = root.querySelector('.month-narrow .month-date > .day:not(.month-first)');
+    const date = root.querySelector('.month-narrow .month-date > .day');
     const font = date && getComputedStyle(date);
     const look = font ? [font.fontSize, font.lineHeight, font.fontFamily] : [];
     const given = [this._host.config(), this._monthWidthPx];
@@ -2105,6 +2120,7 @@ export class MonthController {
    * decides a cold month's fold over a list under its weeks (`_foldBeforeDraw`).
    */
   beforeDraw(): void {
+    this._restDraws = false;
     const before = this._drawnBefore;
     this._drawnBefore = { view: this._host.effectiveView(), given: this._heightGiven };
     this._foldBeforeDraw(before);
@@ -2148,6 +2164,7 @@ export class MonthController {
   syncMonthDays(): void {
     const drawn = this._host.isConnected() && this.drawsNarrowMonth && this._runs;
     if (!this.weeksScroll) this._leaveWeeks();
+    if (!this._host.isConnected() || !this.drawsNarrowMonth) this._trace.end();
     if (!drawn) {
       this._days.leave();
       if (this._host.isConnected()) this._run.leaveRun();
@@ -2195,7 +2212,8 @@ export class MonthController {
       back?.focus({ preventScroll: true });
     }
     // A day pressed in another month, or one whose events have come by now: the list is at rest.
-    if (!this._days.scrolls) this._takePageSoon();
+    if (this._settlesDrawn && !this._days.scrolls) this._settle();
+    else if (!this._days.scrolls) this._takePageSoon();
   }
 
   private _taking?: ReturnType<typeof setTimeout>;
@@ -2352,9 +2370,15 @@ export class MonthController {
     if (status && (text !== '' || status.textContent !== '')) status.textContent = text;
   }
 
+  /** Has the days far from those in view do without boxes, once an update has measured them. */
+  restFarDays(): void {
+    this._days.restFar();
+  }
+
   /** Lets go of the list beside the weeks, as the card leaves the page. */
   stopMonthDays(): void {
     clearTimeout(this._taking);
+    this._trace.end();
     this._days.leave();
     this._run.restRun();
     this._weeks.restWeeks();
@@ -2368,6 +2392,9 @@ export class MonthController {
    * @returns Whether it was another day
    */
   private _readDay(day: string): boolean {
+    this._trace.heard();
+    // The list still stands where it did before a press: that day is no reading.
+    if (this._trace.presses) return false;
     const before = this.monthSelectedDay();
     this._reading = { page: this._host.pageShown(), day };
     this.monthSelection = this._reading;
@@ -2380,14 +2407,57 @@ export class MonthController {
     const held = this._host.focusedInCard();
     const focused = Activation.monthCellOn(held) !== undefined;
     if (!focused) this.monthFocusDay = null;
+    this._trace.pass(this._tilesBetween(before, after), this._days.leaps);
     this._mark(after, focused ? undefined : after);
     // The weeks never move under a day the keyboard is on; one that was tapped holds nothing up.
     const waits = focused && held!.matches(':focus-visible');
-    if (this._run.readOn(after, before, waits)) {
-      this._focusGoes = held?.closest('.month-days-day, .month-return') ? held : null;
-      this._host.requestUpdate();
-    }
+    const draws = this._run.readOn(after, before, waits);
+    this._restDraws ||= draws === 'rest';
+    // Not where the days drawn end before the scroll may.
+    if (draws === 'now' || (this._restDraws && this._days.nearsEnd)) this._drawRead();
     return true;
+  }
+
+  /** Whether another month was read since the last draw, which waits for the scroll to rest. */
+  private _restDraws = false;
+  /** Whether that draw is under way, and what follows a scroll at rest waits for it. */
+  private _settlesDrawn = false;
+
+  /** What follows once a scroll of the list has come to rest. */
+  private _settle(): void {
+    this._settlesDrawn = false;
+    this._takePage();
+    this._run.syncRun(this.monthSelectedDay(), this._measured, true);
+    this._sayWeeks();
+    if (this.monthSelectionAway !== this._awayDrawn) this._host.requestUpdate();
+  }
+
+  /** Draws the month and the day a scroll has come to. */
+  private _drawRead(): void {
+    this._restDraws = false;
+    const held = this._host.focusedInCard();
+    this._focusGoes = held?.closest('.month-days-day, .month-return') ? held : null;
+    this._host.requestUpdate();
+  }
+
+  /** The trace a reader's scroll leaves on the weeks. */
+  private readonly _trace = new TileTrace();
+
+  /** The tiles of the days from one to another, both included, in that order; null where none is drawn. */
+  private _tilesBetween(from: Date, to: Date): Array<HTMLElement | null> {
+    const [first, last] = [from, to].map((day) => day.getTime()).sort((a, b) => a - b);
+    const tiles = new Map(
+      this._cells().flatMap((cell) => {
+        const day = Activation.monthCellOn(cell);
+        return day !== undefined && day >= first && day <= last
+          ? [[day, tileOf(cell) as HTMLElement | null] as const]
+          : [];
+      }),
+    );
+    const ends = [first, last].map((day) => tiles.get(day) ?? null);
+    const between = [...tiles].filter(([day]) => day > first && day < last);
+    const inOrder = [ends[0], ...between.map(([, tile]) => tile), ends[1]];
+    return first === from.getTime() ? inOrder : inOrder.reverse();
   }
 
   /**
@@ -2675,12 +2745,24 @@ export class MonthController {
    */
   selectMonthDay(timestamp: number): void {
     if (this._host.isBeingEdited()) return;
+    const before = this.monthSelectedDay();
     this._run.standHere();
     this.headingSelection = null;
     this.monthSelection = MonthDay.monthSelectionOf(new Date(timestamp), this._host.pageShown());
     this.monthFocusDay = FormatUtils.getLocalDateKey(new Date(timestamp));
     Logger.debug(`Month: selected ${this.monthSelection.day}`);
-    this._host.requestUpdate();
+    const day = this.monthSelectedDay();
+    this._trace.press(
+      day.getTime() === before.getTime() ? [] : [before, day].map((each) => this._tileOn(each)),
+      () => this._mark(day),
+      () => this._host.requestUpdate(),
+    );
+  }
+
+  /** A day's tile among the weeks beside a list that runs on, or null where that isn't drawn. */
+  private _tileOn(day: Date): HTMLElement | null {
+    const cell = this._cells().find((each) => Activation.monthCellOn(each) === day.getTime());
+    return cell ? (tileOf(cell) as HTMLElement | null) : null;
   }
 
   /**

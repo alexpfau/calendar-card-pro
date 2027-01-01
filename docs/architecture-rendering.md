@@ -88,6 +88,22 @@ the warning names a fault to fix.
   take their height from an empty lead over the first day (`LEAD_PX`), so nothing on screen moves and
   no script scrolls the list, which would stop a finger's momentum. A fling into the lead reads the day
   that far back, which is drawn right there; at rest the lead is made as tall as it was.
+  Only the days near those in view have boxes. Safari walks every box and layer on the page for each step of
+  a scroll, and on an iPhone also collects them all as places to touch, as Home Assistant listens for that on
+  the whole page: with three months of days it heard of a scroll three times a second. A day further off keeps
+  the height it was laid out at, to the fraction, and draws nothing in it on a screen (`MonthDays.restFar`, `data-rests`), from the end of an
+  update on, once what measures titles has. It has its boxes back before a scroll, a jump, a key or focus comes
+  to it (`_ready`), its titles measured then (`fitDays`). What changed in it meanwhile is measured with the draw
+  that changes it, and all days are where the list's width changed or a day in reach is another height by itself. A
+  height nobody told of is put right as the day gets its boxes, out of sight, by the lead over the first day.
+  A month's draw is the other thing a scroll has no time for, so another month's name and days, and events that
+  come for days nobody is about to see, are drawn once it rests (`MonthRun.readOn`).
+- **`tile-trace.ts`** is what a scroll through days leaves on the weeks. The day come to is the stylesheet's to grow. Each
+  day the scroll passed, those between two scrolls the card heard of included, plays its tile's whole course as one
+  animation, handed to the browser at once with what it waits for, so it runs while the page is busy. A hand's
+  scroll leaves no day it passed dark, however many at once; where the card or a key takes the list there
+  (`MonthDays.leaps`) only the last few play. A day pressed is marked at once, and the card draws four frames
+  later, for the last of two presses: Safari shows nothing of a motion a draw comes before it has taken over.
 - **`month-run.ts`** is what that list and its weeks have in common: which weeks are in view and
   drawn, and which three months the list holds. How the weeks follow the day read is decided from
   numbers alone in `utils/month-follow.ts`, where every number of the rule is (`FOLLOW`).
@@ -1012,7 +1028,9 @@ state on the card and nowhere else.
     facts belong to one view, and what stood there is gone before anything else shows. A day's all-day row comes last
     and goes first.
   - **Less to draw.** A small month whose Day List runs on draws only the days that can be in sight until it is in
-    (`daysNear`), and the rest once that is painted. The list keeps its place as days come in above it.
+    (`daysNear`), and the rest once that is painted. The list keeps its place as days come in above it. A far day can
+    only rest without boxes (`MonthDays.restFar`) once it was laid out and its height is known, which is what this
+    first draw has no time for, so the two follow one another.
   - **Ending it.** A configuration, an edit, a hidden page, less motion asked for, the card leaving or a view nobody
     asked the relay for ends it with what the card draws (`Relay.stop`). Back before the draw brings the pieces home from
     where they are painted. Back after it has the view that left come home from its layer, and the card draws it right there.
