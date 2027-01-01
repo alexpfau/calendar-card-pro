@@ -8,8 +8,10 @@ import {
   typeInPicker,
 } from './helpers/time-picker';
 import { readTypedTime } from '../src/interaction/typed-time';
+import { measureEdges } from '../src/rendering/edge-fade';
 import { type TimePicker, openTimeFieldPicker } from '../src/rendering/time-picker';
 import { CARD_LANGUAGES } from '../src/translations/language-codes';
+import { getTranslations } from '../src/translations/localize';
 import { formatTime } from '../src/utils/format';
 
 type Options = Parameters<typeof openTimeFieldPicker>[2];
@@ -222,6 +224,21 @@ describe('closing it', () => {
     const { picker, pick } = await open('14:30');
     await pressDone(picker);
     expect(pick).toHaveBeenCalledExactlyOnceWith('14:30');
+  });
+});
+
+describe('a picker with more below', () => {
+  it('says so in the card’s language', async () => {
+    const { root } = await open('14:30', { language: 'de' });
+    const body = root.querySelector<HTMLElement>('.panel-body')!;
+    Object.defineProperties(body, {
+      scrollHeight: { value: 600 },
+      clientHeight: { value: 300 },
+    });
+    measureEdges(body);
+    expect(root.querySelector('dialog')!.getAttribute('aria-description')).toBe(
+      getTranslations('de').moreBelow,
+    );
   });
 });
 

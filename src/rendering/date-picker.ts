@@ -157,10 +157,6 @@ export class DatePicker extends PickerShell<DatePickerParams> {
     this._focusGrid();
   }
 
-  protected override get _spokenLanguage(): string {
-    return this._params?.language ?? '';
-  }
-
   private _renderDays(params: DatePickerParams, words: CardTranslations) {
     const year = Zone.year(this._day);
     const month = Zone.month(this._day);

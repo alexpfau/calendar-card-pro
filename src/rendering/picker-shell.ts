@@ -53,6 +53,10 @@ export abstract class PickerShell<P extends PickerParams> extends Shell.PopoverS
     return this._params?.anchor;
   }
 
+  protected override get _spokenLanguage(): string {
+    return this._params?.language ?? '';
+  }
+
   protected override get _feedback(): PointerFeedback {
     return this._params?.feedback ?? FULL_FEEDBACK;
   }
