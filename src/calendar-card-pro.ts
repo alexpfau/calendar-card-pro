@@ -2924,7 +2924,7 @@ class CalendarCardPro extends LitElement {
       writtenConfig: () => this._rawConfig,
       refreshAfterWrite: (changed, shown) => this._refreshAfterWrite(changed, shown),
       renderRoot: () => this.renderRoot,
-      repaintInPlace: () => this._whenSettled(() => this._repaintInPlace()),
+      repaintInPlace: () => this._passTime(this._repaintForTime),
       requestedView: () => this.requestedView,
       requestUpdate: () => this.requestUpdate(),
       safeHass: () => this.safeHass,
@@ -7276,7 +7276,7 @@ class CalendarCardPro extends LitElement {
     this._nowBoundaryTimerId = window.setTimeout(() => {
       this._nowBoundaryTimerId = null;
       this._nowBoundaryAt = null;
-      this.requestUpdate();
+      if (!this._far.putsOff(this._redrawForTime)) this.requestUpdate();
     }, delay);
   }
 
@@ -7549,7 +7549,18 @@ class CalendarCardPro extends LitElement {
     Logger.debug(`Clock repaint due ${String(new Date(this._clockTimerAt ?? Date.now()))}`);
     this._clockTimerId = null;
     this._clockTimerAt = null;
-    this._whenSettled(() => this._repaintInPlace());
+    this._passTime(this._repaintForTime);
+  }
+
+  private readonly _repaintForTime = (): void => this._repaintInPlace();
+  private readonly _redrawForTime = (): void => this.requestUpdate();
+
+  /**
+   * Draws what the passing time alone changed: once a view on its way has come in, and on a card far out of
+   * the window once it comes near. The draw sets the timers again.
+   */
+  private _passTime(draw: () => void): void {
+    if (!this._far.putsOff(draw)) this._whenSettled(draw);
   }
 
   private _isRestDue = false;

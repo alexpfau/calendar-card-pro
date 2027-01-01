@@ -14,7 +14,9 @@
  * - **Anything else that brings it near**, such as a card above that got shorter, is heard from the browser
  *   (`IntersectionObserver`), at the same distance.
  * - **A draw** wakes its card first, so nothing is measured without boxes, and its height is the one its
- *   content has. It rests again after.
+ *   content has. It rests again after. One the passing time alone asks for, a clock or an event's end, is
+ *   put off until the card has its boxes back (`FarCard.putsOff`): all of them at each full minute had
+ *   Safari's page stand for 200 ms.
  * - **A window of another height** has each measured again, one after the other, as a card's height may go
  *   by it. A font that loads wakes them all.
  * - **Tab, or a search in the page,** wakes them all for a while: both go through what has boxes.
@@ -138,6 +140,8 @@ export class FarCard {
   /** Where its top was when last asked, and when that was, which tells how fast a scroll goes. */
   private _top?: number;
   private _asked = 0;
+  /** The draws the passing time asked for since it came to rest. */
+  private readonly _owed = new Set<() => void>();
   /** When it was last drawn. */
   private _drawn = -Infinity;
   /** Its name at its end, for a screen reader to come to. */
@@ -183,6 +187,30 @@ export class FarCard {
   /** It draws, and what that has measured comes in the frames after. */
   draws(): void {
     this._drawn = performance.now();
+    this._owed.clear();
+  }
+
+  /**
+   * Puts off a draw the passing time alone asks for, where its body has no boxes.
+   *
+   * @param draw - Asks for it, once however often the same function is put off
+   * @returns Whether it does
+   */
+  putsOff(draw: () => void): boolean {
+    if (this.rests) this._owed.add(draw);
+    return this.rests;
+  }
+
+  /** Whether it has its boxes and not yet what the time changed on it. */
+  get owes(): boolean {
+    return !this.rests && this._owed.size > 0;
+  }
+
+  /** Draws what was put off. */
+  catchUp(): void {
+    const owed = [...this._owed];
+    this._owed.clear();
+    for (const draw of owed) draw();
   }
 
   /** It is done with an update, which may have drawn nothing, and may rest again. */
@@ -245,6 +273,7 @@ export class FarCard {
     const frame = this._host.frame();
     if (frame && typeOf(frame) !== this._type) frame.setAttribute(ANEW, '');
     frame?.dispatchEvent(new Event(BOXED));
+    if (this.owes) page.catchUp();
   }
 
   /** Gives them up, where nothing keeps it from that. */
@@ -340,6 +369,8 @@ class Page {
   size = 0;
 
   add(card: FarCard): void {
+    // What was put off as it left the page.
+    card.catchUp();
     this._cards.add(card);
     if (this._cards.size < 2) return;
     if (!this._listens) {
@@ -373,7 +404,10 @@ class Page {
     card.wake();
     this._cards.delete(card);
     if (this._cards.size > 1 || !this._listens) return;
-    for (const each of this._cards) each.wake();
+    for (const each of this._cards) {
+      each.wake();
+      each.catchUp();
+    }
     this._listens.abort();
     this._listens = null;
     this._near?.disconnect();
@@ -388,6 +422,11 @@ class Page {
 
   get isSeveral(): boolean {
     return this._listens !== null;
+  }
+
+  /** Has those awake draw what the time changed on them, unless a scroll goes on, which does in its pause. */
+  catchUp(): void {
+    if (this._listens) this._paused ??= setTimeout(this._wakeOn, 0, 0);
   }
 
   /** Looks the page over once it has settled. */
@@ -441,25 +480,44 @@ class Page {
   };
 
   /**
-   * Wakes the next one on the side the page went to, and then the one after. None rests until the last of them
-   * is awake, or the two would go on and on with the same cards.
+   * Wakes the next one on the side the page went to, and then the one after, each once those awake have drawn
+   * what the time changed on them, all in view at once. None rests until the last of them is done, or the two
+   * would go on and on with the same cards.
    */
   private readonly _wakeOn = (side: number): void => {
-    const [next] = [...this._cards]
-      .filter((card) => card.rests)
+    const cards = [...this._cards]
       .map((card) => ({ card, ...card.away() }))
-      .filter((each) => each.side === side && each.now < WAITING)
       .sort((one, other) => one.now - other.now);
-    if (next) {
-      next.card.wake();
+    const owing = cards.filter(({ card }) => card.owes);
+    const next = cards.find((each) => each.card.rests && each.side === side && each.now < WAITING);
+    owing
+      .filter(({ now }, index) => index === 0 || now === 0)
+      .forEach(({ card }) => card.catchUp());
+    if (owing.length === 0) next?.card.wake();
+    if (owing.length > 0 || next) {
       this._paused = setTimeout(this._wakeOn, ONE_BY_ONE, side);
       return;
     }
     this._paused = undefined;
-    clearTimeout(this._timer);
-    this._timer = undefined;
+    // After a scroll only once that is a while ago. Else it goes on as it was about to.
+    if (side !== 0) {
+      clearTimeout(this._timer);
+      this._timer = undefined;
+    }
     this.look(SCROLLED);
   };
+
+  /**
+   * In a scroll, has what is in view by the next step draw what the time changed on it, and else the next one
+   * to come there, in a step no card woke in, so that no frame has the work of both.
+   */
+  private _catchUpAhead(cards: ReadonlyArray<Away & { card: FarCard }>, hasWoken: boolean): void {
+    const owing = cards
+      .filter(({ card }) => card.owes)
+      .sort((one, other) => one.soon - other.soon || one.now - other.now);
+    const due = owing.filter(({ next }) => next < MAY_WAIT);
+    for (const { card } of due.length > 0 || hasWoken ? due : owing.slice(0, 1)) card.catchUp();
+  }
 
   private readonly _wasAlone = (): void => {
     const isRead = this._inARow <= AT_MOST;
@@ -484,10 +542,11 @@ class Page {
     const near = cards
       .filter(({ card, soon }) => card.rests && soon < WAKES_WITHIN)
       .sort((one, other) => one.now - other.now);
-    near
+    const waking = near
       .filter(({ next }, index) => all || index === 0 || next < MAY_WAIT)
-      .filter(({ card, now }) => card.rises(isRead && now === 0))
-      .forEach(({ card }) => card.restore());
+      .filter(({ card, now }) => card.rises(isRead && now === 0));
+    for (const { card } of waking) card.restore();
+    if (!all && speed) this._catchUpAhead(cards, waking.length > 0);
     return speed;
   }
 
@@ -566,6 +625,7 @@ class Page {
   private readonly _printed = ({ type }: Event): void => {
     this._isPrinted = type === 'beforeprint';
     this._wakeAll();
+    if (this._isPrinted) for (const card of this._cards) card.catchUp();
   };
 
   private readonly _wakeAll = (): void => {

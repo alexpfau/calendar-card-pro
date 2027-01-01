@@ -188,6 +188,30 @@ describe('a card far out of the window', () => {
     expect(rests(card)).toBe(true);
   });
 
+  it.each([
+    ['a countdown', { view: 'agenda', agenda: { mode: 'list' }, show_countdown: true }],
+    ['the now line', { view: 'time_grid', time_grid: { mode: 'days' } }],
+    ['an event that begins', { view: 'agenda', agenda: { mode: 'list' } }],
+  ])('lets the time of %s pass, and draws it once as it is there again', async (_of, rest) => {
+    // Two minutes before the day's event.
+    vi.setSystemTime(new Date('2026-11-18T11:58:00Z'));
+    const card = await far(rest);
+    await settle(card, 1000);
+    expect(rests(card)).toBe(true);
+    const draws = vi.spyOn(card as unknown as { updated(): void }, 'updated');
+    await settle(card, 4 * 60_000);
+    expect(rests(card)).toBe(true);
+    expect(draws).not.toHaveBeenCalled();
+    (card as unknown as { _far: FarCard })._far.wake();
+    await settle(card, 10);
+    expect(draws).toHaveBeenCalled();
+    // And the time goes on from there.
+    draws.mockClear();
+    vi.mocked(card.getBoundingClientRect).mockReturnValue(new DOMRect(0, 0, 900, 760));
+    await settle(card, 3_600_000);
+    expect(draws).toHaveBeenCalled();
+  });
+
   it('comes to rest while Home Assistant goes on telling of what it does not draw', async () => {
     const card = await far();
     const draws = vi.spyOn(card as unknown as { updated(): void }, 'updated');

@@ -322,6 +322,13 @@ heading and toolbar stay. Firefox scrolls such a page as well as a short one, an
   back (`BOXED`). Only what was asked for is measured then, and seldom anything, as a card rests no sooner than 400 ms
   after its last draw. Its name for a screen reader is in a shadow root of its own, as the title scroll hears every
   text in the card's.
+- **The time passes it by.** A clock, a countdown, a now line and an event that begins or ends ask for a draw with
+  `_passTime` or `putsOff`, which a card at rest puts off: all of them waking, drawing and resting again had Safari's
+  page stand for 200 ms at each full minute. The draw sets
+  their timers again, but for the now line's, which goes on and only notes the day. It draws once
+  after it woke and before it is seen: in a step of the scroll that wakes no card, one card at a time, so that no frame
+  has both (`Page._catchUpAhead`), else in the pause after it (`Page._wakeOn`), with a jump at once. Midnight's new
+  days, events that arrive, a theme and a configuration still draw it where it is.
 - **It is as it was.** The scroll positions in it are kept, as Safari has some of them back short of where they were. Its
   height is measured again after the window has another, as a card's height may go by that, and a card as wide as what is
   in it never rests.

@@ -405,6 +405,159 @@ describe('a page with several', () => {
   });
 });
 
+describe('what the passing time alone asks for', () => {
+  /** A card at rest, 9 windows down a page of two, with a draw put off. */
+  const owing = (...tops: number[]) => {
+    card(0);
+    const all = (tops.length ? tops : [9000]).map((top) => {
+      const one = card(top);
+      return Object.assign(one, { draw: vi.fn(() => one.far.draws()) });
+    });
+    settle(2000);
+    for (const { far, draw } of all) {
+      expect(far.putsOff(draw)).toBe(true);
+      // A minute later again.
+      far.putsOff(draw);
+    }
+    settle(60_000);
+    for (const { far, draw } of all) {
+      expect(far.rests).toBe(true);
+      expect(draw).not.toHaveBeenCalled();
+    }
+    return all;
+  };
+  /** Scrolls on to there, a step every 16 ms. */
+  const scrollOn = (to: number, step: number) => {
+    while (scrolled < to) {
+      vi.advanceTimersByTime(16);
+      scrollTo(Math.min(to, scrolled + step));
+    }
+  };
+
+  it('is drawn at once in one that has its boxes', () => {
+    card(0);
+    const { far } = card(9000);
+    expect(far.putsOff(() => undefined)).toBe(false);
+  });
+
+  it('is drawn in the step after the one that wakes it, before it comes into view', () => {
+    const [{ far, draw }] = owing();
+    while (far.rests) scrollOn(scrolled + 20, 20);
+    expect(draw).not.toHaveBeenCalled();
+    scrollOn(scrolled + 20, 20);
+    expect(draw).toHaveBeenCalledTimes(1);
+    expect(scrolled).toBeLessThan(7500);
+    scrollOn(9000, 20);
+    settle(3000);
+    expect(draw).toHaveBeenCalledTimes(1);
+  });
+
+  it('is drawn in a fling in no step that wakes a card, and always before it is seen', () => {
+    const all = owing(...Array.from({ length: 12 }, (_, at) => 6000 + at * HIGH));
+    const had = () => all.filter(({ far }) => !far.rests).length;
+    const drawn = () => all.filter(({ draw }) => draw.mock.calls.length > 0).length;
+    while (scrolled < 12_000) {
+      const [woke, drew] = [had(), drawn()];
+      scrollOn(scrolled + 120, 120);
+      expect(drawn() - drew).toBeLessThanOrEqual(1);
+      expect(Math.min(had() - woke, drawn() - drew)).toBe(0);
+      for (const { box, draw } of all) {
+        if (box.top + HIGH > scrolled && box.top < scrolled + WINDOW) {
+          expect(draw).toHaveBeenCalledTimes(1);
+        }
+      }
+    }
+  });
+
+  it('is drawn in the pause after a scroll in the ones it wakes, one after the other', () => {
+    const [first, second] = owing(4000, 4600);
+    scrollOn(600, 20);
+    const done = () => [first, second].map(({ far, draw }) => [far.rests, draw.mock.calls.length]);
+    expect(done()).toEqual([
+      [true, 0],
+      [true, 0],
+    ]);
+    // One thing at a time: the first wakes, draws, and only then the second wakes.
+    const seen = new Set<string>();
+    for (let ms = 0; ms < 1000; ms += 10) {
+      settle(10);
+      seen.add(JSON.stringify(done()));
+    }
+    expect([...seen]).toEqual(
+      ['[[true,0],[true,0]]', '[[false,0],[true,0]]', '[[false,1],[true,0]]'].concat(
+        '[[false,1],[false,0]]',
+        '[[false,1],[false,1]]',
+      ),
+    );
+    expect([first.far.rests, second.far.rests]).toEqual([false, false]);
+    for (const { draw } of [first, second]) expect(draw).toHaveBeenCalledTimes(1);
+  });
+
+  it('is drawn with a jump, in the same event', () => {
+    const [{ draw }] = owing();
+    settle(1000);
+    scrollTo(9000);
+    expect(draw).toHaveBeenCalledTimes(1);
+  });
+
+  it('is drawn where something else than a scroll brings it near', () => {
+    const [one] = owing();
+    one.box.top = 1200;
+    near.tell([{ isIntersecting: true }]);
+    settle(1);
+    expect(one.draw).toHaveBeenCalledTimes(1);
+  });
+
+  it('is in any other draw, so none follows that', () => {
+    const [{ far, draw }] = owing();
+    far.wake();
+    far.draws();
+    far.drawn();
+    settle(1000);
+    scrollTo(9000);
+    settle(1000);
+    expect(draw).not.toHaveBeenCalled();
+  });
+
+  it('is drawn where it is put back, and as the last of them is left alone', () => {
+    const [gone, left] = owing(9000, 10_000);
+    gone.far.leave();
+    settle(1000);
+    expect(gone.draw).not.toHaveBeenCalled();
+    gone.far.join();
+    expect(gone.draw).toHaveBeenCalledTimes(1);
+    for (const far of made) if (far !== left.far) far.leave();
+    expect(left.draw).toHaveBeenCalledTimes(1);
+  });
+
+  it('is drawn one after the other where Tab wakes them all', () => {
+    const all = owing(9000, 10_000, 11_000);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    expect(all.map(({ far }) => far.rests)).toEqual([false, false, false]);
+    const drawn = () => all.map(({ draw }) => draw.mock.calls.length).join('');
+    settle(1);
+    expect(drawn()).toBe('100');
+    settle(60);
+    expect(drawn()).toBe('110');
+    settle(1000);
+    expect(drawn()).toBe('111');
+  });
+
+  it('is drawn before the page is printed', () => {
+    const [{ draw }] = owing();
+    window.dispatchEvent(new Event('beforeprint'));
+    expect(draw).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps no window of another height from having each measured again', () => {
+    const all = owing(9000, 10_000, 11_000);
+    window.dispatchEvent(new Event('resize'));
+    // One every 60 ms, as without.
+    settle(700);
+    expect(all.map(({ far }) => [far.rests, far.isDated])).toEqual(all.map(() => [true, false]));
+  });
+});
+
 describe('a card whose text is in another font once it wakes', () => {
   it('says so, as what fits at the same size is another now', () => {
     card(0);
