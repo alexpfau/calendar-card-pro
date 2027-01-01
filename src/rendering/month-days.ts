@@ -272,6 +272,7 @@ export class MonthDays {
   }
 
   private readonly _byHand = (ev: Event): void => {
+    this._leapsTo = null;
     if (this._touched) return;
     const at = this.box?.scrollTop ?? 0;
     this._hearLater(at);
@@ -287,10 +288,13 @@ export class MonthDays {
 
   /** Whether the list is taken to a day at once, by the card or by a key, rather than scrolled by hand. */
   get leaps(): boolean {
-    return this._leapt || (this._slides !== null && !this._touched);
+    const { box } = this;
+    const isThere = this._leapsTo !== null && box && Math.abs(box.scrollTop - this._leapsTo) < 1;
+    return isThere || (this._slides !== null && !this._touched);
   }
 
-  private _leapt = false;
+  /** Where a key took the list at once, until that is read or a hand goes on from there. */
+  private _leapsTo: number | null = null;
 
   /** Whether a reader's scroll has not come to rest yet. */
   get scrolls(): boolean {
@@ -1243,15 +1247,16 @@ export class MonthDays {
       const there = days.filter((each) => next !== undefined && each.startsWith(next));
       index = there.length > 0 ? days.indexOf(there[end ? there.length - 1 : 0]) : index;
     }
-    this._leapt = true;
     if (tops[index] <= box.scrollHeight - box.clientHeight) {
       box.scrollTop = (this._ready(box, tops[index]) ? this._laid! : { tops }).tops[index];
+      this._leapsTo = box.scrollTop;
       return;
     }
     // Too near the end of what is drawn to come to the top yet: the next draw brings it there.
     this._place = null;
+    this._leapsTo = box.scrollTop;
     this._host.read(days[index]);
-    this._leapt = false;
+    this._leapsTo = null;
   }
 
   /** The first event wholly in view under the day's name, where the list stands. */
@@ -1446,6 +1451,7 @@ export class MonthDays {
     }
     watchFingers(box, signal, (down) => {
       this._touched = down;
+      this._leapsTo = null;
       this._landing.finger(down);
       // Lifted without another scroll, the list is made even all the same.
       if (!down && this._place) this._settle();
@@ -1462,6 +1468,7 @@ export class MonthDays {
     this._changed.clear();
     this._heights = new Map();
     this._reached = null;
+    this._leapsTo = null;
     this._listens.abort();
     this._listens = new AbortController();
     this._touched = false;
@@ -1495,7 +1502,7 @@ export class MonthDays {
     if (at < 1 && this._host.before) this.even(true);
     this._bound(box);
     const isOther = this._read(box);
-    this._leapt = false;
+    this._leapsTo = null;
     const by = at - (this._reached ?? at);
     this._reached = at;
     if (this._ready(box, at, by)) this._keep();
