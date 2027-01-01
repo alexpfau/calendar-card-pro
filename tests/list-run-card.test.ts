@@ -1010,6 +1010,26 @@ describe('a day opened from its date', () => {
     },
   );
 
+  it.each([
+    ['in the column cut off', 19],
+    ['further on', 25],
+  ])('closes with one draw as well on a day turned to meanwhile, %s', async (_where, to) => {
+    onDay = each(9);
+    const card = await mount({}, { day_tap_action: { action: 'open-day' }, days_to_show: 14 });
+    await pressDate(card, 0);
+    while (day(card).dayDrawn!.getDate() < to) await turn(card, 2);
+    const { draws } = watchDraws(card);
+    day(card).leaveDay();
+    const comeIn = holdView(card);
+    await settle(card, 40);
+    const seen = inView(card).map((column) => parseInt(column, 10));
+    expect([draws(), seen, focusedDay(card)]).toEqual([1, [to - 1, to], String(to)]);
+    comeIn();
+    await settle(card, 60);
+    expect(inView(card).map((column) => parseInt(column, 10))).toEqual(seen);
+    expect(focusedDay(card)).toBe(String(to));
+  });
+
   it('brings a day turned to meanwhile into view by no more than its column', async () => {
     onDay = each(9);
     const card = await mount({}, { day_tap_action: { action: 'open-day' } });

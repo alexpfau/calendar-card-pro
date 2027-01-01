@@ -1490,13 +1490,14 @@ export class ListColumnsController {
   }
 
   /**
-   * Has a day drawn that the page may have left out as read, as one the reader comes back to.
+   * Has a day in view that the page holds, as one the reader comes back to: one it may have left out as
+   * read, or further on than the columns in view.
    *
    * @param day - The day, `YYYY-MM-DD`
    */
   bringBack(day: string): void {
-    if (this._onTrack) return;
-    if (this._leftOut.includes(day)) this.toDay(day);
+    if (this._onTrack) this._onTrack.showDay(day);
+    else if (this._leftOut.includes(day)) this.toDay(day);
   }
 
   /** The day the page asked for opens inside of, after rows of it the page before listed; else null. */
