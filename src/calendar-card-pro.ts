@@ -82,6 +82,7 @@ import { DefaultHeightController } from './rendering/default-height-controller';
 import * as DialogNames from './rendering/dialog-names';
 import { speakEdges } from './rendering/edge-fade';
 import type * as Editor from './rendering/editor/index';
+import * as FactsProbe from './rendering/facts-probe';
 import { FarCard } from './rendering/far-cards';
 import { FilterController, type FilterHost } from './rendering/filter-controller';
 import * as GridRender from './rendering/grid';
@@ -8700,6 +8701,8 @@ class CalendarCardPro extends LitElement {
     ) {
       this._adoptLanguage();
     }
+    const before = changedProps.get('hass') as Types.Hass | undefined;
+    if (before && before.themes !== this.hass?.themes) this._calendarFilter.forgetForms();
     this._year.syncYear();
     // Also when a language is taken on an update of its own, once its file is in.
     if (changedProps.has('hass') || changedProps.has('config') || this._language !== drawnIn) {
@@ -14276,10 +14279,11 @@ class CalendarCardPro extends LitElement {
     const todoOnly = this._todoSetup.kind === 'todo-only';
     // A card with two lists or more draws its filter even with lists alone: its button, as
     // the To-dos body does (backlog items 708, 823).
+    const menu = todoOnly ? undefined : this._modes.modeMenu();
+    // Before the chips, which are known by it.
+    this._modeWord = menu?.label ?? '';
     const legend = this._calendarFilter.filterLegend();
     const chipsShown = legend !== undefined && !legend.folded;
-    const menu = todoOnly ? undefined : this._modes.modeMenu();
-    this._modeWord = menu?.label ?? '';
     this._chipsBeside = chipsShown;
     const wayBack = this._wayBack();
     const opened = this._openedStep();
@@ -14991,7 +14995,8 @@ class CalendarCardPro extends LitElement {
       const title = {
         titleBudget: budget,
         titleModes: this._modes.titleModes,
-        reserve: strip ? Paging.monthHeadings(this.effectiveLanguage, month) : [],
+        titleRoom: strip ? this._titleRoom(month) : undefined,
+        factsProbe: this._factsProbe(),
         words: this._titleWords,
       };
       const opened = this._day.dayHeading(
@@ -15018,6 +15023,7 @@ class CalendarCardPro extends LitElement {
         sharedTitle: true,
         ...title,
         text: Paging.monthHeadingParts(date, language, month),
+        reserve: [],
         full: Paging.monthHeadings(language, 'long'),
         shorter: [Paging.monthHeadings(language, 'short')],
         short: month === 'short',
@@ -15189,6 +15195,30 @@ class CalendarCardPro extends LitElement {
     );
   }
 
+  /** All an opened day may say beside its month, drawn to be measured where the chips stand beside it. */
+  private _factsProbe(): TemplateResult | undefined {
+    const [day, config] = [this._day.dayAsked, this._day.dayConfig];
+    return day && config && this._calendarFilter.wantsLegendChips
+      ? FactsProbe.renderFactsProbe(day, config, this.weatherForecasts, this.effectiveLanguage)
+      : undefined;
+  }
+
+  /** The room that takes, measured anew only once it, the fonts, the text's size or the theme change. */
+  private _factsRoom: { key: string; theme?: unknown; px: number } = { key: '', px: 0 };
+
+  /**
+   * What a shared title takes at its widest: the widest month, the picker's arrow, and the most an
+   * opened day may say.
+   *
+   * @param month - The form it is drawn in
+   * @returns The width in CSS pixels, or undefined until it is measured
+   */
+  private _titleRoom(month: 'long' | 'short'): number | undefined {
+    const room = this._sharedTitleRoom;
+    if (room?.signature !== this._sharedTitleSignature()) return undefined;
+    return room.months[month] + TITLE_ARROW + (this._day.dayIsOpen ? this._factsRoom.px : 0);
+  }
+
   /** Choose one title form and a maximum ink width from the canonical budget. */
   private _sharedTitleStep(width = this._calendarBodyWidth(this._toolbarWidthPx ?? 0)) {
     const room = this._sharedTitleRoom;
@@ -15345,8 +15375,9 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether the row takes the way back in as it was drawn before it was measured: everything in full. The
-   * room that leaves is asked for by the chips and by what an opened day says beside its name alone.
+   * Whether the row takes the way back in as it was drawn before it was measured: everything in full, and
+   * what an opened day says beside its name too. Without chips nobody has measured that (`_factsRoom`). The
+   * chips ask for their room themselves, after this.
    *
    * @param step - How the row takes it in, as measured
    * @returns Whether drawing it again would change nothing
@@ -15354,21 +15385,29 @@ class CalendarCardPro extends LitElement {
   private _isAsUnmeasured(step: NonNullable<ReturnType<CalendarCardPro['_openedStep']>>): boolean {
     const { month, alone, brief, tight, wraps, doubled, short } = step;
     if (month !== 'long' || alone || brief || tight || wraps || doubled || short) return false;
-    return !this._calendarFilter.wantsLegendChips && !this.renderRoot.querySelector('.day-facts');
+    return this._calendarFilter.wantsLegendChips
+      ? step.over >= this._factsRoom.px
+      : !this.renderRoot.querySelector('.day-facts');
   }
 
   /** What the row leaves the filter's chips beside a day or a month opened (`FilterHost`). */
   private get _openedChipsRoom(): number | null | undefined {
     if (!this._wayBackName) return undefined;
-    const [step, row] = [this._openedStep(), this._openedRow];
-    if (!step || !row) return null;
+    const [step, row, room] = [this._openedStep(), this._openedRow, this._wayBackRoom];
+    if (!step || !row || !room) return null;
     const { months, facts } = row;
-    const day = this._day.dayIsOpen;
+    const gap = Constants.UI.LEGEND_ROW_GAP;
+    if (this._day.dayIsOpen) {
+      // All the row holds beside them as drawn: the title's budget, which `over` is of, keeps room for
+      // the widest mode there is and not for all of the arrows.
+      const back = (step.short && room.short) || room;
+      const form = step.brief ? 'arrow' : step.alone ? 'words' : 'lined';
+      const width = this._calendarBodyWidth(this._toolbarWidthPx ?? 0) - row.rest - row.mode;
+      return width - months[step.month] - TITLE_ARROW - back[form] - facts - gap;
+    }
     // An opened month stands in the form its title takes, and its picker's arrow is not in `over`.
-    const date = day
-      ? months[step.month] - months.bare
-      : months[this._sharedTitleStep().month] - months.short + TITLE_ARROW;
-    return step.over - facts - Math.max(0, date) - Constants.UI.LEGEND_ROW_GAP;
+    const date = months[this._sharedTitleStep().month] - months.short + TITLE_ARROW;
+    return step.over - facts - Math.max(0, date) - gap;
   }
 
   /** What the mode button says, which its width and so the date's room follow. */
@@ -15514,11 +15553,14 @@ class CalendarCardPro extends LitElement {
 
     // The resize observer reads the new width back from here (`_syncToolbarLabels`).
     const wasShort = this._monthFormShort();
+    const strip = row.classList.contains('chips-scroll');
     const now = () => {
       const opened = this._openedStep();
       return JSON.stringify([
         this._headingStep(),
         opened && this._isAsUnmeasured(opened) ? undefined : opened,
+        // Beside a strip the title keeps this room too (`_titleRoom`).
+        strip && this._day.dayIsOpen && this._factsRoom.px,
       ]);
     };
     const was = now();
@@ -15550,14 +15592,19 @@ class CalendarCardPro extends LitElement {
       const chips = row.querySelector('.toolbar-legend:not([data-motion]) .legend-chips');
       // The gaps beside them, and as much again as keeps them apart from an opened day's name.
       const chipsPx = chips ? widthOf(chips) + 3 * Constants.UI.LEGEND_ROW_GAP : this._chipsPx;
-      const day = this._day.dayIsOpen;
-      const facts = [...row.querySelectorAll('.day-facts > *')];
-      const factsPx = facts.reduce((sum, fact) => sum + widthOf(fact) + DAY_FACTS_GAP, 0);
+      const said = row.querySelector('.facts-probe');
+      const icons = said?.querySelector('.weather-icon-room') !== null;
+      // The button's word and the chips are in the same text size.
+      const key = JSON.stringify([said?.textContent, icons, sharedSignature, word, chipsPx]);
+      const theme = this.safeHass?.themes;
+      if (key !== this._factsRoom.key || theme !== this._factsRoom.theme) {
+        const px = said ? FactsProbe.factsRoom(said, widthOf, DAY_FACTS_GAP) : 0;
+        this._factsRoom = { key, theme, px };
+      }
       this._openedRow = {
         months: { long, short, bare },
-        // The most any day said since one was opened, so a day without a forecast between two with
-        // one folds and unfolds nothing.
-        facts: day ? Math.max(before?.facts ?? 0, factsPx) : 0,
+        // The most a day may say, so one without a forecast beside one with it moves no chip.
+        facts: this._factsRoom.px,
         // Left out, or gone with a narrow month's only mode, it takes what it took.
         mode: kept || !word ? (before?.mode ?? 0) : word + between,
         rest,
