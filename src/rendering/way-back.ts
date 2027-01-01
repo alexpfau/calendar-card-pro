@@ -91,6 +91,8 @@ export interface WayBackForm {
   readonly brief: boolean;
   /** Whether a month it leads to is named short. */
   readonly short?: boolean;
+  /** Whether no line sets it off from the mode button, for want of room. */
+  readonly unlined?: boolean;
 }
 
 /**
@@ -114,9 +116,10 @@ export function renderWayBack(
   drawn = name,
 ): TemplateResult {
   const label = `${back}, ${name}`;
+  const is = (way: 'alone' | 'brief' | 'unlined') => (form[way] ? ` ${way}` : '');
   return html`<button
     type="button"
-    class=${`day-way-back${form.alone ? ' alone' : ''}${form.brief ? ' brief' : ''}`}
+    class=${`day-way-back${is('alone')}${is('brief')}${is('unlined')}`}
     aria-label=${label}
     title=${form.brief ? label : nothing}
     aria-description=${says ?? nothing}

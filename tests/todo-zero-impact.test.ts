@@ -499,7 +499,8 @@
  * fingerprint in every record, `reconfigured-from-a-list` by hand, and no other line:
  * no card here opens a day over lanes.
  *
- * The weekdays over the middle of an opened day's dates (backlog item 1122) change only that fingerprint.
+ * The weekdays over the middle of an opened day's dates (backlog item 1122) and the way back without its
+ * line (backlog item 1121) change only that fingerprint.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
