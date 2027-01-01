@@ -34,6 +34,12 @@ const SETS_OUT = 2;
 /** How much later than it should a slide is taken to have ended, where the browser says nothing of it. */
 const OVERDUE = 200;
 
+/**
+ * How far a picture may be behind the clock, in milliseconds: a browser's frame has the time it was due, and a
+ * page that was busy gets to it late.
+ */
+const LAGS = 100;
+
 /** What of the grid belongs to a day, and so moves with the days: all but what stays or runs under all of them. */
 const STAYS = [
   '.grid-head',
@@ -175,13 +181,15 @@ export class GridTrack {
   }
 
   /**
-   * From where to where they are on their way, by the number of the first in view: where they are by now and
-   * where they come to, which a hand may have moved on already.
+   * From where to where they are on their way, by the number of the first in view: where they are by now, or
+   * in a picture that is late, and where they come to, which a hand may have moved on already.
    */
   get span(): readonly [number, number] {
     if (this._step === 0) return [this._goal, this._goal];
-    const [now, end] = [this._shift, this._px].map((px) => this._base + px / this._step);
-    return [Math.min(now, end), Math.max(now, end)];
+    const slide = this._slide;
+    const was = slide && placeAt(slide.legs, Math.max(0, this._time - LAGS)) + slide.by;
+    const all = [this._shift, this._px, was ?? this._px].map((px) => this._base + px / this._step);
+    return [Math.min(...all), Math.max(...all)];
   }
 
   /** The day the strip is laid out for. */
