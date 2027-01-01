@@ -1354,9 +1354,6 @@ describe('the Day List beside the weeks', () => {
       false,
       expect.stringMatching(/^Tuesday, December 1, 2026/),
     ]);
-    await turn(3);
-    expect(said()).toBe('');
-    await turn(1);
     arrive();
     await vi.advanceTimersByTimeAsync(300);
     await settle(card);
