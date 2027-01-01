@@ -188,17 +188,21 @@ export class TileTrace {
     const soonest = now + this._expects();
     if (left) this._dim(left);
     // A hand's scroll lights them up in that order, the one come to last. A leap and a press wait for none.
-    const latest = soonest + APART.inAll;
     const before = left && !isLeap ? this._live.get(left) : undefined;
     const after = before ? beginsAt(before.lights) + APART.least : 0;
-    const first = Math.min(Math.max(soonest, after), latest);
-    const each = Math.min(APART.most, Math.max(APART.least, since / (played.length + 1)));
-    const apart = Math.min(each, (latest - first) / (played.length + 1));
+    const count = played.length;
+    const each = Math.min(APART.most, Math.max(APART.least, since / (count + 1)));
+    // Those that wait for one before them are closer together instead, so that the last is no later for it.
+    const spread = Math.min(each * count, APART.inAll);
+    const waited = Math.min(after + APART.least * count, soonest + APART.inAll);
+    const last = Math.max(soonest + spread, waited);
+    const first = Math.min(Math.max(soonest, after), last);
+    const apart = count > 0 ? (last - first) / count : 0;
     played.forEach((tile, index) => {
       this._light(tile, first + index * apart);
       this._dim(tile);
     });
-    if (to) this._light(to, isLeap ? soonest : first + played.length * apart, true);
+    if (to) this._light(to, isLeap ? soonest : last, true);
     this._timesTiles?.();
     this._timesTiles = afterFrame((took) => {
       this._timesTiles = undefined;

@@ -255,6 +255,20 @@ describe('a scroll through days', () => {
     expect(lit).toEqual([...lit].sort((one, other) => one - other));
   });
 
+  it('has days that wait for those before them light up closer together, rather than all later', async () => {
+    const card = await mount();
+    const at = clock();
+    const from = at.now;
+    pass(card, '23');
+    at.now += 100;
+    pass(card, '27');
+    const lit = [23, 24, 25, 26, 27].map((day) => lights(`2026-11-${day}`, from, from + 900)[0]);
+    expect(lit).toEqual([...lit].sort((one, other) => one - other));
+    // A quarter of the 100 ms apart each if they waited for none.
+    expect(lit[4] - lit[0]).toBeLessThanOrEqual(4 * 12 + 2);
+    expect(lit[1] - lit[0]).toBeGreaterThanOrEqual(10);
+  });
+
   it('never takes back a day that may be seen growing, but has its shrink wait until it is full', async () => {
     const card = await mount();
     const at = clock();
