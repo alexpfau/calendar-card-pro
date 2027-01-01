@@ -25,6 +25,7 @@ import {
 } from './helpers/todo-move-card';
 import { deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
+import type * as Types from '../src/config/types';
 import { partOn } from '../src/rendering/editor/views/pick';
 import { todoStyles } from '../src/todos/styles';
 
@@ -147,6 +148,63 @@ describe('a to-do’s title on a calendar day with scroll_long_titles', () => {
       } finally {
         unlayOut();
       }
+    },
+  );
+
+  const cards: ReadonlyArray<readonly ['list' | 'column' | 'month', unknown]> = [
+    ...(['list', 'column'] as const).flatMap((view) =>
+      [undefined, null, false, true].map((whole) => [view, whole] as const),
+    ),
+    ['month', false],
+    ['month', true],
+  ];
+  it.each(cards)(
+    'scrolls in %s wherever the events beside it do, the card’s %s, whatever its own',
+    async (view, whole) => {
+      const unlayOut = view === 'month' ? layOutMonthList({ room: 400 }) : undefined;
+      const drawn: boolean[] = [];
+      try {
+        for (const own of [undefined, null, false, true]) {
+          const at = home();
+          at.hass.callApi = (() =>
+            Promise.resolve([
+              {
+                summary: 'Lunch with Ben at the old harbor',
+                start: { dateTime: '2026-11-20T12:00:00Z' },
+                end: { dateTime: '2026-11-20T13:00:00Z' },
+              },
+            ])) as Types.Hass['callApi'];
+          const card = await mount(
+            { ...ON, view, scroll_long_titles: whole, [view]: { scroll_long_titles: own } },
+            at,
+            TODAY,
+          );
+          if (view === 'month') {
+            deliverWidth(card, 375);
+            vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+            await settle([card]);
+          }
+          const root = card.shadowRoot!.querySelector(
+            view === 'month' ? '.month-day-list' : '.content-container',
+          )!;
+          const event = [...root.querySelectorAll('.event-title:not(.todo-title-text)')].find(
+            (title) => text(title)?.startsWith('Lunch with Ben'),
+          );
+          expect(event, `${own}`).toBeDefined();
+          const scrolls = event!.querySelector('.event-title-scroll') !== null;
+          const titles = dayTitles(root);
+          expect(titles, `${own}`).toHaveLength(2);
+          for (const title of titles) {
+            expect(scrolling(title).words !== null, `${own}`).toBe(scrolls);
+          }
+          drawn.push(scrolls);
+          card.remove();
+          localStorage.clear();
+        }
+      } finally {
+        unlayOut?.();
+      }
+      expect(drawn.slice(2)).toEqual([false, true]);
     },
   );
 
