@@ -51,7 +51,19 @@ const MAY_WAIT = 0.1;
 /** What the time between two steps is taken for at least and at most: the first has been a while. */
 const STEP = [16, 200] as const;
 
-/** How long after the last scroll or draw the page is looked over, and how far apart two cards begin to rest. */
+/**
+ * A page goes on being scrolled: most who flick once do again. So in the pause after a scroll those further on
+ * that way have their boxes back as well, this many windows out, one after the other, while nobody waits for a
+ * frame.
+ */
+const PAUSE = 100;
+const WAITING = 3.5;
+
+/**
+ * How long after the last scroll of the page, and after a draw, it is looked over for cards to rest, and how far
+ * apart two of them begin to.
+ */
+const SCROLLED = 3000;
 const SETTLED = 400;
 const ONE_BY_ONE = 60;
 
@@ -112,7 +124,7 @@ export class FarCard {
   /** What was scrolled in it, and to where. */
   private _scrolled: ReadonlyArray<readonly [Element, number, number]> = [];
   /** Where its top was when last asked, and when that was, which tells how fast a scroll goes. */
-  private _top = 0;
+  private _top?: number;
   private _asked = 0;
   /** Its name at its end, for a screen reader to come to. */
   private _end: HTMLElement | null = null;
@@ -259,7 +271,7 @@ export class FarCard {
     const high = window.innerHeight || 1;
     const now = performance.now();
     const ms = Math.min(STEP[1], Math.max(STEP[0], now - this._asked));
-    const step = top - this._top;
+    const step = top - (this._top ?? top);
     [this._top, this._asked] = [top, now];
     const after = (by: number) =>
       Math.max(0, Math.min(top, top + by) - high, -Math.max(bottom, bottom + by)) / high;
@@ -284,6 +296,7 @@ class Page {
   private _lookedThrough = 0;
   private _readUntil = 0;
   private _restedAt = 0;
+  private _paused?: ReturnType<typeof setTimeout>;
   private _isPrinted = false;
   /** Whether a finger or a button is down, and until when a scroll is a hand's. */
   private _isTouched = false;
@@ -336,6 +349,7 @@ class Page {
     this._near = null;
     clearTimeout(this._timer);
     clearTimeout(this._alone);
+    clearTimeout(this._paused);
     this._timer = undefined;
     this._lookedThrough = this._readUntil = this._handUntil = this._inARow = 0;
     this._isPrinted = this._isTouched = this._isPressed = false;
@@ -390,9 +404,24 @@ class Page {
     if (speed && Math.abs(speed) < SLOWLY && now - this._restedAt > WHILE_SCROLLING) {
       this._restOne(LEFT_BEHIND, Math.sign(speed));
     }
+    if (!speed) return;
+    clearTimeout(this._paused);
+    this._paused = setTimeout(this._wakeOn, PAUSE, -Math.sign(speed));
     clearTimeout(this._timer);
     this._timer = undefined;
-    this.look();
+    this.look(SCROLLED);
+  };
+
+  /** Wakes the next one on the side the page went to, and then the one after. */
+  private readonly _wakeOn = (side: number): void => {
+    const [next] = [...this._cards]
+      .filter((card) => card.rests)
+      .map((card) => ({ card, ...card.away() }))
+      .filter((each) => each.side === side && each.now < WAITING)
+      .sort((one, other) => one.now - other.now);
+    if (!next) return;
+    next.card.wake();
+    this._paused = setTimeout(this._wakeOn, ONE_BY_ONE, side);
   };
 
   private readonly _wasAlone = (): void => {

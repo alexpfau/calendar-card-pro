@@ -18,6 +18,7 @@ import {
   setUpLab,
   settle,
 } from './helpers/month-run-lab';
+import type { FarCard } from '../src/rendering/far-cards';
 import { cardStyles } from '../src/rendering/styles';
 import { watchSizes as watchTodoSizes } from '../src/todos/rests';
 import { RESTS, hasBoxes, watchSizes } from '../src/utils/rests';
@@ -93,10 +94,11 @@ beforeEach(() => {
 const frameOf = (card: CardUnderTest) => card.shadowRoot!.querySelector<HTMLElement>('ha-card')!;
 const rests = (card: CardUnderTest) => frameOf(card).hasAttribute(RESTS);
 
-/** By hand, so the page is looked over. */
-const scrolls = () => {
-  window.dispatchEvent(new Event('wheel'));
-  document.dispatchEvent(new Event('scroll'));
+/** Another card comes and goes, so the page is looked over. */
+const looks = (card: CardUnderTest) => {
+  const far = (card as unknown as { _far: FarCard })._far;
+  far.leave();
+  far.join();
 };
 
 /** A card well below the window, with another in it. */
@@ -107,7 +109,7 @@ const far = async (rest: Record<string, unknown> = {}) => {
   await settle(card, REST);
   vi.spyOn(card, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 9000, 900, 760));
   frameOf(card).style.height = '760px';
-  scrolls();
+  looks(card);
   return card;
 };
 
@@ -191,6 +193,9 @@ describe('a card far out of the window', () => {
   });
 
   it('ends with its name for a screen reader, after the card itself', async () => {
+    await mount();
+    const drawn = await mount();
+    expect([...drawn.shadowRoot!.children].map((each) => each.localName)).toContain('span');
     const card = await far();
     await settle(card, 1000);
     const end = [...card.shadowRoot!.children].find((each) => each.localName === 'span')!;
@@ -241,7 +246,7 @@ describe('a card far out of the window', () => {
     await mount({}, 900, weeks);
     vi.spyOn(card, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 9000, 900, 760));
     frameOf(card).style.height = '760px';
-    scrolls();
+    looks(card);
     await settle(card, 1000);
     expect(rests(card)).toBe(true);
     const month = (card as unknown as { _month: { fitWeekdays(): void } })._month;

@@ -227,8 +227,27 @@ describe('a page with several', () => {
     for (const { far, box } of all) {
       if (box.top + HIGH > scrolled && box.top < scrolled + WINDOW) expect(far.rests).toBe(false);
     }
-    settle(3000);
+    settle(6000);
     expect(resting(all)).toBe('·········#######····');
+  });
+
+  it('wakes those further on that way in the pause after a scroll, one after the other', () => {
+    const all = cards(30);
+    settle(3000);
+    goes(0, 3000, 20);
+    const [first, last] = [
+      all.findIndex(({ far }) => !far.rests),
+      all.map(({ far }) => far.rests).lastIndexOf(false),
+    ];
+    settle(200);
+    expect(all.map(({ far }) => far.rests).lastIndexOf(false)).toBe(last + 2);
+    settle(1000);
+    // The window ends at 4,000: three and a half more, and the one that begins before those.
+    expect(all.map(({ far }) => far.rests).lastIndexOf(false)).toBe(12);
+    expect(all.findIndex(({ far }) => !far.rests)).toBe(first);
+    // Nobody went on, so they rest again as well as what is behind.
+    settle(6000);
+    expect(resting(all)).toBe('··########' + '·'.repeat(20));
   });
 
   it('hears a scroll of what is in a shadow root around it', () => {
@@ -275,6 +294,15 @@ describe('a page with several', () => {
     // Back from there, they are what is left behind, the furthest first.
     goes(400, 320, 10);
     expect(resting(all)).toBe('###·');
+  });
+
+  it('has them rest while something else on the page scrolls on and on', () => {
+    const all = cards(8);
+    for (let at = 0; at < 20; at += 1) {
+      settle(100);
+      document.dispatchEvent(new Event('scroll'));
+    }
+    expect(resting(all)).toBe('#####···');
   });
 
   it('has one left behind rest in a scroll that never stops', () => {
@@ -437,7 +465,7 @@ describe('a screen reader', () => {
     settle(4 * 60_000);
     expect(resting(all)).toBe('#'.repeat(20));
     scrollTo(0);
-    settle(3000);
+    settle(6000);
     expect(resting(all)).toBe(rest);
     comesTo(1);
     settle(6 * 60_000);
@@ -465,7 +493,7 @@ describe('a screen reader', () => {
     settle(3000);
     comesTo(100);
     settle(1000);
-    expect(woken()).toBeLessThan(8);
+    expect(woken()).toBeLessThan(10);
     lift();
     // And what momentum goes on with for as long as it does.
     for (let step = 2; step < 30; step += 1) {
@@ -473,7 +501,7 @@ describe('a screen reader', () => {
       comesTo(100 + step);
     }
     settle(1000);
-    expect(woken()).toBeLessThan(8);
+    expect(woken()).toBeLessThan(10);
     comesTo(900);
     settle(150);
     expect(woken()).toBe(20);
@@ -488,7 +516,7 @@ describe('a screen reader', () => {
       settle(50);
     }
     settle(1000);
-    expect(woken()).toBeLessThan(8);
+    expect(woken()).toBeLessThan(10);
   });
 
   it('has them whole on, however often the page scrolls by itself from there', () => {
@@ -572,7 +600,7 @@ describe('somebody who goes through the page', () => {
     expect(resting(all)).toBe('########');
     settle(4 * 60_000);
     scrollTo(10);
-    settle(1000);
+    settle(5000);
     expect(resting(all)).toBe('########');
     settle(2 * 60_000);
     expect(resting(all)).toBe('#####···');
