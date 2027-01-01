@@ -257,6 +257,25 @@ describe('a relay', () => {
     expect(ends(of('#week-2')[0])[1]).toBe('translateY(100px)');
   });
 
+  it('leaves weeks where they are that are scrolled out of sight, over a list under the month', () => {
+    const weeks = MONTH.split(box('0 50 350 320'))
+      .join(box('0 50 350 220'))
+      .replace(
+        /class="content-container" data-box="[^"]*"/,
+        `class="content-container" ${box('0 50 350 320')}`,
+      )
+      .replace(
+        /<\/div>\s*<\/div>$/,
+        `</div><div class="month-foot" id="list" ${box('0 270 350 100')}></div></div>`,
+      );
+    draw(weeks);
+    relay.begin({ ...INTO, date: new Date(2027, 1, 3) });
+    expect(ends(of('#week-1')[0])[1]).toBe('translateY(200px)');
+    expect(ends(of('#list')[0])[1]).toBe('translateY(200px)');
+    // At 270 and on, where the month's own frame ends.
+    expect(of('#week-2')).toEqual([]);
+  });
+
   it.each([
     ['after', '350 50 250 320', 0, 'translateX(250px)'],
     ['before', '0 50 250 320', 250, 'translateX(-250px)'],

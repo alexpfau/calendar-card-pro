@@ -217,7 +217,8 @@ export function openingOf(
     const children = el.children as HTMLCollectionOf<HTMLElement>;
     // Something without a box of its own, as what `display: contents` leaves of it.
     const isBare = el.matches(HOLDERS) || (box.width === 0 && box.height === 0);
-    const isSeen = showsIn(clip, box);
+    // A month's weeks scroll in a frame of their own, over a list that stands under it.
+    const isSeen = showsIn(on && frame?.contains(el) ? within(clip, on) : clip, box);
     if (!isSeen && (!isBare || box.height > 0)) return;
     const [a, b] = isSideways ? [box.left, box.right] : [box.top, box.bottom];
     if (!isBare && b <= from + SLACK) found.before.push(el);
