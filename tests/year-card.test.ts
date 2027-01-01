@@ -764,6 +764,81 @@ const resize = async (year: Mounted, px: number) => {
   await year.settle();
 };
 
+describe('the width a year is drawn for', () => {
+  const form = ({ one }: Mounted) => (one('.year-planner') ? 'planner' : 'dates');
+  const PLANNER = { year: { mode: 'planner' } };
+
+  it.each([
+    ['says it', { borderBoxSize: [{ inlineSize: 605, blockSize: 400 }] }],
+    ['says none, as before Safari 15.4', {}],
+  ])('is the whole card’s, its border among it, where the browser %s', async (_, box) => {
+    const year = await mount(PLANNER);
+    const hear = async (border: number, content: number) => {
+      widthPx = border;
+      const said = 'borderBoxSize' in box && { borderBoxSize: [{ inlineSize: border }] };
+      const entry = { contentRect: { width: content }, ...said };
+      for (const observer of [...observers]) observer([entry]);
+      await vi.advanceTimersByTimeAsync(500);
+      await year.settle();
+      return form(year);
+    };
+    expect([await hear(605, 585), await hear(585, 565)]).toEqual(['planner', 'dates']);
+  });
+
+  it('is read once a draw at most before the card heard of one, and never after', async () => {
+    const reads: string[] = [];
+    let draws = 0;
+    const card: Card = document.createElement('calendar-card-pro-dev');
+    const { updated } = card;
+    card.updated = function (...args: unknown[]) {
+      draws += 1;
+      updated.apply(this, args);
+    };
+    Object.defineProperty(card, 'offsetWidth', {
+      get: () => {
+        if (/_heardPx/.test(new Error().stack!)) reads.push(`draw ${draws}`);
+        return widthPx;
+      },
+    });
+    card.setConfig({ config_version: 8, profiles: PROFILES, view: 'year', ...PLANNER });
+    card.hass = hass();
+    document.body.append(card);
+    await settle(card);
+    expect(reads.length).toBeGreaterThan(0);
+    expect([...new Set(reads)]).toEqual(reads);
+    for (const observer of [...observers]) observer([{ contentRect: { width: widthPx } }]);
+    await vi.advanceTimersByTimeAsync(500);
+    reads.length = 0;
+    card.requestUpdate();
+    await settle(card);
+    expect(reads).toEqual([]);
+  });
+
+  it('is the one it has by now on the way back, not the one it was left in', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.matches('.year-planner') ? widthPx - 32 : 0;
+    });
+    const year = await mount({ ...PLANNER, views: ['month', 'year'] });
+    const drawnIn = async (width: number) => {
+      await year.press('.view-switcher [data-view="month"]');
+      await resize(year, width);
+      const drawn: number[] = [];
+      const { updated } = year.card;
+      year.card.updated = function (...args: unknown[]) {
+        if (year.one('.year-planner')) drawn.push(year.card._year._view._rows._geometry.room);
+        updated.apply(this, args);
+      };
+      await year.press('.view-switcher [data-view="year"]');
+      year.card.updated = updated;
+      return [...new Set(drawn.map((room) => parseInt(String(room), 10)))];
+    };
+    expect(await drawnIn(1000)).toEqual([968]);
+    expect(await drawnIn(700)).toEqual([668]);
+  });
+});
+
 describe('a Planner that scrolls', () => {
   /** Every month of the track, in view or not. */
   const track = ({ card }: Mounted) => [

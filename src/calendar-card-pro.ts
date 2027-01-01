@@ -6813,6 +6813,7 @@ class CalendarCardPro extends LitElement {
       const width = entries[0]?.contentRect?.width;
 
       if (typeof width === 'number' && width > 0) {
+        this._boxPx = Math.round(entries[0].borderBoxSize?.[0]?.inlineSize ?? this.offsetWidth);
         // The layout is as wide as the calendar column beside a docked sidebar; the action row
         // spans the card in every state, and is planned at its width (`_syncToolbarLabels`).
         const layoutPx = this._layoutWidth(width);
@@ -6987,14 +6988,18 @@ class CalendarCardPro extends LitElement {
     return this._widthUnsettled ? null : this._cardWidthPx;
   }
 
+  /** The card's own width, its border and padding among it, as its observer last heard it. */
+  private _boxPx: number | null = null;
+  /** The same as read from the page before that, for the draw under way. */
+  private _boxRead: number | null = null;
+
   /**
-   * The card's width as its observer last heard it, in whole pixels as `offsetWidth` has it, and read from
-   * the page only before that. Year asks for it as its template is built, and a read there has the browser
-   * lay out the view that leaves once more, for nobody.
+   * The card's width in whole pixels, as `offsetWidth` has it, and read from the page once a draw at most.
+   * Year asks for it as its template is built, and a read there has the browser lay out the view that
+   * leaves once more, for nobody.
    */
   private get _heardPx(): number {
-    const heard = this._toolbarWidthPx;
-    return heard === null ? this.offsetWidth : Math.round(heard);
+    return this._boxPx ?? (this._boxRead ??= this.offsetWidth);
   }
 
   /**
@@ -8487,6 +8492,7 @@ class CalendarCardPro extends LitElement {
 
   protected willUpdate(changedProps: PropertyValues): void {
     this._countDraw();
+    this._boxRead = null;
     if (this._futureConfig) {
       this._adoptLanguage();
       return;
