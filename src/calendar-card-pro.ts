@@ -6587,7 +6587,7 @@ class CalendarCardPro extends LitElement {
   protected override scheduleUpdate(): void | Promise<unknown> {
     const parting = this._relay.held;
     if (parting) return parting.then(() => this.scheduleUpdate());
-    const settled = this._settled;
+    const settled = this._relay.settled;
     if (settled && this._bringsNews()) {
       return Promise.race([
         settled,
@@ -13233,12 +13233,7 @@ class CalendarCardPro extends LitElement {
 
   /** Resolves once a view drawn before its events were in has come in, or null where none is on its way. */
   private get _partWaits(): Promise<void> | null {
-    return this._day.dayLoads || this._pageAhead ? this._settled : null;
-  }
-
-  /** What waits for a view or a month on its way in to be there, or null where none is. */
-  private get _settled(): Promise<void> | null {
-    return this._relay.settled ?? this._month.turned;
+    return this._day.dayLoads || this._pageAhead ? this._relay.settled : null;
   }
 
   /** Whether what is drawn is this page, for these calendars, ahead of its own events (`_drawAhead`). */

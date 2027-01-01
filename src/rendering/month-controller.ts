@@ -373,7 +373,6 @@ export class MonthController {
     (pane) => [...pane.querySelectorAll<HTMLElement>('.month-week')],
     (week) => String(Activation.monthCellOn(week.querySelector('.month-day'))),
     () => {
-      this._rested();
       this._host.pageRests();
       this._host.requestUpdate();
     },
@@ -418,17 +417,14 @@ export class MonthController {
     if (waits || !arrival?.down || this._host.pageShown() !== arrival.page) return;
     if (this._host.effectiveView() !== 'month' || this._host.isInitialLoad()) return;
     this._host.tookArrival();
-    this._turns();
     this._paged.go(arrival.from);
     this._pagedDay.go(arrival.from);
-    if (!this._paged.runs) this._rested();
   }
 
   /** Ends a page's turn where it is: it is there. */
   endTurn(): void {
     this._paged.end();
     this._pagedDay.end();
-    this._rested();
   }
 
   /** Whether the height leaves weeks room to scroll (`syncMonthRoom`), and whether it was read. */
@@ -578,21 +574,6 @@ export class MonthController {
   /** Whether another page may be drawn before its events are in, with what is known of it. */
   get drawsAhead(): boolean {
     return this._host.effectiveView() === 'month' && !this.weeksScroll && !this._runs;
-  }
-
-  /** What is heard of a page that turns, once it is there; null while none does. */
-  turned: Promise<void> | null = null;
-  private _isThere: (() => void) | null = null;
-
-  /** Has what comes meanwhile wait for a turn to be over, which is drawn in no pieces. */
-  private _turns(): void {
-    this.turned ??= new Promise((resolve) => (this._isThere = resolve));
-  }
-
-  private _rested(): void {
-    this.turned = null;
-    this._isThere?.();
-    this._isThere = null;
   }
 
   /** Brings the weeks back to the card's page, as it is asked for though it is the card's already. */

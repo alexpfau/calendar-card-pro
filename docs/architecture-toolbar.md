@@ -143,7 +143,8 @@ the configuration.
   - **What is at hand is there from the first frame.** The page is drawn before its events are in
     (`PagesController._drawAhead`), with what the one before holds of it, and no day is called free until they are.
     The page a turn leads to next is loaded as an arrow is pressed, as a swipe begins and once a turn is over
-    (`readAhead`). What else comes meanwhile waits for its end (`MonthController.turned`).
+    (`readAhead`). Events that come while it slides are drawn into it. Only a list that runs on has them wait for
+    its end, as they change how tall its days are.
 - **Motion goes the way the view scrolls,** and from the side the goal lies on. Where the card scrolls up and down
   (`scrollsDown`: every Month, List and Summary that scroll on or through a page without lanes, and
   Year's Dates by `YearController._arrive`), what is asked for comes from below or above. Everything else turns
