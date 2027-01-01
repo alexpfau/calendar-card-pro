@@ -1547,7 +1547,7 @@ const frameStyles = css`
     max-inline-size: calc(var(--month-title-budget, 100%) + 24px);
   }
 
-  .shared-month-title :is(.toolbar-month-slot, .toolbar-month-reserve) {
+  .shared-month-title .toolbar-month-slot {
     padding-inline-end: 24px;
     box-sizing: border-box;
   }
