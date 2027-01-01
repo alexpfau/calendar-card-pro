@@ -55,9 +55,9 @@ The card redraws when something on it changes, and not when a light goes on else
 of the day keep themselves up to date.
 
 On a dashboard with several of these cards, one well out of view keeps its place, its title and its toolbar, and its days are
-drawn again before it comes into view. That keeps a long dashboard smooth to scroll, in Safari above all. Searching the page
-with Ctrl+F or ⌘F looks through every card, and so does a screen reader; **Find on Page** in a phone's menu may find only what is
-near the screen.
+drawn again as you scroll toward it. That keeps a long dashboard smooth to scroll, in Safari above all. A page kept racing for
+seconds may show a card's heading before its days. Searching the page with Ctrl+F or ⌘F looks through every card, and so does a
+screen reader; **Find on Page** in a phone's menu may find only what is near the screen.
 
 ## ⚠️ When a Calendar Fails to Load
 

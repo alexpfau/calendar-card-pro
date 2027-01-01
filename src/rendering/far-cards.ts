@@ -30,7 +30,7 @@
  */
 
 import { computedPx } from '../utils/content-box';
-import { RESTS } from '../utils/rests';
+import { ANEW, RESTS } from '../utils/rests';
 
 /** What its height is kept in. */
 const HEIGHT = '--calendar-card-rest-height';
@@ -93,6 +93,16 @@ const AT_MOST = 3;
 const pays = (): boolean =>
   typeof IntersectionObserver !== 'undefined' && !CSS.supports('-moz-appearance', 'none');
 
+/** What the text in a card is set in: in its body, and in a title, which may have a size of its own. */
+const typeOf = (frame: HTMLElement): string =>
+  [':scope > :not(.header-container)', '.event-title']
+    .map((which) => {
+      const item = frame.querySelector(which);
+      const type = item && getComputedStyle(item);
+      return [type?.font, type?.letterSpacing, type?.wordSpacing, type?.direction].join();
+    })
+    .join() + document.documentElement.lang;
+
 /** What a card tells of itself. */
 export interface FarCardHost {
   /** The card, and what it draws everything in. */
@@ -121,6 +131,8 @@ export class FarCard {
   private _height = 0;
   /** Which of the page's sizes its height is of. */
   private _of = 0;
+  /** What its text is set in, which changes what fits at the same size. */
+  private _type = '';
   /** What was scrolled in it, and to where. */
   private _scrolled: ReadonlyArray<readonly [Element, number, number]> = [];
   /** Where its top was when last asked, and when that was, which tells how fast a scroll goes. */
@@ -216,6 +228,8 @@ export class FarCard {
       if (item.scrollLeft !== left) item.scrollLeft = left;
     }
     this._scrolled = [];
+    const frame = this._host.frame();
+    if (frame && typeOf(frame) !== this._type) frame.setAttribute(ANEW, '');
   }
 
   /** Gives them up, where nothing keeps it from that. */
@@ -224,6 +238,8 @@ export class FarCard {
     if (this.rests || !frame || this._isContentWide || this._host.keepsBoxes()) return;
     const { height } = getComputedStyle(frame);
     if (!(computedPx(height) > 0)) return;
+    frame.removeAttribute(ANEW);
+    this._type = typeOf(frame);
     const box = this._host.card().getBoundingClientRect();
     [this._width, this._height, this._of] = [box.width, box.height, page.size];
     this._frame = frame;
@@ -350,7 +366,7 @@ class Page {
     clearTimeout(this._timer);
     clearTimeout(this._alone);
     clearTimeout(this._paused);
-    this._timer = undefined;
+    this._timer = this._paused = undefined;
     this._lookedThrough = this._readUntil = this._handUntil = this._inARow = 0;
     this._isPrinted = this._isTouched = this._isPressed = false;
   }
@@ -407,21 +423,27 @@ class Page {
     if (!speed) return;
     clearTimeout(this._paused);
     this._paused = setTimeout(this._wakeOn, PAUSE, -Math.sign(speed));
-    clearTimeout(this._timer);
-    this._timer = undefined;
-    this.look(SCROLLED);
   };
 
-  /** Wakes the next one on the side the page went to, and then the one after. */
+  /**
+   * Wakes the next one on the side the page went to, and then the one after. None rests until the last of them
+   * is awake, or the two would go on and on with the same cards.
+   */
   private readonly _wakeOn = (side: number): void => {
     const [next] = [...this._cards]
       .filter((card) => card.rests)
       .map((card) => ({ card, ...card.away() }))
       .filter((each) => each.side === side && each.now < WAITING)
       .sort((one, other) => one.now - other.now);
-    if (!next) return;
-    next.card.wake();
-    this._paused = setTimeout(this._wakeOn, ONE_BY_ONE, side);
+    if (next) {
+      next.card.wake();
+      this._paused = setTimeout(this._wakeOn, ONE_BY_ONE, side);
+      return;
+    }
+    this._paused = undefined;
+    clearTimeout(this._timer);
+    this._timer = undefined;
+    this.look(SCROLLED);
   };
 
   private readonly _wasAlone = (): void => {
@@ -456,6 +478,8 @@ class Page {
 
   private readonly _settle = (): void => {
     this._timer = undefined;
+    // The page is looked over again once the last one is awake.
+    if (this._paused !== undefined) return;
     const left = this._goneThrough - Date.now();
     if (left > 0) {
       this.look(left);

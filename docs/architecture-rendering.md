@@ -312,7 +312,8 @@ heading and toolbar stay. Firefox scrolls such a page as well as a short one, an
 - **Nothing measures it.** A draw wakes the card first (`performUpdate`), and so do another size of its own, a font that
   has loaded and leaving the page. Every `ResizeObserver` is made by `watchSizes` (`utils/rests.ts`, and `todos/rests.ts`
   for the to-do file), which says nothing of an element at rest. It tells the size once the element has its boxes
-  back, where that is another: to measure all of a card again was half of what it took to wake it.
+  back where that is another, or the card's text is in another font by then (`data-rests-anew`): to measure all of a card
+  again was half of what it took to wake it.
 - **It is as it was.** The scroll positions in it are kept, as Safari has some of them back short of where they were. Its
   height is measured again after the window has another, as a card's height may go by that, and a card as wide as what is
   in it never rests.
@@ -323,7 +324,8 @@ heading and toolbar stay. Firefox scrolls such a page as well as a short one, an
   end, an element of its name to come to (`FarCard.prepare`), and that scroll brings the card back before the next step. A dashboard being edited has none at rest, nor has one
   being printed.
 - **It costs little.** Whoever flicks down a page once mostly does again, so the pause after a scroll brings back the next
-  three and a half windows that way (`Page._wakeOn`), and cards rest only once the page has stood still for a second and a half.
+  three and a half windows that way (`Page._wakeOn`), and cards rest only once the last of those is awake and a second and a half has passed, so that a page
+  comes to a stand-still however many it has.
   They rest one at a time, the furthest first, or two windows behind in a scroll that goes on slowly, never ahead of it. A
   page with one card has no listener, timer or observer for it, and full size takes no part.
 

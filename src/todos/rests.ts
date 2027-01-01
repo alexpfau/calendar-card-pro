@@ -21,7 +21,8 @@ export const watchSizes = (heard: ResizeObserverCallback): ResizeObserver => {
       const size = [contentRect?.width, contentRect?.height, inlineSize, blockSize]
         .map((px) => px?.toFixed(2))
         .join();
-      const isAsBefore = gone.delete(target) && heardAt.get(target) === size;
+      const isAsBefore =
+        gone.delete(target) && heardAt.get(target) === size && !target.closest('[data-rests-anew]');
       heardAt.set(target, size);
       return !isAsBefore;
     });

@@ -21,7 +21,7 @@ import {
 import type { FarCard } from '../src/rendering/far-cards';
 import { cardStyles } from '../src/rendering/styles';
 import { watchSizes as watchTodoSizes } from '../src/todos/rests';
-import { RESTS, hasBoxes, watchSizes } from '../src/utils/rests';
+import { ANEW, RESTS, hasBoxes, watchSizes } from '../src/utils/rests';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year/index';
 
@@ -315,6 +315,12 @@ describe('what hears sizes', () => {
     resting.setAttribute(RESTS, '');
     tells(size(inside, 0, 0));
     resting.removeAttribute(RESTS);
+    expect(tells(size(inside, 300, 21))).toEqual([[size(inside, 300, 21)]]);
+    // Nor is the same size the same where its text is in another font.
+    resting.setAttribute(RESTS, '');
+    tells(size(inside, 0, 0));
+    resting.removeAttribute(RESTS);
+    resting.setAttribute(ANEW, '');
     expect(tells(size(inside, 300, 21))).toEqual([[size(inside, 300, 21)]]);
   });
 });

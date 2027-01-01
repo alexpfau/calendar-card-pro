@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FarCard } from '../src/rendering/far-cards';
-import { RESTS } from '../src/utils/rests';
+import { ANEW, RESTS } from '../src/utils/rests';
 
 const WINDOW = 1000;
 const HIGH = 600;
@@ -296,6 +296,41 @@ describe('a page with several', () => {
     expect(resting(all)).toBe('###·');
   });
 
+  it.each([
+    ['down', 0, 300],
+    ['up', 12_000, 11_700],
+  ])('comes to a stand-still after a scroll %s a page of many', (_name, from, until) => {
+    // In three columns, which has as many come back in the pause as take longer than the rest waits.
+    const all = Array.from({ length: 121 }, (_, at) => card(Math.floor(at / 3) * HIGH));
+    scrolled = from;
+    settle(20_000);
+    const turns = vi.fn();
+    for (const { frame } of all) {
+      const [sets, takes] = [frame.setAttribute, frame.removeAttribute];
+      frame.setAttribute = (name, value) => {
+        if (name === RESTS) turns(frame, 'rests');
+        sets.call(frame, name, value);
+      };
+      frame.removeAttribute = (name) => {
+        if (name === RESTS) turns(frame, 'wakes');
+        takes.call(frame, name);
+      };
+    }
+    goes(from, until, 20);
+    // A draw has the page looked over sooner, while cards are still coming back.
+    all[0].far.drawn();
+    settle(20_000);
+    const rested = turns.mock.calls.length;
+    expect(rested).toBeGreaterThan(8);
+    for (const { frame } of all) {
+      const own = turns.mock.calls.filter(([each]) => each === frame).map(([, turn]) => turn);
+      expect([[], ['wakes'], ['rests'], ['wakes', 'rests']]).toContainEqual(own);
+    }
+    settle(60_000);
+    expect(turns).toHaveBeenCalledTimes(rested);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('has them rest while something else on the page scrolls on and on', () => {
     const all = cards(8);
     for (let at = 0; at < 20; at += 1) {
@@ -331,6 +366,27 @@ describe('a page with several', () => {
     area.scrollLeft = 0;
     far.wake();
     expect([area.scrollTop, area.scrollLeft]).toEqual([223, 40]);
+  });
+});
+
+describe('a card whose text is in another font once it wakes', () => {
+  it('says so, as what fits at the same size is another now', () => {
+    card(0);
+    const { far, frame, area } = card(9000);
+    settle();
+    far.wake();
+    expect(frame.hasAttribute(ANEW)).toBe(false);
+    far.drawn();
+    settle();
+    area.style.letterSpacing = '2px';
+    far.wake();
+    expect(frame.hasAttribute(ANEW)).toBe(true);
+    // And no more of it once it has rested in that.
+    far.drawn();
+    settle();
+    expect([far.rests, frame.hasAttribute(ANEW)]).toEqual([true, false]);
+    far.wake();
+    expect(frame.hasAttribute(ANEW)).toBe(false);
   });
 });
 

@@ -6,6 +6,9 @@
 /** Set on it, for the stylesheet. */
 export const RESTS = 'data-rests';
 
+/** Set on a card that has its boxes back with its text in another font, which is news at any size. */
+export const ANEW = 'data-rests-anew';
+
 /**
  * Whether something has a box as far as that goes: what rests is measured once it has them again. A card's
  * heading and toolbar keep theirs.
@@ -15,7 +18,7 @@ export const hasBoxes = (item: Element): boolean =>
 
 /**
  * A `ResizeObserver` that says nothing of what gives up its boxes, as that is no size to draw by, and nothing
- * of what has them back at the size it had: measuring all of a card again is half of what waking it costs.
+ * of what has them back at the size it had, its text in the font it had: measuring all of a card again is half of what waking it costs.
  * Every one in the card is made here.
  *
  * @param heard - Hears the sizes, as a `ResizeObserver`'s callback does
@@ -36,7 +39,8 @@ export const watchSizes = (heard: ResizeObserverCallback): ResizeObserver => {
       const size = [contentRect?.width, contentRect?.height, inlineSize, blockSize]
         .map((px) => px?.toFixed(2))
         .join();
-      const isAsBefore = gone.delete(target) && heardAt.get(target) === size;
+      const isAsBefore =
+        gone.delete(target) && heardAt.get(target) === size && !target.closest(`[${ANEW}]`);
       heardAt.set(target, size);
       return !isAsBefore;
     });
