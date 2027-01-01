@@ -2888,6 +2888,12 @@ describe('a new event', () => {
 });
 
 describe('its fields, in a to-do’s order', () => {
+  // A date is written without its year only in that year, and near today as Today or Tomorrow.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-20T08:00:00Z'));
+  });
+
   const fresh: Partial<PopoverParams> = {
     mode: 'new',
     entry: undefined,
