@@ -192,6 +192,17 @@ describe('a day opened over them', () => {
         },
       ],
       [
+        'before a swipe back to the one drawn',
+        HERE,
+        async (card: Mounted) => {
+          card.card._gridRun.turn(1);
+          await card.settle(FRAME);
+          pick(card, FAR);
+          await card.settle(DONE);
+          await drag(card, -200);
+        },
+      ],
+      [
         'within a wheel that goes on',
         2,
         async (card: Mounted) => {
@@ -212,7 +223,7 @@ describe('a day opened over them', () => {
           pick(card, FAR);
         },
       ],
-    ])('%s, is the one that comes', async (_name, day, go) => {
+    ])('%s: the one asked for last comes', async (_name, day, go) => {
       const card = await opened({ view: 'month' });
       const loads = heldBack(card);
       await go(card);

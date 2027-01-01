@@ -589,8 +589,10 @@ export class GridRun {
     const top = Math.round(this._isResting ? this._rests : this._track.at);
     const day = this._dayOf(top);
     const first = top - count * (this._onward < 0 ? 3 : 2);
-    const isAway = this._isResting && this._page !== Paging.pageKey(day);
     const isOpened = this._host.dayIsOpen();
+    // An opened day may be another than the one asked for though it is the one drawn.
+    const is = isOpened ? Paging.pageKey(this._host.dayAsked()!) : this._page;
+    const isAway = this._isResting && is !== Paging.pageKey(day);
     // The page an opened day lies over is the layout's, which loads its own.
     const page = isAway && !isOpened ? day : null;
     if (this._days.hold(this._dayOf(first), 6 * count, day, page)) {
@@ -601,8 +603,8 @@ export class GridRun {
     if (isAway) this._isLast = false;
     const adopts = isOpened ? this._host.adoptDay : this._host.adoptPage;
     if (isAway && isNews && adopts(day, !this._isByHand)) {
+      if (this._page !== Paging.pageKey(day)) this._comes = this._onward;
       this._page = Paging.pageKey(day);
-      this._comes = this._onward;
       if (this._isByHand) this._host.hoursStay();
     }
   }
