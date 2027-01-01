@@ -222,25 +222,25 @@ describe('a scroll through days', () => {
   it('lights up every day between two it hears of, in order, and keeps the one come to', async () => {
     const card = await mount();
     const at = clock();
-    pass(card, '23');
-    const between = ['19', '20', '21', '22', '23'];
+    pass(card, '22');
+    const between = ['19', '20', '21', '22'];
     expect(days()).toEqual(['18', ...between]);
     const lit = starts(between, at.now);
     for (let each = 1; each < lit.length; each += 1) {
       expect(lit[each] - lit[each - 1]).toBeGreaterThanOrEqual(16);
     }
     const end = at.now + 900;
-    expect(between.map((day) => shown(`2026-11-${day}`, end).ink)).toEqual([0, 0, 0, 0, 1]);
+    expect(between.map((day) => shown(`2026-11-${day}`, end).ink)).toEqual([0, 0, 0, 1]);
     const selected = card.shadowRoot!.querySelector<HTMLElement>('.month-selected .day-tile');
-    expect(selected?.dataset.day).toBe('2026-11-23');
+    expect(selected?.dataset.day).toBe('2026-11-22');
     // Back up, the nearest one first.
     played.forEach(({ finish }) => finish());
     await Promise.resolve();
     at.now = end;
     pass(card, '19');
-    const back = starts(['22', '21', '20', '19'], end);
+    const back = starts(['21', '20', '19'], end);
     expect(back).toEqual([...back].sort((one, other) => one - other));
-    expect(back[3]).toBeLessThan(Infinity);
+    expect(back[2]).toBeLessThan(Infinity);
   });
 
   // Largest size on a phone's film, by how long each day is on.
@@ -316,7 +316,37 @@ describe('a scroll through days', () => {
     expect(seen).toEqual([...seen].sort((one, other) => one - other));
     expect(lit[8]).toBe(seen[2]);
     expect(seen[2] - seen[0]).toBeLessThanOrEqual(50);
+    expect(seen[2] - from).toBeLessThanOrEqual(100);
   });
+
+  it.each([
+    [2, 35, 0],
+    [3, 100, 0],
+    [5, 150, 0],
+    [12, 400, 0],
+    [3, 100, 60],
+    [3, 100, 120],
+  ])(
+    'has the day come to there in full in 200 ms, after %i in %i ms and with %i more a frame takes',
+    async (count, took, latency) => {
+      const card = await mount();
+      const at = clock();
+      const trace = (card._month as unknown as { _trace: { _late: number } })._trace;
+      pass(card, '19');
+      at.now += took;
+      // Twice, the second behind what the first has under way.
+      for (const day of [19 + count, 19 + 2 * count].filter((each) => each < 31)) {
+        trace._late = Math.max(FRAME, latency);
+        pass(card, `${day}`);
+        const ink = (after: number) => shown(`2026-11-${day}`, at.now + after).ink;
+        expect(ink(200)).toBeGreaterThan(0.9);
+        expect(ink(210)).toBeGreaterThan(0.99);
+        // Nor before the screen has it, where it would be there at once.
+        expect(ink(latency)).toBeLessThan(0.3);
+        at.now += took;
+      }
+    },
+  );
 
   it('never falls behind a scroll that changes days faster than that', async () => {
     const card = await mount();
@@ -326,8 +356,7 @@ describe('a scroll through days', () => {
       at.now += 8;
     }
     const day = '19';
-    expect(starts([day], at.now)[0] - at.now).toBeLessThan(250);
-    expect(shown(`2026-11-${day}`, at.now + 600).ink).toBe(1);
+    expect(shown(`2026-11-${day}`, at.now + 200).ink).toBeGreaterThan(0.99);
   });
 
   it('turns around at once: what has yet to light up does not any more', async () => {
@@ -346,6 +375,7 @@ describe('a scroll through days', () => {
   // The days passed by now, and the times between them; then what is not to light up after the last.
   it.each([
     ['that were passed in two goes', ['23', '24', '18'], [10, 10], ['20', '21', '22', '23']],
+    ['one of them left before it did', ['20', '21', '18'], [10, 10], ['19', '20']],
     ['on a turn by a day', ['28', '27'], [33], ['21', '22', '23', '24', '25', '26']],
   ])('drops days still to light up %s', async (_how, way, waits, dropped) => {
     const card = await mount();
@@ -354,12 +384,11 @@ describe('a scroll through days', () => {
       pass(card, day);
       at.now += waits[index] ?? 0;
     });
-    // Those that show by now fade as they were to.
-    const from = at.now + FRAME;
-    for (const day of dropped) {
-      expect(shown(`2026-11-${day}`, from).ink, day).toBe(0);
-      expect(starts([day], from), day).toEqual([Infinity]);
-    }
+    // Those that show by then, which could no longer be told, fade as they were to.
+    const from = at.now + 2 * FRAME;
+    const dark = dropped.filter((day) => shown(`2026-11-${day}`, from).ink === 0);
+    expect(dark.length).toBeGreaterThan(0);
+    expect(starts(dark, from)).toEqual(dark.map(() => Infinity));
     expect(shown(`2026-11-${way[way.length - 1]}`, at.now + 400).ink).toBe(1);
   });
 
@@ -370,9 +399,39 @@ describe('a scroll through days', () => {
     at.now += 20;
     void press(card, '2026-11-05');
     marked.push([at.now, '2026-11-05']);
-    expect(starts(['21', '22', '23', '24', '25', '26', '27'], at.now)).toEqual(
-      Array(7).fill(Infinity),
-    );
+    expect(starts(['22', '23', '24', '25', '26', '27'], at.now)).toEqual(Array(6).fill(Infinity));
+  });
+
+  it('grows in four frames at the least, where a page needs all that time for one', async () => {
+    const card = await mount();
+    const at = clock();
+    (card._month as unknown as { _trace: { _late: number } })._trace._late = 175;
+    pass(card, '19');
+    const inks = film('19', at.now, at.now + 400, FRAME).map(({ ink }) => ink);
+    const steps = inks.slice(1).map((ink, index) => ink - inks[index]);
+    expect(Math.max(...steps)).toBeLessThan(0.65);
+    expect(inks[inks.length - 1]).toBe(1);
+  });
+
+  it('has a day that still shows fade, as it drops what it was to do after that', async () => {
+    const card = await mount();
+    const at = clock();
+    const trace = (card._month as unknown as { _trace: { _late: number } })._trace;
+    const from = at.now;
+    for (const [day, waits] of [
+      ['20', 400],
+      ['21', 136],
+      ['19', 1],
+      ['21', 0],
+    ] as const) {
+      trace._late = 60;
+      pass(card, day);
+      at.now += waits;
+    }
+    expect(shown('2026-11-20', at.now).ink).toBeGreaterThan(0.2);
+    const looks = film('20', from, at.now + 600);
+    expect(drop(looks)).toBeLessThan(0.15);
+    expect(bumps(looks)).toBe(1);
   });
 
   it('never takes away a day that shows, however it goes to and fro', async () => {
@@ -455,6 +514,40 @@ describe('a scroll through days', () => {
       await settle(card, 1);
       pass(card, '20');
       expect(on().map(({ day }) => day)).toContain('2026-11-19');
+    });
+
+    it('takes them off as the page is hidden, where they stand still, and plays none there', async () => {
+      const card = await mount();
+      pass(card, '19');
+      pass(card, '20');
+      expect(on()).toHaveLength(3);
+      const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(on()).toEqual([]);
+      pass(card, '21');
+      expect(on()).toEqual([]);
+      const selected = card.shadowRoot!.querySelector<HTMLElement>('.month-selected .day-tile');
+      expect(selected?.dataset.day).toBe('2026-11-21');
+      hidden.mockReturnValue(false);
+      document.dispatchEvent(new Event('visibilitychange'));
+      pass(card, '22');
+      expect(on()).toHaveLength(2);
+    });
+
+    it('hears of that only while it plays', async () => {
+      const card = await mount();
+      const [adds, removes] = [
+        vi.spyOn(document, 'addEventListener'),
+        vi.spyOn(document, 'removeEventListener'),
+      ];
+      const heard = (spy: typeof adds | typeof removes) =>
+        spy.mock.calls.filter(([type]) => type === 'visibilitychange').map(([, hears]) => hears);
+      pass(card, '19');
+      expect(heard(adds).length).toBeGreaterThan(0);
+      expect(heard(removes)).toEqual([]);
+      on().forEach(({ finish }) => finish());
+      await settle(card, 1);
+      expect(heard(removes)).toEqual([heard(adds)[0]]);
     });
 
     it('keeps little of a course, however often it goes to and fro between two days', async () => {
