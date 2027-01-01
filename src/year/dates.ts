@@ -56,6 +56,8 @@ export interface DatesHost {
   /** How a day is drawn as a button, or undefined where a press on one does nothing of its own. */
   dayButtons(): Activation.DayAddButtons | undefined;
   root(): ShadowRoot | null;
+  /** Runs what measures with everything in its place, however far it is on its way in. */
+  atRest(run: () => void): void;
   requestUpdate(): void;
 }
 
@@ -1357,8 +1359,10 @@ export class YearDates {
         this._reveal = undefined;
         this._isRead = true;
       }
-      this._nameSteps();
-      this._remember();
+      this._host.atRest(() => {
+        this._nameSteps();
+        this._remember();
+      });
     });
   };
 }

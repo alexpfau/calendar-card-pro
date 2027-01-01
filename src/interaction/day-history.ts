@@ -97,7 +97,6 @@ export type Asked = 'back' | 'inside' | 'route' | 'left';
 
 /** One browser reconciliation, shared by all its visit callbacks. */
 export interface HistoryVisit {
-  readonly began: number;
   readonly before: ReadonlyArray<HistoryDay>;
   /** Null while a partial close or a modal still makes the final route uncertain. */
   readonly after: ReadonlyArray<HistoryDay> | null;
@@ -636,7 +635,6 @@ export class DayHistory {
    * @returns Whether none stayed
    */
   private _closeAbove(one: boolean, before: ReadonlyArray<Place>): boolean {
-    const began = performance.now();
     const shown = this._chain().map(({ id }) => id);
     const levels = this._openLevels().filter(([{ waiting }]) => !waiting);
     const above = levels.filter(([{ id }]) => !shown.includes(id));
@@ -655,7 +653,6 @@ export class DayHistory {
     const target = visits(shown);
     let resolved = !(one && above.length > 1) && !above.some(([, day]) => day.modal);
     const visit: HistoryVisit = {
-      began,
       before: visits(before.map(({ id }) => id)),
       get after() {
         return resolved ? target : null;

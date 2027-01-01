@@ -94,6 +94,7 @@ beforeEach(() => {
     language: () => 'en',
     eventsTappable: () => true,
     dayButtons: () => ({ name: (at) => `Open ${new Date(at).getDate()}` }),
+    atRest: (run) => run(),
     root: () => root,
     requestUpdate: () => (redraws += 1),
   });

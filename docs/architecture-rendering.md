@@ -971,8 +971,8 @@ state on the card and nowhere else.
   and comes in from the same side, all as a second part of the one motion `SwipeController` owns, so whatever ends that ends
   both. Until that day has loaded it keeps the week drawn, as the days do. Within a week only its mark moves.
 - **The step.** A day grows out of the date pressed, and the view behind settles back around it, over
-  `TIMING.STEP` (`utils/switch-motion.ts` › `step`), as full size grows out of what opened it. A month
-  opened out of Year has the same step, out of its name and around it. Every way
+  `TIMING.STEP` (`utils/switch-motion.ts` › `step`), as full size grows out of what opened it. Out of a month it is
+  the relay below instead. Every way
   in and out runs through `_open` and `_leave`, which ask for the step (`owed-step.ts`). It begins right after the draw, in
   the same task (`CalendarCardPro.performUpdate` › `playStep`), so no frame can paint the day at rest
   first, whatever asked for the draw. Where the lists beside the calendar come or go with it, they are in
@@ -980,32 +980,50 @@ state on the card and nowhere else.
   otherwise, so a later draw finds the step held
   where it ends (`SwipeController.atRest`), and the card draws once more when it is over. Without motion
   the day and the view are simply there, and a full-size card that opens on a day grows by itself.
-- **Out of a month, and back** (`month-day-motion.ts`), Month and Day are one transition under one title. The press is
-  admitted as a `MotionTicket` before the route changes (`MonthDayMotion.request`), and the month as last painted is copied
-  into a layer of its own, within a budget (`ApertureCopy`), with the parts of the day that will move. Nothing plays
-  until the day is drawn and fitted (`drawn`). That draw installs the cohort at its first frame and lets go of the
-  holds before anything paints, and the clock starts at the frame that paints it; then one cohort runs on one clock
-  (`month-day-shot.ts`, `month-day-effects.ts`): the pressed week goes to the week row, the weeks above leave under the
-  band, those below and the Day List under them go down, and the real grid rises in the gap. What the grid holds rises
-  inside it, all but its all-day band, and the grid clips it with `overflow-y: clip` for as long as the effect runs: a
-  transform on the grid would add the way the hours still have to go to the area's scroll range. A landing keeps the clip with the frozen pose (`motion-ticket.ts` freezes `overflow-y` with transform and opacity), so the landing commit measures the range at rest. Where the browser has no `overflow: clip`, as Safari before 16, the hours only fade in. Each date goes to its own
-  place in the week row, paired by its day rather than its column (`day-numerals.ts`), and takes the row's style only
-  near the end. The band is the month's own, drawn by both with one renderer, so a band that matches stays put. What
-  the ticket holds is hidden by `data-gap-held` (`day-motion-holds.ts`) and handed back once it completes or lands. A day
-  not drawn and fitted within `TIMING.MOTION_ENDPOINT` is not dissolved into: the ticket lands, and the day is simply
-  there. Back plays the same in reverse, from the day as painted. Back while the shot plays, or a day pressed while Back
-  plays, turns it around (`month-day-reversal.ts`): the owner freezes every piece where it is painted (`freeze`), what
-  the route takes away is copied as it paints, and once the other end has drawn its week where the shot left it, each
-  piece goes back from its frozen pose on the full spring, a Day copy crossfading into its live part; anything else
-  lands. The header's controls go with the cohort (`month-day-controls.ts`): one both ends draw slides from where it was
-  painted, one the new end adds fades in, and one it drops leaves as a copy fading out. A step through the browser's
-  history past Month, from the day to Year or back, moves nothing. The selected day's tile flies by itself over the
-  copies (`tile-flight.ts`), on the cohort's clock and curve, from the number it stood on to the one it goes to, and
-  hands over to the tile drawn there as the ticket completes; meanwhile the day's tiles are held wherever the card draws
-  them. A ticket that lands on its deadline, or finds its motion invalid, leaves the tile shrinking where it was painted,
-  in a holder the owner drops with whatever comes next, a draw that selects another day, or another size of card.
-- **The gap** (`gap-motion.ts`). Where Month's motion cannot run, a day out of a month has the step above (`OwedStep.askStep`),
-  and nothing parts. A gap is what opens one day out of Grid's several, below. What moves is copies, so the browser
+- **Year, Month and Day give way to one another by a relay** (`relay.ts`), out of a year into its month, out of a
+  month into its day, and both ways back. The view one goes deeper from lies over the one it opens: a month parts
+  under the week pressed and uncovers the day, a year parts under the month pressed, or to the sides in Columns, and
+  uncovers the month. On the way back they close over it.
+  - **One progress.** Everything goes by one curve and one clock (`relay-motions.ts`), and only how far each part goes
+    differs. What lies underneath is one sheet and is never faded: it rises by the whole opening as that grows, so it
+    looks as if it had been there all along. Under columns that part to the sides it stands still. What parts above it has the
+    card's own ground behind it and fades on the way in; on the way back it covers the sheet with a hard edge from the
+    first frame on. That is the card's ground, closing in from both edges (`_closeGround`) before what comes to lie on it
+    is drawn, as a sheet may have next to no way to go until then, and going on as it went once it is. Where one sees
+    through the card there is no ground to cover with, and the sheet is cut at those edges instead (`LeavingLayer.cuts`), or
+    fades where they were not known in time (`_fadeSheet`), out of a day reached another way.
+  - **Leave.** `opened-day.ts` and `opened-month.ts` ask for it (`Relay.begin`) before they change what the card draws.
+    The pieces on the screen set out in the next frame, and the draw waits for that one frame and nothing else
+    (`Relay.held`, from `scheduleUpdate`).
+  - **Draw.** Right before the card's elements change (`Relay.lift`, from `render`) the pieces in sight are taken out of
+    them, into a layer over the card or, on the way back, under it (`relay-layer.ts`): the elements themselves, which
+    costs a browser less than copies, in one group for each way there is to go. The layer is a shadow root of its own
+    with the card's stylesheets, so nothing the card looks for in itself is found there, and it is inert. An effect stops
+    for good in WebKit once its element is in another place, so each is made anew there in the same task, from the moment the
+    clock began.
+  - **A slow draw.** Until about when the view that comes was painted last time the clock runs slowly, so the opening is
+    still narrow, and at its own pace after that (`clockFor`). That is all in the keyframes from the start: nothing that plays is
+    changed while the page is busy. A draw that takes longer than the last one shows the card's ground in the opening
+    until it is there, and one that takes under a tenth of a second changes nothing. No draw is ever too late and nothing is
+    refused. In WebKit an effect begins late by as long as the frame that hands it over takes to paint, which the clock
+    allows for (`STARTS_LATE`).
+  - **What both views draw** goes from where the one has it to where the other does (`_carry`, `_goOn`): each date of the
+    week by its day, the weekdays, the title where it says the same, and ‹ ⌂ ›. The way back, the mode button and a day's
+    facts belong to one view, and what stood there is gone before anything else shows. A day's all-day row comes last
+    and goes first.
+  - **Less to draw.** A small month whose Day List runs on draws only the days that can be in sight until it is in
+    (`daysNear`), and the rest once that is painted. The list keeps its place as days come in above it.
+  - **Ending it.** A configuration, an edit, a hidden page, less motion asked for, the card leaving or a view nobody
+    asked the relay for ends it with what the card draws (`Relay.stop`). Back before the draw brings the pieces home from
+    where they are painted. Back after it has the view that left come home from its layer, and the card draws it right there.
+  - **It always ends.** A step that fails, or a draw of the card's own that does, ends it too, and what was taken out for
+    that draw goes back to wherever it is still wanted (`Relay._safely`, `CalendarCardPro.performUpdate`). No step has longer than
+    three seconds (`Relay._limit`), so a display that shows no frame, as a wall tablet asleep, doesn't keep what waits.
+  - **Quiet meanwhile.** News nobody pressed for, another `hass`, events that arrived or the clock, waits until the view
+    is in (`Relay.settled`, `CalendarCardPro._bringsNews`); whatever a press asks for is drawn at once. What measures
+    during a move does so with every piece at rest (`Relay.atRest`), or weeks on their way in would read as weeks that
+    have to scroll. A step through the browser's history past Month, from the day to Year or back, moves nothing.
+- **The gap** (`gap-motion.ts`) opens one day out of Grid's several, below. What moves is copies, so the browser
   can go on moving them however long the card takes to draw: on the way in they are under way before the day is worked
   out, on the way back the day begins to fade and stays in sight until the days are there. A card one sees through, or one
   drawn at a scale, has the step above as well. The draw waits for the one frame that hands them over
@@ -1032,35 +1050,6 @@ state on the card and nowhere else.
 - **Where a place moves meanwhile**, by another width, a later draw or a place of reading given back late
   (`ReadingPlace.settleLate`), a gap ends at once: every date a copy goes to is looked at (`GapMotion.check`), as are the
   grid bounds used for the reveal. A date under the hour axis takes no part, as its copy would not go under it.
-- **A month out of Year** uses `YearAperture`. It splits Year at the exact month's label:
-  above and below it in Planner and Dates, or to either side in Month Columns. The selected row
-  leaves with the first group. Month rises through the opening in the form the card actually fits,
-  which may be Day List. Only visible pieces are copied; for a long Day List, cached offsets find
-  the visible days and a binary search finds the first visible row within each day. The copies are
-  inert and live only for the shot. What sticks in a copied piece is pinned where it stands natively:
-  a piece's own children, such as a month's name, and a Planner trip's name (`.year-label`) further
-  down, which sticks to the scroller's edge (`STICKY_WITHIN`, `pinSticky`). Back during the shot reverses those same effects; Back after
-  it captures the current Month and the restored Year again. If the exact label is offscreen, a
-  surface is not ready, or capture exceeds its budget, the card lands natively without a zoom.
-  The budget (`CAPTURE_BUDGET`, 24 ms, or the route's deadline if that comes first) is checked
-  between the pieces of a copy, so a capture can run a few ms past it before it gives up. A card
-  whose capture took the whole 24 ms remembers it at once (`_late`); a capture the route's deadline
-  cut short sooner counts as a missed deadline, as does a shot that fell back on the deadline, and
-  is remembered on a second tap in a row at the same width and density (`_missed`), since a card's
-  first tap can wait on work no later tap does; a shot that plays forgets a single miss. From then
-  on its taps go straight to Month and back, with nothing copied, until its width, its
-  configuration (`forgetOutcome` from `setConfig`) or the Planner's density (`Host.density`: the
-  form drawn, whether its days scroll sideways, its rows and each month's height) changes. It tries
-  once more on the fifth tap it would skip, or the first after 30 s (`RETRY_TAPS`, `RETRY_AFTER`):
-  a retry that plays forgets the card was late, and one that does not leaves it skipped, counting
-  again from that tap. A retry is made only where it could land: each miss records what its copy
-  cost in its direction (`_cost`), and each skipped tap how long before its deadline the native
-  view it opened was on screen (`_spare`). A due retry with no more time to spare than the last
-  miss that way cost stays skipped, so a card whose native draw alone takes most of the deadline
-  pays for no copy that could never play. Both times count only at the width and density they were
-  measured at, so a sample taken before a resize vetoes nothing after it. The cost expires after two
-  minutes or three vetoes, whichever comes first (`COST_FOR`, `COST_VETOES`), so one unusually
-  expensive copy cannot hold back retries for good: the next retry copies and measures afresh.
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on

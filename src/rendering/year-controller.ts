@@ -30,6 +30,7 @@ export interface YearControllerHost {
   cardRightToLeft(): boolean;
   /** Whether a change of view is still on its way in (`SwipeController.moves`). */
   viewArrives(): boolean;
+  atRest(run: () => void): void;
   config(): Types.Config;
   effectiveLanguage(): string;
   eventsTappable(): boolean;
@@ -144,6 +145,7 @@ export class YearController {
       todosSay: (start, days) => this._host.daysTodosSay(start, days),
       rightToLeft: () => this._host.cardRightToLeft(),
       arrives: () => this._host.viewArrives(),
+      atRest: (run) => this._host.atRest(run),
       enterDay: (day, cell) => this._host.pressMonthCell(day, cell, true),
       armDay: (cell) => this._host.setSpaceArmedOn(cell),
       listEvents: (events, title, from, anchor) =>
@@ -211,11 +213,6 @@ export class YearController {
   /** The height a panel view gives the year, the most it takes by itself, and what it would beyond that. */
   get yearSize(): { readonly panel?: string; readonly most?: string; readonly cut: number } {
     return { panel: this.yearPanelHeight, most: this.yearMost, cut: this._view?.cut ?? 0 };
-  }
-
-  /** How densely the year is drawn (`YearView.density`), empty before it is. */
-  get yearDensity(): string {
-    return this._view?.density ?? '';
   }
 
   /** Whether a finger scrolls the year sideways, so that no swipe turns it. */
@@ -286,7 +283,7 @@ export class YearController {
 
   /** The card is another size. */
   yearResized(): void {
-    if (this._shown) this._view?.resized();
+    if (this._shown) this._host.atRest(() => this._view?.resized());
   }
 
   //---------------------------------------------------------------------------

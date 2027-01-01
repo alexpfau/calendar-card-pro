@@ -50,7 +50,6 @@ import { Directive, type ElementPart, directive } from 'lit/directive.js';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 
-import { dayHeld } from './day-motion-holds';
 import { fadeEdges } from './edge-fade';
 import {
   CalendarLegend,
@@ -1771,10 +1770,7 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
           title=${range}
           aria-describedby="toolbar-range-text"
         >
-          <bdi
-            class="toolbar-month-text"
-            aria-hidden=${heading.spoken ? 'true' : nothing}
-            data-gap-held=${dayHeld('title')}
+          <bdi class="toolbar-month-text" aria-hidden=${heading.spoken ? 'true' : nothing}
             ><span class="toolbar-month-cap"></span>${heading.text.map((part) =>
               part.month
                 ? html`<span class="toolbar-month-name">${part.text}</span>`
@@ -1797,7 +1793,7 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
       ${reserve}
       <span class="toolbar-month-slot">
         <span class="toolbar-month-label" title=${range}
-          ><bdi class="toolbar-month-text" data-gap-held=${dayHeld('title')}
+          ><bdi class="toolbar-month-text"
             ><span class="toolbar-month-cap"></span>${words}</bdi
           ></span
         >
@@ -1828,8 +1824,7 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
         @click=${openPicker}
       >
         <span class="toolbar-month-label"
-          ><bdi class="toolbar-month-text" data-gap-held=${dayHeld('title')}
-            ><span class="toolbar-month-cap"></span>${words}</bdi
+          ><bdi class="toolbar-month-text"><span class="toolbar-month-cap"></span>${words}</bdi
           ><svg
             class="toolbar-month-icon"
             viewBox="0 0 24 24"

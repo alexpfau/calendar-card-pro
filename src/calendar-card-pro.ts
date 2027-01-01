@@ -75,8 +75,6 @@ import { avatarPerson } from './rendering/avatar-shape';
 import * as CardSize from './rendering/card-size';
 import type * as DatePicker from './rendering/date-picker';
 import { DayCardsFit, type DayCardsFitHost } from './rendering/day-cards-fit';
-import { DayMotionHolds } from './rendering/day-motion-holds';
-import { DayMotionLock } from './rendering/day-motion-lock';
 import type * as DayPanel from './rendering/day-panel';
 import * as DayTile from './rendering/day-tile';
 import { DaysRun, type DaysRunHost } from './rendering/days-run';
@@ -116,7 +114,6 @@ import * as Menu from './rendering/menu';
 import { type LeftToLists, ModesController, type ModesHost } from './rendering/modes-controller';
 import * as MonthRender from './rendering/month';
 import { MonthController, type MonthHost } from './rendering/month-controller';
-import { MonthDayMotion } from './rendering/month-day-motion';
 import { NextDayController, mayStepEarly } from './rendering/next-day-controller';
 import type { CardNotice, Notice, NoticeHost } from './rendering/notice';
 import { type NowNextContent, nowNextTakesPresses, renderNowNext } from './rendering/now-next';
@@ -136,6 +133,7 @@ import {
   type ReadingRow,
 } from './rendering/reading-place';
 import { DEV_READING_TRACE, stopReadingTrace } from './rendering/reading-trace';
+import { Relay } from './rendering/relay';
 import * as Render from './rendering/render';
 import { ScrollController, type ScrollHost } from './rendering/scroll-controller';
 import type * as SearchPanel from './rendering/search-panel';
@@ -169,6 +167,7 @@ import { type IntlServiceName, loadIntlLocaleData } from './translations/intl-lo
 import { LANGUAGE_FILE_TIMEOUT } from './translations/language-file';
 import * as Localize from './translations/localize';
 import { entitySuggestion } from './translations/starter-names';
+import { afterPaint } from './utils/after-paint';
 import * as CalendarNames from './utils/calendar-names';
 import { type Choices, wasEdited } from './utils/card-memory';
 import { keysOf } from './utils/choice-carry';
@@ -514,6 +513,15 @@ const lowConfig = marker({ low: true });
 
 /** In a height its host gives (`ViewConfig.stacksDays`). */
 const hostedConfig = marker({ hosted: true });
+
+/** What reaches the card by itself, and can wait for a view to have come in (`_bringsNews`). */
+const NEWS: ReadonlySet<PropertyKey> = new Set([
+  'hass',
+  'events',
+  'isLoading',
+  'weatherForecasts',
+  'renderedTitle',
+]);
 
 /**
  * Main Calendar Card Pro custom element.
@@ -871,7 +879,6 @@ class CalendarCardPro extends LitElement {
    * gesture runs `event_tap_action` for it instead of the card's `tap_action`.
    */
   private _pointerTapTarget: Activation.EventTapHit | null = null;
-  private _pointerSwipeOnly = false;
   /**
    * The `click` a browser owes the pointer gesture that just ended, and until when.
    *
@@ -1142,13 +1149,10 @@ class CalendarCardPro extends LitElement {
     // A part of its own, which only a card that shows one day has: everyone else's markup is as it was.
     if (area?.parentElement && (day || this._weekIn === area)) {
       this._weekIn = area;
-      // Drawn apart from the card, its held tile too (`DayTile.drawing`).
-      DayTile.drawing(this._tileHold, () =>
-        renderInto(
-          day ? this._week.render(day, this._isBeingEdited, this._day.dayWeekdays) : nothing,
-          area.parentElement!,
-          { host: this, renderBefore: area },
-        ),
+      renderInto(
+        day ? this._week.render(day, this._isBeingEdited, this._day.dayWeekdays) : nothing,
+        area.parentElement!,
+        { host: this, renderBefore: area },
       );
     }
     // A row that goes from under focus hands it to the day's date, which is back, or the heading.
@@ -2493,10 +2497,11 @@ class CalendarCardPro extends LitElement {
       openedDayHistory: () => this._day.inHistory,
       openedMonthHistory: () => this._visit.inHistory,
       stageHistoryVisit: (visit, run) => this._visitFence.stage(visit, run),
-      requestYearRoute: (route, eligible) => this._swipe.requestYearRoute(route, eligible),
+      relay: (move) => {
+        this._swipe.retire();
+        this._relay.begin(move);
+      },
       yearNameOf: (first) => this._year.yearNameOf(first),
-      yearDensity: () => this._year.yearDensity,
-      monthDaysIn: (box, top, bottom) => this._month.monthDaysIn(box, top, bottom),
       pinHead: () => this._scroll.pinNow(),
       weekShown: () => this._week.shown,
       yearDrawsAgain: () => this._year.yearDrawsAgain,
@@ -2506,12 +2511,11 @@ class CalendarCardPro extends LitElement {
       playStep: (into, at, stood, claim) => this._swipe.playStep(into, at, stood, claim),
       claimStep: (into, gap) => this._swipe.claimStep(into, gap),
       dropStep: (claim) => this._swipe.dropStep(claim),
-      forgetGap: () => this._swipe.forgetGap(),
       drawAhead: () => this._drawAhead(),
       pageAhead: () => this._pageAhead,
       stepPlace: (element) => this._swipe.stepPlace(element),
       measureAgain: () => this.requestUpdate(),
-      atRest: (run) => this._swipe.atRest(run),
+      atRest: (run) => this._swipe.atRest(() => this._relay.atRest(run)),
       cardDayKey: (now) => this._dayKey(now),
       cardDrawn: () => this.updateComplete,
       choosing: () => this._choosing,
@@ -2519,10 +2523,11 @@ class CalendarCardPro extends LitElement {
       detailsParams: (event, color, origin) => this._detailsParams(event, color, origin),
       drawnHidden: () => this._calendarFilter.drawnHidden,
       standsNow: () => this._swipe.standsNow(),
-      viewArrives: () => this._swipe.moves,
+      viewArrives: () => this._swipe.moves || this._relay.runs,
       momentForDays: (now) => this._nextDay.momentForDays(now),
       momentInMode: (now, config) => this._nextDay.momentInMode(now, config),
       drawsDay: () => this._day.dayDrawn !== null,
+      comesIn: () => this._comesIn(),
       quietIn: () => this._idleReturn.quietIn(),
       effectiveConfig: () => this.effectiveConfig,
       effectiveConfigCache: () => this._effectiveConfigCache,
@@ -2642,7 +2647,7 @@ class CalendarCardPro extends LitElement {
         this._openDayPanel(from, anchor, false, false, { events, title }),
       monthOpener: () =>
         this._switcher.switcherLayouts.includes('month') && !this._isBeingEdited
-          ? (first, keyboard, from) => this._visit.openMonth(first, keyboard, from)
+          ? (first, keyboard) => this._visit.openMonth(first, keyboard)
           : undefined,
       yearDrawsDates: () => this._year.yearDrawsDates,
       yearNarrow: () => this._year.yearNarrow,
@@ -2891,7 +2896,7 @@ class CalendarCardPro extends LitElement {
       writtenConfig: () => this._rawConfig,
       refreshAfterWrite: (changed, shown) => this._refreshAfterWrite(changed, shown),
       renderRoot: () => this.renderRoot,
-      repaintInPlace: () => this._repaintInPlace(),
+      repaintInPlace: () => this._whenSettled(() => this._repaintInPlace()),
       requestedView: () => this.requestedView,
       requestUpdate: () => this.requestUpdate(),
       safeHass: () => this.safeHass,
@@ -3193,33 +3198,12 @@ class CalendarCardPro extends LitElement {
   private readonly _scroll = new ScrollController(this._viewHost);
   /** Swiping to another page, and how a page and a body arrive. */
   private readonly _swipe = new SwipeController(this._viewHost);
-  private readonly _dayMotionHolds = new DayMotionHolds(
-    () => this.renderRoot,
-    () => this.requestUpdate(),
-  );
-  private readonly _dayMotion = new MonthDayMotion(
-    {
-      root: () => this.shadowRoot ?? undefined,
-      requestUpdate: () => this.requestUpdate(),
-      clearArrivals: () => this._swipe.clearArrivals(),
-      daysIn: (box, top, bottom) => this._month.monthDaysIn(box, top, bottom),
-      holdTile: (key) => this._holdTile(key),
-      releaseTile: (key) => this._releaseTile(key),
-      lockPresses: (ticket) => {
-        if (this.shadowRoot) this._dayMotionLock.lock(this.shadowRoot, ticket);
-      },
-      releasePresses: (ticket) => this._dayMotionLock.release(ticket),
-    },
-    this._swipe.motionOwner,
-    this._dayMotionHolds,
-  );
-  private readonly _dayMotionLock = new DayMotionLock(
-    () => this._swipe.motionOwner.current,
-    (id) =>
-      Array.from(this.renderRoot.querySelectorAll<HTMLElement>('[data-gap-locked]'))
-        .filter((node) => node.dataset.gapLocked === String(id))
-        .map((node) => node.getBoundingClientRect()),
-  );
+  /** How Year, Month and an opened day give way to one another. */
+  private readonly _relay = new Relay({
+    root: () => this.shadowRoot ?? undefined,
+    isBeingEdited: () => this._isBeingEdited,
+    weekShown: () => this._week.shown,
+  });
   /** A new event drawn into Grid, and one dragged to another time. */
   private readonly _edits = new GridEditsController(this._viewHost, this._grid);
   /** The page shown, the one asked for, and the days each holds. */
@@ -3300,7 +3284,6 @@ class CalendarCardPro extends LitElement {
     this._pages,
     this._month,
     this._gridRoom,
-    this._dayMotion,
   );
   /** The week over a single day. */
   private readonly _week = new WeekRowController({
@@ -3358,7 +3341,7 @@ class CalendarCardPro extends LitElement {
     asksForQuiet: () =>
       mayStepEarly(this._upgrade.config.time_grid) || EventUtils.retiresAllDay(this.config),
     answerFor: (key) => this._coreConditions.answer(key, this.hass),
-    bodyMoves: () => this._swipe.moves,
+    bodyMoves: () => this._swipe.moves || this._relay.runs,
     menuStandsOpen: () => Menu.hasOpenMenu(this.renderRoot),
     shutMenus: () => Menu.closeMenus(this.renderRoot),
     // Full size stands on none, and asking for one would warn of that.
@@ -4114,6 +4097,12 @@ class CalendarCardPro extends LitElement {
    */
   private _pendingNames?: Set<PropertyKey>;
   private _pendingHassBefore?: Types.Hass;
+
+  /**
+   * Lets a draw go that waits for a view to have come in (`Relay.settled`), as one asked for by
+   * somebody never does.
+   */
+  private _endNewsWait?: () => void;
 
   /**
    * One-shot timer for the next time the card draws something different with nothing else
@@ -6400,6 +6389,15 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * Whether the batch waiting only brings news nobody pressed for: another `hass`, or events and
+   * forecasts that arrived.
+   */
+  private _bringsNews(): boolean {
+    const names = this._pendingNames;
+    return !this._bareUpdatePending && !!names && [...names].every((name) => NEWS.has(name));
+  }
+
+  /**
    * Whether Lit records a property request as a change, by Lit's own test: a write of the value a
    * property already holds is dropped, and must not make `_pendingDraws` think the batch draws.
    * A property that reflects its default counts as changed either way, as Lit may record it.
@@ -6460,15 +6458,20 @@ class CalendarCardPro extends LitElement {
    * begins it.
    */
   protected override performUpdate(): void {
-    this._dayMotionHolds.reconcile(this._swipe.motionOwner.current);
-    this._swipe.draw(() => {
-      this._dayMotionHolds.draw(() => {
-        this._swipe.atRest(() => super.performUpdate());
+    this._relay.drawing();
+    try {
+      this._swipe.draw(() => {
+        this._swipe.atRest(() => this._relay.atRest(() => super.performUpdate()));
+        this._swipe.syncGap();
+        this._day.playStep();
+        this._swipe.syncPieces();
       });
-      this._swipe.syncGap();
-      this._day.playStep();
-      this._swipe.syncPieces();
-    });
+    } catch (error) {
+      // What was taken out of the card for this draw is all it has left to show.
+      this._relay.stop();
+      throw error;
+    }
+    this._relay.drawn(this.isUpdatePending && !this._bringsNews());
   }
 
   /**
@@ -6485,8 +6488,18 @@ class CalendarCardPro extends LitElement {
    * @returns What Lit waits for before the update, if anything
    */
   protected override scheduleUpdate(): void | Promise<unknown> {
-    const parting = this._swipe.gapHeld;
+    const parting = this._relay.held ?? this._swipe.gapHeld;
     if (parting) return parting.then(() => this.scheduleUpdate());
+    const settled = this._relay.settled;
+    if (settled && this._bringsNews()) {
+      return Promise.race([
+        settled,
+        new Promise<void>((resolve) => (this._endNewsWait = resolve)),
+      ]).then(() => {
+        this._endNewsWait = undefined;
+        return this.scheduleUpdate();
+      });
+    }
     if (this.hasUpdated && this._drawsWithoutEnd() && this._pendingDraws()) {
       return this._drawInNextFrame();
     }
@@ -6640,8 +6653,7 @@ class CalendarCardPro extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     this._visitFence.clear();
-    this._swipe.yearRouteDrawn(undefined);
-    this._dayMotionLock.clear();
+    this._relay.stop();
     this._onDashboard = undefined;
     this._placeTold = false;
     this._dropWaitingPress?.();
@@ -6749,7 +6761,7 @@ class CalendarCardPro extends LitElement {
     this._spaceArmedOn = null;
     this._swipe.swipeArrival = null;
     this._swipe.stopMotion('disconnect');
-    this._dayMotion.forget();
+    this._relay.stop();
     this._swipe.bodyArrival = undefined;
 
     this._grid.stopNowLineTimer();
@@ -7448,7 +7460,34 @@ class CalendarCardPro extends LitElement {
     Logger.debug(`Clock repaint due ${String(new Date(this._clockTimerAt ?? Date.now()))}`);
     this._clockTimerId = null;
     this._clockTimerAt = null;
-    this._repaintInPlace();
+    this._whenSettled(() => this._repaintInPlace());
+  }
+
+  private _isRestDue = false;
+
+  /**
+   * Whether a view is on its way in, which then draws no more than comes into sight. The rest is drawn
+   * once it is there and its last frame is painted.
+   */
+  private _comesIn(): boolean {
+    if (!this._relay.runs) return false;
+    if (!this._isRestDue) {
+      this._isRestDue = true;
+      this._whenSettled(() =>
+        afterPaint(() => {
+          this._isRestDue = false;
+          this.requestUpdate();
+        }),
+      );
+    }
+    return true;
+  }
+
+  /** Runs what the clock asks for, once a view on its way has come in: half a second at most. */
+  private _whenSettled(run: () => void): void {
+    const { settled } = this._relay;
+    if (settled) void settled.then(run);
+    else run();
   }
 
   /**
@@ -7476,6 +7515,7 @@ class CalendarCardPro extends LitElement {
       names.add(args[0]);
     }
     super.requestUpdate(...args);
+    if (this._endNewsWait && !this._bringsNews()) this._endNewsWait();
     if (args[0] === 'hass' && !this.hasUpdated) this._askLanguage();
     if (args[0] === 'hass') this._askZone();
   }
@@ -8766,6 +8806,7 @@ class CalendarCardPro extends LitElement {
       this._leaveDashboard();
       this._swipe.bodyArrival = undefined;
       this._swipe.stopMotion('edit');
+      this._relay.stop();
       this._pages.carriedDay = null;
       if (this._month.headingSelection || this._month.monthSelection || this._month.monthFocusDay) {
         this._month.headingSelection = null;
@@ -9018,10 +9059,6 @@ class CalendarCardPro extends LitElement {
 
     this._scrollToStart();
     this._scrollsToStart = false;
-    if (this.isConnected) {
-      this._swipe.yearRouteDrawn(this._visit.yearRouteEndpoint(!this.isUpdatePending));
-    }
-    this._day.dayMotionDrawn(daysStand, this.isUpdatePending);
 
     // Last, as an editor that hears it may configure the card there and then.
     if (this.isConnected && this._saidEdited !== this._isBeingEdited) {
@@ -9683,7 +9720,7 @@ class CalendarCardPro extends LitElement {
    * Handle visibility changes to refresh data when returning to the page
    */
   private _handleVisibilityChange = () => {
-    if (document.visibilityState !== 'visible') this._swipe.stopMotion('hidden');
+    if (document.visibilityState !== 'visible') this._relay.stop();
     // A hidden tab must not keep repainting, and a tab coming back must not wait a
     // minute for its line to catch up. `_grid.syncNowLineTimer` does both, and the
     // `requestUpdate` below it is what redraws immediately on return.
@@ -10136,16 +10173,14 @@ class CalendarCardPro extends LitElement {
     // start anywhere on the days.
     const press = this._pressPath(ev);
     const path = press?.path;
-    const swipeOnly = this._dayMotionLock.swipeOnly(ev.pointerId);
     // The dates over a single day are buttons, which a finger may swipe over too.
     const onWeek = Activation.startsOnWeek(this._pathOf(ev) ?? [], ev.currentTarget);
-    const onLink = !swipeOnly && (onWeek || this._startsOnRowLink(ev, path));
-    let tapTarget = onLink || swipeOnly ? undefined : this._eventTapAt(ev, path);
+    const onLink = onWeek || this._startsOnRowLink(ev, path);
+    let tapTarget = onLink ? undefined : this._eventTapAt(ev, path);
     // A narrow month's day selects, and so covers whatever its day would otherwise do.
-    let monthPick = onLink || swipeOnly || tapTarget ? undefined : this._monthPickAt(ev, path);
-    let dayHit =
-      onLink || swipeOnly || tapTarget || monthPick ? undefined : this._dayHitAt(ev, path);
-    let addContext = onLink || swipeOnly ? undefined : this._addContextAt(ev, path);
+    let monthPick = onLink || tapTarget ? undefined : this._monthPickAt(ev, path);
+    let dayHit = onLink || tapTarget || monthPick ? undefined : this._dayHitAt(ev, path);
+    let addContext = onLink ? undefined : this._addContextAt(ev, path);
     // On days that wait for another page, a press on an event or a day is nothing. It may swipe.
     const stale = this._pages.drawsOtherPage && !!(tapTarget || monthPick || dayHit || addContext);
     if (stale) tapTarget = monthPick = dayHit = addContext = undefined;
@@ -10155,7 +10190,6 @@ class CalendarCardPro extends LitElement {
     const amongRows =
       stale ||
       (!onLink &&
-        !swipeOnly &&
         !tapTarget &&
         !monthPick &&
         !dayHit &&
@@ -10167,7 +10201,7 @@ class CalendarCardPro extends LitElement {
     // it. A press among a day's rows is the card's own and does nothing, so it is still too.
     (ev.currentTarget as Element | null)?.toggleAttribute?.(
       'data-own-press',
-      Boolean(swipeOnly || onLink || tapTarget || dayHit || monthPick || amongRows),
+      Boolean(onLink || tapTarget || dayHit || monthPick || amongRows),
     );
     const canSwipe = this._swipe.swipeStartsAt(ev);
     const swipePath = path ?? this._pathOf(ev) ?? [];
@@ -10177,9 +10211,9 @@ class CalendarCardPro extends LitElement {
         ? ScrollEdge.scrollEdges(ev)
         : [];
     const edgeSwipe = ScrollEdge.pullsPastEdge(edges, 1) || ScrollEdge.pullsPastEdge(edges, -1);
-    const draftFrom = swipeOnly ? undefined : this._edits.draftAnchorFor(dayHit);
+    const draftFrom = this._edits.draftAnchorFor(dayHit);
     const moveFrom =
-      press?.lifts && !stale && !swipeOnly
+      press?.lifts && !stale
         ? this._edits.moveFrom(ev, tapTarget, press.path, press.handedTo)
         : undefined;
     // A press where a new event may be drawn has a hold of its own, which draws one, and so does
@@ -10187,12 +10221,11 @@ class CalendarCardPro extends LitElement {
     const holds =
       !onLink &&
       !stale &&
-      !swipeOnly &&
       (draftFrom !== undefined || moveFrom !== undefined || this._holdRunsFor(tapTarget));
     // A press arms only when it could end in something: the card's own tap or hold, the
     // event's own, the day under it, or a swipe. Any other press is left wholly to the browser.
     if (
-      onLink || swipeOnly
+      onLink
         ? !swipeable && !edgeSwipe
         : !this._hasTapAction &&
           !holds &&
@@ -10214,14 +10247,13 @@ class CalendarCardPro extends LitElement {
     this._pointerMoved = false;
     this._holdTriggered = false;
     this._pointerTapTarget = tapTarget ?? null;
-    this._pointerSwipeOnly = swipeOnly;
     this._pointerDayHit = dayHit ?? null;
     this._pointerMonthPick = monthPick ?? null;
     this._pointerAmongRows = amongRows;
     this._pointerAddContext = addContext ?? null;
-    this._pointerActionDay = onLink || swipeOnly ? null : (this._actionDayAt(ev, path) ?? null);
-    this._pointerDayAdd = onLink || swipeOnly ? null : (this._dayAddAt(ev, path)?.element ?? null);
-    this._pointerHandedTo = swipeOnly ? null : (press?.handedTo ?? null);
+    this._pointerActionDay = onLink ? null : (this._actionDayAt(ev, path) ?? null);
+    this._pointerDayAdd = onLink ? null : (this._dayAddAt(ev, path)?.element ?? null);
+    this._pointerHandedTo = press?.handedTo ?? null;
     this._swipe.pointerSwipeable = swipeable;
     this._swipe.pointerSwipesDown = swipeable && this._swipe.swipesDownFrom(swipePath);
     if (edgeSwipe) {
@@ -10800,9 +10832,7 @@ class CalendarCardPro extends LitElement {
         Actions.handleAction(this, this.config, 'hold', actions, this._shownEntries);
       }
     } else if (!this._pointerMoved) {
-      if (this._pointerSwipeOnly) {
-        // A press on the moving Grid can page, but it stays swipe-only even after the handoff.
-      } else if (this._pointerOnLink) {
+      if (this._pointerOnLink) {
         // The link's own tap: the browser follows it with the click it derives.
       } else if (tapTarget && this._eventTapRuns) {
         this._releasePressFocus(tapTarget.element, ev);
@@ -10909,7 +10939,6 @@ class CalendarCardPro extends LitElement {
     this._pointerMoved = false;
     this._holdTriggered = false;
     this._pointerTapTarget = null;
-    this._pointerSwipeOnly = false;
     this._pointerDayHit = null;
     this._pointerMonthPick = null;
     this._pointerAmongRows = false;
@@ -11512,7 +11541,7 @@ class CalendarCardPro extends LitElement {
     this._futureConfig = undefined;
     this._swipe.bodyArrival = undefined;
     this._swipe.stopMotion('layout');
-    this._swipe.forgetYearOutcome();
+    this._relay.stop();
     if (this._previewChoice !== undefined) this._setPreviewChoice(undefined);
     const previousConfig = this.config;
     const previousInstanceId = this._instanceId;
@@ -11867,8 +11896,9 @@ class CalendarCardPro extends LitElement {
     this._modes.settleShown();
     // A page's query names its own first day, so only home's moves with the form.
     if (!moved) return this._pages.pageRequested === null ? 'reload' : 'none';
-    // The route any motion was drawing to is gone, and with it a tile left shrinking on the old day.
+    // The view any motion was drawing to is gone.
     this._swipe.stopMotion('layout');
+    this._relay.stop();
     this._day.dropDay();
     if (this._pages.pageRequested !== null) this._pages.requestPage(null);
     this._pages.carriedDay = null;
@@ -13328,29 +13358,12 @@ class CalendarCardPro extends LitElement {
    * Render method with consistent, stable DOM structure for card-mod
    */
   render() {
-    return DayTile.drawing(this._tileHold, () => this._drawCard());
-  }
-
-  /** The day whose tile something else paints meanwhile (`MonthDayMotion`'s flight), hidden wherever drawn. */
-  private _tileHold: string | null = null;
-
-  private _holdTile(key: string): void {
-    // One day is held at a time; a tile marked for another by hand, which Lit never set, would
-    // otherwise stay hidden after any draw.
-    const previous = this._tileHold;
-    if (previous && previous !== key) DayTile.markHeld(this.renderRoot, previous, false);
-    this._tileHold = key;
-    DayTile.markHeld(this.renderRoot, key, true);
-  }
-
-  private _releaseTile(key: string): void {
-    if (this._tileHold !== key) return;
-    this._tileHold = null;
-    DayTile.markHeld(this.renderRoot, key, false);
+    return this._drawCard();
   }
 
   private _drawCard() {
     this._gridRun.beforeDraw();
+    this._relay.lift();
     // A card that starts elsewhere where it is narrow shows no layout before its width has settled.
     const waits = this._futureConfig ? 'futureConfig' : this._modes.startOpen && 'loading';
     if (waits) {

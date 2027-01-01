@@ -12,6 +12,7 @@ import type { TemplateResult } from 'lit';
 
 import type { MonthController } from './month-controller';
 import type { PagesController } from './pages-controller';
+import type { Move } from './relay';
 import type { SwitcherController } from './switcher-controller';
 import type { VisitIntent } from './visit-fence';
 import {
@@ -22,7 +23,6 @@ import {
   leaveOnEscape,
   renderWayBack,
 } from './way-back';
-import type { NativeYearRoute, YearRoute } from './year-aperture';
 import type { YearController } from './year-controller';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -39,7 +39,6 @@ import { focusOn, guardPress } from '../utils/press-focus';
  * without a toolbar has by itself (`UI.MONTH_CARD_HEIGHT`), whose days show three events.
  */
 const LEAST_HEIGHT = 632;
-const PREPARE_FOR = 120;
 
 /** What says that somebody goes on. */
 const GOES_ON = ['pointerdown', 'touchmove', 'wheel', 'keydown'];
@@ -82,13 +81,12 @@ export interface OpenedMonthHost {
   dayIsOpen(): boolean;
   openedDayHistory(): HistoryDay;
   stageHistoryVisit(visit: HistoryVisit, run: VisitIntent): void;
-  requestYearRoute(route: YearRoute, eligible: boolean): void;
+  /** Has the view on the card leave for the next one, before that is drawn (`Relay.begin`). */
+  relay(move: Move): void;
   /** Draws the page asked for at once, with what the year holds of it, while its events are on their way. */
   drawAhead(): void;
   effectiveLanguage(): string;
   fitConfig(): Types.Config;
-  /** Lets go of the year route the month was opened by (`YearAperture`). */
-  forgetGap(): void;
   haString(key: string): string | undefined;
   holdsSectionsSlot(): boolean;
   yearSize(): YearController['yearSize'];
@@ -144,8 +142,6 @@ export class OpenedMonthController {
   /** The month visited last, which the browser's Forward opens again. */
   private _last: Date | null = null;
 
-  private _route = {};
-
   /** The month whose name takes focus once the year is drawn, and where the year stood. */
   private _focus: {
     readonly first: Date;
@@ -176,7 +172,7 @@ export class OpenedMonthController {
         if (!this._behind && this._last && this._host.layoutView() === 'year') {
           const settles =
             !visit || (!!visit.after && !visit.after.includes(this._host.openedDayHistory()));
-          this._open(this._last, false, settles, visit?.began);
+          this._open(this._last, false, settles);
           this._host.drawAhead();
         }
       };
@@ -188,8 +184,7 @@ export class OpenedMonthController {
         if (!this._behind) return;
         const skips =
           this._host.dayIsOpen() || visit?.before.includes(this._host.openedDayHistory());
-        if (this._host.isConnected())
-          this._leave(false, !skips && (!visit || !!visit.after), visit?.began, true);
+        if (this._host.isConnected()) this._leave(false, !skips && (!visit || !!visit.after), true);
         else {
           this._host.closeOpenedDay();
           this._putBack();
@@ -210,29 +205,19 @@ export class OpenedMonthController {
    *
    * @param first - Its first day
    * @param keyboard - Whether a key opened it
-   * @param from - Its name, which was pressed, or undefined where it opens from elsewhere
    */
-  openMonth(first: Date, keyboard: boolean, from?: HTMLElement): void {
+  openMonth(first: Date, keyboard: boolean): void {
     if (this._host.isBeingEdited() || this._behind) return;
-    this._route = {};
-    this._open(first, keyboard, true, performance.now(), from);
+    this._open(first, keyboard);
     // First, so that Back leads to the year whatever becomes of the drawing.
     void dayHistory.opened(this.inHistory);
     this._host.drawAhead();
   }
 
-  private _open(
-    first: Date,
-    keyboard: boolean,
-    settles: boolean,
-    began = performance.now(),
-    name?: HTMLElement,
-  ): void {
+  private _open(first: Date, keyboard: boolean, settles = true): void {
     const area = this._area;
-    this._host.requestYearRoute(
-      { into: true, date: first, visit: this._route, deadline: began + PREPARE_FOR, name },
-      settles,
-    );
+    // A day the browser goes on to is the view that comes; the month under it is passed by.
+    if (settles) this._host.relay({ leg: 'year', into: true, date: first });
     this._behind = {
       choice: this._host.viewChoice(),
       page: this._pages.pageRequested,
@@ -312,22 +297,16 @@ export class OpenedMonthController {
   }
 
   /** Goes back, drawn first: what the browser's history owes for it is the caller's. */
-  private _leave(
-    keyboard: boolean,
-    moves = true,
-    began = performance.now(),
-    closeDay = false,
-  ): boolean {
+  private _leave(keyboard: boolean, moves = true, closeDay = false): boolean {
     const behind = this._behind;
     if (!behind) return false;
     const { page, top, left } = behind;
     const shown = this._monthNow(behind);
     const stands = shown === behind.first;
     const cardTop = this._card?.getBoundingClientRect().top;
-    this._host.requestYearRoute(
-      { into: false, date: shown, visit: this._route, deadline: began + PREPARE_FOR },
-      moves && !this._host.dayIsOpen(),
-    );
+    if (moves && !this._host.dayIsOpen()) {
+      this._host.relay({ leg: 'year', into: false, date: shown });
+    }
     if (closeDay) this._host.closeOpenedDay();
     this._putBack();
     this._pages.sayDates();
@@ -394,7 +373,6 @@ export class OpenedMonthController {
 
   /** One the browser went back from may still be come forward to; it is over now. */
   private _isOver(): void {
-    this._host.forgetGap();
     dayHistory.closed(this.inHistory);
     this._last = null;
     this._forgetFocus();
@@ -424,24 +402,6 @@ export class OpenedMonthController {
    */
   handleMonthKey(ev: KeyboardEvent): boolean {
     return this._behind !== null && leaveOnEscape(ev, this._opened);
-  }
-
-  /** The native endpoint the motion may use, after scroll restoration and fit. */
-  yearRouteEndpoint(settled: boolean): NativeYearRoute | undefined {
-    const view = this._host.layoutView();
-    if (view === 'year') {
-      const ready =
-        settled &&
-        !this._focus &&
-        !this._host.yearDrawsAgain() &&
-        !!this._area?.querySelector('.year');
-      return { into: false, date: this._last ?? new Date(), visit: this._route, ready };
-    }
-    if (view === 'month' && this._behind && !this._host.dayIsOpen()) {
-      const ready = settled && !!this._area?.querySelector('.month-container');
-      return { into: true, date: this._monthNow(this._behind), visit: this._route, ready };
-    }
-    return undefined;
   }
 
   /**

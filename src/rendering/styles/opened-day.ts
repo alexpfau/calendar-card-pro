@@ -20,10 +20,6 @@ import { selectedDayInk } from '../month-marks';
 export const DAY_LINK_INK = css`color-mix(in srgb, var(--primary-color) 60%, var(--primary-text-color))`;
 
 export const openedDayStyles: CSSResult = css`
-  [data-gap-held] {
-    visibility: hidden;
-  }
-
   /* ----- The way back -----
 
      A button in the row of the mode button and ‹ ⌂ ›: tinted, since those beside it are gray and stay

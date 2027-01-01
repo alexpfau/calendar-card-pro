@@ -37,38 +37,6 @@ export function tileOf(control: Element): Element | null {
 }
 
 /**
- * A tile drawn grown, as its day is the one selected: the rule the stylesheet grows it by
- * (`styles/month.ts`), read by what needs to know which day that is now.
- */
-export const SELECTED_TILE = [
-  '.month-narrow .month-day.month-selected .day-tile',
-  ".month-day[aria-selected='true'] + .month-date .day-tile",
-  ".week-day[aria-pressed='true'] .day-tile",
-].join(', ');
-
-/** The day whose tile is held, in the draw under way. */
-let drawingHold: string | null = null;
-
-/**
- * Draws with one day's tile held: hidden, as something else paints it meanwhile (`GapMotion`'s flight).
- * The card owns the hold and draws inside this, so a tile mounted during the hold is hidden from its
- * first paint.
- *
- * @param hold - The held day's key, or null
- * @param draw - The draw
- * @returns What it draws
- */
-export function drawing<T>(hold: string | null, draw: () => T): T {
-  const was = drawingHold;
-  drawingHold = hold;
-  try {
-    return draw();
-  } finally {
-    drawingHold = was;
-  }
-}
-
-/**
  * A date's tile.
  *
  * @param date - The date
@@ -82,20 +50,5 @@ export function dayTile(date: Date, numeral: string | number): TemplateResult {
     aria-hidden="true"
     data-day=${key}
     data-n=${String(numeral)}
-    ?data-held=${drawingHold === key}
   ></span>`;
-}
-
-/**
- * Hides a day's tiles at once, wherever they are drawn already.
- *
- * @param root - Where they are drawn
- * @param key - The day's key
- * @param held - Whether to hide them, or show them again
- */
-export function markHeld(root: ParentNode | undefined, key: string, held: boolean): void {
-  if (!root) return;
-  for (const tile of root.querySelectorAll<HTMLElement>('.day-tile[data-day]')) {
-    if (tile.dataset.day === key) tile.toggleAttribute('data-held', held);
-  }
 }

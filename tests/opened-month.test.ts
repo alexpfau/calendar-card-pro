@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { type FakeHistory, fakeHistory } from './helpers/fake-history';
 import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
-import type { MonthDayMotion } from '../src/rendering/month-day-motion';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year';
 
@@ -372,9 +371,12 @@ describe('a month opened out of Year and the browser’s Back', () => {
     await card.pressDate(19);
     expect(history.index).toBe(index + 2);
     // One step between Month and its day moves them (spec B §4.5); a step past Month does not.
-    const motion = card.element._dayMotion as MonthDayMotion;
-    const days = vi.spyOn(motion, 'request');
-    const between = () => days.mock.calls.map(([{ destination }]) => destination.route);
+    const relay = vi.spyOn(card.element._relay, 'begin');
+    const legs = (leg: string) =>
+      (relay.mock.calls as Array<[{ leg: string; into: boolean }]>)
+        .filter(([move]) => move.leg === leg)
+        .map(([{ into }]) => into);
+    const between = () => legs('day').map((into) => (into ? 'day' : 'month'));
     await step(card, -1);
     expect([card.day(), card.marked(), back(card)]).toEqual([null, 'Month', '2026']);
     expect(between()).toEqual(['month']);
@@ -385,9 +387,8 @@ describe('a month opened out of Year and the browser’s Back', () => {
     await step(card, 1);
     expect([card.day(), back(card)]).toEqual(['2026-03-19', 'March']);
     expect(between()).toEqual(['month', 'day']);
-    days.mockClear();
+    relay.mockClear();
     const gap = vi.spyOn(card.element._swipe, 'startGap');
-    const visit = vi.spyOn(card.element._swipe, 'requestYearRoute');
     const focus = vi.spyOn(card.element._month, 'takeFocusOn');
     await step(card, -2);
     expect([card.day(), card.marked(), back(card)]).toEqual([null, 'Year', undefined]);
@@ -395,19 +396,16 @@ describe('a month opened out of Year and the browser’s Back', () => {
     expect([card.day(), back(card)]).toEqual(['2026-03-19', 'March']);
     expect(gap).not.toHaveBeenCalled();
     expect(focus).not.toHaveBeenCalled();
-    expect(days).not.toHaveBeenCalled();
-    expect(visit.mock.calls.map(([, eligible]) => eligible)).toEqual([false, false]);
+    expect(relay).not.toHaveBeenCalled();
 
-    visit.mockClear();
     history.go(-1);
     history.go(-1);
     await vi.advanceTimersByTimeAsync(25);
     await card.settle();
     expect([card.day(), card.marked(), back(card)]).toEqual([null, 'Year', undefined]);
-    expect(visit.mock.calls.map(([, eligible]) => eligible)).toEqual([false]);
     expect(gap).not.toHaveBeenCalled();
     expect(focus).not.toHaveBeenCalled();
-    expect(days).not.toHaveBeenCalled();
+    expect(relay).not.toHaveBeenCalled();
   });
 
   it('comes back on Forward at the month last shown', async () => {
@@ -434,259 +432,5 @@ describe('a month opened out of Year and the browser’s Back', () => {
     await card.settle();
     await vi.advanceTimersByTimeAsync(20);
     expect(history.index).toBe(index);
-  });
-});
-
-describe('a month opened out of Year and its motion', () => {
-  /** An effect as the aperture is handed one, holding what it was asked and in which frame. */
-  interface Effect {
-    cancel: ReturnType<typeof vi.fn>;
-    pause: ReturnType<typeof vi.fn>;
-    play: ReturnType<typeof vi.fn>;
-    reverse: ReturnType<typeof vi.fn>;
-    currentTime: number | null;
-    startTime: number | null;
-    finished: Promise<void>;
-    /** The frame the aperture made it in, and the one it set its clock going in. */
-    madeIn: number;
-    startedIn?: number;
-    finish: () => void;
-  }
-  let history: FakeHistory;
-  let frames: number;
-  let effects: Effect[];
-  let layers: HTMLElement[];
-  let frame: (callback: FrameRequestCallback) => number;
-
-  beforeEach(() => {
-    history = fakeHistory();
-    frames = 0;
-    effects = [];
-    layers = [];
-    frame = (callback) =>
-      window.setTimeout(() => {
-        frames += 1;
-        callback(performance.now());
-      }, 16);
-    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frame(callback));
-    vi.stubGlobal('cancelAnimationFrame', (id: number) => window.clearTimeout(id));
-    vi.stubGlobal(
-      'Animation',
-      class {
-        reverse(): void {}
-      },
-    );
-    Object.defineProperty(document, 'timeline', {
-      configurable: true,
-      get: () => ({ currentTime: performance.now() }),
-    });
-    Object.defineProperty(HTMLElement.prototype, 'animate', {
-      configurable: true,
-      value: () => {
-        let finish!: () => void;
-        let startTime: number | null = null;
-        const effect: Effect = {
-          cancel: vi.fn(),
-          pause: vi.fn(),
-          play: vi.fn(),
-          reverse: vi.fn(),
-          currentTime: null,
-          get startTime() {
-            return startTime;
-          },
-          set startTime(value) {
-            startTime = value;
-            effect.startedIn = frames;
-          },
-          finished: new Promise<void>((done) => (finish = done)),
-          madeIn: frames,
-          finish: () => finish(),
-        };
-        effects.push(effect);
-        return effect;
-      },
-    });
-  });
-  afterEach(() => {
-    delete (HTMLElement.prototype as { animate?: unknown }).animate;
-    delete (document as { timeline?: unknown }).timeline;
-  });
-
-  /** A card in Year whose aperture reads endpoints as a browser would lay them out. */
-  const yearCard = async () => {
-    const card = await cardWithDays(YEAR);
-    const aperture = (card.element._swipe as unknown as { _aperture: Record<string, unknown> })
-      ._aperture as {
-      runs: boolean;
-      _host: { stable: () => string; layer: (root: ShadowRoot) => { layer: HTMLElement } };
-    };
-    aperture._host.stable = () => 'rgb(255, 255, 255)';
-    const layer = aperture._host.layer.bind(aperture._host);
-    aperture._host.layer = (root) => {
-      const made = layer(root);
-      layers.push(made.layer);
-      return made;
-    };
-    const endpoint = (_shot: unknown, area: HTMLElement) => {
-      const body = document.createElement('div');
-      body.append(document.createElement('div'));
-      return {
-        area,
-        body,
-        port: { left: 0, top: 0, right: 900, bottom: 500 },
-        edge: 100,
-        parts: [],
-        sources: [],
-        form: '',
-        scrolls: [],
-        scrollMoved: () => false,
-        repainted: () => false,
-        paint: '',
-        painted: () => false,
-        shells: [[]],
-        relay: () => true,
-        upper: { copy: document.createElement('div'), ink: document.createElement('div') },
-      };
-    };
-    const builders = aperture as unknown as Record<'_year' | '_month', typeof endpoint>;
-    vi.spyOn(builders, '_year').mockImplementation(endpoint);
-    vi.spyOn(builders, '_month').mockImplementation(endpoint);
-    await vi.advanceTimersByTimeAsync(50);
-    return { card, aperture };
-  };
-  /** A press as a finger makes it, with no time let pass after it. */
-  const tap = (target: HTMLElement) => {
-    const at = { bubbles: true, composed: true, cancelable: true, clientX: 5, clientY: 5 };
-    const pointer = { ...at, pointerId: 1, isPrimary: true, button: 0, pointerType: 'mouse' };
-    target.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
-    target.dispatchEvent(new PointerEvent('pointerup', pointer));
-    target.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
-  };
-  const started = () => effects.filter((each) => each.startTime !== null);
-  const finishAll = async (card: Card) => {
-    for (const each of effects) each.finish();
-    await vi.advanceTimersByTimeAsync(400);
-    await card.settle();
-  };
-
-  it('holds a presented Back at its first frame until a frame has passed, then plays it', async () => {
-    const { card, aperture } = await yearCard();
-    tap(name(card, 'June 2026'));
-    await vi.advanceTimersByTimeAsync(150);
-    await finishAll(card);
-    expect([aperture.runs, shows(card)]).toEqual([false, ['Month', 'June 2026', '2026']]);
-
-    effects = [];
-    tap(card.root.querySelector<HTMLElement>('.day-way-back')!);
-    expect(aperture.runs).toBe(true);
-    // The destination is drawn and held at its first keyframe, its clock not going yet.
-    while (effects.length === 0) await vi.advanceTimersByTimeAsync(1);
-    const madeIn = frames;
-    expect(effects.every((each) => each.pause.mock.calls.length === 1)).toBe(true);
-    expect(effects.map((each) => each.currentTime)).toEqual(effects.map(() => 0));
-    expect(started()).toEqual([]);
-    while (frames < madeIn + 1) await vi.advanceTimersByTimeAsync(1);
-    expect(started()).toEqual([]);
-    await vi.advanceTimersByTimeAsync(40);
-    expect(started().length).toBe(effects.length);
-    expect(effects.every((each) => each.startedIn! >= each.madeIn + 2)).toBe(true);
-    expect(effects.every((each) => each.cancel.mock.calls.length === 0)).toBe(true);
-    await finishAll(card);
-    expect([aperture.runs, card.marked(), back(card)]).toEqual([false, 'Year', undefined]);
-    expect(layers.some((each) => each.isConnected)).toBe(false);
-  });
-
-  it('turns one shot around on each quick Back and Forward, and ends it in the month', async () => {
-    const { card, aperture } = await yearCard();
-    tap(name(card, 'June 2026'));
-    await vi.advanceTimersByTimeAsync(40);
-    const opening = [...effects];
-    expect([aperture.runs, opening.length > 0, started().length]).toEqual([
-      true,
-      true,
-      opening.length,
-    ]);
-    let turns = 0;
-    for (const [steps, marked] of [
-      [-1, 'Year'],
-      [1, 'Month'],
-      [-1, 'Year'],
-      [1, 'Month'],
-    ] as const) {
-      history.go(steps);
-      await vi.advanceTimersByTimeAsync(30);
-      turns += 1;
-      // The same effects, turned around where they are: no second shot and no earlier one left.
-      expect([card.marked(), aperture.runs, effects]).toEqual([marked, true, opening]);
-      for (const each of opening) expect(each.reverse).toHaveBeenCalledTimes(turns);
-      expect(opening.some((each) => each.cancel.mock.calls.length > 0)).toBe(false);
-      expect(layers.filter((each) => each.isConnected).length).toBe(1);
-    }
-    await finishAll(card);
-    expect([aperture.runs, shows(card)]).toEqual([false, ['Month', 'June 2026', '2026']]);
-    expect(layers.some((each) => each.isConnected)).toBe(false);
-    expect(card.root.querySelector<HTMLElement>('.content-container')!.style.opacity).toBe('');
-    expect(history.trapped).toBe(0);
-  });
-
-  it('lets go of a held destination when no frame comes before the deadline', async () => {
-    const { card, aperture } = await yearCard();
-    frame = () => 0;
-    tap(name(card, 'June 2026'));
-    await vi.advanceTimersByTimeAsync(20);
-    await card.settle();
-    // The control: held, and not let go of before the deadline.
-    expect([aperture.runs, effects.length > 0, started()]).toEqual([true, true, []]);
-    expect(effects.some((each) => each.cancel.mock.calls.length > 0)).toBe(false);
-    await vi.advanceTimersByTimeAsync(150);
-    expect(aperture.runs).toBe(false);
-    expect(effects.every((each) => each.cancel.mock.calls.length > 0)).toBe(true);
-    expect(layers.some((each) => each.isConnected)).toBe(false);
-    frame = (callback) => window.setTimeout(() => callback(performance.now()), 16);
-    await vi.advanceTimersByTimeAsync(200);
-    await card.settle();
-    expect(started()).toEqual([]);
-    expect(shows(card)).toEqual(['Month', 'June 2026', '2026']);
-  });
-
-  it('goes straight on after a shot came too late, until the card is given its configuration again', async () => {
-    const { card, aperture } = await yearCard();
-    const copies = vi.mocked((aperture as unknown as { _year: () => unknown })._year);
-    const tapJune = async () => {
-      tap(name(card, 'June 2026'));
-      await vi.advanceTimersByTimeAsync(20);
-      await card.settle();
-    };
-    const home = async () => {
-      history.go(-1);
-      await vi.advanceTimersByTimeAsync(400);
-      await card.settle();
-    };
-    // A tap whose frames stall past the deadline, as a busy page leaves it.
-    const stalled = async () => {
-      frame = () => 0;
-      await tapJune();
-      await vi.advanceTimersByTimeAsync(150);
-      frame = (callback) => window.setTimeout(() => callback(performance.now()), 16);
-      await card.settle();
-      await home();
-    };
-    await stalled();
-    expect([copies.mock.calls.length, card.marked()]).toEqual([1, 'Year']);
-    // One missed deadline is not yet remembered; a second in a row is.
-    await stalled();
-    expect([copies.mock.calls.length, card.marked()]).toEqual([2, 'Year']);
-    await tapJune();
-    expect([copies.mock.calls.length, aperture.runs, shows(card)]).toEqual([
-      2,
-      false,
-      ['Month', 'June 2026', '2026'],
-    ]);
-    await home();
-    card.element.setConfig({ ...card.config });
-    await vi.advanceTimersByTimeAsync(400);
-    await card.settle();
-    await tapJune();
-    expect([copies.mock.calls.length, aperture.runs]).toEqual([3, true]);
   });
 });

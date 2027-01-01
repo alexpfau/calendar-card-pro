@@ -156,8 +156,11 @@ src/
 │   ├── week-slide.ts             # That week turning with its day
 │   ├── day-marks.ts              # What a day holds as a capsule of colors, in Month and that week
 │   ├── opened-month.ts           # A month opened out of Year: a visit, with the year behind it
+│   ├── relay.ts                  # How Year, Month and an opened day give way to one another
+│   ├── relay-layer.ts            # What of a view goes on leaving while the card draws the next
+│   ├── relay-motions.ts          # What the relay plays, on one curve and one clock
 │   ├── gap-motion.ts             # A day opening out of Grid's several
-│   ├── owed-step.ts              # The step into an opened day or month and out, until it plays
+│   ├── owed-step.ts              # The step into an opened day and out, until it plays
 │   ├── column.ts                 # The column view
 │   ├── grid.ts                   # The timed grid and spanning all-day band
 │   ├── grid-controller.ts        # Grid's part of the card: fitting its blocks, its scale, its now line's clock

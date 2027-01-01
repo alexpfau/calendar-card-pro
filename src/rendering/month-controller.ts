@@ -11,7 +11,7 @@ import { LANDING } from './landing';
 import { isTileIndicator } from './leaves';
 import * as MonthRender from './month';
 import { COVERED_NAME, MonthDays, READ } from './month-days';
-import { MonthRun } from './month-run';
+import { MonthRun, daysNear } from './month-run';
 import { gatherPage } from './months-held';
 import type * as Overlay from './overlay';
 import type { Arrival } from './swipe-controller';
@@ -83,8 +83,12 @@ export interface MonthHost {
   adoptPage(day: Date): boolean;
   /** The page asked for that is to slide in, if one is. */
   arrival(): Arrival | null;
+  /** Runs what measures with what moves held where it ends. */
+  atRest(run: () => void): void;
   cardRightToLeft(): boolean;
   config(): Types.Config;
+  /** Whether the view drawn is still to come in; the card then draws again once it is there. */
+  comesIn(): boolean;
   dayAddButtons(): Activation.DayAddButtons | undefined;
   effectiveConfig(): Types.Config;
   effectiveLanguage(): string;
@@ -1034,7 +1038,10 @@ export class MonthController {
     this.stopMonthProbes();
     this._monthProbes = probes;
     if (probes.length === 0 || typeof ResizeObserver === 'undefined') return;
-    this._monthProbeWatch = new ResizeObserver(() => this.syncMonthCapacity());
+    // Weeks on their way in reach past their area, which would read as weeks that have to scroll.
+    this._monthProbeWatch = new ResizeObserver(() =>
+      this._host.atRest(() => this.syncMonthCapacity()),
+    );
     for (const probe of probes) this._monthProbeWatch.observe(probe);
   }
 
@@ -2207,11 +2214,6 @@ export class MonthController {
     return (this._runsOn || this.weeksScroll) && this._namedDrawn.day !== null;
   }
 
-  /** Day List sections in the fitted port, without rebuilding its scroll geometry. */
-  monthDaysIn(box: HTMLElement, top: number, bottom: number): Iterable<HTMLElement> {
-    return this._days.monthDaysIn(box, top, bottom);
-  }
-
   /** The six weeks in view beside a list that runs on, as of when the month was last at rest. */
   get weeksSaid(): Paging.PageRange | null {
     if (this.weeksScroll) return this.weekOnTop && this._weeks.restedOn;
@@ -2746,7 +2748,7 @@ export class MonthController {
     if (runs) {
       this._putRun(selected);
     }
-    const run = runs
+    const whole = runs
       ? this._run.runView(
           selected,
           {
@@ -2761,6 +2763,9 @@ export class MonthController {
           !this._days.scrolls,
         )
       : undefined;
+    // What is out of sight is most of the list, and would keep the month from coming in.
+    const near = whole && this._host.comesIn() ? this._daysInSight : undefined;
+    const run = near ? { ...whole!, months: daysNear(whole!.months, selected, near) } : whole;
     return {
       narrow: {
         selected,
@@ -2802,6 +2807,12 @@ export class MonthController {
       ringPending: !alone && found && pending,
       list: alone || runs ? null : { day, count },
     };
+  }
+
+  /** How many days fill a list as tall as the events area, each no taller than its name and a line. */
+  private get _daysInSight(): number | undefined {
+    const area = this._host.renderRoot().querySelector('.content-container');
+    return area ? Math.ceil(area.clientHeight / underRows(1)) + 1 : undefined;
   }
 
   /**

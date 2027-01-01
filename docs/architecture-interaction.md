@@ -208,33 +208,17 @@ popover to open at.
 ### Motion Ownership
 
 `SwipeController` owns one `MotionOwner` per card. A gap, swipe, or view step takes a
-ticket before it paints. Timers and effect completions act only on their own ticket.
-An owed step records ownership even without a gap: it can replace an arrival or a form
-fade started by its own draw, but cannot take over a newer request made while it waited.
-A configuration update can retire the gap without dropping the step if the route survives.
-The owner starts effects through a factory, so a frozen replacement cannot animate before
-its endpoint is ready.
-A swipe's ticket clears both its body and week offsets when another motion takes over.
-Legacy gaps still clean up immediately; the Columns close probes the running opening
+ticket before it paints, and whatever begins next ends the one before with all it holds.
+Timers and effect completions act only on their own ticket. An owed step records ownership
+even without a gap: it can replace an arrival or a form fade started by its own draw, but
+cannot take over a newer request made while it waited. A configuration update can retire the
+gap without dropping the step if the route survives. A swipe's ticket clears both its body and
+week offsets when another motion takes over. The Columns close probes the running opening
 before taking over, so Back can consume the step without animating.
 
-The Year–Month and Month–Day legs can use separate gates for playback completion and a
-validated destination. A native landing stops playback but keeps the picture until the
-authoritative draw commits, or until the landing guard releases it. A reversal can keep
-the current effects or freeze their painted pose and start a fresh cohort. Any inline
-styles written to freeze live nodes are restored even if those nodes have since detached.
-
-`YearAperture` runs the Year–Month leg on the owner. It admits a `year-month` ticket once the
-source is captured, marks the endpoint ready once the native destination is validated, and
-plays its copies through the factory only then, held at their first keyframe for two frames.
-Back during playback is the owner's reversal of the same effects (`keep`). Any landing falls
-back to the live view: the copies go and the native view beneath them is revealed. No
-playback starts later than 120 ms after the tap.
-
-`MonthDayMotion` runs the Month–Day leg the same way. Back during its playback, or a day pressed
-during Back, freezes the cohort where it is painted (`freeze`) and plays a new one from there once
-the other end has drawn; the selected day's tile is held where it is (`TileFlight.freeze`) and
-lands from that pose.
+Year, Month and an opened day give way to one another by the
+[relay](/architecture-rendering#an-opened-day), which has no ticket: it ends whatever the owner holds as it
+begins (`SwipeController.retire`), and moves other elements than a page or a swipe does.
 
 ## ↩️ An Opened Day & the Browser's Back
 

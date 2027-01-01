@@ -20,7 +20,6 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
-import { dayHeld, dayLocked } from './day-motion-holds';
 import { type DaySeparator, computeDayBoundaries, resolveSeparator } from './day-separators';
 import { gridBannerAccessibleName, gridEventAccessibleName } from './grid-accessibility';
 import { GRID_BLOCK_GAP_ABOVE, GRID_BLOCK_TOP } from './grid-block';
@@ -2893,8 +2892,6 @@ export function renderGridGroupedEvents(
   return html`
     <div
       class=${`grid-container${(scrolls || strip) && showAxisLabels ? ' axis-pinned' : ''}${acrossLanes ? ' lanes-across' : ''}${takesHours ? ' takes-hours' : ''}${low ? ' grid-low' : ''}${scrollsDay ? ' whole-day' : ''}${strip ? ' slides' : ''}${strip?.isRtl ? ' from-right' : ''}`}
-      data-gap-held=${dayHeld('grid')}
-      data-gap-locked=${dayLocked('grid')}
       style=${styleMap({
         gridTemplateColumns: `${strip ? `${strip.axisPx}px` : axisWidth} ${dayTracks}`,
         ...(strip && {
@@ -3011,12 +3008,7 @@ export function renderGridGroupedEvents(
           (part) => part,
         )}
       </div>
-      <div
-        class="grid-allday-row"
-        data-gap-held=${dayHeld('allday')}
-        data-gap-locked=${dayLocked('allday')}
-        style=${boxStyle}
-      >
+      <div class="grid-allday-row" style=${boxStyle}>
         ${banded ? renderDayTints(gridDays, hass, weekendTint, todayTint, '3', firstDay, cuts ?? new Set()) : nothing}
         ${
           banded

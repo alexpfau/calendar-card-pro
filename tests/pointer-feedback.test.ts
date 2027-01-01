@@ -219,7 +219,6 @@ describe('the rewrite', () => {
       // A one-line entry's tags and avatar giving way to its title (utils/month-line-fit.ts).
       // How the mode button is drawn: its word, a shorter one or a pictogram.
       'data-form',
-      'data-gap-held',
       // Words over a day that an earlier one says already (rendering/said-once.ts).
       'data-again',
       'data-said-above',

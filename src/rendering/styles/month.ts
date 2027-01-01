@@ -1242,12 +1242,6 @@ export const monthStyles: CSSResult = css`
     content: attr(data-n);
   }
 
-  /* Another paints it meanwhile: the flight between Month and Day (gap-motion.ts). */
-  .day-tile[data-held] {
-    visibility: hidden;
-    transition: none !important;
-  }
-
   @supports (corner-shape: squircle) {
     .day-tile {
       corner-shape: squircle;

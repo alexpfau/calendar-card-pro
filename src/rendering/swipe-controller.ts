@@ -4,11 +4,10 @@
  * single day goes along where it turns (`week-slide.ts`).
  */
 
-import { type GapAt, GapMotion, gapGround, newGapLayer } from './gap-motion';
+import { type GapAt, GapMotion } from './gap-motion';
 import { MotionOwner, type MotionTicket } from './motion-ticket';
 import type { StepClaim } from './owed-step';
 import type { WeekSlide } from './week-slide';
-import { type NativeYearRoute, YearAperture, type YearRoute } from './year-aperture';
 import * as Constants from '../config/constants';
 import * as ScrollEdge from '../interaction/scroll-edge';
 import * as Logger from '../utils/logger';
@@ -199,11 +198,6 @@ export interface SwipeHost {
   gridSlides(): boolean;
   /** Which way those days came to the page just drawn, as they slid there: 0 where they did not. */
   gridCame(): -1 | 0 | 1;
-  /** The name of a month in the year drawn. */
-  yearNameOf(first: Date): HTMLElement | undefined;
-  /** How densely the year is drawn (`YearController.yearDensity`). */
-  yearDensity(): string;
-  monthDaysIn(box: HTMLElement, top: number, bottom: number): Iterable<HTMLElement>;
   /** Has the rows over Grid's hours stay at its top now, if they do (`ScrollController.pinNow`). */
   pinHead(): void;
   /** Whether the week over an opened day stays drawn (`WeekRow.shown`). */
@@ -266,7 +260,7 @@ export class SwipeController {
   /** The motion last started on the content container, and the week over it: a spring-back or an arrival. */
   private _swipeMotion: Motion | null = null;
 
-  readonly motionOwner = new MotionOwner(() => this._host.measureAgain());
+  readonly motionOwner = new MotionOwner();
 
   private _owed: StepClaim | null = null;
   private _draw: { readonly before: number; through: number } | null = null;
@@ -279,59 +273,6 @@ export class SwipeController {
     },
     this.motionOwner,
   );
-
-  private readonly _aperture = new YearAperture(
-    {
-      root: () => {
-        const root = this._host.renderRoot();
-        return root instanceof ShadowRoot ? root : undefined;
-      },
-      name: (first) => this._host.yearNameOf(first),
-      days: (box, top, bottom) => this._host.monthDaysIn(box, top, bottom),
-      layer: newGapLayer,
-      stable: gapGround,
-      density: () => this._host.yearDensity(),
-    },
-    this.motionOwner,
-  );
-
-  /** Decides the Year leg before a route change can cancel its existing owner. */
-  requestYearRoute(route: YearRoute, eligible: boolean): void {
-    const admitted = !this.moves && !this._gap.runs;
-    this._retire();
-    if (!eligible || this._host.isBeingEdited()) {
-      this._aperture.left();
-      return;
-    }
-    this._aperture.request(route, admitted);
-  }
-
-  /**
-   * Ends whatever moved before a Year route, its effects and what it holds, so none of it plays on
-   * over Year: a step back from a day still under way, an arrival, or a month apart around a day.
-   */
-  private _retire(): void {
-    this._begun = null;
-    this.bodyArrival = undefined;
-    this.swipeArrival = null;
-    this._columnsGo = null;
-    this.forgetStep();
-    this._step?.cancel();
-    this._step = null;
-    const owner = this.motionOwner;
-    const ticket = owner.current;
-    if (ticket?.leg === 'legacy') owner.end(ticket);
-    // A Year shot's own admission decides whether it is reversed or superseded.
-    else if (ticket && ticket.leg !== 'year-month') owner.cancel(ticket, 'superseded');
-    owner.dropDetached();
-  }
-
-  /** Supplies the fitted native layout, or clears its eligibility if the card is elsewhere. */
-  yearRouteDrawn(endpoint: NativeYearRoute | undefined): void {
-    if (endpoint && !this._host.isBeingEdited()) {
-      this._aperture.drawn(endpoint);
-    } else this._aperture.left();
-  }
 
   /** What the next draw waits for, a frame at most: the gap's copies on their way to the browser. */
   get gapHeld(): Promise<void> | null {
@@ -358,33 +299,35 @@ export class SwipeController {
   /** Has a month open around a day, or close, before the card draws that. */
   startGap(into: boolean, at: GapAt): boolean {
     if (this._host.isBeingEdited()) return false;
-    this._aperture.left();
     this.swipeArrival = null;
     this.bodyArrival = undefined;
     return this.motionOwner.wrap(
       (ticket) => this._gap.start(ticket, into, at),
       () => this._gap.release(),
-      !into && at.kind === 'columns' ? () => this._gap.interruptedGridOpening() : undefined,
+      !into ? () => this._gap.interruptedGridOpening() : undefined,
     );
   }
 
-  /** A route admission replaces pending page and body arrivals. */
-  clearArrivals(): void {
-    this.swipeArrival = null;
+  /**
+   * Ends whatever moves or waits to, as another view comes in (`Relay`): a step back from a day still
+   * under way, an arrival, or several days apart around one.
+   */
+  retire(): void {
+    this._begun = null;
     this.bodyArrival = undefined;
+    this.swipeArrival = null;
     this.formFade = false;
+    this._columnsGo = null;
+    this.forgetStep();
+    this._step?.cancel();
+    this._step = null;
+    this.motionOwner.stop();
   }
 
-  /** Handles immediate card-wide changes without routing them through a retired step. */
-  stopMotion(reason: 'disconnect' | 'edit' | 'layout' | 'hidden' | 'reduced-motion'): void {
-    if (reason === 'disconnect' || reason === 'edit') this.forgetStep();
-    const owner = this.motionOwner;
-    const ticket = owner.current;
-    if (ticket) {
-      if (reason === 'disconnect' || reason === 'edit') owner.cancel(ticket, reason);
-      else if (reason === 'layout' || ticket.leg !== 'legacy') owner.land(ticket, reason);
-    }
-    owner.dropDetached();
+  /** Ends what moves as the card leaves the page, is edited or is laid out anew. */
+  stopMotion(reason: 'disconnect' | 'edit' | 'layout'): void {
+    if (reason !== 'layout') this.forgetStep();
+    this.motionOwner.stop();
   }
 
   /** Takes back an owed step when its requested route no longer survives. */
@@ -411,7 +354,7 @@ export class SwipeController {
    * @returns Whether it began
    */
   startColumns(into: boolean): boolean {
-    this._columnsGo = this.startGap(into, { kind: 'columns' }) ? this.motionOwner.current : null;
+    this._columnsGo = this.startGap(into, {}) ? this.motionOwner.current : null;
     return this._columnsGo !== null;
   }
 
@@ -432,26 +375,12 @@ export class SwipeController {
   /** Ends a gap whose place has moved, as the card may have another width. */
   checkGap(): void {
     this._gap.check();
-    this._aperture.check();
   }
 
   /** Takes a step back without ending a replacement. */
   dropStep(claim: StepClaim): void {
     if (this._owed === claim) this._owed = null;
-    const { ticket } = claim;
-    if (!ticket) return;
-    if (ticket.leg === 'legacy') this.motionOwner.end(ticket);
-    else this.motionOwner.cancel(ticket, 'superseded');
-  }
-
-  /** Lets go of the year route a month out of Year was opened by (`YearAperture.left`). */
-  forgetGap(): void {
-    this._aperture.left();
-  }
-
-  /** Forgets a Year copy that came too late, for a card given a new configuration. */
-  forgetYearOutcome(): void {
-    this._aperture.forgetOutcome();
+    if (claim.ticket) this.motionOwner.end(claim.ticket);
   }
 
   /** Whether the next draw is the one a change between several days and one waits for. */
@@ -773,10 +702,6 @@ export class SwipeController {
    * observers that refit the grid when its structure changes see nothing.
    */
   syncSwipeArrival(): void {
-    if (this.motionOwner.current?.leg === 'month-day') {
-      this.swipeArrival = null;
-      return;
-    }
     const arrival = this.swipeArrival;
     const came = this._host.gridCame();
     if (!arrival) {
@@ -1003,10 +928,6 @@ export class SwipeController {
 
   /** Plays before the paint of the new layout, without replaying on its later data updates. */
   syncBodyArrival(): boolean {
-    if (this.motionOwner.current?.leg === 'month-day') {
-      this.bodyArrival = undefined;
-      return false;
-    }
     if (this._columnsGo) return true;
     const arrival = this.bodyArrival;
     if (!arrival) return false;
@@ -1035,7 +956,7 @@ export class SwipeController {
     if (revision !== now && !(revision === draw?.before && now === draw.through)) return;
     this.bodyArrival = undefined;
     if (this._host.isBeingEdited()) return;
-    if (ticket?.step === 'motion' || (ticket && this._gap.goOn(ticket))) return;
+    if (ticket && this._gap.goOn(ticket)) return;
     this._playStep(into, at, stood);
   }
 
@@ -1095,7 +1016,6 @@ export class SwipeController {
   syncFormFade(): void {
     if (!this.formFade) return;
     this.formFade = false;
-    if (this.motionOwner.current?.leg === 'month-day') return;
     const element = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
     if (!element || this._host.isBeingEdited()) return;
     this._play([element], (part) => arrive(part));

@@ -243,6 +243,8 @@ async function press(card: CardUnderTest, date: number): Promise<void> {
   day.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
   day.dispatchEvent(new PointerEvent('pointerup', pointer));
   day.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
+  // A month that opens a day has its next draw wait for a frame (`Relay.held`).
+  await vi.advanceTimersByTimeAsync(50);
   await settle(card);
 }
 
@@ -1315,6 +1317,12 @@ describe('the Day List beside the weeks', () => {
     await frame();
     await settle(card);
     expect(list(card)).not.toBe(was);
+    // Only the days in sight at first, and the rest once the month is in, with the reader where they were.
+    const drawn = () => list(card).querySelectorAll('.month-days-day').length;
+    const near = drawn();
+    await vi.advanceTimersByTimeAsync(4000);
+    await settle(card);
+    expect(drawn()).toBeGreaterThan(near);
     expect([place(card), ...selected(card)]).toEqual([2530, 'November 20']);
   });
 
