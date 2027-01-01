@@ -215,6 +215,8 @@ export interface GridEditsHost {
   hoursHandled(): void;
   /** Has the days that slide back where they rest, where a browser scrolled them of its own accord. */
   keepDays(): void;
+  /** Hears that what the press draws or moves was drawn, which days on their way slide under. */
+  heldDrawn(): void;
   /** Whether those days stand, so that the one a press begins on is where it stays. */
   daysStand(): boolean;
   /**
@@ -911,6 +913,11 @@ export class GridEditsController {
     return y < Math.max(hoursSeen(area).top, (hours ?? this._hoursOf(body)).top);
   }
 
+  /** The days came to stand elsewhere under the press: what it holds is read anew where it is over them. */
+  daysMoved(): void {
+    if (this.drawingPress && this._read) this.follow(this._read.at, true);
+  }
+
   private readonly _scrolled = (): void => {
     if (this._wasAnchored()) return;
     if (this._read) this.follow(this._read.at);
@@ -926,8 +933,9 @@ export class GridEditsController {
    * unless it is brought back.
    *
    * @param at - The pointer
+   * @param isMoved - Whether the days are known to stand elsewhere than where it was last read
    */
-  follow(at: PointerEvent): void {
+  follow(at: PointerEvent, isMoved = false): void {
     this._host.keepDays();
     if (!this.draftStillShown()) return;
     const began = this._began;
@@ -937,7 +945,8 @@ export class GridEditsController {
     const isStanding = (where: ReadonlyArray<number>) =>
       stands.every((edge, index) => Math.abs(edge - where[index]) < 0.5);
     const { clientX: x, clientY: y } = at;
-    if (x === last.at.clientX && y === last.at.clientY && isStanding(last.stands)) return;
+    const isSame = x === last.at.clientX && y === last.at.clientY;
+    if (!isMoved && isSame && isStanding(last.stands)) return;
     this._read = { at, stands };
     this._dragged ||=
       Math.hypot(x - began.at.clientX, y - began.at.clientY) > Constants.UI.POINTER_MOVE_TOLERANCE;
@@ -1229,6 +1238,7 @@ export class GridEditsController {
     }
     this._fitNewBlocks();
     this._markMoveOrigin();
+    this._host.heldDrawn();
   }
 
   /**

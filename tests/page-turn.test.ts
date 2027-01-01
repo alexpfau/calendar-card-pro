@@ -193,12 +193,13 @@ describe('a slide of several things', () => {
     slide.add(one);
     slide.go(100);
     await begins();
-    played[0].el.dataset.began = '1';
-    (played[0] as unknown as Animation).startTime = 77;
+    const began = (played[0] as unknown as Animation).startTime;
+    expect(began).toBeGreaterThan(0);
+    await vi.advanceTimersByTimeAsync(50);
     slide.add(two, 300);
     slide.go(100);
     expect(played.map(({ el }) => el)).toEqual([one, two]);
-    expect((played[1] as unknown as Animation).startTime).toBe(77);
+    expect((played[1] as unknown as Animation).startTime).toBe(began);
     const last = ({ frames }: Played) => frames[frames.length - 1].transform;
     expect(played.map(last)).toEqual(['translateY(-200px)', 'translateY(100px)']);
     slide.end();

@@ -71,7 +71,7 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   container whose days fit counts as resting at both edges. A contact that starts away from an
   edge, or while it is bouncing past one, cannot page. Over one day whose lanes scroll nothing pages
   from the lanes at all (`SwipeController.swipesFrom`): the day's date, a band its lanes share and the
-  card's heading do, under `swipe-head`. Days of Grid that slide are the browser's to scroll, so there the pager has
+  card's heading do, under `swipe-head`. Days of Grid that slide follow a finger by themselves (`GridTrack`), so there the pager has
   the heading alone (`SwipeController.headSwipeAvailable`), and a swipe over it leads where an arrow does. The swipe's motion runs through the Web
   Animations API, so the grid's structure observers see nothing.
 - **A month follows no finger.** It [turns up and down](/architecture-toolbar#month-paging), so a finger sideways has
@@ -126,6 +126,8 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   (`draftStillShown`), so a press that stepped takes them as its own (`GridEditsController._rebaseOnStep`): only where its
   days moved sideways by whole columns, and the card and each day's width stayed where they were. Where the days it came to
   need more or fewer rows over the hours, which moves those, what it moves keeps its time (`_keepTime`).
+  What it carries stays under the finger meanwhile: it lies in a day that slides away, so a motion of its own takes it the
+  other way as far and as fast, over the day that comes in (`GridTrack.carryHeld`).
 - **Moving a to-do** (backlog item 1129) is the same press with another load (`TodoDrag`). `todos.js` says at
   pointer-down whether the pill or marker pressed may move and hands over how it is drawn, opened and saved
   (`TodoRuntime.gridMove`, `grid.ts` › `lift`); the controller lifts, follows, paints and reports it (`moveTodoFrom`),

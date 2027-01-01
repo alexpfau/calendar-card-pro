@@ -1386,7 +1386,8 @@ export class PagesController {
    */
   openAgain(): void {
     const page = this.pageRequested;
-    const slides = this._host.slidDays() !== null && this._host.gridMaySlide();
+    const isOwn = !this._host.dayIsOpen();
+    const slides = isOwn && this._host.slidDays() !== null && this._host.gridMaySlide();
     const stays = page !== null && this.turnsByWeek && slides;
     const day = stays ? page : (this.carriedDay ?? page);
     if (day === null) return;

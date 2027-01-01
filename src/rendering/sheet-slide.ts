@@ -74,7 +74,7 @@ export class SheetSlide {
     // Its layer is painted where it is before anything moves, or the first of the way would go unseen.
     el.style.transform = this._at(part, this._legs.length > 0 ? this._to : 0);
     el.style.willChange = 'transform';
-    if (this._legs.length > 0) this._play(el, part, true);
+    if (this._legs.length > 0) this._play(el, part);
   }
 
   /**
@@ -144,13 +144,12 @@ export class SheetSlide {
     return framesOf(this._legs, (gone) => this._at(part, gone));
   }
 
-  private _play(el: HTMLElement, part: Part, joins = false): void {
+  private _play(el: HTMLElement, part: Part): void {
     const { frames, duration } = this._frames(part);
-    const [first] = [...this._parts.values()].flatMap(({ motion }) => motion ?? []);
     part.motion = el.animate(frames, { duration });
+    // All by one clock, and from now on: left to the browser, each stands for one more frame of the page's.
+    part.motion.startTime = this._began;
     part.motion.finished?.catch(() => undefined);
-    // By when the others began rather than how far they are, which stands still while the page is busy.
-    if (joins && typeof first?.startTime === 'number') part.motion.startTime = first.startTime;
     // Where it goes is what shows once the browser lets go of it.
     el.style.transform = this._at(part, this._to);
   }

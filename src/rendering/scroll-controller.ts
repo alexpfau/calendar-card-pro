@@ -904,7 +904,12 @@ export class ScrollController {
       cut,
       cutEnd,
       // Days that rest whole have no fade at either side of them, and pass under the axis unfaded.
-      ...(slides && { start: computedPx(paddingInlineStart) + start, lead: 0, trail: 0 }),
+      ...(slides && {
+        start: computedPx(paddingInlineStart) + start,
+        lead: 0,
+        trail: 0,
+        beside: true,
+      }),
       ...(whole && { under: UNDER_DATES, over: OVER_FOOT }),
     };
     if (!this.dayLanesScroll) return pins;

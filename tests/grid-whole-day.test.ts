@@ -14,6 +14,7 @@ import {
   wholeDayCard,
 } from './helpers/whole-day-card';
 import { EdgeScroll, edgeSpeed, sideOf } from '../src/rendering/edge-scroll';
+import { seenIn } from '../src/rendering/veil';
 import { getTranslations } from '../src/translations/localize';
 import { clearPageStore } from '../src/utils/events';
 
@@ -234,7 +235,8 @@ describe('where the hours stand', () => {
       await card.settle(100);
       await card.over(head);
       const stands = [hour(), head - card.top()];
-      const isEmpty = card.card.shadowRoot.querySelector('.grid-head .day-empty') !== null;
+      // Of the day in view: one beside it may hold nothing either way.
+      const isEmpty = seenIn(card.card.shadowRoot, '.grid-head .day-empty').length > 0;
       card.card._day.leaveDay();
       await card.settle(100);
       await card.over(HEAD);
