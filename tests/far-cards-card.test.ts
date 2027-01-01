@@ -221,6 +221,22 @@ describe('a card far out of the window', () => {
     expect(rests(card)).toBe(false);
   });
 
+  it('has them before it goes back to its start by itself', async () => {
+    const card = await far({ idle_return: { minutes: 1, devices: 'all' } });
+    await settle(card, 1000);
+    expect(rests(card)).toBe(true);
+    const element = card as unknown as { _returnToStart(...args: unknown[]): void };
+    const returned: boolean[] = [];
+    const real = element._returnToStart;
+    element._returnToStart = function (...args) {
+      returned.push(rests(card));
+      real.apply(this, args);
+    };
+    await settle(card, 90_000);
+    expect(returned).toEqual([false]);
+    expect(rests(card)).toBe(true);
+  });
+
   it('has them before it goes by another size of its own, and by none it had already', async () => {
     const card = await far();
     await settle(card, 1000);

@@ -310,7 +310,7 @@ heading and toolbar stay. Firefox scrolls such a page as well as a short one, an
   bring there. Giving a card its boxes back takes 20 to 50 ms, so it is one a step, and more only where they are in view
   by the next. An `IntersectionObserver` does the same for what moves without a scroll; a browser without one has no card rest.
 - **Nothing measures it.** A draw wakes the card first (`performUpdate`), and so do another size of its own, a font that
-  has loaded and leaving the page. Every `ResizeObserver` is made by `watchSizes` (`utils/rests.ts`, and `todos/rests.ts`
+  has loaded, leaving the page and going back to its start by itself (`idle_return`). Every `ResizeObserver` is made by `watchSizes` (`utils/rests.ts`, and `todos/rests.ts`
   for the to-do file), which says nothing of an element at rest. It tells the size once the element has its boxes
   back where that is another, or the card's text is in another font by then (`data-rests-anew`): to measure all of a card
   again was half of what it took to wake it.

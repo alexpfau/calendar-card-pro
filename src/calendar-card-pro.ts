@@ -3384,7 +3384,11 @@ class CalendarCardPro extends LitElement {
     // Full size stands on none, and asking for one would warn of that.
     dashboardSeen: () =>
       this.overlayFrame ? undefined : dashboardAround(this, this.given?.config),
-    returnCard: (parts, reload) => this._returnToStart(parts, reload),
+    returnCard: (parts, reload) => {
+      // It scrolls what it brings back, and reads where a day closes to, before anything is drawn.
+      this._far.wake();
+      this._returnToStart(parts, reload);
+    },
     owesReturn: () => this._choosing !== null && DeviceChoices.leavesOut(this._choosing),
   });
 

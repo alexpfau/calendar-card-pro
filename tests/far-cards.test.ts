@@ -329,6 +329,29 @@ describe('a page with several', () => {
     settle(60_000);
     expect(turns).toHaveBeenCalledTimes(rested);
     expect(vi.getTimerCount()).toBe(0);
+    // And every card more than a window and a half out does rest by then.
+    const out = ({ top, bottom }: DOMRect) => Math.max(0, top - WINDOW, -bottom) / WINDOW;
+    for (const { far, host } of all) {
+      expect(far.rests).toBe(out(host.getBoundingClientRect()) > 1.5);
+    }
+  });
+
+  it('has cards rest on a page built anew while those of the last one were coming back', () => {
+    const before = cards(30);
+    settle(3000);
+    goes(0, 1000, 20);
+    settle(200);
+    // The next card is due in a moment, as a view is left.
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    for (const { far } of before) far.leave();
+    expect(vi.getTimerCount()).toBe(0);
+    scrolled = 0;
+    const after = cards(8);
+    settle(3000);
+    expect(resting(after)).toBe('#####···');
+    goes(0, 100, 10);
+    settle(10_000);
+    expect(resting(after)).toBe('#####···');
   });
 
   it('has them rest while something else on the page scrolls on and on', () => {
