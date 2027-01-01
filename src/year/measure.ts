@@ -19,11 +19,20 @@ const TEXT = 14;
 /** What a text takes where nothing can measure it, over its size. */
 const WIDTH_UNMEASURED = 0.6;
 
-let pen: CanvasRenderingContext2D | null | undefined;
+let pen: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null | undefined;
+
+/**
+ * Something to measure text with, off the page where the browser has that: given a font, a canvas in the
+ * page has WebKit work out the styles of the whole of it first, in the middle of a draw.
+ */
+function newPen() {
+  if (typeof OffscreenCanvas === 'function') return new OffscreenCanvas(1, 1).getContext('2d');
+  return document.createElement('canvas').getContext?.('2d') ?? null;
+}
 
 /** Measures texts as the browser would draw them on one line, each once. */
 export function widthsIn(font: string, size: number, weight = 400): (text: string) => number {
-  pen ??= document.createElement('canvas').getContext?.('2d') ?? null;
+  pen ??= newPen();
   const known = new Map<string, number>();
   return (text) => {
     let width = known.get(text);

@@ -676,6 +676,10 @@ scroller is laid out, and a month's height stays what it was even as its events 
 Nor is the card, whose every draw is the whole of it: while the months that come into view are drawn
 (`TrackForm.isHeld`), the heading's words alone follow them (`toolbar.ts` › `changingWords`), the years they
 come near are asked for without a draw, and what those answer waits with everything else for the scroll to rest.
+Left for something else, Year keeps what it measured and draws with that as it comes back at the same width
+(`TrackForm._look`), once rather than guessed and drawn again. Its template reads nothing from the page: a width
+or a canvas font asked for there has WebKit work out the styles of the view that leaves once more (`_heardPx`,
+`year/measure.ts`).
 The track then stands where it was asked to: it keeps
 that as months (`Stop`), the first in view, the last, or one to be shown, so ‹ into a year whose events
 are still to come ends with the month before this page whatever they add. A page is what stands whole in
