@@ -618,6 +618,40 @@ describe('a press', () => {
     expect(start).toEqual(on(2, 10));
   });
 
+  it.each(['rests', 'moves before they are drawn', 'moves once they are'])(
+    'saves what it shows where a row from elsewhere moves the hours after a step and the pointer %s',
+    async (how) => {
+      const card = await slid();
+      const y = 130 + 9 * 60 - card.top();
+      const press = await card.press(card.block(name(0))!, [column(0), y]);
+      await press.move(column(2), y);
+      await press.move(340, y);
+      await press.hold(900);
+      await press.move(column(1), y);
+      await press.hold(900);
+      const shown = { allDay: false, start: on(2, 9), end: on(2, 10) };
+      expect(press.shown()).toEqual(shown);
+      const seenTimes: unknown[] = [];
+      const paint = card.card._edits.paintNew.bind(card.card._edits);
+      vi.spyOn(card.card._edits, 'paintNew').mockImplementation(() => {
+        seenTimes.push(card.card._edits.newShown.times);
+        paint();
+      });
+      const moved = card.over(HEAD + 37);
+      // A pixel aside, within its quarter hour: only the hours went up or down.
+      if (how !== 'rests') {
+        if (how === 'moves once they are') await card.card.updateComplete;
+        await press.move(column(1) + 1, y);
+      }
+      await moved;
+      expect(seenTimes.length).toBeGreaterThan(0);
+      for (const times of seenTimes) expect(times).toEqual(shown);
+      const { start, end } = await press.release();
+      expect({ allDay: false, start, end }).toEqual(shown);
+      expect(card.came).toHaveLength(1);
+    },
+  );
+
   describe('on a to-do', () => {
     /** A card whose next press is on a to-do of its second day, as `todos.js` hands it over. */
     const holding = async (allDay: boolean) => {
