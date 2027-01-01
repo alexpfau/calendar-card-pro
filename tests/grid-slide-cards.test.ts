@@ -150,6 +150,81 @@ describe('a day opened over them', () => {
     expect([asked(card), ...seen(card)]).toEqual([localKey(on(2)), name(2)]);
   });
 
+  describe('asked for by name while the days move', () => {
+    const wheel = (card: Mounted, deltaX: number) =>
+      card.area().dispatchEvent(new WheelEvent('wheel', { deltaX, cancelable: true }));
+    const [HERE, FAR] = [1, 40];
+    const pick = (card: Mounted, day: number) => card.card._day.slideToDay(on(day));
+
+    it.each([
+      // Away and back to the one there was: what was on its way before both is nobody's any more.
+      [
+        'twice, back where it began',
+        HERE,
+        async (card: Mounted) => {
+          card.card._gridRun.turn(1);
+          await card.settle(FRAME);
+          pick(card, FAR);
+          await card.settle(FRAME);
+          pick(card, HERE);
+        },
+      ],
+      [
+        'with a tap on the days after it',
+        FAR,
+        async (card: Mounted) => {
+          card.card._gridRun.turn(1);
+          await card.settle(FRAME);
+          pick(card, FAR);
+          new Finger(card).lifts();
+        },
+      ],
+      [
+        'with a finger up or down after it',
+        FAR,
+        async (card: Mounted) => {
+          card.card._gridRun.turn(1);
+          await card.settle(FRAME);
+          pick(card, FAR);
+          const finger = new Finger(card);
+          await finger.goes(0, 3, 60);
+          finger.lifts('touchcancel');
+        },
+      ],
+      [
+        'within a wheel that goes on',
+        2,
+        async (card: Mounted) => {
+          wheel(card, 60);
+          await card.settle(FRAME);
+          pick(card, FAR);
+          await card.settle(FRAME);
+          wheel(card, 120);
+        },
+      ],
+      [
+        'as a wheel ends',
+        FAR,
+        async (card: Mounted) => {
+          wheel(card, 60);
+          wheel(card, 120);
+          await card.settle(FRAME);
+          pick(card, FAR);
+        },
+      ],
+    ])('%s, is the one that comes', async (_name, day, go) => {
+      const card = await opened({ view: 'month' });
+      const loads = heldBack(card);
+      await go(card);
+      await card.settle(DONE);
+      expect(asked(card)).toBe(localKey(on(day)));
+      await loads.end();
+      await card.settle(DONE);
+      expect([asked(card), ...seen(card)]).toEqual([localKey(on(day)), name(day)]);
+      expect(card.card._day.dayPending).toBe(false);
+    });
+  });
+
   it('says that a day beside it is empty once every calendar answered for it', async () => {
     const lone = EACH_DAY.filter(({ summary }) => summary !== name(2));
     const says = async (over: object) => {

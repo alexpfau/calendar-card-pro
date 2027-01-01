@@ -126,7 +126,6 @@ export class GridRun {
     rests: () => this._stood(),
     startOf: (day) => this._startOf(day),
     pressHeld: () => this._host.pressHeld(),
-    taken: () => (this._over = this._asked),
     held: (isHeld) => {
       if (isHeld) {
         this._waits?.();
@@ -202,10 +201,10 @@ export class GridRun {
   private _isOpened = false;
   private _isOther = false;
   /**
-   * The opened day asked for as these days set off, `YYYY-MM-DD`, so that the one they come to takes its
-   * place only where nobody has asked for another since.
+   * Whether what moves the days is what somebody did last, so that the day they come to is the one open
+   * then. Not once another day was asked for by name (`toDay`), until a hand or an arrow moves them again.
    */
-  private _over = '';
+  private _isLast = false;
 
   /** Whether the update under way only added days beside those there, all of which are as they were. */
   onlyAdds = false;
@@ -246,13 +245,7 @@ export class GridRun {
     const host = this._host;
     if (!host.dayIsOpen()) return host.pageRequested() !== host.pageShown();
     // The one these days came to is no other: they go on from there before its events are in.
-    return host.dayPending() && this._asked !== Paging.pageKey(this._dayOf(this._rests));
-  }
-
-  /** The opened day asked for, `YYYY-MM-DD`, or none. */
-  private get _asked(): string {
-    const day = this._host.dayAsked();
-    return day ? Paging.pageKey(day) : '';
+    return host.dayPending() && this._numberOf(host.dayAsked()!) !== this._rests;
   }
 
   /**
@@ -604,8 +597,8 @@ export class GridRun {
       this._host.requestUpdate();
     }
     // An opened day is offered once, as it may load for long, and not where another was asked for since.
-    const isNews = !isOpened || (this._over === this._asked && this._over !== Paging.pageKey(day));
-    if (isAway && isNews) this._over = Paging.pageKey(day);
+    const isNews = !isOpened || this._isLast;
+    if (isAway) this._isLast = false;
     const adopts = isOpened ? this._host.adoptDay : this._host.adoptPage;
     if (isAway && isNews && adopts(day, !this._isByHand)) {
       this._page = Paging.pageKey(day);
@@ -685,7 +678,7 @@ export class GridRun {
     this._heard = at;
     // They go where the hand has them, and no more where they were about to.
     this._due = null;
-    this._isByHand = true;
+    this._isByHand = this._isLast = true;
     const [from, until] = this._drawn!;
     const isNear = this._onward < 0 ? at < from + SPARE : at + this._count > until - SPARE;
     if (isNear) this._host.requestUpdate();
@@ -778,8 +771,8 @@ export class GridRun {
    * @param slide - How, where a hand left them for it
    */
   private _goTo(day: number, slide?: Slide): void {
-    // A hand set off as it came down.
-    if (!slide) this._over = this._asked;
+    // A hand did as it moved them.
+    if (!slide) this._isLast = true;
     this._isByHand = slide !== undefined;
     this._isDragStep = false;
     this._onward = day < this._track.at ? -1 : 1;
@@ -836,16 +829,18 @@ export class GridRun {
   }
 
   /**
-   * An opened day was asked for that is the one asked for already: whatever the days are on their way to
-   * counts no more, and they go back to it.
+   * An opened day was asked for by name: whatever the days are on their way to counts no more. Where it is
+   * the one drawn, which no other draw brings then, they go back to it.
    *
    * @param day - The day
    */
   toDay(day: Date): void {
-    this._over = '';
-    if (!this._strip || this._isAwaited) return;
+    this._isLast = false;
+    if (!this._strip || this._isAwaited || Paging.pageKey(day) !== this._page) return;
     const number = this._numberOf(day);
-    if (number !== this._goal || this._track.held) this._goTo(number);
+    if (number === this._goal && !this._track.held) return;
+    this._goTo(number);
+    this._isLast = false;
   }
 
   /** Back to where the card opens, where its page is that already. */
@@ -924,7 +919,7 @@ export class GridRun {
     this._isOut = false;
     this._strip = this._drawn = this._room = this._due = null;
     this._isOther = false;
-    this._over = '';
+    this._isLast = false;
     this._page = '';
     this._keys.clear();
     this._said.clear();

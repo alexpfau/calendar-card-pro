@@ -173,7 +173,7 @@ export interface OpenedDayHost {
   gridSlides(): boolean;
   /** Whether every calendar answered for a day drawn among those that slide. */
   gridKnows(day: Date): boolean;
-  /** Has days that slide go back to the one asked for already (`GridRun.toDay`). */
+  /** Tells days that slide of one asked for by name (`GridRun.toDay`). */
   gridToDay(day: Date): void;
   /** Has days that slide go on to the next one, or back, where they do (`GridRun.turn`). */
   turnSlid(direction: -1 | 1): boolean;
@@ -688,6 +688,7 @@ export class OpenedDayController {
     this._opening = false;
     this._pages.sayDates();
     this._load(day);
+    this._host.gridToDay(day);
     this._host.requestUpdate();
     return true;
   }

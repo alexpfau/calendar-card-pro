@@ -349,7 +349,6 @@ function onTrack(isRtl = false, tells: Partial<GridTrackHost> = {}) {
   document.body.append(area);
   const speeds: number[] = [];
   const track = new GridTrack({
-    taken: () => {},
     moved: () => {},
     comes: () => {},
     rests: () => {},

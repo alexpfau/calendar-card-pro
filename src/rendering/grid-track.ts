@@ -55,8 +55,6 @@ export interface GridTrackHost {
   comes(day: number): void;
   /** Hears that they stand, and nothing moves them any more. */
   rests(): void;
-  /** Hears that a hand takes the days, before it moves them: a finger, or a wheel. */
-  taken(): void;
   /** Hears that a hand is on them, or that the last one left them where they rest. */
   held(isHeld: boolean): void;
   /** Whether a press holds an event, or an hour to draw one on. */
@@ -453,7 +451,6 @@ export class GridTrack {
     const isFirst = this._contacts.size === 0;
     if (touches.length === 0) return;
     if (isFirst) {
-      this._host.taken();
       this._isPressed = false;
       this._catch();
       clearTimeout(this._quiet);
@@ -580,7 +577,6 @@ export class GridTrack {
     const by = this._sign * notchOf(area, ev, 'scrollLeft');
     if (by === 0 || Math.abs(by) < Math.abs(ev.shiftKey ? 0 : ev.deltaY)) return;
     ev.preventDefault();
-    if (!this._hand) this._host.taken();
     this._catch();
     this._hand = true;
     this._px += by;
