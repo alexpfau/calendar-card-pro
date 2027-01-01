@@ -35,7 +35,7 @@ todos:
 ### 📅 A Calendar for Choosing Dates
 
 - **Jump to Any Day** - Press the month at the top of the card, such as **October 2026**, and a calendar opens. Choose a day and the card goes to it. In Month, that day is then marked. To go further, press the month or the year inside the calendar. Until now, your browser's own date picker opened there, and on some wall tablets its days are too small to hit with a finger. If you don't see the month at the top, turn on **Show Toolbar** and **Date Navigation** in the editor, on the page **Card & Header**. See [Paging Through Dates](https://calendar-card-pro.alexpfau.com/features/header-toolbar#paging-through-dates) (Thanks @gorden-hacks, #1463)
-- **The Same Calendar in Every Form** - It also opens when you choose a date for an event or a to-do. You can't type a date there anymore, only choose it; times you can still type.
+- **The Same Calendar in Every Form** - It also opens when you choose a date for an event or a to-do. You can't type a date there anymore, only choose it; a time you can choose or type.
 
 ### ➕ To-dos in Grid
 
@@ -77,7 +77,7 @@ These also change on cards you never edit.
 
 - **The Current Time in Grid** - The line that marks the time now is a little thinner and runs over your events. It used to pass behind their text. On the other days, where it is only faint, it runs over the events too and is a little stronger.
 - **"Tomorrow" Instead of a Date** - Tap an event and its time now reads "Tomorrow, 13:00 – 14:00", or "Sat, Dec 26, 9:00 – 10:00". Before, it was "Dec 26, 2026 09:00 – 10:00". It is written in the card's language. If you prefer `09:00`, search for **Pad Hours To Two Digits** in the editor and turn it on. Open a to-do and its due date is written the same way, on one bold line. Press that line to change it.
-- **The Month & the Date Fields** - They open the card's calendar instead of your browser's date picker. The dates in the forms look the way you set them in your Home Assistant user settings.
+- **The Month, the Dates & the Times** - The month and the date fields open the card's calendar instead of your browser's date picker, and the time fields open the card's own time picker. The dates in the forms look the way you set them in your Home Assistant user settings, and the times as on the card.
 - **Repeating Events** - The card waits for your choice, as described above.
 - **To-dos in Grid** - If pressing a spot in Grid adds an event and your card has to-do lists, the form now has **To-do** at the top too. If you have set tapping or holding anywhere on the card to add an event, the form offers it in every layout. It still opens on **Event**, or right on the to-do if none of your calendars takes new events.
 - **Deleting an Event With the Keyboard** - When the card asks whether to delete a one-time event, **Cancel** is now selected first, so pressing Return twice no longer deletes it.
@@ -104,6 +104,11 @@ If neither is you, skip this part.
 
 - **Dates Could Disappear From a Series** - In Home Assistant's Local Calendar, saving a change to **This and all future events** could erase dates you wanted to keep. It happened if you had changed the same series from a later date on before, or had edited one of its dates on its own. Now nothing is saved, and the card asks you to choose **Only this event**. In a few rare cases dates can still be lost, such as one you edited on its own more than a year away.
 - **Dates Could Double** - If someone changed the later dates of a series elsewhere while you had it open, saving could put those dates in the calendar twice. Now nothing is saved, and the card tells you that the series was changed elsewhere.
+
+### Choosing a Time
+
+- **Minute Steps Did Nothing on Phones & Tablets** - **Minute Steps** sets which minutes you are offered when you add or change an event or a to-do, every fifth unless you choose another. On an iPhone, an iPad, an Android tablet and in Safari on a Mac, every minute was still there, because the card used the device's own time picker. Now it opens one of its own: press the hour, press the minute, then **Done**. Only the minutes you set are offered, and any other you can type. It shows 12 or 24 hours as your card does, an end says how long the event then lasts, and its buttons, like those of the calendar for dates, are the ones you know from the card's other forms. See [Choosing a Time](https://calendar-card-pro.alexpfau.com/features/actions#choosing-a-time)
+- **An Event Past Midnight Was Refused** - If an event began at 22:00 and you set its end to 01:00, the card said the times were not valid until you changed the end date as well. Now it ends the next day by itself.
 
 ### Grid & To-dos
 

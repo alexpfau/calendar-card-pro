@@ -167,5 +167,8 @@
   "moreNow": "+{count} teraz",
   "calendarUnavailable": "nedostupné: {name}",
   "laneUnavailable": "Nedostupné",
-  "laneUnavailableSpoken": "kalendár nedostupný"
+  "laneUnavailableSpoken": "kalendár nedostupný",
+  "timePickerHour": "Hodina",
+  "timePickerMinute": "Minúta",
+  "timePickerDone": "Hotovo"
 }

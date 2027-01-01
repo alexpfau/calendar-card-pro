@@ -16,7 +16,13 @@ import { computedPx, ownSize } from './content-box';
 import { addDaysKeepingTime, getCalendarDayDiff, getLocalDateKey, startOfDay } from './dates';
 import { appendAgeCount, cutMarker, digitsOf, resolveAgeCount, splitNotes } from './event-age';
 import { deepActiveElement } from './focus';
-import { endsAtNextMidnight, formatNameList, formatTime, isolateClockReadings } from './format';
+import {
+  endsAtNextMidnight,
+  formatNameList,
+  formatSpan,
+  formatTime,
+  isolateClockReadings,
+} from './format';
 import { reserveScrollingLabelWidths } from './grid-title-fit';
 import { followKey } from './held-key';
 import { KitFile } from './kit-file';
@@ -42,7 +48,7 @@ import { getFirstDayOfWeek, isWeekendDate } from './week';
 import * as Zone from './zone';
 import { TIMING, UI } from '../config/constants';
 import { dayRowsClasses } from '../config/day-line';
-import { fieldStep } from '../config/minute-step';
+import { toMinuteStep } from '../config/minute-step';
 import { DOCK_MIN_WIDTH } from '../config/todo-config';
 import { monthRowsStart } from '../config/view';
 import type * as DialogsFile from '../dialogs/index';
@@ -56,6 +62,7 @@ import {
 import { dayHistory } from '../interaction/day-history';
 import {
   dateValue,
+  endAt,
   moveStart,
   parseDate,
   restoreTimes,
@@ -73,7 +80,7 @@ import { eventWindow, findEvent, readEvents } from '../interaction/read-events';
 import { ROW_LINK_CLASS, findEventTap, sayHoldKeys, tapTargetOn } from '../rendering/activation';
 import { drawAvatarRun } from '../rendering/avatar';
 import { choiceStyles, renderChoice } from '../rendering/choice-menu';
-import { renderDateField } from '../rendering/date-field';
+import { renderDateField, renderTimeField } from '../rendering/date-field';
 import { FADE, fadeEdges, measureEdges, speakEdges } from '../rendering/edge-fade';
 import { syncIdentityStyles } from '../rendering/identity-styles';
 import { closeMenus, repositionMenus } from '../rendering/menu';
@@ -145,6 +152,7 @@ const cardKit = () => ({
   splitNotes,
   endsAtNextMidnight,
   formatNameList,
+  formatSpan,
   formatTime,
   isolateClockReadings,
   reserveScrollingLabelWidths,
@@ -178,7 +186,7 @@ const cardKit = () => ({
   TIMING,
   UI,
   dayRowsClasses,
-  fieldStep,
+  toMinuteStep,
   DOCK_MIN_WIDTH,
   monthRowsStart,
   createEvent,
@@ -192,6 +200,7 @@ const cardKit = () => ({
   writeErrorMessage,
   dayHistory,
   dateValue,
+  endAt,
   moveStart,
   parseDate,
   restoreTimes,
@@ -211,6 +220,7 @@ const cardKit = () => ({
   choiceStyles,
   renderChoice,
   renderDateField,
+  renderTimeField,
   FADE,
   layWindow,
   fadeEdges,
@@ -264,7 +274,10 @@ const cardKit = () => ({
 });
 
 /** What the file gives back once it is handed the kit. */
-export type Dialogs = Pick<typeof DialogsFile, 'openDateFieldPicker' | 'showNotice'>;
+export type Dialogs = Pick<
+  typeof DialogsFile,
+  'openDateFieldPicker' | 'openTimeFieldPicker' | 'showNotice'
+>;
 
 const file = new KitFile<ReturnType<typeof cardKit>, Dialogs>({
   url: './dialogs-dev.js',

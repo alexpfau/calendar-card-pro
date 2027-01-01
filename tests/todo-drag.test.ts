@@ -1108,12 +1108,12 @@ describe('a pointer', () => {
     // Its first frame, before any redraw: the time is there, and Save ready.
     await element.updateComplete;
     const root = element.shadowRoot!;
-    const first = root.querySelector<HTMLInputElement>('input[type="time"]');
+    const first = root.querySelector<HTMLButtonElement>('.time-field');
     expect(first?.value).toBe('10:00');
     await settle([element, card]);
     expect(choiceAt(root, '.cell.calendar')!.value).toBe(REPAIRS);
     // Due on the 22nd, two days from now at 10:00: this hour, on its day, ready to save.
-    expect(root.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe('10:00');
+    expect(root.querySelector<HTMLButtonElement>('.time-field')!.value).toBe('10:00');
     const save = [...root.querySelectorAll<HTMLButtonElement>('button')].find(
       (each) => text(each) === 'Save',
     );

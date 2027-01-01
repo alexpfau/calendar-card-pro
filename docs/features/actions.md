@@ -290,16 +290,23 @@ An event opens to be read only where changing it could go wrong: one merged from
 Details and new events open in the card's own popover, beside what you pressed, or from the bottom on a phone. Most of its
 words are Home Assistant's and follow your profile's language, not the card's `language`.
 
+### Choosing a Time
+
+Press the time of an event or a to-do, and the card's time picker opens: press the hour, press the minute, then **Done**.
+
+- **Type it instead:** the time at the top is a field. `1430`, `14:30`, `2:30 pm` and `9` all work, and so does any minute.
+- **An end before the start,** such as 01:00 for a party from 22:00, is on the next day. The picker says so, and how long the event then lasts.
+- **Done**, Return and a press outside take the time you chose. **Cancel**, Escape and Back leave it as it was.
+
 ### Minute Steps
 
-`minute_step` is how far the minutes move at once in its time fields and in a to-do's: `1`, `5`, `10`, `15` or `30`. Any
-minute can still be typed.
+`minute_step` is which minutes the picker offers: every fifth, or every `1`, `10`, `15` or `30`. Any other can still be typed.
 
 ```yaml
 minute_step: 15 # default: 5
 ```
 
-It works in Firefox, and in Chrome and Edge from version 156, on a computer; older ones follow it with the arrow keys alone. iPhones, iPads and Android always offer every minute.
+At `1`, every fifth minute is there to press, and **−** and **+** beside the time move it by one.
 
 ### Maps & Locations
 

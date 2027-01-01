@@ -1,8 +1,7 @@
 /**
- * A time typed into a popover on the day a clock change skips an hour. Both popovers move it to the
- * first time that exists and show it moved before it is saved, but only once its field is left:
- * given back while the field was still being typed in, the next key went into the hour it moved to.
- * Chromium sends `change` with every key and Safari `input`, so a key-by-key test sends both. Run
+ * A time chosen in a popover on the day a clock change skips an hour. The time picker doesn't offer
+ * the hour, and moves one typed to the first time that exists, which the form shows before it is
+ * saved. Run
  * under every DST project, each of which skips an hour once in 2026, found here rather than written
  * per zone: the Azores skip midnight itself.
  */
@@ -10,6 +9,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { pickEventDate } from './helpers/event-date-picker';
+import {
+  choicesOf,
+  openTimePicker,
+  pickTime,
+  pressDone,
+  typeInPicker,
+} from './helpers/time-picker';
 import { details, useMoveCard } from './helpers/todo-move-card';
 import type * as Types from '../src/config/types';
 import type { PopoverParams } from '../src/interaction/popover-model';
@@ -52,19 +58,6 @@ function skipped(): { date: string; time: string; moved: string; at: number } {
   throw new Error('No skipped hour in 2026');
 }
 
-/**
- * Types a time as a browser reports it, key by key: `input`, then the `change` Chromium sends with
- * it.
- *
- * @param field - The time field
- * @param value - What it holds now
- */
-function typeTime(field: HTMLInputElement, value: string): void {
-  field.value = value;
-  field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-  field.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
-}
-
 describe('a time a clock change skips', () => {
   it('runs under a zone that skips an hour', () => {
     expect(new Date(2026, 0, 15).getTimezoneOffset()).not.toBe(
@@ -83,7 +76,7 @@ describe('a time a clock change skips', () => {
     expect(startTime(gap.date, new Date(2026, 0, 15, hour, 15).getTime())).toBe(gap.moved);
   });
 
-  it('is kept as typed in a to-do’s details until the field is left, then shown moved', async () => {
+  it('is shown moved in a to-do’s details before it is saved', async () => {
     const gap = skipped();
     const { at, root, draw, press } = await details('b1');
     root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
@@ -94,11 +87,8 @@ describe('a time a clock change skips', () => {
     timeSwitch.checked = true;
     timeSwitch.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
     await draw();
-    const time = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
-    typeTime(time, gap.time);
-    await draw();
-    expect(time.value).toBe(gap.time);
-    time.dispatchEvent(new Event('blur'));
+    const time = root.querySelector<HTMLButtonElement>('.todo-due .time-field')!;
+    await pickTime(time, gap.time);
     await draw();
     expect(time.value).toBe(gap.moved);
     await press('Save');
@@ -109,7 +99,7 @@ describe('a time a clock change skips', () => {
     ).toEqual([{ item: 'b1', due_datetime: localIso(gap.at) }]);
   });
 
-  it('is kept as typed in an event’s times until the field is left, then shown moved', async () => {
+  it('is not offered for an event, and shown moved where it is typed', async () => {
     const gap = skipped();
     const [y, m, d] = gap.date.split('-').map(Number);
     const callWS = vi.fn(async (message: Record<string, unknown>) =>
@@ -147,21 +137,20 @@ describe('a time a clock change skips', () => {
     const root = el.shadowRoot!;
     root.querySelector<HTMLButtonElement>('button.time')!.click();
     await el.updateComplete;
-    const [start, end] = root.querySelectorAll<HTMLInputElement>('.time.open input[type="time"]');
-    // The end first, then put back, so the start's move below keeps the hour the event had.
-    typeTime(end, gap.time);
-    await el.updateComplete;
-    expect(end.value).toBe(gap.time);
-    end.dispatchEvent(new Event('blur'));
-    await el.updateComplete;
-    expect(end.value).toBe(gap.moved);
-    typeTime(end, '13:00');
-    await el.updateComplete;
-    typeTime(start, gap.time);
-    await el.updateComplete;
-    expect([start.value, root.querySelector('.foot .btn.primary')]).toEqual([gap.time, null]);
-    start.dispatchEvent(new Event('blur'));
-    await el.updateComplete;
+    const start = root.querySelector<HTMLButtonElement>('.time-field')!;
+    const picker = await openTimePicker(start);
+    const [hour, minute] = gap.time.split(':').map(Number);
+    const offered = choicesOf(picker, 'Hour').filter((choice) => !choice.disabled);
+    expect(offered).toHaveLength(23);
+    expect(offered.map((choice) => choice.textContent?.trim())).not.toContain(String(hour));
+    const typed = await typeInPicker(picker, gap.time);
+    // As typed while it is typed in: given back under the caret, the next key would go wrong.
+    expect(typed.value).toBe(gap.time);
+    typed.dispatchEvent(new Event('blur'));
+    await picker.updateComplete;
+    expect(typed.value).toBe(gap.moved.replace(/^0/, ''));
+    expect(minute).toBe(0);
+    await pressDone(picker);
     expect(start.value).toBe(gap.moved);
     root.querySelector<HTMLButtonElement>('.foot .btn.primary')!.click();
     const updates = () =>
@@ -172,67 +161,5 @@ describe('a time a clock change skips', () => {
     expect(updates()[0].event).toMatchObject({
       dtstart: `${new Date(gap.at).toISOString().slice(0, 19)}Z`,
     });
-  });
-
-  // The start's time is taken as it is left, which moves the end, and the end takes focus before
-  // the step that follows is drawn: the end holds the step of its new time, not of the old one.
-  it('holds the end’s step for the time the start’s move gave it (issue #1123)', async () => {
-    const gap = skipped();
-    const [y, m, d] = gap.date.split('-').map(Number);
-    const hour = Number(gap.time.slice(0, 2));
-    const typed = `${pad(hour)}:47`;
-    const startAt = new Date(y, m - 1, d, hour, 47);
-    expect(startAt.getHours(), `${typed} is skipped`).not.toBe(hour);
-    const endAt = new Date(startAt.getTime() + 3600_000);
-    const el = document.createElement(EVENT_POPOVER_TAG) as HTMLElement & {
-      hass?: Types.Hass;
-      showDialog(params: PopoverParams): void;
-      readonly updateComplete: Promise<boolean>;
-    };
-    el.hass = {
-      states: {},
-      callWS: vi.fn(async () => undefined),
-      localize: () => '',
-    } as unknown as Types.Hass;
-    el.showDialog({
-      mode: 'event',
-      calendarId: 'calendar.ben',
-      entry: {
-        summary: 'Swim',
-        dtstart: localIso(new Date(y, m - 1, d, 12).getTime()),
-        dtend: localIso(new Date(y, m - 1, d, 13).getTime()),
-        uid: 'u-swim',
-      },
-      display: { title: 'Swim', location: '', description: '' },
-      canEdit: true,
-      canDelete: true,
-      calendars: [{ id: 'calendar.ben', name: 'Ben', color: 'rgb(51, 102, 204)' }],
-      language: 'en',
-      hour24: true,
-      dark: false,
-      minuteStep: 5,
-      updated: vi.fn(),
-    } as PopoverParams);
-    document.body.appendChild(el);
-    await el.updateComplete;
-    await el.updateComplete;
-    const root = el.shadowRoot!;
-    root.querySelector<HTMLButtonElement>('button.time')!.click();
-    await el.updateComplete;
-    const [start, end] = root.querySelectorAll<HTMLInputElement>('.time.open input[type="time"]');
-    expect(end.getAttribute('step')).toBe('300');
-    start.dispatchEvent(new Event('focus'));
-    typeTime(start, typed);
-    await el.updateComplete;
-    // Tab: the start is left and the end takes focus, with no draw between.
-    start.dispatchEvent(new Event('blur'));
-    end.dispatchEvent(new Event('focus'));
-    await el.updateComplete;
-    const clock = (at: Date) => `${pad(at.getHours())}:${pad(at.getMinutes())}`;
-    expect([start.value, end.value, end.getAttribute('step')]).toEqual([
-      clock(startAt),
-      clock(endAt),
-      '60',
-    ]);
   });
 });

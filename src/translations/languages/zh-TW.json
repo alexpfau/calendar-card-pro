@@ -180,5 +180,8 @@
   "moreNow": "現在還有 {count} 項",
   "calendarUnavailable": "{name} 無法使用",
   "laneUnavailable": "無法使用",
-  "laneUnavailableSpoken": "日曆無法使用"
+  "laneUnavailableSpoken": "日曆無法使用",
+  "timePickerHour": "小時",
+  "timePickerMinute": "分鐘",
+  "timePickerDone": "完成"
 }

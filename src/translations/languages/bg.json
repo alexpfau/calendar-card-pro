@@ -180,5 +180,8 @@
   "moreNow": "+{count} сега",
   "calendarUnavailable": "недостъпно: {name}",
   "laneUnavailable": "Недостъпно",
-  "laneUnavailableSpoken": "календарът е недостъпен"
+  "laneUnavailableSpoken": "календарът е недостъпен",
+  "timePickerHour": "Час",
+  "timePickerMinute": "Минута",
+  "timePickerDone": "Готово"
 }
