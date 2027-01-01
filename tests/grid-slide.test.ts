@@ -565,6 +565,42 @@ describe('a press', () => {
     touch(card.area(), 'touchend');
   });
 
+  // Of two days, a finger down has any draw add one beside them, for where it may take them.
+  it.each(['an event held', 'an event carried', 'a new event drawn'])(
+    'goes on over days a draw adds beside those in view: %s as the minute turns',
+    async (what) => {
+      const card = await slid({ days_to_show: 2, day_tap_action: { action: 'add-event' } });
+      const isNew = what === 'a new event drawn';
+      const y = 130 + (isNew ? 10 : 9) * 60 - card.top();
+      const block = card.block(name(0))!;
+      const pressed = isNew ? block.closest('.grid-day-body')! : block;
+      const middle = (day: number) => {
+        const { left, width } = card
+          .block(name(day))!
+          .closest('.grid-day-body')!
+          .getBoundingClientRect();
+        return left + width / 2;
+      };
+      const press = await card.press(pressed, [middle(0), y], false);
+      touch(card.area(), 'touchstart');
+      const before = drawn(card);
+      const minuteTurns = async () => {
+        card.card._grid.tickNowLine();
+        await press.hold(50);
+        expect(drawn(card)).toBeGreaterThan(before);
+      };
+      if (what === 'an event held') await minuteTurns();
+      await press.hold(Constants.TIMING.HOLD_THRESHOLD + 1);
+      if (what === 'an event carried') await press.move(middle(1) - 20, y);
+      if (what !== 'an event held') await minuteTurns();
+      const to = isNew ? [middle(0), y + 60] : [middle(1), y];
+      await press.move(to[0], to[1]);
+      expect(press.shown()?.start).toEqual(isNew ? on(0, 11) : on(1, 9));
+      if (!isNew) expect((await press.release()).start).toEqual(on(1, 9));
+      touch(card.area(), 'touchend');
+    },
+  );
+
   it.each([
     ['back inward', 0],
     ['back inward and down to a later hour', 2],
