@@ -1620,7 +1620,7 @@ export class FilterController {
 
   /**
    * The room the heading row leaves the legend's chips, in CSS pixels, in the form drawn: the row
-   * less every month in full, which the month keeps the room of while the chips show, the mode
+   * less every month in full and the picker's arrow, which the month keeps the room of, the mode
    * button, drawn in full beside them, and the arrows, with a gap on either side of the chips, and less the
    * chips' box's own padding, which
    * its negative margins give back, all of it but a strip's end gutter. Read from the month's hidden copy and the arrows' group rather than from
@@ -1648,11 +1648,14 @@ export class FilterController {
     // The month's own margin pulls it back over the row's padding, as drawn.
     const monthBox = row.querySelector<HTMLElement>('.toolbar-month');
     const monthMargin = monthBox ? computedPx(getComputedStyle(monthBox).marginInlineStart) : 0;
+    // Month's and a day's hold the picker's arrow beside the words, which the copy measured lacks.
+    const slot = row.querySelector<HTMLElement>('.toolbar-month-slot');
+    const arrow = slot ? computedPx(getComputedStyle(slot).paddingInlineEnd) : 0;
     return (
       rowWidth -
       computedPx(rowStyle.paddingLeft) -
       computedPx(rowStyle.paddingRight) -
-      (month + monthMargin) -
+      (month + monthMargin + arrow) -
       (navigation ? widthOf(navigation) : 0) -
       (modes ? widthOf(modes) + (navigation ? 8 : 0) : 0) -
       2 * computedPx(rowStyle.columnGap) -

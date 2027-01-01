@@ -250,6 +250,9 @@ const TODO_NOTES_FEATURE = 64;
  */
 const HEADING_TIGHT = 20;
 
+/** What the picker's arrow takes after Month's and a day's words (`.toolbar-month-slot` in `styles.ts`). */
+const TITLE_ARROW = 24;
+
 /** What the way back takes beside its words in the heading row: its arrow, in ems of theirs. */
 const WAY_BACK_ARROW = 1.07;
 
@@ -14242,7 +14245,7 @@ class CalendarCardPro extends LitElement {
         form: chipsShown ? 'full' : step.mode,
       };
     const controls: ToolbarControls = {
-      heading: todoOnly ? undefined : this._monthHeading(chipsShown, step),
+      heading: todoOnly ? undefined : this._monthHeading(chipsShown, step, legend?.scrolls),
       ...(modes && { modes }),
       ...(wayBack && { wayBack }),
       navigation: todoOnly ? undefined : this._navigation(),
@@ -14923,11 +14926,13 @@ class CalendarCardPro extends LitElement {
    *
    * @param chipsShown - Whether this render draws the legend's chips
    * @param step - How it shares the row with the mode button, where one is drawn
+   * @param strip - Whether the chips scroll, beside which a shared title keeps the widest month's room
    * @returns The title and its fit inputs; nonshared headings need a toolbar
    */
   private _monthHeading(
     chipsShown: boolean,
     step?: ReturnType<CalendarCardPro['_headingStep']>,
+    strip = false,
   ): Toolbar.MonthHeading | undefined {
     // A card without a toolbar draws no date of its own: the way back and the events area say it.
     if (!Config.resolveToolbar(this.config).show) return undefined;
@@ -14937,6 +14942,7 @@ class CalendarCardPro extends LitElement {
       const title = {
         titleBudget: budget,
         titleModes: this._modes.titleModes,
+        reserve: strip ? Paging.monthHeadings(this.effectiveLanguage, month) : [],
         words: this._titleWords,
       };
       const opened = this._day.dayHeading(
@@ -14963,7 +14969,6 @@ class CalendarCardPro extends LitElement {
         sharedTitle: true,
         ...title,
         text: Paging.monthHeadingParts(date, language, month),
-        reserve: [],
         full: Paging.monthHeadings(language, 'long'),
         shorter: [Paging.monthHeadings(language, 'short')],
         short: month === 'short',
@@ -15309,7 +15314,11 @@ class CalendarCardPro extends LitElement {
     const [step, row] = [this._openedStep(), this._openedRow];
     if (!step || !row) return null;
     const { months, facts } = row;
-    const date = months[step.month] - months[this._day.dayIsOpen ? 'bare' : 'short'];
+    const day = this._day.dayIsOpen;
+    // An opened month stands in the form its title takes, and its picker's arrow is not in `over`.
+    const date = day
+      ? months[step.month] - months.bare
+      : months[this._sharedTitleStep().month] - months.short + TITLE_ARROW;
     return step.over - facts - Math.max(0, date) - Constants.UI.LEGEND_ROW_GAP;
   }
 
@@ -15471,7 +15480,7 @@ class CalendarCardPro extends LitElement {
           ...[...row.querySelectorAll(`.title-mode-measure > [data-form="${mode}"]`)].map(widthOf),
         );
       const arrow = row.querySelector('.title-arrow-probe');
-      const fixed = 2 * (arrow ? widthOf(arrow) : 0) + 24;
+      const fixed = 2 * (arrow ? widthOf(arrow) : 0) + TITLE_ARROW;
       this._sharedTitleRoom = {
         signature: sharedSignature,
         months: { long, short },
