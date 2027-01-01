@@ -95,7 +95,10 @@ beforeEach(() => {
     eventsTappable: () => true,
     dayButtons: () => ({ name: (at) => `Open ${new Date(at).getDate()}` }),
     atRest: (run) => run(),
-    onceIn: (run) => run(),
+    onceIn: (run) => {
+      run();
+      return () => undefined;
+    },
     root: () => root,
     requestUpdate: () => (redraws += 1),
   });

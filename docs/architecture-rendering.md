@@ -518,7 +518,11 @@ The columns come in two kinds. Kept to pages (`scroll: off`, a limit, `skip_firs
 - **A day opened over it** (`opened-day.ts`) takes the list off the page, so the columns let go of the
   events area and hand it back unscrolled. The card asks `stands` for the height they had, and the way
   back places nothing until they stand again (`unsettled`). A date that goes on opens its day too, for
-  a pointer alone.
+  a pointer alone. A date in a column cut off at the edge opens its day from there, and Back leads to the
+  columns as they stood (`revealDay`): neither the press nor the focus that comes back slides them
+  (`stay`), and the date keeps that focus. Where it no longer stands where it did (`standsAt`), as in
+  another width, and for a day turned to meanwhile that its page holds (`PagesController.holds`), the
+  date is brought into view by no more columns than it takes; any other day comes first.
 
 ### Columns Without an End
 
@@ -937,9 +941,13 @@ state on the card and nowhere else.
   Saturday, has the page before it loaded further rather than turned to (`goToDay`, `loadThrough`), so
   the view behind is found as it was. The day drawn lags the one asked for until its events are
   in (`settleDay`), as a page does. A day opened outside the events held, as a far one from Year
-  is, has nothing to lag behind: its week and heading are drawn at once, and the card's loading words
-  where its hours go, undimmed (`dayLoads`, backlog item 1058). The hours come once its events are in,
-  at the place they are read from, and fade in there, so no empty day is drawn and no hour moves.
+  is, has nothing to lag behind: its week, heading and hours are drawn at once, undimmed, with whatever the
+  year holds of it (`_drawAhead`, as for a month opened from there), and the card's loading words are heard
+  rather than seen (`dayLoads`, backlog items 1058 and 1113). It never says that it is empty before it
+  knows. The year holds nothing of a calendar written to or changed live until it has answered again
+  (`WideEvents.current`). Each calendar's answer replaces what was drawn ahead of it, the others keep theirs
+  (`_withDrawnAhead`). It waits until the day or month has come in, fades in there, and no hour moves for it: the minute the day opened at is kept (`beginReading`), and rows that come over the hours cover what
+  was under them (`GridRoom.placeHours`).
 - **The whole day in Grid.** On every card but a phone's, unless `scroll: off`, Grid draws midnight to midnight
   (`ViewConfig.wholeDay`, `Config._gridWholeDay`). `ViewConfig.gridHours` alone says which hours are set and which are
   drawn, so whatever draws, measures, finds or drops something agrees. An hour's size comes from the set hours: in a
@@ -1067,24 +1075,30 @@ state on the card and nowhere else.
     known in time (`_fadeSheet`), out of a day reached another way.
   - **Leave.** `opened-day.ts` and `opened-month.ts` ask for it (`Relay.begin`) before they change what the card draws.
     The pieces on the screen set out in the next frame, and the draw waits for that one frame and nothing else
-    (`Relay.held`, from `scheduleUpdate`). The browser says when they began, with that frame (`Clock.start`): WebKit may
-    take over one that is told only after the draw, and nothing would move until then. Each step reads all it has to
-    before it writes, or the browser lays the card out once more.
+    (`Relay.held`, from `scheduleUpdate`). Each step reads all it has to before it writes, or the browser lays the card
+    out once more.
   - **Draw.** Right before the card's elements change (`Relay.lift`, from `render`) the pieces in sight are taken out of
     them, into a layer over the card or, on the way back, under it (`relay-layer.ts`): the elements themselves, which
     costs a browser less than copies, in one group for each way there is to go. The layer is a shadow root of its own
     with the card's stylesheets, so nothing the card looks for in itself is found there, and it is inert. What shares the
-    tracks of a grid around it, as lanes do, gets them written out (`tracksOf`), since out of that grid it has none. An effect stops
-    for good in WebKit once its element is in another place, so each is made anew there in the same task, from the moment the
-    clock began.
-  - **A slow draw.** Until about when the view that comes was painted last time the clock runs slowly, so the opening is
-    still narrow, and at its own pace after that (`clockFor`). That is all in the keyframes from the start: nothing that plays is
-    changed while the page is busy. A draw that takes longer than the last one shows the card's ground in the opening
-    until it is there, and one that takes under a tenth of a second changes nothing. No draw is ever too late and nothing is
-    refused. In WebKit an effect begins late by as long as the frame that hands it over takes to paint, which the clock
-    allows for (`STARTS_LATE`).
+    tracks of a grid around it, as lanes do, gets them written out (`tracksOf`), since out of that grid it has none.
+    Nothing that was out of view shows on the way. A piece that stands across an edge of what scrolls is cut there as far as
+    it moves, by a `clip-path` read with its place (`Relay._cutsOf`), before the draw and again as it comes back. In the
+    layer a copy of every frame that cuts goes with what was in it, and cuts and fades it where it did (`Plan.cutting`).
+    Anything scrolled is taken apart (`isScrolled`), since an element out of the page forgets where it was scrolled to.
+    The cut is a style of the piece, which no clock plays. An effect stops
+    for good in WebKit once its element is in another place, so each is made anew there in the same task.
+  - **A slow draw.** Until the view that comes is drawn there is nothing under what leaves. So that slows down all
+    along, and never comes further than a fifth of the way, or about a quarter from the sides, however long
+    the draw takes (`waiting`): the first of a card takes longest. How long it took last time only says how fast it sets out. With the draw everything is played
+    anew, from where it is by then and at its own pace (`goingOn`, `Motions.goOn`), and once more where the card draws
+    again. What fades with the draw begins to only then. So nothing that plays is changed while the page is busy, and nothing is refused.
+  - **No effect is told when it began.** The browser says so itself, with the frame that first shows it. WebKit takes over
+    an effect as it ticks the page's animations, which it skips in a frame right after another, but never for one that is
+    still pending. It also begins late by as long as that frame takes to paint (`startsLate`), so the end waits as long.
   - **What both views draw** goes from where the one has it to where the other does (`_carry`, `_goOn`): each date of the
-    week by its day, the weekdays, the title where it says the same, and ‹ ⌂ ›. A week of Month is the same week over the
+    week by its day, the weekdays, each name by its own middle since a wide month has it at its column's end, the title where
+    it says the same, and ‹ ⌂ ›. A week of Month is the same week over the
     day and crosses over as one. Any other view's date is handed over at once and passes over what still leaves (`_hand`),
     and the rest of the week comes last. The way back, the mode button and a day's
     facts belong to one view, and what stood there is gone before anything else shows. A day's all-day row comes last

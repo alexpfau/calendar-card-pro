@@ -26,6 +26,12 @@ export const weekRowStyles: CSSResult = css`
     flex: none;
   }
 
+  /* Each over its date, which stands in the middle here whatever form of Month they come from. */
+  .week-band > .month-weekday {
+    padding-inline: 0;
+    text-align: center;
+  }
+
   .week-row.with-week-numbers > :first-child {
     grid-column: 2;
   }
@@ -166,7 +172,8 @@ export const weekRowStyles: CSSResult = css`
 
   /* Over lanes the dates would read as their heads, seven over seven names, so the week is an object of
      its own there: one tray in the toolbar's gray, no wider than its dates need, whose steps are
-     never those of the lanes. */
+     never those of the lanes. Under weekdays of their own the tray is an element of the row that
+     reaches up behind those, which move over it as the day opens (relay.ts). */
   .week-band.over-lanes,
   .week-row.over-lanes {
     box-sizing: border-box;
@@ -177,14 +184,24 @@ export const weekRowStyles: CSSResult = css`
     background: var(--calendar-card-toolbar-fill);
   }
 
-  .week-band.over-lanes {
-    border-end-start-radius: 0;
-    border-end-end-radius: 0;
+  .week-band.over-lanes,
+  .week-row.with-week-band.over-lanes {
+    position: relative;
+    z-index: 0;
+    background: none;
   }
 
-  .week-row.with-week-band.over-lanes {
-    border-start-start-radius: 0;
-    border-start-end-radius: 0;
+  .week-band.over-lanes {
+    z-index: 1;
+  }
+
+  /* As high as a line of the weekdays and the room under it, and 6px of air. */
+  .week-tray {
+    position: absolute;
+    z-index: -1;
+    inset: calc(-1.2em - var(--calendar-card-week-band-gap) - 6px) 0 0;
+    border-radius: 22px;
+    background: var(--calendar-card-toolbar-fill);
   }
 
   @container (min-width: 520px) {
@@ -202,7 +219,8 @@ export const weekRowStyles: CSSResult = css`
       outline: 1px solid CanvasText;
     }
 
-    .week-row.over-lanes {
+    .week-row.over-lanes:not(.with-week-band),
+    .week-tray {
       outline: 1px solid CanvasText;
     }
 

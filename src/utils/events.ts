@@ -707,9 +707,9 @@ export function readEventSnapshot(
  *   `advanceWriteGeneration`. Ignored by every other load
  * @param store Where the window's cache entry lives
  * @param onPartial Told, while the request is still out, each time another calendar has
- *   answered: the events of every calendar that has, processed for this caller. Never told
- *   about a request that ends at the cache, nor before some calendar has answered with events;
- *   whether those events put anything on screen is the caller's to judge
+ *   answered: the events of every calendar that has, processed for this caller, and the calendars
+ *   themselves in `lastSuccess`. Never told about a request that ends at the cache; whether those
+ *   events put anything on screen is the caller's to judge
  * @param onPending Told the calendars the request is still waiting for: once as the caller
  *   starts or joins it, and again each time one answers or fails. Never told about a request
  *   that ends at the cache
@@ -750,7 +750,6 @@ export async function fetchEventData(
   const watcher = onPartial
     ? () => {
         const raw = [...inFlight.settled.values()].flatMap((events) => events ?? []);
-        if (raw.length === 0) return;
         const now = Date.now();
         onPartial({
           raw,

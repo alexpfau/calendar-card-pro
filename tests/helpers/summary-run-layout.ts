@@ -94,7 +94,8 @@ export function layOut(): () => void {
     const part = this.closest(
       '.days-part, .days-run-end, .days-run > :is(.month-separator, .separator)',
     );
-    return part ? topOf(part) : 0;
+    // In whole pixels, as a browser tells it, whatever part of one the days take.
+    return part ? Math.round(topOf(part)) : 0;
   });
   get('offsetHeight', function () {
     if (isArea(this) || this.matches('ha-card')) return outerHeight(this);
@@ -122,11 +123,11 @@ export function layOut(): () => void {
       return new DOMRect(0, top, size.width, row < 0 ? heightOf(part!) - size.gap : tall);
     },
   });
-  get('offsetWidth', () => size.width);
+  get('offsetWidth', () => Math.round(size.width));
   get('clientHeight', function () {
     return isArea(this) ? size.area - size.under : 0;
   });
-  get('clientWidth', () => size.width);
+  get('clientWidth', () => Math.round(size.width));
   get('scrollHeight', function () {
     const last = isArea(this) && this.querySelector(':scope > .days-run')?.lastElementChild;
     if (!last) return 0;
@@ -136,7 +137,8 @@ export function layOut(): () => void {
   // Heard with the next frame, whether a hand, the card or the browser moved it.
   const move = (area: Element, to: number): number => {
     const most = Math.max(0, area.scrollHeight - area.clientHeight);
-    const at = Math.max(0, Math.min(to, most));
+    // By whole pixels, as Safari.
+    const at = Math.round(Math.max(0, Math.min(to, most)));
     if (at !== (scrolls.get(area) ?? 0)) {
       scrolls.set(area, at);
       setTimeout(() => area.dispatchEvent(new Event('scroll')), 0);

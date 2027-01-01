@@ -306,6 +306,86 @@ describe('a List in a height it is given', () => {
     expect(parts(card)).toHaveLength(all);
   });
 
+  it('leaves the day in view where it is to the part of a pixel as those above it are drawn', async () => {
+    // Far shorter ones above, so that the room over them is taken for another height as they come.
+    many = (date) => (date < '2026-06-14' ? 1 : 6);
+    size.row = 50.3;
+    const card = await mount();
+    await come(card);
+    // To a day's own start: inside one the rows in view are kept instead.
+    for (let on = 0; on < 3; on += 1) await turn(card, 2);
+    card._day.openDay(new Date(2026, 5, 20));
+    await settle(card, 50);
+    card._day.leaveDay();
+    const comeIn = holdView(card);
+    await settle(card, 50);
+    const [day] = Object.keys(inView(card));
+    const stands = () => {
+      const part = parts(card).find(({ dataset }) => dataset.day === day)!;
+      return Number((topOf(part) - area(card).scrollTop).toFixed(3));
+    };
+    const [first, top] = [parts(card)[0].dataset.day!, stands()];
+    comeIn();
+    await settle(card, 50);
+    expect(parts(card)[0].dataset.day! < first).toBe(true);
+    expect(stands()).toBeCloseTo(top, 2);
+    // And as it is measured again, and its room evened out at rest.
+    for (const ms of [0, LANDED]) {
+      card.requestUpdate();
+      await settle(card, ms);
+      expect(stands()).toBeCloseTo(top, 2);
+    }
+    // A fling past the first day drawn goes by what it went, as do those after it once there is room anew.
+    const box = area(card);
+    for (let fling = 0; fling < 4; fling += 1) {
+      const [part] = parts(card);
+      const at = () => topOf(parts(card).find(({ dataset }) => dataset.day === part.dataset.day)!);
+      const was = at() - box.scrollTop;
+      const by = Math.round(150 - was);
+      box.dispatchEvent(new Event('wheel'));
+      box.scrollTop -= by;
+      box.dispatchEvent(new Event('scroll'));
+      await settle(card, LANDED);
+      expect(at() - box.scrollTop, `fling ${fling}`).toBeCloseTo(was + by, 2);
+    }
+  });
+
+  it.each([800, 800.4])(
+    'leaves a day read where it is as those above it come and go, far down it and %d px wide',
+    async (width) => {
+      // One day far taller than the list, and above it one whose events come and go.
+      let above = 1;
+      many = (date) => (date === '2026-06-17' ? 60 : date === '2026-06-16' ? above : 2);
+      size.row = 50.3;
+      size.width = width;
+      const card = await mount();
+      await come(card);
+      const box = area(card);
+      const stands = () =>
+        topOf(parts(card).find(({ dataset }) => dataset.day === '2026-06-17')!) - box.scrollTop;
+      const scroll = (by: number) => {
+        box.scrollTop += by;
+        box.dispatchEvent(new Event('scroll'));
+      };
+      scroll(200);
+      await settle(card, LANDED);
+      const first = topOf(parts(card).find(({ dataset }) => dataset.day === '2026-06-17')!);
+      let gone = 0;
+      for (let round = 0; round < 12; round += 1) {
+        // Read far from where the days were measured last.
+        scroll(round % 2 ? -1900 : 1900);
+        const top = stands();
+        above = [4, 1, 7, 2][round % 4];
+        await card.refreshEvents();
+        await settle(card);
+        expect(stands(), `round ${round}`).toBeCloseTo(top, 2);
+        gone += stands() - top;
+      }
+      expect(gone).toBeCloseTo(0, 2);
+      expect(first).toBeGreaterThan(0);
+    },
+  );
+
   it('keeps the row it was going to where a browser stops short of it', async () => {
     many = (date) => (date === '2026-06-17' ? 30 : 1);
     const card = await mount();

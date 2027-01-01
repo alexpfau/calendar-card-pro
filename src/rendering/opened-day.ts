@@ -88,17 +88,27 @@ export interface OpenedDayHost {
   cardRightToLeft(): boolean;
   /** The declarations the view behind writes for the card's own height, none where it has none. */
   cardSize(): Record<string, string>;
-  /** Has List's columns draw a day they left out as read. */
+  /** Has List's columns show a day of their page: one they left out as read, or one further on. */
   columnsShow(day: string): void;
   /** The part of a day pressed in List's columns, where the day goes on there from another one. */
   columnsPart(pressed: Element): RowPlace | null;
   /** What takes focus on the way back to it, where the day's own date is out of view. */
   columnsPartControl(part: RowPlace): HTMLElement | undefined;
+  /** Whether List's columns draw a day they are to show; they ask for another draw where they don't yet. */
+  columnsReach(day: string): boolean;
+  /** Where a day stands in List's columns, which says whether it still does; null without any. */
+  columnsAt(day: string, part: RowPlace | null): string | null;
+  /** Has List's columns bring an item into view, no further than it takes. */
+  columnsBring(item: HTMLElement): void;
+  /** Gives focus in List's columns, which stay where they stand for it. */
+  columnsStay(focus: () => void): void;
   config(): Types.Config;
   effectiveLanguage(): string;
   emptyDays(): MonthRender.EmptyDays;
+  /** Draws the page asked for with what the year holds of it (`CalendarCardPro._drawAhead`). */
+  drawAhead(): void;
   /** Fades something in where it stands, until another motion begins (`SwipeController.fadeIn`). */
-  fadeIn(element: HTMLElement): void;
+  fadeIn(elements: ReadonlyArray<HTMLElement>): void;
   /** Why a day is empty where the calendar filter hides what it holds, with its way out. */
   filterEmptied(day: Date): TemplateResult | undefined;
   /** The configuration a view's days are fitted with: every calendar and list this viewer has. */
@@ -211,6 +221,8 @@ export class OpenedDayController {
     readonly at: number;
     readonly pressed: boolean;
     readonly part: RowPlace | null;
+    /** Where it stood in List's columns (`columnsAt`). */
+    readonly column: string | null;
     /** The month its heading named, where the view was Month. */
     readonly month: Date | null;
     readonly weekdays?: MonthRender.DayWeekdays;
@@ -330,9 +342,9 @@ export class OpenedDayController {
 
   /**
    * Whether the day drawn waits for its events, while no load every calendar answered has covered
-   * it (backlog item 1058), as a far day opened from Year. Its hours wait with them, so no empty day
-   * is drawn and no hour moves as they land: a calendar that answers late can add a row over the
-   * hours or change the hours drawn. One question, whichever request answers it: a refresh, a
+   * it (backlog item 1058), as a far day opened from Year. Its hours stand there meanwhile, with what
+   * is held of it, nothing says that it is empty, and no hour moves as the events land
+   * (`GridRoom.placeHours`). One question, whichever request answers it: a refresh, a
    * reconnect or a change of time zone does not end the wait, and a new attempt after a failure
    * waits again.
    */
@@ -350,11 +362,8 @@ export class OpenedDayController {
   /** The day drawn, where no complete load had covered it when it was first drawn, or null. */
   private _cold: string | null = null;
 
-  /** Whether the last draw held loading words for the hours (`dayLoads`). */
-  private _waited = false;
-
-  /** How far the rows over the hours reached, as the day was last drawn (`_growToLeast`). */
-  private _overHours = 0;
+  /** What the last draw had of a day's events while they loaded (`dayLoads`), or null where they were in. */
+  private _waited: ReadonlySet<Element> | null = null;
 
   /** Whether the card's height is set from outside: by a dashboard's slot or a `card_height`. */
   get heightIsSet(): boolean {
@@ -431,6 +440,7 @@ export class OpenedDayController {
     const month = this._monthOn();
     if (moves) this._relay(true, day, month, from);
     const card = this._card;
+    const part = (from && this._host.columnsPart(from)) ?? null;
     const set = this._host.holdsSectionsSlot() || 'height' in this._host.cardSize();
     this._held = set || !card || card.offsetHeight <= 0 ? null : card.offsetHeight;
     this._behind = {
@@ -441,7 +451,8 @@ export class OpenedDayController {
       left: this._host.gridSlides() ? 0 : (this._area?.scrollLeft ?? 0),
       at: card?.getBoundingClientRect().top ?? 0,
       pressed: from !== undefined,
-      part: (from && this._host.columnsPart(from)) ?? null,
+      part,
+      column: this._host.columnsAt(key, part),
       month,
       weekdays: month ? this._month.dayWeekdays() : undefined,
     };
@@ -455,14 +466,12 @@ export class OpenedDayController {
     if (this._host.layoutView() === 'grid') this._room.keepHour(key);
     else this._room.placeAgain();
     this._behind.minute = this._room.readMinute();
-    if (this._host.layoutView() === 'month') {
-      this._readingTicket = {};
-      this._room.beginReading(key, this._readingTicket);
-    }
+    if (this._host.layoutView() === 'month' || this._cold) this._beginReading(key);
     this._focus = { day: null, ring: keyboard };
     this._opening = true;
     hearEscape(this._opened);
     this._load(day);
+    if (this._host.layoutView() === 'year') this._host.drawAhead();
     this._unguard?.();
     if (!keyboard) {
       const within = this._month.doubleTapped ? TIMING.DOUBLE_PRESS : undefined;
@@ -582,8 +591,7 @@ export class OpenedDayController {
     this._last = day;
     this._asked = this._drawn = this._held = this._focus = this._config = this._backOwed = null;
     this._cold = null;
-    this._waited = false;
-    this._overHours = 0;
+    this._waited = null;
     this._readingTicket = undefined;
     if (this._behind) this._behind.leftAt = this._room.readMinute();
     this._room.leaveScroll();
@@ -605,7 +613,10 @@ export class OpenedDayController {
   revealDay(day: Date, keyboard = false): void {
     const key = FormatUtils.getLocalDateKey(day);
     const behind = this._behind;
-    if (behind && this._host.daysRunOn()) {
+    // Of List's columns one can be pressed that is cut off at the edge, and is on no page of theirs.
+    const stays =
+      behind?.pressed === true && behind.day === key && this._host.layoutView() === 'list';
+    if (behind && (stays || this._host.daysRunOn())) {
       // Days that scroll on stand where they stood, whatever page this one needed loaded. One turned to
       // that is not among them goes to the top, as a date picked does.
       if (behind.day !== key && !this._host.daysStoodOver(day)) this._pages.goToDay(day);
@@ -637,8 +648,7 @@ export class OpenedDayController {
         this._host.layoutView() === 'month' &&
         this._behind?.day !== key &&
         !this._host.monthHolds(day);
-      const range = this._pages.pageRange(this._pages.pageRequested);
-      if (elsewhere || !Paging.rangeContains(range, day)) this._pages.goToDay(day);
+      if (elsewhere || !this._pages.holds(day)) this._pages.goToDay(day);
       else this._host.columnsShow(key);
     }
     if (this._host.layoutView() === 'month') {
@@ -740,8 +750,16 @@ export class OpenedDayController {
   settleDay(): void {
     if (this._asked !== null && !this._pages.pageLoads) {
       this._drawn = this._asked;
-      this._cold = this._drawn === null || this._host.dayComplete(this._drawn) ? null : this._drawn;
+      const cold = this._host.dayComplete(this._drawn) ? null : this._drawn;
+      if (cold !== null && cold !== this._cold) this._beginReading(cold);
+      this._cold = cold;
     }
+  }
+
+  /** Has the hours keep the place they are first drawn at, whatever events are still to come. */
+  private _beginReading(key: string): void {
+    this._readingTicket = {};
+    this._room.beginReading(key, this._readingTicket);
   }
 
   //---------------------------------------------------------------------------
@@ -1186,11 +1204,22 @@ export class OpenedDayController {
   ): GridRender.DayNote | undefined {
     const day = this.dayDrawn;
     if (!day) return undefined;
+    const loads = this.dayLoads;
     const empty = days.every((each) =>
       Boolean(!each.todos && each.events.every((event) => event._isEmptyDay)),
     );
-    const note = empty ? this._emptyNote(day) : nothing;
+    const note = loads ? this._loadingNote() : empty ? this._emptyNote(day) : nothing;
     return { headed, note: () => note, ...(add && { add: () => add }) };
+  }
+
+  /** What a day says while its events load: the card's loading words, heard alone. */
+  private _loadingNote(): TemplateResult {
+    const language = this._host.effectiveLanguage();
+    const mark = TextDirection.languageMark(language, this._host.hass());
+    const words = Localize.getTranslations(language).loading;
+    return html`<div class="label-name day-loads" role="status">
+      ${TextDirection.inLanguageDirection(words, mark)}
+    </div>`;
   }
 
   /**
@@ -1248,15 +1277,17 @@ export class OpenedDayController {
       this._room.fitBand();
       this._growToLeast();
       this._host.pinHead();
-      this._room.placeHours();
+      this._room.placeHours(this._waited !== null);
     }
-    // The hours come once, at their reading place, and fade in there: nothing about them moves.
+    // The hours stand where they are, and what comes in on them fades in there.
     const loads = this.dayLoads;
-    const hours = this._area?.firstElementChild;
-    if (this._waited && !loads && this.dayIsOpen && hours instanceof HTMLElement) {
-      this._host.fadeIn(hours);
+    const waited = this._waited;
+    if (loads || waited) {
+      const drawn = [...(this._area?.querySelectorAll<HTMLElement>('.event') ?? [])];
+      const come = waited && this.dayIsOpen ? drawn.filter((event) => !waited.has(event)) : [];
+      if (come.length > 0) this._host.fadeIn(come);
+      this._waited = loads ? new Set(drawn) : null;
     }
-    this._waited = loads;
     this._settleFocus();
     if (DEV_READING_TRACE && this._traceDrawOwed) {
       this._traceDrawOwed = false;
@@ -1304,18 +1335,10 @@ export class OpenedDayController {
     const body = area?.querySelector<HTMLElement>('.grid-day-body');
     const grid = body?.parentElement;
     if (this._held === null || !card || !area || area.clientHeight <= 0) return;
-    // While its events load there are no hours yet, and the least is held for them all the same, with
-    // the rows over them as the day last had them.
-    if (grid && body) {
-      this._overHours = Math.max(
-        0,
-        body.getBoundingClientRect().top - grid.getBoundingClientRect().top,
-      );
-    } else if (!this.dayLoads) return;
+    if (!grid || !body) return;
+    const over = Math.max(0, body.getBoundingClientRect().top - grid.getBoundingClientRect().top);
     const hour = ViewConfig.hourHeightPx(this.dayConfig ?? this._host.config());
-    const least = Math.ceil(
-      card.offsetHeight - area.clientHeight + this._overHours + LEAST_HOURS * hour,
-    );
+    const least = Math.ceil(card.offsetHeight - area.clientHeight + over + LEAST_HOURS * hour);
     if (least <= this._held) return;
     this._held = least;
     this._host.requestUpdate();
@@ -1326,7 +1349,7 @@ export class OpenedDayController {
     const focus = this._focus;
     if (!focus || this._pages.pageLoads) return;
     const root = this._host.renderRoot();
-    if (!root) return;
+    if (!root || (focus.day !== null && !this._host.columnsReach(focus.day))) return;
     this._focus = null;
     if (focus.day === null) {
       const heading = root.querySelector<HTMLElement>('.toolbar-month-button');
@@ -1338,6 +1361,8 @@ export class OpenedDayController {
     const behind = this._behind;
     this._behind = null;
     const returned = behind?.page === this._pages.pageRequested;
+    // Columns laid out anew meanwhile, as on a phone unfolded, have that place somewhere else.
+    const same = !behind || this._host.columnsAt(behind.day, behind.part) === behind.column;
     const inYear = this._host.layoutView() === 'year';
     const day = Paging.pageStart(focus.day);
     // A year as a list keeps the row that was read, and any year goes to a day never pressed in it.
@@ -1347,7 +1372,7 @@ export class OpenedDayController {
       area.style.setProperty('overflow-anchor', 'none');
       // Days that scroll on put themselves there.
       if (!this._host.daysRunOn()) area.scrollTop = behind.top;
-      area.scrollLeft = behind.left;
+      if (same) area.scrollLeft = behind.left;
       this._room.leaveScroll();
       // The hour in sight stays so, whichever of the two somebody scrolled.
       const { leftAt: left = null } = behind;
@@ -1363,7 +1388,7 @@ export class OpenedDayController {
     // The day it was opened on stands where it stood; one turned to since may be out of sight. A
     // header that stays at the area's top reads as out of sight until it is measured again, so its
     // place is never asked of it.
-    const stands = returned && !inYear && behind?.day === focus.day;
+    const stands = returned && same && !inYear && behind?.day === focus.day;
     const part = stands ? behind?.part : null;
     const target =
       (inYear && this._host.yearControlFor(day)) ||
@@ -1372,6 +1397,7 @@ export class OpenedDayController {
     if (area && target && !stands) {
       this._host.measureArea();
       bringIntoArea(area, target);
+      this._host.columnsBring(target);
     }
     const card = this._card;
     // What the opening moved the dashboard by goes back, unless the reader moved it since.
@@ -1385,7 +1411,12 @@ export class OpenedDayController {
       if (!stands && !onScreen(target))
         target.scrollIntoView?.({ block: 'center', behavior: 'instant' });
     }
-    focusOn(target ?? root.querySelector<HTMLElement>('.toolbar-month-button') ?? card, focus.ring);
+    this._host.columnsStay(() =>
+      focusOn(
+        target ?? root.querySelector<HTMLElement>('.toolbar-month-button') ?? card,
+        focus.ring,
+      ),
+    );
   }
 
   /** Gives the way back the focus it is owed as a day opens, once it stands where it stays. */

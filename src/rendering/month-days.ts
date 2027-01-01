@@ -13,7 +13,7 @@
  * card heard of a scroll three times a second there, and passed over the days between.
  */
 
-import { FADE } from './edge-fade';
+import { FADE, drawnScale } from './edge-fade';
 import { keepNotch, notchOf } from './glide';
 import { Landing, type Way } from './landing';
 import { rowKey } from './reading-place';
@@ -139,6 +139,8 @@ interface Laid {
   readonly tops: ReadonlyArray<number>;
   /** Where each day itself begins, under its rules, and ends, before the room to the next. */
   readonly bodies: ReadonlyArray<number>;
+  /** What of a pixel each of those is laid out past that, or NaN where it is drawn elsewhere, as on its way in. */
+  readonly rests: ReadonlyArray<number>;
   readonly ends: ReadonlyArray<number>;
   /** Where the room under the days is measured from: their end, or the last one, which has it. */
   readonly foot: number;
@@ -341,6 +343,12 @@ export class MonthDays {
       ((parts && section.querySelector<HTMLElement>(parts.top)) || section).offsetTop;
     const endOf = (each: HTMLElement): number => each.offsetTop + each.offsetHeight;
     const tops = sections.map(topOf);
+    const scale = drawnScale(box);
+    const from = box.getBoundingClientRect().top - box.scrollTop * scale;
+    const restOf = (each: HTMLElement): number => {
+      const rest = (each.getBoundingClientRect().top - from) / scale - each.offsetTop;
+      return Math.abs(rest) < 1 ? rest : NaN;
+    };
     const own = parts ? sections.map((each) => (each.lastElementChild ?? each) as HTMLElement) : [];
     const foot = last?.parentElement?.lastElementChild as HTMLElement | undefined;
     this._laid = {
@@ -349,6 +357,7 @@ export class MonthDays {
       days: sections.map(dayOf),
       tops: [...tops, ...(last ? [endOf(last)] : [])],
       bodies: parts ? own.map((each) => each.offsetTop) : tops,
+      rests: (parts ? own : sections).map(restOf),
       ends: own.map(endOf),
       foot: parts ? (foot ? endOf(foot) : 0) : (last?.offsetTop ?? 0),
       waits: new Set(sections.filter((each) => each.hasAttribute('data-waits')).map(dayOf)),
@@ -671,6 +680,27 @@ export class MonthDays {
     return Math.round(before(days[0], Infinity).count * (each || 0));
   }
 
+  /** How far the room above is from some height, in the whole pixels a list is scrolled by. */
+  private _toLead(height: number): number {
+    return height === 0 ? -this._lead : Math.round(height - this._lead);
+  }
+
+  /**
+   * The part of a pixel by which a day was moved besides the whole ones its place is kept by.
+   *
+   * @param before - The days as laid out then
+   * @param day - The day
+   * @param by - How far it was moved in whole pixels
+   */
+  private _partLost(before: Laid | null, day: string, by: number): number {
+    const at = ({ days, bodies, rests }: Laid): number => {
+      const index = days.indexOf(day);
+      return index < 0 ? NaN : bodies[index] + rests[index];
+    };
+    const part = before ? at(this._laid!) - at(before) - by : NaN;
+    return Math.abs(part) < 1 ? part : 0;
+  }
+
   private _keepPlace(stood: number | null): void {
     const place = this._place;
     const box = place?.box;
@@ -681,6 +711,7 @@ export class MonthDays {
       return;
     }
     this._leave(box);
+    const before = this._laid;
     const { days, tops, bodies } = this._measure(box);
     const index = days.indexOf(place.day);
     if (index < 0) return;
@@ -695,10 +726,17 @@ export class MonthDays {
     const top = bodies[index];
     const height = tops[index + 1] - top;
     const under = place.under && days.indexOf(place.under.day);
-    const target =
-      under !== undefined && under >= 0
-        ? tops[under] - (place.under!.top - at)
-        : (this._whereSeen(box) ?? top + this._within(place, height, cut ? place.at : at));
+    const hangs = under !== undefined && under >= 0;
+    const seen = hangs ? null : this._whereSeen(box);
+    const target = hangs
+      ? tops[under] - (place.under!.top - at)
+      : (seen ?? top + this._within(place, height, cut ? place.at : at));
+    // A row is kept by where it is laid out, and a day by whole pixels.
+    const part = hangs
+      ? this._partLost(before, place.under!.day, tops[under] - place.under!.top)
+      : seen === null
+        ? this._partLost(before, place.day, top - place.top)
+        : 0;
     // A scroll of the card's own that is there already ends where that is now.
     const to = this._seen.length > 0 && this._slides ? days.indexOf(this._slides.day) : -1;
     if (to >= 0) this._slides = { ...this._slides!, within: target - tops[to] };
@@ -713,7 +751,7 @@ export class MonthDays {
     const waits = this._host.before ? !isStuck && (this.scrolls || this._touched) : this._touched;
     if (cut || moved || this._ends || (this._lead < by && !waits)) {
       // Used up: the room above is given anew.
-      const more = !this._ends && this._lead < by ? this._above() - this._lead : 0;
+      const more = !this._ends && this._lead < by ? this._toLead(this._above()) : 0;
       this._shift(box, more);
       place.top = top + more;
       place.at = target + more;
@@ -723,10 +761,10 @@ export class MonthDays {
       return;
     }
     // The days move under the reader rather than the reader over the days, and a scroll still to be
-    // heard stays the reader's.
+    // heard stays the reader's. By the part of a pixel too, which a screen with two to one shows.
     place.top = top - by;
     place.at = at;
-    this._shift(box, -by);
+    this._shift(box, -by - part);
     if (under !== undefined) this._read(box);
     this._pin(box);
   }
@@ -743,7 +781,7 @@ export class MonthDays {
     // Hidden, it stands nowhere, and its place is the one it is to come back to.
     if (box.clientHeight === 0) return;
     const lead = this._above();
-    const more = lead - this._lead;
+    const more = this._toLead(lead);
     const least = this._host.before ? (lead === 0 ? 1 : box.clientHeight / 2) : LEAD_PX / 2;
     if (Math.abs(more) < least) return;
     // Read first: a list left shorter than it was is moved up by the browser.

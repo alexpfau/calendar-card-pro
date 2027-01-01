@@ -770,6 +770,7 @@ export class ListRun {
   /** What the list draws, once the columns stand at a size. */
   draw(): ListColumnsDraw {
     this._look();
+    this._showAsked();
     return this._arrange();
   }
 
@@ -1120,6 +1121,56 @@ export class ListRun {
   }
 
   /**
+   * Brings a day further on into view that isn't drawn, by as few columns as it takes.
+   *
+   * @param day - The day, `YYYY-MM-DD`
+   * @returns Whether that asked for another draw; not for a day there is nothing of
+   */
+  bringDay(day: string): boolean {
+    const was = this._top;
+    const first = this._size && this._firstToShow(day);
+    if (first) this.goTo(first, false);
+    return this._top !== was;
+  }
+
+  /**
+   * The same with the next draw, which then starts there.
+   *
+   * @param day - The day, `YYYY-MM-DD`
+   */
+  showDay(day: string): void {
+    this._shows = day;
+  }
+
+  /** The day the next draw is to have in view. */
+  private _shows: string | null = null;
+
+  /** Puts first what has that day in view, before anything is drawn. */
+  private _showAsked(): void {
+    const first = this._shows && this._firstToShow(this._shows);
+    this._shows = null;
+    if (!first) return;
+    this._top = this._edge = this._within(first);
+    this._onward = 1;
+    this._moved = true;
+    this._from = null;
+    this._track.jump();
+  }
+
+  /** The first column in view once a day further on is the last, or undefined where that is none of those out of view. */
+  private _firstToShow(day: string): number | undefined {
+    if (!this._at.has(day) || day < this.dayRead) return undefined;
+    for (let number = this._top; ; number += 1) {
+      if (number > this._high) this._fill(this._low, number);
+      const column = this._columns.get(number);
+      if (!column) return undefined;
+      if (!column.parts.some(({ key }) => key === day)) continue;
+      const first = number - this._size!.inView + 1;
+      return first > this._top ? first : undefined;
+    }
+  }
+
+  /**
    * Turns by the columns in view, as far as there are days, and by what is left once those come.
    *
    * @param direction - `-1` for back, `1` for forward
@@ -1227,6 +1278,7 @@ export class ListRun {
     this._wide = false;
     this._from = null;
     this._area = null;
+    this._shows = null;
   }
 }
 

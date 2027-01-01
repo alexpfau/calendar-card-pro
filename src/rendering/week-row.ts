@@ -231,7 +231,18 @@ export class WeekRowController {
             >${DayTile.dayTile(date, Zone.date(date))}</span
           >${renderDayMarks(lists[at], config, todo?.marks, hass)}
         </button>`;
-      })}
+      })}${
+        weekdays && overLanes
+          ? html`<div
+              class="week-tray"
+              aria-hidden="true"
+              style=${styleMap({
+                'font-size': config.weekday_font_size,
+                '--calendar-card-week-band-gap': weekdays.narrow ? '4px' : '7px',
+              })}
+            ></div>`
+          : nothing
+      }
     </div>`;
     if (!weekdays) return row;
     const band = renderWeekdays(days, config, language, hass, weekdays.gutter, weekdays.names, {
