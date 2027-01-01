@@ -141,8 +141,10 @@ describe('what is drawn', () => {
 
 describe('the gutter between the days', () => {
   /** A day's width as drawn, after the gap alone moves by 20 px. */
-  async function afterGapMoves(): Promise<{ before: number; after: number }> {
-    const card = await slid();
+  async function afterGapMoves(
+    config?: Record<string, unknown>,
+  ): Promise<{ before: number; after: number }> {
+    const card = await slid(config);
     const grid = () => card.card.shadowRoot.querySelector('.grid-container.slides') as HTMLElement;
     const dayOf = () =>
       Number(/repeat\(\d+, ([\d.]+)px\)/.exec(grid().style.gridTemplateColumns)![1]);
@@ -166,7 +168,12 @@ describe('the gutter between the days', () => {
     expect(after).toBeCloseTo(before - 20, 3);
   });
 
-  it('is left to the markup where the browser has subgrids', async () => {
+  it('does so with subgrids too where the gutter is not in pixels, which the card resolves', async () => {
+    const { before, after } = await afterGapMoves({ time_grid: { day_spacing: '2%' } });
+    expect(after).toBeCloseTo(before - 20, 3);
+  });
+
+  it('is left to the markup where it is in pixels and the browser has subgrids', async () => {
     const { before, after } = await afterGapMoves();
     expect(after).toBe(before);
   });

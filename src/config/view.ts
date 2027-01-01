@@ -1336,13 +1336,14 @@ type TimeGridOptionValue<K extends keyof typeof TIME_GRID_DEFAULTS> =
 const AXIS_WIDTH_PX = /^(\d+(?:\.\d+)?)px$/i;
 
 /**
- * Whether an axis width is a plain pixel length ({@link AXIS_WIDTH_PX}), which every box laid out
- * with the grid's columns resolves alike, unlike a width sized to the axis labels.
+ * Whether an axis width or a gutter is a plain pixel length ({@link AXIS_WIDTH_PX}), which every box
+ * laid out with the grid's columns resolves alike, unlike a width sized to the axis labels or a
+ * percentage.
  *
- * @param value - The axis width as resolved
+ * @param value - The length as resolved
  * @returns True for a plain pixel length
  */
-export function isAxisWidthPx(value: string): boolean {
+export function isPlainPx(value: string): boolean {
   return AXIS_WIDTH_PX.test(value.trim());
 }
 
