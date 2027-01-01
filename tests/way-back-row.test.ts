@@ -179,7 +179,7 @@ describe('the way back from an opened day', () => {
     async (_mode, than) => {
       Object.assign(wider, than);
       layout.arrow = 28.8;
-      const card = await open(TWO);
+      const card = await open({ ...TWO, show_week_numbers: 'iso' });
       const beside = new Map<string, number[]>();
       const under = new Map<string, number[]>();
       for (let width = 520; width >= 300; width--) {
@@ -189,7 +189,7 @@ describe('the way back from an opened day', () => {
         stands.set(form, [...(stands.get(form) ?? []), width]);
         if (stands === under) continue;
         // As the stylesheet lays it out: the widest month, its picker's arrow, the way back with the line
-        // after it, the mode button, and the arrows with the gap before them.
+        // after it, the mode button, the arrows with the gap before them, and what the week number may take.
         const isBrief = back(card).classList.contains('brief');
         const taken =
           (form === 'March' ? 'September 2026' : 'Sep 2026').length * 10 +
@@ -199,7 +199,8 @@ describe('the way back from an opened day', () => {
           29 +
           MODE.full +
           8 +
-          NAVIGATION;
+          NAVIGATION +
+          parseFloat(card.root.querySelector<HTMLElement>('.day-facts')!.style.maxWidth);
         expect(taken, `${width} ${row(card)} ${title(card)}`).toBeLessThanOrEqual(width);
       }
       // On a narrower card only a shorter title makes room for it.

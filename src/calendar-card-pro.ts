@@ -15378,7 +15378,9 @@ class CalendarCardPro extends LitElement {
       // Its arrow has the line after it too.
       const least = row.months[month] + room.arrow + (alone ? 0 : WAY_BACK_LINE);
       const wraps = extra.wraps || drawn < least;
-      return { ...extra, wraps, month, mode, tight, alone };
+      // What stands beside the month has no more than that leaves either.
+      const over = Math.min(extra.over, Math.max(0, drawn - least));
+      return { ...extra, wraps, over, month, mode, tight, alone };
     }
     // On a phone no line, whether or not a mode button was there before it.
     const lined = this._modeWord !== '' || headingPx >= WAY_BACK_LINED;
