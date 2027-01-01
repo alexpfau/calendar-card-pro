@@ -504,6 +504,8 @@ export class GridRun {
       const step = this._step;
       const gap = this._room?.gap;
       this._measure(area);
+      // Hidden as it was drawn, it could be put nowhere, and is at the start of its years once shown.
+      this._track.keep();
       if (this._strip && (Math.abs(this._step - step) > 0.01 || this._gapMoved(gap))) {
         this._host.requestUpdate();
       }
