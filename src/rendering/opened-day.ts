@@ -88,7 +88,7 @@ export interface OpenedDayHost {
   cardRightToLeft(): boolean;
   /** The declarations the view behind writes for the card's own height, none where it has none. */
   cardSize(): Record<string, string>;
-  /** Has List's columns draw a day they left out as read. */
+  /** Has List's columns show a day of their page: one they left out as read, or one further on. */
   columnsShow(day: string): void;
   /** The part of a day pressed in List's columns, where the day goes on there from another one. */
   columnsPart(pressed: Element): RowPlace | null;
