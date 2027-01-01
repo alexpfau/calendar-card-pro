@@ -15,7 +15,7 @@ import { drawnScale } from './edge-fade';
 import { notchOf, paceOf } from './glide';
 import { stripStart } from './grid';
 import { LANDING, type Way, landsOn } from './landing';
-import { type Leg, bent, framesOf, lasts, placeAt, speedAt } from './slide-path';
+import { type Leg, bent, framesOf, lasts, placeAt, scaled, speedAt } from './slide-path';
 import { swipeMs } from './swipe';
 import { prefersReducedMotion } from '../utils/media';
 
@@ -227,23 +227,30 @@ export class GridTrack {
     const sign = isRtl ? -1 : 1;
     const isNew = area !== this._area;
     if (isNew) this._bind(area);
-    const by = this._step > 0 ? step / this._step : 1;
-    const turned = sign !== this._sign;
+    if (this._step > 0 && (step !== this._step || sign !== this._sign)) this._fit(step, sign);
     this._step = step;
     this._sign = sign;
-    const slide = this._slide;
-    if (slide && (by !== 1 || turned)) {
-      // The way there is another at this width: they go on from where they are, in the time they had left.
-      const at = (this._hand ? this._px : this._shift) * by;
-      const { left } = this;
-      this._halt();
-      this._px = at;
-      if (!this._hand) this._go(this._goal, Math.max(FRAME, left));
-    } else this._px *= by;
     if (isNew) this._settle(this._goal);
     this.keep();
     // What was drawn since goes along with the rest.
     if (this._slide || this._px !== 0) this._carry();
+  }
+
+  /** Has the days stand, or go on, at another width or the other way round, each as far on its way as it was. */
+  private _fit(step: number, sign: 1 | -1): void {
+    const by = step / this._step;
+    const slide = this._slide;
+    if (this._stroke && this._hand) {
+      // What a finger moved them stays what it moved, in pixels.
+      const from = this._down - this._base;
+      this._px = from * step + (this._px - from * this._step) * sign * this._sign;
+    } else this._px *= by;
+    this._sign = sign;
+    if (!slide) return;
+    slide.legs = scaled(slide.legs, by);
+    slide.by = this._px - slide.legs[slide.legs.length - 1].to;
+    if (this._heldAt !== null) this._heldAt *= by;
+    this._reframe(slide);
   }
 
   /**

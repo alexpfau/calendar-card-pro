@@ -86,6 +86,17 @@ export const bent = (
   return [...was, { at: time, ends: 0, from: placeAt(legs, time) + by, ...next }];
 };
 
+/** The same way, in the same time, over so many times as many pixels. */
+export const scaled = (legs: readonly Leg[], by: number): Leg[] =>
+  legs.map(({ at, ms, from, to, sets, ends }) => ({
+    at,
+    ms,
+    from: from * by,
+    to: to * by,
+    sets: sets * by,
+    ends: ends * by,
+  }));
+
 /** A leg in the parts a browser has curves for, which all end elsewhere than they began: one that turns around may not. */
 const inCurves = (leg: Leg): Leg[] => {
   const { at, ms, from, to, sets, ends } = leg;

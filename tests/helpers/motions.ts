@@ -53,7 +53,8 @@ export function withMotions(): void {
     Element.prototype.animate = function (this: Element, frames, options) {
       const { duration, easing = '' } = options as KeyframeAnimationOptions;
       let ms = Number(duration);
-      let began = performance.now();
+      // Without a time of its own it stands for a frame of the page's, as in Safari on a phone.
+      let began = performance.now() + 16;
       let state: 'running' | 'finished' | 'idle' = 'running';
       let end: () => void = () => undefined;
       let fail: (why: Error) => void = () => undefined;
