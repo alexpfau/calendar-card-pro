@@ -46,10 +46,8 @@ const UNCUT = {
   clipPath: 'none',
 } as const;
 
-/** Anything inside the events area. */
-const IN_AREA = '.content-container > *';
-
-/** What of a view scrolls inside the events area. */
+/** What scrolls a view, and what of a view scrolls in that. */
+const AREA = '.content-container';
 const SCROLLERS = [
   '.month-weeks',
   '.month-days',
@@ -139,6 +137,17 @@ export const within = (a: Box, b: Box): Box => ({
   bottom: Math.min(a.bottom, b.bottom),
 });
 
+/** How `clip-path` cuts an element where a box or what scrolls it there ends, or nothing where all of it is in. */
+export function cutAt(seen: Box, el: Element): string | undefined {
+  const box = el.getBoundingClientRect();
+  const frame = el.parentElement?.closest(SCROLLERS)?.getBoundingClientRect();
+  const { left, top, right, bottom } = frame ? within(seen, frame) : seen;
+  const over = [top - box.top, box.right - right, box.bottom - bottom, left - box.left];
+  // What an element draws beside itself stays where nothing cuts it.
+  const cuts = over.map((px) => (px > 1 ? px : -100));
+  return over.some((px) => px > 1) ? `inset(${cuts.map((px) => `${px}px`).join(' ')})` : undefined;
+}
+
 const cutsOff = ({ overflowX, overflowY }: CSSStyleDeclaration): boolean =>
   [overflowX, overflowY].every((each) => each && each !== 'visible');
 
@@ -227,8 +236,7 @@ export function planOf<G extends Group>(
     for (let each = el.parentElement; each; each = each === card ? null : each.parentElement) {
       if (around.has(each)) continue;
       around.set(each, each.getBoundingClientRect());
-      // Not the events area: what stands under its foot comes into view as its rows go up.
-      if (each.closest(IN_AREA) && cutsOff(getComputedStyle(each))) cutting.add(each);
+      if (each.closest(AREA) && cutsOff(getComputedStyle(each))) cutting.add(each);
     }
   }
   const { left, top, right, bottom } = around.get(card)!;

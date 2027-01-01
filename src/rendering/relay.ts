@@ -33,6 +33,7 @@ import {
   type Group,
   LeavingLayer,
   type Plan,
+  cutAt,
   groundOf,
   planOf,
   showsIn,
@@ -225,6 +226,7 @@ export class Relay {
   private _clock: Clock = paced(0, LASTS);
   /** What of the view drawn leaves, and what of that to take out of the card. */
   private _going: Side[] = [];
+  private _cuts: Array<readonly [HTMLElement, string]> = [];
   private _plan: Plan<Side> | null = null;
   /** What the draw under way has taken out of the card. */
   private _fresh: Left | null = null;
@@ -358,6 +360,7 @@ export class Relay {
     // At rest: a view that is still coming in leaves from its place, though not from where it is seen.
     this.atRest(() => {
       this._going = this._away(area, view, move);
+      this._cuts = this._cutsOf(this._going);
       this._carried = this._carry(area, view, move);
       this._plan = this._planOf(area);
       const { left, top } = this._cardBox;
@@ -525,6 +528,7 @@ export class Relay {
     this._phase = 'idle';
     this._move = this._carried = this._plan = this._back = this._fresh = null;
     this._going = [];
+    this._cuts = [];
     this._left = [];
     // Nothing of a view that is gone is kept.
     this._handed = [];
@@ -830,6 +834,7 @@ export class Relay {
    * view does, which also shows at once that a press was heard where nothing else moves yet.
    */
   private _leave(): void {
+    this._cut(this._cuts);
     for (const { els, goes } of this._going) {
       if (!goes) continue;
       for (const el of els) {
@@ -841,6 +846,21 @@ export class Relay {
       this._write(el, 'opacity', '0');
       this._motions.play(el, 'opacity', fades(from, 0, HEADING_GOES), this._clock);
     }
+  }
+
+  /** Where the pieces are cut that stand across an edge of what scrolls, as far as they move. */
+  private _cutsOf(sides: readonly Side[]): Array<readonly [HTMLElement, string]> {
+    return sides.flatMap(({ els, goes, clip }) =>
+      (goes && clip ? els : []).flatMap((el) => {
+        const cut = cutAt(clip!, el);
+        return cut ? [[el, cut] as const] : [];
+      }),
+    );
+  }
+
+  /** Cuts pieces there and has the cut go with them, so that nothing out of view comes into it. */
+  private _cut(cuts: ReadonlyArray<readonly [HTMLElement, string]>): void {
+    for (const [el, cut] of cuts) this._write(el, 'clip-path', cut);
   }
 
   /** Where something is painted, by how far it is from its place. */
@@ -1001,6 +1021,7 @@ export class Relay {
     this._phase = 'turning';
     this._plan = null;
     this._clock = paced(null, passed * LASTS);
+    this._cut(this._cuts);
     for (const [el, from] of moved) {
       this._motions.play(el, 'transform', homeFrom(from), this._clock);
     }
@@ -1060,6 +1081,7 @@ export class Relay {
             .filter((el) => BARE_COLOR.test(getComputedStyle(el).backgroundColor))
         : [],
     );
+    const cuts = move.into ? [] : this._cutsOf(sides);
     const closing = closes
       ? this._closingOf(move, this._port && moved(this._port, 0, -by), true)
       : null;
@@ -1074,6 +1096,7 @@ export class Relay {
     if (closing) this._closeGround(closing);
     layer?.uncover();
     if (closes && layer && !ground && layer.cuts.length === 0) this._fadeSheet(layer);
+    this._cut(cuts);
     for (const side of sides) {
       const comes = side.goes && home(side.goes, share);
       for (const el of side.els) {
