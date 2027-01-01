@@ -25,8 +25,10 @@ export interface PickerParams {
   feedback?: PointerFeedback;
   language: string;
   attach?: (close: () => void) => () => undefined;
-  /** Draws over another dialog, whose text must not show through the picker. */
+  /** Draws over what it was opened from, whose text must not show through the picker. */
   embedded?: boolean;
+  /** Opened from a form of the card's that is a dialog itself, which closes it for Back. */
+  inForm?: boolean;
   /** Runs once the modal is gone, including its closing motion and focus return. */
   didClose?: () => void;
 }
@@ -78,8 +80,7 @@ export abstract class PickerShell<P extends PickerParams> extends Shell.PopoverS
     this._secondPress = false;
     this._begin(params);
     this._onClosed = params.attach?.(() => this.closeDialog());
-    // One beside a form's field is the form's to close.
-    if (params.embedded) {
+    if (params.inForm) {
       this._wantOpen = true;
       this.requestUpdate();
     } else this._opens();
@@ -331,6 +332,7 @@ export function openFieldPicker<P extends PickerParams, T extends PickerShell<P>
     anchor: { x: rect.x + rect.width / 2, y: rect.bottom, rect, below: true },
     openerRect: options.openerRect,
     embedded: true,
+    inForm: root.host instanceof Shell.PopoverShell,
     didClose: () => {
       if (!picker.isConnected) return;
       if (field.isConnected && root.activeElement !== field) focus(field);
