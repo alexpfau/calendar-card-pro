@@ -1,0 +1,216 @@
+/**
+ * A page turned (backlog item 1137): what goes and what comes on one sheet, which slides by all of the page
+ * and is laid out as at rest before and after. What both pages hold is there once.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { movedBy } from './helpers/arrivals';
+import { PageTurn } from '../src/rendering/page-turn';
+import { SheetSlide, TURN } from '../src/rendering/sheet-slide';
+
+const ROW = 50;
+
+interface Played {
+  readonly el: HTMLElement;
+  frames: Keyframe[];
+  bends: number;
+  onfinish: (() => void) | null;
+  canceled: boolean;
+}
+let played: Played[] = [];
+let rested: ReturnType<typeof vi.fn<() => void>>;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  played = [];
+  rested = vi.fn();
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(ROW);
+  vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return ROW * [...(this.parentElement?.children ?? [])].indexOf(this);
+  });
+  vi.spyOn(HTMLElement.prototype, 'animate').mockImplementation(function (
+    this: HTMLElement,
+    frames: Keyframe[] | PropertyIndexedKeyframes | null,
+  ) {
+    const one: Played = {
+      el: this,
+      frames: frames as Keyframe[],
+      bends: 0,
+      onfinish: null,
+      canceled: false,
+    };
+    played.push(one);
+    return Object.assign(one, {
+      startTime: 0,
+      cancel: () => (one.canceled = true),
+      effect: {
+        setKeyframes: (next: Keyframe[]) => ((one.frames = next), (one.bends += 1)),
+        updateTiming: () => undefined,
+      },
+    }) as unknown as Animation;
+  });
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+/** Lets the frame pass that what moves is painted in. */
+const begins = () => vi.advanceTimersByTimeAsync(40);
+
+describe('a page that turns', () => {
+  /** A card whose pane holds the weeks named, each drawn anew unless it was there. */
+  function card(...names: string[]) {
+    const host = document.body.appendChild(document.createElement('div'));
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML =
+      '<style>.week { color: red }</style><div class="grid"><div class="month-pane"><div class="month-sheet"></div></div></div>';
+    const sheet = root.querySelector<HTMLElement>('.month-sheet')!;
+    const draw = (weeks: string[]) => {
+      const had = new Map([...sheet.children].map((el) => [(el as HTMLElement).dataset.key, el]));
+      for (const [name, el] of had) if (name && !weeks.includes(name)) el.remove();
+      const holders = [...sheet.querySelectorAll(':scope > .month-gone')];
+      sheet.replaceChildren(
+        ...weeks.map((name) => {
+          const el = had.get(name) ?? document.createElement('div');
+          el.className = 'week';
+          (el as HTMLElement).dataset.key = name;
+          return el;
+        }),
+        ...holders,
+      );
+    };
+    draw(names);
+    const turn = new PageTurn(
+      () => root.querySelector('.month-pane'),
+      (pane) => [...pane.querySelectorAll<HTMLElement>('.month-sheet > .week')],
+      (week) => week.dataset.key ?? null,
+      rested,
+    );
+    const to = (way: -1 | 1, ...weeks: string[]) => {
+      turn.take(new Set(weeks))?.();
+      draw(weeks);
+      turn.go(way);
+    };
+    const gone = () =>
+      [...sheet.querySelectorAll<HTMLElement>('.month-gone')].map((holder) => ({
+        top: holder.style.top,
+        inert: holder.inert,
+        hidden: holder.getAttribute('aria-hidden'),
+        weeks: [...holder.shadowRoot!.querySelectorAll<HTMLElement>('.week')].map(
+          (week) => `${week.dataset.key}@${week.style.top}`,
+        ),
+        sheets: holder.shadowRoot!.querySelectorAll('style').length,
+      }));
+    return { root, sheet, turn, to, gone };
+  }
+
+  it('slides by the weeks between, with the one both hold there once, and is as at rest after', async () => {
+    const { root, sheet, to, gone } = card('a', 'b', 'c');
+    const shared = sheet.children[2];
+    to(1, 'c', 'd', 'e');
+    // Painted where it stood before anything moves.
+    expect(sheet.style.transform).toBe('translateY(100px)');
+    expect(sheet.children[0]).toBe(shared);
+    expect(gone()).toEqual([
+      { top: '-100px', inert: true, hidden: 'true', weeks: ['a@0px', 'b@50px'], sheets: 1 },
+    ]);
+    // Nothing the card looks for in itself finds what goes.
+    expect(root.querySelectorAll('.week')).toHaveLength(3);
+    expect(played).toEqual([]);
+    await begins();
+    expect(played.map(({ el, frames }) => [el.className, movedBy(frames).by])).toEqual([
+      ['month-sheet', 100],
+    ]);
+    expect(rested).not.toHaveBeenCalled();
+    played[0].onfinish!();
+    expect(rested).toHaveBeenCalledOnce();
+    expect(gone()).toEqual([]);
+    expect([sheet, sheet.parentElement!].map((el) => el.getAttributeNames())).toEqual([
+      ['class'],
+      ['class'],
+    ]);
+  });
+
+  it('goes down to the page before, and by all of it where they share nothing', async () => {
+    const before = card('c', 'd', 'e');
+    before.to(-1, 'a', 'b', 'c');
+    await begins();
+    const apart = card('a', 'b');
+    apart.to(1, 'c', 'd', 'e');
+    await begins();
+    const back = card('c', 'd');
+    back.to(-1, '1', '2', '3');
+    await begins();
+    expect(played.map(({ frames }) => movedBy(frames).by)).toEqual([-100, 100, -150]);
+  });
+
+  it('bends on for another page, and back for the one it came from, as one slide', async () => {
+    const { sheet, to, gone } = card('a', 'b', 'c');
+    to(1, 'c', 'd', 'e');
+    await begins();
+    to(1, 'e', 'f', 'g');
+    expect(gone().map(({ top, weeks }) => [top, weeks])).toEqual([
+      ['-200px', ['a@0px', 'b@50px']],
+      ['-100px', ['c@0px', 'd@50px']],
+    ]);
+    expect(sheet.style.marginBlockStart).toBe('100px');
+    to(-1, 'c', 'd', 'e');
+    expect(played.map(({ el, bends }) => [el, bends])).toEqual([[sheet, 2]]);
+    // By one page in all from where it set off.
+    expect(movedBy(played[0].frames).by).toBe(100);
+    expect(sheet.style.marginBlockStart).toBe('0px');
+  });
+
+  it('is there by the clock where the browser never says it is over', async () => {
+    card('a', 'b').to(1, 'b', 'c');
+    await begins();
+    await vi.advanceTimersByTimeAsync(TURN.ms);
+    expect(rested).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(rested).toHaveBeenCalledOnce();
+  });
+
+  it('ends where it is before it was seen to begin', async () => {
+    const { turn, to, gone } = card('a', 'b');
+    to(1, 'b', 'c');
+    turn.end();
+    await begins();
+    expect([played, gone(), turn.runs]).toEqual([[], [], false]);
+  });
+});
+
+describe('a slide of several things', () => {
+  it('has what joins it later go by the same clock, from where it stands on the sheet', async () => {
+    const slide = new SheetSlide(rested);
+    const [one, two] = ['one', 'two'].map(() =>
+      document.body.appendChild(document.createElement('div')),
+    );
+    slide.add(one);
+    slide.go(100);
+    await begins();
+    played[0].el.dataset.began = '1';
+    (played[0] as unknown as Animation).startTime = 77;
+    slide.add(two, 300);
+    slide.go(100);
+    expect(played.map(({ el }) => el)).toEqual([one, two]);
+    expect((played[1] as unknown as Animation).startTime).toBe(77);
+    const last = ({ frames }: Played) => frames[frames.length - 1].transform;
+    expect(played.map(last)).toEqual(['translateY(-200px)', 'translateY(100px)']);
+    slide.end();
+    expect(played.map(({ canceled }) => canceled)).toEqual([true, true]);
+    expect([one.style.transform, two.style.transform]).toEqual(['', '']);
+  });
+
+  it('is there at once where the browser plays nothing', () => {
+    Object.defineProperty(HTMLElement.prototype, 'animate', { value: undefined });
+    const slide = new SheetSlide(rested);
+    slide.add(document.createElement('div'));
+    slide.go(100);
+    expect(rested).toHaveBeenCalledOnce();
+  });
+});

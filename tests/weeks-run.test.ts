@@ -808,6 +808,26 @@ describe('weeks that scroll', () => {
     expect(arrived()).toEqual(['month-sheet from above']);
   });
 
+  it('are there at once where they don’t scroll, before a page’s events are, and the next is asked for ahead', async () => {
+    const card = await wide({ scroll: 'off' });
+    const named = (at = 0) =>
+      card.shadowRoot!.querySelectorAll('.month-week .month-day')[at].getAttribute('aria-label');
+    let open = () => {};
+    lab.gate = new Promise((resolve) => (open = resolve));
+    await turn(card, 'next', 0);
+    // None is said to be free yet.
+    expect(named()).toBe('Monday, December 14, 2026');
+    open();
+    lab.gate = null;
+    await settle(card, 1500);
+    expect(named()).toBe('Monday, December 14, 2026, 1 event, Swim 2026-12-14');
+    const asked = lab.asked.length;
+    lab.gate = new Promise(() => {});
+    await turn(card, 'next', 0);
+    expect(named()).toBe('Monday, January 11, 2027, 1 event, Swim 2027-01-11');
+    expect(lab.asked).toHaveLength(asked);
+  });
+
   it('go on a week at a time with the arrow keys, and a page with Page Down', async () => {
     const card = await wide();
     cellOf(card, '2026-12-09').focus();

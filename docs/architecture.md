@@ -182,6 +182,9 @@ src/
 │   ├── month-run.ts              # The weeks that follow that list, and the months it holds
 │   ├── month-track.ts            # A box of many weeks, or of List's columns, moved by whole ones
 │   ├── weeks-run.ts              # Weeks that scroll in a wide month, and where their events come from
+│   ├── page-turn.ts              # A month's page turned where it stands still: what goes beside what comes
+│   ├── sheet-slide.ts            # The slide a month turns by, which another turn bends on
+│   ├── slide-path.ts             # The way something slides, which may be bent as it plays
 │   ├── tile-trace.ts             # The tiles of the days a scroll of the Day List goes past
 │   ├── months-held.ts            # The months and weeks beside the page: loaded, followed live, let go
 │   ├── year-controller.ts        # Year's part of the card: its file, its heading, its turns, its failures
