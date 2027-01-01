@@ -155,6 +155,19 @@ describe('a double press on the field', () => {
       expect([keyed.picker.isConnected, keyed.reading()]).not.toEqual([true, before]);
     },
   );
+
+  it('leaves focus where it is as its second press lands beside the picker', async () => {
+    const { root } = await open('14:30');
+    const dialog = root.querySelector('dialog')!;
+    const lands = (after: number) => {
+      vi.spyOn(Date, 'now').mockReturnValue(opened + after);
+      const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail: 2 });
+      dialog.dispatchEvent(press);
+      return press.defaultPrevented;
+    };
+    const opened = Date.now();
+    expect([lands(100), lands(500)]).toEqual([true, false]);
+  });
 });
 
 describe('closing it', () => {
