@@ -94,6 +94,10 @@ export interface OpenedDayHost {
   columnsPart(pressed: Element): RowPlace | null;
   /** What takes focus on the way back to it, where the day's own date is out of view. */
   columnsPartControl(part: RowPlace): HTMLElement | undefined;
+  /** Whether List's columns draw a day they are to show; they ask for another draw where they don't yet. */
+  columnsReach(day: string): boolean;
+  /** Where a day stands in List's columns, which says whether it still does; null without any. */
+  columnsAt(day: string, part: RowPlace | null): string | null;
   /** Has List's columns bring an item into view, no further than it takes. */
   columnsBring(item: HTMLElement): void;
   /** Gives focus in List's columns, which stay where they stand for it. */
@@ -217,6 +221,8 @@ export class OpenedDayController {
     readonly at: number;
     readonly pressed: boolean;
     readonly part: RowPlace | null;
+    /** Where it stood in List's columns (`columnsAt`). */
+    readonly column: string | null;
     /** The month its heading named, where the view was Month. */
     readonly month: Date | null;
     readonly weekdays?: MonthRender.DayWeekdays;
@@ -434,6 +440,7 @@ export class OpenedDayController {
     const month = this._monthOn();
     if (moves) this._relay(true, day, month, from);
     const card = this._card;
+    const part = (from && this._host.columnsPart(from)) ?? null;
     const set = this._host.holdsSectionsSlot() || 'height' in this._host.cardSize();
     this._held = set || !card || card.offsetHeight <= 0 ? null : card.offsetHeight;
     this._behind = {
@@ -444,7 +451,8 @@ export class OpenedDayController {
       left: this._host.gridSlides() ? 0 : (this._area?.scrollLeft ?? 0),
       at: card?.getBoundingClientRect().top ?? 0,
       pressed: from !== undefined,
-      part: (from && this._host.columnsPart(from)) ?? null,
+      part,
+      column: this._host.columnsAt(key, part),
       month,
       weekdays: month ? this._month.dayWeekdays() : undefined,
     };
@@ -1341,7 +1349,7 @@ export class OpenedDayController {
     const focus = this._focus;
     if (!focus || this._pages.pageLoads) return;
     const root = this._host.renderRoot();
-    if (!root) return;
+    if (!root || (focus.day !== null && !this._host.columnsReach(focus.day))) return;
     this._focus = null;
     if (focus.day === null) {
       const heading = root.querySelector<HTMLElement>('.toolbar-month-button');
@@ -1353,6 +1361,8 @@ export class OpenedDayController {
     const behind = this._behind;
     this._behind = null;
     const returned = behind?.page === this._pages.pageRequested;
+    // Columns laid out anew meanwhile, as on a phone unfolded, have that place somewhere else.
+    const same = !behind || this._host.columnsAt(behind.day, behind.part) === behind.column;
     const inYear = this._host.layoutView() === 'year';
     const day = Paging.pageStart(focus.day);
     // A year as a list keeps the row that was read, and any year goes to a day never pressed in it.
@@ -1362,7 +1372,7 @@ export class OpenedDayController {
       area.style.setProperty('overflow-anchor', 'none');
       // Days that scroll on put themselves there.
       if (!this._host.daysRunOn()) area.scrollTop = behind.top;
-      area.scrollLeft = behind.left;
+      if (same) area.scrollLeft = behind.left;
       this._room.leaveScroll();
       // The hour in sight stays so, whichever of the two somebody scrolled.
       const { leftAt: left = null } = behind;
@@ -1378,7 +1388,7 @@ export class OpenedDayController {
     // The day it was opened on stands where it stood; one turned to since may be out of sight. A
     // header that stays at the area's top reads as out of sight until it is measured again, so its
     // place is never asked of it.
-    const stands = returned && !inYear && behind?.day === focus.day;
+    const stands = returned && same && !inYear && behind?.day === focus.day;
     const part = stands ? behind?.part : null;
     const target =
       (inYear && this._host.yearControlFor(day)) ||

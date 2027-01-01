@@ -487,8 +487,9 @@ The columns come in two kinds. Kept to pages (`scroll: off`, a limit, `skip_firs
   back places nothing until they stand again (`unsettled`). A date that goes on opens its day too, for
   a pointer alone. A date in a column cut off at the edge opens its day from there, and Back leads to the
   columns as they stood (`revealDay`): neither the press nor the focus that comes back slides them
-  (`stay`), and the date keeps that focus. A day turned to meanwhile is brought into view by no more
-  columns than it takes where its page holds it (`PagesController.holds`), and comes first otherwise.
+  (`stay`), and the date keeps that focus. Where it no longer stands where it did (`standsAt`), as in
+  another width, and for a day turned to meanwhile that its page holds (`PagesController.holds`), the
+  date is brought into view by no more columns than it takes; any other day comes first.
 
 ### Columns Without an End
 

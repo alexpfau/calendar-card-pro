@@ -893,6 +893,7 @@ describe('a day opened from its date', () => {
     }
     const press = { bubbles: true, composed: true, button: 0, pointerId: 1, isPrimary: true };
     date!.dispatchEvent(new PointerEvent('pointerdown', { ...press, buttons: 1 }));
+    date!.dispatchEvent(new MouseEvent('mousedown', press));
     date!.focus();
     date!.dispatchEvent(new PointerEvent('pointerup', press));
     await vi.waitFor(() => expect(day(card).dayDrawn).toBeTruthy());
@@ -951,6 +952,61 @@ describe('a day opened from its date', () => {
         expect(focusedDay(card)).toBe(pressed);
         expect((card.shadowRoot!.activeElement as HTMLElement).tabIndex).toBe(0);
       }
+    },
+  );
+
+  /** The date of the day in the column cut off. */
+  const dateCutOff = (card: Card) => {
+    const cut = [...area(card).querySelectorAll('.list-part')].filter(
+      (part) => !part.hasAttribute('aria-hidden'),
+    )[2];
+    return cut.querySelector<HTMLElement>('.day-add-button')!;
+  };
+
+  it.each(['alone', 'after a press that gave none', 'after another date was pressed'])(
+    'shows a date in the column cut off once focus is given to it %s',
+    async (when) => {
+      onDay = each(9);
+      const card = await mount({}, { day_tap_action: { action: 'open-day' } });
+      const left = area(card).scrollLeft;
+      const date = dateCutOff(card);
+      const down = () => new MouseEvent('mousedown', { bubbles: true, composed: true });
+      if (when === 'after a press that gave none') {
+        date.dispatchEvent(down());
+        await settle(card, 5);
+      } else if (when !== 'alone') {
+        area(card)
+          .querySelector('.list-part:not([aria-hidden]) .day-add-button')!
+          .dispatchEvent(down());
+      }
+      date.focus();
+      await settle(card, 400);
+      expect(area(card).scrollLeft).toBe(left + STEP);
+    },
+  );
+
+  it.each([
+    ['in the next column', 960, 2],
+    ['further on than what is drawn by then', 1860, 4],
+  ])(
+    'brings its date back into view on a card made narrower, %s',
+    async (_where, width, column) => {
+      onDay = each(9);
+      size.width = width;
+      const card = await mount({}, { day_tap_action: { action: 'open-day' } });
+      const date = await pressDate(card, column);
+      const pressed = date.closest('.list-part')!.querySelector('.day')!.textContent!.trim();
+      size.width = 600;
+      card.requestUpdate();
+      await settle(card, 40);
+      day(card).leaveDay();
+      await settle(card, 400);
+      const cut = [...area(card).querySelectorAll('.list-part')].filter(
+        (part) => !part.hasAttribute('aria-hidden'),
+      );
+      expect(focusedDay(card)).toBe(pressed);
+      expect(cut.map((part) => part.querySelector('.day')!.textContent!.trim())).toContain(pressed);
+      expect((card.shadowRoot!.activeElement as HTMLElement).tabIndex).toBe(0);
     },
   );
 

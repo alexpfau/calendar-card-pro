@@ -1193,9 +1193,11 @@ export class ListColumnsController {
     if (this._area === area) return;
     this._area?.removeEventListener('scroll', this._onScroll);
     this._area?.removeEventListener('focusin', this._onFocus);
+    this._area?.removeEventListener('mousedown', this._onPress);
     this._area = area;
     area?.addEventListener('scroll', this._onScroll, { passive: true });
     area?.addEventListener('focusin', this._onFocus);
+    area?.addEventListener('mousedown', this._onPress, { passive: true });
   }
 
   //---------------------------------------------------------------------------
@@ -1261,6 +1263,15 @@ export class ListColumnsController {
     return Math.min(this._mostScrolled, this._going ?? this._firstOfPage);
   }
 
+  /** The date a press is about to focus, and nothing else is. */
+  private _pressedDate: EventTarget | undefined;
+
+  /** A press focuses right after this, before any other task, a finger's as well, once it has lifted. */
+  private readonly _onPress = (ev: Event): void => {
+    this._pressedDate = ev.composedPath().find((each) => dayControlOn(each) !== undefined);
+    if (this._pressedDate) setTimeout(() => (this._pressedDate = undefined));
+  };
+
   /** Whether focus leaves the columns where they stand, as it is given (`stay`). */
   private _stays = false;
 
@@ -1282,8 +1293,7 @@ export class ListColumnsController {
   /** Brings a focused item's column wholly into view. */
   private readonly _onFocus = (ev: FocusEvent): void => {
     // A date pressed opens its day from where it is, in a column cut off as well.
-    const pressed = ev.target as Element;
-    if (this._stays || (dayControlOn(pressed) && !pressed.matches(':focus-visible'))) return;
+    if (this._stays || ev.target === this._pressedDate) return;
     const area = this._area;
     const list = area?.querySelector<HTMLElement>('.list-columns');
     const column = list && this._inView > 0 && this._columnOf(list, ev.target as Element);
@@ -1508,6 +1518,35 @@ export class ListColumnsController {
     const row = pressed.closest('.list-part')?.querySelector('.day-table tr');
     const place = this._inView > 0 && list && row ? this._placeOf(list, row) : null;
     return place && place.row > 0 ? place : null;
+  }
+
+  /**
+   * Has a day drawn that the columns are to show, where they scroll on and it is further than what they
+   * draw, as in a narrower card.
+   *
+   * @param day - The day, `YYYY-MM-DD`
+   * @returns Whether what is drawn will do; if not, another draw was asked for
+   */
+  reaches(day: string): boolean {
+    const { columns, days } = this._drawn ?? { columns: [], days: [] };
+    const isDrawn = columns.some((parts) => parts.some((part) => dayKey(days[part.day]) === day));
+    return isDrawn || !this._onTrack?.bringDay(day);
+  }
+
+  /**
+   * Where a day stands, to tell later whether it still does: another width, another text size or other
+   * events may have put it in another column, or the columns elsewhere.
+   *
+   * @param day - The day, `YYYY-MM-DD`
+   * @param part - The part of it, where it goes on from another column
+   * @returns The same for as long as nothing of it changed, or null while there are no columns
+   */
+  standsAt(day: string, part: RowPlace | null): string | null {
+    const list = this._area?.querySelector<HTMLElement>('.list-columns');
+    if (this._inView === 0 || !list || !this._drawn) return null;
+    const width = this._onTrack?.size!.width ?? this._layout?.width;
+    const column = this._find(list, part ?? { day, row: 0 })?.column;
+    return [column, this._onTrack?.top, this._inView, width].join();
   }
 
   /**
