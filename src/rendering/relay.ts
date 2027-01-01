@@ -105,6 +105,9 @@ const ALL_DAY_ROW = '.grid-allday-row';
 /** What both views draw, though not in the same place where the heading wraps in one of them. */
 const SHARED = ['.date-navigation', '.month-weekdays', TITLE] as const;
 
+/** The tray of a week under weekdays, which reaches up behind those. */
+const TRAY = '.week-tray';
+
 /**
  * How much of a move's time may be over once the view that comes is there: an eighth of the way for one
  * that is uncovered, and less for one that closes, which would show with a leap. From the sides it is more:
@@ -438,6 +441,7 @@ export class Relay {
     const ground = groundOf(plan.card);
     this._clear();
     const allDay = this._all(ALL_DAY_ROW);
+    const trays = this._trayGoes;
     const layer = new LeavingLayer(plan, root as ShadowRoot, ground, !move.into);
     // Before anything plays there: from here on what ends the move finds the card's elements in it.
     this._fresh = { view: sourceOf(move), to: targetOf(move), layer };
@@ -465,6 +469,9 @@ export class Relay {
       if (el.getRootNode() === root) continue;
       const within = { ends: CROSSED, waits: true };
       layer.motions.play(el, 'opacity', fades(1, 0, within), this._clock);
+    }
+    for (const el of trays) {
+      layer.motions.play(el, 'opacity', fades(1, 0, HEADING_GOES), this._clock);
     }
     layer.copies.forEach((copy, at) => {
       const from = this._headed.get(plan.copies[at].el) ?? 1;
@@ -869,6 +876,15 @@ export class Relay {
       this._write(el, 'opacity', '0');
       this._motions.play(el, 'opacity', fades(from, 0, HEADING_GOES), this._clock);
     }
+    for (const el of this._trayGoes) {
+      this._write(el, 'opacity', '0');
+      this._motions.play(el, 'opacity', fades(1, 0, HEADING_GOES), this._clock);
+    }
+  }
+
+  /** The tray of a day's week on its way out: as it is asked to, for the month's weekdays cover it with the draw. */
+  private get _trayGoes(): HTMLElement[] {
+    return this._move!.into ? [] : this._all(TRAY);
   }
 
   /** Where the pieces are cut that stand across an edge of what scrolls, as far as they move. */

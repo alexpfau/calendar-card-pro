@@ -728,6 +728,28 @@ describe('a relay', () => {
     expect([relay.runs, live(), layers()]).toEqual([false, [], 0]);
   });
 
+  it('has the tray behind a day’s weekdays go as it is asked to, before the month’s cover it', async () => {
+    const tray = GRID.replace(
+      '</div>\n  <div class="content-container"',
+      `<div class="week-tray" ${box('0 44 350 66')}></div></div>\n  <div class="content-container"`,
+    );
+    relay.begin(INTO);
+    await heldFor();
+    draw(tray);
+    // It comes with the row that holds it.
+    expect(card.querySelector('.week-row > .week-tray')).not.toBeNull();
+    expect(of('.week-row', 'opacity')).toHaveLength(1);
+    expect(of('.week-tray', 'opacity')).toEqual([]);
+    relay.stop();
+    relay.begin(BACK);
+    const way = of('.week-tray', 'opacity')[0].way;
+    expect(Number(way[way.length - 1])).toBeLessThan(Number(way[0]) - 0.1);
+    await heldFor();
+    draw(MONTH);
+    expect(ends(of('.week-tray', 'opacity', true)[0])[1]).toBe('0');
+    relay.stop();
+  });
+
   it('has what stood in the heading gone before anything else shows there', async () => {
     relay.begin(INTO);
     const goes = of('.day-way-back', 'opacity')[0];

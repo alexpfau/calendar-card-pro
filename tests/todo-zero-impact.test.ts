@@ -494,6 +494,10 @@
  * narrow month is its number alone, so `month-narrow-day-list` lost the two months and the two reads of
  * the language that named them, and the search says "Wide Month" beside the five settings of a date's
  * month.
+ *
+ * The tray around a week over lanes, drawn whole (backlog item 1117), changes the card's stylesheet
+ * fingerprint in every record, `reconfigured-from-a-list` by hand, and no other line:
+ * no card here opens a day over lanes.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
