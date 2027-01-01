@@ -490,6 +490,30 @@ describe('a relay', () => {
       // Only the week that was there all along crosses over.
       expect(of('#week-1', 'opacity')).toHaveLength(1);
     });
+
+    it.each([
+      // Hours from 110 to 370, over which the weeks met at 270, or at 170 and so right at their top.
+      ['the second week', DAY, [-160, 100]],
+      ['the first week, where the day itself has no way to go', new Date(2027, 1, 3), [-60, 200]],
+    ])('has its ground close in before the draw, over a day of %s', async (_week, date, goes) => {
+      card.style.backgroundColor = 'rgb(255, 255, 255)';
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(350);
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400);
+      relay.begin({ ...INTO, date });
+      await heldFor();
+      draw(GRID);
+      relay.stop();
+      const before = effects.length;
+      relay.begin({ ...BACK, date });
+      const strips = effects.slice(before).filter(({ on }) => on.style.background !== '');
+      expect(strips.map((each) => ends(each)[1])).toEqual(['translateY(0px)', 'translateY(0px)']);
+      strips.forEach((each, at) => {
+        expect(px(each.way[0]) / goes[at]).toBeGreaterThan(0.93);
+        expect(px(each.way[0]) / goes[at]).toBeLessThan(1);
+      });
+      relay.stop();
+      expect([...card.children].filter(({ className }) => className === '')).toEqual([]);
+    });
   });
 
   /** Has the browser paint something elsewhere than where it rests. */

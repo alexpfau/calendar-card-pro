@@ -202,7 +202,7 @@ export class Relay {
   private _headed = new Map<HTMLElement, number>();
   /** What plays on the card itself. */
   private readonly _motions = new Motions();
-  /** The card's ground, closing over a month that stands still before anything lies on it. */
+  /** The card's ground, closing over a sheet before what comes to lie on it is drawn. */
   private _ground: HTMLElement | null = null;
   private readonly _closing = new Motions();
   /** Gives back what was written on elements as their view left. */
@@ -305,7 +305,7 @@ export class Relay {
     this._leave();
     this._openGround();
     if (left) this._comeHome(left);
-    else if (!move.into) this._closeGround(area, move.date);
+    else if (!move.into) this._closeGround(area, move);
     if (move.leg === 'day' && move.into) this._markDay(area, move.date);
     this._hold();
     this._watch();
@@ -498,7 +498,7 @@ export class Relay {
     if (view === 'year') return this._yearApart(area, port, date);
     if (view === 'month' && leg === 'day') return this._monthApart(area, port, date);
     // The sheet: it begins where the other parts, as far as that is known.
-    const split = this._splits.get(leg === 'day' ? pageKey(date) : monthKey(date));
+    const split = this._splitOf(leg, date);
     const y = split ? split.at + this._cardTop - port.top : 0.6 * port.height;
     const sheet = {
       els: childrenIn(area, port),
@@ -511,6 +511,11 @@ export class Relay {
     // Out of a day to its year, the week over the day goes with it.
     const goes = leg === 'day' && split ? { y: -split.up } : undefined;
     return [sheet, { els: row, goes, fades: true }];
+  }
+
+  /** Where the view around a day or a month parts, as far as that is known. */
+  private _splitOf(leg: Leg, date: Date): Split | undefined {
+    return this._splits.get(leg === 'day' ? pageKey(date) : monthKey(date));
   }
 
   /** The edges of what closes over a sheet, from where they are while it is all there to where they meet. */
@@ -783,28 +788,41 @@ export class Relay {
   }
 
   /**
-   * Has the card's ground close in from the sides over a month that stands still, where the months that come
-   * to lie on it are still to be drawn: nothing would move until then.
+   * Has the card's ground close in over the sheet from both edges, where what comes to lie on it is still to
+   * be drawn: until then little else would move, and nothing at all where the sheet has no way to go.
    */
-  private _closeGround(area: HTMLElement, date: Date): void {
-    const split = this._splits.get(monthKey(date));
+  private _closeGround(area: HTMLElement, { leg, date }: Move): void {
+    const split = this._splitOf(leg, date);
     const card = area.closest<HTMLElement>('ha-card');
-    const ground = card && split?.isSideways ? gapGround(card) : '';
-    if (!card || !ground) return;
+    const ground = card && split ? gapGround(card) : '';
+    if (!card || !split || !ground) return;
     const [port, on] = [area.getBoundingClientRect(), card.getBoundingClientRect()];
     const pane = document.createElement('div');
     pane.style.cssText = `position:absolute;overflow:hidden;pointer-events:none;z-index:1;left:${
       port.left - on.left - card.clientLeft
     }px;top:${port.top - on.top - card.clientTop}px;width:${port.width}px;height:${port.height}px`;
-    const at = split!.at + on.left - port.left;
-    for (const [left, width, x] of [
+    const { isSideways } = split;
+    const [whole, edge] = isSideways
+      ? [port.width, on.left - port.left]
+      : [port.height, on.top - port.top];
+    const at = clamp(split.at + edge, { least: 0, most: whole });
+    for (const [from, size, goes] of [
       [0, at, -at],
-      [at, port.width - at, port.width - at],
+      [at, whole - at, whole - at],
     ]) {
       const strip = document.createElement('div');
-      strip.style.cssText = `position:absolute;inset:0 auto;left:${left}px;width:${width}px;background:${ground}`;
+      strip.style.cssText = `position:absolute;background:${ground};${
+        isSideways
+          ? `inset:0 auto;left:${from}px;width:${size}px`
+          : `inset:auto 0;top:${from}px;height:${size}px`
+      }`;
       pane.append(strip);
-      this._closing.play(strip, 'transform', home({ x }), this._clock);
+      this._closing.play(
+        strip,
+        'transform',
+        home(isSideways ? { x: goes } : { y: goes }),
+        this._clock,
+      );
     }
     card.prepend(pane);
     this._ground = pane;

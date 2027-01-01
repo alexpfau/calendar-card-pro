@@ -987,7 +987,8 @@ state on the card and nowhere else.
     differs. What lies underneath is one sheet and is never faded: it rises by the whole opening as that grows, so it
     looks as if it had been there all along. Under columns that part to the sides it stands still. What parts above it has the
     card's own ground behind it and fades on the way in; on the way back it covers the sheet with a hard edge from the
-    first frame on. Where one sees through the card there is no ground to cover with, and the sheet is cut at that edge
+    first frame on: until what comes is drawn, that is the card's ground alone, closing in from both edges
+    (`_closeGround`), as a sheet may have next to no way to go. Where one sees through the card there is no ground to cover with, and the sheet is cut at that edge
     instead (`LeavingLayer.cuts`).
   - **Leave.** `opened-day.ts` and `opened-month.ts` ask for it (`Relay.begin`) before they change what the card draws.
     The pieces on the screen set out in the next frame, and the draw waits for that one frame and nothing else
