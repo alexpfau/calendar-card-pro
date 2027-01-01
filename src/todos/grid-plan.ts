@@ -188,7 +188,7 @@ export interface MarkerInput {
   readonly endMin: number;
   /** A marker's height, without its hit area. */
   readonly markerHeight: number;
-  /** Every drawn event's box: blocks, `+N` strips, a new event being drawn or moved. */
+  /** Every drawn event's box: blocks and `+N` strips, but no event being drawn or moved. */
   readonly obstacles: readonly Box[];
   /** The day's timed to-dos, in time order. */
   readonly todos: readonly MarkerTodo[];

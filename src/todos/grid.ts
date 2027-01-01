@@ -41,6 +41,14 @@ import type { TodoGridInput, TodoGridParts } from '../rendering/todo-seam';
 /** A day slot a press there never adds on, as every event's is (`activation.ts` › `COVERED`). */
 const COVERED = Object.freeze({ kind: 'covered' });
 
+/**
+ * What holds the block of a new event, or of one a drag moves, until Home Assistant has taken it. No
+ * marker makes room for it: one that did could open a band row for its "+N more", which moves the
+ * hours under the press drawing it, and that ends the press (backlog item 1128). Once taken, it
+ * stands for the event until that arrives (`data-written`), and what a drag took it from for none.
+ */
+const DRAWN_EVENT = '.grid-new-event:not([data-written])';
+
 /** What of a probe the measurement watches: its box, the marker's, and its clearance. */
 const PROBE_PARTS = '.todo-grid-probe-box, .todo-grid-probe-gap';
 
@@ -95,6 +103,16 @@ interface Head {
 /** No mark measured yet: each on its date's line. */
 const NO_HEAD: Head = { place: [], block: [], inline: [] };
 
+/** A day's markers as last measured, and what they were measured for. */
+interface Placed {
+  readonly sig: string;
+  /** Where the day's events stood, by their styles, whatever the plane's height. */
+  readonly events: string;
+  /** The size of the area the grid scrolls in. */
+  readonly area: string;
+  readonly plan: MarkerPlan;
+}
+
 /** One card's Grid, between its render and its measurement. */
 interface GridState {
   input?: TodoGridInput;
@@ -103,7 +121,7 @@ interface GridState {
   /** What was composed last, and whether it moved since the card asked. */
   key?: string;
   moved: boolean;
-  placed: Map<string, { readonly sig: string; readonly plan: MarkerPlan }>;
+  placed: Map<string, Placed>;
   head: Head;
   observer?: ResizeObserver;
   /** A measurement waiting for the next frame (`observe`). */
@@ -400,6 +418,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     const first = todos.get(placed.ids[0])!;
     return html`<div
       class="todo-grid-at"
+      data-lane=${input.lanes[first.lane] ?? nothing}
       style=${styleText(input.place(column, placed.minute, first.lane))}
     >
       ${markerButton(day, placed, todos, input)}
@@ -742,6 +761,9 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     );
     const watched: Element[] = [];
     let changed = false;
+    const drawing = container.querySelector(DRAWN_EVENT) !== null;
+    const scroller = root.querySelector<HTMLElement>('.content-container');
+    const area = `${scroller?.offsetWidth}x${scroller?.offsetHeight}`;
     state.days.forEach((day, column) => {
       const times = state.timed[column];
       const body = bodies[column];
@@ -749,7 +771,17 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       watched.push(body);
       const frame = laid(body.getBoundingClientRect());
       const layer = root.querySelector(`.todo-grid-day[data-column="${column}"]`);
-      const obstacles = [...body.querySelectorAll('.event')]
+      const blocks = [...body.querySelectorAll('.event')].filter((element) =>
+        drawing ? !element.closest(DRAWN_EVENT) : !element.matches('[data-move-origin]'),
+      );
+      // A new event that opens a band row squeezes the hours of a card with a height of its own, and
+      // a marker that no longer fits for that would open another under the press. The card's area
+      // keeps its size then, so what else makes the hours shorter, as a phone turned under the add
+      // form, is measured.
+      const events = blocks.map((element) => element.getAttribute('style')).join('|');
+      const was = state.placed.get(day.key);
+      const held = drawing && was?.sig === times.sig && was.events === events && was.area === area;
+      const obstacles = blocks
         .map((element) => within(laid(element.getBoundingClientRect()), frame))
         .filter((box) => box.bottom > box.top && box.right > box.left);
       // Each marker's box as the browser draws it, off its probe: its top an event block's at its
@@ -797,11 +829,10 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
           };
         }),
       });
-      const was = state.placed.get(day.key);
-      if (!was || was.sig !== times.sig || !samePlan(was.plan, plan)) {
-        state.placed.set(day.key, { sig: times.sig, plan });
-        changed = true;
-      }
+      if (held) return;
+      const same = was?.sig === times.sig && samePlan(was.plan, plan);
+      state.placed.set(day.key, { sig: times.sig, events, area, plan });
+      if (!same) changed = true;
     });
     // The overdue entry takes the slot beside today's number, or a second line under the dates.
     const marks = [...root.querySelectorAll<HTMLElement>('.todo-grid-mark')];

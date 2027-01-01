@@ -7072,6 +7072,14 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       position: absolute;
     }
 
+    /* A new event being drawn hides the markers it covers, as it hides the events: they stay where
+       they are beneath it until it is saved (backlog item 1128). One a drag moves floats higher
+       still, over the now line (.grid-new-event[data-lifted]). */
+    .grid-new-event > .grid-event,
+    .grid-new-event > .grid-event-backdrop {
+      z-index: 2;
+    }
+
     /* Between a size the observer reports and the measurement it waits a frame for. */
     .todo-grid-day[data-stale] {
       visibility: hidden;
