@@ -21,8 +21,8 @@ vi.mock('../src/utils/logger', () => ({
 
 type Card = Awaited<ReturnType<typeof cardWithDays>>;
 
-/** The card's width, how wide each letter of the way back's name is, a week number, a forecast and an arrow. */
-const layout = { card: 900, letter: 8, week: 30, weather: 60, arrow: 0 };
+/** The card's width, how wide each letter of the way back's name is, a week number, a forecast, an arrow and a chip. */
+const layout = { card: 900, letter: 8, week: 30, weather: 60, arrow: 0, chip: 60 };
 
 /** Everything in the heading's row besides its dates, in pixels: the arrows, and the button's forms. */
 const NAVIGATION = 80;
@@ -50,9 +50,9 @@ function widthOf(part: HTMLElement): number | undefined {
     return classList.contains('brief') ? 36 : letters(part) * layout.letter + 41;
   }
   if (classList.contains('legend-chips')) {
-    return part.children.length * (CHIP + CHIP_GAP) - CHIP_GAP;
+    return part.children.length * (layout.chip + CHIP_GAP) - CHIP_GAP;
   }
-  if (classList.contains('legend-chip')) return CHIP;
+  if (classList.contains('legend-chip')) return layout.chip;
   if (classList.contains('week-number')) return layout.week;
   if (classList.contains('weather')) return layout.weather;
   if (classList.contains('day-facts-date')) return letters(part) * 7;
@@ -62,7 +62,7 @@ function widthOf(part: HTMLElement): number | undefined {
 
 answerNullForFocusElsewhere();
 beforeEach(() => {
-  Object.assign(layout, { card: 900, letter: 8, week: 30, weather: 60, arrow: 0 });
+  Object.assign(layout, { card: 900, letter: 8, week: 30, weather: 60, arrow: 0, chip: 60 });
   startDays();
   const proto = HTMLElement.prototype;
   const rect = proto.getBoundingClientRect;
@@ -433,13 +433,15 @@ describe('beside the filter’s chips', () => {
   });
 
   it.each([
-    ['fit', 3, 900, 'all', 'all'],
-    ['scroll', 6, 900, 'scroll', 'all'],
-    ['fold', 6, 620, 'folded', 'scroll'],
+    ['fit', 3, 60, 900, 'all', 'all'],
+    ['scroll', 6, 60, 900, 'scroll', 'all'],
+    ['fold', 6, 60, 620, 'folded', 'scroll'],
+    ['scroll as the month’s do', 6, 90, 880, 'scroll', 'scroll'],
+    ['fold as the month’s do', 6, 90, 620, 'folded', 'folded'],
   ])(
     'opens a day again in one draw where its chips %s, and goes back in one',
-    async (_, count, width, day, month) => {
-      layout.card = width;
+    async (_, count, chip, width, day, month) => {
+      Object.assign(layout, { card: width, chip });
       const card = await open(chips(count, { show_week_numbers: 'iso' }));
       const { element } = card;
       let draws = 0;
@@ -465,6 +467,17 @@ describe('beside the filter’s chips', () => {
       ]);
     },
   );
+
+  it('draws a month’s chips as a new card does once another theme made them smaller', async () => {
+    Object.assign(layout, { card: 620, chip: 90 });
+    const card = await open(chips(6));
+    layout.chip = 50;
+    card.element.hass = { ...card.element.hass, themes: { darkMode: true } };
+    await card.settle();
+    await card.clickOn(back(card));
+    const fresh = await cardWithDays(chips(6), 620);
+    expect([strip(card), strip(fresh)]).toEqual(['scroll', 'scroll']);
+  });
 
   it('measures what a day may say once, until a forecast comes in', async () => {
     const card = await open(chips(6, WEATHER));

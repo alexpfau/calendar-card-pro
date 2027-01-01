@@ -247,8 +247,12 @@ export class FilterController {
     const hidden = this._keptHidden(ids);
     this.hiddenCalendars = hidden.length > 0 ? new Set(hidden) : NO_HIDDEN_CALENDARS;
     this._status = '';
-    this.legendFold = null;
-    this._legendFoldBefore = null;
+    this.forgetForms();
+  }
+
+  /** Has the chips judged anew in every view, as another theme may set them in another size. */
+  forgetForms(): void {
+    this.legendFold = this._legendFoldBefore = null;
     this._legendStrips.clear();
   }
 

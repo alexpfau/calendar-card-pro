@@ -8654,6 +8654,8 @@ class CalendarCardPro extends LitElement {
     ) {
       this._adoptLanguage();
     }
+    const before = changedProps.get('hass') as Types.Hass | undefined;
+    if (before && before.themes !== this.hass?.themes) this._calendarFilter.forgetForms();
     this._year.syncYear();
     // Also when a language is taken on an update of its own, once its file is in.
     if (changedProps.has('hass') || changedProps.has('config') || this._language !== drawnIn) {

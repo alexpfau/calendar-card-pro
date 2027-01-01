@@ -368,7 +368,8 @@ controller's.
   (`_titleRoom`), so paging moves no chip: the widest forecast the card holds, week number and second
   date, which `facts-probe.ts` draws out of sight to be measured once. A forecast that comes in may.
   A day opened again, and its month gone back to, are drawn in the form their chips had
-  (`_legendStrips`, `_legendFoldBefore`), so neither takes a second draw. The picker's arrow after the name counts as the name's. Beside
+  (`_legendStrips`, `_legendFoldBefore`), which spares most of them a second draw; another theme
+  forgets those forms. The picker's arrow after the name counts as the name's. Beside
   the way back, the chips have all the row leaves as drawn (`_openedChipsRoom`). The fold and the strip are judged by `Legend.legendItems`,
   in `filterLegend()` and `syncLegendFit` alike: two readings of the chips that disagreed would fold
   and unfold them on every render.
