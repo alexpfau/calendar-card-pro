@@ -15,7 +15,7 @@ import {
   WASH_GROUND,
 } from './wash';
 import { TRACK_WEEKS } from '../../utils/month-follow';
-import { TILE_GROW, TILE_SHRINK } from '../day-tile';
+import { TILE_GROW, TILE_REST, TILE_SHRINK } from '../day-tile';
 import {
   selectedDayFill,
   selectedDayInk,
@@ -571,7 +571,6 @@ export const monthStyles: CSSResult = css`
      (Leaves.dateEmphasis), which the date part names. */
   .month-date .day-n,
   .month-date .month-date-month,
-  .month-date .month-first-over,
   .month-date .secondary-date,
   .week-day > .day > .day-n {
     opacity: calc(var(--calendar-card-date-dim, 1) * var(--calendar-card-date-fade, 1));
@@ -597,6 +596,51 @@ export const monthStyles: CSSResult = css`
     color: var(--calendar-card-week-number-color);
     opacity: 0.55;
     pointer-events: none;
+  }
+
+  /* Beside a 1st, one line that ends before an unseen copy of the date as wide as it gets, its month moved
+     aside for the tile. Where the two don't fit the copy wraps, onto a line of the same height that goes on
+     top, and the number falls below what shows (backlog item 1099). */
+  .month-week-number.beside-first {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    align-items: flex-end;
+    align-content: flex-end;
+    align-self: stretch;
+    justify-self: stretch;
+    contain: size;
+    min-width: 0;
+    padding-inline-end: 11.5px;
+    overflow: hidden;
+    font-size: inherit;
+  }
+
+  .week-number-text {
+    font-size: var(--calendar-card-week-number-font-size);
+  }
+
+  .week-number-room {
+    display: flex;
+    flex: none;
+    block-size: 100%;
+    margin-inline-start: auto;
+    padding-inline-start: 2px;
+    visibility: hidden;
+  }
+
+  .week-number-room-month {
+    font-size: var(--calendar-card-font-size-month);
+    font-weight: 400;
+    white-space: pre;
+  }
+
+  .week-number-room-day {
+    inline-size: 1.1em;
+    font-size: var(--calendar-card-font-size-day);
+  }
+
+  .month-day.today:first-child ~ .month-week-number .week-number-room-day {
+    inline-size: calc(0.15em + max(1.5em, 1.45 * var(--calendar-card-text-em, 1em)));
   }
 
   /* A second calendar's date starts in the same corner, so it makes room for a week number there and
@@ -1006,9 +1050,9 @@ export const monthStyles: CSSResult = css`
     border-block-end: 1px solid var(--calendar-card-month-rule);
   }
 
-  /* "Nov 1" on its mark is a little wider than its day (.month-first), and in the first and the last
-     column it stands over the days' edge. So what scrolls or slides them cuts them this much further
-     out, in the card's padding, and they stand where they stood. */
+  /* In enlarged text a number's box is wider than its day on a small phone, and in the first and the
+     last column it stands over the days' edge. So what scrolls or slides them cuts them this much
+     further out, in the card's padding, and they stand where they stood. */
   .month-view .content-container:has(.month-narrow) {
     --calendar-card-month-reach: 8px;
     box-sizing: border-box;
@@ -1157,63 +1201,13 @@ export const monthStyles: CSSResult = css`
     justify-content: center;
   }
 
-  /* A month's 1st names its month (renderNarrowDay), as every 1st does on the wide form: "Jan 1",
-     in the language's order, on the number's line and in its size, in a box as wide as both. */
-  .month-narrow .month-date > .day.month-first {
-    flex: none;
-    width: auto;
-    min-width: 1.75em;
-    padding-inline: 0.2em;
-    line-height: 1;
-    white-space: pre;
-  }
-
-  .month-narrow .month-date-month {
-    font-size: inherit;
-  }
-
-  /* Where that is wider than its day, on a small phone or in a language whose months are longer,
-     the card stacks the two (fitNarrowFirsts): the short month alone over the number, both in the
-     number's box, so the row keeps its height. Both are set smaller to fit: the number here, from
-     day_font_size, and the month from month_font_size, capped so it still fits over the number
-     (NARROW_FIRST_MONTH_CAP in month.ts). The month is at a label's weight so it still reads at that
-     size. Each is a line of its own, on today's tile too, which is a block where the browser trims
-     its text. */
-  .month-narrow .month-date > .day.month-first > .month-first-over {
-    display: none;
-    font-size: var(--calendar-card-month-first-size);
-    font-weight: 600;
-  }
-
-  /* What of the name fits, which the card writes there. */
-  .month-first-over::before {
-    content: attr(data-drawn);
-  }
-
-  .month-narrow .month-date > .day.month-first[data-stacked] {
-    flex-direction: column;
-  }
-
-  .month-narrow .month-date > .day.month-first[data-stacked] > * {
-    display: block;
-  }
-
-  .month-narrow .month-date > .day.month-first[data-stacked] > .month-date-month {
-    display: none;
-  }
-
-  .month-narrow .month-date > .day.month-first[data-stacked] > .month-first-day {
-    font-size: 0.875em;
-  }
-
   /* The selected day's tile (day-tile.ts): a rounded square laid over the number, holding its own
      copy of it, in the theme's text color with the card's background as its ink, as distinct from
      today's tile as a phone's. The number under it is drawn as on every other day, so nothing
-     beside it moves or changes when the selection does (backlog item 1077). It grows from a dot in
-     120 ms, fast at once, and shrinks in 65 ms, slow at first; a reversal goes on from the scale it
-     has. Today's is today's fill and ink, below. */
+     beside it moves or changes when the selection does (backlog item 1077). It grows out of the number
+     and shrinks into it, clear at first and at last; a reversal goes on from where it is. A scroll
+     through days plays each one's by itself (tile-trace.ts). Today's is today's fill and ink, below. */
   .month-date .day,
-  .month-first-day,
   .week-day > .day {
     position: relative;
   }
@@ -1235,7 +1229,8 @@ export const monthStyles: CSSResult = css`
     line-height: 1;
     white-space: nowrap;
     pointer-events: none;
-    transform: translate(-50%, -50%) scale(0);
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(${TILE_REST});
   }
 
   .day-tile::before {
@@ -1246,12 +1241,6 @@ export const monthStyles: CSSResult = css`
     .day-tile {
       corner-shape: squircle;
     }
-  }
-
-  /* A narrow 1st's tile is a day's, over the number alone. */
-  .month-first-day > .day-tile {
-    width: max(1.75em, calc(1.3 * var(--calendar-card-text-em, 1em)));
-    height: max(1.75em, calc(0.9 * var(--calendar-card-text-em, 1em)));
   }
 
   /* On the wide form the number is as wide as its digits: the tile is the list's, a square of 1.5em
@@ -1271,18 +1260,88 @@ export const monthStyles: CSSResult = css`
   .month-narrow .month-day.month-selected .day-tile,
   .month-day[aria-selected='true'] + .month-date .day-tile,
   .week-day[aria-pressed='true'] .day-tile {
+    opacity: 1;
     transform: translate(-50%, -50%) scale(1);
   }
 
   @media (prefers-reduced-motion: no-preference) {
     .day-tile {
-      transition: transform ${TILE_SHRINK.duration}ms ${unsafeCSS(TILE_SHRINK.easing)};
+      transition:
+        transform ${TILE_SHRINK.duration}ms ${unsafeCSS(TILE_SHRINK.easing)},
+        opacity ${TILE_SHRINK.duration}ms ${unsafeCSS(TILE_SHRINK.easing)};
     }
 
     .month-narrow .month-day.month-selected .day-tile,
     .month-day[aria-selected='true'] + .month-date .day-tile,
     .week-day[aria-pressed='true'] .day-tile {
-      transition: transform ${TILE_GROW.duration}ms ${unsafeCSS(TILE_GROW.easing)};
+      transition:
+        transform ${TILE_GROW.duration}ms ${unsafeCSS(TILE_GROW.easing)},
+        opacity ${TILE_GROW.duration}ms ${unsafeCSS(TILE_GROW.easing)};
+    }
+  }
+
+  /* The tile is wider than a 1st's digit and would cover part of the month's name beside it, so the name
+     steps aside while the day is selected: toward the cell's start where it comes first ("Jan 1"),
+     else toward its end ("1. Jan."), as near to that as a tile comes, and the number the least bit the
+     other way. A cell of the narrowest wide month has the room for either. Today's own tile has its
+     room at all times, clear of a dot after the number too. By translate, which adds to the transform the
+     relay between a month and a day moves a date by. */
+  .month-date {
+    --calendar-card-first-aside: 1;
+  }
+
+  .month-date:dir(rtl) {
+    --calendar-card-first-aside: -1;
+  }
+
+  .month-day[aria-selected='true'] + .month-date .month-date-month:has(+ .day:not(.today-tile)) {
+    translate: calc(-0.5625em * var(--calendar-card-first-aside));
+  }
+
+  /* With part of it after the number as well ("1月1日"), clear of what that moves by. */
+  .month-day[aria-selected='true']
+    + .month-date
+    .month-date-month:has(+ .day:not(.today-tile) + .month-date-month) {
+    translate: calc(-0.6875em * var(--calendar-card-first-aside));
+  }
+
+  .month-day[aria-selected='true'] + .month-date .day:not(.today-tile):has(+ .month-date-month) {
+    translate: calc(-0.125em * var(--calendar-card-first-aside));
+  }
+
+  .month-day[aria-selected='true'] + .month-date .day:not(.today-tile) + .month-date-month {
+    translate: calc(0.46875em * var(--calendar-card-first-aside));
+  }
+
+  .month-container:not(.month-narrow) .month-date > .day.today-tile + .month-date-month {
+    margin-inline-start: 0.15em;
+  }
+
+  /* The room for that, which a second calendar's date leaves free. */
+  .month-date > .secondary-date + .month-date,
+  .month-date > .secondary-date + .month-date-month {
+    margin-inline-start: 0.6em;
+  }
+
+  .month-date > .secondary-date + .day:has(+ .month-date-month) {
+    margin-inline-start: 0.6em;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .month-date .month-date-month {
+      transition: translate ${TILE_SHRINK.duration}ms ${unsafeCSS(TILE_SHRINK.easing)};
+    }
+
+    .month-date .day:has(+ .month-date-month) {
+      transition: translate ${TILE_SHRINK.duration}ms ${unsafeCSS(TILE_SHRINK.easing)};
+    }
+
+    .month-day[aria-selected='true'] + .month-date .month-date-month {
+      transition: translate ${TILE_GROW.duration}ms ${unsafeCSS(TILE_GROW.easing)};
+    }
+
+    .month-day[aria-selected='true'] + .month-date .day:has(+ .month-date-month) {
+      transition: translate ${TILE_GROW.duration}ms ${unsafeCSS(TILE_GROW.easing)};
     }
   }
 
@@ -2030,6 +2089,15 @@ export const monthStyles: CSSResult = css`
   .month-days-run {
     padding-block-start: max(0px, var(--calendar-card-month-days-lead, 0px));
     margin-block-start: min(0px, var(--calendar-card-month-days-lead, 0px));
+  }
+
+  /* A day far from those in view keeps its height and no boxes in it, which Safari would walk for every
+     step of a scroll (month-days.ts, backlog item 1084). Over any rule that lays one out, the to-do
+     file's for today included, and on a screen alone: a page printed has them all. */
+  @media screen {
+    .month-days-day[data-rests] > * {
+      display: none !important;
+    }
   }
 
   /* Where the list ends with its page, as tall as the list, so it too can be read at the top. */

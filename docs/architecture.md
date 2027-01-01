@@ -181,6 +181,7 @@ src/
 │   ├── month-run.ts              # The weeks that follow that list, and the months it holds
 │   ├── month-track.ts            # A box of many weeks, or of List's columns, moved by whole ones
 │   ├── weeks-run.ts              # Weeks that scroll in a wide month, and where their events come from
+│   ├── tile-trace.ts             # The tiles of the days a scroll of the Day List goes past
 │   ├── months-held.ts            # The months and weeks beside the page: loaded, followed live, let go
 │   ├── year-controller.ts        # Year's part of the card: its file, its heading, its turns, its failures
 │   ├── date-level.ts             # The room over a date at the top of its day, for List and Column List

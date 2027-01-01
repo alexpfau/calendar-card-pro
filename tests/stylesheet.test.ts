@@ -2335,9 +2335,9 @@ describe('card stylesheet', () => {
   });
 
   describe('a narrow month’s first and last column', () => {
-    it('are cut in the card’s padding, where the mark on "Nov 1" ends', () => {
-      // The mark is up to 0.4em wider than its day (backlog item 1004). Whatever cuts it gives the
-      // room back inside, so no day moves.
+    it('are cut in the card’s padding, where an enlarged number’s box ends', () => {
+      // In enlarged text a number's box is wider than its day. Whatever cuts it gives the room back
+      // inside, so no day moves.
       const reach = 'var(--calendar-card-month-reach)';
       const area = '.month-view .content-container:has(.month-narrow)';
       expect(declared(area, '--calendar-card-month-reach')).toBe('8px');

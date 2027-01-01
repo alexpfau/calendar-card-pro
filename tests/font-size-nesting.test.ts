@@ -781,15 +781,6 @@ const RUNTIME_STATES: Array<{
     },
   },
   {
-    name: 'a small month’s 1sts stacked',
-    applies: (view) => view === 'month',
-    apply: (root) => {
-      for (const first of root.querySelectorAll('.month-first')) {
-        first.setAttribute('data-stacked', '');
-      }
-    },
-  },
-  {
     name: 'a Summary’s dates above their items',
     applies: (_view, variant) => variant === "Agenda's Summary",
     apply: (root) => {
@@ -1596,10 +1587,6 @@ describe('every piece of text is sized by its own option', () => {
       'month-bar-title in grid-banner-title': ['event_font_size', 'month.cell_event_font_size'],
       // The month named on a month's first day, beside its number, in the month's size.
       'month-date-month in month-date': ['month_font_size'],
-      // The same in a small month, in the number's size on one line with it. Over it, the card
-      // writes what fits as generated text (`fitNarrowFirsts`), whose size `month-weeks.dst.test.ts` has.
-      'month-date-month in day': ['day_font_size'],
-      'day-n in month-first-day': ['day_font_size'],
       // Under a small month too low for a day's list, what a press on a date does.
       'span in month-hint': ['time_font_size'],
       // The Day List beside a small month: the way on at its end in the event font, the way back in the time's
@@ -1637,6 +1624,8 @@ describe('every piece of text is sized by its own option', () => {
       'month-separator-label in month-separator': ['month_separator_label_font_size'],
       'month-separator-label in month-separator-labeled': ['month_separator_label_font_size'],
       'month-week-number in month-week': ['week_number_font_size'],
+      'week-number-text in month-week-number': ['week_number_font_size'],
+      'week-number-room-month in week-number-room': ['month_font_size'],
       'month-weekday in month-weekdays': ['weekday_font_size'],
       'now-indicator in now-time': ['time_font_size'],
       'span in description': ['description_font_size'],

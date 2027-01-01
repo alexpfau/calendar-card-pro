@@ -206,6 +206,8 @@ describe('Month beside the sidebar (backlog item 607)', () => {
     await toggle(card);
     const day = card.shadowRoot!.querySelectorAll<HTMLElement>('.month-narrow .month-day')[17];
     day.click();
+    // Its tile sets out before the card draws.
+    await vi.advanceTimersByTimeAsync(200);
     await settle([card]);
     const selected = $(card, '.month-day-list-header')!.textContent;
     await toggle(card);

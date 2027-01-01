@@ -629,7 +629,7 @@ describe('time_position', () => {
       expect([...oneLine.children].map((child) => child.className)).toEqual([
         'label-icon',
         'calendar-label label-emoji',
-        'event-title  title-scrollable',
+        'event-title title-scrollable',
       ]);
       const scrolling = lunch(
         render('list', { ...config, scroll_long_titles: true }, events),

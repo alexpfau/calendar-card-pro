@@ -787,8 +787,7 @@ describe('a narrow day', () => {
       '29',
       '30',
       '31',
-      // A 1st names its month.
-      'Dec 1',
+      '1',
       '2',
       '3',
       '4',
@@ -2842,13 +2841,6 @@ describe('the selected day’s mark in a narrow month', () => {
       squircle: shape(numberBox(card, 11), true),
       round: shape(numberBox(card, 11), false),
     }).toEqual(tileShape);
-    // A month's 1st, whose box widens to name its month, keeps the two marks one shape too.
-    mark.classList.add('month-first');
-    numberBox(card, 18).classList.add('month-first');
-    for (const squircle of [true, false]) {
-      expect(shape(mark, squircle)).toEqual(shape(numberBox(card, 18), squircle));
-      expect(shape(mark, squircle).width).toBe('auto');
-    }
   });
 
   it('draws the pointer’s gray tile in that box, with no shape of its own (752)', async () => {

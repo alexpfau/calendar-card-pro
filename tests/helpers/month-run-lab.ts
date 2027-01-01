@@ -179,11 +179,16 @@ const overPx = (track: HTMLElement) =>
 /** Whether an element has a class, asked for its size hundreds of times in one draw. */
 const has = (element: Element, name: string) =>
   ` ${element.getAttribute('class') ?? ''} `.includes(` ${name} `);
+/** A day without boxes is as tall as it was told to be, whatever it holds by now. */
+const dayHigh = (day: HTMLElement): number =>
+  day.hasAttribute('data-rests')
+    ? Number(/calc\(([\d.]+)px/.exec(day.style.height)![1])
+    : lab.dayPx(day.dataset.day!);
 export const heightOf = (element: HTMLElement): number => {
   if (lab.hidden) return 0;
   if (has(element, 'content-container')) return lab.areaPx;
   if (element.dataset.probe) return lab.linePx;
-  if (has(element, 'month-days-day')) return lab.dayPx(element.dataset.day!);
+  if (has(element, 'month-days-day')) return dayHigh(element);
   if (has(element, 'month-week')) return Math.floor(lab.trackPx / 6);
   if (has(element, 'month-track')) {
     return element.closest('.month-under') ? (lab.growsPx ?? overPx(element)) : lab.trackPx;
@@ -259,7 +264,8 @@ export function setUpLab(): void {
       const ends = [days[0], days[days.length - 1]].map(
         (month) => (month.firstElementChild as HTMLElement).dataset.day,
       );
-      const by = [lead, ...ends, lab.hidden];
+      const rests = box.querySelectorAll('[data-rests]').length;
+      const by = [lead, ...ends, lab.hidden, rests];
       if (
         lab.laid?.box !== box ||
         lab.laid.px !== lab.dayPx ||
@@ -269,7 +275,7 @@ export function setUpLab(): void {
         let top = parseFloat(lead) || 0;
         for (const day of box.querySelectorAll<HTMLElement>('.month-days-day')) {
           lab.laid.tops.set(day.dataset.day!, top);
-          top += lab.hidden ? 0 : lab.dayPx(day.dataset.day!);
+          top += lab.hidden ? 0 : dayHigh(day);
         }
       }
       return lab.laid.tops.get(this.dataset.day!) ?? 0;
@@ -396,7 +402,8 @@ export const press = async (card: CardUnderTest, day: string) => {
   cell.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
   cell.dispatchEvent(new PointerEvent('pointerup', pointer));
   cell.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
-  await settle(card);
+  // The tile sets out a frame before the card draws (`TileTrace.press`).
+  await settle(card, 170);
 };
 export const turn = async (card: CardUnderTest, to: 'previous' | 'home' | 'next', after = REST) => {
   const at = { previous: 0, home: 1, next: 2 }[to];

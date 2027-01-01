@@ -1403,17 +1403,16 @@ describe('the template whitespace gate', () => {
     expect([[...real.classes].sort(), [...real.elements].sort()]).toEqual([
       [
         'date-value',
-        'day',
         'grid-more',
         'lane-failed-dot',
         'lines',
         'month-date-month',
-        'month-first',
         'now-next-words',
         'time-part',
         'todo-mark-room-month',
         'todo-notes',
         'toolbar-month-text',
+        'week-number-room-month',
       ],
       ['listing', 'plaintext', 'pre', 'textarea', 'xmp'],
     ]);

@@ -209,8 +209,9 @@ Every month looks much as before, with a few more events named on a low card.
   and back when you close it.
 - **A low month names more events.** Where a day has room for three lines or fewer, its last one holds an event and
   "+7", not "+8 more" alone.
-- **A narrow month names each 1st,** such as "Dec 1". `month → day_list → show_month: false` leaves the name out.
-  Its weekend dates are as dark as the others, and a long event says "Day 1 of 3" in the day's list.
+- **A narrow month shows a 1st as its number alone,** in the coming weeks too, where it said "Dec 1". The heading and the
+  dates in the list name the month. Its weekend dates are as dark as the others, and a long event says "Day 1 of 3" in
+  the day's list.
 - **[Coming weeks](/features/month-view#weeks) scroll inside the card** where it is tall enough, one after the
   other. `month → scroll: 'off'` turns pages again. Their heading is the month the first week ends in, so
   a week from November 30 reads December.

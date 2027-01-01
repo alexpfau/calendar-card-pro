@@ -1378,7 +1378,7 @@ function renderEventTitle(
     : titleContent;
 
   const titleClass = `event-title ${isEmptyDay ? 'empty-day-title' : ''}${
-    oneLineTitle ? ' title-scrollable' : ''
+    oneLineTitle ? `${isEmptyDay ? ' ' : ''}title-scrollable` : ''
   }`;
   const titleStyle = titleInk === undefined ? nothing : `color: ${titleInk}`;
 

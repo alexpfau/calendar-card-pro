@@ -219,7 +219,7 @@ export class MonthRun {
       this._look = '';
       return Math.floor(box.clientHeight / WEEKS);
     }
-    const date = weeks.querySelector('.month-date > .day:not(.month-first)');
+    const date = weeks.querySelector('.month-date > .day');
     const style = date && getComputedStyle(date);
     const look = `${box.clientWidth} ${style?.fontSize} ${style?.lineHeight}`;
     // They are at least as tall as they were last, for another look they are measured anew.
@@ -415,14 +415,15 @@ export class MonthRun {
 
   /**
    * A reader went on to another day: the weeks follow, and say whether the card has to draw what they
-   * and the list need next.
+   * and the list need next. Another month's name and days can wait until the scroll rests: a draw takes a
+   * phone a third of a second, which no day passed meanwhile would be seen in.
    *
    * @param day - The day now read
    * @param was - The day read before
    * @param waits - Whether the weeks stand still meanwhile, as while the keyboard is on one of their days
-   * @returns Whether anything else has to be drawn
+   * @returns Whether anything else has to be drawn: now, or once the scroll rests
    */
-  readOn(day: Date, was: Date, waits: boolean): boolean {
+  readOn(day: Date, was: Date, waits: boolean): 'now' | 'rest' | false {
     const { only } = this._page ?? {};
     if (only && this._weeks === this._all) return false;
     this._onward = day < was ? -1 : 1;
@@ -441,11 +442,16 @@ export class MonthRun {
     }
     // Its page's weeks and days are all drawn.
     if (only) return false;
-    return (
+    if (
       browsed ||
-      monthFrom(day).getTime() !== monthFrom(was).getTime() ||
       drawnFrom(this._from, this._number(this.runTop ?? day), this._weeks) !== this._from
-    );
+    ) {
+      return 'now';
+    }
+    if (monthFrom(day).getTime() === monthFrom(was).getTime()) return false;
+    // What comes next is asked for at once all the same.
+    if (this._page) this._hold(day, this._page, false);
+    return 'rest';
   }
 
   /**

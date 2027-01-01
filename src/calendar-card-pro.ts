@@ -114,6 +114,7 @@ import * as Menu from './rendering/menu';
 import { type LeftToLists, ModesController, type ModesHost } from './rendering/modes-controller';
 import * as MonthRender from './rendering/month';
 import { MonthController, type MonthHost } from './rendering/month-controller';
+import { hasBoxes } from './rendering/month-days';
 import { NextDayController, mayStepEarly } from './rendering/next-day-controller';
 import type { CardNotice, Notice, NoticeHost } from './rendering/notice';
 import { type NowNextContent, nowNextTakesPresses, renderNowNext } from './rendering/now-next';
@@ -332,6 +333,8 @@ export function adoptEditorComponent(module: unknown, tagName: string): void {
 
 /** Takes a title's scroll state off it: still, it shows its beginning and its ellipsis. */
 function clearTitleOverflow(title: HTMLElement): void {
+  // Taking a class away that isn't there is a change to whoever watches for one, as the Day List does.
+  if (!title.classList.contains('title-overflowing')) return;
   title.classList.remove('title-overflowing');
   title.style.removeProperty('--calendar-card-title-scroll-distance');
   title.style.removeProperty('--calendar-card-title-scroll-direction');
@@ -2964,6 +2967,7 @@ class CalendarCardPro extends LitElement {
         );
       },
       syncTitleScroll: () => this._syncTitleScroll(),
+      fitDays: (days) => this._fitDays(days),
       titleMotion: () => this._titleMotion,
       todoAxis: () => this._todoAxis,
       todoDays: () => this._todoDays,
@@ -8984,6 +8988,8 @@ class CalendarCardPro extends LitElement {
     this._applyVisibility();
     this._syncTitleScroll();
     this._syncTitleFits();
+    // Once all that measures the Day List's days has.
+    this._month.restFarDays();
     this._syncToolbarLabelFit();
     this._syncMonthFit();
     this._syncHeadingMiddle();
@@ -9297,9 +9303,7 @@ class CalendarCardPro extends LitElement {
    * Duration keeps a constant speed over the moving part of the cycle, with a short-trip floor.
    */
   private _measureTitleScroll(
-    titles: Iterable<HTMLElement> = this.renderRoot.querySelectorAll<HTMLElement>(
-      '.event-title.title-scrollable',
-    ),
+    titles: Iterable<HTMLElement> = this._measurable('.event-title.title-scrollable'),
   ): void {
     const current = Array.from(titles);
     GridTitleFit.reserveScrollingLabelWidths(current);
@@ -9494,28 +9498,44 @@ class CalendarCardPro extends LitElement {
    * Measures every wrapping title beside the time on the card, at once, and then where each title
    * capped at `title_max_lines` is cut, dropping hyphens from a cut that falls inside a word.
    */
-  private _measureTitleFits(): void {
+  private _measureTitleFits(within = this._measurable): void {
     const config = this._rowsConfig;
     // Hyphens back first, so the rows beside the time are fitted to the titles as the browser
     // hyphenates them, which is what the cut below is measured on. A title losing its hyphens
     // then needs as many lines as it did or more, so a row cut stays cut where it was measured.
-    this.renderRoot
-      .querySelectorAll<HTMLElement>(`[${TitleFit.TITLE_UNHYPHENATED}]`)
-      .forEach((summary) => summary.removeAttribute(TitleFit.TITLE_UNHYPHENATED));
+    within(`[${TitleFit.TITLE_UNHYPHENATED}]`).forEach((summary) =>
+      summary.removeAttribute(TitleFit.TITLE_UNHYPHENATED),
+    );
     TitleFit.fitTitlesBesideTime(
-      this.renderRoot.querySelectorAll<HTMLElement>('.summary-row.title-wrap'),
+      within('.summary-row.title-wrap'),
       Helpers.titlesCutBesideTime(config, this.effectiveView)
         ? Number(config.title_max_lines) || 0
         : 0,
     );
-    TitleFit.unhyphenateTitleCuts(this._cappedTitles());
+    TitleFit.unhyphenateTitleCuts(this._cappedTitles(within));
   }
 
   /** The summary of every title on the card that `title_max_lines` caps across lines. */
-  private _cappedTitles(): HTMLElement[] {
+  private _cappedTitles(
+    within = (selector: string): HTMLElement[] =>
+      Array.from(this.renderRoot.querySelectorAll<HTMLElement>(selector)),
+  ): HTMLElement[] {
     return Helpers.titlesCapped(this._rowsConfig, this.effectiveView)
-      ? Array.from(this.renderRoot.querySelectorAll<HTMLElement>('.summary:not(.summary-scroll)'))
+      ? within('.summary:not(.summary-scroll)')
       : [];
+  }
+
+  /** What on the card can be measured: not what a far day of the Day List holds (`MonthDays.restFar`). */
+  private readonly _measurable = (selector: string): HTMLElement[] =>
+    Array.from(this.renderRoot.querySelectorAll<HTMLElement>(selector)).filter(hasBoxes);
+
+  /** Measures the titles of days whose boxes are back, before their heights are read. */
+  private _fitDays(days: ReadonlyArray<HTMLElement>): void {
+    const within = (selector: string): HTMLElement[] =>
+      days.flatMap((day) => Array.from(day.querySelectorAll<HTMLElement>(selector)));
+    if (this._titleFitObserver) this._measureTitleFits(within);
+    if (this._titleScrollObserver)
+      this._measureTitleScroll(within('.event-title.title-scrollable'));
   }
 
   /** Measures again on the next frame, once a resize or a font load has settled. */
@@ -16398,13 +16418,11 @@ class CalendarCardPro extends LitElement {
   /**
    * Gives way on a one-line Month or Grid entry's tags, then its avatars and icon labels, where its
    * title would keep fewer than six characters (`utils/month-line-fit.ts`); only where the card
-   * draws any, which adopts the profiles' sheet that hides them. And stacks a narrow month's 1sts
-   * where their day is too narrow for "Jan 1".
+   * draws any, which adopts the profiles' sheet that hides them.
    */
   private _fitMonthLineLabels(): void {
     const view = this.effectiveView;
     if ((view !== 'month' && view !== 'grid') || !this.shadowRoot) return;
-    if (view === 'month') MonthLineFit.fitNarrowFirsts(this.renderRoot);
     if (!hasIdentityStyles(this.shadowRoot)) {
       return;
     }

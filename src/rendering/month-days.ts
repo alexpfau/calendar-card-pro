@@ -7,6 +7,10 @@
  * the weeks never move the list, and only a day chosen does, at once. A day read this way is marked on
  * the cells themselves, as a render of the card for every day a scroll passes would cost an old tablet
  * its frames; what else of the card depends on it waits for the scroll to settle.
+ *
+ * Only the days near those in view have boxes (`_rests`, backlog item 1084). Three months of them made
+ * some 14,000, and Safari walks every one on the page for each step of a scroll, twice on a phone: the
+ * card heard of a scroll three times a second there, and passed over the days between.
  */
 
 import { FADE } from './edge-fade';
@@ -42,6 +46,28 @@ function put(element: Element | null | undefined, name: string, px: number): voi
  * (`_readAbove`).
  */
 const LEAD_PX = 40_000;
+
+/**
+ * How far past what is in view the days have boxes, in pixels at the least and in lists of its height:
+ * more than a fling goes between two frames, and more than a reader or a key goes at once.
+ */
+const REACH_PX = 1_500;
+const REACH_LISTS = 3;
+
+/** How many steps like the last one of a scroll that covers besides. */
+const REACH_STEPS = 6;
+
+/** Set on a day without boxes, which keeps its height (`styles/month.ts`). */
+const RESTS = 'data-rests';
+
+/** A day of such a list. Something on it may name its day as well. */
+const DAY = '.month-days-day';
+
+/** What the card itself writes on a day, which changes nothing of its height. */
+const OWN = new Set([RESTS, 'style', 'data-pinned']);
+
+/** Whether something in a list's day has a box: a day that rests is measured once it has them again. */
+export const hasBoxes = (item: Element): boolean => item.closest(`[${RESTS}]`) === null;
 
 /** The least a day is taken to be high, in pixels, for how many a list holds. */
 const LEAST_DAY = 8;
@@ -80,6 +106,8 @@ export interface MonthDaysHost {
   settled(arrived: boolean, into: number): void;
   /** The list is another height, whose days stand where they did. */
   resized?(): void;
+  /** Days have boxes again: what is measured in them has to be before their heights are read. */
+  woke?(days: ReadonlyArray<HTMLElement>): void;
   readonly parts?: DayParts;
   /** The day so many before one that is drawn, and how many that is, where not every date has one. */
   before?(day: string, count: number): { readonly day: string; readonly count: number };
@@ -153,6 +181,17 @@ const targetsOf = (day: Element | null | undefined): HTMLElement[] =>
     (target) => !target.closest(COVERED_NAME),
   );
 
+function giveBoxes(day: HTMLElement): void {
+  day.removeAttribute(RESTS);
+  day.style.removeProperty('height');
+}
+
+/** How tall a day is laid out, as CSS, to the fraction of a pixel where the browser says so. */
+function heightOf(day: HTMLElement): string {
+  const { height } = getComputedStyle(day);
+  return /^[\d.]+px$/.test(height) ? height : `${day.offsetHeight}px`;
+}
+
 /** How much of a day has to be in view for something on it to be read, in pixels: a title's line. */
 const READABLE = 24;
 
@@ -211,6 +250,19 @@ export class MonthDays {
   );
   /** How tall the list was as it was last placed, and how tall what it holds. */
   private _tall: readonly [number, number] = [0, 0];
+  /** The days without boxes, with how tall each and its name were as they went. */
+  private readonly _rests = new Map<
+    HTMLElement,
+    { readonly height: string; readonly name: number }
+  >();
+  /** Hears what changes in the days, whose heights are read anew then. */
+  private _changes: MutationObserver | null = null;
+  private readonly _changed = new Set<Element>();
+  /** How tall the days with boxes were as last read, in a list how wide. */
+  private _heights: ReadonlyMap<HTMLElement, string> = new Map();
+  private _wide = 0;
+  /** How far the list was scrolled as the days in reach were last seen to. */
+  private _reached: number | null = null;
 
   constructor(private readonly _host: MonthDaysHost) {}
 
@@ -233,6 +285,13 @@ export class MonthDays {
     return this._hidden !== null;
   }
 
+  /** Whether the list is taken to a day at once, by the card or by a key, rather than scrolled by hand. */
+  get leaps(): boolean {
+    return this._leapt || (this._slides !== null && !this._touched);
+  }
+
+  private _leapt = false;
+
   /** Whether a reader's scroll has not come to rest yet. */
   get scrolls(): boolean {
     return this._settling !== undefined;
@@ -251,9 +310,32 @@ export class MonthDays {
     ];
   }
 
-  /** Reads where each day is laid out: after an update and as a size changes, never on a scroll. */
+  /**
+   * Reads where each day is laid out: after an update and as a size changes, never on a scroll. Days that
+   * rest keep the height they had, unless something in them changed or the list is another width. And
+   * where a day with boxes is another height though nothing in it changed, as in another font, so may be
+   * all of them.
+   */
   private _measure(box: HTMLElement): Laid {
     const sections = this._sections(box);
+    if (this._rests.size > 0) {
+      for (const day of this._rests.keys()) if (!day.isConnected) this._rests.delete(day);
+      this._noteChanges(this._changes?.takeRecords() ?? []);
+      const changed = this._changed;
+      const isWide = box.clientWidth === this._wide;
+      this._wake(isWide ? sections.filter((each) => changed.has(each)) : sections);
+      // Not one the relay between a month and a day has out of the list, where it is given a height.
+      const isOther = ([day, height]: [HTMLElement, string]) =>
+        !changed.has(day) && !this._rests.has(day) && box.contains(day) && heightOf(day) !== height;
+      if (this._rests.size > 0 && [...this._heights].some(isOther)) this._wake(sections);
+    }
+    this._changed.clear();
+    this._wide = box.clientWidth;
+    this._heights = new Map(
+      this._host.parts
+        ? []
+        : sections.filter((each) => !this._rests.has(each)).map((each) => [each, heightOf(each)]),
+    );
     const last = sections[sections.length - 1];
     const { parts } = this._host;
     const topOf = (section: HTMLElement): number =>
@@ -277,9 +359,102 @@ export class MonthDays {
         ...[...box.querySelectorAll<HTMLElement>('.month-day-list-heading')].map(
           (heading) => heading.offsetHeight,
         ),
+        ...[...this._rests.values()].map(({ name }) => name),
       ),
     };
     return this._laid;
+  }
+
+  /** Notes the days something changed in, but for what the card writes on them. */
+  private _noteChanges(records: ReadonlyArray<MutationRecord>): void {
+    for (const { target, attributeName } of records) {
+      const day = (target instanceof Element ? target : target.parentElement)?.closest(DAY);
+      if (!day || (day === target && attributeName !== null && OWN.has(attributeName))) continue;
+      this._changed.add(day);
+    }
+  }
+
+  /** Gives days their boxes back, and says whether one of them is another height than it kept. */
+  private _wake(days: ReadonlyArray<HTMLElement>): boolean {
+    const resting = days.filter((day) => this._rests.has(day));
+    if (resting.length === 0) return false;
+    const kept = resting.map((day) => this._rests.get(day)!.height);
+    for (const day of resting) {
+      this._rests.delete(day);
+      giveBoxes(day);
+    }
+    this._host.woke?.(resting);
+    return resting.some((day, index) => heightOf(day) !== kept[index]);
+  }
+
+  /** How tall the list is, as last placed: a scroll reads no layout for it. */
+  private _high(box: HTMLElement): number {
+    return this._tall[0] || box.clientHeight;
+  }
+
+  /** How far past what is in view days have boxes. */
+  private _reach(box: HTMLElement): number {
+    return Math.max(REACH_PX, REACH_LISTS * this._high(box));
+  }
+
+  /**
+   * Has the days around a place have boxes before anything there is read or painted, and lays them all
+   * out anew where one of them is another height than it kept.
+   *
+   * @param at - How far the list is scrolled, or will be
+   * @param by - How far a scroll went since this was last asked, which leads on that way
+   * @returns Whether the days stand elsewhere now
+   */
+  private _ready(box: HTMLElement, at: number, by = 0): boolean {
+    if (this._rests.size === 0 || !this._laid) return false;
+    const { sections, tops } = this._laid;
+    const reach = this._reach(box) / 2;
+    const from = at - reach + REACH_STEPS * Math.min(0, by);
+    const until = at + this._high(box) + reach + REACH_STEPS * Math.max(0, by);
+    const near = sections.filter((_day, index) => tops[index + 1] > from && tops[index] < until);
+    if (!near.some((day) => this._rests.has(day))) return false;
+    // A fling through months leaves no more behind it than a list at rest has.
+    const all = this._reach(box);
+    if (by !== 0) {
+      this._restBeyond(Math.min(from, at - all), Math.max(until, at + this._high(box) + all));
+    }
+    if (!this._wake(near)) return false;
+    this._measure(box);
+    return true;
+  }
+
+  /**
+   * Has the days far from those in view give up their boxes, once everything that measures them after an
+   * update has: each keeps its height to the fraction, so that nothing moves. Never the last one, which is
+   * as tall as the list needs it (`_fill`).
+   */
+  restFar(): void {
+    const box = this._place?.box;
+    if (!box || !this._laid || this._host.parts || box.clientHeight === 0) return;
+    const at = box.scrollTop;
+    this._restBeyond(at - this._reach(box), at + box.clientHeight + this._reach(box));
+  }
+
+  private _restBeyond(from: number, until: number): void {
+    const { sections, tops } = this._laid!;
+    const far = sections.filter(
+      (day, index) =>
+        index < sections.length - 1 &&
+        !this._rests.has(day) &&
+        (tops[index + 1] <= from || tops[index] >= until) &&
+        !day.matches(':focus-within'),
+    );
+    const read = far.map((day) => ({
+      height: heightOf(day),
+      name: day.querySelector<HTMLElement>('.month-day-list-heading')?.offsetHeight ?? 0,
+    }));
+    far.forEach((day, index) => {
+      if (read[index].height === '0px') return;
+      this._rests.set(day, read[index]);
+      // A browser names a height to fewer digits than it lays out by, and rounds what it is given down.
+      day.style.height = `calc(${read[index].height} + 0.005px)`;
+      day.setAttribute(RESTS, '');
+    });
   }
 
   /**
@@ -389,12 +564,15 @@ export class MonthDays {
     this._seen = [];
     this._measure(box);
     if (this._host.before) this._shift(box, this._above() - this._lead);
-    const { days, tops, bodies } = this._laid!;
+    const { days } = this._laid!;
+    let { tops, bodies } = this._laid!;
     const index = days.indexOf(day);
     if (index < 0) {
       this._fill(box, box.scrollTop);
       return;
     }
+    // The day it goes to and those around it have boxes before their places are read.
+    if (this._ready(box, tops[index])) ({ tops, bodies } = this._laid!);
     this._stopLanding();
     this._isUnheard = false;
     this._set = day;
@@ -442,8 +620,9 @@ export class MonthDays {
     const { box, at } = this._place ?? {};
     if (!box || !this._laid || box.clientHeight === 0) return;
     this._bound(box);
+    if (this._ready(box, at!)) this._keepPlace(null);
     const stands = box.scrollTop;
-    this._fill(box, at!);
+    this._fill(box, this._place!.at);
     // Days that are too few for a moment leave it no further than they go, which is no reading either.
     if (this.closes && !this._isUnheard && box.scrollTop < stands - 1) this._put = box.scrollTop;
     this._note(box);
@@ -906,6 +1085,27 @@ export class MonthDays {
     return [(tops[at] - tops[0]) / height, (ends[ends.length - 1] - tops[at + 1]) / height - 1];
   }
 
+  /** Whether a day in view, or the next ones to be, waits for its events. */
+  get waitsInView(): boolean {
+    const { box } = this;
+    if (!box || !this._laid || this._laid.waits.size === 0) return false;
+    const { days, tops, waits } = this._laid;
+    const [at, high] = [box.scrollTop, this._high(box)];
+    return days.some(
+      (day, index) => waits.has(day) && tops[index + 1] > at - high && tops[index] < at + 2 * high,
+    );
+  }
+
+  /** Whether the days drawn may end before a scroll does: less than has boxes at rest is left on a side. */
+  get nearsEnd(): boolean {
+    const { box } = this;
+    if (!box || !this._laid) return false;
+    const { days, tops } = this._laid;
+    const at = box.scrollTop;
+    const left = Math.min(at - tops[0], tops[days.length] - at - this._high(box));
+    return left < this._reach(box);
+  }
+
   /** How many days a list of its height holds, by those drawn from the first in view on. */
   get holds(): number {
     const { box } = this;
@@ -1043,13 +1243,15 @@ export class MonthDays {
       const there = days.filter((each) => next !== undefined && each.startsWith(next));
       index = there.length > 0 ? days.indexOf(there[end ? there.length - 1 : 0]) : index;
     }
+    this._leapt = true;
     if (tops[index] <= box.scrollHeight - box.clientHeight) {
-      box.scrollTop = tops[index];
+      box.scrollTop = (this._ready(box, tops[index]) ? this._laid! : { tops }).tops[index];
       return;
     }
     // Too near the end of what is drawn to come to the top yet: the next draw brings it there.
     this._place = null;
     this._host.read(days[index]);
+    this._leapt = false;
   }
 
   /** The first event wholly in view under the day's name, where the list stands. */
@@ -1076,6 +1278,7 @@ export class MonthDays {
     const box = this.box;
     if (!box?.contains(item) || this._touched || !this._place) return;
     const { name } = this._laid ?? this._measure(box);
+    this._readyFor(item.closest(DAY));
     const down = item.getBoundingClientRect().top - box.getBoundingClientRect().top;
     if (under !== undefined && Math.abs(down - under) <= 2) return;
     this._stopLanding();
@@ -1092,6 +1295,7 @@ export class MonthDays {
    */
   focusInstead(gone: Element, day: string): void {
     const section = this.box?.querySelector(`[data-day="${day}"]`);
+    this._readyFor(section);
     const back = section?.querySelector<HTMLElement>('.month-days-back');
     const first = targetsOf(section)[0];
     (gone.matches('.month-days-back') ? back : (first ?? back))?.focus({ preventScroll: true });
@@ -1114,6 +1318,7 @@ export class MonthDays {
       // Its rows before the way back, on a day whose name takes no focus.
       const target = targets.find((each) => !each.matches('.month-days-back')) ?? targets[0];
       if (!target) continue;
+      this._readyFor(section);
       this._entered = dayOf(section);
       return target;
     }
@@ -1164,6 +1369,13 @@ export class MonthDays {
     return !!day && day.parentElement!.lastElementChild === day && targetsOf(day).pop() === target;
   }
 
+  /** Has a day have boxes, and those around it, for something in it to be measured or focused. */
+  private _readyFor(day: Element | null | undefined): void {
+    const { box, days, tops } = this._laid ?? {};
+    const index = days?.indexOf((day as HTMLElement | null)?.dataset.day ?? '') ?? -1;
+    if (box && index >= 0 && this._ready(box, tops![index])) this._keep();
+  }
+
   private _scrollTo(box: HTMLElement, top: number): void {
     this._fill(box, top);
     if (Math.abs(box.scrollTop - top) >= 1) box.scrollTop = top;
@@ -1212,8 +1424,10 @@ export class MonthDays {
     const run = box?.firstElementChild;
     if (!box || !run || typeof ResizeObserver === 'undefined') return;
     this._watch ??= new ResizeObserver(() => {
-      if (!this._hidden) this._keep();
-      else {
+      if (!this._hidden) {
+        this._keep();
+        this.restFar();
+      } else {
         this.sync(...this._hidden);
         // What goes by the days in view was left as it was meanwhile.
         if (!this._hidden) this._host.resized?.();
@@ -1221,6 +1435,11 @@ export class MonthDays {
     });
     this._watch.observe(box);
     this._watch.observe(run);
+    if (!this._host.parts && typeof MutationObserver !== 'undefined') {
+      this._changes = new MutationObserver((records) => this._noteChanges(records));
+      const all = { subtree: true, childList: true, characterData: true, attributes: true };
+      this._changes.observe(run, all);
+    }
     const { signal } = this._listens;
     for (const type of ['wheel', 'keydown', 'pointerdown'] as const) {
       box.addEventListener(type, this._byHand, { passive: true, signal });
@@ -1235,6 +1454,14 @@ export class MonthDays {
 
   private _unwatch(): void {
     this._watch?.disconnect();
+    this._changes?.disconnect();
+    this._changes = null;
+    // What changes from here on goes unheard.
+    for (const day of this._rests.keys()) giveBoxes(day);
+    this._rests.clear();
+    this._changed.clear();
+    this._heights = new Map();
+    this._reached = null;
     this._listens.abort();
     this._listens = new AbortController();
     this._touched = false;
@@ -1268,6 +1495,10 @@ export class MonthDays {
     if (at < 1 && this._host.before) this.even(true);
     this._bound(box);
     const isOther = this._read(box);
+    this._leapt = false;
+    const by = at - (this._reached ?? at);
+    this._reached = at;
+    if (this._ready(box, at, by)) this._keep();
     this._landing.scrolled();
     // Of the Summary's days another may be in view with the same one at the top.
     if (isOther || isPast || this._host.parts || this._settling !== undefined) this._settle();
@@ -1284,6 +1515,7 @@ export class MonthDays {
       this._slid = false;
       this.even();
       this._host.settled(arrived, into);
+      this.restFar();
     }, TIMING.READING_SETTLED);
   }
 

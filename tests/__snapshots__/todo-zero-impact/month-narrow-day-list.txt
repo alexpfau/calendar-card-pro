@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 269383 f9d962c0d9eaabd4
+      #adopted 271244 d292a7887836d69c
       #adopted 17873 7822599ead75df34
       #comment ""
       #text "\n    "
@@ -1348,23 +1348,13 @@ todos: policy and lock: dom 1, activity 1
               <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Monday, June 1, 2026, No events" aria-selected="false">
                 #text "\n    "
                 <span class="month-date">
-                  <span class="day month-first" style="--calendar-card-month-first-size:min(10px, 0.75em);">
+                  <span class="day">
                     #comment "?lit$#$"
-                    <span class="month-first-over" data-month="Jun">
+                    <span class="day-n">
+                      #comment "?lit$#$"
+                      #text "1"
                     #comment "?lit$#$"
-                    #comment ""
-                    <span class="month-date-month">
-                      #comment "?lit$#$"
-                      #text "Jun "
-                    #comment ""
-                    #comment ""
-                    <span class="month-first-day">
-                      <span class="day-n">
-                        #comment "?lit$#$"
-                        #text "1"
-                      #comment "?lit$#$"
-                      <span class="day-tile" aria-hidden="true" data-day="2026-06-01" data-n="1">
-                    #comment ""
+                    <span class="day-tile" aria-hidden="true" data-day="2026-06-01" data-n="1">
                     #comment "?"
                 #text "\n    "
                 #comment "?lit$#$"
@@ -1966,23 +1956,13 @@ todos: policy and lock: dom 1, activity 1
               <div role="gridcell" class=" month-day other-month " tabindex="-1" aria-label="Wednesday, July 1, 2026, No events" aria-selected="false">
                 #text "\n    "
                 <span class="month-date">
-                  <span class="day month-first" style="--calendar-card-month-first-size:min(10px, 0.75em);">
+                  <span class="day">
                     #comment "?lit$#$"
-                    <span class="month-first-over" data-month="Jul">
+                    <span class="day-n">
+                      #comment "?lit$#$"
+                      #text "1"
                     #comment "?lit$#$"
-                    #comment ""
-                    <span class="month-date-month">
-                      #comment "?lit$#$"
-                      #text "Jul "
-                    #comment ""
-                    #comment ""
-                    <span class="month-first-day">
-                      <span class="day-n">
-                        #comment "?lit$#$"
-                        #text "1"
-                      #comment "?lit$#$"
-                      <span class="day-tile" aria-hidden="true" data-day="2026-07-01" data-n="1">
-                    #comment ""
+                    <span class="day-tile" aria-hidden="true" data-day="2026-07-01" data-n="1">
                     #comment "?"
                 #text "\n    "
                 #comment "?lit$#$"
@@ -2550,7 +2530,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 269383 f9d962c0d9eaabd4
+      #adopted 271244 d292a7887836d69c
       #adopted 17873 7822599ead75df34
       #comment ""
       #text "\n    "
@@ -4680,7 +4660,7 @@ todos: policy and lock: dom 1, activity 1
     "connection.addEventListener": 1,
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
-    "language": 68,
+    "language": 66,
     "locale": 107,
     "locale.first_weekday": 87,
     "locale.language": 1,
@@ -4698,7 +4678,7 @@ todos: policy and lock: dom 1, activity 1
     "states.calendar.ben.attributes.supported_features": 3,
     "themes": 6,
     "themes.darkMode": 6,
-    "translationMetadata": 68
+    "translationMetadata": 66
   },
   "messages": [
     "connection.addEventListener \"ready\"",
