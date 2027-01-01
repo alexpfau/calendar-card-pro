@@ -40,6 +40,12 @@ describe('what a card draws hundreds of', () => {
     ]);
   });
 
+  it("has a trip's title stick in Month Columns only where the trip is a long one", () => {
+    expect(makers(columnsStyles.cssText, /\.columns-label$/)).toEqual([
+      '.columns-bar.along > .columns-label { position: sticky }',
+    ]);
+  });
+
   it('makes a layer of the icons on a day only where they are over, or stand across days', () => {
     expect(makers(yearStyles.cssText, /\.year-icons[^ >]*$/)).toEqual([
       '.year-items > .year-icons { position: absolute }',

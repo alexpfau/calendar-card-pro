@@ -23,13 +23,14 @@ import {
 } from './grid-parts';
 import type { PlannerHeights } from './heights';
 import { type YearMonth, firstOf, monthNumber } from './months';
-import type {
-  PlaceSizes,
-  PlacedBar,
-  PlacedIcons,
-  PlacedMark,
-  PlacedMonth,
-  PlacedPill,
+import {
+  type PlaceSizes,
+  type PlacedBar,
+  type PlacedIcons,
+  type PlacedMark,
+  type PlacedMonth,
+  type PlacedPill,
+  RUNS_ON,
 } from './place';
 import type { MonthPlan, YearRun } from './plan';
 import type { Sideways } from './sideways';
@@ -475,12 +476,6 @@ function renderTint(
       : nothing
   }`;
 }
-
-/**
- * How many days a bar runs on past its title for that to go along in it. A browser lays out each title
- * that does on its own in every frame of a scroll, and most bars end soon after theirs.
- */
-const RUNS_ON = 3;
 
 /** A day's first moment, which it is known by. */
 const midnightOf = ({ plan }: PlannerDraw, at: number, day: number): number =>

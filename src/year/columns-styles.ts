@@ -431,15 +431,18 @@ export const columnsStyles = css`
     box-shadow: inset 0 1px var(--calendar-card-background-color, var(--card-background-color));
   }
 
-  /* Its face and its title stay in sight as a long one passes. */
   .columns-label {
-    position: sticky;
-    top: var(--columns-head);
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: calc(4px * var(--year-scale));
     padding-top: calc(4px * var(--year-scale));
+  }
+
+  /* The face and the title of a long one stay in sight as it passes (place.ts › RUNS_ON). */
+  .columns-bar.along > .columns-label {
+    position: sticky;
+    top: var(--columns-head);
   }
 
   .columns-label > .columns-title {

@@ -253,6 +253,29 @@ describe('the way back from an opened day', () => {
     ]);
   });
 
+  it.each([900, 300])(
+    'has the month’s name stand while a day of it opens from List and closes: %ipx',
+    async (width) => {
+      const card = await cardWithDays({ ...OPENS, view: 'agenda' }, width);
+      await resize(card, width);
+      const begin = vi.spyOn(card.element._relay, 'begin');
+      const renamed = () => (begin.mock.lastCall![0] as { renames: boolean }).renames;
+      for (const [day, isOther] of [
+        [new Date(2026, 2, 19), false],
+        [new Date(2026, 3, 2), true],
+      ] as const) {
+        expect(card.heading()).toBe(width === 900 ? 'March 2026' : 'Mar 2026March 2026');
+        card.element._day.openDay(day);
+        expect(renamed()).toBe(isOther);
+        await card.settle();
+        card.element._day.leaveDay();
+        expect(renamed()).toBe(isOther);
+        await card.settle();
+      }
+      expect(begin).toHaveBeenCalledTimes(4);
+    },
+  );
+
   it.each([900, 401, 330, 280, 250, 210])(
     'draws the title Month draws at the same width: %ipx',
     async (width) => {
