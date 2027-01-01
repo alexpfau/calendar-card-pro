@@ -38,6 +38,7 @@ import {
 import { size } from './helpers/columns-layout';
 import { COLUMNS_WALK } from './helpers/columns-walk';
 import { declarations } from './helpers/css-declarations';
+import { watchDraws } from './helpers/draws';
 import { expectedShardFiles, shardFiles } from './helpers/file-shards';
 import { DEFAULT_CONFIG } from '../src/config/config';
 import { cardStyles } from '../src/rendering/styles';
@@ -1975,6 +1976,64 @@ describe('a day opened from the columns', () => {
     await settle(card);
     expect(area(card).scrollLeft).toBe(0);
     expect(focusedDay(card)).toBe('17');
+  });
+
+  it('closes with one draw, its columns as they stood, the first time and later', async () => {
+    size.chrome = NINE_ROWS;
+    fake.june = { 17: 14, 18: 9, 19: 9, 20: 9 };
+    const card = await mount({ columns: 2, scroll: 'off' }, OPENS);
+    await press(card, 'ArrowRight');
+    const was = columns(card);
+    const { draws } = watchDraws(card);
+    for (let time = 0; time < 2; time += 1) {
+      await tap(card, all(card, '.date-again')[1]);
+      expect(opened(card).dayIsOpen).toBe(true);
+      const before = draws();
+      opened(card).leaveDay(true);
+      await settle(card);
+      expect(draws() - before).toBe(1);
+      expect([columns(card), area(card).scrollLeft]).toEqual([was, STEP]);
+    }
+  });
+
+  it.each([
+    ['height', () => void (size.chrome = NINE_ROWS - 150)],
+    ['width', () => void (size.width = 1460)],
+    ['text size', () => void (size.row = 80)],
+    ['events', () => void (fake.june = { 17: 3, 18: 12, 19: 2, 20: 9 })],
+  ])('has its days where they go by then where the %s is another', async (_what, change) => {
+    size.chrome = NINE_ROWS;
+    fake.june = { 17: 14, 18: 9, 19: 9, 20: 9 };
+    const card = await mount({ columns: 2, scroll: 'off' }, OPENS);
+    const drawn = (by: CardUnderTest) => [columns(by), $(by, '.list-columns')!.style.cssText];
+    const was = drawn(card);
+    await tap(card, all(card, '.day')[0]);
+    expect(opened(card).dayIsOpen).toBe(true);
+    change();
+    await (card as unknown as { refreshEvents(): Promise<void> }).refreshEvents();
+    await settle(card);
+    opened(card).leaveDay();
+    await settle(card);
+    const now = drawn(card);
+    card.remove();
+    expect(now).toEqual(drawn(await mount({ columns: 2, scroll: 'off' }, OPENS)));
+    expect(now).not.toEqual(was);
+  });
+
+  it('is List where the card is that by then, with nothing kept of its columns', async () => {
+    fake.june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    const card = await mount({ columns: 2, scroll: 'off' }, OPENS);
+    await tap(card, all(card, '.day')[1]);
+    card.setConfig({
+      ...CONFIG,
+      ...OPENS,
+      agenda: { mode: 'list', modes: ['list', 'column_list'] },
+    });
+    await settle(card);
+    if (opened(card).dayIsOpen) opened(card).leaveDay();
+    await settle(card);
+    expect([opened(card).dayIsOpen, beside(card)]).toEqual([false, false]);
+    expect(controller(card)?.['_layout'] ?? null).toBeNull();
   });
 
   it('draws a day again that the page left out as read', async () => {

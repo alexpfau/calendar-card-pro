@@ -313,6 +313,13 @@ export interface MonthHeading {
   /** Month and Day share these words, their picker space, and the same ink nodes. */
   sharedTitle?: boolean;
   titleBudget?: number;
+  /**
+   * The room the widest month and the most a day may say take, which the title keeps beside chips that
+   * scroll, so paging moves none of them. In CSS pixels.
+   */
+  titleRoom?: number;
+  /** All an opened day may say beside its month, for the card to measure (`facts-probe.ts`). */
+  factsProbe?: TemplateResult;
   titleModes?: Parameters<typeof renderTitleModes>[0];
   /** True beside the mode button's pictogram, where the row's spacing closes up. */
   tight?: boolean;
@@ -1816,7 +1823,7 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
         </span>
         ${picker}
       </span>
-      ${heading.reserve.length > 0 && !heading.after ? html`${reserve}${measure}` : measure}${renderTitleModes(heading.titleModes ?? [])}${dates}
+      ${measure}${renderTitleModes(heading.titleModes ?? [])}${dates}
     </div>`;
   }
 
@@ -1915,8 +1922,13 @@ export function slideMonth(root: ParentNode, forward: boolean): void {
 function renderHeading(heading: MonthHeading, nav: DateNavigation | undefined): TemplateResult {
   const name = renderMonth(heading, nav);
   if (heading.sharedTitle) {
-    return html`<div class="toolbar-title">
-      ${name}<span class="toolbar-facts">${heading.after ?? nothing}</span>
+    return html`<div
+      class="toolbar-title"
+      style=${heading.titleRoom === undefined ? nothing : `min-inline-size: ${heading.titleRoom}px`}
+    >
+      ${heading.factsProbe ? html`${name}${heading.factsProbe}` : name}<span class="toolbar-facts"
+        >${heading.after ?? nothing}</span
+      >
     </div>`;
   }
   return heading.after ? html`<div class="toolbar-day">${name}${heading.after}</div>` : name;

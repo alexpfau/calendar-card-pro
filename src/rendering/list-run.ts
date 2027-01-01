@@ -24,6 +24,7 @@ import {
 import { type KnownDays, ListDays, type ListDaysHost, RUN_LOADS } from './list-days';
 import { MonthTrack, type TrackLine } from './month-track';
 import type * as Types from '../config/types';
+import { afterTask, inTurn } from '../utils/after-paint';
 import * as Flow from '../utils/columns-flow';
 import { addDays, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
 import * as Columns from '../utils/list-columns';
@@ -134,7 +135,7 @@ export class ListRun {
   private _from: number | null = null;
   private _until = 0;
   private _wide = false;
-  private _widens?: ReturnType<typeof setTimeout>;
+  private _widens?: () => void;
   /** Where the arrows are to go once its days are there. */
   private _owes: number | null = null;
   /** The card's page as last followed, undefined before any, and the day it opened on then. */
@@ -918,18 +919,31 @@ export class ListRun {
     } else if (this._relays !== 0) this._waits = true;
     this._payOwed();
     this._track.syncTrack(this._top);
-    if (!this._wide && this._widens === undefined) {
-      this._widens = setTimeout(() => {
-        this._widens = undefined;
-        this._wide = true;
-        this._from = null;
+    if (!this._wide) {
+      this._widens ??= inTurn(
+        afterTask,
+        this._host.onceIn,
+      )(() => {
+        this._widen();
         this._host.requestUpdate();
-      }, 0);
+      });
     }
     // What is in view is painted before anything beside it is asked for.
     if (!this._wide || this._host.isInitialLoad()) return;
     this._ask();
     this._follow();
+  }
+
+  /**
+   * Has the next draw take in the columns beside those in view, where that waits: at once where a reader
+   * moves on, who would find none there.
+   */
+  private _widen(): void {
+    if (!this._widens) return;
+    this._widens();
+    this._widens = undefined;
+    this._wide = true;
+    this._from = null;
   }
 
   /** Holds the days around those in view, and at rest makes their first the start of the card's page. */
@@ -1064,6 +1078,7 @@ export class ListRun {
   //---------------------------------------------------------------------------
 
   private _browsed(at: number, rests: boolean): void {
+    this._widen();
     const top = Math.round(at);
     if (top !== this._top) this._onward = top < this._top ? -1 : 1;
     this._top = top;
@@ -1111,6 +1126,7 @@ export class ListRun {
    */
   turn(direction: -1 | 1): void {
     if (!this._size) return;
+    this._widen();
     this._onward = direction;
     this._moved = true;
     const to = (this._owes ?? this._top) + direction * this._size.inView;
@@ -1204,7 +1220,7 @@ export class ListRun {
 
   /** Lets go of the page as the list is no longer drawn; it stands where it did when it is again. */
   rest(): void {
-    clearTimeout(this._widens);
+    this._widens?.();
     this._widens = undefined;
     this._track.leaveTrack();
     this._days.rest();
