@@ -63,7 +63,7 @@ const WAITING = 3.5;
  * How long after the last scroll of the page, and after a draw, it is looked over for cards to rest, and how far
  * apart two of them begin to.
  */
-const SCROLLED = 3000;
+const SCROLLED = 1500;
 const SETTLED = 400;
 const ONE_BY_ONE = 60;
 

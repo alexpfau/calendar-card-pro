@@ -323,7 +323,7 @@ heading and toolbar stay. Firefox scrolls such a page as well as a short one, an
   end, an element of its name to come to (`FarCard.prepare`), and that scroll brings the card back before the next step. A dashboard being edited has none at rest, nor has one
   being printed.
 - **It costs little.** Whoever flicks down a page once mostly does again, so the pause after a scroll brings back the next
-  three and a half windows that way (`Page._wakeOn`), and cards rest only once the page has stood still for three seconds.
+  three and a half windows that way (`Page._wakeOn`), and cards rest only once the page has stood still for a second and a half.
   They rest one at a time, the furthest first, or two windows behind in a scroll that goes on slowly, never ahead of it. A
   page with one card has no listener, timer or observer for it, and full size takes no part.
 
