@@ -122,11 +122,14 @@ export class FilterController {
    */
   legendFold: { signature: string; unfoldAtPx: number } | null = null;
 
+  /** The fold before it, of a view come from: a day opened again is drawn folded at once, and its month too. */
+  private _legendFoldBefore: typeof this.legendFold = null;
+
   /**
-   * Set while the legend's chips scroll in a strip rather than fit or fold: what they were drawn
-   * with, as `legendFold` keeps it. See `syncLegendFit`.
+   * What the legend's chips were drawn with where they scroll in a strip rather than fit or fold, as
+   * `legendFold` keeps it, for the view drawn and for one come from. See `syncLegendFit`.
    */
-  private _legendStrip: string | null = null;
+  private readonly _legendStrips = new Set<string>();
 
   /** The strip's listeners, handed to the legend while its chips scroll (`chip-strip.ts`). */
   private readonly _chipStrip = new ChipStrip.ChipStrip();
@@ -245,7 +248,8 @@ export class FilterController {
     this.hiddenCalendars = hidden.length > 0 ? new Set(hidden) : NO_HIDDEN_CALENDARS;
     this._status = '';
     this.legendFold = null;
-    this._legendStrip = null;
+    this._legendFoldBefore = null;
+    this._legendStrips.clear();
   }
 
   /**
@@ -981,7 +985,7 @@ export class FilterController {
       (projection ? chips.length : drawn) < 2 ||
       this._legendFoldedFor(signature);
     // A strip is judged for these chips at the width they were measured at (`syncLegendFit`).
-    const scrolls = !folded && this._legendStrip === signature;
+    const scrolls = !folded && this._legendStrips.has(signature);
     // Folded, or beside a strip, the button counts the calendars its menu offers, each in a
     // profile's split its own, since neither shows them all. One alone keeps the plain name, which
     // "1 calendars" would read worse than, and so does a menu that offers anything else: a to-do
@@ -1257,8 +1261,10 @@ export class FilterController {
    * @returns True to draw the button
    */
   private _legendFoldedFor(signature: string): boolean {
-    const fold = this.legendFold;
-    if (!fold || fold.signature !== signature) return false;
+    const fold = [this.legendFold, this._legendFoldBefore].find(
+      (each) => each?.signature === signature,
+    );
+    if (!fold) return false;
     return this._legendWidthPx === null || this._legendWidthPx < fold.unfoldAtPx;
   }
 
@@ -1593,9 +1599,12 @@ export class FilterController {
 
     if (plan.mode !== 'fold') {
       this._legendUnfoldedAtPx = null;
-      const strip = plan.mode === 'scroll' ? signature : null;
-      if (this._legendStrip !== strip) {
-        this._legendStrip = strip;
+      const strip = plan.mode === 'scroll';
+      // Calendars renamed or added leave nothing to come back to.
+      if (this._legendStrips.size > 3) this._legendStrips.clear();
+      if (strip) this._legendStrips.add(signature);
+      else this._legendStrips.delete(signature);
+      if (scrolling !== strip) {
         Logger.debug(
           strip ? `Legend chips need ${Math.ceil(needed)}px; they scroll` : 'Legend chips fit',
         );
@@ -1606,6 +1615,7 @@ export class FilterController {
 
     const fitsFrom = Math.ceil(cardWidth + plan.shortPx) + Constants.UI.LEGEND_UNFOLD_MARGIN;
     this._legendWidthPx = cardWidth;
+    if (this.legendFold?.signature !== signature) this._legendFoldBefore = this.legendFold;
     this.legendFold = {
       signature,
       unfoldAtPx: Math.max(fitsFrom, (this._legendUnfoldedAtPx ?? 0) + 1),

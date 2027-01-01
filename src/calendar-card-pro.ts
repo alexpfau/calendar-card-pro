@@ -14228,10 +14228,11 @@ class CalendarCardPro extends LitElement {
     const todoOnly = this._todoSetup.kind === 'todo-only';
     // A card with two lists or more draws its filter even with lists alone: its button, as
     // the To-dos body does (backlog items 708, 823).
+    const menu = todoOnly ? undefined : this._modes.modeMenu();
+    // Before the chips, which are known by it.
+    this._modeWord = menu?.label ?? '';
     const legend = this._calendarFilter.filterLegend();
     const chipsShown = legend !== undefined && !legend.folded;
-    const menu = todoOnly ? undefined : this._modes.modeMenu();
-    this._modeWord = menu?.label ?? '';
     this._chipsBeside = chipsShown;
     const wayBack = this._wayBack();
     const opened = this._openedStep();
@@ -15151,8 +15152,8 @@ class CalendarCardPro extends LitElement {
       : undefined;
   }
 
-  /** The room that takes, measured anew only once it, the fonts or the text's size change. */
-  private _factsRoom = { key: '', px: 0 };
+  /** The room that takes, measured anew only once it, the fonts, the text's size or the theme change. */
+  private _factsRoom: { key: string; theme?: unknown; px: number } = { key: '', px: 0 };
 
   /**
    * What a shared title takes at its widest: the widest month, the picker's arrow, and the most an
@@ -15164,7 +15165,7 @@ class CalendarCardPro extends LitElement {
   private _titleRoom(month: 'long' | 'short'): number | undefined {
     const room = this._sharedTitleRoom;
     if (room?.signature !== this._sharedTitleSignature()) return undefined;
-    return room.months[month] + TITLE_ARROW + (this._openedRow?.facts ?? 0);
+    return room.months[month] + TITLE_ARROW + (this._day.dayIsOpen ? this._factsRoom.px : 0);
   }
 
   /** Choose one title form and a maximum ink width from the canonical budget. */
@@ -15323,8 +15324,9 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether the row takes the way back in as it was drawn before it was measured: everything in full. The
-   * room that leaves is asked for by the chips and by what an opened day says beside its name alone.
+   * Whether the row takes the way back in as it was drawn before it was measured: everything in full, and
+   * what an opened day says beside its name too. Without chips nobody has measured that (`_factsRoom`). The
+   * chips ask for their room themselves, after this.
    *
    * @param step - How the row takes it in, as measured
    * @returns Whether drawing it again would change nothing
@@ -15332,7 +15334,9 @@ class CalendarCardPro extends LitElement {
   private _isAsUnmeasured(step: NonNullable<ReturnType<CalendarCardPro['_openedStep']>>): boolean {
     const { month, alone, brief, tight, wraps, doubled, short } = step;
     if (month !== 'long' || alone || brief || tight || wraps || doubled || short) return false;
-    return !this._calendarFilter.wantsLegendChips && !this.renderRoot.querySelector('.day-facts');
+    return this._calendarFilter.wantsLegendChips
+      ? step.over >= this._factsRoom.px
+      : !this.renderRoot.querySelector('.day-facts');
   }
 
   /** What the row leaves the filter's chips beside a day or a month opened (`FilterHost`). */
@@ -15505,7 +15509,7 @@ class CalendarCardPro extends LitElement {
         this._headingStep(),
         opened && this._isAsUnmeasured(opened) ? undefined : opened,
         // Beside a strip the title keeps this room too (`_titleRoom`).
-        strip && this._openedRow?.facts,
+        strip && this._day.dayIsOpen && this._factsRoom.px,
       ]);
     };
     const was = now();
@@ -15541,13 +15545,15 @@ class CalendarCardPro extends LitElement {
       const icons = said?.querySelector('.weather-icon-room') !== null;
       // The button's word and the chips are in the same text size.
       const key = JSON.stringify([said?.textContent, icons, sharedSignature, word, chipsPx]);
-      if (said && key !== this._factsRoom.key) {
-        this._factsRoom = { key, px: FactsProbe.factsRoom(said, widthOf, DAY_FACTS_GAP) };
+      const theme = this.safeHass?.themes;
+      if (key !== this._factsRoom.key || theme !== this._factsRoom.theme) {
+        const px = said ? FactsProbe.factsRoom(said, widthOf, DAY_FACTS_GAP) : 0;
+        this._factsRoom = { key, theme, px };
       }
       this._openedRow = {
         months: { long, short, bare },
         // The most a day may say, so one without a forecast beside one with it moves no chip.
-        facts: said ? this._factsRoom.px : 0,
+        facts: this._factsRoom.px,
         // Left out, or gone with a narrow month's only mode, it takes what it took.
         mode: kept || !word ? (before?.mode ?? 0) : word + between,
         rest,

@@ -366,7 +366,9 @@ controller's.
   day draw theirs in a grid (`.shared-title-row`), whose first column is never narrower than the name;
   beside a strip it keeps the widest month's room, and that of all an opened day may say beside it
   (`_titleRoom`), so paging moves no chip: the widest forecast the card holds, week number and second
-  date, which `facts-probe.ts` draws out of sight to be measured once. A forecast that comes in may. The picker's arrow after the name counts as the name's. Beside
+  date, which `facts-probe.ts` draws out of sight to be measured once. A forecast that comes in may.
+  A day opened again, and its month gone back to, are drawn in the form their chips had
+  (`_legendStrips`, `_legendFoldBefore`), so neither takes a second draw. The picker's arrow after the name counts as the name's. Beside
   the way back, the chips have all the row leaves as drawn (`_openedChipsRoom`). The fold and the strip are judged by `Legend.legendItems`,
   in `filterLegend()` and `syncLegendFit` alike: two readings of the chips that disagreed would fold
   and unfold them on every render.

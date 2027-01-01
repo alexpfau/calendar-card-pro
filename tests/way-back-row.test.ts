@@ -432,6 +432,40 @@ describe('beside the filter’s chips', () => {
     }
   });
 
+  it.each([
+    ['fit', 3, 900, 'all', 'all'],
+    ['scroll', 6, 900, 'scroll', 'all'],
+    ['fold', 6, 620, 'folded', 'scroll'],
+  ])(
+    'opens a day again in one draw where its chips %s, and goes back in one',
+    async (_, count, width, day, month) => {
+      layout.card = width;
+      const card = await open(chips(count, { show_week_numbers: 'iso' }));
+      const { element } = card;
+      let draws = 0;
+      const { updated } = element;
+      element.updated = function (...args: unknown[]) {
+        draws += 1;
+        updated.apply(this, args);
+      };
+      const counted = async (act: () => Promise<unknown>) => {
+        draws = 0;
+        await act();
+        return [draws, strip(card)];
+      };
+      const trip = async () => [
+        await counted(() => card.clickOn(back(card))),
+        await counted(() => card.pressDate(19)),
+      ];
+      // The first time, a day is drawn once more, as soon as its row is measured.
+      await trip();
+      expect(await trip()).toEqual([
+        [1, month],
+        [1, day],
+      ]);
+    },
+  );
+
   it('measures what a day may say once, until a forecast comes in', async () => {
     const card = await open(chips(6, WEATHER));
     await forecast(card, '2026-03-20');
@@ -446,6 +480,11 @@ describe('beside the filter’s chips', () => {
       await card.settle();
       expect(card.element._factsRoom).toBe(measured);
     }
+    // Another theme may set the text larger, which nothing else the card reads may show.
+    layout.weather = 90;
+    card.element.hass = { ...card.element.hass, themes: { darkMode: true } };
+    await card.settle();
+    expect(card.element._factsRoom.px).toBe(100);
     await forecast(card, '2026-03-20', '2026-03-21');
     expect(copies()).toHaveLength(2);
     expect(card.element._factsRoom).not.toBe(measured);
