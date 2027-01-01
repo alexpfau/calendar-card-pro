@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import { TIMING } from '../src/config/constants';
-import { type Move, Relay, monthNameIn } from '../src/rendering/relay';
+import { type Move, Relay, type RelayHost, monthNameIn } from '../src/rendering/relay';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year';
 
@@ -139,6 +139,11 @@ describe('a relay', () => {
   let hidden: boolean;
   let weekShown: boolean;
   let editing: boolean;
+  const asked: RelayHost = {
+    root: () => root,
+    isBeingEdited: () => editing,
+    weekShown: () => weekShown,
+  };
   const layers = () => card.querySelectorAll('.gap-copies').length;
 
   /** What the relay puts in the card: what it took out of it, and the ground that closes in. */
@@ -229,11 +234,7 @@ describe('a relay', () => {
     root = host.attachShadow({ mode: 'open' });
     root.innerHTML = '<ha-card data-box="0 0 350 400"></ha-card>';
     card = root.querySelector('ha-card')!;
-    relay = new Relay({
-      root: () => root,
-      isBeingEdited: () => editing,
-      weekShown: () => weekShown,
-    });
+    relay = new Relay(asked);
     draw(MONTH);
   });
 
@@ -387,6 +388,20 @@ describe('a relay', () => {
       const held = await heldFor();
       expect(held).toBeGreaterThan(0);
       expect(held).toBeLessThan(40);
+    });
+
+    it('until it had a second one in WebKit, which may not take over what moves in the first', async () => {
+      vi.stubGlobal('GestureEvent', class {});
+      vi.resetModules();
+      relay = new (await import('../src/rendering/relay')).Relay(asked);
+      relay.begin(INTO);
+      const held: boolean[] = [];
+      for (let at = 0; at < 2; at++) {
+        await frame();
+        await vi.advanceTimersByTimeAsync(1);
+        held.push(relay.held !== null);
+      }
+      expect(held).toEqual([true, false]);
     });
 
     it('not for good where the browser gives no frame', async () => {

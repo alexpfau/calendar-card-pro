@@ -108,6 +108,12 @@ const ALL_DAY = 0.5;
  * as in WebKit. The clock is set ahead by that, going by the last time.
  */
 const STARTS_LATE = typeof window !== 'undefined' && 'GestureEvent' in window;
+/**
+ * How many frames a browser needs to take over what moves. WebKit does as it ticks the page's animations,
+ * and skips that in a frame right after another, but for effects that are still pending, which one with a
+ * start time of its own is not. Then nothing would move until the card is drawn.
+ */
+const TAKEN_OVER_BY = STARTS_LATE ? 2 : 1;
 
 /** No color of its own. */
 const BARE_COLOR = /^(transparent|rgba\(.*,\s*0\))?$/;
@@ -1080,12 +1086,14 @@ export class Relay {
     const release = this._release;
     this.held = new Promise((resolve) => (this._release = resolve));
     const { signal } = this._waits;
-    // After the frame rather than in it: the browser takes over what moves as it paints.
-    requestAnimationFrame(() =>
-      setTimeout(() => {
-        if (!signal.aborted) this._letGo();
-      }),
-    );
+    let left = TAKEN_OVER_BY;
+    const next = () => {
+      if (signal.aborted) return;
+      if (left-- > 0) requestAnimationFrame(next);
+      // After the frame rather than in it: the browser takes over what moves as it paints.
+      else setTimeout(() => !signal.aborted && this._letGo());
+    };
+    next();
     this._after(TIMING.FRAME_WAIT, () => this._letGo());
     // A draw that waits already looks again, and waits for this.
     release?.();
