@@ -370,6 +370,18 @@ describe('a page with several', () => {
     expect(resting(all.slice(0, 10))).toMatch(/^·{6}/);
   });
 
+  it('has none rest before what its last draw asked for has been measured', () => {
+    card(0);
+    const { far } = card(9000);
+    settle(390);
+    // The page is about to be looked over for what came before.
+    far.drawn();
+    settle(390);
+    expect(far.rests).toBe(false);
+    settle(500);
+    expect(far.rests).toBe(true);
+  });
+
   it('leaves the boxes to one that needs them', () => {
     card(0);
     const edited = card(9000);
@@ -400,13 +412,13 @@ describe('a card whose text is in another font once it wakes', () => {
     far.wake();
     expect(frame.hasAttribute(ANEW)).toBe(false);
     far.drawn();
-    settle();
+    settle(1000);
     area.style.letterSpacing = '2px';
     far.wake();
     expect(frame.hasAttribute(ANEW)).toBe(true);
     // And no more of it once it has rested in that.
     far.drawn();
-    settle();
+    settle(1000);
     expect([far.rests, frame.hasAttribute(ANEW)]).toEqual([true, false]);
     far.wake();
     expect(frame.hasAttribute(ANEW)).toBe(false);
@@ -513,7 +525,7 @@ describe('a screen reader', () => {
     const one = card(9000);
     expect(ends(one).hidden).toBe(true);
     settle();
-    expect([ends(one).hidden, ends(one).textContent]).toEqual([false, 'Card at 9000']);
+    expect([ends(one).hidden, ends(one).shadowRoot!.textContent]).toEqual([false, 'Card at 9000']);
     comesTo(8800);
     settle(2000);
     expect([one.far.rests, ends(one).hidden]).toEqual([false, false]);

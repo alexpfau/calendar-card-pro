@@ -30,7 +30,7 @@
  */
 
 import { computedPx } from '../utils/content-box';
-import { ANEW, RESTS } from '../utils/rests';
+import { ANEW, BOXED, RESTS } from '../utils/rests';
 
 /** What its height is kept in. */
 const HEIGHT = '--calendar-card-rest-height';
@@ -138,6 +138,8 @@ export class FarCard {
   /** Where its top was when last asked, and when that was, which tells how fast a scroll goes. */
   private _top?: number;
   private _asked = 0;
+  /** When it was last drawn. */
+  private _drawn = -Infinity;
   /** Its name at its end, for a screen reader to come to. */
   private _end: HTMLElement | null = null;
   /** Whether it is as wide as what is in it, as in a container that goes by its content. */
@@ -165,6 +167,8 @@ export class FarCard {
     if (this._end || !root) return;
     this._end = document.createElement('span');
     this._end.hidden = true;
+    // Its name goes in here as it rests, which what watches the card's text then hears nothing of.
+    this._end.attachShadow({ mode: 'open' });
     // Where the card ends, and no larger than it takes to be scrolled to.
     this._end.style.cssText =
       'position:absolute;width:1px;height:1px;margin-top:-1px;overflow:hidden;clip-path:inset(50%)';
@@ -178,8 +182,14 @@ export class FarCard {
 
   /** It was drawn, and may rest again. */
   drawn(): void {
+    this._drawn = performance.now();
     if (page.isSeveral) this.prepare();
     page.look();
+  }
+
+  /** Whether all a draw has measured in the frames after it has been, which is cheaper than as it wakes. */
+  get isSettled(): boolean {
+    return performance.now() - this._drawn >= SETTLED;
   }
 
   /**
@@ -220,7 +230,7 @@ export class FarCard {
     return true;
   }
 
-  /** The second: what was scrolled in it is where it was. */
+  /** The second: what was scrolled in it is where it was, and what waited to measure it does. */
   restore(): void {
     // Safari has some of them back short of where they were, by what it lays out first.
     for (const [item, top, left] of this._scrolled) {
@@ -230,6 +240,7 @@ export class FarCard {
     this._scrolled = [];
     const frame = this._host.frame();
     if (frame && typeOf(frame) !== this._type) frame.setAttribute(ANEW, '');
+    frame?.dispatchEvent(new Event(BOXED));
   }
 
   /** Gives them up, where nothing keeps it from that. */
@@ -255,7 +266,7 @@ export class FarCard {
       return;
     }
     if (this._end) {
-      this._end.textContent = this._host.name();
+      this._end.shadowRoot!.textContent = this._host.name();
       this._end.hidden = false;
     }
     page.rested(this._host.card());
@@ -495,6 +506,7 @@ class Page {
       return;
     }
     if (this._restOne(RESTS_BEYOND)) this.look(ONE_BY_ONE);
+    else if ([...this._cards].some((card) => !card.isSettled)) this.look();
   };
 
   /** Until when somebody goes through the page one way or the other. */
@@ -512,7 +524,7 @@ class Page {
   private _restOne(beyond: number, step = 0): boolean {
     if (this._isPrinted || this._goneThrough > Date.now()) return false;
     const far = [...this._cards]
-      .filter((card) => !card.rests)
+      .filter((card) => !card.rests && card.isSettled)
       .map((card) => ({ card, ...card.away() }))
       .filter(({ now, side }) => now > beyond && (!step || side === step))
       .sort((one, other) => other.now - one.now);
