@@ -2587,6 +2587,7 @@ class CalendarCardPro extends LitElement {
       holdsSectionsSlot: () => this._holdsSectionsSlot,
       inPanelView: () => this.layout === 'panel',
       leaveDatesUnsaid: () => this._pages.leaveUnsaid(),
+      nameMonth: () => this._nameMonth(),
       sayDates: () => this._pages.sayDates(),
       takeTurn: () => this._pages.takeTurn(),
       emptiedDay: (day, events) => this._filterEmptied(day, this.effectiveConfig, events),
@@ -14920,6 +14921,7 @@ class CalendarCardPro extends LitElement {
         titleBudget: budget,
         titleModes: this._modes.titleModes,
         reserve: strip ? Paging.monthHeadings(this.effectiveLanguage, month) : [],
+        words: this._titleWords,
       };
       const opened = this._day.dayHeading(
         month === 'short',
@@ -15062,6 +15064,19 @@ class CalendarCardPro extends LitElement {
   /** The title names the selected day's month, or the month the visible page belongs to. */
   private _titleDate(page: Paging.PageRange): Date {
     return this._day.dayAsked ?? this._ownTitleDay() ?? this._headerMonth(page);
+  }
+
+  /** The words of the title Month and Day share, as drawn. */
+  private readonly _titleWords: Toolbar.HeadingWords = {};
+
+  /** Names the month in view in those words, without a draw (`MonthHost.nameMonth`). */
+  private _nameMonth(): boolean {
+    if (!this._sharedMonthTitle() || this._day.dayIsOpen) return false;
+    const date = this._titleDate(this._pages.pageRange(this._pages.pageRequested, new Date()));
+    this._titleWords.say?.(
+      Paging.monthHeadingParts(date, this.effectiveLanguage, this._sharedTitleStep().month),
+    );
+    return true;
   }
 
   /** Month and Day use the same headline rules. */

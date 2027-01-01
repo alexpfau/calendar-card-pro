@@ -99,6 +99,8 @@ export interface MonthHost {
   emptyDays(): MonthRender.EmptyDays;
   /** Draws the toolbar's dates anew without announcing them (`PagesController.leaveUnsaid`). */
   leaveDatesUnsaid(): void;
+  /** Names the month in view in the title as it is drawn; false where it has to be drawn for that. */
+  nameMonth(): boolean;
   /** Has the dates the card comes to said (`PagesController.sayDates`). */
   sayDates(): void;
   /** Whether somebody turned the card since this was last asked. */
@@ -451,21 +453,38 @@ export class MonthController {
         this._weeks.firstInView()?.focus({ preventScroll: true });
       } else this._focusGoes = held;
     }
-    if (!rests && !this._weeks.differs) return;
-    if (rests) this._host.leaveDatesUnsaid();
+    if (!rests && !this._weeks.differs) {
+      if (this._weeks.takesName()) this._nameWeeks();
+      return;
+    }
+    if (rests) {
+      this._host.leaveDatesUnsaid();
+      this._weeks.rest();
+    }
     this._host.requestUpdate();
   }
 
-  /** Puts the scrolling weeks where they stand, after every update that draws the calendar. */
-  private _syncWeeks(): void {
-    if (!this.weeksScroll) return;
-    this._weeks.syncWeeks();
+  /** Names the month the weeks came to, in the title alone: the rest of the card follows at rest. */
+  private _nameWeeks(): void {
+    if (this._host.nameMonth()) this._slideName();
+    else this._host.requestUpdate();
+  }
+
+  /** Has another month's name come in from where its weeks did. */
+  private _slideName(): void {
     const { named } = this._weeks;
     const was = this._namedDrawn.day?.getTime();
     if (named !== null && was !== undefined && named !== was) {
       slideMonth(this._host.renderRoot(), named > was);
     }
     this._namedDrawn.day = named === null ? null : new Date(named);
+  }
+
+  /** Puts the scrolling weeks where they stand, after every update that draws the calendar. */
+  private _syncWeeks(): void {
+    if (!this.weeksScroll) return;
+    this._weeks.syncWeeks();
+    this._slideName();
     const gone = this._focusGoes;
     this._focusGoes = null;
     if (gone && !gone.isConnected && this._host.focusedInCard() === null) {
