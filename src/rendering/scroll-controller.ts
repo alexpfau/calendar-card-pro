@@ -12,6 +12,7 @@ import { deepActiveElement } from '../utils/focus';
 import * as HeadPin from '../utils/head-pin';
 import * as Helpers from '../utils/helpers';
 import * as Lanes from '../utils/lanes';
+import { watchSizes } from '../utils/rests';
 
 /**
  * What Tab reaches in the events area (`holdsFocusable`): an element with a tabindex of its own, as
@@ -357,7 +358,7 @@ export class ScrollController {
 
     this.stopHeadPinObserver();
     this._headPinWatched = parts;
-    this._headPinObserver = new ResizeObserver(() => {
+    this._headPinObserver = watchSizes(() => {
       const current = this._headPinWatched;
       if (!current) return;
       this._host.atRest(() => {
@@ -846,9 +847,7 @@ export class ScrollController {
     this._areaWatch?.disconnect();
     this._areaWatched = [];
     if (targets.length === 0 || typeof ResizeObserver === 'undefined') return;
-    this._areaWatch ??= new ResizeObserver(() =>
-      this._host.atRest(() => this.syncAreaScrollStop()),
-    );
+    this._areaWatch ??= watchSizes(() => this._host.atRest(() => this.syncAreaScrollStop()));
     for (const target of targets) this._areaWatch.observe(target);
     this._areaWatched = targets;
   }

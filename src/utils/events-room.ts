@@ -11,6 +11,7 @@
  * height, and never more than the screen leaves under Home Assistant's header.
  */
 
+import { watchSizes } from './rests';
 import { UI } from '../config/constants';
 
 /** What the card says of the screen it can't have, where that is not `UI.SCREEN_CHROME`. */
@@ -288,7 +289,7 @@ export class EventsRoom {
       probe.setAttribute('aria-hidden', 'true');
       root.append(probe);
       if (typeof ResizeObserver !== 'undefined') {
-        this._watch = new ResizeObserver(() => this._changed());
+        this._watch = watchSizes(() => this._changed());
         this._watch.observe(probe);
       }
     }

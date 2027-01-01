@@ -68,7 +68,7 @@ describe('a day far from those in view', () => {
 
   it('draws nothing, whatever rule lays it out, today’s from the to-do file as well', () => {
     const [hides, ...others] = declarations(cardStyles.cssText).filter(({ selectors }) =>
-      selectors.some((one) => one.includes('[data-rests]')),
+      selectors.some((one) => one.includes('.month-days-day[data-rests]')),
     );
     expect(others).toEqual([]);
     expect([hides.property, hides.value]).toEqual(['display', 'none !important']);

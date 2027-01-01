@@ -296,6 +296,39 @@ ring or a surface reading, through attributes, template-bound classes or custom 
 by adding an element from `updated()`.
 :::
 
+## 🛌 Cards Far Out of the Window
+
+Safari goes through every box and layer on the page for each step of any scroll, whatever scrolls, and a dashboard with
+a dozen of these cards scrolled at 11 to 14 steps a second on an iPad. Nothing but having no boxes takes a card out of
+that; one with `content-visibility: hidden` costs what it did. Chromium puts all of a page's layers together anew for a
+scroll in a card, 260 ms for seventeen cards. So in those two a card more than a window and a half out of view
+rests (`far-cards.ts`, `data-rests` on its `ha-card`): its body is `display: none`, its height a fixed one, and its
+heading and toolbar stay. Firefox scrolls such a page as well as a short one, and has none at rest.
+
+- **It is never seen that way.** The scroll itself wakes what it leads to, in the event the browser tells of it in and
+  so before that frame is painted: what is within a window and a quarter, and what 600 ms more at that speed would
+  bring there. Giving a card its boxes back takes 20 to 50 ms, so it is one a step, and more only where they are in view
+  by the next. An `IntersectionObserver` does the same for what moves without a scroll; a browser without one has no card rest.
+- **Nothing measures it.** A draw wakes the card first (`performUpdate`), and so do another size of its own, a font that
+  has loaded, leaving the page and going back to its start by itself (`idle_return`). Every `ResizeObserver` is made by `watchSizes` (`utils/rests.ts`, and `todos/rests.ts`
+  for the to-do file), which says nothing of an element at rest. It tells the size once the element has its boxes
+  back where that is another, or the card's text is in another font by then (`data-rests-anew`): to measure all of a card
+  again was half of what it took to wake it.
+- **It is as it was.** The scroll positions in it are kept, as Safari has some of them back short of where they were. Its
+  height is measured again after the window has another, as a card's height may go by that, and a card as wide as what is
+  in it never rests.
+- **Somebody goes through the page.** Tab and a search by the keyboard wake every card for five minutes. So does a scroll
+  that no finger, pointer, wheel or key made and that none goes on from (`Page._wasAlone`), until the next one by hand: a
+  screen reader has what it comes to scrolled into view, and no press of its own is heard. Until the first such scroll it is
+  among the cards near the window, which are whole. Whatever order it goes in, a card at rest has its heading and, at its
+  end, an element of its name to come to (`FarCard.prepare`), and that scroll brings the card back before the next step. A dashboard being edited has none at rest, nor has one
+  being printed.
+- **It costs little.** Whoever flicks down a page once mostly does again, so the pause after a scroll brings back the next
+  three and a half windows that way (`Page._wakeOn`), and cards rest only once the last of those is awake and a second and a half has passed, so that a page
+  comes to a stand-still however many it has.
+  They rest one at a time, the furthest first, or two windows behind in a scroll that goes on slowly, never ahead of it. A
+  page with one card has no listener, timer or observer for it, and full size takes no part.
+
 ## 🌫️ The One Fade
 
 `edge-fade.ts` fades everything that scrolls inside the card at the edges where more waits. A region

@@ -38,6 +38,7 @@ import { PANEL_HEIGHT } from '../utils/events-room';
 import * as Helpers from '../utils/helpers';
 import { isPhone, onPhoneChange } from '../utils/media';
 import * as Paging from '../utils/paging';
+import { watchSizes } from '../utils/rests';
 
 /** What the run asks of the card. */
 export interface DaysRunHost extends ListDaysHost {
@@ -921,7 +922,7 @@ export class DaysRun {
     this._hears?.disconnect();
     if (!card || typeof ResizeObserver === 'undefined') return;
     const listens = new AbortController();
-    const hears = (this._hears = new ResizeObserver(() => look()));
+    const hears = (this._hears = watchSizes(() => look()));
     const isPanels = host.inPanelView() && !host.holdsSectionsSlot() && !this._isSized(config);
     const look = () => {
       if (this._area) return;

@@ -157,6 +157,7 @@ src/
 │   ├── day-marks.ts              # What a day holds as a capsule of colors, in Month and that week
 │   ├── opened-month.ts           # A month opened out of Year: a visit, with the year behind it
 │   ├── motion-ticket.ts          # One motion of a swipe or a switch at a time
+│   ├── far-cards.ts              # Cards far out of the window, without their boxes until somebody is near
 │   ├── relay.ts                  # How a view and what opens under it give way to one another
 │   ├── relay-parts.ts            # Where each view parts for that, and what of it is on which side
 │   ├── relay-layer.ts            # What of a view goes on leaving while the card draws the next
@@ -339,6 +340,8 @@ src/
     ├── default-height.ts         # How tall a card is that nobody gave a height
     ├── day-steps.ts              # How far ‹ and › go in days higher than their room
     ├── events-room.ts            # How tall the events area could be, whatever it draws now
+    ├── rests.ts                  # What rests without boxes, and every size observer, which says nothing of it
+    ├── scrolls-heard.ts          # Lets no scroll of something without a box through to the card
     ├── content-box.ts            # A clipping text box's width without its inline room
     ├── typography-watch.ts       # What the fitting passes listen to for a change of type
     ├── font-probe.ts             # Grid's font sizes only the page can resolve, in pixels

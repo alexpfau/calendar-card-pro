@@ -83,6 +83,7 @@ import * as DialogNames from './rendering/dialog-names';
 import { speakEdges } from './rendering/edge-fade';
 import type * as Editor from './rendering/editor/index';
 import * as FactsProbe from './rendering/facts-probe';
+import { FarCard } from './rendering/far-cards';
 import { FilterController, type FilterHost } from './rendering/filter-controller';
 import * as GridRender from './rendering/grid';
 import { GridController, type GridHost } from './rendering/grid-controller';
@@ -115,7 +116,6 @@ import * as Menu from './rendering/menu';
 import { type LeftToLists, ModesController, type ModesHost } from './rendering/modes-controller';
 import * as MonthRender from './rendering/month';
 import { MonthController, type MonthHost } from './rendering/month-controller';
-import { hasBoxes } from './rendering/month-days';
 import { NextDayController, mayStepEarly } from './rendering/next-day-controller';
 import type { CardNotice, Notice, NoticeHost } from './rendering/notice';
 import { type NowNextContent, nowNextTakesPresses, renderNowNext } from './rendering/now-next';
@@ -208,6 +208,7 @@ import { isNoted } from './utils/open-dialogs';
 import * as Paging from './utils/paging';
 import * as PersonPictures from './utils/person-pictures';
 import { refuseStalePresses } from './utils/press-focus';
+import { hasBoxes, watchSizes } from './utils/rests';
 import * as RowFit from './utils/row-fit';
 import { hearOnlyBoxes } from './utils/scrolls-heard';
 import * as Search from './utils/search';
@@ -3383,7 +3384,11 @@ class CalendarCardPro extends LitElement {
     // Full size stands on none, and asking for one would warn of that.
     dashboardSeen: () =>
       this.overlayFrame ? undefined : dashboardAround(this, this.given?.config),
-    returnCard: (parts, reload) => this._returnToStart(parts, reload),
+    returnCard: (parts, reload) => {
+      // It scrolls what it brings back, and reads where a day closes to, before anything is drawn.
+      this._far.wake();
+      this._returnToStart(parts, reload);
+    },
     owesReturn: () => this._choosing !== null && DeviceChoices.leavesOut(this._choosing),
   });
 
@@ -3403,6 +3408,22 @@ class CalendarCardPro extends LitElement {
       this._idleReturn.watchCard(`full size|${this._overlayFingerprint}`);
     }
   }
+
+  /** Its boxes, which its body gives up while it is far out of the window. */
+  private readonly _far = new FarCard({
+    card: () => this,
+    frame: () => this.shadowRoot?.querySelector<HTMLElement>('ha-card') ?? null,
+    keepsBoxes: () =>
+      this._isBeingEdited ||
+      this._futureConfig !== undefined ||
+      this.isInitialLoad ||
+      this.isUpdatePending ||
+      this._focusedInCard() !== null ||
+      this._swipe.moves ||
+      this._relay.runs ||
+      Menu.hasOpenMenu(this.renderRoot),
+    name: () => this._areaName(),
+  });
 
   /** The month opened out of Year. */
   private readonly _visit = new OpenedMonthController(
@@ -6494,6 +6515,8 @@ class CalendarCardPro extends LitElement {
    * begins it.
    */
   protected override performUpdate(): void {
+    // What a draw measures has its boxes.
+    if (this._far.rests && this._pendingDraws()) this._far.wake();
     this._relay.drawing();
     try {
       this._relay.atRest(() => super.performUpdate());
@@ -6504,6 +6527,7 @@ class CalendarCardPro extends LitElement {
       throw error;
     }
     this._relay.drawn(this.isUpdatePending && !this._bringsNews());
+    this._far.drawn();
   }
 
   /**
@@ -6671,6 +6695,8 @@ class CalendarCardPro extends LitElement {
 
     this._syncTemplateValues();
 
+    // Full size lies over the page rather than in it.
+    if (!this.overlayFrame) this._far.join();
     this._startWidthObserver();
 
     // Disconnect tears title-scrolling observers down, and reconnect does not
@@ -6701,6 +6727,7 @@ class CalendarCardPro extends LitElement {
   }
 
   private _stopCard(): void {
+    this._far.leave();
     this._stopZoneWatch?.();
     this._stopZoneWatch = undefined;
     this._idleReturn.leaveCard();
@@ -6837,7 +6864,8 @@ class CalendarCardPro extends LitElement {
       return;
     }
 
-    this._resizeObserver = new ResizeObserver((entries) => {
+    this._resizeObserver = watchSizes((entries) => {
+      if (this._far.sized()) return;
       const width = entries[0]?.contentRect?.width;
       // What moves was measured at another width. Not for a scroll bar that comes or goes with a day.
       if (width && Math.abs(width - (this._toolbarWidthPx ?? width)) > SCROLL_BAR_PX) {
@@ -6994,7 +7022,7 @@ class CalendarCardPro extends LitElement {
     this._startWatch = null;
     clearTimeout(this._startTimer);
     if (!card || typeof ResizeObserver === 'undefined') return;
-    const boxes = new ResizeObserver(([{ contentRect, borderBoxSize }]) => {
+    const boxes = watchSizes(([{ contentRect, borderBoxSize }]) => {
       clearTimeout(this._startTimer);
       if (!(contentRect.width > 0)) return;
       const width = borderBoxSize?.[0]?.inlineSize ?? card.getBoundingClientRect().width;
@@ -9322,7 +9350,7 @@ class CalendarCardPro extends LitElement {
     this._titleMotion?.sync(moving);
 
     if (typeof ResizeObserver !== 'undefined') {
-      this._titleScrollObserver = new ResizeObserver(() => this._scheduleTitleScrollMeasure());
+      this._titleScrollObserver = watchSizes(() => this._scheduleTitleScrollMeasure());
       // The card catches a width change that reflows every title at once; each title catches
       // its own. A transform animation resizes neither, so this cannot re-arm itself.
       this._titleScrollObserver.observe(this);
@@ -9568,7 +9596,7 @@ class CalendarCardPro extends LitElement {
     this._measureTitleFits();
 
     if (typeof ResizeObserver !== 'undefined') {
-      const observer = new ResizeObserver(() => this._scheduleTitleFits());
+      const observer = watchSizes(() => this._scheduleTitleFits());
       this._titleFitObserver = observer;
       observer.observe(this);
       rows.forEach((row) => {
@@ -16687,6 +16715,7 @@ class CalendarCardPro extends LitElement {
     if (!fonts || typeof fonts.addEventListener !== 'function') return;
 
     const onLoaded = () => {
+      this._far.wake();
       if (this.isConnected) this._month.fitWeekdays();
       if (!this.isConnected || !Config.resolveToolbar(this.config).show) return;
       this._toolbarFontGeneration++;

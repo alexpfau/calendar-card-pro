@@ -54,6 +54,11 @@ until an event changes or `refresh_interval` has passed; the next search then lo
 The card redraws when something on it changes, and not when a light goes on elsewhere. Countdowns, progress bars and the change
 of the day keep themselves up to date.
 
+On a dashboard with several of these cards, one well out of view keeps its place, its title and its toolbar, and its days are
+drawn again as you scroll toward it. That keeps a long dashboard smooth to scroll, in Safari above all. A page kept racing for
+seconds may show a card's heading before its days. Searching the page with Ctrl+F or ⌘F looks through every card, and so does a
+screen reader; **Find on Page** in a phone's menu may find only what is near the screen.
+
 ## ⚠️ When a Calendar Fails to Load
 
 The card names it at its foot, such as "Couldn't load: Ben", with a **Retry** button. With [lanes](/features/lanes), the
