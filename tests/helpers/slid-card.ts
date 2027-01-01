@@ -4,6 +4,7 @@
  */
 import { afterEach, beforeEach, vi } from 'vitest';
 
+import { withMotions } from './motions';
 import { type HourEvent, wholeDayCard } from './whole-day-card';
 import { clearPageStore } from '../../src/utils/events';
 import * as Zone from '../../src/utils/zone';
@@ -38,23 +39,84 @@ export const days = (first: number, count = 3) =>
 export const drawn = ({ card }: Mounted): number =>
   card.shadowRoot.querySelectorAll('.grid-day-body').length;
 
-export const touch = (area: HTMLElement, type: string): void => {
-  const each = { identifier: 1, target: area };
-  area.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { changedTouches: [each] }));
+/** A Grid that shows one day. */
+export const ONE = { time_grid: { mode: 'day', days: { min_days_to_show: 1 } } };
+
+/** How long a frame takes, in milliseconds. */
+export const FRAME = 16;
+
+/** How far a finger goes before the days follow it, in pixels. */
+const SLOP = 8;
+
+/** A finger does something at a place in the window. */
+export const touch = (
+  area: HTMLElement,
+  type: string,
+  [clientX, clientY]: readonly [x: number, y: number] = [200, 300],
+  identifier = 1,
+): void => {
+  const each = { identifier, target: area, clientX, clientY };
+  const isOn = type === 'touchstart' || type === 'touchmove';
+  area.dispatchEvent(
+    Object.assign(new Event(type, { bubbles: true }), {
+      touches: isOn ? [each] : [],
+      changedTouches: [each],
+    }),
+  );
 };
 
-/** A finger takes the days so many pixels on, and lifts once they stand. */
-export const drag = async (card: Mounted, by: number, lifts = true): Promise<void> => {
-  const area = card.area();
-  touch(area, 'touchstart');
-  for (let step = 0; step < 10; step += 1) {
-    area.scrollLeft += by / 10;
-    await card.settle(16);
+/** A finger on the days, which takes them along. */
+export class Finger {
+  private _x = 0;
+  private _y = 0;
+  private _isOff = true;
+
+  constructor(
+    private readonly _card: Mounted,
+    private readonly _start: readonly [x: number, y: number] = [200, 300],
+  ) {
+    touch(_card.area(), 'touchstart', _start);
   }
+
+  private get _at(): readonly [number, number] {
+    return [this._start[0] + this._x, this._start[1] + this._y];
+  }
+
+  /**
+   * Goes on across the days, so that they come along by so many pixels, over so many frames.
+   *
+   * @param by - How far: onward above 0
+   * @param frames - How many frames it takes
+   * @param down - How far down the page it goes as well
+   */
+  async goes(by: number, frames = 10, down = 0): Promise<void> {
+    const { card } = this._card;
+    const sign = card.style.direction === 'rtl' ? 1 : -1;
+    // What tells which way it goes moves nothing yet.
+    if (this._isOff && by !== 0) this._x += sign * Math.sign(by) * SLOP;
+    this._isOff = false;
+    for (let frame = 0; frame < frames; frame += 1) {
+      await this._card.settle(FRAME);
+      this._x += (sign * by) / frames;
+      this._y += down / frames;
+      touch(this._card.area(), 'touchmove', this._at);
+    }
+  }
+
+  lifts(type: 'touchend' | 'touchcancel' = 'touchend'): void {
+    touch(this._card.area(), type, this._at);
+  }
+}
+
+/** A finger takes the days so many pixels on, and lifts once they stand. */
+export const drag = async (card: Mounted, by: number, lifts = true): Promise<Finger> => {
+  const finger = new Finger(card);
+  await finger.goes(by);
   await card.settle(200);
-  if (!lifts) return;
-  touch(area, 'touchend');
+  if (!lifts) return finger;
+  finger.lifts();
   await card.settle(DONE);
+  return finger;
 };
 
 /** Holds back what the card asks for from here on, until told to let it all in. */
@@ -85,6 +147,7 @@ export const slid = async (config: object = {}, events: ReadonlyArray<HourEvent>
 
 /** Has each test begin at noon of that Tuesday, and leave nothing behind. */
 export function slidCards(): void {
+  withMotions();
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(on(0, 12));

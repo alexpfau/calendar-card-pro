@@ -3,14 +3,17 @@
  * leave them, what is drawn meanwhile, and which day a press writes on.
  *
  * Every day has an event named after it, so what is read here is the day as drawn. Where it is drawn comes
- * from its column and how far the days are scrolled, as a browser lays them out (`whole-day-card.ts`).
+ * from its column and how far it is shifted, as a browser lays them out (`whole-day-card.ts`).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { playsOn, shiftOf } from './helpers/motions';
 import {
   DONE,
   EACH_DAY,
+  Finger,
   type Mounted,
+  ONE,
   days,
   drag,
   drawn,
@@ -24,6 +27,7 @@ import {
 } from './helpers/slid-card';
 import { HEAD, column, wholeDayCard } from './helpers/whole-day-card';
 import * as Constants from '../src/config/constants';
+import { seenIn } from '../src/rendering/veil';
 import { byColumn } from '../src/todos/grid';
 import { getLocalDateKey as localKey } from '../src/utils/dates';
 import { setZoneImporter } from '../src/utils/zone-loader';
@@ -64,7 +68,7 @@ describe('what is drawn', () => {
     expect(seen(card)).toEqual(days(0));
   });
 
-  it('comes in one draw, and after a turn in the one it lands with', async () => {
+  it('comes in one draw, and after a turn in the one as it sets out', async () => {
     const card = await wholeDayCard(EACH_DAY, {}, false);
     const counts: number[] = [];
     const { card: element } = card;
@@ -75,12 +79,15 @@ describe('what is drawn', () => {
     };
     await card.settle(DONE);
     expect(counts).toEqual([9]);
-    // A page further the three after those come with the landing.
+    // A page further the three after those come while the days are on their way.
     counts.length = 0;
     element._pages.turnPage(1);
+    await card.settle(100);
+    expect(element._gridRun._track.glides).toBe(true);
+    expect(counts).toEqual([12]);
     await card.settle(DONE);
     expect(seen(card)).toEqual(days(3));
-    expect(counts).toEqual([11]);
+    expect(counts).toEqual([12]);
   });
 
   it('holds each day’s own events, however far the days have gone', async () => {
@@ -119,15 +126,38 @@ describe('what is drawn', () => {
     expect(seen(card)).toEqual(days(40));
   });
 
-  it('is drawn before ‹ and › move it, and not again until it rests', async () => {
+  it('is drawn before ‹ and › move it, and not again until the browser has the slide', async () => {
     const card = await slid();
     const update = vi.spyOn(card.card, 'performUpdate');
+    const first = card.block(name(0))!.closest<HTMLElement>('.grid-day-body')!;
     card.card._pages.turnPage(1);
-    await card.settle(150);
-    expect(card.area().scrollLeft % 100).not.toBe(0);
+    await card.settle(20);
+    expect(playsOn(first)).toBe(1);
+    expect(shiftOf(first)).toBeLessThan(0);
     expect(update).not.toHaveBeenCalled();
+    await card.settle(40);
+    expect(update).toHaveBeenCalled();
+    update.mockClear();
+    // Nothing as they come to rest.
     await card.settle(DONE);
     expect(seen(card)).toEqual(days(3));
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('stands by layout alone once it rests, with no layer of its own', async () => {
+    const card = await slid();
+    const styled = () =>
+      [...card.card.shadowRoot.querySelectorAll('.content-container *')].filter((each) =>
+        /transform|will-change/.test(each.getAttribute('style') ?? ''),
+      );
+    const finger = new Finger(card);
+    await finger.goes(160);
+    expect(styled().length).toBeGreaterThan(0);
+    finger.lifts();
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(3));
+    expect(styled()).toEqual([]);
+    expect(card.area().scrollLeft).toBe(0);
   });
 
   it('leaves the elements of the days that stay as they are', async () => {
@@ -200,15 +230,14 @@ describe('where the days rest', () => {
     expect(card.card._pages.pageShown).toBeNull();
   });
 
-  it('is not the start of all days, where something puts them there under a finger', async () => {
+  it('is where a finger has them, though the browser scrolls them by itself under it', async () => {
     const card = await slid();
-    touch(card.area(), 'touchstart');
-    card.area().scrollLeft += 100;
-    await card.settle(40);
-    card.area().scrollLeft = 0;
+    const finger = new Finger(card);
+    await finger.goes(100);
+    card.area().scrollLeft += 200;
     // Where the finger stood, and moved them no faster than a day on.
     await card.settle(200);
-    touch(card.area(), 'touchend');
+    finger.lifts();
     await card.settle(DONE);
     expect(seen(card)).toEqual(days(1));
   });
@@ -219,17 +248,17 @@ describe('where the days rest', () => {
       'they land after a finger',
       1,
       async (card: Mounted) => {
-        touch(card.area(), 'touchstart');
-        card.area().scrollLeft += 80;
+        const finger = new Finger(card);
+        await finger.goes(80);
         await card.settle(200);
-        touch(card.area(), 'touchend');
+        finger.lifts();
       },
     ],
   ])('is where they were going as they get another box while %s', async (_name, first, go) => {
     const card = await slid();
     await go(card);
     await card.settle(60);
-    expect(card.area().scrollLeft % 100).not.toBe(0);
+    expect(card.card._gridRun._track.glides).toBe(true);
     const old = card.area();
     const next = old.cloneNode(false) as HTMLElement;
     next.append(...old.childNodes);
@@ -263,14 +292,14 @@ describe('where the days rest', () => {
     'is a day on for a wheel, unless the card leaves first: %s',
     async (stays) => {
       const card = await slid();
-      const area = card.area();
-      // As where a finger can scroll it too, so the wheel is left to the browser at first.
-      area.style.overflowX = 'auto';
-      const at = area.scrollLeft;
-      area.dispatchEvent(new WheelEvent('wheel', { deltaX: 100, bubbles: true, cancelable: true }));
+      const wheel = new WheelEvent('wheel', { deltaX: 100, bubbles: true, cancelable: true });
+      card.area().dispatchEvent(wheel);
+      expect(wheel.defaultPrevented).toBe(true);
+      expect(card.card._gridRun._track.at).toBe(1);
       if (!stays) card.card.remove();
       await card.settle(DONE);
-      expect(area.scrollLeft - at).toBe(stays ? 100 : 0);
+      expect(card.card._pages.pageRequested).toBe(stays ? localKey(on(1)) : null);
+      if (stays) expect(seen(card)).toEqual(days(1));
     },
   );
 
@@ -354,7 +383,7 @@ describe('where the days rest', () => {
     await drag(card, 130, false);
     await card.settle(DONE);
     expect(card.card._pages.pageShown).toBeNull();
-    expect(card.area().scrollLeft % 100).toBe(30);
+    expect(card.card._gridRun._track.at).toBeCloseTo(1.3);
   });
 
   it('is a whole page on by ›, and home by the button between', async () => {
@@ -407,18 +436,16 @@ describe('where the days rest', () => {
     expect(first()).toBe('2026-06-29');
   });
 
-  it('goes on past the end of what was laid for them', async () => {
+  it('is years away as well, and goes on from there', async () => {
     const far = [1819, 1820, 1821, 1822, 1823].map((day) => ({
       summary: `Far ${day}`,
       start: on(day, 9),
       end: on(day, 10),
     }));
     const card = await slid({}, far);
-    const start = card.area().scrollLeft;
-    card.card._gridRun._goTo(1830 + 1820);
+    card.card._gridRun._goTo(1820);
     await card.settle(DONE);
     expect(seen(card)).toEqual(['Far 1820', 'Far 1821', 'Far 1822']);
-    expect(card.area().scrollLeft).toBe(start);
     await drag(card, 100);
     expect(seen(card)).toEqual(['Far 1821', 'Far 1822', 'Far 1823']);
   });
@@ -717,7 +744,7 @@ describe('as something else is drawn for a while', () => {
 });
 
 describe('a place that is shown again', () => {
-  it('has the days where they were, though nothing could be scrolled while it was hidden', async () => {
+  it('has the days where they were, though it was scrolled while it was hidden', async () => {
     const heard: Array<() => void> = [];
     const { ResizeObserver } = globalThis;
     globalThis.ResizeObserver = class {
@@ -732,12 +759,12 @@ describe('a place that is shown again', () => {
       const card = await slid();
       await drag(card, 300);
       const area = card.card.shadowRoot.querySelector('.content-container')!;
-      const [was, at] = [seen(card), area.scrollLeft];
-      // What a browser leaves of a scroll the card made while it was hidden.
-      area.scrollLeft = 0;
+      const was = seen(card);
+      // As a browser may leave it.
+      area.scrollLeft = 200;
       expect(seen(card)).not.toEqual(was);
       for (const hears of heard) hears();
-      expect([seen(card), area.scrollLeft]).toEqual([was, at]);
+      expect([seen(card), area.scrollLeft]).toEqual([was, 0]);
     } finally {
       globalThis.ResizeObserver = ResizeObserver;
     }
@@ -777,12 +804,53 @@ describe('the all-day rows', () => {
   it('are as many as the days in view need, and stay so until the days rest', async () => {
     const card = await slid({}, [...EACH_DAY, trip(0, 0, 2), ...TRIPS]);
     expect(rows(card)).toBe(1);
-    await drag(card, 380, false);
+    const finger = await drag(card, 380, false);
     expect(rows(card)).toBe(1);
-    touch(card.area(), 'touchend');
+    finger.lifts();
     await card.settle(DONE);
     expect(seen(card)).toEqual(days(4));
     expect(rows(card)).toBe(3);
+  });
+
+  it('come and go with their day, and play from where everything stood', async () => {
+    const card = await slid(ONE, [...EACH_DAY, trip(0, 1, 3)]);
+    const band = () =>
+      card.card.shadowRoot.querySelector('.grid-allday-band') as HTMLElement | null;
+    const row = () => card.card.shadowRoot.querySelector('.grid-allday-row')!;
+    const entry = () => band()?.querySelector('.grid-banner, .grid-event');
+    expect(band()).toBeNull();
+    const plays = vi.spyOn(Element.prototype, 'animate');
+    const playedOn = (element: Element, what: string) =>
+      plays.mock.calls.some(
+        ([frames], at) => plays.mock.contexts[at] === element && what in (frames as object),
+      );
+    const height = vi.mocked(
+      Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!.get!,
+    );
+    const was = height.getMockImplementation()!;
+    height.mockImplementation(function (this: HTMLElement) {
+      return this.matches('.grid-allday-band:not(.leaves)') ? 24 : was.call(this);
+    });
+    card.card._pages.turnPage(1);
+    await card.settle(60);
+    // Its room is there in the draw the days come with, and is played open; the entry comes in with its day.
+    expect(rows(card)).toBe(1);
+    expect(playedOn(row(), 'transform')).toBe(true);
+    expect(shiftOf(entry()!.closest<HTMLElement>('.grid-allday-band > *')!)).not.toBe(0);
+    await card.settle(DONE);
+    card.card._pages.turnPage(1);
+    await card.settle(DONE);
+    plays.mockClear();
+    card.card._pages.turnPage(1);
+    await card.settle(60);
+    // The room is gone at once, while what was in it still leaves with its day.
+    expect(band()!.classList.contains('leaves')).toBe(true);
+    expect(entry()).not.toBeNull();
+    expect(row().hasAttribute('data-leaves')).toBe(true);
+    await card.settle(DONE);
+    // Nothing of it is left for a reader, nor to see.
+    expect(row().hasAttribute('data-leaves')).toBe(false);
+    expect(seenIn(card.card.shadowRoot, '.grid-allday-band .grid-banner')).toEqual([]);
   });
 });
 

@@ -1135,7 +1135,10 @@ class CalendarCardPro extends LitElement {
       return null;
     }
     const { dayAsked, dayDrawn } = this._day;
-    const asked = dayAsked ?? this._gridDay;
+    const own = dayAsked ?? this._gridDay;
+    // Days that slide say where they go as they set off, within the week there is.
+    const ahead = own && this._gridRun.slides ? this._gridRun.dayAhead : null;
+    const asked = ahead && this._week.sameWeek(ahead, own!) ? ahead : own;
     if (!asked || !this._pages.pageLoads) return asked;
     // Another week comes with its day, once that is loaded.
     const shown = dayDrawn ?? this._pages.pageRange(this._pages.pageShown).start;
@@ -1158,6 +1161,15 @@ class CalendarCardPro extends LitElement {
       return null;
     }
     return Dates.startOfDay(this._pages.pageRange(this._pages.pageRequested).start);
+  }
+
+  /** Has the week say the day the days slide to as they set off, where it is the same one. */
+  private _sayWeekDay(): void {
+    const was = this._weekDrawn;
+    const day = was && this._weekDay();
+    if (!day || +day === +was || !this._week.sameWeek(day, was)) return;
+    this._weekDrawn = day;
+    this._drawWeek();
   }
 
   /** Draws the week over the day, between the header and the days, before anything is measured. */
@@ -2561,6 +2573,7 @@ class CalendarCardPro extends LitElement {
         this._gridRoom.fitHead();
         if (!this._day.dayPending) this._gridRoom.placeHours();
         this._gridPast.measure();
+        this._gridRun.moveHours();
         this._lanes.settleNotes();
       },
       hoursHandled: () => this._gridRoom.handled(),
@@ -2568,6 +2581,7 @@ class CalendarCardPro extends LitElement {
       daysStand: () => this._gridRun.stands,
       stepDays: (direction) => this._gridRun.step(direction),
       holdDays: () => this._gridRun.pressed(),
+      daysMoved: () => this._edits.daysMoved(),
       fitting: (blocks) => this._gridPast.whole(blocks),
       fitted: () => this._gridPast.again(),
       headPinned: () => this._reading.settleLate(),
@@ -2674,6 +2688,12 @@ class CalendarCardPro extends LitElement {
       yearOptions: () => this._modes.yearOptions,
       columnsDay: () => this._endless?.scrolledDay() ?? null,
       gridSlides: () => this._gridRun.slides,
+      gridKnows: (day) => this._gridRun.eventsOn(day) !== undefined,
+      turnSlid: (direction) => this._gridRun.turn(direction),
+      adoptDay: (day, asked) => this._day.slidTo(day, asked),
+      dayRunConfig: () => this._day.dayRunConfig,
+      dayPending: () => this._day.dayPending,
+      daysSetOff: () => this._sayWeekDay(),
       monthTurnsDown: () => this.effectiveView === 'month' && this._month.turnsDown,
       monthSwipesDown: () => this._monthSwipesDown,
       gridCame: () => this._gridRun.takeCame(),
@@ -2723,7 +2743,8 @@ class CalendarCardPro extends LitElement {
       gridToPage: () => this._gridRun.toPage(),
       gridMaySlide: () => this._gridRun.may,
       gridMeantToSlide: () => this._gridRun.isMeantTo,
-      gridDayAhead: () => this._gridRun.dayAhead,
+      // An opened day is none of the page's.
+      gridDayAhead: () => (this._day.dayIsOpen ? null : this._gridRun.dayAhead),
       columnsGather: (page) => this._endless?.gathersPage(page) === true,
       turnHome: () => this._pages.turnHome(),
       loadedPage: () => this._loadedPage(),
@@ -8999,10 +9020,12 @@ class CalendarCardPro extends LitElement {
     else this._gridRoom.watchPhone();
     if (calendarShown && this.effectiveView === 'grid' && !this._day.dayIsOpen) {
       this._gridRoom.fitBand();
+      if (this._gridRun.movesHours) this._scroll.pinNow();
       this._gridRoom.placeHours();
     }
     if (calendarShown && this.effectiveView === 'grid') {
       this._gridPast.measure();
+      this._gridRun.moveHours();
       // What nobody sees yet waits for a view on its way: each draw of it would be one more in the way.
       this._whenSettled(() => this._drawUnseen());
       this._lanes.settleNotes();
@@ -11247,7 +11270,7 @@ class CalendarCardPro extends LitElement {
       const isOn = isGone || held === from || held?.closest('.grid-container');
       if (!this._gridRun.slides || !isOn) {
         this._gridDateDue = this._gridDateFrom = null;
-      } else if (this._gridRun.stands) {
+      } else if (this._gridRun.isThere) {
         this._gridDateDue = this._gridDateFrom = null;
         const isDue = (each: HTMLElement) => {
           const day = Activation.dayAddOn(each);
@@ -12582,7 +12605,8 @@ class CalendarCardPro extends LitElement {
     const todos = this._todoSetup.kind === 'none' ? undefined : this._overlayTodos(config);
     // What somebody scrolled to goes along, unless a day was pressed or is open.
     const read = dayTimestamp === undefined ? this._reading.row : null;
-    const first = dayTimestamp === undefined ? this._gridRun.daysInView?.start : undefined;
+    const first =
+      dayTimestamp === undefined && !opened ? this._gridRun.daysInView?.start : undefined;
     const params: Overlay.OverlayParams = {
       cardTag: this.localName,
       language: this.effectiveLanguage,
@@ -13613,10 +13637,8 @@ class CalendarCardPro extends LitElement {
           lanes,
           (day, button) => this._openDayPanel(day, button, false, true),
           this._scroll.daysScrollPx,
-          this._day.dayNote(
-            days,
-            Toolbar.drawsToolbar(toolbarNow()),
-            this._dayKeyAdd(days, toolbarNow()),
+          this._day.dayNote(days, Toolbar.drawsToolbar(toolbarNow()), (day) =>
+            this._dayKeyAdd([day], toolbarNow()),
           ) ?? this._datedByHeading(days, toolbarNow(), dayDateAlone),
           this._dayPresses.hours !== 'card',
           this._lanes.namedLanes(lanes),

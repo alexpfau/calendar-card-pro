@@ -5,10 +5,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
+import { shiftOf } from './helpers/motions';
 import {
   DONE,
   EACH_DAY,
+  Finger,
   type Mounted,
+  ONE,
   days,
   drag,
   drawn,
@@ -18,9 +21,8 @@ import {
   seen,
   slid,
   slidCards,
-  touch,
 } from './helpers/slid-card';
-import { DOWN, wholeDayCard } from './helpers/whole-day-card';
+import { DOWN, type HourEvent, wholeDayCard } from './helpers/whole-day-card';
 import { dayAddOn, findDayHit } from '../src/rendering/activation';
 import { cardStyles } from '../src/rendering/styles';
 import { seenIn } from '../src/rendering/veil';
@@ -42,6 +44,78 @@ vi.mock('../src/utils/logger', () => ({
 }));
 
 slidCards();
+
+// Before what never answers a request, which later ones for the same days would wait for.
+describe('a day opened over them', () => {
+  const opened = async (over: object = {}, events?: HourEvent[]) => {
+    const card = await slid(over, events);
+    card.card._day.openDay(on(1));
+    await card.settle(DONE);
+    expect(card.card._day.dayIsOpen).toBe(true);
+    expect(seen(card)).toEqual(days(1, 1));
+    return card;
+  };
+  const asked = (card: Mounted) => localKey(card.card._day.dayAsked);
+
+  it.each([
+    ['several days', {}],
+    ['a single day', ONE],
+    ['a month', { view: 'month' }],
+  ])('over %s slides as those do, and leads back to them', async (_name, over) => {
+    const card = await opened(over);
+    const page = card.card._pages.pageRequested;
+    expect(card.card._gridRun.slides).toBe(true);
+    const plays = vi.spyOn(card.card._swipe, '_play');
+    const finger = new Finger(card);
+    await finger.goes(60, 5);
+    // It follows, with the next one beside it.
+    const body = card.block(name(1))!.closest<HTMLElement>('.grid-day-body')!;
+    expect(shiftOf(body)).toBeLessThan(-40);
+    expect(card.block(name(2))).toBeTruthy();
+    finger.lifts();
+    await card.settle(DONE);
+    expect(asked(card)).toBe(localKey(on(2)));
+    expect(card.card._day.dayPending).toBe(false);
+    expect(seen(card)).toEqual(days(2, 1));
+    // ‹ and › have it go the same way.
+    const nav = card.card._day.dayNavigation({});
+    nav.onNext();
+    await card.settle(60);
+    expect(shiftOf(card.block(name(3))!.closest<HTMLElement>('.grid-day-body')!)).not.toBe(0);
+    await card.settle(DONE);
+    expect(asked(card)).toBe(localKey(on(3)));
+    nav.onPrevious();
+    await card.settle(DONE);
+    expect(asked(card)).toBe(localKey(on(2)));
+    expect(plays).not.toHaveBeenCalled();
+    // The page it lies over is as it was.
+    expect(card.card._pages.pageRequested).toBe(page);
+    card.card._day.leaveDay();
+    await card.settle(DONE);
+    expect(card.card._day.dayIsOpen).toBe(false);
+    expect(card.card._gridRun.slides).toBe(card.card.effectiveView === 'grid');
+  });
+
+  it('goes on past what the page under it holds, before its events are in', async () => {
+    const card = await opened({ view: 'month' });
+    for (let day = 2; day < 50; day += 1) {
+      card.card._day.dayNavigation({}).onNext();
+      await card.settle(40);
+    }
+    await card.settle(DONE);
+    expect(asked(card)).toBe(localKey(on(49)));
+    expect(seen(card)).toEqual(days(49, 1));
+    expect(card.area().hasAttribute('inert')).toBe(false);
+  });
+
+  it('draws each day once as it comes, and the ones there stay as they are', async () => {
+    const card = await opened();
+    const was = card.block(name(2));
+    await drag(card, 200);
+    expect(seen(card)).toEqual(days(2, 1));
+    expect(card.block(name(2))).toBe(was);
+  });
+});
 
 describe('Left and Right on the dates', () => {
   const keyboard = async () => {
@@ -92,25 +166,24 @@ describe('Left and Right on the dates', () => {
     const { card, root, press, focused } = await keyboard();
     const first = root.activeElement;
     const held = new Set<Element>();
-    for (let presses = 0; presses < 20; presses += 1) {
+    for (let presses = 0; presses < 16; presses += 1) {
       press('ArrowRight');
       await card.settle(33);
       held.add(root.activeElement);
       expect(root.activeElement.closest('[aria-hidden]')).toBeNull();
     }
     expect(first.isConnected).toBe(false);
-    // Once that date is gone the days have the focus, on which Enter opens none of them.
-    expect([...held]).toEqual([first, card.area()]);
+    // Once that date is gone another in view has the focus, or the days as a whole, and nothing else.
+    for (const each of held) {
+      expect(each === card.area() || dayAddOn(each) !== undefined).toBe(true);
+    }
     const runs = vi.spyOn(card.card, '_activate').mockImplementation(() => {});
-    press('Enter');
-    expect(runs).not.toHaveBeenCalled();
-    expect(card.card._day.dayIsOpen).toBe(false);
     await card.settle(DONE);
-    expect(focused()).toBe(on(22).getDate());
-    expect(seen(card)).toEqual(days(20));
+    expect(focused()).toBe(on(18).getDate());
+    expect(seen(card)).toEqual(days(16));
     press('ArrowRight');
     await card.settle(DONE);
-    expect(focused()).toBe(on(23).getDate());
+    expect(focused()).toBe(on(19).getDate());
     // On a date it does what a press there would.
     press('Enter');
     expect(runs).toHaveBeenCalledTimes(1);
@@ -214,11 +287,11 @@ describe('another layout, picked over days that slide', () => {
       const day = card.block(name(by / 100))!.closest('.grid-day-body')!;
       expect(day.hasAttribute('aria-hidden')).toBe(false);
       expect(Math.abs(day.getBoundingClientRect().left - 50)).toBeLessThanOrEqual(1);
-    } else expect(card.area().scrollLeft).toBe(0);
+    }
+    expect(card.area().scrollLeft).toBe(0);
     click(card, layout === 'Day' ? '.mode-button[aria-haspopup]' : '.view-switcher-pill');
     await press(card, layout === 'Day' ? '[data-mode="days"]' : '[data-view="time_grid"][role]');
     expect(card.card._gridRun.slides).toBe(true);
-    expect(card.area().scrollLeft).toBeGreaterThan(0);
     expect(seen(card)).toEqual(by > 0 ? [name(3), 'Late', name(5)] : [name(0), name(1), 'Early']);
   });
 
@@ -242,11 +315,9 @@ describe('another layout, picked over days that slide', () => {
       'a finger has flung them',
       3,
       async (card: Mounted) => {
-        touch(card.area(), 'touchstart');
-        card.area().scrollLeft += 80;
-        await card.settle(40);
-        touch(card.area(), 'touchend');
-        await card.settle(60);
+        const finger = new Finger(card);
+        await finger.goes(80, 2);
+        finger.lifts();
       },
     ],
     [
@@ -261,7 +332,6 @@ describe('another layout, picked over days that slide', () => {
     it.each(Object.keys(LAYOUTS) as Layout[])('opens %s on the day they go to', async (layout) => {
       const card = await slides();
       await go(card);
-      await card.settle(100);
       const { _pages: pages, _month: month } = card.card;
       expect(pages.pageRequested).not.toBe(localKey(on(day)));
       await LAYOUTS[layout](card);
@@ -322,7 +392,7 @@ describe('another layout, picked over days that slide', () => {
     const card = await slides();
     vi.spyOn(card.card._reading._host, 'ringedDay').mockReturnValue(localKey(on(1)));
     if (moves) card.card._pages.turnPage(1);
-    await card.settle(100);
+    else await card.settle(100);
     await LAYOUTS.Day(card);
     expect(card.card._pages.pageRequested).toBe(localKey(on(day)));
   });
@@ -452,20 +522,6 @@ describe('the days stay a page', () => {
   });
 });
 
-describe('a day opened over them', () => {
-  it('turns by itself, and leads back to days that slide', async () => {
-    const card = await slid();
-    card.card._day.openDay(on(1));
-    await card.settle(DONE);
-    expect(card.card._day.dayIsOpen).toBe(true);
-    expect(card.card._gridRun.slides).toBe(false);
-    card.card._day.closeDay();
-    await card.settle(DONE);
-    expect(card.card._gridRun.slides).toBe(true);
-    expect(seen(card)).toEqual(days(0));
-  });
-});
-
 it('keeps the hour axis under the bar a page scrolls beneath, however high it stands in the grid', () => {
   const layers = declarations(cardStyles.cssText).filter(
     ({ property, selectors }) =>
@@ -555,12 +611,11 @@ describe('the days slide as well', () => {
     const card = await wholeDayCard(EACH_DAY, {}, false);
     card.card.style.direction = 'rtl';
     await card.settle(DONE);
-    expect(card.area().scrollLeft).toBeLessThan(0);
     const { _gridRun: run } = card.card;
     // In the order they are read, from the right.
     const inOrder = () => seen(card, 10).reverse();
     expect(inOrder()).toEqual(days(0));
-    await drag(card, -100);
+    await drag(card, 100);
     expect(inOrder()).toEqual(days(1));
     card.card._pages.turnPage(1);
     await card.settle(DONE);
@@ -570,7 +625,6 @@ describe('the days slide as well', () => {
     card.card.requestUpdate();
     await card.settle(DONE);
     expect(run.slides).toBe(true);
-    expect(card.area().scrollLeft).toBeGreaterThan(0);
     expect(seen(card)).toEqual(days(4));
   });
 
@@ -662,9 +716,9 @@ describe('the days slide as well', () => {
     const plays = vi.spyOn(card.card._swipe, '_play');
     // The day after next is there too, so a finger goes on to the next without a draw.
     const draws = vi.spyOn(card.card._gridRun, 'draw');
-    await drag(card, 290, false);
+    const finger = await drag(card, 290, false);
     expect(draws).not.toHaveBeenCalled();
-    touch(card.area(), 'touchend');
+    finger.lifts();
     await card.settle(DONE);
     expect(stands(1)).toBe(0);
     expect(plays).not.toHaveBeenCalled();
@@ -951,5 +1005,71 @@ describe('the days slide as well', () => {
       await drag(card, 300);
       expect(await turned(card, 1)).toEqual(days(6, 5));
     });
+  });
+});
+
+describe('only the days in view are there to see', () => {
+  /** The days that lie under the hours or past the area's other side. */
+  const under = (card: Mounted): Element[] => {
+    const isRtl = card.card.style.direction === 'rtl';
+    const [from, until] = isRtl ? [350, 360] : [40, 50];
+    return [...card.card.shadowRoot.querySelectorAll('.grid-day-body')].filter((body: Element) => {
+      const { left, right } = body.getBoundingClientRect();
+      return left < until && right > from;
+    });
+  };
+  /** What stands over the hours' column with a ground of its own, by the stylesheet. */
+  const grounds = declarations(cardStyles.cssText)
+    .filter(({ property }) => property === '--calendar-card-pinned-ground')
+    .flatMap(({ selectors }) => selectors);
+
+  it.each([
+    ['of several', {}, {}],
+    ['of a single one', ONE, {}],
+    ['from right to left', ONE, { rtl: true }],
+    ['in lanes', { time_grid: { ...ONE.time_grid, lanes: true } }, {}],
+    ['of an opened one', { view: 'month' }, { opens: true }],
+  ])(
+    '%s: at rest, under a finger and on their way',
+    async (_name, config, { rtl, opens }: { rtl?: boolean; opens?: boolean }) => {
+      const card = await slid(config);
+      if (rtl) {
+        card.card.style.direction = 'rtl';
+        card.card.requestUpdate();
+        await card.settle(DONE);
+      }
+      if (opens) {
+        card.card._day.openDay(on(0));
+        await card.settle(DONE);
+      }
+      expect(card.card._gridRun.slides).toBe(true);
+      // Those beside them are drawn, and lie where the hours stand, which cover them with the card's ground.
+      const isCovered = (): void => {
+        expect(under(card).length).toBeGreaterThan(0);
+        // As the browser tells of the area's size, which happy-dom has none of.
+        card.card._scroll.measureArea();
+        expect(card.area().hasAttribute('data-scrolled-beside')).toBe(true);
+      };
+      isCovered();
+      const finger = new Finger(card);
+      await finger.goes(60, 5);
+      isCovered();
+      finger.lifts();
+      await card.settle(60);
+      isCovered();
+      await card.settle(DONE);
+      isCovered();
+    },
+  );
+
+  it('with a ground under the hours, the dates and the all-day rows', () => {
+    const beside = '.content-container[data-scrolled-beside] ';
+    expect(grounds).toEqual(
+      expect.arrayContaining([
+        `${beside}.grid-axis`,
+        `${beside}.axis-pinned > .grid-head::before`,
+        `${beside}.axis-pinned > .grid-allday-row::before`,
+      ]),
+    );
   });
 });

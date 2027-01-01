@@ -1256,6 +1256,14 @@ describe('what a card that swipes declares to the browser', () => {
         declarations,
       },
       { selectors: ['.view-switcher', '.view-switcher-pill'], declarations },
+      // Days of Grid that slide are moved by the card, which a finger across them reaches everywhere.
+      {
+        selectors: [
+          'ha-card.days-slide .content-container',
+          'ha-card.days-slide .content-container *',
+        ],
+        declarations,
+      },
     ]);
   });
 });

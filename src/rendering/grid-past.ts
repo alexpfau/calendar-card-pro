@@ -13,6 +13,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
 import { drawnScale } from './edge-fade';
+import { movedBy } from './grid-room';
 import { stopCardGesture } from './toolbar';
 import * as Localize from '../translations/localize';
 import { computedPx } from '../utils/content-box';
@@ -175,6 +176,7 @@ export class GridPast {
         : [];
       const from =
         (body.getBoundingClientRect().top - area.getBoundingClientRect().top) / scale -
+        movedBy(body, area) -
         area.clientTop +
         area.scrollTop;
       const counts = [...body.querySelectorAll<PastHolder>(':scope > .grid-past')].map(

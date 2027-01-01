@@ -831,6 +831,11 @@ export class GridEditsController {
     return bottom > top ? Math.min(bottom, Math.max(top, y)) : y;
   }
 
+  /** The days came to stand elsewhere under the press: what it holds is read anew where it is over them. */
+  daysMoved(): void {
+    if (this.drawingPress && this._read) this.follow(this._read.at, true);
+  }
+
   private readonly _scrolled = (): void => {
     if (this._wasAnchored()) return;
     if (this._read) this.follow(this._read.at);
@@ -846,8 +851,9 @@ export class GridEditsController {
    * unless it is brought back.
    *
    * @param at - The pointer
+   * @param isMoved - Whether the days are known to stand elsewhere than where it was last read
    */
-  follow(at: PointerEvent): void {
+  follow(at: PointerEvent, isMoved = false): void {
     this._host.keepDays();
     if (!this.draftStillShown()) return;
     const began = this._began;
@@ -857,7 +863,8 @@ export class GridEditsController {
     const isStanding = (where: ReadonlyArray<number>) =>
       stands.every((edge, index) => Math.abs(edge - where[index]) < 0.5);
     const { clientX: x, clientY: y } = at;
-    if (x === last.at.clientX && y === last.at.clientY && isStanding(last.stands)) return;
+    const isSame = x === last.at.clientX && y === last.at.clientY;
+    if (!isMoved && isSame && isStanding(last.stands)) return;
     this._read = { at, stands };
     this._dragged ||=
       Math.hypot(x - began.at.clientX, y - began.at.clientY) > Constants.UI.POINTER_MOVE_TOLERANCE;

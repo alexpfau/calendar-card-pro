@@ -1,50 +1,66 @@
 /**
- * Grid's days as a track that is scrolled sideways: the events area over years of days, all one width, of
- * which a few are drawn. A day's place is its number times that width, so nothing drawn is measured for
- * it, and the area's own scroll position is the only place there is.
+ * Grid's days as they move sideways: where they stand, what a finger, a wheel or the card does with them,
+ * and the slide that takes them to a day.
  *
- * Unlike the weeks and columns that slide by a transform (`month-track.ts`), the days share their box with
- * the hour axis and the rows pinned over them, which stay while the area scrolls and would go along with a
- * transform. So what the card moves itself it scrolls, frame by frame (`glide.ts`). A hand scrolls the
- * area as the browser does it, and the days come to rest on one after (`landing.ts`).
+ * At rest the days stand by the grid's own layout: the strip begins as many days before the area's start as
+ * are drawn before the one in view (`GridStrip.startPx`). Nothing is scrolled sideways, so nothing of the
+ * browser's can move them. On their way each piece of a day is shifted by a transform, and stands on a layer
+ * of its own for that long. The hours and what is over them stay, and the days pass under them.
+ *
+ * Under a finger the card moves them along. Once it lifts, one motion takes them on from where they are, as
+ * fast as they were going, which the browser plays by itself: the card draws the days to come meanwhile.
  */
 
-import { glide, keepNotch, notchOf, paceOf } from './glide';
-import { LANDING, Landing, type Way, landsOn } from './landing';
-import { OneWay } from './one-way';
+import { carried, carriedCurve, notchOf, paceOf } from './glide';
+import { stripStart } from './grid';
+import { LANDING, type Way, landsOn } from './landing';
 import { swipeMs } from './swipe';
-import { watchFingers } from '../utils/fingers';
+import { prefersReducedMotion } from '../utils/media';
 
-/** How far off a place, in pixels, still counts as on it: a browser may hold a scroll to its own. */
-const NEAR = 1.5;
-
-/** How many days on at once is no hand's doing, on a card too busy to hear all of a fling either. */
-const JUMP = 200;
+/** How far a finger goes, in pixels, before it moves the days or the page rather than touches them. */
+const SLOP = 8;
 
 /** How long a frame takes, in milliseconds. */
 const FRAME = 16;
-/** How far a finger goes, in pixels, before it moved the days rather than touched them. */
-const SLOP = 10;
 
 /**
- * How far along the track a day is: in whole pixels, as browsers hold a scroll to theirs in different ways.
- *
- * @param day - Its number
- * @param step - How wide a day is, with the room before it
+ * For how many frames a slide has the page to itself before the card draws what it comes to: a browser takes
+ * a motion over once it has painted it.
  */
-export const placeOn = (day: number, step: number): number => Math.round(day * step);
+const SETS_OUT = 2;
+
+/** How much later than it should a slide is taken to have ended, where the browser says nothing of it. */
+const OVERDUE = 200;
+
+/** What of the grid belongs to a day, and so moves with the days: all but what stays or runs under all of them. */
+const STAYS = [
+  '.grid-head',
+  '.grid-allday-row',
+  '.grid-axis',
+  '.grid-rules',
+  '.grid-boundary',
+  '.grid-now-rail',
+  '.grid-now-pill-track',
+].join();
+const PARTS = `.slides > :not(${STAYS}), .grid-head > *, .grid-allday-row > :not(.grid-allday-band, .grid-boundary), .grid-allday-band > *`;
 
 /** What the track tells of itself. */
 export interface GridTrackHost {
+  /** Hears where a hand has the days, by the number of the first in view, with the part of it out of view. */
+  moved(at: number): void;
   /**
-   * Hears where the days are, by the number of the one at the start of what is in view.
-   *
-   * @param at - The number, with the part of it that is out of view
-   * @param rests - Whether they rest there
+   * Hears that the days are as good as at a day: on their way there by themselves, or there already. What
+   * they come to is drawn then.
    */
-  moved(at: number, rests: boolean): void;
+  comes(day: number): void;
+  /** Hears that they stand, and nothing moves them any more. */
+  rests(): void;
   /** Hears that a hand is on them, or that the last one left them where they rest. */
   held(isHeld: boolean): void;
+  /** Whether a press holds an event, or an hour to draw one on. */
+  pressHeld(): boolean;
+  /** Where the strip begins for a day to stand first in view, in pixels from the area's start. */
+  startOf(day: number): number;
   /**
    * Where a finger lifting leaves them (`swipe.ts` › `swipeTo`).
    *
@@ -67,111 +83,68 @@ export interface GridTrackHost {
   slide(day: number, ms: number, speed: number): void;
 }
 
+/** A slide on its way: from where to where, in pixels from the day the strip is laid for, and how. */
+interface Slide {
+  readonly from: number;
+  readonly to: number;
+  readonly ms: number;
+  readonly pace: number;
+  /** When it began, by the page's clock, for where the browser plays nothing. */
+  readonly began: number;
+  readonly motions: Map<HTMLElement, Animation>;
+  readonly over: ReturnType<typeof setTimeout>;
+}
+
+/** What a finger does, from where it came down. */
+interface Stroke {
+  readonly id: number;
+  readonly x: number;
+  readonly y: number;
+  /** Which way it goes, told once it went far enough, and from where the days follow it. */
+  axis: 'x' | 'y' | null;
+  from: number;
+  /** Where it was lately. */
+  seen: Array<{ readonly time: number; readonly x: number }>;
+}
+
 export class GridTrack {
   private _area: HTMLElement | null = null;
   private _listens = new AbortController();
-  private _oneWay: OneWay | null = null;
   /** How wide a day is, with the room before it. */
   private _step = 0;
-  /** Which way the area's own scroll position goes as the days go on: down from 0 from right to left. */
+  /** Which way the days go on: to the right, or to the left where they read from right to left. */
   private _sign: 1 | -1 = 1;
-  /** Where the days were last seen. */
-  private _last = 0;
-  /** The day the track was put on, or is on its way to. */
+  /** The day the strip is laid out for, and how far on from there the days are, in pixels. */
+  private _base = 0;
+  private _px = 0;
+  /** The day they rest on, or go to. */
   private _goal = 0;
-  /** Ends the card's own way there, while there is one. */
-  private _ends: (() => number) | null = null;
-  /** Whether a hand moved the days, until they rest. */
+  private _slide: Slide | null = null;
+  /** What moves with the days, while they move. */
+  private _parts: HTMLElement[] = [];
+  /** Calls off the word that the days are as good as there (`comes`), until that is out. */
+  private _follows: (() => void) | undefined;
+  /** Whether a hand moved the days, until it leaves them for a day. */
   private _hand = false;
-  private _touched = false;
-  /** Whether what was on the days last scrolls: a finger or a wheel, and no mouse, which only presses. */
-  private _scrolls = false;
-  /** The day a finger set off from, and where the days were as it came down. */
-  private _from = 0;
-  private _down = 0;
   /** Whether they are to go to `_goal` once the days on the way are drawn, which the host says. */
   private _waits = false;
-  /** When the card's own way there ends. */
-  private _endsAt = 0;
-  /** Where the card last put the days itself, along them, so that a scroll it did not make is told apart. */
-  private _wrote: number | undefined;
-  /**
-   * Where the finger was lately, where it came down and where it was last, and how far across the days it
-   * went from there.
-   */
-  private _strokes: Array<{ readonly time: number; readonly x: number; readonly y: number }> = [];
-  private _stroke = { id: -1, x: 0, y: 0, lastX: 0, lastY: 0, far: 0, isVoid: false };
-  /**
-   * The fingers on what the area holds. Where another came down beside the first, or the first was taken
-   * from the page rather than lifted, what that one did is no swipe (`_swept`).
-   */
+  /** Which way a slide was going as a hand took the days from it. */
+  private _caught: Way = 0;
+  /** The fingers on the days, and what the first of them does; null where another joined it. */
   private readonly _contacts = new Set<number>();
+  private _stroke: Stroke | null = null;
+  /** Where the days were as the first finger came down, and the day they were for. */
+  private _from = 0;
+  private _down = 0;
   /** Whether the fingers on the days are a press's, which holds an event, until the last one lifts. */
   private _isPressed = false;
-
-  private readonly _landing = new Landing({
-    box: () => this._area,
-    at: () => this._place,
-    rests: (end, way, isStill) => {
-      if (!this._area || this._step === 0) return null;
-      const [to, at] = [end / this._step, this._place / this._step];
-      const from = Math.floor(to);
-      const day = from + landsOn(to - from, at - from, way, isStill);
-      return () => placeOn(day, this._step);
-    },
-    land: (rest, ms, speed) => this._handOff(Math.round(rest() / this._step), ms, speed),
-    release: (speed, way) => {
-      if (!this._area || this._step === 0) return null;
-      // A finger that held an event leaves the days where its steps took them, or are taking them.
-      if (this._isPressed) return null;
-      const { at } = this;
-      if (!this._isDecided()) {
-        const day = this._host.swiped(this._from, this._down, at, speed, way);
-        return { rest: () => placeOn(day, this._step), ms: swipeMs(day - at) };
-      }
-      // A finger that went up or down scrolled the page, whatever the days did under it: they go back.
-      // One that was joined by another, or taken away, turns no page whatever they did: what it moved
-      // them by ends on the nearest day. Days that have not moved yet may still, as the browser carries
-      // on where the finger left off; then, and only then, that is ended as well (`Landing.drifted`).
-      const moved = Math.abs(at - this._down) * this._step >= LANDING.drift;
-      const day = this._stroke.isVoid && moved ? Math.round(at) : this._from;
-      // Where only the card had them on their way, it takes them on to the day by itself, unbraked.
-      return {
-        rest: () => placeOn(day, this._step),
-        ms: swipeMs(day - at),
-        holds: moved ? 'now' : 'drift',
-      };
-    },
-    swept: () => this._swept(),
-    decides: () => this._isDecided(),
-  });
+  private _quiet?: ReturnType<typeof setTimeout>;
 
   constructor(private readonly _host: GridTrackHost) {}
 
-  private get _at(): number {
-    return this._sign * (this._area?.scrollLeft ?? 0);
-  }
-
-  /** Has the area scrolled to a place along the days. */
-  private _scrollTo(place: number): void {
-    if (!this._area) return;
-    this._area.scrollLeft = this._sign * place;
-    this._wrote = this._at;
-  }
-
-  /** Whether something put the area at its start, years from where the days were last seen. */
-  private get _isLost(): boolean {
-    return Math.abs(this.at - this._last) > JUMP;
-  }
-
-  /** Where a hand has them, also before an area put elsewhere tells of that and is put back. */
-  private get _place(): number {
-    return this._isLost ? placeOn(this._last, this._step) : this._at;
-  }
-
   /** Whether a hand has the days, or is on them. */
   get held(): boolean {
-    return this._hand || this._touched;
+    return this._hand || this._contacts.size > 0;
   }
 
   /** The day they rest on, or will where the card moves them. */
@@ -179,18 +152,19 @@ export class GridTrack {
     return this._goal;
   }
 
-  /**
-   * The day they rest on, or will from where they are: where a hand has them, the one it would leave them
-   * on. What scrolls them besides counts for nothing, as they are put back (`keep`).
-   */
+  /** The day they rest on, or will from where they are: where a hand has them, the one it would leave them on. */
   get lands(): number {
-    const rest = this._hand && !this._ends && this._step > 0 ? this._landing.restFromHere() : null;
-    return rest ? Math.round(rest() / this._step) : this._goal;
+    return this._hand ? this._nearest() : this._goal;
   }
 
   /** Where they are, by the number of the first in view. */
   get at(): number {
-    return this._step > 0 ? this._at / this._step : this._goal;
+    return this._step > 0 ? this._base + this._shift / this._step : this._goal;
+  }
+
+  /** The day the strip is laid out for, which it stays while they are on their way. */
+  get base(): number {
+    return this._base;
   }
 
   /** Whether they stand on an area. */
@@ -200,8 +174,33 @@ export class GridTrack {
 
   /** Whether the card moves them now, or is about to once what comes is drawn. */
   get glides(): boolean {
-    return this._ends !== null || this._waits;
+    return this._slide !== null || this._waits;
   }
+
+  /** How long they are still on their way, in milliseconds. */
+  get left(): number {
+    const slide = this._slide;
+    return slide ? Math.max(0, slide.began + slide.ms - performance.now()) : 0;
+  }
+
+  /** Whether they have yet to set off, or only just did, and nobody was told where to (`comes`). */
+  get leaves(): boolean {
+    return this._waits || this._follows !== undefined;
+  }
+
+  /** How far on they are from the day the strip is laid for, in pixels. */
+  private get _shift(): number {
+    const slide = this._slide;
+    if (!slide) return this._px;
+    const [motion] = slide.motions.values();
+    const time = motion ? Number(motion.currentTime ?? 0) : performance.now() - slide.began;
+    const part = Math.max(0, Math.min(1, time / slide.ms));
+    return slide.from + (slide.to - slide.from) * carried(part, slide.pace);
+  }
+
+  //---------------------------------------------------------------------------
+  // WHERE THEY STAND
+  //---------------------------------------------------------------------------
 
   /**
    * After every update: takes the area drawn, and has the days stand where they did at the width they have.
@@ -211,54 +210,47 @@ export class GridTrack {
    * @param isRtl - Whether the days go from right to left
    */
   lay(area: HTMLElement, step: number, isRtl = false): void {
-    const { at } = this;
-    const isNew = area !== this._area;
     const sign = isRtl ? -1 : 1;
-    if (!isNew && step === this._step && sign === this._sign) {
-      this.keep();
-      return;
-    }
-    // What a hand did so far was seen at the old width: it is read at this one, as the days stay.
-    if (!isNew && this._step > 0) this._landing.rescale(step / this._step);
-    // On their way as another area takes this one's place, they are there at once.
-    const day = this._ends || this._waits ? this._goal : this._hand ? Math.round(this._last) : null;
+    const isNew = area !== this._area;
     if (isNew) this._bind(area);
+    const by = this._step > 0 ? step / this._step : 1;
+    const turned = sign !== this._sign;
     this._step = step;
     this._sign = sign;
-    if (!isNew) {
-      const left = this._endsAt - performance.now();
-      this._ends?.();
-      this._scrollTo(placeOn(day === null ? this._goal : at, step));
-      this._landing.rebase();
-      // On their way, they go on from where they are at this width, as the way there is another.
-      if (this._ends) this._go(this._goal, Math.max(FRAME, left));
-      return;
-    }
-    this.put(day ?? this._goal);
-    if (day !== null) queueMicrotask(() => this._area === area && this._host.moved(day, true));
+    const slide = this._slide;
+    if (slide && (by !== 1 || turned)) {
+      // The way there is another at this width: they go on from where they are, in the time they had left.
+      const at = this._shift * by;
+      const left = slide.began + slide.ms - performance.now();
+      this._halt();
+      this._px = at;
+      this._go(this._goal, Math.max(FRAME, left));
+    } else this._px *= by;
+    if (isNew) this._settle(this._goal);
+    this.keep();
+    // What was drawn since goes along with the rest.
+    if (this._slide || this._px !== 0) this._carry();
   }
 
   /**
-   * Has the days back where they rest, if no hand scrolled them. Of its own accord a browser scrolls to
-   * what has focus, and WebKit after a mouse that drags an event past the edge, for as long as it is held
-   * there: years away. It tells of that only in the next frame, when a day may have been read by then.
+   * Lays the strip for the day a hand has come to, before it is drawn, where that is so many days away or more:
+   * a wheel goes on without an end, past all the strip has room for.
    *
-   * @returns Whether no hand moves them
+   * @param days - How many
    */
-  keep(): boolean {
-    if (
-      !this._area ||
-      this._step === 0 ||
-      this._hand ||
-      this._scrolls ||
-      this._ends ||
-      this._waits
-    ) {
-      return false;
-    }
-    const place = placeOn(this._goal, this._step);
-    if (Math.abs(this._at - place) > NEAR) this._scrollTo(place);
-    return true;
+  rebase(days: number): void {
+    if (this._slide || Math.abs(this._px) < days * this._step || this._step === 0) return;
+    const by = Math.round(this._px / this._step);
+    this._base += by;
+    this._px -= by * this._step;
+  }
+
+  /**
+   * Has the area stand at its start, where the days are laid. A browser scrolls it sideways of its own accord:
+   * to what has focus, and WebKit after a mouse that drags an event past the edge.
+   */
+  keep(): void {
+    if (this._area && this._area.scrollLeft !== 0) this._area.scrollLeft = 0;
   }
 
   /**
@@ -268,9 +260,77 @@ export class GridTrack {
    */
   put(day: number): void {
     this._stop();
-    this._goal = this._last = day;
-    if (this._step > 0) this._scrollTo(placeOn(day, this._step));
+    this._goal = day;
+    this._settle(day);
   }
+
+  /** Lays the strip for a day, and has every piece of it stand by that alone. */
+  private _settle(day: number): void {
+    this._halt();
+    this._base = day;
+    this._px = 0;
+    for (const part of this._parts) {
+      part.style.removeProperty('transform');
+      part.style.removeProperty('will-change');
+    }
+    this._parts = [];
+    if (!this._area || this._step === 0) return;
+    const grid = this._area.querySelector<HTMLElement>('.grid-container.slides');
+    grid?.style.setProperty('margin-inline-start', stripStart(this._host.startOf(day)));
+  }
+
+  /** Ends the slide with the days where they are in it, and nobody told. */
+  private _halt(): void {
+    const slide = this._slide;
+    this._follows?.();
+    this._follows = undefined;
+    if (!slide) return;
+    this._px = this._shift;
+    this._slide = null;
+    clearTimeout(slide.over);
+    for (const motion of slide.motions.values()) motion.cancel();
+  }
+
+  private _stop(): void {
+    this._halt();
+    this._waits = this._hand = false;
+    clearTimeout(this._quiet);
+  }
+
+  /** Finds what moves, and has all of it where the days are now. */
+  private _carry(): void {
+    const parts = [...this._area!.querySelectorAll<HTMLElement>(PARTS)];
+    for (const part of this._parts) {
+      if (parts.includes(part)) continue;
+      part.style.removeProperty('transform');
+      part.style.removeProperty('will-change');
+    }
+    this._parts = parts;
+    const { _slide: slide } = this;
+    this._write(slide ? slide.to : this._px);
+    if (!slide) return;
+    const [running] = slide.motions.values();
+    for (const part of parts) {
+      if (slide.motions.has(part)) continue;
+      const motion = this._play(part, slide);
+      if (!motion || !running) continue;
+      // By when those began rather than how far they are: that would stand still for the rest of this draw.
+      if (typeof running.startTime === 'number') motion.startTime = running.startTime;
+      else motion.currentTime = running.currentTime;
+    }
+  }
+
+  /** Writes how far on the days are on every piece of them. */
+  private _write(px: number): void {
+    for (const { style } of this._parts) {
+      style.transform = `translateX(${-this._sign * px}px)`;
+      style.willChange = 'transform';
+    }
+  }
+
+  //---------------------------------------------------------------------------
+  // WHERE THEY GO
+  //---------------------------------------------------------------------------
 
   /**
    * Has a day come first, sliding there from where the days are.
@@ -280,199 +340,222 @@ export class GridTrack {
    * @param speed - How fast they move as it begins, for a hand's movement it carries on
    */
   goTo(day: number, ms: number = LANDING.slide, speed?: number): void {
-    // The slide a hand left them for, once the days on its way are drawn, is still that hand's: what the
-    // browser goes on to move them by meanwhile is watched for as before.
-    this._landing.stop(this._waits && day === this._goal);
+    this._halt();
+    this._waits = this._hand = false;
+    clearTimeout(this._quiet);
     this._go(day, ms, speed);
   }
 
-  /** Where a hand left the days for a day, the host has them go there once the way is drawn. */
-  private _handOff(day: number, ms: number, speed: number): void {
-    this._ends?.();
-    this._ends = null;
-    this._goal = day;
-    this._hand = false;
-    this._waits = true;
-    this._wrote = this._at;
-    this._host.slide(day, ms, speed);
-  }
-
   private _go(day: number, ms: number, speed?: number): void {
-    const area = this._area;
-    this._ends?.();
-    this._ends = null;
-    this._waits = false;
     this._goal = day;
-    if (!area || this._step === 0) return;
-    this._hand = false;
-    const there = (): void => {
-      this._ends = null;
-      this._scrolls = this._touched;
-      this._last = day;
-      this._landing.followed();
-      this._host.moved(day, true);
-    };
-    if (Math.abs(this._at - placeOn(day, this._step)) < 1) {
-      this._scrollTo(placeOn(day, this._step));
-      there();
+    if (!this._area || this._step === 0) return;
+    const from = this._px;
+    const to = (day - this._base) * this._step;
+    if (Math.abs(to - from) < 1 || prefersReducedMotion()) {
+      this._settle(day);
+      this._host.rests();
+      this._host.comes(day);
       return;
     }
-    const pace =
-      speed === undefined ? undefined : paceOf(speed, placeOn(day, this._step) - this._at, ms);
-    const to = (): number => this._sign * placeOn(day, this._step);
-    const ends = glide(area, to, ms, there, 'scrollLeft', pace, (left) => {
-      this._wrote = this._sign * left;
-    });
-    this._endsAt = performance.now() + ms;
-    this._ends = () => this._sign * ends();
+    const pace = speed === undefined ? 0 : paceOf(speed, to - from, ms);
+    const motions = new Map<HTMLElement, Animation>();
+    const over = setTimeout(() => this._arrives(slide), ms + OVERDUE);
+    const slide: Slide = { from, to, ms, pace, began: performance.now(), motions, over };
+    this._slide = slide;
+    this._carry();
+    for (const part of this._parts) this._play(part, slide);
+    const [motion] = motions.values();
+    // Where the browser plays nothing, they are there at once.
+    if (!motion) {
+      this._arrives(slide);
+      return;
+    }
+    motion.finished.then(
+      () => this._arrives(slide),
+      () => undefined,
+    );
+    const comes = (): void => {
+      this._follows = undefined;
+      this._host.comes(day);
+    };
+    // A press that holds an event reads its day by where the days lie, so nothing is drawn on their way.
+    this._follows = this._host.pressHeld() ? () => undefined : betweenFrames(SETS_OUT, comes);
   }
 
-  private _stop(): void {
-    this._ends?.();
-    this._ends = null;
-    this._waits = false;
-    this._hand = false;
-    this._landing.stop();
+  private _play(part: HTMLElement, slide: Slide): Animation | undefined {
+    if (typeof part.animate !== 'function' || slide.motions.has(part)) return undefined;
+    const at = (px: number): Keyframe => ({ transform: `translateX(${-this._sign * px}px)` });
+    const motion = part.animate([at(slide.from), at(slide.to)], {
+      duration: slide.ms,
+      easing: carriedCurve(slide.pace),
+    });
+    motion.finished.catch(() => undefined);
+    slide.motions.set(part, motion);
+    return motion;
   }
+
+  /** They are there: the strip is laid for that day, and no piece of it is moved any more. */
+  private _arrives(slide: Slide): void {
+    if (this._slide !== slide) return;
+    const isDue = this._follows !== undefined;
+    const day = this._goal;
+    this._settle(day);
+    // First that they stand: a press that holds an event reads its day there before anything is drawn.
+    this._host.rests();
+    if (isDue || slide.motions.size === 0) this._host.comes(day);
+  }
+
+  /** The day nearest to where a hand has them, leaning the way they went. */
+  private _nearest(): number {
+    const { at } = this;
+    const from = Math.floor(at);
+    const way = this._caught || (Math.sign(at - this._down) as Way);
+    return from + landsOn(at - from, at - from, way, true);
+  }
+
+  /** A hand takes the days from where they are on their way. */
+  private _catch(): void {
+    if (!this.glides) return;
+    this._halt();
+    this._waits = false;
+    this._caught = Math.sign((this._goal - this._base) * this._step - this._px) as Way;
+    this._write(this._px);
+  }
+
+  //---------------------------------------------------------------------------
+  // A FINGER
+  //---------------------------------------------------------------------------
 
   private _bind(area: HTMLElement): void {
+    const day = this._slide || this._waits ? this._goal : this._hand ? Math.round(this.at) : null;
     this.leave();
     this._area = area;
-    const oneWay = (this._oneWay = new OneWay(area));
     const { signal } = this._listens;
-    area.addEventListener('scroll', this._scrolled, { passive: true, signal });
+    area.addEventListener('touchstart', this._touched, { capture: true, passive: true, signal });
     area.addEventListener('wheel', this._wheel, { passive: false, signal });
-    // A mouse scrolls nothing, so days on their way go on under it: nothing would tell where they rest.
-    area.addEventListener(
-      'pointerdown',
-      ({ pointerType }) => (this._scrolls = pointerType === 'touch'),
-      { capture: true, passive: true, signal },
-    );
-    area.addEventListener('touchstart', this._strokeStarts, {
-      capture: true,
-      passive: true,
-      signal,
-    });
-    watchFingers(area, signal, (down) => {
-      if (down) {
-        this._scrolls = true;
-        // What kept the days from moving lets go first, so that they are read where it left them.
-        this._landing.unbrake();
-        this._catch();
-        this._from = this._goal;
-        this._down = this.at;
-      }
-      oneWay.finger(down);
-      this._touched = down;
-      this._landing.finger(down);
-      if (!down) this._contacts.clear();
-      this._host.held(down);
-    });
+    area.addEventListener('scroll', () => this.keep(), { passive: true, signal });
+    // On their way as another area takes this one's place, they are there at once.
+    this._goal = this._base = day ?? this._goal;
+    if (day !== null) {
+      queueMicrotask(() => {
+        if (this._area !== area) return;
+        this._host.rests();
+        this._host.comes(day);
+      });
+    }
   }
 
-  /** A finger came down: what it does from here is followed, on what it touched, which may leave the area. */
-  private readonly _strokeStarts = (ev: TouchEvent): void => {
+  /** A finger came down: what it touched says what it does from here, as that may leave the area under it. */
+  private readonly _touched = (ev: TouchEvent): void => {
     const touches = Array.from(ev.changedTouches);
-    const [touch] = touches;
-    if (!touch) return;
-    const isAlone = this._contacts.size === 0 && touches.length === 1 && !(ev.touches?.length > 1);
+    const isFirst = this._contacts.size === 0;
+    if (touches.length === 0) return;
+    if (isFirst) {
+      this._isPressed = false;
+      this._catch();
+      clearTimeout(this._quiet);
+      [this._from, this._down] = [this._goal, this.at];
+    }
     const { signal } = this._listens;
-    if (this._contacts.size === 0) this._isPressed = false;
     for (const { identifier, target } of touches) {
       this._contacts.add(identifier);
-      for (const end of ['touchend', 'touchcancel'] as const) {
-        target.addEventListener(end, this._strokeEnds as EventListener, { passive: true, signal });
+      target.addEventListener('touchmove', this._stroked as EventListener, {
+        passive: true,
+        signal,
+      });
+      for (const end of ['touchend', 'touchcancel']) {
+        target.addEventListener(end, this._lifted as EventListener, { passive: true, signal });
       }
     }
-    if (!isAlone) {
-      this._stroke.isVoid = true;
-      this._strokes = [];
-      return;
-    }
-    const { clientX: x, clientY: y } = touch;
-    this._stroke = { id: touch.identifier, x, y, lastX: x, lastY: y, far: 0, isVoid: false };
-    this._strokes = [{ time: performance.now(), x, y }];
-    touch.target.addEventListener('touchmove', this._stroked as EventListener, {
-      passive: true,
-      signal,
-    });
+    const [{ identifier: id, clientX: x, clientY: y }] = touches;
+    const isAlone = isFirst && touches.length === 1 && !(ev.touches?.length > 1);
+    // Where the days are on their way, the finger has them from the first pixel on.
+    this._stroke = isAlone
+      ? { id, x, y, axis: null, from: x, seen: [{ time: performance.now(), x }] }
+      : null;
+    if (isFirst) this._host.held(true);
   };
 
   private readonly _stroked = (ev: TouchEvent): void => {
     const touch = Array.from(ev.changedTouches).find(
-      ({ identifier }) => identifier === this._stroke.id,
+      (each) => each.identifier === this._stroke?.id,
     );
-    if (touch && !this._stroke.isVoid) this._follow(touch);
+    if (touch && !this._isPressed) this._follow(touch);
   };
 
-  /** Where the finger is now, which a lift says as a move does. */
+  /** Has the days follow the finger, once that goes across them. */
   private _follow({ clientX: x, clientY: y }: Touch): void {
-    const time = performance.now();
-    this._stroke.far = Math.max(this._stroke.far, Math.abs(x - this._stroke.x));
-    [this._stroke.lastX, this._stroke.lastY] = [x, y];
+    const stroke = this._stroke!;
+    const [across, upright] = [Math.abs(x - stroke.x), Math.abs(y - stroke.y)];
+    if (stroke.axis === null && Math.max(across, upright) >= SLOP) {
+      stroke.axis = across > upright ? 'x' : 'y';
+      // From where it was told, as a browser does: nothing jumps by what it took to tell.
+      stroke.from = this._px === 0 ? stroke.x + Math.sign(x - stroke.x) * SLOP : stroke.x;
+    }
+    const now = performance.now();
+    const last = stroke.seen[stroke.seen.length - 1];
     // A finger that stood a while set off no sooner than a frame before it is heard to move again.
-    const last = this._strokes[this._strokes.length - 1];
-    if (last && time - last.time > LANDING.look) {
-      this._strokes = [{ time: time - FRAME, x: last.x, y: last.y }];
-    }
-    this._strokes.push({ time, x, y });
-    while (this._strokes.length > 2 && time - this._strokes[1].time > LANDING.look) {
-      this._strokes.shift();
-    }
+    if (now - last.time > LANDING.look) stroke.seen = [{ time: now - FRAME, x: last.x }];
+    stroke.seen.push({ time: now, x });
+    while (stroke.seen.length > 2 && now - stroke.seen[1].time > LANDING.look) stroke.seen.shift();
+    if (stroke.axis !== 'x') return;
+    const px = (this._down - this._base) * this._step - this._sign * (x - stroke.from);
+    if (px === this._px && this._parts.length > 0) return;
+    this._px = px;
+    this._hand = true;
+    if (this._parts.length === 0) this._carry();
+    else this._write(px);
+    this._host.moved(this.at);
   }
 
   /** A finger lifted, or was taken from the page, which a lift is not. */
-  private readonly _strokeEnds = (ev: TouchEvent): void => {
-    for (const touch of Array.from(ev.changedTouches)) {
-      this._contacts.delete(touch.identifier);
-      if (touch.identifier !== this._stroke.id) continue;
-      if (ev.type === 'touchcancel') this._stroke.isVoid = true;
-      else if (this._stroke.isVoid) continue;
-      // Where it lifted is where it last went, unless it went on since, which no move said.
-      else if (touch.clientX !== this._stroke.lastX || touch.clientY !== this._stroke.lastY) {
-        this._follow(touch);
-      }
+  private readonly _lifted = (ev: TouchEvent): void => {
+    const touches = Array.from(ev.changedTouches).filter(({ identifier }) =>
+      this._contacts.delete(identifier),
+    );
+    if (touches.length === 0) return;
+    const own = touches.find(({ identifier }) => identifier === this._stroke?.id);
+    if (own && ev.type === 'touchcancel') this._stroke = null;
+    // Where it lifted is where it last went, which no move may have said.
+    else if (own && !this._isPressed) {
+      const { seen } = this._stroke!;
+      if (own.clientX !== seen[seen.length - 1].x) this._follow(own);
     }
+    if (this._contacts.size > 0) return;
+    const stroke = this._stroke;
+    this._stroke = null;
+    // A finger that held an event leaves the days where its steps took them, or are taking them.
+    const isMoved = this._hand || this._caught !== 0;
+    if (!this._isPressed && isMoved) this._release(stroke);
+    this._caught = 0;
+    this._host.held(false);
   };
 
-  /**
-   * Whether the finger that lifted is no swipe, whatever the days did under it or go on to do: it went up
-   * or down, another joined it, or the browser took it away.
-   */
-  private _isDecided(): boolean {
-    return this._isPressed || this._stroke.isVoid || this._isUpright();
-  }
-
-  /**
-   * Whether the finger, on its own, went more up or down than across: that scrolls the page and is never
-   * a swipe, though a box that scrolls both ways, as an iPad's does, may take the days a little way with it.
-   */
-  private _isUpright(): boolean {
-    const { x, y, lastX, lastY, isVoid } = this._stroke;
-    const [across, upright] = [Math.abs(lastX - x), Math.abs(lastY - y)];
-    return !isVoid && upright >= SLOP && upright >= across;
-  }
-
-  /**
-   * How fast the finger took the days on as it lifted, by where it was; null for one that barely moved,
-   * that another finger joined, or that went up or down rather than across.
-   */
-  private _swept(): number | null {
-    const strokes = this._strokes;
-    this._strokes = [];
-    const [first] = strokes;
-    const last = strokes[strokes.length - 1];
-    if (
-      !last ||
-      this._isPressed ||
-      this._stroke.isVoid ||
-      !(this._stroke.far >= SLOP) ||
-      this._isUpright()
-    ) {
-      return null;
+  /** Where the last finger leaves the days, they go on by themselves. */
+  private _release(stroke: Stroke | null): void {
+    const { at } = this;
+    let day = this._from;
+    let speed = 0;
+    // One that another joined, or that was taken away, turns no page, whatever it did.
+    if (!stroke && this._hand) day = Math.round(at);
+    else if (stroke && stroke.axis !== 'y') {
+      const [first] = stroke.seen;
+      const last = stroke.seen[stroke.seen.length - 1];
+      const isStill = performance.now() - last.time >= LANDING.look || last.time <= first.time;
+      const went = -this._sign * (last.x - first.x);
+      speed = isStill || stroke.axis === null ? 0 : went / (last.time - first.time);
+      const way = (Math.sign(speed) || Math.sign(at - this._down) || this._caught) as Way;
+      day = this._host.swiped(this._from, this._down, at, speed, way);
     }
-    if (performance.now() - last.time >= LANDING.look || last.time <= first.time) return 0;
-    return (-this._sign * (last.x - first.x)) / (last.time - first.time);
+    this._handOff(day, swipeMs(day - at), speed);
+  }
+
+  /** Where a hand left the days for a day, the host has them go there once the way is drawn. */
+  private _handOff(day: number, ms: number, speed: number): void {
+    this._goal = day;
+    this._hand = false;
+    this._waits = true;
+    this._host.slide(day, ms, speed);
   }
 
   /**
@@ -483,87 +566,66 @@ export class GridTrack {
     this._isPressed = true;
   }
 
-  /**
-   * The card takes the days to another, as ‹ or › does: whatever a finger that lifted left them to do is
-   * over, and the browser moving them meanwhile takes nothing back.
-   */
-  navigates(): void {
-    this._landing.unkeep();
-  }
+  //---------------------------------------------------------------------------
+  // A WHEEL
+  //---------------------------------------------------------------------------
+
+  /** A wheel, or two fingers on a trackpad, along the days: they follow, and rest once nothing more comes. */
+  private readonly _wheel = (ev: WheelEvent): void => {
+    const area = this._area;
+    if (!area || ev.ctrlKey || this._contacts.size > 0) return;
+    const by = this._sign * notchOf(area, ev, 'scrollLeft');
+    if (by === 0 || Math.abs(by) < Math.abs(ev.shiftKey ? 0 : ev.deltaY)) return;
+    ev.preventDefault();
+    this._catch();
+    this._hand = true;
+    this._px += by;
+    this._caught = Math.sign(by) as Way;
+    this._carry();
+    this._host.moved(this.at);
+    clearTimeout(this._quiet);
+    this._quiet = setTimeout(() => {
+      const day = this._nearest();
+      this._caught = 0;
+      this._handOff(day, LANDING.slide, 0);
+    }, LANDING.quiet);
+  };
 
   /** Lets go of the area, as the card draws other days in it or leaves the page. */
   leave(): void {
     this._stop();
-    this._landing.leave();
+    this._settle(this._goal);
     this._listens.abort();
     this._listens = new AbortController();
-    this._oneWay?.free();
-    this._area = this._oneWay = null;
+    this._area = this._stroke = null;
     this._contacts.clear();
-    this._touched = this._scrolls = this._isPressed = false;
+    this._isPressed = false;
+    this._caught = 0;
     this._step = 0;
   }
+}
 
-  private readonly _scrolled = (ev: Event): void => {
-    const area = this._area;
-    if (!area || ev.target !== area || this._step === 0) return;
-    this._oneWay?.scrolled();
-    if (this._ends || this._waits) {
-      // What the card wrote moves where a finger left them; anything else is the browser's, and is ended.
-      const ours = this._wrote ?? this._at;
-      if (Math.abs(this._at - ours) < LANDING.drift) this._landing.followed();
-      else {
-        this._landing.followed(ours);
-        if (this._landing.drifted()) return;
-      }
-      this._host.moved(this.at, false);
-      return;
-    }
-    if (this._landing.drifted()) return;
-    if (!this._hand && Math.abs(this._at - placeOn(this._goal, this._step)) <= NEAR) return;
-    if (this.keep()) return;
-    if (this._isLost) {
-      this._scrollTo(placeOn(this._last, this._step));
-      return;
-    }
-    this._last = this.at;
-    this._hand = true;
-    this._host.moved(this.at, false);
-    this._landing.scrolled();
+/**
+ * Does something once so many frames were drawn, between two of them: a browser takes over what is set off
+ * then with the very next one, and what is set off within a frame only with the one after, which a long draw
+ * holds up.
+ *
+ * @param count - How many
+ * @param run - What
+ * @returns Calls it off
+ */
+function betweenFrames(count: number, run: () => void): () => void {
+  let frame = 0;
+  let task: ReturnType<typeof setTimeout> | undefined;
+  const wait = (left: number): void => {
+    frame = requestAnimationFrame(() => {
+      if (left > 1) wait(left - 1);
+      else task = setTimeout(run);
+    });
   };
-
-  /**
-   * A wheel, or two fingers on a trackpad, along the days. Where a mouse is, the area leaves that to the
-   * card, as it would draw a scroll bar years long under the hours (`styles/grid-slide.ts`).
-   */
-  private readonly _wheel = (ev: WheelEvent): void => {
-    const area = this._area;
-    if (!area || ev.ctrlKey) return;
-    // A wheel is no finger: what one that lifted left the days to do is over, whichever way this goes.
-    this._landing.unkeep();
-    const by = notchOf(area, ev, 'scrollLeft');
-    if (by === 0 || Math.abs(by) < Math.abs(ev.shiftKey ? 0 : ev.deltaY)) return;
-    const had = area.scrollLeft;
-    this._scrolls = true;
-    this._catch((this._sign * Math.sign(by)) as Way);
-    this._landing.byHand();
-    if (getComputedStyle(area).overflowX !== 'hidden') {
-      keepNotch(area, ev, had, 'scrollLeft', this._listens.signal);
-      return;
-    }
-    ev.preventDefault();
-    area.scrollLeft += by;
+  wait(count);
+  return () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(task);
   };
-
-  /** A hand takes the days on their way, where it sees them, and they come to rest from there. */
-  private _catch(way: Way = 0): void {
-    if (!this._ends && !this._waits) return;
-    const at = this._ends?.() ?? this._at;
-    const ahead = placeOn(this._goal, this._step) - at;
-    this._ends = null;
-    this._waits = false;
-    this._last = at / this._step;
-    this._hand = true;
-    this._landing.takenOver(way || (Math.sign(ahead) as Way));
-  }
 }

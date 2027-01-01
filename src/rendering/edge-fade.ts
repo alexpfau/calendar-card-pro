@@ -62,6 +62,8 @@ const LINES =
 
 /** What stays in place over a region while the rest scrolls, in CSS pixels, which never fades. */
 export interface FadePins {
+  /** Whether something lies under what stays at its start though nothing has scrolled, as days laid before the first. */
+  readonly beside?: boolean;
   /** What stays at its top, as pinned day headers. */
   readonly top?: number;
   /**
@@ -193,6 +195,8 @@ interface Measured {
   readonly trail: number;
   readonly trailFocused: number;
   readonly footSays: boolean;
+  /** Whether something lies under what stays at its start, scrolled or not. */
+  readonly beside: boolean;
   /** The scroll bars it draws beside its content: the upright one's width, the level one's height. */
   readonly barX: number;
   readonly barY: number;
@@ -426,14 +430,15 @@ class Region {
     const across = off || axis === 'y' ? 0 : element.scrollWidth - element.clientWidth;
     const maxY = down > EDGE_TOLERANCE && element.clientHeight > 0 ? down : 0;
     const maxX = across > EDGE_TOLERANCE && element.clientWidth > 0 ? across : 0;
-    if (!maxY && !maxX) {
+    const stays = pins?.(element) ?? {};
+    // Days that slide lie beside those in view whether the area could be scrolled to them or not.
+    if (!maxY && !maxX && !stays.beside) {
       this._measured = null;
       this._listen(false);
       this._draw();
       this._keepClear();
       return;
     }
-    const stays = pins?.(element) ?? {};
     const rtl = getComputedStyle(element).direction === 'rtl';
     const { start = 0, cutEnd = 0 } = stays;
     const pin = {
@@ -463,6 +468,7 @@ class Region {
       trail: stays.trail ?? Infinity,
       trailFocused: stays.trailFocused ?? Infinity,
       footSays: stays.footSays ?? false,
+      beside: stays.beside ?? false,
       barX: Math.max(0, element.offsetWidth - element.clientWidth),
       barY: Math.max(0, element.offsetHeight - element.clientHeight),
     };
@@ -688,7 +694,7 @@ class Region {
       this._under = under;
       this._element.toggleAttribute(SCROLLED, under);
     }
-    const beside = !!m?.maxX && (m.rtl ? -scrollLeft : scrollLeft) > 0;
+    const beside = !!m && (m.beside || (!!m.maxX && (m.rtl ? -scrollLeft : scrollLeft) > 0));
     if (beside !== this._beside) {
       this._beside = beside;
       this._element.toggleAttribute(SCROLLED_BESIDE, beside);

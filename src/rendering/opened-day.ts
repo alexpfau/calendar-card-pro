@@ -171,6 +171,10 @@ export interface OpenedDayHost {
   daysRunOn(): boolean;
   /** Whether Grid's days slide sideways. */
   gridSlides(): boolean;
+  /** Whether the events of a day drawn among those that slide are in. */
+  gridKnows(day: Date): boolean;
+  /** Has days that slide go on to the next one, or back, where they do (`GridRun.turn`). */
+  turnSlid(direction: -1 | 1): boolean;
   daysStoodOver(day: Date): boolean;
   weatherForecasts(): Types.WeatherForecasts;
 }
@@ -699,6 +703,28 @@ export class OpenedDayController {
   }
 
   /**
+   * Makes the day that days which slide have come to the one open (`GridRun`): it is there already, so
+   * nothing arrives.
+   *
+   * @param day - The day
+   * @param asked - Whether somebody turned there, as by an arrow, so that its date is said
+   * @returns Whether it is the one drawn now; not while its events load
+   */
+  slidTo(day: Date, asked: boolean): boolean {
+    const key = FormatUtils.getLocalDateKey(day);
+    if (!this.dayIsOpen) return false;
+    if (key !== this._asked) {
+      this._asked = key;
+      this._opening = false;
+      if (asked) this._pages.sayDates();
+      else this._pages.leaveUnsaid();
+      this._load(day);
+      this._host.requestUpdate();
+    }
+    return !this.dayPending;
+  }
+
+  /**
    * The next day, or the one before.
    *
    * @param direction - `-1` for back, `1` for forward
@@ -706,6 +732,11 @@ export class OpenedDayController {
    */
   private _dayBeside(direction: -1 | 1): Date {
     return Dates.addDays(this.dayAsked ?? new Date(), direction);
+  }
+
+  /** Turns to it, as ‹ and › do: the days slide there where they can. */
+  private _turnTo(direction: -1 | 1): void {
+    if (!this._host.turnSlid(direction)) this.slideToDay(this._dayBeside(direction));
   }
 
   /**
@@ -817,6 +848,26 @@ export class OpenedDayController {
     };
     return resolved;
   }
+
+  /**
+   * The same for the days that slide past on either side of it: one object for as long as each of them is
+   * drawn alike, whichever is the one open.
+   */
+  get dayRunConfig(): Types.Config | null {
+    const resolved = this.dayConfig;
+    const memo = this._config;
+    if (!resolved || !memo) return null;
+    const { start_time: from, end_time: until } = resolved.time_grid ?? {};
+    const of = [memo.config, memo.lanes, memo.rows, this._room.low, memo.timeFont, memo.phone];
+    const by = [...of, from, until];
+    const was = this._runConfig;
+    if (was?.by.every((each, at) => each === by[at])) return was.config;
+    this._runConfig = { by, config: resolved };
+    return resolved;
+  }
+
+  private _runConfig: { readonly by: readonly unknown[]; readonly config: Types.Config } | null =
+    null;
 
   /** The minute the day's hours open at where that isn't the first one set. */
   get dayOpensAt(): number | undefined {
@@ -1101,9 +1152,9 @@ export class OpenedDayController {
         now,
       ),
       homeConfirming: undefined,
-      onPrevious: () => this.slideToDay(this._dayBeside(-1)),
+      onPrevious: () => this._turnTo(-1),
       onHome: () => this.slideToDay(this._homeDay(new Date())),
-      onNext: () => this.slideToDay(this._dayBeside(1)),
+      onNext: () => this._turnTo(1),
     };
   }
 
@@ -1200,16 +1251,24 @@ export class OpenedDayController {
   dayNote(
     days: ReadonlyArray<Types.EventsByDay>,
     headed: boolean,
-    add?: TemplateResult,
+    add: (day: Types.EventsByDay) => TemplateResult | undefined,
   ): GridRender.DayNote | undefined {
     const day = this.dayDrawn;
     if (!day) return undefined;
     const loads = this.dayLoads;
-    const empty = days.every((each) =>
-      Boolean(!each.todos && each.events.every((event) => event._isEmptyDay)),
-    );
-    const note = loads ? this._loadingNote() : empty ? this._emptyNote(day) : nothing;
-    return { headed, note: () => note, ...(add && { add: () => add }) };
+    const isEmpty = ({ todos, events }: Types.EventsByDay): boolean =>
+      Boolean(!todos && events.every((event) => event._isEmptyDay));
+    const note = loads ? this._loadingNote() : days.every(isEmpty) ? this._emptyNote(day) : nothing;
+    return {
+      headed,
+      note: (each) => {
+        const date = new Date(each.timestamp);
+        if (Zone.sameDay(date, day)) return note;
+        // One beside it says the same before it is the one open, but for what nobody knows of it yet.
+        return isEmpty(each) && this._host.gridKnows(date) ? this._emptyNote(date) : nothing;
+      },
+      add,
+    };
   }
 
   /** What a day says while its events load: the card's loading words, heard alone. */
@@ -1271,7 +1330,10 @@ export class OpenedDayController {
   dayUpdated(): void {
     if (!this._host.isConnected() || this._host.isInitialLoad()) return;
     // While another day's events load, the last day's stay, dimmed: nothing on them answers.
-    if (this.dayIsOpen) this._area?.toggleAttribute('inert', this.dayPending);
+    // Days that slide are there before their events, and go on.
+    if (this.dayIsOpen) {
+      this._area?.toggleAttribute('inert', this.dayPending && !this._host.gridSlides());
+    }
     if (this.dayIsOpen && !this.dayPending) {
       this._bringOnScreen();
       this._room.fitBand();
