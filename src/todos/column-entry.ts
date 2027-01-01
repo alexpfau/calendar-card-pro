@@ -11,7 +11,7 @@
  */
 
 import { type DateButton, fitDateButtons, layoutScale, placeDateMark } from './date-line';
-import { watchSizes } from './rests';
+import { isAnew, measureSoon, watchSizes } from './rests';
 import type { Session } from './session';
 
 /** The entries Columns draws on its days' headers. */
@@ -23,7 +23,7 @@ interface ColumnEntryState {
   observed: Set<Element>;
   sizes: WeakMap<Element, string>;
   /** A measurement waiting for the next frame. */
-  frame?: number;
+  frame?: () => void;
   /** Stops listening for fonts that load, which change a date's width and no size observed. */
   fonts?: () => void;
 }
@@ -54,7 +54,7 @@ export function createColumnEntry(): ColumnEntryParts {
 
   /** Lets go of a card's observer. */
   const stop = (state: ColumnEntryState) => {
-    if (state.frame !== undefined) cancelAnimationFrame(state.frame);
+    state.frame?.();
     state.frame = undefined;
     state.fonts?.();
     state.fonts = undefined;
@@ -74,7 +74,7 @@ export function createColumnEntry(): ColumnEntryParts {
   /** Measures in the next frame, once however often it is asked. */
   const later = (session: Session, state: ColumnEntryState) => {
     if (state.frame !== undefined) return;
-    state.frame = requestAnimationFrame(() => {
+    state.frame = measureSoon(session.host.root(), () => {
       state.frame = undefined;
       measure(session);
     });
@@ -123,7 +123,7 @@ export function createColumnEntry(): ColumnEntryParts {
       let moved = false;
       for (const entry of entries) {
         const size = `${entry.contentRect.width}x${entry.contentRect.height}`;
-        if (state.sizes.get(entry.target) !== size) moved = true;
+        if (state.sizes.get(entry.target) !== size || isAnew(entry.target)) moved = true;
         state.sizes.set(entry.target, size);
       }
       // In the next frame, never inside this delivery: the writes a measurement makes change sizes

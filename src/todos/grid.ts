@@ -44,7 +44,7 @@ import { listAvatar } from './list-avatar';
 import { fitMarkers } from './marker-fit';
 import { assigneesShown, drawsPeople, priorityMarks, priorityShown, slotAvatar } from './people';
 import type { DayTodo } from './project';
-import { watchSizes } from './rests';
+import { isAnew, measureSoon, watchSizes } from './rests';
 import { pressedRing, ringChecks, ringClicked, ringDown, ringHover, ringMarks } from './ring';
 import type { Session } from './session';
 import { countNumber, dayName, timePassedText, timeText } from './text';
@@ -166,7 +166,7 @@ interface GridState {
   head: Head;
   observer?: ResizeObserver;
   /** A measurement waiting for the next frame (`observe`). */
-  frame?: number;
+  frame?: () => void;
   /** Stops listening for fonts that load, which change a date's width and no size observed. */
   fonts?: () => void;
   /**
@@ -252,7 +252,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
 
   /** Lets go of a card's observer. */
   const stop = (state: GridState) => {
-    if (state.frame !== undefined) cancelAnimationFrame(state.frame);
+    state.frame?.();
     state.frame = undefined;
     state.fonts?.();
     state.fonts = undefined;
@@ -1002,7 +1002,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       for (const entry of entries) {
         const size = `${entry.contentRect.width}x${entry.contentRect.height}`;
         const was = state.sizes.get(entry.target);
-        if (was !== size) moved = true;
+        if (was !== size || isAnew(entry.target)) moved = true;
         // A probe's size, which a font changes, moves the markers with it as drawn; measured again,
         // they are not hidden for it, which would take the focus from one. Nor for a date's part
         // or a mark's, which move only a day's mark.
@@ -1037,7 +1037,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   /** Measures in the next frame, once however often it is asked. */
   const later = (session: Session, state: GridState) => {
     if (state.frame !== undefined) return;
-    state.frame = requestAnimationFrame(() => {
+    state.frame = measureSoon(session.host.root(), () => {
       state.frame = undefined;
       measure(session);
     });

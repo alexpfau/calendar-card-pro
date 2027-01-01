@@ -316,6 +316,12 @@ heading and toolbar stay. Firefox scrolls such a page as well as a short one, an
   for the to-do file), which says nothing of an element at rest. It tells the size once the element has its boxes
   back where that is another, or the card's text is in another font by then (`data-rests-anew`): to measure all of a card
   again was half of what it took to wake it.
+- **What measures it later waits.** A fit asked for in a draw, or by a theme, a font or a picture, runs in a later frame,
+  and a card at rest by then has no sizes to give: every title would be blank. So it is asked for through `measureSoon`
+  (in the same two files), which waits for the boxes where they are gone: the card says on its `ha-card` that they are
+  back (`BOXED`). Only what was asked for is measured then, and seldom anything, as a card rests no sooner than 400 ms
+  after its last draw. Its name for a screen reader is in a shadow root of its own, as the title scroll hears every
+  text in the card's.
 - **It is as it was.** The scroll positions in it are kept, as Safari has some of them back short of where they were. Its
   height is measured again after the window has another, as a card's height may go by that, and a card as wide as what is
   in it never rests.
