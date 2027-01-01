@@ -23,7 +23,7 @@ import * as ViewConfig from '../config/view';
 import { computedPx, pageScale } from '../utils/content-box';
 import { getLocalDateKey } from '../utils/dates';
 import { textWidth } from '../utils/month-line-fit';
-import { watchSizes } from '../utils/rests';
+import { measureSoon, watchSizes } from '../utils/rests';
 import * as SummaryFit from '../utils/summary-fit';
 import * as Zone from '../utils/zone';
 
@@ -147,7 +147,7 @@ export class SummaryController {
 
   private _observer: ResizeObserver | null = null;
   private _observed: HTMLElement | null = null;
-  private _frame: number | null = null;
+  private _frame: (() => void) | null = null;
   private _fontsCleanup: (() => void) | null = null;
 
   /** The lines a day takes at most, where a Summary is drawn: asked of the configuration first. */
@@ -222,7 +222,7 @@ export class SummaryController {
     this._observed = null;
     this._fontsCleanup?.();
     this._fontsCleanup = null;
-    if (this._frame !== null) cancelAnimationFrame(this._frame);
+    this._frame?.();
     this._frame = null;
   }
 
@@ -281,7 +281,7 @@ export class SummaryController {
   /** Lays the days out again on the next frame, as laying them out resizes what is watched. */
   private _schedule(): void {
     if (this._frame !== null || typeof requestAnimationFrame === 'undefined') return;
-    this._frame = requestAnimationFrame(() => {
+    this._frame = measureSoon(this._host.renderRoot(), () => {
       this._frame = null;
       const drawn = this._lines === undefined ? [] : this._drawn();
       if (drawn.length > 0) this._fit(drawn);
