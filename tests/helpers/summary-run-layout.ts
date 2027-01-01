@@ -123,11 +123,11 @@ export function layOut(): () => void {
       return new DOMRect(0, top, size.width, row < 0 ? heightOf(part!) - size.gap : tall);
     },
   });
-  get('offsetWidth', () => size.width);
+  get('offsetWidth', () => Math.round(size.width));
   get('clientHeight', function () {
     return isArea(this) ? size.area - size.under : 0;
   });
-  get('clientWidth', () => size.width);
+  get('clientWidth', () => Math.round(size.width));
   get('scrollHeight', function () {
     const last = isArea(this) && this.querySelector(':scope > .days-run')?.lastElementChild;
     if (!last) return 0;

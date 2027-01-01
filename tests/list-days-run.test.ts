@@ -350,6 +350,42 @@ describe('a List in a height it is given', () => {
     }
   });
 
+  it.each([800, 800.4])(
+    'leaves a day read where it is as those above it come and go, far down it and %d px wide',
+    async (width) => {
+      // One day far taller than the list, and above it one whose events come and go.
+      let above = 1;
+      many = (date) => (date === '2026-06-17' ? 60 : date === '2026-06-16' ? above : 2);
+      size.row = 50.3;
+      size.width = width;
+      const card = await mount();
+      await come(card);
+      const box = area(card);
+      const stands = () =>
+        topOf(parts(card).find(({ dataset }) => dataset.day === '2026-06-17')!) - box.scrollTop;
+      const scroll = (by: number) => {
+        box.scrollTop += by;
+        box.dispatchEvent(new Event('scroll'));
+      };
+      scroll(200);
+      await settle(card, LANDED);
+      const first = topOf(parts(card).find(({ dataset }) => dataset.day === '2026-06-17')!);
+      let gone = 0;
+      for (let round = 0; round < 12; round += 1) {
+        // Read far from where the days were measured last.
+        scroll(round % 2 ? -1900 : 1900);
+        const top = stands();
+        above = [4, 1, 7, 2][round % 4];
+        await card.refreshEvents();
+        await settle(card);
+        expect(stands(), `round ${round}`).toBeCloseTo(top, 2);
+        gone += stands() - top;
+      }
+      expect(gone).toBeCloseTo(0, 2);
+      expect(first).toBeGreaterThan(0);
+    },
+  );
+
   it('keeps the row it was going to where a browser stops short of it', async () => {
     many = (date) => (date === '2026-06-17' ? 30 : 1);
     const card = await mount();
