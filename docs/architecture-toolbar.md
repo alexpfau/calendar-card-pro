@@ -141,8 +141,8 @@ the configuration.
     `FOLLOW.turns` weeks), or the weeks it leaves right beside those it goes to, where that is farther. The list
     slides by the days in view, those it leaves and those it comes to right behind (`MonthDays.turnTo`).
   - **Where one page is drawn** (`page-turn.ts`) what goes is taken out of the card before the next page is drawn,
-    the elements themselves, into an inert root beside them, and goes along. A week both pages hold is drawn
-    once. At rest the pane and the sheet have no boxes (`display: contents`): whatever reads what an area lays out
+    the elements themselves, into an inert root beside them, and goes along on a layer of its own: Safari draws one for all
+    of them anew once it is too tall, and shows nothing meanwhile. A week both pages hold is drawn once. At rest the pane and the sheet have no boxes (`display: contents`): whatever reads what an area lays out
     asks `boxesIn`.
   - **What is at hand is there from the first frame.** The page is drawn before its events are in
     (`PagesController._drawAhead`), with what the one before holds of it, and no day is called free until they are.
