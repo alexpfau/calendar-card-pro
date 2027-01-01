@@ -1121,6 +1121,8 @@ export class Relay {
     for (const [el, from] of this._stops) {
       this._motions.play(el, 'transform', { at: (gone) => asideBy(from, gone) }, this._clock);
     }
+    // The next move may begin while they are on their way.
+    this._aside = [...this._stops.keys()];
     // What was coming home gives way again to what is there.
     if (this._back) this._drop(this._back.left);
     this._back = null;
