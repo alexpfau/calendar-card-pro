@@ -6,7 +6,23 @@ Each entry below covers a whole minor release line — the `X.Y.0` release plus 
 patch that followed it — so this page reads as the card's progression from the first
 public release in January 2025 to today.
 
-## Latest Release: v7.2
+## Latest Release: v7.3
+
+- ☑️ **One To-do List at a Time**: with the [List Switcher](/features/todos#the-list-switcher) on, a row of round pictures stands above the lists in the to-do sidebar. Press one to see all of its open to-dos beside your calendar, swipe from one to the next, and press **All** to bring every list back
+- 🗂️ **A Person's Lists, Each on Its Own**: press a person who has several lists and [each list shows](/features/todos#a-profile-with-several-lists) under a small title, with a line at the bottom that names a list with something overdue further down
+- 📅 **A Calendar for Choosing Dates**: press the month at the top of the card and [choose a day](/features/header-toolbar#paging-through-dates), with days large enough for a finger. The same calendar opens for the dates of events and to-dos, where the browser's date picker used to
+- ➕ **To-dos in Grid**: where a press on an hour adds an event, a card with a to-do list now offers [a to-do too](/features/todos#adding-events-to-dos), due at that hour if its list stores times, and draws it on its day while you type
+- 🔁 **Safer Changes to Repeating Events**: choose **Only this event** or **This and all future events** first, and [nothing changes until you press **Save** or **Delete**](/features/actions#editing-deleting-events)
+- 🏷️ **Words, Colors & Labels to Pick**: under [Label & Color by Words](/features/editor#label-color-by-words) in the visual editor, type each word on its own line and pick the color and label. A profile takes [a color you type](/features/editor#colors) under **Custom…**, and [Grid's hours](/features/grid-view#choosing-the-hours-the-card-shows) have time fields
+- 👆 **A Card in a Stack**: [Pick From Preview](/features/editor#pick-from-preview) and the previews of each layout now work on a card inside a Home Assistant stack, grid or conditional card
+- ⚠️ **Changes to Existing Cards**: Grid's [line for the current time](/features/grid-view#the-now-line) is thinner and runs over events, and an event's details say "Tomorrow, 13:00 – 14:00" in place of the full date. The [release notes](/RELEASE_NOTES#calendar-card-pro-v730) have the rest
+- 🐛 **Previews in a Stack**: [Quick Setup](/features/editor#quick-setup) and Split This Calendar no longer change a card inside a stack before you apply them
+- 🐛 **The Faint Line in Grid**: on other days, the line for the current time no longer disappears behind events that overlap
+- 🐛 **Grid on Older iPads**: on iPadOS 15, [Grid](/features/grid-view) no longer draws its all-day events on top of the dates
+- 🐛 **Long To-do Titles Scroll Too**: with [Scroll Long Titles](/features/event-content#scrolling-long-titles) on, a long to-do title on a calendar day stays on one line and scrolls, like an event's
+- 🐛 **Ready for Home Assistant 2027.1**: the card's own actions keep their names in the editor's dropdowns, and [who sees a profile](/features/people#who-sees-a-profile) keeps its visual editor
+
+## v7.2
 
 - 🪪 **Profiles**: put a person's or a place's calendars and to-do lists [under one name](/features/people), and they share one color, one picture and one button in the calendar filter. Link a Home Assistant person and the profile takes their name and picture
 - 🙂 **A Face Before Each Title**: on a card with two or more profiles, every event and to-do starts with [its profile's avatar](/features/people#avatars-before-a-title), a small round picture, icon, emoji or initials

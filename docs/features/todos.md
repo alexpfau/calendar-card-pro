@@ -134,7 +134,8 @@ todos:
 ### The List Switcher
 
 With several lists, each has only a row or two. `sidebar_list_switcher: true` adds a row of avatars: press one to see that
-list alone, and **All** to see every list again. A swipe goes on to the next.
+list alone, and **All** to see every list again. A swipe goes on to the next. The calendar stays as it is, where a
+[chip](/features/header-toolbar#showing-hiding-calendars) hides a profile on the whole card.
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_list_switcher.mp4#t=0.001" width="800" height="389" loop muted playsinline controls preload="auto" aria-label="A wide card with the to-do sidebar beside three days in Columns: under Lists, a row of avatars for All, Anna, Ben, Household and Shopping stands above the lists, each cut to one to-do; a tap on Shopping shows its five to-dos alone and grays the other avatars, a swipe across the sidebar moves to Household's five, and a tap on All brings every list back"></video><br>
 
@@ -299,7 +300,9 @@ A web address in the notes opens in a new tab here too. A press beside it edits.
   the list. The card doesn't try again, so look at the list before you do.
 - Some lists hear of changes made in other apps only every few minutes. Until then the card shows what Home Assistant
   last knew.
-- A repeating to-do from Todoist or Habitica comes back open, with its next date, once it is checked off.
+- A repeating to-do from Todoist or Habitica comes back open, with its next date, once it is checked off. A repeating
+  reminder from iCloud, or from a CalDAV server such as Nextcloud, ends instead, wherever in Home Assistant you check it
+  off: that completes the whole series.
 
 :::
 
