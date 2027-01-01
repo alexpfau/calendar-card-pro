@@ -948,20 +948,14 @@ describe('an avatar’s ring', () => {
     return out;
   };
 
-  it('is one hairline, drawn above whatever the circle holds, its width one token', () => {
+  it('is drawn above whatever the circle holds, and only where a list of profiles asks for it', () => {
     const ring = rule('.ccp-avatar::after');
     expect(ring.position).toBe('absolute');
-    expect(ring['box-shadow']).toBe(
-      'inset 0 0 0 var(--ccp-avatar-ring, 0px) var(--ccp-avatar-ring-color)',
-    );
-    // No other rule draws a ring or a border on an avatar, the chips' faces included.
+    expect(ring.content).toBeUndefined();
+    // No rule of its own draws a ring or a border on an avatar, the chips' faces included.
     for (const each of declarations(avatars)) {
       if (each.at.some((at) => at.includes('forced-colors'))) continue;
-      if (each.property === 'box-shadow' || each.property.startsWith('border')) {
-        expect(each.selectors, each.property).toEqual(
-          each.property === 'box-shadow' ? ['.ccp-avatar::after'] : expect.anything(),
-        );
-      }
+      expect(each.property).not.toBe('box-shadow');
     }
     expect(identityStyles.cssText).not.toContain('.legend-chip-face > .ccp-avatar::after');
   });

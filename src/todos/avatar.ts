@@ -503,14 +503,12 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
         var(--card-background-color, #fff)
       );
       --ccp-avatar-diameter: var(--ccp-avatar-size, 1.2em);
-      position: relative;
       display: inline-grid;
       flex: none;
       place-items: center;
       box-sizing: border-box;
       inline-size: var(--ccp-avatar-diameter);
       block-size: var(--ccp-avatar-diameter);
-      overflow: hidden;
       border-radius: 50%;
       background: var(--ccp-avatar-disc);
       color: var(--ccp-avatar-ink, var(--primary-text-color));
@@ -529,31 +527,20 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
       grid-area: 1 / 1;
     }
 
-    /* The ring, one rule for every avatar on every surface: a hairline drawn above what the circle
-       holds, so it is the same line over a picture as round a disc, in the avatar's color mixed
-       55% into the card. --ccp-avatar-ring is its width, and its default here is the one place
-       that decides whether avatars have a ring at all. */
+    /* What a ring is drawn in, above what the circle holds: one draws it where its rules give it content
+       (avatarRingStyles). On its own an avatar is no layer, as Safari goes through every one on the page for
+       each step of a scroll (backlog item 1090): letters and icons fit their circle, and only a picture and
+       an emoji need it to clip them. */
     .ccp-avatar::after {
-      content: '';
       position: absolute;
       inset: 0;
       border-radius: 50%;
-      box-shadow: inset 0 0 0 var(--ccp-avatar-ring, 0px) var(--ccp-avatar-ring-color);
       pointer-events: none;
     }
 
-    .ccp-avatar {
-      --ccp-avatar-ring-color: var(--ccp-avatar-color);
-    }
-
-    @supports (color: color-mix(in srgb, red, blue)) {
-      .ccp-avatar {
-        --ccp-avatar-ring-color: color-mix(
-          in srgb,
-          var(--ccp-avatar-color) 55%,
-          var(--card-background-color, #fff)
-        );
-      }
+    .ccp-avatar.ccp-avatar-picture,
+    .ccp-avatar.ccp-avatar-emoji {
+      overflow: hidden;
     }
 
     /* A picture is clipped once, by the circle, with nothing painted behind it: a disc under it
@@ -746,18 +733,20 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
       }
     }
 
-    /* Forced colors ring every avatar, whatever the ring's width, so its circle keeps an edge. */
+    /* Forced colors ring every avatar, so its circle keeps an edge. */
     @media (forced-colors: active) {
       .ccp-avatar,
       .ccp-avatar.ccp-avatar-icon,
       .ccp-avatar.ccp-avatar-emoji,
       .ccp-avatar.ccp-avatar-neutral {
+        position: relative;
         forced-color-adjust: none;
         background: Canvas;
         color: CanvasText;
       }
 
       .ccp-avatar::after {
+        content: '';
         box-shadow: inset 0 0 0 1px CanvasText;
       }
     }
@@ -838,6 +827,15 @@ export function avatarRingStyles(css: typeof cssTag, scope: CSSResult): CSSResul
   const line = accentLineStyles(css, css`${scope} .ccp-avatar`, css`--ccp-ring-color`, css`var(--ccp-avatar-color)`, css`var(--ccp-avatar-color)`);
   return css`
     ${line}
+
+    ${scope} .ccp-avatar {
+      position: relative;
+      overflow: hidden;
+    }
+
+    ${scope} .ccp-avatar::after {
+      content: '';
+    }
 
     ${scope} .ccp-avatar::after {
       --ccp-ring-width: clamp(1px, calc(var(--ccp-avatar-diameter) * 0.07), 2px);
