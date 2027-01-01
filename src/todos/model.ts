@@ -237,7 +237,9 @@ export function buildModel(input: ModelInput): Model {
         ? state.attributes.friendly_name
         : id);
     const items = list?.items ?? [];
-    const rows = items.map((item): RowModel => {
+    const rows = items.map((stored): RowModel => {
+      const due = stored.uid ? consumer.ops?.dueShown(id, stored.uid) : undefined;
+      const item = due ? { ...stored, due } : stored;
       const intent = item.uid ? consumer.checkoffs?.of(id, item.uid) : undefined;
       const showsTarget =
         intent &&

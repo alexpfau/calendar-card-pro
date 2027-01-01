@@ -229,6 +229,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   77: ['43f866b2d229ee8c'],
   // A due's day and time come from the card's own words for an event's (backlog item 932).
   78: ['8678bb1dc7d9c622'],
+  // A press on Grid drags a to-do to another due date (backlog item 1129).
+  79: ['466e4c3dfcf3005a'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
   // Wide Month tells the to-do leaves which timed track it yielded (backlog item 830).
@@ -335,8 +337,10 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // Two more words of the card's own, and how long the fade is at either end of Grid's hours (backlog
   // item 1051). 266 was held for another branch.
   267: ['ef5ea947ce9f4946'],
+  // A to-do is dragged on Grid, and the message about a drop may undo it (backlog item 1129).
+  268: ['d7027fad83935cc8'],
   // What lies beside those in view without being scrolled past, as Grid's days do (backlog item 1119).
-  268: ['366bc04a36cf95ce'],
+  269: ['014104cbb591b7c0'],
 };
 
 describe('the kit version', () => {

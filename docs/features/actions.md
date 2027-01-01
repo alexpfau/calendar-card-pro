@@ -217,7 +217,8 @@ writes it. Everything else, such as **Cancel**, Escape or a press outside, drops
 - **Repeat** offers daily, weekly, monthly and yearly, without an end, a number of times, or until a date.
 - **A title you reworded** with [text replacement](/features/filtering#text-replacement) shows as the calendar has it once you
   press it. Only [`private: true`](/features/core-settings#keeping-a-calendar-private) keeps it to yourself.
-- **In Grid** you can [drag an event](/features/grid-view#moving-events-by-drag) to another time or day.
+- **In Grid** you can [drag an event](/features/grid-view#moving-events-by-drag) to another time or day, and
+  [a to-do](/features/grid-view#moving-to-dos-by-drag) as well.
 - **Where Home Assistant refuses,** the details stay open and say why, and nothing you wrote is lost.
 - **An event changed elsewhere meanwhile,** on another phone for instance: **Save** writes what you changed here and leaves the rest as it is there now. If you both changed the same thing, the details name it and ask first: **Save my version** writes yours, **Cancel** goes back. An event that is gone, or moved outside the dates the card checks, about a month either way, isn't saved. Nor is anything saved where the calendar gives no clear answer within 15 seconds, or where you press **Cancel** while it is still asked: what you wrote stays, and you can try again.
 - **A series changed elsewhere:** before it saves a change to all future events, the card asks Home Assistant whether the series still repeats as it did when you opened it. If its repeat rule was changed meanwhile, or the event is gone, or no answer comes within 15 seconds, nothing is saved and the details say so.

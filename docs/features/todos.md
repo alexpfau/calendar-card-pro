@@ -321,7 +321,8 @@ todos:
 | `todos → allow_edit`   | boolean | `true`  | Whether a to-do can be changed                             |
 | `todos → allow_delete` | boolean | `true`  | Whether a to-do can be deleted, and completed ones cleared |
 
-Adding and checking off always stay. Moving a to-do to another list needs both.
+Adding and checking off always stay. Moving a to-do to another list needs both, and
+[dragging one in Grid](/features/grid-view#moving-to-dos-by-drag) needs `allow_edit`.
 
 Write `false` without quotes: with `'false'` nothing is locked. The lock counts at
 [full size](/features/actions#opening-the-card-full-size) too, and can't be set for full size alone.
@@ -410,6 +411,8 @@ finger, hold it for half a second first.
 - **Within a list,** dragging makes your **Custom order**. Sorted by due date, only to-dos without a date can be moved,
   and sorted by title none. The list must take a new order, as Local To-do and the Shopping List do.
 - **From the keyboard,** Alt with an arrow key picks a to-do up, the arrows move it, and Enter drops it.
+- **In Grid,** a to-do can be dragged to [another day or time](/features/grid-view#moving-to-dos-by-drag).
+  The other layouts don't drag.
 
 ## 🔎 Searching To-dos
 

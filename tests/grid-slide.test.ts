@@ -26,7 +26,7 @@ import {
   slidCards,
   touch,
 } from './helpers/slid-card';
-import { HEAD, column, wholeDayCard } from './helpers/whole-day-card';
+import { AREA, HEAD, column, wholeDayCard } from './helpers/whole-day-card';
 import * as Constants from '../src/config/constants';
 import { seenIn } from '../src/rendering/veil';
 import { byColumn } from '../src/todos/grid';
@@ -601,7 +601,7 @@ describe('a press', () => {
     },
   );
 
-  it('still ends where the hours move under it after it moved the days on', async () => {
+  it('keeps its time where the hours move under it once it has moved the days on', async () => {
     const card = await slid();
     const y = 130 + 9 * 60 - card.top();
     const press = await card.press(card.block(name(0))!, [column(0), y]);
@@ -609,12 +609,84 @@ describe('a press', () => {
     await press.move(340, y);
     await press.hold(900);
     expect(seen(card)).toEqual(days(1));
-    await press.move(column(1), y);
-    const written = card.came.length;
-    // Something over the hours takes 60 px more, as a new all-day event would.
+    // The days it came to have an all-day event more than those it left, or one is added meanwhile.
     await card.over(HEAD + 60);
-    expect(await press.release()).toBe(card.came[written - 1]);
-    expect(card.came).toHaveLength(written);
+    await press.hold(100);
+    expect(press.shown()).toEqual({ allDay: false, start: on(3, 9), end: on(3, 10) });
+    await press.move(column(1), y + 60);
+    const { start } = await press.release();
+    expect(start).toEqual(on(2, 10));
+  });
+
+  describe('on a to-do', () => {
+    /** A card whose next press is on a to-do of its second day, as `todos.js` hands it over. */
+    const holding = async (allDay: boolean) => {
+      const card = await slid();
+      const drawn: Array<[Date, number]> = [];
+      const host = card.card._edits._host;
+      host.todoDays = () => true;
+      host.todos = () => ({
+        gridMove: () => ({
+          key: 'parcel',
+          allDay,
+          start: allDay ? on(1) : on(1, 14, 10),
+          title: 'Pick up the parcel',
+          color: 'teal',
+          draw: (at: Date, day: number) => (drawn.push([at, day]), 'Pick up the parcel'),
+          open: vi.fn(),
+          drop: vi.fn(),
+        }),
+      });
+      const day = card.block(name(1))!.closest('.grid-day-body')!;
+      const target = day.appendChild(document.createElement('button'));
+      target.className = 'todo-target';
+      const y = HEAD + 14 * 60 + 10 - card.top();
+      const press = await card.press(target, [column(1), y]);
+      const block = () => card.card.shadowRoot.querySelector('.grid-new-event') as HTMLElement;
+      return { card, press, y, drawn, block };
+    };
+
+    it('moves the days on, and keeps its time', async () => {
+      const { card, press, y, drawn, block } = await holding(false);
+      await press.move(column(2), y);
+      await press.move(340, y);
+      await press.hold(900);
+      expect(seen(card)).toEqual(days(1));
+      await card.over(HEAD + 60);
+      await press.hold(100);
+      expect(press.shown()?.start).toEqual(on(3, 14, 10));
+      const body = block().closest<HTMLElement>('.grid-day-body')!;
+      expect(drawn[drawn.length - 1]).toEqual([on(3, 14, 10), Number(body.style.gridColumn) - 2]);
+      expect((await press.release()).start).toEqual(on(3, 14, 10));
+    });
+
+    it('moves the hours on where it has a time, and lets them stand where it has none', async () => {
+      const timed = await holding(false);
+      let was = timed.card.top();
+      await timed.press.move(column(1), AREA - 4);
+      await timed.press.hold(1000);
+      expect(timed.card.top()).toBeGreaterThan(was + 100);
+      expect(+timed.press.shown()!.start).toBeGreaterThan(+on(1, 17));
+      timed.card.card.remove();
+
+      const dated = await holding(true);
+      was = dated.card.top();
+      await dated.press.move(column(1), AREA - 4);
+      await dated.press.hold(1000);
+      expect(dated.card.top()).toBe(was);
+      expect(dated.press.shown()?.start).toEqual(on(1));
+    });
+
+    it('without a time, moves the days on, drawn in a band that opens for it', async () => {
+      const { card, press, y, drawn, block } = await holding(true);
+      await press.move(340, y);
+      await press.hold(900);
+      expect(seen(card)).toEqual(days(1));
+      await card.over(HEAD + 60);
+      expect(block().closest('.grid-allday-band')).not.toBeNull();
+      expect(drawn[drawn.length - 1][0]).toEqual(on(3));
+      expect((await press.release()).start).toEqual(on(3));
+    });
   });
 
   it('from right to left, moves them on where held at their left edge', async () => {

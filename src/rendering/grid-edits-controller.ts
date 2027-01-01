@@ -26,7 +26,7 @@ import * as Feedback from '../interaction/feedback';
 import * as GridDraft from '../interaction/grid-draft';
 import * as GridMove from '../interaction/grid-move';
 import type * as PopoverModel from '../interaction/popover-model';
-import type { TodoHost, TodoRuntime } from '../todos/kit';
+import type { TodoGridMove, TodoHost, TodoRuntime } from '../todos/kit';
 import * as Localize from '../translations/localize';
 import { getCalendarDayDiff } from '../utils/dates';
 import * as EventUtils from '../utils/events';
@@ -38,24 +38,14 @@ import type { PageRange } from '../utils/paging';
 import * as PrivateEvents from '../utils/private-events';
 import * as Zone from '../utils/zone';
 
-/** An event a press holds in Grid, and where the pointer takes it (`heldMove`). */
-interface HeldMove {
-  /** The block pressed, and the event and color it carries. */
-  readonly element: Element;
-  /**
-   * What a browser aims the click it derives from the press at: the event a touch was handed
-   * to, where the press is read from under the finger (`_pressPath`), else the block.
-   */
-  readonly clickOwner: EventTarget;
-  readonly target: Activation.EventTapTarget;
-  /** The event as stored, and its span. */
-  readonly entry: EventDetails.DetailEntry;
+/** What a press holds in Grid, and where the pointer takes it (`heldMove`). */
+interface HeldDrag {
+  /** Its span: an event's, a to-do's due date and time, or a to-do's day where it has no time. */
   readonly times: Times.EventTimes;
   /** When it was pressed. */
   readonly began: number;
-  readonly key: GridMove.MoveKey;
-  /** Where the pointer grabbed it. */
-  readonly grab: GridMove.MovePoint;
+  /** Where the pointer grabbed it, or would have where the hours are now (`_keepTime`). */
+  grab: GridMove.MovePoint;
   /** Whether the press has lifted it, so it follows the pointer. */
   started: boolean;
   /** Whether the pointer has had it anywhere but where it was. */
@@ -65,6 +55,36 @@ interface HeldMove {
   /** The day element under the pointer, for the popover to open beside. */
   under: Element | null;
 }
+
+/** An event a press holds (`moveFrom`). */
+interface EventDrag extends HeldDrag {
+  /** The block pressed, and the event and color it carries. */
+  readonly element: Element;
+  /**
+   * What a browser aims the click it derives from the press at: the event a touch was handed
+   * to, where the press is read from under the finger (`_pressPath`), else the block.
+   */
+  readonly clickOwner: EventTarget;
+  readonly target: Activation.EventTapTarget;
+  /** The event as stored. */
+  readonly entry: EventDetails.DetailEntry;
+  readonly key: GridMove.MoveKey;
+  readonly todo?: undefined;
+}
+
+/** A to-do a press holds (`moveTodoFrom`). */
+interface TodoDrag extends HeldDrag {
+  readonly todo: TodoGridMove;
+  /** The contact pressing it, captured once it is lifted. */
+  readonly contact: number;
+  /**
+   * Whether it has a time and was taken from the all-day band, where it stands for want of room among
+   * the events: it keeps its time until the pointer is on the hours.
+   */
+  readonly fromBand: boolean;
+}
+
+type HeldMove = EventDrag | TodoDrag;
 
 /** The new or moved event Grid shows as a block of its own (`newShown`). */
 export interface NewShown {
@@ -101,6 +121,8 @@ export interface NewShown {
    * Assistant returned it, which the block is drawn from at its new times.
    */
   moving?: { key: GridMove.MoveKey; source: Types.SourceEvent };
+  /** The to-do a drag moves, in place of an event (`moveTodoFrom`). */
+  todo?: TodoGridMove;
   /**
    * The lane it belongs to where the grid draws lanes: the one the press drew it in, or the
    * lane of the event it moves. Its block is drawn in that lane's slice while the lane holds
@@ -147,6 +169,9 @@ const ANCHOR_WINDOW = 500;
 /** Marks where what a press's own steps move on begins in `draftContext`. */
 const PAGE_PART = '\u0001';
 
+/** Where `_standsNow` has the top of the hours. */
+const HOURS_TOP = 4;
+
 /** Where a press's pointer was, and where the calendar stood under it (`_standsNow`). */
 interface PressRead {
   readonly at: PointerEvent;
@@ -158,6 +183,8 @@ export interface GridEditsHost {
   activePointerId(): number | null;
   addEventHiddenIds(): ReadonlySet<string>;
   canAddEvents(): boolean;
+  /** Has the card hear a contact to its end, wherever it goes, in place of what it went down on. */
+  capturePointer(contact: number): void;
   config(): Types.Config;
   detailsParams(
     event: Types.CalendarEventData,
@@ -218,6 +245,8 @@ export interface GridEditsHost {
   refreshAfterWrite(changed: CalendarChanges.ChangedCalendars, shown?: NewShown): undefined;
   renderRoot(): HTMLElement | DocumentFragment;
   requestUpdate(): void;
+  /** Keeps the click a browser derives from a contact's press from the whole card. */
+  refuseClickOf(contact: number): void;
   safeHass(): Types.Hass | null;
   setDerivedClick(value: { element: EventTarget | null; deadline: number } | null): void;
   setHoldIndicator(value: HTMLElement | null): void;
@@ -255,11 +284,11 @@ export class GridEditsController {
   private _ground: GridGround | null = null;
 
   /**
-   * Begins a press that may draw or move an event.
+   * Begins a press that may draw an event, or move one or a to-do.
    *
    * @param at - The pointer-down
    * @param draftFrom - Where it may draw a new one from
-   * @param move - The event it may move
+   * @param move - The event or to-do it may move
    */
   pressBegan(
     at: PointerEvent,
@@ -417,7 +446,7 @@ export class GridEditsController {
 
   /**
    * The days a grid shows, and where they and their hours stand. An all-day event is drawn by its day
-   * alone, so there the hours don't count.
+   * alone, and a to-do without a time moved by it, so there the hours don't count.
    *
    * @returns The days, their boxes, and what scrolls them
    */
@@ -439,7 +468,7 @@ export class GridEditsController {
       }
       at = (at as Element).assignedSlot ?? at.parentNode ?? (at as ShadowRoot).host ?? null;
     }
-    const hours = !this.pointerDraftFrom?.allDay;
+    const hours = !(this.pointerDraftFrom?.allDay || this.heldMove?.times.allDay);
     const days = bodies.map((body) => {
       const slot = Activation.daySlotOn(body);
       if (slot?.kind !== 'time') return '';
@@ -544,8 +573,9 @@ export class GridEditsController {
   } | null = null;
 
   /**
-   * The event the active press may move, from pointer-down on a block a drag moves
-   * (`moveFrom`), and once the press lifts it (`startMove`), where the pointer is taking it.
+   * The event or to-do the active press may move, from pointer-down on a block a drag moves
+   * (`moveFrom`, `moveTodoFrom`), and once the press lifts it (`startMove`), where the pointer is
+   * taking it.
    */
   heldMove: HeldMove | null = null;
 
@@ -724,18 +754,56 @@ export class GridEditsController {
     const now = this.draftContext();
     const kept = (context: string) => context.slice(0, context.indexOf(`|${PAGE_PART}|`));
     if (kept(now) !== kept(shown.context)) return false;
-    // A step moves the days across and nothing else: the hours, and the card, stand where they did.
+    // A step moves the days across. The card stands where it did, and so do the hours, unless the days
+    // it came to need another number of rows above them: then what a press moves keeps its time.
     const was = this._ground;
     const ground = this._groundNow();
     if (was) {
       if (Math.abs(ground.card[0] - was.card[0]) > 0.1) return false;
       if (ground.boxes.length === 0 || was.boxes.length === 0) return false;
-      if (ground.boxes[0].length > 2 && this._strays(was, ground, 'top', false)) return false;
+      const hours = ground.boxes[0].length > 2;
+      if (hours && this._strays(was, ground, 'top', false) && !this._keepTime(was, ground)) {
+        return false;
+      }
       if (ground.boxes.some((box) => Math.abs(box[1] - was.boxes[0][1]) > 0.1)) return false;
     }
     shown.context = now;
     if (was) this._ground = ground;
     if (this._read) this._read = { at: this._read.at, stands: this._standsNow() };
+    return true;
+  }
+
+  /**
+   * Has the event or to-do a press moves keep its time where the hours moved up or down, or grew,
+   * under a pointer that rests: it was grabbed at the minute that is as far from the pointer now.
+   *
+   * @param was - Where the days stood
+   * @param now - Where they stand
+   * @returns Whether it does: not where the card moved too, nor for a new event, whose end is the
+   *   pointer's own minute
+   */
+  private _keepTime(was: GridGround, now: GridGround): boolean {
+    const move = this.heldMove;
+    const read = this._read;
+    const body = this._host.renderRoot().querySelector('.grid-day-body');
+    const slot = Activation.daySlotOn(body ?? undefined);
+    if (!move?.started || !read || !body || slot?.kind !== 'time') return false;
+    const [, , top, height] = now.boxes[0];
+    const isLevel = now.boxes.every(
+      (box) => Math.abs(box[2] - top) <= 0.1 && Math.abs(box[3] - height) <= 0.1,
+    );
+    if (!isLevel || Math.abs(now.card[1] - was.card[1]) > 0.1) return false;
+    const y = this._onHours(read.at.clientY);
+    const minuteOn = (hours: HourBox) =>
+      GridMove.preciseMinuteAt(hours, y, slot.startMin, slot.endMin);
+    const minute = minuteOn(this._hoursOf(body));
+    const before = { top: read.stands[HOURS_TOP], height: was.boxes[0][3] };
+    if (!move.todo || !move.fromBand || !this._isOverHours(read.at.clientY, before)) {
+      move.grab = { ...move.grab, minute: move.grab.minute + minute - minuteOn(before) };
+    } else if (!this._isOverHours(read.at.clientY)) {
+      // The hours came up under it.
+      move.grab = { ...move.grab, minute };
+    }
     return true;
   }
 
@@ -817,8 +885,12 @@ export class GridEditsController {
     () => {
       const area = this.daysArea();
       const at = this._read?.at;
-      const isTimed = this.heldDraft ? !this.heldDraft.anchor.allDay : this.heldMove?.started;
+      const move = this.heldMove;
+      const isTimed = this.heldDraft
+        ? !this.heldDraft.anchor.allDay
+        : move?.started && !move.times.allDay;
       if (!area || !at || !isTimed || !this._dragged || this.isOff) return 0;
+      if (move?.todo && move.fromBand && this._isOverHours(at.clientY)) return 0;
       return edgeSpeed(at.clientY, hoursSeen(area));
     },
     () => this._host.hoursHandled(),
@@ -831,6 +903,14 @@ export class GridEditsController {
     if (!area) return y;
     const { top, bottom } = hoursSeen(area);
     return bottom > top ? Math.min(bottom, Math.max(top, y)) : y;
+  }
+
+  /** Whether the pointer is over the hours in view, as on the all-day band or the dates. */
+  private _isOverHours(y: number, hours?: HourBox): boolean {
+    const area = this.daysArea();
+    const body = this._host.renderRoot().querySelector('.grid-day-body');
+    if (!area || !body) return false;
+    return y < Math.max(hoursSeen(area).top, (hours ?? this._hoursOf(body)).top);
   }
 
   /** The days came to stand elsewhere under the press: what it holds is read anew where it is over them. */
@@ -956,11 +1036,13 @@ export class GridEditsController {
   }
 
   /**
-   * Grid's to-dos step around the new event's block, and back once it goes, which happens outside
-   * the card's update (spec §4.4).
+   * Has Grid's to-dos placed again once the new event's block is gone, which happens outside the
+   * card's update. While it is drawn they stand still: one that made room for it could open a band row
+   * for its "+N more", which moves the hours under the press (backlog item 1128).
    */
   private _newBlocksMoved(): void {
-    if (this._host.todoDays()) this._host.todos()?.gridPreviewed?.(this._host.todoHost());
+    if (!this._newHosts.size && this._host.todoDays())
+      this._host.todos()?.gridPreviewed?.(this._host.todoHost());
   }
 
   /** The new event's blocks as `paintNew` paints them. */
@@ -983,13 +1065,21 @@ export class GridEditsController {
     const wanted = new Map<Element, unknown>();
     // One day's band is divided among its lanes, once it is open; that of the day in view.
     const root = this._host.renderRoot();
-    const laneBand = root.querySelector('.grid-band-lanes:not([aria-hidden])');
-    const headers = daysOn('.grid-day-header', 'day').filter(
-      ({ element }) => !laneBand || !element.closest('[aria-hidden]'),
-    );
+    const laneBands = [...root.querySelectorAll('.grid-band-lanes')];
+    const drawnDays = daysOn('.grid-day-header', 'day');
+    if (shown.todo) {
+      this._wantTodo(shown.todo, shown.times, drawnDays, laneBands, wanted);
+      this._paintWanted(shown, wanted);
+      return;
+    }
+    const inView = new Set(laneBands.length > 1 ? this._daysShown() : []);
+    const headers = drawnDays.filter(({ day }) => laneBands.length < 2 || inView.has(day));
+    const shownAt = GridRender.columnOf(headers[0]?.element);
+    const laneBand =
+      laneBands.find((each) => GridRender.columnOf(each) === shownAt) ?? laneBands[0] ?? null;
     const dayStarts = headers.map(({ day }) => day);
     // Days that slide have columns of the grid before them.
-    const before = GridRender.columnOf(headers[0]?.element);
+    const before = shownAt;
     const byHeaderDay = this._newEventByDay(shown, dayStarts);
     // A timed event a full day or longer is drawn as the banner it will be once saved
     // (`multiday_banners`), so drawing or editing it across that length moves it to the band.
@@ -1076,6 +1166,55 @@ export class GridEditsController {
       }
     }
 
+    this._paintWanted(shown, wanted);
+  }
+
+  /**
+   * Finds where a to-do a drag carries is drawn: on its day, the all-day band where it has no time, else
+   * the day's hours. The band opens for it where the days it was carried to have
+   * none.
+   *
+   * @param todo - The to-do
+   * @param times - Where the drag has it
+   * @param headers - The dates of the days drawn
+   * @param laneBands - Each day's own band, where a single day's lanes share it out
+   * @param wanted - Takes what holds it, and it
+   */
+  private _wantTodo(
+    todo: TodoGridMove,
+    { allDay, start }: Times.EventTimes,
+    headers: ReadonlyArray<{ readonly element: Element; readonly day: number }>,
+    laneBands: readonly Element[],
+    wanted: Map<Element, unknown>,
+  ): void {
+    const root = this._host.renderRoot();
+    const day = GridDraft.dayOf(start.getTime());
+    if (allDay) {
+      const header = headers.find((each) => each.day === day)?.element;
+      const column = GridRender.columnOf(header);
+      const band =
+        laneBands.find((each) => laneBands.length === 1 || GridRender.columnOf(each) === column) ??
+        root.querySelector('.grid-allday-band');
+      this._openBandForNew(header !== undefined && (this.bandOpenForNew || band === null));
+      if (band && header) wanted.set(band, todo.draw(start, column));
+      return;
+    }
+    this._openBandForNew(false);
+    const body = this._bodyOf(day);
+    const plane = body?.querySelector(':scope > .grid-day-plane');
+    if (plane) wanted.set(plane, todo.draw(start, GridRender.columnOf(body)));
+  }
+
+  /** The hours of a day the grid draws, in view or beside those. */
+  private _bodyOf(day: number): Element | undefined {
+    return [...this._host.renderRoot().querySelectorAll('.grid-day-body')].find((each) => {
+      const slot = Activation.daySlotOn(each);
+      return slot?.kind === 'time' && GridDraft.dayOf(slot.timestamp) === day;
+    });
+  }
+
+  /** Puts each block where it is wanted, and takes away those no longer. */
+  private _paintWanted(shown: NewShown, wanted: ReadonlyMap<Element, unknown>): void {
     for (const [holder, host] of this._newHosts) {
       if (!wanted.has(holder) || host.parentNode !== holder) this._removeNewHost(holder);
     }
@@ -1093,7 +1232,9 @@ export class GridEditsController {
         litRender(template, host, { host: this._host.element() });
       }
       // While a drag carries an event it floats over the now line (.grid-new-event).
-      host.toggleAttribute('data-lifted', shown.moving !== undefined && !shown.saved);
+      host.toggleAttribute('data-lifted', !!(shown.moving ?? shown.todo) && !shown.saved);
+      // Home Assistant has taken what it stands for.
+      host.toggleAttribute('data-written', shown.writeGeneration !== undefined);
     }
     this._fitNewBlocks();
     this._markMoveOrigin();
@@ -1101,7 +1242,7 @@ export class GridEditsController {
   }
 
   /**
-   * Whether the new event's piece of a day lies over an event the day draws, which is when it
+   * Whether the new event's piece of a day lies over an event or a to-do the day draws, which is when it
    * is drawn raised, hiding what is beneath it as a block over another does.
    *
    * @param plane - The day's plane
@@ -1120,11 +1261,28 @@ export class GridEditsController {
     lane?: string,
   ): boolean {
     const { topPct, heightPct } = Activation.spanPct(fromMin, untilMin, band);
-    const blocks = [...plane.querySelectorAll<HTMLElement>(':scope > .grid-event')];
+    const body = plane.parentElement;
+    const markers =
+      body && this._host.todoDays()
+        ? this._host
+            .renderRoot()
+            .querySelectorAll<HTMLElement>(
+              `.todo-grid-day[data-column="${GridRender.columnOf(body)}"] > .todo-grid-at`,
+            )
+        : [];
+    const blocks = [...plane.querySelectorAll<HTMLElement>(':scope > .grid-event'), ...markers];
+    // A to-do whose list has no lane lies across them all.
     const under =
-      lane === undefined ? blocks : blocks.filter((block) => block.dataset.lane === lane);
+      lane === undefined
+        ? blocks
+        : blocks.filter(
+            (block) => block.dataset.lane === lane || block.classList.contains('todo-grid-across'),
+          );
     return under.some((block) => {
-      const { top, height } = GridUtils.blockSpanPct(block);
+      const { top, height: own } = GridUtils.blockSpanPct(block);
+      // A to-do's marker is as tall as its line, whatever the hours are.
+      const height =
+        own || (100 * block.getBoundingClientRect().height) / body!.getBoundingClientRect().height;
       return top < topPct + heightPct && topPct < top + height;
     });
   }
@@ -1451,7 +1609,7 @@ export class GridEditsController {
     hit: Activation.EventTapHit | undefined,
     path: ReadonlyArray<EventTarget>,
     handedTo?: EventTarget,
-  ): HeldMove | undefined {
+  ): EventDrag | undefined {
     if (!hit || !this.movesEvents || !this._host.daysStand()) return undefined;
     const element = hit.element;
     if (!(element instanceof Element) || !element.classList.contains('grid-event')) {
@@ -1498,7 +1656,62 @@ export class GridEditsController {
   }
 
   /**
-   * Lifts the event the press is on: drawn as itself, where it is, raised over its own block,
+   * Whether a press on this card may move a to-do by drag: Grid, its days holding to-dos. Which of
+   * them, each press asks (`moveTodoFrom`).
+   */
+  get movesTodos(): boolean {
+    return (
+      this._host.effectiveView() === 'grid' && this._host.todoDays() && !this._host.isBeingEdited()
+    );
+  }
+
+  /**
+   * The to-do a press may move, read at pointer-down: a pill or a marker of Grid's whose due date
+   * its details could change (`TodoRuntime.gridMove`). A to-do with a time moves as an event of no
+   * length does, one without by days alone.
+   *
+   * @param ev - A pointer-down on `ha-card`
+   * @returns The move it arms, not yet started, or undefined, as while the days still move
+   */
+  moveTodoFrom(ev: PointerEvent): TodoDrag | undefined {
+    if (!this.movesTodos || !this._host.daysStand()) return undefined;
+    const todo = this._host.todos()?.gridMove?.(this._host.todoHost(), ev);
+    if (!todo) return undefined;
+    const { allDay, start } = todo;
+    const body = this._bodyOf(GridDraft.dayOf(start.getTime()));
+    const slot = Activation.daySlotOn(body);
+    if (!body || slot?.kind !== 'time') return undefined;
+    const fromBand =
+      !allDay &&
+      ev
+        .composedPath()
+        .some((node) => node instanceof Element && node.matches('.grid-allday-band'));
+    return {
+      todo,
+      contact: ev.pointerId,
+      fromBand,
+      times: { allDay, start, end: start },
+      began: Date.now(),
+      grab: {
+        timestamp: slot.timestamp,
+        minute: fromBand
+          ? GridUtils.minutesFromMidnight(start)
+          : GridMove.preciseMinuteAt(
+              body.getBoundingClientRect(),
+              ev.clientY,
+              slot.startMin,
+              slot.endMin,
+            ),
+      },
+      started: false,
+      left: false,
+      blocked: false,
+      under: body,
+    };
+  }
+
+  /**
+   * Lifts the event or to-do the press is on: drawn as itself, where it is, raised over its own block,
    * which fades (`_markMoveOrigin`), to follow the pointer from here (`follow`). Escape
    * puts it back.
    */
@@ -1511,23 +1724,31 @@ export class GridEditsController {
     }
     this.dropNew();
     move.started = true;
+    // A to-do's own click opens its details, so its press was not captured until now.
+    if (move.todo) this._host.capturePointer(move.contact);
     this._host.washDay(undefined);
     const indicator = this._host.holdIndicator();
     if (indicator) {
       Feedback.removeHoldIndicator(indicator);
       this._host.setHoldIndicator(null);
     }
-    const { event } = move.target;
     this.newShown = {
       times: move.times,
       title: '',
-      calendarId: move.key.entityId,
       context: this.draftContext(),
       inPopover: false,
       saved: false,
       arrived: false,
-      moving: { key: move.key, source: event._source ?? event },
-      lane: Lanes.eventLaneKey(event, this._host.effectiveConfig()),
+      ...(move.todo
+        ? { todo: move.todo }
+        : {
+            calendarId: move.key.entityId,
+            moving: {
+              key: move.key,
+              source: move.target.event._source ?? move.target.event,
+            },
+            lane: Lanes.eventLaneKey(move.target.event, this._host.effectiveConfig()),
+          }),
     };
     this._hearWhileDrawing();
     this.paintNew();
@@ -1582,8 +1803,8 @@ export class GridEditsController {
 
   /**
    * Follows the pointer with the event a press moves: the time area of the day whose column is
-   * nearest, and as many quarter hours up or down as the pointer went (`movedTimes`). Off the calendar
-   * it is back where it was taken from, which is where letting go there leaves it.
+   * nearest, and as many quarter hours up or down as the pointer went (`movedTimes`). A to-do without a
+   * time takes the day alone. Off the calendar it is back where it was taken from, which is where letting go there leaves it.
    *
    * @param at - The pointer
    * @param mayDrag - Whether it may move the event, rather than only leave the calendar
@@ -1607,16 +1828,24 @@ export class GridEditsController {
       this._gridDaysInView(),
     );
     if (!day?.band) return;
+    if (move.times.allDay) {
+      // Carried down its own day it is where it was, and still no press that stayed put.
+      move.left ||= this._dragged;
+      move.under = day.element;
+      this._moveTo(move, shown, GridDraft.allDayDraft(day.timestamp, day.timestamp));
+      return;
+    }
     const { startMin, endMin } = day.band;
+    const keepsTime = move.todo && move.fromBand && this._isOverHours(y);
+    // As for a to-do without a time.
+    if (keepsTime) move.left ||= this._dragged;
     const point = {
       timestamp: day.timestamp,
-      minute: GridMove.preciseMinuteAt(
-        this._hoursOf(day.element),
-        this._onHours(y),
-        startMin,
-        endMin,
-      ),
+      minute: keepsTime
+        ? move.grab.minute
+        : GridMove.preciseMinuteAt(this._hoursOf(day.element), this._onHours(y), startMin, endMin),
     };
+    if (move.todo) point.minute = this._withinHours(move, point.minute, startMin, endMin);
     const times = GridMove.movedTimes(move.times, move.grab, point);
     move.under = day.element;
     move.blocked = times === undefined;
@@ -1624,6 +1853,34 @@ export class GridEditsController {
       move.left = true;
       return;
     }
+    this._moveTo(move, shown, times);
+  }
+
+  /**
+   * Keeps a to-do within the hours drawn: with no length, it would be seen nowhere before the first or
+   * after the last, which a pointer at their edge that grabbed it by its foot or head would take it to.
+   *
+   * @param move - The move
+   * @param minute - Where the pointer is
+   * @param startMin - Where the hours begin
+   * @param endMin - Where they end
+   * @returns The minute nearest to it that leaves the to-do in them
+   */
+  private _withinHours(
+    { times: { start }, grab }: TodoDrag,
+    minute: number,
+    startMin: number,
+    endMin: number,
+  ): number {
+    const step = Constants.UI.ADD_SLOT_MINUTES;
+    const own = GridUtils.minutesFromMidnight(start);
+    const first = grab.minute + Math.ceil((startMin - own) / step) * step;
+    const last = grab.minute + Math.floor((endMin - 1 - own) / step) * step;
+    return Math.max(first, Math.min(last, minute));
+  }
+
+  /** Draws what a press moves at other times. */
+  private _moveTo(move: HeldMove, shown: NewShown, times: Times.EventTimes): void {
     if (GridDraft.sameSpan(shown.times, times)) return;
     shown.times = times;
     if (!GridDraft.sameSpan(times, move.times)) move.left = true;
@@ -1631,7 +1888,49 @@ export class GridEditsController {
   }
 
   /**
-   * Moves the event where the press let it go. A single event is written at once, as Calendar
+   * Saves a to-do where a press let it go, and says so as for an event: where it went, with Undo, or
+   * why it is back. Every surface draws it there already (`TodoOps.dueShown`), so its block goes with
+   * the press.
+   *
+   * @param move - The move
+   * @param times - Where it was let go
+   */
+  private _dropTodo({ todo, times: from }: TodoDrag, times: Times.EventTimes): void {
+    const { key, title, color } = todo;
+    const about = `todo\n${key}`;
+    const tell = (result: 'moved' | { readonly failed: string }): void => {
+      const { undo: text } = Localize.getTranslations(this._host.effectiveLanguage());
+      this._host.notifyUser(
+        result === 'moved'
+          ? {
+              text: this._movedText(from, times),
+              action: { text, run: () => undo(tell) },
+              event: { title, color },
+              about,
+              movedTodo: key,
+            }
+          : { text: result.failed, failed: true, about, movedTodo: key },
+      );
+    };
+    const undo = todo.drop(times.start, tell);
+  }
+
+  /** The words that say where a drop put an event or a to-do. */
+  private _movedText(from: Times.EventTimes, to: Times.EventTimes): string {
+    const config = this._host.effectiveConfig();
+    const language = this._host.effectiveLanguage();
+    return GridMove.movedMessage(
+      from,
+      to,
+      Localize.getTranslations(language),
+      FormatUtils.resolveTimeFormat24h(config, this._host.safeHass() ?? undefined),
+      config.time_two_digit_hours,
+      language,
+    );
+  }
+
+  /**
+   * Moves what the press let go to where it is. A to-do is saved at once (`_dropTodo`). A single event is written at once, as Calendar
    * on macOS moves one, and stays drawn there until the refresh after the write. A repeating one
    * opens its popover at the new times: an occurrence asks first whether the move is for it or
    * for it and every later one, a series stored with its rule offers Save, and either puts it
@@ -1642,6 +1941,10 @@ export class GridEditsController {
    * @param ev - The pointer-up
    */
   dropMove(move: HeldMove, shown: NewShown, ev: PointerEvent): void {
+    if (move.todo) {
+      this._dropTodo(move, shown.times);
+      return;
+    }
     // An event that repeats, an occurrence of a series or a series stored with its rule, is moved
     // in the popover, which keeps the rule and moves it with the event; written here, the rule
     // would be lost.
@@ -1737,7 +2040,7 @@ export class GridEditsController {
    * @param move - The move
    * @param shown - Its block, drawn where it was dropped
    */
-  private async _writeMove(move: HeldMove, shown: NewShown): Promise<void> {
+  private async _writeMove(move: EventDrag, shown: NewShown): Promise<void> {
     const { entityId, uid } = move.key;
     const { event, color } = move.target;
     // As its calendar returned it, whose end `movableTimes` read; what is drawn may read otherwise.
@@ -1755,6 +2058,7 @@ export class GridEditsController {
         // Written before a newer move, it stands there until that one has the calendar read again,
         // which brings the event wherever it is by then, back where it was taken from even.
         shown.writeGeneration = EventUtils.currentWriteGeneration() + 1;
+        this._host.requestUpdate();
       } else if (outcome.kind !== 'there' && this.newShown === shown) {
         this.dropNew();
       }
@@ -1762,8 +2066,7 @@ export class GridEditsController {
     }
     Logger.debug('Moved an event of ' + entityId);
     const { number, was, is } = outcome;
-    const language = this._host.effectiveLanguage();
-    const translations = Localize.getTranslations(language);
+    const translations = Localize.getTranslations(this._host.effectiveLanguage());
     // Back at the times it had before the move, and nothing else of it.
     const undo = async () => {
       const back = await this._writeTimes(
@@ -1778,17 +2081,7 @@ export class GridEditsController {
     };
     const button = { text: translations.undo, run: () => void undo() };
     this._host.notifyUser({
-      text: GridMove.movedMessage(
-        move.times,
-        shown.times,
-        translations,
-        FormatUtils.resolveTimeFormat24h(
-          this._host.effectiveConfig(),
-          this._host.safeHass() ?? undefined,
-        ),
-        this._host.effectiveConfig().time_two_digit_hours,
-        language,
-      ),
+      text: this._movedText(move.times, shown.times),
       action: button,
       event: { title: event.summary ?? '', color: color ?? 'var(--primary-color)' },
       about: EventMoves.aboutEvent(move.key),
@@ -1858,21 +2151,44 @@ export class GridEditsController {
           ...this._host.renderRoot().querySelectorAll('.grid-event, .event-interactive'),
         ].find(draws);
       }
-      const area = this.daysArea()?.getBoundingClientRect();
-      const box = (last?.closest('.event') ?? last)?.getBoundingClientRect();
-      if (!area || !box) return undefined;
-      const seen = {
-        left: Math.max(box.left, area.left),
-        top: Math.max(box.top, area.top),
-        right: Math.min(box.right, area.right),
-        bottom: Math.min(box.bottom, area.bottom),
-      };
-      return seen.right > seen.left && seen.bottom > seen.top ? seen : undefined;
+      return this._seenBox(last?.closest('.event') ?? last);
     };
   }
 
   /**
-   * Ends the press moving an event. Its block goes with it, unless it was dropped, which keeps
+   * As `whereabouts`, for a moved to-do: its pill, marker or row among the days.
+   *
+   * @param key - The to-do (`TodoGridMove.key`)
+   * @returns Asks for its box
+   */
+  todoWhereabouts(key: string): () => Box | undefined {
+    let last: HTMLElement | undefined;
+    return () => {
+      if (!last?.isConnected || last.dataset.key !== key) {
+        last = [
+          ...(this.daysArea()?.querySelectorAll<HTMLElement>('.todo-target[data-key]') ?? []),
+        ].find((each) => each.dataset.key === key);
+      }
+      return this._seenBox(last);
+    };
+  }
+
+  /** An element's box in client coordinates, as far as the events area shows it. */
+  private _seenBox(element: Element | undefined): Box | undefined {
+    const area = this.daysArea()?.getBoundingClientRect();
+    const box = element?.getBoundingClientRect();
+    if (!area || !box) return undefined;
+    const seen = {
+      left: Math.max(box.left, area.left),
+      top: Math.max(box.top, area.top),
+      right: Math.min(box.right, area.right),
+      bottom: Math.min(box.bottom, area.bottom),
+    };
+    return seen.right > seen.left && seen.bottom > seen.top ? seen : undefined;
+  }
+
+  /**
+   * Ends the press moving an event or a to-do. Its block goes with it, unless it was dropped, which keeps
    * it while the popover asks about it or until the refresh after its write brings it.
    */
   endMove(): void {
@@ -1884,18 +2200,22 @@ export class GridEditsController {
     // However it ended, the click a browser derives from the press is not a tap on the event:
     // thrown away by Escape or a second contact before the pointer lifted, it would otherwise
     // open the event the press set out to move. Pointer-up guards the same element already,
-    // which for a touch handed to an event beside the finger is that event, not the block.
-    this._host.setDerivedClick({
-      element: move.clickOwner,
-      deadline: Date.now() + Constants.TIMING.DERIVED_CLICK_WINDOW,
-    });
+    // which for a touch handed to an event beside the finger is that event, not the block. A to-do's
+    // may land on whatever it was carried over, so there it is kept from the whole card.
+    if (move.todo) this._host.refuseClickOf(move.contact);
+    else {
+      this._host.setDerivedClick({
+        element: move.clickOwner,
+        deadline: Date.now() + Constants.TIMING.DERIVED_CLICK_WINDOW,
+      });
+    }
     if (!this.heldDraft) this._stopHearing();
     const shown = this.newShown;
-    if (shown?.moving && !shown.inPopover && !shown.saved) this.dropNew();
+    if ((shown?.moving || shown?.todo) && !shown.inPopover && !shown.saved) this.dropNew();
   }
 
   /**
-   * Fades the block of the event a drag moves while it is lifted, and hides it once it is
+   * Fades the block of the event or to-do a drag moves while it is lifted, and hides it once it is
    * dropped, through an attribute on the block the grid drew, which its structure observers do
    * not see. Found by the event it draws rather than kept from the press, since a render may
    * draw another event in that element meanwhile, and the refresh after the move draws the
@@ -1904,16 +2224,26 @@ export class GridEditsController {
   private _markMoveOrigin(): void {
     const shown = this.newShown;
     const key = shown?.moving?.key;
+    const todo = shown?.todo?.key;
     const state = shown?.saved ? 'dropped' : 'lifted';
     const blocks = this._host
       .renderRoot()
-      .querySelectorAll(key ? '.grid-event' : '[data-move-origin]');
+      .querySelectorAll<HTMLElement>(
+        key
+          ? '.grid-event'
+          : todo === undefined
+            ? '[data-move-origin]'
+            : '[data-todo-focus="grid"][data-key]',
+      );
     for (const block of blocks) {
       const tap =
         key && !block.closest(`.${GridRender.NEW_EVENT_HOST_CLASS}`)
           ? Activation.tapTargetOn(block)
           : undefined;
-      const origin = shown && key && tap && this._isOrigin(shown, key, tap.event);
+      const origin =
+        todo === undefined
+          ? shown && key && tap && this._isOrigin(shown, key, tap.event)
+          : block.dataset.key === todo;
       if (!origin) block.removeAttribute('data-move-origin');
       else if (block.getAttribute('data-move-origin') !== state) {
         block.setAttribute('data-move-origin', state);

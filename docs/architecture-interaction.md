@@ -123,9 +123,23 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   the held event never gives, and that finger stays the press's through its lift (`GridTrack.pressed`): lifting it is
   no swipe, so the days stay on the day its steps reached. A step changes the page and the days under the press, which would end it
   (`draftStillShown`), so a press that stepped takes them as its own (`GridEditsController._rebaseOnStep`): only where its
-  days moved sideways by whole columns, and the hours, the card and each day's width stayed where they were.
+  days moved sideways by whole columns, and the card and each day's width stayed where they were. Where the days it came to
+  need more or fewer rows over the hours, which moves those, what it moves keeps its time (`_keepTime`).
   What it carries stays under the finger meanwhile: it lies in a day that slides away, so a motion of its own takes it the
   other way as far and as fast, over the day that comes in (`GridTrack.carryHeld`).
+- **Moving a to-do** (backlog item 1129) is the same press with another load (`TodoDrag`). `todos.js` says at
+  pointer-down whether the pill or marker pressed may move and hands over how it is drawn, opened and saved
+  (`TodoRuntime.gridMove`, `grid.ts` › `lift`); the controller lifts, follows, paints and reports it (`moveTodoFrom`),
+  at the edges too: without a time it turns days and leaves the hours alone. A to-do's press is its own (`todo-target`),
+  so it is captured only once lifted, and its derived click is then kept from the whole card (`_refuseClickOf`). One
+  with a time that stands in the band for want of room keeps that time until the pointer is on the hours. A drop sends
+  its due alone (`grid-move.ts` › `sendDue`), refused if the due moved since the press. While that write is under way
+  every surface draws the new due (`WriteRequest.due`, `TodoOps.dueShown`), so the block needs no stay after the drop.
+  The message about it (`Notice.movedTodo`) goes once the card that says it no longer shows the to-do or may not change
+  it (`TodoRuntime.offersMove`); its Undo writes through the card that opened a full size closed since.
+- **Still ground.** A press reads days and hours off the page, so nothing it draws may move them (`_groundMoved` ends it
+  otherwise). Grid's to-dos never make room for what a press draws, and keep their places while it is drawn (backlog
+  item 1128).
 - **The block** is drawn by the grid's own renderers from the event run through `processEvents`
   and `groupEventsByDay` (`GridEditsController._newEventByDay`), so it looks like the real event, inside an element the
   structure observer skips (`NEW_EVENT_HOST_CLASS`). After a save it stays until the save's own

@@ -24,6 +24,7 @@ import {
   layoutScale,
   placeDateMark,
 } from './date-line';
+import { canDrag, dueAt, dueStart, sendDue } from './grid-move';
 import {
   type AcrossPlan,
   type Box,
@@ -37,20 +38,29 @@ import {
   planGridBand,
   samePlan,
 } from './grid-plan';
-import type { LaneLabel, TodoKit } from './kit';
+import type { LaneLabel, TodoGridMove, TodoKit } from './kit';
 import { labelPartsOf } from './label-parts';
 import { listAvatar } from './list-avatar';
 import { fitMarkers } from './marker-fit';
 import { assigneesShown, drawsPeople, priorityMarks, priorityShown, slotAvatar } from './people';
 import type { DayTodo } from './project';
 import { watchSizes } from './rests';
-import { ringChecks, ringClicked, ringDown, ringHover, ringMarks } from './ring';
+import { pressedRing, ringChecks, ringClicked, ringDown, ringHover, ringMarks } from './ring';
 import type { Session } from './session';
 import { countNumber, dayName, timePassedText, timeText } from './text';
+import { Zone } from './zone';
 import type { TodoGridInput, TodoGridParts } from '../rendering/todo-seam';
 
 /** A day slot a press there never adds on, as every event's is (`activation.ts` › `COVERED`). */
 const COVERED = Object.freeze({ kind: 'covered' });
+
+/**
+ * What holds the block of a new event, or of one a drag moves, until Home Assistant has taken it. No
+ * marker makes room for it: one that did could open a band row for its "+N more", which moves the
+ * hours under the press drawing it, and that ends the press (backlog item 1128). Once taken, it
+ * stands for the event until that arrives (`data-written`), and what a drag took it from for none.
+ */
+const DRAWN_EVENT = '.grid-new-event:not([data-written])';
 
 /** What of a probe the measurement watches: its box, the marker's, and its clearance. */
 const PROBE_PARTS = '.todo-grid-probe-box, .todo-grid-probe-gap';
@@ -132,6 +142,16 @@ const NO_COLUMN: GridBandColumn = { pills: [], left: 0, reserve: false };
 /** No mark measured yet: each on its date's line. */
 const NO_HEAD: Head = { place: [], block: [], inline: [] };
 
+/** A day's markers as last measured, and what they were measured for. */
+interface Placed {
+  readonly sig: string;
+  /** Where the day's events stood, by their styles, whatever the plane's height. */
+  readonly events: string;
+  /** The size of the area the grid scrolls in. */
+  readonly area: string;
+  readonly plan: MarkerPlan;
+}
+
 /** One card's Grid, between its render and its measurement. */
 interface GridState {
   input?: TodoGridInput;
@@ -142,7 +162,7 @@ interface GridState {
   /** What was composed last, and whether it moved since the card asked. */
   key?: string;
   moved: boolean;
-  placed: Map<string, { readonly sig: string; readonly plan: MarkerPlan }>;
+  placed: Map<string, Placed>;
   head: Head;
   observer?: ResizeObserver;
   /** A measurement waiting for the next frame (`observe`). */
@@ -187,6 +207,16 @@ export interface GridParts {
    * days, and where Grid draws it alone; null in another layout, and where no day drawn has it.
    */
   holder(session: Session, key: string): { readonly anchor: HTMLElement } | 'wait' | null;
+  /**
+   * The to-do a press landed on, where it may drag it (`canDrag`): one with a pill or a marker of its
+   * own, and not on its ring, where a mouse checks it off. `writer` is the session Undo writes through:
+   * this one, or, once its full size has closed, that of the card that opened it.
+   */
+  lift(
+    session: Session,
+    press: PointerEvent,
+    writer: () => Session | undefined,
+  ): TodoGridMove | undefined;
 }
 
 /**
@@ -285,12 +315,13 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
    * ring, since a press on it opens them all and checks none off. In a lane whose header is drawn, what the header shows is
    * left out, as an event there leaves it out. A marker's title that scrolls is drawn in the classes of
    * an event's, by which the card measures and moves it; a pill's stays still, as a banner's does.
+   * After the title comes how many more it stands for, or the time a drag has it at.
    */
   const face = (
     session: Session,
     todo: DayTodo,
     labeled: boolean,
-    more = 0,
+    more: number | TemplateResult = 0,
     single = true,
     head?: LaneHead,
     time?: TemplateResult,
@@ -327,7 +358,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         : html`<span class="todo-grid-title" dir="auto">${summary}</span>`;
     return html`<span class=${`todo-line-ring${mark}`}></span>${
         priority === undefined ? lead : html`${lead}${priorityMarks(session, priority)}`
-      }${title}${more ? extraOf(session, more) : nothing}`;
+      }${title}${typeof more === 'number' ? (more ? extraOf(session, more) : nothing) : more}`;
   };
 
   /**
@@ -502,6 +533,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     const first = todos.get(placed.ids[0])!;
     return html`<div
       class=${first.lane < 0 && input.lanes.length > 0 ? 'todo-grid-at todo-grid-across' : 'todo-grid-at'}
+      data-lane=${input.lanes[first.lane] ?? nothing}
       style=${styleText(input.place(column, placed.minute, first.lane))}
     >
       ${markerButton(day, placed, todos, input)}
@@ -826,6 +858,114 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     };
   };
 
+  /**
+   * A to-do a drag carries, as a pill or a marker draws it, but nothing in it takes a press: the
+   * card paints it over what is beneath (`.grid-new-event`).
+   */
+  const carried = (
+    session: Session,
+    base: 'todo-grid-pill' | 'todo-grid-marker',
+    todo: DayTodo,
+    input: TodoGridInput,
+    lane: number,
+    place = '',
+    time?: TemplateResult,
+  ) =>
+    html`<div
+      class=${classesOf(base, todo, false)}
+      style=${`${place}--calendar-card-todo-ring: ${todo.list.ring}${scaledText(todo, input)}`}
+    >
+      ${face(session, todo, input.showLabels, time, true, headOf(input, lane))}
+    </div>`;
+
+  /** A to-do's lane among those Grid draws, -1 for none. */
+  const laneIn = (session: Session, todo: DayTodo, input: TodoGridInput) =>
+    input.lanes.indexOf(h.laneOf(session, todo.list.id) ?? '');
+
+  const lift: GridParts['lift'] = (session, press, writer) => {
+    const state = states.get(session);
+    const element = press
+      .composedPath?.()
+      .find(
+        (node): node is HTMLElement =>
+          node instanceof HTMLElement &&
+          node.matches('.todo-grid-pill[data-key], .todo-grid-marker[data-key]'),
+      );
+    if (!state || !element || pressedRing(element)) return undefined;
+    // A finger beside it, which Chromium hands to the nearest target, never lifts it, as it lifts no
+    // event (`_pressPath`).
+    const under =
+      press.pointerType === 'touch'
+        ? session.host.root()?.elementFromPoint?.(press.clientX, press.clientY)
+        : undefined;
+    if (under && !element.contains(under)) return undefined;
+    const key = element.dataset.key!;
+    const from = state.days.findIndex((day) => day?.todos.some((todo) => todo.row.key === key));
+    const todo = state.days[from]?.todos.find((each) => each.row.key === key);
+    const due = todo && dueStart(todo.row.item.due);
+    if (!todo || !due || !canDrag(session, todo)) return undefined;
+    // Read off the pill: days in lanes each have a band of their own, planned one after another.
+    const row = Number.parseInt(element.style.gridRow, 10) || 1;
+    const day = state.days[from]!.key;
+    let asked = state.input;
+    return {
+      key,
+      ...due,
+      title: todo.row.item.summary,
+      color: todo.list.ring,
+      draw(at, column) {
+        // Days without a to-do have Grid ask for none, and leave what it last asked with.
+        const input = (asked = state.input ?? asked);
+        if (!input) return nothing;
+        const lane = laneIn(session, todo, input);
+        if (due.allDay) {
+          // The row it was lifted from, where the band it is over has as many.
+          const own = input.bandInLanes ? state.days[column]?.key === day : true;
+          const rows = Math.max(1, (state.input && state.band?.rows) ?? 1);
+          const at = own ? (input.bandInLanes ? row : Math.min(row, rows)) : 1;
+          const across = input.bandInLanes
+            ? lane < 0
+              ? `1 / span ${input.lanes.length}`
+              : `${lane + 1}`
+            : `${column + 2}`;
+          const place = `grid-column: ${across}; grid-row: ${at}; `;
+          return carried(
+            session,
+            'todo-grid-pill',
+            todo,
+            input,
+            input.bandInLanes ? lane : -1,
+            place,
+          );
+        }
+        const place = input.place(column, Zone.hours(at) * 60 + Zone.minutes(at), lane);
+        if (!place) return nothing;
+        const time = html`<span class="todo-grid-extra"
+          >${` · ${session.inDirection(timeText(at.getTime(), session.clock()))}`}</span
+        >`;
+        return html`<div
+          class=${lane < 0 && input.lanes.length > 0 ? 'todo-grid-at todo-grid-across' : 'todo-grid-at'}
+          style=${styleText(place)}
+        >
+          ${carried(session, 'todo-grid-marker', todo, input, lane, '', time)}
+        </div>`;
+      },
+      open: () => h.open(session, todo, element, false),
+      drop(at, told) {
+        const was = todo.row.item.due;
+        const to = dueAt(due.allDay, at);
+        const sent = sendDue(session, todo.row, was, to, told);
+        return (undone) =>
+          // Not before the first write has its answer, which holds the to-do until then.
+          void Promise.resolve(sent?.settled).then(() =>
+            sendDue(writer() ?? session, todo.row, to, was, (result) => {
+              if (result !== 'moved') undone(result);
+            }),
+          );
+      },
+    };
+  };
+
   //---------------------------------------------------------------------------
   // MEASURING
   //---------------------------------------------------------------------------
@@ -948,6 +1088,9 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     const headers = byColumn([...container.querySelectorAll('.grid-head .grid-day-header')]);
     const watched: Element[] = [];
     let changed = false;
+    const drawing = container.querySelector(DRAWN_EVENT) !== null;
+    const scroller = root.querySelector<HTMLElement>('.content-container');
+    const area = `${scroller?.offsetWidth}x${scroller?.offsetHeight}`;
     state.days.forEach((day, column) => {
       const times = state.timed[column];
       const body = bodies.get(column);
@@ -955,7 +1098,17 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       watched.push(body);
       const frame = laid(body.getBoundingClientRect());
       const layer = root.querySelector(`.todo-grid-day[data-column="${column}"]`);
-      const obstacles = [...body.querySelectorAll('.event')]
+      const blocks = [...body.querySelectorAll('.event')].filter((element) =>
+        drawing ? !element.closest(DRAWN_EVENT) : !element.matches('[data-move-origin]'),
+      );
+      // A new event that opens a band row squeezes the hours of a card with a height of its own, and
+      // a marker that no longer fits for that would open another under the press. The card's area
+      // keeps its size then, so what else makes the hours shorter, as a phone turned under the add
+      // form, is measured.
+      const events = blocks.map((element) => element.getAttribute('style')).join('|');
+      const was = state.placed.get(day.key);
+      const held = drawing && was?.sig === times.sig && was.events === events && was.area === area;
+      const obstacles = blocks
         .map((element) => within(laid(element.getBoundingClientRect()), frame))
         .filter((box) => box.bottom > box.top && box.right > box.left);
       // Each marker's box as the browser draws it, off its probe: its top an event block's at its
@@ -1004,11 +1157,10 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
           };
         }),
       });
-      const was = state.placed.get(day.key);
-      if (!was || was.sig !== times.sig || !samePlan(was.plan, plan)) {
-        state.placed.set(day.key, { sig: times.sig, plan });
-        changed = true;
-      }
+      if (held) return;
+      const same = was?.sig === times.sig && samePlan(was.plan, plan);
+      state.placed.set(day.key, { sig: times.sig, events, area, plan });
+      if (!same) changed = true;
     });
     // The overdue entry takes the slot beside today's number, or a second line under the dates.
     const marks = [...root.querySelectorAll<HTMLElement>('.todo-grid-mark')];
@@ -1131,6 +1283,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       return true;
     },
     measure,
+    lift,
     holder(session, key) {
       const state = states.get(session);
       const root = session.host.root();
