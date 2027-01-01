@@ -108,13 +108,6 @@ const ALL_DAY = 0.5;
  * as in WebKit. The clock is set ahead by that, going by the last time.
  */
 const STARTS_LATE = typeof window !== 'undefined' && 'GestureEvent' in window;
-/**
- * How many frames a browser needs to take over what moves. WebKit does as it ticks the page's animations,
- * and skips that in a frame right after another, but for effects that are still pending, which one with a
- * start time of its own is not. Then nothing would move until the card is drawn.
- */
-const TAKEN_OVER_BY = STARTS_LATE ? 2 : 1;
-
 /** No color of its own. */
 const BARE_COLOR = /^(transparent|rgba\(.*,\s*0\))?$/;
 
@@ -272,6 +265,12 @@ export class Relay {
     return this._phase !== 'idle';
   }
 
+  /** When the move began, by the browser's own word once it has shown it. */
+  private get _began(): number {
+    const shown = this._motions.all.find(({ startTime }) => startTime !== null)?.startTime;
+    return this._clock.start ?? (shown as number | undefined) ?? this._setOut;
+  }
+
   private get _area(): HTMLElement | null {
     return this._host.root()?.querySelector<HTMLElement>(AREA) ?? null;
   }
@@ -324,8 +323,8 @@ export class Relay {
     this._phase = 'leaving';
     const target = this._target(move);
     const took = this._took[target] ?? 1.5 * this._longest + 120;
-    const now = (this._setOut = performance.now());
-    this._clock = clockFor(now, took, move.into ? OPENS_BY : CLOSES_BY);
+    this._setOut = performance.now();
+    this._clock = clockFor(null, took, move.into ? OPENS_BY : CLOSES_BY);
     // At rest: a view that is still coming in leaves from its place, though not from where it is seen.
     this.atRest(() => {
       this._going = this._away(area, view, move);
@@ -374,11 +373,13 @@ export class Relay {
   private _lift(): void {
     const plan = this._plan;
     const root = this._host.root();
-    if (this._phase !== 'leaving' || !plan || !root) return;
+    if (this._phase !== 'leaving') return;
+    this._clock = { ...this._clock, start: this._began };
+    if (!plan || !root) return;
     this._plan = null;
     const move = this._move!;
-    const { start } = this._clock;
-    this._clock = { ...this._clock, start: start - (this._paints[this._target(move)] ?? 0) };
+    const ahead = this._paints[this._target(move)] ?? 0;
+    this._clock = { ...this._clock, start: this._began - ahead };
     const ground = gapGround(plan.card);
     this._clear();
     const allDay = this._all(ALL_DAY_ROW);
@@ -495,13 +496,18 @@ export class Relay {
    */
   atRest(run: () => void): void {
     const ways = this._phase === 'leaving' ? [] : this._motions.ways;
-    const starts = ways.map(({ startTime }) => startTime);
+    const stood = ways.map(({ startTime, currentTime }) => ({ startTime, currentTime }));
     for (const way of ways) way.currentTime = this._clock.lasts;
     try {
       run();
     } finally {
-      // Not one that was ended meanwhile, which would play again.
-      ways.forEach((way, at) => way.playState !== 'idle' && (way.startTime = starts[at]));
+      ways.forEach((way, at) => {
+        const { startTime, currentTime } = stood[at];
+        // Not one that was ended meanwhile, which would play again.
+        if (way.playState === 'idle') return;
+        if (startTime === null) way.currentTime = currentTime;
+        else way.startTime = startTime;
+      });
     }
   }
 
@@ -885,8 +891,10 @@ export class Relay {
    * to cut it there.
    */
   private _fadeSheet({ movers, motions }: LeavingLayer<Side>): void {
-    const { start, timeAt } = this._clock;
-    const starts = clamp(timeAt(performance.now() - start), { least: 0, most: 0.9 });
+    const starts = clamp(this._clock.timeAt(performance.now() - this._began), {
+      least: 0,
+      most: 0.9,
+    });
     const ends = Math.min(1, starts + AGAIN);
     for (const { el, group } of movers) {
       if (!group.fades) motions.play(el, 'opacity', fades(1, 0, { starts, ends }), this._clock);
@@ -929,8 +937,10 @@ export class Relay {
 
   /** Brings the pieces home from where they are painted: the draw to come shows the view they are of. */
   private _turnBack(): void {
-    const { start, lasts } = this._clock;
-    const passed = clamp((performance.now() - start) / lasts, { least: 0.3, most: 1 });
+    const passed = clamp((performance.now() - this._began) / this._clock.lasts, {
+      least: 0.3,
+      most: 1,
+    });
     this._cancelWaits();
     const moved = this._going.flatMap(({ els }) =>
       els
@@ -942,7 +952,7 @@ export class Relay {
     this._openGround();
     this._phase = 'turning';
     this._plan = null;
-    this._clock = paced(performance.now(), passed * LASTS);
+    this._clock = paced(null, passed * LASTS);
     for (const [el, from] of moved) {
       this._motions.play(el, 'transform', homeFrom(from), this._clock);
     }
@@ -1132,14 +1142,12 @@ export class Relay {
     const release = this._release;
     this.held = new Promise((resolve) => (this._release = resolve));
     const { signal } = this._waits;
-    let left = TAKEN_OVER_BY;
-    const next = () => {
-      if (signal.aborted) return;
-      if (left-- > 0) requestAnimationFrame(next);
-      // After the frame rather than in it: the browser takes over what moves as it paints.
-      else setTimeout(() => !signal.aborted && this._letGo());
-    };
-    next();
+    // After the frame rather than in it: the browser takes over what moves as it paints.
+    requestAnimationFrame(() =>
+      setTimeout(() => {
+        if (!signal.aborted) this._letGo();
+      }),
+    );
     this._after(TIMING.FRAME_WAIT, () => this._letGo());
     // A draw that waits already looks again, and waits for this.
     release?.();

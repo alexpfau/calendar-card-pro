@@ -24,7 +24,7 @@ vi.mock('../src/utils/logger', () => ({
 class Effect {
   playState: AnimationPlayState = 'running';
   currentTime: number | null = 0;
-  private _start: number | null = 0;
+  private _start: number | null = null;
   get startTime(): number | null {
     return this._start;
   }
@@ -184,6 +184,9 @@ describe('a relay', () => {
   };
   /** The browser's next frame, and what is done between that and the one after. */
   const frame = async () => {
+    // What nobody said when it began does so with the frame that first shows it.
+    for (const each of live())
+      if (each.playState === 'running') each.startTime ??= performance.now();
     for (const run of frames.splice(0)) run(performance.now());
     await vi.advanceTimersByTimeAsync(0);
   };
@@ -297,6 +300,30 @@ describe('a relay', () => {
     }
   });
 
+  it('has the browser begin what the card’s draw follows on, and plays the rest on that clock', async () => {
+    relay.begin(INTO);
+    // Told when they began they would not be pending, and WebKit might take them over only after the draw.
+    expect(live().length).toBeGreaterThan(3);
+    for (const { startTime } of live()) expect(startTime).toBeNull();
+    await vi.advanceTimersByTimeAsync(12);
+    const shown = performance.now();
+    await frame();
+    await heldFor();
+    draw(GRID);
+    for (const { startTime } of live()) expect(startTime).toBe(shown);
+    await vi.advanceTimersByTimeAsync(5);
+    relay.begin(BACK);
+    for (const { startTime } of overDay()) expect(startTime).toBeNull();
+  });
+
+  it('measures at rest before the browser has begun anything, too', () => {
+    relay.begin(INTO);
+    relay.begin(BACK);
+    const [week] = of('#week-2');
+    relay.atRest(() => expect(week.currentTime).toBe(week.effect.getTiming().duration));
+    expect([week.startTime, week.currentTime, week.playState]).toEqual([null, 0, 'running']);
+  });
+
   it('is styled as where it goes, for a browser that lets go of an effect that is over', () => {
     relay.begin(INTO);
     const [week] = of('#week-2');
@@ -388,20 +415,6 @@ describe('a relay', () => {
       const held = await heldFor();
       expect(held).toBeGreaterThan(0);
       expect(held).toBeLessThan(40);
-    });
-
-    it('until it had a second one in WebKit, which may not take over what moves in the first', async () => {
-      vi.stubGlobal('GestureEvent', class {});
-      vi.resetModules();
-      relay = new (await import('../src/rendering/relay')).Relay(asked);
-      relay.begin(INTO);
-      const held: boolean[] = [];
-      for (let at = 0; at < 2; at++) {
-        await frame();
-        await vi.advanceTimersByTimeAsync(1);
-        held.push(relay.held !== null);
-      }
-      expect(held).toEqual([true, false]);
     });
 
     it('not for good where the browser gives no frame', async () => {
