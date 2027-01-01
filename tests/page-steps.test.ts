@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { recordArrivals, swipeAcross } from './helpers/arrivals';
+import { relayEnds } from './helpers/relay-ends';
 import '../src/calendar-card-pro';
 
 interface Card extends HTMLElement {
@@ -414,8 +415,10 @@ describe('a page higher than its card', () => {
     expect([area(card).scrollTop, said(card)]).toEqual([0, 'Jun 17 – 21']);
 
     card._day.openDay(new Date(2026, 5, 18));
+    await relayEnds(card);
     await settle(card, 300);
     card._day.leaveDay();
+    await relayEnds(card);
     await settle(card, 300);
     expect(said(card)).toBe('Agenda, Jun 17 – 21');
     await press(card, 1);

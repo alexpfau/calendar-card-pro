@@ -4,6 +4,7 @@
  */
 import { vi } from 'vitest';
 
+import { relayEnds } from './relay-ends';
 import * as Constants from '../../src/config/constants';
 import type * as Types from '../../src/config/types';
 import type { EventTimes } from '../../src/interaction/event-times';
@@ -214,9 +215,8 @@ export async function wholeDayCard(
   } as unknown as Types.Hass;
   const settle = async (ms = 0) => {
     await vi.advanceTimersByTimeAsync(ms);
-    // Several days that part for one, or close, end by themselves here, where no effect ever does.
     if (card._relay?.runs) {
-      while (card._relay.runs) await vi.advanceTimersByTimeAsync(100);
+      await relayEnds(card);
       await vi.advanceTimersByTimeAsync(ms);
     }
     for (let turn = 0; turn < 4; turn += 1) {
