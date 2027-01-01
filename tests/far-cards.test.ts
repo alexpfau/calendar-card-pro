@@ -142,9 +142,9 @@ describe('a page with several', () => {
     const all = cards(8);
     expect(resting(all)).toBe('########');
     settle();
-    expect(resting(all)).toBe('#####·##');
+    expect(resting(all)).toBe('#######·');
     settle(60);
-    expect(resting(all)).toBe('#####··#');
+    expect(resting(all)).toBe('######··');
     settle(60);
     expect(resting(all)).toBe('#####···');
   });
@@ -245,6 +245,23 @@ describe('a page with several', () => {
     near.tell([{ isIntersecting: true }]);
     expect([far.rests, next.far.rests]).toEqual([false, false]);
     expect(near.watches.size).toBe(0);
+  });
+
+  it('has none rest that a long scroll goes to', () => {
+    const all = [card(0), card(4200), card(4800), card(5400)];
+    settle(3000);
+    expect(resting(all)).toBe('#···');
+    scrollTo(0);
+    settle(400);
+    scrollTo(1500);
+    expect(resting(all)).toBe('####');
+    settle(200);
+    scrollTo(1501);
+    expect(resting(all)).toBe('####');
+    // Back from there, the last of them are what is left behind.
+    settle(200);
+    scrollTo(1400);
+    expect(resting(all)).toBe('###·');
   });
 
   it('has one left behind rest in a scroll that never stops', () => {
@@ -374,46 +391,108 @@ describe('a screen reader', () => {
     }
   });
 
-  it('finds the name of a card at rest where it ends, and no more of it once nobody goes by', () => {
+  it('finds the name of a card at rest where it ends, until it goes on from there', () => {
     card(0);
     const one = card(9000);
     expect(ends(one).hidden).toBe(true);
     settle();
     expect([ends(one).hidden, ends(one).textContent]).toEqual([false, 'Card at 9000']);
     comesTo(8800);
+    settle(2000);
     expect([one.far.rests, ends(one).hidden]).toEqual([false, false]);
-    settle(4 * 60_000);
-    expect(ends(one).hidden).toBe(false);
-    settle(2 * 60_000);
+    comesTo(8700);
     expect(ends(one).hidden).toBe(true);
     one.far.leave();
     expect(one.host.shadowRoot!.querySelector('span')).toBeNull();
   });
 
-  it('is told from a hand, which has only what is near wake', () => {
+  it('hears no name a second time where the card woke for anything else', () => {
+    const all = cards(20);
+    settle(3000);
+    scrollTo(3000);
+    all[19].far.wake();
+    for (const one of all) expect(ends(one).hidden).toBe(!one.far.rests);
+  });
+
+  it('has every card whole until the next scroll by a hand, or for some minutes', () => {
+    const all = cards(20);
+    const rest = '#####···············';
+    settle(3000);
+    comesTo(1);
+    settle(150);
+    expect(resting(all)).toBe('#'.repeat(20));
+    settle(4 * 60_000);
+    expect(resting(all)).toBe('#'.repeat(20));
+    scrollTo(0);
+    settle(3000);
+    expect(resting(all)).toBe(rest);
+    comesTo(1);
+    settle(6 * 60_000);
+    expect(resting(all)).toBe(rest);
+  });
+
+  const touch = (type: string, count: number) =>
+    window.dispatchEvent(Object.assign(new Event(type), { touches: Array(count).fill({}) }));
+  const pointer = (type: string, buttons: number) =>
+    window.dispatchEvent(Object.assign(new Event(type), { buttons }));
+
+  it.each([
+    ['a finger', () => touch('touchstart', 1), () => touch('touchend', 0)],
+    ['a button', () => pointer('pointerdown', 1), () => pointer('pointerup', 0)],
+    [
+      'a scroll bar, let go of unheard',
+      () => pointer('pointerdown', 1),
+      () => pointer('pointermove', 0),
+    ],
+  ])('is told from %s, held for as long as it may be', (_name, press, lift) => {
     const all = cards(20);
     const woken = () => all.filter(({ far }) => !far.rests).length;
     settle(3000);
-    window.dispatchEvent(Object.assign(new Event('touchstart'), { touches: [{}] }));
+    press();
     settle(3000);
     comesTo(100);
+    settle(1000);
     expect(woken()).toBeLessThan(8);
-    window.dispatchEvent(Object.assign(new Event('touchend'), { touches: [] }));
+    lift();
     // And what momentum goes on with for as long as it does.
     for (let step = 2; step < 30; step += 1) {
       settle(200);
       comesTo(100 + step);
     }
+    settle(1000);
     expect(woken()).toBeLessThan(8);
-    settle(1100);
     comesTo(900);
+    settle(150);
     expect(woken()).toBe(20);
+  });
+
+  it('is told from a scroll bar no press is heard of, by the scrolls that go on', () => {
+    const all = cards(20);
+    const woken = () => all.filter(({ far }) => !far.rests).length;
+    settle(3000);
+    for (let step = 1; step < 20; step += 1) {
+      comesTo(step * 10);
+      settle(50);
+    }
+    settle(1000);
+    expect(woken()).toBeLessThan(8);
+    // One that came alone before it has no say any more either.
+    comesTo(0);
+    settle(150);
+    expect(woken()).toBe(20);
+    for (let step = 1; step < 20; step += 1) {
+      comesTo(step * 10);
+      settle(50);
+    }
+    settle(3000);
+    expect(woken()).toBeLessThan(8);
   });
 
   it('is not what scrolls something beside the cards', () => {
     const all = cards(8);
     settle(3000);
     document.dispatchEvent(new Event('scroll'));
+    settle(200);
     expect(resting(all)).toBe('#####···');
   });
 });

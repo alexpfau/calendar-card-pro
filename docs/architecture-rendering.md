@@ -316,13 +316,13 @@ heading and toolbar stay. Firefox scrolls such a page as well as a short one, an
   height is measured again after the window has another, as a card's height may go by that, and a card as wide as what is
   in it never rests.
 - **Somebody goes through the page.** Tab and a search by the keyboard wake every card for five minutes. So does a scroll
-  that no finger, wheel or key made (`Page._scrolled`): a screen reader has what it comes to scrolled into view, and no
-  press of its own is heard. Until the first such scroll it is among the cards near the window, which are whole. Whatever
-  order it goes in, a card at rest has its heading and, at its end, an element of its name to come to (`FarCard.prepare`),
-  and that scroll brings the card back before the next step. A dashboard being edited has none at rest, nor has one
+  that no finger, pointer, wheel or key made and that none goes on from (`Page._wasAlone`), until the next one by hand: a
+  screen reader has what it comes to scrolled into view, and no press of its own is heard. Until the first such scroll it is
+  among the cards near the window, which are whole. Whatever order it goes in, a card at rest has its heading and, at its
+  end, an element of its name to come to (`FarCard.prepare`), and that scroll brings the card back before the next step. A dashboard being edited has none at rest, nor has one
   being printed.
-- **It costs little.** Cards rest one at a time, once a scroll and the draws are over, or two windows behind in a scroll
-  that goes on. A page with one card has no listener, timer or observer for it, and full size takes no part.
+- **It costs little.** Cards rest one at a time, the furthest first, once a scroll and the draws are over, or two windows
+  behind in a scroll that goes on, never ahead of it. A page with one card has no listener, timer or observer for it, and full size takes no part.
 
 ## 🌫️ The One Fade
 

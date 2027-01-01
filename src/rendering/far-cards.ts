@@ -18,9 +18,10 @@
  * - **A window of another height** has each measured again, one after the other, as a card's height may go
  *   by it. A font that loads wakes them all.
  * - **Tab, or a search in the page,** wakes them all for a while: both go through what has boxes.
- * - **A screen reader** does too. It has what it comes to scrolled into view, and that is a scroll no finger,
- *   wheel or key made. Until the first of those it is among the cards near the window, which are whole. And
- *   whatever order it goes in, a card at rest has its heading and an element of its name at its end to come to.
+ * - **A screen reader** does too, until the next scroll by hand. It has what it comes to scrolled into view,
+ *   and that is one scroll no finger, pointer, wheel or key made, with none right after it. Until the first
+ *   of those it is among the cards near the window, which are whole. And whatever order it goes in, a card at
+ *   rest has its heading and an element of its name at its end to come to, which wakes it like any scroll.
  * - **Printed,** they all have their boxes.
  *
  * A page with one card has no listener, no timer and no observer here. Nor has Firefox, which scrolls a page
@@ -63,6 +64,13 @@ const LOOKED_THROUGH = 5 * 60_000;
 const BY_HAND = 1000;
 const GOES_ON = 500;
 
+/**
+ * How long after a scroll of nobody's hand none comes that goes on with it, and of how many at most a screen
+ * reader's is. More are a scroll bar that is dragged, which Safari tells the page nothing else of.
+ */
+const ON_ITS_OWN = 150;
+const AT_MOST = 3;
+
 /** Whether a page scrolls better for it, and a card can be told of whatever brings it near. */
 const pays = (): boolean =>
   typeof IntersectionObserver !== 'undefined' && !CSS.supports('-moz-appearance', 'none');
@@ -82,7 +90,8 @@ interface Away {
   readonly now: number;
   readonly next: number;
   readonly soon: number;
-  readonly moved: boolean;
+  readonly step: number;
+  readonly side: -1 | 0 | 1;
 }
 
 /** A card's part in it. */
@@ -131,7 +140,7 @@ export class FarCard {
     root.append(this._end);
   }
 
-  /** Takes its name away again, once nobody has gone by it for a while. */
+  /** Takes its name away again, once whoever came to it has gone on. */
   unname(): void {
     if (this._end && !this.rests) this._end.hidden = true;
   }
@@ -154,8 +163,12 @@ export class FarCard {
     return this.rests;
   }
 
-  /** Gives the body its boxes back, before anything is measured in it. */
-  wake(): void {
+  /**
+   * Gives the body its boxes back, before anything is measured in it.
+   *
+   * @param isReached - Whether a screen reader may be at its end, which then stays until it goes on
+   */
+  wake(isReached = false): void {
     const frame = this._frame;
     if (!frame) return;
     this._frame = null;
@@ -167,6 +180,7 @@ export class FarCard {
       if (item.scrollLeft !== left) item.scrollLeft = left;
     }
     this._scrolled = [];
+    if (!isReached) this.unname();
     page.woke(this._host.card());
   }
 
@@ -215,8 +229,8 @@ export class FarCard {
   /**
    * How far out of the window it is, and will be if a scroll goes on.
    *
-   * @returns All in windows, 0 for in view: now, a few steps on, and as far ahead as is looked. And whether it
-   *   moved since it was asked last
+   * @returns All in windows, 0 for in view: now, a few steps on, and as far ahead as is looked. And by how much
+   *   it moved down since it was asked last, and on which side of the window it is: 1 for under it, -1 for over it
    */
   away(): Away {
     const { top, bottom } = this._host.card().getBoundingClientRect();
@@ -231,7 +245,8 @@ export class FarCard {
       now: after(0),
       next: after(WAITS_UNTIL),
       soon: after(STEPS_AHEAD),
-      moved: Math.abs(step) > 0.5,
+      step,
+      side: top > high ? 1 : bottom < 0 ? -1 : 0,
     };
   }
 }
@@ -243,13 +258,18 @@ class Page {
   private _heard = new WeakSet<Node>();
   private _near: IntersectionObserver | null = null;
   private _timer?: ReturnType<typeof setTimeout>;
-  /** Until when somebody goes through the page. */
+  /** Until when somebody goes through the page: by key, and with a screen reader. */
   private _lookedThrough = 0;
+  private _readUntil = 0;
   private _restedAt = 0;
   private _isPrinted = false;
-  /** Whether a finger is down, and until when a scroll is a hand's. */
+  /** Whether a finger or a button is down, and until when a scroll is a hand's. */
   private _isTouched = false;
+  private _isPressed = false;
   private _handUntil = 0;
+  /** How many scrolls of nobody's hand came one right after the other. */
+  private _inARow = 0;
+  private _alone?: ReturnType<typeof setTimeout>;
   /** Counts the window's sizes. */
   size = 0;
 
@@ -262,8 +282,10 @@ class Page {
       const { signal } = this._listens;
       const all = { capture: true, passive: true, signal };
       window.addEventListener('keydown', this._key, all);
-      for (const type of ['wheel', 'pointerdown', 'keydown']) {
-        window.addEventListener(type, this._hand, all);
+      for (const type of ['wheel', 'keydown']) window.addEventListener(type, this._hand, all);
+      // The last of them for a scroll bar let go of, which not every browser says.
+      for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'pointermove']) {
+        window.addEventListener(type, this._pointer as EventListener, all);
       }
       for (const type of ['touchstart', 'touchend', 'touchcancel']) {
         window.addEventListener(type, this._finger as EventListener, all);
@@ -291,9 +313,10 @@ class Page {
     this._near?.disconnect();
     this._near = null;
     clearTimeout(this._timer);
+    clearTimeout(this._alone);
     this._timer = undefined;
-    this._lookedThrough = this._handUntil = 0;
-    this._isPrinted = this._isTouched = false;
+    this._lookedThrough = this._readUntil = this._handUntil = this._inARow = 0;
+    this._isPrinted = this._isTouched = this._isPressed = false;
   }
 
   get isSeveral(): boolean {
@@ -331,43 +354,59 @@ class Page {
   }
 
   private readonly _scrolled = (): void => {
-    const moved = this._wakeNear();
     const now = performance.now();
-    if (this._isTouched || now < this._handUntil) {
+    const isHeld = this._isTouched || this._isPressed || now < this._handUntil;
+    for (const card of this._cards) card.unname();
+    const step = this._wakeNear(false, !isHeld);
+    clearTimeout(this._alone);
+    if (isHeld) {
       this._handUntil = Math.max(this._handUntil, now + GOES_ON);
-    } else if (moved) this._lookThrough();
-    if (now - this._restedAt > WHILE_SCROLLING) this._restOne(LEFT_BEHIND);
+      this._inARow = 0;
+    } else if (step) {
+      this._inARow++;
+      this._alone = setTimeout(this._wasAlone, ON_ITS_OWN);
+    }
+    if (isHeld || this._inARow > AT_MOST) this._readUntil = 0;
+    if (now - this._restedAt > WHILE_SCROLLING) this._restOne(LEFT_BEHIND, Math.sign(step));
     clearTimeout(this._timer);
     this._timer = undefined;
     this.look();
+  };
+
+  private readonly _wasAlone = (): void => {
+    const isRead = this._inARow <= AT_MOST;
+    this._inARow = 0;
+    if (!isRead) return;
+    this._readUntil = Date.now() + LOOKED_THROUGH;
+    this._wakeAll();
   };
 
   /**
    * Wakes the cards a scroll leads to, the next one first, and those that can wait in its next steps.
    *
    * @param all - Whether none waits
-   * @returns Whether any card moved at all
+   * @param isRead - Whether it may be a screen reader's, which has come to what is in view
+   * @returns By how much the cards moved down
    */
-  private _wakeNear(all = false): boolean {
+  private _wakeNear(all = false, isRead = false): number {
     const cards = [...this._cards].map((card) => ({ card, ...card.away() }));
     const near = cards
       .filter(({ card, soon }) => card.rests && soon < WAKES_WITHIN)
       .sort((one, other) => one.now - other.now);
-    near.forEach(({ card, next }, index) => {
-      if (all || index === 0 || next < MAY_WAIT) card.wake();
+    near.forEach(({ card, now, next }, index) => {
+      if (all || index === 0 || next < MAY_WAIT) card.wake(isRead && now === 0);
     });
-    return cards.some(({ moved }) => moved);
+    return cards.find(({ step }) => Math.abs(step) > 0.5)?.step ?? 0;
   }
 
   private readonly _settle = (): void => {
     this._timer = undefined;
-    const left = this._lookedThrough - Date.now();
+    const left = this._goneThrough - Date.now();
     if (left > 0) {
       this.look(left);
       return;
     }
     if (this._isPrinted) return;
-    for (const card of this._cards) card.unname();
     this._wakeNear(true);
     const dated = [...this._cards].find((card) => card.isDated);
     if (dated) {
@@ -379,11 +418,26 @@ class Page {
     if (this._restOne(RESTS_BEYOND)) this.look(ONE_BY_ONE);
   };
 
-  /** Has one card further out than that rest, so that no frame has the work of them all; whether one does. */
-  private _restOne(beyond: number): boolean {
-    if (this._isPrinted || this._lookedThrough > Date.now()) return false;
-    for (const card of this._cards) {
-      if (card.rests || card.away().now <= beyond) continue;
+  /** Until when somebody goes through the page one way or the other. */
+  private get _goneThrough(): number {
+    return Math.max(this._lookedThrough, this._readUntil);
+  }
+
+  /**
+   * Has one card rest, the furthest first, so that no frame has the work of them all.
+   *
+   * @param beyond - Only one further out than that
+   * @param step - Which way the cards go in a scroll, 1 for down, which leaves those behind that are on that side
+   * @returns Whether one does
+   */
+  private _restOne(beyond: number, step = 0): boolean {
+    if (this._isPrinted || this._goneThrough > Date.now()) return false;
+    const far = [...this._cards]
+      .filter((card) => !card.rests)
+      .map((card) => ({ card, ...card.away() }))
+      .filter(({ now, side }) => now > beyond && (!step || side === step))
+      .sort((one, other) => other.now - one.now);
+    for (const { card } of far) {
       card.rest();
       if (!card.rests) continue;
       this._restedAt = performance.now();
@@ -394,16 +448,19 @@ class Page {
 
   private readonly _key = ({ key, ctrlKey, metaKey }: KeyboardEvent): void => {
     const searches = key === 'F3' || ((ctrlKey || metaKey) && /^[fg]$/i.test(key));
-    if (key === 'Tab' || searches) this._lookThrough();
-  };
-
-  private _lookThrough(): void {
+    if (key !== 'Tab' && !searches) return;
     this._lookedThrough = Date.now() + LOOKED_THROUGH;
     this._wakeAll();
-  }
+  };
 
   private readonly _hand = (): void => {
     this._handUntil = performance.now() + BY_HAND;
+  };
+
+  private readonly _pointer = ({ type, buttons }: PointerEvent): void => {
+    if (type === 'pointermove' && (!this._isPressed || buttons > 0)) return;
+    this._isPressed = type === 'pointerdown';
+    this._hand();
   };
 
   private readonly _finger = ({ touches }: TouchEvent): void => {
