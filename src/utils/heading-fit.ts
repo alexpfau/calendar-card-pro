@@ -126,8 +126,8 @@ export function headingStep(
 export interface OpenedRow {
   /** The widest date in each form. */
   readonly months: Readonly<Record<HeadingForm, number>>;
-  /** The mode button in full and the gap after it, or 0 without one. */
-  readonly mode: number;
+  /** The mode button in each form and the gap after it, or 0 without one. */
+  readonly modes: Readonly<Record<ModeForm, number>>;
   /** Everything else the row holds, as in {@link HeadingParts}. */
   readonly rest: number;
   /** The arrows and the gap before them, which `rest` counts too. */
@@ -147,19 +147,68 @@ export interface WayBackWidths {
   readonly arrow: number;
 }
 
-/** Fit the extra Day controls without changing the title or the shared navigation. */
+/**
+ * The form an opened day's mode button takes beside that title, which is planned for every mode's button
+ * and not for what else the row holds: the first from the planned one on that lets the way back stand in
+ * the row too, which is worth its words but not its name, or else the first that leaves the month whole.
+ *
+ * @param planned - The form the title is planned with
+ * @param spareBeside - What the row leaves beside the title and the button in a form
+ * @param arrow - What the way back takes at the least
+ * @returns The form
+ */
+export function dayMode(
+  planned: ModeForm,
+  spareBeside: (mode: ModeForm) => number,
+  arrow: number,
+): ModeForm {
+  const forms = (['full', 'brief', 'icon'] as const).slice({ full: 0, brief: 1, icon: 2 }[planned]);
+  return (
+    forms.find((mode) => mode !== 'icon' && spareBeside(mode) >= arrow) ??
+    forms.find((mode) => spareBeside(mode) >= 0) ??
+    'icon'
+  );
+}
+
+/** How the way back stands beside the title Month and Day share. */
+export interface BesideTitle {
+  /** Whether it names its month short. */
+  readonly short: boolean;
+  /** Whether it is its arrow alone. */
+  readonly brief: boolean;
+  /** Whether it gives up the line that sets it off from the mode button. */
+  readonly unlined: boolean;
+  /** Whether it stands under the title, in a row of its own. */
+  readonly wraps: boolean;
+  /** What is left for what stands beside the month. */
+  readonly over: number;
+}
+
+/**
+ * Takes the way back into the row of the title, whose form it never changes: in words, in a short
+ * month's, as its arrow, without the line after it, and last under the title.
+ *
+ * @param spare - What the title and the other controls leave
+ * @param back - The way back
+ * @param line - What the line takes that its arrow's width leaves out, or 0 where it has none
+ * @param short - The same with a short month, where it names one
+ * @returns How it stands
+ */
 export function besideTitle(
   spare: number,
   back: WayBackWidths,
+  line: number,
   short?: WayBackWidths,
-): { short: boolean; brief: boolean; wraps: boolean; over: number } {
-  if (spare >= back.lined)
-    return { short: false, brief: false, wraps: false, over: spare - back.lined };
-  if (short && spare >= short.lined)
-    return { short: true, brief: false, wraps: false, over: spare - short.lined };
-  if (spare >= back.arrow)
-    return { short: false, brief: true, wraps: false, over: spare - back.arrow };
-  return { short: false, brief: true, wraps: true, over: 0 };
+): BesideTitle {
+  const says = { short: false, brief: false, unlined: false, wraps: false };
+  if (spare >= back.lined) return { ...says, over: spare - back.lined };
+  if (short && spare >= short.lined) {
+    return { ...says, short: true, over: spare - short.lined };
+  }
+  const over = spare - back.arrow;
+  if (over >= line) return { ...says, brief: true, over: over - line };
+  if (over >= 0) return { ...says, brief: true, unlined: true, over };
+  return { ...says, brief: true, wraps: true, over: 0 };
 }
 
 /** How a row shares its width with the way back. */
@@ -222,7 +271,7 @@ export function openedStep(
   const room = widthPx - row.rest;
   const shortest = day ? 'bare' : 'short';
   const least = months[shortest];
-  const over = room - least - row.mode - back.lined;
+  const over = room - least - row.modes.full - back.lined;
   const holds = (month: HeadingForm) => over >= months[month] - least + row.facts + row.chips;
   const step = (more: Partial<OpenedStep> = {}): OpenedStep => ({
     month: holds('long') ? 'long' : holds('short') ? 'short' : shortest,

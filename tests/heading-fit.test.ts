@@ -5,6 +5,7 @@ import {
   DAY_STEPS,
   HEADING_STEPS,
   besideTitle,
+  dayMode,
   fitsNaming,
   headingFits,
   headingStep,
@@ -31,12 +32,40 @@ describe('the title shared by Month and Day', () => {
   it('lets the way back shorten and wrap without taking pixels from the title', () => {
     const long = { lined: 108, words: 100, arrow: 36 };
     const short = { lined: 76, words: 68, arrow: 36 };
-    expect([138, 106, 69, 35].map((spare) => besideTitle(spare, long, short))).toEqual([
-      { short: false, brief: false, wraps: false, over: 30 },
-      { short: true, brief: false, wraps: false, over: 30 },
-      { short: false, brief: true, wraps: false, over: 33 },
-      { short: false, brief: true, wraps: true, over: 0 },
+    const at = (line: number) => (spare: number) => {
+      const { over, ...form } = besideTitle(spare, long, line, short);
+      return [...Object.entries(form).flatMap(([name, is]) => (is ? name : [])), over].join(' ');
+    };
+    expect([138, 106, 75, 57, 56, 36, 35].map(at(21))).toEqual([
+      '30',
+      'short 30',
+      'brief 18',
+      'brief 0',
+      'brief unlined 20',
+      'brief unlined 0',
+      'brief wraps 0',
     ]);
+    // Where it has no line there is none to give up.
+    expect([75, 36, 35].map(at(0))).toEqual(['brief 39', 'brief 0', 'brief wraps 0']);
+  });
+
+  it('shortens an opened day’s mode button for the way back, and to its pictogram for the month alone', () => {
+    const modes = { full: 110, brief: 70, icon: 36 };
+    const at = (planned: 'full' | 'brief' | 'icon') => (room: number) =>
+      dayMode(planned, (mode) => room - modes[mode], 44);
+    expect([154, 153, 114].map(at('full'))).toEqual(['full', 'brief', 'brief']);
+    // Without room for both it keeps its words, for as long as the month is whole beside them.
+    expect([113, 110, 109, 70, 69, 0].map(at('full'))).toEqual([
+      'full',
+      'full',
+      'brief',
+      'brief',
+      'icon',
+      'icon',
+    ]);
+    // Never more than the title is planned with.
+    expect([154, 69].map(at('brief'))).toEqual(['brief', 'icon']);
+    expect(at('icon')(154)).toBe('icon');
   });
 });
 
@@ -130,7 +159,7 @@ describe('the heading row', () => {
 describe('the row of an opened month', () => {
   const row = {
     months: { long: 200, short: 120, bare: 60 },
-    mode: 70,
+    modes: { full: 70, brief: 70, icon: 70 },
     rest: 100,
     nav: 80,
     facts: 0,
@@ -183,7 +212,15 @@ describe('the row of an opened month', () => {
 describe('the row of an opened day', () => {
   it('keeps two lines for its date under the width the widest needs, and a month never does', () => {
     const months = { long: 260, short: 180, bare: 160 };
-    const row = { months, mode: 70, rest: 100, nav: 80, facts: 0, chips: 0, tight: 20 };
+    const row = {
+      months,
+      modes: { full: 70, brief: 70, icon: 70 },
+      rest: 100,
+      nav: 80,
+      facts: 0,
+      chips: 0,
+      tight: 20,
+    };
     const back = { lined: 110, words: 90, arrow: 44 };
     // The controls stand under it from 283 down, and the line it has to itself is as wide as the row
     // less the 20 at its sides.
