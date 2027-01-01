@@ -396,7 +396,9 @@ export function renderAvatar(
       ? lettersAreWide(letters)
         ? 'ccp-avatar-pair ccp-avatar-wide'
         : 'ccp-avatar-pair'
-      : '',
+      : SETTLED_SCRIPT.test(letters)
+        ? ''
+        : 'ccp-avatar-measured',
     options.className ?? '',
   ]
     .filter(Boolean)
@@ -529,8 +531,8 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
 
     /* What a ring is drawn in, above what the circle holds: one draws it where its rules give it content
        (avatarRingStyles). On its own an avatar is no layer, as Safari goes through every one on the page for
-       each step of a scroll (backlog item 1090): letters and icons fit their circle, and only a picture and
-       an emoji need it to clip them. */
+       each step of a scroll (backlog item 1090). One letter and an icon fit their circle; whatever may
+       reach past it in some font is clipped by it. */
     .ccp-avatar::after {
       position: absolute;
       inset: 0;
@@ -539,7 +541,9 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
     }
 
     .ccp-avatar.ccp-avatar-picture,
-    .ccp-avatar.ccp-avatar-emoji {
+    .ccp-avatar.ccp-avatar-emoji,
+    .ccp-avatar.ccp-avatar-pair,
+    .ccp-avatar.ccp-avatar-measured {
       overflow: hidden;
     }
 
@@ -740,6 +744,7 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
       .ccp-avatar.ccp-avatar-emoji,
       .ccp-avatar.ccp-avatar-neutral {
         position: relative;
+        overflow: hidden;
         forced-color-adjust: none;
         background: Canvas;
         color: CanvasText;

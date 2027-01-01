@@ -248,21 +248,27 @@ export const yearStyles = css`
   }
 
   .year-day[data-add-pressed] {
-    background-image: linear-gradient(${WASH_GROUND}, ${WASH_GROUND});
+    background-color: transparent;
+    background-image: var(--year-day-over, none), linear-gradient(${WASH_GROUND}, ${WASH_GROUND});
   }
 
   @media (hover: hover) {
-    .year-day:hover,
+    .year-day:hover {
+      background-color: transparent;
+      background-image:
+        var(--year-day-over, none), linear-gradient(${EVENT_WASH_HOVER}, ${EVENT_WASH_HOVER});
+    }
+
     .year-month-name:hover > b {
       background-image: linear-gradient(${EVENT_WASH_HOVER}, ${EVENT_WASH_HOVER});
     }
   }
 
+  /* Its ground, and over the wash of a pointer or a press an image above that. */
   .year-day.weekend,
   .year-day.today {
     --year-day-tint: var(--primary-text-color);
     --year-day-share: 5%;
-    background-color: color-mix(in srgb, var(--year-day-tint) var(--year-day-share), transparent);
   }
 
   .year.dark .year-day.weekend {
@@ -272,6 +278,18 @@ export const yearStyles = css`
   .year-planner .year-day.today {
     --year-day-tint: var(--calendar-card-today-indicator-color);
     --year-day-share: 24%;
+  }
+
+  @supports (color: color-mix(in srgb, red, blue)) {
+    .year-day:is(.weekend, .today) {
+      --year-day-over: linear-gradient(
+        color-mix(in srgb, var(--year-day-tint) var(--year-day-share), transparent) 0 0
+      );
+    }
+
+    .year-day:where(.weekend, .today) {
+      background-color: color-mix(in srgb, var(--year-day-tint) var(--year-day-share), transparent);
+    }
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {

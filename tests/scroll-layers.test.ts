@@ -47,15 +47,16 @@ describe('what a card draws hundreds of', () => {
     ]);
   });
 
-  it('clips an avatar only where a picture or an emoji reaches past its circle', () => {
+  it('clips an avatar only where what it draws may reach past its circle', () => {
     const made = makers(avatarStyles(css).cssText, /\.ccp-avatar(?![-\w])[^ >:]*$/);
-    expect(made).toEqual([
-      '.ccp-avatar.ccp-avatar-picture { overflow: hidden }',
-      '.ccp-avatar.ccp-avatar-emoji { overflow: hidden }',
-    ]);
+    expect(made).toEqual(
+      ['picture', 'emoji', 'pair', 'measured'].map(
+        (kind) => `.ccp-avatar.ccp-avatar-${kind} { overflow: hidden }`,
+      ),
+    );
   });
 
-  it('draws a box over an avatar only where it has a ring', () => {
+  it('draws a box over an avatar only where it has a ring, and places the avatar for it', () => {
     const drawn = (sheet: string) =>
       declarations(sheet).filter(
         (each) =>
@@ -67,5 +68,89 @@ describe('what a card draws hundreds of', () => {
     expect(drawn(identityStyles.cssText).map(({ selectors }) => selectors)).toEqual([
       ['.legend-menu-face .ccp-avatar::after'],
     ]);
+    expect(makers(identityStyles.cssText, /^\.legend-menu-face \.ccp-avatar$/)).toEqual([
+      '.legend-menu-face .ccp-avatar { position: relative }',
+      '.legend-menu-face .ccp-avatar { overflow: hidden }',
+    ]);
   });
+
+  it('places and clips every avatar where forced colors ring it', () => {
+    const forced = declarations(avatarStyles(css).cssText)
+      .filter(
+        ({ at, selectors }) =>
+          at.join().includes('forced-colors') && selectors[0] === '.ccp-avatar',
+      )
+      .map(({ property, value }) => `${property}: ${value}`);
+    expect(forced).toEqual(expect.arrayContaining(['position: relative', 'overflow: hidden']));
+  });
+});
+
+describe('the tint behind a weekend and today', () => {
+  const MIX = 'color-mix(in srgb, var(--year-day-tint) var(--year-day-share), transparent)';
+  const SHEETS = [
+    ['Planner', yearStyles.cssText, '.year-day', '.year-planner'],
+    ['Month Columns', columnsStyles.cssText, '.columns-day', '.columns-month'],
+  ] as const;
+
+  it.each(SHEETS)('is as strong in %s as the box it was', (_name, sheet, day, grid) => {
+    const all = declarations(sheet);
+    const of = (selector: string) =>
+      all
+        .filter(
+          (each) => each.property.startsWith('--year-day-') && each.selectors.includes(selector),
+        )
+        .filter((each) => each.property !== '--year-day-over')
+        .map(({ value }) => value);
+    expect(of(`${day}.weekend`)).toEqual(['var(--primary-text-color)', '5%']);
+    expect(of(`.year.dark ${day}.weekend`)).toEqual(['10%']);
+    expect(of(`${grid} ${day}.today`)).toEqual([
+      'var(--calendar-card-today-indicator-color)',
+      '24%',
+    ]);
+  });
+
+  it('lies over the wash of a pointer and of a press in the Planner', () => {
+    const planner = declarations(yearStyles.cssText).filter(
+      ({ property }) => property === 'background-image' || property === '--year-day-over',
+    );
+    const of = (selector: string) =>
+      planner.filter(({ selectors }) => selectors.includes(selector)).map(({ value }) => value);
+    expect(of('.year-day:is(.weekend, .today)')).toEqual([`linear-gradient( ${MIX} 0 0 )`]);
+    for (const state of ['.year-day:hover', '.year-day[data-add-pressed]']) {
+      expect(of(state)).toEqual([
+        expect.stringMatching(/^var\(--year-day-over, none\), linear-gradient\(/),
+      ]);
+    }
+  });
+
+  it.each([
+    ['Planner', yearStyles.cssText, '.year-day:where(.weekend, .today)'],
+    ['Month Columns', columnsStyles.cssText, '.columns-day.today'],
+  ])("is the day's own ground in %s", (_name, sheet, day) => {
+    const grounds = declarations(sheet).filter(({ property }) => property === 'background-color');
+    expect(
+      grounds
+        .find(({ selectors }) => selectors.includes(day))
+        ?.value.replace(/\( | \)/g, (each) => each.trim()),
+    ).toBe(MIX);
+  });
+
+  it.each(SHEETS)(
+    'is the box it was in %s where a browser mixes no colors',
+    (_name, sheet, day) => {
+      const box = Object.fromEntries(
+        declarations(sheet)
+          .filter(({ at }) => at.some((each) => each.startsWith('@supports not')))
+          .filter(({ selectors }) => selectors.includes(`${day}:is(.weekend, .today)::before`))
+          .map(({ property, value }) => [property, value]),
+      );
+      expect(box).toMatchObject({
+        position: 'absolute',
+        inset: '0',
+        background: 'var(--year-day-tint)',
+        content: "''",
+        opacity: 'var(--year-day-share)',
+      });
+    },
+  );
 });
