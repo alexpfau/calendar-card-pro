@@ -1032,6 +1032,36 @@ describe('paging an opened day', () => {
     expect(waits()).toEqual([false, 1]);
   });
 
+  type Held = Awaited<ReturnType<typeof heldCard>>['card'];
+  it.each([
+    [
+      'the next day comes',
+      async (card: Held) => card.element._day.slideToDay(new Date(2026, 8, 15)),
+    ],
+    ['the card goes', async (card: Held) => card.element.remove()],
+    ['the day is left', async (card: Held) => card.element._day.leaveDay()],
+  ])('ends the fade of its hours as %s', async (_when, act) => {
+    const fades: Array<{ on: Element; ended: boolean }> = [];
+    const proto = HTMLElement.prototype as { animate?: unknown };
+    proto.animate = function (this: Element) {
+      const fade = { on: this, ended: false };
+      fades.push(fade);
+      return { cancel: () => (fade.ended = true), finished: new Promise(() => undefined) };
+    };
+    onTestFinished(() => void delete proto.animate);
+    const { card, answer } = await heldCard();
+    card.element._day.openDay(new Date(2026, 8, 14));
+    await card.settle();
+    await answer(ANNA);
+    await answer(BEN);
+    const hours = card.root.querySelector('.content-container')!.firstElementChild!;
+    const fade = fades.find(({ on }) => on === hours)!;
+    expect(fade).toMatchObject({ ended: false });
+    await act(card);
+    await card.settle();
+    expect(fade.ended).toBe(true);
+  });
+
   it('waits on a far day of another window, chosen while the first still loads', async () => {
     const { card, held, answer, waits } = await heldCard();
     card.element._day.openDay(new Date(2026, 8, 14));

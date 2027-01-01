@@ -237,15 +237,35 @@ export class SwipeController {
     this.bodyArrival = undefined;
     this.swipeArrival = null;
     this.formFade = false;
-    this.motionOwner.stop();
+    this.stopMotion();
   }
 
   /** Ends what moves as the card leaves the page, is edited or is laid out anew. */
   stopMotion(): void {
+    this._endFade();
     this.motionOwner.stop();
   }
 
+  /** What fades in beside whatever else moves, until the next motion begins. */
+  private _fade: Animation | null = null;
+
+  private _endFade(): void {
+    this._fade?.cancel();
+    this._fade = null;
+  }
+
+  /**
+   * Fades something in where it stands, as a day's hours once they are loaded.
+   *
+   * @param element - What fades in
+   */
+  fadeIn(element: HTMLElement): void {
+    this._endFade();
+    this._fade = arrive(element) ?? null;
+  }
+
   private _begins<T>(run: (ticket: MotionTicket) => T): T {
+    this._endFade();
     return this.motionOwner.wrap(run, () => {
       const motion = this._swipeMotion;
       this._swipeMotion = null;

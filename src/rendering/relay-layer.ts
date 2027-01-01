@@ -110,7 +110,8 @@ export const showsIn = (box: Box, { left, top, right, bottom }: Box): boolean =>
   right > box.left &&
   left < box.right;
 
-const within = (a: Box, b: Box): Box => ({
+/** What two boxes share. */
+export const within = (a: Box, b: Box): Box => ({
   left: Math.max(a.left, b.left),
   top: Math.max(a.top, b.top),
   right: Math.min(a.right, b.right),

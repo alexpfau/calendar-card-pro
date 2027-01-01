@@ -56,7 +56,6 @@ import * as MonthDay from '../utils/month-day';
 import { scrollBehind, verticalScrollerOf } from '../utils/page-scroll';
 import * as Paging from '../utils/paging';
 import { focusOn, guardPress } from '../utils/press-focus';
-import { arrive } from '../utils/switch-motion';
 import * as TextDirection from '../utils/text-direction';
 import * as Zone from '../utils/zone';
 
@@ -98,6 +97,8 @@ export interface OpenedDayHost {
   config(): Types.Config;
   effectiveLanguage(): string;
   emptyDays(): MonthRender.EmptyDays;
+  /** Fades something in where it stands, until another motion begins (`SwipeController.fadeIn`). */
+  fadeIn(element: HTMLElement): void;
   /** Why a day is empty where the calendar filter hides what it holds, with its way out. */
   filterEmptied(day: Date): TemplateResult | undefined;
   /** The configuration a view's days are fitted with: every calendar and list this viewer has. */
@@ -105,8 +106,6 @@ export interface OpenedDayHost {
   hass(): Types.Hass | undefined;
   haString(key: string): string | undefined;
   holdsSectionsSlot(): boolean;
-  /** Whether the events drawn are those of the calendars that have answered so far. */
-  pagePartial(): boolean;
   /** Whether the request for events last made failed. */
   pageFailed(): boolean;
   /** Whether a load that every calendar answered has covered the day, in the card's zone. */
@@ -1254,7 +1253,9 @@ export class OpenedDayController {
     // The hours come once, at their reading place, and fade in there: nothing about them moves.
     const loads = this.dayLoads;
     const hours = this._area?.firstElementChild;
-    if (this._waited && !loads && this.dayIsOpen && hours instanceof HTMLElement) arrive(hours);
+    if (this._waited && !loads && this.dayIsOpen && hours instanceof HTMLElement) {
+      this._host.fadeIn(hours);
+    }
     this._waited = loads;
     this._settleFocus();
     if (DEV_READING_TRACE && this._traceDrawOwed) {

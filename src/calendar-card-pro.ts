@@ -2506,6 +2506,7 @@ class CalendarCardPro extends LitElement {
       openedDayHistory: () => this._day.inHistory,
       openedMonthHistory: () => this._visit.inHistory,
       stageHistoryVisit: (visit, run) => this._visitFence.stage(visit, run),
+      fadeIn: (element) => this._swipe.fadeIn(element),
       relay: (move) => {
         this._swipe.retire();
         this._relay.begin(move);
